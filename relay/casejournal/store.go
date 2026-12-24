@@ -1,12 +1,14 @@
 package casejournal
 
 import (
+	"crypto/ed25519"
 	"io"
 	"sync"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/journal"
+	"github.com/noidme-git/NamusKit/relay/keyfile"
 )
 
 // Error is a refusal of the package's.
@@ -48,12 +50,20 @@ type Options struct {
 	Now func() time.Time
 	// Table is the clocks a case opens on, by its class (package cases); nil opens every case on no clock.
 	Table cases.Table
+	// AuditKey is the key the store signs its checkpoints with, from its key file (package keyfile): an Ed25519
+	// private key, as PKCS #8 in PEM, as `openssl genpkey -algorithm ed25519` writes it. The store won't open without
+	// it.
+	AuditKey keyfile.Key
+	// Retired are the public halves of audit keys that signed the journal's checkpoints before AuditKey replaced
+	// them, so a journal still checks after its key is changed; nil when the key never has been.
+	Retired []ed25519.PublicKey
 	// Files are where the journal is kept, as package journal takes them; nil means the system's own.
 	Files journal.Files
 	// Random is where a new journal's generation and salt come from, as package journal takes it; nil means
 	// crypto/rand.
 	Random io.Reader
-	// Log takes a line for each thing the journal recovers from, as package journal writes them; nil means none.
+	// Log takes a line for each thing the store recovers from: what package journal writes, and a checkpoint that
+	// couldn't be written, which the next line tries again. A line never holds a line of the journal. Nil means none.
 	Log func(line string)
 }
 
@@ -63,30 +73,44 @@ type Store struct {
 	journal *journal.Journal[line]
 	now     func() time.Time
 	table   cases.Table
+	signer  signer
+	keys    keyring
+	log     func(line string)
 
-	lock  sync.RWMutex
-	index *index
-	head  Point // the last line written, or the zero Point before the first
+	lock         sync.RWMutex
+	index        *index
+	head         Point     // the last line written, or the zero Point before the first
+	checkpointed Point     // the last checkpoint written, or the zero Point before the first
+	first        time.Time // when the journal's first line was written
 }
 
 // Open opens the store whose journal o names, making the journal when it isn't there, and rebuilds the index from
-// it. It refuses, with a *Break, a journal that doesn't check (see the package's documentation), and returns package
-// journal's refusals of its file.
+// it. It refuses an audit key that isn't one (ErrAuditKey); with a *Break, a journal that doesn't check (see the
+// package's documentation); and with package journal's refusals, a file it can't keep.
 func Open(o Options) (*Store, error) {
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	audit, err := signerOf(o.AuditKey)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := keyringOf(audit, o.Retired)
+	if err != nil {
+		return nil, err
 	}
 	j, err := journal.Open[line](journal.Options{Dir: o.Dir, Name: o.Name, Files: o.Files, Random: o.Random,
 		Log: o.Log})
 	if err != nil {
 		return nil, err
 	}
-	walk := newWalker()
+	walk := newWalker(keys)
 	if err := walk.replay(j); err != nil {
 		j.Close()
 		return nil, err
 	}
-	return &Store{journal: j, now: o.Now, table: o.Table, index: walk.index, head: walk.report.Last}, nil
+	return &Store{journal: j, now: o.Now, table: o.Table, signer: audit, keys: keys, log: o.Log, index: walk.index,
+		head: walk.report.Last, checkpointed: walk.report.Checkpoint, first: walk.first.At}, nil
 }
 
 // OpenCase opens c, as cases.Open does at the store's time on its table, writes the line that opens it, by the
@@ -136,11 +160,33 @@ func (s *Store) Get(n cases.TicketNumber) (CaseFile, bool) {
 	return file.clone(), found
 }
 
-// Close closes the store's journal. Every call after it returns package journal's ErrClosed.
+// Checkpoint signs the lines written since the last checkpoint with a checkpoint at the store's time, and writes
+// nothing when there are none. The store makes one by itself after every thousandth line since the last, and after
+// the first line written an hour or more after the last, or after the journal's first line when it has none. So a
+// program that may write nothing for an hour calls Checkpoint on a timer, every hour, to sign its last lines within
+// that time.
+func (s *Store) Checkpoint() error {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	if s.head.Seq == s.checkpointed.Seq {
+		return nil
+	}
+	return s.appendLine(line{At: s.time().Unix(), Actor: journalActor, Op: opCheckpoint})
+}
+
+// Close signs the lines written since the last checkpoint, as Checkpoint does, and closes the store's journal, even
+// when the checkpoint fails. Every call after it returns package journal's ErrClosed.
 func (s *Store) Close() error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	return s.journal.Close()
+	var err error
+	if s.head.Seq != s.checkpointed.Seq {
+		err = s.appendLine(line{At: s.time().Unix(), Actor: journalActor, Op: opCheckpoint})
+	}
+	if closeErr := s.journal.Close(); err == nil {
+		err = closeErr
+	}
+	return err
 }
 
 // time is the store's time, kept to the second, in UTC, as a line holds it.
@@ -148,13 +194,10 @@ func (s *Store) time() time.Time {
 	return time.Unix(s.now().Unix(), 0).UTC()
 }
 
-// write numbers l after the last line written and hashes it, then, when the index takes it, appends it to the
-// journal and keeps the case file it makes, which it gives. The caller holds the lock.
+// write appends l, an op's line, when the index takes it, and keeps the case file it makes, which it gives; then it
+// makes a checkpoint when one is due, logging one that fails, which the next line tries again. The caller holds the
+// lock.
 func (s *Store) write(l line) (CaseFile, error) {
-	l.Seq, l.Prev = s.head.Seq+1, s.head.Hash
-	if s.head.Seq == 0 {
-		l.Prev = genesis
-	}
 	if !isTime(l.At) {
 		return CaseFile{}, cases.BadTime
 	}
@@ -162,13 +205,56 @@ func (s *Store) write(l line) (CaseFile, error) {
 	if err != nil {
 		return CaseFile{}, err
 	}
-	if l.Hash, err = l.hashOf(); err != nil {
-		return CaseFile{}, err
-	}
-	if err := s.journal.Append(l); err != nil {
+	if err := s.appendLine(l); err != nil {
 		return CaseFile{}, err
 	}
 	s.index.put(file)
-	s.head = l.point()
+	if s.isCheckpointDue() {
+		err := s.appendLine(line{At: s.head.At.Unix(), Actor: journalActor, Op: opCheckpoint})
+		if err != nil && s.log != nil {
+			s.log("casejournal: a checkpoint couldn't be written, and the next line tries again: " + err.Error())
+		}
+	}
 	return file.clone(), nil
+}
+
+// isCheckpointDue reports whether a checkpoint is due after the last line written: lines were written since the last
+// checkpoint, a thousand of them, or the last an hour or more after the last checkpoint, or after the journal's first
+// line when it has none. The caller holds the lock.
+func (s *Store) isCheckpointDue() bool {
+	since := s.head.Seq - s.checkpointed.Seq
+	base := s.checkpointed.At
+	if s.checkpointed.Seq == 0 {
+		base = s.first
+	}
+	return since > 0 && (since >= checkpointEvery || s.head.At.Sub(base) >= checkpointInterval)
+}
+
+// appendLine numbers l after the last line written, signs it when it's a checkpoint, hashes it and appends it to the
+// journal, and moves the store's head to it. The caller holds the lock.
+func (s *Store) appendLine(l line) error {
+	l.Seq, l.Prev = s.head.Seq+1, s.head.Hash
+	if s.head.Seq == 0 {
+		l.Prev = genesis
+	}
+	var err error
+	if l.Op == opCheckpoint {
+		if l, err = s.signer.signed(l); err != nil {
+			return err
+		}
+	}
+	if l.Hash, err = l.hashOf(); err != nil {
+		return err
+	}
+	if err := s.journal.Append(l); err != nil {
+		return err
+	}
+	if s.head.Seq == 0 {
+		s.first = l.time()
+	}
+	s.head = l.point()
+	if l.Op == opCheckpoint {
+		s.checkpointed = s.head
+	}
+	return nil
 }

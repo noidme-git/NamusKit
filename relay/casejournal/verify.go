@@ -15,6 +15,9 @@ type Report struct {
 	Lines int
 	// Last is the last line that checks; the zero Point when none does.
 	Last Point
+	// Checkpoint is the last checkpoint that checks, which vouches for every line up to it; the zero Point when none
+	// does.
+	Checkpoint Point
 }
 
 // Point is where a line stands in the chain.
@@ -32,7 +35,7 @@ type Point struct {
 type Break struct {
 	// Line is the line's number in the file, counted from 1 for the header.
 	Line int
-	// Problem is what's wrong with the line: ErrDamaged, ErrEdited, ErrUnlinked or ErrShort.
+	// Problem is what's wrong with the line: ErrDamaged, ErrEdited, ErrUnlinked, ErrSignature or ErrShort.
 	Problem Error
 }
 
@@ -51,7 +54,7 @@ func (b *Break) Unwrap() error {
 func (s *Store) Verify() (Report, error) {
 	s.lock.RLock()
 	defer s.lock.RUnlock()
-	walk := newWalker()
+	walk := newWalker(s.keys)
 	if err := walk.replay(s.journal); err != nil {
 		return walk.report, err
 	}
@@ -69,15 +72,17 @@ func (s *Store) Verify() (Report, error) {
 
 // walker checks a journal's lines in order, and builds the index they make.
 type walker struct {
+	keys   keyring
 	index  *index
 	report Report
 	line   int   // the number in the file of the last line read, the header line 1
+	first  Point // the first line that checks
 	before Point // the line before the last that checks
 }
 
-// newWalker is a walker at a journal's start.
-func newWalker() *walker {
-	return &walker{index: newIndex(), line: 1}
+// newWalker is a walker at a journal's start, checking checkpoints against keys.
+func newWalker(keys keyring) *walker {
+	return &walker{keys: keys, index: newIndex(), line: 1}
 }
 
 // replay walks every line of j, and returns a *Break at the first that doesn't check, or the error reading it.
@@ -106,11 +111,21 @@ func (w *walker) step(l line) error {
 	case !w.follows(l):
 		return w.broken(ErrUnlinked)
 	}
-	file, err := w.index.next(l)
-	if err != nil {
-		return w.broken(ErrDamaged)
+	if l.Op == opCheckpoint {
+		if !w.keys.verifies(l) {
+			return w.broken(ErrSignature)
+		}
+		w.report.Checkpoint = l.point()
+	} else {
+		file, err := w.index.next(l)
+		if err != nil {
+			return w.broken(ErrDamaged)
+		}
+		w.index.put(file)
 	}
-	w.index.put(file)
+	if w.report.Lines == 0 {
+		w.first = l.point()
+	}
 	w.before, w.report.Last = w.report.Last, l.point()
 	w.report.Lines++
 	return nil

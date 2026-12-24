@@ -1,9 +1,12 @@
 // Package casejournal keeps a relay operator's moderation cases (package cases) in a journal that proves its own
 // history. Every change to a case is one line of the journal, and each line's hash covers the line before it, so a
-// line changed, removed or moved shows where it is. The store rebuilds its index of the cases from the journal as it
-// opens, refusing a journal that doesn't check, and answers from the index:
+// line changed, removed or moved shows where it is; now and then a checkpoint, signed with the operator's audit key,
+// vouches for every line before it. The store rebuilds its index of the cases from the journal as it opens, refusing
+// a journal that doesn't check, and answers from the index:
 //
-//	store, err := casejournal.Open(casejournal.Options{Dir: stateDir, Name: "cases", Now: clock.Now, Table: table})
+//	key, err := keyfile.Load(secrets, settings.AuditKey)
+//	store, err := casejournal.Open(casejournal.Options{Dir: stateDir, Name: "cases", Now: clock.Now, Table: table,
+//		AuditKey: key})
 //	file, err := store.OpenCase(c, "system:intake")
 //	file, err = store.Apply(file.Number, casejournal.Move(cases.Acknowledged), "staff:7f3a")
 //	report, err := store.Verify()
@@ -29,16 +32,34 @@
 //   - "open" opens a case: its data is the case, as cases.Open opened it at the line's time.
 //   - "move" moves a case to the state its data names, {"to":"reviewing"}, at the line's time, as cases.Case.Move
 //     allows.
+//   - "checkpoint", by the actor "system:journal" and about no case, vouches for every line before it.
 //
 // Opening a journal checks every line. A line that doesn't read as one the store writes, or whose op doesn't apply,
-// is ErrDamaged; a line whose hash isn't its own is ErrEdited; and one that doesn't follow the line before it, by its
-// number and its prev, is ErrUnlinked. Each comes as a *Break, which names the line by its number in the file, the
-// header line 1, and never its text, so the operator finds it without the error repeating it. Verify checks the file
-// the same way while the store runs, and also that it still ends with the last line the store wrote.
+// is ErrDamaged; a line whose hash isn't its own is ErrEdited; one that doesn't follow the line before it, by its
+// number and its prev, is ErrUnlinked; and a checkpoint the audit key didn't sign is ErrSignature. Each comes as a
+// *Break, which names the line by its number in the file, the header line 1, and never its text, so the operator
+// finds it without the error repeating it. Verify checks the file the same way while the store runs, and also that it
+// still ends with the last line the store wrote; its Report names the last checkpoint that checks.
 //
-// The chain finds an edit, not someone who writes the file and makes every hash after an edit again: the file's
-// permissions stop that. Nor can the file alone show lines removed from its end, since no line follows the last; the
-// Report Verify gives names the last line that checks, for a program that keeps it to compare.
+// # Checkpoints
+//
+// A checkpoint's data names the public half of the key that signed it, and the signature, each as lowercase hex:
+//
+//	{"seq":5,"prev":"<64 hex>","at":1764579840,"actor":"system:journal","op":"checkpoint","data":{"key":"<64 hex>","sig":"<128 hex>"},"hash":"<64 hex>"}
+//
+// "sig" is the Ed25519 signature, by the audit key, of "casejournal checkpoint v1" and a newline, followed by the
+// line's canonical form without its "sig": so it covers the line's number, its time and its prev, and through prev
+// every line before it. The audit key is the operator's: an Ed25519 private key as PKCS #8 in PEM, in a key file
+// package keyfile reads, which the store won't open without. When it's replaced, the old key's public half goes in
+// Options.Retired, so the checkpoints it signed still check.
+//
+// The store makes a checkpoint after every thousandth line since the last, and after the first line written an hour
+// or more after the last checkpoint, or after the journal's first line when it has none; Checkpoint makes one at once,
+// for a program that writes rarely to call on a timer, and Close makes one before it closes. A checkpoint vouches for
+// what an edit made with every hash after it made again can't: whoever rewrites lines before a checkpoint must sign
+// it again, which takes the audit key. Nor can the file alone show lines removed from its end, since no line follows
+// the last: a program that keeps the last checkpoint Verify reports, somewhere the journal's writer can't reach,
+// compares the next report with it.
 //
 // It logs nothing but what package journal recovers from, through Options.Log, and never a line.
 //

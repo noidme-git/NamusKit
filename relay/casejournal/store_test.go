@@ -1,6 +1,11 @@
 package casejournal_test
 
 import (
+	"crypto/ed25519"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/pem"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +14,9 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/journal"
+	"github.com/noidme-git/NamusKit/relay/keyfile"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
@@ -35,23 +43,81 @@ func report(id string) cases.Case {
 	}
 }
 
-// harness is a store's folder and clock in a test.
+// signingKey is the Ed25519 key the seed names, made in the test: never a real audit key.
+func signingKey(seed string) ed25519.PrivateKey {
+	sum := sha256.Sum256([]byte(seed))
+	return ed25519.NewKeyFromSeed(sum[:])
+}
+
+// keyFileHolding writes contents to a key file only its owner may read, and loads it as an instance's secret.
+func keyFileHolding(t *testing.T, contents []byte) keyfile.Key {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "audit.pem")
+	if err := os.WriteFile(path, contents, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var secret config.Secret
+	if err := secret.UnmarshalText([]byte("#secret:audit")); err != nil {
+		t.Fatal(err)
+	}
+	key, err := keyfile.Load(config.Scope{Secrets: map[string]string{"audit": path}}, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+// auditKey is the key the seed names, in a key file as an operator keeps the audit key: PKCS #8 in PEM.
+func auditKey(t *testing.T, seed string) keyfile.Key {
+	t.Helper()
+	der, err := x509.MarshalPKCS8PrivateKey(signingKey(seed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return keyFileHolding(t, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
+}
+
+// harness is a store's folder, clock and audit key in a test.
 type harness struct {
 	t     *testing.T
 	dir   string
 	clock *testkit.ManualClock
+	key   keyfile.Key
+	files journal.Files
 }
 
-// newHarness makes a folder for a store, and a clock at start.
+// newHarness makes a folder for a store, a clock at start, and an audit key.
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	return &harness{t: t, dir: t.TempDir(), clock: testkit.NewManualClock(start)}
+	return &harness{t: t, dir: t.TempDir(), clock: testkit.NewManualClock(start), key: auditKey(t, "audit")}
 }
 
-// options are the store's options in the harness's folder, on its clock.
+// options are the store's options in the harness's folder, on its clock, with its audit key.
 func (h *harness) options() casejournal.Options {
-	return casejournal.Options{Dir: h.dir, Name: "cases", Now: h.clock.Now, Random: testkit.Random("casejournal")}
+	return casejournal.Options{Dir: h.dir, Name: "cases", Now: h.clock.Now, AuditKey: h.key, Files: h.files,
+		Random: testkit.Random("casejournal")}
 }
+
+// quickFiles are the system's files, whose syncs return at once: for a test that writes thousands of lines, which
+// a crash never stops.
+type quickFiles struct {
+	journal.Files
+}
+
+func (f quickFiles) OpenFile(path string, flag int, mode fs.FileMode) (journal.File, error) {
+	file, err := f.Files.OpenFile(path, flag, mode)
+	if err != nil {
+		return nil, err
+	}
+	return quickFile{file}, nil
+}
+
+// quickFile is a file of quickFiles.
+type quickFile struct {
+	journal.File
+}
+
+func (quickFile) Sync() error { return nil }
 
 // open opens the store, failing the test when it can't.
 func (h *harness) open() *casejournal.Store {
