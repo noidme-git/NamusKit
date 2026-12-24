@@ -20,7 +20,8 @@ public enum ModerationError: Error, Sendable, Hashable {
     case listFull
     /// The store couldn't read or write.
     case storeFailed
-    /// A report holds more than its limits allow: details too long, or too many links or pieces of evidence.
+    /// A report holds more than its limits allow: details or contact too long, or too many links or pieces of
+    /// evidence.
     case invalidReport
 }
 

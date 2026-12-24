@@ -60,10 +60,11 @@ public struct Report: Sendable, Hashable, Codable, Identifiable {
     /// The report, once it's known to be within `limits`.
     ///
     /// - Parameter limits: How much a person may put in a report; the kit's defaults unless the app sets its own.
-    /// - Throws: ``ModerationError/invalidReport`` when the details are longer, or the links or evidence more, than
-    ///   `limits` allow.
+    /// - Throws: ``ModerationError/invalidReport`` when the details or the contact are longer, or the links or evidence
+    ///   more, than `limits` allow.
     public func validated(limits: Limits = Limits()) throws(ModerationError) -> Report {
         guard details.count <= limits.maximumDetailsLength,
+              (answers.contact?.count ?? 0) <= limits.maximumContactLength,
               answers.links.count <= limits.maximumLinks,
               evidence.count <= limits.maximumEvidence
         else { throw .invalidReport }
@@ -118,6 +119,9 @@ extension Report {
     public struct Limits: Sendable, Hashable {
         /// The most characters the details may hold, counted as a person sees them. 2,000 by default.
         public var maximumDetailsLength: Int
+        /// The most characters the answers' contact may hold, counted as a person sees them. 254 by default, an email
+        /// address's longest.
+        public var maximumContactLength: Int
         /// The most links the answers may give. 5 by default.
         public var maximumLinks: Int
         /// The most pieces of evidence a report may carry. 10 by default.
@@ -127,10 +131,17 @@ extension Report {
         ///
         /// - Parameters:
         ///   - maximumDetailsLength: The most characters of details; 2,000 by default.
+        ///   - maximumContactLength: The most characters of contact; 254 by default.
         ///   - maximumLinks: The most links; 5 by default.
         ///   - maximumEvidence: The most pieces of evidence; 10 by default.
-        public init(maximumDetailsLength: Int = 2_000, maximumLinks: Int = 5, maximumEvidence: Int = 10) {
+        public init(
+            maximumDetailsLength: Int = 2_000,
+            maximumContactLength: Int = 254,
+            maximumLinks: Int = 5,
+            maximumEvidence: Int = 10
+        ) {
             self.maximumDetailsLength = maximumDetailsLength
+            self.maximumContactLength = maximumContactLength
             self.maximumLinks = maximumLinks
             self.maximumEvidence = maximumEvidence
         }

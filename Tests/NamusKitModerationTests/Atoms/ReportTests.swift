@@ -32,11 +32,12 @@ struct ReportTests {
         #expect(ReportCatalogue.Reason.ID(rawValue: text) == nil)
     }
 
-    @Test("A report at every limit is valid: 2,000 characters of details, 5 links and 10 pieces of evidence")
+    @Test("A report at its limits is valid: 2,000 characters of details, 254 of contact, 5 links, 10 of evidence")
     func atTheLimits() throws {
-        // Each joined emoji is one character of 25 bytes: the details are counted as a person sees them.
+        // Each joined emoji is one character of 25 bytes: the details and contact are counted as a person sees them.
         let report = try Self.report(
             details: String(repeating: SampleText.joinedEmoji, count: 2_000),
+            contact: String(repeating: SampleText.joinedEmoji, count: 254),
             links: 5,
             evidence: 10
         )
@@ -46,6 +47,12 @@ struct ReportTests {
     @Test("Details longer than 2,000 characters are refused")
     func tooMuchDetail() throws {
         let report = try Self.report(details: String(repeating: "a", count: 2_001))
+        #expect(throws: ModerationError.invalidReport) { try report.validated() }
+    }
+
+    @Test("A contact longer than 254 characters, an email address's longest, is refused")
+    func tooLongAContact() throws {
+        let report = try Self.report(contact: String(repeating: "a", count: 255))
         #expect(throws: ModerationError.invalidReport) { try report.validated() }
     }
 
@@ -63,13 +70,21 @@ struct ReportTests {
 
     @Test("An app's own limits are the ones applied")
     func ownLimits() throws {
-        let limits = Report.Limits(maximumDetailsLength: 10, maximumLinks: 1, maximumEvidence: 0)
+        let limits = Report.Limits(
+            maximumDetailsLength: 10,
+            maximumContactLength: 4,
+            maximumLinks: 1,
+            maximumEvidence: 0
+        )
         #expect(throws: ModerationError.invalidReport) {
             try Self.report(details: "eleven char").validated(limits: limits)
         }
+        #expect(throws: ModerationError.invalidReport) { try Self.report(contact: "five!").validated(limits: limits) }
         #expect(throws: ModerationError.invalidReport) { try Self.report(links: 2).validated(limits: limits) }
         #expect(throws: ModerationError.invalidReport) { try Self.report(evidence: 1).validated(limits: limits) }
-        #expect(throws: Never.self) { try Self.report(details: "ten chars.", links: 1).validated(limits: limits) }
+        #expect(throws: Never.self) {
+            try Self.report(details: "ten chars.", contact: "four", links: 1).validated(limits: limits)
+        }
     }
 
     @Test("Evidence is written by kind, with identifiers as bare text")
@@ -113,12 +128,17 @@ struct ReportTests {
         #expect((object["subject"] as? [String: Any])?["subjectID"] as? String == "item-1")
     }
 
-    static func report(details: String = "", links: Int = 0, evidence: Int = 0) throws -> Report {
+    static func report(
+        details: String = "",
+        contact: String? = nil,
+        links: Int = 0,
+        evidence: Int = 0
+    ) throws -> Report {
         Report(
             subject: .item(try subjectID("item-1"), owner: nil),
             reasonID: try #require(ReportCatalogue.Reason.ID(rawValue: "spam")),
             details: details,
-            answers: Report.Answers(links: try (0..<links).map(link)),
+            answers: Report.Answers(contact: contact, links: try (0..<links).map(link)),
             evidence: try (0..<evidence).map { .media(id: try subjectID("hash-\($0)")) },
             creationDate: Date(timeIntervalSince1970: 1_800_000_000)
         )
