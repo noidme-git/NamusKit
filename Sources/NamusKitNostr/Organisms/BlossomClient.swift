@@ -5,29 +5,34 @@ import NamusKitCore
 import NamusKitWire
 
 /// A client for Blossom servers, which keep blobs, such as photos, under the SHA-256 of their bytes (BUD-01, BUD-02,
-/// BUD-06): it uploads a blob once the server says it would take it, fetches one and checks its bytes against its
-/// address, and deletes one.
+/// BUD-04, BUD-06): it asks whether a server keeps a blob, uploads one once the server says it would take it, asks
+/// another server to copy one, fetches one and checks its bytes against its address, and deletes one.
 ///
-/// Each upload and deletion carries an authorization of kind 24242 that the ``NostrSigner`` signs for that one blob, on
-/// that one server, for a short while: a fresh one for every attempt, so a retry after a long wait isn't refused for
-/// an old one, and a copy of one is good for nothing else. Which signer signs is the caller's choice for each call,
-/// such as the person's own for what they publish, or a ``LocalSigner`` for a key made for one upload alone.
+/// Each upload, copy and deletion carries an authorization of kind 24242 that the ``NostrSigner`` signs for that one
+/// blob, on that one server, for a short while: a fresh one for every attempt, so a retry after a long wait isn't
+/// refused for an old one, and a copy of one is good for nothing else. Which signer signs is the caller's choice for
+/// each call, such as the person's own for what they publish, or a ``LocalSigner`` for a key made for one upload alone.
 ///
-/// The client reaches only the `https` servers it's given, as an allowlist: a blob's URL on any other host, or one
-/// that doesn't name a blob by its hash, is never requested. Requests go through NamusKitAPI's `APIClient`, on the
-/// network route and with the retries the app gives, and fail with its `APIError`:
+/// The client reaches only the `https` servers it's given, as an allowlist, and names none of its own: a blob's URL on
+/// any other host, or one that doesn't name a blob by its hash, is never requested, nor handed to a server to copy.
+/// Requests go through NamusKitAPI's `APIClient`, on the network route and with the retries the app gives, and fail
+/// with its `APIError`:
 ///
-/// - `APIError.invalidURL` for a URL that isn't a blob's on one of the servers, before anything is sent;
+/// - `APIError.invalidURL` for a URL that isn't a blob's on one of the servers, or a server that isn't one of them,
+///   before anything is sent;
 /// - `APIError.signingFailed(_:)` with the ``SignerError`` when the signer doesn't sign, such as
 ///   ``SignerError/refused``, or signs another event than the one it was asked to, ``SignerError/invalidAnswer``;
 /// - `APIError.cancelled` when the task is cancelled, even while the signer waits;
-/// - `APIError.decodingFailed(_:)` for fetched bytes that don't hash to their address, or an upload's answer that
-///   describes other bytes;
+/// - `APIError.decodingFailed(_:)` for fetched bytes that don't hash to their address, or an upload's or a copy's
+///   answer that describes other bytes;
 /// - the server's refusal or the connection's failure as each attempt's `APIError` says.
 ///
 /// ```swift
-/// let blossom = BlossomClient(servers: [URL(string: "https://media.example.com/")!])
+/// let blossom = BlossomClient(servers: [URL(string: "https://media.example.com/")!, spareServer])
 /// let url = try await blossom.upload(photo, contentType: "image/jpeg", to: blossom.servers[0], signedBy: signer)
+/// if try await !blossom.exists(spareServer.appending(path: url.lastPathComponent)) {
+///     _ = try await blossom.mirror(url, to: spareServer, signedBy: signer)
+/// }
 /// let bytes = try await blossom.blob(at: url)
 /// try await blossom.delete(url, signedBy: signer)
 /// ```
@@ -148,6 +153,61 @@ public struct BlossomClient: Sendable {
         let data = try await makeAPIClient(address.server, []).send(endpoint)
         log.debug("Fetched a blob of \(data.count) bytes")
         return data
+    }
+
+    /// Whether the server keeps the blob at `url`, asked without fetching its bytes (`HEAD /<sha256>`, BUD-01), such
+    /// as to skip an upload the server has already.
+    ///
+    /// - Parameter url: The blob's URL on one of ``servers``, perhaps with an extension.
+    /// - Returns: True when the server keeps the blob; false when it answers 404 (Not Found).
+    /// - Throws: An `APIError`, as the type's documentation lists.
+    public func exists(_ url: URL) async throws(APIError) -> Bool {
+        guard let address = blobAddress(url) else {
+            log.warning("Didn't ask for a blob: its URL isn't a blob's on a server the client may reach")
+            throw .invalidURL
+        }
+        do throws(APIError) {
+            try await makeAPIClient(address.server, []).send(Endpoint<Void>(method: .head, path: "\(address.hash)"))
+            log.debug("A server keeps a blob asked for")
+            return true
+        } catch let error where error.statusCode == 404 {
+            log.debug("A server doesn't keep a blob asked for")
+            return false
+        } catch {
+            log.warning("Couldn't ask a server for a blob: \(error)")
+            throw error
+        }
+    }
+
+    /// Asks `server` to keep a copy of the blob at `url`, which it fetches from there itself (BUD-04), so the bytes
+    /// aren't sent from the device again, and gives back the copy's URL.
+    ///
+    /// The server's answer must describe the blob `url` names: its hash.
+    ///
+    /// - Parameters:
+    ///   - url: The blob's URL on another of ``servers``, as ``upload(_:contentType:to:signedBy:)`` gave it.
+    ///   - server: One of ``servers``, to keep the copy.
+    ///   - signer: Signs the authorization, as for an upload: the server keeps the copy as theirs.
+    /// - Returns: The copy's URL on `server`: the server's URL and the blob's SHA-256 in hex.
+    /// - Throws: An `APIError`, as the type's documentation lists.
+    public func mirror(_ url: URL, to server: URL, signedBy signer: some NostrSigner) async throws(APIError) -> URL {
+        guard let address = blobAddress(url) else {
+            log.warning("Didn't mirror a blob: its URL isn't a blob's on a server the client may reach")
+            throw .invalidURL
+        }
+        guard let server = servers.first(where: { $0 == server }) else {
+            log.warning("Didn't mirror a blob: the server isn't one the client may reach")
+            throw .invalidURL
+        }
+        do throws(APIError) {
+            try await client(for: server, authorizing: .upload, of: address.hash, signedBy: signer)
+                .send(.mirror(url, hash: address.hash))
+        } catch {
+            log.warning("A server didn't mirror a blob: \(error)")
+            throw error
+        }
+        log.info("Mirrored a blob to another server")
+        return server.appending(path: address.hash)
     }
 
     /// The URL that names the blob at `url` as ``upload(_:contentType:to:signedBy:)`` gives it: its server and its
@@ -311,10 +371,31 @@ extension Endpoint where Response == Void {
             }
         }
     }
+
+    /// Asks a Blossom server to keep a copy of the blob at `source`, which it fetches itself (BUD-04); its answer must
+    /// describe the blob `hash` names.
+    fileprivate static func mirror(_ source: URL, hash: String) -> Endpoint {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        return Endpoint(
+            method: .put,
+            path: "mirror",
+            body: .json(MirrorRequest(url: source.absoluteString), encoder: encoder)
+        ) { body, _ in
+            guard try JSONDecoder().decode(BlobDescriptor.self, from: body).sha256 == hash else {
+                throw BlossomClient.BlobMismatch()
+            }
+        }
+    }
 }
 
-/// What a Blossom server answers an upload with: the parts the client checks (BUD-02).
+/// What a Blossom server answers an upload or a mirror with: the parts the client checks (BUD-02, BUD-04).
 private struct BlobDescriptor: Decodable {
     let sha256: String
     let size: Int
+}
+
+/// The body of a mirror request: the URL the server fetches the blob from (BUD-04).
+private struct MirrorRequest: Encodable, Sendable {
+    let url: String
 }

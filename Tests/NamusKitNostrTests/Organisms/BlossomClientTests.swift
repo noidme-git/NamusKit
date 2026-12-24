@@ -228,6 +228,109 @@ struct BlossomClientTests {
         #expect(elsewhere.requests.isEmpty)
     }
 
+    // MARK: Asking for a blob
+
+    @Test func aBlobTheServerKeepsExistsAskedForByItsHashAlone() async throws {
+        let server = StubServer(responses: [.status(200)])
+        let client = Self.client(for: server)
+
+        #expect(try await client.exists(server.baseURL.appending(path: "\(Self.hash).jpg")))
+
+        let request = try #require(server.requests.first)
+        #expect(server.requests.count == 1)
+        #expect(request.method == .head)
+        #expect(request.url.path == "/\(Self.hash)")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+    }
+
+    @Test func aBlobTheServerDoesntKeepDoesntExist() async throws {
+        let server = StubServer(responses: [.status(404)])
+        #expect(try await Self.client(for: server).exists(server.baseURL.appending(path: Self.hash)) == false)
+        #expect(server.requests.map(\.method) == [.head])
+    }
+
+    @Test func aRefusedQuestionFails() async throws {
+        let server = StubServer(responses: [.status(403)])
+        let error = await #expect(throws: APIError.self) {
+            try await Self.client(for: server).exists(server.baseURL.appending(path: Self.hash))
+        }
+        #expect(error?.statusCode == 403)
+    }
+
+    @Test func aBlobOffTheListIsNeverAskedFor() async throws {
+        let elsewhere = StubServer(responses: [.status(200)])
+        await #expect(throws: APIError.self) { try await client.exists(elsewhere.baseURL.appending(path: Self.hash)) }
+        #expect(elsewhere.requests.isEmpty)
+    }
+
+    // MARK: Mirroring
+
+    /// A client that may reach `source` and `target`, both on the stub route.
+    static func client(for source: StubServer, and target: StubServer) -> BlossomClient {
+        BlossomClient(
+            servers: [source.baseURL, target.baseURL],
+            route: source.makeRoute(),
+            timeout: nil,
+            clock: ImmediateClock(),
+            now: { fixedNow }
+        )
+    }
+
+    @Test func aMirrorAsksTheOtherServerToCopyTheBlobSignedForItsHash() async throws {
+        let source = StubServer()
+        let target = StubServer(responses: [Self.descriptor(hash: Self.hash, size: 5)])
+        let client = Self.client(for: source, and: target)
+        let url = source.baseURL.appending(path: Self.hash)
+
+        let copy = try await client.mirror(url, to: target.baseURL, signedBy: signer)
+
+        #expect(copy == target.baseURL.appending(path: Self.hash))
+        #expect(source.requests.isEmpty)
+        let request = try #require(target.requests.first)
+        #expect(target.requests.count == 1)
+        #expect(request.method == .put)
+        #expect(request.url.path == "/mirror")
+        #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
+        let body = try JSONDecoder().decode([String: String].self, from: request.body)
+        #expect(body == ["url": url.absoluteString])
+        let authorization = try Self.authorization(of: request)
+        #expect(authorization.kind.rawValue == 24242)
+        #expect(authorization.author == alice.publicKey)
+        #expect(authorization.tags.map(\.fields) == [
+            ["t", "upload"],
+            ["x", Self.hash],
+            ["expiration", "1700000600"],
+            ["server", target.host]
+        ])
+    }
+
+    @Test func aMirrorWhoseAnswerDescribesOtherBytesFails() async throws {
+        let source = StubServer()
+        let target = StubServer(responses: [Self.descriptor(hash: Self.otherHash, size: 5)])
+
+        let error = await #expect(throws: APIError.self) {
+            try await Self.client(for: source, and: target)
+                .mirror(source.baseURL.appending(path: Self.hash), to: target.baseURL, signedBy: signer)
+        }
+        guard case .decodingFailed = error else {
+            Issue.record("Expected a decoding failure, got \(String(describing: error))")
+            return
+        }
+    }
+
+    @Test func aMirrorOffTheListIsNeverSent() async throws {
+        let elsewhere = StubServer()
+        await #expect(throws: APIError.self) {
+            try await client.mirror(elsewhere.baseURL.appending(path: Self.hash), to: server.baseURL, signedBy: signer)
+        }
+        await #expect(throws: APIError.self) {
+            try await client.mirror(server.baseURL.appending(path: Self.hash), to: elsewhere.baseURL, signedBy: signer)
+        }
+        #expect(server.requests.isEmpty)
+        #expect(elsewhere.requests.isEmpty)
+        #expect(signer.requests.isEmpty)
+    }
+
     // MARK: Addresses
 
     @Test func aBlobsCanonicalURLIsItsServerAndHashWhateverItsExtension() {
