@@ -17,22 +17,27 @@ extension View {
     ///     PostPhoto(photo)
     ///         .contentGate(policy.visibility(
     ///             of: .media(photo.hash, in: post.address, owner: post.author),
-    ///             blocks: blocks.snapshot
+    ///             labels: labels,
+    ///             blocks: blocks.snapshot,
+    ///             deny: deny
     ///         ))
     /// }
     /// ```
     ///
     /// Don't gate the rows of a list or a feed: a hidden row would be no view at all, and a `List` or a lazy stack
     /// whose rows can be none builds every row to count them, however many are off screen. Drop what the policy
-    /// doesn't show from the data before its `ForEach` instead, once when the data or the blocks change rather than
-    /// in `body`. Keep only `.show`, so content behind a warning is concealed there as the gate conceals it:
+    /// doesn't show from the data before its `ForEach` instead, once when the data, the blocks, the labels or the deny
+    /// list change rather than in `body`. Keep only `.show`, so content behind a warning is concealed there as the gate
+    /// conceals it:
     ///
     /// ```swift
     /// shownPosts = posts.filter { post in
     ///     policy.visibility(
     ///         of: .item(post.address, owner: post.author),
     ///         text: post.text,
-    ///         blocks: blocks.snapshot
+    ///         labels: labels,
+    ///         blocks: blocks.snapshot,
+    ///         deny: deny
     ///     ) == .show
     /// }
     /// ```
