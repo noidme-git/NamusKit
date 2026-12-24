@@ -2,6 +2,7 @@ import Foundation
 import NamusKitAPI
 import NamusKitCore
 import NamusKitWire
+import Synchronization
 
 /// Asks an app's push relay for anything: each request sealed to the relay's pinned key, posted on the app's network
 /// route and cut off in time, and each answer read only when it's sealed for that very request.
@@ -27,7 +28,7 @@ import NamusKitWire
 /// The client acts on two of the relay's results itself, and asks once more after each, at most once a request.
 /// Otherwise it never retries: only the caller knows whether its request may go twice.
 /// - **`clock`**: the device's clock is too far from the relay's. The client takes the relay's time from the answer,
-///   stamps every request from then on by it, and asks once more.
+///   stamps every request from then on by it, gives it as ``relayTime``, and asks once more.
 /// - **`rekey`**: the relay has moved to its next key. The client moves to the next pinned key, saves its ID in the
 ///   store so later launches start there, publishes it through ``sealingKeyUpdates()``, and asks once more, sealed to
 ///   it. Whatever else was sealed to the old key, such as passes given to others, is made again by its owner.
@@ -74,16 +75,17 @@ public actor PushRelayClient {
         public let timestamp: Int64
     }
 
-    private let configuration: PushRelayConfiguration
+    /// The relay's endpoint, keys and labels, which a pass book seals and signs for the same relay with.
+    nonisolated let configuration: PushRelayConfiguration
     private let envelope: PushEnvelope
     private let api: APIClient
     private let store: any KeyValueStore
     private let storeKey: String
-    private let now: @Sendable () -> Date
+    private nonisolated let now: @Sendable () -> Date
     private let log: Log
     private nonisolated let keys: StateBroadcast<PushServerKey>
     /// The relay's clock less the device's, in seconds, from its last `clock` answer.
-    private var clockOffset: Int64 = 0
+    private nonisolated let clockOffset = Mutex<Int64>(0)
 
     /// Creates a client.
     ///
@@ -133,6 +135,13 @@ public actor PushRelayClient {
         keys.state
     }
 
+    /// The date now by the relay's clock, as far as its answers have told: `now`, moved by the offset the relay's last
+    /// `clock` answer gave. Requests are stamped by it, and so should be anything else the relay reads a time from,
+    /// such as a pass, so a device whose clock is wrong still makes what the relay takes.
+    public nonisolated var relayTime: Date {
+        now().addingTimeInterval(TimeInterval(clockOffset.withLock { $0 }))
+    }
+
     /// The key requests are sealed to, then each key the relay moves to, for whatever else is sealed to it.
     public nonisolated func sealingKeyUpdates() -> AsyncStream<PushServerKey> {
         keys.makeStream()
@@ -175,9 +184,10 @@ public actor PushRelayClient {
             let outcome = await post(operation, id: id, fields: fields, to: key)
             let asksOnceMore: Bool
             switch Answer(outcome) {
-            case .clock(let relayTime)?:
-                clockOffset = relayTime - Self.seconds(now())
-                log.warning("The push relay's clock is \(clockOffset) s from the device's")
+            case .clock(let relayClock)?:
+                let offset = relayClock - Self.seconds(now())
+                clockOffset.withLock { $0 = offset }
+                log.warning("The push relay's clock is \(offset) s from the device's")
                 asksOnceMore = !hasAskedAfterClock
                 hasAskedAfterClock = true
             case .rekey?:
@@ -205,7 +215,7 @@ public actor PushRelayClient {
         fields: @Sendable (Request) throws -> [String: JSONValue],
         to key: PushServerKey
     ) async -> Outcome {
-        let request = Request(operation: operation, id: id, timestamp: Self.seconds(now()) + clockOffset)
+        let request = Request(operation: operation, id: id, timestamp: Self.seconds(relayTime))
         let json: Data
         do {
             var object = try fields(request)
