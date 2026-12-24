@@ -7,6 +7,7 @@ import (
 	"iter"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
@@ -92,7 +93,8 @@ const (
 	// which a relay answers once and never live; or, for a follower that reads live, one with an until, after which
 	// no event arrives.
 	ErrFilter Error = "follow: a filter with a limit, a search, or an until to read live"
-	// ErrOptions is options no follower takes: an unknown mode, or a count below zero.
+	// ErrOptions is options no follower takes: an unknown mode, a count or a margin below zero, or a resume point for
+	// a follower that reads live only, which never reads from one.
 	ErrOptions Error = "follow: options out of range"
 )
 
@@ -113,6 +115,13 @@ const (
 type Options struct {
 	// Mode is which events the follower reads; the zero value backfills, then follows live.
 	Mode Mode
+	// Resume is the journal the follower keeps its resume point in, which it alone appends to; nil means none, and
+	// each Run backfills from the filter's since. A follower that reads live only takes none.
+	Resume *journal.Journal[ResumePoint]
+	// Margin is how far before its resume point a follower that starts again reads: at least how far behind its
+	// arrival the relay lets an event's created_at be, its date window's past for the kinds followed, or an event that
+	// arrived while the follower was stopped can be missed. Zero means DefaultMargin.
+	Margin time.Duration
 	// Page is how many events the follower asks for in each read of a backfill; zero means DefaultPage. Keep it at
 	// most the relay's limit on a read, so a second that holds a whole page is noticed and logged: the follower reads
 	// such a second only as far as one page.
@@ -133,25 +142,38 @@ type Follower struct {
 	source  Source
 	filter  nostr.Filter
 	mode    Mode
+	margin  time.Duration
 	page    int
 	queue   int
 	clock   Clock
 	onState func(State)
 	log     func(line string)
 
-	seen *window // the IDs of the last events handed on; Run's goroutine alone uses it
+	// What Run's goroutine alone uses.
+	seen     *window // the IDs of the last events handed on
+	resume   *journal.Journal[ResumePoint]
+	name     string    // the filter's fingerprint, which the resume point names
+	point    int64     // the resume point, when hasPoint
+	hasPoint bool      // whether there's a resume point
+	moved    bool      // whether the point moved since it was last saved
+	savedAt  time.Time // when the point was last saved, on the clock
 }
 
-// New makes a follower of the events filter matches on source. It returns ErrNoSource without a source, ErrFilter
-// for a filter no follower reads, and ErrOptions for options out of range.
+// New makes a follower of the events filter matches on source, reading its resume point from Options.Resume. It
+// returns ErrNoSource without a source, ErrFilter for a filter no follower reads, ErrOptions for options out of
+// range, and the journal's error when it can't read the resume point.
 func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 	switch {
 	case source == nil:
 		return nil, ErrNoSource
 	case filter.Limit != nil || filter.Search != nil || filter.Until != nil && opts.Mode != BackfillOnly:
 		return nil, ErrFilter
-	case opts.Mode < BackfillThenLive || opts.Mode > LiveOnly || opts.Page < 0 || opts.Queue < 0:
+	case opts.Mode < BackfillThenLive || opts.Mode > LiveOnly || opts.Page < 0 || opts.Queue < 0 || opts.Margin < 0 ||
+		opts.Resume != nil && opts.Mode == LiveOnly:
 		return nil, ErrOptions
+	}
+	if opts.Margin == 0 {
+		opts.Margin = DefaultMargin
 	}
 	if opts.Page == 0 {
 		opts.Page = DefaultPage
@@ -162,8 +184,15 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 	if opts.Clock == nil {
 		opts.Clock = systemClock{}
 	}
-	return &Follower{source: source, filter: filter, mode: opts.Mode, page: opts.Page, queue: opts.Queue,
-		clock: opts.Clock, onState: opts.OnState, log: opts.Log, seen: newWindow(DefaultWindow)}, nil
+	f := &Follower{source: source, filter: filter, mode: opts.Mode, margin: opts.Margin, page: opts.Page,
+		queue: opts.Queue, clock: opts.Clock, onState: opts.OnState, log: opts.Log, seen: newWindow(DefaultWindow),
+		resume: opts.Resume, name: fingerprint(filter)}
+	if f.resume != nil {
+		if err := f.loadPoint(); err != nil {
+			return nil, err
+		}
+	}
+	return f, nil
 }
 
 // Run reads the source and hands each event the filter matches on to handle, until ctx ends, when it returns ctx's
@@ -171,6 +200,7 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 // returns the first error handle returns, as it is, and hands nothing on after it.
 func (f *Follower) Run(ctx context.Context, handle func(nostr.Event) error) error {
 	defer f.enter(Stopped)
+	defer func() { f.save(f.clock.Now()) }()
 	err := f.cycle(ctx, handle)
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -218,6 +248,9 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) er
 		if err := f.handOn(e, handle); err != nil {
 			return err
 		}
+		now := f.clock.Now()
+		f.advance(e.CreatedAt, now)
+		f.checkpoint(now)
 	}
 	return arrivals.end
 }
@@ -226,14 +259,17 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) er
 // events made at or before the oldest second of the page before it, so the events of a second a page's edge cuts
 // through come again in the next page, which drops those handed on already. A page all of whose events are of the
 // second it starts from has read that second as far as the relay gives it, and the next starts a second before. The
-// pages end with one that gives no event, or at the filter's since.
+// pages end with one that gives no event, or at the floor: the filter's since, or the resume point less the margin.
+// A backfill that ends moves the resume point on to the newest event it read, held to when it began, as every event
+// that arrived before then has been handed on, and saves it.
 func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error) error {
-	until, floor := f.filter.Until, f.filter.Since
-	reads, count := 0, 0
+	began := f.clock.Now()
+	until, floor := f.filter.Until, f.floor()
+	reads, count, newest := 0, 0, int64(-1)
 	for {
 		page := f.filter
 		limit := int64(f.page)
-		page.Until, page.Limit = until, &limit
+		page.Since, page.Until, page.Limit = floor, until, &limit
 		events, err := f.source.Events(ctx, page, false)
 		if err != nil {
 			return err
@@ -250,6 +286,7 @@ func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error)
 			if given == 0 || e.CreatedAt < oldest {
 				oldest = e.CreatedAt
 			}
+			newest = max(newest, e.CreatedAt)
 			given++
 			if err := f.handOn(e, handle); err != nil {
 				return err
@@ -272,6 +309,10 @@ func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error)
 		until = &next
 	}
 	f.logf("follow: backfilled %d events in %d reads", count, reads)
+	if newest >= 0 {
+		f.advance(newest, began)
+	}
+	f.save(f.clock.Now())
 	return nil
 }
 
