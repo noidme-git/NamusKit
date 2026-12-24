@@ -173,23 +173,16 @@ struct ShipmentTimelineTests {
         let kettle = Self.items[0]
         let mug = Self.items[1]
         let stage = Stage(drawn([kettle, mug]))
-        for _ in 0..<20 where loader.pixelSizes.count < 2 {
-            await Task.yield()
-            stage.show(drawn([kettle, mug]))
-        }
+        await settle(stage) { loader.pixelSizes.count == 2 }
         try #require(loader.pixelSizes.count == 2)
         // The kettle is taken out: the mug's photo stays as it was.
-        for _ in 0..<20 {
-            await Task.yield()
-            stage.show(drawn([mug]))
-        }
+        stage.show(drawn([mug]))
+        await settle(stage)
         #expect(loader.pixelSizes.count == 2, "the mug's photo wasn't loaded again")
-        // The same wait sees a load an item does start: a new one's.
+        // A load an item does start shows: a new one's.
         let teapot = ImageReference(id: "teapot")
-        for _ in 0..<20 where loader.pixelSizes.count == 2 {
-            await Task.yield()
-            stage.show(drawn([mug, teapot]))
-        }
+        stage.show(drawn([mug, teapot]))
+        await settle(stage) { loader.pixelSizes.count == 3 }
         #expect(loader.pixelSizes.count == 3)
     }
 
