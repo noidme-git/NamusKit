@@ -56,6 +56,20 @@ its own name shadows this one.
 - ``StoredKey``
 - ``IdentityStore``
 
+### Install attestation
+
+An ``InstallAttestation`` proves to a server, with App Attest, that requests come from a real install of the app on a
+real device: its first proof attests a new key, and once the server knows the key each proof is an assertion. Each
+proof is over ``AttestationClientData`` the server builds too, under a label the app and its server agree on. It
+takes the device's service through ``AppAttestService``: ``SystemAppAttest`` in an app, and NamusKitTesting's
+`FakeAppAttest` in tests. Its ``InstallAttestation/wipeStep()`` adds it to the app's data wipe, which forgets the
+key, so the next proof attests a new one.
+
+- ``InstallAttestation``
+- ``AttestationClientData``
+- ``AppAttestService``
+- ``SystemAppAttest``
+
 ### Formats and errors
 
 - <doc:DataFormats>
