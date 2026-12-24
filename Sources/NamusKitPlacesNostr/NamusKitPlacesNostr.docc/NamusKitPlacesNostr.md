@@ -34,9 +34,20 @@ A relay takes only so many values in one filter, and publishes how many. The map
 takes the relay's, and when the cover's cells, the feed's kinds and the query's topics and labels are more, it splits
 them into filters that together match the same posts, the cells nearest the cover's centre first.
 
+### Who signs
+
+A post's author is the key that signs it. ``AreaSigning`` gives one signer for every post, such as a seller's, so all
+their posts are known as theirs, or one for each cell, which the app derives, so posts in two cells aren't linked by
+their key. A codec gives a kind for each way a post is kept: ephemeral, stored, or replaceable at an address; the
+mapping refuses a kind relays don't keep that way.
+
 ## Topics
 
 ### Events
 
 - ``AreaEventMapping``
 - ``AreaEventCodec``
+
+### Signing
+
+- ``AreaSigning``

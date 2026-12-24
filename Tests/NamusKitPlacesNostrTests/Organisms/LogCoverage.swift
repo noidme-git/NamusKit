@@ -7,6 +7,7 @@ enum LogCoverage {
     /// which throw what went wrong, or give nil, for the code that calls them to log by counts and codes.
     static let silentTypes: [String: String] = [
         "AreaEventCodec": "A seam: a feed's codec, pure value code that throws what went wrong for its caller to log.",
-        "AreaEventMapping": "Pure value code: writes events and filters, and reads posts, throwing or giving nil."
+        "AreaEventMapping": "Pure value code: writes events and filters, and reads posts, throwing or giving nil.",
+        "AreaSigning": "A value: which signer signs, passing on what the app's derivation throws for its caller to log."
     ]
 }

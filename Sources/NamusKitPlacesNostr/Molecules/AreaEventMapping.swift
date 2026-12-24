@@ -66,15 +66,19 @@ public struct AreaEventMapping<Codec: AreaEventCodec>: Sendable {
     ///   - draft: The post to publish.
     ///   - author: The key that signs it, whose owner is its author.
     ///   - createdAt: When it's made, in whole seconds.
-    /// - Throws: What the codec throws for the draft; ``AreaPostError/invalid(field:)`` naming `g` when the scope
-    ///   holds a cell longer than the mapping's maximum, `d` when the key makes an address too long for a post's, or
-    ///   the tag the codec wrote that only the mapping writes.
+    /// - Throws: What the codec throws for the draft; ``AreaPostError/unsupported`` when the codec's kind for its
+    ///   persistence doesn't keep a post that way (an ephemeral kind for an ephemeral post, a regular kind for a
+    ///   stored one, an addressable kind for a replaceable one), or is one the codec doesn't read;
+    ///   ``AreaPostError/invalid(field:)`` naming `g` when the scope holds a cell longer than the mapping's maximum,
+    ///   `d` when the key makes an address too long for a post's, or the tag the codec wrote that only the mapping
+    ///   writes.
     public func event(
         for draft: AreaPost<Body>.Draft,
         author: PublicKey,
         createdAt: Date
     ) throws(AreaPostError) -> UnsignedEvent {
         let kind = try codec.kind(for: draft.persistence)
+        guard codec.kinds.contains(kind), Self.keeps(draft.persistence, kind: kind) else { throw .unsupported }
         guard draft.scope.cell.length <= maximumScopeLength else { throw .invalid(field: AreaTags.cell.text) }
         let (content, ownTags) = try codec.encode(draft.body)
         if let tag = ownTags.first(where: { AreaTags.reserved.contains($0.name) }) {
@@ -93,5 +97,15 @@ public struct AreaEventMapping<Codec: AreaEventCodec>: Sendable {
             tags.append(.expiration(expirationDate))
         }
         return UnsignedEvent(author: author, kind: kind, tags: tags, content: content, createdAt: createdAt)
+    }
+
+    /// Whether relays keep events of `kind` as `persistence` says: pass them on unkept for an ephemeral post, keep
+    /// each for a stored one, and keep the newest at each address for a replaceable one.
+    static func keeps(_ persistence: AreaPost<Body>.Persistence, kind: Event.Kind) -> Bool {
+        switch persistence {
+        case .ephemeral: kind.isEphemeral
+        case .stored: !kind.isEphemeral && !kind.isReplaceable && !kind.isAddressable
+        case .replaceable: kind.isAddressable
+        }
     }
 }
