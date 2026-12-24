@@ -85,10 +85,11 @@ const (
 // first, before any rule runs, and lets an event a moderator approved pass every hold as the relay imports it
 // (package chain).
 //
-// A moderator's rejection bans the event by its ID (an event entry, package bans), and the relay forgets it. So the
-// hold refuses, blocked, "<id>.rejected", an event of its kinds the ban list bans by its ID, before it looks at its
-// triggers: a rejected event sent again is refused, as "blocked: rejected in review [hold.rejected]", never held for
-// review again, however new its key. Only a ban by its ID: the other bans are the bans rule's (package access).
+// A moderator who rejects an event in review bans it by its ID with the why "<id>.rejected", the rule of the hold's
+// refusal (an event entry, package bans), and the relay forgets it. So the hold refuses, blocked, "<id>.rejected", an
+// event of its kinds that such an entry bans, before it looks at its triggers: a rejected event sent again is
+// refused, as "blocked: rejected in review [hold.rejected]", never held for review again, however new its key. Every
+// other ban, such as a takedown's of a live item's ID, is the bans rule's to answer (package access), in its words.
 //
 // As its chain accepts an event of its kinds, and only then, it counts it for its key, in a tally named
 // "<id>:first:<key>", up to the first its new key's hold gives.
@@ -172,16 +173,16 @@ func (h *Hold) ID() string {
 	return h.id
 }
 
-// Check refuses an event of the hold's kinds that a review rejected, holds one while its key is new, or while an
-// area's hold holds it, and has no opinion on any other event.
+// Check refuses an event of the hold's kinds that a moderator rejected in review, holds one while its key is new, or
+// while an area's hold holds it, and has no opinion on any other event.
 func (h *Hold) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 	ev := in.Event
 	if !slices.Contains(h.kinds, ev.Kind) {
 		return policy.Verdict{}, false
 	}
-	if _, isRejected := f.Bans().Match(bans.Event, ev.ID, in.Now); isRejected {
+	if entry, isBanned := f.Bans().Match(bans.Event, ev.ID, in.Now); isBanned && entry.Why == h.rejection() {
 		return policy.Verdict{Action: policy.Reject, Reason: nostr.Reason{Code: nostr.CodeBlocked, Words: h.rejected,
-			Rule: h.id + ".rejected"}}, true
+			Rule: h.rejection()}}, true
 	}
 	first, seen := f.FirstSeen(ev.PubKey)
 	isNew := func(young time.Duration) bool { return !seen || in.Now.Sub(first) < young }
@@ -205,6 +206,12 @@ func (h *Hold) Commit(in policy.Input, w policy.FactsWriter) {
 	if accepted := w.Tally(name).N; accepted < h.first {
 		w.SetTally(name, policy.Tally{N: accepted + 1})
 	}
+}
+
+// rejection is the rule of the hold's refusal of an event a moderator rejected in review: "<id>.rejected", the why
+// the rejection's ban gives.
+func (h *Hold) rejection() string {
+	return h.id + ".rejected"
 }
 
 // firsts names the tally of key's events the hold's chain accepted.

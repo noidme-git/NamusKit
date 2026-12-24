@@ -19,8 +19,12 @@ import (
 // rejected is a Hold's answer to an event a moderator rejected in review, in its default words.
 const rejected = "blocked: rejected in review [hold.rejected]"
 
+// rejectionWhy is the why a moderator's rejection in review bans an event with, for the tests' holds, whose ID is
+// "hold": the rule of the hold's refusal.
+const rejectionWhy = "hold.rejected"
+
 // reject rejects in, an event the relay holds, as a moderator does at at: the facts forget it, and the ban list bans
-// it by its ID, as an event a review rejected.
+// it by its ID, as an event rejected in review.
 func (r *relay) reject(t *testing.T, in policy.Input, at time.Time) {
 	t.Helper()
 	if _, isHeld := r.facts.Holds[in.Event.ID]; !isHeld {
@@ -28,7 +32,7 @@ func (r *relay) reject(t *testing.T, in policy.Input, at time.Time) {
 	}
 	delete(r.facts.Holds, in.Event.ID)
 	r.facts.BanList = banList(t, append(r.facts.Bans().Entries(), bans.Entry{Subject: bans.Event,
-		Value: in.Event.ID, Why: "spam.repeat", Ticket: "T-1", At: at})...)
+		Value: in.Event.ID, Why: rejectionWhy, Ticket: "T-1", At: at})...)
 }
 
 // banList is the ban list a file of entries gives.
@@ -127,4 +131,37 @@ func TestAnApprovedEventPassesItsHold(t *testing.T) {
 	if !r.facts.Approved(two.Event.ID) {
 		t.Error("the refused import took the approval, which the next import needs")
 	}
+}
+
+// banned is a stand-in for the bans rule, which another package owns: it refuses, blocked, each event the ban list
+// bans, naming the entry's subject.
+type banned struct{}
+
+// ID names the rule in its chain.
+func (banned) ID() string {
+	return "bans"
+}
+
+// Check refuses an event the ban list in f bans at in.Now.
+func (banned) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
+	entry, isBanned := f.Bans().MatchEvent(in.Event, in.Now)
+	if !isBanned {
+		return policy.Verdict{}, false
+	}
+	return policy.Verdict{Action: policy.Reject, Reason: nostr.Reason{Code: nostr.CodeBlocked,
+		Words: "banned by the relay's moderators", Rule: "bans." + string(entry.Subject)}}, true
+}
+
+func TestATakedownIsTheBansRulesToAnswer(t *testing.T) {
+	r := newRelay(t, newHold(t, newKeysHeld), banned{}) // the hold first, so its answer would come first
+	r.facts.Seen = map[string]time.Time{bob.Signer.PublicKey(): noon.Add(-30 * 24 * time.Hour)}
+	live := bob.Input(item("one", "bikes", noon), noon)
+	r.play(t, []step{{"an old key's item, live", live, ""}})
+	at := noon.Add(time.Hour)
+	r.facts.BanList = banList(t,
+		bans.Entry{Subject: bans.Event, Value: live.Event.ID, Why: "prohibited", Ticket: "T-9", At: at},
+		bans.Entry{Subject: bans.Address, Value: addressOf(bob, "one").String(), Why: "prohibited", Ticket: "T-9",
+			At: at})
+	r.play(t, []step{{"taken down, and sent again: banned, not rejected in review", resent(live, at.Add(time.Hour)),
+		"blocked: banned by the relay's moderators [bans.address]"}})
 }
