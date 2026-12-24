@@ -275,7 +275,7 @@ final class Harness {
     }
 
     /// Moves the clock by `duration`, then waits until what the center asked of the system and the media is done: the
-    /// settle window a check that nothing happened waits out.
+    /// sign of finished work that a check that nothing happened waits for.
     func advance(by duration: Duration) async {
         clock.advance(by: duration)
         await center.waitUntilIdle()
@@ -363,27 +363,4 @@ func firstUpdate(in updates: AsyncStream<Call>, where isWanted: (Call) -> Bool) 
         return call
     }
     return nil
-}
-
-/// How many turns ``eventually(_:)`` gives other tasks, and ``settle()`` waits.
-let settleTurns = 10_000
-
-/// Lets other tasks run until `condition` holds, without sleeping: true once it holds, false if it never does within
-/// ``settleTurns`` turns.
-@MainActor
-func eventually(_ condition: @MainActor () -> Bool) async -> Bool {
-    for _ in 0..<settleTurns {
-        if condition() { return true }
-        await Task.yield()
-    }
-    return condition()
-}
-
-/// Lets other tasks run for a while, for a test that checks something doesn't happen: as many turns as
-/// ``eventually(_:)`` allows a change that does happen.
-@MainActor
-func settle() async {
-    for _ in 0..<settleTurns {
-        await Task.yield()
-    }
 }
