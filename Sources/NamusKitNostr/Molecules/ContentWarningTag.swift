@@ -3,8 +3,8 @@
 ///
 /// Read an event's with ``Event/contentWarning``, and write one with ``Event/Tag/contentWarning(_:)``.
 public struct ContentWarningTag: Sendable, Hashable {
-    /// Why the content may be sensitive, in the author's words; nil when they gave none.
-    public var reason: String?
+    /// Why the content may be sensitive, in the author's words; nil when they gave none, never empty.
+    public let reason: String?
 
     /// A warning, with the author's reason when they gave one; an empty reason counts as none.
     public init(reason: String? = nil) {
