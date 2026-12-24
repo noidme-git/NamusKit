@@ -34,20 +34,22 @@ struct ReportCatalogueTests {
 
     @Test("A catalogue at every limit is valid: 64 reasons, 16 clocks, titles of 120 and summaries of 400 characters")
     func atTheLimits() throws {
+        // A joined emoji is one character of 7 code points and 25 bytes, a flag one of 2 and 8: lengths are counted
+        // as a person sees them.
         let clocks = try (1...16).map { ResponseClock(id: try Self.clockID("clock-\($0)")) }
         var reasons = try (2...64).map { try Self.reason("reason-\($0)") }
         reasons.append(try Self.reason(
             "reason-1",
-            title: String(repeating: "t", count: 120),
-            summary: String(repeating: "s", count: 400),
-            group: String(repeating: "g", count: 120)
+            title: String(repeating: SampleText.joinedEmoji, count: 120),
+            summary: String(repeating: SampleText.flag, count: 400),
+            group: String(repeating: SampleText.joinedEmoji, count: 120)
         ))
-        let line = String(repeating: "a", count: 254)
+        let line = String(repeating: SampleText.joinedEmoji, count: 254)
         let catalogue = try Self.catalogue(
             reasons: reasons,
             clocks: clocks,
             contact: ReportCatalogue.Contact(
-                title: String(repeating: "c", count: 120),
+                title: String(repeating: SampleText.joinedEmoji, count: 120),
                 name: line,
                 email: line,
                 phone: line,
