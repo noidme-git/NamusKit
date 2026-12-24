@@ -4,9 +4,40 @@ import NamusKitNostr
 import NamusKitTesting
 import Testing
 
-/// What the lookups log: an address resolver under "nostr.addresses", with each domain redacted and never a name
-/// looked up.
+/// What the lookups log: a relay information fetcher under "nostr.relay-information", with each relay's URL
+/// redacted, and an address resolver under "nostr.addresses", with each domain redacted and never a name looked up.
 extension LogCoverageTests {
+    /// A relay's WebSocket URL on `server`'s host.
+    func relay(on server: StubServer) throws -> URL {
+        try #require(URL(string: "wss://\(server.host)/"))
+    }
+
+    @Test func aRelayInformationFetcherLogsWhatItReadsAndWhatFails() async throws {
+        let clock = ManualClock()
+        let document = StubServer { _ in .text(#"{"name":"alice's relay","supported_nips":[1,11]}"#) }
+        let page = StubServer { _ in .text("<html>alice's page</html>") }
+        let missing = StubServer { _ in .status(404) }
+        let fetcher = RelayInformationFetcher(route: document.makeRoute(), clock: clock, now: { clock.date }, log: log)
+
+        _ = try await fetcher.information(for: relay(on: document))
+        _ = try await fetcher.information(for: relay(on: document))
+        _ = try await fetcher.information(for: relay(on: page))
+        _ = try? await fetcher.information(for: relay(on: missing))
+        _ = try? await fetcher.information(for: try #require(URL(string: "https://\(document.host)/")))
+
+        let category = "nostr.relay-information"
+        let read = try token(relay(on: document))
+        expectEntry(.info, category, "Read \(read)'s information: 2 NIP(s)")
+        expectEntry(.warning, category, """
+            \(try token(relay(on: page))) answered with no information document that can be read: keeping to the \
+            conservative limits
+            """)
+        let missed = try token(relay(on: missing))
+        expectEntry(.warning, category, "Couldn't fetch \(missed)'s information: APIError.unacceptableStatus 404")
+        expectEntry(.warning, category, "Didn't fetch a relay's information: its URL isn't a ws or wss URL with a host")
+        expectNoLookupShown(under: category, hiding: [document, page, missing].map(\.host))
+    }
+
     @Test func anAddressResolverLogsItsLookupsAndNeverAName() async throws {
         let clock = ManualClock()
         let key = alice.publicKey.hexEncodedString()

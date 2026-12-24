@@ -44,6 +44,7 @@ enum LogCoverage {
         "Relay": "nostr.relay",
         "RelayPool": "nostr.pool",
         "BlossomClient": "nostr.blossom",
+        "RelayInformationFetcher": "nostr.relay-information",
         "NostrAddressResolver": "nostr.addresses"
     ]
 
@@ -72,6 +73,8 @@ enum LogCoverage {
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
         "GiftWrapping":
             "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log.",
+        "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
+        "RelayLimits": "A value: a relay's limits, read and written as its information document says them.",
         "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups."
     ]
 
