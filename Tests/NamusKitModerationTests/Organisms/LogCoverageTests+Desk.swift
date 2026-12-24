@@ -216,12 +216,21 @@ extension LogCoverageTests {
         try await lostAgain.desk.start()
         #expect(await lostAgain.ticket(report.id)?.state == .failed)
 
+        // The operator took the report, but the app ended before the desk heard.
+        let taken = try check.fixture()
+        _ = try await queueUnsent(report, on: taken)
+        try await ReportDeskStorageTests.operatorTakesUnheard(report.id, in: taken.files, now: { taken.clock.date })
+        let takenAgain = try taken.relaunched()
+        try await takenAgain.desk.start()
+        #expect(await takenAgain.ticket(report.id)?.state == .sent)
+
         check.expect([
             (.notice, "The tickets are in version 2, newer than the kit reads: they're left as they are"),
             (.debug, "Left the tickets file in its newer version as it is"),
             (.warning, "Couldn't read the tickets: removed"),
             (.notice, "A report whose ticket moved on left the outbox"),
-            (.warning, "A report the outbox no longer holds failed")
+            (.warning, "A report the outbox no longer holds failed"),
+            (.notice, "A report the operator took before the relaunch is sent")
         ], under: "moderation.desk")
         try check.expectNothingPersonal()
     }

@@ -1,7 +1,8 @@
 import Foundation
 import NamusKitCore
 import NamusKitCoreTesting
-import NamusKitModeration
+@testable import NamusKitModeration
+import NamusKitSync
 import Testing
 
 /// The tickets live in one versioned file under the desk's directory: restored at a relaunch, left as they are in a
@@ -100,8 +101,45 @@ struct ReportDeskStorageTests {
         #expect(try Self.outboxFiles(in: fixture.files).isEmpty)
     }
 
+    @Test("A ticket kept waiting whose report the operator took unheard is sent at the relaunch, and the report leaves")
+    func takenBeforeTheDeskHeard() async throws {
+        let fixture = try DeskFixture()
+        await fixture.service.setError(.unavailable, for: .file)
+        try await fixture.desk.start()
+        let ticket = try await fixture.desk.file(DeskSamples.report())
+        #expect(await eventually { fixture.clock.pendingWaits.contains { $0 <= .seconds(1) } })
+        try await Self.operatorTakesUnheard(ticket.id, in: fixture.files, now: { fixture.clock.date })
+
+        let relaunched = try fixture.relaunched()
+        try await relaunched.desk.start()
+        #expect(await relaunched.ticket(ticket.id)?.state == .sent)
+        #expect(try Self.outboxFiles(in: fixture.files).isEmpty)
+        #expect(await fixture.service.callCount(of: .file) == 1)
+    }
+
     /// The path of the desk's outbox under its default directory.
     static let outboxPath = "reports/outbox"
+
+    /// Has an outbox of its own, over the desk's files in `store`, hand the waiting report `id` to an operator that
+    /// takes it without the desk hearing, as when the app ends after the operator took a report and before the desk was
+    /// told: the outbox's files then hold the report taken, and the tickets file its ticket waiting.
+    static func operatorTakesUnheard(
+        _ id: Report.ID,
+        in store: some FileStore,
+        now: @escaping @Sendable () -> Date
+    ) async throws {
+        let outbox = Outbox(
+            transports: [TakingTransport()],
+            store: store,
+            directory: outboxPath,
+            clock: ManualClock(),
+            now: now
+        )
+        try await outbox.start()
+        let destination = ReportTransport.destination(for: id)
+        #expect(await eventually { await outbox.state(of: id.rawValue, to: destination) == .accepted })
+        await outbox.stop()
+    }
 
     /// The outbox's files, by their paths.
     static func outboxFiles(in store: some FileStore) throws -> [String: Data] {
@@ -181,5 +219,16 @@ struct ReportDeskStorageTests {
         let relaunched = try fixture.relaunched()
         try await relaunched.desk.start()
         #expect(await relaunched.desk.tickets().map(\.id) == [open.id])
+    }
+}
+
+/// A way to the operator that takes every report it's handed, and tells no desk.
+private struct TakingTransport: Outbox.Transport {
+    func canCarry(_ item: Outbox.Item) async -> Bool {
+        true
+    }
+
+    func send(_ item: Outbox.Item) async -> Outbox.SendOutcome {
+        .accepted
     }
 }
