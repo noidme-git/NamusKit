@@ -8,6 +8,10 @@
 //	decision := rules.Decide(in, store)
 //	rules.Commit(in, decision, store)
 //
+// That process alone opens the store, as one program opens a journal at a time: a moderator's decisions (Approve and
+// Reject) reach the store through it, never through a second Open of the same folder, whose lines the first store's
+// next compaction would drop.
+//
 // The store answers from memory, and keeps each write in a journal (package journal) in its folder, the file
 // JournalName: one line for each write, synced to the disk before the write returns, so the facts outlast the relay
 // restarting its plugin, and a crash. Open replays the journal, so a store opened again gives the answers it gave
