@@ -26,6 +26,46 @@ swift test --package-path Tools/namus
 
 The language and its kits, NamusKitLanguage, NamusKitRenderer and NamusKitRendererTesting, are a draft, on hold.
 
+## Checks on every pull request
+
+GitHub runs `.github/workflows/ci.yml` on every pull request and every push to `main`, once a week, and on demand. It
+can only read the repository, uses no secret, keeps nothing between runs and checks out without keeping a credential,
+so it's safe to run on anyone's pull request. Every job runs on one of GitHub's free runners, and each action is pinned
+to a commit, with its tag beside it. `Tools/ci/test_workflow.py` checks all of this: after changing the workflow, run
+`python3 -I -B -m unittest discover -s Tools/ci -p 'test_*.py'`.
+
+- **Tools**, on Linux: the tests of every folder in `Tools` that has them; the publish guard over every tracked file
+  (`python3 -I -B Tools/publish-guard/guard.py tree --checkout .`), which fails on a home folder's path, an email
+  address outside the example domains, or a file a machine makes for itself, such as `.DS_Store`; and last, the
+  release gate's check that every word is in every language and reviewed
+  (`python3 -I -B Tools/release-gate/catalogs.py .`), which fails while any word awaits a speaker's review.
+- **macOS**, on the `xcode-27` runner image, the one free image whose Xcode has the Swift that `Package.swift` needs:
+  `Tools/ci/xcode.py` picks the newest Xcode 27 with that Swift, a release before a release candidate and never a
+  beta. The job builds, runs the whole suite with `NAMUSKIT_RELEASE_GATE=1` and tests `Tools/namus`.
+- **iOS**, on the same image and Xcode, with the release gate's iPhone simulator: a pull request is only built for
+  testing; a push to `main`, the weekly run and a run on demand run the whole suite on the simulator, as the release
+  gate does.
+- **Go**, on Linux, once the repository has `relay/go.mod`: `go vet ./...` and `go test ./...` in `relay/`, with Go
+  1.26.
+
+To run the same checks yourself before you push, on a Mac with Xcode 27, from the repository's root:
+
+```sh
+Tools/release-gate/run.sh                                     # the word check, then the macOS and iOS jobs' suites
+python3 -I -B Tools/publish-guard/guard.py tree --checkout .  # the Tools job's check of every tracked file
+swift test --package-path Tools/namus                         # the macOS job's last step
+```
+
+`Tools/release-gate/run.sh` runs its own tests and the word check, then the whole suite with `NAMUSKIT_RELEASE_GATE=1`
+on the Mac and on an iPhone simulator, which is what the macOS and iOS jobs run on `main`; "Before a release: the
+release gate" below says what each step proves. It stops at the first step that fails, so while a word awaits review
+it stops before the suites; run the Mac suite as the macOS job does, with `NAMUSKIT_RELEASE_GATE=1 swift test`. For a
+tool you changed, run its tests as the Tools job does:
+`python3 -I -B -m unittest discover -s Tools/<tool> -p 'test_*.py'`.
+
+CI doesn't run the cross-check with nostr-tools, which needs an npm install, or build the documentation website; run
+those as the sections below describe.
+
 ## Commits and pushes
 
 A commit's message says what changed and why, for someone reading the history later. Write a command as a contributor
