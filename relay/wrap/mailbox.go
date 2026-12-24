@@ -75,16 +75,24 @@ func (m *Mailbox) PublicKey() string {
 // reader for this wrap alone, which signs the wrap and names to in its one p tag. The seal and the wrap are each
 // dated at random up to Options.DateSpread before now.
 //
-// It returns seal.NotAPublicKey for a to that isn't a key; seal.PlaintextLength for a rumor, or a seal, longer than
-// NIP-44's default limit; seal.NoRandomness when the reader gives too little; the holder's error; and ctx's when it
-// has ended.
+// It returns nostr.NotLowercaseHex for a to that isn't 64 lowercase hex digits, and seal.NotAPublicKey for one that
+// isn't a key; the strict.Errors of nostr.ParseRumor for a rumor no one could read, such as one with a tag with no
+// name; seal.PlaintextLength for a rumor, or a seal, longer than NIP-44's default limit, and seal.NotText for one
+// that isn't UTF-8; seal.NoRandomness when the reader gives too little; the holder's error; and ctx's when it has
+// ended.
 func (m *Mailbox) Wrap(ctx context.Context, rumor nostr.Event, to string) (nostr.Event, error) {
 	if err := ctx.Err(); err != nil {
+		return nostr.Event{}, err
+	}
+	if err := checkKey(to); err != nil {
 		return nostr.Event{}, err
 	}
 	rumor.PubKey, rumor.Sig = m.PublicKey(), ""
 	rumor.ID = rumor.ComputeID()
 	rumorJSON := rumor.MarshalRumor()
+	if _, err := nostr.ParseRumor(rumorJSON); err != nil {
+		return nostr.Event{}, fmt.Errorf("rumor: %w", err)
+	}
 
 	var sealNonce, wrapNonce, dateSeed [32]byte
 	if err := m.read(sealNonce[:], wrapNonce[:], dateSeed[:]); err != nil {
@@ -122,12 +130,26 @@ func (m *Mailbox) Wrap(ctx context.Context, rumor nostr.Event, to string) (nostr
 }
 
 // Unwrap opens a gift wrap made for the mailbox's key, as contract.Mailbox says, and returns the seal its sender
-// signed and the rumor inside. It checks the seal before it reads the rumor, and returns the first problem it finds,
-// naming the layer, never what the layer holds: seal's errors for a payload that doesn't open, such as
-// seal.AuthenticationFailed; NotASeal for a wrap with no seal inside; nostr.WrongID or nostr.BadSignature for a seal
-// someone changed; NotARumor for a seal with no rumor inside; and NotTheSender for a rumor whose author isn't the
-// seal's signer.
+// signed and the rumor inside. It checks each layer before it reads the next, in this order, and returns the first
+// problem it finds, naming the layer, never what the layer holds: ctx's error when it has ended; NotAGiftWrap for
+// an event of another kind than 1059; contract.NotForThisKey for a wrap with no p tag, more than one, or one that
+// names another key; nostr.WrongID or nostr.BadSignature for a wrap someone changed; seal's errors for a payload that
+// doesn't open, such as seal.AuthenticationFailed; NotASeal for a wrap with no seal inside; WrongID or BadSignature
+// for a seal someone changed; NotARumor for a seal with no rumor inside; and NotTheSender for a rumor whose author
+// isn't the seal's signer.
 func (m *Mailbox) Unwrap(ctx context.Context, wrap nostr.Event) (contract.Unwrapped, error) {
+	if err := ctx.Err(); err != nil {
+		return contract.Unwrapped{}, err
+	}
+	if wrap.Kind != giftWrapKind {
+		return contract.Unwrapped{}, NotAGiftWrap
+	}
+	if to := wrap.TagValues("p"); len(to) != 1 || to[0] != m.PublicKey() {
+		return contract.Unwrapped{}, contract.NotForThisKey
+	}
+	if err := wrap.Verify(); err != nil {
+		return contract.Unwrapped{}, fmt.Errorf("gift wrap: %w", err)
+	}
 	sealJSON, err := m.decrypt(ctx, wrap.PubKey, wrap.Content)
 	if err != nil {
 		return contract.Unwrapped{}, fmt.Errorf("gift wrap: %w", err)
@@ -151,6 +173,32 @@ func (m *Mailbox) Unwrap(ctx context.Context, wrap nostr.Event) (contract.Unwrap
 		return contract.Unwrapped{}, NotTheSender
 	}
 	return contract.Unwrapped{Seal: sealed, Rumor: rumor}, nil
+}
+
+// Seal seals data from the mailbox's key to the key to, as contract.Mailbox says: a NIP-44 version 2 payload, in
+// base64, that to's holder opens with the conversation key it agrees with the mailbox's key. NIP-44 encrypts text, so
+// data is UTF-8 of 1 to 65,535 bytes, NIP-44's default limit: seal.NotText and seal.PlaintextLength refuse other data.
+// It returns nostr.NotLowercaseHex for a to that isn't 64 lowercase hex digits, and seal.NotAPublicKey for one that
+// isn't a key; seal.NoRandomness when the reader can't give the nonce; the holder's error; and ctx's when it has
+// ended.
+func (m *Mailbox) Seal(ctx context.Context, data []byte, to string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if err := checkKey(to); err != nil {
+		return "", err
+	}
+	var nonce [32]byte
+	if err := m.read(nonce[:]); err != nil {
+		return "", err
+	}
+	return m.encrypt(ctx, m.holder, to, data, nonce)
+}
+
+// checkKey returns nostr.NotLowercaseHex for a to that isn't a public key as Nostr writes one, 64 lowercase hex
+// digits, as contract's references check one.
+func checkKey(to string) error {
+	return contract.Ref{Type: contract.RefKey, Value: to}.Validate()
 }
 
 // encrypt encrypts text from holder's key to the key to under nonce, within NIP-44's default limit.

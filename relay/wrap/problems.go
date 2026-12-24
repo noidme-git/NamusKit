@@ -5,6 +5,8 @@ import "github.com/noidme-git/NamusKit/relay/strict"
 // The problems a Mailbox finds, beside contract.NotForThisKey, nostr's WrongID and BadSignature for a layer someone
 // changed, and seal's for a payload that doesn't open.
 const (
+	// NotAGiftWrap is an event of another kind than a gift wrap's, 1059.
+	NotAGiftWrap strict.Problem = "not a gift wrap"
 	// NotASeal is a gift wrap that holds no seal: text that isn't an event, or an event of another kind than 13, or
 	// one with tags, which NIP-59 gives a seal none of.
 	NotASeal strict.Problem = "not a seal"
