@@ -39,6 +39,23 @@ struct APIClientRedirectTests {
     }
 
     @Test(arguments: [nil, 1_000_000] as [Int?])
+    func anEndpointThatFollowsNoRedirectsGetsTheRedirectsOwnAnswer(readingAtMost limit: Int?) async throws {
+        let elsewhere = StubServer()
+        let server = StubServer([.redirect(location: elsewhere.baseURL.appending(path: "landing"))])
+        server.queue(.redirect(location: server.baseURL.appending(path: "landing")))
+        var endpoint = endpoint(readingAtMost: limit)
+        endpoint.followsRedirects = false
+        let client = makeClient(server)
+
+        for _ in 0..<2 {
+            let error = await #expect(throws: APIError.self) { try await client.send(endpoint) }
+            #expect(error?.statusCode == 302)
+        }
+        #expect(server.requests.map(\.url.lastPathComponent) == ["start", "start"])
+        #expect(elsewhere.requests.isEmpty)
+    }
+
+    @Test(arguments: [nil, 1_000_000] as [Int?])
     func aRedirectWithinTheOriginKeepsEveryField(readingAtMost limit: Int?) async throws {
         let server = StubServer()
         server.queue(.redirect(location: server.baseURL.appending(path: "landing")))

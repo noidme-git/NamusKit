@@ -8,14 +8,19 @@ import Foundation
 /// seal encrypted again under a random one-time key, and names only the recipient. Both outer layers carry a random
 /// date from the recent past, so their dates don't tell when the rumor was written.
 ///
+/// The sender's ``NostrSigner`` seals the rumor and signs the seal, and the recipient's opens both layers, so either
+/// key can be kept elsewhere, such as in a signer app that asks the person first. Only the wrap's one-time key is made
+/// and used here: it's random for each wrap and never a person's.
+///
 /// ```swift
 /// let wrapping = GiftWrapping()
-/// let message = UnsignedEvent.directMessage("Hi", from: me.publicKey, to: [friend], createdAt: .now)
-/// let forFriend = try wrapping.wrap(message, for: friend, sealedBy: me, at: .now)
-/// let forMyOtherDevices = try wrapping.wrap(message, for: me.publicKey, sealedBy: me, at: .now)
+/// let signer = LocalSigner(myKey)
+/// let message = UnsignedEvent.directMessage("Hi", from: signer.publicKey, to: [friend], createdAt: .now)
+/// let forFriend = try await wrapping.wrap(message, for: friend, sealedBy: signer, at: .now)
+/// let forMyOtherDevices = try await wrapping.wrap(message, for: signer.publicKey, sealedBy: signer, at: .now)
 ///
 /// // The friend's side:
-/// let rumor = try wrapping.unwrap(forFriend, with: friendsKey)
+/// let rumor = try await wrapping.unwrap(forFriend, with: friendsSigner)
 /// // rumor.author is the sender, checked against the seal's signature.
 /// ```
 ///
@@ -38,7 +43,8 @@ public struct GiftWrapping: Sendable {
     /// How long a text each layer may be, sealed and opened: 65,535 bytes sealed and 1 MiB opened by default.
     ///
     /// Raise its ``ConversationKey/Limits/maximumSealedLength`` to wrap larger rumors, for recipients whose clients
-    /// open NIP-44's six-byte length.
+    /// open NIP-44's six-byte length. They hold for every layer, and a signer holds the layers it seals and opens to
+    /// its own limits too: give a ``LocalSigner`` the same limits to seal a rumor longer than 65,535 bytes.
     public var limits: ConversationKey.Limits
 
     /// Creates a gift wrapping.
@@ -57,17 +63,67 @@ public struct GiftWrapping: Sendable {
         self.limits = limits
     }
 
-    /// Wraps `rumor` for `recipient`: seals it with the sender's key, then wraps the seal under a new one-time key.
+    /// Wraps `rumor` for `recipient`: has the sender's signer seal it and sign the seal, then wraps the seal under a
+    /// new one-time key.
+    ///
+    /// The signer is asked only once the rumor is known to fit the ``limits``. A wrap is made only when both of its
+    /// answers come, and its signature is checked to be the seal's.
     ///
     /// - Parameters:
-    ///   - rumor: The event to send, unsigned. Its author must be `sender`'s public key.
+    ///   - rumor: The event to send, unsigned. Its author must be the sender's public key.
     ///   - recipient: Who can unwrap it.
-    ///   - sender: The sender's private key, which signs the seal.
+    ///   - sender: The sender's signer, which seals the rumor and signs the seal.
     ///   - tags: Tags for the outer wrap, after the recipient's `p` tag, such as an expiration. Relays see them.
     ///   - now: The current date, from which the outer layers' dates are set back.
     /// - Returns: The wrap: an event signed by a one-time key, ready to publish.
+    /// - Throws: ``SignerError/malformed(_:)`` with ``NostrError/authorMismatch`` if the rumor's author isn't the
+    ///   sender's, and with ``NostrError/invalidPlaintextLength`` if a layer is longer than ``limits`` lets it seal;
+    ///   ``SignerError/invalidAnswer`` if the signer signed something other than the seal; and what the signer throws,
+    ///   such as ``SignerError/refused``.
+    public func wrap(
+        _ rumor: UnsignedEvent,
+        for recipient: PublicKey,
+        sealedBy sender: some NostrSigner,
+        tags: [Event.Tag] = [],
+        at now: Date
+    ) async throws(SignerError) -> Event {
+        let text = try SignerError.malformedIfThrows { () throws(NostrError) in
+            try rumorText(rumor, sealedBy: sender.publicKey)
+        }
+        let content = try await sender.seal(text, for: recipient)
+        let seal = try await unsignedSeal(holding: content, by: sender.publicKey, before: now).signed(by: sender)
+        return try SignerError.malformedIfThrows { () throws(NostrError) in
+            try wrapped(seal, for: recipient, tags: tags, before: now)
+        }
+    }
+
+    /// Unwraps a gift wrap sent to the recipient's key, opening both layers through its signer, and returns the
+    /// rumor inside, whose author is checked to be the seal's signer.
+    ///
+    /// - Throws: ``SignerError/malformed(_:)`` with ``NostrError/unexpectedKind(_:)`` when the wrap isn't of
+    ///   ``wrapKind`` or the seal isn't kind 13; with ``NostrError/invalidPlaintextLength`` when a layer opens to text
+    ///   longer than ``limits`` lets it open; with ``NostrError/malformedEvent`` when a layer isn't an event, or the
+    ///   seal has tags; with what ``Event/init(parsing:)`` throws when the seal isn't authentic; and with
+    ///   ``NostrError/senderMismatch`` when the rumor names an author other than the seal's signer. What the signer
+    ///   throws, such as ``SignerError/malformed(_:)`` with ``NostrError/authenticationFailed`` when the wrap wasn't
+    ///   for its key, or was changed.
+    public func unwrap(_ giftWrap: Event, with recipient: some NostrSigner) async throws(SignerError) -> UnsignedEvent {
+        guard giftWrap.kind == wrapKind else { throw .malformed(.unexpectedKind(giftWrap.kind)) }
+        let sealJSON = try await recipient.open(giftWrap.content, from: giftWrap.author)
+        let seal = try SignerError.malformedIfThrows { () throws(NostrError) in try parsedSeal(sealJSON) }
+        let rumorJSON = try await recipient.open(seal.content, from: seal.author)
+        return try SignerError.malformedIfThrows { () throws(NostrError) in try parsedRumor(rumorJSON, in: seal) }
+    }
+
+    /// Wraps `rumor` for `recipient`, sealed with the sender's private key, as ``wrap(_:for:sealedBy:tags:at:)``
+    /// does through a ``LocalSigner`` for that key with these ``limits``.
+    ///
     /// - Throws: ``NostrError/authorMismatch`` if the rumor's author isn't `sender`, and
     ///   ``NostrError/invalidPlaintextLength`` if a layer is longer than ``limits`` lets it seal.
+    @available(
+        *, deprecated,
+        message: "Pass a NostrSigner, such as LocalSigner(key), to the async form; this form goes before 0.1.0."
+    )
     public func wrap(
         _ rumor: UnsignedEvent,
         for recipient: PublicKey,
@@ -75,45 +131,70 @@ public struct GiftWrapping: Sendable {
         tags: [Event.Tag] = [],
         at now: Date
     ) throws(NostrError) -> Event {
-        guard rumor.author == sender.publicKey else { throw .authorMismatch }
-        let rumorJSON = rumor.jsonText
-        let seal = try UnsignedEvent(
-            author: sender.publicKey,
-            kind: .seal,
-            content: ConversationKey(privateKey: sender, publicKey: recipient, limits: limits).seal(rumorJSON),
-            createdAt: randomDate(before: now)
-        ).signed(with: sender)
+        let signer = LocalSigner(sender, limits: limits)
+        let content = try signer.sealed(rumorText(rumor, sealedBy: signer.publicKey), for: recipient)
+        let seal = try signer.signed(unsignedSeal(holding: content, by: signer.publicKey, before: now))
+        return try wrapped(seal, for: recipient, tags: tags, before: now)
+    }
 
+    /// Unwraps a gift wrap sent to `recipient`, as ``unwrap(_:with:)`` does through a ``LocalSigner`` for that key
+    /// with these ``limits``.
+    ///
+    /// - Throws: As the signer's form does, with its ``NostrError`` alone.
+    @available(
+        *, deprecated,
+        message: "Pass a NostrSigner, such as LocalSigner(key), to the async form; this form goes before 0.1.0."
+    )
+    public func unwrap(_ giftWrap: Event, with recipient: PrivateKey) throws(NostrError) -> UnsignedEvent {
+        guard giftWrap.kind == wrapKind else { throw .unexpectedKind(giftWrap.kind) }
+        let signer = LocalSigner(recipient, limits: limits)
+        let seal = try parsedSeal(signer.opened(giftWrap.content, from: giftWrap.author))
+        return try parsedRumor(signer.opened(seal.content, from: seal.author), in: seal)
+    }
+
+    /// The text of `rumor` to seal: its JSON, once its author is known to be `author` and it fits ``limits``.
+    private func rumorText(_ rumor: UnsignedEvent, sealedBy author: PublicKey) throws(NostrError) -> String {
+        guard rumor.author == author else { throw .authorMismatch }
+        let text = rumor.jsonText
+        guard text.utf8.count <= limits.maximumSealedLength else { throw .invalidPlaintextLength }
+        return text
+    }
+
+    /// The seal holding `content`, for `author` to sign, dated at random before `now`.
+    private func unsignedSeal(holding content: String, by author: PublicKey, before now: Date) -> UnsignedEvent {
+        UnsignedEvent(author: author, kind: .seal, content: content, createdAt: randomDate(before: now))
+    }
+
+    /// `seal` wrapped for `recipient` under a new one-time key, which signs the wrap.
+    private func wrapped(
+        _ seal: Event,
+        for recipient: PublicKey,
+        tags: [Event.Tag],
+        before now: Date
+    ) throws(NostrError) -> Event {
         let wrapKey = PrivateKey()
-        let sealJSON = seal.jsonText
         return try UnsignedEvent(
             author: wrapKey.publicKey,
             kind: wrapKind,
             tags: [.publicKey(recipient)] + tags,
-            content: ConversationKey(privateKey: wrapKey, publicKey: recipient, limits: limits).seal(sealJSON),
+            content: ConversationKey(privateKey: wrapKey, publicKey: recipient, limits: limits).seal(seal.jsonText),
             createdAt: randomDate(before: now)
         ).signed(with: wrapKey)
     }
 
-    /// Unwraps a gift wrap sent to `recipient`, and returns the rumor inside, whose author is checked to be the
-    /// seal's signer.
-    ///
-    /// - Throws: ``NostrError/unexpectedKind(_:)`` when the wrap isn't of ``wrapKind`` or the seal isn't kind 13;
-    ///   ``NostrError/authenticationFailed`` when it wasn't wrapped for `recipient`, or was changed;
-    ///   ``NostrError/invalidPlaintextLength`` when a layer is longer than ``limits`` lets it open;
-    ///   ``NostrError/malformedEvent`` when a layer isn't an event, or the seal has tags; what
-    ///   ``Event/init(parsing:)`` throws when the seal isn't authentic; and ``NostrError/senderMismatch`` when the
-    ///   rumor names an author other than the seal's signer.
-    public func unwrap(_ giftWrap: Event, with recipient: PrivateKey) throws(NostrError) -> UnsignedEvent {
-        guard giftWrap.kind == wrapKind else { throw .unexpectedKind(giftWrap.kind) }
-        let sealJSON = try ConversationKey(privateKey: recipient, publicKey: giftWrap.author, limits: limits)
-            .open(giftWrap.content)
-        let seal = try Event(parsing: Data(sealJSON.utf8))
+    /// The seal in a wrap's opened text: an authentic kind-13 event without tags, within ``limits``.
+    private func parsedSeal(_ text: String) throws(NostrError) -> Event {
+        guard text.utf8.count <= limits.maximumOpenedLength else { throw .invalidPlaintextLength }
+        let seal = try Event(parsing: Data(text.utf8))
         guard seal.kind == .seal else { throw .unexpectedKind(seal.kind) }
         guard seal.tags.isEmpty else { throw .malformedEvent }
-        let rumorJSON = try ConversationKey(privateKey: recipient, publicKey: seal.author, limits: limits)
-            .open(seal.content)
-        let rumor = try UnsignedEvent(parsing: Data(rumorJSON.utf8))
+        return seal
+    }
+
+    /// The rumor in a seal's opened text, within ``limits``, whose author must be the seal's signer.
+    private func parsedRumor(_ text: String, in seal: Event) throws(NostrError) -> UnsignedEvent {
+        guard text.utf8.count <= limits.maximumOpenedLength else { throw .invalidPlaintextLength }
+        let rumor = try UnsignedEvent(parsing: Data(text.utf8))
         guard rumor.author == seal.author else { throw .senderMismatch }
         return rumor
     }

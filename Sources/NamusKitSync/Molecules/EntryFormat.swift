@@ -3,15 +3,20 @@ import NamusKitWire
 
 /// How an entry is saved: a versioned record of the item and of how far it has got.
 ///
-/// Version 1 holds, in order: the item's ID, destination and payload, each after its LEB128 length; its priority as
-/// one byte; its expiration date; the entry's sequence as LEB128; when it was added; its state as one byte; its
-/// attempts as LEB128; when a transport that keeps items took it; when one that doesn't took it; and a byte of flags.
-/// A date is a byte saying whether it's there, then its seconds since 1970 as the bits of a big-endian double; when
-/// it was added is always there, so it has no such byte.
+/// Version 2 holds, in order: the item's ID, destination and payload, each after its LEB128 length; its priority as
+/// one byte; its expiration date; its replacement key; the entry's sequence as LEB128; when it was added; its state
+/// as one byte; its attempts as LEB128; when a transport that keeps items took it; when one that doesn't took it; and
+/// a byte of flags. A date is a byte saying whether it's there, then its seconds since 1970 as the bits of a
+/// big-endian double; when it was added is always there, so it has no such byte. The replacement key is a byte saying
+/// whether it's there, then its LEB128 length and its UTF-8. Version 1, written before items had replacement keys,
+/// holds the same without the key.
 enum EntryFormat {
     /// The versions of the record. A newer app may write one this code doesn't know; it's left for that app to read.
     enum Version: UInt8 {
+        /// Without the item's replacement key; read, never written.
         case first = 1
+        /// With the item's replacement key; what ``EntryFormat/encode(_:)`` writes.
+        case second = 2
     }
 
     /// What a saved record holds.
@@ -39,6 +44,7 @@ enum EntryFormat {
         try writer.write(entry.item.payload, lengthPrefix: .leb128)
         writer.write(Self.code(of: entry.item.priority))
         writeOptionalDate(entry.item.expirationDate, to: &writer)
+        try writeOptionalString(entry.item.replacementKey, to: &writer)
         writer.writeLEB128(entry.sequence)
         writeDate(entry.addedAt, to: &writer)
         let stateCode = try Self.code(of: entry.state)
@@ -50,7 +56,7 @@ enum EntryFormat {
         if entry.isRedelivered { flags |= redeliveredFlag }
         if entry.isResendRequested { flags |= resendRequestedFlag }
         writer.write(flags)
-        return try envelope.encode(writer.data, version: .first)
+        return try envelope.encode(writer.data, version: .second)
     }
 
     /// What the record `data` holds.
@@ -61,13 +67,14 @@ enum EntryFormat {
         switch try envelope.decode(data) {
         case .unknown(let version, _):
             return .newerVersion(version)
-        case .known(.first, let payload):
+        case .known(let version, let payload):
             var reader = ByteReader(payload)
             let id = try reader.readString(lengthPrefix: .leb128)
             let destination = try reader.readString(lengthPrefix: .leb128)
             let body = try reader.readBytes(lengthPrefix: .leb128)
             let priority = try Self.priority(for: reader.read(UInt8.self))
             let expirationDate = try readOptionalDate(from: &reader)
+            let replacementKey = try version == .second ? readOptionalString(from: &reader) : nil
             let sequence = try reader.readLEB128(UInt64.self)
             let addedAt = try readDate(from: &reader)
             let state = try Self.state(for: reader.read(UInt8.self))
@@ -85,7 +92,8 @@ enum EntryFormat {
                     destination: destination,
                     payload: body,
                     priority: priority,
-                    expirationDate: expirationDate
+                    expirationDate: expirationDate,
+                    replacementKey: replacementKey
                 ),
                 sequence: sequence,
                 addedAt: addedAt
@@ -152,6 +160,23 @@ enum EntryFormat {
         }
         writer.write(UInt8(1))
         writeDate(date, to: &writer)
+    }
+
+    private static func writeOptionalString(_ string: String?, to writer: inout ByteWriter) throws(WireError) {
+        guard let string else {
+            writer.write(UInt8(0))
+            return
+        }
+        writer.write(UInt8(1))
+        try writer.write(string, lengthPrefix: .leb128)
+    }
+
+    private static func readOptionalString(from reader: inout ByteReader) throws(WireError) -> String? {
+        switch try reader.read(UInt8.self) {
+        case 0: return nil
+        case 1: return try reader.readString(lengthPrefix: .leb128)
+        default: throw .valueOutOfRange
+        }
     }
 
     private static func readDate(from reader: inout ByteReader) throws(WireError) -> Date {
