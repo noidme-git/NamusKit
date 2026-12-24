@@ -83,9 +83,13 @@ func (c *Conn) Write(kind Kind, data []byte) error {
 // Ping sends a ping and waits for its pong until the deadline, on the Options' clock. A pong comes to the goroutine
 // that is reading, so Ping needs a Read running: with none, no pong is seen. A pong answers its own ping and every
 // ping sent before it. When the deadline comes first, Ping drops the connection, which ends a running Read with the
-// same error, and returns ErrNoPong.
+// same error, and returns ErrNoPong. The zero time names no deadline: Ping refuses it with ErrNoDeadline and sends
+// nothing.
 func (c *Conn) Ping(deadline time.Time) error {
-	stop := c.until(deadline)
+	stop, err := c.until(deadline)
+	if err != nil {
+		return err
+	}
 	number, payload, ponged := c.expectPong()
 	defer c.forgetPong(number)
 	if err := c.within(stop, ErrNoPong, func() error { return c.send(opPing, payload) }); err != nil {
@@ -105,13 +109,17 @@ func (c *Conn) Ping(deadline time.Time) error {
 // deadline, on the Options' clock, for the peer's close, then drops the connection. Data that comes before the
 // peer's close goes to a Read that is running; with none running, Close reads it and drops it. Close returns
 // ErrNoCloseAnswer when the deadline came first; ErrBadClose, sending nothing, for a code no close frame may carry
-// (any but 1000 to 1003, 1007 to 1014 and 3000 to 4999) or a reason over 123 bytes or not UTF-8; and nil otherwise,
-// as when the connection had ended already.
+// (any but 1000 to 1003, 1007 to 1014 and 3000 to 4999) or a reason over 123 bytes or not UTF-8; ErrNoDeadline,
+// sending nothing, for the zero time, which names no deadline; and nil otherwise, as when the connection had ended
+// already.
 func (c *Conn) Close(code Code, reason string, deadline time.Time) error {
 	if !code.sendable() || len(reason) > maxControlPayload-2 || !utf8.ValidString(reason) {
 		return ErrBadClose
 	}
-	stop := c.until(deadline)
+	stop, err := c.until(deadline)
+	if err != nil {
+		return err
+	}
 	if c.markCloseSent() {
 		payload := closePayload(code, reason)
 		_ = c.within(stop, ErrNoCloseAnswer, func() error { return c.send(opClose, payload) })
@@ -140,9 +148,13 @@ func (c *Conn) discard() {
 	}
 }
 
-// until is a channel that fires at the deadline, on the Options' clock.
-func (c *Conn) until(deadline time.Time) <-chan time.Time {
-	return c.opts.Clock.After(deadline.Sub(c.opts.Clock.Now()))
+// until is a channel that fires at the deadline, on the Options' clock, or ErrNoDeadline for the zero time, which
+// names no deadline.
+func (c *Conn) until(deadline time.Time) (<-chan time.Time, error) {
+	if deadline.IsZero() {
+		return nil, ErrNoDeadline
+	}
+	return c.opts.Clock.After(deadline.Sub(c.opts.Clock.Now())), nil
 }
 
 // expectPong numbers a new ping, and returns its number, its payload and a channel that closes when its pong comes.

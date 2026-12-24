@@ -30,6 +30,9 @@ const (
 	ErrLost Error = "ws: the connection was lost"
 	// ErrNoPong is a ping whose pong didn't come by the deadline.
 	ErrNoPong Error = "ws: no pong by the deadline"
+	// ErrNoDeadline is a Ping or a Close given the zero time as its deadline, which names no time to wait until: it
+	// sends nothing.
+	ErrNoDeadline Error = "ws: no deadline given"
 	// ErrNoCloseAnswer is a close the peer didn't answer with its own by the deadline.
 	ErrNoCloseAnswer Error = "ws: the close wasn't answered by the deadline"
 	// ErrBadClose is a close Close can't send: a code no close frame may carry, or a reason over 123 bytes or not
