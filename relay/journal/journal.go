@@ -1,0 +1,341 @@
+// Package journal keeps a program's state in one file of JSON lines that only grows, so the state outlasts a restart
+// and a crash. A program opens its journal as it starts, replays the records to rebuild its state, and appends a
+// record for each change from then on:
+//
+//	j, err := journal.Open[Record](journal.Options{Dir: stateDir, Name: "facts"})
+//	err = j.Replay(func(r Record) error { state.apply(r); return nil })
+//	err = j.Append(Record{…})
+//
+// The file's first line is its header, {"v":1,"gen":…,"salt":…}: the format's version; the journal's generation, 16
+// random bytes as base64url, which stays the journal's while the file does; and its salt, 32 random bytes as
+// base64url, for a program that keys the hashes of what it keeps (an address, a token) so they mean nothing outside
+// this journal. The salt is in the file, so it hides nothing from someone who reads the file; never log it. Each line
+// after the header is one record, as encoding/json writes it, and Replay reads each strictly (package strict), so a
+// record type keeps a field for every key its lines hold.
+//
+// Append returns once its record is written and synced to the disk, so a record it kept outlasts a crash. One
+// program opens a journal at a time. A new journal's file is made whole or not at all: written beside its name,
+// synced, then renamed into place. Files are readable and writable by their owner alone (mode 0600), in a folder
+// the program owns, which Open doesn't make.
+//
+// It logs nothing but what it recovers from, through Options.Log, and never a record or the salt.
+//
+// Level: organism.
+package journal
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
+
+// Error is a refusal of the journal's.
+type Error string
+
+// Error renders the refusal.
+func (e Error) Error() string {
+	return string(e)
+}
+
+const (
+	// ErrName is a name that isn't a file's name in the folder: empty, "." or "..", or holding a slash.
+	ErrName Error = "journal: a name that isn't a file's name"
+	// ErrHeader is a file whose first line isn't a header this package writes: a line ended by a newline, holding
+	// {"v":1,"gen":…,"salt":…} with no other key, its generation 16 bytes and its salt 32, each as base64url.
+	ErrHeader Error = "journal: a header that doesn't read"
+	// ErrDamaged is a line after the header that isn't a record of the journal's type. Replay names its line,
+	// counted from 1 for the header, and never its text.
+	ErrDamaged Error = "journal: a line that isn't a record"
+	// ErrClosed is a journal used after Close.
+	ErrClosed Error = "journal: closed"
+)
+
+// The header's format.
+const (
+	version         = 1
+	generationBytes = 16
+	saltBytes       = 32
+)
+
+// encoding is how the header writes its generation and salt: base64url with no padding, read strictly.
+func encoding() *base64.Encoding {
+	return base64.RawURLEncoding.Strict()
+}
+
+// Options say where a journal is kept, and what it takes from the program.
+type Options struct {
+	// Dir is the folder the journal's file is in. It must be there already.
+	Dir string
+	// Name is the file's name in Dir. Compacting writes a file named Name + ".new" beside it.
+	Name string
+	// Files are where the file is kept; nil means SystemFiles.
+	Files Files
+	// Random is where a new journal's generation and salt come from; nil means crypto/rand.
+	Random io.Reader
+	// Log takes a line for each thing the journal recovers from, such as a last line cut short by a crash; nil
+	// means none. A line names the journal and a count, never a record.
+	Log func(line string)
+}
+
+// header is a journal's first line.
+type header struct {
+	V    int    `json:"v"`
+	Gen  string `json:"gen"`
+	Salt string `json:"salt"`
+}
+
+// Journal is one journal file, open to append to, of records of type R. Several goroutines may use it at once.
+type Journal[R any] struct {
+	files      Files
+	dir, path  string
+	temp, name string
+	log        func(line string)
+	generation string
+	salt       []byte
+
+	lock sync.Mutex
+	file File  // nil once closed
+	size int64 // the file's length through its last whole, synced line
+}
+
+// Open opens the journal o names, making a new one, with a new generation and salt, when its file isn't there. It
+// returns ErrName for a name that isn't a file's name, and ErrHeader for a file whose header doesn't read.
+func Open[R any](o Options) (*Journal[R], error) {
+	if !isFileName(o.Name) {
+		return nil, ErrName
+	}
+	if o.Files == nil {
+		o.Files = SystemFiles()
+	}
+	if o.Random == nil {
+		o.Random = rand.Reader
+	}
+	path := filepath.Join(o.Dir, o.Name)
+	j := &Journal[R]{files: o.Files, dir: o.Dir, path: path, temp: path + ".new", name: o.Name, log: o.Log}
+	data, err := j.read()
+	if errors.Is(err, fs.ErrNotExist) {
+		if err := j.create(o.Random); err != nil {
+			j.closeFile()
+			return nil, err
+		}
+		return j, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := j.readHeader(data); err != nil {
+		return nil, err
+	}
+	file, err := j.files.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		return nil, err
+	}
+	j.file, j.size = file, int64(len(data))
+	return j, nil
+}
+
+// Generation is the journal's generation, as its header gives it: 16 bytes as base64url, which stay the same while
+// the file does.
+func (j *Journal[R]) Generation() string {
+	return j.generation
+}
+
+// Salt is a copy of the journal's salt: 32 random bytes, the same while the file is, for keying the hashes of what
+// the program keeps. Never log it.
+func (j *Journal[R]) Salt() []byte {
+	return bytes.Clone(j.salt)
+}
+
+// Append adds r at the journal's end, as one line, and returns once the line is synced to the disk.
+func (j *Journal[R]) Append(r R) error {
+	line, err := encodeLine(r)
+	if err != nil {
+		return err
+	}
+	j.lock.Lock()
+	defer j.lock.Unlock()
+	if j.file == nil {
+		return ErrClosed
+	}
+	return j.write(line)
+}
+
+// Replay gives fn each record the journal holds, in the order they were appended, and stops at the first error fn
+// returns, which it returns. It reads the file whole while appends wait, then calls fn with none waiting, so fn may
+// use the journal. A line that isn't a record stops it with ErrDamaged, naming the line.
+func (j *Journal[R]) Replay(fn func(R) error) error {
+	j.lock.Lock()
+	if j.file == nil {
+		j.lock.Unlock()
+		return ErrClosed
+	}
+	data, err := j.read()
+	size := j.size
+	j.lock.Unlock()
+	if err != nil {
+		return err
+	}
+	if int64(len(data)) < size {
+		return fmt.Errorf("journal %s: the file is shorter than what was written: %w", j.name, ErrDamaged)
+	}
+	_, records, _ := bytes.Cut(data[:size], []byte("\n"))
+	number := 1
+	for len(records) > 0 {
+		var line []byte
+		line, records, _ = bytes.Cut(records, []byte("\n"))
+		number++
+		var r R
+		if strict.Decode(line, &r) != nil {
+			return fmt.Errorf("journal %s: line %d: %w", j.name, number, ErrDamaged)
+		}
+		if err := fn(r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Close closes the journal's file. Every call after it returns ErrClosed.
+func (j *Journal[R]) Close() error {
+	j.lock.Lock()
+	defer j.lock.Unlock()
+	if j.file == nil {
+		return ErrClosed
+	}
+	return j.closeFile()
+}
+
+// closeFile closes the file, if it's open. The caller holds the lock, or owns j alone.
+func (j *Journal[R]) closeFile() error {
+	if j.file == nil {
+		return nil
+	}
+	err := j.file.Close()
+	j.file = nil
+	return err
+}
+
+// read reads the journal's file whole.
+func (j *Journal[R]) read() ([]byte, error) {
+	file, err := j.files.OpenFile(j.path, os.O_RDONLY, 0)
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(file)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	return data, err
+}
+
+// readHeader reads the header at data's start into j.
+func (j *Journal[R]) readHeader(data []byte) error {
+	line, _, found := bytes.Cut(data, []byte("\n"))
+	var h header
+	if !found || strict.DecodeFile(line, &h) != nil || h.V != version {
+		return ErrHeader
+	}
+	generation, err := encoding().DecodeString(h.Gen)
+	if err != nil || len(generation) != generationBytes {
+		return ErrHeader
+	}
+	salt, err := encoding().DecodeString(h.Salt)
+	if err != nil || len(salt) != saltBytes {
+		return ErrHeader
+	}
+	j.generation, j.salt = h.Gen, salt
+	return nil
+}
+
+// create makes a new journal, with a generation and a salt from random, and opens it to append to.
+func (j *Journal[R]) create(random io.Reader) error {
+	generation, salt := make([]byte, generationBytes), make([]byte, saltBytes)
+	if _, err := io.ReadFull(random, generation); err != nil {
+		return err
+	}
+	if _, err := io.ReadFull(random, salt); err != nil {
+		return err
+	}
+	j.generation, j.salt = encoding().EncodeToString(generation), salt
+	line, err := j.headerLine()
+	if err != nil {
+		return err
+	}
+	return j.install(line)
+}
+
+// headerLine is the journal's header, as its file's first line.
+func (j *Journal[R]) headerLine() ([]byte, error) {
+	return encodeLine(header{V: version, Gen: j.generation, Salt: encoding().EncodeToString(j.salt)})
+}
+
+// install puts data in place as the journal's whole file, and appends to it from then on: it writes the file beside
+// the journal's name, syncs it and renames it over that name, so a crash at any point leaves the old file or the new
+// one whole, never a mix. The caller holds the lock, or owns j alone.
+func (j *Journal[R]) install(data []byte) error {
+	file, err := j.files.OpenFile(j.temp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err = file.Write(data); err == nil {
+		err = file.Sync()
+	}
+	if err == nil {
+		err = j.files.Rename(j.temp, j.path)
+	}
+	if err != nil {
+		file.Close()
+		j.files.Remove(j.temp)
+		return err
+	}
+	j.closeFile()
+	j.file, j.size = file, int64(len(data))
+	if err := j.files.SyncDir(j.dir); err != nil {
+		return fmt.Errorf("journal %s: the folder couldn't be synced after the file was renamed into it: %w", j.name,
+			err)
+	}
+	return nil
+}
+
+// write appends lines, whole lines each ending with a newline, to the file and syncs them. The caller holds the
+// lock.
+func (j *Journal[R]) write(lines []byte) error {
+	_, err := j.file.Write(lines)
+	if err == nil {
+		err = j.file.Sync()
+	}
+	if err != nil {
+		return err
+	}
+	j.size += int64(len(lines))
+	return nil
+}
+
+// encodeLine is v as one line of JSON, ending with a newline, its text as it is: encoding/json's escapes for
+// HTML aren't used.
+func encodeLine(v any) ([]byte, error) {
+	var line bytes.Buffer
+	encoder := json.NewEncoder(&line)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(v); err != nil {
+		return nil, err
+	}
+	return line.Bytes(), nil
+}
+
+// isFileName reports whether name is a file's name in a folder: not empty, "." or "..", and with no slash, either
+// way, and no NUL.
+func isFileName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\\\x00")
+}
