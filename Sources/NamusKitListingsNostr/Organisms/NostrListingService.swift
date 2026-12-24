@@ -16,7 +16,12 @@ import NamusKitPlacesNostr
 ///     pool: pool,
 ///     signer: signer,
 ///     codec: ListingEventCodec(format: ListingEventFormat(relayLimits: limits), categories: catalogue),
-///     configuration: .init(relay: appRelay, mirrorRelays: [publicRelay], moderators: moderatorKeys),
+///     configuration: .init(
+///         relay: appRelay,
+///         indexing: ListingIndexing(currencyCode: currencyCode),
+///         mirrorRelays: [publicRelay],
+///         moderators: moderatorKeys
+///     ),
 ///     store: files,
 ///     photos: BlossomClient(servers: [photoServer]),
 ///     log: log
@@ -34,6 +39,10 @@ import NamusKitPlacesNostr
 ///   mirrors, whose answers never do; one the relay holds for review is in review, and isn't copied. The answers mean
 ///   what `NostrAreaPostService` says, and a rule that names a field of the event (`[rule@field]`) is a
 ///   `ListingProblem` with the part of the listing that field carries.
+/// - **Searching** asks the app's relay for a search's category, its cells, and its price's bands when there are few
+///   enough, a page of posts at a time, and matches each listing on the device, as `AreaListingService` searches:
+///   prices and money attributes in the configuration's currency alone, so a listing priced in another matches no
+///   price and comes last in price order.
 /// - **Endings.** A sale publishes the listing as sold, to the app's relay and the mirrors, for the policy's sold
 ///   lifetime. A deletion (NIP-09) of its address goes to every relay each version of it went to, kept by the area
 ///   service in the file store, so it reaches a mirror the app has since dropped, after a relaunch too, and every relay
@@ -53,10 +62,15 @@ import NamusKitPlacesNostr
 /// "listings.area", "places-nostr.posts", "nostr.transport", "media-nostr" and "media.photos"; each by counts, codes
 /// and redacted identifiers, never a listing's words, price or place, nor a key.
 public struct NostrListingService: ListingService {
-    /// Where the service publishes and reads listings, whose answers and labels it trusts, and how it files them.
+    /// Where the service publishes and reads listings, in which currency, whose answers and labels it trusts, and how
+    /// it files them.
     public struct Configuration: Sendable, Hashable {
         /// The app's relay: where listings are published and read, and whose answer decides each change.
         public var relay: URL
+        /// The marketplace's currency and its price bands: a search matches prices and money attributes in that
+        /// currency alone, and orders by price only those priced in it, and each listing is filed under the bands its
+        /// price reaches, so a search by price asks the relay for those bands.
+        public var indexing: ListingIndexing
         /// Public relays each listing is copied to once the app's relay has it, and each deletion is sent to.
         public var mirrorRelays: Set<URL>
         /// The keys of the app's moderators, whose labels are listings' decisions.
@@ -64,9 +78,6 @@ public struct NostrListingService: ListingService {
         /// The answer that means the app's relay holds a listing for review rather than shows it; nil for a relay
         /// that holds none.
         public var heldAnswer: RelayReason.Pattern?
-        /// How listings are filed beside their category and place: their price's bands, in the marketplace's
-        /// currency. Nil files them by category and place alone.
-        public var indexing: ListingIndexing?
         /// How the marketplace reads and keeps listings: its pages, its listings' lifetimes and how photos are
         /// prepared.
         public var policy: AreaListingService.Policy
@@ -75,25 +86,26 @@ public struct NostrListingService: ListingService {
         ///
         /// - Parameters:
         ///   - relay: The app's relay.
+        ///   - indexing: The marketplace's currency and its price bands, such as
+        ///     `ListingIndexing(currencyCode: "EUR")`, with `ListingIndexing`'s standard bands.
         ///   - mirrorRelays: Public relays listings are copied to; none by default.
         ///   - moderators: The keys of the app's moderators; none by default.
         ///   - heldAnswer: The answer that means the app's relay holds a listing for review; by default
         ///     `restricted: held …`, the answer the relays' reason grammar gives.
-        ///   - indexing: How listings are filed by price; by category and place alone by default.
         ///   - policy: How the marketplace reads and keeps listings; `AreaListingService.Policy.standard` by default.
         public init(
             relay: URL,
+            indexing: ListingIndexing,
             mirrorRelays: Set<URL> = [],
             moderators: Set<PublicKey> = [],
             heldAnswer: RelayReason.Pattern? = RelayReason.Pattern(code: .restricted, wordsStartingWith: "held"),
-            indexing: ListingIndexing? = nil,
             policy: AreaListingService.Policy = .standard
         ) {
             self.relay = relay
+            self.indexing = indexing
             self.mirrorRelays = mirrorRelays.subtracting([relay])
             self.moderators = moderators
             self.heldAnswer = heldAnswer
-            self.indexing = indexing
             self.policy = policy
         }
     }
@@ -191,7 +203,7 @@ public struct NostrListingService: ListingService {
             owner: owner,
             area: ListingAreaPosts(area: posts),
             categories: codec.categories,
-            indexing: configuration.indexing ?? Self.categoriesOnly,
+            indexing: configuration.indexing,
             photos: photoHost,
             store: store,
             moderation: moderation,
@@ -201,9 +213,6 @@ public struct NostrListingService: ListingService {
             log: log
         )
     }
-
-    /// Filing by category and place alone: no price bands, so no price labels, whatever the currency.
-    static let categoriesOnly = ListingIndexing(currencyCode: "XXX", priceBands: [])
 
     /// Adds the service's steps to a data wipe: removing the listings kept here, and where each went.
     ///

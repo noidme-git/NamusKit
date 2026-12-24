@@ -89,7 +89,7 @@ struct ListingReasonVectorTests {
             relays: relay,
             signer: LocalSigner(Samples.seller),
             codec: ListingEventCodec(categories: try Samples.categories()),
-            configuration: .init(relay: Marketplace.appURL),
+            configuration: .init(relay: Marketplace.appURL, indexing: Marketplace.indexing),
             store: InMemoryFileStore(),
             photos: nil,
             now: { clock.date },

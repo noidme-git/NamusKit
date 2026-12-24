@@ -12,6 +12,8 @@ struct Marketplace {
     static let appURL = URL(string: "wss://relay.example.com")!
     /// A public relay listings are copied to.
     static let mirrorURL = URL(string: "wss://mirror.example.org")!
+    /// The marketplace's currency, the samples' euros, with the standard price bands.
+    static let indexing = ListingIndexing(currencyCode: "EUR")
 
     let clock: ManualClock
     let store: InMemoryFileStore
@@ -34,8 +36,8 @@ struct Marketplace {
         ListingEventCodec(categories: categories)
     }
 
-    /// The service as the seller, unless `signer` is another's, over both relays, publishing to the app's relay and
-    /// copying to `mirrors`, with the sample moderator's labels as decisions.
+    /// The service as the seller, unless `signer` is another's, over both relays, in euros, publishing to the app's
+    /// relay and copying to `mirrors`, with the sample moderator's labels as decisions.
     func service(
         mirrors: Set<URL> = [Self.mirrorURL],
         photos: BlossomClient? = nil,
@@ -48,7 +50,10 @@ struct Marketplace {
             signer: signer,
             codec: codec,
             configuration: .init(
-                relay: Self.appURL, mirrorRelays: mirrors, moderators: [Samples.moderator.publicKey]
+                relay: Self.appURL,
+                indexing: Self.indexing,
+                mirrorRelays: mirrors,
+                moderators: [Samples.moderator.publicKey]
             ),
             store: store,
             photos: photos,

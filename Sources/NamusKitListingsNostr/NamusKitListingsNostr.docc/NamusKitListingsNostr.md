@@ -21,7 +21,12 @@ let service = NostrListingService(
     makeRelay: { url in Relay(url: url, connector: connector) },
     signer: LocalSigner(key),
     codec: codec,
-    configuration: .init(relay: appRelay, mirrorRelays: publicRelays, moderators: moderatorKeys),
+    configuration: .init(
+        relay: appRelay,
+        indexing: ListingIndexing(currencyCode: currencyCode),
+        mirrorRelays: publicRelays,
+        moderators: moderatorKeys
+    ),
     store: DiskFileStore(
         directory: .applicationSupportDirectory.appending(path: "Listings"),
         protection: .completeUntilFirstUserAuthentication

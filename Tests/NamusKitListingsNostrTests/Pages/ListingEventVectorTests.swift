@@ -13,8 +13,10 @@ import Testing
 /// the kit wouldn't read.
 ///
 /// The valid events are the ones the service sends: the seller posts a listing on 15 January 2027 at 08:00 UTC, sells
-/// it a minute later and deletes it a minute after that. The invalid ones are the first listing's event with one
-/// thing changed, which the case's name says. Each event is unsigned, with its ID.
+/// it a minute later and deletes it a minute after that, in a marketplace in euros that files listings by category
+/// and place alone, with no price bands, so the events carry no price labels (the `area-tags` vectors have labels).
+/// The invalid ones are the first listing's event with one thing changed, which the case's name says. Each event is
+/// unsigned, with its ID.
 @Suite(.timeLimit(.minutes(1)))
 struct ListingEventVectorTests {
     /// What the kit reads a listing's event as: its address, its category and state, the title and price a relay
@@ -73,7 +75,9 @@ struct ListingEventVectorTests {
             relays: relay,
             signer: LocalSigner(Samples.seller),
             codec: ListingEventCodec(categories: try Samples.categories()),
-            configuration: .init(relay: Marketplace.appURL),
+            configuration: .init(
+                relay: Marketplace.appURL, indexing: ListingIndexing(currencyCode: "EUR", priceBands: [])
+            ),
             store: InMemoryFileStore(),
             photos: nil,
             now: { clock.date },

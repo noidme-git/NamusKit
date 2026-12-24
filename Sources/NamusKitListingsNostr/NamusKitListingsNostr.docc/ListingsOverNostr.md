@@ -41,7 +41,7 @@ Each choice that belongs to an app comes in as a parameter, and the kits' defaul
 | public relays each listing is copied to | ``NostrListingService/Configuration/mirrorRelays`` | none |
 | its moderators' keys | ``NostrListingService/Configuration/moderators`` | none |
 | the answer for a listing held for review | ``NostrListingService/Configuration/heldAnswer`` | `restricted: held …` |
-| price bands, in the marketplace's currency | ``NostrListingService/Configuration/indexing`` | none: listings are filed by category and place |
+| the marketplace's currency, the only one prices are searched and ordered in, and its price bands | ``NostrListingService/Configuration/indexing`` | none: it's required; `ListingIndexing`'s standard bands unless the app gives its own |
 | lifetimes, pages and how photos are prepared | ``NostrListingService/Configuration/policy`` | `AreaListingService.Policy.standard` |
 | the listings' kind and label namespaces, and the relay's limits | ``ListingEventFormat`` | kind 30402, "ugc" and "moderation", 32 KiB |
 | the catalogue | ``ListingEventCodec/categories`` | none: it's required |
@@ -106,9 +106,9 @@ let service = NostrListingService(
     codec: codec,
     configuration: .init(
         relay: relayURL,
+        indexing: ListingIndexing(currencyCode: currencyCode),
         mirrorRelays: [mirrorURL],
-        moderators: moderatorKeys,
-        indexing: ListingIndexing(currencyCode: currencyCode)
+        moderators: moderatorKeys
     ),
     store: files,
     photos: BlossomClient(servers: [photoServerURL], log: log),

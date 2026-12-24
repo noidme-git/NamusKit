@@ -7,8 +7,8 @@ import NamusKitPlaces
 import NamusKitTesting
 import Testing
 
-/// What the service reads: listings found by category around a place, and the app's moderators' labels as their
-/// decisions.
+/// What the service reads: listings found by category around a place, by price and in price order in the
+/// marketplace's currency, and the app's moderators' labels as their decisions.
 extension NostrListingServiceTests {
     @Test func aSearchFindsAListingInItsCategoryAroundItsPlace() async throws {
         let service = market.service()
@@ -20,6 +20,47 @@ extension NostrListingServiceTests {
 
         #expect(try await service.search(around, page: nil).listings.map(\.id) == [id])
         #expect(try await service.search(elsewhere, page: nil).listings.isEmpty)
+    }
+
+    // MARK: Prices, in the marketplace's currency
+
+    @Test func aSearchByPriceOrAmountFindsTheListingsWithinItAndMatchesTheRestOnTheDevice() async throws {
+        let cheap = try await market.service().create(in: Samples.bicycles, Samples.content(), key: Samples.write)
+        var dear = Samples.content()
+        dear.title = "Mountain bicycle"
+        dear.pricing = Listing.Pricing(amount: 900, currencyCode: "EUR")
+        dear.attributes[Samples.deposit] = .money(200, currencyCode: "EUR")
+        let theirs = try await market.service(signer: LocalSigner(Samples.buyer))
+            .create(in: Samples.bicycles, dear, key: .sample("their-write"))
+        let service = market.service()
+
+        let underFiveHundred = try await service.search(
+            ListingQuery(text: "Bicycle", categoryID: Samples.vehicles, price: .init(upper: 500)), page: nil
+        )
+        let withADeposit = try await service.search(
+            ListingQuery(categoryID: Samples.vehicles, constraints: [Samples.deposit: .between(.init(lower: 100))]),
+            page: nil
+        )
+
+        #expect(underFiveHundred.listings.map(\.id) == [cheap.id])
+        #expect(withADeposit.listings.map(\.id) == [theirs.id])
+    }
+
+    @Test func aSearchInPriceOrderOrdersTheListingsByTheirPrices() async throws {
+        let service = market.service()
+        // Posted neither cheapest nor dearest first, so the newest first isn't an order of their prices.
+        for (index, amount) in [Decimal(450), 120, 900].enumerated() {
+            var content = Samples.content()
+            content.pricing = Listing.Pricing(amount: amount, currencyCode: "EUR")
+            _ = try await service.create(in: Samples.bicycles, content, key: .sample("write-\(index)"))
+            market.advance(by: 1)
+        }
+
+        let cheapestFirst = try await service.search(ListingQuery(sort: .priceLowToHigh), page: nil)
+        let dearestFirst = try await service.search(ListingQuery(sort: .priceHighToLow), page: nil)
+
+        #expect(cheapestFirst.listings.compactMap(\.content.pricing?.amount) == [120, 450, 900])
+        #expect(dearestFirst.listings.compactMap(\.content.pricing?.amount) == [900, 450, 120])
     }
 
     @Test func theModeratorsNewestLabelIsTheListingsDecision() async throws {
