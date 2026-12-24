@@ -8,13 +8,7 @@ struct StringCatalogTests {
     let catalog: StringCatalog
 
     init() throws {
-        let packageRoot = URL(filePath: #filePath)
-            .deletingLastPathComponent() // Atoms
-            .deletingLastPathComponent() // NamusKitUITests
-            .deletingLastPathComponent() // Tests
-            .deletingLastPathComponent()
-        let url = packageRoot.appending(path: "Sources/NamusKitUI/Resources/Localizable.xcstrings")
-        catalog = try JSONDecoder().decode(StringCatalog.self, from: Data(contentsOf: url))
+        catalog = try KitCatalogs.catalog(of: "NamusKitUI")
     }
 
     @Test("The catalog is in English and holds exactly the kit's words")
