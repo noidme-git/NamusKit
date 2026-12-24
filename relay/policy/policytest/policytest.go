@@ -52,12 +52,13 @@ func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
 // It does what those interfaces say a relay's store does:
 //
 //   - Accept and Hold record the event's author as first seen at the input's Now, unless it was seen before;
-//   - Hold keeps the event with its reasons, unless it holds it already, and Held gives back the first reason, until
-//     a test marks the event approved (Held.Approved); then Approved reports it, until Accept takes the event;
+//   - Hold keeps the event with its reasons, unless it holds it already, and Held gives back the first reason;
 //   - SetAddress replaces what is kept of an address, and Live counts a key's addresses in a category that no
 //     deletion, sale or takedown freed and that haven't lapsed at the time Now gives, an address lapsing at its
 //     Expires;
-//   - SetTally replaces what is kept of a tally, and Tally gives it back, lapsed or not, as a relay may.
+//   - SetTally replaces what is kept of a tally, and Tally gives it back, lapsed or not, as a relay may;
+//   - a held event a test marks approved (Held.Approved) is held no more: Held answers false for it, and Approved
+//     reports it, until Accept takes it, which drops it.
 //
 // Its zero value knows nothing: no key seen, no address, no hold, no tally, and an empty ban list. Use a *Facts,
 // from one goroutine at a time, as a relay's plugin does.
@@ -119,16 +120,19 @@ func (f *Facts) Address(a nostr.Address) (policy.AddressFacts, bool) {
 	return facts, kept
 }
 
-// Held is the first reason of the event the relay holds by id; false when it holds none, and once it's approved.
+// Held is the first reason of the event the relay holds by id; false when it holds none.
 func (f *Facts) Held(id string) (nostr.Reason, bool) {
 	held, found := f.Holds[id]
-	if !found || held.Approved || len(held.Reasons) == 0 {
+	if !found || len(held.Reasons) == 0 {
 		return nostr.Reason{}, false
+	}
+	if held.Approved {
+		return nostr.Reason{}, false // approved, so held no more
 	}
 	return held.Reasons[0], true
 }
 
-// Approved reports whether the relay holds an event by id that a moderator approved.
+// Approved reports whether the relay keeps an event by id that a moderator approved, which Accept hasn't taken yet.
 func (f *Facts) Approved(id string) bool {
 	held, found := f.Holds[id]
 	return found && held.Approved
@@ -142,13 +146,12 @@ func (f *Facts) Bans() *bans.List {
 	return f.BanList
 }
 
-// Accept records in as accepted, and its author as first seen at in.Now unless it was seen before. It drops the
-// event from the holds once a moderator approved it, as the relay does when it imports it.
+// Accept records in as accepted, and its author as first seen at in.Now unless it was seen before.
 func (f *Facts) Accept(in policy.Input) {
-	f.Accepted = append(f.Accepted, in)
 	if f.Approved(in.Event.ID) {
-		delete(f.Holds, in.Event.ID)
+		delete(f.Holds, in.Event.ID) // a moderator approved it, and the relay takes it now
 	}
+	f.Accepted = append(f.Accepted, in)
 	f.see(in)
 }
 
