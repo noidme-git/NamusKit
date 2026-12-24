@@ -1,6 +1,6 @@
 // Package counts keeps a program's counts and writes them as one log line an hour: how many events it took, refused
-// or held, how many queries it answered, and so on. A line holds the program's label, its length in seconds, a whole
-// number of hours, and each counter's name and number, and nothing else. The names are fixed when the counts are
+// or held, how many queries it answered, and so on. A line holds the program's label, its length in seconds, at
+// least an hour, and each counter's name and number, and nothing else. The names are fixed when the counts are
 // made, each a word of lower-case letters and digits, so no key, address, query or event's text can reach a line; and
 // an hour is the shortest window, so a line can't tell when one person acted.
 //
@@ -50,7 +50,7 @@ const (
 	MaxNames = 64
 )
 
-// hour is every line's window: an hour, never shorter.
+// hour is the shortest window a line covers.
 const hour = time.Hour
 
 // lengthName is the name the line gives its length in seconds by; no counter takes it.
@@ -131,32 +131,33 @@ func (c *Counts) Add(name string, n int) {
 	c.values[position].Add(int64(n))
 }
 
-// Run writes a line at the end of each hour from the time it starts, with each counter's count for that hour, and
-// starts each counter again from zero; until ctx ends. When it finds more than one hour's end gone by, as after a
-// stopped process or a write that blocked, it writes one line for all of them, which gives their length, and waits
-// for the next hour's end from there: a line for the moments between catching up could tell when one person acted.
-// The hour it ends in isn't written, for the same reason. Run once for each Counts.
+// Run writes a line an hour after it starts, and then an hour after each line it takes, with each counter's count
+// since the last line, and starts each counter again from zero; until ctx ends. Each line starts where the last one
+// was taken and gives its real length, so when the counts wake late, as after a stopped process, the line covers
+// all the time they missed, and a write that blocks folds into the next line: no line covers less than an hour, so
+// none can tell when one person acted. The part hour it ends in isn't written, for the same reason. Run once for
+// each Counts.
 func (c *Counts) Run(ctx context.Context) {
-	next := c.clock.Now().Add(hour)
+	last := c.clock.Now()
+	next := last.Add(hour)
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-c.clock.After(next.Sub(c.clock.Now())):
-			hours := 0
-			for now := c.clock.Now(); !next.After(now); next = next.Add(hour) {
-				hours++
-			}
-			c.write(c.take(hours))
+			now := c.clock.Now()
+			line := c.take(now.Sub(last))
+			last, next = now, now.Add(hour)
+			c.write(line)
 		}
 	}
 }
 
-// take renders the line for the hours that ended since the last one and starts each counter again from zero.
-func (c *Counts) take(hours int) string {
+// take renders the line for the time since the last one, elapsed, and starts each counter again from zero.
+func (c *Counts) take(elapsed time.Duration) string {
 	var line strings.Builder
 	line.WriteString(c.label)
-	line.WriteString(" " + lengthName + "=" + strconv.Itoa(hours*int(hour/time.Second)))
+	line.WriteString(" " + lengthName + "=" + strconv.FormatInt(int64(elapsed/time.Second), 10))
 	for position, name := range c.names {
 		line.WriteString(" " + name + "=" + strconv.FormatInt(c.values[position].Swap(0), 10))
 	}
