@@ -79,5 +79,6 @@ page's: keep its text to read on, after a relaunch too, for the same cover and q
 
 ### Logs
 
-The service writes under "places-nostr.posts", by counts and codes: never a post's body, cells, topics, labels,
-author or keys, nor a relay's words. Write keys and post IDs are redacted.
+The service writes under "places-nostr.posts", and the transport that sends its posts under "nostr.transport", by
+counts and codes: never a post's body, cells, topics, labels, author or keys, nor a relay's words. Write keys and post
+IDs are redacted.

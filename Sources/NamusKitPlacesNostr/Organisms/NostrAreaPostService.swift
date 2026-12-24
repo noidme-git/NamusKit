@@ -44,8 +44,9 @@ import Synchronization
 ///   or that has expired is never served. An ephemeral post is never stored, and withdrawing one throws
 ///   ``AreaPostError/unsupported``.
 ///
-/// It writes under the category "places-nostr.posts", by counts and codes: never a post's body, cells, topics,
-/// labels, author or keys, nor a relay's words. Write keys and post IDs are redacted.
+/// It writes under the category "places-nostr.posts", and the transport that sends its posts under "nostr.transport",
+/// by counts and codes: never a post's body, cells, topics, labels, author or keys, nor a relay's words. Write keys and
+/// post IDs are redacted.
 public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
     /// The feed's own content.
     public typealias Body = Codec.Body
@@ -130,7 +131,7 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
     ///   - configuration: Where it publishes and reads, and how.
     ///   - clock: The clock mining is timed on, when a relay asks for proof of work.
     ///   - now: The date posts are made, sent and checked for expiry at.
-    ///   - log: Where it writes, under the category "places-nostr.posts".
+    ///   - log: Where it writes, under the category "places-nostr.posts", and its transport under "nostr.transport".
     /// - Precondition: `directory` isn't empty, and mirrors are named only beside the configuration's relays.
     public init(
         mapping: AreaEventMapping<Codec>,
