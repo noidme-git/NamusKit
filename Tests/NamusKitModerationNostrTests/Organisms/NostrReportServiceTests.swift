@@ -404,6 +404,20 @@ struct NostrReportServiceTests {
         #expect(ReportHarness.eventCount(on: sockets.publicRelay) == 0)
     }
 
+    @Test("A public anonymous report refused for its evidence makes and keeps no one-time key")
+    func aRefusedPublicReportKeepsNoKey() async throws {
+        let harness = ReportHarness(delivery: .publicly)
+        let sockets = try await harness.open()
+        let evidence = [Evidence.link(url: URL(string: "https://example.com/c")!)]
+
+        let filing = try await harness.file(
+            try ReportHarness.report("child-safety", evidence: evidence), on: sockets, answering: []
+        )
+
+        #expect(filing.outcome == .failure(.refused))
+        #expect(try harness.secrets.load("moderation-nostr.one-time-keys") == nil)
+    }
+
     // MARK: Appeals
 
     @Test("Appeals don't travel over Nostr yet: unavailable")

@@ -151,8 +151,7 @@ public struct NostrReportService: ReportService {
             log.warning("An anonymous report carries a contact: refused")
             throw .refused
         }
-        let sealer = try await sealer(for: report, isAnonymous: reason.isAnonymous)
-        try await deliver(event, of: report, sealedBy: sealer)
+        try await deliver(event, of: report, isAnonymous: reason.isAnonymous)
         return ReportTicket.Update(number: ReportTicket.Number(report.id), state: .sent, date: now())
     }
 

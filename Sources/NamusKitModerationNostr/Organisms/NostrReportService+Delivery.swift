@@ -19,15 +19,18 @@ extension NostrReportService {
         }
     }
 
-    /// Sends `event`, the NIP-56 report of `report`, as the delivery says, sealed or signed by `sealer`.
+    /// Sends `event`, the NIP-56 report of `report`, as the delivery says, sealed or signed by the reporter's signer,
+    /// or by the ticket's one-time key when the report `isAnonymous`.
     ///
-    /// - Throws: What ``publish(under:way:work:mayRemake:isRedatable:make:)`` throws, and ``ModerationError/refused``
-    ///   for a public report that carries a contact or evidence.
-    func deliver(
-        _ event: ReportEvent,
-        of report: Report,
-        sealedBy sealer: any NostrSigner
-    ) async throws(ModerationError) {
+    /// - Throws: ``ModerationError/refused`` for a public report that carries a contact or evidence, before any key is
+    ///   made; what ``sealer(for:isAnonymous:)`` throws; and what
+    ///   ``publish(under:way:work:mayRemake:isRedatable:make:)`` throws.
+    func deliver(_ event: ReportEvent, of report: Report, isAnonymous: Bool) async throws(ModerationError) {
+        if delivery == .publicly, report.answers.contact != nil || report.evidence.isEmpty == false {
+            log.warning("A public report carries a contact or evidence, which are the operator's alone: refused")
+            throw .refused
+        }
+        let sealer = try await sealer(for: report, isAnonymous: isAnonymous)
         let rumor = event.unsigned(author: sealer.publicKey, createdAt: report.creationDate)
         switch delivery {
         case .privately(let pinnedKey, let relay):
@@ -37,19 +40,15 @@ extension NostrReportService {
                 try await wrapping.wrap(rumor, for: recipient, sealedBy: sealer, at: now(), mining: work, clock: clock)
             }
         case .publicly:
-            guard report.answers.contact == nil, report.evidence.isEmpty else {
-                log.warning("A public report carries a contact or evidence, which are the operator's alone: refused")
-                throw .refused
-            }
             let plan = PublishPlan(proofOfWork: proofOfWork)
             try await publish(
                 under: plan, way: "publicly", work: nil, isRedatable: false
             ) { work async throws(SignerError) in
-                var event = rumor
+                var unsigned = rumor
                 if let work {
-                    event = await work.mine(rumor, clock: clock)
+                    unsigned = await work.mine(rumor, clock: clock)
                 }
-                return try await event.signed(by: sealer)
+                return try await unsigned.signed(by: sealer)
             }
         }
     }
