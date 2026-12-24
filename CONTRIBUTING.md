@@ -96,6 +96,10 @@ From 0.1.0, public API is deprecated before it's removed. Deprecate a declaratio
 sooner than the next minor version, so one deprecated in 0.2.0 may go in 0.3.0. Before 0.1.0 there was nothing to
 deprecate: an old public form was deleted outright, in the change that added its replacement.
 
+The kits [README.md](README.md) marks as a draft (NamusKitLanguage, NamusKitRenderer and NamusKitRendererTesting) are
+outside these rules while they're drafts: any version may change them, and each change still gets a line in
+CHANGELOG.md.
+
 Every change an app's developer notices gets a line in [CHANGELOG.md](CHANGELOG.md), under `## [Unreleased]` and one
 of Added, Changed, Deprecated, Removed, Fixed and Security: the kit, what changed for an app, and what replaces anything
 deprecated or removed. When a version is tagged, its lines move under its own heading, with the date.
