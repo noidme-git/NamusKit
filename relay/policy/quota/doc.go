@@ -8,7 +8,8 @@
 //   - Hold keeps for review the events of a key the relay first saw a short time ago, a key's events until enough of
 //     them were accepted, and those in an area, from new keys or from every key, until the area's hold ends. A held
 //     event sent again gets the answer it got first, and one a moderator approved passes as the relay imports it,
-//     which its chain (package chain) sees to.
+//     which its chain (package chain) sees to; one a moderator rejected, which the ban list bans by its ID, the
+//     hold refuses, so it never waits for review again.
 //
 // An item is an address (NIP-01): every version of one replaceable or addressable event. Which category's slot a
 // version takes, if any, and the date it says its item was first published, a program reads with its own reader of

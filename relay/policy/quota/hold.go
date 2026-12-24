@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
@@ -20,6 +21,14 @@ type HoldConfig struct {
 	Kinds []nostr.Kind `json:"kinds"`
 	// When are what make it hold an event of its kinds.
 	When HoldWhen `json:"when"`
+	// Words are its refusal's words; each left empty is the rule's own.
+	Words HoldWords `json:"words"`
+}
+
+// HoldWords are a Hold's refusal's words.
+type HoldWords struct {
+	// Rejected refuses an event a moderator rejected in review: "rejected in review".
+	Rejected string `json:"rejected"`
 }
 
 // HoldWhen are what make a Hold hold an event of its kinds: each that's given holds the events it names.
@@ -72,17 +81,26 @@ const (
 // as its configuration says, and "area", while an area's hold holds them. Its chain answers each hold in the profile's
 // words for holds, as in "restricted: held for review [hold.new-key]", answers a held event sent again as it did
 // first, before any rule runs, and lets an event a moderator approved pass every hold as the relay imports it
-// (package chain). It refuses nothing.
+// (package chain).
+//
+// A moderator's rejection bans the event by its ID (an event entry, package bans), and the relay forgets it. So the
+// hold refuses, blocked, "<id>.rejected", an event of its kinds the ban list bans by its ID, before it looks at its
+// triggers: a rejected event sent again is refused, as "blocked: rejected in review [hold.rejected]", never held for
+// review again, however new its key. Only a ban by its ID: the other bans are the bans rule's (package access).
 //
 // As its chain accepts an event of its kinds, and only then, it counts it for its key, in a tally named
 // "<id>:first:<key>", up to the first its new key's hold gives.
 type Hold struct {
-	id    string
-	kinds []nostr.Kind
-	young time.Duration // how long a key is new; zero for no age
-	first int           // how many of a key's events its chain accepts before they pass; zero for none
-	areas []area
+	id       string
+	kinds    []nostr.Kind
+	young    time.Duration // how long a key is new; zero for no age
+	first    int           // how many of a key's events its chain accepts before they pass; zero for none
+	areas    []area
+	rejected string // the words that refuse an event a review rejected
 }
+
+// defaultRejectedWords are the words that refuse an event a review rejected, when a Hold's configuration gives none.
+const defaultRejectedWords = "rejected in review"
 
 // area is an AreaHold, as a Hold checks it.
 type area struct {
@@ -104,7 +122,8 @@ func NewHold(c HoldConfig) (*Hold, error) {
 	if c.When.NewKey == nil && len(c.When.Areas) == 0 {
 		refusals.Refuse("$.when", NoTriggers)
 	}
-	h := &Hold{id: or(c.ID, "hold"), kinds: slices.Clone(c.Kinds)}
+	h := &Hold{id: or(c.ID, "hold"), kinds: slices.Clone(c.Kinds),
+		rejected: or(c.Words.Rejected, defaultRejectedWords)}
 	if n := c.When.NewKey; n != nil {
 		if n.YoungerThan == nil && n.First == nil {
 			refusals.Refuse("$.when.newKey", NoNewKeyTrigger)
@@ -151,12 +170,16 @@ func (h *Hold) ID() string {
 	return h.id
 }
 
-// Check holds an event of the hold's kinds while its key is new, or while an area's hold holds it, and has no opinion
-// on any other event.
+// Check refuses an event of the hold's kinds that a review rejected, holds one while its key is new, or while an
+// area's hold holds it, and has no opinion on any other event.
 func (h *Hold) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 	ev := in.Event
 	if !slices.Contains(h.kinds, ev.Kind) {
 		return policy.Verdict{}, false
+	}
+	if _, isRejected := f.Bans().Match(bans.Event, ev.ID, in.Now); isRejected {
+		return policy.Verdict{Action: policy.Reject, Reason: nostr.Reason{Code: nostr.CodeBlocked, Words: h.rejected,
+			Rule: h.id + ".rejected"}}, true
 	}
 	first, seen := f.FirstSeen(ev.PubKey)
 	isNew := func(young time.Duration) bool { return !seen || in.Now.Sub(first) < young }

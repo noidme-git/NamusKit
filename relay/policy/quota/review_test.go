@@ -4,13 +4,94 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/bans"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/chain"
+	"github.com/noidme-git/NamusKit/relay/policy/policytest"
 	"github.com/noidme-git/NamusKit/relay/policy/quota"
 )
 
 // A held event's review ends as a moderator decides: an approved event is imported byte for byte, and the relay's
-// write policy lets it pass whether or not the import runs the policy.
+// write policy lets it pass whether or not the import runs the policy; a rejected one is banned by its ID, and refused
+// from then on, never held for review again.
+
+// rejected is a Hold's answer to an event a moderator rejected in review, in its default words.
+const rejected = "blocked: rejected in review [hold.rejected]"
+
+// reject rejects in, an event the relay holds, as a moderator does at at: the facts forget it, and the ban list bans
+// it by its ID, as an event a review rejected.
+func (r *relay) reject(t *testing.T, in policy.Input, at time.Time) {
+	t.Helper()
+	if _, isHeld := r.facts.Holds[in.Event.ID]; !isHeld {
+		t.Fatal("rejecting an event the relay doesn't hold")
+	}
+	delete(r.facts.Holds, in.Event.ID)
+	r.facts.BanList = banList(t, append(r.facts.Bans().Entries(), bans.Entry{Subject: bans.Event,
+		Value: in.Event.ID, Why: "spam.repeat", Ticket: "T-1", At: at})...)
+}
+
+// banList is the ban list a file of entries gives.
+func banList(t *testing.T, entries ...bans.Entry) *bans.List {
+	t.Helper()
+	lines, err := bans.Parse(nil).Append(entries...)
+	if err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	return bans.Parse(lines)
+}
+
+// resent is in, sent again by its sender, byte for byte, and decided at now.
+func resent(in policy.Input, now time.Time) policy.Input {
+	in.Received, in.Now = now, now
+	return in
+}
+
+func TestARejectedEventIsRefusedNeverHeldAgain(t *testing.T) {
+	young := quota.HoldWhen{NewKey: &quota.NewKeyHold{YoungerThan: days(7)}}
+	r := newRelay(t, newHold(t, quota.HoldConfig{Kinds: counted, When: young}))
+	one := alice.Input(item("one", "bikes", noon), noon)
+	r.play(t, []step{{"a new key's item", one, heldNew}})
+	r.reject(t, one, noon.Add(time.Hour))
+	later, aged := noon.Add(2*time.Hour), noon.Add(8*24*time.Hour)
+	carols := policytest.NewSender("carol").Input(nostr.Event{CreatedAt: noon.Unix(), Kind: 1, Content: "a note"},
+		noon)
+	r.facts.BanList = banList(t, append(r.facts.Bans().Entries(), bans.Entry{Subject: bans.Event,
+		Value: carols.Event.ID, Why: "spam.repeat", Ticket: "T-2", At: noon.Add(time.Hour)})...)
+	r.play(t, []step{
+		{"sent again while its key is new", resent(one, later), rejected},
+		{"another of the key's items, which no one rejected", alice.Input(item("two", "bikes", later), later),
+			heldNew},
+		{"a banned event of a kind the hold doesn't hold, which is the bans rule's to refuse", resent(carols, later),
+			""},
+		{"sent again once its key is old, which the hold wouldn't hold", resent(one, aged), rejected},
+	})
+	if len(r.facts.Holds) != 1 {
+		t.Errorf("holding %d events, want the item no one rejected alone", len(r.facts.Holds))
+	}
+
+	r.facts.BanList = banList(t, append(r.facts.Bans().Entries(), bans.Entry{Subject: bans.Event,
+		Value: one.Event.ID, Lift: true, Why: "appeal.upheld", Ticket: "T-1", At: aged})...)
+	r.play(t, []step{{"once its rejection is lifted, decided as any other: its key is old, so it's taken",
+		resent(one, aged.Add(time.Second)), ""}})
+
+	t.Run("in the hold's words, and without rule references", func(t *testing.T) {
+		h := newHold(t, quota.HoldConfig{Kinds: counted, When: young,
+			Words: quota.HoldWords{Rejected: "turned down by a moderator"}})
+		r := newRelay(t, h)
+		r.play(t, []step{{"a new key's item", one, heldNew}})
+		r.reject(t, one, noon.Add(time.Hour))
+		r.play(t, []step{{"sent again", resent(one, later), "blocked: turned down by a moderator [hold.rejected]"}})
+		plain, err := chain.New([]policy.Rule{newHold(t, quota.HoldConfig{Kinds: counted, When: young})},
+			chain.Options{})
+		if err != nil {
+			t.Fatalf("chain.New: %v", err)
+		}
+		r.chain = plain
+		r.play(t, []step{{"sent again, to a profile with no rule references", resent(one, later),
+			"blocked: rejected in review"}})
+	})
+}
 
 func TestAnApprovedEventPassesItsHold(t *testing.T) {
 	h := newHold(t, quota.HoldConfig{Kinds: counted, When: quota.HoldWhen{NewKey: &quota.NewKeyHold{
