@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -203,7 +204,7 @@ func (e *Executor) Run(ctx context.Context, plan plans.Plan) error {
 func (e *Executor) Resume(ctx context.Context) error {
 	e.lock.Lock()
 	var waiting []*run
-	for _, number := range slices.Sorted(mapKeys(e.book.runs)) {
+	for _, number := range slices.Sorted(maps.Keys(e.book.runs)) {
 		if r := e.book.runs[number]; !r.claimed {
 			r.claimed = true
 			waiting = append(waiting, r)
@@ -434,15 +435,4 @@ func (rec record) marks() int {
 		}
 	}
 	return marked
-}
-
-// mapKeys is a sequence of m's keys.
-func mapKeys[K comparable, V any](m map[K]V) func(yield func(K) bool) {
-	return func(yield func(K) bool) {
-		for key := range m {
-			if !yield(key) {
-				return
-			}
-		}
-	}
 }
