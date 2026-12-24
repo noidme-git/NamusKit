@@ -246,8 +246,9 @@ extension WebsiteGalleryTests {
     /// The samples listed at the organisms' level.
     static let organismSampleIDs: Set<String> = [
         // Built from molecules, with or without atoms, and the samples that show one: empty states, the QR code,
-        // step progress, timelines and countdowns, form, code, coupon and number fields, cards, rows, bars and
-        // meters, the decorated avatars and stacks, tags, chip groups, and a conversation's and a call's parts.
+        // step progress, timelines and countdowns, form, code, coupon and number fields, labelled inputs, cards, rows,
+        // bars and meters, the decorated avatars and stacks, tags, chip groups, and a conversation's and a call's
+        // parts.
         "base.emptyState",
         "conversation.qrCode",
         "conversation.qrCodeNotCopyable",
@@ -381,7 +382,8 @@ extension WebsiteGalleryTests {
         "display.orderRow",
         "progress.bidHistory",
         "input.variantPickerPrices", "input.filterSheetPanes", "input.locationPicker", "input.locationPickerTurnedOff",
-        "form.formFieldMenu", "form.formFieldMenuChosen"
+        "form.formFieldMenu", "form.formFieldMenuChosen",
+        "form.labelledInput", "form.labelledInputError"
     ]
 }
 #endif

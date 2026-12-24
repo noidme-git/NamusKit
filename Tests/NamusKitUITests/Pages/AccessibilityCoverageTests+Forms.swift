@@ -61,6 +61,12 @@ extension AccessibilityCoverageTests {
         case .checkedField:
             // The field, then its button, which reads the app's title.
             .element(CheckedFieldLook.actionAccessibility(isChecking: false))
+        case .labelledInput:
+            // The chips, read by the frame's label as a form field's input is.
+            formField("Fuel", isRequired: true)
+        case .labelledInputError:
+            // The date, read by the frame's label, with the error as its hint.
+            formField("Available from", error: ValidationMessage(String("Choose a day from today on")))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
@@ -151,6 +157,8 @@ extension LogCoverageTests {
             .writes(.formField)
         case .checkedField:
             .writes(.checkedField)
+        case .labelledInput, .labelledInputError:
+            .writes(.formField)
         }
     }
 

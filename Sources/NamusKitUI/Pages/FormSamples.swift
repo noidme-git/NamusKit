@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components people fill in forms with: the phone number field, the form field, the cooldown
-/// button, the report form, the delivery check, a field the app checks, the address form and the review composer.
+/// button, the report form, the delivery check, a field the app checks, the address form, the review composer, and an
+/// input that isn't typed laid out as a form field.
 enum FormSample: String, CaseIterable {
     case phoneField
     case phoneFieldInvalid
@@ -23,6 +24,8 @@ enum FormSample: String, CaseIterable {
     case formFieldMenu
     case formFieldMenuChosen
     case checkedField
+    case labelledInput
+    case labelledInputError
 }
 
 /// One of the form samples, drawn with the theme above it.
@@ -42,6 +45,10 @@ struct FormSampleView: View {
         FilterFacet.Option(id: "damaged", title: Text(verbatim: "Arrived damaged")),
         FilterFacet.Option(id: "wrong", title: Text(verbatim: "Wrong item"))
     ]
+    /// The fuels the labelled input's chips offer.
+    static let fuels = ["Petrol", "Diesel", "Electric", "Hybrid"].map { fuel in
+        FilterFacet.Option(id: fuel, title: Text(verbatim: fuel))
+    }
 
     var body: some View {
         // The samples' words are shown as they are, so they never reach the kit's String Catalog.
@@ -153,6 +160,24 @@ struct FormSampleView: View {
                 actionTitle: Text(verbatim: "Verify")
             ) { _ in
                 .accepted(Text(verbatim: "Asha Kumar"))
+            }
+            .frame(width: Self.fieldWidth)
+        case .labelledInput:
+            // Chips laid out as a form field: the label above them, marked as required.
+            LabelledInput(Text(verbatim: "Fuel"), isRequired: true) {
+                ChipGroup(Text(verbatim: "Fuel"), options: Self.fuels, selection: .constant("Petrol"))
+            }
+            .frame(width: Self.fieldWidth)
+        case .labelledInputError:
+            // A date laid out as a form field, with the error under it in place of the help.
+            LabelledInput(
+                Text(verbatim: "Available from"),
+                help: Text(verbatim: "The first day it can be collected."),
+                error: ValidationMessage(String("Choose a day from today on"))
+            ) {
+                DatePicker(selection: .constant(Self.arrival.lowerBound), displayedComponents: .date) {
+                    Text(verbatim: "Available from")
+                }
             }
             .frame(width: Self.fieldWidth)
         }
