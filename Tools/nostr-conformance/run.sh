@@ -106,7 +106,20 @@ if ! grep -q "Suite ConformanceInputTests passed" "$log"; then
 fi
 grep "Suite ConformanceInputTests passed" "$log"
 
+echo "== The publish guard reads every fixture"
+# Its tree mode reads what git tracks, as CI reads the repository, so it reads a copy of the fixtures git tracks.
+copy=$(mktemp -d "${TMPDIR:-/tmp}/nostr-conformance-guard.XXXXXX")
+cp -R "$folder/namuskit-nostr" "$folder/nostr-tools" "$folder/relay-go" "$copy/"
+git -C "$copy" init -q
+git -C "$copy" add --force --all
+if ! python3 -I -B "$root/Tools/publish-guard/guard.py" tree --checkout "$copy"; then
+    rm -rf "$copy"
+    echo "run.sh: a fixture holds more than the keys and texts the tests made; they're in $folder" >&2
+    exit 1
+fi
+rm -rf "$copy"
+
 if [ "$temporary" = true ]; then
     rm -rf "$folder"
 fi
-echo "== Both ways agree"
+echo "== All three agree, both ways"

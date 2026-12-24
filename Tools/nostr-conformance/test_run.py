@@ -22,6 +22,11 @@ SCRIPT = HERE / "run.sh"
 # decides which of the four exist.
 COMMANDS = ("cat", "cp", "dirname", "grep", "mkdir", "mktemp", "rm", "sed", "git")
 
+# Text the publish guard refuses in a fixture, built here so that this file, which the guard reads in CI, holds none:
+# a path into someone's home folder, and an address at a domain not kept for examples.
+HOME_FOLDER = "/home/" + "someone-else/notes"
+ADDRESS = "someone" + "@company.io"
+
 # The fixtures each side writes, as run.sh looks for them.
 KIT_FIXTURES = ("events", "nip44", "gift-wraps", "filters", "client-messages", "relay-messages", "count-messages")
 RELAY_FIXTURES = ("events", "nip44", "gift-wraps")
@@ -46,7 +51,7 @@ with open(os.environ["STAND_IN_CALLS"], "a", encoding="utf-8") as calls:
 def write(folder, names, text='{"implementation": "a stand-in"}'):
     folder.mkdir(parents=True, exist_ok=True)
     for name in names:
-        (folder / f"{name}.json").write_text(plan.get("texts", {}).get(name, text))
+        (folder / f"{name}.json").write_text(plan.get("texts", {}).get(f"{folder.name}/{name}", text))
 
 
 fixtures = Path(os.environ.get("NOSTR_CONFORMANCE_DIR", "."))
@@ -210,6 +215,28 @@ class RelayModuleTests(unittest.TestCase):
         self.assertIn("--- FAIL: TestConformanceOpensTheKitsNIP44", run.output)
         self.assertIn("relay module refused", run.errors)
         self.assertNotIn("swift ConformanceInputTests", run.tools())
+
+
+
+class PublishGuardTests(unittest.TestCase):
+    """The fixtures hold only keys and texts the tests made: the publish guard's tree mode reads every one, as CI reads
+    the repository, and the run fails on a home folder or an email address in any."""
+
+    def test_a_fixture_naming_a_home_folder_fails_the_run_naming_the_file(self):
+        run = Run(self, texts={"relay-go/events": json.dumps({"implementation": "relay-go", "path": HOME_FOLDER})})
+        self.assertEqual(run.status, 1)
+        self.assertIn("relay-go/events.json: names a home folder", run.errors)
+        self.assertIn("more than the keys and texts the tests made", run.errors)
+
+    def test_an_address_outside_the_example_domains_fails_it_too(self):
+        run = Run(self, texts={"nostr-tools/nip44": json.dumps({"implementation": "nostr-tools", "contact": ADDRESS})})
+        self.assertEqual(run.status, 1)
+        self.assertIn("nostr-tools/nip44.json: has an email address", run.errors)
+
+    def test_fixtures_of_keys_and_texts_pass(self):
+        run = Run(self)
+        self.assertEqual(run.status, 0, run.errors)
+        self.assertIn("== The publish guard reads every fixture", run.output)
 
 
 if __name__ == "__main__":
