@@ -15,7 +15,6 @@ import NamusKitWire
 ///     client: relay,
 ///     installKeys: KeyRing(secrets: keychain, namespace: "push-install"),
 ///     store: settings,
-///     labels: .init(pass: Data("example-push/v1/pass".utf8), lines: Data("example-push/v1/set".utf8)),
 ///     log: log
 /// )
 ///
@@ -47,27 +46,12 @@ import NamusKitWire
 /// so a device whose clock is wrong still makes passes the relay takes. A pass dated more than a day ahead of that
 /// clock, made before the relay said the device's was fast, is made again.
 ///
+/// Passes and lines are bound to the labels of the client's ``PushRelayConfiguration``, so the book can't seal for one
+/// relay and send to another.
+///
 /// The install key is the book's own, kept in `installKeys` under the name `"install"`: its public half is in every
 /// pass, and it signs the install's lines. Give the book a ring of its own.
 public actor PushPassBook {
-    /// The labels a relay binds passes and lines to, so they can't be taken for another relay's or another format's.
-    public struct Labels: Sendable, Hashable {
-        /// The HPKE info every pass is sealed with.
-        public let pass: Data
-        /// The label the signature of every request of lines begins with.
-        public let lines: Data
-
-        /// Creates the labels.
-        ///
-        /// - Parameters:
-        ///   - pass: The HPKE info the relay opens passes with.
-        ///   - lines: The label the relay checks the signature of a request of lines with.
-        public init(pass: some DataProtocol, lines: some DataProtocol) {
-            self.pass = Data(pass)
-            self.lines = Data(lines)
-        }
-    }
-
     /// The name the install key is kept under in its ring.
     static let installKeyName = "install"
     /// The relay's operation that sets an install's lines.
@@ -99,12 +83,12 @@ public actor PushPassBook {
     /// Creates a pass book.
     ///
     /// - Parameters:
-    ///   - client: The app's push relay client, which lines are sent with and whose key passes are sealed to.
+    ///   - client: The app's push relay client, which lines are sent with, whose key passes are sealed to and whose
+    ///     configuration's labels passes and lines are bound to.
     ///   - installKeys: A ring of the book's own, where it keeps the install key under the name `"install"`.
     ///   - store: Where the book saves its passes, its lines and the device's tokens: give it a store only the app can
     ///     read.
     ///   - storeKey: The key they're saved under.
-    ///   - labels: The labels the relay binds passes and lines to.
     ///   - policy: How passes and lines are timed.
     ///   - clock: The clock the requests of lines are spaced on.
     ///   - log: Where the book notes what it does, under the "notifications.push-passes" category: passes made, given
@@ -116,7 +100,6 @@ public actor PushPassBook {
         installKeys: KeyRing<SigningKey>,
         store: any KeyValueStore,
         storeKey: String = "notifications.push-passes",
-        labels: Labels,
         policy: PassPolicy = PassPolicy(),
         clock: some Clock<Duration> = ContinuousClock(),
         log: Log = .disabled
@@ -137,8 +120,8 @@ public actor PushPassBook {
         self.installKeys = installKeys
         self.store = store
         self.storeKey = storeKey
-        layout = PushPassLayout(label: labels.pass)
-        lineRequest = PushLineRequest(label: labels.lines)
+        layout = PushPassLayout(label: client.configuration.labels.pass)
+        lineRequest = PushLineRequest(label: client.configuration.labels.lines)
         self.policy = policy
         stopwatch = Stopwatch(clock)
         self.log = log

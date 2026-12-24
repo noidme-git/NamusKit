@@ -75,7 +75,8 @@ public actor PushRelayClient {
         public let timestamp: Int64
     }
 
-    private let configuration: PushRelayConfiguration
+    /// The relay's endpoint, keys and labels, which a pass book seals and signs for the same relay with.
+    nonisolated let configuration: PushRelayConfiguration
     private let envelope: PushEnvelope
     private let api: APIClient
     private let store: any KeyValueStore

@@ -12,27 +12,45 @@ import Foundation
 ///         PushServerKey(id: 1, key: try PublicAgreementKey(base64URLEncoded: inUse)),
 ///         PushServerKey(id: 2, key: try PublicAgreementKey(base64URLEncoded: spare))
 ///     ],
-///     labels: .init(request: Data("example-push/v1/req".utf8), answer: Data("example-push/v1/resp".utf8))
+///     labels: .init(
+///         request: Data("example-push/v1/req".utf8),
+///         answer: Data("example-push/v1/resp".utf8),
+///         pass: Data("example-push/v1/pass".utf8),
+///         lines: Data("example-push/v1/set".utf8)
+///     )
 /// )
 /// ```
 public struct PushRelayConfiguration: Sendable {
-    /// The labels a relay's format is bound to. A request sealed under one request label never opens under another,
-    /// and an answer sealed under one answer label never opens under another, so two relays, or two versions of one,
-    /// can't be confused.
+    /// The labels a relay's format is bound to: its requests and answers, and the push passes and requests of lines a
+    /// ``PushPassBook`` makes for it. What's sealed or signed under one label never opens or checks under another, so
+    /// two relays, or two versions of one, can't be confused.
     public struct Labels: Sendable, Hashable {
         /// The HPKE info every request is sealed with.
         public let request: Data
         /// The exporter context of the 32-byte key each request's answer is sealed with.
         public let answer: Data
+        /// The HPKE info every pass is sealed with.
+        public let pass: Data
+        /// The label the signature of every request of lines begins with.
+        public let lines: Data
 
         /// Creates the labels.
         ///
         /// - Parameters:
         ///   - request: The HPKE info the relay opens requests with.
         ///   - answer: The exporter context the relay derives each answer's key with.
-        public init(request: some DataProtocol, answer: some DataProtocol) {
+        ///   - pass: The HPKE info the relay opens passes with.
+        ///   - lines: The label the relay checks the signature of a request of lines with.
+        public init(
+            request: some DataProtocol,
+            answer: some DataProtocol,
+            pass: some DataProtocol,
+            lines: some DataProtocol
+        ) {
             self.request = Data(request)
             self.answer = Data(answer)
+            self.pass = Data(pass)
+            self.lines = Data(lines)
         }
     }
 

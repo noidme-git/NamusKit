@@ -142,15 +142,7 @@ struct PushPassBookTests {
             "until": .number(Double(until))
         ])
         #expect(Set(request.fields.keys) == ["id", "ts", "op", "install", "sig", "entries"])
-        // The signature covers the label, the ID, the time, no not-before, the count and the entry, as relays check.
-        var signed = Data("example-push/v1/set".utf8) + (try #require(request.id))
-        signed += Self.bigEndian(timestamp) + Self.bigEndian(0) + [1]
-        signed += try Base64URL.decode(entryKey) + [1] + Self.bigEndian(0) + Self.bigEndian(until)
-        guard case .string(let text)? = request.fields["sig"] else {
-            Issue.record("No signature")
-            return
-        }
-        #expect(installKey.isValidSignature(try Signature(base64URLEncoded: text), for: signed))
+        #expect(try PushPassBookFixture.isSigned(request, by: installKey, under: Data("example-push/v1/set".utf8)))
     }
 
     @Test func aRevokedAudienceIsNeverGivenAPassAgain() async throws {
@@ -208,6 +200,32 @@ struct PushPassBookTests {
             JSONValue.string(PushPassBookFixture.entryKey(installKey: installKey, audience: $0))
         }
         #expect(requests == [[keys[0]], [keys[0], keys[1]], [keys[0], keys[1], keys[2]]])
+    }
+
+    @Test func passesAndLinesAreBoundToTheLabelsOfTheClientsRelay() async throws {
+        let labels = PushRelayConfiguration.Labels(
+            request: Data("other-push/v1/req".utf8),
+            answer: Data("other-push/v1/resp".utf8),
+            pass: Data("other-push/v1/pass".utf8),
+            lines: Data("other-push/v1/set".utf8)
+        )
+        let fixture = PushPassBookFixture(labels: labels)
+        await fixture.giveTokens()
+        let audience = PassAudience()
+
+        let pass = try await fixture.book.pass(for: audience, classes: [Self.calls])
+        await fixture.book.revoke(audience)
+
+        let server = fixture.relay.server
+        #expect(try server.openPass(pass.sealed, label: labels.pass).audience == audience.bytes)
+        #expect(throws: TestPushServer.Refusal.self) {
+            try server.openPass(pass.sealed, label: PushRelayConfiguration.Labels.example.pass)
+        }
+        let request = try #require(fixture.lineRequests.only)
+        let installKey = try await fixture.installKey()
+        let example = PushRelayConfiguration.Labels.example
+        #expect(try PushPassBookFixture.isSigned(request, by: installKey, under: labels.lines))
+        #expect(try PushPassBookFixture.isSigned(request, by: installKey, under: example.lines) == false)
     }
 
     @Test func noLineGoesBeforeAnyPassWasMade() async throws {
@@ -355,10 +373,6 @@ extension PushPassBookTests {
         let installKey = try await fixture.installKey()
         let resent = try #require(fixture.lineRequests.last.flatMap { PushPassBookFixture.entries(of: $0).only })
         #expect(resent["k"] == .string(PushPassBookFixture.entryKey(installKey: installKey, audience: first)))
-    }
-
-    static func bigEndian(_ value: Int64) -> Data {
-        withUnsafeBytes(of: UInt64(bitPattern: value).bigEndian) { Data($0) }
     }
 }
 

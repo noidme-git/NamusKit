@@ -25,12 +25,10 @@ extension TestPushServer {
         let plaintext: Data
     }
 
-    /// The label the tests seal passes under: no relay uses it.
-    static let passLabel = Data("example-push/v1/pass".utf8)
-
-    /// Opens a sealed pass under `label` and reads it as a relay does: 305 bytes, a key the server holds, version 1,
-    /// tokens of at most 96 bytes, and zeros after the second.
-    func openPass(_ sealed: Data, label: Data = Self.passLabel) throws(Refusal) -> OpenedPass {
+    /// Opens a sealed pass under `label`, by default the server's own pass label, and reads it as a relay does: 305
+    /// bytes, a key the server holds, version 1, tokens of at most 96 bytes, and zeros after the second.
+    func openPass(_ sealed: Data, label: Data? = nil) throws(Refusal) -> OpenedPass {
+        let label = label ?? labels.pass
         let bytes = [UInt8](sealed)
         guard bytes.count == 305 else { throw .size }
         guard let key = keys[bytes[0]] else { throw .unknownKey }

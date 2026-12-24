@@ -177,14 +177,20 @@ func application(_ application: UIApplication, didRegisterForRemoteNotifications
 
 ### Ask the app's push relay
 
-Pin the relay's keys in the order it moves through them, and give the labels its format is bound to:
+Pin the relay's keys in the order it moves through them, and give the labels its format is bound to, its passes'
+and lines' among them:
 
 ```swift
 let relay = PushRelayClient(
     configuration: PushRelayConfiguration(
         endpoint: URL(string: "https://push.example.com/v1")!,
         serverKeys: [PushServerKey(id: 1, key: inUse), PushServerKey(id: 2, key: next)],
-        labels: .init(request: Data("example-push/v1/req".utf8), answer: Data("example-push/v1/resp".utf8))
+        labels: .init(
+            request: Data("example-push/v1/req".utf8),
+            answer: Data("example-push/v1/resp".utf8),
+            pass: Data("example-push/v1/pass".utf8),
+            lines: Data("example-push/v1/set".utf8)
+        )
     ),
     route: route,
     store: settings,
@@ -219,7 +225,6 @@ let passes = PushPassBook(
     client: relay,
     installKeys: KeyRing(secrets: keychain, namespace: "push-install"),
     store: settings,
-    labels: .init(pass: Data("example-push/v1/pass".utf8), lines: Data("example-push/v1/set".utf8)),
     log: log
 )
 

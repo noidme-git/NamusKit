@@ -50,11 +50,16 @@ final class ScriptedPushRelay: Sendable {
     let stub: StubServer
     private let script: PushRelayScript
 
-    /// A relay holding a fresh key under each of `keyIDs`, replying with `replies` in order.
+    /// A relay holding a fresh key under each of `keyIDs`, bound to `labels`, replying with `replies` in order.
     ///
     /// - Parameter clock: The clock that times a delayed reply.
-    init(keyIDs: [UInt8] = [1], replies: [Reply] = [], clock: some Clock<Duration> = ImmediateClock()) {
-        let server = TestPushServer(keyIDs: keyIDs)
+    init(
+        keyIDs: [UInt8] = [1],
+        labels: PushRelayConfiguration.Labels = .example,
+        replies: [Reply] = [],
+        clock: some Clock<Duration> = ImmediateClock()
+    ) {
+        let server = TestPushServer(keyIDs: keyIDs, labels: labels)
         let script = PushRelayScript(replies)
         self.server = server
         self.script = script
@@ -66,13 +71,12 @@ final class ScriptedPushRelay: Sendable {
         script.received
     }
 
-    /// A configuration for this relay: its endpoint, every key it holds in the order of their IDs, and the tests'
-    /// labels.
+    /// A configuration for this relay: its endpoint, every key it holds in the order of their IDs, and its labels.
     func configuration(requestTimeout: Duration = .seconds(15)) -> PushRelayConfiguration {
         PushRelayConfiguration(
             endpoint: stub.baseURL.appending(path: "push/v1"),
             serverKeys: server.serverKeys,
-            labels: .example,
+            labels: server.labels,
             requestTimeout: requestTimeout
         )
     }

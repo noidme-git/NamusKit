@@ -14,8 +14,6 @@ import Testing
 /// test, and dates its requests by the book's clock, moved by what the relay's answers say of its own; the book dates
 /// its passes and lines by the client's.
 struct PushPassBookFixture {
-    /// The tests' labels: no relay uses them.
-    static let labels = PushPassBook.Labels(pass: TestPushServer.passLabel, lines: Data("example-push/v1/set".utf8))
     /// A device's tokens, in hex as a push registration gives them.
     static let alertToken = String(repeating: "a0", count: 32)
     static let voipToken = String(repeating: "b0", count: 32)
@@ -30,15 +28,18 @@ struct PushPassBookFixture {
     /// Makes a book over the fixture's stores, client and clock, as each launch of the app does.
     private let makeBook: @Sendable () -> PushPassBook
 
-    /// - Parameter log: The log the book and its client write to.
+    /// - Parameters:
+    ///   - labels: The labels the relay, and so the client and the book, are bound to.
+    ///   - log: The log the book and its client write to.
     init(
         keyIDs: [UInt8] = [1],
+        labels: PushRelayConfiguration.Labels = .example,
         replies: [ScriptedPushRelay.Reply] = [],
         policy: PassPolicy = PassPolicy(),
         secrets: any SecretStore = InMemorySecretStore(),
         log: Log = .disabled
     ) {
-        let relay = ScriptedPushRelay(keyIDs: keyIDs, replies: replies)
+        let relay = ScriptedPushRelay(keyIDs: keyIDs, labels: labels, replies: replies)
         let clock = ManualClock()
         let store = InMemoryKeyValueStore()
         let client = PushRelayClient(
@@ -59,7 +60,6 @@ struct PushPassBookFixture {
                 client: client,
                 installKeys: KeyRing(secrets: secrets, namespace: "push-install"),
                 store: store,
-                labels: Self.labels,
                 policy: policy,
                 clock: clock,
                 log: log
@@ -110,6 +110,29 @@ struct PushPassBookFixture {
     /// SHA-256(install key | audience).
     static func entryKey(installKey: VerifyingKey, audience: PassAudience) -> String {
         Base64URL.encode(Data(SHA256.hash(data: installKey.rawRepresentation + audience.bytes)).prefix(16))
+    }
+
+    /// `value`'s eight bytes, big-endian.
+    static func bigEndian(_ value: Int64) -> Data {
+        withUnsafeBytes(of: UInt64(bitPattern: value).bigEndian) { Data($0) }
+    }
+
+    /// Whether `request`'s signature is `installKey`'s over what relays check under `label`: the label, the ID, the
+    /// time, no not-before, the count and each denying entry.
+    static func isSigned(
+        _ request: ScriptedPushRelay.Received,
+        by installKey: VerifyingKey,
+        under label: Data
+    ) throws -> Bool {
+        let entries = PushPassBookFixture.entries(of: request)
+        var signed = label + (try #require(request.id))
+        signed += bigEndian(try #require(request.timestamp)) + bigEndian(0) + [UInt8(entries.count)]
+        for entry in entries {
+            guard case .string(let key)? = entry["k"], case .number(let until)? = entry["until"] else { return false }
+            signed += try Base64URL.decode(key) + [1] + bigEndian(0) + bigEndian(try #require(Int64(exactly: until)))
+        }
+        guard case .string(let text)? = request.fields["sig"] else { return false }
+        return installKey.isValidSignature(try Signature(base64URLEncoded: text), for: signed)
     }
 
     /// An audience whose eight bytes, big-endian, are `value`: its renewal jitter is that many seconds, up to the

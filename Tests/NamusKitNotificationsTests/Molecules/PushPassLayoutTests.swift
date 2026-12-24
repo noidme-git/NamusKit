@@ -8,7 +8,7 @@ import Testing
 @Suite("Push pass layout")
 struct PushPassLayoutTests {
     let server = TestPushServer(keyIDs: [7])
-    let layout = PushPassLayout(label: TestPushServer.passLabel)
+    let layout = PushPassLayout(label: PushRelayConfiguration.Labels.example.pass)
     let installKey = SigningKey().verifyingKey
 
     func contents(voip: Data = Data(repeating: 0xB0, count: 32), alert: Data = Data(repeating: 0xA0, count: 32))

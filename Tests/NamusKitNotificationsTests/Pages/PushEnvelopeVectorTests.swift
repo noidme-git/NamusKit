@@ -114,7 +114,9 @@ struct PushEnvelopeVectorTests {
             "other-labels",
             labels: PushRelayConfiguration.Labels(
                 request: Data("example-push/v2/req".utf8),
-                answer: Data("example-push/v2/resp".utf8)
+                answer: Data("example-push/v2/resp".utf8),
+                pass: Data("example-push/v2/pass".utf8),
+                lines: Data("example-push/v2/set".utf8)
             ),
             requestID: "505152535455565758595a5b5c5d5e5f",
             request: #"{"id":"UFFSU1RVVldYWVpbXF1eXw","op":"hello","ts":1767225600}"#,
