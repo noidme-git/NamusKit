@@ -195,8 +195,11 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   becomes, whose number (R-XXXX-XXXX-XXXX) the phone works out from the report before sending and the operator works
   out the same, read back whatever the case and with the letters people mistake for digits; the operator's decision,
   with its outcome, reasons and the appeal it offers; the operator's catalogue of reasons, checked as untrusted input
-  and listed for each kind of subject, with its response clocks; content labels and warnings; and a deny list that
-  hides a subject by itself, its owner or where it sits. A person's words and identifiers never reach the log.
+  and listed for each kind of subject, with its response clocks; content labels and warnings; a deny list that
+  hides a subject by itself, its owner or where it sits; and a text screen that finds long numbers in any script or
+  spelled out, links, email addresses, listed words, checked ID or card numbers and reserved names, each at its
+  range in the text as given, from one strict document a server reads too. A person's words and identifiers never
+  reach the log.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
