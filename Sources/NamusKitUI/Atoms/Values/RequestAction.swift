@@ -88,13 +88,7 @@ public enum RequestAction: Sendable, Hashable, CaseIterable {
         case .decline:
             KitWords.decline
         case .cancel:
-            LocalizedStringResource(
-                "Withdraw",
-                bundle: #bundle,
-                comment: """
-                    The button and action that take back a request the person sent, which still waits for an answer.
-                    """
-            )
+            KitWords.withdraw
         case .remind:
             LocalizedStringResource(
                 "Remind",

@@ -345,7 +345,7 @@ extension AccessibilityCoverageTests {
         case .priceLabelUnavailable:
             .element(PriceLabel.accessibility(isAvailable: false))
         case .priceLabelRange:
-            .element(PriceFormat.rangeAccessibility(from: DisplaySampleView.price, to: DisplaySampleView.highest))
+            .element(PriceFormat.pricingAccessibility(DisplaySampleView.range))
         case .priceLabelDeal:
             .element(PriceLabel.accessibility(isAvailable: true))
         case .ratingIndicator, .ratingIndicatorCompact:

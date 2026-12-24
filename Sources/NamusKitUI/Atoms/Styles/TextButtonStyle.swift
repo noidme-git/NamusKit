@@ -31,6 +31,7 @@ import SwiftUI
 ///   ``PollCard``'s View votes, ``ReviewRow``'s Report, ``SectionHeader``, ``ShareCodeTemplate``'s reset,
 ///   ``GeneratedAnswerCard``'s ratings in words,
 ///   ``SharedContactCard``'s actions,
+///   ``OfferCard``'s answers,
 ///   ``Shelf``'s Try Again,
 ///   ``GridTemplate``'s and ``ListTemplate``'s Try Again for more, in the row ``ConversationTemplate`` shares,
 ///   ``RailSplit``'s Try Again,

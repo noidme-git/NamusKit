@@ -38,6 +38,7 @@ extension View {
     ///   ``InstallmentPlanPicker``,
     ///   ``MatchBreakdown``, ``MatchHighlightText``,
     ///   ``MediaControls``, ``MediaThumbnail``, ``MediaViewer``, ``NotificationRow``, ``NumberPad``,
+    ///   ``OfferCard``,
     ///   ``OptionSearchList``, ``OriginalPriceText``, ``OutcomeTemplate``, ``ParticipantGrid``, ``PaymentMethodRow``,
     ///   ``PeoplePicker``, ``PermissionPrompt``, ``PersonTitle``, ``PlaceRow``, ``PollCard``, ``PollOptionRow``,
     ///   ``PhotoSlotGrid``,

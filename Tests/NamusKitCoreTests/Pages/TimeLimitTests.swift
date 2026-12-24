@@ -67,7 +67,7 @@ struct TimeLimitTests {
             "EmptyStateFailureTests", "EmptyStateIllustrationTests", "FileCardTests", "FilterSheetTests",
             "FindBarTests", "FormTemplateTests", "GridTemplateTests", "InboxPageTests", "LinkCardTests",
             "LinkConfirmationTests", "ListTemplateTests", "LoadedImageTests", "LocationPickerTests", "LockPageTests",
-            "LockTemplateTests", "MediaMosaicTests", "MediaThumbnailTests", "NotificationRowTests",
+            "LockTemplateTests", "MediaMosaicTests", "MediaThumbnailTests", "NotificationRowTests", "OfferEntryTests",
             "OutcomeTemplateTests", "PageConsoleTests", "ParticipantGridTests", "PermissionPromptTests",
             "PhotoSlotGridTests", "PollOptionRowTests", "PreferenceFormTests", "PreviewMenuTests", "ProductCardTests",
             "ProfilePhotoGalleryTests", "ProfileTileTests", "PromotionListTests", "QRCodeImageTests",

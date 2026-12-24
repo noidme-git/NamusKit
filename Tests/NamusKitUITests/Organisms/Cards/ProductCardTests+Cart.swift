@@ -146,7 +146,7 @@ extension ProductCardTests {
         let product = ProductSummary(
             id: "s",
             title: Text(verbatim: sample.title),
-            price: Price(amount: 499, currencyCode: "INR"),
+            price: Pricing(amount: 499, currencyCode: "INR"),
             isSponsored: false
         )
         for style in ProductCardStyle.allCases {
