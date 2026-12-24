@@ -52,92 +52,108 @@ func check(doc document) (*Screen, *DocumentError) {
 		}
 		c.lists[l.name] = entries
 	}
+	screen := &Screen{maxLength: doc.maxLength, maxFindings: doc.maxFindings}
 	for _, d := range doc.detectors {
-		if refusal := c.detector(d); refusal != nil {
+		m, refusal := c.detector(d)
+		if refusal != nil {
 			return nil, refusal
 		}
+		if m != nil {
+			screen.detectors = append(screen.detectors, detector{id: d.id, matcher: m})
+		}
 	}
-	return &Screen{maxLength: doc.maxLength, maxFindings: doc.maxFindings}, nil
+	return screen, nil
 }
 
-// checker checks each detector's values, and the entries of the lists it reads, at their paths.
+// checker checks each detector's values, and the entries of the lists it reads, at their paths, and makes it ready.
 type checker struct {
 	lists map[string][]foldedEntry
 	ids   map[string]bool
 }
 
-func (c *checker) detector(d detectorSettings) *DocumentError {
+// detector checks a detector and makes its matcher. The detectors whose matching this package doesn't make yet give
+// none.
+func (c *checker) detector(d detectorSettings) (matcher, *DocumentError) {
 	if !isName(d.id) {
-		return refuse(d.path+"/id", InvalidName)
+		return nil, refuse(d.path+"/id", InvalidName)
 	}
 	if c.ids[d.id] {
-		return refuse(d.path+"/id", RepeatedID)
+		return nil, refuse(d.path+"/id", RepeatedID)
 	}
 	c.ids[d.id] = true
 	if !isName(d.class) {
-		return refuse(d.path+"/class", InvalidName)
+		return nil, refuse(d.path+"/class", InvalidName)
 	}
 	switch d.detectorType {
 	case typeDigits:
 		return c.digits(d)
 	case typeCheckedNumber:
 		if !inRange(d.length, 2, 64) {
-			return refuse(d.path+"/length", OutOfRange)
+			return nil, refuse(d.path+"/length", OutOfRange)
 		}
 		if !inRange(d.maxGap, 0, 16) {
-			return refuse(d.path+"/maxGap", OutOfRange)
+			return nil, refuse(d.path+"/maxGap", OutOfRange)
 		}
-		return nil
+		return checkedNumberMatcher{
+			reader: digitRunReader{maxGap: d.maxGap}, length: d.length, checksum: d.checksum, class: d.class,
+		}, nil
 	case typeLinks:
-		return c.links(d)
+		return nil, c.links(d)
 	case typeEmail:
-		return c.phrases(d.spelledForms, d.path+"/spelledForms")
+		return nil, c.phrases(d.spelledForms, d.path+"/spelledForms")
 	case typeWords:
 		entries, refusal := c.entries(d.lists, d.path+"/lists")
 		if refusal != nil {
-			return refusal
+			return nil, refusal
 		}
 		for _, e := range entries {
 			if refusal := e.checkWord(); refusal != nil {
-				return refusal
+				return nil, refusal
 			}
 			if e.mode != modePhrase {
 				if _, refusal := e.oneWord(); refusal != nil {
-					return refusal
+					return nil, refusal
 				}
 			}
 		}
-		return nil
+		return nil, nil
 	case typeReservedNames:
-		return c.phrases(d.lists, d.path+"/lists")
+		return nil, c.phrases(d.lists, d.path+"/lists")
 	}
-	return nil
+	return nil, nil
 }
 
-func (c *checker) digits(d detectorSettings) *DocumentError {
+func (c *checker) digits(d detectorSettings) (matcher, *DocumentError) {
 	if !inRange(d.minRun, 1, 64) {
-		return refuse(d.path+"/minRun", OutOfRange)
+		return nil, refuse(d.path+"/minRun", OutOfRange)
 	}
 	if !inRange(d.maxGap, 0, 16) {
-		return refuse(d.path+"/maxGap", OutOfRange)
+		return nil, refuse(d.path+"/maxGap", OutOfRange)
 	}
-	if _, refusal := c.values(d.numberWords, 0, 9, d.path+"/numberWords"); refusal != nil {
-		return refusal
+	reader := digitRunReader{maxGap: d.maxGap}
+	var refusal *DocumentError
+	if reader.numberWords, refusal = c.values(d.numberWords, 0, 9, d.path+"/numberWords"); refusal != nil {
+		return nil, refusal
 	}
-	if _, refusal := c.values(d.multipliers, 2, 9, d.path+"/multipliers"); refusal != nil {
-		return refusal
+	if reader.multipliers, refusal = c.values(d.multipliers, 2, 9, d.path+"/multipliers"); refusal != nil {
+		return nil, refusal
 	}
+	var prefixes [][]int
 	for index, prefix := range d.prefixes {
-		if _, ok := prefixDigits(prefix); !ok {
-			return refuse(appendIndex(d.path+"/prefixes", index), InvalidValue)
+		digits, ok := prefixDigits(prefix)
+		if !ok {
+			return nil, refuse(appendIndex(d.path+"/prefixes", index), InvalidValue)
 		}
+		prefixes = append(prefixes, digits)
 	}
 	for index, digit := range d.leading {
 		if !inRange(digit, 0, 9) {
-			return refuse(appendIndex(d.path+"/leading", index), OutOfRange)
+			return nil, refuse(appendIndex(d.path+"/leading", index), OutOfRange)
 		}
 	}
-	return nil
+	return digitsMatcher{
+		reader: reader, minRun: d.minRun, prefixes: prefixes, leading: d.leading, class: d.class,
+	}, nil
 }
 
 func (c *checker) links(d detectorSettings) *DocumentError {
