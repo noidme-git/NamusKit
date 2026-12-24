@@ -7,10 +7,11 @@ import NamusKitNostr
 /// Relays send at most a filter's limit of stored events, newest first, and cap the limit, so the feed asks for a page
 /// of removals at a time and, while a page comes back full, for the page before it: up to the second its oldest
 /// removal was made, with room for the removals of that second it held (``PageMark``). A catch-up runs from a request
-/// for the removals since the date, until a page comes back short, or full down to the date's own second, which the
-/// catch-up that moved the date there read whole; only then does the date move, to the newest removal its pages held.
-/// A removal that comes after it, new or as a relay sends the request again on a new socket, leaves the date, so the
-/// next catch-up reads it again, with any the request's limit left out.
+/// for the removals since the date, until a page comes back short, or full down to a removal made no later than the
+/// newest an earlier catch-up of the session read, as that catch-up read every one from the date to its second; only
+/// then does the date move, to the newest removal its pages held. A removal that comes after it, new or as a relay
+/// sends the request again on a new socket, leaves the date, so the next catch-up reads it again, with any the
+/// request's limit left out; the second a date kept from before the session is in, the first catch-up reads whole.
 ///
 /// An end of stored events after a relay closed the subscription isn't a page's end: a relay pool sends it once every
 /// relay has answered, and a relay that closed counts as one that answered. What came stands, the date stays, and the
@@ -47,6 +48,9 @@ struct RemovalPages: Sendable {
     let pageSize: Int
     private var catchUp: CatchUp?
     private var round: Round?
+    /// The newest removal a catch-up of the session read to its end, as made: not held to now, as the date is. That
+    /// catch-up read every removal from the date to it, its own second whole.
+    private var readWhole: Date?
 
     /// Reads removals `pageSize` at a time, at least 1.
     init(pageSize: Int) {
@@ -91,9 +95,8 @@ struct RemovalPages: Sendable {
 
     /// Notes the end of the request's stored events, and how it ended; nil when no request was waiting for one.
     ///
-    /// A page that filled its limit has a page before it, unless its oldest removal was made in the second the
-    /// request reads from: every removal the page before could hold was made in that second too, and the catch-up
-    /// that moved the date there read them all.
+    /// A page that filled its limit has a page before it, unless its oldest removal was made no later than the newest
+    /// an earlier catch-up of the session read: that catch-up read every removal the page before could hold.
     mutating func ended() -> End? {
         guard let round else { return nil }
         self.round = nil
@@ -101,18 +104,22 @@ struct RemovalPages: Sendable {
         let limit = round.removals.limit ?? pageSize
         if round.events.count >= limit,
            let mark = PageMark.after(round.events, limit: limit, continuing: catchUp?.mark),
-           mark.until > round.removals.since ?? .distantPast {
+           mark.until > readWhole ?? .distantPast {
             catchUp?.mark = mark
             return .fullPage
         }
         let finished = catchUp
         catchUp = nil
+        if let newest = finished?.newest {
+            readWhole = max(readWhole ?? .distantPast, newest)
+        }
         return .caughtUp(newest: finished?.newest, asksAgain: finished?.mark != nil)
     }
 
-    /// Forgets the catch-up and the request under way.
+    /// Forgets the catch-up, the request under way, and the newest removal a catch-up read.
     mutating func reset() {
         catchUp = nil
         round = nil
+        readWhole = nil
     }
 }
