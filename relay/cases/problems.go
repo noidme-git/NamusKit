@@ -30,4 +30,6 @@ const (
 	NotAMove strict.Problem = "a move the states don't allow"
 	// EarlierStep is a step at a time before the step before it.
 	EarlierStep strict.Problem = "earlier than the step before"
+	// NotATicketNumber is text that isn't a ticket number: R, and 12 symbols of Crockford's base32.
+	NotATicketNumber strict.Problem = "not a ticket number: R and 12 symbols of Crockford's base32"
 )
