@@ -256,21 +256,27 @@ func (w *work) foldCluster(folded []piece, base piece, extenders []piece) []piec
 // nearly every one is, is only read, and any other is placed by counting its runes of each class, as the classes are
 // the 256 values of a byte.
 func (w *work) sortByClass(cluster []piece) {
-	classes := make([]uint8, len(cluster))
 	inOrder := true
-	for index, p := range cluster {
+	var previous uint8
+	for _, p := range cluster {
 		w.steps++
-		classes[index] = combiningClass(p.r)
-		inOrder = inOrder && (index == 0 || classes[index-1] <= classes[index])
+		c := combiningClass(p.r)
+		if c < previous {
+			inOrder = false
+			break
+		}
+		previous = c
 	}
 	if inOrder {
 		return
 	}
 	// starts holds the count of each class, then where the next rune of that class goes.
 	var starts [256]int
-	for _, c := range classes {
+	classes := make([]uint8, len(cluster))
+	for index, p := range cluster {
 		w.steps++
-		starts[c]++
+		classes[index] = combiningClass(p.r)
+		starts[classes[index]]++
 	}
 	at := 0
 	for c, count := range starts {
