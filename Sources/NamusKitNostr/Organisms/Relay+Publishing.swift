@@ -6,23 +6,16 @@ import NamusKitRealtime
 extension Relay {
     /// Publishes `event`, and returns the relay's answer: accepted, refused with its reason, or why there was none.
     ///
-    /// The event first takes a write from the relay's write budget, as its ``Pacing`` sizes it: waiting writes go
-    /// from the most urgent to the least, and a priority below `.high` leaves the last writes for more urgent ones.
-    /// It then waits its turn in the connection's queue, and goes out once a socket is open. If the socket drops
-    /// before the relay answers, it's sent again on the next one; relays answer an event they already have with
-    /// `duplicate:`, as accepted. When the relay has credentials, a refusal for want of them waits for the relay's
-    /// verdict on them, and the event goes again once a key is accepted. Sent again, it takes no second write.
+    /// The event first takes a write from the relay's write budget, as its ``Pacing`` says. It then waits its turn in
+    /// the connection's queue, and goes out once a socket is open. If the socket drops before the relay answers, it's
+    /// sent again on the next one; relays answer an event they already have with `duplicate:`, as accepted. When the
+    /// relay has credentials, a refusal for want of them waits for the relay's verdict on them, and the event goes
+    /// again once a key is accepted.
     ///
-    /// The event waits at most the pacing's ``Pacing/maximumWait`` for its write, however slowly the budget refills
-    /// and however many writes wait ahead of it; one that waits longer comes back as ``PublishOutcome/timedOut``, and
-    /// nothing is sent. From the moment the event has its write, the wait, queue included, lasts at most
+    /// From the moment the event has its write, the wait, queue included, lasts at most
     /// ``Configuration/publishTimeout``; a refusal still waiting for credentials then comes back as
     /// ``PublishOutcome/refused(_:)``. A publish whose task is cancelled, or that the relay stops, while it waits for
     /// its write ends at once, and nothing is sent.
-    ///
-    /// When the relay refuses the event as too many (`rate-limited:`), its count is ahead of the client's: the budget
-    /// empties, and every write waits the time the refusal asks for (``RelayReason/retryAfter``), at most the pacing's
-    /// ``Pacing/maximumRetryAfter``, or a second when it asks for none, before the budget starts to refill.
     ///
     /// The relay logs an acceptance as info, a publish whose task was cancelled at debug, and every other outcome, a
     /// closed connection's included, as a warning: it's one relay's answer, which the caller can still make good by

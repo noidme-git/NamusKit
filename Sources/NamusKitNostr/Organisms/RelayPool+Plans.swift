@@ -7,7 +7,7 @@ extension RelayPool {
     ///
     /// The event goes to the plan's ``PublishPlan/relays``, and to the relays its ``PublishPlan/acceptance`` names,
     /// all at once; each answers within its own ``Relay/Configuration/publishTimeout`` once the event has its write
-    /// there, which it waits at most its ``Relay/Pacing/maximumWait`` for. A relay's answer means what
+    /// there. A relay's answer means what
     /// ``RelayReason/meaning(held:)`` says, with the plan's ``PublishPlan/heldAnswer``: an acceptance or `duplicate:`
     /// is accepted, a held answer held, `rate-limited:`, `error:`, no answer or a failed socket a retry, after the wait
     /// the relay asked for if it gave one, an event too old for the relay's dates a remake, and any other refusal,
@@ -28,12 +28,8 @@ extension RelayPool {
     ///
     /// When the plan can't be met even if every relay it may go to accepted it, it goes to none.
     ///
-    /// Each relay takes a write for the event from its write budget at the plan's ``PublishPlan/priority`` before it
-    /// sends it, paced as its ``Relay/Pacing`` says and no faster than the write buckets the relay publishes, the
-    /// stricter of its network's and one key's (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``). Where
-    /// the event gets no write within the relay's ``Relay/Pacing/maximumWait``, however slowly its buckets refill, it
-    /// isn't sent there, and the answer is ``PublishOutcome/timedOut``, a retry: a slow relay holds the verdict no
-    /// longer than that and its ``Relay/Configuration/publishTimeout``.
+    /// Each relay takes a write for the event at the plan's ``PublishPlan/priority`` before it sends it, as the relay's
+    /// ``Relay/Pacing`` says.
     ///
     /// With ``PublishPlan/Acceptance/anyOne`` the verdict is the most hopeful of the relays' answers: accepted, then
     /// a retry, a remake, held, refused, and refused locally. With ``PublishPlan/Acceptance/all`` and

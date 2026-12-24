@@ -30,10 +30,7 @@ import NamusKitRealtime
 /// relay's verdicts, at most ``Configuration/credentialTimeout`` from the challenge. To present them before the first
 /// subscription goes out, set ``Configuration/challengeTimeout``.
 ///
-/// Each event takes a write from the relay's write budget before it goes, as its ``Pacing`` sizes it, the most urgent
-/// first, and waits at most the pacing's ``Pacing/maximumWait`` for it; logins, subscriptions and their ends take none,
-/// and neither does an event the relay sends again. When the relay refuses an event as too many (`rate-limited:`),
-/// every write waits the time it asks for, or a second when it asks for none.
+/// Each event takes a write from the relay's write budget before it goes, as its ``Pacing`` says.
 public actor Relay {
     /// The relay's URL.
     public nonisolated let url: URL

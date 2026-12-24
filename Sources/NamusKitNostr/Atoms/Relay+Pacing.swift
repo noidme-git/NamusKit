@@ -3,13 +3,15 @@ import NamusKitCore
 
 extension Relay {
     /// How fast a relay sends events: the size of the NamusKitAPI `WriteBudget` that each event takes a write from
-    /// before it goes, and how long a publish waits for its write at most.
+    /// before it goes, and how long a publish waits for its write at most. Logins, subscriptions and their ends take
+    /// no write.
     ///
     /// Relays limit how fast one sender may write, often per network address, so every device behind one address, as
     /// behind a carrier's shared address, spends the same allowance. The defaults are half of what a common relay
     /// allows one address, 60 at once and then 3 a second, leaving room for the others: 30 at once, then 1.5 a second.
-    /// Writes of `.normal` priority leave the last 3 for `.high` ones, and `.low` ones, such as bulk work and events
-    /// the app publishes again, leave the last 10, so background work never holds up what a person just typed.
+    /// Waiting writes go from the most urgent to the least. Writes of `.normal` priority leave the last 3 for `.high`
+    /// ones, and `.low` ones, such as bulk work and events the app publishes again, leave the last 10, so background
+    /// work never holds up what a person just typed.
     ///
     /// An event the relay sends again of its own accord takes no second write: on a new socket, as it hadn't answered
     /// on the last, or once a key is accepted, after a refusal for want of credentials. It's the same publish, which
@@ -17,10 +19,15 @@ extension Relay {
     /// change.
     ///
     /// A ``RelayPool`` paces each relay no faster than the write buckets it publishes, for its network and for one key,
-    /// when they're stricter (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``). A relay isn't trusted:
-    /// a bucket that refills slower than one write in ``maximumRetryAfter`` counts as one that does, and however
-    /// slowly a relay's buckets refill, however long it asks writes to wait, and however many writes wait ahead, a
-    /// publish waits at most ``maximumWait`` for its write. One that waits longer ends as timed out, and sends nothing.
+    /// when they're stricter (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``). When the relay refuses
+    /// an event as too many (`rate-limited:`), its count is ahead of the client's: the budget empties, and every write
+    /// waits the time the refusal asks for (``RelayReason/retryAfter``), or a second when it asks for none, before the
+    /// budget starts to refill.
+    ///
+    /// A relay isn't trusted: a hold lasts at most ``maximumRetryAfter``, a bucket that refills slower than one write
+    /// in that time counts as one that does, and however slowly a relay's buckets refill, however long it asks writes
+    /// to wait, and however many writes wait ahead, a publish waits at most ``maximumWait`` for its write. One that
+    /// waits longer ends as timed out, and sends nothing.
     public struct Pacing: Sendable, Equatable {
         /// How many events may go at once, when the budget is full; at least 1.
         public var burst: Int
