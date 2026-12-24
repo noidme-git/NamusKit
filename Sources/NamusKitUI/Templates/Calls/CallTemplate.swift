@@ -17,7 +17,7 @@ import SwiftUI
 /// - `corner`: your own camera, resting at the top trailing corner, clear of the header and the controls, which
 ///   people drag to another corner.
 /// - `minimizedTile`: the call made small: while `isMinimized` is on, the template draws only this tile, in a corner
-///   people can drag it from, as a button named "Return to call" that makes the call full again. Leave it out where
+///   people can drag it from, as a button named "Return to Call" that makes the call full again. Leave it out where
 ///   the app shows the call as a bar of its own instead.
 ///
 /// ```swift
@@ -47,11 +47,11 @@ import SwiftUI
 /// a tap on the video, a notice or the room between the parts hides them at once, and while they're hidden, a tap
 /// anywhere brings them back. A tap on the header or the controls starts the wait again, and a part of the stage with
 /// a tap of its own, such as a button on a participant's tile, keeps its tap and leaves them as they are. While
-/// they're hidden, Voice Control and Full Keyboard Access reach one button, "Show controls", which brings them back to
+/// they're hidden, Voice Control and Full Keyboard Access reach one button, "Show Controls", which brings them back to
 /// stay until the next touch, as those move through them with no touch to start the wait again.
 ///
 /// VoiceOver reads the template as a container: the header, the notices, the stage and your camera, then the
-/// controls. The minimized tile is one button, read as "Return to call", then the app's words in it, such as who's on
+/// controls. The minimized tile is one button, read as "Return to Call", then the app's words in it, such as who's on
 /// the call; give a tile of video alone words of its own where it should say more. The template writes to the log
 /// under "ui.call-template": at notice when the full call appears and goes, each phase as the call is first shown and
 /// as it changes, and the call made small and full again. Never the app's words.
@@ -59,7 +59,7 @@ import SwiftUI
 /// Don't use it for a call's history, which takes a ``ListTemplate`` of ``CallRow``s.
 ///
 /// - Made of: the template frame, a full-bleed stage with the theme's legibility scrim under its chrome, fading in the
-///   theme's standard motion, which a tap on the call hides and brings back, and its "Show controls" brings back, and
+///   theme's standard motion, which a tap on the call hides and brings back, and its "Show Controls" brings back, and
 ///   `snapsToCorners(allowed:corner:)` for your camera and the minimized tile.
 /// - Used by: an app's voice and video call screens.
 public struct CallTemplate<
@@ -188,7 +188,7 @@ public struct CallTemplate<
         }
     }
 
-    /// What the stage asks of the chrome, taken where it `hides`: a tap shows or hides it, and "Show controls" brings
+    /// What the stage asks of the chrome, taken where it `hides`: a tap shows or hides it, and "Show Controls" brings
     /// it back to stay until the next touch. Nothing where it doesn't hide.
     private func chromeRequest(hides: Bool) -> @MainActor (TemplateStageLook.ChromeRequest) -> Void {
         let chrome = $chrome
@@ -220,7 +220,7 @@ public struct CallTemplate<
         }
     }
 
-    /// The call made small: the app's tile in a corner people drag it from, a button named "Return to call" that makes
+    /// The call made small: the app's tile in a corner people drag it from, a button named "Return to Call" that makes
     /// the call full again; nothing that takes a tap where the app shows the call as a bar of its own.
     private var minimizedCall: some View {
         ZStack {
@@ -248,7 +248,7 @@ enum CallTemplateLook {
     struct Chrome: Hashable {
         /// Whether the header and the controls show.
         private(set) var isShown = true
-        /// Whether the chrome stays until the next touch, as after "Show controls" activated without one.
+        /// Whether the chrome stays until the next touch, as after "Show Controls" activated without one.
         private(set) var isKept = false
         /// How many times people touched the header or the controls, each of which starts the wait again.
         private(set) var touches = 0
@@ -259,7 +259,7 @@ enum CallTemplateLook {
         }
 
         /// Takes what people asked of it on the stage. A tap, a touch, ends a keep and shows hidden chrome or hides
-        /// shown chrome at once; "Show controls", activated without a touch, brings it back and keeps it until the
+        /// shown chrome at once; "Show Controls", activated without a touch, brings it back and keeps it until the
         /// next touch.
         mutating func take(_ request: TemplateStageLook.ChromeRequest) {
             switch request {
@@ -313,18 +313,18 @@ enum CallTemplateLook {
         }
     }
 
-    /// The call made small: one button, named "Return to call" in the kit's words, then the app's words in its tile,
-    /// such as who's on the call, so a tile of video alone is named too; Voice Control answers to "Return to call".
+    /// The call made small: one button, named "Return to Call" in the kit's words, then the app's words in its tile,
+    /// such as who's on the call, so a tile of video alone is named too; Voice Control answers to "Return to Call".
     static let minimizedTile = ViewAccessibility(
         label: .wordsThenOwn(.kit(returnToCallWords)),
         inputLabels: [.kit(returnToCallWords)]
     )
 
-    /// "Return to call": the name of the button a call made small is, which makes it full again.
+    /// "Return to Call": the name of the button a call made small is, which makes it full again.
     static var returnToCallWords: LocalizedStringResource {
         LocalizedStringResource(
             "call-template.return-to-call",
-            defaultValue: "Return to call",
+            defaultValue: "Return to Call",
             bundle: #bundle,
             comment: """
                 The name of a small tile showing a call in progress, such as its video, in a corner of the screen: \

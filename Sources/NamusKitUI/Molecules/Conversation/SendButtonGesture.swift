@@ -267,7 +267,7 @@ struct SendButtonLook: Equatable {
     }
 
     /// What VoiceOver adds to the icon button, which it reads by ``name``: while a recording goes on, "Send" and
-    /// "Cancel" among its actions; on Send, "Send later" where the app schedules (`canSchedule`).
+    /// "Cancel" among its actions; on Send, "Send Later" where the app schedules (`canSchedule`).
     func accessibility(canSchedule: Bool) -> ViewAccessibility {
         var actions: [ViewAccessibility.NamedAction] = []
         if phase.isRecording {
@@ -293,19 +293,19 @@ struct SendButtonLook: Equatable {
         }
     }
 
-    /// "Record voice message".
+    /// "Record Voice Message".
     static var recordName: LocalizedStringResource {
         LocalizedStringResource(
-            "Record voice message",
+            "Record Voice Message",
             bundle: #bundle,
             comment: "The name of the microphone button beside an empty message, which records a voice message."
         )
     }
 
-    /// "Send later".
+    /// "Send Later".
     static var sendLater: LocalizedStringResource {
         LocalizedStringResource(
-            "Send later",
+            "Send Later",
             bundle: #bundle,
             comment: "VoiceOver's action on the Send button that asks when to send the message."
         )

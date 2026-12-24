@@ -117,7 +117,7 @@ enum OptionSelection<ID: Hashable> {
         return .changed
     }
 
-    /// Clears every option chosen, as "Clear all" does, and returns how many were.
+    /// Clears every option chosen, as "Clear All" does, and returns how many were.
     @discardableResult
     func removeAll() -> Int {
         let count = chosen.count

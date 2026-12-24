@@ -12,19 +12,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%@ की कुंजियाँ बदल गईं"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ இன் விசைகள் மாறிவிட்டன"
+            "state" : "translated",
+            "value" : "%@-இன் விசைகள் மாறிவிட்டன"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%@ కీలు మారాయి"
           }
         }
@@ -41,19 +41,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "यह पक्का करने के लिए कि यह अब भी वही हैं, सुरक्षा नंबर फिर से मिलाएँ।"
+            "state" : "translated",
+            "value" : "सुरक्षा नंबर फिर से मिलाकर पक्का करें कि ये अब भी वही हैं।"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "இது இன்னும் அவர்தானா என்று சரிபார்க்க பாதுகாப்பு எண்களை மீண்டும் ஒப்பிடுங்கள்."
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ఇంకా వారేనా అని నిర్ధారించుకోవడానికి భద్రతా సంఖ్యలను మళ్లీ సరిపోల్చండి."
           }
         }
@@ -70,20 +70,20 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "इसमें आपके संपर्क %@ का नाम है, पर उनकी कुंजियाँ नहीं। पहले किसी और तरीके से उनसे पुष्टि करें।"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "இதில் உங்கள் தொடர்பு %@ இன் பெயர் உள்ளது, ஆனால் அவரது விசைகள் இல்லை. முதலில் வேறு வழியில் அவரிடம் உறுதிசெய்யுங்கள்."
+            "state" : "translated",
+            "value" : "இதில் உங்கள் தொடர்பு %@-இன் பெயர் உள்ளது, ஆனால் அவரது விசைகள் இல்லை. முதலில் வேறு வழியில் அவரிடம் உறுதிசெய்யுங்கள்."
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ఇందులో మీ పరిచయం %@ పేరు ఉంది, కానీ వారి కీలు లేవు. ముందుగా వేరే విధంగా వారితో నిర్ధారించుకోండి."
+            "state" : "translated",
+            "value" : "ఇందులో మీ కాంటాక్ట్ %@ పేరు ఉంది, కానీ వారి కీలు లేవు. ముందుగా వేరే విధంగా వారితో నిర్ధారించుకోండి."
           }
         }
       }
@@ -99,20 +99,20 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "आपके संपर्कों वाले %@ नहीं"
+            "state" : "translated",
+            "value" : "आपके संपर्कों में मौजूद %@ नहीं"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "உங்கள் தொடர்புகளில் உள்ள %@ அல்ல"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "మీ పరిచయాల్లోని %@ కాదు"
+            "state" : "translated",
+            "value" : "మీ కాంటాక్ట్‌లలోని %@ కాదు"
           }
         }
       }
@@ -128,19 +128,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "सुरक्षा नंबर सत्यापित"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "பாதுகாப்பு எண் சரிபார்க்கப்பட்டது"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "భద్రతా సంఖ్య ధృవీకరించబడింది"
           }
         }

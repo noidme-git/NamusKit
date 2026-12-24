@@ -26,7 +26,7 @@ struct PollCardTests {
         #expect(String(localized: Look.instruction(allowsMultiple: true, isClosed: true)) == "Poll closed")
     }
 
-    @Test("The results show once any option has its votes, and View votes only then, where the app offers it")
+    @Test("The results show once any option has its votes, and View Votes only then, where the app offers it")
     func results() {
         #expect(!Look.showsResults(Self.open))
         #expect(Look.showsResults(Self.voted))
@@ -46,7 +46,7 @@ struct PollCardTests {
         #expect(log.written == [Written(.info, "voted index=1"), Written(.info, "unvoted index=0")])
     }
 
-    @Test("View votes runs the app's action, written at info")
+    @Test("View Votes runs the app's action, written at info")
     func viewVotes() {
         let log = ComponentLog()
         var viewed = 0

@@ -37,7 +37,7 @@ import Observation
 ///             if let number = profile.safetyNumber {
 ///                 Text(number.formatted())
 ///             }
-///             Button("Mark as verified") { Task { try? await profile.markVerified() } }
+///             Button("Mark as Verified") { Task { try? await profile.markVerified() } }
 ///         }
 ///         .task { await profile.start() }
 ///         .onDisappear { profile.stop() }

@@ -35,8 +35,8 @@ import SwiftUI
 /// limit". Voice Control answers to the label. When an error appears or changes, VoiceOver hears it: it speaks a
 /// message given as a string literal, a string or a resource, as its words or its reason change, and moves to one given
 /// as a `Text` or a `LocalizedStringKey` value, whose words the kit can't read back, as its reason changes; the same
-/// message made again isn't heard again. The show and hide button is the kit's ``IconButton``, named "Show password" or
-/// "Hide password". To move on with Return, give each field `.focused(_:equals:)` and `.onSubmit(_:)`, as you would a
+/// message made again isn't heard again. The show and hide button is the kit's ``IconButton``, named "Show Password" or
+/// "Hide Password". To move on with Return, give each field `.focused(_:equals:)` and `.onSubmit(_:)`, as you would a
 /// text field. A menu field reads as one button: its label, "required" where it is, then the choice or the placeholder,
 /// and the error after. A value field reads its label and the unit's name, "Asking price, Indian rupees", then
 /// "required" where it is.

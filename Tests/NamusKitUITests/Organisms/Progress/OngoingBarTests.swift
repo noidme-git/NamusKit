@@ -23,7 +23,7 @@ struct OngoingBarTests {
             systemImage: "phone.fill",
             since: start,
             pausedAt: pausedAt,
-            stop: BarAction(String("End call"), systemImage: "phone.down.fill", role: .destructive, action: onEnd),
+            stop: BarAction(String("End Call"), systemImage: "phone.down.fill", role: .destructive, action: onEnd),
             onReturn: onReturn
         )
         .log(log)
@@ -48,7 +48,7 @@ struct OngoingBarTests {
         try drawn.activate(named: "Return to the call with Asha")
         #expect(returned == 1)
         #expect(ended == 0)
-        try drawn.activate(named: "End call")
+        try drawn.activate(named: "End Call")
         #expect(returned == 1)
         #expect(ended == 1)
         #expect(Self.barEntries(log).filter { $0.level == .info } == [
@@ -144,7 +144,7 @@ struct OngoingBarTests {
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         try ComponentScripts.checkNarrowTitle(sample.label, textSize: textSize) { title in
-            let stop = BarAction(String("End call"), systemImage: "phone.down.fill") {}
+            let stop = BarAction(String("End Call"), systemImage: "phone.down.fill") {}
             return OngoingBar(title, systemImage: "phone.fill", since: Self.start, pausedAt: Self.moment, stop: stop) {}
         }
     }

@@ -2,7 +2,7 @@ import NamusKitCore
 import SwiftUI
 
 /// What a list people search writes to the log, under "ui.option-search-list": how many options it has, each option a
-/// person chooses or clears, by its place among the app's options, one that stands alone chosen, "Clear all", refusals
+/// person chooses or clears, by its place among the app's options, one that stands alone chosen, "Clear All", refusals
 /// at the limit, how many are chosen, and a search that finds nothing, as every list people search writes them. Never
 /// an option's words or identifier, or what was typed.
 struct OptionSearchListEvents: SearchableChoiceListEvents {

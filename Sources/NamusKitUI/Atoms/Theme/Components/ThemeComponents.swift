@@ -259,9 +259,9 @@ extension Theme {
         public var fileCard = FileCardTokens()
         /// How an album of photos and videos spaces its tiles.
         public var mediaMosaic = MediaMosaicTokens()
-        /// How a poll's card spaces its question, what may be chosen, its options and View votes.
+        /// How a poll's card spaces its question, what may be chosen, its options and View Votes.
         public var pollCard = PollCardTokens()
-        /// How a shared location's card spaces its map, its words, where a live location stands and Stop sharing.
+        /// How a shared location's card spaces its map, its words, where a live location stands and Stop Sharing.
         public var locationCard = LocationCardTokens()
         /// How the card of a person's answer to a question tints its heart.
         public var answerCard = AnswerCardTokens()

@@ -23,7 +23,7 @@ extension PhotoSlotGridLook {
         onAdd(kind)
     }
 
-    /// "Add Photo" or "Add video": the slot that adds `kind`.
+    /// "Add Photo" or "Add Video": the slot that adds `kind`.
     static func addWords(_ kind: PhotoSlotGrid.Kind) -> LocalizedStringResource {
         switch kind {
         case .photo:
@@ -36,7 +36,7 @@ extension PhotoSlotGridLook {
             )
         case .video:
             LocalizedStringResource(
-                "Add video",
+                "Add Video",
                 bundle: #bundle,
                 comment: """
                     The button beside Add Photo among the photos and videos of a profile, a listing or a report: adds \
@@ -61,8 +61,8 @@ extension PhotoSlotGridLook {
         return addSymbol(kind)
     }
 
-    /// What VoiceOver reads of the slot that adds `kinds`: "Add Photo" or "Add video", a button; where it adds both
-    /// from its menu, "Add Photo, Add video", and Voice Control answers to either. "Required" follows where the grid
+    /// What VoiceOver reads of the slot that adds `kinds`: "Add Photo" or "Add Video", a button; where it adds both
+    /// from its menu, "Add Photo, Add Video", and Voice Control answers to either. "Required" follows where the grid
     /// `isRequired`, as a required form field's label reads. Its value is how many more fit, `placesLeft`, as the slot
     /// shows it, "12 left"; none for a grid that takes any number.
     static func addAccessibility(

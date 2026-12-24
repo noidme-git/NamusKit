@@ -206,12 +206,12 @@ struct QuantityStepperTests {
                 .flatMap { AccessibilityWords($0).inputLabels }
         }
         let middle = names(QuantityStepper(value: .constant(2), in: 1...10) {})
-        #expect(middle.contains("Decrease quantity"))
-        #expect(middle.contains("Increase quantity"))
+        #expect(middle.contains("Decrease Quantity"))
+        #expect(middle.contains("Increase Quantity"))
         #expect(middle.contains("Quantity"))
         let lowest = names(QuantityStepper(value: .constant(1), in: 1...10) {})
         #expect(lowest.contains("Remove"))
-        #expect(!lowest.contains("Decrease quantity"))
+        #expect(!lowest.contains("Decrease Quantity"))
         let applied = AppliedAccessibilityReading.values(in: QuantityStepper(value: .constant(2), in: 1...10))
         #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count >= 2, "both buttons' chrome")
     }

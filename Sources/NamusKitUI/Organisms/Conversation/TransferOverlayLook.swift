@@ -161,7 +161,7 @@ struct TransferOverlayLook: Equatable {
         }
     }
 
-    /// "Cancel download", or "Cancel sending" for what the person sends.
+    /// "Cancel Download", or "Cancel Sending" for what the person sends.
     static func cancelName(_ isDownload: Bool) -> LocalizedStringResource {
         isDownload ? cancelDownload : cancelSending
     }
@@ -180,19 +180,19 @@ struct TransferOverlayLook: Equatable {
         KitWords.send
     }
 
-    /// "Cancel download".
+    /// "Cancel Download".
     static var cancelDownload: LocalizedStringResource {
         LocalizedStringResource(
-            "Cancel download",
+            "Cancel Download",
             bundle: #bundle,
             comment: "The name of the button over a photo, video or file that stops it downloading."
         )
     }
 
-    /// "Cancel sending".
+    /// "Cancel Sending".
     static var cancelSending: LocalizedStringResource {
         LocalizedStringResource(
-            "Cancel sending",
+            "Cancel Sending",
             bundle: #bundle,
             comment: "The name of the button over a photo, video or file the person sends that stops it sending."
         )

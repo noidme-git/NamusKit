@@ -4,8 +4,8 @@ import NamusKitListings
 import Testing
 
 /// The kit's String Catalog, read from its file: every word the kit's code says is in it, with a comment for
-/// translators, in every language NamusKitUI ships; each language keeps a word's arguments, and a word that holds a
-/// count has a form for one and a form for others.
+/// translators, in every language NamusKitUI ships, and a word that holds a count has a form for one and a form for
+/// others. Each language keeps a word's placeholders: StringPlaceholderTests checks every kit's catalogue.
 ///
 /// The catalogue was empty, so each of the kit's words read as its key's one English form in every language: a title
 /// one letter short said "Use at least 1 characters" in Hindi, Tamil and Telugu too.
@@ -67,11 +67,6 @@ struct StringCatalogTests {
         return plural.mapValues { ($0["stringUnit"] as? [String: Any])?["value"] as? String ?? "" }
     }
 
-    /// How many times `placeholder` stands in `text`.
-    static func count(of placeholder: String, in text: String) -> Int {
-        text.components(separatedBy: placeholder).count - 1
-    }
-
     /// Whether this build compiled the catalogue into the kit's bundle, or the release gate asks to check it anyway.
     static var stringsAreCompiled: Bool {
         ProcessInfo.processInfo.environment["NAMUSKIT_RELEASE_GATE"] == "1"
@@ -108,25 +103,6 @@ struct StringCatalogTests {
             let english = try #require(Self.localizations(of: entry)["en"], "\(key) has no English")
             let forms = Self.forms(of: english)
             #expect((forms[""] ?? forms["other"]) == key, "\(key)")
-        }
-    }
-
-    @Test("Every form in every language keeps its key's arguments")
-    func arguments() throws {
-        for (key, entry) in try Self.strings() {
-            for (language, localization) in Self.localizations(of: entry) {
-                let forms = Self.forms(of: localization)
-                #expect(forms.isEmpty == false, "\(key) in \(language)")
-                for (category, value) in forms {
-                    #expect(value.isEmpty == false, "\(key) in \(language) \(category)")
-                    for placeholder in ["%@", "%lld"] {
-                        #expect(
-                            Self.count(of: placeholder, in: value) == Self.count(of: placeholder, in: key),
-                            "\(key) in \(language) \(category): \(value)"
-                        )
-                    }
-                }
-            }
         }
     }
 

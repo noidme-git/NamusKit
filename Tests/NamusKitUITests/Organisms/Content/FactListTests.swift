@@ -28,7 +28,7 @@ struct FactListTests {
         #expect(FactListLook.hiddenCount(facts, collapsedCount: -1, isShowingAll: false) == 8, "none shown, not fewer")
     }
 
-    @Test("Show all reveals the rest, written at info, with how many it revealed at debug; never a fact")
+    @Test("Show All reveals the rest, written at info, with how many it revealed at debug; never a fact")
     func showAll() {
         let log = ComponentLog()
         let isShowingAll = HeldValue(false)
@@ -45,7 +45,7 @@ struct FactListTests {
         ])
     }
 
-    @Test("Once Show all reveals the rest, VoiceOver moves to the first fact it revealed, as the button goes")
+    @Test("Once Show All reveals the rest, VoiceOver moves to the first fact it revealed, as the button goes")
     func focusAfterShowingAll() {
         let facts = Self.facts(8)
         #expect(FactListLook.firstRevealed(facts, collapsedCount: 6) == "fact6")
@@ -55,14 +55,14 @@ struct FactListTests {
         #expect(FactListLook.firstRevealed(facts, collapsedCount: nil) == nil)
     }
 
-    @Test("Collapsed, the header offers Show all; shown whole, it offers nothing; each fact reads as its row reads")
+    @Test("Collapsed, the header offers Show All; shown whole, it offers nothing; each fact reads as its row reads")
     func words() {
-        #expect(String(localized: KitWords.showAll) == "Show all")
+        #expect(String(localized: KitWords.showAll) == "Show All")
         let collapsed = AppliedAccessibilityReading.values(
             in: FactList(String("Specifications"), facts: Self.facts(3, concealing: [1]), collapsedCount: 2)
         )
         #expect(collapsed.filter { $0 == FactRowLook.accessibility }.count == 2)
-        #expect(collapsed.contains(ButtonChromeLook.labelAccessibility), "the header's Show all button")
+        #expect(collapsed.contains(ButtonChromeLook.labelAccessibility), "the header's Show All button")
         let whole = AppliedAccessibilityReading.values(
             in: FactList(String("Specifications"), facts: Self.facts(3))
         )

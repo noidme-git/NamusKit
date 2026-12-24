@@ -27,7 +27,7 @@ struct ProductSizeChart: View {
                 }
                 .padding(theme.spacing.medium)
             }
-            .navigationTitle(Text(verbatim: "Size chart"))
+            .navigationTitle(Text(verbatim: "Size Chart"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String("Close")) {

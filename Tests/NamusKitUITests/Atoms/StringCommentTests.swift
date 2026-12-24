@@ -3,7 +3,8 @@ import Testing
 
 /// The translators' comments: Xcode's string extraction rewrites a catalogue comment that differs from the one in the
 /// source, so the note that tells translators they may reorder a word's numbers lived only in the catalogue, one
-/// extraction from being lost.
+/// extraction from being lost. Every kit with a catalogue of its own is checked against its own code: only
+/// NamusKitUI's was, so two of NamusKitPlacesUI's comments differed from its code through four rounds of words.
 struct StringCommentTests {
     /// A word the kit's code declares as a `LocalizedStringResource` or a `Text`: the file it's in, its key as written,
     /// with any interpolations, and its comment as the compiler reads it.
@@ -13,32 +14,32 @@ struct StringCommentTests {
         let comment: String
     }
 
-    /// The package's root, four folders up from this file.
-    static let packageRoot = URL(filePath: #filePath)
-        .deletingLastPathComponent() // Atoms
-        .deletingLastPathComponent() // NamusKitUITests
-        .deletingLastPathComponent() // Tests
-        .deletingLastPathComponent()
+    @Test("Every kit with a catalogue of its own is checked, NamusKitUI's among them")
+    func everyCatalogueIsChecked() {
+        #expect(KitCatalogs.kits.contains("NamusKitUI"))
+    }
 
-    @Test("Each word the code declares has the catalogue's comment, so extracting the strings changes none")
-    func sourceCommentsAreTheCatalogues() throws {
-        let catalogURL = Self.packageRoot.appending(path: "Sources/NamusKitUI/Resources/Localizable.xcstrings")
-        let catalog = try JSONDecoder().decode(StringCatalog.self, from: Data(contentsOf: catalogURL))
-        let declarations = try Self.declarations(in: Self.packageRoot.appending(path: "Sources/NamusKitUI"))
-        // Most of the kit's words are declared this way; a pattern that stopped finding them would pass vacuously.
-        #expect(declarations.count > 40)
+    @Test(
+        "Each word a kit's code declares has its catalogue's comment, so extracting the strings changes none",
+        arguments: KitCatalogs.kits
+    )
+    func sourceCommentsAreTheCatalogues(kit: String) throws {
+        let catalog = try KitCatalogs.catalog(of: kit)
+        let declarations = try Self.declarations(in: KitCatalogs.folder(of: kit))
+        // Most of a kit's words are declared this way; a pattern that stopped finding them would pass vacuously.
+        #expect(declarations.count * 2 > catalog.strings.count, "\(kit) declares \(declarations.count) words")
         for declaration in declarations {
             // The source doesn't say whether an interpolation is a number or a string, so a key such as
             // "\(position) of \(total)" can name "%lld of %lld" and another word's "%@ of %@": the word it declares
             // is the one with its comment, and exactly one may have it.
             let keys = catalog.strings.keys.filter { Self.key(declaration.key, names: $0) }
-            #expect(!keys.isEmpty, "\(declaration.key) in \(declaration.file) names no catalogue word")
+            #expect(!keys.isEmpty, "\(declaration.key) in \(kit)/\(declaration.file) names no catalogue word")
             let declared = keys.filter { catalog.strings[$0]?.comment == declaration.comment }
             #expect(
                 declared.count == 1,
                 """
-                \(declaration.key) in \(declaration.file) names \(declared.count) catalogue words with the comment \
-                "\(declaration.comment)"
+                \(declaration.key) in \(kit)/\(declaration.file) names \(declared.count) catalogue words with the \
+                comment "\(declaration.comment)"
                 """
             )
         }

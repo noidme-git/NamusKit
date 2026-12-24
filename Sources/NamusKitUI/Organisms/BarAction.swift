@@ -4,8 +4,8 @@ import SwiftUI
 /// it does.
 ///
 /// ```swift
-/// BarAction("Buy now") { buy() }
-/// BarAction("Add to cart", systemImage: "cart.badge.plus") { add() }
+/// BarAction("Buy Now") { buy() }
+/// BarAction("Add to Cart", systemImage: "cart.badge.plus") { add() }
 /// BarAction("Decline", role: .destructive) { decline() }
 /// BarAction("Place order", isEnabled: cart.address != nil) { placeOrder() }
 /// BarAction("Return", disabledReason: order.canReturn ? nil : Text("Return window closed on 2 Dec")) { startReturn() }
@@ -27,7 +27,7 @@ public struct BarAction {
     /// Creates an action titled by a localized string from the app's main bundle.
     ///
     /// - Parameters:
-    ///   - titleKey: What the action does, such as "Buy now".
+    ///   - titleKey: What the action does, such as "Buy Now".
     ///   - systemImage: An SF Symbol before the title; none by default.
     ///   - role: The action's role, such as destructive; none by default.
     ///   - isEnabled: Whether it can be taken now: disabled, its button is dimmed and takes no taps, while the bar's

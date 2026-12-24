@@ -11,13 +11,13 @@ extension StatusTimelineLook {
         return max(latest.index + 1 - max(collapsedCount, 0), 0)
     }
 
-    /// The step VoiceOver moves to once "Show all" reveals the older steps: the oldest, the first revealed, since the
+    /// The step VoiceOver moves to once "Show All" reveals the older steps: the oldest, the first revealed, since the
     /// button that held the focus goes; nil where none was hidden.
     static func firstRevealed(_ steps: [ProgressStep], collapsedCount: Int?) -> ProgressStep.ID? {
         hiddenCount(of: steps, collapsedCount: collapsedCount, isShowingAll: false) > 0 ? steps.first?.id : nil
     }
 
-    /// What "Show all" does: writes it, and how many steps it reveals, then shows them all in the standard motion of
+    /// What "Show All" does: writes it, and how many steps it reveals, then shows them all in the standard motion of
     /// `motion`, for as long as the timeline shows.
     static func showAll(
         _ isShowingAll: Binding<Bool>,

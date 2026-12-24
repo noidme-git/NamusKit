@@ -44,7 +44,7 @@ struct PluralWordsOrganismTests {
             Position(language: "en", secondOfFive: "2 of 5", currentStep: "Step 2 of 4, current"),
             Position(language: "hi", secondOfFive: "5 में से 2", currentStep: "4 में से चरण 2, वर्तमान"),
             Position(language: "ta", secondOfFive: "5-இல் 2", currentStep: "4-இல் படி 2, தற்போதையது"),
-            Position(language: "te", secondOfFive: "5 లో 2", currentStep: "4 లో దశ 2, ప్రస్తుతం")
+            Position(language: "te", secondOfFive: "5లో 2", currentStep: "4లో దశ 2, ప్రస్తుతం")
         ]
     )
     func position(reading: Position) throws {

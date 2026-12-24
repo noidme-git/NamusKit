@@ -44,7 +44,7 @@ enum ShelfLook {
     }
 
     /// What the heading shows over a shelf that shows `shown`: over the cards, the app's `count` of all its items,
-    /// never fewer than the `itemCount` it passed, where it gave one, and See all where it gave `onSeeAll`; neither
+    /// never fewer than the `itemCount` it passed, where it gave one, and See All where it gave `onSeeAll`; neither
     /// over placeholders or a line, which have nothing to count or open.
     static func heading(over shown: Shown, count: Int?, itemCount: Int, hasSeeAll: Bool) -> ShelfHeading {
         guard shown == .cards else {
@@ -106,7 +106,7 @@ enum ShelfLook {
         Summary(shown: shown, count: CountBand(shown == .cards ? cardCount : 0))
     }
 
-    /// What a tap on See all does: writes it, then runs the app's `onSeeAll`.
+    /// What a tap on See All does: writes it, then runs the app's `onSeeAll`.
     static func seeAll(events: ShelfEvents, onSeeAll: () -> Void) {
         events.seeAllTapped()
         onSeeAll()
@@ -127,11 +127,11 @@ enum ShelfLook {
     }
 }
 
-/// What a shelf's heading shows besides its title: a count, and See all.
+/// What a shelf's heading shows besides its title: a count, and See All.
 struct ShelfHeading: Hashable, Sendable {
     /// The count after the title; nil for none.
     let count: Int?
-    /// Whether See all shows at the heading's trailing edge.
+    /// Whether See All shows at the heading's trailing edge.
     let showsSeeAll: Bool
 }
 
@@ -191,7 +191,7 @@ struct ShelfRetry: Hashable, Sendable {
 }
 
 /// What a shelf writes to the log, under "ui.shelf": what it shows and how many cards in a band, as it appears, as
-/// either changes and as it goes; a failure shown; See all and Try Again; and each scroll that brings its last card
+/// either changes and as it goes; a failure shown; See All and Try Again; and each scroll that brings its last card
 /// into view. Never its title, the app's words or an item's identifier.
 struct ShelfEvents: ShowingEvents {
     private let log: Log
@@ -230,7 +230,7 @@ struct ShelfEvents: ShowingEvents {
         log.warning("failedShown")
     }
 
-    /// People tapped See all.
+    /// People tapped See All.
     func seeAllTapped() {
         log.info("seeAllTapped")
     }

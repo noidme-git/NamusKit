@@ -28,13 +28,13 @@ extension ProductCardTests {
         let idle = try ComponentDirection.draw(card(isUpdating: false), in: .solid, direction: .leftToRight)
         let updating = try ComponentDirection.draw(card(isUpdating: true), in: .solid, direction: .leftToRight)
         #expect(updating.width == idle.width && updating.height == idle.height, "\(style)")
-        try DrawnAccessibility(card(isUpdating: true)).activate(named: "Add to cart")
+        try DrawnAccessibility(card(isUpdating: true)).activate(named: "Add to Cart")
         #expect(adds.count == 0, "the plus is drawn, and waits: \(style)")
-        try DrawnAccessibility(card(isUpdating: false)).activate(named: "Add to cart")
+        try DrawnAccessibility(card(isUpdating: false)).activate(named: "Add to Cart")
         #expect(adds.count == 1, "\(style)")
         let waiting = DrawnAccessibility(card(isUpdating: true))
         #expect(throws: DrawnAccessibility.Missing.self, "the card offers no Add while it waits") {
-            try waiting.performAction(named: "Add to cart")
+            try waiting.performAction(named: "Add to Cart")
         }
     }
 
@@ -72,14 +72,14 @@ extension ProductCardTests {
                     .environment(\.locale, Locale(identifier: "en"))
             )
         }
-        try drawn().performAction(named: "Increase quantity", where: isCard)
-        try drawn().performAction(named: "Decrease quantity", where: isCard)
+        try drawn().performAction(named: "Increase Quantity", where: isCard)
+        try drawn().performAction(named: "Decrease Quantity", where: isCard)
         quantity.value = 1
         try drawn().performAction(named: "Remove", where: isCard)
         #expect(heard.words == ["In cart, 3", "In cart, 2", "Removed from cart"])
         quantity.value = 2
         // The stepper's own plus, as a tap on it runs: the person sees the number change, so nothing is announced.
-        try drawn().activate(named: "Increase quantity")
+        try drawn().activate(named: "Increase Quantity")
         #expect(quantity.value == 3)
         #expect(heard.words.count == 3, "a tap on the stepper is heard as the stepper reads it")
     }
@@ -89,6 +89,6 @@ extension ProductCardTests {
     func soldOutInCart() throws {
         let drawn = DrawnAccessibility(Self.cartCard(.constant(2), product: Self.soldOut))
         #expect(!drawn.applied.contains(QuantityStepperLook.valueAccessibility(value: 2, canRemove: true)))
-        #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Decrease quantity") }
+        #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Decrease Quantity") }
     }
 }

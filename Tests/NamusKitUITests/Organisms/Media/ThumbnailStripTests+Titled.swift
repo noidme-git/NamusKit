@@ -3,7 +3,7 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The public strip: a section's heading with its count and See all, over the row of pictures.
+/// The public strip: a section's heading with its count and See All, over the row of pictures.
 extension ThumbnailStripTests {
     /// Two photos and a video, as a conversation's info shows its latest media.
     static let latest = [photos[0], photos[1], clip]
@@ -41,7 +41,7 @@ extension ThumbnailStripTests {
         #expect(!log.written.contains { $0.message.contains("clip") || $0.message.contains("Media") })
     }
 
-    @Test("See all is written at info, then runs the app's action")
+    @Test("See All is written at info, then runs the app's action")
     func seeAll() {
         let log = ComponentLog()
         var seen = 0
@@ -50,18 +50,18 @@ extension ThumbnailStripTests {
         #expect(log.written == [Written(.info, "seeAllTapped")])
     }
 
-    @Test("See all shows only where the app gives it an action")
+    @Test("See All shows only where the app gives it an action")
     func seeAllOnlyWithAnAction() {
         let seeAll = SectionHeaderLook.actionAccessibility(title: Text(KitWords.seeAll), name: nil)
         func actions(_ strip: some View) -> Int {
             AppliedAccessibilityReading.values(in: strip).count { $0 == seeAll }
         }
-        #expect(actions(Self.titled(seeAll: {})) == actions(Self.titled()) + 1, "one more button: See all")
+        #expect(actions(Self.titled(seeAll: {})) == actions(Self.titled()) + 1, "one more button: See All")
     }
 
-    /// See all was proven only through the look's seam, so a body that ran the app's action itself would have lost
+    /// See All was proven only through the look's seam, so a body that ran the app's action itself would have lost
     /// the log's entry with every test green.
-    @Test("Activating the drawn See all is written at info, then runs the app's action")
+    @Test("Activating the drawn See All is written at info, then runs the app's action")
     func drawnSeeAll() throws {
         let log = ComponentLog()
         let seen = HeldValue(0)
@@ -101,7 +101,7 @@ extension ThumbnailStripTests {
 
     @Test("VoiceOver reads the title and count as one heading, then each picture as a button with its place")
     func accessibility() {
-        // Without See all, the last picture isn't covered by the count of the rest (see `moreReading()`).
+        // Without See All, the last picture isn't covered by the count of the rest (see `moreReading()`).
         let values = AppliedAccessibilityReading.values(in: Self.titled(count: 24))
         #expect(values.count { $0 == SectionHeaderLook.titleAccessibility } == 1)
         for (index, item) in Self.latest.enumerated() {
@@ -110,7 +110,7 @@ extension ThumbnailStripTests {
         }
     }
 
-    @Test("With no items it draws nothing and says nothing: no heading, no See all")
+    @Test("With no items it draws nothing and says nothing: no heading, no See All")
     func empty() throws {
         let log = ComponentLog()
         let strip = ThumbnailStrip(String("Photos"), count: 24, items: [], onOpen: { _ in }, onSeeAll: {})
@@ -136,7 +136,7 @@ extension ThumbnailStripTests {
     }
 
     @Test(
-        "It draws whole in every theme, from the leading edge in either direction, with See all or without",
+        "It draws whole in every theme, from the leading edge in either direction, with See All or without",
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func directions(family: Theme.Family, direction: LayoutDirection) throws {

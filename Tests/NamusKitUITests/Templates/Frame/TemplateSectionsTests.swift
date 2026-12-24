@@ -73,9 +73,9 @@ struct TemplateSectionsTests {
                         Text(verbatim: "Fits well")
                     } header: {
                         Text(verbatim: "Reviews")
-                        Button("See all") {}
+                        Button("See All") {}
                     } footer: {
-                        Button("Learn more") {}
+                        Button("Learn More") {}
                     },
                     style: .plain,
                     report: TemplateSectionReport(rowTapped: { _ in })

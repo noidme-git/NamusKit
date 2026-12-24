@@ -2,10 +2,10 @@ import NamusKitCore
 import SwiftUI
 
 /// The title of a section of a screen, with how many things it holds and an action for all of them, such as "Similar
-/// items 24 · See all".
+/// items 24 · See All".
 ///
 /// ```swift
-/// SectionHeader("Similar items", count: similar.count, actionTitle: "See all") { showAll() }
+/// SectionHeader("Similar items", count: similar.count, actionTitle: "See All") { showAll() }
 /// SectionHeader("Recent")
 /// ```
 ///
@@ -56,7 +56,7 @@ public struct SectionHeader: View {
     /// - Parameters:
     ///   - titleKey: The section's title.
     ///   - count: How many things the section holds, shown after the title; none by default.
-    ///   - actionTitle: The words of the action, such as "See all"; with `action`, the header has a button.
+    ///   - actionTitle: The words of the action, such as "See All"; with `action`, the header has a button.
     ///   - action: What the button does.
     public init(
         _ titleKey: LocalizedStringKey,
@@ -95,7 +95,7 @@ public struct SectionHeader: View {
     /// - Parameters:
     ///   - title: The section's title.
     ///   - count: How many things the section holds, shown after the title; none by default.
-    ///   - actionTitle: The words of the action, such as "See all"; with `action`, the header has a button.
+    ///   - actionTitle: The words of the action, such as "See All"; with `action`, the header has a button.
     ///   - action: What the button does.
     public init(_ title: Text, count: Int? = nil, actionTitle: Text? = nil, action: (() -> Void)? = nil) {
         self.init(
@@ -238,7 +238,7 @@ struct SectionHeaderEvents {
 
 #Preview("Section header") {
     ThemesPreview {
-        SectionHeader(String("Similar items"), count: 24, actionTitle: String("See all")) {}
+        SectionHeader(String("Similar items"), count: 24, actionTitle: String("See All")) {}
             .frame(width: 300)
         SectionHeader(String("Recent"))
             .frame(width: 300)

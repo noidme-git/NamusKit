@@ -51,7 +51,7 @@ import SwiftUI
 ///   and down buttons, ``FormField``,
 ///   ``JumpButton``, ``PagedFeedTemplate``'s mute, ``PeoplePicker``'s buttons on the faces of those chosen,
 ///   ``PlacePickerTemplate``'s recentre button, ``ProductCard``'s add button,
-///   ``ProfileCard``'s View profile, ``OngoingBar``, ``QuantityStepper``, ``QuoteBar``, ``ReactionPicker``,
+///   ``ProfileCard``'s View Profile, ``OngoingBar``, ``QuantityStepper``, ``QuoteBar``, ``ReactionPicker``,
 ///   ``RecordingBar``, ``RequestRow``'s Accept and Decline, ``SearchField``, ``SearchSuggestionRow``, ``SendButton``,
 ///   ``SponsoredMark``,
 ///   ``TipCardStyle``'s close button,

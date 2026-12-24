@@ -36,7 +36,7 @@ import SwiftUI
 /// } header: {
 ///     PriceLabel(product.price)
 /// } bar: {
-///     ActionBar(primary: BarAction("Add to cart") { cart.add(product) })
+///     ActionBar(primary: BarAction("Add to Cart") { cart.add(product) })
 /// }
 /// ```
 ///
@@ -229,7 +229,7 @@ struct DetailTemplateEvents: TemplateEvents {
                 Section {
                     Text(verbatim: "Linen, washed")
                 } header: {
-                    SectionHeader(Text(verbatim: "Details"), actionTitle: Text(verbatim: "See all")) {}
+                    SectionHeader(Text(verbatim: "Details"), actionTitle: Text(verbatim: "See All")) {}
                 }
             } media: {
                 Color.clear

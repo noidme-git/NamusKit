@@ -2,7 +2,7 @@ import NamusKitCore
 import SwiftUI
 
 /// A call's controls, as a row of tiles: mute the microphone, put the sound on the speaker or choose where it goes,
-/// turn the camera on and flip it, add people, end the call; Accept and Decline while a call rings here; Call again and
+/// turn the camera on and flip it, add people, end the call; Accept and Decline while a call rings here; Call Again and
 /// Close on the screen after a call that didn't happen or dropped.
 ///
 /// ```swift
@@ -45,8 +45,8 @@ import SwiftUI
 /// controls, without `isShown`.
 ///
 /// - States: a voice call's controls, a video call's, a call ringing here (Decline, Accept), the screen after a call
-///   (Close, Call again); each toggle on or off; a control the call can't use yet, dimmed in its place; hidden, on a
-///   video call. Accept and Call again fill their circle in the answer's tone, Decline and End call in the end's, as
+///   (Close, Call Again); each toggle on or off; a control the call can't use yet, dimmed in its place; hidden, on a
+///   video call. Accept and Call Again fill their circle in the answer's tone, Decline and End Call in the end's, as
 ///   ``CallControlsTokens`` say, and a toggle that's on fills its circle in the action tile's on tone. Over a video
 ///   the tiles sit on a legibility scrim, their circles on the theme's surface over media.
 /// - Interactions: a tap runs a control, or asks the app to turn a toggle over; the audio menu chooses where the sound
@@ -78,7 +78,7 @@ public struct CallControls: View {
         case answer
         /// Turns down the call ringing here: "Decline".
         case decline
-        /// Hangs up, or stops a call still ringing at the other end: "End call".
+        /// Hangs up, or stops a call still ringing at the other end: "End Call".
         case end
         /// Turns the microphone off and on: "Mute".
         case mute
@@ -89,9 +89,9 @@ public struct CallControls: View {
         case camera
         /// Switches between the front and back cameras: "Flip".
         case flipCamera
-        /// Asks someone else to join the call: "Add people".
+        /// Asks someone else to join the call: "Add People".
         case addParticipant
-        /// Calls the same person again, after a call that didn't happen or dropped: "Call again".
+        /// Calls the same person again, after a call that didn't happen or dropped: "Call Again".
         case callAgain
         /// Closes the screen after a call: "Close".
         case close

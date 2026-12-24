@@ -13,7 +13,7 @@ import SwiftUI
 public struct FootnoteTokens: Sendable, Hashable {
     /// The role the line is drawn in. Nil: ``TextRole/footnote``.
     public var textRole: TextRole?
-    /// The space between the line and its "Learn more" button, and inside the sheet. Nil: the theme's extra-small
+    /// The space between the line and its "Learn More" button, and inside the sheet. Nil: the theme's extra-small
     /// space.
     public var spacing: CGFloat?
 
@@ -21,7 +21,7 @@ public struct FootnoteTokens: Sendable, Hashable {
     ///
     /// - Parameters:
     ///   - textRole: The role the line is drawn in.
-    ///   - spacing: The space between the line and its "Learn more" button.
+    ///   - spacing: The space between the line and its "Learn More" button.
     public init(textRole: TextRole? = nil, spacing: CGFloat? = nil) {
         self.textRole = textRole
         self.spacing = spacing

@@ -102,7 +102,7 @@ extension PromotionListTests {
         #expect(groups.map(\.title) == [Text("Bank offers"), Text(verbatim: "Bank offers")])
     }
 
-    @Test("Show all counts the offers that ended last where they show open, and not where a closed section holds them")
+    @Test("Show All counts the offers that ended last where they show open, and not where a closed section holds them")
     func endedCollapse() {
         let arrangement = PromotionListLook.arranged(Self.grouped)
         let open = arrangement.ordered(endedInSection: false)
@@ -110,7 +110,7 @@ extension PromotionListTests {
         #expect(arrangement.ordered(endedInSection: true).map(\.id) == ["cashback", "card", "bank", "first"])
         #expect(PromotionListLook.hiddenCount(open, collapsedCount: 2, isShowingAll: false) == 4)
         let revealed = PromotionListLook.firstRevealed(open, collapsedCount: 4)
-        #expect(revealed == "welcome", "VoiceOver moves there as Show all goes")
+        #expect(revealed == "welcome", "VoiceOver moves there as Show All goes")
     }
 
     @Test("An offer used or expired ended, and says so in a badge; one that can still be used never has")

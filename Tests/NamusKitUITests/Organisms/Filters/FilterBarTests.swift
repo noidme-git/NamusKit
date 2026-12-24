@@ -76,7 +76,7 @@ struct FilterBarTests {
         ])
     }
 
-    @Test("Clear all clears every facet, and the filters button runs the app's action; each written at info")
+    @Test("Clear All clears every facet, and the filters button runs the app's action; each written at info")
     func clearAndOpen() {
         let log = ComponentLog()
         let events = FilterBarEvents(log: log.log)
@@ -107,10 +107,10 @@ struct FilterBarTests {
         ])
     }
 
-    @Test("VoiceOver hears the filters button with how many apply, each token's remove button, and Clear all")
+    @Test("VoiceOver hears the filters button with how many apply, each token's remove button, and Clear All")
     func words() {
         #expect(String(localized: KitWords.filters) == "Filters")
-        #expect(String(localized: KitWords.clearAll) == "Clear all")
+        #expect(String(localized: KitWords.clearAll) == "Clear All")
         #expect(AccessibilityWords(FilterBarLook.filtersAccessibility(applied: 3)).value == "3 applied")
         #expect(FilterBarLook.filtersAccessibility(applied: 0).value == nil, "nothing applied says nothing")
         let applied = AppliedAccessibilityReading.values(
@@ -138,7 +138,7 @@ struct FilterBarTests {
             PluralWordsTests.Reading(language: "en", one: "1 applied", five: "5 applied"),
             PluralWordsTests.Reading(language: "hi", one: "1 लागू", five: "5 लागू"),
             PluralWordsTests.Reading(language: "ta", one: "1 பயன்படுத்தப்பட்டது", five: "5 பயன்படுத்தப்பட்டன"),
-            PluralWordsTests.Reading(language: "te", one: "1 వర్తించబడింది", five: "5 వర్తించబడ్డాయి")
+            PluralWordsTests.Reading(language: "te", one: "1 అప్లై అయింది", five: "5 అప్లై అయ్యాయి")
         ]
     )
     func appliedPlurals(reading: PluralWordsTests.Reading) throws {

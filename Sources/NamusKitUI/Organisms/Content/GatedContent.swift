@@ -322,7 +322,7 @@ struct GatedContentEvents: ShowingEvents {
                 state: .locked,
                 reason: .acceptance,
                 message: Text(verbatim: "Contact details show once she accepts"),
-                actionTitle: Text(verbatim: "Send request")
+                actionTitle: Text(verbatim: "Send Request")
             ) {} content: {
                 Text(verbatim: SamplePhoneNumber.full)
             }

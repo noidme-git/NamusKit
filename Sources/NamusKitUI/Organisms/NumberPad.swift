@@ -32,7 +32,7 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads the dots as "Passcode", with how many digits are entered as their value, "2 of 6 digits entered",
-/// never the digits; each key as a button named by its digit, and the others as "Delete digit" and "Use Face ID". Voice
+/// never the digits; each key as a button named by its digit, and the others as "Delete Digit" and "Use Face ID". Voice
 /// Control answers to the same names, and each key takes the keyboard's focus ring.
 ///
 /// It writes to the log under "ui.number-pad": at debug how many digits are entered, as it changes, and the keys

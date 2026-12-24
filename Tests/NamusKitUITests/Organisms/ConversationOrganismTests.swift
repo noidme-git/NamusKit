@@ -66,13 +66,13 @@ struct ConversationOrganismTests {
     func jumpWords() {
         #expect(JumpButtonLook.accessibility(newCount: 3).englishValue == "3 new")
         #expect(JumpButtonLook.accessibility(newCount: 0).value == nil)
-        #expect(BuiltStrings.string(JumpButtonLook.name, in: Locale(identifier: "en_IN")) == "Scroll to newest")
+        #expect(BuiltStrings.string(JumpButtonLook.name, in: Locale(identifier: "en_IN")) == "Scroll to Newest")
     }
 
     @Test("The jump button's name is the one Voice Control answers to, and it takes taps over the minimum area")
     func jumpTarget() {
         let applied = AppliedAccessibilityReading.values(in: JumpButton(newCount: 2) {})
-        #expect(applied.contains { $0.inputLabels.first?.spokenEnglish == "Scroll to newest" })
+        #expect(applied.contains { $0.inputLabels.first?.spokenEnglish == "Scroll to Newest" })
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
         #expect(applied.contains { $0.value?.english == "2 new" })
         // The count's badge is left out through the kit's seam: the button's value already says it.

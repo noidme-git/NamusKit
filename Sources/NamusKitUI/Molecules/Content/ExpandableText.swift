@@ -1,7 +1,7 @@
 import NamusKitCore
 import SwiftUI
 
-/// Long words cut to a few lines, with a "Read more" button that shows them whole and a "Read less" button that cuts
+/// Long words cut to a few lines, with a "Read More" button that shows them whole and a "Read Less" button that cuts
 /// them again: a product's description, a profile's about, a review.
 ///
 /// ```swift
@@ -17,7 +17,7 @@ import SwiftUI
 /// the text, so the marks Devanagari, Tamil and Telugu draw above and below the line stay inside it; at its sides it
 /// keeps none, so its words line up with the content around them.
 ///
-/// VoiceOver reads the words whole, cut or not, then the button, "Read more" or "Read less", which Voice Control
+/// VoiceOver reads the words whole, cut or not, then the button, "Read More" or "Read Less", which Voice Control
 /// answers to. Hardware keyboards and Full Keyboard Access reach the button, which shows the theme's focus ring and
 /// takes taps over at least ``HitArea/minimumSize``; disabled, its words turn to the secondary text colour.
 ///
@@ -144,7 +144,7 @@ struct ExpandableTextHeights: Equatable {
     var whole: CGFloat = 0
 
     /// Whether the button shows: where cutting the words to their lines hides some, whether they show cut or whole, so
-    /// "Read less" never shows for words it wouldn't cut.
+    /// "Read Less" never shows for words it wouldn't cut.
     var showsButton: Bool {
         whole > collapsed + Self.tolerance
     }
@@ -152,16 +152,16 @@ struct ExpandableTextHeights: Equatable {
 
 /// The words of expandable text's button: pure value code, which writes nothing to the log.
 enum ExpandableTextLook {
-    /// "Read more" while the words are cut, "Read less" while they show whole.
+    /// "Read More" while the words are cut, "Read Less" while they show whole.
     static func buttonTitle(isExpanded: Bool) -> LocalizedStringResource {
         isExpanded
             ? LocalizedStringResource(
-                "Read less",
+                "Read Less",
                 bundle: #bundle,
                 comment: "The button under a description or review shown whole: it cuts it back to a few lines."
             )
             : LocalizedStringResource(
-                "Read more",
+                "Read More",
                 bundle: #bundle,
                 comment: "The button under a description or review cut to a few lines: it shows the words whole."
             )

@@ -38,11 +38,11 @@ struct PromotionListTests {
         #expect(Look.hiddenCount(offers, collapsedCount: nil, isShowingAll: false) == 0)
         #expect(Look.hiddenCount(offers, collapsedCount: 5, isShowingAll: false) == 0)
         #expect(Look.hiddenCount(offers, collapsedCount: -1, isShowingAll: false) == 3, "none shown, not fewer")
-        #expect(Look.firstRevealed(offers, collapsedCount: 2) == "save-200", "VoiceOver moves there as Show all goes")
+        #expect(Look.firstRevealed(offers, collapsedCount: 2) == "save-200", "VoiceOver moves there as Show All goes")
         #expect(Look.firstRevealed(offers, collapsedCount: 3) == nil)
     }
 
-    @Test("Show all reveals the rest, written at info with how many it revealed; never an offer")
+    @Test("Show All reveals the rest, written at info with how many it revealed; never an offer")
     func showAll() {
         let log = ComponentLog()
         let isShowingAll = HeldValue(false)
@@ -56,7 +56,7 @@ struct PromotionListTests {
         #expect(log.written == [Written(.info, "expanded revealing=1")])
     }
 
-    @Test("View terms shows an offer's terms, written at info with the offer's place; never its words or identifier")
+    @Test("View Terms shows an offer's terms, written at info with the offer's place; never its words or identifier")
     func terms() {
         let log = ComponentLog()
         let opened = HeldValue<Set<Promotion.ID>>([])
@@ -69,7 +69,7 @@ struct PromotionListTests {
         )
         #expect(opened.value == ["save-100"])
         #expect(log.written == [Written(.info, "termsOpened index=1")])
-        #expect(Look.offersTerms(Self.offers[1], opened: []), "terms not shown yet: View terms")
+        #expect(Look.offersTerms(Self.offers[1], opened: []), "terms not shown yet: View Terms")
         #expect(!Look.offersTerms(Self.offers[1], opened: ["save-100"]), "shown: the button goes")
         #expect(!Look.offersTerms(Self.offers[0], opened: []), "no terms: no button")
     }
@@ -83,20 +83,20 @@ struct PromotionListTests {
         #expect(Look.status(of: .ineligible(reason: Text(verbatim: "Add more"), progress: 7)) == .threshold(1))
     }
 
-    @Test("Its words: View terms, and the kit's Show all and Applied, each with one owner")
+    @Test("Its words: View Terms, and the kit's Show All and Applied, each with one owner")
     func words() {
-        #expect(String(localized: Look.viewTermsWords) == "View terms")
-        #expect(String(localized: KitWords.showAll) == "Show all")
+        #expect(String(localized: Look.viewTermsWords) == "View Terms")
+        #expect(String(localized: KitWords.showAll) == "Show All")
         #expect(String(localized: KitWords.applied) == "Applied")
     }
 
-    @Test("VoiceOver reads each offer as one element, then its code as a button that copies; then View terms")
+    @Test("VoiceOver reads each offer as one element, then its code as a button that copies; then View Terms")
     func accessibility() {
         let collapsed = AppliedAccessibilityReading.values(
             in: PromotionList(String("Offers"), promotions: Self.offers, collapsedCount: 2).frame(width: 360)
         )
         #expect(collapsed.filter { $0 == Look.offerAccessibility }.count == 2)
-        #expect(collapsed.contains(ButtonChromeLook.labelAccessibility), "the header's Show all, and View terms")
+        #expect(collapsed.contains(ButtonChromeLook.labelAccessibility), "the header's Show All, and View Terms")
         let whole = AppliedAccessibilityReading.values(
             in: PromotionList(String("Offers"), promotions: Self.offers, collapsedCount: nil).frame(width: 360)
         )

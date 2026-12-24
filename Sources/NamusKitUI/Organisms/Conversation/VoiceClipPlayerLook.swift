@@ -55,7 +55,7 @@ enum VoiceClipPlayerLook {
     /// What VoiceOver hears of a clip of `duration` at `position` in `state`, played or not (`isPlayed`), still
     /// arriving or not (`isLive`): one adjustable element, "Voice message, 42 seconds", or "Live voice message, 8
     /// seconds", then its state as its value: "Not played", "12 seconds played", "In progress" while it loads, or
-    /// "Couldn't play"; a double tap plays or pauses it, or tries again, and "Change speed" is an action. Voice Control
+    /// "Couldn't play"; a double tap plays or pauses it, or tries again, and "Change Speed" is an action. Voice Control
     /// answers to "Voice message" and to "Play" or "Pause".
     static func accessibility(
         duration: Duration,
@@ -133,10 +133,10 @@ enum VoiceClipPlayerLook {
         )
     }
 
-    /// "Change speed".
+    /// "Change Speed".
     static var changeSpeed: LocalizedStringResource {
         LocalizedStringResource(
-            "Change speed",
+            "Change Speed",
             bundle: #bundle,
             comment: "VoiceOver's action on a voice message's player that steps its playback speed: 1×, 1.5×, 2×."
         )

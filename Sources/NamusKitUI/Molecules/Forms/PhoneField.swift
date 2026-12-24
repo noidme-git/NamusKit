@@ -21,7 +21,7 @@ import SwiftUI
 /// field. It's drawn as the kit's other fields are, on the theme's ``SurfaceRole/field`` surface, with an accent edge
 /// while it has focus, the code button in a ``TextButtonStyle`` in the tone from the ``PhoneFieldTokens``.
 ///
-/// VoiceOver reads the code button as "Country code", its value the region's name and the code, such as "India, +91",
+/// VoiceOver reads the code button as "Country Code", its value the region's name and the code, such as "India, +91",
 /// and the number as "Phone number"; Voice Control answers to both names, and the code button takes taps over at least
 /// ``HitArea/minimumSize`` and shows the theme's focus ring. A fixed code is skipped where it's drawn and read before
 /// the number's name, "India, +91, Phone number", so every stop on the number, Full Keyboard Access's too, says it.
@@ -140,10 +140,10 @@ enum PhoneFieldLook {
         layoutDirection == .rightToLeft ? .trailing : .leading
     }
 
-    /// "Country code": the code button's name.
+    /// "Country Code": the code button's name.
     static var countryCode: LocalizedStringResource {
         LocalizedStringResource(
-            "Country code",
+            "Country Code",
             bundle: #bundle,
             comment: """
                 The spoken name of the button before a phone number \
@@ -161,8 +161,8 @@ enum PhoneFieldLook {
         )
     }
 
-    /// What VoiceOver hears of the code button: "Country code", then the region and the code, such as "India, +91";
-    /// Voice Control answers to "Country code".
+    /// What VoiceOver hears of the code button: "Country Code", then the region and the code, such as "India, +91";
+    /// Voice Control answers to "Country Code".
     static func codeAccessibility(_ code: CallingCode) -> ViewAccessibility {
         ViewAccessibility(
             label: .words(.kit(countryCode)),

@@ -21,7 +21,7 @@ struct TipCardStyleTests {
     }
 
     /// An action that does nothing, titled `title`.
-    static func action(_ title: Text = Text(verbatim: "Learn more")) -> TipCardStyle.Action {
+    static func action(_ title: Text = Text(verbatim: "Learn More")) -> TipCardStyle.Action {
         TipCardStyle.Action(id: "learn-more", title: title) {}
     }
 
@@ -29,7 +29,7 @@ struct TipCardStyleTests {
     func action() {
         let log = ComponentLog()
         let ran = Ran()
-        let action = TipCardStyle.Action(id: "learn-more", title: Text(verbatim: "Learn more")) {
+        let action = TipCardStyle.Action(id: "learn-more", title: Text(verbatim: "Learn More")) {
             ran.times += 1
             ran.entriesBefore = log.sink.entries.count
         }

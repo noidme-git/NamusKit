@@ -140,7 +140,7 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Taps a ``Footnote``'s "Learn more" through the seam its button calls, then shows its sheet and dismisses it,
+    /// Taps a ``Footnote``'s "Learn More" through the seam its button calls, then shows its sheet and dismisses it,
     /// and returns what it writes.
     static func driveFootnote(_ log: Log) -> [Written] {
         let isShowingMore = HeldValue(false)

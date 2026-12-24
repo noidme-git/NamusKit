@@ -46,7 +46,7 @@ extension AccessibilityCoverageTests {
                 isExpanded: false
             ))
         case .statusTimelineCollapsed:
-            // Show all, then the newest steps reached, each one element, then the step to come.
+            // Show All, then the newest steps reached, each one element, then the step to come.
             .element(StatusTimelineLook.accessibility(
                 of: ProgressSampleView.returnHistory[4],
                 isExpandable: false,
@@ -58,7 +58,7 @@ extension AccessibilityCoverageTests {
             .element(StatusTimelineLook.accessibility)
         case .ongoingBar:
             // The time held at the moment is the button's value.
-            ongoingBar("Return to call", time: .running(since: moment.addingTimeInterval(-252), pausedAt: moment))
+            ongoingBar("Return to Call", time: .running(since: moment.addingTimeInterval(-252), pausedAt: moment))
         case .ongoingBarStop:
             // The stop button reads by its title, as any icon button does.
             ongoingBar("Sharing your location", time: nil)
@@ -300,7 +300,7 @@ extension AccessibilityCoverageTests {
         case .facetSectionSearchable:
             .element(FacetSectionLook.listAccessibility(title: Text(verbatim: "Mother tongue"), summary: .several(2)))
         case .filterSheet:
-            // Each facet under its heading, then the bar's group: Clear all and Show 128 results.
+            // Each facet under its heading, then the bar's group: Clear All and Show 128 Results.
             .element(ActionBarLook.accessibility)
         case .preferenceForm:
             // Each facet under its heading, then its Must match switch, named with the facet's title, with the hint of
@@ -495,7 +495,7 @@ extension AccessibilityCoverageTests {
             // The variant is read in the header's one heading, after the date and the badge.
             .element(ReviewRowLook.headerAccessibility)
         case .promotionList:
-            // The title a heading with Show all; each offer one element, then its code's copy button, then View terms.
+            // The title a heading with Show All; each offer one element, then its code's copy button, then View Terms.
             .element(PromotionListLook.offerAccessibility)
         case .questionAnswerRow:
             // The question and its day one heading; then the answer, the badge, the count, Helpful and the buttons.
@@ -511,7 +511,7 @@ extension AccessibilityCoverageTests {
         // A group: one button, where it stands and when first, then its lines and the count; each action a button.
         case .orderRow: .element(OrderRowLook.headerAccessibility)
         case .shelf:
-            // The title a heading with See all; then the cards a group named by the title, with how many it holds,
+            // The title a heading with See All; then the cards a group named by the title, with how many it holds,
             // each card read as it reads anywhere.
             .element(ShelfLook.cardsAccessibility(title: Text(verbatim: "Picks for you"), count: 5))
         case .shelfLoading:

@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// Every line comes from the app, in its order and its words, and the kit adds none: a fee the app passes is always
 /// a line, and the breakdown has no line of its own but the total, so no cost is left out or slipped in. The lines show
-/// under "Price details" at first, so each fee is seen before the order is placed; a person may hide them, leaving the
+/// under "Price Details" at first, so each fee is seen before the order is placed; a person may hide them, leaving the
 /// total, and show them again. A line whose amount isn't known yet says so in the app's words, such as "Calculated at
 /// the next step". The total is the app's, emphasized, in the person's locale, and the savings, where the app gives
 /// them, show under it in the tokens' tone: "You save ₹200".
@@ -26,9 +26,9 @@ import SwiftUI
 /// ```
 ///
 /// - States: the lines shown or hidden; a line not known yet, in the app's words; with or without savings.
-/// - Interactions: "Price details" hides or shows the lines.
+/// - Interactions: "Price Details" hides or shows the lines.
 ///
-/// VoiceOver reads "Price details" as a button whose hint says what activating it does, then each line as one element,
+/// VoiceOver reads "Price Details" as a button whose hint says what activating it does, then each line as one element,
 /// label then value, then the total and the savings in words, "Total, 1,240 Indian rupees". The rows wrap rather than
 /// being cut short, and at the accessibility text sizes each value goes under its label. Its padding, row spacing and
 /// savings' tone come from ``PriceBreakdownTokens``.
@@ -117,10 +117,10 @@ public struct PriceBreakdown: View {
 
 /// What a price breakdown says, what VoiceOver hears of it, and what its details button does.
 enum PriceBreakdownLook {
-    /// "Price details": the button that hides or shows the lines.
+    /// "Price Details": the button that hides or shows the lines.
     static var detailsWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Price details",
+            "Price Details",
             bundle: #bundle,
             comment: "The button above an order's price lines, such as its fees and taxes, that hides or shows them."
         )
@@ -138,7 +138,7 @@ enum PriceBreakdownLook {
         )
     }
 
-    /// The chevron beside "Price details": up while the lines show, which hides them, else down.
+    /// The chevron beside "Price Details": up while the lines show, which hides them, else down.
     static func symbol(isExpanded: Bool) -> String {
         isExpanded ? "chevron.up" : "chevron.down"
     }

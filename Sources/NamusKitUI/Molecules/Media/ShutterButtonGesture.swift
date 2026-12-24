@@ -115,7 +115,7 @@ final class ShutterButtonGesture {
         return mode == .video ? [.videoStarted] : [.photo]
     }
 
-    /// What the named action "Record video" does in photo mode, in place of a hold: start a video, which records until
+    /// What the named action "Record Video" does in photo mode, in place of a hold: start a video, which records until
     /// the button is activated again; nothing while one already records, nor in video mode, where activating the
     /// button records.
     nonisolated static func recordAction(isRecording: Bool, mode: CaptureMode = .photo) -> [Output] {

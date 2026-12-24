@@ -4,7 +4,7 @@ import SwiftUI
 /// A person's answer to a question on their profile, such as "The way to win me over", with a heart that likes the
 /// answer and a button that starts a comment on it: the cards a dating or matchmaking profile shows between its photos.
 ///
-/// The app passes the question and the answer: words, which show cut to a few lines with Read more, or its own view
+/// The app passes the question and the answer: words, which show cut to a few lines with Read More, or its own view
 /// of a voice clip, a video or a poll, such as a ``VoiceClipPlayer``, a ``MediaThumbnail`` or a ``PollCard``. Given
 /// `isLiked`, a heart likes the answer, filled while it's liked. Given `onComment`, Comment runs the app's action,
 /// such as opening its ``Composer`` with a ``QuoteBar`` of the answer, so the comment goes with a like. The card draws
@@ -21,7 +21,7 @@ import SwiftUI
 ///
 /// - States: liked or not; with or without the heart and Comment; an answer in words, cut or whole, or the app's
 ///   own view.
-/// - Interactions: the heart likes the answer or takes the like back; Comment runs `onComment`; Read more shows the
+/// - Interactions: the heart likes the answer or takes the like back; Comment runs `onComment`; Read More shows the
 ///   words whole.
 ///
 /// VoiceOver reads the question as a heading, so the headings rotor moves from one answer to the next, then the
@@ -30,7 +30,7 @@ import SwiftUI
 /// card mirrors in right-to-left languages.
 ///
 /// It writes to the log under "ui.answer-card", at info, a like given or taken back and a tap on Comment. Never the
-/// question or the answer. Its parts write their own: the heart and Comment their taps, Read more its own.
+/// question or the answer. Its parts write their own: the heart and Comment their taps, Read More its own.
 ///
 /// Don't use it for facts about a person, such as their height: those are a ``FactList`` in a ``ProfileSection``.
 ///
@@ -106,7 +106,7 @@ public struct AnswerCard<Answer: View>: View {
 }
 
 extension AnswerCard where Answer == ExpandableText {
-    /// Creates a card for an answer in words, cut to a few lines with Read more.
+    /// Creates a card for an answer in words, cut to a few lines with Read More.
     ///
     /// - Parameters:
     ///   - question: The question the person answered.

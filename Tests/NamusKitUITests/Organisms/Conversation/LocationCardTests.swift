@@ -56,7 +56,7 @@ struct LocationCardTests {
         #expect(lines(.place, at: Self.now).isEmpty)
     }
 
-    @Test("Stop sharing shows only while it's live, and only where the app can stop it")
+    @Test("Stop Sharing shows only while it's live, and only where the app can stop it")
     func stop() {
         #expect(Look.showsStop(.live, canStop: true))
         #expect(!Look.showsStop(.live, canStop: false))

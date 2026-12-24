@@ -63,9 +63,9 @@ struct QuoteBarTests {
     @Test("Its close button says what it cancels", arguments: QuoteBar.Kind.allCases)
     func closeNames(kind: QuoteBar.Kind) {
         let expected = switch kind {
-        case .reply: "Cancel reply"
-        case .edit: "Cancel editing"
-        case .comment: "Cancel comment"
+        case .reply: "Cancel Reply"
+        case .edit: "Cancel Editing"
+        case .comment: "Cancel Comment"
         }
         #expect(String(localized: QuoteBarLook.closeTitle(kind)) == expected)
     }
@@ -75,7 +75,7 @@ struct QuoteBarTests {
         let log = ComponentLog()
         var closed = 0
         let drawn = DrawnAccessibility(QuoteBar(Self.text, kind: .edit) { closed += 1 }.log(log.log))
-        try drawn.activate(named: "Cancel editing")
+        try drawn.activate(named: "Cancel Editing")
         #expect(closed == 1)
         let bar = log.sink.entries.filter { $0.category == QuoteBarEvents.category }.map(Written.init)
         #expect(bar == [Written(.info, "closed kind=edit")])

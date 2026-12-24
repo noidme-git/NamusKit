@@ -134,13 +134,13 @@ struct CartRowTests {
         func count(_ accessibility: ViewAccessibility, in values: [ViewAccessibility]) -> Int {
             values.filter { $0 == accessibility }.count
         }
-        #expect(count(.hidden, in: both) == count(.hidden, in: removeOnly), "Save for later isn't hidden")
+        #expect(count(.hidden, in: both) == count(.hidden, in: removeOnly), "Save for Later isn't hidden")
         let control = ButtonChromeLook.labelAccessibility
         #expect(count(control, in: both) == count(control, in: removeOnly) + 1, "it's a button of its own")
         #expect(both.contains(CartRowLook.wordsAccessibility))
         #expect(count(CartRowLook.rowAccessibility, in: both) == 2, "the row's group, and the stepper's in it")
         let names = both.flatMap(\.actions).map(\.name.spokenEnglish)
-        #expect(!names.contains("Save for later") && !names.contains("Move to cart"), "\(names)")
+        #expect(!names.contains("Save for Later") && !names.contains("Move to Cart"), "\(names)")
     }
 
     @Test("The stepper's Remove, as drawn, removes the line and writes it once")
@@ -159,7 +159,7 @@ struct CartRowTests {
             Written(.debug, "priceChangedShown direction=down"),
             Written(.info, "removed item=<redacted>")
         ])
-        #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Save for later") }
+        #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Save for Later") }
     }
 
     @Test("A saved line, as drawn, is a group with its words and its buttons, and no stepper")
@@ -207,10 +207,10 @@ struct CartRowTests {
         #expect(!log.written.contains { $0.message.contains("Cotton") || $0.message.contains("line-1") })
     }
 
-    @Test("Its words are the kit's: Save for later, Move to cart, Remove, and the price's change")
+    @Test("Its words are the kit's: Save for Later, Move to Cart, Remove, and the price's change")
     func words() {
-        #expect(String(localized: CartRowLook.saveForLater) == "Save for later")
-        #expect(String(localized: CartRowLook.moveToCart) == "Move to cart")
+        #expect(String(localized: CartRowLook.saveForLater) == "Save for Later")
+        #expect(String(localized: CartRowLook.moveToCart) == "Move to Cart")
         #expect(String(localized: KitWords.removeLine) == "Remove")
         let style = Decimal.FormatStyle.Currency(code: "INR", locale: Locale(identifier: "en_IN"))
         let dropped = String(localized: CartRowLook.priceChangeWords(

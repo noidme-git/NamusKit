@@ -75,7 +75,7 @@ extension DisplaySampleView {
     func shelfSample(_ sample: DisplaySample) -> some View {
         switch sample {
         case .shelf:
-            // Products picked for the person: two whole cards and a quarter of the next, with See all.
+            // Products picked for the person: two whole cards and a quarter of the next, with See All.
             Shelf(String("Picks for you"), items: Self.picks) { product in
                 ProductCard(product) {}
                     .productCardStyle(.compact)
@@ -124,7 +124,7 @@ extension DisplaySampleView {
                 provider: Text(verbatim: "Sold by Corner Shop"),
                 rating: RatingSummary(average: 4.3, count: 1_204),
                 highlight: Highlight(Text(verbatim: "Featured offer")),
-                addTitle: Text(verbatim: "Add to cart"),
+                addTitle: Text(verbatim: "Add to Cart"),
                 index: 0,
                 onAdd: {},
                 onOpenProvider: {}
@@ -135,7 +135,7 @@ extension DisplaySampleView {
             ListingRow(
                 price: Price(amount: 78_000, currencyCode: "INR"),
                 provider: Text(verbatim: "Sold by Hill Road Traders"),
-                addTitle: Text(verbatim: "Add to cart"),
+                addTitle: Text(verbatim: "Add to Cart"),
                 index: 1,
                 isAvailable: false,
                 onAdd: {},

@@ -99,12 +99,12 @@ struct SafetyMenuTests {
         #expect(String(localized: Look.blockQuestion(name: "Asha")) == "Block Asha?")
     }
 
-    /// Its button said "More options", where every other ellipsis button says "More actions" (owner, 23 Dec).
-    @Test("VoiceOver hears the menu as More actions, as every menu of more actions, and as a button")
+    /// Its button said "More options", where every other ellipsis button says "More Actions" (owner, 23 Dec).
+    @Test("VoiceOver hears the menu as More Actions, as every menu of more actions, and as a button")
     func accessibility() {
         let applied = AppliedAccessibilityReading.values(in: Self.menu())
         #expect(applied.contains(OverflowMenuLook.accessibility()))
-        #expect(AccessibilityWords(OverflowMenuLook.accessibility()).label == "More actions")
+        #expect(AccessibilityWords(OverflowMenuLook.accessibility()).label == "More Actions")
     }
 
     @Test("It offers Block only where the app can block")

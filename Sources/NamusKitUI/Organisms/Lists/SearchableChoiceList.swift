@@ -2,7 +2,7 @@ import NamusKitCore
 import SwiftUI
 
 /// The kit's one list people search and choose from: the title, with how many are chosen of the most that may be and
-/// "Clear all"; what the list shows between its title and its search; the search; and a ``ChoiceRow`` for each option
+/// "Clear All"; what the list shows between its title and its search; the search; and a ``ChoiceRow`` for each option
 /// the search finds, on the card surface, in the options' groups where they have them, or "No results".
 ///
 /// ``OptionSearchList`` and ``PeoplePicker`` are each one of these, with their own rows, spacing and log category:
@@ -110,7 +110,7 @@ where Option: SearchableOption, Events: SearchableChoiceListEvents {
         }
     }
 
-    /// The title, with how many are chosen of the most that may be, and "Clear all" while several are chosen: side by
+    /// The title, with how many are chosen of the most that may be, and "Clear All" while several are chosen: side by
     /// side, or stacked at accessibility text sizes, as every such header is.
     private func header(chosen: Set<String>) -> some View {
         let layout = theme.sideBySideLayout(

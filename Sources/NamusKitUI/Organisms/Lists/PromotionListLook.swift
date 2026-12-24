@@ -2,7 +2,7 @@ import NamusKitCore
 import SwiftUI
 
 /// What a list of offers shows and does, worked out from its offers: which show, what each says of its status, the
-/// words it adds, and what Show all and View terms change and write.
+/// words it adds, and what Show All and View Terms change and write.
 enum PromotionListLook {
     /// What an offer shows of whether it applies to the order.
     enum StatusShown: Equatable {
@@ -29,7 +29,7 @@ enum PromotionListLook {
         /// The offers used or expired, in the app's order.
         let ended: [Promotion]
 
-        /// The offers in the order Show all counts them: those that can still be used, then, unless a closed section
+        /// The offers in the order Show All counts them: those that can still be used, then, unless a closed section
         /// of their own holds them (`endedInSection`), those used or expired.
         func ordered(endedInSection: Bool) -> [Promotion] {
             endedInSection ? live : live + ended
@@ -41,7 +41,7 @@ enum PromotionListLook {
     struct OfferGroup: Identifiable {
         /// The identifier of the offer that starts the run, so the run keeps its views, and what they hold, such as a
         /// code just copied or terms opened, while offers before it come and go: it stays while that offer leads the
-        /// run, and Show all only adds runs after it.
+        /// run, and Show All only adds runs after it.
         let id: Promotion.ID
         /// The app's group title; nil for the offers in no group.
         let title: Text?
@@ -98,14 +98,14 @@ enum PromotionListLook {
         promotions.count - shown(promotions, collapsedCount: collapsedCount, isShowingAll: isShowingAll).count
     }
 
-    /// The offer VoiceOver moves to once Show all reveals the rest: the first that was hidden, since the button that
+    /// The offer VoiceOver moves to once Show All reveals the rest: the first that was hidden, since the button that
     /// held the focus goes; nil where none was.
     static func firstRevealed(_ promotions: [Promotion], collapsedCount: Int?) -> Promotion.ID? {
         let shownCollapsed = shown(promotions, collapsedCount: collapsedCount, isShowingAll: false).count
         return promotions.indices.contains(shownCollapsed) ? promotions[shownCollapsed].id : nil
     }
 
-    /// What Show all does: writes it with how many offers it reveals, then shows them all in the standard motion of
+    /// What Show All does: writes it with how many offers it reveals, then shows them all in the standard motion of
     /// `motion`.
     static func showAll(
         _ isShowingAll: Binding<Bool>,
@@ -119,7 +119,7 @@ enum PromotionListLook {
         }
     }
 
-    /// What View terms does for the offer `id`: writes it with the offer's place among `promotions`, then shows its
+    /// What View Terms does for the offer `id`: writes it with the offer's place among `promotions`, then shows its
     /// terms in the standard motion of `motion`.
     static func openTerms(
         of id: Promotion.ID,
@@ -135,7 +135,7 @@ enum PromotionListLook {
         }
     }
 
-    /// Whether `promotion` offers View terms: it has terms, not shown yet.
+    /// Whether `promotion` offers View Terms: it has terms, not shown yet.
     static func offersTerms(_ promotion: Promotion, opened: Set<Promotion.ID>) -> Bool {
         promotion.terms != nil && !opened.contains(promotion.id)
     }
@@ -206,18 +206,18 @@ enum PromotionListLook {
         )
     }
 
-    /// "View terms": the button under an offer that shows its terms.
+    /// "View Terms": the button under an offer that shows its terms.
     static var viewTermsWords: LocalizedStringResource {
         LocalizedStringResource(
-            "View terms",
+            "View Terms",
             bundle: #bundle,
             comment: "The button under an offer, such as a bank discount or a coupon, that shows its terms."
         )
     }
 }
 
-/// What a list of offers writes to the log, under "ui.promotion-list": Show all, with how many offers it revealed,
-/// View terms, Apply and Remove, with the offer's place, and an Apply that failed, with its place and the error. Never
+/// What a list of offers writes to the log, under "ui.promotion-list": Show All, with how many offers it revealed,
+/// View Terms, Apply and Remove, with the offer's place, and an Apply that failed, with its place and the error. Never
 /// an offer's words, code or identifier.
 struct PromotionListEvents {
     /// The log category offer lists write under.

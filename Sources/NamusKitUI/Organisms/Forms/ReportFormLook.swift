@@ -126,10 +126,10 @@ enum ReportFormLook {
         )
     }
 
-    /// "Send report": the form's button.
+    /// "Send Report": the form's button.
     static var sendWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Send report",
+            "Send Report",
             bundle: #bundle,
             comment: "The button at the end of a form that reports a person or a listing, which sends the report."
         )

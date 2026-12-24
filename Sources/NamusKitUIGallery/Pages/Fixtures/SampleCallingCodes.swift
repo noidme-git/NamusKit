@@ -81,7 +81,7 @@ private struct SampleCallingCodeDialog: ViewModifier {
     @Environment(\.locale) private var locale
 
     func body(content: Content) -> some View {
-        content.confirmationDialog(String("Country code"), isPresented: $isPresented, titleVisibility: .visible) {
+        content.confirmationDialog(String("Country Code"), isPresented: $isPresented, titleVisibility: .visible) {
             ForEach(SampleCallingCodes.all, id: \.self) { code in
                 Button(SampleCallingCodes.choiceTitle(of: code, in: locale)) {
                     selection = code

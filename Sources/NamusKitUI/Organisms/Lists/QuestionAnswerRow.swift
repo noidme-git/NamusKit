@@ -5,10 +5,10 @@ import SwiftUI
 /// to answer it and to report it.
 ///
 /// The row draws the app's ``QuestionSummary`` as it is: the question, and the day it was asked; then the top answer,
-/// cut to a few lines with "Read more", with a ``VerificationBadge`` saying what was checked about whoever gave it,
+/// cut to a few lines with "Read More", with a ``VerificationBadge`` saying what was checked about whoever gave it,
 /// such as a buyer; or "No answers yet" while it has none. Given `isHelpful`, a "Helpful" chip under an answer counts
 /// the person among those it helped while it's on, and the count, "12 people found this helpful", follows at once, as
-/// a review's does. "See all 4 answers" shows where more answers are behind the top one and the app gives
+/// a review's does. "See All 4 Answers" shows where more answers are behind the top one and the app gives
 /// `onSeeAllAnswers`; "Answer" and "Report" where it gives theirs.
 ///
 /// ```swift
@@ -18,7 +18,7 @@ import SwiftUI
 /// ```
 ///
 /// - States: unanswered; answered, by someone checked or not; many answers; helpful to others, and to this person.
-/// - Interactions: "Read more" and "Read less"; Helpful on and off; See all; Answer; Report.
+/// - Interactions: "Read More" and "Read Less"; Helpful on and off; See All; Answer; Report.
 ///
 /// VoiceOver reads the question and its day as one heading, so the headings rotor moves from question to question;
 /// then the answer whole, the badge, the count, Helpful as a toggle, and each button by its name. Each control is its
@@ -51,7 +51,7 @@ public struct QuestionAnswerRow: View {
     ///   - question: What the row shows.
     ///   - isHelpful: Whether the person reading found the top answer helpful, which the Helpful chip changes; nil, the
     ///     default, shows no chip, as on the person's own answer.
-    ///   - onSeeAllAnswers: What See all does, such as opening the question's page; nil, the default, shows none.
+    ///   - onSeeAllAnswers: What See All does, such as opening the question's page; nil, the default, shows none.
     ///   - onAnswer: What Answer does, such as opening the app's answer form; nil, the default, shows none.
     ///   - onReport: What Report does, such as opening the app's report form; nil, the default, shows none.
     public init(
@@ -107,7 +107,7 @@ public struct QuestionAnswerRow: View {
         }
     }
 
-    /// How many people the top answer helped, then Helpful, See all, Answer and Report, wrapping where they don't fit.
+    /// How many people the top answer helped, then Helpful, See All, Answer and Report, wrapping where they don't fit.
     @ViewBuilder
     private func footer(events: QuestionAnswerRowEvents) -> some View {
         let offersHelpful = QuestionAnswerRowLook.offersHelpful(question, canVote: canVote)

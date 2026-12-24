@@ -135,10 +135,10 @@ enum CartRowLook {
         }
     }
 
-    /// "Save for later": the button and action that move a line from the cart to the list saved for later.
+    /// "Save for Later": the button and action that move a line from the cart to the list saved for later.
     static var saveForLater: LocalizedStringResource {
         LocalizedStringResource(
-            "Save for later",
+            "Save for Later",
             bundle: #bundle,
             comment: """
                 The name of a button on a line of a shopping cart that moves the line out of the cart into a list the \
@@ -147,10 +147,10 @@ enum CartRowLook {
         )
     }
 
-    /// "Move to cart": the button and action that move a line saved for later back to the cart.
+    /// "Move to Cart": the button and action that move a line saved for later back to the cart.
     static var moveToCart: LocalizedStringResource {
         LocalizedStringResource(
-            "Move to cart",
+            "Move to Cart",
             bundle: #bundle,
             comment: """
                 The name of a button on a line the person saved for later that moves it back into their shopping \

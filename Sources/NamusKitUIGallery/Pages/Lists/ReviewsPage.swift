@@ -176,7 +176,7 @@ struct ReviewList: Equatable {
 /// each one's helpful mark and a way to report it, and a way to write one.
 ///
 /// It fills the list template with a ``RatingBreakdown`` whose bars filter to a star level, beside the reviews on a
-/// wide screen and above them on a narrow one, and whose "Write a review" opens a stand-in for writing one; a bar of
+/// wide screen and above them on a narrow one, and whose "Write a Review" opens a stand-in for writing one; a bar of
 /// the star level filtered to, as a ``FilterToken`` that removes it, the topics reviews mention, as a ``ChipGroup``
 /// with each topic's count, and a ``SortMenu``; and a ``ReviewRow`` for each review. Report opens the kit's
 /// ``ReportForm``, and a review reported says so. Filters that match nothing say so and offer every review back, the
@@ -254,7 +254,7 @@ struct ReviewsPage: View {
 
     /// What writing a review is called: the breakdown's button says it, and so do the button that offers to write the
     /// first and the screen both open.
-    static let writeTitle = "Write a review"
+    static let writeTitle = "Write a Review"
 
     /// Writing a review, which the page shows as a stand-in: what it asks for.
     static var writing: StandInSheet {

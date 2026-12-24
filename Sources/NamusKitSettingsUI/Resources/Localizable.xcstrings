@@ -12,19 +12,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "यह खाली नहीं हो सकता।"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "இது காலியாக இருக்கக்கூடாது."
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ఇది ఖాళీగా ఉండకూడదు."
           }
         }
@@ -41,19 +41,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "यह फ़ाइल सेटिंग्स का बैकअप नहीं है, या खराब हो गई है।"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "இந்தக் கோப்பு அமைப்புகளின் காப்புப்பிரதி அல்ல, அல்லது சேதமடைந்துள்ளது."
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ఈ ఫైల్ సెట్టింగ్‌ల బ్యాకప్ కాదు, లేదా పాడైపోయింది."
           }
         }
@@ -70,19 +70,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "यह संख्या सीमा से बाहर है।"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "இந்த எண் வரம்புக்கு வெளியே உள்ளது."
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ఈ సంఖ్య పరిధికి వెలుపల ఉంది."
           }
         }
@@ -99,19 +99,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "यह विकल्प उपलब्ध नहीं है।"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "இந்த விருப்பம் கிடைக்கவில்லை."
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ఈ ఎంపిక అందుబాటులో లేదు."
           }
         }
@@ -128,19 +128,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "यह सेटिंग उपलब्ध नहीं है।"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "இந்த அமைப்பு கிடைக்கவில்லை."
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ఈ సెట్టింగ్ అందుబాటులో లేదు."
           }
         }
@@ -157,19 +157,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "सेटिंग्स का यह बैकअप नए वर्ज़न का है। इसे इस्तेमाल करने के लिए ऐप अपडेट करें।"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "இந்த அமைப்புகள் காப்புப்பிரதி புதிய பதிப்பிலிருந்து வந்தது. இதைப் பயன்படுத்த ஆப்ஸைப் புதுப்பிக்கவும்."
+            "state" : "translated",
+            "value" : "இந்த அமைப்புகள் காப்புப்பிரதி புதிய பதிப்பிலிருந்து வந்தது. இதைப் பயன்படுத்தச் செயலியைப் புதுப்பிக்கவும்."
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ఈ సెట్టింగ్‌ల బ్యాకప్ కొత్త వెర్షన్‌ది. దీన్ని ఉపయోగించడానికి యాప్‌ను అప్‌డేట్ చేయండి."
           }
         }
@@ -186,19 +186,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "यह मान इस सेटिंग के लिए सही नहीं है।"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "இந்த மதிப்பு இந்த அமைப்புக்குப் பொருந்தாது."
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ఈ విలువ ఈ సెట్టింగ్‌కు సరిపోదు."
           }
         }
@@ -230,13 +230,13 @@
             "plural" : {
               "one" : {
                 "stringUnit" : {
-                  "state" : "needs_review",
+                  "state" : "translated",
                   "value" : "अधिकतम %lld अक्षर इस्तेमाल करें।"
                 }
               },
               "other" : {
                 "stringUnit" : {
-                  "state" : "needs_review",
+                  "state" : "translated",
                   "value" : "अधिकतम %lld अक्षर इस्तेमाल करें।"
                 }
               }
@@ -248,13 +248,13 @@
             "plural" : {
               "one" : {
                 "stringUnit" : {
-                  "state" : "needs_review",
+                  "state" : "translated",
                   "value" : "அதிகபட்சம் %lld எழுத்தைப் பயன்படுத்தவும்."
                 }
               },
               "other" : {
                 "stringUnit" : {
-                  "state" : "needs_review",
+                  "state" : "translated",
                   "value" : "அதிகபட்சம் %lld எழுத்துகளைப் பயன்படுத்தவும்."
                 }
               }
@@ -266,13 +266,13 @@
             "plural" : {
               "one" : {
                 "stringUnit" : {
-                  "state" : "needs_review",
+                  "state" : "translated",
                   "value" : "గరిష్ఠంగా %lld అక్షరాన్ని ఉపయోగించండి."
                 }
               },
               "other" : {
                 "stringUnit" : {
-                  "state" : "needs_review",
+                  "state" : "translated",
                   "value" : "గరిష్ఠంగా %lld అక్షరాలను ఉపయోగించండి."
                 }
               }

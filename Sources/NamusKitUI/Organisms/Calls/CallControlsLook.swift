@@ -28,8 +28,8 @@ enum CallControlsLook {
         }
     }
 
-    /// The tone `control`'s circle is filled in whatever its state: the answer's for Accept and Call again, the end's
-    /// for Decline and End call, as `tokens` say; nil for the rest, whose circle is the floating control's surface, or
+    /// The tone `control`'s circle is filled in whatever its state: the answer's for Accept and Call Again, the end's
+    /// for Decline and End Call, as `tokens` say; nil for the rest, whose circle is the floating control's surface, or
     /// the on tone of an action tile while a toggle is on.
     static func fill(of control: CallControls.Control, tokens: CallControlsTokens) -> Tone? {
         switch control {
@@ -112,10 +112,10 @@ enum CallControlsLook {
         )
     }
 
-    /// "End call".
+    /// "End Call".
     private static var endWords: LocalizedStringResource {
         LocalizedStringResource(
-            "End call",
+            "End Call",
             bundle: #bundle,
             comment: """
                 The word under a call's button that hangs up, or stops a call still ringing at the other end, and \
@@ -136,10 +136,10 @@ enum CallControlsLook {
         )
     }
 
-    /// "Add people".
+    /// "Add People".
     private static var addPeopleWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Add people",
+            "Add People",
             bundle: #bundle,
             comment: """
                 The word under a call's button that asks someone else to join the call, and VoiceOver's name for it.
@@ -147,10 +147,10 @@ enum CallControlsLook {
         )
     }
 
-    /// "Call again".
+    /// "Call Again".
     private static var callAgainWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Call again",
+            "Call Again",
             bundle: #bundle,
             comment: """
                 The word under the button that calls the same person again, on the screen after a call that didn't \

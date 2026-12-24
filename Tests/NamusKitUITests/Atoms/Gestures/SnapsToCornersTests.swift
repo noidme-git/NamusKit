@@ -133,7 +133,7 @@ struct SnapsToCornersTests {
         #expect(accessibility.actions.map { $0.action.value(as: ScreenCorner.self) }
             == [.topLeading, .topTrailing, .bottomLeading])
         #expect(accessibility.actions.map(\.name.english)
-            == ["Move to top left", "Move to top right", "Move to bottom left"])
+            == ["Move to Top Left", "Move to Top Right", "Move to Bottom Left"])
         #expect(accessibility.label == .own, "the view keeps its own label")
         #expect(accessibility.activation == nil)
         #expect((accessibility.minimumHitSide ?? 0) >= HitArea.minimumSize)
@@ -150,7 +150,7 @@ struct SnapsToCornersTests {
         }
         #expect(CornerSnap.actionName(.topLeading, layoutDirection: .leftToRight)
             != CornerSnap.actionName(.topTrailing, layoutDirection: .leftToRight))
-        for word in ["Move to top left", "Move to top right", "Move to bottom left", "Move to bottom right"] {
+        for word in ["Move to Top Left", "Move to Top Right", "Move to Bottom Left", "Move to Bottom Right"] {
             #expect(StringCatalogTests.kitWords.contains(word))
         }
     }

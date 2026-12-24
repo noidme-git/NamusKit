@@ -110,13 +110,13 @@ enum SearchableChoiceListLook {
         KitWords.part(Text(chosen, format: .number), of: Text(limit, format: .number))
     }
 
-    /// Whether "Clear all" shows: where several may be chosen and any are. Where one is chosen, choosing another
+    /// Whether "Clear All" shows: where several may be chosen and any are. Where one is chosen, choosing another
     /// changes it.
     static func showsClearAll(_ selection: OptionSelection<String>) -> Bool {
         selection.allowsMultiple && !selection.chosen.isEmpty
     }
 
-    /// What "Clear all" does: clears every option chosen, and writes how many to `events`; nothing where none are.
+    /// What "Clear All" does: clears every option chosen, and writes how many to `events`; nothing where none are.
     static func clearAll(_ selection: OptionSelection<String>, events: some SearchableChoiceListEvents) {
         let cleared = selection.removeAll()
         if cleared > 0 {
@@ -155,7 +155,7 @@ enum SearchableChoiceListLook {
 
 /// What a list people search writes to the log, under its own category: how many options it has, how many no search
 /// can find, each option a person chooses or clears, by its place among the app's options, one that stands alone
-/// chosen, "Clear all", refusals at the limit, how many are chosen, and a search that finds nothing. Never an option's
+/// chosen, "Clear All", refusals at the limit, how many are chosen, and a search that finds nothing. Never an option's
 /// words or identifier, or what was typed.
 ///
 /// Each list declares its category, and gets these entries, the same for every list, from here.
@@ -188,7 +188,7 @@ extension SearchableChoiceListEvents {
         log.info("exclusiveChosen index=\(index)")
     }
 
-    /// A person cleared every choice with "Clear all": `count` of them.
+    /// A person cleared every choice with "Clear All": `count` of them.
     func cleared(count: Int) {
         log.info("cleared count=\(count)")
     }

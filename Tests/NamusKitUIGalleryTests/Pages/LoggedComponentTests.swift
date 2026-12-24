@@ -87,7 +87,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case formField
     /// ``CooldownButton``: its phase, taps and the announcement that it's ready.
     case cooldownButton
-    /// ``Footnote``: "Learn more" tapped, and its sheet shown and dismissed.
+    /// ``Footnote``: "Learn More" tapped, and its sheet shown and dismissed.
     case footnote
     /// ``GatedContent``: shown, changed, its action tapped, and its state announced.
     case gatedContent
@@ -166,7 +166,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``ChoiceGroup``: rows chosen and cleared, the selection, disabled rows shown, and content opened under a chosen
     /// row.
     case choiceGroup
-    /// ``OptionSearchList``: how many options it shows, options chosen and cleared, refusals at the limit, "Clear all",
+    /// ``OptionSearchList``: how many options it shows, options chosen and cleared, refusals at the limit, "Clear All",
     /// how many are chosen, and a search that finds nothing.
     case optionSearchList
     /// ``NotificationRow``: an entry opened or deleted, its identifier redacted.
@@ -283,9 +283,9 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case fileCard
     /// ``MediaMosaic``: a tap on a tile, with its position.
     case mediaMosaic
-    /// ``PollCard``: votes and votes taken back, with the option's place, View votes, and whether results show.
+    /// ``PollCard``: votes and votes taken back, with the option's place, View Votes, and whether results show.
     case pollCard
-    /// ``LocationCard``: where its sharing stands as it appears and changes, a tap that opens it, and Stop sharing.
+    /// ``LocationCard``: where its sharing stands as it appears and changes, a tap that opens it, and Stop Sharing.
     case locationCard
     /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, a gallery's small
     /// pictures tapped, and actions by their kind.
@@ -313,20 +313,20 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``PhotoSlotGrid``: the slot that adds tapped, and each photo removed, moved, made the main one, hidden or shown,
     /// or tried again, by its slot; each failed upload.
     case photoSlotGrid
-    /// ``PromotionList``: Show all, with how many offers it revealed, and View terms, Apply and Remove, by the offer's
+    /// ``PromotionList``: Show All, with how many offers it revealed, and View Terms, Apply and Remove, by the offer's
     /// place; an Apply that failed, with its place and the error.
     case promotionList
     /// ``SlotPicker``: the day a person shows and the window they choose, by their places, and a full one chosen.
     case slotPicker
     /// ``BundlePicker``: a row put in the bundle or taken out, by its place, and Add, with how many items it adds.
     case bundlePicker
-    /// ``QuestionAnswerRow``: Helpful on or off, See all, Answer and Report, each with the question redacted.
+    /// ``QuestionAnswerRow``: Helpful on or off, See All, Answer and Report, each with the question redacted.
     case questionAnswerRow
     /// ``InstallmentPlanPicker``: the plan chosen, by its payments, and how many show as not to be chosen.
     case installmentPlanPicker
     /// ``CategoryTile``: a person opening it, available or not.
     case categoryTile
-    /// ``ThumbnailStrip``: each picture opened, by its place, and See all.
+    /// ``ThumbnailStrip``: each picture opened, by its place, and See All.
     case thumbnailStrip
     /// ``CollectionCard``: a person opening it and sharing it.
     case collectionCard
@@ -349,7 +349,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case orderRow
     /// ``BidHistoryList``: how many bids it shows, as it appears and as that changes, and that it went.
     case bidHistoryList
-    /// ``Shelf``: what it shows, with a band of how many cards, a failure shown, See all, Try Again, and a scroll to
+    /// ``Shelf``: what it shows, with a band of how many cards, a failure shown, See All, Try Again, and a scroll to
     /// its last card.
     case shelf
     /// ``StoredBalanceRow``: a person turning it on or off, and a balance shown that can't be used.

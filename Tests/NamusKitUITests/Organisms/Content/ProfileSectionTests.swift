@@ -28,8 +28,8 @@ struct ProfileSectionTests {
 
     @Test("The button asks for the details in the app's words or the kit's, and says Requested once asked")
     func words() {
-        #expect(String(localized: Look.requestWords) == "Request details")
-        #expect(Look.requestTitle(.action, given: nil).spokenWords == "Request details")
+        #expect(String(localized: Look.requestWords) == "Request Details")
+        #expect(Look.requestTitle(.action, given: nil).spokenWords == "Request Details")
         #expect(Look.requestTitle(.action, given: Text(verbatim: "Ask for income")).spokenWords == "Ask for income")
         #expect(Look.requestTitle(.requested, given: Text(verbatim: "Ask for income")).spokenWords == "Requested")
     }

@@ -38,7 +38,7 @@ struct CallControlsTests {
             BuiltStrings.string(CallControlsLook.face(of: $0).title, in: Self.english)
         }
         #expect(words == [
-            "Accept", "Decline", "End call", "Mute", "Speaker", "Camera", "Flip", "Add people", "Call again", "Close"
+            "Accept", "Decline", "End Call", "Mute", "Speaker", "Camera", "Flip", "Add People", "Call Again", "Close"
         ])
         #expect(CallControlsLook.face(of: .answer).systemImage == "phone.fill")
         #expect(CallControlsLook.face(of: .end).systemImage == "phone.down.fill")

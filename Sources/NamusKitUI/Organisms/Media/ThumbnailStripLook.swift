@@ -70,7 +70,7 @@ enum ThumbnailStripLook {
         onOpen(items[index].id)
     }
 
-    /// What a tap on See all does: writes it, then runs the app's `onSeeAll`.
+    /// What a tap on See All does: writes it, then runs the app's `onSeeAll`.
     static func seeAll(events: ThumbnailStripEvents, onSeeAll: () -> Void) {
         events.seeAllTapped()
         onSeeAll()
@@ -117,7 +117,7 @@ enum ThumbnailStripLook {
 }
 
 /// What a strip of pictures under a heading writes to the log, under "ui.thumbnail-strip": each picture opened, by its
-/// place, and each See all, from the heading or from the count over the last picture. Never a title, an item's
+/// place, and each See All, from the heading or from the count over the last picture. Never a title, an item's
 /// identifier or what a picture shows; its heading writes its own action, and each picture its loads and retries.
 struct ThumbnailStripEvents {
     private let log: Log

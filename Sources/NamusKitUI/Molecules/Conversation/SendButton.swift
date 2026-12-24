@@ -35,9 +35,9 @@ import SwiftUI
 ///   ends a recording without the button, as a recording bar's Delete does, it says so through `isRecording`: a
 ///   recording the button holds ends with it, so the next tap sends the draft rather than a recording that's gone.
 ///
-/// VoiceOver and Voice Control call it "Send", "Record voice message" or "Save"; it never names the gesture. With
+/// VoiceOver and Voice Control call it "Send", "Record Voice Message" or "Save"; it never names the gesture. With
 /// VoiceOver, activating the microphone starts a locked recording, announced as "Recording", with "Send" and "Cancel"
-/// among its actions; "Send later" is among Send's actions where the app schedules. A hardware keyboard reaches it with
+/// among its actions; "Send Later" is among Send's actions where the app schedules. A hardware keyboard reaches it with
 /// the theme's focus ring, as it does any button. It takes taps over at least ``HitArea/minimumSize``.
 ///
 /// It writes to the log under "ui.send-button", at info: send, save and send later; a recording started, with how

@@ -58,7 +58,7 @@ extension ProductCardTests {
         let names = [ProductCardLook.Action.increaseQuantity, .decreaseQuantity, .removeFromCart].map {
             String(localized: ProductCardLook.name(of: $0))
         }
-        #expect(names == ["Increase quantity", "Decrease quantity", "Remove"])
+        #expect(names == ["Increase Quantity", "Decrease Quantity", "Remove"])
     }
 
     @Test("VoiceOver hears \"In cart\" and how many after \"Saved\", as the card's value")
@@ -78,9 +78,9 @@ extension ProductCardTests {
         let drawn = DrawnAccessibility(Self.cartCard(quantity.binding).log(log.log))
         // The card's own element: the stepper VoiceOver skips offers a "Remove" of its own, which its tap runs.
         let isCard: (ViewAccessibility) -> Bool = { $0.value?.spokenEnglish?.hasPrefix("In cart") == true }
-        try drawn.performAction(named: "Increase quantity", where: isCard)
+        try drawn.performAction(named: "Increase Quantity", where: isCard)
         #expect(quantity.value == 3)
-        try drawn.performAction(named: "Decrease quantity", where: isCard)
+        try drawn.performAction(named: "Decrease Quantity", where: isCard)
         #expect(quantity.value == 2, "a step reads the quantity the app holds as it runs")
         quantity.value = 1
         // Drawn again at one, where the minus becomes "Remove": the app's quantity changed outside the drawing.
@@ -99,10 +99,10 @@ extension ProductCardTests {
     @Test("The plus shows while none is in the cart, and the stepper once there is, in place of \"In cart\"")
     func plusBecomesStepper() throws {
         let none = DrawnAccessibility(Self.cartCard(.constant(0)))
-        #expect(throws: Never.self) { try none.activate(named: "Add to cart") }
+        #expect(throws: Never.self) { try none.activate(named: "Add to Cart") }
         #expect(!none.applied.contains(QuantityStepperLook.accessibility), "no stepper")
         let two = DrawnAccessibility(Self.cartCard(.constant(2)))
-        #expect(throws: DrawnAccessibility.Missing.self) { try two.activate(named: "Add to cart") }
+        #expect(throws: DrawnAccessibility.Missing.self) { try two.activate(named: "Add to Cart") }
         #expect(two.applied.contains(QuantityStepperLook.valueAccessibility(value: 2, canRemove: true)))
         let updating = AppliedAccessibilityReading.values(in: Self.cartCard(.constant(2), isUpdating: true))
         #expect(updating.contains(QuantityStepperLook.valueAccessibility(value: 2, canRemove: true, isUpdating: true)))

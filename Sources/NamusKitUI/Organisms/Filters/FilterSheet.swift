@@ -2,7 +2,7 @@ import NamusKitCore
 import SwiftUI
 
 /// The sheet where people set every filter on a list at once: each of the app's facets in turn, under the title
-/// "Filters", and a bar with "Clear all" and a button that shows how many results the choice finds, such as "Show 128
+/// "Filters", and a bar with "Clear All" and a button that shows how many results the choice finds, such as "Show 128
 /// results", which applies it and closes the sheet.
 ///
 /// The sheet edits the selection it's given as people choose, facet by facet, through ``FacetSection``s, one under
@@ -11,7 +11,7 @@ import SwiftUI
 /// there, the first as it opens. At accessibility text sizes the panes give way to the facets one under another. The
 /// sheet edits the selection so the app can count the results as the choice changes and pass the count back; while
 /// it counts, pass
-/// nil, and the button says "Show results". A choice that finds nothing can't be applied: the button says "Show 0
+/// nil, and the button says "Show Results". A choice that finds nothing can't be applied: the button says "Show 0
 /// results" and waits for another choice. Give it a copy of the list's selection, taken as the sheet opens, and copy
 /// it back in `onApply`, so that closing the sheet with Close leaves the list as it was. It brings its own navigation
 /// stack, so a long list of options opens inside it.
@@ -29,11 +29,11 @@ import SwiftUI
 /// ```
 ///
 /// - States: nothing chosen, some chosen; counting, a count, none found; stacked, or in two panes with a facet open.
-/// - Interactions: choosing in each facet; opening a facet in the rail; Clear all, which clears the sheet's own
+/// - Interactions: choosing in each facet; opening a facet in the rail; Clear All, which clears the sheet's own
 ///   facets and leaves any other of the list's as they are, while one of them has a choice; the main button, which
 ///   applies and closes; Close.
 ///
-/// VoiceOver reads the title, then each facet under its heading, then the bar: Clear all and the main button, whose
+/// VoiceOver reads the title, then each facet under its heading, then the bar: Clear All and the main button, whose
 /// title says the count; a choice that finds nothing leaves the main button dimmed. In two panes it reads the rail
 /// first, each facet by its name and how many are chosen in it, "Brand, 2 chosen", with its place, then the open
 /// facet's options. Its facets scroll under the bar,
@@ -42,13 +42,13 @@ import SwiftUI
 /// ``SurfaceRole/sheet`` surface.
 ///
 /// It writes to the log under "ui.filter-sheet": at notice as it appears and goes, with how many facets it offers; at
-/// info the choice applied, with how many facets have a choice, Clear all, and in two panes each facet a person opens,
+/// info the choice applied, with how many facets have a choice, Clear All, and in two panes each facet a person opens,
 /// by its place; at debug the count of results it opens with and each new one; at warning a choice that finds none,
 /// the one it opens with too. Never the facets' titles or what's chosen. Its facets write their own under
 /// "ui.facet-section", its rail under "ui.rail-split", and its bar under "ui.action-bar".
 ///
 /// For one quick filter beside a list, name its facet in ``FilterBar``'s `quickFacets`: its chip opens this sheet with
-/// that one facet, whose Clear all clears only it. For a filter that applies as soon as it's chosen, with no Show
+/// that one facet, whose Clear All clears only it. For a filter that applies as soon as it's chosen, with no Show
 /// button, put a ``FacetSection`` on the screen.
 ///
 /// - Made of: a `NavigationStack` and a `ScrollView` of ``FacetSection``s, the one ``PreferenceForm`` shows too, or a

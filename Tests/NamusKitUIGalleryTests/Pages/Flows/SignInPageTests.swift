@@ -43,7 +43,7 @@ struct SignInPageTests {
         let note = try #require(PageChecks.stored(Footnote.self, in: page).first)
         let words = WebsiteGallery.shownWords(in: note)
         #expect(words.first == "Your number is only used to sign you in. Messaging rates may apply.")
-        #expect(words.count == 2, "the notice in full, behind Learn more")
+        #expect(words.count == 2, "the notice in full, behind Learn More")
     }
 
     @Test("Each step's heading sits in its step, changing with it; the brand slot, the app's mark, is left out",

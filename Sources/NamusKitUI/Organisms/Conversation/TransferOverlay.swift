@@ -23,7 +23,7 @@ import SwiftUI
 ///   Everything sits on the theme's shade over media, in a circle, so it reads on any picture.
 /// - Directions: a download, the default, for what arrives, or an upload for what the person sends (``Direction``).
 ///
-/// VoiceOver reads it as one button: "Download, 2.4 MB", "Cancel download, 40 percent", "Cancel download, Waiting" or
+/// VoiceOver reads it as one button: "Download, 2.4 MB", "Cancel Download, 40 percent", "Cancel Download, Waiting" or
 /// "Try Again"; a double tap does what the button shows. Voice Control answers to the button's words. It announces
 /// the end of a transfer a person started, stopped or tried again with its button, as "Download complete" or
 /// "Download failed"; one the app runs on its own, such as photos it downloads as they arrive, ends without a word, so

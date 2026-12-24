@@ -100,17 +100,17 @@ enum FormFieldLook {
         )
     }
 
-    /// "Show password" or "Hide password": the name of the button that shows or hides what's typed.
+    /// "Show Password" or "Hide Password": the name of the button that shows or hides what's typed.
     static func revealName(isRevealed: Bool) -> LocalizedStringResource {
         if isRevealed {
             return LocalizedStringResource(
-                "Hide password",
+                "Hide Password",
                 bundle: #bundle,
                 comment: "The spoken name of the eye button in a password field that hides the password again."
             )
         }
         return LocalizedStringResource(
-            "Show password",
+            "Show Password",
             bundle: #bundle,
             comment: "The spoken name of the eye button in a password field that shows the password as it's typed."
         )

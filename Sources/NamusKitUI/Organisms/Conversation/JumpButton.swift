@@ -15,7 +15,7 @@ import SwiftUI
 ///   it comes and goes with the theme's motion.
 /// - Interactions: a tap runs `action`.
 ///
-/// VoiceOver and Voice Control call it "Scroll to newest", and VoiceOver reads the count after it, "3 new". It shows
+/// VoiceOver and Voice Control call it "Scroll to Newest", and VoiceOver reads the count after it, "3 new". It shows
 /// the theme's focus ring and takes taps over at least ``HitArea/minimumSize``. It writes to the log under
 /// "ui.jump-button", at info, each tap, with whether there were new items: never how many.
 ///
@@ -72,15 +72,15 @@ enum JumpButtonLook {
         IconButtonBadge(count: newCount, tone: tone, placement: .topCentre, spoken: .kit(KitWords.newCount(newCount)))
     }
 
-    /// What VoiceOver hears of the button: "Scroll to newest", then "3 new" when there's a count, whatever its tone.
+    /// What VoiceOver hears of the button: "Scroll to Newest", then "3 new" when there's a count, whatever its tone.
     static func accessibility(newCount: Int) -> ViewAccessibility {
         IconButton.accessibility(title: Text(name), badge: badge(newCount: newCount, tone: .accent))
     }
 
-    /// "Scroll to newest".
+    /// "Scroll to Newest".
     static var name: LocalizedStringResource {
         LocalizedStringResource(
-            "Scroll to newest",
+            "Scroll to Newest",
             bundle: #bundle,
             comment: "The name of the floating button that scrolls a conversation or a feed back to its newest item."
         )

@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A long history collapsed to its newest steps, under "Show all", which reveals the older ones and stays open.
+/// A long history collapsed to its newest steps, under "Show All", which reveals the older ones and stays open.
 @MainActor
 struct StatusTimelineCollapsedTests {
     /// Steps of `statuses`, oldest first, titled by their place unless `titles` gives one.
@@ -41,7 +41,7 @@ struct StatusTimelineCollapsedTests {
         #expect(Self.hidden([.upcoming, .upcoming, .upcoming], collapsedCount: 1) == 0, "none reached yet")
     }
 
-    @Test("Collapsed, it draws the newest steps under Show all; whole, every step and no button")
+    @Test("Collapsed, it draws the newest steps under Show All; whole, every step and no button")
     func drawnReading() {
         let steps = Self.steps(Self.history)
         let done = StatusTimelineLook.accessibility(of: steps[0], isExpandable: false, isExpanded: true)
@@ -51,7 +51,7 @@ struct StatusTimelineCollapsedTests {
         )
         #expect(collapsed.filter { $0 == done }.count == 1, "the newest done step, with the current one")
         #expect(collapsed.filter { $0 == upcoming }.count == 2)
-        #expect(collapsed.contains(ButtonChromeLook.labelAccessibility), "Show all")
+        #expect(collapsed.contains(ButtonChromeLook.labelAccessibility), "Show All")
         #expect(collapsed.contains(StatusTimelineLook.accessibility), "still the History group")
         let whole = AppliedAccessibilityReading.values(
             in: StatusTimeline(steps, expandsDetails: false).frame(width: 300)
@@ -65,7 +65,7 @@ struct StatusTimelineCollapsedTests {
         #expect(kept.filter { $0 == done }.count == 1)
     }
 
-    @Test("Once Show all reveals the older steps, VoiceOver moves to the oldest, as the button goes")
+    @Test("Once Show All reveals the older steps, VoiceOver moves to the oldest, as the button goes")
     func focusAfterShowingAll() {
         let steps = Self.steps(Self.history)
         #expect(StatusTimelineLook.firstRevealed(steps, collapsedCount: 2) == "step0")
@@ -74,7 +74,7 @@ struct StatusTimelineCollapsedTests {
         #expect(StatusTimelineLook.firstRevealed(steps, collapsedCount: nil) == nil)
     }
 
-    @Test("Show all reveals every step, written at info, with how many it revealed at debug; never a step's words")
+    @Test("Show All reveals every step, written at info, with how many it revealed at debug; never a step's words")
     func showAll() {
         let log = ComponentLog()
         let isShowingAll = HeldValue(false)
@@ -115,7 +115,7 @@ struct StatusTimelineCollapsedTests {
         )
         #expect(collapsed.rows(showing: ComponentDirection.blue).isEmpty, "\(family), \(direction): the oldest goes")
         #expect(!collapsed.rows(showing: ComponentDirection.red).isEmpty, "\(family), \(direction): the newest shows")
-        // Only the current step's marker is filled with the accent: on the leading side, under Show all.
+        // Only the current step's marker is filled with the accent: on the leading side, under Show All.
         let fill = family.theme.palette(for: .light).accent.fill
         let third = collapsed.width / 3
         let left = collapsed.count(of: fill, inColumns: 0..<third)
@@ -136,7 +136,7 @@ struct StatusTimelineCollapsedTests {
     }
 
     @Test(
-        "Collapsed, Show all and a step in each script stay inside the timeline at every text size",
+        "Collapsed, Show All and a step in each script stay inside the timeline at every text size",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
