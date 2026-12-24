@@ -55,4 +55,7 @@ public enum IdentityError: Error, Equatable, Sendable {
     /// same moment. A ``KeyRing`` reads every key it writes back and throws this rather than hand out a key that's gone
     /// the next time the app starts.
     case notSaved
+
+    /// The task was cancelled before the work finished, so it stopped and gave nothing back.
+    case cancelled
 }
