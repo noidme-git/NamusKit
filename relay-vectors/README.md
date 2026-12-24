@@ -22,6 +22,7 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
+| `tickets` | NamusKitModeration's ticket numbers, state map and record digests (`TicketVectorTests`) | `rule`, and what it takes: `reportID`, `text`, `from` and `to`, or `report` | `number` (null for none), `allowed`, or the `record` and its `digest` |
 
 ## The manifest
 

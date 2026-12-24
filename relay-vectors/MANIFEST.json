@@ -4,6 +4,11 @@
       "cases": 41,
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "e6fc9b96d939eb8bc5589f223400f638683fba05608df5e2a08243c9732475c0"
+    },
+    "tickets": {
+      "cases": 86,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "4a5fb82781189827e531fd0e4c6c7852208882f77fb88fc6bb1aa1b88ca2c1d2"
     }
   },
   "v": 1
