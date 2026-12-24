@@ -56,14 +56,12 @@ struct OperatorFeedStorageTests {
     func followedRemovalIsALabel() async throws {
         let harness = FeedHarness()
         let changes = await harness.feed.updates()
-        let started = try await harness.started()
-        let socket = started.socket
-        let id = started.id
+        let socket = try await harness.started().socket
         let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
         await harness.feed.follow([bicycle])
-        _ = try await harness.relay.nextRequest(on: socket)
+        let following = try await harness.relay.nextRequest(on: socket)
 
-        socket.answer(id, with: [try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)])])
+        socket.answer(following.id, with: [try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)])])
 
         var iterator = changes.makeAsyncIterator()
         #expect(await iterator.next() == .labels(Samples.contentID(Samples.bicycle)))

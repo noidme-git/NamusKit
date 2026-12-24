@@ -54,9 +54,9 @@ struct LogCoverageTests {
         let changes = await harness.feed.updates()
         let started = try await harness.started()
         await harness.feed.follow([.item(Samples.contentID(Samples.bicycle), owner: nil)])
-        _ = try await harness.relay.nextRequest(on: started.socket)
+        let following = try await harness.relay.nextRequest(on: started.socket)
 
-        started.socket.answer(started.id, with: [
+        started.socket.answer(following.id, with: [
             try FeedHarness.label(["approved", "held"], on: [.address(Samples.bicycle)]),
             try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 30)
         ])

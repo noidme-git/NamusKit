@@ -20,8 +20,8 @@ extension OperatorFeedStorageTests {
         let started = try await harness.started()
         let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
         await harness.feed.follow([bicycle])
-        _ = try await harness.relay.nextRequest(on: started.socket)
-        started.socket.answer(started.id, with: [
+        let following = try await harness.relay.nextRequest(on: started.socket)
+        started.socket.answer(following.id, with: [
             try FeedHarness.label(["warning"], on: [.address(Samples.bicycle)]),
             try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 30)
         ])

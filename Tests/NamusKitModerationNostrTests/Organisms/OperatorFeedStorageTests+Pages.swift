@@ -23,14 +23,14 @@ extension OperatorFeedStorageTests {
             try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], age: 60),
             try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 120)
         ])
-        let older = try await harness.relay.nextRequest(on: socket).filters
+        let older = try await harness.relay.nextRequest(on: socket)
         #expect(await changes.next() == .denyList)
 
         // Up to the page's oldest second again, with room past the one removal of that second the page held.
-        #expect(older == [FeedHarness.removals(until: Samples.now.addingTimeInterval(-120), limit: 3)])
+        #expect(older.filters == [FeedHarness.removals(until: Samples.now.addingTimeInterval(-120), limit: 3)])
         #expect(try await Self.relaunchedRequest(over: store) == [FeedHarness.removals(limit: 2)])
 
-        socket.answer(started.id, with: [
+        socket.answer(older.id, with: [
             try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 120),
             try FeedHarness.label(["removed"], on: [.address(Samples.address("chair"))], age: 180)
         ])
@@ -51,7 +51,6 @@ extension OperatorFeedStorageTests {
         var changes = await harness.feed.updates().makeAsyncIterator()
         let started = try await harness.started()
         let socket = started.socket
-        let id = started.id
         let (bicycle, lamp) = (
             try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], age: 60),
             try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 60)
@@ -59,19 +58,17 @@ extension OperatorFeedStorageTests {
         let chair = try FeedHarness.label(["removed"], on: [.address(Samples.address("chair"))], age: 60)
         let desk = try FeedHarness.label(["removed"], on: [.address(Samples.address("desk"))], age: 60)
 
-        socket.answer(id, with: [bicycle, lamp])
-        #expect(try await harness.relay.nextRequest(on: socket).filters == [
-            FeedHarness.removals(until: Samples.now.addingTimeInterval(-60), limit: 4)
-        ])
+        socket.answer(started.id, with: [bicycle, lamp])
+        let older = try await harness.relay.nextRequest(on: socket)
+        #expect(older.filters == [FeedHarness.removals(until: Samples.now.addingTimeInterval(-60), limit: 4)])
         #expect(await changes.next() == .denyList)
-        socket.answer(id, with: [bicycle, lamp, chair])
-        #expect(try await harness.relay.nextRequest(on: socket).filters == [
-            FeedHarness.removals(since: Samples.now.addingTimeInterval(-60), limit: 2)
-        ])
+        socket.answer(older.id, with: [bicycle, lamp, chair])
+        let following = try await harness.relay.nextRequest(on: socket)
+        #expect(following.filters == [FeedHarness.removals(since: Samples.now.addingTimeInterval(-60), limit: 2)])
         #expect(await changes.next() == .denyList)
 
         // A full page again, all of the second the date sits in: that second was read whole to move the date there.
-        socket.answer(id, with: [chair, desk])
+        socket.answer(following.id, with: [chair, desk])
         #expect(await changes.next() == .denyList)
         let bicycleSubject = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
         await harness.feed.follow([bicycleSubject])
@@ -100,16 +97,15 @@ extension OperatorFeedStorageTests {
         let harness = FeedHarness(pageSize: 2, store: store)
         var changes = await harness.feed.updates().makeAsyncIterator()
         let started = try await harness.started()
-        let (socket, id) = (started.socket, started.id)
+        let socket = started.socket
         let date = Samples.now.addingTimeInterval(-60)
         try #require(started.filters == [FeedHarness.removals(since: date, limit: 2)])
 
-        socket.answer(id, with: [bicycle, lamp])
-        #expect(try await harness.relay.nextRequest(on: socket).filters == [
-            FeedHarness.removals(since: date, until: date, limit: 4)
-        ])
+        socket.answer(started.id, with: [bicycle, lamp])
+        let older = try await harness.relay.nextRequest(on: socket)
+        #expect(older.filters == [FeedHarness.removals(since: date, until: date, limit: 4)])
         #expect(await changes.next() == .denyList)
-        socket.answer(id, with: [bicycle, lamp, chair])
+        socket.answer(older.id, with: [bicycle, lamp, chair])
         #expect(await changes.next() == .denyList)
 
         #expect(await harness.feed.denyList.subjects == Set(
@@ -122,7 +118,7 @@ extension OperatorFeedStorageTests {
         let harness = FeedHarness(pageSize: 2)
         var changes = await harness.feed.updates().makeAsyncIterator()
         let started = try await harness.started()
-        let (socket, id) = (started.socket, started.id)
+        let socket = started.socket
         let ahead = Samples.now.addingTimeInterval(60)
         let (bicycle, lamp) = (
             try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], age: -60),
@@ -131,26 +127,46 @@ extension OperatorFeedStorageTests {
         let chair = try FeedHarness.label(["removed"], on: [.address(Samples.address("chair"))], age: -60)
         let desk = try FeedHarness.label(["removed"], on: [.address(Samples.address("desk"))], age: -60)
 
-        socket.answer(id, with: [bicycle, lamp])
-        #expect(try await harness.relay.nextRequest(on: socket).filters == [
-            FeedHarness.removals(until: ahead, limit: 4)
-        ])
+        socket.answer(started.id, with: [bicycle, lamp])
+        let older = try await harness.relay.nextRequest(on: socket)
+        #expect(older.filters == [FeedHarness.removals(until: ahead, limit: 4)])
         #expect(await changes.next() == .denyList)
-        socket.answer(id, with: [bicycle, lamp, chair])
+        socket.answer(older.id, with: [bicycle, lamp, chair])
         // The date is held to now, a second before the removals' own.
-        #expect(try await harness.relay.nextRequest(on: socket).filters == [
-            FeedHarness.removals(since: Samples.now, limit: 2)
-        ])
+        let following = try await harness.relay.nextRequest(on: socket)
+        #expect(following.filters == [FeedHarness.removals(since: Samples.now, limit: 2)])
         #expect(await changes.next() == .denyList)
 
         // A full page again, all of the second the catch-up before read whole: no page before it to ask for.
-        socket.answer(id, with: [chair, desk])
+        socket.answer(following.id, with: [chair, desk])
         #expect(await changes.next() == .denyList)
         let bicycleSubject = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
         await harness.feed.follow([bicycleSubject])
 
         #expect(try await harness.relay.nextRequest(on: socket).filters == [
             FeedHarness.removals(since: Samples.now, limit: 2),
+            FeedHarness.labels("a", [Samples.bicycle.tagValue])
+        ])
+    }
+
+    @Test("A request follow replaced, answered to its end late, doesn't end the request that replaced it")
+    func replacedRequestsEndLeavesTheNextPage() async throws {
+        let harness = FeedHarness(pageSize: 2)
+        let started = try await harness.started()
+        let socket = started.socket
+        await harness.feed.follow([.item(Samples.contentID(Samples.bicycle), owner: nil)])
+        let following = try await harness.relay.nextRequest(on: socket)
+
+        // The relay ends the replaced request's stored events after the request that replaced it was sent.
+        socket.deliver(.endOfStoredEvents(subscriptionID: started.id))
+        socket.answer(following.id, with: [
+            try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], age: 60),
+            try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 120)
+        ])
+
+        // The page that request asked for came back full: the feed asks for the page before it.
+        #expect(try await harness.relay.nextRequest(on: socket).filters == [
+            FeedHarness.removals(until: Samples.now.addingTimeInterval(-120), limit: 3),
             FeedHarness.labels("a", [Samples.bicycle.tagValue])
         ])
     }
