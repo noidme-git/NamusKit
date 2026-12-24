@@ -7,6 +7,10 @@
 //   - Step, one idempotent step of a plan, which a plan's executor records as it runs it;
 //   - Mailbox, one key role's private mail (NIP-59 gift wraps and NIP-44 payloads), whose key never leaves its holder;
 //   - KnownKeys, which says whether the relay knows a key, as a server that takes uploads only from such keys asks;
+//   - the orders a relay's moderation gives the services that keep copies of what the relay holds, which a control
+//     socket carries: Evicter, which drops what an Eviction names; BlobRemover, which deletes or quarantines a blob;
+//     Reconciler, which drops what the relay's store no longer holds; and HealthReporter, which says how a service
+//     is doing (Health);
 //   - TicketDraft, what a service writes down for a moderator to look at, with the Refs it names, read and written
 //     as strict JSON.
 //
