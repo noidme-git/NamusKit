@@ -50,9 +50,12 @@ extension LogCoverageTests {
     }
 
     @Test func aPushPassBookLogsItsWithdrawalAndTheLinesItReleasesAsCounts() async throws {
+        // The relay's clock is a day behind the device's, as its answer to the withdrawal says: the recent pass is
+        // dated after the time it takes.
         let fixture = passBookFixture(replies: [
             .answer("ok"),
             .response(.failure(.cannotConnectToHost)),
+            .answer("clock", time: ScriptedPushRelay.time + PushPassBookFixture.day + 5),
             .answer("ok"),
             .response(.failure(.cannotConnectToHost)),
             .answer("ok")
@@ -87,7 +90,7 @@ extension LogCoverageTests {
             withdrawing,
             asking,
             Written(.info, category, "The push relay took the withdrawal: no pass made before it counts"),
-            Written(.info, category, "Releasing 1 lines, and keeping 1 lines denying passes made in the last day"),
+            Written(.info, category, "Releasing 1 lines, and 1 deny the passes dated from the withdrawal on"),
             Written(.debug, category, "Sending 2 lines"),
             Written(.warning, category, "2 lines wait for the push relay"),
             Written(.warning, category, "The push relay hasn't taken every line released: the wipe waits for them"),

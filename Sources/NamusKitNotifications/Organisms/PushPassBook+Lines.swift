@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitIdentity
 import NamusKitWire
+import Synchronization
 
 // The book's lines on the relay: sending those that wait or lapse soon, and its withdrawal, in requests spaced on its
 // clock, what the relay answered, and asking it whether it has started afresh.
@@ -37,9 +38,9 @@ extension PushPassBook {
                     return
                 }
             }
-            let outcome = await send(request, signedWith: key)
+            let (outcome, stamp) = await send(request, signedWith: key)
             nextRequestReading = max(nextRequestReading, stopwatch.elapsed + policy.requestSpacing)
-            switch record(outcome, of: request) {
+            switch record(outcome, of: request, stampedAt: stamp) {
             case .full: limit = policy.linesPerRequest
             case .narrowed(let count): limit = count
             case .later: return
@@ -116,7 +117,12 @@ extension PushPassBook {
 
     /// Sends one request of `batch`, signed with `key`: the withdrawal, stamped as the relay's clock has it when the
     /// request is sealed, or lines.
-    private func send(_ batch: LineBatch, signedWith key: SigningKey) async -> PushRelayClient.Outcome {
+    ///
+    /// - Returns: What came of it, and the time the request it came of was stamped with: a withdrawal's not_before.
+    private func send(
+        _ batch: LineBatch,
+        signedWith key: SigningKey
+    ) async -> (PushRelayClient.Outcome, stamp: Int64) {
         let lineRequest = lineRequest
         let lineLife = policy.lineLife.components.seconds
         switch batch {
@@ -125,10 +131,14 @@ extension PushPassBook {
         case .lines(let entries):
             log.debug("Sending \(entries.count) lines")
         }
-        return await client.send(operation: Self.linesOperation) { request in
+        // Set each time the request is sealed, as the client stamps it again when it asks once more, so the relay's
+        // answer is to the last. It stays at the earliest time only while nothing was sealed, when no answer comes.
+        let stamp = Mutex(Int64.min)
+        let outcome = await client.send(operation: Self.linesOperation) { request in
+            stamp.withLock { $0 = request.timestamp }
             switch batch {
             case .withdrawal:
-                try lineRequest.fields(
+                return try lineRequest.fields(
                     [],
                     notBefore: request.timestamp,
                     lineLife: lineLife,
@@ -137,7 +147,7 @@ extension PushPassBook {
                     signedWith: key
                 )
             case .lines(let entries):
-                try lineRequest.fields(
+                return try lineRequest.fields(
                     entries,
                     lineLife: lineLife,
                     requestID: request.id,
@@ -146,10 +156,15 @@ extension PushPassBook {
                 )
             }
         }
+        return (outcome, stamp.withLock { $0 })
     }
 
-    /// Notes what came of a request of `batch`, and gives the request that may go next.
-    private func record(_ outcome: PushRelayClient.Outcome, of batch: LineBatch) -> NextRequest {
+    /// Notes what came of a request of `batch`, stamped with `stamp`, and gives the request that may go next.
+    private func record(
+        _ outcome: PushRelayClient.Outcome,
+        of batch: LineBatch,
+        stampedAt stamp: Int64
+    ) -> NextRequest {
         guard case .answered(let json) = outcome else {
             switch batch {
             case .withdrawal: log.warning("The withdrawal waits for the push relay")
@@ -162,13 +177,14 @@ extension PushPassBook {
         learn(answer.generation, in: &state, at: relayNow)
         let next: NextRequest
         switch (answer.result, batch) {
-        case (.taken, .withdrawal), (.refused, .withdrawal):
-            state.withdrawal = answer.result == .taken ? .taken : .refused
-            if state.withdrawal == .taken {
-                log.info("The push relay took the withdrawal: no pass made before it counts")
-            } else {
-                log.error("The push relay refused the withdrawal")
-            }
+        case (.taken, .withdrawal):
+            // The relay takes the request's time as the not_before it carries.
+            state.withdrawal = .taken(notBefore: stamp)
+            log.info("The push relay took the withdrawal: no pass made before it counts")
+            next = .full
+        case (.refused, .withdrawal):
+            state.withdrawal = .refused
+            log.error("The push relay refused the withdrawal")
             next = .full
         case (.taken, .lines(let entries)), (.refused, .lines(let entries)):
             next = record(entries, taken: answer.result == .taken, in: &state)
@@ -224,7 +240,7 @@ extension PushPassBook {
             for audience in mattering {
                 state.lines[audience]?.isPending = true
             }
-            if state.withdrawal == .taken {
+            if state.notBefore != nil {
                 state.withdrawal = .pending
             }
             log.notice("The push relay started afresh: its \(mattering.count) lines go again")

@@ -10,8 +10,9 @@ extension PushPassBook {
     ///
     /// The step asks the relay to take no pass the install made before it, whoever holds one, and once the relay has
     /// taken that, to release every line the book keeps there, so the relay forgets the install's blocks and revokes.
-    /// A pass made in the last day may be dated after the relay's clock, by a device clock that was fast, so the line
-    /// of its audience goes on denying instead. Then the book starts afresh, with no pass, line or token.
+    /// A pass dated at or after the time the relay took, as one made while the device's clock was fast, still counts,
+    /// so the line of its audience goes on denying instead, whenever the step resumes. Then the book starts afresh,
+    /// with no pass, line or token.
     ///
     /// The step fails with ``NotificationError/withdrawalUnfinished`` while the relay hasn't taken all of it: it
     /// couldn't be reached, asked for a wait, or refused the withdrawal. Under ``DataWipe/WithdrawRule/mustSucceed``
@@ -19,8 +20,9 @@ extension PushPassBook {
     /// from where it stopped; under ``DataWipe/WithdrawRule/skipFailed`` the wipe goes on without it, and the passes
     /// lapse as they would. It fails with ``NotificationError/installKeyUnavailable`` while the install key can't be
     /// read, and succeeds at once when no pass was ever made. Once the step begins, the book makes no pass and keeps
-    /// no token, as ``pass(for:classes:)`` fails with ``NotificationError/withdrawn``; after the wipe, the app's next
-    /// book makes them again. The install key's ring erases the key later, in the finish phase:
+    /// no token, as ``pass(for:classes:)`` fails with ``NotificationError/withdrawn``, and so does the book of a later
+    /// launch while the wipe is pending; after the wipe, the app's next book makes them again. The install key's ring
+    /// erases the key later, in the finish phase:
     ///
     /// ```swift
     /// registry.add(passes.withdrawStep())
@@ -38,27 +40,27 @@ extension PushPassBook {
     /// Withdraws the install from the relay: the withdrawal first, then the lines released.
     private func withdraw() async throws(NotificationError) {
         // Before anything waits, so no pass is made from here on: the withdrawal couldn't reach one made after it.
-        isWithdrawing = true
+        hasBegunWithdrawing = true
         guard try await installKeyToWithdraw() != nil else {
             log.debug("No pass was made under this install: nothing to withdraw")
             return
         }
         var state = currentState()
-        if state.withdrawal != .taken {
+        if state.notBefore == nil {
             state.withdrawal = .pending
             save(state)
             log.info("Withdrawing from the push relay")
         }
         await sendLines()
-        guard !Task.isCancelled, currentState().withdrawal == .taken else {
+        guard !Task.isCancelled, let notBefore = currentState().notBefore else {
             log.warning("The withdrawal from the push relay hasn't been taken: the wipe waits for it")
             throw .withdrawalUnfinished
         }
         state = currentState()
-        let (released, denied) = planReleases(in: &state, at: relayNow)
+        let (released, denied) = planReleases(in: &state, notBefore: notBefore, at: relayNow)
         if released + denied > 0 {
             save(state)
-            log.info("Releasing \(released) lines, and keeping \(denied) lines denying passes made in the last day")
+            log.info("Releasing \(released) lines, and \(denied) deny the passes dated from the withdrawal on")
         }
         await sendLines()
         let time = relayNow
@@ -71,12 +73,16 @@ extension PushPassBook {
         log.info("Withdrew from the push relay")
     }
 
-    /// Releases in `state` every line the relay may hold, as no pass made before the withdrawal counts, and keeps
-    /// denying, or starts denying, the passes of every audience given one in the day before `time`.
+    /// Releases in `state` every line the relay may hold at `time`, as no pass dated before `notBefore`, the time the
+    /// relay took the withdrawal at, counts, and keeps denying, or starts denying, the passes of every audience given
+    /// one dated at or after it.
     ///
     /// - Returns: How many lines are released, and how many more deny.
-    private func planReleases(in state: inout State, at time: Int64) -> (released: Int, denied: Int) {
-        let recent = time - Self.madeAheadLimit
+    private func planReleases(
+        in state: inout State,
+        notBefore: Int64,
+        at time: Int64
+    ) -> (released: Int, denied: Int) {
         var released = 0
         var denied = 0
         for audience in Set(state.lines.keys).union(state.given.keys) {
@@ -85,7 +91,7 @@ extension PushPassBook {
             if case .revoked(let since)? = line?.kind {
                 latest = max(latest, since)
             }
-            if latest >= recent {
+            if latest >= notBefore {
                 guard line?.isRevoked != true else { continue }
                 state.lines[audience] = Line(kind: .revoked(since: latest), until: line?.until, isPending: true)
                 denied += 1

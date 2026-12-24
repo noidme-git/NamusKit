@@ -43,6 +43,24 @@ extension PushPassWithdrawTests {
         #expect(await fixture.book.renewDue().isEmpty)
     }
 
+    @Test func theNextLaunchsBookMakesNoPassWhileTheWipeIsPending() async throws {
+        // The relay takes the withdrawal, then can't be reached for the line that denies the pass made just before it.
+        let fixture = PushPassBookFixture(replies: [.answer("ok"), .response(.failure(.cannotConnectToHost))])
+        await fixture.giveTokens()
+        _ = try await audiences(1, on: fixture)
+        let wipe = Wipe(fixture)
+        _ = await spacing(fixture, times: 1) { await wipe.wipe.run() }
+        try #require(wipe.wipe.isPending)
+        let next = fixture.nextLaunch()
+
+        await #expect(throws: NotificationError.withdrawn) {
+            try await next.pass(for: PassAudience(), classes: Self.calls)
+        }
+        fixture.advance(days: 60)
+        #expect(await next.renewDue().isEmpty)
+        #expect(await next.tokensChanged(alert: PushPassBookFixture.alertToken, voip: nil).isEmpty)
+    }
+
     @Test func theAppsNextBookMakesPassesAgain() async throws {
         let fixture = PushPassBookFixture()
         await fixture.giveTokens()

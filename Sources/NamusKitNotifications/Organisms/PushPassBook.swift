@@ -73,8 +73,8 @@ public actor PushPassBook {
     let log: Log
     /// The install key, once read or made.
     var installKey: SigningKey?
-    /// Whether the book has begun leaving the relay in a data wipe, after which it makes no pass and keeps no token.
-    var isWithdrawing = false
+    /// Whether the book began leaving the relay in a data wipe in this launch.
+    var hasBegunWithdrawing = false
     /// The book as saved; nil until it's read, once, at the first call that needs it.
     var saved: State?
     /// Whether lines are being sent: a call meanwhile leaves its lines to that send, and waits for it to end.
@@ -141,15 +141,14 @@ public actor PushPassBook {
     /// - Throws: ``NotificationError/noPushToken`` before the device has a token a pass can carry,
     ///   ``NotificationError/installKeyUnavailable`` when the install key can't be read or made now,
     ///   ``NotificationError/audienceRevoked`` for an audience revoked before, ``NotificationError/withdrawn`` once the
-    ///   book has begun leaving the relay in a data wipe, and ``NotificationError/sealingFailed`` if the pass can't be
-    ///   sealed.
+    ///   book has begun leaving the relay in a data wipe, in this launch or in one before whose wipe is still pending,
+    ///   and ``NotificationError/sealingFailed`` if the pass can't be sealed.
     public func pass(for audience: PassAudience, classes: PushClasses) async throws(NotificationError) -> PushPass {
+        // Checked before the key is read, so leaving the relay makes no key, and again after, so a call that waited for
+        // the key while a withdrawal began makes nothing either.
+        try refuseWhileWithdrawing()
         let key = try await loadOrCreateInstallKey()
-        // Checked after the key is read, so a call that waited for it while a withdrawal began makes nothing either.
-        guard !isWithdrawing else {
-            log.warning("Refused a pass: the book is leaving the push relay")
-            throw .withdrawn
-        }
+        try refuseWhileWithdrawing()
         var state = currentState()
         guard state.lines[audience]?.isRevoked != true else {
             log.warning("Refused a pass for a revoked audience")
@@ -247,6 +246,19 @@ public actor PushPassBook {
     }
 
     // MARK: Making
+
+    /// Whether the book makes no pass and keeps no token: it has begun leaving the relay in a data wipe, in this launch
+    /// or in an earlier one whose wipe is still pending, as the withdrawal it saved says.
+    var isWithdrawing: Bool {
+        hasBegunWithdrawing || currentState().withdrawal != nil
+    }
+
+    /// Throws ``NotificationError/withdrawn`` while the book is leaving the relay.
+    private func refuseWhileWithdrawing() throws(NotificationError) {
+        guard isWithdrawing else { return }
+        log.warning("Refused a pass: the book is leaving the push relay")
+        throw .withdrawn
+    }
 
     /// Makes again every pass that's due, and gives them by audience.
     private func renewPasses() async -> [PassAudience: PushPass] {

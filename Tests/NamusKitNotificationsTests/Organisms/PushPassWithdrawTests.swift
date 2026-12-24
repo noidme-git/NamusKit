@@ -14,21 +14,28 @@ struct PushPassWithdrawTests {
     /// How long the relay is asked to keep a line, by default.
     static let lineLife: Int64 = 399 * 86_400
 
-    /// A wipe of the fixture's book's withdraw step and an erase step after it, which notes each time it runs. Its
-    /// clock is its own and never moves, so the step's time limit never ends a test that doesn't move it.
+    /// A wipe of a book's withdraw step and an erase step after it, which notes each time it runs. Its clock is its
+    /// own and never moves, so the step's time limit never ends a test that doesn't move it.
     struct Wipe {
         let wipe: DataWipe
         let clock = ManualClock()
         let erased = WipeCount()
 
-        init(_ fixture: PushPassBookFixture) {
+        /// - Parameters:
+        ///   - book: The book whose steps run; the fixture's by default, or the book of a later launch.
+        ///   - journal: Where the wipe notes what hasn't finished: one an earlier launch's wipe noted in, to resume it.
+        init(
+            _ fixture: PushPassBookFixture,
+            book: PushPassBook? = nil,
+            journal: InMemoryKeyValueStore = InMemoryKeyValueStore()
+        ) {
             let erased = erased
             wipe = DataWipe(
                 steps: [
-                    fixture.book.withdrawStep(),
+                    (book ?? fixture.book).withdrawStep(),
                     DataWipe.Step("erase") { erased.value.withLock { $0 += 1 } }
                 ],
-                journal: InMemoryKeyValueStore(),
+                journal: journal,
                 clock: clock
             )
         }
@@ -143,7 +150,7 @@ struct PushPassWithdrawTests {
         #expect(try await entries(of: released, on: fixture, for: people) == [revoked: lifting, blocked: lifting])
     }
 
-    @Test func aPassMadeInTheLastDayIsDeniedRatherThanReleased() async throws {
+    @Test func aPassDatedAtTheTimeTheRelayTookIsDeniedRatherThanReleased() async throws {
         let fixture = PushPassBookFixture()
         await fixture.giveTokens()
         let earlier = try await audiences(1, on: fixture)

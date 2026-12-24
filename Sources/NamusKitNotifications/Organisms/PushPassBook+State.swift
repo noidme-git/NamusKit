@@ -50,6 +50,11 @@ extension PushPassBook {
         /// of then. Nil before it ever has.
         var heardAt: Int64?
 
+        /// The time before which no pass the install made counts, once the relay took the withdrawal; nil before.
+        var notBefore: Int64? {
+            if case .taken(let notBefore)? = withdrawal { notBefore } else { nil }
+        }
+
         private static let format = EnvelopeFormat<StateVersion>()
 
         init() {}
@@ -116,8 +121,9 @@ extension PushPassBook {
     enum Withdrawal: Codable, Equatable {
         /// It waits to be sent.
         case pending
-        /// The relay took it.
-        case taken
+        /// The relay took it, stamped with this time by the relay's clock, in whole seconds since 1970: no pass dated
+        /// before it counts, and one dated at or after it, as by a device clock that was fast, still does.
+        case taken(notBefore: Int64)
         /// The relay refused it alone, so it goes no more.
         case refused
     }
