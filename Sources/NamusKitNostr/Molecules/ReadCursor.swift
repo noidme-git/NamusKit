@@ -27,8 +27,9 @@ import Synchronization
 ///   `limit` or, without one, the relay's ``RelayLimits/defaultLimit``, either within its ``RelayLimits/maxLimit``.
 ///   A ``RelayPool`` takes these from what each relay publishes about itself, as it has read it when the end comes:
 ///   an end that comes before the pool's first read of it ends waits for that read, and leaves the cursor where it was
-///   until then. It takes 500 for each one a relay leaves out, and for both when it can't read them, as a ``Relay``
-///   subscribed on its own does. On every new socket, a subscription asks again from where the cursor got to.
+///   until then, or, for a relay the pool lets go first, until a pool reads it. It takes 500 for each one a relay
+///   leaves out, and for both when it can't read them, as a ``Relay`` subscribed on its own does. On every new socket,
+///   a subscription asks again from where the cursor got to.
 /// - **Keeping.** One value in the store, under the key, holding for each relay's URL the second it was read to: no
 ///   events, keys or words. Remove the key from the store to forget where reading got to, as when the app wipes its
 ///   data.

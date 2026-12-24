@@ -65,7 +65,9 @@ public actor Relay {
     /// What the relay publishes about its limits (NIP-11), as its pool last handed them with ``keep(to:)``: each end of
     /// stored events is judged by them. ``RelayLimits/conservative`` for a relay on its own, or in a pool that can't
     /// read them; `nil` from when a pool that hasn't read them starts the relay until that read ends, so an end that
-    /// comes meanwhile waits for them, and its cursor stays where it was.
+    /// comes meanwhile waits for them, and its cursor stays where it was. A relay its pool lets go before then stays
+    /// `nil` until a pool reads them: an end judged by limits it may not keep to could move a cursor past events it
+    /// hasn't sent.
     var publishedLimits: RelayLimits? = .conservative
     nonisolated let connection: WebSocketConnection
     nonisolated let session: RelaySession
