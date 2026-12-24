@@ -6,4 +6,5 @@ import "github.com/noidme-git/NamusKit/relay/policy/profile"
 // A program calls it once, as it starts, before it builds a profile.
 func Register(r *profile.Registry) {
 	r.Add("pow", newPow)
+	r.Add("authors", newAuthors)
 }
