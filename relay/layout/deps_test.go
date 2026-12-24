@@ -1,7 +1,11 @@
 package layout
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"slices"
@@ -25,6 +29,7 @@ const (
 	ruleIncomplete    = "an allowlist entry without its module, version, packages, importer or decision"
 	ruleTwoImporters  = "a module the allowlist gives more than one package"
 	ruleForeign       = "an allowlist package outside its module"
+	ruleNoSum         = "a module without its pinned sum"
 	allowlistLocation = "allowlist"
 )
 
@@ -98,6 +103,17 @@ func requirementOf(d directive) requirement {
 	return r
 }
 
+// requirements lists the modules go.mod requires, in its order.
+func requirements(goMod string) []requirement {
+	var found []requirement
+	for _, d := range parseDirectives(goMod) {
+		if d.verb == "require" {
+			found = append(found, requirementOf(d))
+		}
+	}
+	return found
+}
+
 // moduleProblems checks go.mod's text: the module's path, its Go version, and a require line for each module the
 // allowlist names, at the version it pins, and for no other. Any other directive is a problem: a toolchain line names
 // another Go version, and a replace, exclude, tool or godebug line changes what the module builds with.
@@ -167,6 +183,35 @@ func workspaceProblems(goWork string) []problem {
 		problems = append(problems, problem{"go.work", "uses other than ./relay alone", strings.Join(uses, " ")})
 	}
 	return problems
+}
+
+// sumProblems checks that go.sum pins every module go.mod requires, as the go command writes it: a hash of the
+// module's files on one line and of its go.mod on another, each an h1 hash (SHA-256, in standard base64). In
+// workspace mode the go command keeps a missing hash in go.work.sum and builds; this check keeps go.sum whole, which
+// a build of the module on its own needs.
+func sumProblems(goMod, goSum string) []problem {
+	pinned := map[string]bool{}
+	for line := range strings.Lines(goSum) {
+		if fields := strings.Fields(line); len(fields) == 3 && isHash(fields[2]) {
+			pinned[fields[0]+" "+fields[1]] = true
+		}
+	}
+	var problems []problem
+	for _, r := range requirements(goMod) {
+		for _, version := range []string{r.version, r.version + "/go.mod"} {
+			if !pinned[r.module+" "+version] {
+				problems = append(problems, problem{"go.sum", ruleNoSum, r.module + " " + version})
+			}
+		}
+	}
+	return problems
+}
+
+// isHash reports whether a go.sum hash is an h1 hash: "h1:" and a SHA-256 digest in standard base64.
+func isHash(hash string) bool {
+	digest, isH1 := strings.CutPrefix(hash, "h1:")
+	decoded, err := base64.StdEncoding.DecodeString(digest)
+	return isH1 && err == nil && len(decoded) == sha256.Size
 }
 
 // isStandard reports whether an import path names a standard library package: its first element has no dot. "C",
@@ -299,6 +344,46 @@ func TestModuleRules(t *testing.T) {
 	}
 }
 
+func TestSumRules(t *testing.T) {
+	const header = "module " + modulePath + "\n\ngo " + goVersion + "\n"
+	const goMod = header + "\nrequire example.com/text v1.2.0\n"
+	files := "h1:" + base64.StdEncoding.EncodeToString(make([]byte, 32))
+	manifest := "h1:" + base64.StdEncoding.EncodeToString(append(make([]byte, 31), 1))
+	tests := []struct {
+		name  string
+		goMod string
+		goSum string
+		want  []problem
+	}{
+		{"pinned", goMod, "example.com/text v1.2.0 " + files + "\nexample.com/text v1.2.0/go.mod " + manifest + "\n",
+			nil},
+		{"nothing required, no go.sum", header, "", nil},
+		{"no go.sum", goMod, "", []problem{
+			{"go.sum", ruleNoSum, "example.com/text v1.2.0"}, {"go.sum", ruleNoSum, "example.com/text v1.2.0/go.mod"},
+		}},
+		{"only go.mod's hash, as a graph that doesn't load the module keeps it", goMod,
+			"example.com/text v1.2.0/go.mod " + manifest + "\n",
+			[]problem{{"go.sum", ruleNoSum, "example.com/text v1.2.0"}}},
+		{"another version's hashes", goMod,
+			"example.com/text v1.1.0 " + files + "\nexample.com/text v1.1.0/go.mod " + manifest + "\n", []problem{
+				{"go.sum", ruleNoSum, "example.com/text v1.2.0"}, {"go.sum", ruleNoSum, "example.com/text v1.2.0/go.mod"},
+			}},
+		{"a hash that isn't h1", goMod,
+			"example.com/text v1.2.0 h2:" + files[3:] + "\nexample.com/text v1.2.0/go.mod " + manifest + "\n",
+			[]problem{{"go.sum", ruleNoSum, "example.com/text v1.2.0"}}},
+		{"a cut-short hash", goMod,
+			"example.com/text v1.2.0 " + files[:20] + "\nexample.com/text v1.2.0/go.mod " + manifest + "\n",
+			[]problem{{"go.sum", ruleNoSum, "example.com/text v1.2.0"}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := sumProblems(test.goMod, test.goSum); !slices.Equal(got, test.want) {
+				t.Errorf("got %v\nwant %v", got, test.want)
+			}
+		})
+	}
+}
+
 func TestWorkspaceRules(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -329,6 +414,13 @@ func TestModuleFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range moduleProblems(goMod, allowedModules()) {
+		t.Error(p)
+	}
+	goSum, err := readFile("go.sum")
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	for _, p := range sumProblems(goMod, goSum) {
 		t.Error(p)
 	}
 	goWork, err := readFile("../go.work")
