@@ -21,8 +21,8 @@ import (
 // Each event's JSON is the exact text this module writes, kept as a string, so the kit reads the bytes that would go
 // over the wire. The file's shape is its own, conformanceEvents: it isn't the events.json Tools/nostr-conformance
 // trades, whose entries also give each event's ID as a NIP-19 note, and which also lists rumors. A reader decodes it
-// with a type of its own. The keys come from nostrtest's seeds, which the kit's test support works out the same way: they're
-// public, and protect nothing.
+// with a type of its own. The keys come from nostrtest's seeds, which the kit's test support works out the same
+// way: they're public, and protect nothing.
 
 // conformanceEvents is relay-go/events.json: signed events of every kind class, with tags of every shape, both ends
 // of the date range, and text that needs every escape JSON has and some it mustn't use.
