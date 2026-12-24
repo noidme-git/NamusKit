@@ -34,7 +34,8 @@
 // decision was stored is stale, and a decision on it would undo that one. A safety check is the one decision that
 // waits on a service outside the server, so it comes in two steps: Check asks the classifier and holds nothing, and
 // Apply, with the blob held, applies what it found to the record read again then, or nothing, if another decision
-// has moved the blob on.
+// has moved the blob on. The server asks one check at a time about a blob, since its record can't show a check in
+// flight; a second asked meanwhile costs the classifier a call and moves the blob no further.
 //
 // It works on values, the ban list and the time it's given, and the classifier it's made with: no I/O and no
 // logging. The server logs what it does with the effects, and a check's Err, in counts.

@@ -30,7 +30,7 @@ func answers(verdict contract.SafetyVerdict) *contracttest.Classifier {
 // check runs a safety check of record's blob with no decision in between: life's Check, then its finding applied to
 // record.
 func check(life *bloblife.Lifecycle, record bloblife.Record) (bloblife.Record, bloblife.Effects) {
-	return life.Apply(record, life.Check(context.Background(), record.Blob))
+	return life.Apply(record, life.Check(context.Background(), record))
 }
 
 // TestEachVerdictMovesAPendingBlob: a new blob waits, pending and served to no one, for its check, which is due at
@@ -148,7 +148,7 @@ func TestServePendingServesABlobBeforeItsCheck(t *testing.T) {
 		t.Fatalf("a sealed blob: %v, served %t, due %t; want pending, served, never due", record.Safety,
 			life.Serves(record), life.Due(record))
 	}
-	finding := life.Check(context.Background(), record.Blob)
+	finding := life.Check(context.Background(), record)
 	if checked, effects := life.Apply(record, finding); finding.Err() != nil || !reflect.DeepEqual(checked, record) ||
 		effects != (bloblife.Effects{}) {
 		t.Fatalf("a check with no classifier: %v, %+v, %+v; want no finding, and the record as it was", finding.Err(),
@@ -289,7 +289,7 @@ func TestAFindingAppliesToTheRecordAsItIsOnceTheClassifierAnswers(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			life, _ := lifecycle(t, publicOptions(answers(tc.verdict)))
 			read := upload(t, life, bob, photo, bloblife.Record{})
-			finding := life.Check(context.Background(), read.Blob)
+			finding := life.Check(context.Background(), read)
 			held := tc.between(t, life, read)
 			got, effects := life.Apply(held, finding)
 			if !tc.applies {

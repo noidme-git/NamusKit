@@ -12,7 +12,8 @@ import (
 // Due reports whether the classifier is to be asked about record now: the namespace has one, the blob is pending,
 // and its next check has come, as it has at once for a new blob, and for one taken before the namespace had a
 // classifier. The server asks, with Check, when a blob is uploaded and whenever its clock passes a pending blob's
-// NextCheck.
+// NextCheck, and only of a blob it isn't asking about already: Due reads the record alone, so it stays true while a
+// check is in flight.
 func (l *Lifecycle) Due(record Record) bool {
 	return l.classifier != nil && record.Safety == contract.SafetyPending && !l.now().Before(record.NextCheck)
 }
@@ -22,10 +23,11 @@ func (l *Lifecycle) Due(record Record) bool {
 const SafetySource = "blob.safety"
 
 // Finding is what one safety check found about a blob, as Check returns it: the classifier's verdict, or the fault
-// that kept it from one. Apply applies it to the blob's record. Its zero value is no finding, which applies to no
-// record.
+// that kept it from one, and the try it was asked in. Apply applies it to the blob's record. Its zero value is no
+// finding, which applies to no record.
 type Finding struct {
 	blob    contract.BlobRef
+	round   int
 	verdict contract.SafetyVerdict
 	err     error
 }
@@ -38,14 +40,17 @@ func (f Finding) Err() error {
 	return f.err
 }
 
-// Check asks the classifier about blob, the blob of a record that is Due, and returns what it found, for Apply. It
-// reads and changes no record, so the server holds nothing while the classifier, often a service outside it, takes
-// its time; once Check returns, the server holds the blob, reads its record again and applies the finding to that.
-// A namespace with no classifier asks nothing and returns no finding.
-func (l *Lifecycle) Check(ctx context.Context, blob contract.BlobRef) Finding {
+// Check asks the classifier about the blob of record, a record that is Due, and returns what it found, for Apply. It
+// changes no record, so the server holds nothing while the classifier, often a service outside it, takes its time;
+// once Check returns, the server holds the blob, reads its record again and applies the finding to that. A namespace
+// with no classifier asks nothing and returns no finding. The server asks one check at a time about a blob: a second
+// asked while the first is in flight costs the classifier another call, and its finding moves the blob no further
+// than the first's does (Apply).
+func (l *Lifecycle) Check(ctx context.Context, record Record) Finding {
 	if l.classifier == nil {
 		return Finding{}
 	}
+	blob := record.Blob
 	verdict, err := l.classifier.Check(ctx, blob)
 	switch {
 	case err != nil:
@@ -54,7 +59,7 @@ func (l *Lifecycle) Check(ctx context.Context, blob contract.BlobRef) Finding {
 		verdict.State != contract.SafetyFlagged && verdict.State != contract.SafetyBlocked:
 		verdict, err = contract.SafetyVerdict{}, ErrVerdict
 	}
-	return Finding{blob: blob, verdict: verdict, err: err}
+	return Finding{blob: blob, round: record.Tries, verdict: verdict, err: err}
 }
 
 // Apply applies finding, from Check, to record, the blob's record as the server holds it once Check has returned,
@@ -68,7 +73,8 @@ func (l *Lifecycle) Check(ctx context.Context, blob contract.BlobRef) Finding {
 //   - pending still, when the check reached no verdict: the classifier returned an error or an answer with no state,
 //     which finding's Err gives, or an undecided verdict. The blob is due again after a wait that doubles with each
 //     try in a row, from the policy's RetryFirst up to its RetryLongest; the server checks it again once its clock
-//     passes the record's NextCheck.
+//     passes the record's NextCheck. Such a finding counts its try only in the try it was asked in: once another
+//     check's finding has counted that try, it applies nothing, so two checks asked of a blob at once wait once.
 //
 // A finding applies only to the pending blob it is about. Another decision stored while the classifier took its time
 // stands: to a record that is no longer pending, as after a moderator's quarantine, to the zero Record of a blob a
@@ -88,6 +94,9 @@ func (l *Lifecycle) Apply(record Record, finding Finding) (Record, Effects) {
 		record.Label, record.Quarantined = reasonOf(verdict), true
 		draft := l.draft(record, record.Label, SafetySource, now, nil)
 		return record, Effects{Draft: &draft, Purge: true}
+	}
+	if record.Tries != finding.round {
+		return record, Effects{}
 	}
 	return l.retry(record, now), Effects{}
 }

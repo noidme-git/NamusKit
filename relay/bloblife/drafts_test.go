@@ -98,7 +98,7 @@ func TestAClassifierErrorKeepsTheBlobPendingAndRetriesOnTheClock(t *testing.T) {
 	record := upload(t, life, bob, photo, bloblife.Record{})
 
 	for index, wait := range []time.Duration{10 * time.Second, 20 * time.Second, 30 * time.Second, 30 * time.Second} {
-		finding := life.Check(context.Background(), record.Blob)
+		finding := life.Check(context.Background(), record)
 		if err := finding.Err(); (index != 1) != errors.Is(err, down) || index == 1 && err != nil {
 			t.Fatalf("try %d: %v; want the classifier's error, or none for its undecided answer", index+1, err)
 		}
@@ -124,12 +124,59 @@ func TestAClassifierErrorKeepsTheBlobPendingAndRetriesOnTheClock(t *testing.T) {
 	}
 }
 
+// TestTwoChecksInFlightCountOneTry: a second check of a blob asked while the first is in flight, as a sweeper may ask
+// of a blob its upload is having checked, counts no second try when both reach no verdict, so the wait grows once; a
+// verdict from the second still applies, since it's about the same bytes.
+func TestTwoChecksInFlightCountOneTry(t *testing.T) {
+	down := errors.New("the service is down")
+	tests := []struct {
+		name   string
+		second func() (contract.SafetyVerdict, error)
+		want   contract.SafetyState
+		tries  int
+	}{
+		{"two errors", func() (contract.SafetyVerdict, error) { return contract.SafetyVerdict{}, down },
+			contract.SafetyPending, 1},
+		{"an error, then an undecided answer", func() (contract.SafetyVerdict, error) {
+			return contract.SafetyVerdict{State: contract.SafetyPending}, nil
+		}, contract.SafetyPending, 1},
+		{"an error, then a clean verdict", func() (contract.SafetyVerdict, error) {
+			return contract.SafetyVerdict{State: contract.SafetyClean}, nil
+		}, contract.SafetyClean, 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			script := []func() (contract.SafetyVerdict, error){
+				func() (contract.SafetyVerdict, error) { return contract.SafetyVerdict{}, down },
+				tc.second,
+			}
+			calls := 0
+			classifier := &contracttest.Classifier{Answer: func(contract.BlobRef) (contract.SafetyVerdict, error) {
+				calls++
+				return script[calls-1]()
+			}}
+			life, clock := lifecycle(t, publicOptions(classifier))
+			read := upload(t, life, bob, photo, bloblife.Record{})
+			first, second := life.Check(context.Background(), read), life.Check(context.Background(), read)
+			record, _ := life.Apply(read, first)
+			record, _ = life.Apply(record, second)
+			if record.Safety != tc.want || record.Tries != tc.tries {
+				t.Fatalf("after both findings: %v, %d tries; want %v, %d", record.Safety, record.Tries, tc.want,
+					tc.tries)
+			}
+			if want := clock.Now().Add(bloblife.DefaultRetryFirst); tc.tries == 1 && !record.NextCheck.Equal(want) {
+				t.Fatalf("next check %v; want %v, the first wait", record.NextCheck, want)
+			}
+		})
+	}
+}
+
 // TestAVerdictOfNoStateIsNoVerdict: a classifier's answer with a state that isn't one is a finding whose error is
 // ErrVerdict, and the blob stays pending and waits for its next try, as for an error.
 func TestAVerdictOfNoStateIsNoVerdict(t *testing.T) {
 	life, clock := lifecycle(t, publicOptions(answers(contract.SafetyVerdict{State: contract.SafetyState(9)})))
 	pending := upload(t, life, bob, photo, bloblife.Record{})
-	finding := life.Check(context.Background(), pending.Blob)
+	finding := life.Check(context.Background(), pending)
 	record, effects := life.Apply(pending, finding)
 	if !errors.Is(finding.Err(), bloblife.ErrVerdict) || record.Safety != contract.SafetyPending ||
 		effects != (bloblife.Effects{}) {
