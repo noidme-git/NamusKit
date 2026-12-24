@@ -151,7 +151,8 @@ public actor PushPassBook {
     ///   - audience: Whom the pass is for.
     ///   - classes: The classes of push it allows. A pass made before for other classes is made again.
     ///   - boundKey: For ``PassAudience/everyone`` alone, and needed for it: the 32 bytes of the key people write to
-    ///     the person at. A public pass bound to another key is made again.
+    ///     the person at. A public pass bound to another key is made again, and the one before still works until it
+    ///     lapses: revoke ``PassAudience/everyone`` first to end it.
     /// - Returns: The pass, to give to the audience's holder, or to publish for everyone.
     /// - Throws: ``NotificationError/noPushToken`` before the device has a token a pass can carry, or an alert token
     ///   for a public pass, ``NotificationError/installKeyUnavailable`` when the install key can't be read or made now,
