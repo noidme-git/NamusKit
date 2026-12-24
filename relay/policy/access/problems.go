@@ -19,4 +19,6 @@ const (
 	AllowOrDeny strict.Problem = "a list that doesn't either allow or deny"
 	// BadKey is a list of keys with a value that isn't a public key: 64 lowercase hex digits.
 	BadKey strict.Problem = "a list with a value that isn't a key: 64 lowercase hex digits"
+	// BadTag is a tag with no name, which no tag has.
+	BadTag strict.Problem = "a tag with no name"
 )
