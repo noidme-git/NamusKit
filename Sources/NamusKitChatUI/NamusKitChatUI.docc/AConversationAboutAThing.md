@@ -86,8 +86,9 @@ shows what happened.
 The model folds the steps it shows with ``OfferProgress``, by turn alone: whose turn it is, the latest amount, and how
 the offer ended, its lapse measured on the injected clock while the screen shows it. A make or a counter gets a card,
 ``MessageItem/offer``; an answer shows as its words. A step out of turn or after the end changes nothing, and the
-model logs it by its kind. The person's own step that failed to send counts for nothing until it's sent again. From
-the moment the person answers until the answer shows, the card offers no answers, so a second tap sends no second step.
+model logs it by its kind. In a direct conversation, the person's own step that failed to send counts for nothing. In
+a group it counts, since it may have reached the offer's other side and missed someone else. From the moment the
+person answers until the answer shows, the card offers no answers, so a second tap sends no second step.
 
 The fold covers the messages the model shows, the pages read so far. A counter whose make is on an older page shows
 as its words, with no card, and can't be answered until the person scrolls back to the make and its page is read.
@@ -130,8 +131,10 @@ stays open with the amount typed, to send again. A counter can lapse like a make
 ``ConversationModel/respond(to:with:amount:expirationDate:)``'s `expirationDate`.
 
 An offer's steps offer no edit and no delete for everyone, which would rewrite the offer on both sides: a side takes
-its amount back by withdrawing it. A step that failed to send offers no resend either: its offer's card reopens, and the
-person answers again from it, so no second answer follows the first.
+its amount back by withdrawing it. In a direct conversation, a step that failed to send offers no resend either: a
+counter's or an answer's offer card reopens, and the person answers again from it; a make that failed made no offer, so
+the person makes it again. No second answer follows the first. In a group, a failed step offers resend, which goes only
+to the members it missed and repeats the same step.
 
 ### The app's rules
 
