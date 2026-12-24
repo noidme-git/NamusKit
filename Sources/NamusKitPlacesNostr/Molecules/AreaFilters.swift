@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitNostr
 import NamusKitPlaces
 
@@ -6,7 +7,8 @@ extension AreaEventMapping {
     /// The filters that read the feed's posts in `cover` that match `query`, split so that none holds more values than
     /// the relay takes in one filter.
     ///
-    /// One filter asks for the feed's kinds, the cover's cells as `#g` (none for ``AreaCover/everywhere``), the query's
+    /// One filter asks for the feed's kinds, the cover's cells as `#g` (none for ``AreaCover/everywhere``), the keys of
+    /// the query's people as authors, through the mapping's `PersonKeys` (anyone when it names none), the query's
     /// topics as `#t` and labels as `#l` (none when it has none), and its earliest date as `since`. When that's more
     /// values than `maximumValuesPerFilter`, the longest list is cut, a value at a time, until they fit, the cells
     /// first when two are as long, and the filters ask for every combination of the lists' parts, each once: together
@@ -27,7 +29,9 @@ extension AreaEventMapping {
     ///   - until: The latest date a post may have, such as where a page ended; none by default.
     ///   - limit: How many stored posts each filter asks for at most; the relay's own limit by default.
     /// - Returns: The filters, or none when the query asks for no one, or the feed reads no kinds.
-    /// - Throws: ``AreaPostError/unsupported`` when even one value of each list is more than the relay takes.
+    /// - Throws: ``AreaPostError/invalid(field:)`` naming `authors` when the query names a person the mapping's
+    ///   `PersonKeys` knows no key for, and ``AreaPostError/unsupported`` when even one value of each list is more
+    ///   than the relay takes.
     public func filters(
         in cover: AreaCover,
         matching query: AreaPostQuery,
@@ -40,19 +44,36 @@ extension AreaEventMapping {
         let labels = query.labels.sorted()
         let kinds = codec.kinds.sorted()
         guard !kinds.isEmpty else { return [] }
+        var authors: [PublicKey] = []
+        if let people = query.authors {
+            guard !people.isEmpty else { return [] }
+            authors = try keys(of: people)
+        }
 
         var lengths: [FilterList: Int] = [.kinds: kinds.count]
         lengths[.cells] = cells.isEmpty ? nil : cells.count
+        lengths[.authors] = authors.isEmpty ? nil : authors.count
         lengths[.topics] = topics.isEmpty ? nil : topics.count
         lengths[.labels] = labels.isEmpty ? nil : labels.count
         guard let sizes = FilterList.sizes(lengths, maximum: maximumValuesPerFilter) else { throw .unsupported }
 
         var filters = [Filter(since: query.since, until: until, limit: limit)]
         filters = FilterList.split(filters, cells, by: sizes[.cells]) { $0.tags[AreaTags.cell] = Set($1) }
+        filters = FilterList.split(filters, authors, by: sizes[.authors]) { $0.authors = Set($1) }
         filters = FilterList.split(filters, topics, by: sizes[.topics]) { $0.tags[AreaTags.topic] = Set($1) }
         filters = FilterList.split(filters, labels, by: sizes[.labels]) { $0.tags[AreaTags.label] = Set($1) }
         filters = FilterList.split(filters, kinds, by: sizes[.kinds]) { $0.kinds = Set($1) }
         return filters
+    }
+
+    /// The keys `people` sign with, through the mapping's `PersonKeys`, each once and in the order of their hex.
+    private func keys(of people: Set<PersonID>) throws(AreaPostError) -> [PublicKey] {
+        var keys: Set<PublicKey> = []
+        for person in people {
+            guard let key = self.people.key(for: person) else { throw .invalid(field: "authors") }
+            keys.insert(key)
+        }
+        return keys.sorted { $0.hexEncodedString() < $1.hexEncodedString() }
     }
 }
 
@@ -60,6 +81,8 @@ extension AreaEventMapping {
 enum FilterList: CaseIterable {
     /// The cover's cells, `#g`.
     case cells
+    /// The keys of the query's people, the authors.
+    case authors
     /// The query's topics, `#t`.
     case topics
     /// The query's labels, `#l`.

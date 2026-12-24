@@ -1,11 +1,14 @@
 import Foundation
+import NamusKitCore
 import NamusKitNostr
 import NamusKitPlaces
 import NamusKitPlacesNostr
+import NamusKitTesting
 import Testing
 
 /// The filters that read an area for a query: the cover's cells as `#g`, the topics as `#t`, the labels as `#l` and the
-/// feed's kinds, split so that no filter holds more values than the relay publishes, and none of their own maximum.
+/// feed's kinds, and the query's people as their keys, split so that no filter holds more values than the relay
+/// publishes, and none of their own maximum.
 struct AreaFiltersTests {
     let mapping = AreaEventMapping(codec: NoticeCodec())
     let kinds: Set<Event.Kind> = [NoticeCodec.stored, NoticeCodec.ephemeral, NoticeCodec.replaceable]
@@ -112,5 +115,80 @@ struct AreaFiltersTests {
             try mapping.filters(in: try cover(Self.ten), matching: query, maximumValuesPerFilter: 3)
         }
         #expect(try mapping.filters(in: try cover(Self.ten), matching: query, maximumValuesPerFilter: 4).count == 30)
+    }
+
+    // MARK: People
+
+    /// A post by `key`, filed in the first of the ten cells.
+    func post(by key: PrivateKey, in mapping: AreaEventMapping<NoticeCodec>) throws -> Event {
+        let scope = AreaScope(try #require(Geohash(rawValue: Self.ten[0])), lengths: 6...6)
+        let draft = AreaPost<Notice>.Draft(body: Notice(text: "Found: a blue umbrella"), scope: scope)
+        return try mapping.event(for: draft, author: key.publicKey, createdAt: until).signed(with: key)
+    }
+
+    @Test func aQuerysPeopleBecomeHexAuthorsAndBack() throws {
+        // NIP-19's sample: the npub of the key in hex.
+        let sample = try #require(PersonID(rawValue: "npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg"))
+        let alice = PrivateKey(testSeed: "alice")
+        let alicesID = try #require(PersonID(rawValue: alice.publicKey.npub))
+
+        let query = AreaPostQuery(authors: [sample, alicesID])
+        let oneCell = try cover(Self.ten.prefix(1))
+        let filters = try mapping.filters(in: oneCell, matching: query, maximumValuesPerFilter: 50)
+
+        let filter = try #require(filters.first)
+        #expect(filters.count == 1)
+        #expect(filter.authors?.map { $0.hexEncodedString() }.sorted() == [
+            "7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e", alice.publicKey.hexEncodedString()
+        ].sorted())
+        let alicesPost = try post(by: alice, in: mapping)
+        #expect(filter.matches(alicesPost))
+        #expect(mapping.post(from: alicesPost)?.author == alicesID)
+    }
+
+    @Test func anAppsOwnPeopleMapToTheirKeysAndBack() throws {
+        let alice = PrivateKey(testSeed: "alice")
+        let contact = try #require(PersonID(rawValue: "contact-1"))
+        let people = PersonKeys(
+            key: { $0 == contact ? alice.publicKey : nil }, person: { $0 == alice.publicKey ? contact : nil }
+        )
+        let contacts = AreaEventMapping(codec: NoticeCodec(), people: people)
+
+        let filters = try contacts.filters(
+            in: .everywhere, matching: AreaPostQuery(authors: [contact]), maximumValuesPerFilter: 50
+        )
+
+        #expect(filters.map(\.authors) == [[alice.publicKey]])
+        #expect(contacts.post(from: try post(by: alice, in: contacts))?.author == contact)
+        #expect(contacts.post(from: try post(by: PrivateKey(testSeed: "bob"), in: contacts)) == nil)
+    }
+
+    @Test func aPersonWithNoKeyIsInvalid() throws {
+        // Under the neutral mapping, a person's ID is their key's npub.
+        let query = AreaPostQuery(authors: [try #require(PersonID(rawValue: "alice@example.com"))])
+
+        #expect(throws: AreaPostError.invalid(field: "authors")) {
+            try mapping.filters(in: .everywhere, matching: query, maximumValuesPerFilter: 50)
+        }
+    }
+
+    @Test func aQueryForNoOneAsksForNothing() throws {
+        let noOne = AreaPostQuery(authors: [])
+        let filters = try mapping.filters(in: .everywhere, matching: noOne, maximumValuesPerFilter: 50)
+
+        #expect(filters.isEmpty)
+    }
+
+    @Test func manyPeopleSplitByTheLimitToo() throws {
+        let keys = (1...12).map { PrivateKey(testSeed: "person \($0)").publicKey }
+        let people = try keys.map { try #require(PersonID(rawValue: $0.npub)) }
+
+        let filters = try mapping.filters(
+            in: try cover(Self.ten.prefix(1)), matching: AreaPostQuery(authors: Set(people)), maximumValuesPerFilter: 8
+        )
+
+        // One cell and three kinds leave room for four authors in each filter.
+        #expect(filters.map { $0.authors?.count } == [4, 4, 4])
+        #expect(Set(filters.flatMap { $0.authors ?? [] }) == Set(keys))
     }
 }

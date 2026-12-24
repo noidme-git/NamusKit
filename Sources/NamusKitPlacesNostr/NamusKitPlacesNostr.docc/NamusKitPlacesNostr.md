@@ -34,6 +34,13 @@ A relay takes only so many values in one filter, and publishes how many. The map
 takes the relay's, and when the cover's cells, the feed's kinds and the query's topics and labels are more, it splits
 them into filters that together match the same posts, the cells nearest the cover's centre first.
 
+### People
+
+A post's author, and the people a query names, are the app's `PersonID`s, mapped to the keys that sign through
+NamusKitNostr's `PersonKeys`: by default the neutral mapping, where a person's ID is their key's `npub`, or the
+app's own. A query that names a person the mapping knows no key for is refused, and a post by a key it knows no one
+by is skipped.
+
 ### Who signs
 
 A post's author is the key that signs it. ``AreaSigning`` gives one signer for every post, such as a seller's, so all
