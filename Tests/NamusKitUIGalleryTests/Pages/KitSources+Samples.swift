@@ -11,7 +11,8 @@ extension KitSources {
     /// Each samples' view of the gallery draws its samples in such a switch, so this is what a sample shows: the
     /// gallery's levels read its words, and its coverage reads what it applies.
     static func sampleCases(in text: String) -> [String: String] {
-        let lines = code(of: text).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let split = code(of: text).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let lines = joiningCaseNames(split)
         guard let start = lines.firstIndex(where: { $0.contains("switch sample {") }) else { return [:] }
         let helpers = helperCode(in: lines)
         var blocks: [(cases: [String], lines: [String])] = []
@@ -38,6 +39,20 @@ extension KitSources {
             }
         }
         return cases
+    }
+
+    /// `lines`, each case whose names run over lines, as `case .open, .countered,` above `.expired:`, joined onto its
+    /// first line, so a case is read with all its names however it is wrapped.
+    private static func joiningCaseNames(_ lines: [String]) -> [String] {
+        var joined: [String] = []
+        for line in lines {
+            if let last = joined.last, last.wholeMatch(of: /\s*case\s+\.\w+(?:\s*,\s*\.\w+)*\s*,\s*/) != nil {
+                joined[joined.count - 1] = "\(last) \(line.trimmingCharacters(in: .whitespaces))"
+            } else {
+                joined.append(line)
+            }
+        }
+        return joined
     }
 
     /// The text of each samples' view among `files`, by its path, such as "Pages/DisplaySamples.swift", followed by

@@ -213,6 +213,32 @@ struct GalleryCoverageTests {
         ])
     }
 
+    /// The offer card's seven samples share one case whose names run over two lines, and the reader read a case only
+    /// from a line that ends its names: none of the seven had a case, and their card counted as the bubbles' code.
+    @Test("A case whose names run over lines is read whole: each name is a sample of the case's code")
+    func casesRunningOverLinesAreReadWhole() {
+        let source = """
+            struct OfferSampleView: View {
+                var body: some View {
+                    switch sample {
+                    case .open, .countered,
+                         .accepted,
+                         .expired:
+                        OfferCard(Self.offer)
+                    case .entry:
+                        OfferEntry(Self.offer)
+                    }
+                }
+            }
+            """
+        let cases = KitSources.sampleCases(in: source)
+        #expect(Set(cases.keys) == ["open", "countered", "accepted", "expired", "entry"])
+        for name in ["open", "countered", "accepted", "expired"] {
+            #expect(KitSources.words(in: cases[name] ?? "").contains("OfferCard"), "\(name)")
+        }
+        #expect(!KitSources.words(in: cases["entry"] ?? "").contains("OfferCard"), "a case after them keeps its own")
+    }
+
     /// The readers took a samples' view alone, so a case's drawing had to stay in that one file, which grew past lint's
     /// length; a drawing moved to an extension counted as shown by nothing.
     @Test("A samples' view is read with its extensions beside it, never another view's or another folder's")
