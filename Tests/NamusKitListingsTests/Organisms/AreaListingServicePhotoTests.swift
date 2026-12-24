@@ -56,6 +56,28 @@ struct AreaListingServicePhotoTests {
         #expect(again == first)
         #expect(await fixture.published().count == 1)
     }
+
+    @Test("Deleting a listing takes its photos off the host; one the host doesn't take down goes with the next call")
+    func deleteRemovesBlobsAndRetriesFailures() async throws {
+        let fixture = AreaPhotoFixture()
+        let listing = try await fixture.posted(photos: [1, 2])
+        await fixture.host.setError(.hostUnavailable)
+
+        try await fixture.service.delete(listing.id, key: .sample("write-2"))
+
+        #expect(await fixture.area.posts.isEmpty)
+        #expect(await fixture.removals().count == 2)
+        #expect(await fixture.host.files.count == 4)
+
+        await fixture.host.setError(nil)
+        try await fixture.relaunched().delete(listing.id, key: .sample("write-3"))
+
+        #expect(await fixture.host.files.isEmpty)
+        #expect(await Set(fixture.host.removed.map(\.url)) == Set(listing.content.photos.compactMap(\.url)))
+        let removals = await fixture.removals().count
+        try await fixture.service.delete(listing.id, key: .sample("write-4"))
+        #expect(await fixture.removals().count == removals)
+    }
 }
 
 // MARK: - The fixture
@@ -98,6 +120,27 @@ struct AreaPhotoFixture {
             store: store,
             now: { clock.date }
         )
+    }
+
+    /// The photo `number` uploaded under the key "upload-<number>": a small camera photo of its own.
+    func uploaded(_ number: Int) async throws -> Listing.Photo {
+        try await service.upload(
+            Listing.Photo.Upload(
+                id: .sample("photo-\(number)"),
+                data: PhotoSamples.cameraPhoto(width: 320, height: 240, seed: UInt32(number)),
+                contentType: "image/jpeg"
+            ),
+            key: .sample("upload-\(number)")
+        )
+    }
+
+    /// The seller's bicycle posted under the change "write-1", showing the photos `numbers`, each uploaded first.
+    func posted(photos numbers: [Int]) async throws -> Listing {
+        var content = AreaListingFixture.content()
+        for number in numbers {
+            content.photos.append(try await uploaded(number))
+        }
+        return try await service.create(in: AreaListingFixture.bicycles.id, content, key: .sample("write-1"))
     }
 
     /// The photos the host was asked to publish, in order.

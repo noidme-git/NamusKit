@@ -110,8 +110,9 @@ extension AreaListingService {
         return moved
     }
 
-    /// Withdraws the listing's post and forgets the listing here. Deleting a listing that's gone already changes
-    /// nothing.
+    /// Withdraws the listing's post, forgets the listing here, and then takes its photos off the photo host, those
+    /// uploaded here; one the host doesn't take down waits in the journal for the next call. Deleting a listing that's
+    /// gone already changes nothing.
     ///
     /// - Throws: ``ListingsError/notAllowed`` for someone else's listing, and as the area answers.
     public func delete(_ id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
@@ -122,8 +123,10 @@ extension AreaListingService {
         try await asking("withdraw") { () async throws(AreaPostError) in
             try await area.withdraw([.address(Self.address(of: id))], key: Self.writeKey(for: key))
         }
+        let shown = served.map(\.body) + (keptEntry(for: id).map { [$0.listing] } ?? [])
         forget(id)
         log.info("Deleted the listing \(redacted: id)")
+        await takeDown(Set(shown.flatMap { listing in listing.content.photos.map(\.id) }))
     }
 
     // MARK: Publishing

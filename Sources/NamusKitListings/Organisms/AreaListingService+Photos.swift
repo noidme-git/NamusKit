@@ -33,6 +33,61 @@ extension AreaListingService {
         return entry.answer
     }
 
+    // MARK: Taking photos down
+
+    /// Takes the copies of the photos `ids` uploaded here off the host, unless one of the owner's listings kept here
+    /// still shows them, and with them every copy waiting to be taken down. A copy the host doesn't take down waits in
+    /// the journal for the next call; a file another copy kept here shares stays on the host.
+    ///
+    /// - Returns: What the host answered for each photo whose copy it didn't take down.
+    @discardableResult
+    func takeDown(_ ids: Set<Listing.Photo.ID>) async -> [Listing.Photo.ID: MediaError] {
+        guard let photos else { return [:] }
+        let shown = shownPhotos()
+        for var entry in keptPhotos()
+        where ids.contains(entry.photo) && !shown.contains(entry.photo) && !entry.isWaitingForRemoval {
+            entry.isWaitingForRemoval = true
+            save(entry)
+        }
+        return await removeWaitingPhotos(from: photos)
+    }
+
+    /// Takes every copy waiting in the journal off `host`, and forgets each it took down. The journal is read again
+    /// before each, since another call may have kept a copy that shares its file meanwhile.
+    ///
+    /// - Returns: What the host answered for each photo whose copy it didn't take down.
+    private func removeWaitingPhotos(from host: any PhotoHost) async -> [Listing.Photo.ID: MediaError] {
+        var failures: [Listing.Photo.ID: MediaError] = [:]
+        var removedCount = 0
+        for entry in keptPhotos() where entry.isWaitingForRemoval {
+            let kept = keptPhotos()
+            guard kept.contains(entry) else { continue }
+            let isShared = kept.contains { other in
+                !other.isWaitingForRemoval && other.hosted.contentHash == entry.hosted.contentHash
+            }
+            if !isShared {
+                do {
+                    try await host.remove(entry.hosted)
+                } catch {
+                    log.warning("Couldn't take down the photo \(redacted: entry.photo), which waits: \(error)")
+                    failures[entry.photo] = error
+                    continue
+                }
+            }
+            forgetPhoto(entry)
+            removedCount += 1
+        }
+        if removedCount > 0 || !failures.isEmpty {
+            log.debug("Took down \(removedCount) photos; \(failures.count) wait in the journal")
+        }
+        return failures
+    }
+
+    /// The photos the owner's listings kept here show, in whatever state.
+    private func shownPhotos() -> Set<Listing.Photo.ID> {
+        Set(keptEntries().flatMap { entry in entry.listing.content.photos.map(\.id) })
+    }
+
     // MARK: Errors
 
     /// What `work` gives, its media error mapped onto the kit's and logged by its case.
@@ -108,6 +163,16 @@ extension AreaListingService {
         }
     }
 
+    /// Every copy of a photo the journal keeps; none when it can't be read, which is logged.
+    func keptPhotos() -> [PhotoEntry] {
+        do {
+            return try journal.photoEntries()
+        } catch {
+            log.error("Couldn't read the photos in the journal: \(error)")
+            return []
+        }
+    }
+
     /// Keeps `entry` in the journal as `change` left it, logging a failure. A change a data wipe came after keeps
     /// nothing.
     func keep(_ entry: PhotoEntry, for change: Change) {
@@ -115,15 +180,36 @@ extension AreaListingService {
             log.debug("An upload answered after a data wipe: kept nothing")
             return
         }
+        save(entry)
+    }
+
+    /// Keeps `entry` in the journal, logging a failure.
+    private func save(_ entry: PhotoEntry) {
         do {
             try journal.save(entry)
         } catch {
             log.error("Couldn't keep the photo \(redacted: entry.photo) in the journal: \(error)")
         }
     }
+
+    /// Forgets `entry` in the journal, unless its file changed since it was read, logging a failure.
+    private func forgetPhoto(_ entry: PhotoEntry) {
+        do {
+            guard try journal.photoEntry(named: entry.name) == entry else { return }
+            try journal.removePhoto(named: entry.name)
+        } catch {
+            log.error("Couldn't forget the photo \(redacted: entry.photo) in the journal: \(error)")
+        }
+    }
 }
 
 extension AreaListingService.Journal {
+    /// Every photo entry it holds that this kit reads: a file in a newer version is left as it is, and one that can't
+    /// be read is removed.
+    func photoEntries() throws -> [AreaListingService.PhotoEntry] {
+        try store.contentsOfDirectory(at: photoFolder).compactMap { name in try photoEntry(named: name) }
+    }
+
     /// The entry the photo file `name` holds; nil for none, a newer version or one that can't be read, which is
     /// removed.
     func photoEntry(named name: String) throws -> AreaListingService.PhotoEntry? {
@@ -145,9 +231,19 @@ extension AreaListingService.Journal {
         try store.save(ListingFiles.encode(entry), to: photoPath(of: entry.name))
     }
 
-    /// The path of the photo file `name`, in the directory's "photos" folder beside the listings'.
+    /// Forgets the photo file `name`.
+    func removePhoto(named name: String) throws {
+        try store.remove(photoPath(of: name))
+    }
+
+    /// The folder the photo entries are kept in: "photos", beside the listings'.
+    private var photoFolder: String {
+        "\(directory)/photos"
+    }
+
+    /// The path of the photo file `name`.
     private func photoPath(of name: String) -> String {
-        "\(directory)/photos/\(name)"
+        "\(photoFolder)/\(name)"
     }
 }
 
