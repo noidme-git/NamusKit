@@ -1,0 +1,6 @@
+{
+  "v": 1,
+  "rules": [
+    {"rule": "note", "options": {"id": "from-file", "answer": "refuse", "words": "@lists/refusal.txt"}}
+  ]
+}

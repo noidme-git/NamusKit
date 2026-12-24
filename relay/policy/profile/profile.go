@@ -1,0 +1,134 @@
+// Package profile reads a relay's write-policy profile and builds its chain. A profile is a JSON file that names the
+// rules a relay runs, in the order they run, each with its options:
+//
+//	{
+//	  "v": 1,
+//	  "reasons": {"ruleRefs": true, "failed": "the relay's write policy failed"},
+//	  "sets": {"listing-kinds": ["30402", "30403"]},
+//	  "rules": [
+//	    {"rule": "kinds", "options": {"accept": "@listing-kinds"}},
+//	    {"rule": "dates", "options": {"past": "3d", "ahead": "15m"}}
+//	  ]
+//	}
+//
+// Load reads it strictly, as package strict reads every relay file: an unknown key, a key in another case or given
+// twice, a value of the wrong type, and a value shaped like a key (config.RefuseInlineKeys) are refused at their
+// paths, inside a rule's options too, so a secret is named by "#secret:name" and never written in. Build makes each
+// rule with the constructor its package added to a Registry, which reads the rule's options strictly, and runs the
+// rules in the profile's order (package chain). Both give every fault they find at once, each at its JSON path, as a
+// strict.Errors, within strict's bounds; Build's include what chain.New refuses.
+//
+// "reasons" say how the chain answers (chain.Options): "ruleRefs" gives a refusal's rule, field and retry to its
+// sender, and "failed" are the words of the error a rule's failure gives. "sets" are lists of text a rule's options
+// name by "@name"; "@" and a path beside the profile names a list file instead (config.Ref).
+//
+// It reads through the fs.FS its caller gives, and keeps no clock: a program loads a profile again when it changes,
+// as package reload does, and keeps the chain it had when a new one fails to build.
+//
+// Level: molecule.
+package profile
+
+import (
+	"encoding/json"
+	"io/fs"
+	"maps"
+	"slices"
+	"strconv"
+
+	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/policy"
+	"github.com/noidme-git/NamusKit/relay/policy/chain"
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
+
+// What Build refuses a profile with, beside strict's, config's and chain's own problems. None repeats a value.
+const (
+	// UnknownRule is a rule's name no package added to the Registry.
+	UnknownRule strict.Problem = "a rule no package registered"
+	// UnknownReference is a reference to neither a set of the profile's nor a list file beside it.
+	UnknownReference strict.Problem = "a reference to no set and no list file beside the profile"
+	// NotMade is a rule whose constructor made no rule from its options, and said nothing of why.
+	NotMade strict.Problem = "a rule its package didn't make from these options"
+)
+
+// Profile is a profile file, as Load read it. Build makes its chain.
+type Profile struct {
+	fsys fs.FS
+	name string
+	file document
+}
+
+// document is a profile file as strict reads it.
+type document struct {
+	V       int                 `json:"v"`
+	Reasons reasons             `json:"reasons"`
+	Sets    map[string][]string `json:"sets"`
+	Rules   []entry             `json:"rules"`
+}
+
+// reasons say how the chain answers.
+type reasons struct {
+	RuleRefs bool   `json:"ruleRefs"`
+	Failed   string `json:"failed"`
+}
+
+// entry is one rule of a profile: its name in the Registry, and its options.
+type entry struct {
+	Rule    string          `json:"rule"`
+	Options json.RawMessage `json:"options"`
+}
+
+// Load reads the profile file name, a path with slashes, from fsys, strictly. Its refusals are a strict.Errors; an
+// error reading the file is fs.ReadFile's.
+func Load(fsys fs.FS, name string) (*Profile, error) {
+	data, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return nil, err
+	}
+	var file document
+	if err := strict.DecodeFile(data, &file, config.RefuseInlineKeys()); err != nil {
+		return nil, err
+	}
+	return &Profile{fsys: fsys, name: name, file: file}, nil
+}
+
+// Deps are what Build makes a profile's chain with, beside the profile.
+type Deps struct {
+	// Rules makes each rule the profile names; every rule package adds its own.
+	Rules *Registry
+	// Secrets maps the name of each of the instance's secrets to the path of the file that holds it; nil for none.
+	Secrets map[string]string
+}
+
+// Build makes the chain p describes, each rule made by the constructor deps.Rules has for its name, in p's order. It
+// refuses with every fault it finds at once, as a strict.Errors.
+func Build(p *Profile, deps Deps) (*chain.Chain, error) {
+	var refusals strict.Collector
+	scope := config.Scope{Profile: p.name, Sets: slices.Sorted(maps.Keys(p.file.Sets)), Secrets: deps.Secrets}
+	var made []policy.Rule
+	for index, e := range p.file.Rules {
+		at := "$.rules[" + strconv.Itoa(index) + "]"
+		construct, isRegistered := deps.Rules.constructor(e.Rule)
+		if !isRegistered {
+			refusals.Refuse(at+".rule", UnknownRule)
+			continue
+		}
+		options := &Options{raw: e.Options, at: at + ".options", scope: scope, sets: p.file.Sets, fsys: p.fsys,
+			refusals: &refusals}
+		r := construct(options)
+		if r == nil && !options.refused {
+			refusals.Refuse(at, NotMade)
+		}
+		if r != nil && !options.refused {
+			made = append(made, r)
+		}
+	}
+	c, err := chain.New(made, chain.Options{RuleRefs: p.file.Reasons.RuleRefs, Failed: p.file.Reasons.Failed})
+	if err := refusals.Err(); err != nil {
+		return nil, err
+	}
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
+}
