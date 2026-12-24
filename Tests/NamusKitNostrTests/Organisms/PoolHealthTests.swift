@@ -5,7 +5,7 @@ import NamusKitTesting
 import Testing
 
 /// Relays on scripted servers in one pool, which keeps their health on its own clock: what the pool records of each
-/// relay's answers and connections, which relays its reads and writes leave out for their health, and when a pause
+/// relay's answers and connections, which relays its writes leave out and its reads don't wait for, and when a pause
 /// ends.
 @Suite(.timeLimit(.minutes(1)))
 struct PoolHealthTests {

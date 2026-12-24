@@ -1,7 +1,7 @@
 import Foundation
 
-/// What came of publishing an event under a plan: each relay's answer, the relays it waits for, and the plan's verdict
-/// on them.
+/// What came of publishing an event under a plan: each relay's answer, the relays it was deferred at for their health,
+/// and the plan's verdict on them.
 public struct PublishResult: Sendable, Equatable {
     /// The ID of the event published.
     public let eventID: Event.ID
