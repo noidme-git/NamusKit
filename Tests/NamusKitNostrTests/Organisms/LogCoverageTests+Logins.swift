@@ -95,6 +95,34 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aSetupGivenUpOnDuringItsLoginLogsNoLoginAsFailedOrLate() async throws {
+        let handover = HandoverHarness(credentials: [], log: log)
+        let signer = FakeSigner(alice, delay: .seconds(30), clock: handover.clock)
+        await handover.relay.setCredentials([RelayCredential(signer: signer)])
+        _ = try await handover.openFirstSocket()
+        let second = try await handover.openSecondSocket()
+
+        // The second socket's relay challenges; a second later, while its login is signed, the device moves again, so
+        // the connection gives that setup up for a third socket, which takes the traffic over with no challenge.
+        second.deliver(.challenge("alice-challenge"))
+        await waitUntil { handover.clock.pendingWaits.contains(.seconds(30)) }
+        handover.clock.advance(by: .seconds(1))
+        handover.network.setPath(NetworkPath(interface: .wifi))
+        await waitUntil { handover.clock.pendingWaits.contains(.seconds(1)) }
+        handover.clock.advance(by: .seconds(1))
+        let third = try await handover.harness.server.nextSocket()
+        third.accept()
+        await waitUntil { handover.clock.pendingWaits.contains(HandoverHarness.challengeWait) }
+        handover.clock.advance(by: HandoverHarness.challengeWait)
+        await handover.waitForTakeOver()
+
+        // The second socket's login was ended with its setup: neither refused by its signer nor late.
+        expectEntry(.info, "nostr.relay", "Presenting 1 credentials to \(token(relayURL)) on a new socket")
+        #expect(entries(saying: "didn't sign a login").isEmpty)
+        #expect(entries(saying: "weren't signed in time").isEmpty)
+        expectNothingPersonal()
+    }
+
     @Test func keysLeftOutOfASocketAreCountedOnly() async throws {
         let harness = RelayHarness(configuration: Relay.Configuration(maxCredentialsPerSocket: 1), log: log)
         await harness.relay.setCredentials([alice, bob, alice].map { RelayCredential(signer: LocalSigner($0)) })

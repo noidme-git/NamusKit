@@ -20,6 +20,9 @@ extension RelaySocketSetup {
     /// taking the relay's verdicts and passing on whatever else it sends; returns the phase they leave the socket in
     /// once every login has its verdict, or ``credentialTimeout`` after the challenge. Keys whose login isn't signed or
     /// has no verdict by then count as refused, so it's always settled.
+    ///
+    /// - Throws: `CancellationError` once the connection gives up on the setup, as when the device moves to another
+    ///   network: its logins are ended, not refused, so none is reported. And the error the socket fails with.
     func logIn(
         to challenge: String,
         with credentials: [RelayCredential],
@@ -36,7 +39,8 @@ extension RelaySocketSetup {
                 }
             }
             group.addTask { [stopwatch] in
-                try? await stopwatch.sleep(until: deadline)
+                // A timer cancelled, as the logins end or the connection gives up on the setup, says nothing.
+                guard (try? await stopwatch.sleep(until: deadline)) != nil else { return }
                 continuation.yield(.timeUp)
             }
             group.addTask {
@@ -65,13 +69,20 @@ extension RelaySocketSetup {
     }
 
     /// Takes the login's steps until every login has its verdict or the time is up, and returns the phase they leave.
+    ///
+    /// - Throws: `CancellationError` once the connection gives up on the setup, before another step is taken, and the
+    ///   error the socket failed with.
     private func answer(
         _ phase: RelaySession.CredentialPhase,
         taking steps: inout AsyncStream<LoginStep>.Iterator,
         on socket: PendingSocket
     ) async throws -> RelaySession.CredentialPhase {
         var phase = phase
-        while case .answering = phase, let step = await steps.next() {
+        while case .answering = phase {
+            let step = await steps.next()
+            // What a setup given up on meets next, a cancelled login or the stream's end, reports nothing.
+            try Task.checkCancellation()
+            guard let step else { break }
             switch step {
             case .signed(let login):
                 try await present(login, in: &phase, on: socket)
