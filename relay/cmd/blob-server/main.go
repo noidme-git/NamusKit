@@ -118,7 +118,8 @@ func openSites(c serverConfig, clock follow.Clock, log func(line string)) ([]blo
 }
 
 // openSite opens one namespace: its profile, its store and index under its store root, its spool, its ban list and
-// its relay; and returns its site and what closes what it opened, those it opened before one failed among them.
+// its relay; and returns its site and what closes what it opened, those it opened before one failed among them. Its
+// control socket opens with the server (serve).
 func openSite(space namespaceConfig, clock follow.Clock, log func(line string)) (*site, []func() error, error) {
 	var closers []func() error
 	p, err := readProfile(space.Profile)
@@ -161,8 +162,9 @@ func openSite(space namespaceConfig, clock follow.Clock, log func(line string)) 
 	return s, closers, err
 }
 
-// serve answers the namespaces' requests on the configuration's address, and runs their clocks, until ctx ends;
-// then it lets the requests it's answering finish, for up to shutdownWait, and returns.
+// serve answers the namespaces' requests on the configuration's address, and each namespace's control socket, and
+// runs their clocks, until ctx ends; then it lets the requests it's answering finish, for up to shutdownWait, and
+// returns.
 func serve(ctx context.Context, c serverConfig, list []blob.Namespace[*site], log func(line string)) error {
 	sites, err := blob.NewNamespaces(list)
 	if err != nil {
@@ -172,6 +174,13 @@ func serve(ctx context.Context, c serverConfig, list []blob.Namespace[*site], lo
 	defer running.Wait()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	for index, space := range list {
+		socket, err := listenControl(c.Namespaces[index].Control, space.Profile)
+		if err != nil {
+			return fmt.Errorf("namespace %s: the control socket: %w", space.Name, err)
+		}
+		running.Go(func() { _ = socket.Serve(ctx) })
+	}
 	listener, err := net.Listen("tcp", c.Listen)
 	if err != nil {
 		return err

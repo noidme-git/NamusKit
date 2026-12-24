@@ -79,7 +79,8 @@ func TestReadConfigChecksTheNamespaces(t *testing.T) {
 	}
 	space := func(name, host, store string) string {
 		return `{"name": "` + name + `", "hosts": ["` + host + `"], "store": "` + store +
-			`", "profile": "profiles/` + name + `.json", "bans": "/srv/relay/bans", "drafts": "/srv/relay/drafts"}`
+			`", "profile": "profiles/` + name + `.json", "bans": "/srv/relay/bans", "drafts": "/srv/relay/drafts", ` +
+			`"control": "/run/relay/` + name + `.sock"}`
 	}
 	c, err := readConfig(write(space("photos", host, "/srv/blobs/photos") + "," +
 		space("sealed", otherHost, "/srv/blobs/sealed")))
@@ -102,7 +103,7 @@ func TestReadConfigChecksTheNamespaces(t *testing.T) {
 			space("photos", otherHost, "/srv/blobs/sealed"), blob.NameTwice},
 		{"no namespaces", "", blob.NoNamespaces},
 		{"no ban list", `{"name": "photos", "hosts": ["` + host + `"], "store": "/srv/blobs/photos",
-			"profile": "p.json", "drafts": "/srv/relay/drafts"}`, noFile},
+			"profile": "p.json", "drafts": "/srv/relay/drafts", "control": "/run/relay/photos.sock"}`, noFile},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

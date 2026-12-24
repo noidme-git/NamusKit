@@ -50,6 +50,8 @@ type namespaceConfig struct {
 	Bans string `json:"bans"`
 	// Drafts is the spool folder the moderation worker reads ticket drafts from.
 	Drafts string `json:"drafts"`
+	// Control is the path of the socket the relay's moderation orders takedowns and quarantines on.
+	Control string `json:"control"`
 	// Relay is the relay whose events name its blobs, for retention; none where no event names them.
 	Relay *relayConfig `json:"relay"`
 }
@@ -94,7 +96,7 @@ func readConfig(path string) (serverConfig, error) {
 	for index, space := range c.Namespaces {
 		at := fmt.Sprintf("$.namespaces[%d]", index)
 		for field, value := range map[string]string{"profile": space.Profile, "bans": space.Bans,
-			"drafts": space.Drafts} {
+			"drafts": space.Drafts, "control": space.Control} {
 			if value == "" {
 				refusals.Refuse(at+"."+field, noFile)
 			}
