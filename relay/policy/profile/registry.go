@@ -2,10 +2,10 @@ package profile
 
 import "github.com/noidme-git/NamusKit/relay/policy"
 
-// Constructor makes one rule from its options, as a profile gives them. It reads them with o.Decode, resolves their
-// references with o.Reference and o.Secret, and records anything else wrong with them with o.Refuse, each at its
-// path under the options'. When it can't make the rule, it returns nil; a rule made from options it refused is never
-// run.
+// Constructor makes one rule from its options, as a profile gives them. It reads them with o.Decode, checks the words
+// they give its reasons with o.Words, resolves their references with o.Reference and o.Secret, and records anything
+// else wrong with them with o.Refuse, each at its path under the options'. When it can't make the rule, it returns
+// nil; a rule made from options it refused is never run.
 type Constructor func(o *Options) policy.Rule
 
 // Registry maps a rule's name, as a profile gives it, to the constructor that makes the rule. Each rule package adds

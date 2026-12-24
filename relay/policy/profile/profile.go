@@ -16,9 +16,10 @@
 // Load reads it strictly, as package strict reads every relay file: an unknown key, a key in another case or given
 // twice, a value of the wrong type, and a value shaped like a key (config.RefuseInlineKeys) are refused at their
 // paths, inside a rule's options too, so a secret is named by "#secret:name" and never written in. Build makes each
-// rule with the constructor its package added to a Registry, which reads the rule's options strictly, and runs the
-// rules in the profile's order (package chain). Both give every fault they find at once, each at its JSON path, as a
-// strict.Errors, within strict's bounds; Build's include what chain.New refuses.
+// rule with the constructor its package added to a Registry, which reads the rule's options strictly and checks the
+// words they give its reasons (Options.Words), and runs the rules in the profile's order (package chain). Both give
+// every fault they find at once, each at its JSON path, as a strict.Errors, within strict's bounds; Build's include
+// what chain.New refuses.
 //
 // "reasons" say how the chain answers (chain.Options): "ruleRefs" gives a refusal's rule, field and retry to its
 // sender, "failed" are the words of the error a rule's failure gives, and "held" are the words of every hold. "sets"
@@ -61,6 +62,8 @@ const (
 	UnknownReference strict.Problem = "a reference to no set and no list file beside the profile"
 	// NotMade is a rule whose constructor made no rule from its options, and said nothing of why.
 	NotMade strict.Problem = "a rule its package didn't make from these options"
+	// BadWords are a rule's words that aren't one line a client reads as a reason's words (Options.Words).
+	BadWords strict.Problem = "words that aren't one line a client reads as a reason's"
 )
 
 // Profile is a profile file, as Load read it. Build makes its chain.

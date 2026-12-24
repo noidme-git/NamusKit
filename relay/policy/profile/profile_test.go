@@ -148,6 +148,15 @@ func faulty() *profile.Registry {
 		}
 		return note{id: "keyed"}
 	})
+	r.Add("worded", func(o *profile.Options) policy.Rule {
+		var options struct {
+			Words string `json:"words"`
+		}
+		if !o.Decode(&options) || !o.Words("$.words", options.Words) {
+			return nil
+		}
+		return note{id: "worded", answer: "refuse", words: options.Words}
+	})
 	r.Add("unmade", func(*profile.Options) policy.Rule { return nil })
 	r.Add("capital", func(*profile.Options) policy.Rule { return note{id: "Capital"} })
 	return r
@@ -248,6 +257,13 @@ func TestProfileFaults(t *testing.T) {
 			strict.Errors{{Path: "$.rules[0]", Problem: profile.NotMade}}},
 		{"a rule whose ID isn't a rule's name", `{"v": 1, "rules": [{"rule": "capital"}]}`,
 			strict.Errors{{Path: "$.rules[0]", Problem: strict.Problem(chain.BadRuleID)}}},
+		{"a rule's words on two lines", `{"v": 1, "rules": [{"rule": "worded", "options": {"words": "not\nhere"}}]}`,
+			strict.Errors{{Path: "$.rules[0].options.words", Problem: profile.BadWords}}},
+		{"a rule's words that end as a rule does",
+			`{"v": 1, "rules": [{"rule": "worded", "options": {"words": "not here [kinds]"}}]}`,
+			strict.Errors{{Path: "$.rules[0].options.words", Problem: profile.BadWords}}},
+		{"a rule's words left empty", `{"v": 1, "rules": [{"rule": "worded", "options": {"words": ""}}]}`,
+			strict.Errors{{Path: "$.rules[0].options.words", Problem: profile.BadWords}}},
 		{"held words on two lines", `{"v": 1, "reasons": {"held": "held\nfor review"}, "rules": [{"rule": "count"}]}`,
 			strict.Errors{{Path: "$.reasons.held", Problem: strict.Problem(chain.BadHeldWords)}}},
 		{"failure and held words a client can't read",
@@ -274,6 +290,7 @@ func TestProfileBuilds(t *testing.T) {
 		{"a reference to a list file beside the profile",
 			`{"v": 1, "rules": [{"rule": "note", "options": {"id": "a", "words": "@lists/words.txt"}}]}`},
 		{"a rule with no options", `{"v": 1, "rules": [{"rule": "count"}]}`},
+		{"a rule's words", `{"v": 1, "rules": [{"rule": "worded", "options": {"words": "tag [0] is empty"}}]}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

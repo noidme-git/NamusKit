@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
@@ -49,6 +50,18 @@ func (o *Options) Decode(v any) bool {
 func (o *Options) Refuse(path string, problem strict.Problem) {
 	o.refused = true
 	o.refusals.Refuse(o.at+strings.TrimPrefix(path, "$"), problem)
+}
+
+// Words checks words, at path under the options, as the words of a reason the rule gives: one line a client reads,
+// which doesn't end as a rule's brackets do, so they read the same with the rule after them or without. It refuses
+// them at path with BadWords when they aren't, empty words included, and reports whether they are. A rule whose
+// words a profile may leave out checks them only when it gives them.
+func (o *Options) Words(path, words string) bool {
+	if (nostr.Reason{Code: nostr.CodeError, Words: words}).Validate() != nil {
+		o.Refuse(path, BadWords)
+		return false
+	}
+	return true
 }
 
 // Reference is what a reference names: one of the profile's sets, or a list file beside the profile.
