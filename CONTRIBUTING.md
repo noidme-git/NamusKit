@@ -26,17 +26,57 @@ swift test --package-path Tools/namus
 
 The language and its kits, NamusKitLanguage, NamusKitRenderer and NamusKitRendererTesting, are a draft, on hold.
 
+## Checks on every pull request
+
+GitHub runs `.github/workflows/ci.yml` on every pull request and every push to `main`, once a week, and on demand. It
+can only read the repository, uses no secret, keeps nothing between runs and checks out without keeping a credential,
+so it's safe to run on anyone's pull request. Every job runs on one of GitHub's free runners, and each action is pinned
+to a commit, with its tag beside it. `Tools/ci/test_workflow.py` checks all of this: after changing the workflow, run
+`python3 -I -B -m unittest discover -s Tools/ci -p 'test_*.py'`.
+
+- **Tools**, on Linux: the tests of every folder in `Tools` that has them; the publish guard over every tracked file
+  (`python3 -I -B Tools/publish-guard/guard.py tree --checkout .`), which fails on a home folder's path, an email
+  address outside the example domains, or a file a machine makes for itself, such as `.DS_Store`; and last, the
+  release gate's check that every word is in every language and reviewed
+  (`python3 -I -B Tools/release-gate/catalogs.py .`), which fails while any word awaits a speaker's review.
+- **macOS**, on the `xcode-27` runner image, the one free image whose Xcode has the Swift that `Package.swift` needs:
+  `Tools/ci/xcode.py` picks the newest Xcode 27 with that Swift, a release before a release candidate and never a
+  beta. The job builds, runs the whole suite with `NAMUSKIT_RELEASE_GATE=1` and tests `Tools/namus`.
+- **iOS**, on the same image and Xcode, with the release gate's iPhone simulator: a pull request is only built for
+  testing; a push to `main`, the weekly run and a run on demand run the whole suite on the simulator, as the release
+  gate does.
+- **Go**, on Linux, once the repository has `relay/go.mod`: `go vet ./...` and `go test ./...` in `relay/`, with Go
+  1.26.
+
+To run the same checks yourself before you push, on a Mac with Xcode 27, from the repository's root:
+
+```sh
+Tools/release-gate/run.sh                                     # the word check, then the macOS and iOS jobs' suites
+python3 -I -B Tools/publish-guard/guard.py tree --checkout .  # the Tools job's check of every tracked file
+swift test --package-path Tools/namus                         # the macOS job's last step
+```
+
+`Tools/release-gate/run.sh` runs its own tests and the word check, then the whole suite with `NAMUSKIT_RELEASE_GATE=1`
+on the Mac and on an iPhone simulator, which is what the macOS and iOS jobs run on `main`; "Before a release: the
+release gate" below says what each step proves. It stops at the first step that fails, so while a word awaits review
+it stops before the suites; run the Mac suite as the macOS job does, with `NAMUSKIT_RELEASE_GATE=1 swift test`. For a
+tool you changed, run its tests as the Tools job does:
+`python3 -I -B -m unittest discover -s Tools/<tool> -p 'test_*.py'`.
+
+CI doesn't run the cross-check with nostr-tools, which needs an npm install, or build the documentation website; run
+those as the sections below describe.
+
 ## Commits and pushes
 
 A commit's message says what changed and why, for someone reading the history later. Write a command as a contributor
 runs it (`swift test --filter LogCoverageTests`), and refer only to what a reader of the repository can open: a file, a
 commit, an issue or pull request, a published specification. Never a private tool, log, plan or path.
 
-Whatever reaches a public repository stays public, a file that a later commit deletes included. Before each push, git
-runs the publish guard, `Tools/publish-guard`: it reads every commit the push would publish and every file at each of
-them, text or binary, and stops the push if any names your machine: your home folder, the checkout's path or the
-machine's names, such as the path a compiled Python file keeps of its source. Turn it on once in your clone, and every
-worktree of the clone runs it:
+Whatever reaches a public repository stays public, a file that a later commit deletes included. The publish guard,
+`Tools/publish-guard`, reads every commit a push would publish and every file at each of them, text or binary, and
+stops the push if any names your machine: your home folder, the checkout's path or the machine's names, such as the
+path a compiled Python file keeps of its source. Git runs it before a push only in a clone that turns it on, so turn it
+on once in your clone, before your first push, and every worktree of the clone runs it:
 
 ```sh
 git config core.hooksPath Tools/publish-guard/hooks
@@ -44,6 +84,21 @@ git config core.hooksPath Tools/publish-guard/hooks
 
 It reads only what the remote doesn't have yet, so a first push to a new remote reads all the history it publishes.
 To read the whole history yourself, run `python3 -I Tools/publish-guard/guard.py push --checkout . -- --all`.
+
+## Public API and versions
+
+Every kit shares one version, and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While
+the version is 0.x, a patch version (0.1.1) only fixes, and changes no public API; a minor version (0.2.0) may add,
+deprecate and remove it.
+
+From 0.1.0, public API is deprecated before it's removed. Deprecate a declaration in a minor version with
+`@available(*, deprecated, message: "Use … instead.")`, naming what replaces it, and keep it working; remove it no
+sooner than the next minor version, so one deprecated in 0.2.0 may go in 0.3.0. Before 0.1.0 there was nothing to
+deprecate: an old public form was deleted outright, in the change that added its replacement.
+
+Every change an app's developer notices gets a line in [CHANGELOG.md](CHANGELOG.md), under `## [Unreleased]` and one
+of Added, Changed, Deprecated, Removed, Fixed and Security: the kit, what changed for an app, and what replaces anything
+deprecated or removed. When a version is tagged, its lines move under its own heading, with the date.
 
 ## Before a release: the release gate
 
@@ -64,12 +119,14 @@ native speaker reviews each language and marks each word "translated" in Xcode's
 Then it runs the whole suite with `NAMUSKIT_RELEASE_GATE=1`, on the Mac and then on an iOS simulator. The tests that
 read the compiled translations, which the everyday suite skips where the build compiled no String Catalogs, run under
 the gate and fail there instead: NamusKitUI's words resolve from the built bundle in each language, and the count words
-its components' tests read take their forms for one and for several in English, Hindi, Tamil and Telugu. NamusKitUI's
-everyday tests check, in its catalogue itself, that every count word has both forms in each language. On iOS, text grows
-with Dynamic Type, so the tests at the largest text size run there, and so does the code only iOS builds. The gate
-builds with SwiftPM's default build system, which compiles String Catalogs, so don't pass it `--build-system native`.
-The iOS run needs Xcode and an iPhone simulator: `IOS_DESTINATION` names one, as xcodebuild's `-destination`
-(`platform=iOS Simulator,id=<udid>`), and by default the gate takes the first iPhone simulator on the newest iOS.
+its components' tests read take their forms for one and for several in English, Hindi, Tamil and Telugu; the count
+words NamusKitChatsUI's and NamusKitListingsUI's tests read take theirs in English. The everyday tests of those three
+kits check, in each kit's catalogue itself, that every count word it holds has both forms in each language; no other
+kit's tests check its count words yet. On iOS, text grows with Dynamic Type, so the tests at the largest text size run
+there, and so does the code only iOS builds. The gate builds with SwiftPM's default build system, which compiles String
+Catalogs, so don't pass it `--build-system native`. The iOS run needs Xcode and an iPhone simulator: `IOS_DESTINATION`
+names one, as xcodebuild's `-destination` (`platform=iOS Simulator,id=<udid>`), and by default the gate takes the first
+iPhone simulator on the newest iOS.
 
 The full accessibility audit (`performAccessibilityAudit` over the component gallery) needs an app host and a UI test
 bundle, which a Swift package can't declare, so it isn't part of the gate; the package's tests prove the same
@@ -95,12 +152,14 @@ It takes three steps, all with Xcode's own tools and no package plugin:
    in `Package.swift`, so each kit sits at `<kit>/documentation/<kit>/`, such as
    `namuskitcore/documentation/namuskitcore/`.
 2. The gallery: `WebsiteGalleryTests`, in NamusKitUIGallery's tests (`NamusKitUIGalleryTests`), draws every sample
-   the UI kit's render tests draw, from the same list, into `gallery/` as PNG images with a manifest. The test writes only when `NAMUSKIT_GALLERY_OUTPUT` names a folder;
-   in a plain `swift test` it checks the listing and skips the drawing.
+   the UI kit's render tests draw, from the same list, into `gallery/` as PNG images with a manifest. The test writes
+   only when `NAMUSKIT_GALLERY_OUTPUT` names a folder; in a plain `swift test` it checks the listing and skips the
+   drawing.
 3. The pages: `Tools/docs/pages.py` writes `index.html` from `docs/KITS.md`, the README's first paragraph and the
    platforms and library products `Package.swift` declares, listing only the kits that are library products (not the
-   gallery or the harness made for the package's own tests), naming the commit the site is built from, and `gallery/index.html` from the
-   gallery's manifest. Both are plain HTML and CSS, with no scripts and nothing loaded from elsewhere.
+   gallery or the harness made for the package's own tests), naming the commit the site is built from, and
+   `gallery/index.html` from the gallery's manifest. Both are plain HTML and CSS, with no scripts and nothing loaded
+   from elsewhere.
 
 `Tools/docs/build-site.sh --help` lists its options: `--derived-data` and `--scratch-path` for the build folders, taken
 from where you run it, `--hosting-base-path` for a site served from somewhere other than `/NamusKit/`, and
