@@ -89,20 +89,6 @@ struct PriceTextTests {
         #expect(Self.spoken(price, in: Self.unitedStates) == "19.99 US dollars")
     }
 
-    @Test("VoiceOver reads a range of prices in the kit's range words, each end as every price is read")
-    func rangeReading() {
-        let (lowest, highest) = (Price(amount: 499, currencyCode: "INR"), Price(amount: 899, currencyCode: "INR"))
-        let reading = PriceFormat.rangeAccessibility(from: lowest, to: highest)
-        #expect(reading.englishLabel == "From 499 Indian rupees to 899 Indian rupees")
-        let words = KitWords.spokenRange(
-            PriceFormat.shownAmount(of: lowest),
-            format: PriceFormat.spokenStyle(for: lowest),
-            PriceFormat.shownAmount(of: highest),
-            format: PriceFormat.spokenStyle(for: highest)
-        )
-        #expect(reading == ViewAccessibility(label: .words(.kit(words))))
-    }
-
     @Test("Only an amount of zero is free")
     func free() throws {
         #expect(PriceFormat.showsFree(Price(amount: 0, currencyCode: "INR"), zero: .free))

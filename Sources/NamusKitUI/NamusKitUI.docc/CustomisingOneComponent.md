@@ -127,6 +127,7 @@ all optional:
 | ``FileCard`` | ``FileCardTokens`` | Spacing |
 | ``MediaMosaic`` | ``MediaMosaicTokens`` | The space between an album's tiles |
 | ``PollCard`` | ``PollCardTokens`` | Spacing |
+| ``OfferCard`` | ``OfferCardTokens`` | Spacing |
 | ``LocationCard`` | ``LocationCardTokens`` | Spacing |
 | ``AnswerCard`` | ``AnswerCardTokens`` | The heart's tone while the answer is liked |
 | ``MediaGrid`` | ``MediaGridTokens`` | A tile's least side, the space between tiles |

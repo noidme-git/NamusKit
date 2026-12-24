@@ -12,11 +12,15 @@ struct DealCardTests {
     static let now = Date(timeIntervalSinceReferenceDate: 820_000_000)
     static let hour: TimeInterval = 3_600
 
-    static func product(stock: StockStatus = .inStock, isSponsored: Bool = false) -> ProductSummary {
+    static func product(
+        stock: StockStatus = .inStock,
+        isSponsored: Bool = false,
+        price: Pricing = Pricing(amount: 899, currencyCode: "INR")
+    ) -> ProductSummary {
         ProductSummary(
             id: "deal-kettle",
             title: Text(verbatim: "Steel kettle, 1.5 L"),
-            price: Price(amount: 899, currencyCode: "INR"),
+            price: price,
             originalPrice: Price(amount: 1_499, currencyCode: "INR"),
             stock: stock,
             isSponsored: isSponsored
@@ -118,6 +122,33 @@ struct DealCardTests {
         #expect(live.contains { $0.label.words?.english == "Time left" }, "the countdown")
         let soldOut = AppliedAccessibilityReading.values(in: Self.face(stock: .outOfStock))
         #expect(!soldOut.contains { $0.label.words?.english == "Time left" })
+    }
+
+    @Test("Drawn, it reads one price with the price before it and the discount; a range or a period with neither")
+    func pricing() throws {
+        func words(_ price: Pricing) -> [AccessibilityWords] {
+            let face = DealCardFace(
+                product: Self.product(price: price),
+                now: Self.now,
+                opening: nil,
+                ends: Self.now.addingTimeInterval(5 * Self.hour),
+                endedText: Self.endedText,
+                claim: nil
+            ) {}
+            return AppliedAccessibilityReading.values(in: face.frame(width: 220)).map(AccessibilityWords.init)
+        }
+        let single = words(Pricing(amount: 899, currencyCode: "INR"))
+        #expect(single.contains { $0.label == "Original price 1,499 Indian rupees" })
+        let range = try #require(Pricing(
+            price: Price(amount: 899, currencyCode: "INR"),
+            highestPrice: Price(amount: 1_299, currencyCode: "INR")
+        ))
+        let ranged = words(range)
+        #expect(ranged.contains { $0.label == "From 899 Indian rupees to 1,299 Indian rupees" })
+        #expect(!ranged.contains { $0.label?.hasPrefix("Original price") == true }, "no one price to strike")
+        let weekly = words(Pricing(amount: 899, currencyCode: "INR", period: .week))
+        #expect(weekly.contains { $0.label == "899 Indian rupees a week" })
+        #expect(!weekly.contains { $0.label?.hasPrefix("Original price") == true })
     }
 
     @Test("Once it has ended, it shows the app's words for the end, whatever is left")

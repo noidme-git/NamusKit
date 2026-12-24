@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// A price as a listing shows it: the amount to pay, the original price struck through, the discount between them,
-/// the unit price, a second price for some buyers, and a caption under it, such as "Incl. of all taxes"; or a range of
-/// prices, until a choice such as a size settles the one to pay.
+/// the unit price, a second price for some buyers, and a caption under it, such as "Incl. of all taxes"; or how
+/// something is priced, a range of prices until a choice such as a size settles the one to pay, or a price per period,
+/// such as a rent's.
 ///
 /// The discount is worked out from the two prices by ``Price/discountFraction(from:)``, rounded down to a whole
 /// percent and left out under 1%, so the label never promises more than the saving; with no original price, or one no
@@ -22,7 +23,8 @@ import SwiftUI
 /// )
 /// PriceLabel(pack.price, unitPrice: PriceText.UnitPrice(pack.per100Grams, per: Text("100 g")))
 /// PriceLabel(product.price, isAvailable: false)
-/// PriceLabel(from: product.lowestPrice, to: product.highestPrice)
+/// PriceLabel(product.pricing)                                             // ₹499 – ₹899, before a size is chosen
+/// PriceLabel(Pricing(amount: 15_000, currencyCode: "INR", period: .month)) // ₹15,000/month
 /// PriceLabel(
 ///     offer.price,
 ///     original: offer.mrp,
@@ -31,17 +33,20 @@ import SwiftUI
 /// .priceTone(.deal)
 /// ```
 ///
-/// A range shows its two ends with a dash between them, "₹499 – ₹899", the lower first whichever order they come in,
-/// and each as an amount, never "Free"; ends of the same amount show as one price. In the deal tone
-/// (``SwiftUI/View/priceTone(_:)``) the amount to pay takes the theme's accent, only where an original price higher
-/// than it is struck through beside it; anywhere else the label looks as it always has.
+/// A ``Pricing`` shows as ``PriceText`` shows one: a range with its two ends and a dash between them, "₹499 – ₹899",
+/// the lower first whichever order they came in, and a period after the amount or the range, "₹15,000/month", each as
+/// an amount, never "Free"; ends of the same amount are one price, and two currencies never make a range. One price
+/// paid once shows as a price does. In the deal tone (``SwiftUI/View/priceTone(_:)``) the amount to pay takes the
+/// theme's accent, only where an original price higher than it is struck through beside it; anywhere else the label
+/// looks as it always has.
 ///
 /// Its parts sit side by side, the price first, and wrap onto more lines at the accessibility text sizes, as
 /// ``PriceText`` and ``OriginalPriceText`` stack their own. A second price takes a line of its own under them, its
 /// amount then its words. It keeps room around its words for the marks Devanagari, Tamil and Telugu draw past their
 /// lines, so a caption's marks stay inside it. VoiceOver reads it as one element, in the order it shows: "499 Indian
 /// rupees, Original price 999 Indian rupees, 50 percent off, 449 Indian rupees, for members, Incl. of all taxes"; a
-/// range as "From 499 Indian rupees to 899 Indian rupees". It looks the way ``PriceLabelTokens`` and the theme say:
+/// range as "From 499 Indian rupees to 899 Indian rupees", and a period after it, "a month". It looks the way
+/// ``PriceLabelTokens`` and the theme say:
 /// the space between its parts, the discount's and the deal's tones and the caption's role.
 ///
 /// It only draws, and writes nothing to the log: an amount is never logged, and the app writes the change that sets
@@ -76,8 +81,7 @@ public struct PriceLabel: View {
         }
     }
 
-    private let price: Price
-    private var highest: Price?
+    private let pricing: Pricing
     private let original: Price?
     private let originalCaption: Text?
     private let secondPrice: SecondPrice?
@@ -113,7 +117,7 @@ public struct PriceLabel: View {
         zero: PriceText.Zero = .free,
         isAvailable: Bool = true
     ) {
-        self.price = price
+        self.pricing = Pricing(price)
         self.original = original
         self.originalCaption = originalCaption
         self.secondPrice = secondPrice
@@ -124,27 +128,46 @@ public struct PriceLabel: View {
         self.isAvailable = isAvailable
     }
 
-    /// Creates a price label for a range of prices, such as a product's across its sizes before one is chosen.
+    /// Creates a price label for how something is priced: one price, or a range, such as a product's across its sizes
+    /// before one is chosen, paid once or per period, such as a rent.
     ///
-    /// The range has no original price, second price or unit price: those belong to the one price a choice settles.
+    /// A range or a price per period has no original price, second price or unit price: those belong to the one price
+    /// paid once that a choice settles. One price paid once shows as the label of that price shows it, and an amount of
+    /// zero reads "Free".
     ///
     /// - Parameters:
-    ///   - lowest: One end of the range, normally the lowest; the two are shown lowest first whichever order they come
-    ///     in, and as one price where they're the same.
-    ///   - highest: The other end, normally the highest.
+    ///   - pricing: How it's priced; its ends are already in order, and in one currency.
     ///   - caption: Words under the prices, such as "Incl. of all taxes", in the app's words.
     ///   - emphasis: How much the prices stand out: regular in a list, prominent on a product's page.
     ///   - isAvailable: Whether it can be bought now; as for a single price.
     public init(
-        from lowest: Price,
-        to highest: Price,
+        _ pricing: Pricing,
         caption: Text? = nil,
         emphasis: PriceText.Emphasis = .regular,
         isAvailable: Bool = true
     ) {
-        let ends = PriceLabelLook.rangeEnds(lowest, highest)
-        self.init(ends.lowest, caption: caption, emphasis: emphasis, zero: .amount, isAvailable: isAvailable)
-        self.highest = ends.highest
+        self.init(pricing, original: nil, caption: caption, emphasis: emphasis, isAvailable: isAvailable)
+    }
+
+    /// Creates a price label for how a product is priced, with the price it sold at before: struck through beside
+    /// one price paid once, where it's higher, and left out beside a range or a price per period, which have no one
+    /// price to compare. As the kit's product cards show a ``ProductSummary``'s price.
+    init(
+        _ pricing: Pricing,
+        original: Price?,
+        caption: Text? = nil,
+        emphasis: PriceText.Emphasis = .regular,
+        isAvailable: Bool = true
+    ) {
+        self.pricing = pricing
+        self.original = original
+        self.originalCaption = nil
+        self.secondPrice = nil
+        self.caption = caption
+        self.unitPrice = nil
+        self.emphasis = emphasis
+        self.zero = .free
+        self.isAvailable = isAvailable
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -154,7 +177,7 @@ public struct PriceLabel: View {
     public var body: some View {
         let tokens = theme.components.priceLabel
         let metrics = PriceLabelMetrics(tokens, in: theme)
-        let look = PriceLabelLook(price: price, original: original)
+        let look = PriceLabelLook(pricing: pricing, original: original)
         VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
             VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
                 // On one line, on the prices' baseline, where it fits; else wrapped, the price first.
@@ -166,7 +189,7 @@ public struct PriceLabel: View {
                         parts(look, metrics: metrics)
                     }
                 }
-                if let secondPrice, highest == nil {
+                if let secondPrice, pricing.single != nil {
                     secondLine(secondPrice, metrics: metrics)
                 }
                 if let caption {
@@ -188,15 +211,11 @@ public struct PriceLabel: View {
         .viewAccessibility(Self.accessibility(isAvailable: isAvailable))
     }
 
-    /// The price, the original price where it's higher, and the discount between them; or a range's two ends.
+    /// The price, the original price where it's higher, and the discount between them; or a range, or a price per
+    /// period, as ``PriceText`` shows one.
     @ViewBuilder
     private func parts(_ look: PriceLabelLook, metrics: PriceLabelMetrics) -> some View {
-        if let highest {
-            PriceFormat.rangeText(from: price, to: highest)
-                .monospacedDigit()
-                .textRole(emphasis.role)
-                .viewAccessibility(PriceFormat.rangeAccessibility(from: price, to: highest))
-        } else {
+        if let price = pricing.single {
             PriceText(
                 price,
                 emphasis: emphasis,
@@ -210,6 +229,8 @@ public struct PriceLabel: View {
             if look.discount != nil {
                 Badge(discount: look.discount, tone: metrics.discountTone)
             }
+        } else {
+            PriceText(pricing, emphasis: emphasis)
         }
     }
 
@@ -229,42 +250,41 @@ public struct PriceLabel: View {
         }
     }
 
-    /// What VoiceOver hears of a price label: one element, its parts in order (the price or the range, the original
+    /// What VoiceOver hears of a price label: one element, its parts in order (the price, the range or the price per
+    /// period, the original
     /// price, the discount, the second price and the caption), with "Unavailable" as its value when it can't be bought.
     static func accessibility(isAvailable: Bool) -> ViewAccessibility {
         ViewAccessibility(element: .combined, value: isAvailable ? nil : .kit(KitWords.unavailable))
     }
 }
 
-/// What a price label shows of its two prices: the original price only where it's higher, the discount the kit's one
-/// rule gives between them, and the amount's tone where it's a deal.
+/// What a price label shows of how it's priced beside the price it sold at before: the original price only beside one
+/// price paid once, and only where it's higher, the discount the kit's one rule gives between them, and the amount's
+/// tone where it's a deal.
 struct PriceLabelLook: Equatable {
-    /// The original price, struck through; nil where there's none, or it isn't higher than the price.
+    /// The original price, struck through; nil where there's none, it isn't higher than the price, or there's no one
+    /// price paid once to compare it with.
     let shownOriginal: Price?
     /// The discount the badge shows, as a fraction; nil where there's none to show.
     let discount: Decimal?
 
-    /// The look of `price` beside `original`.
-    init(price: Price, original: Price?) {
-        discount = original.flatMap(price.discountFraction(from:))
+    /// The look of `pricing` beside `original`.
+    init(pricing: Pricing, original: Price?) {
+        // A range or a price per period has no one price a discount is measured to.
+        guard let price = pricing.single, let original else {
+            shownOriginal = nil
+            discount = nil
+            return
+        }
+        discount = price.discountFraction(from: original)
         // Strike only a price that's higher, as both show, in the same currency: what a discount is measured from.
-        shownOriginal = original.flatMap { $0.isHigher(than: price) ? $0 : nil }
+        shownOriginal = original.isHigher(than: price) ? original : nil
     }
 
     /// The tone the amount to pay is drawn in where the labels are in `tone`: `dealTone` for a deal beside a higher
     /// price it sold at, which the label strikes through; nil, the role's own colour, otherwise.
     func amountTone(_ tone: PriceTone, dealTone: Tone) -> Tone? {
         tone == .deal && shownOriginal != nil ? dealTone : nil
-    }
-
-    /// The ends a range from `first` to `second` shows: in order of amount where they share a currency, as given where
-    /// they don't, and one price, with no highest end, where they're the same.
-    static func rangeEnds(_ first: Price, _ second: Price) -> (lowest: Price, highest: Price?) {
-        guard first.currencyCode == second.currencyCode else { return (first, second) }
-        if second.isHigher(than: first) {
-            return (first, second)
-        }
-        return first.isHigher(than: second) ? (second, first) : (first, nil)
     }
 }
 
@@ -301,7 +321,7 @@ struct PriceLabelMetrics: Hashable {
             )
             PriceLabel(Price(amount: 0, currencyCode: "INR"))
             PriceLabel(Price(amount: 1_299, currencyCode: "INR"), isAvailable: false)
-            PriceLabel(from: Price(amount: 499, currencyCode: "INR"), to: Price(amount: 899, currencyCode: "INR"))
+            PriceLabel(Pricing(amount: 15_000, currencyCode: "INR", period: .month))
             PriceLabel(
                 Price(amount: 499, currencyCode: "INR"),
                 original: Price(amount: 999, currencyCode: "INR"),

@@ -306,6 +306,7 @@ it's made of and what uses it.
 - ``FileCardTokens``
 - ``MediaMosaicTokens``
 - ``PollCardTokens``
+- ``OfferCardTokens``
 - ``LocationCardTokens``
 - ``AnswerCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
@@ -630,6 +631,8 @@ it's made of and what uses it.
 - ``BubbleStyle``
 - ``FileCard``
 - ``PollCard``
+- ``OfferCard``
+- ``SwiftUI/View/offerEntry(isPresented:step:currencyCode:suggested:onSend:)``
 - ``LocationCard``
 
 ### Organisms: media

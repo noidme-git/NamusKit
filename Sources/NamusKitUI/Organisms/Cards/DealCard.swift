@@ -34,8 +34,9 @@ import SwiftUI
 /// - Once it has ended, the app's words for it, such as "Deal ended", whatever is left.
 ///
 /// The share claimed shows as a bar with the app's words for it, such as "Claimed", once the deal is open, as the app
-/// counts it; never before its start. The price, and the price before it where the app gives one, show as a
-/// ``PriceLabel`` shows them, and a product someone paid to show is always marked sponsored. The card works out no
+/// counts it; never before its start. The price, one price with the price before it where the app gives one, a range or
+/// a price per period, shows as a ``PriceLabel`` shows it, and a product someone paid to show is always marked
+/// sponsored. The card works out no
 /// time, stock or share of its own: it never invents urgency, never starts a countdown again, and never moves an end.
 ///
 /// - States: upcoming, live, almost gone, sold out, ended; sponsored or not; with a share claimed or without.
@@ -252,7 +253,7 @@ struct DealCardFace: View {
     let kettle = ProductSummary(
         id: "kettle",
         title: Text(verbatim: "Steel kettle, 1.5 L"),
-        price: Price(amount: 899, currencyCode: "INR"),
+        price: Pricing(amount: 899, currencyCode: "INR"),
         originalPrice: Price(amount: 1_499, currencyCode: "INR"),
         stock: .limited(remaining: 3),
         isSponsored: false

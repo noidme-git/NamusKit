@@ -448,7 +448,7 @@ private struct BundlePickerSample: View {
 
     var body: some View {
         let bundle = [Self.item] + Self.suggestions.filter { chosen.contains($0.id) && $0.stock.isAvailable }
-        let total = bundle.compactMap(\.price?.amount).reduce(0, +)
+        let total = bundle.compactMap(\.price?.single?.amount).reduce(0, +)
         BundlePicker(
             String("Frequently bought together"),
             item: Self.item,
