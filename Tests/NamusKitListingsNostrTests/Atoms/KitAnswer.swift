@@ -31,14 +31,6 @@ struct KitAnswer: Encodable, Sendable, Equatable {
         }
     }
 
-    /// The answer to a change, whichever way it went.
-    init(_ result: Result<Listing, ListingsError>) {
-        switch result {
-        case .success(let listing): self.init(listing)
-        case .failure(let error): self.init(error)
-        }
-    }
-
     /// A field's name, as `AreaListingService` names a listing's fields; an attribute's with its key.
     private static func name(of field: ListingField) -> String {
         switch field {
