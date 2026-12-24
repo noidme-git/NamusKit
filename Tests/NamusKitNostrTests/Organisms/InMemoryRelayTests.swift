@@ -137,16 +137,15 @@ struct InMemoryRelayTests {
     }
 
     @Test func aPowAnswerIsARemakeForThePlansWholeBudgetAsItPublishesNoDifficulty() async throws {
-        let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date }) { _ in
-            RelayReason("pow: difficulty 0 is less than 12")
-        }
+        let pow = RelayReason("pow: difficulty 0 is less than 12")
+        let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date }, policy: { _ in pow })
         let note = try event()
 
         let mining = await relay.publish(note, plan: PublishPlan(proofOfWork: ProofOfWork(targetBits: 16))).verdict
         let notMining = await relay.publish(note, plan: PublishPlan()).verdict
 
         #expect(mining == .remake(.moreWork(bits: 16)))
-        #expect(notMining == .refused(RelayReason("pow: difficulty 0 is less than 12")))
+        #expect(notMining == .refused(pow))
     }
 
     // MARK: Reading
@@ -198,6 +197,37 @@ struct InMemoryRelayTests {
             try await stored([Filter(kinds: [.textNote], limit: 1), Filter(kinds: [.reaction], limit: 1)])
                 == [byID[0], reaction]
         )
+    }
+
+    @Test func aFilterGetsAtMost500StoredEventsByDefaultAsRelaysCommonlyCapALimit() async throws {
+        for second in 0...500 {
+            _ = await publish(try event("note \(second)", after: second))
+        }
+
+        let unlimited = try await stored([Filter()])
+        let overTheCap = try await stored([Filter(limit: 1000)])
+
+        #expect(unlimited.count == 500)
+        #expect(unlimited.first?.content == "note 500")
+        #expect(unlimited.last?.content == "note 1")
+        #expect(overTheCap == unlimited)
+    }
+
+    @Test func aFilterGetsNoMoreThanTheRelaysCapTheNewest() async throws {
+        let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date }, maximumLimit: 2)
+        let notes = try (0..<3).map { try event("note \($0)", after: $0) }
+        for note in notes {
+            _ = await relay.publish(note, plan: PublishPlan())
+        }
+
+        for filter in [Filter(limit: 5), Filter()] {
+            var stored: [Event] = []
+            for await update in try await relay.subscribe(to: [filter]) {
+                guard case .event(let event, _) = update else { break }
+                stored.append(event)
+            }
+            #expect(stored == [notes[2], notes[1]])
+        }
     }
 
     @Test func aSubscriptionGetsNewEventsThatMatchAfterTheEnd() async throws {

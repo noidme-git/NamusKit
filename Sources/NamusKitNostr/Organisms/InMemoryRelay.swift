@@ -36,9 +36,10 @@ import NamusKitRealtime
 /// difficulty, a remake for the whole of the plan's ``PublishPlan/proofOfWork``.
 ///
 /// A subscription gets the stored events that match, newest first and of one date the lower ID first, each filter's
-/// ``Filter/limit`` taking its newest; then ``SubscriptionUpdate/endOfStoredEvents``; then each new event that matches,
-/// as it's taken. While the relay is unreachable (``setReachable(_:)``) it takes nothing, a subscription gets no stored
-/// events, only their end, and ``connectedRelays()`` is empty, so a reader can tell that nobody answered.
+/// ``Filter/limit`` taking its newest, up to the relay's cap on a limit; then ``SubscriptionUpdate/endOfStoredEvents``;
+/// then each new event that matches, as it's taken. While the relay is unreachable (``setReachable(_:)``) it takes
+/// nothing, a subscription gets no stored events, only their end, and ``connectedRelays()`` is empty, so a reader can
+/// tell that nobody answered.
 ///
 /// It logs nothing: it stands in for a relay, whose answers the code under test logs.
 public actor InMemoryRelay: RelayService {
@@ -49,6 +50,8 @@ public actor InMemoryRelay: RelayService {
     public private(set) var receivedEvents: [Event] = []
 
     private let now: @Sendable () -> Date
+    /// The most stored events one filter gets, whatever its limit.
+    private let maximumLimit: Int
     private var policy: @Sendable (Event) -> RelayReason?
     private var isReachable = true
     /// The events it keeps, by ID.
@@ -67,15 +70,20 @@ public actor InMemoryRelay: RelayService {
     /// - Parameters:
     ///   - url: The relay's URL.
     ///   - now: The relay's date, which an event's date and expiry are judged against.
+    ///   - maximumLimit: The most stored events one filter gets, its newest, as a relay caps a filter's
+    ///     ``Filter/limit``: a filter with a higher limit, or none, gets this many. By default the cap a client assumes
+    ///     of a relay that publishes none, ``RelayLimits/conservative``'s ``RelayLimits/maxLimit``, 500.
     ///   - policy: Why the relay refuses an event, such as `RelayReason("restricted: held for review")`, or `nil` to
     ///     take it; it takes every event by default.
     public init(
         url: URL,
         now: @escaping @Sendable () -> Date = { Date() },
+        maximumLimit: Int = RelayLimits.conservative.maxLimit,
         policy: @escaping @Sendable (Event) -> RelayReason? = { _ in nil }
     ) {
         self.url = url
         self.now = now
+        self.maximumLimit = maximumLimit
         self.policy = policy
     }
 
@@ -282,12 +290,14 @@ public actor InMemoryRelay: RelayService {
 
     // MARK: Reading
 
-    /// The kept events that match any of `filters`, newest first, each filter's limit taking its newest.
+    /// The kept events that match any of `filters`, newest first, each filter's limit, at most the relay's, taking its
+    /// newest.
     private func storedMatches(of filters: [Filter]) -> [Event] {
         let events = storedEvents
         var chosen = Set<Event.ID>()
         for filter in filters {
-            let matches = events.lazy.filter(filter.matches).prefix(max(0, filter.limit ?? .max))
+            let limit = min(filter.limit ?? maximumLimit, maximumLimit)
+            let matches = events.lazy.filter(filter.matches).prefix(max(0, limit))
             chosen.formUnion(matches.map(\.id))
         }
         return events.filter { chosen.contains($0.id) }
