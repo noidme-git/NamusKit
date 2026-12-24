@@ -20,8 +20,8 @@ import NamusKitRealtime
 ///   open as it comes.
 /// - **Deletions (NIP-09).** Only the author's own events go: by ID, and by address the versions dated up to the
 ///   deletion. What went is refused when it comes again, with `deleted: user requested deletion`, while a newer version
-///   is taken. A deletion that names no event and no address, no kind, a deletion, or another author's address is
-///   refused as `invalid:`.
+///   is taken. A deletion that names no event and no address, or names a deletion, is refused as `invalid:`; so, by
+///   default, is one that names no kind or another author's address, the checks its ``DeletionRules`` may leave off.
 /// - **Expiry (NIP-40).** An event that has expired is refused with `invalid: event expired`; from its
 ///   ``Event/expirationDate`` on, an event is neither served nor kept, so an older version of its thing may take its
 ///   place.
@@ -52,6 +52,8 @@ public actor InMemoryRelay: RelayService {
     private let now: @Sendable () -> Date
     /// The most stored events one filter gets, whatever its limit.
     private let maximumLimit: Int
+    /// The operator's checks on deletions, beyond those every relay keeps.
+    private let deletionRules: DeletionRules
     private var policy: @Sendable (Event) -> RelayReason?
     private var isReachable = true
     /// The events it keeps, by ID.
@@ -73,17 +75,20 @@ public actor InMemoryRelay: RelayService {
     ///   - maximumLimit: The most stored events one filter gets, its newest, as a relay caps a filter's
     ///     ``Filter/limit``: a filter with a higher limit, or none, gets this many. By default the cap a client assumes
     ///     of a relay that publishes none, ``RelayLimits/conservative``'s ``RelayLimits/maxLimit``, 500.
+    ///   - deletionRules: The checks the relay's operator puts on deletions; each on by default.
     ///   - policy: Why the relay refuses an event, such as `RelayReason("restricted: held for review")`, or `nil` to
     ///     take it; it takes every event by default.
     public init(
         url: URL,
         now: @escaping @Sendable () -> Date = { Date() },
         maximumLimit: Int = RelayLimits.conservative.maxLimit,
+        deletionRules: DeletionRules = DeletionRules(),
         policy: @escaping @Sendable (Event) -> RelayReason? = { _ in nil }
     ) {
         self.url = url
         self.now = now
         self.maximumLimit = maximumLimit
+        self.deletionRules = deletionRules
         self.policy = policy
     }
 
@@ -223,8 +228,9 @@ public actor InMemoryRelay: RelayService {
     // MARK: Deletions
 
     /// Why the relay refuses `event` as a deletion (NIP-09), or `nil` when it isn't one or the relay takes it. A
-    /// deletion must name an event or an address, and a kind; it may name neither a deletion, by its kind or its ID,
-    /// since taking one down would bring back what it took down, nor another author's address.
+    /// deletion must name an event or an address, and may name no deletion, by its kind or its ID, since taking one
+    /// down would bring back what it took down; the ``DeletionRules`` may ask too that it name a kind, and no other
+    /// author's address.
     private func deletionRefusal(of event: Event) -> RelayReason? {
         guard event.kind == .deletion else { return nil }
         let ids = event.tags(named: "e").compactMap { tag in tag.value.flatMap { try? Event.ID(hexEncoded: $0) } }
@@ -233,13 +239,13 @@ public actor InMemoryRelay: RelayService {
         if ids.isEmpty, addresses.isEmpty {
             return Answer.deletesNothing
         }
-        if kinds.isEmpty {
+        if deletionRules.requiresKinds, kinds.isEmpty {
             return Answer.deletesNoKind
         }
         if kinds.contains(Event.Kind.deletion.description) || ids.contains(where: { kept[$0]?.kind == .deletion }) {
             return Answer.deletesADeletion
         }
-        if addresses.contains(where: { $0.author != event.author }) {
+        if deletionRules.refusesOtherAuthorsAddresses, addresses.contains(where: { $0.author != event.author }) {
             return Answer.deletesAnotherAuthors
         }
         return nil
