@@ -67,13 +67,16 @@ struct AreaPhotoFixture {
 
     /// The photo `number` uploaded under the key "upload-<number>": a small camera photo of its own.
     func uploaded(_ number: Int) async throws -> Listing.Photo {
-        try await service.upload(
-            Listing.Photo.Upload(
-                id: .sample("photo-\(number)"),
-                data: PhotoSamples.cameraPhoto(width: 320, height: 240, seed: UInt32(number)),
-                contentType: "image/jpeg"
-            ),
-            key: .sample("upload-\(number)")
+        try await service.upload(Self.upload(number), key: .sample("upload-\(number)"))
+    }
+
+    /// The upload of the photo `number`, a small camera photo of its own, as the photo "photo-<copy>": by default
+    /// itself, or the same bytes uploaded again as another photo.
+    static func upload(_ number: Int, as copy: Int? = nil) -> Listing.Photo.Upload {
+        Listing.Photo.Upload(
+            id: .sample("photo-\(copy ?? number)"),
+            data: PhotoSamples.cameraPhoto(width: 320, height: 240, seed: UInt32(number)),
+            contentType: "image/jpeg"
         )
     }
 

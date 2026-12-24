@@ -84,4 +84,26 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "Took down 0 photos; 0 wait in the journal")
         expectNothingPersonal()
     }
+
+    @Test("An upload that waits for a takedown of its file logs the wait by redacted identifier")
+    func areaPhotoWaits() async throws {
+        let host = InMemoryPhotoHost()
+        let scripted = ScriptedTakedownHost(base: host)
+        let fixture = AreaPhotoFixture(host: host, photos: scripted, log: log)
+        let service = fixture.service
+        let photo = try await fixture.uploaded(1)
+        await scripted.holdTakedowns()
+        async let deleted: Void = service.deletePhoto(photo, key: .sample("write-1"))
+        #expect(await eventually { await scripted.takedownCount == 1 })
+        let again = AreaPhotoFixture.upload(1, as: 9)
+        async let copy = service.upload(again, key: .sample("upload-9"))
+        let wait = "Waits for another call to be done with the file of the photo \(token(again.id))"
+        #expect(await sink.waitForEntry { entry in entry.message == wait } != nil)
+        await scripted.releaseTakedowns()
+        try await deleted
+        _ = try await copy
+
+        expectEntry(.debug, "listings.area", wait)
+        expectNothingPersonal()
+    }
 }

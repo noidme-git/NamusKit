@@ -285,14 +285,7 @@ struct AreaListingServicePhotoTests {
         let fixture = AreaPhotoFixture()
         let bicycles = AreaListingFixture.bicycles.id
         let first = try await fixture.uploaded(1)
-        let sameBytes = try await fixture.service.upload(
-            Listing.Photo.Upload(
-                id: .sample("photo-9"),
-                data: PhotoSamples.cameraPhoto(width: 320, height: 240, seed: 1),
-                contentType: "image/jpeg"
-            ),
-            key: .sample("upload-9")
-        )
+        let sameBytes = try await fixture.service.upload(AreaPhotoFixture.upload(1, as: 9), key: .sample("upload-9"))
         var content = AreaListingFixture.content()
         content.photos = [first]
         let one = try await fixture.service.create(in: bicycles, content, key: .sample("write-1"))

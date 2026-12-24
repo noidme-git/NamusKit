@@ -62,7 +62,9 @@ import NamusKitPlaces
 ///   to a listing once its wait is over: a minute after the first failure, twice as long after each one after, up to
 ///   a day. One the host refuses five times is given up, and stays on the host. Only the copies uploaded on this
 ///   device can come off the host from it, and neither one that another of the owner's listings kept here still
-///   shows, nor a file another copy kept here shares. With no host, uploads and photo deletions are
+///   shows, nor a file another copy kept here shares. A file never comes off the host while an upload publishes it:
+///   an upload of a file being taken down waits for the takedown, then publishes it again, and a photo deleted while
+///   another call publishes or takes down its file waits for that call. With no host, uploads and photo deletions are
 ///   ``ListingsError/unsupported``.
 /// - **Saved listings** go through the ``SavedListingsSync`` it's given, such as a private list on relays, so they
 ///   follow the person to their other devices; with none they're ``ListingsError/unsupported``, and the centre keeps
@@ -162,6 +164,8 @@ public actor AreaListingService: ListingService {
     let log: Log
     /// How many data wipes it has made, so a change the area answers after one keeps nothing.
     var wipeCount = 0
+    /// The photo host's files that the calls under way publish or take down.
+    var fileClaims = FileClaims()
 
     /// Creates a marketplace of area posts.
     ///
