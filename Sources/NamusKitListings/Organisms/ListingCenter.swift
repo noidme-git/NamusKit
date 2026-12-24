@@ -145,7 +145,10 @@ public actor ListingCenter {
     let service: any ListingService
     let account: PersonID
     let files: ListingFiles
-    let policy: Policy
+    /// The marketplace's rules the centre applies and the limits of what it keeps, as it was made with them: what a
+    /// part that decides beside the centre reads, such as which answers an offer's card offers, so both follow the
+    /// same rules.
+    public nonisolated let policy: Policy
     let locale: Locale
     let timeZone: TimeZone
     let stopwatch: Stopwatch

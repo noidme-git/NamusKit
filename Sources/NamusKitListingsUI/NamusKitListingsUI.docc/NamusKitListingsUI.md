@@ -21,6 +21,9 @@ The mappings are extensions of NamusKitUI's values, so nothing is copied, and ea
 - ``NamusKitUI/RequestStatus`` and ``NamusKitUI/RequestAction`` from a ``NamusKitListings/ListingOffer``, for request
   rows and their action bar.
 - ``NamusKitUI/ThreadSummary/Subject`` from a ``NamusKitListings/Listing/Reference``, for a chat row about a listing.
+- NamusKitChatUI's ``NamusKitChatUI/ConversationRecord/Subject`` from a listing's identifier and back, in the app's
+  ``ListingSubjectForm``, and its ``NamusKitChatUI/MessageRecord/Offer`` from an offer's step and back, in the
+  listing's currency, for a conversation about a listing.
 - ``NamusKitUI/ValidationMessage/Reason`` from a ``NamusKitListings/ListingProblem/Kind``, so a field marks a
   listing's problem as it marks every other.
 
@@ -40,6 +43,9 @@ words.state = { state, outcome in
 ``ListingDraftModel`` is the brains of the posting form: a draft the ``NamusKitListings/ListingCenter`` keeps, its
 fields as bindings, the options each choice offers, and the problems the centre finds, shown once the person left a
 field or tried to submit. ``SavedListingsModel`` binds each card's heart to the person's saved listings.
+``ListingConversationActions`` puts the owner's Mark as Sold in the menu of the card pinned over a conversation, and
+``ListingOfferPolicy`` takes a conversation's offer steps to the centre and offers only the answers the listing's rules
+allow, as <doc:ChatsAboutListings> shows.
 
 ## Which part draws each piece
 
@@ -54,7 +60,7 @@ field or tried to submit. ``SavedListingsModel`` binds each card's heart to the 
 | Saved searches | `ListRow` with a `Badge` of new listings; the alerts in a menu | `SavedSearch`, ``ListingWords/alerts`` |
 | Allowances | `QuotaMeter` | ``NamusKitUI/Quota`` |
 | Offers in lists | `RequestRow`, `RequestActionBar` | ``NamusKitUI/RequestStatus``, ``NamusKitUI/RequestAction`` |
-| A conversation about a listing | the chat row's subject | ``NamusKitUI/ThreadSummary/Subject`` |
+| A conversation about a listing | the chat row's subject; `ProductCard` pinned over the conversation, with the owner's moves in its menu; `OfferCard` for its offers | ``NamusKitUI/ThreadSummary/Subject``, ``ListingSubjectForm``, ``ListingConversationActions``, ``ListingOfferPolicy``: <doc:ChatsAboutListings> |
 | Reporting a listing | `reportSheet(item:)` from the listing's `OverflowMenu` | ``ListingWords/reportReasons`` |
 
 ## A field for each kind of attribute
@@ -239,6 +245,15 @@ and sends it once, so the sheet says it went as soon as it's queued.
 ### Saved listings
 
 - ``SavedListingsModel``
+
+### Conversations about listings
+
+- <doc:ChatsAboutListings>
+- ``ListingSubjectForm``
+- ``ListingConversationActions``
+- ``ListingOfferPolicy``
+- ``NamusKitChatUI/ConversationRecord``
+- ``NamusKitChatUI/MessageRecord``
 
 ### Words
 
