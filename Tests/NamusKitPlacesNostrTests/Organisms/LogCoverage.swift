@@ -1,0 +1,11 @@
+/// What this kit's logging covers: the public types that log, by category, and those that don't, each with its reason.
+enum LogCoverage {
+    /// The public types that log, and the category each writes under.
+    static let categories: [String: String] = [:]
+
+    /// The public types that don't log, and why. The codec seam, the mapping and the signing are pure value code,
+    /// which throw what went wrong, or give nil, for the code that calls them to log by counts and codes.
+    static let silentTypes: [String: String] = [
+        "AreaEventCodec": "A seam: a feed's codec, pure value code that throws what went wrong for its caller to log."
+    ]
+}
