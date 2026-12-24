@@ -9,7 +9,12 @@
 // doesn't take the ",string" tag option. Bytes are base64 text, as encoding/json writes them. A type that decodes
 // itself (a json.Unmarshaler or an encoding.TextUnmarshaler) is given its value, and a refusal from it is
 // reported at that value's path: with the Problem it returns, or else as ValueRefused, since its own words may
-// repeat the value.
+// repeat the value. A type that reads its value with Decode returns an Errors, and each of its refusals is reported at
+// its own path under the value's.
+//
+// It reads a document nested 128 arrays and objects deep, as NamusKitWire's JSON reader does, and refuses one nested
+// deeper with TooDeep, reading nothing past that place, so however deeply a document nests, the walk goes no deeper.
+// How long a document may be is its caller's to limit.
 //
 // A caller adds a rule of its own with RefuseText, such as one that refuses a value shaped like a secret.
 //

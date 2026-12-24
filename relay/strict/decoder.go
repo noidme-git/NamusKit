@@ -15,6 +15,12 @@ import (
 // The longest key, in characters, a path gives whole; a longer one is shortened, so a refusal stays short.
 const longestKeyInPath = 64
 
+// maximumDepth is how many arrays and objects strict reads one inside another, as NamusKitWire's JSON reader does. A
+// value inside that many is read, and an array or an object there is refused with TooDeep. The walk goes one level of
+// the stack deeper for each, and json.Decoder's Token keeps one entry for each with no limit of its own, so this cap
+// is all that bounds them.
+const maximumDepth = 128
+
 // decoder walks one document's tokens against the Go type it's decoded into, and collects every refusal.
 type decoder struct {
 	tokens     *json.Decoder
@@ -93,6 +99,10 @@ func (d *decoder) value(t reflect.Type) bool {
 	}
 	switch token := token.(type) {
 	case json.Delim:
+		if len(d.path) >= maximumDepth {
+			d.refuse(TooDeep)
+			return false
+		}
 		if token == '{' {
 			return d.object(base)
 		}
@@ -251,7 +261,7 @@ func (d *decoder) selfDecoding(t, base reflect.Type) bool {
 	target := reflect.New(base).Interface()
 	if self, isJSON := target.(json.Unmarshaler); isJSON {
 		if err := self.UnmarshalJSON(raw); err != nil {
-			d.refuse(problemOf(err))
+			d.refuseFrom(err)
 		}
 		return true
 	}
@@ -259,17 +269,27 @@ func (d *decoder) selfDecoding(t, base reflect.Type) bool {
 	if json.Unmarshal(raw, &text) != nil {
 		d.refuse(WrongType)
 	} else if err := target.(encoding.TextUnmarshaler).UnmarshalText([]byte(text)); err != nil {
-		d.refuse(problemOf(err))
+		d.refuseFrom(err)
 	}
 	return true
 }
 
-// problemOf is the Problem an error from a type that decodes itself names, or ValueRefused when it names none.
-func problemOf(err error) Problem {
-	if problem, isProblem := errors.AsType[Problem](err); isProblem {
-		return problem
+// refuseFrom records what a type that decodes itself refused: each refusal of an Errors, as a type that reads its
+// value with strict returns, at its own path under the value's; or else the Problem the error names, or ValueRefused
+// when it names none.
+func (d *decoder) refuseFrom(err error) {
+	if refusals, isErrors := errors.AsType[Errors](err); isErrors && len(refusals) > 0 {
+		at := render(d.path)
+		for _, refusal := range refusals {
+			d.refusals = append(d.refusals, Error{Path: at + strings.TrimPrefix(refusal.Path, "$"), Problem: refusal.Problem})
+		}
+		return
 	}
-	return ValueRefused
+	if problem, isProblem := errors.AsType[Problem](err); isProblem {
+		d.refuse(problem)
+		return
+	}
+	d.refuse(ValueRefused)
 }
 
 // keysOf finds a struct type's keys once per document.
