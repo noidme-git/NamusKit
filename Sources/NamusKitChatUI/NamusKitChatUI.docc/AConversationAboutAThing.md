@@ -134,7 +134,8 @@ An offer's steps offer no edit and no delete for everyone, which would rewrite t
 its amount back by withdrawing it. In a direct conversation, a step that failed to send offers no resend either: a
 counter's or an answer's offer card reopens, and the person answers again from it; a make that failed made no offer, so
 the person makes it again. No second answer follows the first. In a group, a failed step offers resend, which goes only
-to the members it missed and repeats the same step.
+to the members it missed and repeats the same step. So a bubble offers Try Again only where
+``ConversationModel/actions(for:)`` holds ``MessageAction/resend``, not on a failed status alone.
 
 ### The app's rules
 

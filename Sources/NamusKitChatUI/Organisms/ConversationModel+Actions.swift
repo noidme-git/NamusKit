@@ -234,6 +234,9 @@ extension ConversationModel {
     }
 
     /// Sends the message with `key` again to those it failed to reach.
+    ///
+    /// Offered where ``actions(for:)`` holds `.resend`, which a failed offer step in a direct conversation never does:
+    /// give the bubble its Try Again only then, not on a failed status alone.
     public func resend(_ key: MessageRecord.Key) async {
         guard allowedMessage(key, for: .resend, operation: .resend) != nil else { return }
         do {
