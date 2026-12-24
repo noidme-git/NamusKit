@@ -65,7 +65,7 @@ func TestAFollowerThatFallsBehindReadsAgainAndLosesNothing(t *testing.T) {
 	clock := newWatchedClock()
 	source := fake(event(1, note, at(-100)))
 	r := runGated(t, source, kinds(note), follow.Options{Queue: 2, Random: fixed(0), Clock: clock})
-	r.waitFor(t, follow.Backfilling)
+	r.held(t, 1) // the backfill has read the stored events, and waits on the first
 	// While the backfill waits on the first event, three arrive, one more than the queue holds.
 	source.Publish(event(2, note, at(0)), event(3, note, at(0)), event(4, note, at(0)))
 	source.Flush()
