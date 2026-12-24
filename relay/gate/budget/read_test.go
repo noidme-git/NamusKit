@@ -45,10 +45,11 @@ func kinds(count int) []nostr.Kind {
 	return found
 }
 
-// A filter holds at most ValuesPerFilter values in each of its lists: its IDs, its authors, its kinds and each tag's
-// values. A 121-cell covering is refused at 64, a 64-cell one passes, and so does a filter with 64 values in each of
-// two lists, which a client meets by splitting a list without changing what its filters match. Every filter of a
-// request is checked, and with no number, none is.
+// A filter holds at most ValuesPerFilter values in all its lists together: its IDs, its authors, its kinds and every
+// tag's values, as a client reads NIP-11's max_filter_values. A 121-cell covering is refused at 64, a 64-cell one
+// passes, and so does an area query of a kind, a topic and 62 cells; one more value in any list is refused. A client
+// with more splits a list over several filters, which match what the one would, so the 121 cells pass as two filters
+// of 61 and 60. Every filter of a request is checked, and with no number, none is.
 func TestValuesPerFilter(t *testing.T) {
 	limits := budget.Limits{ValuesPerFilter: 64}
 	tests := []struct {
@@ -67,9 +68,19 @@ func TestValuesPerFilter(t *testing.T) {
 		{"65 kinds", limits, []nostr.Filter{{Kinds: kinds(65)}}, budget.Decision{Refusal: budget.TooManyValues}},
 		{"65 recipients", limits, []nostr.Filter{{Tags: map[string][]string{"p": keys(65)}}},
 			budget.Decision{Refusal: budget.TooManyValues}},
+		{"64 across three lists", limits,
+			[]nostr.Filter{{Kinds: kinds(1), Tags: map[string][]string{"t": {"cars"}, "g": cells(62)}}},
+			budget.Decision{}},
+		{"65 across three lists", limits,
+			[]nostr.Filter{{Kinds: kinds(1), Tags: map[string][]string{"t": {"cars"}, "g": cells(63)}}},
+			budget.Decision{Refusal: budget.TooManyValues}},
 		{"64 in each of three lists", limits,
 			[]nostr.Filter{{Authors: keys(64), Kinds: kinds(64), Tags: map[string][]string{"g": cells(64)}}},
-			budget.Decision{}},
+			budget.Decision{Refusal: budget.TooManyValues}},
+		{"121 cells as two filters", limits, []nostr.Filter{
+			{Tags: map[string][]string{"g": cells(121)[:61]}},
+			{Tags: map[string][]string{"g": cells(121)[61:]}},
+		}, budget.Decision{}},
 		{"the second filter over", limits,
 			[]nostr.Filter{{Kinds: kinds(1)}, {Tags: map[string][]string{"g": cells(121)}}},
 			budget.Decision{Refusal: budget.TooManyValues}},

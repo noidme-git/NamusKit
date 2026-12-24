@@ -20,7 +20,7 @@ func TestDecisionReason(t *testing.T) {
 			"restricted: too many connections from this network [budget.connections]"},
 		{budget.Decision{Refusal: budget.TooManyFilters}, "restricted: too many filters in one request [budget.filters]"},
 		{budget.Decision{Refusal: budget.TooManyValues},
-			"restricted: too many values in one of a filter's lists [budget.values]"},
+			"restricted: too many values in one filter [budget.values]"},
 		{budget.Decision{Refusal: budget.NotACell}, "restricted: a #g value that isn't a geohash cell [budget.cell]"},
 		{budget.Decision{Refusal: budget.TooManySubscriptions},
 			"restricted: too many subscriptions open on this connection [budget.subscriptions]"},

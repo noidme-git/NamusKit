@@ -26,9 +26,9 @@ type Connection struct {
 // answers it with says: the gate closes the subscription the relay behind it holds under that id.
 //
 // It refuses, in this order, so that a read refused for one spends nothing of the next: a read of more filters than
-// FiltersPerRequest; a filter with a list of more values than ValuesPerFilter, or under GeohashCells, a #g value that
-// isn't a cell; a read that would open one more subscription than SubscriptionsPerConnection; and a read from a
-// network that has spent its ReadsPerNetwork.
+// FiltersPerRequest; a filter of more values than ValuesPerFilter, in all its lists together, or under GeohashCells,
+// a #g value that isn't a cell; a read that would open one more subscription than SubscriptionsPerConnection; and a
+// read from a network that has spent its ReadsPerNetwork.
 func (c *Connection) Read(id string, filters ...nostr.Filter) Decision {
 	c.lock.Lock()
 	defer c.lock.Unlock()
@@ -153,14 +153,14 @@ func (c *Connection) End() {
 	}
 }
 
-// checkFilters is the refusal of a read's filters under limits, if they break one: too many filters, or a filter with
-// a list of too many values or a #g value that isn't a cell.
+// checkFilters is the refusal of a read's filters under limits, if they break one: too many filters, or a filter of
+// too many values or with a #g value that isn't a cell.
 func checkFilters(limits Limits, filters []nostr.Filter) Decision {
 	if limits.FiltersPerRequest > 0 && len(filters) > limits.FiltersPerRequest {
 		return Decision{Refusal: TooManyFilters}
 	}
 	for _, filter := range filters {
-		if limits.ValuesPerFilter > 0 && mostValues(filter) > limits.ValuesPerFilter {
+		if limits.ValuesPerFilter > 0 && values(filter) > limits.ValuesPerFilter {
 			return Decision{Refusal: TooManyValues}
 		}
 		if limits.GeohashCells && slices.ContainsFunc(filter.Tags["g"], isNotACell) {
@@ -175,11 +175,12 @@ func isNotACell(value string) bool {
 	return !geohash.Valid(value)
 }
 
-// mostValues is the most values one of filter's lists holds: its IDs, its authors, its kinds or a tag's values.
-func mostValues(filter nostr.Filter) int {
-	most := max(len(filter.IDs), len(filter.Authors), len(filter.Kinds))
-	for _, values := range filter.Tags {
-		most = max(most, len(values))
+// values is how many values filter holds in all its lists together: its IDs, its authors, its kinds and every tag's
+// values.
+func values(filter nostr.Filter) int {
+	count := len(filter.IDs) + len(filter.Authors) + len(filter.Kinds)
+	for _, tag := range filter.Tags {
+		count += len(tag)
 	}
-	return most
+	return count
 }

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/nip11"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
 )
@@ -18,8 +19,9 @@ type Limits struct {
 	SubscriptionsPerConnection int
 	// FiltersPerRequest is the most filters one read holds.
 	FiltersPerRequest int
-	// ValuesPerFilter is the most values each list of a filter holds: its IDs, its authors, its kinds and each tag's
-	// values. A client that has more splits the list over several filters, which match what the one would.
+	// ValuesPerFilter is the most values one filter holds across all its lists: its IDs, its authors, its kinds and
+	// every tag's values together, as NIP-11's max_filter_values publishes it (Limitation). A client that has more
+	// splits a list over several filters, which match what the one would.
 	ValuesPerFilter int
 	// GeohashCells says each value a filter gives for #g is a geohash cell, as package geohash reads one: 1 to 12
 	// characters of geohash's alphabet, in lower case, as NIP-52 and NIP-99 write a g tag. False leaves #g alone.
@@ -216,4 +218,17 @@ func (w WriteLimit) holds(event nostr.Event) bool {
 		len(w.Recipients) > 0 && slices.ContainsFunc(event.TagValues("p"), func(recipient string) bool {
 			return slices.Contains(w.Recipients, recipient)
 		})
+}
+
+// Limitation is what the limits publish in a relay's information document (NIP-11), so a client keeps to them: the
+// numbers a budget of them enforces, each under the name a client reads it by, and nothing it doesn't. Each that's
+// off is left out. The budget's other limits have no field a client reads; a relay's other limits, such as an
+// event's age and size, and the pace of every write, are its write policy's to publish.
+func (l Limits) Limitation() nip11.Limitation {
+	return nip11.Limitation{
+		MaxSubscriptions: l.SubscriptionsPerConnection,
+		MaxLimit:         l.MaxLimit,
+		MaxFilters:       l.FiltersPerRequest,
+		MaxFilterValues:  l.ValuesPerFilter,
+	}
 }
