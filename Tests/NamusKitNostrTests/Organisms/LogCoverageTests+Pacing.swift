@@ -28,4 +28,24 @@ extension LogCoverageTests {
         expectEntry(.notice, "api.write-budget", "Emptied the budget, and holding every write for 3.0 seconds")
         expectNothingPersonal(revealing: [limited])
     }
+
+    @Test func aRelayLogsTheWriteBucketsItKeepsToWithTheirNumbersOnly() async throws {
+        let harness = RelayHarness(pacing: Relay.Pacing(), log: log)
+        var limits = RelayLimits.conservative
+        limits.writesPerKey = RelayLimits.WriteBucket(burst: 20, refillPerSecond: 0.2)
+
+        await harness.relay.paceWrites(within: limits)
+        await harness.relay.paceWrites(within: limits)
+        await harness.relay.paceWrites(within: .conservative)
+
+        let relay = token(relayURL)
+        expectEntry(
+            .notice,
+            "nostr.relay",
+            "Pacing writes to \(relay) as its published write buckets ask: 20 at once, then 0.2 a second"
+        )
+        expectEntry(.notice, "nostr.relay", "Pacing writes to \(relay) as the app asks: 30 at once, then 1.5 a second")
+        #expect(entries(saying: "Pacing writes to").count == 2)
+        expectNothingPersonal()
+    }
 }

@@ -26,8 +26,9 @@ extension RelayPool {
     /// When the plan can't be met even if every relay it may go to accepted it, it goes to none.
     ///
     /// Each relay takes a write for the event from its write budget at the plan's ``PublishPlan/priority`` before it
-    /// sends it, paced as its ``Relay/Pacing`` says. Each relay's ``Relay/Configuration/publishTimeout`` starts once
-    /// it has the write.
+    /// sends it, paced as its ``Relay/Pacing`` says and no faster than the write buckets the relay publishes, the
+    /// stricter of its network's and one key's (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``). Each
+    /// relay's ``Relay/Configuration/publishTimeout`` starts once it has the write.
     ///
     /// With ``PublishPlan/Acceptance/anyOne`` the verdict is the most hopeful of the relays' answers: accepted, then
     /// a retry, a remake, held, refused, and refused locally. With ``PublishPlan/Acceptance/all`` and
@@ -85,15 +86,20 @@ extension RelayPool {
         return PublishResult(eventID: event.id, outcomes: outcomes, verdict: verdict)
     }
 
-    /// Sends `event` to `relays` at once, each taking its write at `priority`, and returns each one's answer, by URL.
+    /// Sends `event` to `relays` at once, each taking its write at `priority`, paced no faster than the write buckets
+    /// it publishes, and returns each one's answer, by URL.
     private func send(
         _ event: Event,
         to relays: [Relay],
         at priority: WriteBudget.Priority
     ) async -> [URL: PublishOutcome] {
-        await withTaskGroup(of: (URL, PublishOutcome).self) { group in
-            for relay in relays {
-                group.addTask { (relay.url, await relay.publish(event, priority: priority)) }
+        let paced = relays.map { (relay: $0, limits: publishedLimits(of: $0.url).limits) }
+        return await withTaskGroup(of: (URL, PublishOutcome).self) { group in
+            for (relay, limits) in paced {
+                group.addTask {
+                    await relay.paceWrites(within: limits)
+                    return (relay.url, await relay.publish(event, priority: priority))
+                }
             }
             var outcomes: [URL: PublishOutcome] = [:]
             for await (url, outcome) in group {

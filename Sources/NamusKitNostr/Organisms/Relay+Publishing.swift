@@ -99,6 +99,27 @@ extension Relay {
         )
     }
 
+    /// Paces the relay's events no faster than the write buckets `limits` publish, for the relay's network and for one
+    /// key (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``): the smallest burst and the slowest refill
+    /// of the app's pacing and those buckets, with the app's reserves. Buckets as fast or faster leave the app's pacing
+    /// as it is, and a relay made without pacing stays without.
+    ///
+    /// A new pacing makes a new, full budget, which the writes to come take from; writes already waiting keep their
+    /// place in the budget they wait in.
+    func paceWrites(within limits: RelayLimits) {
+        guard let pacing else { return }
+        let paced = [limits.writesPerNetwork, limits.writesPerKey]
+            .compactMap(\.self)
+            .reduce(pacing) { $0.limited(toBurst: $1.burst, refillPerSecond: $1.refillPerSecond) }
+        guard paced != writeBudget?.pacing else { return }
+        writeBudget = (paced, makeWriteBudget(paced))
+        let which = paced == pacing ? "as the app asks" : "as its published write buckets ask"
+        log.notice("""
+            Pacing writes to \(redacted: url.absoluteString) \(public: which): \(paced.burst) at once, then \
+            \(paced.refillPerSecond) a second
+            """)
+    }
+
     /// Empties the write budget and holds every write for the wait a refusal as too many asks for, `asked`: at most
     /// the pacing's ``Pacing/maximumRetryAfter``, and a second when it asks for none. Does nothing without pacing.
     private func holdWrites(asked: Duration?) async {

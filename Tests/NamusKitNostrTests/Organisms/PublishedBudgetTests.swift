@@ -5,9 +5,42 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// How a pool paces its writes to each relay (CL4): at its plan's priority.
+/// A relay's own count of the writes it lets one sender make, as the write bucket it publishes says: it takes a write
+/// while it has one, refuses the rest as too many, and refills by its rate, never above its burst.
+struct PublishedBucket {
+    let burst: Double
+    let refillPerSecond: Double
+    private(set) var writes: Double
+
+    init(burst: Int, refillPerSecond: Double) {
+        self.burst = Double(burst)
+        self.refillPerSecond = refillPerSecond
+        writes = Double(burst)
+    }
+
+    /// Refills the bucket for `seconds`.
+    mutating func pass(seconds: Double) {
+        writes = min(burst, writes + seconds * refillPerSecond)
+    }
+
+    /// Takes a write, and returns whether there was one.
+    mutating func takeWrite() -> Bool {
+        guard writes >= 1 - 1e-9 else { return false }
+        writes -= 1
+        return true
+    }
+}
+
+/// How a pool paces its writes to each relay (CL4 and AR5): at its plan's priority, and no faster than the write
+/// buckets the relay publishes, the stricter of its network's and one key's, or as the relay's own pacing when it
+/// publishes none, or looser ones.
 @Suite(.timeLimit(.minutes(1)))
 struct PublishedBudgetTests {
+    /// A relay information document whose limitation publishes `buckets`, a JSON object's members.
+    static func publishing(_ buckets: String) -> String {
+        #"{"limitation":{"write_buckets":{\#(buckets)}}}"#
+    }
+
     /// Publishes `count` events named `name` under `plan`, each in its own task, and returns the tasks.
     func publish(
         _ count: Int,
@@ -31,10 +64,119 @@ struct PublishedBudgetTests {
         }
     }
 
+    /// Answers the next `count` events on `socket` as `bucket`, the relay's own count, lets them through.
+    func answer(_ count: Int, on socket: ScriptedSocket, as bucket: inout PublishedBucket) async throws {
+        for _ in 0..<count {
+            guard case .event(let event) = try await socket.nextClientMessage() else {
+                Issue.record("Expected an event")
+                return
+            }
+            let isAccepted = bucket.takeWrite()
+            let reason = RelayReason(isAccepted ? "" : "rate-limited: slow down")
+            socket.deliver(.eventResult(eventID: event.id, isAccepted: isAccepted, reason: reason))
+        }
+    }
+
     /// Returns once `clock` has a write waiting for its budget to refill, a wait shorter than a publish's timeout, or
     /// once `socket` has been sent more than `count` messages, as it shouldn't.
     func waitForAPacedWrite(on clock: ManualClock, orMoreThan count: Int, on socket: ScriptedSocket) async {
         await waitUntil { clock.pendingWaits.contains { $0 < .seconds(10) } || socket.sentMessages.count > count }
+    }
+
+    // MARK: Published buckets
+
+    @Test func aPublishedKeyBucketPacesABulkOfTwentyFiveWithNoRefusal() async throws {
+        let informed = try InformedRelay(Self.publishing(#""key":{"burst":20,"refill_per_second":0.2}"#))
+        let harness = PlanHarness([informed.url], information: informed.fetcher)
+        let socket = try #require(try await harness.open().first)
+        #expect(await harness.pool.information(for: informed.url)?.limits.writesPerKey?.burst == 20)
+        let clock = harness.relays[0].clock
+        var bucket = PublishedBucket(burst: 20, refillPerSecond: 0.2)
+
+        let publishing = try publish(25, under: PublishPlan(priority: .low), to: harness.pool)
+
+        // Low writes leave the last 10 of the 20 for others, then go one every 5 seconds as the bucket refills. The
+        // clock moves only once every answered publish has ended, its timeout with it.
+        await waitUntil { socket.sentMessages.count >= 10 }
+        try await answer(10, on: socket, as: &bucket)
+        for sent in 11...25 {
+            await waitUntil {
+                (clock.pendingWaits.contains(.seconds(10)) == false && clock.pendingWaits.contains(.seconds(5)))
+                    || socket.sentMessages.count >= sent
+            }
+            #expect(socket.sentMessages.count == sent - 1)
+            clock.advance(by: .seconds(5))
+            bucket.pass(seconds: 5)
+            try await answer(1, on: socket, as: &bucket)
+        }
+        for task in publishing {
+            #expect(await task.value.verdict == .accepted)
+        }
+    }
+
+    @Test func theStricterOfTheNetworksAndTheKeysBucketsPacesTheRelay() async throws {
+        let informed = try InformedRelay(Self.publishing(#"""
+            "network":{"burst":10,"refill_per_second":2},"key":{"burst":20,"refill_per_second":0.5}
+            """#))
+        let harness = PlanHarness([informed.url], information: informed.fetcher)
+        let socket = try #require(try await harness.open().first)
+        _ = await harness.pool.information(for: informed.url)
+
+        // The network's burst of 10, then the key's refill: one write every 2 seconds.
+        _ = try publish(11, under: PublishPlan(priority: .high), to: harness.pool)
+
+        await waitUntil { socket.sentMessages.count >= 10 }
+        await waitUntil {
+            harness.relays[0].clock.pendingWaits.contains(.seconds(2)) || socket.sentMessages.count > 10
+        }
+        #expect(harness.relays[0].clock.pendingWaits.contains(.seconds(2)))
+        #expect(socket.sentMessages.count == 10)
+        await harness.pool.stop()
+    }
+
+    @Test(arguments: [
+        #"{"limitation":{}}"#,
+        publishing(#""network":{"burst":60,"refill_per_second":3},"key":{"burst":50,"refill_per_second":2}"#)
+    ])
+    func aRelayPublishingNoStricterBucketIsPacedAsItsOwnPacingSays(document: String) async throws {
+        let informed = try InformedRelay(document)
+        let harness = PlanHarness([informed.url], information: informed.fetcher)
+        let socket = try #require(try await harness.open().first)
+        _ = await harness.pool.information(for: informed.url)
+
+        // The default: 30 at once, then one every two thirds of a second.
+        _ = try publish(31, under: PublishPlan(priority: .high), to: harness.pool)
+
+        await waitUntil { socket.sentMessages.count >= 30 }
+        await waitUntil {
+            harness.relays[0].clock.pendingWaits.contains(where: RelayPacingTests.isOneRefill)
+                || socket.sentMessages.count > 30
+        }
+        #expect(harness.relays[0].clock.pendingWaits.contains(where: RelayPacingTests.isOneRefill))
+        #expect(socket.sentMessages.count == 30)
+        await harness.pool.stop()
+    }
+
+    @Test func aRelayMadeWithoutPacingIsntPacedWhateverItPublishes() async throws {
+        let informed = try InformedRelay(Self.publishing(#""key":{"burst":20,"refill_per_second":0.2}"#))
+        let relay = RelayHarness(url: informed.url, pacing: nil)
+        let pool = RelayPool(
+            relays: [relay.relay],
+            information: informed.fetcher,
+            clock: ManualClock(),
+            now: { fixedNow }
+        )
+        await pool.start()
+        let socket = try await relay.server.nextSocket()
+        socket.accept()
+        await relay.relay.waitUntil { $0 == .open }
+        _ = await pool.information(for: informed.url)
+
+        _ = try publish(25, under: PublishPlan(priority: .low), to: pool)
+
+        await waitUntil { socket.sentMessages.count >= 25 }
+        #expect(relay.clock.pendingWaits.allSatisfy { $0 == .seconds(10) })
+        await pool.stop()
     }
 
     // MARK: The plan's priority
