@@ -268,7 +268,7 @@ public actor RelayPool: RelayService {
     ///
     /// It publishes under a plan of the chosen relays, any one of them enough, as ``publish(_:plan:)`` does, and
     /// keeps only each relay's answer: so a relay that would refuse the event, as its published limits say, isn't sent
-    /// it, and has no answer here.
+    /// it, and has no answer here, nor has one the pool's health defers it at.
     ///
     /// - Parameters:
     ///   - event: The event to publish.

@@ -84,6 +84,7 @@ struct PoolHealthTests {
 
         #expect(result.verdict == .accepted)
         #expect(Set(result.outcomes.keys) == [otherRelayURL])
+        #expect(result.deferred == [relayURL: .seconds(60)])
     }
 
     @Test func aWriteThatNeedsARestingRelayStillGoesToIt() async throws {
@@ -114,9 +115,10 @@ struct PoolHealthTests {
         #expect(refused.verdict == .refused(RelayReason("blocked: no")))
         #expect(await harness.state().writesPausedUntil == fixedNow.addingTimeInterval(900))
 
-        let held = try await publish(under: Self.needsFirst, in: harness, on: sockets, answers: [nil])
-        #expect(held.verdict == .retry(after: .seconds(900)))
-        #expect(held.outcomes.isEmpty)
+        let deferred = try await publish(under: Self.needsFirst, in: harness, on: sockets, answers: [nil])
+        #expect(deferred.verdict == .retry(after: nil))
+        #expect(deferred.outcomes.isEmpty)
+        #expect(deferred.deferred == [relayURL: .seconds(900)])
 
         let subscription = try await harness.pool.subscribe(to: [Filter(kinds: [.textNote])], id: "notes")
         let request = ClientMessage.request(subscriptionID: "notes", filters: [Filter(kinds: [.textNote])])
@@ -133,6 +135,7 @@ struct PoolHealthTests {
         let result = try await publish(in: harness, on: sockets, answers: [nil, ""])
 
         #expect(Set(result.outcomes.keys) == [otherRelayURL])
+        #expect(result.deferred == [relayURL: .seconds(60)])
     }
 
     @Test func aHeldAnswerPausesNothing() async throws {
@@ -188,7 +191,6 @@ struct PoolHealthTests {
         var updates = subscription.makeAsyncIterator()
         #expect(await updates.next() == .endOfStoredEvents)
     }
-
 
     // MARK: Connections
 

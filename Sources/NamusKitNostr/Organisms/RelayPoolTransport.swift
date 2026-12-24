@@ -33,10 +33,11 @@ import NamusKitSync
 ///   for its work: an event made in that send that's still too old, or mined and still short of work, ends the try
 ///   refused, and the error is logged, so a relay whose clock or rules can't be met never starts a loop.
 /// - **What the outbox does next.** Accepted and held are `.accepted`: the relay has the event. A wait the relay asked
-///   for is `.rateLimited(retryAfter:)`; no answer, or one with no wait, is `.unavailable`; a refusal, an event the
-///   pool kept back as expired or too large, and one still too old or short of work once made again are `.refused`.
-///   An event that can't be made because its signer or the store can't answer now, or the send was cancelled, is
-///   unavailable; one the signer refuses, or whose payload `makeEvent` can't read, is refused.
+///   for is `.rateLimited(retryAfter:)`; no answer, one with no wait, and a relay the pool defers the event at for its
+///   health, which leaves only that item for later, are `.unavailable`; a refusal, an event the pool kept back as
+///   expired or too large, and one still too old or short of work once made again are `.refused`. An event that can't
+///   be made because its signer or the store can't answer now, or the send was cancelled, is unavailable; one the
+///   signer refuses, or whose payload `makeEvent` can't read, is refused.
 ///
 /// It sends each item under the plan its `plan` gives, at the priority the outbox sends it at.
 ///

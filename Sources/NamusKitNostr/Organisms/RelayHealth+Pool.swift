@@ -4,25 +4,25 @@ import NamusKitRealtime
 // MARK: What a pool asks
 
 extension RelayHealth {
-    /// The waits before a write may go to those of `relays`, which `needed` must accept, that it's held back from: a
-    /// relay whose writes are paused, until the pause ends; and a resting relay the write doesn't need, until its
-    /// rest ends, while another of `relays` takes the write.
-    func holds(onWritesTo relays: [URL], needed: Set<URL>) -> [URL: Duration] {
+    /// Those of `relays`, which `needed` must accept, a write is deferred at, each with the wait until it takes
+    /// writes again: a relay whose writes are paused, until the pause ends; and a resting relay the write doesn't
+    /// need, until its rest ends, while another of `relays` takes the write.
+    func deferrals(ofWritesTo relays: [URL], needed: Set<URL>) -> [URL: Duration] {
         let reading = stopwatch.elapsed
-        var holds: [URL: Duration] = [:]
+        var deferred: [URL: Duration] = [:]
         var rests: [URL: Duration] = [:]
         for relay in relays {
             guard let record = records[relay] else { continue }
             if let end = record.pauseEnds, end > reading {
-                holds[relay] = end - reading
+                deferred[relay] = end - reading
             } else if !needed.contains(relay), let end = record.restEnds, end > reading {
                 rests[relay] = end - reading
             }
         }
-        if relays.count > holds.count + rests.count {
-            holds.merge(rests) { pause, _ in pause }
+        if relays.count > deferred.count + rests.count {
+            deferred.merge(rests) { pause, _ in pause }
         }
-        return holds
+        return deferred
     }
 
     /// Those of `relays` a read goes to: those not resting, or every one when they all rest.
