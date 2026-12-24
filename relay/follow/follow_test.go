@@ -97,6 +97,10 @@ func TestOnlyEventsTheFilterMatchesAreHandedOn(t *testing.T) {
 func TestNewRefuses(t *testing.T) {
 	limit, search, until := int64(5), "words", at(0)
 	source := fake()
+	scan, err := follow.NewScanSource([]string{"/usr/local/bin/scan", "scan"}, follow.ScanOptions{MaxLine: 1024})
+	if err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		name   string
 		source follow.Source
@@ -116,6 +120,10 @@ func TestNewRefuses(t *testing.T) {
 		{"an ID that isn't hex", source, nostr.Filter{IDs: []string{"not an id"}}, follow.Options{}, follow.ErrFilter},
 		{"an unknown mode", source, kinds(note), follow.Options{Mode: 7}, follow.ErrOptions},
 		{"a queue below zero", source, kinds(note), follow.Options{Queue: -1}, follow.ErrOptions},
+		{"a scan as the source of a follower that backfills, then reads live", scan, kinds(note), follow.Options{},
+			follow.ErrOptions},
+		{"a scan as the source of a follower that reads live only", scan, kinds(note),
+			follow.Options{Mode: follow.LiveOnly}, follow.ErrOptions},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -126,6 +134,9 @@ func TestNewRefuses(t *testing.T) {
 	}
 	if _, err := follow.New(source, nostr.Filter{Until: &until}, follow.Options{Mode: follow.BackfillOnly}); err != nil {
 		t.Errorf("New refused an until for a backfill only: %v", err)
+	}
+	if _, err := follow.New(scan, kinds(note), follow.Options{Mode: follow.BackfillOnly}); err != nil {
+		t.Errorf("New refused a scan as the source of a follower that backfills only: %v", err)
 	}
 }
 

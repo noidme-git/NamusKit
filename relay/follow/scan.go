@@ -39,8 +39,9 @@ type ScanOptions struct {
 // limit. A read ends with ErrScanOutput at a line that isn't an event, is over ScanOptions' MaxLine, or is an event
 // dated after the one before it, so a command that prints in another order fails a read, rather than the limit cutting
 // off newer events, when the fault comes before the limit. It ends with ErrScanFailed when the command fails; its
-// errors never repeat a line. It reads no live event: a live read returns ErrScanLive, so a follower that also reads
-// live takes it as Options.Stored, beside a source that reads live. Several goroutines may use it at once.
+// errors never repeat a line. It reads no live event: a live read returns ErrScanLive, and New refuses it as the source
+// of a follower that reads live, which takes it as Options.Stored, beside a source that reads live. Several goroutines
+// may use it at once.
 type ScanSource struct {
 	command []string
 	opts    ScanOptions

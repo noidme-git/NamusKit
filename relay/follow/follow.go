@@ -107,8 +107,9 @@ const (
 	ErrRunning Error = "follow: Run is running already"
 	// ErrOptions is options no follower takes: an unknown mode; a count or a margin below zero; a backoff out of its
 	// ranges; a window that holds fewer IDs than a page holds events, as the window drops the events a page's edge
-	// reads again; or a resume point for a follower that reads live only, which never reads from one. NewSocketSource
-	// and NewScanSource return it too, for options their sources don't take.
+	// reads again; a resume point for a follower that reads live only, which never reads from one; or a ScanSource as
+	// the source of a follower that reads live, as a scan reads stored events only, and serves as Options.Stored.
+	// NewSocketSource and NewScanSource return it too, for options their sources don't take.
 	ErrOptions Error = "follow: options out of range"
 )
 
@@ -208,13 +209,15 @@ type Follower struct {
 // returns ErrNoSource without a source, ErrFilter for a filter no follower reads, ErrOptions for options out of
 // range, and the journal's error when it can't read the resume point.
 func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
+	_, isScan := source.(*ScanSource)
 	switch {
 	case source == nil:
 		return nil, ErrNoSource
 	case filter.Limit != nil || filter.Search != nil || filter.Until != nil && opts.Mode != BackfillOnly:
 		return nil, ErrFilter
 	case opts.Mode < BackfillThenLive || opts.Mode > LiveOnly || opts.Page < 0 || opts.Queue < 0 || opts.Window < 0 ||
-		opts.Margin < 0 || opts.IDsPerRead < 0 || opts.Resume != nil && opts.Mode == LiveOnly:
+		opts.Margin < 0 || opts.IDsPerRead < 0 || opts.Resume != nil && opts.Mode == LiveOnly ||
+		isScan && opts.Mode != BackfillOnly:
 		return nil, ErrOptions
 	}
 	name, err := fingerprint(filter)
