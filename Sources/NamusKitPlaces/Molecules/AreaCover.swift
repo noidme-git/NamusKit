@@ -34,22 +34,23 @@ public struct AreaCover: Sendable, Hashable {
         cells.isEmpty
     }
 
-    /// The cover of `region`, made from the cell its centre is in at `snappingTo` rather than from the centre itself.
+    /// The cover of `region`, made from the cell its centre is in at `snappingLength` rather than from the centre
+    /// itself.
     ///
     /// It moves the centre to that cell's centre and widens the radius by the cell's half-diagonal
     /// (``Geohash/halfDiagonal``), so the cells depend only on that cell and the radius, and still hold every point
     /// within the radius of the true centre. Then it takes the finest length in `lengths` whose cells number at most
     /// `budget` (``Geohash/cells(covering:length:limit:)``); when even the coarsest needs more, it's ``everywhere``.
     ///
-    /// The relay learns which cell at `snappingTo` the query was made around: snap to a coarser length to reveal
+    /// The relay learns which cell at `snappingLength` the query was made around: snap to a coarser length to reveal
     /// less, at the cost of reading more.
     ///
     /// - Parameters:
     ///   - region: The area: where the reader is, or the place they search around, and how far.
     ///   - budget: The most cells the cover may take: ``defaultBudget`` by default. Below 1, it's ``everywhere``.
     ///   - lengths: The lengths to choose from: 3 to 6 by default, from about 150 km to about a kilometre.
-    ///   - snappingTo: The length of the cell the centre is snapped to: 6 by default, about a kilometre.
-    /// - Precondition: `snappingTo` is from 1 to ``Geohash/maximumLength``.
+    ///   - snappingLength: The length of the cell the centre is snapped to: 6 by default, about a kilometre.
+    /// - Precondition: `snappingLength` is from 1 to ``Geohash/maximumLength``.
     public init(
         _ region: Region,
         budget: Int = defaultBudget,
