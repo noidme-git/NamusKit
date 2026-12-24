@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 @testable import NamusKitNostr
+import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
@@ -203,6 +204,40 @@ struct NostrWipeStepsTests {
         #expect(await relay.receivedEvents.count == 1)
         #expect(sent.author == bob.publicKey)
         #expect(sent.deletionTargets?.addresses == [car])
+    }
+
+    // MARK: A relay the pool has none for
+
+    @Test func aRelayThePersonPostedToThatThePoolHasNoneForIsSentItsDeletionThroughOneMadeForIt() async throws {
+        let dropped = RelayHarness(url: otherRelayURL)
+        let pool = RelayPool(
+            makeRelay: { [relay = dropped.relay] _ in relay }, clock: clock, now: { [clock] in clock.date }
+        )
+        let wipe = wipe(deletion(of: [.address(bike): [otherRelayURL]], relays: pool))
+
+        let running = Task { await wipe.run() }
+        let socket = try await dropped.server.nextSocket()
+        socket.accept()
+        guard case .event(let request) = try await socket.nextClientMessage() else {
+            Issue.record("The relay was sent something other than the deletion")
+            return
+        }
+        socket.acknowledge(request)
+        let report = await running.value
+
+        #expect(report.succeeded == ["nostr.deletion", "messages"])
+        #expect(request.kind == .deletion)
+        #expect(request.deletionTargets?.addresses == [bike])
+        #expect(dropped.relay.state == .closed(.stopped))
+    }
+
+    @Test func aRelayThePoolHasNoneForAndCantMakeHoldsTheWipeBack() async throws {
+        let pool = RelayPool(clock: clock, now: { [clock] in clock.date })
+
+        let report = await wipe(deletion(of: [.address(bike): [otherRelayURL]], relays: pool)).run()
+
+        #expect(report.failures.first?.error as? NostrError == .requestNotTaken(refusals: 0, retries: 1))
+        #expect(erased.steps.isEmpty)
     }
 
     /// The events `signer` was asked to sign, in order.

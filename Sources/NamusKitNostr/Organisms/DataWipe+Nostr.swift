@@ -23,7 +23,9 @@ extension DataWipe.Step {
     /// - Parameters:
     ///   - id: The step's ID; "nostr.deletion" by default.
     ///   - posted: What the person posted, each with every relay it was posted to. It's asked each time the step runs.
-    ///   - relays: Where the deletions are published, such as the app's ``RelayPool``.
+    ///   - relays: Where the deletions are published, such as the app's ``RelayPool``. It must reach every relay
+    ///     `posted` names: a pool made with a way to make a relay reaches one it has none for, such as one the app has
+    ///     since dropped; a relay it can't reach holds the wipe back.
     ///   - signer: The person's signer, the author of what `posted` names.
     ///   - journal: Where the step keeps the deletions it made until the relays have them, under "<id>.requests". It
     ///     must outlive the app's process, as the wipe's own journal does.
@@ -68,7 +70,8 @@ extension DataWipe.Step {
     ///   - id: The step's ID; "nostr.vanish" by default.
     ///   - scope: The relays that are to forget the person.
     ///   - reason: Why, for the relays' operators to read; empty by default.
-    ///   - relays: Where the request is published, such as the app's ``RelayPool``.
+    ///   - relays: Where the request is published, such as the app's ``RelayPool``. It must reach every relay `scope`
+    ///     names, as for a deletion's step.
     ///   - signer: The person's signer.
     ///   - journal: Where the step keeps the request it made until the relays have it, under "<id>.requests". It must
     ///     outlive the app's process, as the wipe's own journal does.

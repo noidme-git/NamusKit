@@ -83,15 +83,17 @@ registry.add(DataWipe.Step("messages") { try messages.removeAll() })
 registry.add(DataWipe.Step("keys", phase: .finish) { try keys.removeAll() })
 ```
 
-A step succeeds once every relay it's for has taken its request. While one refuses it, can't be reached, or doesn't
-answer within the step's time limit, 30 seconds by default, the step fails with
+Each step sends through the relays it's given, which must reach every relay a post went to: a ``RelayPool`` made with
+`makeRelay` reaches one it has none for, such as a relay the app has since dropped, through one made for that send. A
+step succeeds once every relay it's for has taken its request. While one refuses it, can't be reached, or doesn't answer
+within the step's time limit, 30 seconds by default, the step fails with
 ``NostrError/requestNotTaken(refusals:retries:)`` or Core's `timedOut`, and the wipe erases nothing and stays pending.
 Each step keeps what it signed in its journal until the relays have it, so resuming the wipe, after a relaunch too,
 sends the same request, with the same ID, to the relays that haven't taken it; a relay that finds it too old for its
 dates is sent it made again with the date now. When the relays still don't take them, an app may let the person erase
-the device anyway, with `run(withdrawing: .skipFailed)` and in words of its own: the wipe's report names the
-withdrawals it skipped, whose requests the relays never took. The steps log how many requests they send and how many
-relays haven't taken them, and a relay only by its host, redacted.
+the device anyway, with `run(withdrawing: .skipFailed)` and in words of its own: the wipe's report names the withdrawals
+it skipped, whose requests the relays never took. The steps log how many requests they send and how many relays haven't
+taken them, and a relay only by its host, redacted.
 
 ### Checked against another implementation
 
