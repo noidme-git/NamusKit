@@ -149,8 +149,8 @@ func isStandard(importPath string) bool {
 // isTestSupport reports whether a package, by its import path or folder, is test support: fakes, a manual clock or
 // fixtures that only tests use. A new test-support package joins this list.
 func isTestSupport(importPath string) bool {
-	return slices.Contains([]string{"testkit", "nostrtest", "policytest", "contracttest", "followtest", "vectors"},
-		path.Base(importPath))
+	return slices.Contains([]string{"testkit", "nostrtest", "policytest", "contracttest", "followtest", "vectors",
+		"blobstoretest"}, path.Base(importPath))
 }
 
 // inModule reports whether an import path is a module's own package, or one of the module's packages.

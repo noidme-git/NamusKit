@@ -10,9 +10,9 @@ import (
 )
 
 // Filter is what a request asks a relay for (NIP-01), with NIP-50's search. A list left nil isn't a condition. An
-// empty list is one no event meets, as NIP-01 says: it never stands for a list left out. It reads its JSON itself, as
-// ParseFilter does, whichever decoder asks (UnmarshalJSON). It has no writer of its own: json.Marshal writes its Go
-// field names, which aren't NIP-01's keys.
+// empty list is one no event meets, as NIP-01 says: it never stands for a list left out. It reads and writes its JSON
+// itself, whichever decoder or encoder asks: UnmarshalJSON reads it as ParseFilter does, and MarshalJSON writes it as
+// a client sends it.
 type Filter struct {
 	// IDs are the IDs of the events the filter takes, as 64 lowercase hex digits.
 	IDs []string
@@ -122,6 +122,80 @@ func (f *Filter) UnmarshalJSON(raw []byte) error {
 	}
 	*f = filter
 	return nil
+}
+
+// MarshalJSON writes the filter as NIP-01 gives it, as a client sends it in a REQ: one object, with no space, of the
+// keys the filter sets, in ParseFilter's order (ids, authors, kinds, the tags' "#" keys by letter, a to z then A to Z,
+// since, until, limit, search), its strings written as Serialized writes them. A list left nil is left out, and an
+// empty one is written as one, as no event meets it; a tag name with no values, nil or empty, is written as an empty
+// list, which no event meets either. It refuses, with ParseFilter's strict.Errors, a filter that ParseFilter wouldn't
+// read back as the same conditions, such as a tag name that isn't one letter, or a kind out of range, so a client
+// never sends a request its relay can't read.
+func (f Filter) MarshalJSON() ([]byte, error) {
+	written := []byte{'{'}
+	key := func(name string) {
+		if len(written) > 1 {
+			written = append(written, ',')
+		}
+		written = append(appendText(written, name), ':')
+	}
+	texts := func(name string, values []string) {
+		key(name)
+		written = append(written, '[')
+		for index, value := range values {
+			if index > 0 {
+				written = append(written, ',')
+			}
+			written = appendText(written, value)
+		}
+		written = append(written, ']')
+	}
+	number := func(name string, value *int64) {
+		if value != nil {
+			key(name)
+			written = strconv.AppendInt(written, *value, 10)
+		}
+	}
+	if f.IDs != nil {
+		texts("ids", f.IDs)
+	}
+	if f.Authors != nil {
+		texts("authors", f.Authors)
+	}
+	if f.Kinds != nil {
+		key("kinds")
+		written = append(written, '[')
+		for index, kind := range f.Kinds {
+			if index > 0 {
+				written = append(written, ',')
+			}
+			written = strconv.AppendInt(written, int64(kind), 10)
+		}
+		written = append(written, ']')
+	}
+	for _, letter := range tagLetters {
+		if values, has := f.Tags[string(letter)]; has {
+			texts("#"+string(letter), values)
+		}
+	}
+	for name := range f.Tags {
+		if len(name) != 1 || !strings.Contains(tagLetters, name) {
+			// No key holds this name, so a relay would refuse the request: ParseFilter says why.
+			texts("#"+name, f.Tags[name])
+		}
+	}
+	number("since", f.Since)
+	number("until", f.Until)
+	number("limit", f.Limit)
+	if f.Search != nil {
+		key("search")
+		written = appendText(written, *f.Search)
+	}
+	written = append(written, '}')
+	if _, err := ParseFilter(written); err != nil {
+		return nil, err
+	}
+	return written, nil
 }
 
 // Matches reports whether event meets every condition the filter gives (NIP-01): its ID, author and kind are among

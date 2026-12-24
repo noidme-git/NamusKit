@@ -30,4 +30,11 @@ const (
 	NotAReason strict.Problem = "not a reason"
 	// BadExpiration is an event that gives more than one expiration date (NIP-40), or one that isn't a date.
 	BadExpiration strict.Problem = "not one expiration date"
+	// NotAMessage is an array that isn't a message NIP-01 gives: one with no label, or with another count of values
+	// than its label's.
+	NotAMessage strict.Problem = "not a message"
+	// NotASubscription is a subscription's ID that's empty or over 64 bytes (NIP-01).
+	NotASubscription strict.Problem = "not a subscription ID"
+	// NoFilter is a request with no filter, which asks a relay for nothing it can answer.
+	NoFilter strict.Problem = "a request with no filter"
 )
