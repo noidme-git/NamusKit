@@ -12,10 +12,12 @@ const (
 	// RepeatedKind is a kind a rule lists twice, in one list or in two of its sets, so the rule would be unclear
 	// about what it asks of that kind's events.
 	RepeatedKind strict.Problem = "a kind the rule lists twice"
-	// NoWindows is a dates rule with no windows, which would read no event.
+	// NoWindows is a dates or expiry rule with no windows, which would read no event.
 	NoWindows strict.Problem = "no windows"
 	// NoDuration is a dates window that leaves out how far back or how far ahead it reaches.
 	NoDuration strict.Problem = "no duration"
+	// BadWindow is an expiry window whose max isn't after its min, which no expiration is in.
+	BadWindow strict.Problem = "a max that isn't after its min"
 	// NoLimits is a size rule with no sets of limits, or a set of kinds with no limit, which would limit nothing.
 	NoLimits strict.Problem = "no limits"
 	// OneUnit is a length of content in no unit, or in both: it's in bytes or in code points.

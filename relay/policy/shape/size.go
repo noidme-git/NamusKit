@@ -80,9 +80,6 @@ const (
 	defaultTagValueWords  = "a tag's value is too long"
 )
 
-// unlimited stands for a limit a set of limits leaves out.
-const unlimited = -1
-
 // size is the rule that takes an event only within its kind's limits. It refuses, as invalid, the first limit the
 // event breaks, the most precise first: its content, with the rule "<id>.content" about the field "content"; its
 // tags, with "<id>.tags"; then, at the first tag in the event's order at fault, a tag's values, with

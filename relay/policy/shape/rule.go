@@ -11,6 +11,9 @@ import (
 // largestKind is the largest kind NIP-01 has: kinds run from 0 to 65,535.
 const largestKind nostr.Kind = 65535
 
+// unlimited stands for a limit a rule's options leave out.
+const unlimited = -1
+
 // byKind maps each kind a rule reads to what the rule asks of that kind's events: the set of its options that lists
 // the kind. A kind it doesn't hold is one the rule has no opinion on.
 type byKind[S any] map[nostr.Kind]S
