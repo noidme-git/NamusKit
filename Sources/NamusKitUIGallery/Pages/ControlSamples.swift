@@ -77,7 +77,7 @@ struct ControlSampleView: View {
             }
             .concealed(true, label: Text(verbatim: "Visible once you accept"))
         case .concealedText:
-            Text(verbatim: "+44 20 7946 0000")
+            Text(verbatim: SamplePhoneNumber.full)
                 .concealed(true, label: Text(verbatim: "Shared after you connect"))
         case .flowStack:
             FlowStack {

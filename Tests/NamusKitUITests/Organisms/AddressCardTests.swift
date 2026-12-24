@@ -10,7 +10,7 @@ struct AddressCardTests {
         id: "home-1",
         label: "Home",
         recipientName: "Ada Lovelace",
-        phoneNumber: "+91 90000 00000",
+        phoneNumber: SamplePhoneNumber.full,
         lines: ["Flat 4B", "", "2nd Cross Road"],
         landmark: "Near the post office",
         city: "Bengaluru",
@@ -26,7 +26,7 @@ struct AddressCardTests {
         #expect(parts.first == AddressCardLook.Part(text: "Ada Lovelace", role: .headline))
         #expect(parts.suffix(2) == [
             AddressCardLook.Part(text: "Near the post office", role: .secondary),
-            AddressCardLook.Part(text: "+91 90000 00000", role: .secondary)
+            AddressCardLook.Part(text: SamplePhoneNumber.full, role: .secondary)
         ])
         let postal = parts.dropFirst().dropLast(2).map(\.text).joined(separator: "\n")
         for part in ["Flat 4B", "2nd Cross Road", "Bengaluru", "560001"] {
@@ -55,7 +55,7 @@ struct AddressCardTests {
         #expect(accessibility.element == .ignoringParts)
         let label = try #require(accessibility.spokenGivenLabel)
         #expect(label.hasPrefix("Home, Ada Lovelace, "), "\(label)")
-        #expect(label.hasSuffix("Near the post office, +91 90000 00000"), "\(label)")
+        #expect(label.hasSuffix("Near the post office, \(SamplePhoneNumber.full)"), "\(label)")
         #expect(accessibility.value?.spokenEnglish == "Default, Delivers tomorrow")
         #expect(!accessibility.traits.contains(.isButton), "the card itself is read, not pressed")
         #expect(accessibility.activation == nil)

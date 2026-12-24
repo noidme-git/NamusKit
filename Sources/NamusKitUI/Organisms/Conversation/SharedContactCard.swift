@@ -304,7 +304,7 @@ struct SharedContactCardEvents {
 
 #Preview("Shared contact card") {
     ThemesPreview {
-        SharedContactCard("Asha Rao", subtitle: Text(verbatim: "+91 98765 43210"), relation: .unknown) {
+        SharedContactCard("Asha Rao", subtitle: Text(verbatim: SamplePhoneNumber.full), relation: .unknown) {
         } onAction: { _ in
         }
         .frame(width: 280)

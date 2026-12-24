@@ -45,9 +45,9 @@ struct ProfileDraft: Equatable {
         /// What the person does.
         var work = "Product designer"
         /// The country calling code of the number.
-        var callingCode = SampleCallingCodes.all[0]
+        var callingCode = SamplePhoneNumber.callingCode
         /// The mobile number, without its calling code.
-        var phone = "9000000100"
+        var phone = SamplePhoneNumber.digits
         /// The interests chosen, by identifier.
         var interests: Set<String> = ["travel", "music", "cooking"]
         /// Whether people whose interest the person accepts may see the number: off until they turn it on.
@@ -90,7 +90,7 @@ struct ProfileDraft: Equatable {
             fields.interests.insert("hiking")
         case .fieldsInError:
             fields.name = ""
-            fields.phone = "90000"
+            fields.phone = String(SamplePhoneNumber.digits.prefix(5))
         case .interestLimit:
             fields.interests = ["travel", "music", "cooking", "hiking", "films"]
         }

@@ -38,8 +38,8 @@ enum FormSample: String, CaseIterable {
 struct FormSampleView: View {
     let sample: FormSample
 
-    /// India's calling code.
-    static let india = CallingCode(region: Locale.Region("IN"), number: 91)
+    /// A mobile number too short for its calling code: the samples' number's first digits.
+    static let shortNumber = String(SamplePhoneNumber.national.dropLast(5))
     /// How long the cooling sample waits.
     static let wait: TimeInterval = 28
     private static let fieldWidth: CGFloat = 340
@@ -56,10 +56,10 @@ struct FormSampleView: View {
         // The samples' words are shown as they are, so they never reach the kit's String Catalog.
         switch sample {
         case .phoneField:
-            PhoneField(code: Self.india, number: .constant("98765 43210")) {}
+            PhoneField(code: SamplePhoneNumber.callingCode, number: .constant(SamplePhoneNumber.national)) {}
                 .frame(width: Self.fieldWidth)
         case .phoneFieldInvalid:
-            PhoneField(code: Self.india, number: .constant("98765"), isValid: false) {}
+            PhoneField(code: SamplePhoneNumber.callingCode, number: .constant(Self.shortNumber), isValid: false) {}
                 .frame(width: Self.fieldWidth)
         case .formField:
             FormField(Text(verbatim: "Name"), text: .constant("Asha"), limit: 50, isRequired: true)
@@ -128,16 +128,16 @@ struct FormSampleView: View {
             )) { _ in }
             .frame(width: Self.fieldWidth)
         case .addressForm:
-            AddressFormSample(address: AddressFormSample.filled, code: Self.india)
+            AddressFormSample(address: AddressFormSample.filled, code: SamplePhoneNumber.callingCode)
                 .frame(width: Self.fieldWidth)
         case .addressFormErrors:
             AddressFormSample(
-                address: AddressFormSample.unfinished, code: Self.india, showsProblems: true
+                address: AddressFormSample.unfinished, code: SamplePhoneNumber.callingCode, showsProblems: true
             )
             .frame(width: Self.fieldWidth)
         case .addressFormKitLabels:
             AddressFormSample(
-                address: AddressFormSample.filled, code: Self.india, usesKitLabels: true
+                address: AddressFormSample.filled, code: SamplePhoneNumber.callingCode, usesKitLabels: true
             )
             .frame(width: Self.fieldWidth)
         case .reviewComposer:
@@ -224,7 +224,7 @@ private struct AddressFormSample: View {
         id: "sample-home",
         label: "Home",
         recipientName: "Asha Rao",
-        phoneNumber: "98765 43210",
+        phoneNumber: SamplePhoneNumber.national,
         lines: ["Flat 4B, Lake View Apartments", "2nd Cross Road"],
         landmark: "Near the post office",
         city: "Bengaluru",

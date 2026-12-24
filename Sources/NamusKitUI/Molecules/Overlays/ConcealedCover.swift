@@ -94,9 +94,9 @@ extension ConcealedLook {
             .scaledToFit()
             .frame(width: 120, height: 120)
             .concealed(true, label: Text(verbatim: "Visible once you accept"))
-        Text(verbatim: "+44 20 7946 0000")
+        Text(verbatim: SamplePhoneNumber.full)
             .concealed(true, label: Text(verbatim: "Shared after you connect"))
-        Text(verbatim: "+44 20 7946 0000")
+        Text(verbatim: SamplePhoneNumber.full)
             .concealed(false, label: Text(verbatim: "Shared after you connect"))
     }
 }

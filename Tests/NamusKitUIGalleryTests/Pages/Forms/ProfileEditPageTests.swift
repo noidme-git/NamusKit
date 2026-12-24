@@ -13,7 +13,7 @@ struct ProfileEditPageTests {
     /// What the person typed into the sample's form, which a log must never hold.
     private static let typed: [String] = {
         let fields = ProfileDraft(.editing).fields
-        return [fields.name, fields.about, fields.work, fields.phone, "+91"]
+        return [fields.name, fields.about, fields.work, fields.phone, "+44"]
     }()
 
     @Test("An untouched draft has nothing to save; a change has, until it's changed back")
@@ -37,7 +37,7 @@ struct ProfileEditPageTests {
         #expect(!draft.isPhoneValid)
         draft.fields.name = String(repeating: "a", count: ProfileDraft.nameLimit + 1)
         draft.fields.about = String(repeating: "b", count: ProfileDraft.aboutLimit + 1)
-        draft.fields.phone = "9000000100"
+        draft.fields.phone = SamplePhoneNumber.digits
         #expect(draft.problems.map(\.field) == [.name, .about])
         #expect(draft.error(for: .name)?.reason == .tooLong)
         #expect(draft.error(for: .about)?.reason == .tooLong)
@@ -48,15 +48,17 @@ struct ProfileEditPageTests {
     }
 
     @Test("A mobile number takes its calling code's shape, and the message says that shape", arguments: [
-        (91, "9000000100", true),
-        (91, "6123456789", true),
-        (91, "5123456789", false),
-        (91, "90000", false),
-        (91, "90000a0100", false),
+        (44, SamplePhoneNumber.digits, true),
+        (44, String(SamplePhoneNumber.digits.dropLast()), false),
+        (91, SamplePhoneNumber.digits, true),
+        (91, "6" + SamplePhoneNumber.digits.dropFirst(), true),
+        (91, "5" + SamplePhoneNumber.digits.dropFirst(), false),
+        (91, String(SamplePhoneNumber.digits.prefix(5)), false),
+        (91, "77009a0000", false),
         (65, "81234567", true),
         (65, "91234567", true),
         (65, "61234567", false),
-        (65, "9000000100", false),
+        (65, SamplePhoneNumber.digits, false),
         (971, "501234567", true),
         (971, "601234567", false)
     ])
@@ -72,6 +74,7 @@ struct ProfileEditPageTests {
     func phoneMessages() {
         let messages = SampleCallingCodes.all.map { SampleCallingCodes.mobileNumber(after: $0).message }
         #expect(messages == [
+            "Enter a mobile number of 10 digits, starting with 7.",
             "Enter a mobile number of 10 digits, starting with 6, 7, 8 or 9.",
             "Enter a mobile number of 9 digits, starting with 5.",
             "Enter a mobile number of 8 digits, starting with 8 or 9."
@@ -84,12 +87,13 @@ struct ProfileEditPageTests {
             SampleCallingCodes.choiceTitle(of: $0, in: Locale(identifier: "en"))
         }
         #expect(english == [
+            "🇬🇧 United Kingdom \u{2066}+44\u{2069}",
             "🇮🇳 India \u{2066}+91\u{2069}",
             "🇦🇪 United Arab Emirates \u{2066}+971\u{2069}",
             "🇸🇬 Singapore \u{2066}+65\u{2069}"
         ])
         let arabic = Locale(identifier: "ar")
-        let india = try #require(SampleCallingCodes.all.first)
+        let india = try #require(SampleCallingCodes.all.first { $0.number == 91 })
         let name = try #require(arabic.localizedString(forRegionCode: "IN"))
         let digits = 91.formatted(.number.grouping(.never).locale(arabic))
         #expect(SampleCallingCodes.choiceTitle(of: india, in: arabic) == "🇮🇳 \(name) \u{2066}+\(digits)\u{2069}")

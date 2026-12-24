@@ -31,7 +31,7 @@ struct SignInDraft: Equatable {
     }
 
     /// The calling code chosen.
-    var callingCode = SampleCallingCodes.all[0]
+    var callingCode = SamplePhoneNumber.callingCode
     /// The number typed, without its calling code.
     var number = ""
     /// The code typed.
@@ -53,12 +53,12 @@ struct SignInDraft: Equatable {
         case .phone:
             break
         case .invalidNumber:
-            number = "98765"
+            number = String(SamplePhoneNumber.digits.prefix(5))
             agrees = true
             refusal = .invalidIdentifier
         case .code, .wrongCode, .resendReady:
             step = .code
-            number = "9000000100"
+            number = SamplePhoneNumber.digits
             agrees = true
             if state == .code {
                 resendAvailableAt = now.addingTimeInterval(Self.resendWait)

@@ -134,7 +134,7 @@ extension LinkConfirmationTests {
         let log = ComponentLog()
         let between = HeldValue<[URL]>([])
         let drawn = DrawnAccessibility(
-            OpensLink(url: try Self.url("tel:+919876543210"))
+            OpensLink(url: try Self.url(SamplePhoneNumber.link))
                 .confirmsOpeningLinks(.whenUntrusted)
                 .environment(\.openURL, OpenURLAction { between.value.append($0); return .handled })
                 .confirmsOpeningLinks(.whenUntrusted)

@@ -17,9 +17,10 @@ struct SampleContact: Sendable, Equatable, Identifiable {
     /// Whether the person using the app keeps them in their contacts; a stranger shows by their number.
     var isSaved = true
 
-    /// Their phone number: made up, in a range the sample keeps to.
+    /// Their phone number: the samples' number that ends in their identifier's digits, such as "+44 7700 900101" for
+    /// "c101".
     var phone: String {
-        "+91 90000 02" + id.suffix(3)
+        SamplePhoneNumber.full(Int(id.suffix(3)) ?? 0)
     }
 
     /// What the person using the app sees them as: their name, or their number where they aren't in the contacts.

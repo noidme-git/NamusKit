@@ -57,9 +57,10 @@ struct PhoneFieldTests {
 
     @Test("As drawn, the code button takes taps over the minimum with the focus ring, and the number keeps its name")
     func drawn() {
-        let field = PhoneField(code: Self.india, number: .constant("98765 43210")) {}.frame(width: 340)
+        let code = SamplePhoneNumber.callingCode
+        let field = PhoneField(code: code, number: .constant(SamplePhoneNumber.national)) {}.frame(width: 340)
         let applied = AppliedAccessibilityReading.values(in: field)
-        #expect(applied.contains(PhoneFieldLook.codeAccessibility(Self.india)))
+        #expect(applied.contains(PhoneFieldLook.codeAccessibility(code)))
         #expect(applied.contains(PhoneFieldLook.numberAccessibility))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
     }

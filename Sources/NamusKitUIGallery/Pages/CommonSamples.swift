@@ -66,7 +66,7 @@ struct CommonSampleView: View {
                 message: Text(verbatim: "Contact details show once she accepts"),
                 actionTitle: Text(verbatim: "Send request")
             ) {} content: {
-                Text(verbatim: "+91 98765 43210").textRole(.body)
+                Text(verbatim: SamplePhoneNumber.full).textRole(.body)
             }
             .frame(width: Self.width)
         case .gatedContentRequested:

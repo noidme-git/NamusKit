@@ -50,7 +50,7 @@ extension AccessibilityCoverageTests {
                 target: ButtonChromeLook.labelAccessibility
             )
         case .sharedContactCard:
-            contact("Asha Rao", subtitle: Text(verbatim: "+91 98765 43210"), relation: .unknown)
+            contact("Asha Rao", subtitle: Text(verbatim: SamplePhoneNumber.full), relation: .unknown)
         case .sharedContactCardKnown:
             contact("Ravi Kumar", subtitle: nil, relation: .known)
         case .sharedContactCardYou:

@@ -48,7 +48,7 @@ struct PeopleSampleView: View {
         id: "home",
         label: "Home",
         recipientName: name,
-        phoneNumber: "+91 90000 00000",
+        phoneNumber: SamplePhoneNumber.full,
         lines: ["Flat 4B", "2nd Cross Road"],
         landmark: "Near the post office",
         city: "Bengaluru",

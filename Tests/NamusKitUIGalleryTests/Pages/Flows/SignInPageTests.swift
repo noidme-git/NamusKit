@@ -17,7 +17,10 @@ struct SignInPageTests {
     private static let now = SampleChats.moment
 
     /// What a log must never hold: the numbers typed and the codes, typed and sent.
-    private static let typed = ["9000000100", "98765", "135791", SignInDraft.sentCode, "+91"]
+    private static let typed = [SamplePhoneNumber.digits, short, "135791", SignInDraft.sentCode, "+44"]
+
+    /// A number too short for the samples' calling code: the first five of the samples' number's digits.
+    private static let short = String(SamplePhoneNumber.digits.prefix(5))
 
     @Test("Each state opens on its step, with the refusal it shows")
     func states() {
@@ -53,21 +56,22 @@ struct SignInPageTests {
     @Test("The code step says where the code went: the kit's calling code, then the number, kept left to right")
     func fullNumber() {
         let draft = SignInDraft(.code, now: Self.now)
-        #expect(draft.fullNumber(in: Locale(identifier: "en")) == "\u{2066}\u{2066}+91\u{2069} 9000000100\u{2069}")
+        let number = SamplePhoneNumber.digits
+        #expect(draft.fullNumber(in: Locale(identifier: "en")) == "\u{2066}\u{2066}+44\u{2069} \(number)\u{2069}")
         let arabic = Locale(identifier: "ar")
-        let digits = 91.formatted(.number.grouping(.never).locale(arabic))
-        #expect(draft.fullNumber(in: arabic) == "\u{2066}\u{2066}+\(digits)\u{2069} 9000000100\u{2069}")
+        let digits = 44.formatted(.number.grouping(.never).locale(arabic))
+        #expect(draft.fullNumber(in: arabic) == "\u{2066}\u{2066}+\(digits)\u{2069} \(number)\u{2069}")
     }
 
     @Test("A number its code doesn't take is refused and said why; a good one sends a code, and another waits")
     func number() throws {
         var draft = SignInDraft(.phone, now: Self.now)
-        draft.number = "98765"
+        draft.number = Self.short
         #expect(throws: SignInRejection.invalidIdentifier) {
             try draft.submit(.identifier, at: Self.now)
         }
         #expect(draft.refusal == .invalidIdentifier)
-        draft.number = "9000000100"
+        draft.number = SamplePhoneNumber.digits
         try draft.submit(.identifier, at: Self.now)
         #expect(draft.refusal == nil)
         #expect(draft.resendAvailableAt == Self.now.addingTimeInterval(SignInDraft.resendWait))
@@ -75,14 +79,16 @@ struct SignInPageTests {
     }
 
     @Test("Each calling code takes its own count of digits, starting with its own, and only digits", arguments: [
-        (91, "9000000100", true),
-        (91, "900000010", false),
+        (44, SamplePhoneNumber.digits, true),
+        (44, String(SamplePhoneNumber.digits.dropLast()), false),
+        (91, SamplePhoneNumber.digits, true),
+        (91, String(SamplePhoneNumber.digits.dropLast()), false),
         (971, "501234567", true),
         (971, "601234567", false),
         (65, "81234567", true),
         (65, "61234567", false),
-        (65, "9000000100", false),
-        (91, "90000a0100", false)
+        (65, SamplePhoneNumber.digits, false),
+        (91, "77009a0000", false)
     ])
     func numberLengths(code: Int, number: String, isValid: Bool) throws {
         var draft = SignInDraft(.phone, now: Self.now)

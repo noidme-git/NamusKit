@@ -94,7 +94,7 @@ struct GatedContentTests {
             message: message,
             actionTitle: Text(verbatim: "Send request"),
             action: {},
-            content: { Text(verbatim: "+91 98765 43210") }
+            content: { Text(verbatim: SamplePhoneNumber.full) }
         )
         let applied = AppliedAccessibilityReading.values(in: gated.frame(width: 340))
         let hidesContent = ConcealedLook.contentAccessibility(isConcealed: true)
@@ -117,7 +117,7 @@ struct GatedContentTests {
                     state: state,
                     reason: .acceptance,
                     message: ComponentDirection.probe(ComponentDirection.red),
-                    content: { Text(verbatim: "+91 98765 43210") }
+                    content: { Text(verbatim: SamplePhoneNumber.full) }
                 )
                 .frame(width: 300),
                 in: .solid,

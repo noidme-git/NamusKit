@@ -100,9 +100,10 @@ struct SampleProfile: Sendable, Equatable, Identifiable {
         return shown
     }
 
-    /// Their phone number: made up, in a range the sample keeps to.
+    /// Their phone number: the samples' number that ends in their identifier's digits, such as "+44 7700 900101" for
+    /// "u101".
     var phone: String {
-        "+91 90000 00" + id.suffix(3)
+        SamplePhoneNumber.full(Int(id.suffix(3)) ?? 0)
     }
 
     /// Their email address, at a domain kept for examples.

@@ -9,7 +9,7 @@ extension AccessibilityCoverageTests {
         switch sample {
         case .phoneField, .phoneFieldInvalid:
             .control(
-                name: PhoneFieldLook.codeAccessibility(FormSampleView.india),
+                name: PhoneFieldLook.codeAccessibility(SamplePhoneNumber.callingCode),
                 target: ButtonChromeLook.labelAccessibility
             )
         case .formField:

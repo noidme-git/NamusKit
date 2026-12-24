@@ -58,7 +58,7 @@ struct ProductDeclarationsTests {
             netQuantity: Self.declaration("Net quantity", "1 L"),
             origin: Self.declaration("Origin", "Kenya"),
             maker: Self.declaration("Imported by", "An importer"),
-            customerCare: Self.declaration("Care", "1800 000 000"),
+            customerCare: Self.declaration("Care", SamplePhoneNumber.full),
             more: []
         )
         #expect(facts.allSatisfy { $0.value != .concealed })

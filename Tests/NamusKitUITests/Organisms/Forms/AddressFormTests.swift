@@ -32,7 +32,7 @@ struct AddressFormTests {
         id: "home",
         label: "Home",
         recipientName: "Recipient",
-        phoneNumber: "98765 43210",
+        phoneNumber: SamplePhoneNumber.national,
         lines: ["Flat 4B", "Second Cross Road"],
         locality: "Indiranagar",
         landmark: "Near the park",
@@ -69,7 +69,7 @@ struct AddressFormTests {
     @Test("Each part people type in reads and writes its own part of the address, and no other")
     func typedParts() {
         let expected: [(PostalAddress.Part, String)] = [
-            (.recipientName, "Recipient"), (.phoneNumber, "98765 43210"), (.line(0), "Flat 4B"),
+            (.recipientName, "Recipient"), (.phoneNumber, SamplePhoneNumber.national), (.line(0), "Flat 4B"),
             (.line(1), "Second Cross Road"), (.line(2), ""), (.locality, "Indiranagar"), (.landmark, "Near the park"),
             (.city, "Bengaluru"), (.postalCode, "560038"), (.instructions, "Ring twice")
         ]
@@ -87,8 +87,9 @@ struct AddressFormTests {
         name.recipientName = "Asha"
         #expect(AddressFormLook.setting(.recipientName, to: "Asha", in: Self.address) == name)
         var phone = Self.address
-        phone.phoneNumber = "90000"
-        #expect(AddressFormLook.setting(.phoneNumber, to: "90000", in: Self.address) == phone)
+        let short = String(SamplePhoneNumber.national.prefix(4))
+        phone.phoneNumber = short
+        #expect(AddressFormLook.setting(.phoneNumber, to: short, in: Self.address) == phone)
         var code = Self.address
         code.postalCode = "570001"
         #expect(AddressFormLook.setting(.postalCode, to: "570001", in: Self.address) == code)

@@ -36,7 +36,7 @@ struct LinkConfirmationTests {
 
     @Test(
         "A link of any other scheme does nothing, whatever the confirmation",
-        arguments: ["tel:+919876543210", "javascript:alert(1)", "file:///etc/hosts", "mailto:someone@example.com"],
+        arguments: [SamplePhoneNumber.link, "javascript:alert(1)", "file:///etc/hosts", "mailto:someone@example.com"],
         LinkConfirmation.allCases
     )
     func refused(address: String, confirmation: LinkConfirmation) throws {
@@ -62,7 +62,7 @@ struct LinkConfirmationTests {
         // Neither asks: it opens at once.
         #expect(try decision(plain, .whenUntrusted, around: .whenUntrusted) == .open(try Self.destination(plain)))
         // Not a web link: refused here, never handed to the action around it.
-        #expect(try decision("tel:+919876543210", .whenUntrusted, around: .always) == .refuse)
+        #expect(try decision(SamplePhoneNumber.link, .whenUntrusted, around: .always) == .refuse)
         #expect(try decision("javascript:alert(1)", .always, around: .whenUntrusted) == .refuse)
         // What its own inside asks of: the strictest of the two.
         #expect(LinkConfirmation.always.strictest(.whenUntrusted) == .always)

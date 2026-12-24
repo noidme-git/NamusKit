@@ -224,7 +224,7 @@ extension LogCoverageTests {
         tap("https://example.com/guide", .always)
         tap("https://xn--bnk-6cd.example/", .whenUntrusted)
         tap("https://example.com/guide", .whenUntrusted)
-        tap("tel:+919876543210", .always)
+        tap(SamplePhoneNumber.link, .always)
         asked.first?.open()
         asked.last?.cancel()
         return [

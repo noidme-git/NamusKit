@@ -138,13 +138,13 @@ struct ShareOrganismTests {
         #expect(AccessibilityWords(group).label == "Contact, Asha Rao")
         let card = SharedContactCardLook.openAccessibility(
             name: "Asha Rao",
-            subtitle: Text(verbatim: "+91 98765 43210"),
+            subtitle: Text(verbatim: SamplePhoneNumber.full),
             relation: .unknown
         )
         let words = AccessibilityWords(card)
         #expect(card.element == .ignoringParts)
         #expect(words.label == "Asha Rao")
-        #expect(words.value == "+91 98765 43210")
+        #expect(words.value == SamplePhoneNumber.full)
         #expect(words.inputLabels == ["Asha Rao"], "Voice Control matches the name as people say it")
         let mine = SharedContactCardLook.openAccessibility(name: "Ada", subtitle: nil, relation: .you)
         #expect(AccessibilityWords(mine).value == "You")
