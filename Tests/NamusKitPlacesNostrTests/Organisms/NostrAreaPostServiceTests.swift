@@ -116,6 +116,22 @@ struct NostrAreaPostServiceTests {
         #expect(await relay.receivedEvents.count == 2, "One deletion")
     }
 
+    @Test("A write sent again with its key while the first is still signing waits for it, and gets its answer")
+    func sameKeyWhileInFlightWaitsForTheFirst() async throws {
+        let signer = FakeSigner(ServiceSample.alice, delay: .seconds(1), clock: clock)
+        let service = harness.service(signing: .single(signer))
+        let key = ServiceSample.writeKey("umbrella")
+
+        async let first = service.publish(ServiceSample.draft(), key: key)
+        async let second = service.publish(ServiceSample.draft(), key: key)
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(1))
+
+        #expect(try await first == second)
+        #expect(signer.requests.count == 1, "The event was made and signed once")
+        #expect(await relay.receivedEvents.count == 1)
+    }
+
     @Test(
         "A write that throws leaves its key without an answer: sent again, the same event goes, and posts once",
         arguments: ["auth-required: log in first", "rate-limited: slow down", "error: try later"]

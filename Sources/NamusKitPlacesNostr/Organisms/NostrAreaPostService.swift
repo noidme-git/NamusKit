@@ -110,6 +110,8 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
     let destination: String
     /// Each publish's answer, under its key.
     var publications: [AreaPost<Body>.WriteKey: AreaPost<Body>.Publication] = [:]
+    /// The publishes being sent now, under their keys, so one sent again while the first is sent waits for its answer.
+    var running: [AreaPost<Body>.WriteKey: Task<AreaPost<Body>.Publication, any Error>] = [:]
     /// The keys of the withdrawals done.
     var withdrawals: Set<AreaPost<Body>.WriteKey> = []
     /// The IDs of the ephemeral posts published, which no relay stores.
@@ -202,7 +204,9 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
     // MARK: Publishing
 
     /// Publishes `draft`, signed by the signer for its scope when the transport sends it, to the configured relays,
-    /// then copies it to the mirrors; once for `key`.
+    /// then copies it to the mirrors; once for `key`. Sent again with `key` while the first is being sent, it waits
+    /// for that one's answer. A publish runs to its answer even when the task that asked for it is cancelled, so no
+    /// write is left half-sent.
     ///
     /// - Returns: The post as published, or as held for review.
     /// - Throws: What the mapping throws for the draft, ``AreaPostError/unauthorized`` when the signer says no or its
@@ -216,6 +220,36 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
             log.debug("Write \(redacted: key.rawValue) is answered already")
             return answer
         }
+        if let first = running[key] {
+            log.debug("Write \(redacted: key.rawValue) is being sent already")
+            return try await Self.answer(of: first)
+        }
+        let task = Task { try await self.send(draft, key: key) }
+        running[key] = task
+        defer { running[key] = nil }
+        let answer = try await Self.answer(of: task)
+        publications[key] = answer
+        return answer
+    }
+
+    /// What a publish's task gave.
+    private static func answer(
+        of task: Task<AreaPost<Body>.Publication, any Error>
+    ) async throws(AreaPostError) -> AreaPost<Body>.Publication {
+        do {
+            return try await task.value
+        } catch let error as AreaPostError {
+            throw error
+        } catch {
+            throw .unavailable
+        }
+    }
+
+    /// Publishes `draft` as ``publish(_:key:)`` says, for its first call with `key`.
+    private func send(
+        _ draft: AreaPost<Body>.Draft,
+        key: AreaPost<Body>.WriteKey
+    ) async throws(AreaPostError) -> AreaPost<Body>.Publication {
         let signer = try await signer(for: draft.scope)
         guard mapping.people.person(for: signer.publicKey) != nil else {
             log.error("The signer's key is no one the app knows, so write \(redacted: key.rawValue) isn't posted")
@@ -241,9 +275,7 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
             log.warning("The relays didn't take write \(redacted: key.rawValue): \(public: result.verdict), \(failure)")
             throw failure
         }
-        let answer = try await answer(to: result, for: draft, unsigned: unsigned, item: item)
-        publications[key] = answer
-        return answer
+        return try await answer(to: result, for: draft, unsigned: unsigned, item: item)
     }
 
     /// The answer to a publish the relays took, with the post as it was sent; recorded, and copied to the mirrors when
