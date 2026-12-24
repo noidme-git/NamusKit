@@ -29,7 +29,7 @@ const (
 	// Vanished is a key that asked to vanish (NIP-62), as 64 lowercase hex digits: its events dated before the
 	// entry's At are refused, so a deleted event isn't taken back. Its later events aren't.
 	Vanished Subject = "vanished"
-	// Device is a device, by its keyed hash, as 64 lowercase hex digits, never by the ID it gives.
+	// Device is a device, by the keyed hash DeviceValue gives, as 64 lowercase hex digits, never by the ID it gives.
 	Device Subject = "device"
 	// Held is an event held for review, by its ID, as 64 lowercase hex digits: it isn't served until a moderator
 	// lifts the hold or bans the event.
