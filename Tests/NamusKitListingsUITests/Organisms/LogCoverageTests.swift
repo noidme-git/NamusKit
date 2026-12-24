@@ -6,14 +6,15 @@ import NamusKitListingsUI
 import Testing
 
 /// The draft model writes to the log it's given, under "listings-ui.draft", at the level docs/KITS.md sets: keeping
-/// the draft and the options loaded at debug, a photo added, an upload tried again and a submit sent at info, a submit
-/// refused for problems, options that couldn't load and an upload that couldn't be tried again at warning, and a
-/// submit that failed at error; with the draft's identifier redacted, and never a value the person gave. The saved
-/// hearts' model writes under "listings-ui.saved": a heart a person changed at info, one that couldn't change at
-/// warning. A conversation's moves write under "listings-ui.conversation": the moves offered at debug, a move made at
-/// info, one that couldn't be made at warning, never the other person. A conversation's offers write under
-/// "listings-ui.offers": a step taken at info, one about another subject at debug, one refused at warning, the offer
-/// redacted and never an amount. The mappings are pure value code and write nothing.
+/// the draft and the options loaded at debug, a photo added, an upload tried again, photos removed until their Undo
+/// goes, put back or let go, and a submit sent at info, a submit refused for problems, options that couldn't load and
+/// an upload that couldn't be tried again at warning, and a submit that failed at error; with the draft's identifier
+/// redacted, and never a value the person gave. The saved hearts' model writes under "listings-ui.saved": a heart a
+/// person changed at info, one that couldn't change at warning. A conversation's moves write under
+/// "listings-ui.conversation": the moves offered at debug, a move made at info, one that couldn't be made at warning,
+/// never the other person. A conversation's offers write under "listings-ui.offers": a step taken at info, one about
+/// another subject at debug, one refused at warning, the offer redacted and never an amount. The mappings are pure
+/// value code and write nothing.
 ///
 /// It drives the models over a started centre and the in-memory service, so it sits with the organisms.
 @MainActor
@@ -98,6 +99,27 @@ struct LogCoverageTests {
             sink.entries.contains { $0.category == category && $0.message.hasPrefix("Couldn't try") }
         })
         expectEntry(.warning, category, "Couldn't try a photo's upload again: ")
+        expectNothingPersonal(identifiers: [model.draft.id.rawValue, photo.id])
+    }
+
+    @Test("Photos removed until their Undo goes, put back, and let go log at info, the draft redacted")
+    func photoRemoval() async throws {
+        let fixture = try await DraftFixture.make(log: log)
+        let model = fixture.model
+        let category = "listings-ui.draft"
+        let draft = redactor.redact(model.draft.id)
+        model.text(.title).wrappedValue = Self.title
+        try await model.addPhoto(Data([1]), contentType: "image/jpeg")
+        let photo = try #require(model.photos.wrappedValue.first)
+
+        model.photos.wrappedValue = []
+        expectEntry(.info, category, "Removed 1 photos from the draft \(draft) until their Undo goes")
+        model.undoPhotoRemoval()
+        expectEntry(.info, category, "Put back 1 photos removed from the draft \(draft)")
+        model.photos.wrappedValue = []
+        model.photoRemoval.wrappedValue = nil
+        await model.flush()
+        expectEntry(.info, category, "Let 1 photos removed from the draft \(draft) go")
         expectNothingPersonal(identifiers: [model.draft.id.rawValue, photo.id])
     }
 

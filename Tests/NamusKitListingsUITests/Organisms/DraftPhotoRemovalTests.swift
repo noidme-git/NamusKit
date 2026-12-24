@@ -30,6 +30,15 @@ struct DraftPhotoRemovalTests {
         await fixture.service.requests.count { $0.kind == .deletePhoto }
     }
 
+    /// A new model of the fixture's draft, as the centre keeps it, as when the person opens the form again.
+    static func reopen(_ fixture: DraftFixture) async throws -> ListingDraftModel {
+        let draft = try #require(await fixture.kept)
+        let categories = try #require(await fixture.center.snapshot.categories)
+        return ListingDraftModel(
+            center: fixture.center, draft: draft, categories: categories, currencyCode: "EUR", clock: fixture.clock
+        )
+    }
+
     /// The identifiers of the photos the grid shows.
     static func shownIDs(_ model: ListingDraftModel) -> [String] {
         model.photos.wrappedValue.map(\.id)
@@ -57,6 +66,46 @@ struct DraftPhotoRemovalTests {
         #expect(await Self.deletes(fixture) == 0)
     }
 
+    @Test("Undo in a toast's order, the toast gone first, puts the photo back where it was, and the centre keeps it")
+    func undoAfterToastGoes() async throws {
+        let fixture = try await Self.threePhotos()
+        let model = fixture.model
+        let shown = model.photos.wrappedValue
+        model.photos.wrappedValue = [shown[0], shown[2]]
+        await model.flush()
+
+        // A toast's Undo takes the toast away first, which writes nil to its item, and then runs.
+        model.photoRemoval.wrappedValue = nil
+        #expect(model.photoRemoval.wrappedValue == nil)
+        model.undoPhotoRemoval()
+        await model.flush()
+
+        #expect(Self.shownIDs(model) == shown.map(\.id))
+        #expect(await fixture.kept?.content.photos.map(\.id.rawValue) == shown.map(\.id))
+        let putBack = try #require(await fixture.kept?.content.photos[1])
+        #expect(await fixture.center.photoData(putBack.id) == Data([2]))
+        #expect(await Self.deletes(fixture) == 0)
+    }
+
+    @Test("An Undo just after its toast goes puts back its own removal, not one whose toast went before it")
+    func undoAfterEarlierToastWent() async throws {
+        let fixture = try await Self.threePhotos()
+        let model = fixture.model
+        let shown = model.photos.wrappedValue
+        model.photos.wrappedValue = [shown[0], shown[2]]
+        model.photoRemoval.wrappedValue = nil
+        model.photos.wrappedValue = [shown[0]]
+        #expect(model.photoRemoval.wrappedValue?.count == 1)
+
+        model.photoRemoval.wrappedValue = nil
+        model.undoPhotoRemoval()
+        await model.flush()
+
+        #expect(Self.shownIDs(model) == [shown[0].id, shown[2].id])
+        #expect(await fixture.kept?.content.photos.map(\.id.rawValue) == [shown[0].id, shown[2].id])
+        #expect(await eventually { await Self.deletes(fixture) == 1 })
+    }
+
     @Test("Photos removed one after another are each put back in their place, and each removal shows anew")
     func undoSeveral() async throws {
         let fixture = try await Self.threePhotos()
@@ -73,12 +122,13 @@ struct DraftPhotoRemovalTests {
         #expect(Self.shownIDs(model) == shown.map(\.id))
     }
 
-    @Test("Once the Undo goes, the centre drops the photo and deletes its uploaded copy")
+    @Test("Once a toast that timed out has its turn, the centre drops the photo and its copy; Undo does nothing")
     func undoGone() async throws {
         let fixture = try await Self.threePhotos()
         let model = fixture.model
         let shown = model.photos.wrappedValue
         model.photos.wrappedValue = [shown[0], shown[2]]
+        // The toast times out: it goes with no Undo after it.
         model.photoRemoval.wrappedValue = nil
         #expect(model.photoRemoval.wrappedValue == nil)
 
@@ -87,6 +137,20 @@ struct DraftPhotoRemovalTests {
         #expect(await eventually { await Self.deletes(fixture) == 1 })
         model.undoPhotoRemoval()
         #expect(Self.shownIDs(model) == [shown[0].id, shown[2].id])
+    }
+
+    @Test("Leaving the form while a removal's Undo shows lets the photo go: the draft opened again doesn't have it")
+    func leaveWithRemoval() async throws {
+        let fixture = try await Self.threePhotos()
+        let model = fixture.model
+        let shown = model.photos.wrappedValue
+        model.photos.wrappedValue = [shown[0], shown[2]]
+        #expect(model.photoRemoval.wrappedValue != nil)
+
+        await model.leave()
+        let reopened = try await Self.reopen(fixture)
+        #expect(Self.shownIDs(reopened) == [shown[0].id, shown[2].id])
+        #expect(await eventually { await Self.deletes(fixture) == 1 })
     }
 
     @Test("A photo put back through the binding while its Undo shows is kept as it was")

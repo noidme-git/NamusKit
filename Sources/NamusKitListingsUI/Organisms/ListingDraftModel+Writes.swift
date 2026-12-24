@@ -19,25 +19,30 @@ extension ListingDraftModel {
         return turn
     }
 
-    /// Queues keeping the draft with the centre, as ``queueWrite(_:)`` does, if it then has changes the centre hasn't
-    /// kept: with the photos removed whose Undo hasn't gone back where they were, so the centre keeps them, their
-    /// uploads and their bytes until then.
+    /// Queues keeping the draft with the centre, as ``queueWrite(_:)`` does, as ``keepDraft()`` does in its turn.
     ///
     /// - Returns: The task that keeps it.
     @discardableResult
     func queueSave() -> Task<Void, Never> {
         queueWrite { [weak self] in
-            guard let self, hasUnsavedChanges else { return }
-            hasUnsavedChanges = false
-            var kept = draft
-            kept.content.photos = Self.puttingBack(removedPhotos, into: kept.content.photos)
-            do {
-                try await center.saveDraft(kept)
-                log.debug("Kept the draft \(redacted: kept.id)")
-            } catch {
-                hasUnsavedChanges = true
-                log.error("Couldn't keep the draft \(redacted: kept.id): \(error)")
-            }
+            await self?.keepDraft()
+        }
+    }
+
+    /// Keeps the draft with the centre now, if it has changes the centre hasn't kept: with the photos removed whose
+    /// removal hasn't been let go back where they were, so the centre keeps them, their uploads and their bytes until
+    /// then. Call it only in a write's turn, from a write ``queueWrite(_:)`` queued.
+    func keepDraft() async {
+        guard hasUnsavedChanges else { return }
+        hasUnsavedChanges = false
+        var kept = draft
+        kept.content.photos = Self.puttingBack(removedPhotos, into: kept.content.photos)
+        do {
+            try await center.saveDraft(kept)
+            log.debug("Kept the draft \(redacted: kept.id)")
+        } catch {
+            hasUnsavedChanges = true
+            log.error("Couldn't keep the draft \(redacted: kept.id): \(error)")
         }
     }
 
