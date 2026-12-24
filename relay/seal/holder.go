@@ -2,6 +2,8 @@ package seal
 
 import (
 	"bytes"
+	"context"
+	"crypto/hkdf"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -18,9 +20,11 @@ const (
 	// NotASecretKey is a key that isn't one BIP-340 takes: text other than 64 hex digits, or a number that is 0 or
 	// isn't below the curve's order.
 	NotASecretKey strict.Problem = "not a secret key"
-	// NoRandomness is a reader that can't give the 32 bytes of auxiliary randomness a signature takes. The error
-	// wraps the reader's too.
+	// NoRandomness is a reader that can't give the 32 random bytes a signature or a payload takes. The error wraps
+	// the reader's too.
 	NoRandomness strict.Problem = "no randomness"
+	// NotAPublicKey is a peer's key that isn't 64 lowercase hex digits of the x coordinate of a point of the curve.
+	NotAPublicKey strict.Problem = "not a public key"
 	// NoSignature is a signing BIP-340 gives up on: a nonce of 0, or a signature that doesn't verify. Neither happens
 	// but by a fault, or by a chance below 2^-127.
 	NoSignature strict.Problem = "no signature"
@@ -75,6 +79,56 @@ func (h *LocalHolder) PublicKey() string {
 // Format writes "seal.LocalHolder(redacted)" whatever the verb, so nothing the holder keeps prints through fmt.
 func (h *LocalHolder) Format(f fmt.State, verb rune) {
 	io.WriteString(f, "seal.LocalHolder(redacted)")
+}
+
+// ConversationKey is the NIP-44 version 2 conversation key the holder shares with the owner of peer, a public key
+// as 64 lowercase hex digits: HKDF-SHA256's extract, salted with "nip44-v2", of the x coordinate of the holder's key
+// times peer's point, worked out in constant time. It returns NotAPublicKey for a peer that isn't a key, and ctx's
+// error when ctx has ended.
+func (h *LocalHolder) ConversationKey(ctx context.Context, peer string) (ConversationKey, error) {
+	if err := ctx.Err(); err != nil {
+		return ConversationKey{}, err
+	}
+	x, y, err := liftX(peer)
+	if err != nil {
+		return ConversationKey{}, err
+	}
+	secret := h.secret()
+	defer secret.Zero()
+	sharedX, _ := scalarMult(&secret, &x, &y).affine()
+	shared := sharedX.Bytes()
+	defer clear(shared[:])
+	key, _ := hkdf.Extract(sha256.New, shared[:], []byte("nip44-v2"))
+	defer clear(key)
+	return newConversationKey([32]byte(key)), nil
+}
+
+// liftX is the point of the curve whose x coordinate a public key gives, with an even y (BIP-340's lift_x). It
+// returns NotAPublicKey for text that isn't 64 lowercase hex digits, or an x with no point: past the field, or on the
+// curve's twist.
+func liftX(publicKey string) (x, y secp256k1.FieldVal, err error) {
+	var raw [32]byte
+	if !isLowercaseHex(publicKey, 2*len(raw)) {
+		return x, y, NotAPublicKey
+	}
+	hex.Decode(raw[:], []byte(publicKey))
+	if x.SetByteSlice(raw[:]) || !secp256k1.DecompressY(&x, false, &y) {
+		return x, y, NotAPublicKey
+	}
+	return x, y, nil
+}
+
+// isLowercaseHex reports whether text is length lowercase hex digits.
+func isLowercaseHex(text string, length int) bool {
+	if len(text) != length {
+		return false
+	}
+	for index := range len(text) {
+		if c := text[index]; (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // auxiliary reads one signature's 32 bytes of auxiliary randomness.

@@ -10,8 +10,9 @@ the file that holds it points here. After them come the packages NamusKit fetche
 
 [`Tests/NamusKitNostrTests/Molecules/NIP44Vectors.swift`](Tests/NamusKitNostrTests/Molecules/NIP44Vectors.swift) holds
 the vectors of `nip44.vectors.json`, from [github.com/paulmillr/nip44](https://github.com/paulmillr/nip44), the file
-whose SHA-256 the NIP-44 specification publishes for implementations to test against. Neither that repository nor the
-specification's states a licence for the file.
+whose SHA-256 the NIP-44 specification publishes for implementations to test against.
+[`relay/seal/testdata/nip44.vectors.json`](relay/seal/testdata/nip44.vectors.json), which only the relay parts' tests
+read, is that file, unchanged. Neither that repository nor the specification's states a licence for the file.
 
 ### Two events from go-nostr's tests
 
@@ -171,7 +172,8 @@ They aren't held in the repository, and each comes with its own notices.
   ships all three, so it carries their notices, which come with the package's source.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools), released into the public domain under the Unlicense, which
   only the conformance check in `Tools/nostr-conformance` installs, with the packages its README lists.
-  `Tests/NamusKitNostrTests/Molecules/NIP44ExtendedLengthVectors.swift` holds payloads it sealed.
+  `Tests/NamusKitNostrTests/Molecules/NIP44ExtendedLengthVectors.swift` holds payloads it sealed, and
+  `relay/seal/nip44_test.go` the same payloads' checksums.
 
 ### Go modules of the relay parts
 

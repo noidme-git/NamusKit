@@ -5,3 +5,15 @@ package seal
 func SignMessage(holder *LocalHolder, message []byte) ([]byte, error) {
 	return holder.signMessage(message)
 }
+
+// NewConversationKey is the conversation key of 32 bytes, as NIP-44's vectors give some without the keys that agree
+// them.
+func NewConversationKey(key []byte) ConversationKey {
+	return newConversationKey([32]byte(key))
+}
+
+// MessageKeys are the keys one payload is encrypted with: ChaCha20's key and nonce, and HMAC-SHA256's key.
+func MessageKeys(key ConversationKey, nonce []byte) (chachaKey, chachaNonce, hmacKey []byte) {
+	keys := key.messageKeys([32]byte(nonce))
+	return keys.chachaKey[:], keys.chachaNonce[:], keys.hmacKey[:]
+}
