@@ -72,13 +72,16 @@ the task, or call ``RelayPool/unsubscribe(_:)``, to close the subscription.
 ## Send a private message
 
 Private messages (NIP-17) are rumors, unsigned, sealed by the sender and gift-wrapped for each recipient, so relays
-see neither who wrote them nor what they say. Wrap one for the recipient and one for yourself, for your other devices:
+see neither who wrote them nor what they say. The sender's ``NostrSigner`` seals and signs: a ``LocalSigner`` for a
+key the app keeps, or a signer that keeps the key elsewhere. Wrap one for the recipient and one for yourself, for your
+other devices:
 
 ```swift
 let wrapping = GiftWrapping()
-let message = UnsignedEvent.directMessage("See you at eight", from: key.publicKey, to: [friend], createdAt: .now)
-for recipient in [friend, key.publicKey] {
-    let wrap = try wrapping.wrap(message, for: recipient, sealedBy: key, at: .now)
+let signer = LocalSigner(key)
+let message = UnsignedEvent.directMessage("See you at eight", from: signer.publicKey, to: [friend], createdAt: .now)
+for recipient in [friend, signer.publicKey] {
+    let wrap = try await wrapping.wrap(message, for: recipient, sealedBy: signer, at: .now)
     _ = await pool.publish(wrap, plan: PublishPlan())
 }
 ```
@@ -91,7 +94,7 @@ let since = lastRead.addingTimeInterval(-TimeInterval(wrapping.dateSpread.compon
 let inbox = Filter(kinds: [.giftWrap], tags: ["p": [key.publicKey.hexEncodedString()]], since: since)
 for await case .event(let wrap, _) in try await pool.subscribe(to: [inbox]) {
     // Anyone can send you a wrap, so one that doesn't open is skipped, never the end of the inbox.
-    guard let rumor = try? wrapping.unwrap(wrap, with: key) else { continue }
+    guard let rumor = try? await wrapping.unwrap(wrap, with: signer) else { continue }
     show(rumor.content, from: rumor.author)
 }
 ```
