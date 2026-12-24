@@ -37,12 +37,16 @@ struct RelayPoolStoredEventsTests {
             for socket in sockets {
                 _ = try await socket.nextClientMessage()
             }
-            return Subscribed(first: sockets[0], second: sockets[1], updates: subscription.makeAsyncIterator())
+            return Subscribed(
+                pool: pool, first: sockets[0], second: sockets[1], updates: subscription.makeAsyncIterator()
+            )
         }
     }
 
-    /// A subscription with no time limit: both relays' sockets, each once it has the request, and the updates.
+    /// A subscription with no time limit: its pool, kept while the test reads, both relays' sockets, each once it has
+    /// the request, and the updates.
     private struct Subscribed {
+        let pool: RelayPool
         let first: ScriptedSocket
         let second: ScriptedSocket
         var updates: Subscription.AsyncIterator
