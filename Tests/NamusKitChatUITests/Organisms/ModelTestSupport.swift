@@ -40,29 +40,6 @@ func makeModel(
 /// The locale the test models write in: US English.
 let testLocale = Locale(identifier: "en_US")
 
-/// How many turns other tasks get before a test decides: far beyond what any change here takes.
-let settleTurns = 10_000
-
-/// Lets other tasks run until `condition` holds, without sleeping: true once it holds, false if it never does within
-/// ``settleTurns`` turns.
-@MainActor
-func eventually(_ condition: @MainActor () async -> Bool) async -> Bool {
-    for _ in 0..<settleTurns {
-        if await condition() { return true }
-        await Task.yield()
-    }
-    return await condition()
-}
-
-/// Lets other tasks run for a while, for a test that checks something doesn't happen: as many turns as
-/// ``eventually(_:)`` allows a change that does happen.
-@MainActor
-func settle() async {
-    for _ in 0..<settleTurns {
-        await Task.yield()
-    }
-}
-
 extension ConversationModel {
     /// The identifiers of the messages the timeline shows, in order.
     var shownIDs: [MessageRecord.ID] {

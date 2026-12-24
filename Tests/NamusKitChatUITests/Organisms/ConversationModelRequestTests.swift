@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitChatUI
+import NamusKitCoreTesting
 import Testing
 
 /// A request, a conversation someone the person doesn't know started, takes no messages until it's accepted, unless

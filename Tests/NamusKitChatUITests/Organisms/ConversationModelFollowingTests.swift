@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitChatUI
+import NamusKitCoreTesting
 import NamusKitUI
 import SwiftUI
 import Testing

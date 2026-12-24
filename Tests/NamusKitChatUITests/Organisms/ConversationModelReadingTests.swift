@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitChatUI
+import NamusKitCoreTesting
 import Testing
 
 /// Read marks go through the service only when something from others is unread, one at a time, the latest asked
