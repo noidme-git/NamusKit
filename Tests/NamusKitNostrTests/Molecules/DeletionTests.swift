@@ -2,7 +2,8 @@ import Foundation
 import NamusKitNostr
 import Testing
 
-/// Deletion requests (NIP-09): what they name, in the tags NIP-09 spells, and the requests that can't be made.
+/// Deletion requests (NIP-09): what they name, in the tags NIP-09 spells, and what a reader takes from them.
+/// `DeletionRulesTests` has the requests that can't be made.
 struct DeletionTests {
     let listing = Event.Address(kind: 30402, author: alice.publicKey, identifier: "bike")!
 
@@ -51,30 +52,66 @@ struct DeletionTests {
         #expect(deletion.content.isEmpty)
     }
 
-    @Test func aDeletionThatNamesNothingIsRefused() {
-        #expect(throws: NostrError.invalidDeletion) {
-            try UnsignedEvent.deletion(kinds: [.textNote], by: alice.publicKey, createdAt: fixedNow)
-        }
-    }
-
-    @Test func aDeletionOfADeletionIsRefused() throws {
-        let earlier = try makeEvent(kind: .deletion)
-        #expect(throws: NostrError.invalidDeletion) {
-            try UnsignedEvent.deletion(of: [earlier.id], kinds: [.deletion], by: alice.publicKey, createdAt: fixedNow)
-        }
-    }
-
-    @Test func aDeletionOfAnotherAuthorsAddressIsRefused() {
-        let bobs = Event.Address(kind: 30402, author: bob.publicKey, identifier: "bike")!
-        #expect(throws: NostrError.invalidDeletion) {
-            try UnsignedEvent.deletion(addresses: [listing, bobs], by: alice.publicKey, createdAt: fixedNow)
-        }
-    }
-
     @Test func aSignedDeletionIsAnEventLikeAnyOther() throws {
         let deletion = try UnsignedEvent.deletion(addresses: [listing], by: alice.publicKey, createdAt: fixedNow)
             .signed(with: alice)
 
         #expect(try Event(parsing: Data(JSONEncoder().encode(deletion))) == deletion)
+    }
+
+    // MARK: Reading what a deletion names
+
+    @Test func aDeletionByIDNamesTheEventsInItsETags() throws {
+        let first = try makeEvent("first")
+        let second = try makeEvent("second")
+        let deletion = try makeEvent("", kind: .deletion, tags: [
+            .event(first.id), .event(second.id, relay: relayURL), .event(first.id), .kind(.textNote)
+        ])
+
+        let targets = try #require(deletion.deletionTargets)
+        #expect(targets.ids == [first.id, second.id])
+        #expect(targets.addresses.isEmpty)
+    }
+
+    @Test func aDeletionByAddressNamesTheAddressesInItsATags() throws {
+        let other = try #require(Event.Address(kind: 10003, author: alice.publicKey))
+        let deletion = try makeEvent("", kind: .deletion, tags: [
+            .address(listing), .address(other, relay: relayURL), .kind(30402), .kind(10003)
+        ])
+
+        let targets = try #require(deletion.deletionTargets)
+        #expect(targets.ids.isEmpty)
+        #expect(targets.addresses == [listing, other])
+    }
+
+    @Test func aDeletionByIDAndAddressNamesBoth() throws {
+        let note = try makeEvent("old words")
+        let deletion = try UnsignedEvent.deletion(
+            of: [note.id], kinds: [.textNote], addresses: [listing], by: alice.publicKey, createdAt: fixedNow
+        ).signed(with: alice)
+
+        let targets = try #require(deletion.deletionTargets)
+        #expect(targets.ids == [note.id])
+        #expect(targets.addresses == [listing])
+    }
+
+    @Test func anAddressOfAnotherAuthorsAndATagThatNamesNothingAreLeftOut() throws {
+        let note = try makeEvent("old words")
+        let bobs = try #require(Event.Address(kind: 30402, author: bob.publicKey, identifier: "bike"))
+        let deletion = try makeEvent("", kind: .deletion, tags: [
+            .event(note.id), .address(bobs), Event.Tag("e", ["not an id"]), Event.Tag("a", ["30402:nobody:bike"]),
+            Event.Tag("e"), .kind(.textNote), .kind(30402)
+        ])
+
+        let targets = try #require(deletion.deletionTargets)
+        #expect(targets.ids == [note.id])
+        #expect(targets.addresses.isEmpty)
+    }
+
+    @Test func anEventOfAnotherKindNamesNoTargets() throws {
+        let note = try makeEvent("old words")
+        let reply = try makeEvent("a reply", tags: [.event(note.id), .address(listing)])
+
+        #expect(reply.deletionTargets == nil)
     }
 }

@@ -88,6 +88,8 @@ enum LogCoverage {
         "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
         "RelayLimits": "A value: a relay's limits, read and written as its information document says them.",
         "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups.",
+        "VanishScope": "A value: the relays a request to vanish names.",
+        "CurrentEvents": "A value: the latest version of each thing; the code that applies events logs what changed.",
         "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it."
     ]
 
