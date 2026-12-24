@@ -59,22 +59,14 @@ type Seen interface {
 	Has(id string) bool
 }
 
-// AttestError is an attestation the policy doesn't take.
-type AttestError string
-
-// Error renders the refusal.
-func (e AttestError) Error() string {
-	return string(e)
-}
-
 // The attestations a policy doesn't take.
 const (
 	// ErrAttestApp is an attestation of an app the policy doesn't name.
-	ErrAttestApp AttestError = "gate: an attestation of an app the policy doesn't name"
+	ErrAttestApp Error = "gate: an attestation of an app the policy doesn't name"
 	// ErrAttestChallenge is an attestation made over a challenge other than the connection's.
-	ErrAttestChallenge AttestError = "gate: an attestation made over another challenge"
+	ErrAttestChallenge Error = "gate: an attestation made over another challenge"
 	// ErrAttestReplayed is an attestation the relay took before, or one with no ID to tell.
-	ErrAttestReplayed AttestError = "gate: an attestation taken before"
+	ErrAttestReplayed Error = "gate: an attestation taken before"
 )
 
 // Check returns nil when the policy takes a, made for a connection whose challenge is challenge: an attestation of an
