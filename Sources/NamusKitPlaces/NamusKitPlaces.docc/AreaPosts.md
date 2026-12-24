@@ -110,7 +110,8 @@ for await snapshot in feed.snapshots() { show(snapshot) }
 Its ``AreaFeed/Snapshot/Phase`` is loading until the stored posts have all come, then live. When no source answers, or
 the stream ends, it's connecting, and when a read fails, it's unavailable with the error; either way the feed reads
 again after a wait that grows with each failure in a row, by its `backoff` on the clock it's given, and at least as long
-as a backend asked. The posts stay as they are through every phase, so nothing shows empty while it connects again.
+as a backend asked, up to the backoff's longest wait. The posts stay as they are through every phase, so nothing shows
+empty while it connects again.
 Only ``AreaPostError/unsupported`` and ``AreaPostError/malformed`` are final, since reading again would fail the same
 way.
 

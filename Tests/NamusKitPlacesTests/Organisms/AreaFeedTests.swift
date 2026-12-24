@@ -133,16 +133,19 @@ struct AreaFeedTests {
         #expect(clock.sleeperCount == 0)
     }
 
-    @Test("A backend that asks for a longer wait than the backoff's is read again after its wait")
-    func rateLimitedWaitsAsAsked() async throws {
+    @Test(
+        "A backend's wait, when longer than the backoff's, is kept, up to the backoff's longest",
+        arguments: [(asked: 5, waited: 5), (asked: 600, waited: 8)]
+    )
+    func rateLimitedWaitsAsAsked(asked: Int, waited: Int) async throws {
         let service = AreaSample.service(on: clock)
-        await service.setError(.rateLimited(retryAfter: .seconds(20)), for: .updates)
+        await service.setError(.rateLimited(retryAfter: .seconds(asked)), for: .updates)
         let feed = makeFeed(service)
 
         await feed.start()
         await clock.waitForSleepers(count: 1)
-        #expect(clock.pendingWaits == [.seconds(20)])
-        #expect(feed.snapshot.phase == .unavailable(.rateLimited(retryAfter: .seconds(20))))
+        #expect(clock.pendingWaits == [.seconds(waited)])
+        #expect(feed.snapshot.phase == .unavailable(.rateLimited(retryAfter: .seconds(asked))))
     }
 
     // MARK: Helpers
@@ -195,6 +198,24 @@ extension AreaFeedTests {
         let second = await feed.firstSnapshot { $0.posts.count == 1 }
         #expect(second?.posts == [lasting])
         #expect(clock.sleeperCount == 0)
+    }
+
+    @Test(
+        "A post that expires far off is looked at again each day, so no date a backend gives overflows the clock",
+        arguments: [Date(timeIntervalSince1970: 9_223_372_036_854_775_807), Date(timeIntervalSinceReferenceDate: 1e30)]
+    )
+    func farExpiryWaitsADayAtATime(expiration: Date) async throws {
+        let far = AreaSample.post("far", at: clock.date.addingTimeInterval(-60), expiringAt: expiration)
+        let feed = makeFeed(AreaSample.service(on: clock, posts: [far]))
+        await feed.start()
+        _ = await feed.firstSnapshot { $0.phase == .live }
+
+        await clock.waitForSleepers(count: 1)
+        #expect(clock.pendingWaits == [.seconds(86_400)])
+        clock.advance(by: .seconds(86_400))
+        await clock.waitForStartedSleeps(count: 2)
+        #expect(clock.pendingWaits == [.seconds(86_400)])
+        #expect(feed.snapshot.posts == [far])
     }
 
     @Test("Moving drops the old area's posts, read and timers, and reads the new one at once, from the start")

@@ -94,15 +94,15 @@ extension AreaFeed {
         publish()
     }
 
-    /// Reads again once a wait has passed, which grows with each failure in a row and is at least what a backend
-    /// asked for.
+    /// Reads again once a wait has passed, which grows with each failure in a row, and is at least what a backend
+    /// asked for, up to the backoff's longest wait: a backend's hint never holds the feed back longer.
     ///
     /// - Returns: The wait.
     private func readAgain(after error: AreaPostError?) -> Duration {
         failures += 1
         var wait = backoff.delay(afterFailures: failures, randomUnit: Double.random(in: 0..<1))
         if case .rateLimited(let retryAfter?) = error {
-            wait = max(wait, retryAfter)
+            wait = max(wait, min(retryAfter, backoff.maximumDelay))
         }
         let deadline = stopwatch.elapsed + wait
         let stopwatch = stopwatch
@@ -143,8 +143,8 @@ extension AreaFeed {
         return count - state.posts.count
     }
 
-    /// While started, waits on the clock until the first post there expires, unless the timer already waits for that
-    /// date; with none to expire, ends the timer.
+    /// While started, waits on the clock until the first post there expires, or a day at most, unless the timer
+    /// already waits for that date; with none to expire, ends the timer.
     private func watchExpiry() {
         guard isStarted, let next = state.nextExpirationDate else {
             tasks.cancel(.expiry)
@@ -153,7 +153,7 @@ extension AreaFeed {
         }
         guard next != expiryDate else { return }
         expiryDate = next
-        let deadline = stopwatch.elapsed + .seconds(next.timeIntervalSince(now()))
+        let deadline = stopwatch.elapsed + Self.expiryWait(until: next, from: now())
         let stopwatch = stopwatch
         tasks.run(.expiry, Task { [weak self] in
             do {
@@ -171,8 +171,25 @@ extension AreaFeed {
         tasks.finish(.expiry)
         expiryDate = nil
         let expired = removeExpired()
-        log.debug("\(expired) posts expired")
+        if expired > 0 {
+            log.debug("\(expired) posts expired")
+        } else {
+            log.debug("No post has expired yet: waiting again")
+        }
         publish()
+    }
+
+    /// The longest the expiry timer waits at once, in seconds: a post that expires later is looked at again then, so
+    /// no date a backend gives, however far off, overflows the clock.
+    private static var longestExpiryWait: TimeInterval {
+        86_400
+    }
+
+    /// How long the expiry timer waits for `date`, from `now`: no time for a date that has passed, and at most
+    /// `longestExpiryWait`, for a date far off or one that isn't a number.
+    private static func expiryWait(until date: Date, from now: Date) -> Duration {
+        let seconds = date.timeIntervalSince(now)
+        return .seconds(seconds < longestExpiryWait ? max(0, seconds) : longestExpiryWait)
     }
 
     // MARK: Publishing

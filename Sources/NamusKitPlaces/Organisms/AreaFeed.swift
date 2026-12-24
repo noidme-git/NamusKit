@@ -76,7 +76,8 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     ///   - policy: How far ahead a post may be dated, and how many posts to keep; by default the newest 1,000, dated
     ///     up to 15 minutes ahead.
     ///   - excluding: Whether to leave a post out, such as one by a person the app hides; none by default.
-    ///   - backoff: The waits before reading again after a read ends or fails: from 1 second up to 30 by default.
+    ///   - backoff: The waits before reading again after a read ends or fails: from 1 second up to 30 by default. A
+    ///     backend's own wait, when it asks for a longer one, is kept up to the backoff's longest.
     ///   - clock: The clock the feed waits on, to read again and to remove posts as they expire.
     ///   - now: The date posts arrive at, and expire by.
     ///   - log: Where to write what the feed does, under "places.area-feed": its phases and counts, never a post's
