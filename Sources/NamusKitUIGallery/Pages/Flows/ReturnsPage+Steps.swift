@@ -100,7 +100,7 @@ struct ReturnReviewStep: View {
                 }
             }
             section("Refund to") {
-                ListRow(Text(verbatim: "UPI"), subtitle: Text(verbatim: "The way the order was paid for"))
+                ListRow(Text(verbatim: "Bank app"), subtitle: Text(verbatim: "The way the order was paid for"))
             }
         }
     }

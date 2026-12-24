@@ -150,7 +150,7 @@ enum SettingsRow: CaseIterable, Identifiable {
         switch self {
         case .lastSeen: ["online", "status"]
         case .profilePhoto: ["picture"]
-        case .readReceipts: ["blue ticks", "seen"]
+        case .readReceipts: ["ticks", "seen"]
         case .messageAlerts: ["sounds", "vibrate"]
         case .groupAlerts: ["sounds", "vibrate"]
         case .previews: ["lock screen", "banner"]

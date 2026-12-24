@@ -63,8 +63,8 @@ struct PlacedOrder: Equatable {
     /// asked for there.
     private var bookedPickup: Date?
 
-    /// The order as `state` shows it, looked at `now`: checkout's three lines, paid for by UPI, at the moment of the
-    /// story the state stands for.
+    /// The order as `state` shows it, looked at `now`: checkout's three lines, paid for by bank app, at the moment of
+    /// the story the state stands for.
     init(_ state: OrderDetailState, now: Date = SampleShop.moment) {
         contents = CheckoutOrder(.review)
         self.now = now
@@ -150,9 +150,9 @@ struct PlacedOrder: Equatable {
         returnDeadline.map { now < $0 } ?? false
     }
 
-    /// The way the order was paid for, as its refund goes back to it: "UPI account".
+    /// The way the order was paid for, as its refund goes back to it: "bank account".
     var paidWith: String {
-        "\(contents.method?.title ?? "original payment") account"
+        contents.method?.refundsTo ?? "original payment method"
     }
 
     /// What cancelling does with the money, as the question before it says: where it goes back to, and when.

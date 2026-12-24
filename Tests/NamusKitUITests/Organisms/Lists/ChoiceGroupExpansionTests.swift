@@ -10,8 +10,8 @@ import Testing
 @MainActor
 struct ChoiceGroupExpansionTests {
     typealias Method = ChoiceGroupTests.Method
-    /// UPI opens red and the card nothing; cash, which can't be chosen, would open blue.
-    static let opened = ["upi": ComponentDirection.red, "cash": ComponentDirection.blue]
+    /// Bank app opens red and the card nothing; cash, which can't be chosen, would open blue.
+    static let opened = ["bank": ComponentDirection.red, "cash": ComponentDirection.blue]
 
     static func group(selection: Binding<String?>, opened: [String: SRGBColor] = opened) -> some View {
         ChoiceGroup(String("Pay with"), options: ChoiceGroupTests.methods, selection: selection) { method in
@@ -43,7 +43,7 @@ struct ChoiceGroupExpansionTests {
     @Test("Only the chosen row opens: not a chosen row with nothing to open, one that can't be chosen, nor the others")
     func opensUnderTheChosenRow() throws {
         let red = ComponentDirection.red
-        #expect(try Self.drawn(Self.group(selection: .constant("upi"))).centreColumn(of: red) != nil)
+        #expect(try Self.drawn(Self.group(selection: .constant("bank"))).centreColumn(of: red) != nil)
         #expect(try Self.drawn(Self.group(selection: .constant("card"))).centreColumn(of: red) == nil, "chosen, none")
         #expect(try Self.drawn(Self.group(selection: .constant(nil))).centreColumn(of: red) == nil, "none chosen")
         let cash = try Self.drawn(Self.group(selection: .constant("cash")))
@@ -52,10 +52,10 @@ struct ChoiceGroupExpansionTests {
 
     @Test("The content follows the choice: it closes under one row as another row with content is chosen")
     func followsTheChoice() throws {
-        let both = ["upi": ComponentDirection.red, "card": ComponentDirection.blue]
-        let upi = try Self.drawn(Self.group(selection: .constant("upi"), opened: both))
-        #expect(upi.centreColumn(of: ComponentDirection.red) != nil)
-        #expect(upi.centreColumn(of: ComponentDirection.blue) == nil)
+        let both = ["bank": ComponentDirection.red, "card": ComponentDirection.blue]
+        let bankApp = try Self.drawn(Self.group(selection: .constant("bank"), opened: both))
+        #expect(bankApp.centreColumn(of: ComponentDirection.red) != nil)
+        #expect(bankApp.centreColumn(of: ComponentDirection.blue) == nil)
         let card = try Self.drawn(Self.group(selection: .constant("card"), opened: both))
         #expect(card.centreColumn(of: ComponentDirection.red) == nil)
         #expect(card.centreColumn(of: ComponentDirection.blue) != nil)
@@ -66,7 +66,7 @@ struct ChoiceGroupExpansionTests {
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func underItsRow(family: Theme.Family, direction: LayoutDirection) throws {
-        let group = ChoiceGroup(String("Pay with"), options: [Method(id: "upi")], selection: .constant("upi")) { _ in
+        let group = ChoiceGroup(String("Pay with"), options: [Method(id: "bank")], selection: .constant("bank")) { _ in
             ComponentDirection.probe(ComponentDirection.blue)
         }
         .expandedContent { _ in
@@ -87,7 +87,7 @@ struct ChoiceGroupExpansionTests {
 
     @Test("With an accessory too, added before or after, the content opens under the row and its accessory")
     func withAccessory() throws {
-        let one = [Method(id: "upi")]
+        let one = [Method(id: "bank")]
         func expectUnder(_ group: some View) throws {
             let pixels = try Self.drawn(group.frame(width: 280))
             let accessory = try #require(pixels.rows(showing: ComponentDirection.blue).last)
@@ -95,12 +95,12 @@ struct ChoiceGroupExpansionTests {
             #expect(content > accessory)
         }
         try expectUnder(
-            ChoiceGroup(String("Pay with"), options: one, selection: .constant("upi")) { _ in Text(verbatim: "UPI") }
+            ChoiceGroup(String("Pay with"), options: one, selection: .constant("bank")) { _ in Text(verbatim: "Bank") }
                 .rowAccessory { _ in ComponentDirection.probe(ComponentDirection.blue) }
                 .expandedContent { _ in ComponentDirection.probe(ComponentDirection.red) }
         )
         try expectUnder(
-            ChoiceGroup(String("Pay with"), options: one, selection: .constant("upi")) { _ in Text(verbatim: "UPI") }
+            ChoiceGroup(String("Pay with"), options: one, selection: .constant("bank")) { _ in Text(verbatim: "Bank") }
                 .expandedContent { _ in ComponentDirection.probe(ComponentDirection.red) }
                 .rowAccessory { _ in ComponentDirection.probe(ComponentDirection.blue) }
         )
@@ -114,10 +114,10 @@ struct ChoiceGroupExpansionTests {
         #expect(expanded.activation == ViewAccessibility.ActionValue(0), "still chosen by activation")
         let plain = ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true)
         #expect(AccessibilityWords(plain).value == nil, "a row with nothing open reads as before")
-        let upi = AppliedAccessibilityReading.values(in: Self.group(selection: .constant("upi")))
-        #expect(upi.contains(expanded))
-        #expect(upi.contains(ChoiceRowLook.accessibility(isSelected: false, index: 1, isTakingTaps: true)))
-        #expect(upi.filter { $0 == DisclosureRowLook.contentAccessibility }.count == 1, "one group, under UPI")
+        let bankApp = AppliedAccessibilityReading.values(in: Self.group(selection: .constant("bank")))
+        #expect(bankApp.contains(expanded))
+        #expect(bankApp.contains(ChoiceRowLook.accessibility(isSelected: false, index: 1, isTakingTaps: true)))
+        #expect(bankApp.filter { $0 == DisclosureRowLook.contentAccessibility }.count == 1, "one group, under Bank app")
         let card = AppliedAccessibilityReading.values(in: Self.group(selection: .constant("card")))
         #expect(card.contains(ChoiceRowLook.accessibility(isSelected: true, index: 1, isTakingTaps: true)))
         #expect(!card.contains(DisclosureRowLook.contentAccessibility))
@@ -134,17 +134,17 @@ struct ChoiceGroupExpansionTests {
             let outcome = ChoiceGroupLook.choose(id, at: index, selection: one, options: options, events: events)
             return ChoiceGroupLook.reading(id, after: outcome, opens: opens, selection: one)
         }
-        #expect(choose("upi", at: 0, opens: true) == "upi", "VoiceOver moves into UPI's content")
-        #expect(chosen.value == "upi")
-        #expect(choose("upi", at: 0, opens: true) == nil, "already chosen: nothing new opens")
+        #expect(choose("bank", at: 0, opens: true) == "bank", "VoiceOver moves into Bank app's content")
+        #expect(chosen.value == "bank")
+        #expect(choose("bank", at: 0, opens: true) == nil, "already chosen: nothing new opens")
         #expect(choose("card", at: 1, opens: false) == nil, "nothing to open")
         #expect(chosen.value == "card")
         #expect(choose("cash", at: 2, opens: true) == nil, "it can't be chosen")
         #expect(chosen.value == "card")
-        let several = HeldValue<Set<String>>(["upi"])
+        let several = HeldValue<Set<String>>(["bank"])
         let many = OptionSelection.multiple(several.binding, limit: nil)
-        let outcome = ChoiceGroupLook.choose("upi", at: 0, selection: many, options: options, events: events)
-        #expect(ChoiceGroupLook.reading("upi", after: outcome, opens: true, selection: many) == nil, "a row cleared")
+        let outcome = ChoiceGroupLook.choose("bank", at: 0, selection: many, options: options, events: events)
+        #expect(ChoiceGroupLook.reading("bank", after: outcome, opens: true, selection: many) == nil, "a row cleared")
         #expect(several.value.isEmpty)
         #expect(log.written == [
             Written(.info, "chosen index=0"),
@@ -157,17 +157,17 @@ struct ChoiceGroupExpansionTests {
     /// it, such as a Pay button's words, and so did every choice of a row with nothing to open.
     @Test("The rows move only as what's open under them changes: a choice between rows with nothing to open moves none")
     func movesOnlyAsContentOpens() {
-        let opens = ["upi"]
+        let opens = ["bank"]
         func open(_ chosen: Set<String>) -> [String] {
             ChoiceGroupLook.openRows(ChoiceGroupTests.methods, chosen: chosen) { method in
                 method.reason == nil && opens.contains(method.id)
             }
         }
         #expect(open([]) == [])
-        #expect(open(["upi"]) == ["upi"], "UPI's content opens: the rows move")
+        #expect(open(["bank"]) == ["bank"], "Bank app's content opens: the rows move")
         #expect(open(["card"]) == open([]), "card has nothing to open: from none chosen, nothing moves")
         #expect(open(["cash"]) == [], "cash can't be chosen, so it opens nothing")
-        #expect(open(["card", "upi"]) == ["upi"], "in the options' order, the open ones alone")
+        #expect(open(["card", "bank"]) == ["bank"], "in the options' order, the open ones alone")
     }
 
     /// A group whose selection its own state keeps, as an app's screen does.
@@ -200,9 +200,9 @@ struct ChoiceGroupExpansionTests {
         ChoiceGroupEvents(log: direct.log).expanded(index: 2)
         #expect(direct.written == [Written(.debug, "expanded index=2")])
         #expect(Written.hasEntryShape("expanded index=2"))
-        let upi = ComponentLog()
-        _ = Stage(Self.group(selection: .constant("upi")).log(upi.log))
-        #expect(upi.written.filter { $0.message.hasPrefix("expanded") } == [Written(.debug, "expanded index=0")])
+        let bankApp = ComponentLog()
+        _ = Stage(Self.group(selection: .constant("bank")).log(bankApp.log))
+        #expect(bankApp.written.filter { $0.message.hasPrefix("expanded") } == [Written(.debug, "expanded index=0")])
         let card = ComponentLog()
         _ = Stage(Self.group(selection: .constant("card")).log(card.log))
         #expect(!card.written.contains { $0.message.hasPrefix("expanded") })
@@ -214,8 +214,8 @@ struct ChoiceGroupExpansionTests {
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
-            ChoiceGroup(Text(verbatim: "Pay"), options: [Method(id: "upi")], selection: .constant("upi")) { _ in
-                Text(verbatim: "UPI")
+            ChoiceGroup(Text(verbatim: "Pay"), options: [Method(id: "bank")], selection: .constant("bank")) { _ in
+                Text(verbatim: "Bank app")
             }
             .expandedContent { _ in title }
         }

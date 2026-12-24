@@ -50,27 +50,27 @@ struct CheckoutOfferTerms: Equatable {
     let minimum: Decimal
 }
 
-/// What a way to pay asks for under its row once it's chosen: a UPI ID, or the card's security code. The other ways ask
-/// for nothing there.
+/// What a way to pay asks for under its row once it's chosen: a payment ID, or the card's security code. The other ways
+/// ask for nothing there.
 enum CheckoutPaymentDetail: Equatable {
-    case upiID
+    case paymentID
     case securityCode
 
     /// What `method` asks for once it's chosen; nil where it asks for nothing.
     init?(for method: SamplePaymentMethod) {
         switch method.id {
-        case "upi": self = .upiID
+        case "bankApp": self = .paymentID
         case "card": self = .securityCode
         default: return nil
         }
     }
 }
 
-/// Checkout's second step: the shop's offers to apply; the gift card's balance to put towards the order; and the
-/// ways to pay, each with its fee, paying on delivery turned off, with its limit, for an order over it, and UPI and the
-/// card opening what they ask for under their rows once chosen. Under them, once people try to go on without one
-/// chosen, a warning that says to choose one, which VoiceOver hears as it shows. The UPI ID typed is the order's, so
-/// going to the review and back keeps it; the security code stays on the step, which the order never keeps, so it's
+/// Checkout's second step: the shop's offers to apply; the gift card's balance to put towards the order; and the ways
+/// to pay, each with its fee, paying on delivery turned off, with its limit, for an order over it, and the bank app and
+/// the card opening what they ask for under their rows once chosen. Under them, once people try to go on without one
+/// chosen, a warning that says to choose one, which VoiceOver hears as it shows. The payment ID typed is the order's,
+/// so going to the review and back keeps it; the security code stays on the step, which the order never keeps, so it's
 /// asked for again each time the step shows.
 struct CheckoutPaymentStep: View {
     @Binding var order: CheckoutOrder
@@ -127,10 +127,10 @@ struct CheckoutPaymentStep: View {
     /// The field `detail` opens under its way to pay.
     private func field(for detail: CheckoutPaymentDetail) -> FormField {
         switch detail {
-        case .upiID:
+        case .paymentID:
             FormField(
-                String("UPI ID"),
-                text: $order.upiID,
+                String("Payment ID"),
+                text: $order.paymentID,
                 prompt: Text(verbatim: "name@bank"),
                 help: Text(verbatim: "Or pay from a bank app on this phone")
             )

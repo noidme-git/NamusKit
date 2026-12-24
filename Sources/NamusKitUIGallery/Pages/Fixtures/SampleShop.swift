@@ -286,9 +286,18 @@ enum SampleShop {
 
     /// The ways to pay: paying on delivery costs a fee, which its row and the summary show.
     static let paymentMethods = [
-        SamplePaymentMethod(id: "upi", title: "UPI", detail: "Pay from any UPI app"),
-        SamplePaymentMethod(id: "card", title: "Credit or debit card", detail: "Cards issued in India"),
-        SamplePaymentMethod(id: "netBanking", title: "Net banking", detail: "From your bank's site"),
-        SamplePaymentMethod(id: "payOnDelivery", title: "Pay on delivery", detail: "Cash or UPI at your door", fee: 20)
+        SamplePaymentMethod(
+            id: "bankApp", title: "Bank app", detail: "Pay from your bank's app", refundsTo: "bank account"
+        ),
+        SamplePaymentMethod(
+            id: "card", title: "Credit or debit card", detail: "Cards issued in India", refundsTo: "card"
+        ),
+        SamplePaymentMethod(
+            id: "netBanking", title: "Net banking", detail: "From your bank's site", refundsTo: "bank account"
+        ),
+        SamplePaymentMethod(
+            id: "payOnDelivery", title: "Pay on delivery", detail: "Cash or bank app at your door",
+            refundsTo: "bank account", fee: 20
+        )
     ]
 }

@@ -83,6 +83,8 @@ struct SamplePaymentMethod: Sendable, Equatable, Identifiable {
     let title: String
     /// A line about it.
     let detail: String
+    /// Where a refund of what was paid this way goes back to, as a sentence names it: "bank account" or "card".
+    let refundsTo: String
     /// What paying this way costs, in rupees; nil for nothing.
     var fee: Decimal?
 

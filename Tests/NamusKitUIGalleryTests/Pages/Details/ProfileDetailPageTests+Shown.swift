@@ -76,8 +76,8 @@ extension ProfileDetailPageTests {
         let people = SamplePeople.everyone
         #expect(Set(people.map(\.horoscope.birthPlace)).count == people.count)
         #expect(Set(people.map(\.family.homeTown)).count == people.count)
-        #expect(Set(people.map(\.horoscope.matchPoints)).count == people.count)
-        #expect(people.allSatisfy { $0.horoscope.matchPoints.count == SamplePeople.compatibilityAreas.count })
+        #expect(Set(people.map(\.matchPoints)).count == people.count)
+        #expect(people.allSatisfy { $0.matchPoints.count == SamplePeople.compatibilityAreas.count })
         let kabir = SamplePeople.person("u102")
         let meera = SamplePeople.featured
         let words = shown(.accepted, person: kabir).words
@@ -114,12 +114,14 @@ extension ProfileDetailPageTests {
         #expect(shown(.notSent).words.contains(SamplePeople.viewerID), "the photo she shares is marked")
     }
 
-    @Test("The page draws the person's own match: each area, then their total, which it highlights")
+    @Test("The page draws the person's own match: each area, then their total out of 36, which it highlights")
     func compatibility() throws {
         let kabir = SamplePeople.person("u102")
         #expect(kabir.compatibilityRows.map(\.id) == [
-            "Varna", "Vashya", "Tara", "Yoni", "Graha Maitri", "Gana", "Bhakoot", "Nadi", "total"
+            "Values", "Lifestyle", "Family plans", "Interests", "Temperament", "Communication", "Finances", "Health",
+            "total"
         ])
+        #expect(SamplePeople.compatibilityAreas.map(\.most).reduce(0, +) == 36)
         #expect(SamplePeople.compatibilityTotalRow == 8)
         func total(of person: SampleProfile) throws -> ViewAccessibility {
             DataTableLook.rowAccessibility(

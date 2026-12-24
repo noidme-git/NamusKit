@@ -106,8 +106,8 @@ struct OrderDetailPageTests {
     @Test("Cancelling says first where the money goes back to: the way the order was paid for")
     func refundNotices() {
         let order = PlacedOrder(.placed, now: Self.now)
-        #expect(order.paidWith == "UPI account")
-        #expect(order.cancelNotice == "What you paid goes back to your UPI account within five days.")
+        #expect(order.paidWith == "bank account")
+        #expect(order.cancelNotice == "What you paid goes back to your bank account within five days.")
     }
 
     @Test("The order cost what checkout charged: the items and delivery, each a line, adding up to the total")
@@ -116,7 +116,7 @@ struct OrderDetailPageTests {
         #expect(order.contents.items.map(\.product.id) == ["p03", "p08", "p07"])
         #expect(order.contents.breakdown.map(\.id) == ["items", "discount", "delivery"])
         #expect(order.contents.total == 1_396)
-        #expect(order.contents.method?.id == "upi")
+        #expect(order.contents.method?.id == "bankApp")
     }
 
     @Test("A failed load can be tried again, and shows the order once it loads")

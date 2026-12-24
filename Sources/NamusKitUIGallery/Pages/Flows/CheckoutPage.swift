@@ -1,9 +1,9 @@
 import NamusKitUI
 import SwiftUI
 
-/// The states checkout is shown in: choosing the address; choosing how to pay, UPI chosen with its ID's field open;
-/// the gift card's balance put towards the order; an offer applied; a card chosen, with room for its security code; an
-/// order too large to pay for on delivery; and reviewing the order before it's placed.
+/// The states checkout is shown in: choosing the address; choosing how to pay, the bank app chosen with its ID's field
+/// open; the gift card's balance put towards the order; an offer applied; a card chosen, with room for its security
+/// code; an order too large to pay for on delivery; and reviewing the order before it's placed.
 enum CheckoutState: PageState {
     case address
     case payment
@@ -17,7 +17,7 @@ enum CheckoutState: PageState {
 }
 
 /// An order on its way through checkout: the cart it started from, the step it's at, the address and the way to pay
-/// chosen, with the UPI ID typed for it, whether it's gift wrapped, the offer applied and whether the gift card's
+/// chosen, with the payment ID typed for it, whether it's gift wrapped, the offer applied and whether the gift card's
 /// balance pays part of it, and what it comes to: the cart's summary, with checkout's own fees, the offer and the
 /// balance after it, each a line of its own. A value the page keeps; every change a person makes goes through it.
 struct CheckoutOrder: Equatable {
@@ -47,9 +47,9 @@ struct CheckoutOrder: Equatable {
     var usesBalance = false
     /// The identifier of the offer applied; nil until a person applies one. One applies at a time.
     private(set) var offerID: String?
-    /// The UPI ID typed for paying by UPI: empty until a person types one. The order keeps it, so it's still there when
-    /// people go on to the review and come back to change the way they pay.
-    var upiID = ""
+    /// The payment ID typed for paying by bank app: empty until a person types one. The order keeps it, so it's still
+    /// there when people go on to the review and come back to change the way they pay.
+    var paymentID = ""
     /// Whether the order has been placed.
     private(set) var isPlaced = false
     /// The cart checkout started from: its lines, their quantities, its coupon and its delivery, which the order keeps
@@ -76,14 +76,14 @@ struct CheckoutOrder: Equatable {
         case .payment:
             step = 1
             // The way the customer paid last time.
-            methodID = "upi"
+            methodID = "bankApp"
         case .balanceApplied:
             step = 1
-            methodID = "upi"
+            methodID = "bankApp"
             usesBalance = true
         case .offerApplied:
             step = 1
-            methodID = "upi"
+            methodID = "bankApp"
             offerID = "firstOrder"
         case .cardChosen:
             step = 1
@@ -92,7 +92,7 @@ struct CheckoutOrder: Equatable {
             step = 1
         case .review:
             step = 2
-            methodID = "upi"
+            methodID = "bankApp"
         }
     }
 
@@ -275,9 +275,9 @@ struct CheckoutOrder: Equatable {
 /// choose from, one the shop doesn't deliver to unavailable with its reason; then the shop's offers in a
 /// ``PromotionList``, one applied at a time, one the order is short of saying how much more it needs; the gift card's
 /// balance in a ``StoredBalanceRow``, off until a person turns it on; and a ``ChoiceGroup`` of ``PaymentMethodRow``s
-/// whose fees show before they're chosen, where paying on delivery is turned off, with its limit, for an order over
-/// it, and where UPI and the card open a ``FormField`` for the UPI ID or the security code under their rows once
-/// chosen; a review whose parts each have a ``SectionHeader`` and whose gift wrap starts off, a ``PriceBreakdown``
+/// whose fees show before they're chosen, where paying on delivery is turned off, with its limit, for an order over it,
+/// and where the bank app and the card open a ``FormField`` for the payment ID or the security code under their rows
+/// once chosen; a review whose parts each have a ``SectionHeader`` and whose gift wrap starts off, a ``PriceBreakdown``
 /// with every fee from the first step and the offer and balance as lines of their own, and an ``ActionBar``. Placing
 /// the order opens its outcome, and Place Order is turned off once it's placed, so going back can't place it twice.
 struct CheckoutPage: View {

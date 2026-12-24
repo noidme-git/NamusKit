@@ -15,8 +15,8 @@ struct SampleFamily: Sendable, Equatable {
     let homeTown: String
 }
 
-/// A person's horoscope, as their profile tells it: their moon sign and birth star, shown to everyone; their time and
-/// place of birth, kept back until asked for; and the points their horoscope and the viewer's match in.
+/// A person's horoscope, as their profile tells it: their moon sign and birth star, shown to everyone; and their time
+/// and place of birth, kept back until asked for.
 struct SampleHoroscope: Sendable, Equatable {
     /// Their moon sign.
     let moonSign: String
@@ -26,9 +26,6 @@ struct SampleHoroscope: Sendable, Equatable {
     let birthTime: String
     /// Where they were born.
     let birthPlace: String
-    /// The points the two horoscopes match in, in each of ``SamplePeople/compatibilityAreas``, as an app's own rules
-    /// worked them out; the kit only shows them.
-    let matchPoints: [Double]
 }
 
 /// One of a person's highlights, keyed by what it says, so it keeps its identity on their profile whichever of the
@@ -48,17 +45,17 @@ struct SampleHighlight: Identifiable {
     let highlight: Highlight
 }
 
-/// What a whole profile shows besides the person's own words: the table of how two horoscopes match, the contact
+/// What a whole profile shows besides the person's own words: the table of how two people match, the contact
 /// views a month allows, and the reasons a report offers.
 extension SamplePeople {
-    /// The columns of the table of how two horoscopes match: each area, the points it gives, and the most it can.
+    /// The columns of the table of how two people match: each area, the points it gives, and the most it can.
     static let compatibilityColumns = [
         DataTable.Column(id: "area", title: Text(verbatim: "Area")),
         DataTable.Column(id: "points", title: Text(verbatim: "Points")),
         DataTable.Column(id: "most", title: Text(verbatim: "Out of"))
     ]
 
-    /// One area two horoscopes are matched in: its name, and the most points it gives.
+    /// One area two people are matched in: its name, and the most points it gives.
     struct CompatibilityArea {
         /// The area's name.
         let name: String
@@ -66,16 +63,16 @@ extension SamplePeople {
         let most: Double
     }
 
-    /// The areas two horoscopes are matched in, in the table's order.
+    /// The areas two people are matched in, in the table's order: made up for the samples, 36 points in all.
     static let compatibilityAreas = [
-        CompatibilityArea(name: "Varna", most: 1),
-        CompatibilityArea(name: "Vashya", most: 2),
-        CompatibilityArea(name: "Tara", most: 3),
-        CompatibilityArea(name: "Yoni", most: 4),
-        CompatibilityArea(name: "Graha Maitri", most: 5),
-        CompatibilityArea(name: "Gana", most: 6),
-        CompatibilityArea(name: "Bhakoot", most: 7),
-        CompatibilityArea(name: "Nadi", most: 8)
+        CompatibilityArea(name: "Values", most: 1),
+        CompatibilityArea(name: "Lifestyle", most: 2),
+        CompatibilityArea(name: "Family plans", most: 3),
+        CompatibilityArea(name: "Interests", most: 4),
+        CompatibilityArea(name: "Temperament", most: 5),
+        CompatibilityArea(name: "Communication", most: 6),
+        CompatibilityArea(name: "Finances", most: 7),
+        CompatibilityArea(name: "Health", most: 8)
     ]
 
     /// The total's row in the table, which the table highlights: the last.

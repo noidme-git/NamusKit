@@ -151,12 +151,12 @@ struct InputSampleView: View {
             }
             .frame(width: Self.rowWidth)
         case .paymentMethodRow:
-            ChoiceGroup(Text(verbatim: "Pay with"), options: Self.methods, selection: .constant("upi")) { method in
+            ChoiceGroup(Text(verbatim: "Pay with"), options: Self.methods, selection: .constant("bankApp")) { method in
                 PaymentMethodRow(
                     Text(verbatim: method.name),
-                    detail: method.id == "upi" ? Text(verbatim: "Any UPI app") : nil,
+                    detail: method.id == "bankApp" ? Text(verbatim: "Any bank app") : nil,
                     fee: method.id == "cash" ? Price(amount: 40, currencyCode: "INR") : nil,
-                    badge: method.id == "upi" ? Text(verbatim: "Popular") : nil
+                    badge: method.id == "bankApp" ? Text(verbatim: "Popular") : nil
                 )
             }
             .frame(width: Self.rowWidth)
@@ -278,7 +278,7 @@ struct InputSampleView: View {
         Choice(id: "evening", name: "Evening, 6 to 9", isFull: true)
     ]
     static let reasons = [Choice(id: "spam", name: "Spam"), Choice(id: "abuse", name: "Abuse")]
-    static let methods = [Choice(id: "upi", name: "UPI"), Choice(id: "cash", name: "Cash on delivery")]
+    static let methods = [Choice(id: "bankApp", name: "Bank app"), Choice(id: "cash", name: "Cash on delivery")]
     /// A shirt's colours and sizes, the large size with two left.
     static var variants: [VariantDimension] {
         [
@@ -471,13 +471,15 @@ extension InputSampleView {
         FilterFacet.Option(id: "silk", title: Text(verbatim: "Silk"), count: 0, isEnabled: false)
     ], allowsMultiple: true))
 
-    /// Ways to pay with UPI chosen, its field for the person's UPI ID open under it; cash opens nothing.
+    /// Ways to pay with the bank app chosen, its field for the person's payment ID open under it; cash opens nothing.
     static var expandingMethods: some View {
-        ChoiceGroup(Text(verbatim: "Pay with"), options: methods, selection: .constant("upi")) { method in
+        ChoiceGroup(Text(verbatim: "Pay with"), options: methods, selection: .constant("bankApp")) { method in
             PaymentMethodRow(Text(verbatim: method.name))
         }
         .expandedContent { method in
-            method.id == "upi" ? TextField(text: .constant("")) { Text(verbatim: "UPI ID") }.fieldSurface() : nil
+            method.id == "bankApp"
+                ? TextField(text: .constant("")) { Text(verbatim: "Payment ID") }.fieldSurface()
+                : nil
         }
         .frame(width: rowWidth)
     }

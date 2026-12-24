@@ -49,6 +49,10 @@ struct SettingsPageTests {
         #expect(settings.sections(locale: Self.locale) == [SettingsGroup(section: .appearance, rows: [.theme])])
         settings.query = "read receipts"
         #expect(settings.sections(locale: Self.locale) == [SettingsGroup(section: .privacy, rows: [.readReceipts])])
+        settings.query = "ticks"
+        #expect(settings.sections(locale: Self.locale) == [SettingsGroup(section: .privacy, rows: [.readReceipts])])
+        settings.query = "blue"
+        #expect(settings.sections(locale: Self.locale).isEmpty, "no other app's words for its ticks")
         settings.query = "   "
         #expect(!settings.isSearching)
         #expect(settings.sections(locale: Self.locale).count == 5)

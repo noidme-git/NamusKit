@@ -44,7 +44,7 @@ struct CheckoutPageTests {
         #expect(!order.showsMissing, "the address step has nothing missing")
         order.step = 1
         #expect(order.showsMissing, "back on the step, it still says so")
-        order.methodID = "upi"
+        order.methodID = "bankApp"
         #expect(!order.showsMissing)
         #expect(order.canContinue)
         var ready = CheckoutOrder(.payment)
@@ -177,23 +177,23 @@ struct CheckoutPageTests {
         #expect(large.offers(in: english).map(\.status) == [.applicable, .applicable])
     }
 
-    @Test("UPI opens a field for its ID, a card one for its security code, and the other ways to pay open nothing")
+    @Test("The bank app opens a field for its ID, a card one for its security code, and other ways to pay open nothing")
     func paymentDetails() {
         let details = SampleShop.paymentMethods.map(CheckoutPaymentDetail.init(for:))
-        #expect(details == [.upiID, .securityCode, nil, nil])
+        #expect(details == [.paymentID, .securityCode, nil, nil])
         #expect(CheckoutOrder(.cardChosen).methodID == "card")
-        #expect(CheckoutOrder(.payment).methodID == "upi")
+        #expect(CheckoutOrder(.payment).methodID == "bankApp")
     }
 
-    @Test("The UPI ID typed is the order's, so it's still there after going on to the review and back")
-    func upiIDKept() {
+    @Test("The payment ID typed is the order's, so it's still there after going on to the review and back")
+    func paymentIDKept() {
         var order = CheckoutOrder(.payment)
-        #expect(order.upiID.isEmpty, "nothing is typed for a person")
-        order.upiID = "me@bank"
+        #expect(order.paymentID.isEmpty, "nothing is typed for a person")
+        order.paymentID = "me@bank"
         order.step = 2
         order.goBack(to: "payment")
         #expect(order.step == 1)
-        #expect(order.upiID == "me@bank")
+        #expect(order.paymentID == "me@bank")
     }
 
     @Test(
@@ -212,7 +212,7 @@ struct CheckoutPageTests {
             applied.contains(ChoiceGroupLook.accessibility(title: Text(verbatim: title)))
         }
         let sections = applied.count { $0 == SectionHeaderLook.titleAccessibility }
-        let fields = ["UPI ID", "Security code"].filter { label in
+        let fields = ["Payment ID", "Security code"].filter { label in
             let input = FormFieldLook.inputAccessibility(label: Text(verbatim: label), isRequired: false, error: nil)
             return applied.contains(input)
         }
@@ -229,7 +229,7 @@ struct CheckoutPageTests {
             switch state {
             case .cardChosen: #expect(fields == ["Security code"], "the card chosen, with room for its code")
             case .payOnDeliveryUnavailable: #expect(fields.isEmpty, "no way to pay chosen, so nothing open")
-            default: #expect(fields == ["UPI ID"], "UPI chosen, its ID's field open")
+            default: #expect(fields == ["Payment ID"], "the bank app chosen, its ID's field open")
             }
         case .review:
             #expect(choices.isEmpty)

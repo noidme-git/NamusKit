@@ -156,7 +156,7 @@ struct OutcomePage: View {
         case .paymentPending:
             "Your bank hasn't confirmed the payment yet. This page updates by itself, so there's no need to pay again."
         case .orderPlaced:
-            "Pay when it arrives, in cash or by UPI. We'll message you when it ships."
+            "Pay when it arrives, in cash or by bank app. We'll message you when it ships."
         }
     }
 

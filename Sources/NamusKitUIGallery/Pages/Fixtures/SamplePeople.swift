@@ -35,6 +35,9 @@ struct SampleProfile: Sendable, Equatable, Identifiable {
     let family: SampleFamily
     /// Their horoscope.
     let horoscope: SampleHoroscope
+    /// The points they and the viewer match in, in each of ``SamplePeople/compatibilityAreas``, as an app's own rules
+    /// worked them out; the kit only shows them.
+    let matchPoints: [Double]
     /// What's been checked about them.
     var verifications: [VerificationKind] = [.photo]
     /// Whether they're around, as they let others see it.
@@ -177,11 +180,11 @@ struct SampleProfile: Sendable, Equatable, Identifiable {
         ]
     }
 
-    /// The rows of the table of how their horoscope and the viewer's match: each area with its points and the most it
+    /// The rows of the table of how they and the viewer match: each area with its points and the most it
     /// gives, then the total, which the table highlights.
     var compatibilityRows: [DataTable.Row] {
         let areas = SamplePeople.compatibilityAreas
-        let points = areas.indices.map { horoscope.matchPoints.indices.contains($0) ? horoscope.matchPoints[$0] : 0 }
+        let points = areas.indices.map { matchPoints.indices.contains($0) ? matchPoints[$0] : 0 }
         let rows = zip(areas, points).map { area, points in
             DataTable.Row(
                 id: area.name,
@@ -240,9 +243,9 @@ enum SamplePeople {
                 father: "Retired teacher", mother: "Runs a bakery", siblings: "One elder brother", homeTown: "Thrissur"
             ),
             horoscope: SampleHoroscope(
-                moonSign: "Taurus", star: "Rohini", birthTime: "6:40 in the morning", birthPlace: "Alappuzha",
-                matchPoints: [1, 2, 1.5, 3, 5, 6, 7, 0]
+                moonSign: "Taurus", star: "Rohini", birthTime: "6:40 in the morning", birthPlace: "Alappuzha"
             ),
+            matchPoints: [1, 2, 1.5, 3, 5, 6, 7, 0],
             verifications: [.photo, .identity], presence: .recentlyActive, kilometres: 12,
             createdBy: "Profile created by her brother", photoCount: 4, hiddenFrom: 1
         ),
@@ -254,9 +257,9 @@ enum SamplePeople {
                 father: "Bank manager", mother: "School principal", siblings: "One younger sister", homeTown: "Nashik"
             ),
             horoscope: SampleHoroscope(
-                moonSign: "Aries", star: "Ashwini", birthTime: "11:15 at night", birthPlace: "Nashik",
-                matchPoints: [1, 1, 3, 2, 4, 6, 0, 8]
+                moonSign: "Aries", star: "Ashwini", birthTime: "11:15 at night", birthPlace: "Nashik"
             ),
+            matchPoints: [1, 1, 3, 2, 4, 6, 0, 8],
             presence: .online, kilometres: 4, isNew: true
         ),
         SampleProfile(
@@ -267,9 +270,9 @@ enum SamplePeople {
                 father: "Runs a textile shop", mother: "Homemaker", siblings: "Two elder sisters", homeTown: "Ajmer"
             ),
             horoscope: SampleHoroscope(
-                moonSign: "Cancer", star: "Pushya", birthTime: "5:20 in the evening", birthPlace: "Ajmer",
-                matchPoints: [0, 2, 3, 4, 5, 1, 7, 8]
+                moonSign: "Cancer", star: "Pushya", birthTime: "5:20 in the evening", birthPlace: "Ajmer"
             ),
+            matchPoints: [0, 2, 3, 4, 5, 1, 7, 8],
             verifications: [.photo, .phone], presence: .recentlyActive, kilometres: 8
         ),
         SampleProfile(
@@ -280,9 +283,9 @@ enum SamplePeople {
                 father: "Retired ship's captain", mother: "Music teacher", siblings: "No siblings", homeTown: "Madurai"
             ),
             horoscope: SampleHoroscope(
-                moonSign: "Leo", star: "Magha", birthTime: "4:05 in the morning", birthPlace: "Madurai",
-                matchPoints: [1, 2, 1.5, 4, 0.5, 6, 0, 8]
+                moonSign: "Leo", star: "Magha", birthTime: "4:05 in the morning", birthPlace: "Madurai"
             ),
+            matchPoints: [1, 2, 1.5, 4, 0.5, 6, 0, 8],
             verifications: [], kilometres: 18
         ),
         SampleProfile(
@@ -293,9 +296,9 @@ enum SamplePeople {
                 father: "Civil engineer", mother: "Doctor", siblings: "One younger brother", homeTown: "Mysuru"
             ),
             horoscope: SampleHoroscope(
-                moonSign: "Virgo", star: "Hasta", birthTime: "9:30 in the morning", birthPlace: "Mysuru",
-                matchPoints: [1, 0, 3, 3, 5, 6, 7, 0]
+                moonSign: "Virgo", star: "Hasta", birthTime: "9:30 in the morning", birthPlace: "Mysuru"
             ),
+            matchPoints: [1, 0, 3, 3, 5, 6, 7, 0],
             presence: .online, kilometres: 7, photoCount: 4, hiddenFrom: 2
         ),
         SampleProfile(
@@ -307,9 +310,9 @@ enum SamplePeople {
                 homeTown: "Warangal"
             ),
             horoscope: SampleHoroscope(
-                moonSign: "Libra", star: "Swati", birthTime: "1:50 in the afternoon", birthPlace: "Warangal",
-                matchPoints: [1, 2, 1.5, 2, 4, 0, 7, 8]
+                moonSign: "Libra", star: "Swati", birthTime: "1:50 in the afternoon", birthPlace: "Warangal"
             ),
+            matchPoints: [1, 2, 1.5, 2, 4, 0, 7, 8],
             verifications: [.photo, .identity], presence: .recentlyActive, kilometres: 9
         ),
         SampleProfile(
@@ -320,9 +323,9 @@ enum SamplePeople {
                 father: "Professor of history", mother: "Translator", siblings: "One elder sister", homeTown: "Siliguri"
             ),
             horoscope: SampleHoroscope(
-                moonSign: "Scorpio", star: "Anuradha", birthTime: "7:10 in the evening", birthPlace: "Siliguri",
-                matchPoints: [0, 2, 3, 1, 5, 6, 0, 8]
+                moonSign: "Scorpio", star: "Anuradha", birthTime: "7:10 in the evening", birthPlace: "Siliguri"
             ),
+            matchPoints: [0, 2, 3, 1, 5, 6, 0, 8],
             kilometres: 25, isNew: true
         ),
         SampleProfile(
@@ -334,9 +337,9 @@ enum SamplePeople {
                 homeTown: "Vadodara"
             ),
             horoscope: SampleHoroscope(
-                moonSign: "Sagittarius", star: "Mula", birthTime: "3:25 in the afternoon", birthPlace: "Vadodara",
-                matchPoints: [1, 1, 1.5, 4, 5, 6, 7, 0]
+                moonSign: "Sagittarius", star: "Mula", birthTime: "3:25 in the afternoon", birthPlace: "Vadodara"
             ),
+            matchPoints: [1, 1, 1.5, 4, 5, 6, 7, 0],
             verifications: [.identity], kilometres: 30
         ),
         SampleProfile(
@@ -347,9 +350,9 @@ enum SamplePeople {
                 father: "Retired judge", mother: "Poet", siblings: "Two younger brothers", homeTown: "Kanpur"
             ),
             horoscope: SampleHoroscope(
-                moonSign: "Capricorn", star: "Shravana", birthTime: "8:45 at night", birthPlace: "Kanpur",
-                matchPoints: [1, 2, 3, 3, 1, 6, 7, 8]
+                moonSign: "Capricorn", star: "Shravana", birthTime: "8:45 at night", birthPlace: "Kanpur"
             ),
+            matchPoints: [1, 2, 3, 3, 1, 6, 7, 8],
             presence: .online, kilometres: 14
         ),
         SampleProfile(
@@ -361,9 +364,9 @@ enum SamplePeople {
                 homeTown: "Margao"
             ),
             horoscope: SampleHoroscope(
-                moonSign: "Pisces", star: "Revati", birthTime: "12:30 in the afternoon", birthPlace: "Margao",
-                matchPoints: [1, 2, 0, 4, 5, 6, 0, 8]
+                moonSign: "Pisces", star: "Revati", birthTime: "12:30 in the afternoon", birthPlace: "Margao"
             ),
+            matchPoints: [1, 2, 0, 4, 5, 6, 0, 8],
             presence: .recentlyActive, kilometres: 40
         )
     ]

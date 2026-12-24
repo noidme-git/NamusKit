@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A person's whole profile, as someone deciding whether to connect with them reads it: their photos, marked with the
 /// viewer's member ID; who they are and who made the profile; their own words and facts, with family details and
-/// horoscope held back until asked for; how the two horoscopes match; their contact details behind acceptance and the
+/// horoscope held back until asked for; how the two of them match; their contact details behind acceptance and the
 /// month's allowance; and the interest between the two, in a bar along the bottom.
 ///
 /// The page as it opens where nothing keeps requests, as the gallery, the deck, the matches and the notifications open
@@ -39,7 +39,7 @@ struct ProfileDetailPage: View {
 /// It fills the detail template with a ``ProfilePhotoGallery`` whose concealed photos never reach the screen, with the
 /// ``View/watermark(_:)-(Text?)`` over a photo they share; a header of the name and age with ``VerificationBadge``s,
 /// the profile's highlights, a ``DistanceText`` and a ``TagList``; ``ProfileSection``s, each asking for what it holds
-/// back; a ``DataTable`` of the horoscopes' match with its total highlighted; a ``GatedContent`` and a ``QuotaMeter``
+/// back; a ``DataTable`` of how the two match, with its total highlighted; a ``GatedContent`` and a ``QuotaMeter``
 /// for the contact details; a ``RequestActionBar`` that sends interest and saves the profile; a ``SafetyMenu`` in the
 /// toolbar with Hide Profile; and a ``PersonTitle`` with the person's presence as the title. Blocking or hiding shows
 /// an ``EmptyState`` that undoes it, with no bar, a menu that only reports, and the title without the person's photo
@@ -97,7 +97,7 @@ struct ProfileScreen: View {
                     highlightedRow: SamplePeople.compatibilityTotalRow
                 )
             } header: {
-                Text(verbatim: "How your horoscopes match")
+                Text(verbatim: "How you match")
             }
             Section {
                 ProfileContact(connection: $connection, interest: interest)

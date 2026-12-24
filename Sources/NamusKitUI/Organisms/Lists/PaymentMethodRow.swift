@@ -27,8 +27,8 @@ import SwiftUI
 ///
 /// VoiceOver reads it as one element: the name, the detail, the badge, then the fee in words, "40 Indian rupees fee";
 /// the logo is skipped, since the name says what it shows. In a ``ChoiceGroup`` it's the content of the row's one
-/// button, "UPI, Selected", then "Expanded" while the group shows content under it. Its logo's side and its badge's
-/// tone come from ``PaymentMethodRowTokens``.
+/// button, "Bank app, Selected", then "Expanded" while the group shows content under it. Its logo's side and its
+/// badge's tone come from ``PaymentMethodRowTokens``.
 ///
 /// It writes nothing to the log: the ``ChoiceGroup`` around it writes the choice, the rows shown disabled, and the
 /// content it opens under the chosen method.
@@ -48,9 +48,9 @@ public struct PaymentMethodRow: View {
     /// Creates a payment method's row named by a localized string from the app's main bundle.
     ///
     /// - Parameters:
-    ///   - titleKey: The method's name, such as "UPI".
+    ///   - titleKey: The method's name, such as "Bank app".
     ///   - logo: Its logo, from the app; none by default.
-    ///   - detail: A line about it, such as "Pay by any UPI app"; none by default.
+    ///   - detail: A line about it, such as "Pay from any bank app"; none by default.
     ///   - fee: What choosing it adds to the price; none by default. A fee of zero shows as none.
     ///   - badge: A word set apart beside it, such as "Popular"; none by default.
     public init(
@@ -161,15 +161,17 @@ enum PaymentMethodRowLook {
 }
 
 #Preview("Payment method row") {
-    @Previewable @State var method: String? = "upi"
+    @Previewable @State var method: String? = "bankApp"
     struct Method: Identifiable {
         let id: String
     }
     return ThemesPreview {
-        let methods = [Method(id: "upi"), Method(id: "cash")]
+        let methods = [Method(id: "bankApp"), Method(id: "cash")]
         ChoiceGroup(String("Pay with"), options: methods, selection: $method) { method in
-            if method.id == "upi" {
-                PaymentMethodRow(String("UPI"), detail: Text(verbatim: "Any UPI app"), badge: Text(verbatim: "Popular"))
+            if method.id == "bankApp" {
+                PaymentMethodRow(
+                    String("Bank app"), detail: Text(verbatim: "Any bank app"), badge: Text(verbatim: "Popular")
+                )
             } else {
                 PaymentMethodRow(String("Cash"), fee: Price(amount: 40, currencyCode: "INR"))
             }

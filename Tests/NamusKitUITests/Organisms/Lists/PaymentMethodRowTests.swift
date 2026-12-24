@@ -33,7 +33,7 @@ struct PaymentMethodRowTests {
         #expect(PaymentMethodRowLook.shownFee(zero) == nil)
         #expect(PaymentMethodRowLook.shownFee(Self.fee) == Self.fee)
         #expect(PaymentMethodRowLook.shownFee(nil) == nil)
-        let applied = AppliedAccessibilityReading.values(in: PaymentMethodRow(String("UPI"), fee: zero))
+        let applied = AppliedAccessibilityReading.values(in: PaymentMethodRow(String("Bank app"), fee: zero))
         #expect(!applied.contains(PaymentMethodRowLook.feeAccessibility(zero)), "no \"0 Indian rupees fee\"")
         #expect(applied.contains(ListRow<EmptyView, Text, EmptyView>.accessibility), "the row itself still reads")
     }
@@ -43,8 +43,8 @@ struct PaymentMethodRowTests {
         struct Method: Identifiable {
             let id: String
         }
-        let group = ChoiceGroup(String("Pay with"), options: [Method(id: "upi")], selection: .constant("upi")) { _ in
-            PaymentMethodRow(String("UPI"))
+        let group = ChoiceGroup(String("Pay with"), options: [Method(id: "bank")], selection: .constant("bank")) { _ in
+            PaymentMethodRow(String("Bank app"))
         }
         let applied = AppliedAccessibilityReading.values(in: group)
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true)))
@@ -57,7 +57,7 @@ struct PaymentMethodRowTests {
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let row = PaymentMethodRow(
-            String("UPI"),
+            String("Bank app"),
             logo: try ComponentDirection.probeImage(ComponentDirection.red),
             badge: ComponentDirection.probe(ComponentDirection.blue)
         )
@@ -80,7 +80,7 @@ struct PaymentMethodRowTests {
             PaymentMethodRow(title, fee: Self.fee)
         }
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { detail in
-            PaymentMethodRow(Text(verbatim: "UPI"), detail: detail)
+            PaymentMethodRow(Text(verbatim: "Bank app"), detail: detail)
         }
         // The words beside the logo, as ListRow's own digits test draws them: a row's title that meets its leading
         // edge is ListRow's to keep room for.
