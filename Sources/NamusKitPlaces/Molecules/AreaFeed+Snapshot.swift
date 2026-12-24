@@ -5,7 +5,8 @@ extension AreaFeed {
         public var posts: [AreaPost<Body>]
         /// How the read is going.
         public var phase: Phase
-        /// Whether older posts may be loaded: true until a page says there are none.
+        /// Whether older posts may be loaded: true until a page says there are none, or a page fails for good
+        /// (``AreaPostError/unsupported``, ``AreaPostError/malformed``), until a move.
         public var hasOlder: Bool
 
         /// Creates a snapshot, such as one for a preview of the view that shows a feed.
