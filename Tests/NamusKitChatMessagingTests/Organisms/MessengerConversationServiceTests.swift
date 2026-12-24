@@ -109,8 +109,9 @@ struct MessengerConversationServiceTests {
     @Test("A part of the offer kind reads as the record's offer, and another kind's stays as it is")
     func offerPartMapsToRecordOffer() async throws {
         let chat = try await chats.conversation(with: Cast.zebra)
+        let offerID = try #require(Message.Offer.ID(rawValue: "o-1"))
         let offer = try #require(Message.Offer(
-            id: try #require(Message.Offer.ID(rawValue: "o-1")),
+            id: offerID,
             step: .counter,
             amount: 4_000,
             currencyCode: "INR",
@@ -156,7 +157,7 @@ struct MessengerConversationServiceTests {
     func sentOfferCarriesPartAndFallback() async throws {
         let kind = try #require(Message.Part.Kind(rawValue: "bid"))
         let chats = try Chats(offerKind: kind)
-        let service = MessengerConversationService(messenger: chats.messenger, store: chats.store, offerKind: kind)
+        let service = MessengerConversationService(messenger: chats.messenger, store: chats.store)
         let chat = try await chats.conversation(with: Cast.zebra)
         let offer = try #require(
             MessageRecord.Offer(id: MessageRecord.Offer.ID(), step: .make, amount: 450, currencyCode: "EUR")

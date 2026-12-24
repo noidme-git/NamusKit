@@ -121,12 +121,6 @@ struct ChatThread: Equatable {
         call = OngoingCall(calling: party, hasVideo: hasVideo)
     }
 
-    /// Whether the person may change the words of `message`: their own, in words alone.
-    static func canEdit(_ message: SampleMessage) -> Bool {
-        guard message.isMine, case .text = message.content else { return false }
-        return true
-    }
-
     /// Does what `action` asks, at `date`, and returns the full screen it opens, for the page to show: the
     /// conversation's photos and videos at the one opened, or a photo seen once, alone. A photo seen once is marked
     /// opened only once the full screen holds it, so it shows once, then it's used up. Nil for every other action,
@@ -236,7 +230,8 @@ extension ChatThread {
     private mutating func change(_ action: ChatAction) {
         switch action {
         case .retry(let id):
-            update(id) { if $0.status == .failed { $0.status = .pending } }
+            guard let message = messages.first(where: { $0.id == id }), canRetry(message) else { return }
+            update(id) { $0.status = .pending }
         case .tapReaction(let id, let reaction):
             update(id) { Self.takeBack(reaction, from: &$0.reactions) }
         case .vote(let id, let option):

@@ -58,7 +58,6 @@ struct Chats {
     let now = TestNow()
     let store: MessageStore
     let messenger: Messenger
-    let offerKind: Message.Part.Kind
 
     init(
         groups: (any GroupMembership)? = nil,
@@ -79,7 +78,6 @@ struct Chats {
             now: date,
             log: log
         )
-        self.offerKind = offerKind
     }
 
     /// The conversation with `identity`, about `subject` if one is given, as the messenger starts it.

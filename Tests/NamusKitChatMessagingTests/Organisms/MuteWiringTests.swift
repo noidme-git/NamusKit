@@ -19,12 +19,7 @@ struct MuteWiringTests {
     init() throws {
         chats = try Chats(groups: MemoryGroupMembership(), filing: .perSubject)
         mutes = MuteList(store: InMemoryFileStore(), now: chats.now.closure)
-        service = MessagingInboxService(
-            store: chats.store,
-            messenger: chats.messenger,
-            mutes: mutes,
-            offerKind: Message.Offer.defaultKind
-        )
+        service = MessagingInboxService(store: chats.store, messenger: chats.messenger, mutes: mutes)
     }
 
     /// The summary of `id` in the service's list now.

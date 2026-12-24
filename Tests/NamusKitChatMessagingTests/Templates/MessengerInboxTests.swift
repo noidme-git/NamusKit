@@ -140,4 +140,33 @@ struct MessengerInboxTests {
         #expect(mutes.isMuted(ConversationRecord.ID(zebra.id).rawValue))
         #expect(await eventually { row(zebra.id)?.summary.isMuted == true })
     }
+
+    /// The inbox is given no offer kind: it reads offers in the one the messenger was made with, so the app's preview
+    /// meets a step of an offer as the record's offer.
+    @Test("The inbox reads a step of an offer in the messenger's own offer kind")
+    func offersInTheMessengersKind() async throws {
+        let kind = try #require(Message.Part.Kind(rawValue: "bid"))
+        let chats = try Chats(offerKind: kind)
+        let inbox = MessengerInbox(
+            messenger: chats.messenger,
+            store: chats.store,
+            contacts: ContactStore(identity: Cast.you, files: InMemoryFileStore(), now: chats.now.closure),
+            you: Cast.you.fingerprint,
+            mutes: MuteList(store: InMemoryFileStore(), now: chats.now.closure),
+            files: InMemoryFileStore(),
+            clock: ManualClock(),
+            now: chats.now.closure,
+            preview: { message in MessagePreview(excerpt: message.body.offer == nil ? "Words" : "An offer") }
+        )
+        let chat = try await chats.conversation(with: Cast.zebra)
+        let offerID = try #require(Message.Offer.ID(rawValue: "o-1"))
+        let offer = try #require(Message.Offer(id: offerID, step: .make, amount: 450, currencyCode: "EUR"))
+        let part = offer.part(kind: kind)
+        try await chats.receive("Offered €450", in: chat.id, from: Cast.zebra, id: "o", at: 1, part: part)
+        let run = Task { await inbox.run() }
+        defer { run.cancel() }
+
+        #expect(await eventually { inbox.model.rows.first != nil })
+        #expect(inbox.model.rows.first?.summary.lastItem?.excerpt == Text(verbatim: "An offer"))
+    }
 }

@@ -75,6 +75,8 @@ struct ChatEntry: Equatable {
     let offer: OfferSummary?
     /// Whether the person may change its words.
     let canEdit: Bool
+    /// Whether the person may send it again, which its Try Again does: only then does its bubble show one.
+    let canRetry: Bool
     /// Whether the person is selecting items.
     let isSelecting: Bool
     /// Whether it's ticked.

@@ -57,9 +57,10 @@ struct DeliveryStatusTests {
         #expect(status(of: try message(.outgoing, states: [.read, .failed(.refused)])) == .failed)
     }
 
+    /// The message from someone else holds a state, so only its direction leaves it without marks.
     @Test("No marks for a message from someone else, one deleted for everyone, or one sent to nobody")
     func noMarks() throws {
-        #expect(status(of: try message(.incoming, states: [])) == nil)
+        #expect(status(of: try message(.incoming, states: [.delivered])) == nil)
         #expect(status(of: try message(.outgoing, states: [.delivered], isDeleted: true)) == nil)
         #expect(status(of: try message(.outgoing, states: [])) == nil)
     }

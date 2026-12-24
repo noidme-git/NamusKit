@@ -17,12 +17,7 @@ struct MessagingInboxServiceTests {
     init() throws {
         chats = try Chats(groups: MemoryGroupMembership())
         let mutes = MuteList(store: InMemoryFileStore(), now: chats.now.closure)
-        service = MessagingInboxService(
-            store: chats.store,
-            messenger: chats.messenger,
-            mutes: mutes,
-            offerKind: Message.Offer.defaultKind
-        )
+        service = MessagingInboxService(store: chats.store, messenger: chats.messenger, mutes: mutes)
     }
 
     @Test("The store's list reads as summaries: each conversation's record, last message and unread count")

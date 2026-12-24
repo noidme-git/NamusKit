@@ -136,9 +136,27 @@ extension ChatThread {
             voice: voice(message.id),
             offer: offer(of: message),
             canEdit: Self.canEdit(message),
+            canRetry: canRetry(message),
             isSelecting: isSelecting,
             isSelected: selection.contains(message.id)
         )
+    }
+
+    /// Whether the person may change the words of `message`: their own, in words alone.
+    static func canEdit(_ message: SampleMessage) -> Bool {
+        guard message.isMine, case .text = message.content else { return false }
+        return true
+    }
+
+    /// Whether the person may send `message` again: it failed to send, and it isn't an offer in a conversation with one
+    /// person. That offer reached no one, so it made no offer, and the person makes it again; in a group it may have
+    /// reached some members, and sending it again goes to those it missed.
+    func canRetry(_ message: SampleMessage) -> Bool {
+        guard message.status == .failed else { return false }
+        if case .offer = message.content {
+            return subject.isGroup
+        }
+        return true
     }
 
     /// Every photo and video the conversation holds, oldest first, each with who sent it named as the conversation

@@ -82,9 +82,10 @@ public actor Messenger {
     let groups: (any GroupMembership)?
     /// How what a person sends is filed: in one conversation with them, or by subject.
     let filing: ConversationFiling
-    /// The kind of part the app sends offers as: a message with such a part is a step of an offer, which no edit
-    /// changes.
-    let offerKind: Message.Part.Kind
+    /// The kind of part the app sends offers as, the one the messenger was made with: a message with such a part is a
+    /// step of an offer, which no edit changes. Whatever reads this messenger's messages as offers, such as a screen's
+    /// service over it, reads them in this kind, so the app names its kind once, here.
+    public nonisolated let offerKind: Message.Part.Kind
     let senderPolicy: @Sendable (PublicIdentity) async -> SenderDecision
     let now: @Sendable () -> Date
     let log: Log

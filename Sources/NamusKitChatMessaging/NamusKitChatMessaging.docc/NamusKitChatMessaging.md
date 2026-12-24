@@ -67,8 +67,9 @@ if let selected = inbox.model.selection, let id = Conversation.ID(selected) {
 }
 ```
 
-Give the messenger, the conversation model and the inbox the same offer kind when the app names its own, and the
-inbox's `now:` the date its `MuteList` reads, so a timed mute ends on the row when it ends for notifications.
+An app that names its own offer kind gives it to the `Messenger` alone: the conversation model and the inbox read
+offers in the messenger's `offerKind`. Give the inbox's `now:` the date its `MuteList` reads, so a timed mute ends on
+the row when it ends for notifications.
 
 ## Topics
 
