@@ -70,7 +70,11 @@ func TestMatch(t *testing.T) {
 		lift(bans.Event, idC, time.Hour),
 		entry(bans.Event, idC, "listing.prohibited", 2*time.Hour),
 		entry(bans.Network, "203.0.113.0/24", "abuse.flood", 0),
+		entry(bans.Network, "2001:db8::/32", "abuse.wide", 0),
 		entry(bans.Network, "2001:db8:1::/48", "abuse.flood", 0),
+		entry(bans.Network, "192.0.2.0/24", "abuse.wide", 0),
+		entry(bans.Network, "192.0.2.128/25", "abuse.flood", 0),
+		lift(bans.Network, "192.0.2.128/25", time.Hour),
 		entry(bans.Address, "30402:"+keyB+":bike:red", "listing.prohibited", 0),
 		entry(bans.Hash, hashE, "blob.illegal", 0),
 		entry(bans.Device, idD, "device.abuse", 0),
@@ -81,7 +85,7 @@ func TestMatch(t *testing.T) {
 		subject bans.Subject
 		value   string
 		at      time.Duration // after day
-		want    string        // the matching entry's why; empty for none
+		want    string        // the matching entry's why; empty for none; for a network, the narrowest in force
 	}{
 		{"a key before its until", bans.Key, keyA, 47 * time.Hour, "spam.repeat"},
 		{"a key at its until", bans.Key, keyA, 48 * time.Hour, ""},
@@ -90,7 +94,9 @@ func TestMatch(t *testing.T) {
 		{"an event banned again after a lift", bans.Event, idC, 3 * time.Hour, "listing.prohibited"},
 		{"an address in a network", bans.Network, "203.0.113.77", 0, "abuse.flood"},
 		{"an IPv4 address written as IPv6", bans.Network, "::ffff:203.0.113.77", 0, "abuse.flood"},
-		{"an address in a /48", bans.Network, "2001:db8:1:ffff::1", 0, "abuse.flood"},
+		{"an address in two networks", bans.Network, "2001:db8:1:ffff::1", 0, "abuse.flood"},
+		{"an address in the wider network alone", bans.Network, "2001:db8:2::1", 0, "abuse.wide"},
+		{"an address whose narrower network is lifted", bans.Network, "192.0.2.200", 2 * time.Hour, "abuse.wide"},
 		{"an address outside every network", bans.Network, "198.51.100.1", 0, ""},
 		{"text that isn't an address", bans.Network, "203.0.113.0/24", 0, ""},
 		{"an address, kind:pubkey:d", bans.Address, "30402:" + keyB + ":bike:red", 0, "listing.prohibited"},

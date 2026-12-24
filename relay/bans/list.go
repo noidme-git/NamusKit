@@ -15,9 +15,15 @@ import (
 type List struct {
 	entries  []Entry         // every entry read, in the file's order
 	latest   map[valueOf]int // for each subject's value, the index in entries of its latest entry
-	networks []netip.Prefix  // every network an entry names, once each, in the file's order
+	lengths  []prefixLength  // every prefix length a network has, once each, the longest first
 	problems []Problem       // the lines left out, and those that don't follow the line before them
 	head     string          // the hash the next line follows: the last line's, or genesis
+}
+
+// prefixLength is a network's length, in bits, and which family it is of.
+type prefixLength struct {
+	isIPv4 bool
+	bits   int
 }
 
 // valueOf is one value of one subject.
@@ -89,8 +95,12 @@ func Parse(data []byte) *List {
 // add puts e, which check takes, at the list's end: the latest entry for its value.
 func (l *List) add(e Entry) {
 	at := valueOf{e.Subject, e.Value}
-	if _, seen := l.latest[at]; !seen && e.Subject == Network {
-		l.networks = append(l.networks, netip.MustParsePrefix(e.Value))
+	if e.Subject == Network {
+		network := netip.MustParsePrefix(e.Value)
+		if length := (prefixLength{network.Addr().Is4(), network.Bits()}); !slices.Contains(l.lengths, length) {
+			l.lengths = append(l.lengths, length)
+			slices.SortFunc(l.lengths, func(a, b prefixLength) int { return b.bits - a.bits })
+		}
 	}
 	l.latest[at] = len(l.entries)
 	l.entries = append(l.entries, e)
@@ -108,8 +118,10 @@ func (l *List) Entries() []Entry {
 }
 
 // Match finds the entry that bans value, of subject, at now: the latest entry for that value, unless it lifts the
-// ban or has lapsed. For a network, value is an address, IPv4 or IPv6, and the entry is that of a network that holds
-// it; for every other subject, value is written as the subject says, and only that text matches. For a vanished key,
+// ban or has lapsed. For a network, value is an address, IPv4 or IPv6, and the entry is that of the narrowest network
+// that holds it and is banned at now; the lookup costs one map lookup for each prefix length the list's networks
+// have, however many networks it holds. For every other subject, value is written as the subject says, and only that
+// text matches, at the cost of one map lookup. For a vanished key,
 // it gives the entry whatever an event's date: MatchEvent compares an event's.
 func (l *List) Match(subject Subject, value string, now time.Time) (Entry, bool) {
 	if subject == Network {
@@ -127,16 +139,20 @@ func (l *List) inForce(at valueOf, now time.Time) (Entry, bool) {
 	return l.entries[index], true
 }
 
-// matchNetwork finds the entry in force at now of the first network, in the file's order, that holds the address
-// text gives.
+// matchNetwork finds the entry in force at now of the narrowest network that holds the address text gives: for each
+// prefix length the list's networks have, the longest first, the network of that length that holds the address.
 func (l *List) matchNetwork(text string, now time.Time) (Entry, bool) {
 	address, err := netip.ParseAddr(text)
 	if err != nil {
 		return Entry{}, false
 	}
 	address = address.Unmap()
-	for _, network := range l.networks {
-		if !network.Contains(address) {
+	for _, length := range l.lengths {
+		if length.isIPv4 != address.Is4() {
+			continue
+		}
+		network, err := address.Prefix(length.bits)
+		if err != nil {
 			continue
 		}
 		if e, banned := l.inForce(valueOf{Network, network.String()}, now); banned {
