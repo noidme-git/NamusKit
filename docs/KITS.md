@@ -1,6 +1,6 @@
 # The NamusKit map
 
-NamusKit is a family of 42 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+NamusKit is a family of 43 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
 Every kit is one library product in one package, with one version for all of them.
 
 ## Layers
@@ -12,7 +12,7 @@ kit has one row in [The kits](#the-kits), in the layer this table gives it.
 | Layer | Kits |
 |---|---|
 | Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting |
-| Screens | ChatUI, ChatsUI, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI, ModerationUI |
+| Screens | ChatUI, ChatsUI, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI, ModerationUI, TrustUI |
 | Design | UI |
 | Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings, ListingsNostr, Moderation, Trust |
 | Network | API, Realtime, Nostr, Mesh, Tor, RTC, Sync |
@@ -75,6 +75,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 40 | NamusKitModeration | Domain | reports and their tickets, a report desk over Sync's outbox, moderation decisions, blocks, what to show or hide, and text screens; no backend and no screens | 8 |
 | 41 | NamusKitTrust | Domain | verification marks, trust signals and a policy that weighs them; no backend and no screens | 8 |
 | 42 | NamusKitModerationUI | Screens | wiring: report filing over the report sheet, and the content gate, shown with NamusKitUI's views | 8 |
+| 43 | NamusKitTrustUI | Screens | wiring: verification marks and highlights from trust assessments, shown with NamusKitUI's marks | 8 |
 
 ## Naming and API design
 
