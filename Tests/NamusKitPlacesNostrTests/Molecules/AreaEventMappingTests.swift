@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitNostr
 import NamusKitPlaces
 import NamusKitPlacesNostr
@@ -96,5 +97,137 @@ struct AreaEventMappingTests {
         #expect(throws: AreaPostError.invalid(field: "d")) {
             try mapping.event(for: draft(.replaceable(tooLong)), author: alice.publicKey, createdAt: date)
         }
+    }
+
+    // MARK: Reading an event back
+
+    /// An event of the feed's stored kind, made by hand with `tags`, signed by Alice.
+    func event(
+        kind: Event.Kind = NoticeCodec.stored,
+        tags: [Event.Tag],
+        content: String = "Found: a blue umbrella"
+    ) throws -> Event {
+        try UnsignedEvent(author: alice.publicKey, kind: kind, tags: tags, content: content, createdAt: date)
+            .signed(with: alice)
+    }
+
+    /// `g` tags for `cells`, as an event carries them.
+    static func cells(_ cells: String...) -> [Event.Tag] {
+        cells.map { Event.Tag("g", [$0]) }
+    }
+
+    @Test func aStoredPostRoundTrips() throws {
+        let mapping = AreaEventMapping(codec: NoticeCodec(), labelNamespace: "market")
+        let draft = AreaPost<Notice>.Draft(
+            body: Notice(text: "Found: a blue umbrella", mood: "glad"),
+            scope: try scope(),
+            topics: ["found", "umbrellas"],
+            labels: ["free"],
+            expirationDate: Date(timeIntervalSince1970: 1_800_086_400)
+        )
+        let event = try mapping.event(for: draft, author: alice.publicKey, createdAt: date).signed(with: alice)
+
+        let post = try #require(mapping.post(from: event))
+
+        #expect(post == AreaPost(
+            id: try #require(AreaPost<Notice>.ID(rawValue: event.id.hexEncodedString())),
+            author: try #require(PersonID(rawValue: alice.publicKey.npub)),
+            scope: draft.scope,
+            topics: ["found", "umbrellas"],
+            labels: ["free"],
+            creationDate: date,
+            expirationDate: Date(timeIntervalSince1970: 1_800_086_400),
+            body: Notice(text: "Found: a blue umbrella", mood: "glad")
+        ))
+    }
+
+    @Test func aReplaceablePostIsKnownByItsAddress() throws {
+        let mapping = AreaEventMapping(codec: NoticeCodec())
+        let replaceable = try draft(.replaceable(key("umbrella")))
+        let unsigned = try mapping.event(for: replaceable, author: alice.publicKey, createdAt: date)
+
+        let post = try #require(mapping.post(from: try unsigned.signed(with: alice)))
+
+        #expect(post.address?.rawValue == "30000:\(alice.publicKey.hexEncodedString()):umbrella")
+    }
+
+    @Test func anEphemeralOrStoredPostHasNoAddress() throws {
+        let mapping = AreaEventMapping(codec: NoticeCodec())
+
+        for persistence in [AreaPost<Notice>.Persistence.ephemeral, .stored] {
+            let unsigned = try mapping.event(for: draft(persistence), author: alice.publicKey, createdAt: date)
+            let post = try #require(mapping.post(from: try unsigned.signed(with: alice)))
+            #expect(post.address == nil)
+        }
+    }
+
+    @Test(arguments: [
+        // No cells at all.
+        [],
+        // Two cells of one length.
+        AreaEventMappingTests.cells("u4p", "u4q"), AreaEventMappingTests.cells("u4p", "u4pr", "u4px"),
+        // A finest cell outside a coarser one.
+        AreaEventMappingTests.cells("u4p", "u4pr", "v4pru"),
+        // A cell finer than the feed's maximum, about a home.
+        AreaEventMappingTests.cells("u4p", "u4pr", "u4pru", "u4pruy", "u4pruyd"),
+        // Cells as relays wouldn't match them, in capitals, or that aren't cells.
+        AreaEventMappingTests.cells("U4P", "U4PR"), AreaEventMappingTests.cells("u4p", "u4a"),
+        AreaEventMappingTests.cells("u4p", ""), [Event.Tag("g")]
+    ])
+    func aForgedChainIsRefused(tags: [Event.Tag]) throws {
+        let mapping = AreaEventMapping(codec: NoticeCodec(), maximumScopeLength: 6)
+
+        #expect(mapping.post(from: try event(tags: tags)) == nil)
+    }
+
+    @Test func aChainWithGapsIsReadInAnyOrder() throws {
+        let mapping = AreaEventMapping(codec: NoticeCodec(), maximumScopeLength: 6)
+
+        let post = try #require(mapping.post(from: try event(tags: Self.cells("u4pruy", "u4p"))))
+
+        #expect(post.scope.cells.map(\.rawValue) == ["u4p", "u4pruy"])
+    }
+
+    @Test func anotherFeedsEventIsSkipped() throws {
+        let mapping = AreaEventMapping(codec: NoticeCodec())
+
+        #expect(mapping.post(from: try event(kind: .reaction, tags: Self.cells("u4pru"))) == nil)
+    }
+
+    @Test func aBodyTheCodecRefusesIsSkipped() throws {
+        let mapping = AreaEventMapping(codec: NoticeCodec())
+
+        #expect(mapping.post(from: try event(tags: Self.cells("u4pru"), content: "")) == nil)
+    }
+
+    @Test func anAddressableEventWithoutAKeyIsSkipped() throws {
+        let mapping = AreaEventMapping(codec: NoticeCodec())
+
+        for tags in [Self.cells("u4pru"), Self.cells("u4pru") + [.identifier("")]] {
+            #expect(mapping.post(from: try event(kind: NoticeCodec.replaceable, tags: tags)) == nil)
+        }
+    }
+
+    @Test func onlyTheFeedsNamespaceGivesLabels() throws {
+        let mapping = AreaEventMapping(codec: NoticeCodec(), labelNamespace: "market")
+        let tags = Self.cells("u4pru") + [
+            Event.Tag("L", ["other"]), Event.Tag("l", ["free", "other"]),
+            Event.Tag("L", ["market"]), Event.Tag("l", ["new", "market"]), Event.Tag("l", ["boxed"])
+        ]
+
+        #expect(mapping.post(from: try event(tags: tags))?.labels == ["new"])
+    }
+
+    @Test func theFirstExpirationInWholeSecondsCounts() throws {
+        let mapping = AreaEventMapping(codec: NoticeCodec())
+        func expiry(_ values: String...) throws -> Date? {
+            let tags = Self.cells("u4pru") + values.map { Event.Tag("expiration", [$0]) }
+            return try #require(mapping.post(from: try event(tags: tags))).expirationDate
+        }
+
+        #expect(try expiry("1800086400", "1800000001") == Date(timeIntervalSince1970: 1_800_086_400))
+        #expect(try expiry("soon") == nil)
+        #expect(try expiry("-1") == nil)
+        #expect(try expiry() == nil)
     }
 }

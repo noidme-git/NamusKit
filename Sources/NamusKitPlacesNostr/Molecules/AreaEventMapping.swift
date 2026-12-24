@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitNostr
 import NamusKitPlaces
 
@@ -26,6 +27,12 @@ import NamusKitPlaces
 /// Relays match a tag's value exactly, so a post carries its scope's cell at every length of its chain, and a reader
 /// who asks with cells of any of those lengths finds it.
 ///
+/// Reading an event back checks every one of them, and an event that fails a check isn't a post: one of a kind the
+/// codec doesn't read, or that relays keep one of for each author, which has no key; whose `g` tags aren't one chain,
+/// each a cell in lower case as relays match it, the finest no longer than the mapping's maximum; an addressable one
+/// without a key; one by a key the app's `PersonKeys` knows no one by; and one whose body the codec refuses. Only
+/// labels under the mapping's namespace are the post's.
+///
 /// Pure value code: it doesn't log. What it's given and makes is personal, so the code that calls it logs counts and
 /// codes, never cells, topics, labels, keys or bodies.
 public struct AreaEventMapping<Codec: AreaEventCodec>: Sendable {
@@ -38,6 +45,8 @@ public struct AreaEventMapping<Codec: AreaEventCodec>: Sendable {
     let labelNamespace: String
     /// The longest cell a post's scope may hold.
     let maximumScopeLength: Int
+    /// The people the posts' authors are, by their keys.
+    let people: PersonKeys
 
     /// Creates the mapping of a feed's posts.
     ///
@@ -47,8 +56,15 @@ public struct AreaEventMapping<Codec: AreaEventCodec>: Sendable {
     ///     names, and when it has none, "ugc", NIP-32's namespace for labels that people choose themselves.
     ///   - maximumScopeLength: The longest cell a post's scope may hold, such as 6, about a kilometre, for anything
     ///     tied to a home; ``Geohash/maximumLength`` by default.
+    ///   - people: Who the posts' authors are, by the keys that sign them, and the keys of the people a query names:
+    ///     NamusKitNostr's neutral mapping by default, where a person's ID is their key's `npub`.
     /// - Precondition: `labelNamespace` isn't empty, and `maximumScopeLength` is from 1 to ``Geohash/maximumLength``.
-    public init(codec: Codec, labelNamespace: String = "ugc", maximumScopeLength: Int = Geohash.maximumLength) {
+    public init(
+        codec: Codec,
+        labelNamespace: String = "ugc",
+        maximumScopeLength: Int = Geohash.maximumLength,
+        people: PersonKeys = .npub
+    ) {
         precondition(!labelNamespace.isEmpty, "A label namespace isn't empty.")
         precondition(
             (1...Geohash.maximumLength).contains(maximumScopeLength),
@@ -57,6 +73,7 @@ public struct AreaEventMapping<Codec: AreaEventCodec>: Sendable {
         self.codec = codec
         self.labelNamespace = labelNamespace
         self.maximumScopeLength = maximumScopeLength
+        self.people = people
     }
 
     /// The event for `draft`, by `author`, made at `createdAt`, ready to sign: the codec's content and tags, then
@@ -97,6 +114,38 @@ public struct AreaEventMapping<Codec: AreaEventCodec>: Sendable {
             tags.append(.expiration(expirationDate))
         }
         return UnsignedEvent(author: author, kind: kind, tags: tags, content: content, createdAt: createdAt)
+    }
+
+    /// The post `event` carries, checked as the mapping's documentation says; nil when it isn't one of the feed's
+    /// posts, or fails a check.
+    ///
+    /// Its ID is the event's, its author the person its key belongs to, and a replaceable post's address the event's,
+    /// `<kind>:<author>:<key>`. Whether it has expired is for the reader to check, at its own time
+    /// (``AreaPost/isExpired(at:)``).
+    public func post(from event: Event) -> AreaPost<Body>? {
+        guard codec.kinds.contains(event.kind), !event.kind.isReplaceable,
+              let scope = AreaTags.scope(in: event.tags, maximumLength: maximumScopeLength),
+              let author = people.person(for: event.author),
+              let id = AreaPost<Body>.ID(rawValue: event.id.hexEncodedString()) else { return nil }
+        var address: AreaPost<Body>.Address?
+        if event.kind.isAddressable {
+            guard event.identifier.flatMap(AreaPost<Body>.Key.init(rawValue:)) != nil,
+                  let tagValue = event.address?.tagValue else { return nil }
+            address = AreaPost<Body>.Address(rawValue: tagValue)
+            guard address != nil else { return nil }
+        }
+        guard let body = codec.decode(event) else { return nil }
+        return AreaPost(
+            id: id,
+            author: author,
+            address: address,
+            scope: scope,
+            topics: AreaTags.topics(in: event.tags),
+            labels: AreaTags.labels(in: event.tags, namespace: labelNamespace),
+            creationDate: event.createdAt,
+            expirationDate: AreaTags.expirationDate(in: event.tags),
+            body: body
+        )
     }
 
     /// Whether relays keep events of `kind` as `persistence` says: pass them on unkept for an ephemeral post, keep

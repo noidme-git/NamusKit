@@ -1,3 +1,4 @@
+import Foundation
 import NamusKitNostr
 import NamusKitPlaces
 
@@ -33,6 +34,42 @@ enum AreaTags {
             tags += labels.sorted().map { Event.Tag(label.text, [$0, namespace]) }
         }
         return tags
+    }
+
+    /// The scope the `g` tags among `tags` give; nil unless each names a cell, written in lower case as relays match
+    /// it, and together they're a chain whose finest cell is no longer than `maximumLength`
+    /// (``AreaScope/init(cells:maximumLength:)``).
+    static func scope(in tags: [Event.Tag], maximumLength: Int) -> AreaScope? {
+        var cells: [Geohash] = []
+        for tag in tags where tag.name == cell.text {
+            guard let text = tag.value, let geohash = Geohash(rawValue: text), geohash.rawValue == text else {
+                return nil
+            }
+            cells.append(geohash)
+        }
+        return AreaScope(cells: cells, maximumLength: maximumLength)
+    }
+
+    /// The topics the `t` tags among `tags` give.
+    static func topics(in tags: [Event.Tag]) -> Set<String> {
+        Set(tags.filter { $0.name == topic.text }.compactMap(\.value))
+    }
+
+    /// The labels the `l` tags among `tags` give under `namespace`: those that name it after the label. A label in
+    /// another namespace, or none, isn't the feed's.
+    static func labels(in tags: [Event.Tag], namespace: String) -> Set<String> {
+        Set(tags.filter { $0.name == label.text && $0.values.count >= 2 && $0.values[1] == namespace }
+            .map(\.values[0]))
+    }
+
+    /// The expiry the first `expiration` tag among `tags` gives (NIP-40): a time in whole seconds since 1970, in
+    /// decimal digits alone; nil when there's none, and when its value is anything else, as NIP-40 has a client read
+    /// it.
+    static func expirationDate(in tags: [Event.Tag]) -> Date? {
+        guard let text = tags.first(where: { $0.name == expiration })?.value,
+              !text.isEmpty, text.allSatisfy({ $0.isASCII && $0.isWholeNumber }),
+              let seconds = Int(text) else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(seconds))
     }
 }
 
