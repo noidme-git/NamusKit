@@ -229,6 +229,9 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   removes. Search finds conversations by name at once and messages by their words through the Search kit's index,
   which an indexer keeps in step with the store. A stranger's row is titled by the start of their fingerprint, with
   the name they gave themselves kept apart, so nobody passes for a contact by taking a contact's name.
+- **NamusKitChatMessaging** (Screens): the Messaging kit behind the two chat screen kits, so neither imports a
+  backend: a conversation service over the messenger and its store, an inbox named from the contacts and the groups'
+  members, with mutes in the Notifications kit's mute list, and the indexer that keeps the Search kit's index in step.
 - **NamusKitCallsUI** (Screens): the models behind a call screen and a calls list, drawing nothing themselves: it
   follows the Calls kit's call center and turns each call into NamusKitUI's values (what the screen says under the
   name, who's on the call from the contacts, which controls it offers, how the connection holds, and whether the full

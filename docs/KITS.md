@@ -12,7 +12,7 @@ kit has one row in [The kits](#the-kits), in the layer this table gives it.
 | Layer | Kits |
 |---|---|
 | Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting |
-| Screens | ChatUI, ChatsUI, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI |
+| Screens | ChatUI, ChatsUI, ChatMessaging, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI |
 | Design | UI |
 | Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings, ListingsNostr |
 | Network | API, Realtime, Nostr, Mesh, Tor, RTC, Sync |
@@ -72,6 +72,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 37 | NamusKitCoreTesting | Scaffold | test doubles for Core's seams, built with Core alone: clocks, stores that fail on demand, sample data and a wait until a condition holds; NamusKitTesting gives them too | 2 |
 | 38 | NamusKitListings | Domain | listings for any marketplace: a listing's life and its moves, category schemas and their checks, offers, allowances and packages, saved listings, saved searches with alerts, moderation outcomes; a service seam neutral of any backend, and the centre that caches, queues writes and works offline; no UI | 8 |
 | 39 | NamusKitListingsNostr | Domain | wiring: NamusKitListings' service seam over Nostr relays and Blossom photo hosts: a listing as an addressable event (NIP-99 by default) checked before it's signed, with its price, status, expiry (NIP-40) and geohash tags at several lengths; the relays' answers mapped onto the kit's errors, deletions (NIP-09) to every relay a listing reached, moderators' labels (NIP-32) as decisions, and saved listings as a private list (NIP-51) | 8 |
+| 40 | NamusKitChatMessaging | Screens | wiring: NamusKitMessaging behind NamusKitChatUI's conversation service and NamusKitChatsUI's inbox, with names from NamusKitContacts, a group's members from its `GroupMembership`, mutes in NamusKitNotifications' `MuteList`, and the search index kept in step; so the screen kits import no backend | 8 |
 
 ## Naming and API design
 
