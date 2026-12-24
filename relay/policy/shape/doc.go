@@ -4,7 +4,9 @@
 //
 //   - "kinds" takes only the kinds a relay lists, and refuses any other kind as blocked;
 //   - "dates" takes an event only when its date is within its kind's window around the time the relay decides, so
-//     a refusal of one dated too long ago, "[dates.past]", tells a client to make the event again.
+//     a refusal of one dated too long ago, "[dates.past]", tells a client to make the event again;
+//   - "size" takes an event only within its kind's limits: its size as JSON, its content's length in bytes or in code
+//     points, and its tags' count, values and length, which a relay publishes so a client checks before it signs.
 //
 // Each rule refuses in its options' words, or its own neutral ones, with the rule "<id>" or "<id>.<why>", so a client
 // words the refusal in its user's language; a chain gives the rule to the sender only when its profile's reasons ask
