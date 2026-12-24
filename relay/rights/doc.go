@@ -1,4 +1,34 @@
-// Package rights answers what a person may ask of a relay's operator about the data it holds on their key.
+// Package rights answers what a person may ask of a relay's operator about the data the relay holds on their key:
+// to vanish, to see an export of it, and to have each request answered within a published period. Each request is a
+// data-rights case (package cases, kind Rights), on the clock of Class.
+//
+//   - Vanish honours a request to vanish (NIP-62). It keeps the key's registration record, sealed to the evidence key
+//     the operator keeps off the server, as the request's case's evidence; then runs the vanishing's plan (package
+//     plans), which seals what each open case and order about the key holds before it deletes the key's events, the
+//     gift wraps to it, its blobs, and what the relay's modules keep of it, and refuses its events dated up to the
+//     request from then on.
+//   - Export answers a request for an export, a GET of ExportPath signed with the key (NIP-98), with a link that
+//     works for 7 days, unless Options gives another life. Download serves the export the link names: the cases
+//     about the key, with no reporter in them, its labels, its bans and its registration, sealed from the operator's
+//     key to the key alone.
+//   - Clocks adds to the table the case store opens cases on the clock for data-rights requests: each resolved
+//     within 30 days, unless the operator publishes another period, and 90 at most.
+//   - Erasures checks the erasure orders an outside rights system sends, so a program takes those its Ed25519 key
+//     signed for this relay, and nothing else. A relay needs no such system.
+//
+// For example:
+//
+//	table, err := rights.Clocks(operatorTable) // the case store opens cases on table too
+//	r, err := rights.New(rights.Options{Instance: instance, Clocks: table, Cases: journal, ...})
+//	number, err := r.Vanish(ctx, request) // a request to vanish, kind 62, as the relay took it
+//	link, err := r.Export(ctx, header, httpauth.Request{Method: "GET", URL: url})
+//
+// A Rights works through seams the program fills: the case store (Cases), the executor that runs plans (Executor),
+// the sealed store (Material), what the relay registered of a key (Registrations), the operator's labels (Labels),
+// the ban list, and the operator's mailbox (package contract), which seals exports. It names a key's posts only by
+// reference, never by their contents.
+//
+// It works on values and the seams only: no I/O, no logging; the time comes from Options' clock.
 //
 // Level: molecule.
 package rights
