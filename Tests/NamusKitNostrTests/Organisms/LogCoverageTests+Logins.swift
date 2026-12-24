@@ -7,6 +7,32 @@ import Testing
 extension LogCoverageTests {
     // MARK: Logins through signers
 
+    @Test func aLoginsChallengeKeyAndProofTagsNeverReachTheLog() async throws {
+        // Each login's proof tags hold a secret and what it's bound to, as an attestation's do.
+        let proof: LoginTags = { context in
+            [Event.Tag("proof", ["alice-proof", context.challenge, context.publicKey.hexEncodedString()])]
+        }
+        let harness = RelayHarness(configuration: Self.challengedAtConnect(seconds: 2), log: log)
+        let credentials = [alice, bob].map { RelayCredential(signer: LocalSigner($0), loginTags: proof) }
+        await harness.relay.setCredentials(credentials)
+        await harness.relay.start()
+        let socket = try await harness.server.nextSocket()
+
+        // As the socket is set up, then once it's open: each time one key is accepted and the other refused.
+        socket.deliver(.challenge("alice-challenge"))
+        socket.accept()
+        var logins = try await answerLogins(on: socket)
+        await harness.relay.waitUntil { $0 == .open }
+        socket.deliver(.challenge("alice-later-challenge"))
+        logins += try await answerLogins(on: socket)
+        await waitUntil {
+            entries(saying: " accepted ").count == 2 && entries(saying: "refused a credential").count == 2
+        }
+
+        #expect(logins.allSatisfy { login in login.tags.contains { $0.name == "proof" } })
+        expectNothingPersonal(revealing: logins)
+    }
+
     @Test func aLoginWhoseTagsFailOrWhoseSignerRefusesIsLoggedByTheErrorsTypeAndCase() async throws {
         let harness = RelayHarness(log: log)
         let withoutProof = RelayCredential(signer: LocalSigner(alice)) { _ in throw ProofUnavailable() }
@@ -80,5 +106,25 @@ extension LogCoverageTests {
         )
         expectEntry(.notice, "nostr.relay", "Credentials for \(token(relayURL)) changed: 1 key(s)")
         expectNothingPersonal()
+    }
+
+    /// Reads alice's and bob's logins, in the order their signers finished, and answers each as it comes: alice's
+    /// accepted, and bob's refused with a reason that names alice. Returns them.
+    private func answerLogins(on socket: ScriptedSocket) async throws -> [Event] {
+        var logins: [Event] = []
+        for _ in 0 ..< 2 {
+            guard case .challengeResponse(let login) = try await socket.nextClientMessage() else {
+                Issue.record("Expected a login")
+                throw CancellationError()
+            }
+            if login.author == alice.publicKey {
+                socket.acknowledge(login)
+            } else {
+                let refusal = RelayReason("restricted: alice")
+                socket.deliver(.eventResult(eventID: login.id, isAccepted: false, reason: refusal))
+            }
+            logins.append(login)
+        }
+        return logins
     }
 }

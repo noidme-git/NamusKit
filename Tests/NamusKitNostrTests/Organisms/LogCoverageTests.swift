@@ -313,12 +313,14 @@ extension LogCoverageTests {
     }
 
     /// Expects the test to have logged, every entry to be under this kit's categories or its connections', and no
-    /// message to show a URL, a key, a challenge, an event's ID or content, or the relays' text.
+    /// message to show a URL, a key in any of its forms, a challenge, an event's ID or content, or the relays' text.
     func expectNothingPersonal(revealing events: [Event] = [], sourceLocation: SourceLocation = #_sourceLocation) {
         let entries = sink.entries
         #expect(entries.isEmpty == false, sourceLocation: sourceLocation)
         let hidden = ["alice", "example.", "wss:"]
-            + [alice, bob].flatMap { [$0.publicKey.hexEncodedString(), Hex.encode($0.rawRepresentation)] }
+            + [alice, bob].flatMap { key in
+                [key.publicKey.hexEncodedString(), key.publicKey.npub, Hex.encode(key.rawRepresentation), key.nsec]
+            }
             + events.map { $0.id.hexEncodedString() }
         let categories = Set(LogCoverage.categories.values).union(LogCoverage.connectionCategories)
         for entry in entries {
