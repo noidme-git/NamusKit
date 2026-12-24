@@ -17,6 +17,10 @@ import NamusKitRealtime
 /// newest at each ``Event/Address``; of two versions of one date, the one with the lower ID; and of an ephemeral kind,
 /// none, passing each to the subscriptions open as it comes.
 ///
+/// It takes expiry as NIP-40 says, on the date `now` gives: it refuses an event that has expired, with
+/// `invalid: event expired`, and from an event's ``Event/expirationDate`` on, it neither serves nor keeps it, so an
+/// older version of its thing may take its place.
+///
 /// It takes deletions as NIP-09 says: only the author's own events go, by ID, and by address the versions dated up to
 /// the deletion; what went is refused when it comes again, with `deleted: user requested deletion`, while a newer
 /// version is taken. It refuses, as `invalid:`, a deletion that names no event and no address, no kind, a deletion, or
@@ -76,9 +80,10 @@ public actor InMemoryRelay: RelayService {
         self.policy = policy
     }
 
-    /// The events it keeps now, newest first, and of one date the lower ID first.
+    /// The events it keeps now, newest first, and of one date the lower ID first: none that has expired by `now`.
     public var storedEvents: [Event] {
-        Self.ordered(kept.values)
+        let date = now()
+        return Self.ordered(kept.values.filter { !$0.isExpired(at: date) })
     }
 
     /// Makes the relay reachable or not. Unreachable, it takes nothing, and a subscription gets only the end of the
@@ -157,29 +162,44 @@ public actor InMemoryRelay: RelayService {
 
     // MARK: Taking events
 
-    /// The relay's answer to `event`, which it takes when it's authentic, new and allowed.
+    /// The relay's answer to `event`, which it takes when it's authentic, new, unexpired, allowed and not deleted.
     private func receive(_ event: Event) -> PublishOutcome {
         guard isReachable else { return .failed(.connectionFailed(.cannotConnectToHost)) }
         receivedEvents.append(event)
+        let date = now()
+        kept = kept.filter { !$0.value.isExpired(at: date) }
+        if let answer = answerWithoutTaking(event, at: date) {
+            return answer
+        }
+        if event.kind.isEphemeral {
+            deliver(event)
+            return .accepted(Answer.taken)
+        }
+        return keep(event)
+    }
+
+    /// The relay's answer to `event` when it doesn't take it as a new event at `date`, in the order strfry checks:
+    /// one that isn't authentic, one it holds already, one that has expired, one its policy refuses, a deletion it
+    /// refuses, and one its author deleted; `nil` for any other.
+    private func answerWithoutTaking(_ event: Event, at date: Date) -> PublishOutcome? {
         if let invalidity = Self.invalidity(of: event) {
             return .refused(invalidity)
         }
         if kept[event.id] != nil {
             return .accepted(Answer.duplicate)
         }
-        if let refusal = policy(event) {
+        if event.isExpired(at: date) {
+            return .refused(Answer.expired)
+        }
+        if let refusal = policy(event) ?? deletionRefusal(of: event) {
             return .refused(refusal)
         }
-        if let refusal = deletionRefusal(of: event) {
-            return .refused(refusal)
-        }
-        if isDeleted(event) {
-            return .refused(Answer.deleted)
-        }
-        if event.kind.isEphemeral {
-            deliver(event)
-            return .accepted(Answer.taken)
-        }
+        return isDeleted(event) ? .refused(Answer.deleted) : nil
+    }
+
+    /// Keeps `event` in place of an older version of its thing, refusing it when the version kept comes first, takes
+    /// down what it deletes when it's a deletion, and sends it to the subscriptions it matches.
+    private func keep(_ event: Event) -> PublishOutcome {
         if let address = event.address, let current = kept.values.first(where: { $0.address == address }) {
             guard Self.comesFirst(event, current) else { return .refused(Answer.replaced) }
             kept[current.id] = nil
@@ -310,6 +330,8 @@ public actor InMemoryRelay: RelayService {
         static let badSignature = RelayReason("invalid: bad signature")
         /// An event whose ID isn't its content's.
         static let idMismatch = RelayReason("invalid: id mismatch")
+        /// An event whose expiry has passed.
+        static let expired = RelayReason("invalid: event expired")
         /// A version of a thing older than the one it keeps, or of the same date with a higher ID.
         static let replaced = RelayReason("replaced: have newer event")
         /// An event its author deleted.
