@@ -77,12 +77,13 @@ and checks each listing on the device with the one matcher. The owner's moves wi
 a journal on the device keeps what the area no longer serves, or doesn't yet, so the person's own listings show them.
 Photos go to the photo host it's given, any of NamusKitMedia's `PhotoHost`s, such as one over Blossom servers, where
 anyone with their address can fetch them, so the service prepares each itself before it's published: upright,
-downscaled, re-encoded and stripped of all metadata, location included, with a thumbnail beside it. The host gets only what the
-service prepared, whatever the app passed in. A photo comes off the host once nothing shows it: when it's deleted,
-when an edit that drops it is taken, and when its listing is deleted; one the host doesn't take down waits in the
-journal and goes with the next call. Saved listings go through a ``SavedListingsSync``, such as a private list on
-relays, or stay on the device with the centre; saved searches stay on the device too, and offers travel in the
-conversation about a listing. Its data wipe step removes the journal.
+downscaled, re-encoded and stripped of all metadata, location included, with a thumbnail beside it. The host gets only
+what the service prepared, whatever the app passed in. A photo comes off the host once nothing shows it: when it's
+deleted, when its listing drops it and the area serves no older version that shows it, and when its listing is deleted.
+One the host doesn't take down waits in the journal, and goes with a later call once its wait is over, from a minute up
+to a day; one the host refuses five times is given up, and stays on the host. Saved listings go through a
+``SavedListingsSync``, such as a private list on relays, or stay on the device with the centre; saved searches stay on
+the device too, and offers travel in the conversation about a listing. Its data wipe step removes the journal.
 
 ### An adapter over Nostr
 
