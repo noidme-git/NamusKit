@@ -11,6 +11,9 @@ report something, and NamusKitModeration's `ReportDesk` files the report and fol
 - `ReportForm.Reason.init(_:)` makes the form's reason from a reason in the operator's `ReportCatalogue`: its
   identifier, its title as the catalogue gives it, already in the person's language and shown as it is, and whether a
   report for it needs details.
+- ``ReportFiling`` gives the form the catalogue's reasons for a kind of subject, the pinned ones first, and files what
+  the person chose and wrote through the desk, as one `Report` on the subject, dated by the app's clock. It hands back
+  the desk's `ReportTicket`, waiting to be sent, with its number, for the app to keep or show.
 
 ### Words and privacy
 
@@ -24,6 +27,20 @@ import NamusKitModeration
 import NamusKitModerationUI
 import NamusKitUI
 
-let (first, groups) = catalogue.reasons(for: .item)
-let reasons = (first + groups.flatMap(\.reasons)).map(ReportForm.Reason.init)
+let filing = ReportFiling(desk: desk)
+
+// An item's menu reports it: the sheet shows while `reported` isn't nil.
+row.reportSheet(
+    item: $reported,
+    question: Text("Why are you reporting this?"),
+    reasons: filing.reasons(catalogue, for: .item)
+) { subject, reasonID, details in
+    try await filing.file(subject, reasonID: reasonID, details: details)
+}
 ```
+
+## Topics
+
+### Filing reports
+
+- ``ReportFiling``

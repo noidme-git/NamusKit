@@ -296,7 +296,9 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   model starts at the coarsest precision, the search is told only the coarse location, no model asks for permission
   by itself, and the log carries places and people only redacted.
 - **NamusKitModerationUI** (Screens): reporting and moderation on screen, with no look and no words of its own: the
-  operator's reasons offered in NamusKitUI's report form, their titles shown as the operator words them.
+  operator's reasons offered in NamusKitUI's report form, pinned ones first and titles as the operator words them,
+  and what the person chose and wrote filed through NamusKitModeration's desk as a report on what they reported,
+  whose ticket comes back to the app.
 - **NamusKitApp** (Scaffold): the frame an app starts from: each part of the app is a module that names the modules
   and capabilities it needs, what it offers and the routes its links lead to, and the app lists its modules once. An
   app model checks the dependency graph, starts the modules in order, each within a time limit on an injected clock,
