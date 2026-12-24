@@ -1,8 +1,8 @@
 import Foundation
 import NamusKitRealtime
 
-/// A relay kept in memory, for tests and previews: a ``RelayService`` that stores events as relays do, answers each
-/// publish as they do, and serves subscriptions, with no network and on the date the app's `now` gives.
+/// A relay kept in memory, for tests and previews: a ``RelayService`` that keeps events as relays do, answers each
+/// publish as they do, and serves subscriptions, with no network and on the date its `now` gives.
 ///
 /// ```swift
 /// let clock = ManualClock()
@@ -13,28 +13,26 @@ import NamusKitRealtime
 /// #expect(await relay.storedEvents == [note])
 /// ```
 ///
-/// It keeps events as NIP-01 says: of a replaceable kind, only each author's newest; of an addressable kind, only the
-/// newest at each ``Event/Address``; of two versions of one date, the one with the lower ID; and of an ephemeral kind,
-/// none, passing each to the subscriptions open as it comes.
+/// What it keeps:
+/// - **Versions (NIP-01).** Of a replaceable kind, only each author's newest; of an addressable kind, only the newest
+///   at each ``Event/Address``; of two versions of one date, the one with the lower ID. An older version that comes
+///   later is refused with `replaced: have newer event`. An ephemeral event isn't kept: it goes to the subscriptions
+///   open as it comes.
+/// - **Deletions (NIP-09).** Only the author's own events go: by ID, and by address the versions dated up to the
+///   deletion. What went is refused when it comes again, with `deleted: user requested deletion`, while a newer version
+///   is taken. A deletion that names no event and no address, no kind, a deletion, or another author's address is
+///   refused as `invalid:`.
+/// - **Expiry (NIP-40).** An event that has expired is refused with `invalid: event expired`; from its
+///   ``Event/expirationDate`` on, an event is neither served nor kept, so an older version of its thing may take its
+///   place.
 ///
-/// It takes expiry as NIP-40 says, on the date `now` gives: it refuses an event that has expired, with
-/// `invalid: event expired`, and from an event's ``Event/expirationDate`` on, it neither serves nor keeps it, so an
-/// older version of its thing may take its place.
-///
-/// It takes deletions as NIP-09 says: only the author's own events go, by ID, and by address the versions dated up to
-/// the deletion; what went is refused when it comes again, with `deleted: user requested deletion`, while a newer
-/// version is taken. It refuses, as `invalid:`, a deletion that names no event and no address, no kind, a deletion, or
-/// another author's address.
-///
-/// It checks each event's ID and signature, and answers as strfry does: `duplicate: have this event` with an
-/// acceptance for an event it holds already, `replaced: have newer event` with a refusal for a version older than the
-/// one it keeps, and `invalid: bad signature` or `invalid: id mismatch` for an event that isn't authentic. Its policy
-/// refuses an event with the reason it gives, such as `restricted: held for review`, which a plan's
-/// ``PublishPlan/heldAnswer`` reads as held. The answers mean what ``RelayReason/meaning(held:)`` says, so a publish
-/// gives the verdict a ``RelayPool`` would give for them.
-///
-/// It plays the relay, not the pool's checks before sending: it publishes no limits, so it's sent what a pool would
-/// keep back, and it answers that as a relay does.
+/// How it answers: it checks each event's ID and signature, refusing one that isn't authentic with
+/// `invalid: bad signature` or `invalid: id mismatch`, and answers `duplicate: have this event` with an acceptance for
+/// an event it holds already, in the words relays commonly use. Its policy refuses an event with the reason it gives,
+/// such as `restricted: held for review`, which a plan's ``PublishPlan/heldAnswer`` reads as held. The answers mean
+/// what ``RelayReason/meaning(held:)`` says, so a publish gives the verdict a ``RelayPool`` would give for them. It
+/// plays the relay, not the pool's checks before sending: it publishes no limits, so it's sent what a pool would keep
+/// back, and answers that as a relay does.
 ///
 /// A subscription gets the stored events that match, newest first and of one date the lower ID first, each filter's
 /// ``Filter/limit`` taking its newest; then ``SubscriptionUpdate/endOfStoredEvents``; then each new event that matches,
@@ -178,9 +176,9 @@ public actor InMemoryRelay: RelayService {
         return keep(event)
     }
 
-    /// The relay's answer to `event` when it doesn't take it as a new event at `date`, in the order strfry checks:
-    /// one that isn't authentic, one it holds already, one that has expired, one its policy refuses, a deletion it
-    /// refuses, and one its author deleted; `nil` for any other.
+    /// The relay's answer to `event` when it doesn't take it as a new event at `date`, in the order relays commonly
+    /// check: one that isn't authentic, one it holds already, one that has expired, one its policy refuses, a deletion
+    /// it refuses, and one its author deleted; `nil` for any other.
     private func answerWithoutTaking(_ event: Event, at date: Date) -> PublishOutcome? {
         if let invalidity = Self.invalidity(of: event) {
             return .refused(invalidity)
@@ -261,8 +259,8 @@ public actor InMemoryRelay: RelayService {
         return event.createdAt <= deletedUpTo
     }
 
-    /// Why `event` isn't authentic, as strfry words it, or `nil` when it is: its ID must be its content's, and its
-    /// signature its author's.
+    /// Why `event` isn't authentic, as relays commonly word it, or `nil` when it is: its ID must be its content's, and
+    /// its signature its author's.
     private static func invalidity(of event: Event) -> RelayReason? {
         guard event.unsignedEvent.id == event.id else { return Answer.idMismatch }
         guard event.author.isValidSignature(event.signature, for: event.id.rawRepresentation) else {
@@ -320,7 +318,7 @@ public actor InMemoryRelay: RelayService {
         let continuation: AsyncStream<SubscriptionUpdate>.Continuation
     }
 
-    /// The relay's answers, in strfry's words.
+    /// The relay's answers, in the words relays commonly use.
     private enum Answer {
         /// An event it took.
         static let taken = RelayReason("")
