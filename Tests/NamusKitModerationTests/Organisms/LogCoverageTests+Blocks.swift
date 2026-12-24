@@ -7,11 +7,14 @@ import Testing
 /// What the block list and its file write: what is blocked and unblocked by kind only, saves and merges by count, and
 /// what fails, never a word, a topic or an identifier.
 ///
-/// Each test blocks a person named "alice-secret" and the word "s3cret-word", and checks that no entry shows them.
+/// The tests block, unblock and merge people, words, topics and subjects whose values are secrets, and check that no
+/// entry shows one.
 extension LogCoverageTests {
-    static let secrets = ["alice-secret", "s3cret-word"]
+    static let secrets = [
+        "alice-secret", "bob-secret", "s3cret-word", "s3cret-topic", "s3cret-subject", "s3cret-thread"
+    ]
 
-    @Test("The list logs blocks and unblocks by kind, refusals, saves and merges by count, and nothing personal")
+    @Test("The list logs blocks, unblocks and refusals by kind, saves and merges by count, and no item")
     func blockListEntries() async throws {
         let sink = InMemoryLogSink()
         let clock = ManualClock()
@@ -24,18 +27,28 @@ extension LogCoverageTests {
             log: Self.log(sink)
         )
         let alice = BlockList.Item.person(try #require(PersonID(rawValue: "alice-secret")))
+        let subject = BlockList.Item.subject(try #require(ContentID(rawValue: "s3cret-subject")))
 
         try await list.start()
         try await list.block(alice)
         try await list.block(alice)
         try await list.block(.word("s3cret-word"))
-        await #expect(throws: ModerationError.listFull) { try await list.block(.topic("s3cret-word")) }
+        await #expect(throws: ModerationError.listFull) { try await list.block(.topic("s3cret-topic")) }
         await list.unblock(.word("s3cret-word"))
         await list.unblock(.word("s3cret-word"))
+        try await list.block(subject)
+        await list.unblock(subject)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         _ = await sink.waitForEntry { $0.message.hasPrefix("Saved") }
-        store.receive(BlockList.Snapshot(updatedDate: clock.date))
+        store.receive(BlockList.Snapshot(
+            items: [
+                .topic("s3cret-topic"): clock.date,
+                .subject(try #require(ContentID(rawValue: "s3cret-thread"))): clock.date
+            ],
+            removals: [.person(try #require(PersonID(rawValue: "bob-secret"))): clock.date],
+            updatedDate: clock.date
+        ))
         _ = await sink.waitForEntry { $0.message.hasPrefix("Merged") }
 
         Self.expect(sink, [
@@ -46,8 +59,10 @@ extension LogCoverageTests {
             (.warning, "Refused to block a topic: the list holds its 2 items"),
             (.info, "Unblocked a word: 1 items"),
             (.debug, "Not blocked: a word"),
-            (.debug, "Saved 1 items and 1 removals"),
-            (.debug, "Merged another device's list: 1 items and 1 removals")
+            (.info, "Blocked a subject: 2 items"),
+            (.info, "Unblocked a subject: 1 items"),
+            (.debug, "Saved 1 items and 2 removals"),
+            (.debug, "Merged another device's list: 3 items and 3 removals")
         ], category: "moderation.blocks")
     }
 
@@ -86,7 +101,7 @@ extension LogCoverageTests {
         ], category: "moderation.blocks")
     }
 
-    @Test("The file store logs what fails as the file store threw it, and a newer file it leaves untouched")
+    @Test("The file store logs what fails by the error's kind, never an item, and a newer file it leaves untouched")
     func fileStoreEntries() async throws {
         let sink = InMemoryLogSink()
         let files = FaultInjectingFileStore()
@@ -107,7 +122,10 @@ extension LogCoverageTests {
         files.fail([.remove], with: CoreError.permissionDenied)
         try? await store.remove()
         files.stopFailing()
-        try files.save(Data([1, 0x7B]), to: "blocks.json")
+        var unencodable = snapshot
+        unencodable.items[.topic("s3cret-topic")] = Date(timeIntervalSinceReferenceDate: .infinity)
+        try? await store.save(unencodable)
+        try files.save(Data([1]) + Data(#"{"items":{"person:alice-secret":"soon"}}"#.utf8), to: "blocks.json")
         _ = try? await store.load()
         try files.save(Data(), to: "blocks.json")
         _ = try? await store.load()
@@ -119,6 +137,7 @@ extension LogCoverageTests {
             (.error, "Couldn't read the file: CoreError.deviceLocked"),
             (.error, "Couldn't save the file: CoreError.outOfSpace"),
             (.error, "Couldn't remove the file: CoreError.permissionDenied"),
+            (.error, "Couldn't encode the list: "),
             (.error, "The file doesn't parse: "),
             (.error, "The file has no version: WireError.truncated"),
             (.notice, "The file is in a newer format, version 2: it reads as empty, and is left untouched"),
