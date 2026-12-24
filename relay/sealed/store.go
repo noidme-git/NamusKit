@@ -2,6 +2,7 @@ package sealed
 
 import (
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/hpke"
 	"fmt"
 	"os"
@@ -27,13 +28,20 @@ const (
 	// default retention: the instance gives each kind it keeps one, and the store won't open without it.
 	ErrRetention Error = "sealed: no retention: the instance's schedule gives each kind a retention above zero"
 	// ErrKind is a kind the schedule doesn't name, or a schedule with a kind that isn't one: a name that isn't 1 to
-	// 64 ASCII letters, digits, and - _ or ., a class that isn't Online or Offline, or a name given twice.
+	// 64 ASCII letters, digits, and - _ . or :, a class that isn't Online or Offline, or a name given twice.
 	ErrKind Error = "sealed: a kind the schedule doesn't name"
 	// ErrKey is a key the store needs and doesn't have, or one that isn't a key: a master key, for a schedule with an
 	// Online kind, or an evidence key's private half, for OpenRecord, that isn't 32 bytes its file holds as 64 hex
 	// digits and a newline; or an evidence key, for a schedule with an Offline kind, that isn't an X25519 public key's
 	// 32 bytes.
 	ErrKey Error = "sealed: a key the store needs is missing or isn't a key"
+	// ErrMasterKey is a master key other than the one the store's data keys are wrapped by. Open refuses it, so no
+	// object is opened, or put, under the wrong key.
+	ErrMasterKey Error = "sealed: not the master key this store's data keys are wrapped by"
+	// ErrActor is a read or a hold by no actor, or by one that isn't one: see Actor.
+	ErrActor Error = "sealed: not an actor: staff or system, a colon, and a name of ASCII letters, digits, and - _ . or :"
+	// ErrReason is a read or a hold with no reason, or with one that isn't a name: see Get.
+	ErrReason Error = "sealed: not a reason: 1 to 128 ASCII letters, digits, and - _ . or :, naming a case or an order"
 	// ErrNotFound is a reference to no object the store put.
 	ErrNotFound Error = "sealed: no such object"
 	// ErrShredded is a reference to an object a sweep shredded.
@@ -68,7 +76,7 @@ const (
 
 // Kind is one kind of material the store keeps, as the instance's schedule gives it.
 type Kind struct {
-	// Name is the kind's name, as Put takes it: 1 to 64 ASCII letters, digits, and - _ or ., such as "proof".
+	// Name is the kind's name, as Put takes it: 1 to 64 ASCII letters, digits, and - _ . or :, such as "proof".
 	Name string
 	// Class is how its objects are sealed.
 	Class Class
@@ -80,8 +88,10 @@ type Kind struct {
 // object's contents. It fits where a case keeps a reference to sealed material.
 type Ref string
 
-// Actor is who reads an object: "staff:" and the identity the operator's access system gives a member of staff, or
-// "system:" and the name of one of the operator's modules, as "system:auto-hold".
+// Actor is who reads or holds an object: "staff:" and the identity the operator's access system gives a member of
+// staff, such as "staff:7f3a", or "system:" and the name of one of the operator's modules, such as
+// "system:auto-hold". The identity or the name is ASCII letters, digits, and - _ . or :, and the actor 128 bytes at
+// most, so it names an identity, never a person's name or address.
 type Actor string
 
 // Record is an Offline object as the store keeps it, sealed to the evidence key: what Record gives out, for the
@@ -120,6 +130,7 @@ type Options struct {
 type Store struct {
 	kinds    map[string]Kind
 	master   cipher.AEAD    // nil without a master key
+	keyCheck string         // the master key's check; empty without one
 	evidence hpke.PublicKey // nil without an evidence key
 	now      func() time.Time
 	objects  string // the folder of sealed bytes
@@ -128,6 +139,7 @@ type Store struct {
 	lock  sync.Mutex
 	index *journal.Journal[line] // nil once closed
 	head  string                 // the hash of the index's last line
+	check string                 // the check of the master key the index records; empty while it records none
 	held  map[Ref]*object
 }
 
@@ -149,9 +161,10 @@ func (o *object) hold(until time.Time) {
 }
 
 // Open opens the store o describes, making a new one when its folder holds none. It removes every file the index
-// doesn't name, such as one a crash in the middle of Put left. It refuses a schedule without a retention
-// (ErrRetention) or with a kind that isn't one (ErrKind), a key a schedule needs and doesn't have (ErrKey), and an
-// index that's damaged (ErrDamaged).
+// doesn't name, such as one a crash in the middle of Put left. The first time it's given a master key, the index
+// records the key's check, and from then on Open refuses any other master key (ErrMasterKey). It refuses a schedule
+// without a retention (ErrRetention) or with a kind that isn't one (ErrKind), a key a schedule needs and doesn't have
+// (ErrKey), and an index that's damaged (ErrDamaged).
 func Open(o Options) (*Store, error) {
 	if len(o.Kinds) == 0 {
 		return nil, ErrRetention
@@ -173,7 +186,7 @@ func Open(o Options) (*Store, error) {
 		s.now = time.Now
 	}
 	var err error
-	if s.master, err = masterAEAD(o.MasterKey); err != nil {
+	if s.master, s.keyCheck, err = masterAEAD(o.MasterKey); err != nil {
 		return nil, err
 	}
 	if s.evidence, err = evidencePublicKey(o.EvidenceKey); err != nil {
@@ -192,15 +205,36 @@ func Open(o Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.index = index
 	if err = s.replay(index); err == nil {
+		err = s.checkMasterKey()
+	}
+	if err == nil {
 		err = s.removeStrays(o.Log)
 	}
 	if err != nil {
 		index.Close()
 		return nil, err
 	}
-	s.index = index
 	return s, nil
+}
+
+// checkMasterKey refuses a master key other than the one the index records (ErrMasterKey), and records the key's
+// check when the index records none.
+func (s *Store) checkMasterKey() error {
+	switch {
+	case s.master == nil:
+		return nil
+	case s.check == "":
+		if err := s.appendLine(line{Op: opKey, At: s.now().Unix(), Sum: s.keyCheck}); err != nil {
+			return err
+		}
+		s.check = s.keyCheck
+		return nil
+	case !hmac.Equal([]byte(s.check), []byte(s.keyCheck)):
+		return ErrMasterKey
+	}
+	return nil
 }
 
 // Put seals data as an object of the kind, keeps it for the kind's retention, and returns its reference. It returns
@@ -217,6 +251,9 @@ func (s *Store) Put(kind string, data []byte) (Ref, error) {
 		return "", ErrKind
 	}
 	ref := newRef()
+	for s.held[ref] != nil {
+		ref = newRef()
+	}
 	now := s.now()
 	at, until := time.Unix(now.Unix(), 0).UTC(), roundUp(now.Add(k.Retention))
 	var sum string
@@ -230,7 +267,7 @@ func (s *Store) Put(kind string, data []byte) (Ref, error) {
 	if err != nil {
 		return "", err
 	}
-	l := line{Op: opPut, Ref: ref, At: at.Unix(), Kind: kind, Class: k.Class, Until: until.Unix(), Sum: sum}
+	l := line{Op: OpPut, Ref: ref, At: at.Unix(), Kind: kind, Class: k.Class, Until: until.Unix(), Sum: sum}
 	if err := s.appendLine(l); err != nil {
 		s.remove(ref)
 		return "", err
@@ -286,19 +323,19 @@ func (s *Store) remove(ref Ref) error {
 	return err
 }
 
-// Get opens the Online object ref references and returns its bytes. It journals the read, by whom and why, before it
-// opens the object, so every read is on record and nothing is opened that isn't. It refuses a reference to no object
-// (ErrNotFound), to a shredded one (ErrShredded) or to an Offline one, which the store can't open (ErrClass), and
-// gives no bytes for an object whose files don't open (ErrAuthentication).
+// Get opens the Online object ref references and returns its bytes. It takes who reads it, an Actor, and why: a
+// reason that names the case, order or request the read is for, such as "case:K7Q2M9XW3A", as 1 to 128 ASCII
+// letters, digits, and - _ . or :, never words, so no personal data enters the index. It journals the read before it
+// opens the object, so every read is on the object's Trail and nothing is opened that isn't. It refuses a read by no
+// actor (ErrActor) or for no reason (ErrReason), a reference to no object (ErrNotFound), to a shredded one
+// (ErrShredded) or to an Offline one, which the store can't open (ErrClass), and gives no bytes for an object whose
+// files don't open (ErrAuthentication).
 func (s *Store) Get(ref Ref, by Actor, reason string) ([]byte, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	o, err := s.read(ref, Online, by, reason)
 	if err != nil {
 		return nil, err
-	}
-	if s.master == nil {
-		return nil, ErrKey
 	}
 	sealedBytes, err := s.sealedBytes(ref, o)
 	if err != nil {
@@ -321,8 +358,9 @@ func (s *Store) Get(ref Ref, by Actor, reason string) ([]byte, error) {
 }
 
 // Record gives out the Offline object ref references, sealed as the store keeps it, for the holder of the evidence
-// key's private half to open with OpenRecord. It journals the read, by whom and why, before it reads the object. It
-// refuses a reference to no object (ErrNotFound), to a shredded one (ErrShredded) or to an Online one (ErrClass).
+// key's private half to open with OpenRecord. It takes who reads it and why, as Get does, and journals the read
+// before it reads the object. It refuses a read by no actor (ErrActor) or for no reason (ErrReason), a reference to
+// no object (ErrNotFound), to a shredded one (ErrShredded) or to an Online one (ErrClass).
 func (s *Store) Record(ref Ref, by Actor, reason string) (Record, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -351,8 +389,12 @@ func (s *Store) sealedBytes(ref Ref, o *object) ([]byte, error) {
 }
 
 // read is the object of the class ref references, while it's kept, once the index has journaled its read, by whom
-// and why. The caller holds the lock.
+// and why. It refuses an Online object while the store has no master key (ErrKey), before it journals anything. The
+// caller holds the lock.
 func (s *Store) read(ref Ref, class Class, by Actor, reason string) (*object, error) {
+	if err := checkReader(by, reason); err != nil {
+		return nil, err
+	}
 	o, err := s.live(ref)
 	if err != nil {
 		return nil, err
@@ -360,10 +402,24 @@ func (s *Store) read(ref Ref, class Class, by Actor, reason string) (*object, er
 	if o.class != class {
 		return nil, ErrClass
 	}
-	if err := s.appendLine(line{Op: opRead, Ref: ref, At: s.now().Unix(), By: by, Reason: reason}); err != nil {
+	if class == Online && s.master == nil {
+		return nil, ErrKey
+	}
+	if err := s.appendLine(line{Op: OpRead, Ref: ref, At: s.now().Unix(), By: by, Reason: reason}); err != nil {
 		return nil, err
 	}
 	return o, nil
+}
+
+// checkReader refuses a read or a hold by no actor (ErrActor), or for no reason (ErrReason).
+func checkReader(by Actor, reason string) error {
+	switch {
+	case !by.isValid():
+		return ErrActor
+	case !isReason(reason):
+		return ErrReason
+	}
+	return nil
 }
 
 // live is the object ref references, while it's kept. The caller holds the lock.
@@ -383,10 +439,13 @@ func (s *Store) live(ref Ref) (*object, error) {
 
 // Hold keeps the object ref references until at least until, for a legal hold, whatever its retention: an object is
 // kept until the latest of its retention's end and its holds'. A hold never shortens what's kept, and isn't lifted:
-// the object goes at the first sweep after its last hold ends. The index keeps the hold, by whom and why. It refuses
-// a reference to no object (ErrNotFound) or to a shredded one (ErrShredded), and a hold that has already ended
-// (ErrHold).
+// the object goes at the first sweep after its last hold ends. It takes who holds it and why, as Get does, and the
+// index keeps both. It refuses a hold by no actor (ErrActor) or for no reason (ErrReason), a reference to no object
+// (ErrNotFound) or to a shredded one (ErrShredded), and a hold that has already ended (ErrHold).
 func (s *Store) Hold(ref Ref, until time.Time, by Actor, reason string) error {
+	if err := checkReader(by, reason); err != nil {
+		return err
+	}
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	o, err := s.live(ref)
@@ -398,7 +457,7 @@ func (s *Store) Hold(ref Ref, until time.Time, by Actor, reason string) error {
 		return ErrHold
 	}
 	until = roundUp(until)
-	l := line{Op: opHold, Ref: ref, At: now.Unix(), Until: until.Unix(), By: by, Reason: reason}
+	l := line{Op: OpHold, Ref: ref, At: now.Unix(), Until: until.Unix(), By: by, Reason: reason}
 	if err := s.appendLine(l); err != nil {
 		return err
 	}
@@ -407,10 +466,9 @@ func (s *Store) Hold(ref Ref, until time.Time, by Actor, reason string) error {
 }
 
 // Sweep shreds every object whose retention and holds have ended at the store's time, and returns their references,
-// in order.
-// It deletes an object's files, its data key first, before the index records it, so the index never says an object
-// is shredded that isn't; a sweep a crash stopped is finished by the next. On an error, it returns the references it
-// shredded before it.
+// in order. It deletes an object's files, its data key first, before the index records it, so the index never says
+// an object is shredded that isn't; a sweep a crash stopped is finished by the next. On an error, it returns the
+// references it shredded before it.
 func (s *Store) Sweep() ([]Ref, error) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -425,13 +483,13 @@ func (s *Store) Sweep() ([]Ref, error) {
 		}
 	}
 	slices.Sort(due)
-	for index, ref := range due {
+	for done, ref := range due {
 		err := s.remove(ref)
 		if err == nil {
-			err = s.appendLine(line{Op: opShred, Ref: ref, At: now.Unix()})
+			err = s.appendLine(line{Op: OpShred, Ref: ref, At: now.Unix()})
 		}
 		if err != nil {
-			return due[:index], err
+			return due[:done], err
 		}
 		s.held[ref].shredded = true
 	}

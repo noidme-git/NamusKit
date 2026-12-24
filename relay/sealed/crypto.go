@@ -5,8 +5,10 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ecdh"
+	"crypto/hmac"
 	"crypto/hpke"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"strconv"
 	"time"
@@ -65,17 +67,24 @@ func evidencePublicKey(public []byte) (hpke.PublicKey, error) {
 	return key, nil
 }
 
-// masterAEAD is AES-256-GCM under the master key: nil for the zero Key, and ErrKey for a file that doesn't hold one.
-func masterAEAD(key keyfile.Key) (cipher.AEAD, error) {
+// masterAEAD is AES-256-GCM under the master key, with the key's check: nil for the zero Key, and ErrKey for a file
+// that doesn't hold one.
+func masterAEAD(key keyfile.Key) (cipher.AEAD, string, error) {
 	if key.Bytes() == nil {
-		return nil, nil
+		return nil, "", nil
 	}
 	raw, err := keyBytes(key)
 	defer clear(raw)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return newAEAD(raw)
+	aead, err := newAEAD(raw)
+	if err != nil {
+		return nil, "", err
+	}
+	check := hmac.New(sha256.New, raw)
+	check.Write([]byte("sealed master key check"))
+	return aead, hex.EncodeToString(check.Sum(nil)), nil
 }
 
 // keyBytes is the 32 bytes a key file holds as 64 hex digits and a newline, or ErrKey, which never quotes them.
@@ -149,32 +158,4 @@ func roundUp(t time.Time) time.Time {
 		whole = whole.Add(time.Second)
 	}
 	return whole.UTC()
-}
-
-// isRef reports whether r is a reference the store makes: 32 lowercase hex digits.
-func isRef(r Ref) bool {
-	if len(r) != 32 {
-		return false
-	}
-	for _, c := range []byte(r) {
-		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
-			return false
-		}
-	}
-	return true
-}
-
-// isName reports whether text is 1 to most ASCII letters, digits, and - _ or ., so it names a kind and can carry
-// nothing else.
-func isName(text string, most int) bool {
-	if len(text) == 0 || len(text) > most {
-		return false
-	}
-	for _, c := range []byte(text) {
-		isLetter := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
-		if !isLetter && (c < '0' || c > '9') && c != '-' && c != '_' && c != '.' {
-			return false
-		}
-	}
-	return true
 }

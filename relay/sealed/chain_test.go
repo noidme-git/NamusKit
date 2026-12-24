@@ -30,30 +30,41 @@ func writeIndex(t *testing.T, dir string, lines []string) {
 	}
 }
 
+// The lines of the index of a store that put an object, read it, and put another: the journal's header, the line
+// that records the master key's check, a put, a read and a put.
+const (
+	keyLine = 1 + iota
+	firstPutLine
+	readLine
+	secondPutLine
+	linesInAll
+)
+
 func TestOpenRefusesAnIndexEditedByHand(t *testing.T) {
-	// Each edit is to the index of a store that put an object, read it, and put another: the header, then a put, a
-	// read and a put.
 	tests := []struct {
 		name string
 		edit func(lines []string) []string
 	}{
 		{"a retention made longer", func(lines []string) []string {
-			lines[1] = strings.Replace(lines[1], `"until":`, `"until":9`, 1)
+			lines[firstPutLine] = strings.Replace(lines[firstPutLine], `"until":`, `"until":9`, 1)
 			return lines
 		}},
 		{"who read it changed", func(lines []string) []string {
-			lines[2] = strings.Replace(lines[2], string(moderator), "staff:someone-else", 1)
+			lines[readLine] = strings.Replace(lines[readLine], string(moderator), "staff:someone-else", 1)
 			return lines
 		}},
 		{"the read removed", func(lines []string) []string {
-			return slices.Delete(lines, 2, 3)
+			return slices.Delete(lines, readLine, readLine+1)
 		}},
 		{"the read and the second put swapped", func(lines []string) []string {
-			lines[2], lines[3] = lines[3], lines[2]
+			lines[readLine], lines[secondPutLine] = lines[secondPutLine], lines[readLine]
 			return lines
 		}},
 		{"the first put removed", func(lines []string) []string {
-			return slices.Delete(lines, 1, 2)
+			return slices.Delete(lines, firstPutLine, firstPutLine+1)
+		}},
+		{"the master key's line removed", func(lines []string) []string {
+			return slices.Delete(lines, keyLine, keyLine+1)
 		}},
 	}
 	for _, test := range tests {
@@ -67,8 +78,8 @@ func TestOpenRefusesAnIndexEditedByHand(t *testing.T) {
 			put(t, store, proof, []byte("another photo's bytes"))
 			store.Close()
 			lines := indexLines(t, f.dir)
-			if len(lines) != 4 {
-				t.Fatalf("the index has %d lines; want 4", len(lines))
+			if len(lines) != linesInAll {
+				t.Fatalf("the index has %d lines; want %d", len(lines), linesInAll)
 			}
 			writeIndex(t, f.dir, test.edit(lines))
 			if _, err := sealed.Open(f.options()); !errors.Is(err, sealed.ErrDamaged) {

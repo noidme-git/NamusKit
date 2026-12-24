@@ -30,21 +30,26 @@
 //
 // # Reading
 //
-// Get and Record take who reads and why. The index keeps both, for every read, before the object is read.
+// Get and Record take who reads, an Actor that names an identity or a module, and why, a reason that names the case
+// or the order the read is for, and refuse a read without either. The index records both, for every read, before the
+// object is read, and Trail gives an object's entries: its put, its holds, its reads and its shredding. The first
+// time the store opens with a master key, the index records the key's check, and Open refuses any other master key
+// from then on, so a wrong key opens nothing and wraps nothing.
 //
 // # The folder
 //
 // The store keeps its files in a folder the program owns, which Open doesn't make, each readable and writable by its
-// owner alone: "index", a journal (package journal) of what was put, held, read and shredded; "objects", a file for each
-// object's sealed bytes, named by its reference; and "keys", a file for each Online object's wrapped data key, named
-// the same way. A copy of "objects" taken without "keys" stays shreddable. Each file is written beside its name,
-// synced and renamed into place, so a crash leaves it whole or not there at all, and Open removes every file the
-// index doesn't name. One program opens a store at a time; several goroutines may use it at once.
+// owner alone: "index", a journal (package journal) of what was put, held, read and shredded; "objects", a file for
+// each object's sealed bytes, named by its reference; and "keys", a file for each Online object's wrapped data key,
+// named the same way. A copy of "objects" taken without "keys" stays shreddable. Each file is written beside its
+// name, synced and renamed into place, so a crash leaves it whole or not there at all, and Open removes every file
+// the index doesn't name. One program opens a store at a time; several goroutines may use it at once.
 //
 // # The index
 //
 // The index holds, for each object, its reference, kind, class and dates and the SHA-256 of its sealed bytes, and for
-// each read who read it and why: never an object's contents or a key. It only grows, and its lines make a chain:
+// each hold and read who made it and why: never an object's contents or a key. It keeps them for good, a shredded
+// object's too. It only grows, and its lines make a chain:
 // each holds the hash of the line before it, and its own hash covers all it holds, so a line edited, removed from
 // between two others, or moved stops Open (ErrDamaged), and an object's file that isn't the one put is never given out
 // (ErrAuthentication). The chain can't show lines removed from the index's end, and its hashes take no key: it finds
