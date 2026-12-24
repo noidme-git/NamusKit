@@ -26,7 +26,7 @@ import Synchronization
 ///   publish or a withdrawal that repeats the key, whatever that one names, changing nothing. A write that fails
 ///   keeps nothing, so it can be tried again.
 ///
-/// To test what others do, ``receive(_:)-(AreaPost<Body>)`` their posts and their withdrawals. To test a failure,
+/// To test what others do, `receive(_:)` their posts and their withdrawals. To test a failure,
 /// ``setError(_:for:)`` a kind of call; to test slow calls, ``hold(_:)`` a kind and ``release(_:)`` it later; to test a
 /// lost network, ``setReachable(_:)``; and to test a backend that reviews posts first, ``setHoldsForReview(_:)``.
 public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService {
@@ -35,7 +35,12 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
 
     /// The stored posts it serves now, newest first: none expired or withdrawn.
     public var posts: [AreaPost<Body>] {
-        state.posts
+        served()
+    }
+
+    /// How many streams are open: reads that haven't ended, and whose consumer hasn't stopped reading.
+    public nonisolated var watcherCount: Int {
+        readers.withLock { $0.streams.count }
     }
 
     /// The person it publishes and withdraws as.
@@ -47,9 +52,9 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
     /// The stored posts, every one.
     private var state: AreaFeedState<Body>
     /// The streams open now, which a stream's own end removes, wherever it runs.
-    private let readers = Mutex(Readers())
+    let readers = Mutex(Readers())
     /// The kinds of call that wait until they're released, and the calls waiting.
-    private let gate = CallGate<Request.Kind>()
+    let gate = CallGate<Request.Kind>()
     /// Each publish's answer, under its key.
     private var publications: [AreaPost<Body>.WriteKey: AreaPost<Body>.Publication] = [:]
     /// The keys of the withdrawals made.
@@ -58,12 +63,14 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
     private var addresses: [AreaPost<Body>.Key: AreaPost<Body>.Address] = [:]
     /// How many posts it has made.
     private var madeCount = 0
+    /// The IDs of the ephemeral posts it published, which were never stored.
+    private var ephemeralIDs: Set<AreaPost<Body>.ID> = []
     /// The error each kind of call fails with, while one is set.
-    private var errors: [Request.Kind: AreaPostError] = [:]
+    var errors: [Request.Kind: AreaPostError] = [:]
     /// Whether a source answers.
-    private var isReachable = true
+    var isReachable = true
     /// Whether publishing takes posts for review rather than serving them.
-    private var holdsForReview = false
+    var holdsForReview = false
 
     /// Creates a service.
     ///
@@ -102,7 +109,7 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
         try await arrive(.updates(in: cover, matching: query))
         let (stream, continuation) = AsyncStream.makeStream(of: AreaPost<Body>.Update.self)
         if query.includesStored, isReachable {
-            for post in state.posts where Self.reads(post, in: cover, matching: query) {
+            for post in served() where Self.reads(post, in: cover, matching: query) {
                 continuation.yield(.post(post))
             }
         }
@@ -130,7 +137,7 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
             guard let position = Position(cursor) else { throw .malformed }
             start = position
         }
-        let older = state.posts.filter { post in
+        let older = served().filter { post in
             Self.reads(post, in: cover, matching: query) && start.map { $0.precedes(post) } ?? true
         }
         let posts = Array(older.prefix(pageSize))
@@ -144,12 +151,13 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
     public func posts(_ targets: Set<AreaPost<Body>.Target>) async throws(AreaPostError) -> [AreaPost<Body>] {
         try await arrive(.posts(targets))
         guard isReachable else { throw .unavailable }
-        return state.posts.filter { post in
+        return served().filter { post in
             targets.contains(.post(post.id)) || post.address.map { targets.contains(.address($0)) } ?? false
         }
     }
 
     /// Publishes `draft` as its author, dated now, once for `key`: posted, or held while it holds posts for review.
+    /// An ephemeral post goes only to the open streams that read it, and isn't stored.
     ///
     /// - Throws: ``AreaPostError/unavailable`` while it's unreachable, unless `key` has its answer.
     public func publish(
@@ -162,11 +170,19 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
         }
         guard isReachable else { throw .unavailable }
         let post = make(draft)
+        let isEphemeral = draft.persistence == .ephemeral
+        if isEphemeral {
+            ephemeralIDs.insert(post.id)
+        }
         let answer: AreaPost<Body>.Publication
         if holdsForReview {
             answer = .held(post)
         } else {
-            apply(post)
+            if !isEphemeral {
+                apply(post)
+            } else if !post.isExpired(at: now()) {
+                handOn(post)
+            }
             answer = .posted(post)
         }
         publications[key] = answer
@@ -175,67 +191,18 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
 
     /// Withdraws `targets` as its author, dated now, once for `key`.
     ///
-    /// - Throws: ``AreaPostError/unavailable`` while it's unreachable, unless `key` has its answer.
+    /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post it published, and
+    ///   ``AreaPostError/unavailable`` while it's unreachable, unless `key` has its answer.
     public func withdraw(
         _ targets: Set<AreaPost<Body>.Target>,
         key: AreaPost<Body>.WriteKey
     ) async throws(AreaPostError) {
         try await arrive(.withdraw(targets, key: key))
         guard !withdrawals.contains(key) else { return }
+        guard !targets.contains(where: isEphemeral) else { throw .unsupported }
         guard isReachable else { throw .unavailable }
         apply(AreaPost.Deletion(author: author, targets: targets, date: now()))
         withdrawals.insert(key)
-    }
-}
-
-// MARK: Scripting
-
-extension InMemoryAreaPostService {
-    /// Stores a post someone else published, as the backend would, and hands it to the open streams that read it: one
-    /// it keeps by the rules of an ``AreaFeedState``, so not a copy, an older version or one that has expired.
-    public func receive(_ post: AreaPost<Body>) {
-        apply(post)
-    }
-
-    /// Applies a withdrawal someone else made, as the backend would: it removes only their own posts. It goes to
-    /// every open stream.
-    public func receive(_ deletion: AreaPost<Body>.Deletion) {
-        apply(deletion)
-    }
-
-    /// Makes every call of `kind` fail with `error` from now on, before it does anything, or work again when `error`
-    /// is nil.
-    public func setError(_ error: AreaPostError?, for kind: Request.Kind) {
-        errors[kind] = error
-    }
-
-    /// Makes every call of `kind` wait from now on, until ``release(_:)``. A held call is recorded as it arrives, and
-    /// works out its answer once released; one whose task is cancelled while it waits fails with
-    /// ``AreaPostError/unavailable``, as a request a network adapter gives up on does.
-    public func hold(_ kind: Request.Kind) {
-        gate.hold(kind)
-    }
-
-    /// Lets the held calls of `kind` go on, in the order they arrived, and stops holding the calls that follow.
-    public func release(_ kind: Request.Kind) {
-        gate.release(kind)
-    }
-
-    /// Makes it reachable or not from now on, as a backend whose network comes and goes.
-    ///
-    /// Unreachable, no source answers: a read that starts gets no stored posts, and an end of them that isn't
-    /// complete; the open streams get nothing; and pages, ``posts(_:)``, publishing and withdrawing throw
-    /// ``AreaPostError/unavailable``, except a write whose key has its answer. What others publish meanwhile is still
-    /// stored. Reachable again, the open streams get what comes from then on.
-    public func setReachable(_ isReachable: Bool) {
-        self.isReachable = isReachable
-    }
-
-    /// Makes publishing take posts for review from now on, as a backend with a review queue does, or serve them again
-    /// when `holds` is false. A post taken for review is answered ``AreaPost/Publication/held(_:)``, and served to no
-    /// one.
-    public func setHoldsForReview(_ holds: Bool) {
-        holdsForReview = holds
     }
 }
 
@@ -259,14 +226,31 @@ extension InMemoryAreaPostService {
         readers.withLock { _ = $0.streams.removeValue(forKey: id) }
     }
 
+    /// The stored posts, once those expired by now are gone.
+    private func served() -> [AreaPost<Body>] {
+        _ = state.advance(to: now())
+        return state.posts
+    }
+
     /// Stores `post`, and hands it to the open streams that read it, if the store keeps it.
-    private func apply(_ post: AreaPost<Body>) {
+    func apply(_ post: AreaPost<Body>) {
         guard state.apply(.post(post), at: now()) else { return }
+        handOn(post)
+    }
+
+    /// Hands `post` to the open streams that read it.
+    private func handOn(_ post: AreaPost<Body>) {
         handOn(.post(post)) { Self.reads(post, in: $0.cover, matching: $0.query) }
     }
 
+    /// Whether `target` names an ephemeral post it published.
+    private func isEphemeral(_ target: AreaPost<Body>.Target) -> Bool {
+        guard case .post(let id) = target else { return false }
+        return ephemeralIDs.contains(id)
+    }
+
     /// Applies `deletion` to the store, and hands it to every open stream.
-    private func apply(_ deletion: AreaPost<Body>.Deletion) {
+    func apply(_ deletion: AreaPost<Body>.Deletion) {
         _ = state.apply(.deletion(deletion), at: now())
         handOn(.deletion(deletion)) { _ in true }
     }
@@ -334,14 +318,14 @@ extension InMemoryAreaPostService {
 
 extension InMemoryAreaPostService {
     /// An open stream: what it reads, and where its updates go.
-    private struct Reader: Sendable {
+    struct Reader: Sendable {
         let cover: AreaCover
         let query: AreaPostQuery
         let continuation: AsyncStream<AreaPost<Body>.Update>.Continuation
     }
 
     /// The streams open now, by the number each was given in the order they came.
-    private struct Readers {
+    struct Readers {
         var streams: [Int: Reader] = [:]
         var lastNumber = 0
 
@@ -350,38 +334,6 @@ extension InMemoryAreaPostService {
             lastNumber += 1
             streams[lastNumber] = reader
             return lastNumber
-        }
-    }
-
-    /// Where a post stands in the order pages run in: newest first, and of two dated alike, the lower ID first.
-    private struct Position {
-        let date: Date
-        let id: String
-
-        /// The position of `post`.
-        init(_ post: AreaPost<Body>) {
-            date = post.creationDate
-            id = post.id.rawValue
-        }
-
-        /// The position a cursor it gave holds; nil for any other text.
-        init?(_ cursor: AreaPost<Body>.Page.Cursor) {
-            let parts = cursor.rawValue.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false)
-            guard parts.count == 2, let seconds = TimeInterval(parts[0]), seconds.isFinite, !parts[1].isEmpty else {
-                return nil
-            }
-            date = Date(timeIntervalSinceReferenceDate: seconds)
-            id = String(parts[1])
-        }
-
-        /// The cursor that holds this position: the date's exact seconds, then the ID.
-        var cursor: AreaPost<Body>.Page.Cursor? {
-            AreaPost<Body>.Page.Cursor(rawValue: "\(date.timeIntervalSinceReferenceDate) \(id)")
-        }
-
-        /// Whether `post` comes after this position: older, or dated alike with a higher ID.
-        func precedes(_ post: AreaPost<Body>) -> Bool {
-            post.creationDate < date || (post.creationDate == date && post.id.rawValue > id)
         }
     }
 }
