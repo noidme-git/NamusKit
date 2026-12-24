@@ -295,6 +295,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   names no real scheme: the payment system is a neutral bank app with a payment ID, a profile's compatibility table uses
   made-up areas, and the read-receipts setting is found by "ticks". `SampleChatSubject` is now `SampleChatParty`, so
   "subject" means only what a conversation is about (bddce2e7c).
+- **The repository:** the kits have versions from 0.1.0: install with `from: "0.1.0"`, or
+  `.upToNextMinor(from: "0.1.0")` while the version is 0.x, instead of the `main` branch. From 0.1.0, public API is
+  deprecated before it's removed, and the latest minor version gets security fixes.
 
 ### Removed
 
