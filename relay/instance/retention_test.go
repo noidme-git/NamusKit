@@ -43,6 +43,11 @@ func TestRetentionIsRequiredWherePersonalDataIsKept(t *testing.T) {
 			strict.Errors{{Path: "$.modules[0].retention.events[0].kinds", Problem: instance.Missing}}},
 		{"a prune of no kind", `{"module":"relay","port":7777,"retention":{"events":[{"kinds":[1059,70000],"after":"7d"}]}}`,
 			strict.Errors{{Path: "$.modules[0].retention.events[0].kinds[1]", Problem: instance.BadKind}}},
+		{"a kind in two prunes", `{"module":"relay","port":7777,"retention":{"events":[{"kinds":[1059],"after":"7d"},
+			{"kinds":[1501,1059],"after":"1d"}]}}`,
+			strict.Errors{{Path: "$.modules[0].retention.events[1].kinds[1]", Problem: instance.Repeated}}},
+		{"a kind twice in one prune", `{"module":"relay","port":7777,"retention":{"events":[{"kinds":[1059,1059],"after":"7d"}]}}`,
+			strict.Errors{{Path: "$.modules[0].retention.events[0].kinds[1]", Problem: instance.Repeated}}},
 		{"a prune with no age", `{"module":"relay","port":7777,"retention":{"events":[{"kinds":[1059]}]}}`,
 			strict.Errors{{Path: "$.modules[0].retention.events[0].after", Problem: instance.Missing}}},
 	}

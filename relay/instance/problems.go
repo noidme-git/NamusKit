@@ -9,8 +9,8 @@ const (
 	UnsupportedVersion strict.Problem = `not a version this reader takes: "v" is 1`
 	// Missing is a value the instance must give and doesn't.
 	Missing strict.Problem = "required"
-	// Repeated is a value given again where each must be different: a hostname, a module, a port, a route or an
-	// app.
+	// Repeated is a value given again where each must be different: a hostname, a module, a port, a route, an app,
+	// or an event kind in the relay's prunes.
 	Repeated strict.Problem = "given more than once"
 	// BadName is a name that isn't a plain name, as config.IsName takes one: 1 to 64 ASCII letters, digits, ".",
 	// "_" and "-", starting with a letter or a digit.

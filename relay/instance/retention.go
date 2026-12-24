@@ -19,7 +19,7 @@ type Retention struct {
 
 // EventRetention is one of the relay's prunes.
 type EventRetention struct {
-	// Kinds lists the kinds of event it deletes: at least one.
+	// Kinds lists the kinds of event it deletes: at least one, each in no other prune, so each kind has one age.
 	Kinds []int `json:"kinds"`
 	// After is how long an event of those kinds is kept.
 	After config.Duration `json:"after"`
@@ -46,7 +46,8 @@ func (m Module) keeps(name string) bool {
 }
 
 // checkRetention checks that a module gives a retention for each store that keeps personal data, and none for a store
-// it doesn't keep, and checks the relay's prunes.
+// it doesn't keep, and checks the relay's prunes: each kind in one prune, once, so it has one age whatever order a
+// reader takes them in.
 func (m Module) checkRetention(c *checker, at string) {
 	takes := m.Module.shape()
 	if m.ConnectionLog && !takes.logs {
@@ -65,13 +66,17 @@ func (m Module) checkRetention(c *checker, at string) {
 		c.refuse(at+".retention.events", NotTaken)
 		return
 	}
+	pruned := make(map[int]bool)
 	for index, prune := range m.Retention.Events {
 		where := at + ".retention.events" + item(index)
 		if len(prune.Kinds) == 0 {
 			c.refuse(where+".kinds", Missing)
 		}
 		for number, kind := range prune.Kinds {
-			c.kind(where+".kinds"+item(number), kind)
+			if path := where + ".kinds" + item(number); c.kind(path, kind) && pruned[kind] {
+				c.refuse(path, Repeated)
+			}
+			pruned[kind] = true
 		}
 		if prune.After <= 0 {
 			c.refuse(where+".after", Missing)

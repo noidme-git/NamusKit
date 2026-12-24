@@ -117,11 +117,13 @@ func (c *checker) required(path, value string) bool {
 	return value != ""
 }
 
-// kind refuses a number that isn't an event kind.
-func (c *checker) kind(path string, kind int) {
+// kind refuses a number that isn't an event kind, and reports whether it is one.
+func (c *checker) kind(path string, kind int) bool {
 	if kind < 0 || kind > largestKind {
 		c.refuse(path, BadKind)
+		return false
 	}
+	return true
 }
 
 // check checks every part of the instance against the format's rules.
