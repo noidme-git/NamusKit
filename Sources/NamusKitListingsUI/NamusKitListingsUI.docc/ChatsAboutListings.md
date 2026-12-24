@@ -16,7 +16,7 @@ and its offers. The words a person reads beyond the kits', such as quick replies
 | One thread for each person and listing | ``NamusKitChatUI/ConversationRecord/Subject/init(_:form:)``, ``NamusKitListings/Listing/ID/init(_:form:)``, in the app's ``ListingSubjectForm`` |
 | The listing over the timeline | ``NamusKitUI/ProductSummary/init(conversationAbout:at:words:lifecycle:subtitle:notes:highlights:)``, in NamusKitUI's `ProductCard` in its list style |
 | Mark as Sold | ``ListingConversationActions``' menu items, in the card's menu |
-| Offers under the listing's rules | ``ListingOfferPolicy/answers(to:by:)`` as the conversation model's offer policy, and ``ListingOfferPolicy/receive(_:)`` for each message |
+| Offers under the listing's rules | ``ListingOfferPolicy/answers(to:by:)`` as the conversation model's offer policy, and ``ListingOfferPolicy/receive(_:)`` for each message the conversation service brings |
 | A step taken outside the chat | ``NamusKitChatUI/MessageRecord/Offer/init(_:on:answering:expirationDate:)`` and ``NamusKitListings/ListingOffer/Step/init(_:on:answering:)`` |
 | Quick replies and safety tips | NamusKitUI's `SuggestionChips` and `Banner`, in the app's own words |
 
@@ -114,28 +114,66 @@ takes no offers.
 
 ```swift
 let offers = ListingOfferPolicy(center: listings, listingID: listing.id, subjectForm: form, log: log)
-let model = ConversationModel(conversationID: chat.id, service: conversations, people: people,
-                              offerPolicy: offers.answers, log: log)
+let model = ConversationModel(conversationID: chat.id, service: ListingOfferFeed(base: conversations, offers: offers),
+                              people: people, offerPolicy: offers.answers, log: log)
 ```
 
-Take each message the conversation service brings to
-``ListingOfferPolicy/receive(_:)`` before the service hands it to the model, so the card is laid out on the offer the
-step made:
+The model shows the messages of each page it loads and of each change ``NamusKitChatUI/ConversationService`` reports
+in its updates, the person's own sent messages among them. Take each of them to ``ListingOfferPolicy/receive(_:)``
+before the model gets it, so the card is laid out on the offer the step made: wrap the app's conversation service in
+one that does so for both, and passes everything else through.
 
 ```swift
-for message in page {
-    do {
-        try await offers.receive(message)
-    } catch {
-        // The rules refused the step: its card offers no answers, and the offer stays as it was.
+// The app's own wrapper, around the conversation service it already has.
+struct ListingOfferFeed: ConversationService {
+    let base: any ConversationService
+    let offers: ListingOfferPolicy
+
+    func loadMessages(in conversationID: ConversationRecord.ID, before message: MessageRecord.Key?, limit: Int)
+        async throws -> [MessageRecord] {
+        let page = try await base.loadMessages(in: conversationID, before: message, limit: limit)
+        await take(page)
+        return page
+    }
+
+    func updates(in conversationID: ConversationRecord.ID) async -> AsyncStream<ConversationRecord.Change> {
+        let changes = await base.updates(in: conversationID)
+        let (stream, continuation) = AsyncStream.makeStream(of: ConversationRecord.Change.self)
+        let feed = Task {
+            for await change in changes {
+                if case .messagesSaved(let messages) = change {
+                    await take(messages)
+                }
+                continuation.yield(change)
+            }
+            continuation.finish()
+        }
+        continuation.onTermination = { _ in feed.cancel() }
+        return stream
+    }
+
+    // The other requirements pass through to `base` as they are.
+
+    private func take(_ messages: [MessageRecord]) async {
+        for message in messages {
+            // A step the rules refuse leaves the offer as it was, and its card offers no answers.
+            _ = try? await offers.receive(message)
+        }
     }
 }
 ```
 
 A step goes with the date its author sent it, as the conversation's signed message gives it, and one dated further
 ahead than the rules' clock tolerance is refused. The person's own step goes once it's sent, as the other side gets it
-only then. Where the conversation and the centre disagree, such as a counter the rules refused, the card offers no
-answers, and the centre's offer is the one that counts.
+only then. It's worked out on the listing the centre holds, so a step that arrives while the backend can't be reached
+still reaches the centre. Where the conversation and the centre disagree, such as a counter the rules refused, the
+card offers no answers, and the centre's offer is the one that counts.
+
+The conversation must name each person by the same ``NamusKitCore/PersonID`` the listings backend uses for a
+listing's owner and an offer's buyer: ``ListingOfferPolicy`` takes a message's author as the person who took its step,
+and ``ListingConversationActions`` records its counterparty as the person a listing marked as sold went to. A
+conversation that names people by another key has the owner's own steps refused, and closes the listing with the
+wrong person.
 
 Show the app's button for making an offer only where the centre's rules allow one, with
 ``NamusKitListings/ListingOffer/Negotiation/canMakeOffer(on:by:openOffers:at:)``, and give a make and a counter the

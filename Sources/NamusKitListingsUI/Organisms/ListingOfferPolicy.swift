@@ -19,7 +19,9 @@ import Synchronization
 /// - **The steps.** ``receive(_:)`` takes the step a message carries to the centre, which works it out through the
 ///   rules, with the step's own date, so both phones that see the same steps hold the same offer. Pass each message
 ///   the conversation shows, as it comes, before the conversation shows it, so its card is laid out on the offer the
-///   step made. A step the person sent goes once it's sent, as the other side gets it only then.
+///   step made: those of each page loaded and each change saved. A step the person sent goes once it's sent, as the
+///   other side gets it only then. The conversation must name each person by the ``NamusKitCore/PersonID`` the
+///   listings backend names owners and buyers by, or the centre refuses their steps.
 /// - **Offers held elsewhere.** It follows the centre's offers on the listing too, as a refresh brings them. An offer
 ///   only moves on, so a copy that has come further is never taken back by one that hasn't.
 ///

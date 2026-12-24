@@ -78,8 +78,8 @@ public final class ListingConversationActions {
     /// - Parameters:
     ///   - center: The centre that holds the person's listings and sends their moves.
     ///   - listingID: The listing the conversation is about.
-    ///   - counterparty: The other person in the conversation, whom a listing marked as sold went to; nil to name no
-    ///     one.
+    ///   - counterparty: The other person in the conversation, whom a listing marked as sold went to, named as the
+    ///     listings backend names people; nil to name no one.
     ///   - moves: The owner's moves the card offers, in order; Mark as Sold alone by default. Edit, which goes through
     ///     a draft, is never offered.
     ///   - words: What each move's item says; the kit's own by default.
