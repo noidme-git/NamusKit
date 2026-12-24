@@ -429,6 +429,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   others, instead of as if it had four, and with one more, "and 1 other", in every language the kits ship (b7c820bc3).
 - **NamusKitChatsUI:** a contact without a photo has the same avatar colour in the chat list as in the conversation and
   on other screens.
+- **NamusKitApp:** `stop()` returns only once every module has stopped, including one whose start ran past its time
+  limit and ended while the app was stopping; before, that module was stopped after `stop()` had returned (27b05f15e).
 - **Hindi, Tamil and Telugu:** 275 translations in NamusKitUI, NamusKitApp, NamusKitCallsUI, NamusKitChatsUI,
   NamusKitContactsUI, NamusKitListingsUI, NamusKitPlacesUI and NamusKitSettingsUI are corrected for meaning, natural
   wording and spelling, such as Hindi's एँ ending, Tamil case endings joined to the name or number before them,
