@@ -2,11 +2,16 @@ package executor
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/banfile"
+	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/contract"
+	"github.com/noidme-git/NamusKit/relay/control"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/plans"
 )
@@ -17,6 +22,17 @@ import (
 type Targets struct {
 	// Relay is the relay's own store, which delete-events deletes from: Strfry, for a relay that runs strfry.
 	Relay Relay
+	// Bans is the relay's ban list, which deny appends bans to and undeny lifts of them: a writer of its file, which
+	// the policy, the gate, the blob server and search read.
+	Bans *banfile.Writer
+	// Blobs is the blob server, which delete-blobs deletes blobs from by hash: a control.Client of its socket.
+	Blobs contract.BlobRemover
+	// Owners is the blob server's record of which keys own each blob, in which delete-blobs ends a key's ownership.
+	Owners BlobOwners
+	// Cache is the cache in front of the blob server, which purge-cache purges links from.
+	Cache contract.CachePurger
+	// Search is the search relay, which evict evicts from: a control.Client of its socket.
+	Search contract.Evicter
 	// Cases is the case journal a move moves the plan's case in.
 	Cases *casejournal.Store
 	// Runners run the steps whose targets the operator's wiring makes, one for each kind: seal, forget, label,
@@ -36,6 +52,17 @@ type Relay interface {
 	Import(ctx context.Context, raw []byte) error
 }
 
+// BlobOwners is the blob server's record of which keys own each blob, as a delete-blobs step that names keys changes
+// it, for a key that vanishes: contract.BlobRemover takes a blob out of service whoever owns it, and has no op for
+// one key's ownership.
+type BlobOwners interface {
+	// Disown ends key's ownership of every blob it uploaded at or before until, or of every blob it owns for a zero
+	// until, and deletes each blob no key owns then. It's idempotent: disowning what key doesn't own, or disowned
+	// before, is no error. It returns an error when it can't, as when ctx ends first; then the executor runs its step
+	// again later. Its errors name what failed, never the key.
+	Disown(ctx context.Context, key string, until time.Time) error
+}
+
 // Runner runs the steps of one kind whose target the operator's wiring makes: sealing evidence into the evidence
 // store, making a module forget a key, publishing or withdrawing the operator's labels, or telling an author or a
 // reporter the outcome.
@@ -45,10 +72,6 @@ type Runner interface {
 	// name what failed, never a value the step names, as the executor logs them.
 	Run(ctx context.Context, plan plans.Plan, step plans.Step) error
 }
-
-// runnerKinds are the kinds of step the executor gives to a Runner.
-var runnerKinds = []plans.Kind{plans.KindSeal, plans.KindForget, plans.KindLabel, plans.KindUnlabel,
-	plans.KindNotifyAuthor, plans.KindNotifyReporter}
 
 // validate refuses targets with a Runner that's nil, or given for a kind the executor runs itself.
 func (t Targets) validate() error {
@@ -70,28 +93,59 @@ func (t Targets) check(steps []plans.Step) error {
 	return nil
 }
 
-// has reports whether the targets give what step acts on.
+// has reports whether the targets give what step acts on: for a delete-blobs step, the blob server for the blobs it
+// names and the record of owners for the keys.
 func (t Targets) has(step plans.Step) bool {
-	switch {
-	case step.Kind == plans.KindDeleteEvents:
+	switch step.Kind {
+	case plans.KindDeny, plans.KindUndeny:
+		return t.Bans != nil
+	case plans.KindDeleteEvents:
 		return t.Relay != nil
-	case step.Kind == plans.KindMove:
+	case plans.KindDeleteBlobs:
+		return (len(step.Blobs) == 0 || t.Blobs != nil) && (len(step.Keys) == 0 || t.Owners != nil)
+	case plans.KindPurgeCache:
+		return t.Cache != nil
+	case plans.KindEvict:
+		return t.Search != nil
+	case plans.KindMove:
 		return t.Cases != nil
-	case isRunnerKind(step.Kind):
-		return t.Runners[step.Kind] != nil
 	}
-	return false
+	return isRunnerKind(step.Kind) && t.Runners[step.Kind] != nil
 }
 
-// run does step, of plan, at the time at, on its target.
+// run does step, of plan, at the time at, on the targets its kind acts on.
 func (t Targets) run(ctx context.Context, at time.Time, plan plans.Plan, step plans.Step) error {
 	switch step.Kind {
+	case plans.KindDeny, plans.KindUndeny:
+		return t.Bans.Append(entries(at, plan, step)...)
 	case plans.KindDeleteEvents:
 		return t.deleteEvents(ctx, step)
+	case plans.KindDeleteBlobs:
+		return t.deleteBlobs(ctx, step)
+	case plans.KindPurgeCache:
+		return t.Cache.Purge(ctx, step.URLs)
+	case plans.KindEvict:
+		return evict(ctx, t.Search, contract.Eviction{IDs: step.Events, Addresses: step.Addresses, Keys: step.Keys,
+			Hashes: step.Blobs})
 	case plans.KindMove:
 		return t.move(plan, step.To)
 	}
 	return t.Runners[step.Kind].Run(ctx, plan, step)
+}
+
+// entries are the ban list's entries a deny or undeny step of plan makes at the time at: a ban of each value it
+// names, or a lift, with the plan's reason and ticket, each dated at, but a vanished ban dated when its key vanished.
+func entries(at time.Time, plan plans.Plan, step plans.Step) []bans.Entry {
+	made := make([]bans.Entry, 0, len(step.Bans))
+	for _, ban := range step.Bans {
+		entry := bans.Entry{Subject: ban.Type, Value: ban.Value, Lift: step.Kind == plans.KindUndeny, Why: plan.Why,
+			Ticket: plan.Ticket, At: at}
+		if !ban.At.IsZero() {
+			entry.At = ban.At
+		}
+		made = append(made, entry)
+	}
+	return made
 }
 
 // deleteEvents deletes from the relay what a delete-events step names, a filter at a time: its events by ID; each
@@ -133,6 +187,60 @@ func (t Targets) deleteEvents(ctx context.Context, step plans.Step) error {
 	return nil
 }
 
+// deleteBlobs deletes from the blob server what a delete-blobs step names: each blob by its hash, whoever owns it,
+// then each key's ownership of the blobs it uploaded, at or before the step's until when it gives one.
+func (t Targets) deleteBlobs(ctx context.Context, step plans.Step) error {
+	for _, hash := range step.Blobs {
+		if err := t.Blobs.DeleteBlob(ctx, hash); err != nil {
+			return err
+		}
+	}
+	for _, key := range step.Keys {
+		if err := t.Owners.Disown(ctx, key, step.Until); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// evict evicts e from search, in parts while search's client finds it too long for a control line (control.TooLong),
+// which control.Client leaves its caller to split: in halves, and each half again while it's too long.
+func evict(ctx context.Context, search contract.Evicter, e contract.Eviction) error {
+	err := search.Evict(ctx, e)
+	if !errors.Is(err, control.TooLong) {
+		return err
+	}
+	first, second, split := halve(e)
+	if !split {
+		return err
+	}
+	if err := evict(ctx, search, first); err != nil {
+		return err
+	}
+	return evict(ctx, search, second)
+}
+
+// halve splits e in two: the first half of its values, taken in the order IDs, addresses, keys and hashes, and the
+// rest. It returns false for an eviction of one value, which doesn't split.
+func halve(e contract.Eviction) (first, second contract.Eviction, split bool) {
+	lists := [][]string{e.IDs, e.Addresses, e.Keys, e.Hashes}
+	total := len(e.IDs) + len(e.Addresses) + len(e.Keys) + len(e.Hashes)
+	if total < 2 {
+		return e, contract.Eviction{}, false
+	}
+	var halves [2][4][]string
+	left := total / 2
+	for index, list := range lists {
+		cut := min(left, len(list))
+		halves[0][index], halves[1][index] = list[:cut], list[cut:]
+		left -= cut
+	}
+	eviction := func(lists [4][]string) contract.Eviction {
+		return contract.Eviction{IDs: lists[0], Addresses: lists[1], Keys: lists[2], Hashes: lists[3]}
+	}
+	return eviction(halves[0]), eviction(halves[1]), true
+}
+
 // giftWrapKind is a gift wrap's kind (NIP-59), whose one p tag names the key it's for.
 const giftWrapKind nostr.Kind = 1059
 
@@ -154,12 +262,13 @@ func (t Targets) move(plan plans.Plan, to cases.State) error {
 	return err
 }
 
-// isRunnerKind reports whether the executor gives steps of kind to a Runner.
+// isRunnerKind reports whether the executor gives steps of kind to a Runner: seal, forget, label, unlabel,
+// notify-author and notify-reporter.
 func isRunnerKind(kind plans.Kind) bool {
-	for _, runnerKind := range runnerKinds {
-		if kind == runnerKind {
-			return true
-		}
+	switch kind {
+	case plans.KindSeal, plans.KindForget, plans.KindLabel, plans.KindUnlabel, plans.KindNotifyAuthor,
+		plans.KindNotifyReporter:
+		return true
 	}
 	return false
 }
