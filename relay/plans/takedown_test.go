@@ -3,6 +3,8 @@ package plans_test
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -199,6 +201,59 @@ func TestTakedownRefusals(t *testing.T) {
 			plan, err := test.takedown.Plan(test.instance)
 			if !errors.Is(err, test.want) {
 				t.Errorf("Plan = %+v, %v; want %v", plan, err, test.want)
+			}
+		})
+	}
+}
+
+func TestATakedownStepForAModuleTheInstanceDoesntRunIsSkipped(t *testing.T) {
+	takedown := plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectAddress, Value: sampleAddress}, true),
+		Photos: photos(), Held: []string{sampleEventID}}
+	without := func(module plans.Module) plans.Instance {
+		in := fullInstance()
+		in.Modules = slices.DeleteFunc(in.Modules, func(m plans.Module) bool { return m == module })
+		return in
+	}
+	everyStep := []plans.Kind{plans.KindDeny, plans.KindSeal, plans.KindDeleteEvents, plans.KindRelease,
+		plans.KindDeleteBlobs, plans.KindPurgeCache, plans.KindEvict, plans.KindUnlabel, plans.KindLabel,
+		plans.KindNotifyAuthor, plans.KindNotifyReporter, plans.KindMove}
+	except := func(left ...plans.Kind) []plans.Kind {
+		return slices.DeleteFunc(slices.Clone(everyStep), func(k plans.Kind) bool { return slices.Contains(left, k) })
+	}
+	tests := []struct {
+		name     string
+		instance plans.Instance
+		want     []plans.Kind
+	}{
+		{"every module", fullInstance(), everyStep},
+		{"no search", without(plans.ModuleSearch), except(plans.KindEvict)},
+		{"no blob server", without(plans.ModuleBlob), except(plans.KindDeleteBlobs)},
+		{"no cache", without(plans.ModuleCache), except(plans.KindPurgeCache)},
+		{"no write policy", without(plans.ModulePolicy), except(plans.KindRelease)},
+		{"no module but the relay and moderation, and no labels", plans.Instance{},
+			[]plans.Kind{plans.KindDeny, plans.KindSeal, plans.KindDeleteEvents, plans.KindNotifyAuthor,
+				plans.KindNotifyReporter, plans.KindMove}},
+	}
+	full, err := takedown.Plan(fullInstance())
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			plan, err := takedown.Plan(test.instance)
+			if err != nil {
+				t.Fatalf("Plan: %v, want a plan that skips the steps the instance can't run", err)
+			}
+			var kinds []plans.Kind
+			for index, step := range plan.Steps {
+				kinds = append(kinds, step.Kind)
+				at := slices.IndexFunc(full.Steps, func(s plans.Step) bool { return s.Kind == step.Kind })
+				if at < 0 || !reflect.DeepEqual(step, full.Steps[at]) {
+					t.Errorf("step %d = %+v; a step the instance runs is as every module's plan has it", index, step)
+				}
+			}
+			if !slices.Equal(kinds, test.want) {
+				t.Errorf("kinds = %v\nwant    %v", kinds, test.want)
 			}
 		})
 	}
