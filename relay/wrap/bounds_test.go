@@ -13,8 +13,8 @@ import (
 	"github.com/noidme-git/NamusKit/relay/wrap"
 )
 
-// evidenceBound is the most evidence a report brings, as a relay's report intake keeps it: 64 KiB (atoms-safety SR6).
-const evidenceBound = 64 << 10
+// openedBound is the MaxOpened the bound tests set: 64 KiB, a sixteenth of the default.
+const openedBound = 64 << 10
 
 // bytesAllocated is how many bytes of memory f allocates, as the runtime counts them. Tests that call it don't run
 // in parallel, so what it counts is f's.
@@ -29,7 +29,7 @@ func bytesAllocated(f func()) uint64 {
 func TestUnwrapRefusesAWrapLargerThanItOpensBeforeOpeningIt(t *testing.T) {
 	ctx := t.Context()
 	reports := wrap.NewMailbox(sealtest.NewHolder("report key"), testkit.Random("report key"), fixedNow,
-		wrap.Options{MaxOpened: evidenceBound})
+		wrap.Options{MaxOpened: openedBound})
 	wrapped, err := newMailbox("reporter", testkit.Random("reporter")).Wrap(ctx, report(reports.PublicKey()),
 		reports.PublicKey())
 	if err != nil {
@@ -45,7 +45,7 @@ func TestUnwrapRefusesAWrapLargerThanItOpensBeforeOpeningIt(t *testing.T) {
 		change(&changed)
 		return changed
 	}
-	large := strings.Repeat("A", 16*evidenceBound)
+	large := strings.Repeat("A", 16*openedBound)
 	tests := []struct {
 		name string
 		wrap nostr.Event
@@ -53,7 +53,7 @@ func TestUnwrapRefusesAWrapLargerThanItOpensBeforeOpeningIt(t *testing.T) {
 		{"a large content", grown(func(e *nostr.Event) { e.Content = large })},
 		{"a large tag", grown(func(e *nostr.Event) { e.Tags = append(e.Tags, []string{"t", large}) })},
 		{"many small tags", grown(func(e *nostr.Event) {
-			for range evidenceBound / 4 {
+			for range openedBound / 4 {
 				e.Tags = append(e.Tags, []string{"t", ""})
 			}
 		})},
@@ -65,8 +65,8 @@ func TestUnwrapRefusesAWrapLargerThanItOpensBeforeOpeningIt(t *testing.T) {
 			if !errors.Is(err, contract.TooLarge) {
 				t.Errorf("got %v, want %v", err, contract.TooLarge)
 			}
-			if allocated >= evidenceBound {
-				t.Errorf("refusing it allocated %d bytes, past the %d the mailbox opens", allocated, evidenceBound)
+			if allocated >= openedBound {
+				t.Errorf("refusing it allocated %d bytes, past the %d the mailbox opens", allocated, openedBound)
 			}
 		})
 	}
@@ -136,5 +136,37 @@ func TestMaxSealedBoundsWhatWrapAndSealEncrypt(t *testing.T) {
 				t.Errorf("the person opened %d bytes: %v", len(opened.Rumor.Content), err)
 			}
 		})
+	}
+}
+
+// MaxOpened's doc gives the rule a mailbox that opens rumors of up to n bytes of JSON sets it by: a wrap holds the
+// rumor encrypted twice, each time padded and in base64, so it takes from 16n/9 to 25n/9 bytes, and up to 1 KiB more.
+// The rumors are at the lengths where NIP-44's padding adds least and most.
+func TestMaxOpenedOfTheLargestRumorAMailboxOpens(t *testing.T) {
+	ctx := t.Context()
+	sender := wrap.NewMailbox(sealtest.NewHolder("sender"), testkit.Random("sender"), fixedNow,
+		wrap.Options{MaxSealed: 1 << 20})
+	person := sealtest.NewHolder("person")
+	for _, length := range []int{300, 1025, 2049, 4096, 16385, 40960, 65537, 131072} {
+		rumor := sent(sender.PublicKey(), person.PublicKey(), "")
+		rumor.Content = strings.Repeat("a", length-len(rumor.MarshalRumor()))
+		wrapped, err := sender.Wrap(ctx, rumor, person.PublicKey())
+		if err != nil {
+			t.Fatalf("%d bytes: %v", length, err)
+		}
+		for _, bound := range []struct {
+			maxOpened int
+			want      error
+		}{
+			{25*length/9 + 1024, nil},
+			{16 * length / 9, contract.TooLarge},
+		} {
+			opening := wrap.NewMailbox(person, testkit.Random("person"), fixedNow,
+				wrap.Options{MaxOpened: bound.maxOpened})
+			if _, err := opening.Unwrap(ctx, wrapped); !errors.Is(err, bound.want) || (bound.want == nil && err != nil) {
+				t.Errorf("a rumor of %d bytes with MaxOpened %d: got %v, want %v", length, bound.maxOpened, err,
+					bound.want)
+			}
+		}
 	}
 }

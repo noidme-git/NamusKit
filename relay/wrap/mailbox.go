@@ -38,7 +38,10 @@ type Options struct {
 	// MaxOpened is the largest gift wrap Unwrap opens, in bytes of its content and its tags as JSON writes them
 	// unescaped: 1 MiB by default. A larger one is refused with contract.TooLarge before any of it is hashed or
 	// decrypted, and every layer inside is smaller still, so what opening a wrap allocates grows with this bound, not
-	// with the wrap.
+	// with the wrap. A wrap holds its rumor's JSON encrypted twice, each time padded, by up to a quarter, and in
+	// base64, which takes four thirds, so a rumor of n bytes makes a wrap of 16n/9 to 25n/9 bytes and up to 1 KiB
+	// more. A mailbox that opens rumors of up to n bytes sets MaxOpened to 25n/9 + 1 KiB at least, and more for the
+	// tags beside the p tag that the wraps it takes may carry: a bound of n itself refuses the largest of them.
 	MaxOpened int
 }
 
