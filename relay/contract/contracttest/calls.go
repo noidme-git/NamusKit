@@ -7,6 +7,7 @@
 // fail. Fakes don't log. Only tests and other test support import this package, which the layout tests check.
 //
 // Level: organism.
+// Test support.
 package contracttest
 
 import (
