@@ -2,7 +2,8 @@ import Foundation
 import NamusKitNostr
 import Testing
 
-/// Deletion requests (NIP-09): what they name, in the tags NIP-09 spells, and the requests that can't be made.
+/// Deletion requests (NIP-09): what they name, in the tags NIP-09 spells, and what a reader takes from them.
+/// `DeletionRulesTests` has the requests that can't be made.
 struct DeletionTests {
     let listing = Event.Address(kind: 30402, author: alice.publicKey, identifier: "bike")!
 
@@ -51,30 +52,11 @@ struct DeletionTests {
         #expect(deletion.content.isEmpty)
     }
 
-    @Test func aDeletionThatNamesNothingIsRefused() {
-        #expect(throws: NostrError.invalidDeletion) {
-            try UnsignedEvent.deletion(kinds: [.textNote], by: alice.publicKey, createdAt: fixedNow)
-        }
-    }
-
-    @Test func aDeletionOfADeletionIsRefused() throws {
-        let earlier = try makeEvent(kind: .deletion)
-        #expect(throws: NostrError.invalidDeletion) {
-            try UnsignedEvent.deletion(of: [earlier.id], kinds: [.deletion], by: alice.publicKey, createdAt: fixedNow)
-        }
-    }
-
-    @Test func aDeletionOfAnotherAuthorsAddressIsRefused() {
-        let bobs = Event.Address(kind: 30402, author: bob.publicKey, identifier: "bike")!
-        #expect(throws: NostrError.invalidDeletion) {
-            try UnsignedEvent.deletion(addresses: [listing, bobs], by: alice.publicKey, createdAt: fixedNow)
-        }
-    }
-
     @Test func aSignedDeletionIsAnEventLikeAnyOther() throws {
         let deletion = try UnsignedEvent.deletion(addresses: [listing], by: alice.publicKey, createdAt: fixedNow)
             .signed(with: alice)
 
         #expect(try Event(parsing: Data(JSONEncoder().encode(deletion))) == deletion)
     }
+
 }

@@ -5,8 +5,9 @@ extension UnsignedEvent {
     /// every version at the address up to the request's date.
     ///
     /// It names each event in an `e` tag and each address in an `a` tag, once each and in the order given, and each
-    /// kind they're of in a `k` tag, by number. Relays that follow NIP-09 stop serving what it names; others keep it,
-    /// so send it to every relay the events went to.
+    /// kind they're of in a `k` tag, by number: at least one, as relays that check deletions by kind ask, and never a
+    /// deletion's, since a deletion that took down a deletion would bring back what that one took down. Relays that
+    /// follow NIP-09 stop serving what it names; others keep it, so send it to every relay the events went to.
     ///
     /// ```swift
     /// let deletion = try UnsignedEvent.deletion(
@@ -16,13 +17,14 @@ extension UnsignedEvent {
     ///
     /// - Parameters:
     ///   - ids: The events to delete by ID.
-    ///   - kinds: The kinds of the events `ids` name, for the `k` tags; the addresses' kinds are added to them.
+    ///   - kinds: The kinds of the events `ids` name, for the `k` tags; the addresses' kinds are added to them, so
+    ///     only a deletion by ID alone must give one.
     ///   - addresses: The addresses whose events to delete, each of `author`'s.
     ///   - author: The author of the events, who signs the request.
     ///   - reason: Why, for people to read; empty by default.
     ///   - createdAt: When the request is made: an address's versions up to this date go.
-    /// - Throws: ``NostrError/invalidDeletion`` when it names no event and no address, has deletions among its kinds,
-    ///   or names an address of another author's.
+    /// - Throws: ``NostrError/invalidDeletion`` when it names no event and no address, names no kind, has deletions
+    ///   among its kinds, or names an address of another author's.
     public static func deletion(
         of ids: [Event.ID] = [],
         kinds: Set<Event.Kind> = [],
@@ -33,6 +35,7 @@ extension UnsignedEvent {
     ) throws(NostrError) -> UnsignedEvent {
         let allKinds = kinds.union(addresses.map(\.kind))
         guard !(ids.isEmpty && addresses.isEmpty),
+              !allKinds.isEmpty,
               !allKinds.contains(.deletion),
               addresses.allSatisfy({ $0.author == author }) else {
             throw .invalidDeletion
