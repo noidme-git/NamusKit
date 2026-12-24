@@ -312,7 +312,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   reviewed them yet (d6851d376).
 - **The repository:** the kits have versions from 0.1.0: install with `from: "0.1.0"`, or
   `.upToNextMinor(from: "0.1.0")` while the version is 0.x, instead of the `main` branch. From 0.1.0, public API is
-  deprecated before it's removed, and the latest minor version gets security fixes.
+  deprecated before it's removed, except in the three kits still marked as a draft (NamusKitLanguage,
+  NamusKitRenderer and NamusKitRendererTesting), and the latest minor version gets security fixes.
 
 ### Removed
 
