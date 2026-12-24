@@ -2,14 +2,21 @@ import Foundation
 import NamusKitCore
 import Synchronization
 
-/// An area's posts kept in memory, for tests and previews: a backend for one person, which keeps the contract every
-/// ``AreaPostService`` keeps.
+/// An area's posts kept in memory: the test double and the preview source for everything built on an
+/// ``AreaPostService``, such as a live feed of an area or a marketplace whose listings are area posts. It answers as
+/// a backend for one person would, keeping the contract every service keeps, so code tested on it meets the same
+/// rules over a real backend.
 ///
 /// ```swift
-/// let service = InMemoryAreaPostService<Notice>(author: me, posts: [nearby], now: { clock.date })
-/// let publication = try await service.publish(draft, key: AreaPost<Notice>.WriteKey())
-/// #expect(await service.posts.count == 2)
+/// @Test func aPublishedNoticeIsServed() async throws {
+///     let clock = ManualClock()
+///     let service = InMemoryAreaPostService<Notice>(author: me, posts: [nearby], now: { clock.date })
+///     let publication = try await service.publish(draft, key: AreaPost<Notice>.WriteKey())
+///     #expect(await service.posts.count == 2)
+/// }
 /// ```
+///
+/// For a preview, give it the posts to show: it serves them by the same rules, newest first.
 ///
 /// It behaves like this:
 ///
@@ -18,7 +25,8 @@ import Synchronization
 ///   on between two writes at one address: of two versions dated alike, the one with the lower ID stays, and a
 ///   withdrawal covers what's dated at its moment, as on relays.
 /// - **Publishing** makes a post by its author, named `post-1`, `post-2` and so on, dated now. A replaceable post's
-///   address is made once for its key, `address-1`, `address-2` and so on.
+///   address is made once for its key, `address-1`, `address-2` and so on. An ephemeral post goes only to the
+///   streams open then, and withdrawing it is ``AreaPostError/unsupported``.
 /// - **Pages** run newest first, `pageSize` posts at most, and a page's cursor holds the place of its last post: the
 ///   next page starts after that place, so a post that comes or goes in between neither repeats one nor skips one.
 ///   A cursor it didn't give is ``AreaPostError/malformed``.
@@ -26,9 +34,13 @@ import Synchronization
 ///   publish or a withdrawal that repeats the key, whatever that one names, changing nothing. A write that fails
 ///   keeps nothing, so it can be tried again.
 ///
-/// To test what others do, `receive(_:)` their posts and their withdrawals. To test a failure,
-/// ``setError(_:for:)`` a kind of call; to test slow calls, ``hold(_:)`` a kind and ``release(_:)`` it later; to test a
-/// lost network, ``setReachable(_:)``; and to test a backend that reviews posts first, ``setHoldsForReview(_:)``.
+/// To test what others do, `receive(_:)` their posts and their withdrawals. To test a failure, ``setError(_:for:)`` a
+/// kind of call; to test slow calls, ``hold(_:)`` a kind and ``release(_:)`` it later; to test a lost network,
+/// ``setReachable(_:)``; to test a backend that reviews posts first, ``setHoldsForReview(_:)``; and to test a stream
+/// that ends, ``endStreams(with:)``. ``requests`` holds every call it was asked, and ``watcherCount`` the streams
+/// still open.
+///
+/// As a stand-in for tests and previews, it never logs.
 public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService {
     /// Every call made to it, in order, recorded as the call arrives, before it waits or fails.
     public private(set) var requests: [Request] = []
