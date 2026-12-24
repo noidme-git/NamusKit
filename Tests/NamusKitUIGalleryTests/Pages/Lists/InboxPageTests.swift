@@ -185,6 +185,24 @@ struct InboxPageTests {
         #expect(again.opening == nil, "read as it first opened, it opens at the newest")
     }
 
+    /// The count of pictures sent from the sample's picker was the screen's, made afresh at each opening, while the
+    /// conversation the inbox keeps outlived it: opened again, the picker handed over the pictures already sent.
+    @Test("Each pick from the sample's picker hands over new pictures, also once the conversation opens again")
+    func picksStayNew() throws {
+        var inbox = ChatInbox(.chats, now: now)
+        let opened = inbox.open("c101")
+        #expect(opened)
+        let first = try #require(inbox[conversation: "c101"]).nextPick
+        #expect(first.map(\.id) == ["pick-1", "pick-2"])
+        let party = try #require(inbox[conversation: "c101"]).party
+        inbox[conversation: "c101"]?.sendPicked(MediaSend(picked: first, to: party).contents, at: now)
+        #expect(inbox[conversation: "c101"]?.messages.last?.content == .album(["pick-1", "pick-2"]))
+        let reopened = inbox.open("c101")
+        #expect(reopened)
+        let next = try #require(inbox[conversation: "c101"]).nextPick
+        #expect(next.map(\.id) == ["pick-3", "pick-4"], "the pictures already sent aren't handed over again")
+    }
+
     @Test("A row shows a draft only where the field holds words for a new message: not spaces, nor an edit")
     func draftShown() throws {
         var inbox = ChatInbox(.chats, now: now)

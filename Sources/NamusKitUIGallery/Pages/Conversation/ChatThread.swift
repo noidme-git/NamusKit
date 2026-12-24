@@ -3,13 +3,16 @@ import NamusKitUI
 import SwiftUI
 
 /// One conversation as its page keeps it: who it's with, its items oldest first, what the person is writing and what
-/// the composer is doing, the items ticked, each voice message's player, and the call the person started from it. A
-/// value its page keeps, or the list it opens from, through the page's binding; every send, reply, edit, reaction,
-/// vote, recording, deletion and opening goes through ``perform(_:at:)``, a call starts through
-/// ``startCall(hasVideo:)``, and what the timeline shows is worked out from it.
+/// the composer is doing, the items ticked, each voice message's player, the call the person started from it, and the
+/// pictures its sample picker has handed over. A value its page keeps, or the list it opens from, through the page's
+/// binding; every send, reply, edit, reaction, vote, recording, deletion and opening goes through
+/// ``perform(_:at:)``, a call starts through ``startCall(hasVideo:)``, a pick goes through ``sendPicked(_:at:)``, and
+/// what the timeline shows is worked out from it.
 struct ChatThread: Equatable {
     /// How far apart two items from one author may be and still run together.
     static let runGap: TimeInterval = 10 * 60
+    /// How many photos and videos the sample's picker hands over each time.
+    static let pickCount = 2
     /// The unread divider's identity in the timeline, where it opens while anything is unread.
     static let unreadRow = "unread"
 
@@ -50,6 +53,9 @@ struct ChatThread: Equatable {
     /// The load's phase, before the items decide whether there's anything to show.
     private(set) var loadPhase = ContentPhase.loaded
     private var sentCount = 0
+    /// How many photos and videos the sample's picker has handed over for the person to send, so each pick hands over
+    /// new ones for as long as the conversation is kept.
+    private var pickedCount = 0
 
     /// The conversation `chat`, opened at its first unread item.
     init(_ chat: SampleChat) {
@@ -167,6 +173,19 @@ struct ChatThread: Equatable {
         for content in contents {
             perform(.sendItem(content), at: date)
         }
+    }
+
+    /// What the sample's picker hands over next, as if the system's picker had: ``pickCount`` photos and videos none of
+    /// the person's earlier picks in this conversation held.
+    var nextPick: [GalleryItem] {
+        MediaSend.picked(Self.pickCount, after: pickedCount)
+    }
+
+    /// Sends `contents`, which the send screen made from ``nextPick``, as the person's newest items, in order, and
+    /// moves the picker past that pick, so the next one hands over new pictures.
+    mutating func sendPicked(_ contents: [SampleMessageContent], at date: Date) {
+        pickedCount += Self.pickCount
+        send(contents, at: date)
     }
 }
 

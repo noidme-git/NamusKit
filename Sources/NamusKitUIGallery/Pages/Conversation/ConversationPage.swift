@@ -43,9 +43,6 @@ struct ConversationPage: View {
 /// the newest and the full screen. The call's screen is a ``CallScreen``, the send screen a ``MediaSendPage`` and the
 /// picker a ``PlacePickerPage``.
 struct ConversationScreen: View {
-    /// How many photos and videos the sample's picker hands over each time.
-    private static let pickCount = 2
-
     @Binding private var thread: ChatThread
     @State private var showsStrangerNote = true
     /// Whether the person opened the info of who the conversation is with.
@@ -54,8 +51,6 @@ struct ConversationScreen: View {
     @State private var asksWhatToAttach = false
     /// What the person is attaching; nil while they aren't.
     @State private var attaching: ChatAttachment?
-    /// How many photos and videos the person sent from the sample's picker, so each pick hands over new ones.
-    @State private var pickedCount = 0
 
     /// The conversation `thread`, kept by whoever opened it: everything done here changes it, so it's there as the
     /// person left it when the conversation opens again.
@@ -119,9 +114,8 @@ struct ConversationScreen: View {
             attaching = nil
         } content: {
             NavigationStack {
-                MediaSendPage(send: MediaSend(picked: picked, to: thread.party)) { contents in
-                    pickedCount += Self.pickCount
-                    thread.send(contents, at: .now)
+                MediaSendPage(send: MediaSend(picked: thread.nextPick, to: thread.party)) { contents in
+                    thread.sendPicked(contents, at: .now)
                 }
             }
         }
@@ -168,11 +162,6 @@ struct ConversationScreen: View {
                 attaching = nil
             }
         }
-    }
-
-    /// What the sample's picker hands over: photos and videos none of the person's earlier picks held.
-    private var picked: [GalleryItem] {
-        MediaSend.picked(Self.pickCount, after: pickedCount)
     }
 
     /// The person, with whether they're around or typing; or the group, with who's in it or who's typing.

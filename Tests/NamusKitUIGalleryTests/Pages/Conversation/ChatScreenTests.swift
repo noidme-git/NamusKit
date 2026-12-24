@@ -116,9 +116,9 @@ struct ChatScreenTests {
     @Test("What the send screen and the place picker hand back comes in as the person's newest items, in order")
     func attached() {
         var thread = ChatThread(.oneToOne, now: now)
-        var send = MediaSend(picked: MediaSend.picked(2), to: thread.party)
+        var send = MediaSend(picked: thread.nextPick, to: thread.party)
         send.caption = "From today"
-        thread.send(send.contents, at: now)
+        thread.sendPicked(send.contents, at: now)
         thread.send([PlacePicker(.placeChosen).content(at: now)], at: now)
         let newest = Array(thread.messages.suffix(3))
         #expect(newest.map(\.content) == [
