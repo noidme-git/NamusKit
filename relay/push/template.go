@@ -75,7 +75,7 @@ type Template struct {
 // as which saved search matched, or a count, such as how many new listings did. A value is never text, so no
 // content rides in a push.
 type Value struct {
-	// Key is the payload's key the value goes under: a plain name, never aps.
+	// Key is the payload's key the value goes under: a name as the set's other names are, never aps.
 	Key string `json:"key"`
 	// Kind is what the value is.
 	Kind ValueKind `json:"kind"`

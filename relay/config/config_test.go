@@ -274,7 +274,31 @@ func TestSecrets(t *testing.T) {
 	})
 }
 
-// IsName and IsRelativePath are the one rule for the names and paths every file the relay reads gives.
+// IsAppName is the one rule for an app's name, which the modules several apps share know it by: the blob server's
+// namespace, the push relay's profile and the instance file that lists them all take the same names. It is the
+// strictest of the rules those used to keep apart, so each takes every name it takes.
+func TestAppNames(t *testing.T) {
+	tests := []struct {
+		text string
+		want bool
+	}{
+		{"photos", true}, {"a", true}, {"chat2", true}, {"sealed-files", true}, {"a" + strings.Repeat("0", 31), true},
+		{"", false}, {"Chat", false}, {"9lives", false}, {"-chat", false}, {"a.b", false}, {"a_b", false},
+		{"a b", false}, {"a/b", false}, {"..", false}, {"é", false}, {"a" + strings.Repeat("0", 32), false},
+	}
+	for _, test := range tests {
+		got := config.IsAppName(test.text)
+		if got != test.want {
+			t.Errorf("IsAppName(%q) = %v, want %v", test.text, got, test.want)
+		}
+		if got && !config.IsName(test.text) {
+			t.Errorf("IsAppName(%q) takes a name IsName doesn't", test.text)
+		}
+	}
+}
+
+// IsName and IsRelativePath are the one rule for the plain names and relative paths an instance file and a
+// profile give.
 func TestPlainNamesAndRelativePaths(t *testing.T) {
 	names := []struct {
 		text string
@@ -300,6 +324,73 @@ func TestPlainNamesAndRelativePaths(t *testing.T) {
 	for _, test := range paths {
 		if got := config.IsRelativePath(test.text); got != test.want {
 			t.Errorf("IsRelativePath(%q) = %v, want %v", test.text, got, test.want)
+		}
+	}
+}
+
+// IsAbsolutePath is the one rule for a folder or a file on a host that a file gives, such as a module's data folder,
+// a blob store's root or a secret's file: absolute, written clean, not the root, with no control character.
+func TestAbsolutePaths(t *testing.T) {
+	tests := []struct {
+		text string
+		want bool
+	}{
+		{"/var/lib/relay", true}, {"/srv/blobs/photos", true}, {"/a", true}, {"/var/lib/relay gate", true},
+		{"", false}, {"/", false}, {"var/lib/relay", false}, {"./relay", false}, {"/var/lib/relay/", false},
+		{"/var/lib/../relay", false}, {"/var/./lib", false}, {"//var/lib", false}, {"/var//lib", false},
+		{"/var/lib/blob\n", false}, {"/var/lib/\tblob", false}, {"/var/lib/blob\x00", false}, {"/var/lib/\x7f", false},
+	}
+	for _, test := range tests {
+		if got := config.IsAbsolutePath(test.text); got != test.want {
+			t.Errorf("IsAbsolutePath(%q) = %v, want %v", test.text, got, test.want)
+		}
+	}
+}
+
+// Overlaps is the one rule for two folders whose contents would mix: one folder, or one inside the other. A folder
+// whose name starts as another's doesn't overlap it.
+func TestOverlaps(t *testing.T) {
+	tests := []struct {
+		a, b string
+		want bool
+	}{
+		{"/var/lib/relay", "/var/lib/relay", true},
+		{"/var/lib/relay", "/var/lib/relay/gate", true},
+		{"/var/lib/relay/gate", "/var/lib/relay", true},
+		{"/srv", "/srv/blobs/photos", true},
+		{"/var/lib/relay", "/var/lib/relay-gate", false},
+		{"/var/lib/relay-gate", "/var/lib/relay", false},
+		{"/var/lib/relay", "/var/lib/gate", false},
+		{"/srv/blobs/photos", "/srv/blobs/transit", false},
+	}
+	for _, test := range tests {
+		if got := config.Overlaps(test.a, test.b); got != test.want {
+			t.Errorf("Overlaps(%q, %q) = %v, want %v", test.a, test.b, got, test.want)
+		}
+	}
+}
+
+// IsHostname is the one rule for a hostname a file gives: lower-case DNS labels with no port, final dot or wildcard,
+// and not an address. One label is a hostname; a package that wants a name under a domain asks for a dot itself.
+func TestHostnames(t *testing.T) {
+	long := strings.Repeat("a", 63)
+	tests := []struct {
+		text string
+		want bool
+	}{
+		{"relay.example.org", true}, {"7.example.org", true}, {"a-b.example.org", true}, {"localhost", true},
+		{"example.org1", true}, {long + ".example.org", true},
+		{strings.Repeat(long+".", 3) + strings.Repeat("a", 61), true},
+		{"", false}, {"Relay.example.org", false}, {"relay.example.org.", false}, {".example.org", false},
+		{"relay..example.org", false}, {"-relay.example.org", false}, {"relay-.example.org", false},
+		{"*.example.org", false}, {"relay.example.org:443", false}, {"https://relay.example.org", false},
+		{"relay_1.example.org", false}, {"relay.exämple.org", false}, {"192.0.2.10", false}, {"10", false},
+		{"[2001:db8::1]", false}, {long + "a.example.org", false},
+		{strings.Repeat(long+".", 3) + strings.Repeat("a", 62), false},
+	}
+	for _, test := range tests {
+		if got := config.IsHostname(test.text); got != test.want {
+			t.Errorf("IsHostname(%q) = %v, want %v", test.text, got, test.want)
 		}
 	}
 }

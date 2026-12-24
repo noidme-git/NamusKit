@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
+	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
@@ -28,7 +29,7 @@ func TestRefusalsKeepStrictsBounds(t *testing.T) {
 			}
 			_, err := blob.NewNamespaces(list)
 			return err
-		}, func(index int) string { return "$[" + strconv.Itoa(index) + "].name" }, blob.BadName},
+		}, func(index int) string { return "$[" + strconv.Itoa(index) + "].name" }, config.BadAppName},
 		{"rules with a thousand types the server doesn't take", func() error {
 			rules := jpegOnly()
 			rules.Types = make([]blob.Type, count)

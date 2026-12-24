@@ -1,15 +1,17 @@
 package instance
 
 import (
-	"path"
 	"slices"
 	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/config"
 )
 
-// The largest TCP port.
-const largestPort = 65535
+// The largest TCP port, and the length of the ID git gives a commit (SHA-1, in hex).
+const (
+	largestPort  = 65535
+	commitLength = 40
+)
 
 // ModuleKind names one of the modules an instance runs. "Kind" alone, in this package, is always an event's kind.
 type ModuleKind string
@@ -86,9 +88,9 @@ func (k ModuleKind) shape() shape {
 type Module struct {
 	// Module names which module it is. An instance runs each module at most once.
 	Module ModuleKind `json:"module"`
-	// Data is the folder on the host the module keeps its state in: absolute and clean, other than the root, and
-	// apart from every other module's, neither one of them nor holding one nor inside one, so no module's store
-	// reaches another's. Every module keeps state, so every module gives one.
+	// Data is the folder on the host the module keeps its state in: an absolute path (config.IsAbsolutePath), apart
+	// from every other module's, neither one of them nor holding one nor inside one (config.Overlaps), so no
+	// module's store reaches another's. Every module keeps state, so every module gives one.
 	Data string `json:"data"`
 	// Profile is the path of the module's profile, relative to the instance file's folder, as config.IsRelativePath
 	// takes one. Every module but the relay, the blob server and the push relay takes one.
@@ -116,7 +118,8 @@ type Module struct {
 
 // App is one app a shared module serves.
 type App struct {
-	// Name names the app's namespace, as a plain name (config.IsName), different from the module's other apps.
+	// Name is the app's name, as config.IsAppName takes one, different from the module's other apps: the name the
+	// shared module knows the app by.
 	Name string `json:"name"`
 	// Profile is the path of the app's profile, relative to the instance file's folder, as config.IsRelativePath
 	// takes one.
@@ -170,8 +173,8 @@ func (i Instance) checkModules(c *checker) {
 		}) {
 			c.refuse(at+".route", Repeated)
 		}
-		if isAbsoluteClean(module.Data) && slices.ContainsFunc(earlier, func(m Module) bool {
-			return isAbsoluteClean(m.Data) && overlaps(m.Data, module.Data)
+		if config.IsAbsolutePath(module.Data) && slices.ContainsFunc(earlier, func(m Module) bool {
+			return config.IsAbsolutePath(m.Data) && config.Overlaps(m.Data, module.Data)
 		}) {
 			c.refuse(at+".data", SharedDataFolder)
 		}
@@ -184,7 +187,7 @@ func (m Module) check(c *checker, at string, hostnames []string) {
 		c.refuse(at+".module", Missing)
 		return
 	}
-	if c.required(at+".data", m.Data) && !isAbsoluteClean(m.Data) {
+	if c.required(at+".data", m.Data) && !config.IsAbsolutePath(m.Data) {
 		c.refuse(at+".data", BadDataFolder)
 	}
 	takes := m.Module.shape()
@@ -244,8 +247,8 @@ func (s Software) check(c *checker, at string) {
 func (a App) check(c *checker, at string, earlier []App) {
 	switch {
 	case !c.required(at+".name", a.Name):
-	case !config.IsName(a.Name):
-		c.refuse(at+".name", BadName)
+	case !config.IsAppName(a.Name):
+		c.refuse(at+".name", config.BadAppName)
 	case slices.ContainsFunc(earlier, func(e App) bool { return e.Name == a.Name }):
 		c.refuse(at+".name", Repeated)
 	}
@@ -269,9 +272,14 @@ func (c *checker) profile(at, file string) {
 	}
 }
 
-// isRoutePath reports whether text is a route's path: "/" alone, or "/" and clean path elements, with no query,
-// fragment, space or control character.
+// isRoutePath reports whether text is a route's path: "/" alone, or an absolute path as config.IsAbsolutePath takes
+// one, with no query, fragment, space, percent sign or backslash.
 func isRoutePath(text string) bool {
-	return strings.HasPrefix(text, "/") && path.Clean(text) == text && !strings.ContainsAny(text, "?# %\\") &&
-		!hasControl(text)
+	return text == "/" || (config.IsAbsolutePath(text) && !strings.ContainsAny(text, "?# %\\"))
+}
+
+// isCommit reports whether text is the full ID git gives a commit: 40 lower-case hexadecimal digits. A SHA-256
+// repository's 64 digits read as a key, which a file refuses wherever it stands.
+func isCommit(text string) bool {
+	return len(text) == commitLength && strings.Trim(text, "0123456789abcdef") == ""
 }

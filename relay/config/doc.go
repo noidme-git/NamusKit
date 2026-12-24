@@ -7,10 +7,14 @@
 //   - Ref, "@name": one of the profile's sets, or a list file beside the profile ("@lists/prohibited.hi");
 //   - Secret, "#secret:name": one of the instance's secret paths.
 //
-// IsName and IsRelativePath are the one rule for the plain names and relative paths those files give, which every
-// package that reads one checks them with. A Scope resolves a profile's references. A secret's value never sits in a
-// profile or an instance file, only the name of the file that holds it: RefuseInlineKeys refuses a value shaped like
-// a key wherever a document gives it.
+// The rules for the names and paths those files give, each checked by every package that reads one: IsName for a
+// plain name, such as an instance's or a secret's; IsAppName for an app's name, as the modules several apps share
+// know it; IsRelativePath for a file beside the one that names it; IsAbsolutePath and Overlaps for a folder or a file
+// on a host; and IsHostname for a hostname. A package's own vocabulary, such as a push template set's names for its
+// templates and classes, keeps the package's own rule.
+//
+// A Scope resolves a profile's references. A secret's value never sits in a profile or an instance file, only the
+// name of the file that holds it: RefuseInlineKeys refuses a value shaped like a key wherever a document gives it.
 //
 // Level: atom.
 package config
@@ -30,6 +34,8 @@ const (
 	BadSecret strict.Problem = `not a secret: "#secret:" and a name`
 	// UnknownSecret is a Secret whose name the instance doesn't give.
 	UnknownSecret strict.Problem = "a secret the instance doesn't name"
+	// BadAppName is text that isn't an app's name, as IsAppName takes one, wherever a file gives one.
+	BadAppName strict.Problem = `not an app's name: a lower-case letter, then up to 31 lower-case letters, digits and "-"`
 	// InlineKey is a value shaped like a key, written where only a reference to it may go.
 	InlineKey strict.Problem = "a key-shaped value: name a secret's path with #secret:name, or keys in a list file"
 )

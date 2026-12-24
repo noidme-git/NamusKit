@@ -142,6 +142,8 @@ func TestParseRefusals(t *testing.T) {
 		{"an IPv4 address as a hostname", `"relay.example.org"`, `"192.0.2.10"`,
 			strict.Errors{{Path: "$.hostnames[0]", Problem: instance.BadHostname}}},
 		{"a label of digits before the last", `"relay.example.org"`, `"7.example.org"`, nil},
+		{"a hostname of one label", `"relay.example.org"`, `"localhost"`,
+			strict.Errors{{Path: "$.hostnames[0]", Problem: instance.BadHostname}}},
 		{"a hostname twice", `"relay.example.org"`, `"relay.example.org","relay.example.org"`,
 			strict.Errors{{Path: "$.hostnames[1]", Problem: instance.Repeated}}},
 		{"no modules", `"modules":[{"module":"policy","data":"/var/lib/policy","profile":"profiles/policy.json"}],`, ``,

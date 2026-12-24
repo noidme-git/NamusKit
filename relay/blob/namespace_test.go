@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
+	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
@@ -99,9 +100,9 @@ func TestNewNamespacesRefuses(t *testing.T) {
 		{"a name twice", func(n []blob.Namespace[profile]) []blob.Namespace[profile] { n[1].Name = "photos"; return n },
 			strict.Errors{{Path: "$[1].name", Problem: blob.NameTwice}}},
 		{"a name in capitals", func(n []blob.Namespace[profile]) []blob.Namespace[profile] { n[0].Name = "Photos"; return n },
-			strict.Errors{{Path: "$[0].name", Problem: blob.BadName}}},
+			strict.Errors{{Path: "$[0].name", Problem: config.BadAppName}}},
 		{"no name", func(n []blob.Namespace[profile]) []blob.Namespace[profile] { n[0].Name = ""; return n },
-			strict.Errors{{Path: "$[0].name", Problem: blob.BadName}}},
+			strict.Errors{{Path: "$[0].name", Problem: config.BadAppName}}},
 		{"no hosts", func(n []blob.Namespace[profile]) []blob.Namespace[profile] { n[0].Hosts = nil; return n },
 			strict.Errors{{Path: "$[0].hosts", Problem: blob.NoHosts}}},
 		{"a host in two namespaces", func(n []blob.Namespace[profile]) []blob.Namespace[profile] {
@@ -132,6 +133,10 @@ func TestNewNamespacesRefuses(t *testing.T) {
 			strict.Errors{{Path: "$[0].store", Problem: blob.BadStore}}},
 		{"a store that isn't clean", func(n []blob.Namespace[profile]) []blob.Namespace[profile] {
 			n[0].Store = "/srv/blobs/transit/../photos"
+			return n
+		}, strict.Errors{{Path: "$[0].store", Problem: blob.BadStore}}},
+		{"a store with a control character", func(n []blob.Namespace[profile]) []blob.Namespace[profile] {
+			n[0].Store = "/srv/blobs/photos\n"
 			return n
 		}, strict.Errors{{Path: "$[0].store", Problem: blob.BadStore}}},
 		{"one store for two", func(n []blob.Namespace[profile]) []blob.Namespace[profile] {

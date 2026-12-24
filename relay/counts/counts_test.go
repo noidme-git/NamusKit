@@ -97,25 +97,85 @@ func TestCountsWriteOneLineAnHour(t *testing.T) {
 	}
 }
 
-// After a stall of more than an hour, such as a process stopped for three, the counts write one line for the whole
-// hours they missed, which gives their length, and then wait an hour: a line for the moments between catching up
-// could tell when one person acted.
+// After a stall of more than an hour, such as a process stopped for three hours or for two and a half, the counts
+// write one line for all the time they missed, which gives its real length, and then wait a whole hour from there:
+// a line for the moments between catching up could tell when one person acted.
 func TestCountsFoldMissedHoursIntoOneLine(t *testing.T) {
-	c, clock, lines := run(t, "policy", []string{"accepted", "held"})
-	c.Add("accepted", 5)
-	clock.Advance(3 * time.Hour)
-	if got, want := <-lines, "policy seconds=10800 accepted=5 held=0"; got != want {
-		t.Errorf("the line after the stall is %q, want %q", got, want)
+	tests := []struct {
+		name  string
+		stall time.Duration
+		want  string
+	}{
+		{"three whole hours", 3 * time.Hour, "policy seconds=10800 accepted=5 held=0"},
+		{"two and a half hours", 150 * time.Minute, "policy seconds=9000 accepted=5 held=0"},
 	}
-	if wait := <-clock.waits; wait != time.Hour {
-		t.Fatalf("after the stall the counts wait %v for the next line, want an hour", wait)
-	}
-	noLine(t, lines, "after the line for the missed hours")
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			c, clock, lines := run(t, "policy", []string{"accepted", "held"})
+			c.Add("accepted", 5)
+			clock.Advance(test.stall)
+			if got := <-lines; got != test.want {
+				t.Errorf("the line after the stall is %q, want %q", got, test.want)
+			}
+			if wait := <-clock.waits; wait != time.Hour {
+				t.Fatalf("after the stall the counts wait %v for the next line, want an hour", wait)
+			}
+			noLine(t, lines, "after the line for the missed time")
 
-	c.Add("held", 1)
+			c.Add("held", 1)
+			clock.Advance(time.Hour)
+			if got, want := <-lines, "policy seconds=3600 accepted=0 held=1"; got != want {
+				t.Errorf("the next hour's line is %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// A write that blocks folds into the next line: the counts added while it blocks reach that line, and the line
+// still covers the whole hour from the moment the last one was taken.
+func TestCountsFoldABlockedWriteIntoTheNextLine(t *testing.T) {
+	clock := newWatchedClock()
+	lines := make(chan string, 8)
+	blocked := make(chan struct{})
+	release := make(chan struct{})
+	first := true
+	c, err := counts.New("policy", []string{"accepted"}, clock, func(line string) {
+		if first {
+			first = false
+			close(blocked)
+			<-release
+		}
+		lines <- line
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		c.Run(ctx)
+	}()
+	t.Cleanup(func() {
+		stop()
+		<-stopped
+	})
+	<-clock.waits
+	c.Add("accepted", 1)
 	clock.Advance(time.Hour)
-	if got, want := <-lines, "policy seconds=3600 accepted=0 held=1"; got != want {
-		t.Errorf("the next hour's line is %q, want %q", got, want)
+	<-blocked
+	c.Add("accepted", 2)
+	clock.Advance(20 * time.Minute)
+	close(release)
+	if got, want := <-lines, "policy seconds=3600 accepted=1"; got != want {
+		t.Errorf("the line taken before the write blocked is %q, want %q", got, want)
+	}
+	if wait := <-clock.waits; wait != 40*time.Minute {
+		t.Fatalf("after a write that blocked 20 minutes the counts wait %v, want the hour's other 40 minutes", wait)
+	}
+	clock.Advance(40 * time.Minute)
+	if got, want := <-lines, "policy seconds=3600 accepted=2"; got != want {
+		t.Errorf("the line after the blocked write is %q, want %q", got, want)
 	}
 }
 
