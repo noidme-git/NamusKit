@@ -7,6 +7,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/plans"
 )
 
@@ -14,11 +15,25 @@ import (
 // refused (ErrNoTarget), so an instance gives the targets of the steps its plans hold: a plan leaves out the steps
 // for a module the instance doesn't run.
 type Targets struct {
+	// Relay is the relay's own store, which delete-events deletes from: Strfry, for a relay that runs strfry.
+	Relay Relay
 	// Cases is the case journal a move moves the plan's case in.
 	Cases *casejournal.Store
 	// Runners run the steps whose targets the operator's wiring makes, one for each kind: seal, forget, label,
 	// unlabel, notify-author and notify-reporter.
 	Runners map[plans.Kind]Runner
+}
+
+// Relay is the relay's own store, as the executor changes it beside the relay, where its operator alone may.
+type Relay interface {
+	// Delete deletes every event filter takes from the store. It's idempotent: deleting what the store doesn't hold,
+	// or deleted before, is no error. It returns an error when it can't, as when ctx ends first; then the executor
+	// runs its step again later. Its errors name what failed, never a value the filter names.
+	Delete(ctx context.Context, filter nostr.Filter) error
+	// Import adds to the store the event raw holds, the JSON of one event as its author signed it, byte for byte as
+	// it's given. Importing an event the store holds already is no error. Its errors name what failed, never a value
+	// the event holds.
+	Import(ctx context.Context, raw []byte) error
 }
 
 // Runner runs the steps of one kind whose target the operator's wiring makes: sealing evidence into the evidence
@@ -58,6 +73,8 @@ func (t Targets) check(steps []plans.Step) error {
 // has reports whether the targets give what step acts on.
 func (t Targets) has(step plans.Step) bool {
 	switch {
+	case step.Kind == plans.KindDeleteEvents:
+		return t.Relay != nil
 	case step.Kind == plans.KindMove:
 		return t.Cases != nil
 	case isRunnerKind(step.Kind):
@@ -68,11 +85,56 @@ func (t Targets) has(step plans.Step) bool {
 
 // run does step, of plan, at the time at, on its target.
 func (t Targets) run(ctx context.Context, at time.Time, plan plans.Plan, step plans.Step) error {
-	if step.Kind == plans.KindMove {
+	switch step.Kind {
+	case plans.KindDeleteEvents:
+		return t.deleteEvents(ctx, step)
+	case plans.KindMove:
 		return t.move(plan, step.To)
 	}
 	return t.Runners[step.Kind].Run(ctx, plan, step)
 }
+
+// deleteEvents deletes from the relay what a delete-events step names, a filter at a time: its events by ID; each
+// address's every version; every event by its keys; and every gift wrap tagged to its keys for wraps; those by and to
+// a key dated at or before its until, when it gives one.
+func (t Targets) deleteEvents(ctx context.Context, step plans.Step) error {
+	var filters []nostr.Filter
+	if len(step.Events) > 0 {
+		filters = append(filters, nostr.Filter{IDs: step.Events})
+	}
+	for _, text := range step.Addresses {
+		address, err := nostr.ParseAddress(text)
+		if err != nil {
+			return err
+		}
+		filter := nostr.Filter{Kinds: []nostr.Kind{address.Kind}, Authors: []string{address.PubKey}}
+		if address.Kind.Class() == nostr.Addressable {
+			filter.Tags = map[string][]string{"d": {address.Identifier}}
+		}
+		filters = append(filters, filter)
+	}
+	var until *int64
+	if !step.Until.IsZero() {
+		seconds := step.Until.Unix()
+		until = &seconds
+	}
+	if len(step.Keys) > 0 {
+		filters = append(filters, nostr.Filter{Authors: step.Keys, Until: until})
+	}
+	if len(step.WrapsTo) > 0 {
+		filters = append(filters, nostr.Filter{Kinds: []nostr.Kind{giftWrapKind},
+			Tags: map[string][]string{"p": step.WrapsTo}, Until: until})
+	}
+	for _, filter := range filters {
+		if err := t.Relay.Delete(ctx, filter); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// giftWrapKind is a gift wrap's kind (NIP-59), whose one p tag names the key it's for.
+const giftWrapKind nostr.Kind = 1059
 
 // move moves plan's case to the state to in the case journal, by the executor; a case that stands there already
 // was moved before, and isn't moved again.

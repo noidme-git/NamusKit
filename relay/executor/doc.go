@@ -23,8 +23,10 @@
 //
 // # Targets
 //
-// Each kind of step acts on one service, its target, which the program gives in Targets. A move goes through the
-// case journal (package casejournal): a plan moves its case last, so the move's time, which the case journal
+// Each kind of step acts on one service, its target, which the program gives in Targets. A delete-events step goes
+// to the relay's own store, a filter at a time: Strfry runs strfry's own commands beside the relay, each a
+// subprocess with fixed arguments and never a shell, the filter one argument of NIP-01's JSON. A move goes through
+// the case journal (package casejournal): a plan moves its case last, so the move's time, which the case journal
 // records, is when the decision was carried out, the proof the case's clock reads. A move to where the case stands
 // already is done. The steps of kinds whose target the operator's wiring makes, such as sealing evidence and telling
 // an author, go to the Runner it gives for their kind.
