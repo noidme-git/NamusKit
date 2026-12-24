@@ -55,6 +55,7 @@ type shape struct {
 	shared     bool // it serves apps by namespace, and lists them, each with its profile
 	publishes  bool // it is a relay, which may give its NIP-11 document
 	prunes     bool // it stores events, and may delete kinds of them after a while
+	pins       bool // it runs software built elsewhere, which the instance may pin to one release
 	logs       bool // it may keep a connection log
 	keepsCases bool // it keeps case material and evidence, which are personal data
 }
@@ -64,7 +65,7 @@ type shape struct {
 func (k ModuleKind) shape() shape {
 	switch k {
 	case Relay:
-		return shape{listens: true, publishes: true, prunes: true}
+		return shape{listens: true, publishes: true, prunes: true, pins: true}
 	case Gate:
 		return shape{listens: true, profiled: true, logs: true}
 	case Search:
@@ -85,6 +86,10 @@ func (k ModuleKind) shape() shape {
 type Module struct {
 	// Module names which module it is. An instance runs each module at most once.
 	Module ModuleKind `json:"module"`
+	// Data is the folder on the host the module keeps its state in: absolute and clean, other than the root, and
+	// apart from every other module's, neither one of them nor holding one nor inside one, so no module's store
+	// reaches another's. Every module keeps state, so every module gives one.
+	Data string `json:"data"`
 	// Profile is the path of the module's profile, relative to the instance file's folder, as config.IsRelativePath
 	// takes one. Every module but the relay, the blob server and the push relay takes one.
 	Profile string `json:"profile"`
@@ -100,6 +105,9 @@ type Module struct {
 	// NIP11 is a relay's NIP-11 document, or nil to leave the relay's own unchanged. The relay and the search relay
 	// take one.
 	NIP11 *NIP11 `json:"nip11"`
+	// Software pins the relay's software to one release, or is nil to leave the release to the build. Only the relay
+	// takes it: every other module is a command of these packages, built with them.
+	Software *Software `json:"software"`
 	// ConnectionLog turns on the connection log of the gate or the blob server, which then gives its retention.
 	ConnectionLog bool `json:"connectionLog"`
 	// Retention is how long the module's stores keep what they hold.
@@ -133,7 +141,16 @@ type NIP11 struct {
 	Contact string `json:"contact"`
 }
 
-// checkModules checks each module, and that no two take one module, one port or one route.
+// Software is one release of software built elsewhere: its version, and the commit it is built from.
+type Software struct {
+	// Version names the release, as a plain name (config.IsName).
+	Version string `json:"version"`
+	// Commit is the full ID git gives the commit the release is built from: 40 lower-case hexadecimal digits.
+	Commit string `json:"commit"`
+}
+
+// checkModules checks each module, and that no two take one module, one port, one route or one data folder, nor
+// keep their data one inside the other.
 func (i Instance) checkModules(c *checker) {
 	if len(i.Modules) == 0 {
 		c.refuse("$.modules", Missing)
@@ -153,6 +170,11 @@ func (i Instance) checkModules(c *checker) {
 		}) {
 			c.refuse(at+".route", Repeated)
 		}
+		if isAbsoluteClean(module.Data) && slices.ContainsFunc(earlier, func(m Module) bool {
+			return isAbsoluteClean(m.Data) && overlaps(m.Data, module.Data)
+		}) {
+			c.refuse(at+".data", SharedDataFolder)
+		}
 	}
 }
 
@@ -161,6 +183,9 @@ func (m Module) check(c *checker, at string, hostnames []string) {
 	if m.Module == "" {
 		c.refuse(at+".module", Missing)
 		return
+	}
+	if c.required(at+".data", m.Data) && !isAbsoluteClean(m.Data) {
+		c.refuse(at+".data", BadDataFolder)
 	}
 	takes := m.Module.shape()
 	switch {
@@ -196,7 +221,23 @@ func (m Module) check(c *checker, at string, hostnames []string) {
 	if m.NIP11 != nil && !takes.publishes {
 		c.refuse(at+".nip11", NotTaken)
 	}
+	switch {
+	case m.Software != nil && !takes.pins:
+		c.refuse(at+".software", NotTaken)
+	case m.Software != nil:
+		m.Software.check(c, at+".software")
+	}
 	m.checkRetention(c, at)
+}
+
+// check checks a pinned release gives its version, as a plain name, and its commit's full ID.
+func (s Software) check(c *checker, at string) {
+	if c.required(at+".version", s.Version) && !config.IsName(s.Version) {
+		c.refuse(at+".version", BadVersion)
+	}
+	if c.required(at+".commit", s.Commit) && !isCommit(s.Commit) {
+		c.refuse(at+".commit", BadCommit)
+	}
 }
 
 // check checks one app of a shared module, given the module's apps before it.

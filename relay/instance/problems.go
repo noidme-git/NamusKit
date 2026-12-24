@@ -42,4 +42,12 @@ const (
 	MissingRetention strict.Problem = "a retention is required: this store keeps personal data"
 	// UnknownModule is a module this format doesn't know.
 	UnknownModule strict.Problem = "not a module: relay, gate, policy, search, blob, push or moderation"
+	// BadDataFolder is a module's data folder that isn't an absolute, clean path other than the root.
+	BadDataFolder strict.Problem = "not a data folder: an absolute, clean path, other than the root"
+	// SharedDataFolder is a module's data folder that is another module's, or holds it, or sits inside it.
+	SharedDataFolder strict.Problem = "a data folder another module's is, holds or sits inside: each module keeps its data apart"
+	// BadVersion is a pinned release's version that isn't a plain name, as config.IsName takes one.
+	BadVersion strict.Problem = `not a version: 1 to 64 ASCII letters, digits, ".", "_" and "-", starting with a letter or digit`
+	// BadCommit is a pinned release's commit that isn't the full ID git gives a commit.
+	BadCommit strict.Problem = "not a commit: the 40 lower-case hexadecimal digits git names a commit by"
 )

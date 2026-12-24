@@ -16,7 +16,7 @@ import (
 const minimal = `{"v":1,"name":"sample",
  "host":{"provider":"example-cloud","region":"region-1","size":"small"},
  "hostnames":["relay.example.org"],
- "modules":[{"module":"policy","profile":"profiles/policy.json"}],
+ "modules":[{"module":"policy","data":"/var/lib/policy","profile":"profiles/policy.json"}],
  "secrets":{"tls":"/etc/relay/secrets/tls.key"}}`
 
 // edited is the minimal instance with one piece of its text replaced.
@@ -144,7 +144,7 @@ func TestParseRefusals(t *testing.T) {
 		{"a label of digits before the last", `"relay.example.org"`, `"7.example.org"`, nil},
 		{"a hostname twice", `"relay.example.org"`, `"relay.example.org","relay.example.org"`,
 			strict.Errors{{Path: "$.hostnames[1]", Problem: instance.Repeated}}},
-		{"no modules", `"modules":[{"module":"policy","profile":"profiles/policy.json"}],`, ``,
+		{"no modules", `"modules":[{"module":"policy","data":"/var/lib/policy","profile":"profiles/policy.json"}],`, ``,
 			strict.Errors{{Path: "$.modules", Problem: instance.Missing}}},
 		{"a bad secret name", `"tls":`, `"tls key":`, strict.Errors{{Path: "$.secrets", Problem: instance.BadName}}},
 		{"a secret's name that starts with a hyphen", `"tls":`, `"-tls":`,

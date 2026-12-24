@@ -11,11 +11,16 @@
   "modules": [
     {
       "module": "relay",
+      "data": "/var/lib/sample/relay",
       "port": 7777,
       "nip11": {
         "name": "Sample relay",
         "description": "A relay for a sample app.",
         "contact": "ops@example.org"
+      },
+      "software": {
+        "version": "1.0.0",
+        "commit": "0123456789abcdef0123456789abcdef01234567"
       },
       "retention": {
         "events": [{ "kinds": [1059], "after": "7d" }]
@@ -23,34 +28,40 @@
     },
     {
       "module": "gate",
+      "data": "/var/lib/sample/gate",
       "profile": "profiles/gate.json",
       "port": 7778,
       "route": { "hostname": "relay.example.org", "path": "/" }
     },
     {
       "module": "policy",
+      "data": "/var/lib/sample/policy",
       "profile": "profiles/policy.json"
     },
     {
       "module": "search",
+      "data": "/var/lib/sample/search",
       "profile": "profiles/search.json",
       "port": 7779,
       "route": { "hostname": "relay.example.org", "path": "/search" }
     },
     {
       "module": "blob",
+      "data": "/var/lib/sample/blob",
       "port": 7780,
       "route": { "hostname": "blobs.example.org", "path": "/" },
       "apps": [{ "name": "sample", "profile": "profiles/blob.json" }]
     },
     {
       "module": "push",
+      "data": "/var/lib/sample/push",
       "port": 7781,
       "route": { "hostname": "relay.example.org", "path": "/push/v1" },
       "apps": [{ "name": "sample", "profile": "profiles/push.json" }]
     },
     {
       "module": "moderation",
+      "data": "/var/lib/sample/moderation",
       "profile": "profiles/moderation.json",
       "retention": { "cases": "30d", "evidence": "180d" }
     }

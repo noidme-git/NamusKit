@@ -5,10 +5,11 @@ import (
 	"strings"
 )
 
-// The longest hostname and label DNS allows (RFC 1035).
+// The longest hostname and label DNS allows (RFC 1035), and the length of the ID git gives a commit (SHA-1, in hex).
 const (
 	longestHostname = 253
 	longestLabel    = 63
+	commitLength    = 40
 )
 
 // isHostname reports whether text is a DNS name of two or more labels, in lower case: each label of letters, digits
@@ -36,6 +37,17 @@ func isHostname(text string) bool {
 // with no control characters.
 func isAbsoluteClean(text string) bool {
 	return text != "/" && strings.HasPrefix(text, "/") && path.Clean(text) == text && !hasControl(text)
+}
+
+// overlaps reports whether two absolute, clean folders are one, or one holds the other.
+func overlaps(a, b string) bool {
+	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
+}
+
+// isCommit reports whether text is the full ID git gives a commit: 40 lower-case hexadecimal digits. A SHA-256
+// repository's 64 digits read as a key, which a file refuses wherever it stands.
+func isCommit(text string) bool {
+	return len(text) == commitLength && strings.Trim(text, "0123456789abcdef") == ""
 }
 
 // isDigits reports whether text is one or more ASCII digits and nothing else.
