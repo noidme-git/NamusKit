@@ -39,6 +39,11 @@ public actor RelayPool {
         /// ``RelayLimits/maxMessageLength`` gives it: a larger event isn't sent to that relay.
         public var assumedMessageLength: Int
 
+        /// How long before a relay's present time an event may be dated when the relay publishes no window, as
+        /// ``RelayLimits/oldestAccepted`` gives it: an event about to be older is made again rather than sent to that
+        /// relay. `nil` when an event's age is judged only by a window the relay publishes.
+        public var assumedOldestAccepted: Duration?
+
         /// Creates a configuration.
         ///
         /// - Parameters:
@@ -48,16 +53,21 @@ public actor RelayPool {
         ///     default.
         ///   - assumedMessageLength: The most bytes one message may hold for a relay that publishes no limit:
         ///     69,632 by default, which common relays take.
+        ///   - assumedOldestAccepted: How long before a relay's present time an event may be dated for a relay that
+        ///     publishes no window, as the app knows its relays keep to; none by default, so an event of any age goes
+        ///     to such a relay.
         public init(
             storedEventsTimeout: Duration = .seconds(10),
             deduplicationCapacity: Int = 10_000,
             updateQueueCapacity: Int = 1_000,
-            assumedMessageLength: Int = 69_632
+            assumedMessageLength: Int = 69_632,
+            assumedOldestAccepted: Duration? = nil
         ) {
             self.storedEventsTimeout = storedEventsTimeout
             self.deduplicationCapacity = deduplicationCapacity
             self.updateQueueCapacity = updateQueueCapacity
             self.assumedMessageLength = assumedMessageLength
+            self.assumedOldestAccepted = assumedOldestAccepted
         }
     }
 
@@ -86,7 +96,7 @@ public actor RelayPool {
     ///
     /// - Parameters:
     ///   - relays: The relays, one per URL: of several with the same URL, the last is kept.
-    ///   - configuration: How the pool merges subscriptions, and the message limit it assumes.
+    ///   - configuration: How the pool merges subscriptions, and the limits it assumes for a relay that publishes none.
     ///   - information: Reads what each relay publishes about itself (NIP-11), on the app's route; none by default,
     ///     and the pool then keeps to ``RelayLimits/conservative`` limits.
     ///   - clock: The clock the pool's waits go through.
