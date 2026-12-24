@@ -63,7 +63,8 @@ func removing(why Removal) Effects {
 // draft is a ticket draft about record's blob for the moderators, for reason, from source, written at now: of the
 // clock class the policy gives reason, or its default, naming refs and then each of the blob's owners refs doesn't
 // name, by their keys.
-func (l *Lifecycle) draft(record Record, reason, source string, now time.Time, refs []contract.Ref) contract.TicketDraft {
+func (l *Lifecycle) draft(record Record, reason, source string, now time.Time,
+	refs []contract.Ref) contract.TicketDraft {
 	class, named := l.policy.Classes[reason]
 	if !named {
 		class = l.policy.DefaultClass

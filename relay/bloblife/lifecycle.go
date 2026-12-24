@@ -87,8 +87,8 @@ type Lifecycle struct {
 
 // New makes a Lifecycle, or refuses options that break their rules with an error that wraps ErrOptions and says
 // which: a Bans or Now not given; no Classifier where pending blobs aren't served, so no blob would ever be; a
-// Classifier, or Reports, with no DefaultClass; a label or class that isn't a name; a wait below zero, or a first wait longer than
-// the longest; a retention clock below zero; or a MaxOwners below zero or above MostOwners.
+// Classifier, or Reports, with no DefaultClass; a label or class that isn't a name; a wait below zero, or a first
+// wait longer than the longest; a retention clock below zero; or a MaxOwners below zero or above MostOwners.
 func New(options Options) (*Lifecycle, error) {
 	switch {
 	case options.Bans == nil:
