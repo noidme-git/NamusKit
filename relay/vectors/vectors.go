@@ -16,7 +16,9 @@
 //
 // Load reads strictly. Each line is {"v":1,"name":…,"input":{…},"expect":{…}}, with exactly those keys, none given
 // twice at any depth; a case of another version, a file the manifest doesn't name byte for byte, or an area file the
-// manifest doesn't list fails the test. An area the kit hasn't written yet skips it, with the writer's name.
+// manifest doesn't list fails the test. An area the kit hasn't written yet skips it, with the writer's name. A test of
+// an area the kit has written reads it with Require instead, which fails the test there, so the area can't drop out
+// of a run unseen.
 //
 // Level: organism.
 // Test support.
@@ -107,17 +109,37 @@ type line struct {
 // isn't a case of version 1, read strictly.
 func Load(t testing.TB, area string) Area {
 	t.Helper()
+	return load(t, area, t.Skipf)
+}
+
+// Require reads an area's cases as Load does, for a test of an area the kit has written: where Load skips the test
+// because the repository's vectors don't hold the area, Require fails it, with the same hint naming the writer, so an
+// area that exists can't drop out of a run unseen. Outside any repository, as when the module is read from a module
+// cache, there are no vectors to compare with, and it skips the test, as Load does.
+func Require(t testing.TB, area string) Area {
+	t.Helper()
+	return load(t, area, t.Fatalf)
+}
+
+// load reads an area's cases, as Load and Require do, ending the test with missing when its repository's vectors don't
+// hold the area.
+func load(t testing.TB, area string, missing func(format string, args ...any)) Area {
+	t.Helper()
 	if !isAreaName(area) {
 		t.Fatalf("vectors: %q isn't an area's name: lower-case letters and digits, joined by hyphens", area)
 		return Area{}
 	}
-	folder, found, err := findFolder()
-	if err != nil {
+	folder, inRepository, err := findFolder()
+	switch {
+	case err != nil:
 		t.Fatalf("vectors: area %q: %v", area, err)
 		return Area{}
-	}
-	if !found {
-		t.Skipf("vectors: area %q skipped: there's no %s/%s above this test's folder in its repository; the kit "+
+	case folder == "" && !inRepository:
+		t.Skipf("vectors: area %q skipped: this test's folder is in no repository, so there are no %s to read; the "+
+			"kit writes them with %s", area, Folder, Writer)
+		return Area{}
+	case folder == "":
+		missing("vectors: area %q isn't there: there's no %s/%s above this test's folder in its repository; the kit "+
 			"writes them with %s", area, Folder, Manifest, Writer)
 		return Area{}
 	}
@@ -133,8 +155,8 @@ func Load(t testing.TB, area string) Area {
 		t.Fatalf("vectors: area %q: %v", area, err)
 		return Area{}
 	case err != nil && !isListed:
-		t.Skipf("vectors: area %q skipped: the kit hasn't written it yet; its writer, %s, writes the area's file "+
-			"and its line in %s", area, Writer, Manifest)
+		missing("vectors: area %q isn't there: the kit hasn't written it; its writer, %s, writes the area's file and "+
+			"its line in %s", area, Writer, Manifest)
 		return Area{}
 	case err != nil:
 		t.Fatalf("vectors: area %q: %s lists %s.json, which isn't there; write both again with %s", area, Manifest,
@@ -188,7 +210,8 @@ func (c Case) Decode(t testing.TB, input, expect any) {
 }
 
 // findFolder walks up from the working folder, where a test runs, to the first holding relay-vectors/MANIFEST.json,
-// stopping after the repository's root, the first folder holding .git. It reports whether it found one.
+// stopping after the repository's root, the first folder holding .git. It gives the vectors' folder; or, when it finds
+// none, "" and whether it stopped at a repository's root rather than the file system's.
 func findFolder() (string, bool, error) {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -197,12 +220,12 @@ func findFolder() (string, bool, error) {
 	for {
 		folder := filepath.Join(dir, Folder)
 		if _, err := os.Stat(filepath.Join(folder, Manifest)); err == nil {
-			return folder, true, nil
+			return folder, false, nil
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return "", false, err
 		}
 		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-			return "", false, nil
+			return "", true, nil
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
