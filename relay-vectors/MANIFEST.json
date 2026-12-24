@@ -11,9 +11,9 @@
       "sha256": "7c01f2d5171918e626b0340d58fc0102320dca4281c2ee8b78cc176e7221fc92"
     },
     "reports": {
-      "cases": 19,
+      "cases": 20,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "0797440be38d4456a5cd61e42429503462f823c5463ce1c34df159bfc8184c81"
+      "sha256": "52fee2843bea121cde6babbe920e5f3fe49b412c051663494c13e86317e14b6d"
     }
   },
   "v": 1
