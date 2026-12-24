@@ -67,23 +67,32 @@ written as canonical JSON (RFC 8785): keys sorted, no space, and nothing escaped
 
 ```json
 {"answers":{"contact":"…","isOnBehalf":true,"links":["https://…"]},"creationDate":1800000000,
- "details":"…","evidenceCount":2,"id":"…","reasonID":"…",
- "subject":{"context":"…","kind":"message","owner":"…","subjectID":"…"},"v":1}
+ "details":"…","evidenceCount":2,"id":"…","reasonID":"…","subjectKind":"message","v":1}
 ```
 
 | Field | Holds |
 |---|---|
 | `v` | the record's format, 1 |
 | `id` | the report's identifier |
-| `subject` | its `kind` and `subjectID`, with its `owner` and `context` when the report names them |
+| `subjectKind` | the kind of thing reported: `person`, `item`, `message` or `media` |
 | `reasonID` | the reason's identifier, from the catalogue |
 | `details` | the person's own words, there even when empty |
-| `answers` | its `links`, there even when there are none, with `isOnBehalf` and `contact` when answered |
+| `answers` | its `links`, there even when there are none, with `contact` when the person gave one and `isOnBehalf` only when it's `true` |
 | `creationDate` | when the report was made, in whole seconds since 1970, rounded down, from 0 to 2⁵³ − 1 |
-| `evidenceCount` | how many pieces of evidence the report attaches |
+| `evidenceCount` | how many pieces of evidence the report attaches, of every kind |
 
 Text is its UTF-8 as the person typed it, never normalised, and a link is its absolute text. Of the evidence only the
-count goes in: its bytes stay out, so proof the operator keeps apart from the report doesn't change the digest.
+count goes in: its bytes stay out, so proof the operator keeps apart from the report doesn't change the digest. A
+report that isn't on behalf of someone else has no `isOnBehalf`, as one whose reason doesn't ask.
+
+The subject's identifiers stay out of the record: who made it, where it sits and its own identifier are the app's
+names for them, which a transport may carry under names of its own, such as a person's key, or not at all. Which
+subject a report names is checked where it's carried, by the transport's own format.
+
+An operator can work the digest out only over what reached it, so a transport that carries reports delivers each
+field of the record as it is: the report's identifier, the reason's, the kind of subject, the details, the creation
+date in whole seconds, the contact, whether the report is on behalf of someone else when it is, each link in order,
+and every piece of evidence, of whatever kind.
 
 The operator works out the digest over the report as it recorded it and sends it on its updates, as
 ``ReportTicket/Update/recordDigest``. The device keeps its own on the ticket, as ``ReportTicket/recordDigest``, and

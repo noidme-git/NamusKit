@@ -11,16 +11,24 @@ extension Report {
     ///
     /// ```json
     /// {"answers":{"contact":"…","isOnBehalf":true,"links":["https://…"]},"creationDate":1800000000,
-    ///  "details":"…","evidenceCount":2,"id":"…","reasonID":"…",
-    ///  "subject":{"context":"…","kind":"message","owner":"…","subjectID":"…"},"v":1}
+    ///  "details":"…","evidenceCount":2,"id":"…","reasonID":"…","subjectKind":"message","v":1}
     /// ```
     ///
     /// - `v` is the record's format, 1.
+    /// - `subjectKind` is the kind of thing reported. The subject's identifiers stay out: they're the app's names,
+    ///   which a transport may carry under names of its own, such as a person's key, or not at all, as where a
+    ///   message sits.
     /// - `creationDate` is in whole seconds since 1970, rounded down, kept between 0 and 2⁵³ − 1.
-    /// - `contact`, `isOnBehalf`, `context` and `owner` are left out when the report has none; `details` is there even
-    ///   when it's empty, and `links` even when there are none.
+    /// - `contact` is left out when the person gave none, and `isOnBehalf` unless it's true, so not reporting for
+    ///   someone else reads as not being asked; `details` is there even when it's empty, and `links` even when there
+    ///   are none.
     /// - Of the evidence, only how many pieces there are: its bytes stay out, so a proof the operator keeps apart
     ///   doesn't change the digest.
+    ///
+    /// An operator works the digest out over what reached it, so a transport that carries reports delivers each of
+    /// these as it is: the report's identifier, the reason's, the kind of subject, the details, the creation date in
+    /// whole seconds, the contact, whether the report is on behalf of someone else when it is, each link in order, and
+    /// every piece of evidence.
     ///
     /// Text is its UTF-8 as the person typed it, never normalised. The digest stands for the person's own words, so
     /// it's personal data: code that logs never writes it. Pure value code: it doesn't log.
@@ -30,19 +38,15 @@ extension Report {
 
     /// The report's canonical record, the bytes ``recordDigest`` is worked out over.
     var record: Data {
-        var subject: [String: JSONValue] = [
-            "kind": .string(self.subject.kind.rawValue),
-            "subjectID": .string(self.subject.subjectID.rawValue)
-        ]
-        subject["owner"] = self.subject.owner.map { .string($0.rawValue) }
-        subject["context"] = self.subject.context.map { .string($0.rawValue) }
         var answers: [String: JSONValue] = ["links": .array(self.answers.links.map { .string($0.absoluteString) })]
-        answers["isOnBehalf"] = self.answers.isOnBehalf.map(JSONValue.bool)
+        if self.answers.isOnBehalf == true {
+            answers["isOnBehalf"] = true
+        }
         answers["contact"] = self.answers.contact.map(JSONValue.string)
         return JSONValue.canonical(.object([
             "v": 1,
             "id": .string(id.rawValue),
-            "subject": .object(subject),
+            "subjectKind": .string(subject.kind.rawValue),
             "reasonID": .string(reasonID.rawValue),
             "details": .string(details),
             "answers": .object(answers),

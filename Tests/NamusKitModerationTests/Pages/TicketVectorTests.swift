@@ -169,6 +169,14 @@ struct TicketVectorTests {
         let messageReport = try ReportRecordTests.messageReport()
         var differentProof = messageReport
         differentProof.evidence[0] = .message(id: try id("message-1"), proof: Data(repeating: 0xFF, count: 64))
+        var otherIdentifiers = messageReport
+        otherIdentifiers.subject = .message(
+            try id("message-2"),
+            in: try id("conversation-2"),
+            author: try #require(PersonID(rawValue: "person-2"))
+        )
+        var notAsked = messageReport
+        notAsked.answers.isOnBehalf = nil
         let person = try #require(PersonID(rawValue: "person-2"))
         let noDetails = Report(
             id: try reportID("report-3"),
@@ -216,6 +224,16 @@ struct TicketVectorTests {
                 digest: ReportRecordTests.messageDigest
             ),
             DigestSample(
+                name: "digest-subject-identifiers-stay-out",
+                report: otherIdentifiers,
+                digest: ReportRecordTests.messageDigest
+            ),
+            DigestSample(
+                name: "digest-not-on-behalf-reads-as-not-asked",
+                report: notAsked,
+                digest: ReportRecordTests.messageDigest
+            ),
+            DigestSample(
                 name: "digest-item-with-devanagari-details",
                 report: try ReportRecordTests.itemReport(),
                 digest: ReportRecordTests.itemDigest
@@ -223,27 +241,27 @@ struct TicketVectorTests {
             DigestSample(
                 name: "digest-person-with-no-details",
                 report: noDetails,
-                digest: "325b3efbbedae5952673bb65369f410ccf9749bb510c3cfbd735d9d13bdb4c8e"
+                digest: "271897db2ac9d2cf92b66ad089fe46430b8a642e2489bf0c8d9d43b563abb9ad"
             ),
             DigestSample(
                 name: "digest-fraction-of-a-second-rounds-down",
                 report: fractionOfASecond,
-                digest: "325b3efbbedae5952673bb65369f410ccf9749bb510c3cfbd735d9d13bdb4c8e"
+                digest: "271897db2ac9d2cf92b66ad089fe46430b8a642e2489bf0c8d9d43b563abb9ad"
             ),
             DigestSample(
                 name: "digest-media-in-an-item-on-behalf-with-contact",
                 report: onBehalf,
-                digest: "2276956a10b19126656023b171c107175efbb39dc1cc76dca1dc7f3ef69e2315"
+                digest: "911734e019b6bb1b06ecc10c4449acb8eea07c2c93aa92df2de67029eb00622a"
             ),
             DigestSample(
                 name: "digest-accent-as-one-character",
                 report: try item("report-5", "Caf\u{E9}", 1_800_000_000),
-                digest: "71a9a0f5fe8f23000a0c295ec8ae5d0a84a620b66e0e4f415ae26f7b3ccc3e17"
+                digest: "2c5f8a36938e335422b1a808028084180335614a8e98d3a35b81d79392a05d54"
             ),
             DigestSample(
                 name: "digest-accent-typed-in-two-parts",
                 report: try item("report-5", "Cafe\u{301}", 1_800_000_000),
-                digest: "311785b42442974697c4ef4c4ec748bbcf673fbcc9fef6138d5f90dd366e33e8"
+                digest: "073f008f3e629ebd4cbde3cfccb526a90353a27043d5400afdd47b43954528ea"
             ),
             DigestSample(
                 name: "digest-characters-json-escapes",
@@ -252,16 +270,18 @@ struct TicketVectorTests {
                     "Line one\nTab\there \"quoted\" back\\slash /slash \u{1}",
                     1_800_000_000
                 ),
-                digest: "571d8e1974e6fd099149e5c7c3289d5733edb73f4ea73a1e43fdbeae4ae854bd"
+                digest: "9e69961169a334f880cf88db6b204f368a0d11af141e08b401c38d3e8d7ec309"
             ),
             DigestSample(
                 name: "digest-date-before-1970-is-0",
                 report: try item("report-7", "", -5),
-                digest: "4fcbc973c3d11437528ebaa338175b147e8ac7232ce497d802f98f721860c371"
+                digest: "d91dc2dc9d9c4b678762abcd6f5e90cc24d225096279dffe824bd47e56d4a114"
             )
         ]
     }
+}
 
+extension TicketVectorTests {
     static func id(_ text: String) throws -> ContentID {
         try #require(ContentID(rawValue: text))
     }
