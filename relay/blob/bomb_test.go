@@ -56,10 +56,10 @@ func bombRules() blob.Rules {
 }
 
 // readBudget is the most memory Accept may allocate while it refuses an upload under rules: what reading MaxBytes
-// and one byte more takes, four times over, and 64 KiB for the decoders' headers and tables. A picture's pixels
+// and one byte more takes, readFactor times over, and 64 KiB for the decoders' headers and tables. A picture's pixels
 // never fit in it: the bombs below hold 64 MiB and more.
 func readBudget(rules blob.Rules) uint64 {
-	return 4*uint64(rules.MaxBytes+1) + 64<<10
+	return readFactor*uint64(rules.MaxBytes+1) + 64<<10
 }
 
 func TestPNGBombIsARealImage(t *testing.T) {
