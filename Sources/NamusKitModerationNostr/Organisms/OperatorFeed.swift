@@ -263,18 +263,14 @@ public actor OperatorFeed {
             var failures = 0
             while !Task.isCancelled {
                 var asksAtOnce = false
-                updates: for await update in subscription {
-                    switch await self?.receive(update, for: asked) {
-                    case .caughtUp?:
+                for await update in subscription {
+                    guard let step = await self?.receive(update, for: asked) else { return }
+                    if step != .read {
                         failures = 0
-                    case .askAgain?:
-                        failures = 0
+                    }
+                    if step == .askAgain {
                         asksAtOnce = true
-                        break updates
-                    case .read?:
                         break
-                    case nil:
-                        return
                     }
                 }
                 // The sequence also ends when the feed asks again or stops: then the newer request stands.
