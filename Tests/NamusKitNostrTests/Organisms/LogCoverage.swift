@@ -43,7 +43,8 @@ enum LogCoverage {
     static let categories: [String: String] = [
         "Relay": "nostr.relay",
         "RelayPool": "nostr.pool",
-        "BlossomClient": "nostr.blossom"
+        "BlossomClient": "nostr.blossom",
+        "OperatorDocumentSource": "nostr.operator-documents"
     ]
 
     /// The categories a relay's connection writes under, NamusKitRealtime's own.
@@ -66,9 +67,13 @@ enum LogCoverage {
         "PublicKey": "A value: a public key.",
         "SchnorrSignature": "A value.",
         "ConversationKey": "A value: an encryption key between two people, which seals and opens.",
-        "EventAddress": "A value: an addressable event's address, which reads and writes its tag value.",
+        "NostrEntity": "A value: a link to a person, an event or an address, which reads and writes its NIP-19 text.",
+        "PersonKeys": "A value: how the app's people map to keys, through the app's own closures or npubs.",
         "EventSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
+        "ReportEvent": "A codec: a report read from and written to its event, throwing what went wrong for its caller.",
+        "LabelEvent": "A codec: labels read from and written to their event, throwing what went wrong for its caller.",
+        "ContentWarningTag": "A value: an event's warning that its content may be sensitive, and why.",
         "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
     ]
 
