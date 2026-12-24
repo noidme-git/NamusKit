@@ -27,6 +27,10 @@ type Options struct {
 	// two days by default, as NIP-59 suggests. A relay that refuses events older than a limit of its own needs a
 	// spread below it.
 	DateSpread time.Duration
+	// MaxSealed is the longest text Wrap and Seal encrypt in one NIP-44 payload, in bytes: a rumor's JSON, a seal's,
+	// which takes about four thirds of its rumor's, or the data given to Seal. 65,535 by default, which every NIP-44
+	// version 2 reader opens; a longer text is written with NIP-44's six-byte length, which older readers can't open.
+	MaxSealed int
 	// MaxOpened is the largest gift wrap Unwrap opens, in bytes of its content and its tags as JSON writes them
 	// unescaped: 1 MiB by default. A larger one is refused with TooLarge before any of it is hashed or decrypted, and
 	// every layer inside is smaller still, so what opening a wrap allocates grows with this bound, not with the wrap.
@@ -36,6 +40,7 @@ type Options struct {
 // Options' defaults.
 const (
 	defaultDateSpread = 2 * 24 * time.Hour
+	defaultMaxSealed  = 1<<16 - 1
 	defaultMaxOpened  = 1 << 20
 )
 
@@ -53,6 +58,7 @@ type Mailbox struct {
 	reading   sync.Mutex
 	now       func() time.Time
 	spread    int64
+	maxSealed int
 	maxOpened int
 }
 
@@ -69,6 +75,7 @@ func NewMailbox(holder seal.KeyHolder, random io.Reader, now func() time.Time, o
 		random:    random,
 		now:       now,
 		spread:    int64(spread / time.Second),
+		maxSealed: positiveOr(options.MaxSealed, defaultMaxSealed),
 		maxOpened: positiveOr(options.MaxOpened, defaultMaxOpened),
 	}
 }
@@ -94,8 +101,8 @@ func (m *Mailbox) PublicKey() string {
 //
 // It returns nostr.NotLowercaseHex for a to that isn't 64 lowercase hex digits, and seal.NotAPublicKey for one that
 // isn't a key; the strict.Errors of nostr.ParseRumor for a rumor no one could read, such as one with a tag with no
-// name; seal.PlaintextLength for a rumor, or a seal, longer than NIP-44's default limit, and seal.NotText for one
-// that isn't UTF-8; seal.NoRandomness when the reader gives too little; the holder's error; and ctx's when it has
+// name; seal.PlaintextLength for a rumor, or a seal, longer than Options.MaxSealed, and seal.NotText for one that
+// isn't UTF-8; seal.NoRandomness when the reader gives too little; the holder's error; and ctx's when it has
 // ended.
 func (m *Mailbox) Wrap(ctx context.Context, rumor nostr.Event, to string) (nostr.Event, error) {
 	if err := ctx.Err(); err != nil {
@@ -197,7 +204,7 @@ func (m *Mailbox) Unwrap(ctx context.Context, wrap nostr.Event) (contract.Unwrap
 
 // Seal seals data from the mailbox's key to the key to, as contract.Mailbox says: a NIP-44 version 2 payload, in
 // base64, that to's holder opens with the conversation key it agrees with the mailbox's key. NIP-44 encrypts text, so
-// data is UTF-8 of 1 to 65,535 bytes, NIP-44's default limit: seal.NotText and seal.PlaintextLength refuse other data.
+// data is UTF-8 of 1 to Options.MaxSealed bytes: seal.NotText and seal.PlaintextLength refuse other data.
 // It returns nostr.NotLowercaseHex for a to that isn't 64 lowercase hex digits, and seal.NotAPublicKey for one that
 // isn't a key; seal.NoRandomness when the reader can't give the nonce; the holder's error; and ctx's when it has
 // ended.
@@ -234,14 +241,14 @@ func size(wrap nostr.Event) int {
 	return total
 }
 
-// encrypt encrypts text from holder's key to the key to under nonce, within NIP-44's default limit.
+// encrypt encrypts text from holder's key to the key to under nonce, within Options.MaxSealed.
 func (m *Mailbox) encrypt(ctx context.Context, holder seal.KeyHolder, to string, text []byte,
 	nonce [32]byte) (string, error) {
 	key, err := holder.ConversationKey(ctx, to)
 	if err != nil {
 		return "", err
 	}
-	return key.Encrypt(string(text), bytes.NewReader(nonce[:]))
+	return key.WithLimits(seal.Limits{MaxEncrypted: m.maxSealed}).Encrypt(string(text), bytes.NewReader(nonce[:]))
 }
 
 // decrypt opens payload, which the key from sealed to the mailbox's key, within Options.MaxOpened.

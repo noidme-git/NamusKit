@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/seal"
 	"github.com/noidme-git/NamusKit/relay/seal/sealtest"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/wrap"
@@ -94,6 +95,45 @@ func TestMaxOpenedBoundsAWrapsSize(t *testing.T) {
 			reports := wrap.NewMailbox(to, testkit.Random("report key"), fixedNow, wrap.Options{MaxOpened: test.bound})
 			if _, err := reports.Unwrap(ctx, wrapped); !errors.Is(err, test.want) {
 				t.Errorf("got %v, want %v", err, test.want)
+			}
+		})
+	}
+}
+
+func TestMaxSealedBoundsWhatWrapAndSealEncrypt(t *testing.T) {
+	ctx := t.Context()
+	person := newMailbox("person", testkit.Random("person"))
+	long := strings.Repeat("words of a long message, ", 2400)
+	// A rumor of 60,000 bytes of text has a seal of about 88,000 bytes, past NIP-44's two-byte length.
+	tests := []struct {
+		name         string
+		maxSealed    int
+		data         int
+		sealing      error
+		wrappingLong error
+	}{
+		{"by default, the most a two-byte length carries", 0, 1<<16 - 1, nil, seal.PlaintextLength},
+		{"by default, a byte past it", 0, 1 << 16, seal.PlaintextLength, seal.PlaintextLength},
+		{"a longer bound, past the two-byte length", 1 << 18, 1 << 16, nil, nil},
+		{"a shorter bound", 1 << 10, 1<<10 + 1, seal.PlaintextLength, seal.PlaintextLength},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			sender := wrap.NewMailbox(sealtest.NewHolder("sender"), testkit.Random("sender"), fixedNow,
+				wrap.Options{MaxSealed: test.maxSealed})
+			data := []byte(strings.Repeat("a", test.data))
+			if _, err := sender.Seal(ctx, data, person.PublicKey()); !errors.Is(err, test.sealing) {
+				t.Errorf("sealing %d bytes: got %v, want %v", test.data, err, test.sealing)
+			}
+			wrapped, err := sender.Wrap(ctx, message(person.PublicKey(), long), person.PublicKey())
+			if !errors.Is(err, test.wrappingLong) {
+				t.Fatalf("wrapping a long message: got %v, want %v", err, test.wrappingLong)
+			}
+			if err != nil {
+				return
+			}
+			if opened, err := person.Unwrap(ctx, wrapped); err != nil || opened.Rumor.Content != long {
+				t.Errorf("the person opened %d bytes: %v", len(opened.Rumor.Content), err)
 			}
 		})
 	}
