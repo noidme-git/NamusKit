@@ -6,10 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/contract"
+	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/plans"
+	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // deleting is the step that deletes wrap from the relay.
@@ -21,12 +24,70 @@ func deleting(wrap nostr.Event) plans.Step {
 // its ID and signature are its own.
 func unopenable(t *testing.T) nostr.Event {
 	t.Helper()
-	wrap, err := nostrtest.NewSigner("someone").Sign(context.Background(), nostr.Event{CreatedAt: 1_800_000_000,
-		Kind: 1059, Tags: [][]string{{"p", reportKey.PublicKey()}}, Content: "not a seal"})
+	return signedBy(t, "someone", nostr.Event{CreatedAt: 1_800_000_000, Kind: 1059,
+		Tags: [][]string{{"p", reportKey.PublicKey()}}, Content: "not a seal"})
+}
+
+// signedBy is event signed by the key seed makes.
+func signedBy(t *testing.T, seed string, event nostr.Event) nostr.Event {
+	t.Helper()
+	signedEvent, err := nostrtest.NewSigner(seed).Sign(context.Background(), event)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return wrap
+	return signedEvent
+}
+
+// refusingMailbox is the report key's mailbox refusing every wrap with problem before it reads whom the wrap is made
+// for, as a mailbox refuses a wrap too large to open.
+type refusingMailbox struct {
+	*contracttest.Mailbox
+	problem strict.Problem
+}
+
+func (m refusingMailbox) Unwrap(ctx context.Context, wrap nostr.Event) (contract.Unwrapped, error) {
+	return contract.Unwrapped{}, m.problem
+}
+
+func TestOnlyAWrapMadeForTheReportKeyIsDeleted(t *testing.T) {
+	ctx := context.Background()
+	tooLarge := strict.Problem("larger than a wrap the mailbox opens")
+	// withOwnID is wrap with its p tags replaced by one for each of to, and the ID its fields then give.
+	withOwnID := func(wrap nostr.Event, to ...string) nostr.Event {
+		wrap.Tags = nil
+		for _, key := range to {
+			wrap.Tags = append(wrap.Tags, []string{"p", key})
+		}
+		wrap.ID = wrap.ComputeID()
+		return wrap
+	}
+	tests := []struct {
+		name      string
+		to        []string
+		isDeleted bool
+	}{
+		{"one made for the report key", []string{reportKey.PublicKey()}, true},
+		{"one made for another key", []string{seller}, false},
+		{"one made for the report key and another", []string{reportKey.PublicKey(), seller}, false},
+		{"one made for no key", nil, false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFixture(t, func(o *intake.Options) { o.Mailbox = refusingMailbox{reportKey, tooLarge} })
+			wrap := withOwnID(wrapped(t, reportOn("report-1", "bicycle")), test.to...)
+			result, err := f.intake.Wrap(ctx, wrap, intake.Origin{})
+			if err != nil || result.Problem != tooLarge {
+				t.Fatalf("outcome %q (%q), error %v; want refused (%q)", result.Outcome, result.Problem, err, tooLarge)
+			}
+			want := plans.Step{}
+			if test.isDeleted {
+				want = deleting(wrap)
+			}
+			if !reflect.DeepEqual(result.Delete, want) {
+				t.Errorf("delete %+v; want %+v", result.Delete, want)
+			}
+		})
+	}
 }
 
 func TestAWrapIntakeIsDoneWithIsDeleted(t *testing.T) {
@@ -74,6 +135,13 @@ func TestAWrapIntakeIsDoneWithIsDeleted(t *testing.T) {
 				t.Fatal(err)
 			}
 			return wrap
+		}, intake.Refused, false},
+		{"a note given as a wrap", nil, func(t *testing.T) nostr.Event {
+			return signedBy(t, "someone", nostr.Event{CreatedAt: 1_800_000_000, Kind: 1, Content: "hello"})
+		}, intake.Refused, false},
+		{"a request to vanish given as a wrap", nil, func(t *testing.T) nostr.Event {
+			return signedBy(t, "someone", nostr.Event{CreatedAt: 1_800_000_000, Kind: 62,
+				Tags: [][]string{{"relay", "ALL_RELAYS"}}})
 		}, intake.Refused, false},
 	}
 	for _, test := range tests {

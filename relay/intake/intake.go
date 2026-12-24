@@ -206,11 +206,13 @@ type Result struct {
 	Hold holds.Rule
 	// Delete deletes the gift wrap the report came in from the relay, so the relay keeps no copy of it: a
 	// delete-events step (package plans) naming the wrap's ID, for the program to run once it has done the rest. It's
-	// set for a wrap intake is done with: one that opened a case, joined one, repeated one or was refused for good.
-	// It's the zero Step for a wrap refused with RateLimited, which the program takes again after RetryAfter; for one
-	// made for another key (contract.NotForThisKey), which isn't the report key's to delete; for one whose ID isn't
-	// the one its fields give (nostr.Event's ComputeID), as one someone changed, whose ID may name another event; and
-	// for a public report and a draft, which came in no wrap.
+	// set for a wrap made for the report key that intake is done with: one that opened a case, joined one, repeated
+	// one or was refused for good. It's the zero Step for a wrap refused with RateLimited, which the program takes
+	// again after RetryAfter; for an event that isn't the report key's to delete, whatever the mailbox refused it
+	// with: one of another kind than a gift wrap's, 1059, such as a note or a request to vanish given to Wrap by
+	// mistake, one made for another key or for several (contract.NotForThisKey), and one whose ID isn't the one its
+	// fields give (nostr.Event's ComputeID), as one someone changed, whose ID may name another event; and for a public
+	// report and a draft, which came in no wrap.
 	Delete plans.Step
 }
 
@@ -239,10 +241,22 @@ func (in *Intake) Wrap(ctx context.Context, wrap nostr.Event, from Origin) (Resu
 	default:
 		return Result{}, err
 	}
-	if result.Problem != RateLimited && result.Problem != contract.NotForThisKey && wrap.ID == wrap.ComputeID() {
+	if result.Problem != RateLimited && in.isTheReportKeys(wrap) {
 		result.Delete = plans.Step{Kind: plans.KindDeleteEvents, Events: []string{wrap.ID}}
 	}
 	return result, nil
+}
+
+// giftWrapKind is the kind of a gift wrap (NIP-59).
+const giftWrapKind nostr.Kind = 1059
+
+// isTheReportKeys reports whether wrap is the report key's to delete: a gift wrap, of kind 1059, made for the report
+// key, as its one p tag says, as a mailbox reads it (contract.Mailbox), whose ID is the one its fields give
+// (nostr.Event's ComputeID). It reads the wrap itself, never the mailbox's refusal, which may name a problem it found
+// before it read whom the wrap is for.
+func (in *Intake) isTheReportKeys(wrap nostr.Event) bool {
+	to := wrap.TagValues("p")
+	return wrap.Kind == giftWrapKind && len(to) == 1 && to[0] == in.mailbox.PublicKey() && wrap.ID == wrap.ComputeID()
 }
 
 // Public takes a public report: an event of kind 1984, signed by its reporter. from is where it came from, when the
