@@ -63,8 +63,8 @@ func TestAcceptRemembersOnlyWhatItAccepts(t *testing.T) {
 }
 
 // The memory holds at most MaxRemembered authorizations. When it's full of ones that haven't expired, Accept still
-// takes a new one, and forgets the one that expires soonest, so no one's requests wait on room; each frees its room
-// once it expires.
+// takes a new one, and forgets the one that expires soonest, whenever it was accepted, so no one's requests wait on
+// room; each frees its room once it expires.
 func TestAcceptMemoryIsBounded(t *testing.T) {
 	clock := testkit.NewManualClock(time.Unix(checkedAt, 0))
 	auth := newAuth(t, clock, blobauth.Config{MaxRemembered: 2})
@@ -75,22 +75,23 @@ func TestAcceptMemoryIsBounded(t *testing.T) {
 			withTag("expiration", strconv.Itoa(checkedAt+seconds))(e)
 		}))
 	}
-	first, second := expiringIn(60, "first"), expiringIn(120, "second")
-	third, fourth := expiringIn(300, "third"), expiringIn(300, "fourth")
+	// The first accepted expires last, so forgetting the soonest to expire differs from forgetting the oldest.
+	long, short := expiringIn(300, "long"), expiringIn(60, "short")
+	middle, fourth := expiringIn(120, "middle"), expiringIn(300, "fourth")
 	steps := []struct {
 		advance time.Duration
 		header  string
 		want    error
 	}{
-		{0, first, nil},
-		{0, second, nil},
-		{0, third, nil}, // the memory is full: it forgets the first, the soonest to expire
-		{0, second, blobauth.Replayed},
-		{0, third, blobauth.Replayed},
-		{0, first, nil}, // forgotten, the first passes again, and the second, now the soonest, is forgotten
-		{0, third, blobauth.Replayed},
-		{60 * time.Second, fourth, nil}, // the first has expired, so its room is free and nothing is forgotten
-		{0, third, blobauth.Replayed},
+		{0, long, nil},
+		{0, short, nil},
+		{0, middle, nil}, // the memory is full: it forgets the short one, the soonest to expire, not the long one
+		{0, long, blobauth.Replayed},
+		{0, middle, blobauth.Replayed},
+		{0, short, nil}, // forgotten, the short one passes again, and the middle one, now the soonest, is forgotten
+		{0, long, blobauth.Replayed},
+		{60 * time.Second, fourth, nil}, // the short one has expired, so its room is free and nothing is forgotten
+		{0, long, blobauth.Replayed},
 		{0, fourth, blobauth.Replayed},
 	}
 	for index, step := range steps {
