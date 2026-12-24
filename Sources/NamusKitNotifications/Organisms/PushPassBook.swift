@@ -89,7 +89,8 @@ public actor PushPassBook {
     ///     configuration's labels passes and lines are bound to.
     ///   - installKeys: A ring of the book's own, where it keeps the install key under the name `"install"`.
     ///   - store: Where the book saves its passes, its lines and the device's tokens: give it a store only the app can
-    ///     read. The book's data wipe step erases them, as ``register(into:timeLimit:)`` says.
+    ///     read. The book's data wipe step erases them, and the book does nothing more after: in the same process, the
+    ///     app's next book goes into a new wipe, as ``register(into:timeLimit:)`` says.
     ///   - storeKey: The key they're saved under.
     ///   - policy: How passes and lines are timed.
     ///   - clock: The clock the requests of lines are spaced on.
@@ -174,8 +175,7 @@ public actor PushPassBook {
 
     /// Sends the lines that wait or that the relay would soon drop, and asks the relay whether it has started afresh
     /// when it hasn't answered for the policy's ``PassPolicy/freshStartCheckInterval`` while the book holds passes or
-    /// lines. Then, by the relay's clock as its answers gave it, it makes again every pass that's due, and gives those
-    /// to send again to their holders.
+    /// lines. Then it makes again every pass that's due by the relay's clock, and gives those to send to their holders.
     ///
     /// Call it when the app opens, and each time the client's `sealingKeyUpdates()` gives a key: every pass sealed to
     /// another key is due.
