@@ -108,6 +108,53 @@ struct AreaFeedStateTests {
         #expect(state.posts.map(\.id) == [id("1")])
     }
 
+    // MARK: Deletions
+
+    @Test("A deletion by ID removes that post, and a replay of it stays out")
+    func idDeletionKeepsThePostOut() {
+        var state = AreaFeedState<String>()
+        let notice = post("1", at: -20)
+        _ = state.apply(.post(notice), at: Self.now)
+        let removed = state.apply(.deletion(deletion(of: [.post(id("1"))], at: -10)), at: Self.now)
+        let replayed = state.apply(.post(notice), at: Self.now)
+        #expect([removed, replayed] == [true, false])
+        #expect(state.posts.isEmpty)
+    }
+
+    @Test("A deletion at an address removes the versions dated up to it, and keeps out those that arrive later")
+    func addressDeletionRemovesUpToItsDate() {
+        var state = AreaFeedState<String>()
+        _ = state.apply(.post(post("1", at: -30, address: "bicycle")), at: Self.now)
+        let removed = state.apply(.deletion(deletion(of: [.address(address("bicycle"))], at: -10)), at: Self.now)
+        let late = [post("2", at: -20, address: "bicycle"), post("3", at: -10, address: "bicycle")].map {
+            state.apply(.post($0), at: Self.now)
+        }
+        #expect(removed)
+        #expect(late == [false, false])
+        #expect(state.posts.isEmpty)
+    }
+
+    @Test("A version published at an address after its deletion comes back")
+    func republishAfterDeletionComesBack() {
+        var state = AreaFeedState<String>()
+        _ = state.apply(.post(post("1", at: -30, address: "bicycle")), at: Self.now)
+        _ = state.apply(.deletion(deletion(of: [.address(address("bicycle"))], at: -20)), at: Self.now)
+        let republished = post("2", at: -10, address: "bicycle")
+        let changed = state.apply(.post(republished), at: Self.now)
+        #expect(changed)
+        #expect(state.posts == [republished])
+    }
+
+    @Test("A deletion by someone other than a post's author changes nothing, by ID or at its address")
+    func deletionByAnotherAuthorIgnored() {
+        var state = AreaFeedState<String>()
+        let listing = post("1", at: -20, address: "bicycle")
+        _ = state.apply(.post(listing), at: Self.now)
+        let targets: Set<Post.Target> = [.post(id("1")), .address(address("bicycle"))]
+        let changed = state.apply(.deletion(deletion(by: "someone else", of: targets, at: -10)), at: Self.now)
+        #expect(changed == false)
+        #expect(state.posts == [listing])
+    }
 }
 
 // MARK: Posts made in one line
@@ -130,6 +177,17 @@ private func address(_ text: String) -> AreaPost<String>.Address {
         preconditionFailure("A test address is refused: \(text)")
     }
     return address
+}
+
+/// A deletion by `author` of `targets`, dated `seconds` from the tests' moment of arrival.
+private func deletion(
+    by author: String = "author",
+    of targets: Set<AreaPost<String>.Target>,
+    at seconds: TimeInterval
+) -> AreaPost<String>.Deletion {
+    AreaPost.Deletion(
+        author: person(author), targets: targets, date: AreaFeedStateTests.now.addingTimeInterval(seconds)
+    )
 }
 
 /// A post by `author`, made `seconds` from the tests' moment of arrival, at `address` if it's replaceable, and

@@ -26,9 +26,26 @@ public struct AreaFeedState<Body: Sendable & Hashable>: Sendable {
         switch update {
         case .post(let post):
             !latest.apply(.version(Version(post: post)), at: date).isEmpty
-        case .deletion, .endOfStoredPosts, .ended:
+        case .deletion(let deletion):
+            !latest.apply(.deletion(Self.deletion(deletion)), at: date).isEmpty
+        case .endOfStoredPosts, .ended:
             false
         }
+    }
+
+    /// A deletion as Core's reducer sees it: its targets by ID, and its addresses as its author's.
+    private static func deletion(_ deletion: AreaPost<Body>.Deletion) -> LatestVersions<Version>.Deletion {
+        var ids: Set<String> = []
+        var keys: Set<VersionKey> = []
+        for target in deletion.targets {
+            switch target {
+            case .post(let id):
+                ids.insert(id.rawValue)
+            case .address:
+                keys.insert(VersionKey(author: deletion.author, target: target))
+            }
+        }
+        return LatestVersions.Deletion(ids: ids, keys: keys, by: deletion.author, at: deletion.date)
     }
 }
 
