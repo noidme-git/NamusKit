@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -64,6 +65,8 @@ type reply struct {
 	status int
 	// answer is the JSON sealed in the answer.
 	answer string
+	// hold holds the request unanswered until the client gives up on it.
+	hold bool
 }
 
 // fakeRelay is a push relay for the tests: it opens each request with pushenvtest's relay, as a push relay does,
@@ -73,6 +76,7 @@ type fakeRelay struct {
 	relay    *pushenvtest.Relay
 	script   chan reply
 	requests chan received
+	closing  chan struct{} // closed as the test ends, so no request is held past it
 }
 
 // newFakeRelay starts a fake relay that answers its requests with replies, in turn.
@@ -82,12 +86,14 @@ func newFakeRelay(t *testing.T, replies ...reply) *fakeRelay {
 		relay:    pushenvtest.NewRelay(labels(), relayKey()),
 		script:   make(chan reply, len(replies)),
 		requests: make(chan received, 64),
+		closing:  make(chan struct{}),
 	}
 	for _, r := range replies {
 		f.script <- r
 	}
 	f.server = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.server.Close)
+	t.Cleanup(func() { close(f.closing) })
 	return f
 }
 
@@ -101,6 +107,13 @@ func (f *fakeRelay) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	f.requests <- got
 	next := <-f.script
+	if next.hold {
+		select {
+		case <-r.Context().Done():
+		case <-f.closing:
+		}
+		return
+	}
 	if next.status != http.StatusOK || err != nil {
 		w.WriteHeader(next.status)
 		return
@@ -171,6 +184,31 @@ func TestSendPostsASealedRequestAndOpensItsAnswer(t *testing.T) {
 	}
 	if !equalJSON(got.fields, want) {
 		t.Errorf("the request opened to %v, want %v", got.fields, want)
+	}
+}
+
+func TestATryEndsAtItsTimeLimitOnTheClock(t *testing.T) {
+	relay := newFakeRelay(t, reply{hold: true})
+	c := newClock()
+	client := newClient(t, relay, c, pushclient.Options{Timeout: 5 * time.Second, Tries: 1})
+	done := make(chan error, 1)
+	go func() {
+		_, err := client.Send(context.Background(), "hello", nil)
+		done <- err
+	}()
+
+	<-relay.requests
+	if got := <-c.waits; got != 5*time.Second {
+		t.Errorf("the try waits %v for its answer, want the time limit, 5s", got)
+	}
+	select {
+	case err := <-done:
+		t.Fatalf("Send returned %v while the relay held the request, before the time limit", err)
+	default:
+	}
+	c.Advance(5 * time.Second)
+	if err := <-done; !errors.Is(err, pushclient.ErrNoAnswer) {
+		t.Errorf("got %v, want ErrNoAnswer", err)
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,13 +36,25 @@ func (e Error) Error() string {
 }
 
 const (
-	// ErrOptions is options no client takes: a URL that isn't an absolute http or https URL.
+	// ErrOptions is options no client takes: a URL that isn't an absolute http or https URL, or a time limit or a
+	// count of tries below zero.
 	ErrOptions Error = "pushclient: options out of range"
 	// ErrFields is fields that don't make a JSON object.
 	ErrFields Error = "pushclient: fields that make no JSON"
 	// ErrNoAnswer is a request the relay didn't answer.
 	ErrNoAnswer Error = "pushclient: no answer from the push relay"
 )
+
+// The time limit and tries a client keeps to when Options don't say.
+const (
+	// DefaultTimeout is how long one try waits for its answer.
+	DefaultTimeout = 15 * time.Second
+	// DefaultTries is how many times a client posts one request at most.
+	DefaultTries = 3
+)
+
+// errTimedOut is the cause a try's context ends with when its time limit passes.
+var errTimedOut = errors.New("pushclient: timed out")
 
 // Clock is the time a client stamps requests with and waits by: package ws's clock, so one clock serves every
 // service beside a relay. A client calls it from every goroutine that sends, so it must be safe for concurrent use.
@@ -64,6 +77,11 @@ type Options struct {
 	Key pushenv.ServerKey
 	// Labels are the labels the relay's format is bound to, from its configuration. They have no default.
 	Labels pushenv.Labels
+	// Timeout is how long one try waits for its answer, from posting it to the answer's last byte, on Clock; zero
+	// means DefaultTimeout.
+	Timeout time.Duration
+	// Tries is how many times the client posts one request at most, the first included; zero means DefaultTries.
+	Tries int
 	// Clock is the time requests are stamped with and the client waits by; nil means the system's.
 	Clock Clock
 	// Random is where request IDs come from; nil means crypto/rand.
@@ -77,21 +95,30 @@ type Client struct {
 	url      string
 	key      pushenv.ServerKey
 	envelope pushenv.Envelope
+	timeout  time.Duration
+	tries    int
 	clock    Clock
 	random   io.Reader
 	http     *http.Client
 }
 
-// New makes a client of the relay opts name. It returns ErrOptions for a URL it can't post to, and pushenv.ErrLabels
-// for a label left empty.
+// New makes a client of the relay opts name. It returns ErrOptions for a URL it can't post to or a time limit or count
+// of tries below zero, and pushenv.ErrLabels for a label left empty.
 func New(opts Options) (*Client, error) {
 	target, err := url.Parse(opts.URL)
-	if err != nil || !target.IsAbs() || target.Host == "" || (target.Scheme != "http" && target.Scheme != "https") {
+	if err != nil || !target.IsAbs() || target.Host == "" || (target.Scheme != "http" && target.Scheme != "https") ||
+		opts.Timeout < 0 || opts.Tries < 0 {
 		return nil, ErrOptions
 	}
 	envelope, err := pushenv.New(opts.Labels)
 	if err != nil {
 		return nil, err
+	}
+	if opts.Timeout == 0 {
+		opts.Timeout = DefaultTimeout
+	}
+	if opts.Tries == 0 {
+		opts.Tries = DefaultTries
 	}
 	if opts.Clock == nil {
 		opts.Clock = systemClock{}
@@ -102,8 +129,8 @@ func New(opts Options) (*Client, error) {
 	if opts.Transport == nil {
 		opts.Transport = http.DefaultTransport
 	}
-	return &Client{url: opts.URL, key: opts.Key, envelope: envelope, clock: opts.Clock, random: opts.Random,
-		http: &http.Client{Transport: opts.Transport}}, nil
+	return &Client{url: opts.URL, key: opts.Key, envelope: envelope, timeout: opts.Timeout, tries: opts.Tries,
+		clock: opts.Clock, random: opts.Random, http: &http.Client{Transport: opts.Transport}}, nil
 }
 
 // Send sends a request of op with fields, and returns the JSON of the relay's answer to it.
@@ -127,6 +154,8 @@ func (c *Client) Send(ctx context.Context, op string, fields map[string]any) ([]
 	if err != nil {
 		return nil, err
 	}
+	ctx, stop := c.limited(ctx)
+	defer stop()
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, bytes.NewReader(sealed.Body))
 	if err != nil {
 		return nil, ErrOptions
@@ -145,4 +174,19 @@ func (c *Client) Send(ctx context.Context, op string, fields map[string]any) ([]
 		return nil, ErrNoAnswer
 	}
 	return sealed.OpenAnswer(answer)
+}
+
+// limited is ctx, ended with errTimedOut as its cause once the client's time limit passes on its clock, and what stops
+// it. The limit's timer is set before limited returns, so a clock a test moves by hand sees it before the post.
+func (c *Client) limited(ctx context.Context) (context.Context, func()) {
+	limited, cancel := context.WithCancelCause(ctx)
+	expired := c.clock.After(c.timeout)
+	go func() {
+		select {
+		case <-expired:
+			cancel(errTimedOut)
+		case <-limited.Done():
+		}
+	}()
+	return limited, func() { cancel(nil) }
 }
