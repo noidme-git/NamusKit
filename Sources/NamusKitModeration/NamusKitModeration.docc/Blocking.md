@@ -20,17 +20,18 @@ import NamusKitModeration
 
 let files = DiskFileStore(directory: appGroupURL, protection: .completeUntilFirstUserAuthentication)
 let blocks = BlockList(store: FileBlockListStore(store: files), log: log)
-try await blocks.start()
 
 var registry = Registry()
-blocks.register(into: &registry) // the app's data wipe clears the list and removes its file
+blocks.register(into: &registry) // first: the app's data wipe clears the list and removes its file
+try await blocks.start()         // may throw before the device's first unlock: call it again once it's unlocked
 ```
 
 ``BlockList/start()`` throws ``ModerationError/storeFailed`` when the file can't be read yet, such as before the
-device's first unlock. The list then keeps any blocks made meanwhile in memory and saves nothing, so call it again once
-the file can be read. A file that can be read but doesn't parse, such as one cut short, reads as empty: the list starts
-with the blocks made since, and its first save replaces the file. It holds 500 items by default, set by its
-``BlockList/Limits``; past them a block throws ``ModerationError/listFull``.
+device's first unlock, so register the wipe step first, as the example does: a start that throws never skips it. The
+list then keeps any blocks made meanwhile in memory and saves nothing, so call it again once the file can be read. A
+file that can be read but doesn't parse, such as one cut short, reads as empty: the list starts with the blocks made
+since, and its first save replaces the file. It holds 500 items by default, set by its ``BlockList/Limits``; past
+them a block throws ``ModerationError/listFull``.
 
 A store that keeps the list for the person's other devices too sends their saves through
 ``BlockListStore/remoteChanges()``, and the list merges each, item by item, so a copy restored from elsewhere never
