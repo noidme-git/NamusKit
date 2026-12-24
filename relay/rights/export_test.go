@@ -271,6 +271,10 @@ func TestAnExportAskedForAgainWhileItLastsIsTheSameOne(t *testing.T) {
 		c.State() != cases.Decided || c.Subject != (cases.Subject{Type: cases.SubjectKey, Value: keyOf("alice")}) {
 		t.Errorf("the export's case is %+v; want a rights case about alice, decided", c)
 	}
+	if c := w.cases.get(first.Ticket); c.Class != rights.Class || !c.Due.Resolve.Equal(c.Opened().Add(30*day)) {
+		t.Errorf("the export's case runs on class %q, due to be resolved %v; want the rights class, due 30 days "+
+			"after it opened", c.Class, c.Due.Resolve)
+	}
 	w.clock.Advance(7 * 24 * time.Hour)
 	later, err := w.ask(t, "alice")
 	if err != nil || later.Ticket == first.Ticket || later.Ref == first.Ref {

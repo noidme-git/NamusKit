@@ -160,6 +160,10 @@ func TestAVanishingRemovesEverythingTheKeyLeftAndKeepsItsRecord(t *testing.T) {
 		requestCase.Subject != (cases.Subject{Type: cases.SubjectKey, Value: alice}) {
 		t.Errorf("the request's case is %+v; want a rights case about alice, decided", requestCase)
 	}
+	if requestCase.Class != rights.Class || !requestCase.Due.Resolve.Equal(requestCase.Opened().Add(30*day)) {
+		t.Errorf("the request's case runs on class %q, due to be resolved %v; want the rights class, due 30 days "+
+			"after it opened", requestCase.Class, requestCase.Due.Resolve)
+	}
 	records := w.material.ofKind(rights.RegistrationRecord)
 	if len(records) != 1 {
 		t.Fatalf("the sealed store keeps %d registration records; want 1", len(records))
