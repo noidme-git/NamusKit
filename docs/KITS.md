@@ -1,6 +1,6 @@
 # The NamusKit map
 
-NamusKit is a family of 43 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+NamusKit is a family of 44 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
 Every kit is one library product in one package, with one version for all of them, but for two made only for the
 package itself: NamusKitUI's gallery and the harness its tests share, which no app links.
 
@@ -16,7 +16,7 @@ kit has one row in [The kits](#the-kits), in the layer this table gives it.
 | Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting, UITesting |
 | Screens | ChatUI, ChatsUI, ChatMessaging, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI, ListingsUI |
 | Design | UI |
-| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings, ListingsNostr |
+| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings, ListingsNostr, Moderation |
 | Network | API, Realtime, Nostr, Mesh, Tor, RTC, Sync |
 | Identity | Identity, Language |
 | Base | Core, Wire |
@@ -78,13 +78,14 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 34 | NamusKitLanguage | Identity | the Namus language: a JSON app description read strictly, validated, its safe formulas evaluated, versions migrated, the bundle's hash lock checked, and the registries kits fill (components, capabilities, data providers); no UI | 7 |
 | 35 | NamusKitRenderer | Scaffold | draws a validated Namus app with NamusKitUI's widgets: component adapters, the state store, the action runner, navigation, data sources, the app host view and the fallbacks, and the NamusKitApp module that loads it as the app starts | 7 |
 | 36 | NamusKitRendererTesting | Scaffold | for tests and tools, never an app: an outline of what the renderer draws for a screen, as text, for goldens, and the work drawing it takes, which its tests hold to a measured baseline | 7 |
-| 37 | NamusKitCoreTesting | Scaffold | test doubles for Core's seams, built with Core alone: clocks, stores that fail on demand, sample data and a wait until a condition holds; NamusKitTesting gives them too | 2 |
+| 37 | NamusKitCoreTesting | Scaffold | test doubles for Core's seams, built with Core alone: clocks, stores that fail on demand, sample data and a wait until a condition holds, and the one writer of the relay vectors; NamusKitTesting gives them too | 2 |
 | 38 | NamusKitListings | Domain | listings for any marketplace: a listing's life and its moves, category schemas and their checks, offers, allowances and packages, saved listings, saved searches with alerts, moderation outcomes; a service seam neutral of any backend, and the centre that caches, queues writes and works offline; no UI | 8 |
 | 39 | NamusKitListingsNostr | Domain | wiring: NamusKitListings' service seam over Nostr relays and Blossom photo hosts: a listing as an addressable event (NIP-99 by default) checked before it's signed, with its price, status, expiry (NIP-40) and geohash tags at several lengths; the relays' answers mapped onto the kit's errors, deletions (NIP-09) to every relay a listing reached, moderators' labels (NIP-32) as decisions, and saved listings as a private list (NIP-51) | 8 |
 | 40 | NamusKitChatMessaging | Screens | wiring: NamusKitMessaging behind NamusKitChatUI's conversation service and NamusKitChatsUI's inbox, with names from NamusKitContacts, a group's members from its `GroupMembership`, mutes in NamusKitNotifications' `MuteList`, and the search index kept in step; so the screen kits import no backend | 8 |
 | 41 | NamusKitListingsUI | Screens | wiring: listings onto NamusKitUI's values (cards, facets, filters, facts, quotas, requests, chat subjects, form problems) and NamusKitChatUI's (a conversation's subject, an offer's steps), the posting form's model, the saved hearts' model, the owner's moves and the listing's offer rules in a conversation about it, and the listings' default words, which an app replaces; no views of its own | 8 |
 | 42 | NamusKitUIGallery | Gallery | no product, for the package itself: NamusKitUI's Pages level, every component's samples in the states worth seeing, the runnable pages that wire templates to state and logs, and their sample data, for the previews, the website gallery and the UI kit's tests | 1 |
 | 43 | NamusKitUITesting | Scaffold | no product, for the package's tests: draws NamusKitUI's views off screen and reads what they draw, what they apply for VoiceOver and touch, the haptics they play and the entries they write, with a phone's screen to draw a screen in | 1 |
+| 44 | NamusKitModeration | Domain | reports and their tickets, moderation decisions, blocks, what to show or hide, and text screens; no backend and no screens | 8 |
 
 ## Naming and API design
 

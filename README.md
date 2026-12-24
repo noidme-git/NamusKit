@@ -201,6 +201,18 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   deletion reaches every one, a sold listing goes to them all as sold before its deletion, searches by area ask for
   the cells that cover it, the app's moderators' labels (NIP-32) become the listing's decisions, and saved listings
   are the person's private bookmark list (NIP-51).
+- **NamusKitModeration** (Domain): reporting and moderation for any app, with no backend and no screens of its own,
+  and apart from NamusKitSafety's SOS and check-ins: what a person reports (a person, an item, a message or a photo
+  or video, with who made it and where it sits); the report itself, with the reason the operator lists, the person's
+  own words, their answers and evidence, bounded so a report can't grow past what a server takes; the ticket it
+  becomes, whose number (R-XXXX-XXXX-XXXX) the phone works out from the report before sending and the operator works
+  out the same, read back whatever the case and with the letters people mistake for digits; the operator's decision,
+  with its outcome, reasons and the appeal it offers; the operator's catalogue of reasons, checked as untrusted input
+  and listed for each kind of subject, with its response clocks; content labels and warnings; a deny list that
+  hides a subject by itself, its owner or where it sits; and a text screen that finds long numbers in any script or
+  spelled out, links, email addresses, listed words, checked ID or card numbers and reserved names, each at its
+  range in the text as given, from one strict document a server reads too. A person's words and identifiers never
+  reach the log.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
@@ -325,7 +337,8 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   that a kit's tests need nothing above it: a manual clock that moves only when the test moves it and tells when code
   has started waiting, an immediate clock that records each sleep, secret and file stores that fail the operations a
   test picks, a wait until a condition holds that only the suite's time limit bounds, a seeded random number
-  generator, and sample text that breaks code assuming one byte per character.
+  generator, sample text that breaks code assuming one byte per character, and the one writer of the relay vectors: a
+  check that the committed cases of one area are what the kit makes.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: everything in
   NamusKitCoreTesting, which it re-exports, a stub HTTP server inside the process that records requests and gives a
   route for the API kit's client, and identities and keys from a seed.
@@ -333,8 +346,9 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, the publish guard every push goes through, the
-release gate, and how NamusKitNostr is checked against another Nostr implementation. To report a vulnerability, follow
-[SECURITY.md](SECURITY.md) instead of opening an issue.
+release gate, and how NamusKitNostr is checked against another Nostr implementation. The vectors a relay's tests read
+are made again with `Tools/relay-vectors/run.sh`, as [relay-vectors/README.md](relay-vectors/README.md) says. To report
+a vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Licence
 

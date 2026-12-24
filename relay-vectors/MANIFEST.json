@@ -1,0 +1,25 @@
+{
+  "areas": {
+    "catalogue": {
+      "cases": 73,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "4d71314e35973ae2c2169f36b2c97ae330f04a8bb1ba43daacaa51f50c4b900c"
+    },
+    "fold": {
+      "cases": 41,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "e6fc9b96d939eb8bc5589f223400f638683fba05608df5e2a08243c9732475c0"
+    },
+    "text-screen": {
+      "cases": 59,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "f56b361bd81c18b65f71ca3ef819afb748bffc04289013722182e7af7c958528"
+    },
+    "tickets": {
+      "cases": 88,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "b043a97257ee2dd597a45b8ea88ecc616d4558551656cfe98c787a7c49f0ca52"
+    }
+  },
+  "v": 1
+}
