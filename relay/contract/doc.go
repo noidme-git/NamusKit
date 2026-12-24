@@ -4,7 +4,8 @@
 //   - Classifier, which checks a blob for content no server may serve (BlobRef in, SafetyVerdict out);
 //   - CachePurger, which drops copies of URLs a cache in front of a server keeps;
 //   - PushProvider, which delivers one push to one device (Notification in, PushResult out);
-//   - Step, one idempotent step of a plan, which a plan's executor records as it runs it.
+//   - Step, one idempotent step of a plan, which a plan's executor records as it runs it;
+//   - Mailbox, one key role's private mail (NIP-59 gift wraps and NIP-44 payloads), whose key never leaves its holder.
 //
 // A seam's implementations are organisms, and only a command wires the real ones in; contracttest holds a fake of
 // each. This package holds values and interfaces only: no I/O, no clock and no logging.
