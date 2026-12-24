@@ -122,15 +122,22 @@ func (m *Mailbox) Wrap(ctx context.Context, rumor nostr.Event, to string) (nostr
 }
 
 // Unwrap opens a gift wrap made for the mailbox's key, as contract.Mailbox says, and returns the seal its sender
-// signed and the rumor inside.
+// signed and the rumor inside. It checks the seal before it reads the rumor, and returns the first problem it finds,
+// naming the layer, never what the layer holds: seal's errors for a payload that doesn't open, such as
+// seal.AuthenticationFailed; NotASeal for a wrap with no seal inside; nostr.WrongID or nostr.BadSignature for a seal
+// someone changed; NotARumor for a seal with no rumor inside; and NotTheSender for a rumor whose author isn't the
+// seal's signer.
 func (m *Mailbox) Unwrap(ctx context.Context, wrap nostr.Event) (contract.Unwrapped, error) {
 	sealJSON, err := m.decrypt(ctx, wrap.PubKey, wrap.Content)
 	if err != nil {
 		return contract.Unwrapped{}, fmt.Errorf("gift wrap: %w", err)
 	}
 	sealed, err := nostr.ParseEvent([]byte(sealJSON))
-	if err != nil {
-		return contract.Unwrapped{}, err
+	if err != nil || sealed.Kind != sealKind || len(sealed.Tags) != 0 {
+		return contract.Unwrapped{}, NotASeal
+	}
+	if err := sealed.Verify(); err != nil {
+		return contract.Unwrapped{}, fmt.Errorf("seal: %w", err)
 	}
 	rumorJSON, err := m.decrypt(ctx, sealed.PubKey, sealed.Content)
 	if err != nil {
@@ -138,7 +145,10 @@ func (m *Mailbox) Unwrap(ctx context.Context, wrap nostr.Event) (contract.Unwrap
 	}
 	rumor, err := nostr.ParseRumor([]byte(rumorJSON))
 	if err != nil {
-		return contract.Unwrapped{}, err
+		return contract.Unwrapped{}, NotARumor
+	}
+	if rumor.PubKey != sealed.PubKey {
+		return contract.Unwrapped{}, NotTheSender
 	}
 	return contract.Unwrapped{Seal: sealed, Rumor: rumor}, nil
 }
