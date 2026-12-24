@@ -124,7 +124,7 @@ struct LogCoverageTests {
         expectEntry(.debug, "nostr.relay", "Dropped an event for \(elsewhere), which is closed")
         expectEntry(.debug, "nostr.relay", "\(inbox) reached the end of stored events")
         expectEntry(.debug, "nostr.relay", "\(relay) sent a notice")
-        expectEntry(.debug, "nostr.relay", "Ignored a message from \(relay) of a kind this kit doesn't read")
+        expectEntry(.debug, "nostr.relay", "Passed on a message from \(relay) of a kind this kit doesn't read")
         // The event its filters don't match was the socket's first message to fail its checks: the rest are counted.
         expectEntry(.debug, "nostr.relay", "Dropped a message from \(relay):")
         expectEntry(.warning, "nostr.relay", "\(relay) closed \(token("alice-closing")): restricted")
@@ -141,6 +141,8 @@ struct LogCoverageTests {
             if case .waitingToRetry = state { true } else { false }
         }
         await harness.relay.respond(toChallenge: "alice-challenge")
+        // The login is signed asynchronously, then held back.
+        #expect(await eventually { !entries(saying: "Held back AUTH").isEmpty })
         expectEntry(
             .debug,
             "nostr.relay",
@@ -150,13 +152,17 @@ struct LogCoverageTests {
     }
 
     @Test func aRelayLogsTheSubscriptionsItSendsASocketOnceItOpens() async throws {
-        let harness = RelayHarness(credentials: [alice], configuration: Self.challengedAtConnect(seconds: 5), log: log)
+        let harness = RelayHarness(log: log)
+        let early = try await harness.relay.subscribe(to: [Filter()], id: "alice-early")
         await harness.relay.start()
         let socket = try await harness.server.nextSocket()
+        // The socket holds its writes, so its setup is still restoring what it had when the next subscription comes.
+        socket.setHoldsSends(true)
         socket.accept()
-        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(5)) })
+        _ = try await socket.nextHeldSend()
         let late = try await harness.relay.subscribe(to: [Filter()], id: "alice-late")
-        harness.clock.advance(by: .seconds(5))
+        socket.setHoldsSends(false)
+        _ = try await socket.nextClientMessage()
         _ = try await socket.nextClientMessage()
 
         expectEntry(
@@ -166,7 +172,7 @@ struct LogCoverageTests {
         )
         expectEntry(.debug, "nostr.relay", "Sending 1 subscription(s) made while the socket was set up")
         expectNothingPersonal()
-        withExtendedLifetime(late) {}
+        withExtendedLifetime((early, late)) {}
     }
 
     // MARK: Credentials
@@ -175,8 +181,9 @@ struct LogCoverageTests {
         let harness = RelayHarness(credentials: [alice, bob], log: log)
         let socket = try await harness.open()
         socket.deliver(.challenge("alice-challenge"))
-        let first = try await readChallengeResponse(on: socket, challenge: "alice-challenge", key: alice)
-        let second = try await readChallengeResponse(on: socket, challenge: "alice-challenge", key: bob)
+        let logins = try await readChallengeResponses(on: socket, challenge: "alice-challenge", keys: [alice, bob])
+        let first = try #require(logins[alice.publicKey])
+        let second = try #require(logins[bob.publicKey])
         socket.acknowledge(first)
         socket.deliver(.eventResult(eventID: second.id, isAccepted: false, reason: RelayReason("restricted: alice")))
         #expect(await eventually { await harness.relay.acceptedKeys == [alice.publicKey] })
@@ -307,12 +314,14 @@ extension LogCoverageTests {
     }
 
     /// Expects the test to have logged, every entry to be under this kit's categories or its connections', and no
-    /// message to show a URL, a key, a challenge, an event's ID or content, or the relays' text.
+    /// message to show a URL, a key in any of its forms, a challenge, an event's ID or content, or the relays' text.
     func expectNothingPersonal(revealing events: [Event] = [], sourceLocation: SourceLocation = #_sourceLocation) {
         let entries = sink.entries
         #expect(entries.isEmpty == false, sourceLocation: sourceLocation)
         let hidden = ["alice", "example.", "wss:"]
-            + [alice, bob].flatMap { [$0.publicKey.hexEncodedString(), Hex.encode($0.rawRepresentation)] }
+            + [alice, bob].flatMap { key in
+                [key.publicKey.hexEncodedString(), key.publicKey.npub, Hex.encode(key.rawRepresentation), key.nsec]
+            }
             + events.map { $0.id.hexEncodedString() }
         let categories = Set(LogCoverage.categories.values).union(LogCoverage.connectionCategories)
         for entry in entries {

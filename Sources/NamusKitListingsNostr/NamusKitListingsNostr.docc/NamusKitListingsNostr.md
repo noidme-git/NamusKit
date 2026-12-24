@@ -15,7 +15,7 @@ let codec = ListingEventCodec(categories: catalogue)
 let service = NostrListingService(
     pool: pool,
     makeRelay: { url in Relay(url: url, connector: connector) },
-    signer: key,
+    signer: LocalSigner(key),
     codec: codec,
     configuration: .init(relay: appRelay, mirrorRelays: publicRelays, moderators: moderatorKeys),
     store: DiskFileStore(
