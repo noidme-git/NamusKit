@@ -47,7 +47,7 @@ type wireEvent struct {
 // written, none twice at any depth, and none left out or null; created_at from 0 to 2^53 − 1 and kind from 0 to
 // 65,535, as integers with no fraction or exponent; id and pubkey as 64 lowercase hex digits and sig as 128; and tags
 // as arrays of strings, each with its name. A refusal is a strict.Errors: strict's own, for a document it refuses, or
-// else every value this package refuses, at once.
+// else the values this package refuses, at once, within the bounds a strict.Collector keeps.
 //
 // It reads the event and nothing more: Verify checks its ID and signature, which costs far more.
 func ParseEvent(raw []byte) (Event, error) {
@@ -55,41 +55,41 @@ func ParseEvent(raw []byte) (Event, error) {
 	if err := strict.Decode(raw, &wire); err != nil {
 		return Event{}, err
 	}
-	var refusals strict.Errors
-	refuse := func(path string, problem strict.Problem) {
-		refusals = append(refusals, strict.Error{Path: path, Problem: problem})
-	}
+	var refusals strict.Collector
 	present := func(path string, isPresent bool) bool {
 		if !isPresent {
-			refuse(path, NoValue)
+			refusals.Refuse(path, NoValue)
 		}
 		return isPresent
 	}
 	if present("$.id", wire.ID != nil) && !isLowercaseHex(*wire.ID, 64) {
-		refuse("$.id", NotLowercaseHex)
+		refusals.Refuse("$.id", NotLowercaseHex)
 	}
 	if present("$.pubkey", wire.PubKey != nil) && !isLowercaseHex(*wire.PubKey, 64) {
-		refuse("$.pubkey", NotLowercaseHex)
+		refusals.Refuse("$.pubkey", NotLowercaseHex)
 	}
 	if present("$.created_at", wire.CreatedAt != nil) && !isDate(*wire.CreatedAt) {
-		refuse("$.created_at", OutOfRange)
+		refusals.Refuse("$.created_at", OutOfRange)
 	}
 	if present("$.kind", wire.Kind != nil) && !wire.Kind.isValid() {
-		refuse("$.kind", OutOfRange)
+		refusals.Refuse("$.kind", OutOfRange)
 	}
 	if present("$.tags", wire.Tags != nil) {
 		for index, tag := range *wire.Tags {
+			if refusals.IsFull() {
+				break
+			}
 			if len(tag) == 0 {
-				refuse("$.tags["+strconv.Itoa(index)+"]", UnnamedTag)
+				refusals.Refuse("$.tags["+strconv.Itoa(index)+"]", UnnamedTag)
 			}
 		}
 	}
 	present("$.content", wire.Content != nil)
 	if present("$.sig", wire.Sig != nil) && !isLowercaseHex(*wire.Sig, 128) {
-		refuse("$.sig", NotLowercaseHex)
+		refusals.Refuse("$.sig", NotLowercaseHex)
 	}
-	if len(refusals) > 0 {
-		return Event{}, refusals
+	if err := refusals.Err(); err != nil {
+		return Event{}, err
 	}
 	return Event{
 		ID:        *wire.ID,
