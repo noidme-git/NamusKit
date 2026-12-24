@@ -1,0 +1,137 @@
+import Foundation
+import NamusKitCore
+import NamusKitCoreTesting
+import NamusKitListings
+import NamusKitListingsUI
+import Testing
+
+/// The draft model writes to the log it's given, under "listings-ui.draft", at the level docs/KITS.md sets: keeping
+/// the draft and the options loaded at debug, a photo added, an upload tried again and a submit sent at info, a submit
+/// refused for problems, options that couldn't load and an upload that couldn't be tried again at warning, and a
+/// submit that failed at error; with the draft's identifier redacted, and never a value the person gave. The saved
+/// hearts' model writes under "listings-ui.saved": a heart a person changed at info, one that couldn't change at
+/// warning. The mappings are pure value code and write nothing.
+///
+/// It drives the models over a started centre and the in-memory service, so it sits with the organisms.
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct LogCoverageTests {
+    let sink = InMemoryLogSink()
+    let redactor = Redactor(salt: Data(0..<32))
+
+    /// Every level, through the test's redactor.
+    var log: Log {
+        Log(category: "app", sink: sink, minimumLevel: .debug, redactor: redactor, now: { .distantPast })
+    }
+
+    /// What the person writes, each piece of which names "zebra" or is a number no log line holds.
+    static let title = "Zebra crossing bicycle"
+    static let serial = "ZEBRA-0001"
+    static let price: Decimal = 1234.56
+    static let forbidden = ["zebra", "Zebra", "ZEBRA", "1234.56", "1234,56", "Riverside"]
+
+    @Test("Keeping, loading, adding a photo and submitting log at their levels, with nothing personal")
+    func draftModel() async throws {
+        let fixture = try await DraftFixture.make(log: log)
+        let model = fixture.model
+        let category = "listings-ui.draft"
+        let draft = redactor.redact(model.draft.id)
+
+        model.text(.title).wrappedValue = Self.title
+        model.text(.attribute(Samples.serial)).wrappedValue = Self.serial
+        model.price.wrappedValue = Self.price
+        model.locality.wrappedValue = Listing.Locality(name: "Riverside")
+        await model.flush()
+        expectEntry(.debug, category, "Kept the draft \(draft)")
+
+        #expect(await model.submit() == nil)
+        expectEntry(.warning, category, "The draft \(draft) wasn't submitted: it has ")
+
+        model.choice(Samples.kind).wrappedValue = "road"
+        #expect(await eventually { !model.options(for: Samples.model).isEmpty })
+        expectEntry(.debug, category, "Loaded 1 options of an attribute")
+
+        await fixture.service.setError(.serverUnavailable, for: .options)
+        model.choice(Samples.kind).wrappedValue = "mountain"
+        #expect(await eventually {
+            sink.entries.contains { $0.category == category && $0.message.hasPrefix("Couldn't load") }
+        })
+        expectEntry(.warning, category, "Couldn't load an attribute's options: ")
+
+        try await model.addPhoto(Data([1]), contentType: "image/jpeg")
+        expectEntry(.info, category, "Added a photo to the draft \(draft)")
+        await #expect(throws: ListingsError.self) {
+            try await model.addPhoto(
+                Data(count: ListingCenter.Policy.standard.maximumPhotoByteCount + 1), contentType: "image/jpeg"
+            )
+        }
+        expectEntry(.warning, category, "Couldn't add a photo to the draft \(draft): ")
+
+        model.amount(Samples.frameSize).wrappedValue = 56
+        let write = await model.submit()
+        #expect(write != nil)
+        expectEntry(.info, category, "Submitted the draft \(draft)")
+        #expect(await model.submit() == nil)
+        expectEntry(.error, category, "Couldn't submit the draft \(draft): ")
+
+        expectNothingPersonal(identifiers: [model.draft.id.rawValue])
+    }
+
+    @Test("Trying a photo's upload again logs at info, and one the centre can't try at warning, the draft redacted")
+    func uploadRetry() async throws {
+        let fixture = try await DraftFixture.make(log: log)
+        let model = fixture.model
+        let category = "listings-ui.draft"
+        let draft = redactor.redact(model.draft.id)
+        await fixture.service.setError(.notAllowed, for: .upload)
+        try await model.addPhoto(Data([1]), contentType: "image/jpeg")
+        let photo = try #require(model.photos.wrappedValue.first)
+        #expect(await eventually { model.photos.wrappedValue.first?.upload == .failed })
+
+        await fixture.center.discardDraft(model.draft.id)
+        model.retryUpload(of: photo.id)
+        expectEntry(.info, category, "Trying a photo's upload again for the draft \(draft)")
+        #expect(await eventually {
+            sink.entries.contains { $0.category == category && $0.message.hasPrefix("Couldn't try") }
+        })
+        expectEntry(.warning, category, "Couldn't try a photo's upload again: ")
+        expectNothingPersonal(identifiers: [model.draft.id.rawValue, photo.id])
+    }
+
+    @Test("A heart a person changed logs at info, and one that couldn't change at warning, the listing redacted")
+    func savedModel() async throws {
+        let suite = try await SavedBindingTests(policy: ListingCenter.Policy(maximumSavedListings: 0), log: log)
+        let category = "listings-ui.saved"
+        let listing = redactor.redact(SavedBindingTests.bicycle)
+
+        suite.model.isSaved(SavedBindingTests.bicycle).wrappedValue = true
+        #expect(await eventually { suite.model.failure != nil })
+        expectEntry(.info, category, "Saved the listing \(listing)")
+        expectEntry(.warning, category, "Couldn't change whether the listing \(listing) is saved: ")
+        expectNothingPersonal(identifiers: [SavedBindingTests.bicycle.rawValue])
+    }
+
+    /// Expects an entry at `level` under `category` whose message holds `fragment`.
+    func expectEntry(
+        _ level: LogLevel,
+        _ category: String,
+        _ fragment: String,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) {
+        let found = sink.entries.contains { entry in
+            entry.level == level && entry.category == category && entry.message.contains(fragment)
+        }
+        #expect(found, "No \(level) entry under \(category) says \"\(fragment)\"", sourceLocation: sourceLocation)
+    }
+
+    /// Expects no message to show what the person wrote, or `identifiers` in the clear.
+    func expectNothingPersonal(identifiers: [String], sourceLocation: SourceLocation = #_sourceLocation) {
+        let entries = sink.entries.filter { $0.category.hasPrefix("listings-ui") }
+        #expect(entries.isEmpty == false, sourceLocation: sourceLocation)
+        for entry in sink.entries {
+            for text in Self.forbidden + identifiers {
+                #expect(entry.message.contains(text) == false, "\(entry.message)", sourceLocation: sourceLocation)
+            }
+        }
+    }
+}
