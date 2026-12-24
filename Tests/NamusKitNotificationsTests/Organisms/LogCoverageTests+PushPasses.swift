@@ -105,11 +105,10 @@ extension LogCoverageTests {
             .answer("ok", fields: ["gen": .string("g1")]),
             .response(.failure(.cannotConnectToHost)),
             .answer("full"),
-            .answer("bad", fields: ["gen": .string("g1")]),
             .answer("wait", fields: ["after": .number(30), "gen": .string("g2")])
         ])
         await fixture.giveTokens()
-        let audiences = (0..<5).map { _ in PassAudience() }
+        let audiences = (0..<4).map { _ in PassAudience() }
         var passes: [PushPass] = []
         for audience in audiences {
             passes.append(try await fixture.book.pass(for: audience, classes: PushClasses(rawValue: 1)))
@@ -138,13 +137,42 @@ extension LogCoverageTests {
             Written(.warning, category, "The push relay didn't take 2 lines; they wait"),
             revoked,
             Written(.debug, category, "Sending 3 lines"),
-            Written(.error, category, "The push relay refused 3 lines: they go again when it starts afresh"),
-            revoked,
-            Written(.debug, category, "Sending 1 lines"),
-            Written(.notice, category, "The push relay started afresh: its 5 lines go again"),
+            Written(.notice, category, "The push relay started afresh: its 4 lines go again"),
             Written(.warning, category, "The push relay asked for a wait of 30 s before more lines")
         ])
         try await expectNothingSecret(fromBook: fixture, audiences: audiences, passes: passes)
+    }
+
+    @Test func aPushPassBookLogsTheLinesTheRelayRefusesAndHowTheyGoAgain() async throws {
+        let fixture = passBookFixture(replies: [.answer("bad"), .answer("bad")])
+        // Before any pass is made there's no install key to sign lines with, so these wait.
+        let audiences = [PassAudience(), PassAudience()]
+        for audience in audiences {
+            await fixture.book.revoke(audience)
+        }
+        await fixture.giveTokens()
+        let pass = try await fixture.book.pass(for: PassAudience(), classes: PushClasses(rawValue: 1))
+        let before = passBookEntries.count
+
+        // Refused, the two lines go again one to a request, each the spacing after the one before.
+        let renewal = Task { await fixture.book.renewDue() }
+        for sleeps in 1...2 {
+            await fixture.clock.waitForStartedSleeps(count: sleeps)
+            fixture.clock.advance(by: .seconds(5))
+        }
+        _ = await renewal.value
+
+        let category = Self.passBookCategory
+        #expect(Array(passBookEntries.dropFirst(before)) == [
+            Written(.debug, category, "No pass is due"),
+            Written(.debug, category, "Sending 2 lines"),
+            Written(.warning, category, "The push relay refused 2 lines: they go again 1 to a request"),
+            Written(.debug, category, "Sending 1 lines"),
+            Written(.error, category, "The push relay refused 1 lines: they go again when it starts afresh"),
+            Written(.debug, category, "Sending 1 lines"),
+            Written(.info, category, "The push relay took 1 lines")
+        ])
+        try await expectNothingSecret(fromBook: fixture, audiences: audiences, passes: [pass])
     }
 
     @Test func aPushPassBookLogsAnInstallKeyAndASavedBookItCantRead() async throws {
