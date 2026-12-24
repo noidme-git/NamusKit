@@ -41,6 +41,47 @@ struct AreaListingServicePhotoTests {
         #expect(await fixture.host.files[thumbnailURL] == published.thumbnail?.data)
     }
 
+    @Test("Only what the service prepared reaches the host: bytes that aren't a photo, or metadata kept, are refused")
+    func onlyPreparedPhotosReachTheHost() async throws {
+        let fixture = AreaPhotoFixture()
+        let notAPhoto = Listing.Photo.Upload(
+            id: .sample("photo-1"),
+            data: Data("not a photo".utf8),
+            contentType: "image/jpeg"
+        )
+        var policy = AreaListingService.Policy.standard
+        policy.photoSettings.metadata = .removeLocation
+        let keeping = AreaPhotoFixture(policy: policy)
+        let unreadable = ListingProblem(.photos, .rejected(code: "unreadable", message: nil))
+
+        await #expect(throws: ListingsError.invalid([unreadable])) {
+            try await fixture.service.upload(notAPhoto, key: .sample("upload-1"))
+        }
+        await #expect(throws: ListingsError.notAllowed) {
+            try await keeping.uploaded(1)
+        }
+
+        #expect(await fixture.host.requests.isEmpty)
+        #expect(await keeping.host.requests.isEmpty)
+    }
+
+    @Test(
+        "The host's failures are the marketplace's",
+        arguments: [
+            (MediaError.hostUnavailable, ListingsError.networkUnavailable),
+            (.hostRefused, .notAllowed),
+            (.rateLimited(retryAfter: .seconds(30)), .rateLimited(retryAfter: .seconds(30))),
+            (.unauthorized, .unauthorized),
+            (.tooLarge, .invalid([ListingProblem(.photos, .rejected(code: "too-large", message: nil))]))
+        ]
+    )
+    func hostErrorMapping(failure: MediaError, expected: ListingsError) async {
+        let fixture = AreaPhotoFixture()
+        await fixture.host.setError(failure)
+
+        await #expect(throws: expected) { try await fixture.uploaded(1) }
+    }
+
     @Test("An upload sent again, even after a relaunch, gets its first answer and isn't published again")
     func uploadSentAgainKeepsItsAnswer() async throws {
         let fixture = AreaPhotoFixture()
