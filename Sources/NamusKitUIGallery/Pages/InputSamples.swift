@@ -30,6 +30,7 @@ enum InputSample: String, CaseIterable {
     case swatchPickerOverflow
     case swatchPickerTiles
     case filterBar
+    case filterBarQuick
     case optionSearchList
     case optionSearchListSingle
     case optionSearchListGrouped
@@ -177,6 +178,17 @@ struct InputSampleView: View {
             FilterBar(selection: .constant(Self.filters), facets: Self.facets) {} sort: {
                 SortMenu(options: Self.orders, selection: .constant("relevance"))
             }
+            .frame(width: 360)
+        case .filterBarQuick:
+            // The price and the rating as quick chips, each titled by its choice: the range in the compact form, the
+            // rating after a star; the languages chosen as a token after them.
+            FilterBar(
+                selection: .constant(Self.facetChoices),
+                facets: Self.quickFacets,
+                quickFacets: [Self.price.id, Self.rating.id],
+                onShowFilters: {},
+                onShowFacet: { _ in }
+            )
             .frame(width: 360)
         case .optionSearchList:
             OptionSearchList(
@@ -359,6 +371,8 @@ struct InputSampleView: View {
         title: Text(verbatim: "Mother tongue"),
         kind: .options(languages, allowsMultiple: true, isSearchable: true)
     )
+    /// The price, the rating and the languages, the first two of which a filter bar can offer as quick chips.
+    static let quickFacets = [price, rating, language]
     /// A price range, four stars and up, and two languages chosen.
     static var facetChoices: FilterSelection {
         var selection = FilterSelection()

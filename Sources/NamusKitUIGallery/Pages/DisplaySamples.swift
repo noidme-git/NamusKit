@@ -11,6 +11,8 @@ enum DisplaySample: String, CaseIterable {
     case priceLabelDiscounted
     case priceLabelUnavailable
     case priceLabelRange
+    case priceLabelPerPeriod
+    case priceLabelRangePerPeriod
     case priceLabelDeal
     case ratingIndicator
     case ratingIndicatorCompact
@@ -28,6 +30,7 @@ enum DisplaySample: String, CaseIterable {
     case actionBarSystemPrimary
     case categoryTileMarked
     case quotaMeter
+    case quotaMeterRenewsInDays
     case quotaMeterExhausted
     case quotaMeterUnlimited
     case receiptRow
@@ -44,6 +47,7 @@ enum DisplaySample: String, CaseIterable {
     case productCardInCart
     case productCardPriceRange
     case productCardPricePerPeriod
+    case productCardPriceRangePerPeriod
     case promotionTile
     case promotionTileApplied
     case promotionTileUnavailable
@@ -75,23 +79,8 @@ enum DisplaySample: String, CaseIterable {
 struct DisplaySampleView: View {
     let sample: DisplaySample
 
-    static let price = Price(amount: 499, currencyCode: "INR")
-    static let original = Price(amount: 999, currencyCode: "INR")
-    /// A product's prices before a size or colour is chosen: from its lowest to its highest, both in rupees.
-    static let range = Pricing(price: price, highestPrice: Price(amount: 899, currencyCode: "INR")) ?? Pricing(price)
-    /// What a member pays.
-    static let memberPrice = Price(amount: 449, currencyCode: "INR")
     static let rating = RatingSummary(average: 4.3, count: 1_204)
     static let ratings = RatingSummary(average: 4.3, count: 1_204, distribution: [5: 812, 4: 220, 3: 90, 2: 40, 1: 42])
-    /// An order's price lines that add up to its total, ₹1,240, with the ₹200 the person saves as a line of its own.
-    static let lines = [
-        Fact(id: "items", label: Text(verbatim: "Items (3)"), value: .shown(Text(verbatim: "₹1,400"))),
-        Fact(id: "delivery", label: Text(verbatim: "Delivery"), value: .shown(Text(verbatim: "Free"))),
-        Fact(id: "packing", label: Text(verbatim: "Packing fee"), value: .shown(Text(verbatim: "₹40"))),
-        Fact(id: "discount", label: Text(verbatim: "Discount"), value: .shown(Text(verbatim: "−₹200")))
-    ]
-    /// What the person saves on the order: its discount line.
-    static let savings = Price(amount: 200, currencyCode: "INR")
     /// A sponsored shirt on sale, rated, with few left, in six colours, delivered free, with two notes on its offers.
     static let product = ProductSummary(
         id: "sample-shirt",
@@ -196,6 +185,12 @@ struct DisplaySampleView: View {
         case .priceLabelRange:
             // Before a size or colour is chosen: the lowest price and the highest.
             PriceLabel(Self.range)
+        case .priceLabelPerPeriod:
+            // A price paid each month, under the app's caption.
+            PriceLabel(Self.rent, caption: Text(verbatim: "Rent"))
+        case .priceLabelRangePerPeriod:
+            // From the lowest to the highest, each paid every month.
+            PriceLabel(Self.rents, caption: Text(verbatim: "Rent"))
         case .priceLabelDeal:
             // A deal beside its reference price, and the price members pay under it.
             PriceLabel(
@@ -269,6 +264,10 @@ struct DisplaySampleView: View {
         case .quotaMeter:
             RenewingQuotaSample()
                 .frame(width: Self.rowWidth)
+        case .quotaMeterRenewsInDays:
+            // In its last week, the days until it renews: "Renews in 5 days".
+            RenewingQuotaSample(renewsAfter: 5 * 24 * 60 * 60)
+                .frame(width: Self.rowWidth)
         case .quotaMeterExhausted:
             QuotaMeter(.limited(remaining: 0, total: 30), noun: Text(verbatim: "Contacts you can view"))
                 .frame(width: Self.rowWidth)
@@ -299,7 +298,7 @@ struct DisplaySampleView: View {
                 .productCardStyle(.list)
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
-        case .productCardPriceRange, .productCardPricePerPeriod:
+        case .productCardPriceRange, .productCardPricePerPeriod, .productCardPriceRangePerPeriod:
             if let product = sample.pricedProduct {
                 ProductCard(product) {}
                     .frame(width: Self.cardWidth)
@@ -448,14 +447,16 @@ struct DisplaySampleView: View {
     }
 }
 
-/// An allowance that renews four hours from when it first appears, so it counts down rather than starting again at each
-/// update.
+/// An allowance that renews `renewsAfter` from when it first appears, four hours by default, so it counts down rather
+/// than starting again at each update; renewing in its last week, it says how many days are left.
 private struct RenewingQuotaSample: View {
+    var renewsAfter: TimeInterval = 4 * 60 * 60
+
     @State private var start = Date.now
 
     var body: some View {
         QuotaMeter(
-            .limited(remaining: 3, total: 5, renewalDate: start.addingTimeInterval(4 * 60 * 60)),
+            .limited(remaining: 3, total: 5, renewalDate: start.addingTimeInterval(renewsAfter)),
             noun: Text(verbatim: "Highlights")
         )
     }
@@ -610,9 +611,9 @@ final class SampleImageLoader: ImageLoader {
 }
 
 extension DisplaySample {
-    /// The product this sample's card prices: a shirt sold in sizes from 899 to 1,299 Indian rupees, or a bike hired at
-    /// 899 a week; nil for the samples of other components. The one place the gallery and the tests that read it take
-    /// each priced card's product from.
+    /// The product this sample's card prices: a shirt sold in sizes from 899 to 1,299 Indian rupees, a bike hired at
+    /// 899 a week, or bikes in every size hired from 899 to 1,299 a week; nil for the samples of other components. The
+    /// one place the gallery and the tests that read it take each priced card's product from.
     var pricedProduct: ProductSummary? {
         let rupees = { (amount: Decimal) in Price(amount: amount, currencyCode: "INR") }
         switch self {
@@ -630,6 +631,14 @@ extension DisplaySample {
                 title: Text(verbatim: "Road bike to hire"),
                 image: ImageReference(id: "sample-photo"),
                 price: Pricing(amount: 899, currencyCode: "INR", period: .week),
+                isSponsored: false
+            )
+        case .productCardPriceRangePerPeriod:
+            return ProductSummary(
+                id: "sample-bikes-hire",
+                title: Text(verbatim: "Road bikes to hire, every size"),
+                image: ImageReference(id: "sample-photo"),
+                price: Pricing(price: rupees(899), highestPrice: rupees(1_299), period: .week),
                 isSponsored: false
             )
         default:

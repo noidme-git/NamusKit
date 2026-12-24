@@ -17,7 +17,8 @@ extension LogCoverageTests {
             .silent(.icon)
         case .separator, .separatorInset:
             .silent(.separator)
-        case .priceText, .priceTextProminent, .priceTextFree, .priceTextUnitPrice:
+        case .priceText, .priceTextProminent, .priceTextFree, .priceTextUnitPrice, .priceTextRange,
+             .priceTextPerPeriod, .priceTextRangePerPeriod:
             .silent(.priceText)
         case .originalPriceText, .originalPriceTextCaption:
             .silent(.originalPriceText)

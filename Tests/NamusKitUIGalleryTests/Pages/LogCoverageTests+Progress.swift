@@ -230,7 +230,7 @@ extension LogCoverageTests {
             .writes(.choiceGroup)
         case .swatchPicker, .swatchPickerOverflow, .swatchPickerTiles:
             .writes(.swatchPicker)
-        case .filterBar:
+        case .filterBar, .filterBarQuick:
             .writes(.filterBar)
         case .optionSearchList, .optionSearchListSingle, .optionSearchListGrouped:
             .writes(.optionSearchList)
@@ -255,7 +255,8 @@ extension LogCoverageTests {
     /// `DisplaySampleView`.
     static func displayDuty(of sample: DisplaySample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
-        case .priceLabel, .priceLabelDiscounted, .priceLabelUnavailable, .priceLabelRange, .priceLabelDeal:
+        case .priceLabel, .priceLabelDiscounted, .priceLabelUnavailable, .priceLabelRange, .priceLabelPerPeriod,
+             .priceLabelRangePerPeriod, .priceLabelDeal:
             .silent(.priceLabel)
         case .ratingIndicator, .ratingIndicatorCompact, .ratingIndicatorEmpty, .ratingIndicatorPill:
             .silent(.ratingIndicator)
@@ -270,7 +271,7 @@ extension LogCoverageTests {
             .writes(.actionBar)
         case .categoryTileMarked:
             .writes(.categoryTile)
-        case .quotaMeter, .quotaMeterExhausted, .quotaMeterUnlimited:
+        case .quotaMeter, .quotaMeterRenewsInDays, .quotaMeterExhausted, .quotaMeterUnlimited:
             .writes(.quotaMeter)
         case .receiptRow, .receiptRowMember:
             .silent(.receiptRow)
@@ -279,7 +280,8 @@ extension LogCoverageTests {
         case .ratingBreakdown, .ratingBreakdownEmpty:
             .writes(.ratingBreakdown)
         case .productCard, .productCardList, .productCardCompact, .productCardSoldOut, .productCardLoading,
-             .productCardAccessory, .productCardInCart, .productCardPriceRange, .productCardPricePerPeriod:
+             .productCardAccessory, .productCardInCart, .productCardPriceRange, .productCardPricePerPeriod,
+             .productCardPriceRangePerPeriod:
             .writes(.productCard)
         case .cartRow, .cartRowSaved, .cartRowOutOfStock, .cartRowSelectable, .cartRowDetailed, .cartRowSummary,
              .cartRowExtras:

@@ -257,6 +257,15 @@ extension AccessibilityCoverageTests {
             ))
         case .filterBar:
             .element(FilterBarLook.filtersAccessibility(applied: 2))
+        case .filterBarQuick:
+            // The filters button, then each quick chip by its facet with its choice as its value: the price's range in
+            // full, "From 1,000 Indian rupees to 5,000 Indian rupees", the rating's "4 and up" without its star; then
+            // the token of the languages.
+            .element(FilterBarLook.quickChipAccessibility(FilterBarLook.quickChips(
+                InputSampleView.facetChoices,
+                facets: InputSampleView.quickFacets,
+                quickFacets: [InputSampleView.price.id]
+            )[0]))
         case .optionSearchList:
             .element(SearchableChoiceListLook.accessibility(
                 title: Text(verbatim: "Mother tongue"),
@@ -348,6 +357,11 @@ extension AccessibilityCoverageTests {
             .element(PriceLabel.accessibility(isAvailable: false))
         case .priceLabelRange:
             .element(PriceFormat.pricingAccessibility(DisplaySampleView.range))
+        case .priceLabelPerPeriod:
+            // The amount and its period in words, "15,000 Indian rupees a month".
+            .element(PriceFormat.pricingAccessibility(DisplaySampleView.rent))
+        case .priceLabelRangePerPeriod:
+            .element(PriceFormat.pricingAccessibility(DisplaySampleView.rents))
         case .priceLabelDeal:
             .element(PriceLabel.accessibility(isAvailable: true))
         case .ratingIndicator, .ratingIndicatorCompact:
@@ -388,6 +402,14 @@ extension AccessibilityCoverageTests {
                 .limited(remaining: 3, total: 5),
                 noun: Text(verbatim: "Highlights")
             ))
+        case .quotaMeterRenewsInDays:
+            // The meter, then its line in its last week, as it shows: "Renews in 5 days".
+            .element(QuotaMeterLook.renewalAccessibility(
+                .renewsInDays(5),
+                calendar: .current,
+                timeZone: .current,
+                locale: Locale(identifier: "en")
+            ))
         case .quotaMeterExhausted:
             .element(QuotaMeterLook.accessibility(
                 .limited(remaining: 0, total: 30),
@@ -407,7 +429,7 @@ extension AccessibilityCoverageTests {
             .element(RatingIndicatorLook.accessibility(RatingSummary(average: 0, count: 0)))
         case .productCard, .productCardList:
             productCard(offers: [.save, .add, .explain], isSaved: false)
-        case .productCardCompact, .productCardPriceRange, .productCardPricePerPeriod:
+        case .productCardCompact, .productCardPriceRange, .productCardPricePerPeriod, .productCardPriceRangePerPeriod:
             productCard(offers: [], isSaved: nil)
         case .productCardSoldOut:
             productCard(offers: [.unsave], isSaved: true)

@@ -14,6 +14,9 @@ enum TextSample: String, CaseIterable {
     case priceTextProminent
     case priceTextFree
     case priceTextUnitPrice
+    case priceTextRange
+    case priceTextPerPeriod
+    case priceTextRangePerPeriod
     case originalPriceText
     case originalPriceTextCaption
     case countText
@@ -96,6 +99,11 @@ struct TextSampleView: View {
             PriceText(Self.rupees(0))
         case .priceTextUnitPrice:
             PriceText(Self.rupees(249), unitPrice: PriceText.UnitPrice(Self.rupees(99), per: Text(verbatim: "100 g")))
+        case .priceTextRange, .priceTextPerPeriod, .priceTextRangePerPeriod:
+            // From one amount to another, per month, or both: "₹500 – ₹800/month".
+            if let pricing = sample.pricing {
+                PriceText(pricing)
+            }
         case .originalPriceText:
             OriginalPriceText(Self.rupees(999))
         case .originalPriceTextCaption:
@@ -162,5 +170,20 @@ private struct CountdownSample: View {
             warningBelow: warningBelow,
             style: style
         )
+    }
+}
+
+extension TextSample {
+    /// How this sample's price is priced: from 500 to 800 Indian rupees, 15,000 a month, or from 500 to 800 a month;
+    /// nil for the samples of other components. The one place the gallery and the tests that read it take each
+    /// sample's pricing from.
+    var pricing: Pricing? {
+        let rupees = { (amount: Decimal) in Price(amount: amount, currencyCode: "INR") }
+        return switch self {
+        case .priceTextRange: Pricing(price: rupees(500), highestPrice: rupees(800))
+        case .priceTextPerPeriod: Pricing(amount: 15_000, currencyCode: "INR", period: .month)
+        case .priceTextRangePerPeriod: Pricing(price: rupees(500), highestPrice: rupees(800), period: .month)
+        default: nil
+        }
     }
 }

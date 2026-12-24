@@ -232,8 +232,9 @@ struct AccessibilityCoverageTests {
             .element(Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill").accessibility)
         case .separator, .separatorInset:
             .hidden(Separator.accessibility)
-        case .priceText, .priceTextProminent, .priceTextFree, .priceTextUnitPrice:
-            .element(PriceText.accessibility)
+        case .priceText, .priceTextProminent, .priceTextFree, .priceTextUnitPrice, .priceTextRange, .priceTextPerPeriod,
+             .priceTextRangePerPeriod:
+            priceTextReading(of: sample)
         case .originalPriceText, .originalPriceTextCaption:
             .element(OriginalPriceText.accessibility)
         case .countText, .countTextCompact:
