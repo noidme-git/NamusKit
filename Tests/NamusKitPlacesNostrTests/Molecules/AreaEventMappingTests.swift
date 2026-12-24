@@ -208,6 +208,25 @@ struct AreaEventMappingTests {
         }
     }
 
+    @Test func anEventOfAKindKeptOncePerAuthorIsSkipped() throws {
+        // Relays keep one event of a kind from 10000 to 19999 for each author, so it can't be one post of many.
+        let mapping = AreaEventMapping(codec: NoticeCodec(kinds: [NoticeCodec.stored, 10_002]))
+
+        #expect(mapping.post(from: try event(kind: 10_002, tags: Self.cells("u4pru"))) == nil)
+    }
+
+    @Test func anAddressableEventWhoseKeyMakesTooLongAnAddressIsSkipped() throws {
+        // As on the way out: 57 bytes fit beside "30000:", the author's 64 hex digits and a colon; 58 don't.
+        let mapping = AreaEventMapping(codec: NoticeCodec())
+        func post(keyLength: Int) throws -> AreaPost<Notice>? {
+            let key = Event.Tag.identifier(String(repeating: "k", count: keyLength))
+            return mapping.post(from: try event(kind: NoticeCodec.replaceable, tags: Self.cells("u4pru") + [key]))
+        }
+
+        #expect(try post(keyLength: 57)?.address != nil)
+        #expect(try post(keyLength: 58) == nil)
+    }
+
     @Test func onlyTheFeedsNamespaceGivesLabels() throws {
         let mapping = AreaEventMapping(codec: NoticeCodec(), labelNamespace: "market")
         let tags = Self.cells("u4pru") + [
