@@ -1,6 +1,7 @@
 package cases_test
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 	"time"
@@ -144,6 +145,28 @@ func TestScanLeavesOutWhatWasSent(t *testing.T) {
 	}
 }
 
+func TestScanLeavesOutTheAlertsKeptAsJSON(t *testing.T) {
+	table := readTable(t, sampleTable)
+	open := []cases.Case{openCase(t, "report-2", "complaint", at(1_800_000_000))}
+	warnAt := at(1_800_064_800) // six hours before the acknowledgement is due
+	sent := cases.Scan(warnAt, open, table, nil)
+	if len(sent) != 1 {
+		t.Fatalf("Scan = %v, want one warning", sent)
+	}
+	// The alerts sent, as a worker keeps them across a restart: written and read back with encoding/json.
+	kept, err := json.Marshal(sent)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	var readBack []cases.Alert
+	if err := json.Unmarshal(kept, &readBack); err != nil {
+		t.Fatalf("Unmarshal(%s): %v", kept, err)
+	}
+	if got := cases.Scan(warnAt, open, table, readBack); got != nil {
+		t.Errorf("Scan with the alerts kept as %s =\n %v\nwant nothing", kept, got)
+	}
+}
+
 func TestScanFollowsEachPromise(t *testing.T) {
 	table := readTable(t, sampleTable)
 	opened := at(1_800_000_000)
@@ -202,6 +225,41 @@ func TestScanGivesEachCasesAlertsInTurn(t *testing.T) {
 	}
 	if got := cases.Scan(at(1_800_005_400), open, table, nil); !reflect.DeepEqual(got, want) {
 		t.Errorf("Scan =\n %v\nwant %v", got, want)
+	}
+}
+
+func TestUnkeptIsEachPromiseNotYetKept(t *testing.T) {
+	opened := at(1_800_000_000)
+	received := openCase(t, "report-2", "complaint", opened)
+	acknowledge := cases.PromiseDue{Promise: cases.Acknowledgement, Due: at(1_800_086_400)} // a day on
+	resolve := cases.PromiseDue{Promise: cases.Resolution, Due: at(1_800_604_800)}          // and a week
+	noClock, err := cases.Open(newCase("complaint"), opened, nil)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	tests := []struct {
+		name string
+		c    cases.Case
+		want []cases.PromiseDue
+	}{
+		{"received, the acknowledgement first", received, []cases.PromiseDue{acknowledge, resolve}},
+		{"acknowledged", moved(t, received, cases.Acknowledged), []cases.PromiseDue{resolve}},
+		{"held, its resolution still running", moved(t, received, cases.Acknowledged, cases.Held),
+			[]cases.PromiseDue{resolve}},
+		{"reviewing", moved(t, received, cases.Acknowledged, cases.Reviewing), []cases.PromiseDue{resolve}},
+		{"decided", moved(t, received, cases.Acknowledged, cases.Decided), nil},
+		{"appealed after its decision", moved(t, received, cases.Acknowledged, cases.Decided, cases.Reviewing), nil},
+		{"closed", moved(t, received, cases.Acknowledged, cases.Decided, cases.Closed), nil},
+		{"on a clock that only resolves", openCase(t, "report-3", "urgent", opened),
+			[]cases.PromiseDue{{Promise: cases.Resolution, Due: at(1_800_007_200)}}},
+		{"on no clock", noClock, nil},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := test.c.Unkept(); !reflect.DeepEqual(got, test.want) {
+				t.Errorf("Unkept = %v, want %v", got, test.want)
+			}
+		})
 	}
 }
 
