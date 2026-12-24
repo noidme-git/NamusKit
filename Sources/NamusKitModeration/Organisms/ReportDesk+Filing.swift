@@ -6,7 +6,8 @@ import NamusKitSync
 extension ReportDesk {
     /// Files `report`: checks it, keeps its ticket and sends it, and gives back the ticket, waiting to be sent, with
     /// its number. A repeat gets the ticket filed before, as it is now: the same report again, or one on the same
-    /// subject for the same reason within ``Limits/sameReportWindow``, unless that one failed.
+    /// subject for the same reason within ``Limits/sameReportWindow``, unless that one failed. A report whose reason
+    /// is anonymous now goes marked ``Report/isAnonymous``, so it's sent anonymously whatever a later catalogue says.
     ///
     /// - Parameter report: What the person reports.
     /// - Throws: ``ModerationError/unknownReason`` for a reason the catalogue doesn't list for the subject's kind;
@@ -25,6 +26,9 @@ extension ReportDesk {
             throw .storeFailed
         }
         try check(report, against: catalogue)
+        let hasAnonymousReason = catalogue.reasons.contains { $0.id == report.reasonID && $0.isAnonymous }
+        var report = report
+        report.isAnonymous = report.isAnonymous || hasAnonymousReason
         prune()
         let date = now()
         let kind = report.subject.kind.logPhrase

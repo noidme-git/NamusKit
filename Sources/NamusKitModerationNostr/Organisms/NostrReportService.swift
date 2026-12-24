@@ -28,16 +28,17 @@ import NamusKitNostr
 ///   gift-wrapped (NIP-59) to the operator's report key, mined with the service's proof of work (NIP-13), and sent to
 ///   the operator's relay alone. The report key is the one the operator's signed catalogue announces, read with the
 ///   catalogue the report is checked against, so the operator can rotate it, and the key the app pinned while it
-///   announces none.
-///   A reason marked `isAnonymous` is sealed by a one-time key instead of the reporter's, one for each ticket, kept in
-///   the secret store, so the operator can tell a report filed again from a new one but never who filed it. A ticket
-///   sealed so once stays so, whatever a later catalogue says, and while the keys can't be read no report is sent. The
-///   report goes on the pool's connection to the operator's relay, so for anonymous reports give it a pool whose
-///   relay doesn't log in with the person's key (NIP-42): the relay would know whose connection sent it.
+///   announces none. A report marked `isAnonymous`, as the desk marks one filed under an anonymous reason, or whose
+///   reason is marked so, is sealed by a one-time key instead of the reporter's, one for each ticket, kept in the
+///   secret store, so the operator can tell a report filed again from a new one but never who filed it. A report filed
+///   anonymously, or a ticket sealed so once, stays so, whatever a later catalogue says, and while the keys can't be
+///   read no report is sent. The report goes on the pool's connection to the operator's relay, so for anonymous
+///   reports give it a pool whose relay doesn't log in with the person's key (NIP-42): the relay would know whose
+///   connection sent it.
 /// - ``Delivery/publicly``: the report is an event anyone can read, signed by the reporter, for other Nostr clients.
-///   Everyone sees who reported whom, so it isn't the default. An anonymous reason's report is signed by its one-time
-///   key here too, and a report that carries a contact or evidence, which are for the operator alone, is refused
-///   rather than published.
+///   Everyone sees who reported whom, so it isn't the default. An anonymous report is signed by its one-time key here
+///   too, and a report that carries a contact or evidence, which are for the operator alone, is refused rather than
+///   published.
 ///
 /// What the relays answer means what NamusKitNostr's `PublishVerdict` says, the one reading of an answer: accepted,
 /// `duplicate:` among it, gives the ticket's update in `sent`. A relay that takes no more for now, `rate-limited:`,
@@ -157,11 +158,13 @@ public struct NostrReportService: ReportService {
             log.warning("Couldn't name a report's subject on Nostr: refused")
             throw error
         }
-        guard reason.isAnonymous == false || report.answers.contact == nil else {
+        // A report filed anonymously stays so, though the catalogue no longer keeps its reason anonymous.
+        let isAnonymous = report.isAnonymous || reason.isAnonymous
+        guard isAnonymous == false || report.answers.contact == nil else {
             log.warning("An anonymous report carries a contact: refused")
             throw .refused
         }
-        try await deliver(event, of: report, isAnonymous: reason.isAnonymous, announcedKey: announcedKey)
+        try await deliver(event, of: report, isAnonymous: isAnonymous, announcedKey: announcedKey)
         return ReportTicket.Update(number: ReportTicket.Number(report.id), state: .sent, date: now())
     }
 

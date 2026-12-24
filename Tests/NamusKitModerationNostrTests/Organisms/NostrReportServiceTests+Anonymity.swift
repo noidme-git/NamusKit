@@ -40,6 +40,31 @@ extension NostrReportServiceTests {
         #expect(sealedNew == ReportHarness.reporter.publicKey, "The new copy no longer keeps the reason anonymous")
     }
 
+    @Test("A report filed under an anonymous reason is sealed by a one-time key, though a new catalogue came before it")
+    func aReportFiledAnonymouslyGoesAnonymously() async throws {
+        let harness = ReportHarness()
+        let sockets = try await harness.open()
+        let source = harness.catalogueSource
+        let desk = ReportDesk(
+            service: harness.service, catalogueSource: { await source.load() }, store: InMemoryFileStore(),
+            clock: ManualClock(), now: { Samples.now }
+        )
+        try await desk.start()
+
+        // The desk files it under the app's own catalogue, whose child-safety reason is anonymous.
+        let filing = Task { try await desk.file(try ReportHarness.report("child-safety")) }
+        let (filed, _) = try await harness.catalogueRelay.nextRequest(on: sockets.catalogue)
+        sockets.catalogue.answer(filed, with: [])
+        _ = try await filing.value
+        // As it's sent, the operator's signed catalogue no longer keeps that reason anonymous.
+        let (sending, _) = try await harness.catalogueRelay.nextRequest(on: sockets.catalogue)
+        sockets.catalogue.answer(sending, with: [try CatalogueHarness.copy(Self.childSafetyNamed)])
+        let wrap = try await ReportHarness.nextEvent(on: sockets.operatorRelay)
+        sockets.operatorRelay.deliver(ReportHarness.accepted(wrap))
+
+        #expect(try await ReportHarness.rumor(in: wrap).author != ReportHarness.reporter.publicKey)
+    }
+
     @Test("While the one-time keys can't be read, no report is sealed by the reporter's key: it waits")
     func aReportWaitsWhileTheOneTimeKeysCantBeRead() async throws {
         let harness = ReportHarness()

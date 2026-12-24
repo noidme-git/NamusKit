@@ -56,8 +56,9 @@ A ticket's number isn't kept: it's worked out from the report's identifier, as <
 
 The desk adds each report to its outbox as one item: its identifier is the report's identifier's text, its
 destination "report:" and that text, and its payload the envelope, version 1, around the JSON of the ``Report``: `id`,
-`subject`, `reasonID`, `details`, `answers` (with `isOnBehalf` and `contact` when given, and `links`), `evidence` and
-`creationDate`. Each piece of evidence is an object with one key, its kind, whose value holds what it carries:
+`subject`, `reasonID`, `details`, `answers` (with `isOnBehalf` and `contact` when given, and `links`), `evidence`,
+`creationDate`, and `isAnonymous`, true, when the report is filed anonymously; a payload without it isn't anonymous.
+Each piece of evidence is an object with one key, its kind, whose value holds what it carries:
 `message`, with the message's `id` and its `proof`; `media`, with the photo's or video's `id`; or `link`, with its
 `url`.
 

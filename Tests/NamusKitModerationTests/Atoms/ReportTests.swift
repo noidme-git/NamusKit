@@ -32,6 +32,24 @@ struct ReportTests {
         #expect(ReportCatalogue.Reason.ID(rawValue: text) == nil)
     }
 
+    @Test("A report's JSON holds isAnonymous only when it's true, and one without it reads as not anonymous")
+    func anonymityInJSON() throws {
+        let named = try Self.report()
+        var anonymous = named
+        anonymous.isAnonymous = true
+
+        let namedJSON = try JSONEncoder().encode(named)
+        let anonymousJSON = try JSONEncoder().encode(anonymous)
+
+        let keys = { (json: Data) in try #require(try JSONSerialization.jsonObject(with: json) as? [String: Any]).keys }
+        #expect(Set(try keys(namedJSON)) == [
+            "id", "subject", "reasonID", "details", "answers", "evidence", "creationDate"
+        ])
+        #expect(try JSONDecoder().decode(Report.self, from: namedJSON) == named)
+        #expect(try JSONDecoder().decode(Report.self, from: anonymousJSON) == anonymous)
+        #expect(try JSONDecoder().decode(Report.self, from: anonymousJSON).isAnonymous)
+    }
+
     @Test("A report at its limits is valid: 2,000 characters of details, 254 of contact, 5 links, 10 of evidence")
     func atTheLimits() throws {
         // Each joined emoji is one character of 25 bytes: the details and contact are counted as a person sees them.

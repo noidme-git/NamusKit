@@ -56,16 +56,18 @@ that carries either is refused before any key is made.
 ### Anonymous reports
 
 A reason the operator's catalogue marks `isAnonymous` has its reports sealed, or signed when they go publicly, by a
-one-time key instead of the reporter's. Each ticket has its own key, made for it and never a person's, kept in the
-secret store the service is given, such as the keychain. A report filed again, as after a lost answer, is sealed by the
-same key, so the operator takes it as the same report without learning who filed it. A ticket sealed so once stays
-so, whatever a later catalogue says: the catalogue is the operator's, whom the key hides the reporter from, so neither
-a new copy nor a relay that has the report sent again ties it to the reporter. While the keys can't be read or kept,
-as before the device's first unlock, no report is sent, rather than one that might go under the person's key.
+one-time key instead of the reporter's, and so does a report marked `isAnonymous`, as NamusKitModeration's `ReportDesk`
+marks each report it files under an anonymous reason. Each ticket has its own key, made for it and never a person's,
+kept in the secret store the service is given, such as the keychain. A report filed again, as after a lost answer, is
+sealed by the same key, so the operator takes it as the same report without learning who filed it. A report filed
+anonymously, or a ticket sealed so once, stays so, whatever a later catalogue says: the catalogue is the operator's,
+whom the key hides the reporter from, so neither a new copy before the report first goes nor a relay that has it sent
+again ties it to the reporter. While the keys can't be read or kept, as before the device's first unlock, no report is
+sent, rather than one that might go under the person's key.
 
 The one-time key hides the person's key, and no more:
 
-- A report for an anonymous reason may carry no contact, which would say who filed it: it's refused.
+- An anonymous report may carry no contact, which would say who filed it: it's refused.
 - Its details, links and evidence go as the person gave them, and may say who they are.
 - The relay knows the connection the report came on. Give the service a pool whose relay presents none of the person's
   keys when it asks for a login (NIP-42), and, when the relay mustn't learn the device's network address either, a
