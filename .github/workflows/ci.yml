@@ -39,6 +39,7 @@ jobs:
           python3 -I -B -m unittest discover -s Tools/release-gate -p 'test_*.py'
           python3 -I -B -m unittest discover -s Tools/docs -p 'test_*.py'
           python3 -I -B -m unittest discover -s Tools/ci -p 'test_*.py'
+          python3 -I -B -m unittest discover -s Tools/relay-vectors -p 'test_*.py'
       - name: No tracked file names a person or a machine
         run: python3 -I -B Tools/publish-guard/guard.py tree --checkout .
       - name: Every word is in every language, and reviewed

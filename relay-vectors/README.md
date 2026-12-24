@@ -30,7 +30,8 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 ## The manifest
 
 `MANIFEST.json` lists every area, with its file's SHA-256 (lowercase hex), its count of cases, and the system that
-made it, for example:
+last changed the file: a run that leaves a file as it was keeps the system recorded for it, so adding an area changes
+only that area's lines. For example:
 
 ```json
 {
@@ -69,7 +70,7 @@ relay has to make too.
 
 Some areas come from Foundation, the fold among them, and a new system can change what Foundation makes. Make the
 files on the oldest system the kits support. On a system whose Foundation makes other bytes, the area's suite fails
-and names the cases; the manifest says which system made the committed ones.
+and names the cases; the manifest says which system last changed each committed file.
 
 ## The relay side
 
