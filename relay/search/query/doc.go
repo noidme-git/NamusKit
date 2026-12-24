@@ -8,6 +8,9 @@
 // covering stays within the cell limit. A Cursor is where a page ended, written as after:'s token: opaque to clients,
 // and only a position, so a forged one only moves the page.
 //
+// A Query and an Area show only as counts, in every form fmt, an encoder or a structured log writes them, so a log
+// never holds a query's words, cells or authors.
+//
 // It works on values only: no I/O, no clock and no logging.
 //
 // Level: atom.
