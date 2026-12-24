@@ -1,11 +1,27 @@
 import Foundation
+import NamusKitWire
 
-/// Bech32 (BIP-173), the text form NIP-19 gives keys and IDs: a prefix, the separator `1`, then the data in a
+/// Bech32 (BIP-173), the text form NIP-19 gives keys, IDs and links: a prefix, the separator `1`, then the data in a
 /// 32-character alphabet with a six-character checksum.
+///
+/// NIP-19's links hold more than BIP-173's 90 characters allow, so the only bound is NIP-19's own: text over 5,000
+/// characters is refused before it's read. A link's data is a run of records in ``tlv``'s layout.
 enum Bech32 {
     private static let alphabet = Array("qpzry9x8gf2tvdw0s3jn54khce6mua7l".utf8)
     private static let generators: [UInt32] = [0x3b6a_57b2, 0x2650_8e6d, 0x1ea1_19fa, 0x3d42_33dd, 0x2a14_62b3]
     private static let checksumLength = 6
+
+    /// The most characters text may have to be read: NIP-19's limit, so pasted text can't make a reader do more.
+    static let maximumLength = 5_000
+
+    /// The layout of a link's records (NIP-19): a one-byte type, a one-byte length, then the value, so a value holds
+    /// at most 255 bytes.
+    static let tlv = TLVFormat(tagEncoding: .uint8, lengthPrefix: .uint8)
+
+    /// The most bytes of data whose text under `prefix` stays within ``maximumLength``.
+    static func maximumDataCount(prefix: String) -> Int {
+        (maximumLength - prefix.utf8.count - 1 - checksumLength) * 5 / 8
+    }
 
     /// `data` under `prefix`, in lowercase.
     static func encode(_ data: some DataProtocol, prefix: String) -> String {
@@ -20,6 +36,18 @@ enum Bech32 {
     /// - Throws: ``NostrError/invalidBech32`` for text that isn't bech32, and
     ///   ``NostrError/bech32PrefixMismatch(expected:found:)`` for valid text under another prefix.
     static func decode(_ text: String, prefix expectedPrefix: String) throws(NostrError) -> Data {
+        let (prefix, data) = try decode(text)
+        guard prefix == expectedPrefix else {
+            throw .bech32PrefixMismatch(expected: expectedPrefix, found: prefix)
+        }
+        return data
+    }
+
+    /// The prefix and the data in `text`, the prefix in lowercase.
+    ///
+    /// - Throws: ``NostrError/invalidBech32`` for text that isn't bech32 or is longer than ``maximumLength``.
+    static func decode(_ text: String) throws(NostrError) -> (prefix: String, data: Data) {
+        guard text.utf8.count <= maximumLength else { throw .invalidBech32 }
         // Either case, but not both.
         guard text == text.lowercased() || text == text.uppercased() else { throw .invalidBech32 }
         let text = text.lowercased()
@@ -35,14 +63,11 @@ enum Bech32 {
             guard let value = alphabet.firstIndex(of: character) else { throw .invalidBech32 }
             values.append(UInt8(value))
         }
-        guard polymod(expanded(prefix) + values) == 1 else { throw .invalidBech32 }
-        guard prefix == expectedPrefix else {
-            throw .bech32PrefixMismatch(expected: expectedPrefix, found: prefix)
-        }
-        guard let bytes = regroup(Array(values.dropLast(checksumLength)), fromBits: 5, toBits: 8, padding: false) else {
+        guard polymod(expanded(prefix) + values) == 1,
+              let bytes = regroup(Array(values.dropLast(checksumLength)), fromBits: 5, toBits: 8, padding: false) else {
             throw .invalidBech32
         }
-        return Data(bytes)
+        return (prefix, Data(bytes))
     }
 
     private static func checksum(prefix: String, values: [UInt8]) -> [UInt8] {

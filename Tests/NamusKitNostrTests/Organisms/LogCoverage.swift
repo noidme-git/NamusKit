@@ -66,6 +66,7 @@ enum LogCoverage {
         "PublicKey": "A value: a public key.",
         "SchnorrSignature": "A value.",
         "ConversationKey": "A value: an encryption key between two people, which seals and opens.",
+        "NostrEntity": "A value: a link to a person, an event or an address, which reads and writes its NIP-19 text.",
         "EventSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
         "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."

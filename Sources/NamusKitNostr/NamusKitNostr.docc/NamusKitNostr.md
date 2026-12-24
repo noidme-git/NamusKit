@@ -27,7 +27,8 @@ through the signer. A ``BlossomClient`` keeps blobs such as photos on
 Blossom servers under their SHA-256, with a kind-24242 authorization the signer signs for each upload and deletion.
 
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
-(NIP-19). A ``PrivateKey`` never shows itself in a description or a log.
+(NIP-19). A ``PrivateKey`` never shows itself in a description or a log. A ``NostrEntity`` is a link people share to a
+person, an event or an address: an `nprofile`, `nevent` or `naddr`, with relays it may be found on.
 
 ### Checked against another implementation
 
@@ -60,6 +61,7 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/Kind``
 - ``Event/Tag``
 - ``Event/Address``
+- ``NostrEntity``
 - ``EventSigner``
 - ``ListEvent``
 - ``SchnorrSignature``
