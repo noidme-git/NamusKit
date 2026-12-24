@@ -55,6 +55,110 @@ struct RelayLoginTests {
         withExtendedLifetime(subscription) {}
     }
 
+    // MARK: Proof tags
+
+    @Test func aCredentialsProofTagsFollowTheRelayAndTheChallenge() async throws {
+        let harness = RelayHarness()
+        let credential = RelayCredential(signer: LocalSigner(alice)) { context in
+            let proof = [context.relay.absoluteString, context.challenge, context.publicKey.hexEncodedString()]
+            return [Event.Tag("proof", proof)]
+        }
+        await harness.relay.setCredentials([credential])
+        let socket = try await harness.open()
+        socket.deliver(.challenge("challenge-1"))
+
+        guard case .challengeResponse(let login) = try await socket.nextClientMessage() else {
+            Issue.record("Expected a login")
+            return
+        }
+        #expect(login.author == alice.publicKey)
+        #expect(login.tags == [
+            Event.Tag("relay", [relayURL.absoluteString]),
+            Event.Tag("challenge", ["challenge-1"]),
+            Event.Tag("proof", [relayURL.absoluteString, "challenge-1", alice.publicKey.hexEncodedString()])
+        ])
+    }
+
+    @Test func aLoginWhoseProofTagsFailGoesWithoutThem() async throws {
+        let harness = RelayHarness()
+        let credential = RelayCredential(signer: LocalSigner(alice)) { _ in throw ProofUnavailable() }
+        await harness.relay.setCredentials([credential])
+        let socket = try await harness.open()
+        socket.deliver(.challenge("challenge-1"))
+
+        socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice))
+        await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
+    }
+
+    // MARK: Failing and running out of time
+
+    @Test func aSignerThatRefusesCountsAsRefusedAtOnce() async throws {
+        let harness = RelayHarness()
+        let signer = FakeSigner(alice, answers: [.refusal], delay: .seconds(3), clock: harness.clock)
+        await harness.relay.setCredentials([RelayCredential(signer: signer)])
+        let socket = try await harness.open()
+        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "inbox")
+        let request = ClientMessage.request(subscriptionID: "inbox", filters: [Filter()])
+        #expect(try await socket.nextClientMessage() == request)
+        let refusal = RelayReason("auth-required: log in")
+        socket.deliver(.closed(subscriptionID: "inbox", reason: refusal))
+        socket.deliver(.challenge("challenge-1"))
+
+        // The signer says no after 3 seconds, well within the credential timeout: no login is to come, so the refusal
+        // is final then.
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(3)) }
+        harness.clock.advance(by: .seconds(3))
+        var updates = subscription.makeAsyncIterator()
+        #expect(await updates.next() == .closed(refusal, relay: relayURL))
+        #expect(await updates.next() == nil)
+        #expect(try socket.sentClientMessages() == [request])
+        #expect(await harness.relay.acceptedKeys.isEmpty)
+    }
+
+    @Test func aSignerThatNeverAnswersCountsAsRefusedOnceTheCredentialTimeoutPasses() async throws {
+        let harness = RelayHarness()
+        let signer = FakeSigner(alice, delay: .seconds(3_600), clock: harness.clock)
+        await harness.relay.setCredentials([RelayCredential(signer: signer)])
+        let socket = try await harness.open()
+        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "inbox")
+        let request = ClientMessage.request(subscriptionID: "inbox", filters: [Filter()])
+        #expect(try await socket.nextClientMessage() == request)
+        let refusal = RelayReason("auth-required: log in")
+        socket.deliver(.closed(subscriptionID: "inbox", reason: refusal))
+        socket.deliver(.challenge("challenge-1"))
+
+        // The credential timeout bounds the whole answer, signing included: at 10 seconds the key counts as refused,
+        // what waited for it is refused, and the signer is asked no longer.
+        await waitUntil { harness.clock.pendingWaits == [.seconds(10), .seconds(3_600)] }
+        harness.clock.advance(by: .seconds(10))
+        var updates = subscription.makeAsyncIterator()
+        #expect(await updates.next() == .closed(refusal, relay: relayURL))
+        #expect(await updates.next() == nil)
+        #expect(harness.clock.pendingWaits.isEmpty)
+        #expect(try socket.sentClientMessages() == [request])
+        #expect(await harness.relay.acceptedKeys.isEmpty)
+    }
+
+    @Test func aLoginAtConnectWhoseSignerNeverAnswersEndsAtTheCredentialTimeout() async throws {
+        let harness = RelayHarness(configuration: Self.challengedAtConnect)
+        let signer = FakeSigner(alice, delay: .seconds(3_600), clock: harness.clock)
+        await harness.relay.setCredentials([RelayCredential(signer: signer)])
+        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "inbox")
+        await harness.relay.start()
+        let socket = try await harness.server.nextSocket()
+        socket.deliver(.challenge("challenge-1"))
+        socket.accept()
+
+        // The setup waits 10 seconds from the challenge in all, then restores the subscription with no key accepted.
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(3_600)) }
+        harness.clock.advance(by: .seconds(10))
+        #expect(try await socket.nextClientMessage() == .request(subscriptionID: "inbox", filters: [Filter()]))
+        await harness.relay.waitUntil { $0 == .open }
+        #expect(await harness.relay.acceptedKeys.isEmpty)
+        #expect(!harness.clock.pendingWaits.contains { $0 > .seconds(3_000) })
+        withExtendedLifetime(subscription) {}
+    }
+
     // MARK: Support
 
     /// A relay whose new sockets wait 2 seconds for a challenge, with no pings.
@@ -63,3 +167,7 @@ struct RelayLoginTests {
         challengeTimeout: .seconds(2)
     )
 }
+
+/// What a credential's proof tags throw when they can't make the proof.
+struct ProofUnavailable: Error {}
+

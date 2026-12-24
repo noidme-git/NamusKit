@@ -90,21 +90,26 @@ extension Relay {
         credentialDeadline = nil
     }
 
-    /// Settles the socket's credentials when the relay hasn't finished with them in time: keys it gave no verdict
-    /// on count as refused, and a socket it never challenged has none accepted. Then no refusal held on the socket
-    /// waits any longer: what a key accepted since lifts goes again, and the rest is refused. A socket the traffic has
-    /// moved off meanwhile has nothing left to settle: its refusals are forgotten.
+    /// Settles the socket's credentials when the logins and the relay haven't finished with them in time: keys whose
+    /// login isn't signed yet, or that it gave no verdict on, count as refused, their signers are asked no longer,
+    /// and a socket it never challenged has none accepted. Then no refusal held on the socket waits any longer: what a
+    /// key accepted since lifts goes again, and the rest is refused. A socket the traffic has moved off meanwhile has
+    /// nothing left to settle: its refusals are forgotten.
     private func credentialDeadlinePassed(token: UInt64) {
         guard let deadline = credentialDeadline, deadline.token == token else { return }
         credentialDeadline = nil
-        let ended = session.withState { state -> RelaySession.CredentialPhase? in
-            state.socket == deadline.socket ? state.credentialPhase.settle() : nil
-        }
-        switch ended {
+        switch session.settleCredentials(on: deadline.socket) {
         case .notAsked?:
             log.warning("\(redacted: url.absoluteString) asked for credentials but sent no challenge")
-        case .answering(_, let pending, _)?:
-            log.warning("\(redacted: url.absoluteString) gave no verdict on \(pending.count) credentials")
+        case .answering(let signing, let pending, _)?:
+            if !signing.isEmpty {
+                log.warning("""
+                    \(signing.count) credentials' logins to \(redacted: url.absoluteString) weren't signed in time
+                    """)
+            }
+            if !pending.isEmpty {
+                log.warning("\(redacted: url.absoluteString) gave no verdict on \(pending.count) credentials")
+            }
         case .settled?, nil:
             // A verdict that settles the socket stops its wait first. Without a phase, a new socket has taken the
             // traffic over since, and was sent what this one refused: those refusals are only forgotten.

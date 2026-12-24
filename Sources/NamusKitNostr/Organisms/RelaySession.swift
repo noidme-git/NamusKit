@@ -160,6 +160,18 @@ final class RelaySession: Sendable {
         return socket
     }
 
+    /// Settles the credentials of `socket` while it carries the traffic, ending the login it signs, and returns the
+    /// phase that ended; `nil` when the traffic has moved off it.
+    func settleCredentials(on socket: UInt64) -> CredentialPhase? {
+        let (ended, login) = state.withLock { state -> (CredentialPhase?, Login?) in
+            guard state.socket == socket else { return (nil, nil) }
+            defer { state.login = nil }
+            return (state.credentialPhase.settle(), state.login)
+        }
+        login?.task.cancel()
+        return ended
+    }
+
     /// Adds a subscription to restore.
     func addRequest(_ id: String, filters: [Filter]) {
         state.withLock { state in
