@@ -97,23 +97,26 @@ func (f *Follower) advance(createdAt int64, by time.Time) {
 	}
 }
 
-// save writes the resume point to the journal when it has moved since the last save, as the journal's one record.
-// A failed save is logged, and the journal keeps the point before, which a start reads from, so it reads again more.
+// save writes the resume point to the journal when it has moved since the last save, as the journal's one record,
+// and notes now as when it last tried. A failed save is logged, and the journal keeps the point before, which a start
+// reads from, so it reads again more; the point stays moved, so the next save tries again.
 func (f *Follower) save(now time.Time) {
 	if f.resume == nil || !f.moved {
 		return
 	}
+	f.triedAt = now
 	point := ResumePoint{Filter: f.name, CreatedAt: f.point}
 	if err := f.resume.Compact(iter.Seq[ResumePoint](func(yield func(ResumePoint) bool) { yield(point) })); err != nil {
 		f.logf("follow: the resume point wasn't saved: %v", err)
 		return
 	}
-	f.moved, f.savedAt = false, now
+	f.moved = false
 }
 
-// checkpoint saves the resume point while live, at most once a minute on the clock.
+// checkpoint saves the resume point while live, trying at most once a minute on the clock, so a save that fails is
+// tried again a minute on, not at each event.
 func (f *Follower) checkpoint(now time.Time) {
-	if now.Sub(f.savedAt) >= checkpointEvery {
+	if now.Sub(f.triedAt) >= checkpointEvery {
 		f.save(now)
 	}
 }

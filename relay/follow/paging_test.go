@@ -59,6 +59,19 @@ func (l *lines) holds(text string) bool {
 	return slices.ContainsFunc(l.got, func(line string) bool { return strings.Contains(line, text) })
 }
 
+// count gives how many lines hold text.
+func (l *lines) count(text string) int {
+	l.lock.Lock()
+	defer l.lock.Unlock()
+	n := 0
+	for _, line := range l.got {
+		if strings.Contains(line, text) {
+			n++
+		}
+	}
+	return n
+}
+
 func TestEqualDatesAtAPageEdgeLoseNoEvent(t *testing.T) {
 	since := at(-300)
 	tests := []struct {

@@ -206,6 +206,26 @@ func TestWhileLiveThePointIsSavedAtMostOnceAMinute(t *testing.T) {
 	}
 }
 
+func TestAFailedSaveIsTriedAgainOnlyAMinuteLater(t *testing.T) {
+	clock, dir := newWatchedClock(), testkit.TempDir(t, nil)
+	source := fake()
+	resume := points(t, dir)
+	var log lines
+	r := run(t, source, kinds(note), follow.Options{Resume: resume, Clock: clock, Log: log.log})
+	r.waitFor(t, follow.Live)
+	resume.Close() // every save from here on fails
+	source.Publish(event(1, note, at(-30)), event(2, note, at(-20)), event(3, note, at(-10)))
+	r.expect(t, 1, 2, 3)
+	clock.Advance(61 * time.Second)
+	source.Publish(event(4, note, at(0)))
+	r.expect(t, 4)
+	r.stop(t)
+	// One for the first event, one a minute on, and one as Run returns.
+	if got := log.count("wasn't saved"); got != 3 {
+		t.Errorf("logged %d failed saves, want 3: %q", got, log.got)
+	}
+}
+
 func TestNewRefusesAResumePointItCantUse(t *testing.T) {
 	resume := points(t, testkit.TempDir(t, nil))
 	tests := []struct {

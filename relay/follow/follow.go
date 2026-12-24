@@ -197,7 +197,7 @@ type Follower struct {
 	point    int64     // the resume point, when hasPoint
 	hasPoint bool      // whether there's a resume point
 	moved    bool      // whether the point moved since it was last saved
-	savedAt  time.Time // when the point was last saved, on the clock
+	triedAt  time.Time // when a save of the point was last tried, on the clock
 }
 
 // New makes a follower of the events filter matches on source, reading its resume point from Options.Resume. It
