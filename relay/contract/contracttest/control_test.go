@@ -144,7 +144,8 @@ func TestControlFakesRecordCallsInOrderAcrossSeams(t *testing.T) {
 		t.Errorf("calls %v\nwant %v", got, want)
 	}
 	evicted := search.Evicted()
-	if len(evicted) != 2 || !reflect.DeepEqual(evicted[0], takedown) || !slices.Equal(evicted[1].Keys, []string{seller}) {
+	vanish := contract.Eviction{Keys: []string{seller}}
+	if len(evicted) != 2 || !reflect.DeepEqual(evicted[0], takedown) || !reflect.DeepEqual(evicted[1], vanish) {
 		t.Errorf("evicted %v", evicted)
 	}
 	if got := blobs.Deleted(); !slices.Equal(got, []string{photo.Hash}) {
