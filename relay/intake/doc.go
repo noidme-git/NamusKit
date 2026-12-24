@@ -34,6 +34,15 @@
 // that says what a report must be and never what it was. An error means intake couldn't finish, as when the case
 // store fails or the context ends: the caller takes the report again later.
 //
+// # What the program does next
+//
+// Intake sends nothing and deletes nothing: a Result says what the program does next, in this order. First it
+// acknowledges the report at once (SR6): it sends the reporter the Acknowledgement, a ticket update from the
+// operator's key with the case's ticket number, when the operator promises to decide by, and the digest of the report
+// as recorded (Report.RecordDigest), which the reporter's device checks against its own copy; then it moves the case
+// to acknowledged. Last it runs Delete, which deletes the wrap the report came in, so the relay keeps no copy of it. A
+// wrap refused with RateLimited isn't deleted: the program takes it again after RetryAfter.
+//
 // It reads and writes no file and no network, keeps no log, and reads the time from the clock it's given: the
 // stores and the mailbox are seams the program fills.
 //

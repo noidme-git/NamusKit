@@ -179,6 +179,10 @@ type Result struct {
 	// RetryAfter is how long until the limits take another report from where this one came: set when it was refused
 	// with RateLimited, and zero otherwise.
 	RetryAfter time.Duration
+	// Acknowledgement is what the program tells the reporter at once: set for a report that opened its case, and for
+	// one that joined its case while the case still stands received, as when the acknowledgement was lost; the zero
+	// Acknowledgement, whose To is empty, for a repeat, a refusal and a draft, which no reporter waits on.
+	Acknowledgement Acknowledgement
 	// Delete deletes the gift wrap the report came in from the relay, so the relay keeps no copy of it: a
 	// delete-events step (package plans) naming the wrap's ID, for the program to run once it has done the rest. It's
 	// set for a wrap intake is done with: one that opened a case, joined one, repeated one or was refused for good.
@@ -317,6 +321,9 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 // the lock.
 func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, record []byte) (Result, error) {
 	if result, isTaken, err := in.taken(ctx, result, c, record); isTaken || err != nil {
+		if result.Outcome == Joined && result.Case.State() == cases.Received {
+			result.Acknowledgement = acknowledgementOf(result.Report, result.Case)
+		}
 		return result, err
 	}
 	now := in.now()
@@ -337,10 +344,12 @@ func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, r
 	}
 	c.Evidence = []cases.SealedRef{ref}
 	result, err = in.open(ctx, result, c)
-	if err == nil {
-		in.repeats.remember(repeat, result.Number, now)
+	if err != nil {
+		return Result{}, err
 	}
-	return result, err
+	in.repeats.remember(repeat, result.Number, now)
+	result.Acknowledgement = acknowledgementOf(result.Report, result.Case)
+	return result, nil
 }
 
 // taken checks whether a case holds the ticket number of c, a case not yet opened (AR21), and gives the result when
