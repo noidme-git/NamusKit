@@ -47,7 +47,7 @@ type wireEvent struct {
 // written, none twice at any depth, and none left out or null; created_at from 0 to 2^53 − 1 and kind from 0 to
 // 65,535, as integers with no fraction or exponent; id and pubkey as 64 lowercase hex digits and sig as 128; and tags
 // as arrays of strings, each with its name. A refusal is a strict.Errors: strict's own, for a document it refuses, or
-// else every value this package refuses, at once.
+// else the values this package refuses, at once, within the bounds a strict.Collector keeps.
 //
 // It reads the event and nothing more: Verify checks its ID and signature, which costs far more.
 func ParseEvent(raw []byte) (Event, error) {
@@ -55,51 +55,64 @@ func ParseEvent(raw []byte) (Event, error) {
 	if err := strict.Decode(raw, &wire); err != nil {
 		return Event{}, err
 	}
-	var refusals strict.Errors
-	refuse := func(path string, problem strict.Problem) {
-		refusals = append(refusals, strict.Error{Path: path, Problem: problem})
+	var refusals strict.Collector
+	if present(&refusals, "$.id", wire.ID != nil) && !isLowercaseHex(*wire.ID, 64) {
+		refusals.Refuse("$.id", NotLowercaseHex)
 	}
-	present := func(path string, isPresent bool) bool {
-		if !isPresent {
-			refuse(path, NoValue)
-		}
-		return isPresent
+	wire.checkHashed(&refusals)
+	if present(&refusals, "$.sig", wire.Sig != nil) && !isLowercaseHex(*wire.Sig, 128) {
+		refusals.Refuse("$.sig", NotLowercaseHex)
 	}
-	if present("$.id", wire.ID != nil) && !isLowercaseHex(*wire.ID, 64) {
-		refuse("$.id", NotLowercaseHex)
+	if err := refusals.Err(); err != nil {
+		return Event{}, err
 	}
-	if present("$.pubkey", wire.PubKey != nil) && !isLowercaseHex(*wire.PubKey, 64) {
-		refuse("$.pubkey", NotLowercaseHex)
+	event := wire.hashed()
+	event.ID, event.Sig = *wire.ID, *wire.Sig
+	return event, nil
+}
+
+// checkHashed records the refusals of the five fields an event's ID hashes, which an event and a rumor share, in the
+// order they're written: pubkey, created_at, kind, tags and content.
+func (wire *wireEvent) checkHashed(refusals *strict.Collector) {
+	if present(refusals, "$.pubkey", wire.PubKey != nil) && !isLowercaseHex(*wire.PubKey, 64) {
+		refusals.Refuse("$.pubkey", NotLowercaseHex)
 	}
-	if present("$.created_at", wire.CreatedAt != nil) && !isDate(*wire.CreatedAt) {
-		refuse("$.created_at", OutOfRange)
+	if present(refusals, "$.created_at", wire.CreatedAt != nil) && !isDate(*wire.CreatedAt) {
+		refusals.Refuse("$.created_at", OutOfRange)
 	}
-	if present("$.kind", wire.Kind != nil) && !wire.Kind.isValid() {
-		refuse("$.kind", OutOfRange)
+	if present(refusals, "$.kind", wire.Kind != nil) && !wire.Kind.isValid() {
+		refusals.Refuse("$.kind", OutOfRange)
 	}
-	if present("$.tags", wire.Tags != nil) {
+	if present(refusals, "$.tags", wire.Tags != nil) {
 		for index, tag := range *wire.Tags {
+			if refusals.IsFull() {
+				break
+			}
 			if len(tag) == 0 {
-				refuse("$.tags["+strconv.Itoa(index)+"]", UnnamedTag)
+				refusals.Refuse("$.tags["+strconv.Itoa(index)+"]", UnnamedTag)
 			}
 		}
 	}
-	present("$.content", wire.Content != nil)
-	if present("$.sig", wire.Sig != nil) && !isLowercaseHex(*wire.Sig, 128) {
-		refuse("$.sig", NotLowercaseHex)
-	}
-	if len(refusals) > 0 {
-		return Event{}, refusals
-	}
+	present(refusals, "$.content", wire.Content != nil)
+}
+
+// hashed is the event of the five fields its ID hashes, once checkHashed has found each of them.
+func (wire *wireEvent) hashed() Event {
 	return Event{
-		ID:        *wire.ID,
 		PubKey:    *wire.PubKey,
 		CreatedAt: *wire.CreatedAt,
 		Kind:      *wire.Kind,
 		Tags:      *wire.Tags,
 		Content:   *wire.Content,
-		Sig:       *wire.Sig,
-	}, nil
+	}
+}
+
+// present records NoValue at path for a key an event gives as null or leaves out, and reports whether it's there.
+func present(refusals *strict.Collector, path string, isPresent bool) bool {
+	if !isPresent {
+		refusals.Refuse(path, NoValue)
+	}
+	return isPresent
 }
 
 // UnmarshalJSON reads raw as ParseEvent does, so that no decoder takes an event ParseEvent refuses: encoding/json

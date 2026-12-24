@@ -1,3 +1,8 @@
 package atom
 
-import _ "example.com/fixture/testkit"
+import (
+	_ "testing"
+
+	_ "example.com/fixture/fakes"
+	_ "example.com/fixture/testkit"
+)

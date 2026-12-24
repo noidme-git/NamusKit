@@ -7,6 +7,7 @@
 // signs for tests only, and only tests and other test support import it, which the layout tests check.
 //
 // Level: molecule.
+// Test support.
 package nostrtest
 
 import (
@@ -26,14 +27,21 @@ type Signer struct {
 	publicKey string
 }
 
-// NewSigner makes the signer whose key seed works out: HKDF-SHA256 of the seed, with the salt "test seed" and the
-// info "nostr private key", taken as a secp256k1 secret key. A seed that doesn't give one, which happens with a
-// chance below 2^-127, panics: choose another.
-func NewSigner(seed string) Signer {
+// SecretKey is the secret key seed works out: HKDF-SHA256 of the seed, with the salt "test seed" and the info
+// "nostr private key", 32 bytes, as NewSigner takes it and the Swift kits' test support works it out. A test gives
+// it to a holder of its own, such as seal's; like every key here, it's public.
+func SecretKey(seed string) []byte {
 	secretKey, err := hkdf.Key(sha256.New, []byte(seed), []byte("test seed"), "nostr private key", 32)
 	if err != nil {
 		panic("nostrtest: HKDF-SHA256 gives 32 bytes: " + err.Error())
 	}
+	return secretKey
+}
+
+// NewSigner makes the signer whose key seed works out (SecretKey), taken as a secp256k1 secret key. A seed that
+// doesn't give one, which happens with a chance below 2^-127, panics: choose another.
+func NewSigner(seed string) Signer {
+	secretKey := SecretKey(seed)
 	publicKey, err := bip340.PublicKey(secretKey)
 	if err != nil {
 		panic("nostrtest: the seed " + seed + " doesn't make a secp256k1 key; choose another")

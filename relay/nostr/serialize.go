@@ -32,7 +32,15 @@ func (e Event) Serialized() []byte {
 // as an empty list. ParseEvent reads it back as the event. json.Marshal escapes <, > and &, and U+2028 and U+2029, on
 // top of it, unless its Encoder's SetEscapeHTML is false; the JSON reads back as the same event either way.
 func (e Event) MarshalJSON() ([]byte, error) {
-	written := make([]byte, 0, 320+len(e.Content))
+	written := e.appendUnsigned(make([]byte, 0, 320+len(e.Content)))
+	written = append(written, `,"sig":`...)
+	written = appendText(written, e.Sig)
+	return append(written, '}'), nil
+}
+
+// appendUnsigned appends the event's JSON object as MarshalJSON writes it, up to its content and left open: what an
+// event and its rumor (MarshalRumor) share.
+func (e Event) appendUnsigned(written []byte) []byte {
 	written = append(written, `{"id":`...)
 	written = appendText(written, e.ID)
 	written = append(written, `,"pubkey":`...)
@@ -44,10 +52,7 @@ func (e Event) MarshalJSON() ([]byte, error) {
 	written = append(written, `,"tags":`...)
 	written = appendTags(written, e.Tags)
 	written = append(written, `,"content":`...)
-	written = appendText(written, e.Content)
-	written = append(written, `,"sig":`...)
-	written = appendText(written, e.Sig)
-	return append(written, '}'), nil
+	return appendText(written, e.Content)
 }
 
 // appendTags appends tags as a JSON list of lists of strings, as Serialized writes them; nil as an empty list.

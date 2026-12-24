@@ -20,11 +20,12 @@ import (
 
 // The names rules. The public tree names no app, host or brand: the test reads a word list from the file the
 // RELAY_NAMES_FILE environment variable names, which is kept outside the public tree so the tree doesn't carry the
-// list, and fails on any of its words, in any case, in a file's path or contents under relay/ or relay-vectors/.
-// Without the list it says so and checks the rest. Either way it fails on what no public tree should hold: a private
-// key block, a Nostr secret key, a path into someone's home folder, and an IPv4 address outside the ranges kept for
-// documentation (192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24, RFC 5737). A problem says where, and which entry
-// of the list, but never what it found, so a run's output doesn't spread a secret or the list.
+// list, and fails on any of its words, in any case, in a file's path or contents under relay/ or relay-vectors/,
+// outside the module's own path, which every import holds. Without the list it says so and checks the rest. Either
+// way it fails on what no public tree should hold: a private key block, a Nostr secret key, a path into someone's
+// home folder, and an IPv4 address outside the ranges kept for documentation (192.0.2.0/24, 198.51.100.0/24 and
+// 203.0.113.0/24, RFC 5737). A problem says where, and which entry of the list, but never what it found, so a run's
+// output doesn't spread a secret or the list.
 
 // The rules a file can break, as their problems name them.
 const (
@@ -120,11 +121,46 @@ func (s scanner) hasPublicAddress(line string) bool {
 	return false
 }
 
-// fileProblems checks one file, by its path under the scanned folder's parent and its contents.
+// withoutModulePath lowers text's case and takes the module's own path out of it wherever the path stands alone
+// ("\"…/relay/nostr\"", "pkg.go.dev/…/relay."), so a list word the path holds, such as the account the module is
+// published under, counts only outside it. A longer path that only holds it stays: one that carries on a host before
+// it ("x…", "www.…") or a path element after it ("…/relayx"). A NUL takes the path's place, which no list word holds,
+// so no word forms from the text on either side of it.
+func withoutModulePath(text string) string {
+	lower, own := strings.ToLower(text), strings.ToLower(modulePath)
+	var kept strings.Builder
+	for start := 0; ; {
+		at := strings.Index(lower[start:], own)
+		if at < 0 {
+			kept.WriteString(lower[start:])
+			return kept.String()
+		}
+		at += start
+		end := at + len(own)
+		kept.WriteString(lower[start:at])
+		if at > 0 && (lower[at-1] == '.' || isPathElementByte(lower[at-1])) ||
+			end < len(lower) && isPathElementByte(lower[end]) {
+			kept.WriteString(own)
+		} else {
+			kept.WriteByte(0)
+		}
+		start = end
+	}
+}
+
+// isPathElementByte reports whether a byte, in lower case, carries on a host name or a path element beside the
+// module's path.
+func isPathElementByte(c byte) bool {
+	return c == '-' || c == '_' || c == '~' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9'
+}
+
+// fileProblems checks one file, by its path under the scanned folder's parent and its contents. The module's own
+// path, in either, isn't matched against the list.
 func (s scanner) fileProblems(name string, contents []byte) []problem {
 	var problems []problem
+	lowerName := withoutModulePath(name)
 	for index, word := range s.words {
-		if strings.Contains(strings.ToLower(name), word) {
+		if strings.Contains(lowerName, word) {
 			problems = append(problems, problem{name, ruleListedName, "entry " + strconv.Itoa(index+1) + ", in the path"})
 		}
 	}
@@ -133,7 +169,7 @@ func (s scanner) fileProblems(name string, contents []byte) []problem {
 	for number := 1; lines.Scan(); number++ {
 		line := lines.Text()
 		at := fmt.Sprintf("%s:%d", name, number)
-		lower := strings.ToLower(line)
+		lower := withoutModulePath(line)
 		for index, word := range s.words {
 			if strings.Contains(lower, word) {
 				problems = append(problems, problem{at, ruleListedName, "entry " + strconv.Itoa(index+1)})
@@ -188,6 +224,9 @@ func nameProblems(roots []string, words []string) ([]problem, error) {
 
 func TestNameRules(t *testing.T) {
 	nostrSecret := "nsec1" + strings.Repeat("q", 58)
+	// The account the module is published under: a word a names list may hold, read from the module's path so
+	// this file holds it only there.
+	account := strings.ToLower(strings.Split(modulePath, "/")[1])
 	tests := []struct {
 		name     string
 		file     string
@@ -222,6 +261,22 @@ func TestNameRules(t *testing.T) {
 			[]problem{{"relay/sampleapp/a.go", ruleListedName, "entry 1, in the path"}}},
 		{"a listed word in the vectors", "relay-vectors/area.json", `{"v":1,"name":"sampleapp"}`,
 			[]string{"sampleapp"}, []problem{{"relay-vectors/area.json:1", ruleListedName, "entry 1"}}},
+		{"a listed word the module's own path holds, which counts only outside it", "relay/a.go",
+			"import \"" + modulePath + "/testkit\"\n// see https://pkg.go.dev/" + strings.ToUpper(modulePath) + ".\n" +
+				"// " + modulePath + "x is another module\n// ask " + account + "\n// sample " + modulePath + " app\n" +
+				"// x" + modulePath + " is another host\n// www." + modulePath + " too\n" +
+				"// (" + modulePath + ") and `" + modulePath + "/fold`\n",
+			[]string{account, "sample app"}, []problem{
+				{"relay/a.go:3", ruleListedName, "entry 1"},
+				{"relay/a.go:4", ruleListedName, "entry 1"},
+				{"relay/a.go:6", ruleListedName, "entry 1"},
+				{"relay/a.go:7", ruleListedName, "entry 1"},
+			}},
+		{"a listed word the module's own path holds, in a file's path", "relay/testdata/" + modulePath + "/a.txt",
+			"a fixture\n", []string{account}, nil},
+		{"a listed word in a longer path that only ends with the module's own", "relay/testdata/x" + modulePath +
+			"/a.txt", "a fixture\n", []string{account},
+			[]problem{{"relay/testdata/x" + modulePath + "/a.txt", ruleListedName, "entry 1, in the path"}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
