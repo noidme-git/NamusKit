@@ -63,6 +63,7 @@ enum LogCoverage {
         "RelayReason": "A value: a relay's code and text; logs carry only the code.",
         "RelayCredential": "A value: a key to present, and its proof tags; the relay logs what comes of its logins.",
         "LoginContext": "A value: what one login answers, given to a credential's proof tags.",
+        "OtherFrame": "A value: a relay's message of a type this kit doesn't read, which the relay passes on.",
         "NostrError": "A value: the error this kit throws, which the relay and the pool log as they throw it.",
         "PrivateKey": "A value: a secret key, which signs and never shows itself.",
         "PublicKey": "A value: a public key.",

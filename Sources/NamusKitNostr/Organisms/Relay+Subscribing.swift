@@ -138,11 +138,13 @@ extension Relay {
         if rejectedMessages.unreported > 0, session.withState({ $0.socket }) != rejectedMessages.socket {
             reportRejectedMessages()
         }
+        let text = message.text ?? ""
         let parsed: RelayMessage
         do throws(NostrError) {
-            parsed = try RelayMessage(parsing: message.text ?? "")
-        } catch .unsupportedMessage {
-            log.debug("Ignored a message from \(redacted: url.absoluteString) of a kind this kit doesn't read")
+            parsed = try RelayMessage(parsing: text)
+        } catch .unsupportedMessage(let type) {
+            log.debug("Passed on a message from \(redacted: url.absoluteString) of a kind this kit doesn't read")
+            otherFrameContinuation.yield(OtherFrame(type: type, json: Data(text.utf8)))
             return
         } catch {
             reject("Dropped a message from \(redacted: url.absoluteString): \(error)")

@@ -123,7 +123,7 @@ struct LogCoverageTests {
         expectEntry(.debug, "nostr.relay", "Dropped an event for \(elsewhere), which is closed")
         expectEntry(.debug, "nostr.relay", "\(inbox) reached the end of stored events")
         expectEntry(.debug, "nostr.relay", "\(relay) sent a notice")
-        expectEntry(.debug, "nostr.relay", "Ignored a message from \(relay) of a kind this kit doesn't read")
+        expectEntry(.debug, "nostr.relay", "Passed on a message from \(relay) of a kind this kit doesn't read")
         // The event its filters don't match was the socket's first message to fail its checks: the rest are counted.
         expectEntry(.debug, "nostr.relay", "Dropped a message from \(relay):")
         expectEntry(.warning, "nostr.relay", "\(relay) closed \(token("alice-closing")): restricted")

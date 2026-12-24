@@ -44,6 +44,16 @@ public actor Relay {
     /// How many unread notices ``notices`` keeps.
     static let noticeQueueCapacity = 64
 
+    /// The messages the relay sends of a type this kit doesn't read, such as its own reports, in order: read them from
+    /// one task.
+    ///
+    /// The stream keeps the newest 64 nobody has read, dropping the oldest, so a relay that sends many costs no more
+    /// memory than that when the app never reads them. They're the relay's own text: check each before acting on it.
+    public nonisolated let otherFrames: AsyncStream<OtherFrame>
+
+    /// How many unread messages ``otherFrames`` keeps.
+    static let otherFrameQueueCapacity = 64
+
     nonisolated let configuration: Configuration
     nonisolated let connection: WebSocketConnection
     nonisolated let session: RelaySession
@@ -52,6 +62,7 @@ public actor Relay {
     let now: @Sendable () -> Date
     let log: Log
     let noticeContinuation: AsyncStream<String>.Continuation
+    let otherFrameContinuation: AsyncStream<OtherFrame>.Continuation
     let controlStream: AsyncStream<ClientMessage>
     let controlContinuation: AsyncStream<ClientMessage>.Continuation
 
@@ -137,6 +148,10 @@ public actor Relay {
             of: String.self,
             bufferingPolicy: .bufferingNewest(Self.noticeQueueCapacity)
         )
+        (otherFrames, otherFrameContinuation) = AsyncStream.makeStream(
+            of: OtherFrame.self,
+            bufferingPolicy: .bufferingNewest(Self.otherFrameQueueCapacity)
+        )
         (controlStream, controlContinuation) = AsyncStream.makeStream(of: ClientMessage.self)
         keep(credentials)
     }
@@ -180,6 +195,7 @@ public actor Relay {
             channel.continuation.finish()
         }
         noticeContinuation.finish()
+        otherFrameContinuation.finish()
         controlContinuation.finish()
     }
 
