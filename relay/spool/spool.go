@@ -115,7 +115,8 @@ func (s *Spool) Close() error {
 // Put writes draft into the spool, whole, and returns its name: the SHA-256 of its JSON, as MarshalJSON writes it,
 // so the same draft always has the same name, and putting it again keeps one copy. It returns the draft's refusals,
 // and writes nothing, for a draft Validate refuses; and an error, leaving no file of its own behind, when it can't
-// write it.
+// write it. When it can't sync the folder after the rename, it returns the name with the error: the draft is in
+// place but may not outlast a crash, and putting it again is safe.
 func (s *Spool) Put(draft contract.TicketDraft) (string, error) {
 	data, err := draft.MarshalJSON()
 	if err != nil {
