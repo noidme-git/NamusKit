@@ -9,28 +9,52 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 )
 
-// Acknowledgement is what the operator tells a reporter as soon as their report has a case (SR6): that it's
-// acknowledged, under the case's ticket number, when the operator promises to decide it by, and the digest of the
-// report as intake recorded it, which the reporter's device checks against its own copy. The program sends it at
-// once, as a ticket update from the operator's key, gift-wrapped to To, and then moves the case to acknowledged,
-// before it runs a hold.
-type Acknowledgement struct {
+// TicketUpdate is what the operator tells a reporter at once about the ticket their report made (SR6), as the
+// reporter's device reads it: under the report's ticket number, either that it's acknowledged, with when the operator
+// promises to decide it by and the digest of the report as intake recorded it, which the device checks against its
+// own copy; or that it failed, as a report refused for good, or a copy of one already made, so the device's ticket
+// ends and the person may file again. The program sends it at once, as a ticket update from the operator's key,
+// gift-wrapped to To, whose tags carry Number and State, and Due and Digest when they're set; after an acknowledgement
+// it moves the case to acknowledged, before it runs a hold.
+type TicketUpdate struct {
 	// To is the key the report came from, as 64 lowercase hex digits: the reporter's own, or one their device made
 	// for that report alone and follows for the answer.
 	To string
-	// Number is the case's ticket number.
+	// Number is the report's ticket number, worked out from its ID (cases.TicketNumberOf).
 	Number cases.TicketNumber
+	// State is the ticket's state: cases.TicketAcknowledged, or TicketFailed.
+	State cases.TicketState
 	// Due is when the operator promises to decide the case by: its due resolution (cases.Due), as its clock set it
-	// when it opened; the zero time for no promise.
+	// when it opened; the zero time for no promise, and for a failed ticket.
 	Due time.Time
-	// Digest is the report's record digest (Report.RecordDigest).
+	// Digest is the report's record digest (Report.RecordDigest) on an acknowledgement; empty on a failed ticket.
 	Digest string
 }
 
-// acknowledgementOf is the acknowledgement of report, whose case is c.
-func acknowledgementOf(report Report, c cases.Case) Acknowledgement {
-	return Acknowledgement{To: report.From, Number: cases.TicketNumberOf(c.ID), Due: c.Due.Resolve,
-		Digest: report.RecordDigest()}
+// TicketFailed is the state of a ticket whose report intake refused for good, or took as a copy of one already made,
+// as the reporter's device names it: the ticket ends there, and filing again makes a new report. No case gives it, as
+// such a report has no case of its own (cases.TicketState).
+const TicketFailed cases.TicketState = "failed"
+
+// updateOf is the ticket update result owes the reporter (Result.Update), when result is of a report intake knows
+// the key of: one a wrap's seal or a public report's signature proved. It's an acknowledgement for a report that
+// opened its case, or joined it while the case stands received; a failed ticket for one that repeats another, or
+// that was refused for good once intake read its ID; and none for any other, nor for a report with no ID.
+func updateOf(result Result) TicketUpdate {
+	report := result.Report
+	if report.ID == "" || report.From == "" {
+		return TicketUpdate{}
+	}
+	update := TicketUpdate{To: report.From, Number: cases.TicketNumberOf(report.ID)}
+	switch {
+	case result.Outcome == Opened, result.Outcome == Joined && result.Case.State() == cases.Received:
+		update.State, update.Due, update.Digest = cases.TicketAcknowledged, result.Case.Due.Resolve, report.RecordDigest()
+	case result.Outcome == Repeated, result.Outcome == Refused && result.Problem != RateLimited:
+		update.State = TicketFailed
+	default:
+		return TicketUpdate{}
+	}
+	return update
 }
 
 // RecordDigest is the digest of the report as the operator recorded it, as the kits work it out from the report the

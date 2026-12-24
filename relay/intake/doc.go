@@ -35,7 +35,7 @@
 // A reason the catalogue gives as anonymous keeps no reporter: its report comes from a key the reporter's device made
 // for it alone, and its case has no Reporter, sealed or not. The repeats don't remember who made it, and the
 // holds weigh it with no reporter, so it counts toward no number of reporters; only the limits count the key it came
-// from, for as long as their buckets last. Its acknowledgement still goes to that key, which the device follows for
+// from, for as long as their buckets last. Its ticket updates still go to that key, which the device follows for
 // the answer. Such a report that gives a contact anyway is refused (ContactOnAnonymous), so none is kept.
 //
 // # Refusals and errors
@@ -48,15 +48,24 @@
 // # What the program does next
 //
 // Intake sends nothing, holds nothing and deletes nothing: a Result says what the program does next, in this order.
-// First it acknowledges the report at once (SR6): it sends the reporter the Acknowledgement, a ticket update from the
-// operator's key with the case's ticket number, when the operator promises to decide by, and the digest of the report
-// as recorded (Report.RecordDigest), which the reporter's device checks against its own copy; then it moves the case
-// to acknowledged. Then, when a rule holds the case's subject (Hold), it plans the hold with the rule's Hold, given
-// the subject's live events, and runs it: the plan's last step moves the case to held. Last it runs Delete, which
-// deletes the wrap the report came in, so the relay keeps no copy of it. A wrap refused with RateLimited isn't
-// deleted: the program takes it again after RetryAfter. A report or draft taken again, as when the program stopped
-// before it was done, joins its case with what's still owed it: the acknowledgement while the case stands received,
-// and the hold while it stands received or acknowledged.
+//
+//  1. It answers the reporter at once (SR6), when Update names a key to (its To): it sends the ticket update from
+//     the operator's key, gift-wrapped to that key, under the report's own ticket number. An acknowledgement, for a
+//     report that opened its case or joined it while the case stands received, gives when the operator promises to
+//     decide by and the digest of the report as recorded (Report.RecordDigest), which the reporter's device checks
+//     against its own copy. A failed ticket, for a report refused for good once its ID was read, or one that repeats
+//     an earlier report, ends the device's ticket, so the person may file again: the device's ticket moves on only
+//     by the operator's word, and a report the relay took and intake refused would otherwise stay sent for good.
+//  2. It moves the case to acknowledged while it stands received: after an acknowledgement, and for a draft, which
+//     no reporter waits on, as a case is acknowledged before it's held (cases.CanMove).
+//  3. When a rule holds the case's subject (Hold), it plans the hold with the rule's Hold, given the subject's live
+//     events, and runs it: the plan's last step moves the case to held.
+//  4. Last it runs Delete, which deletes the wrap the report came in, so the relay keeps no copy of it.
+//
+// A report refused with RateLimited gets no answer, and its wrap isn't deleted: the program takes it again after
+// RetryAfter. A report or draft taken again, as when the program stopped before it was done, joins its case with
+// what's still owed it: the acknowledgement while the case stands received, and the hold while it stands received or
+// acknowledged.
 //
 // # Automatic holds
 //

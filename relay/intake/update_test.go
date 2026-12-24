@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 )
@@ -18,9 +19,10 @@ var standardClock = cases.Table{"standard": {AcknowledgeWithin: 24 * time.Hour, 
 // "evidenceCount":0,"id":"report-1","reasonID":"scam","subjectKind":"item","v":1}.
 const bicycleDigest = "2e8a26c7322c64052cc9ebd80b2c28a147f1c242e945bf519eddf2105b336baa"
 
-// isAcknowledgement reports whether got is want, its due time compared as a time.
-func isAcknowledgement(got, want intake.Acknowledgement) bool {
-	return got.To == want.To && got.Number == want.Number && got.Due.Equal(want.Due) && got.Digest == want.Digest
+// isUpdate reports whether got is want, its due time compared as a time.
+func isUpdate(got, want intake.TicketUpdate) bool {
+	return got.To == want.To && got.Number == want.Number && got.State == want.State && got.Due.Equal(want.Due) &&
+		got.Digest == want.Digest
 }
 
 func TestAReportIsAcknowledgedAtOnce(t *testing.T) {
@@ -44,10 +46,10 @@ func TestAReportIsAcknowledgedAtOnce(t *testing.T) {
 			if err != nil || result.Outcome != intake.Opened {
 				t.Fatalf("outcome %q (%q), error %v; want opened", result.Outcome, result.Problem, err)
 			}
-			want := intake.Acknowledgement{To: reporter.PublicKey(), Number: cases.TicketNumberOf("report-1"),
-				Due: start.Add(15 * 24 * time.Hour), Digest: bicycleDigest}
-			if !isAcknowledgement(result.Acknowledgement, want) {
-				t.Errorf("acknowledgement %+v; want %+v", result.Acknowledgement, want)
+			want := intake.TicketUpdate{To: reporter.PublicKey(), Number: cases.TicketNumberOf("report-1"),
+				State: cases.TicketAcknowledged, Due: start.Add(15 * 24 * time.Hour), Digest: bicycleDigest}
+			if !isUpdate(result.Update, want) {
+				t.Errorf("update %+v; want %+v", result.Update, want)
 			}
 		})
 	}
@@ -59,8 +61,9 @@ func TestAnAcknowledgementOnNoClockPromisesNoDate(t *testing.T) {
 	if err != nil || result.Outcome != intake.Opened {
 		t.Fatalf("outcome %q (%q), error %v; want opened", result.Outcome, result.Problem, err)
 	}
-	if !result.Acknowledgement.Due.IsZero() || result.Acknowledgement.To != reporter.PublicKey() {
-		t.Errorf("acknowledgement %+v; want one to the reporter with no due date", result.Acknowledgement)
+	if update := result.Update; !update.Due.IsZero() || update.To != reporter.PublicKey() ||
+		update.State != cases.TicketAcknowledged {
+		t.Errorf("update %+v; want an acknowledgement to the reporter with no due date", update)
 	}
 }
 
@@ -76,9 +79,8 @@ func TestAReportTakenAgainIsAcknowledgedUntilItsCaseMovesOn(t *testing.T) {
 	if err != nil || again.Outcome != intake.Joined {
 		t.Fatalf("again: outcome %q (%q), error %v; want joined", again.Outcome, again.Problem, err)
 	}
-	if !isAcknowledgement(again.Acknowledgement, first.Acknowledgement) {
-		t.Errorf("while received: acknowledgement %+v; want the first's again, %+v", again.Acknowledgement,
-			first.Acknowledgement)
+	if !isUpdate(again.Update, first.Update) {
+		t.Errorf("while received: update %+v; want the first's again, %+v", again.Update, first.Update)
 	}
 	acknowledged, err := first.Case.Move(cases.Acknowledged, start.Add(time.Minute))
 	if err != nil {
@@ -89,33 +91,94 @@ func TestAReportTakenAgainIsAcknowledgedUntilItsCaseMovesOn(t *testing.T) {
 	if err != nil || later.Outcome != intake.Joined {
 		t.Fatalf("later: outcome %q (%q), error %v; want joined", later.Outcome, later.Problem, err)
 	}
-	if later.Acknowledgement != (intake.Acknowledgement{}) {
-		t.Errorf("once acknowledged: acknowledgement %+v; want none", later.Acknowledgement)
+	if later.Update != (intake.TicketUpdate{}) {
+		t.Errorf("once acknowledged: update %+v; want none, as the acknowledgement went", later.Update)
 	}
 }
 
-func TestOnlyAReportWithACaseOfItsOwnIsAcknowledged(t *testing.T) {
+// wrapOf takes rumor wrapped by the reporter to the report key.
+func wrapOf(rumor nostr.Event) func(t *testing.T, f *fixture) (intake.Result, error) {
+	return func(t *testing.T, f *fixture) (intake.Result, error) {
+		return f.intake.Wrap(context.Background(), wrapped(t, rumor), intake.Origin{})
+	}
+}
+
+func TestAReportWithNoCaseOfItsOwnFails(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t)
-	if _, err := f.intake.Wrap(ctx, wrapped(t, reportOn("report-1", "bicycle")), intake.Origin{}); err != nil {
-		t.Fatal(err)
+	chair := func(tags ...[]string) nostr.Event { return withTags(reportOn("report-2", "chair"), tags...) }
+	address := []string{"a", "30402:" + seller + ":chair"}
+	forged := signed(t, reportOn("report-2", "chair"))
+	forged.Content = "something else"
+	forged.ID = forged.ComputeID()
+	tests := []struct {
+		name   string
+		change func(*intake.Options) // nil for none
+		take   func(t *testing.T, f *fixture) (intake.Result, error)
+		// to and id are the key the failed ticket's update goes to and the ID of its report; to is nil when no
+		// update goes.
+		to *contracttest.Mailbox
+		id string
+	}{
+		{"a duplicate from another key", nil, func(t *testing.T, f *fixture) (intake.Result, error) {
+			return f.intake.Wrap(ctx, wrappedBy(t, neighbour, reportOn("report-1", "chair")), intake.Origin{})
+		}, neighbour, "report-1"},
+		{"a repeat, under its own number", nil, wrapOf(reportOn("report-2", "bicycle")), reporter, "report-2"},
+		{"a reason the catalogue doesn't give", nil,
+			wrapOf(chair(address, []string{"p", seller}, []string{"reason", "spam"}, []string{"report", "report-2"})),
+			reporter, "report-2"},
+		{"a subject its reason isn't for", nil,
+			wrapOf(chair([]string{"p", seller}, []string{"reason", "scam"}, []string{"report", "report-2"})), reporter,
+			"report-2"},
+		{"no reason", nil, wrapOf(chair(address, []string{"p", seller}, []string{"report", "report-2"})), reporter,
+			"report-2"},
+		{"an ID that isn't a plain name", nil, wrapOf(reportOn("report two", "chair")), reporter, "report two"},
+		{"an ID a draft takes", nil, wrapOf(reportOn("draft:report-2", "chair")), reporter, "draft:report-2"},
+		{"past the limits, taken again later",
+			withLimits(intake.Limits{PerKey: intake.Pace{Burst: 1, Every: time.Hour}}),
+			wrapOf(reportOn("report-2", "chair")), nil, ""},
+		{"no ID", nil, wrapOf(chair(address, []string{"p", seller}, []string{"reason", "scam"})), nil, ""},
+		{"not a report", nil, func(t *testing.T, f *fixture) (intake.Result, error) {
+			chat := reportOn("report-2", "chair")
+			chat.Kind = 14
+			return wrapOf(chat)(t, f)
+		}, nil, ""},
+		{"a public report whose signature fails", nil, func(t *testing.T, f *fixture) (intake.Result, error) {
+			return f.intake.Public(ctx, forged, intake.Origin{})
+		}, nil, ""},
+		{"a wrap made for another key", nil, func(t *testing.T, f *fixture) (intake.Result, error) {
+			wrap, err := reporter.Wrap(ctx, reportOn("report-2", "chair"), seller)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return f.intake.Wrap(ctx, wrap, intake.Origin{})
+		}, nil, ""},
+		{"a draft", nil, func(t *testing.T, f *fixture) (intake.Result, error) {
+			return f.intake.Draft(ctx, blobDraft())
+		}, nil, ""},
 	}
-	repeat, err := f.intake.Wrap(ctx, wrapped(t, reportOn("report-2", "bicycle")), intake.Origin{})
-	if err != nil || repeat.Outcome != intake.Repeated {
-		t.Fatalf("repeat: outcome %q (%q), error %v; want repeated", repeat.Outcome, repeat.Problem, err)
-	}
-	duplicate, err := f.intake.Wrap(ctx, wrapped(t, reportOn("report-1", "chair")), intake.Origin{})
-	if err != nil || duplicate.Problem != intake.Duplicate {
-		t.Fatalf("duplicate: outcome %q (%q), error %v; want refused", duplicate.Outcome, duplicate.Problem, err)
-	}
-	draft, err := f.intake.Draft(ctx, blobDraft())
-	if err != nil || draft.Outcome != intake.Opened {
-		t.Fatalf("draft: outcome %q (%q), error %v; want opened", draft.Outcome, draft.Problem, err)
-	}
-	for name, result := range map[string]intake.Result{"repeat": repeat, "duplicate": duplicate, "draft": draft} {
-		if result.Acknowledgement != (intake.Acknowledgement{}) {
-			t.Errorf("%s: acknowledgement %+v; want none", name, result.Acknowledgement)
-		}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var changes []func(*intake.Options)
+			if test.change != nil {
+				changes = append(changes, test.change)
+			}
+			f := newFixture(t, changes...)
+			if first, err := wrapOf(reportOn("report-1", "bicycle"))(t, f); err != nil || first.Outcome != intake.Opened {
+				t.Fatalf("first: outcome %q (%q), error %v; want opened", first.Outcome, first.Problem, err)
+			}
+			result, err := test.take(t, f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := intake.TicketUpdate{}
+			if test.to != nil {
+				want = intake.TicketUpdate{To: test.to.PublicKey(), Number: cases.TicketNumberOf(test.id),
+					State: intake.TicketFailed}
+			}
+			if !isUpdate(result.Update, want) {
+				t.Errorf("outcome %q (%q): update %+v; want %+v", result.Outcome, result.Problem, result.Update, want)
+			}
+		})
 	}
 }
 
@@ -206,8 +269,8 @@ func TestAnAcknowledgementCarriesTheDigestTheReportersDeviceWorksOut(t *testing.
 			if err != nil || result.Outcome != intake.Opened {
 				t.Fatalf("outcome %q (%q), error %v; want opened", result.Outcome, result.Problem, err)
 			}
-			if result.Acknowledgement.Digest != test.want {
-				t.Errorf("digest %s; want %s", result.Acknowledgement.Digest, test.want)
+			if result.Update.Digest != test.want {
+				t.Errorf("digest %s; want %s", result.Update.Digest, test.want)
 			}
 		})
 	}

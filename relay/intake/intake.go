@@ -176,8 +176,9 @@ const (
 	// answer was lost, or the same draft taken again.
 	Joined Outcome = "joined"
 	// Repeated is a report that repeats its reporter's earlier report, about the same subject, for the same reason,
-	// soon after it (Repeats): it joined that first report's case, which Case and Number give, and opened none. The
-	// reporter's device holds its report as filed already under another ID.
+	// soon after it (Repeats): it joined that first report's case, which Case and Number give, and opened none. Its
+	// own ticket fails, as a copy of a report already made (Result.Update): the first report's ticket follows the
+	// case, and the case keeps no trace of the repeat's.
 	Repeated Outcome = "repeated"
 	// Refused is a report that opened no case and joined none; Problem says why.
 	Refused Outcome = "refused"
@@ -199,10 +200,16 @@ type Result struct {
 	// RetryAfter is how long until the limits take another report from where this one came: set when it was refused
 	// with RateLimited, and zero otherwise.
 	RetryAfter time.Duration
-	// Acknowledgement is what the program tells the reporter at once: set for a report that opened its case, and for
-	// one that joined its case while the case still stands received, as when the acknowledgement was lost; the zero
-	// Acknowledgement, whose To is empty, for a repeat, a refusal and a draft, which no reporter waits on.
-	Acknowledgement Acknowledgement
+	// Update is what the program tells the reporter at once (TicketUpdate), under the report's own ticket number, to
+	// the key that made it. It's acknowledged for a report that opened its case, and for one that joined its case
+	// while the case still stands received, as when the acknowledgement didn't go. It's failed for a report that
+	// repeats an earlier one (Repeated), and for one refused for good once intake read its ID from the key that made
+	// it, as a wrap's seal or a public report's signature proves: Duplicate, the catalogue's refusals and the rest.
+	// It's the zero TicketUpdate, whose To is empty, for a report that joined its case once the case moved on, as its
+	// acknowledgement went; for one refused with RateLimited, which the program takes again after RetryAfter; for one
+	// refused before intake read its ID, or whose signature fails, as no key is known to have made it; for a wrap
+	// made for another key; and for a draft, which no reporter waits on.
+	Update TicketUpdate
 	// Hold is the automatic hold rule (package holds) that holds the case's subject at once, which the program plans
 	// with the rule's Hold and runs once the case is acknowledged: set when a rule holds a case a report or draft
 	// opened, or one it joined while the case still stands received or acknowledged, as when the hold didn't run;
@@ -341,6 +348,19 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 			return refusal(result, err)
 		}
 	}
+	result, err = in.takeReport(ctx, catalogue, result, event, from)
+	if err != nil {
+		return Result{}, err
+	}
+	result.Update = updateOf(result)
+	return result, nil
+}
+
+// takeReport takes the report result holds, whose event is event, by the key that made it (Report.From), as a wrap's
+// seal or a public report's signature proved, against catalogue. from is where it came from.
+func (in *Intake) takeReport(ctx context.Context, catalogue Catalogue, result Result, event nostr.Event,
+	from Origin) (Result, error) {
+	report := result.Report
 	switch {
 	case report.ID == "":
 		return refused(result, NoReportID), nil
@@ -419,7 +439,6 @@ func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, r
 		return Result{}, err
 	}
 	in.repeats.remember(repeat, result.Number, now)
-	result.Acknowledgement = acknowledgementOf(result.Report, result.Case)
 	result.Hold = in.holding.decide(weighed, rules, result.Case, true)
 	return result, nil
 }
@@ -445,19 +464,15 @@ func (in *Intake) keep(ctx context.Context, c cases.Case, record []byte, reporte
 	return c, nil
 }
 
-// joined gives result, when it's of a report or draft that joined its case, what the program may still owe that
-// case, as when it stopped before it was done: the acknowledgement, while the case stands received and a reporter
-// waits on it; and the hold, weighed again while the case stands received or acknowledged, as no hold has run yet.
-// reporter and from are as look takes them. It gives any other result as it is; the error is the records'.
+// joined gives result, when it's of a report or draft that joined its case, the hold the program may still owe that
+// case, as when it stopped before it was done: weighed again while the case stands received or acknowledged, as no
+// hold has run yet. reporter and from are as look takes them. It gives any other result as it is; the error is the
+// records'.
 func (in *Intake) joined(ctx context.Context, result Result, reporter string, from Origin) (Result, error) {
 	if result.Outcome != Joined {
 		return result, nil
 	}
-	state := result.Case.State()
-	if state == cases.Received && result.Report.From != "" {
-		result.Acknowledgement = acknowledgementOf(result.Report, result.Case)
-	}
-	if state != cases.Received && state != cases.Acknowledged {
+	if state := result.Case.State(); state != cases.Received && state != cases.Acknowledged {
 		return result, nil
 	}
 	weighed, rules, err := in.holding.look(ctx, reporter, result.Case.Subject, from)

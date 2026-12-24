@@ -98,8 +98,8 @@ func TestAnAnonymousReasonKeepsNoReporter(t *testing.T) {
 			if result.Hold.Name != "" {
 				t.Errorf("held by %q; want none: no reporter is weighed, so none counts", result.Hold.Name)
 			}
-			if result.Acknowledgement.To != test.from {
-				t.Errorf("acknowledgement to %q; want the key the report came from, %q", result.Acknowledgement.To,
+			if result.Update.To != test.from || result.Update.State != cases.TicketAcknowledged {
+				t.Errorf("update %+v; want an acknowledgement to the key the report came from, %q", result.Update,
 					test.from)
 			}
 		})
@@ -135,6 +135,11 @@ func TestAContactOnAnAnonymousReasonIsRefused(t *testing.T) {
 	}
 	if result.Delete.Kind == "" {
 		t.Error("no step deletes the wrap; want it deleted, so the relay keeps no copy of the contact")
+	}
+	want := intake.TicketUpdate{To: oneTimeKey.PublicKey(), Number: cases.TicketNumberOf("report-1"),
+		State: intake.TicketFailed}
+	if !isUpdate(result.Update, want) {
+		t.Errorf("update %+v; want %+v: the ticket fails, told to the key the report came from", result.Update, want)
 	}
 }
 
