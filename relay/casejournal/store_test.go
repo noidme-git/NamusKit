@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -178,5 +179,52 @@ func closeStore(t *testing.T, store *casejournal.Store) {
 	t.Helper()
 	if err := store.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
+	}
+}
+
+func TestARefusedChangeWritesNothing(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(store *casejournal.Store, n cases.TicketNumber) error
+		want   error
+	}{
+		{"a case whose number is taken", func(store *casejournal.Store, _ cases.TicketNumber) error {
+			_, err := store.OpenCase(report("report-1"), "system:intake")
+			return err
+		}, casejournal.ErrDuplicate},
+		{"a number no case has", func(store *casejournal.Store, _ cases.TicketNumber) error {
+			_, err := store.Apply(cases.TicketNumberOf("report-2"), casejournal.Move(cases.Acknowledged), "staff:a")
+			return err
+		}, casejournal.ErrNoCase},
+		{"no op", func(store *casejournal.Store, n cases.TicketNumber) error {
+			_, err := store.Apply(n, casejournal.Op{}, "staff:a")
+			return err
+		}, casejournal.ErrNoOp},
+		{"a move the states don't allow", func(store *casejournal.Store, n cases.TicketNumber) error {
+			_, err := store.Apply(n, casejournal.Move(cases.Closed), "staff:a")
+			return err
+		}, cases.NotAMove},
+		{"no actor", func(store *casejournal.Store, n cases.TicketNumber) error {
+			_, err := store.Apply(n, casejournal.Move(cases.Acknowledged), "")
+			return err
+		}, casejournal.ErrActor},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			store := h.open()
+			defer store.Close()
+			file := openCase(t, store, report("report-1"), "system:intake")
+			if err := test.change(store, file.Number); !errors.Is(err, test.want) {
+				t.Errorf("got %v, want %v", err, test.want)
+			}
+			if report, err := store.Verify(); err != nil || report.Lines != 1 {
+				t.Errorf("after a refused change the journal has %d lines (%v), want the one that opened the case",
+					report.Lines, err)
+			}
+			if got, _ := store.Get(file.Number); got.Case.State() != cases.Received {
+				t.Errorf("a refused change left the case %s, want it received", got.Case.State())
+			}
+		})
 	}
 }
