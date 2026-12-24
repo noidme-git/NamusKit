@@ -52,7 +52,20 @@ MANIFEST = {
         {"options": [], "platformName": "ios", "version": "26.0"},
         {"options": [], "platformName": "macos", "version": "26.0"},
     ],
+    "products": [
+        {"name": "NamusKitCore", "settings": [], "targets": ["NamusKitCore"], "type": {"library": ["automatic"]}},
+        {"name": "NamusKitWire", "settings": [], "targets": ["NamusKitWire"], "type": {"library": ["automatic"]}},
+    ],
 }
+
+# The map with a kit made only for the package itself, in a layer of its own: a row with no library product, as the
+# component gallery's is.
+KITS_WITH_PACKAGE_KIT = KITS.replace(
+    "| Base | Core |\n", "| Gallery | Gallery |\n| Base | Core |\n"
+).replace(
+    "| 2 | NamusKitWire | Base | encoding | 1 |\n",
+    "| 2 | NamusKitWire | Base | encoding | 1 |\n| 3 | NamusKitGallery | Gallery | no product, samples | 1 |\n",
+)
 
 
 class TableRowsTests(unittest.TestCase):
@@ -110,13 +123,13 @@ class UnlistedTests(unittest.TestCase):
 class LandingTestCase(unittest.TestCase):
     """Writes the landing page into a folder of its own, for the tests of what it says."""
 
-    def landing(self, readme: str, manifest: dict = MANIFEST) -> Path:
-        """The site's folder, after the landing page is written for the map, `readme` and `manifest`."""
+    def landing(self, readme: str, manifest: dict = MANIFEST, kits: str = KITS) -> Path:
+        """The site's folder, after the landing page is written for the map `kits`, `readme` and `manifest`."""
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         root, site = Path(self.folder.name) / "root", Path(self.folder.name) / "site"
         (root / "docs").mkdir(parents=True)
-        (root / "docs/KITS.md").write_text(KITS, encoding="utf-8")
+        (root / "docs/KITS.md").write_text(kits, encoding="utf-8")
         (root / "README.md").write_text(readme, encoding="utf-8")
         site.mkdir()
         pages.landing(root, site, "https://example.com/repo", "abc1234", manifest)
@@ -151,6 +164,7 @@ class PlatformsTests(LandingTestCase):
 
     def test_the_landing_page_names_the_platforms_the_manifest_declares(self):
         manifest = {
+            "products": MANIFEST["products"],
             "platforms": [
                 {"options": [], "platformName": "ios", "version": "26.1"},
                 {"options": [], "platformName": "macos", "version": "27.0"},
@@ -162,8 +176,31 @@ class PlatformsTests(LandingTestCase):
 
     def test_the_landing_page_stops_on_a_manifest_that_names_no_platform(self):
         with self.assertRaises(SystemExit) as stopped:
-            self.landing(README, {"platforms": []})
+            self.landing(README, {**MANIFEST, "platforms": []})
         self.assertIn("names no platform", str(stopped.exception.code))
+
+
+class ProductsTests(LandingTestCase):
+    """Package.swift owns what ships: the landing page lists the kits that are library products, and the README is
+    checked against those alone. A kit made only for the package itself, such as the gallery the UI kit's tests draw,
+    has a row in the map but no product and no documentation, so neither the page nor the README names it."""
+
+    def test_a_kit_with_no_library_product_is_left_out_of_the_readme_check_and_the_page(self):
+        page = (self.landing(README, kits=KITS_WITH_PACKAGE_KIT) / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("NamusKitGallery", page)
+        self.assertIn("NamusKitCore", page)
+        self.assertIn("Built so far: 0 of the 2 kits", page)
+
+    def test_a_layer_left_with_no_kit_is_left_out(self):
+        page = (self.landing(README, kits=KITS_WITH_PACKAGE_KIT) / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('id="gallery"', page)
+        self.assertIn('id="base"', page)
+
+    def test_the_landing_page_stops_on_a_manifest_with_no_library_product(self):
+        executable = {"name": "tool", "settings": [], "targets": ["tool"], "type": {"executable": None}}
+        with self.assertRaises(SystemExit) as stopped:
+            self.landing(README, {**MANIFEST, "products": [executable]})
+        self.assertIn("no library product", str(stopped.exception.code))
 
 
 if __name__ == "__main__":

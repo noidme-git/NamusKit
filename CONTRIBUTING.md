@@ -94,11 +94,12 @@ It takes three steps, all with Xcode's own tools and no package plugin:
 1. The documentation: `xcodebuild docbuild` for iOS, then DocC's static-hosting transform for each library product
    in `Package.swift`, so each kit sits at `<kit>/documentation/<kit>/`, such as
    `namuskitcore/documentation/namuskitcore/`.
-2. The gallery: NamusKitUI's `WebsiteGalleryTests` draws every sample the kit's render tests draw, from the same list,
-   into `gallery/` as PNG images with a manifest. The test writes only when `NAMUSKIT_GALLERY_OUTPUT` names a folder;
+2. The gallery: `WebsiteGalleryTests`, in NamusKitUIGallery's tests (`NamusKitUIGalleryTests`), draws every sample
+   the UI kit's render tests draw, from the same list, into `gallery/` as PNG images with a manifest. The test writes only when `NAMUSKIT_GALLERY_OUTPUT` names a folder;
    in a plain `swift test` it checks the listing and skips the drawing.
 3. The pages: `Tools/docs/pages.py` writes `index.html` from `docs/KITS.md`, the README's first paragraph and the
-   platforms `Package.swift` declares, naming the commit the site is built from, and `gallery/index.html` from the
+   platforms and library products `Package.swift` declares, listing only the kits that are library products (not the
+   gallery or the harness made for the package's own tests), naming the commit the site is built from, and `gallery/index.html` from the
    gallery's manifest. Both are plain HTML and CSS, with no scripts and nothing loaded from elsewhere.
 
 `Tools/docs/build-site.sh --help` lists its options: `--derived-data` and `--scratch-path` for the build folders, taken

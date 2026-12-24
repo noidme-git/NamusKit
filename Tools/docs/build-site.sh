@@ -3,9 +3,9 @@
 #   - the DocC documentation of every library product in Package.swift, each kit under its own path,
 #     <output>/<kit>/documentation/<kit>/, built with Xcode's own tools (no package plugin);
 #   - the component gallery: every public NamusKitUI component in every built-in theme, light and dark, drawn by
-#     the kit's own tests (WebsiteGalleryTests), at <output>/gallery/;
-#   - a landing page, <output>/index.html, listing every kit by layer from docs/KITS.md, with the platforms
-#     Package.swift declares, and naming the commit.
+#     NamusKitUIGallery's tests (WebsiteGalleryTests, in NamusKitUIGalleryTests), at <output>/gallery/;
+#   - a landing page, <output>/index.html, listing every library product in Package.swift by layer, as docs/KITS.md
+#     places it, with the platforms Package.swift declares, and naming the commit.
 #
 # Usage: Tools/docs/build-site.sh [options] [output]
 #   output                     the website's folder (default: build/site, which git ignores)
