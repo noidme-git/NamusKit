@@ -96,3 +96,29 @@ final class DroppingLink: Outbox.Transport {
         return .accepted
     }
 }
+
+/// Relays that give every publish one verdict while the task that publishes is cancelled, as when an outbox's send
+/// runs out of time just as the relays answer.
+struct CancellingRelays: RelayService {
+    let verdict: PublishVerdict
+
+    /// Relays answering `verdict`.
+    init(_ verdict: PublishVerdict) {
+        self.verdict = verdict
+    }
+
+    func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return PublishResult(eventID: event.id, outcomes: [:], verdict: verdict)
+    }
+
+    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
+        throw .invalidSubscriptionID
+    }
+
+    func unsubscribe(_ subscription: Subscription) async {}
+
+    func connectedRelays() async -> Set<URL> {
+        [relayURL]
+    }
+}

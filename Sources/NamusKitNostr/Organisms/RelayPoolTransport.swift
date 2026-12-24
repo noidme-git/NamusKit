@@ -3,8 +3,8 @@ import NamusKitAPI
 import NamusKitCore
 import NamusKitSync
 
-/// Carries an ``Outbox``'s items to Nostr relays: it makes and signs each item's event only when it sends it, sends the
-/// same event again until the relays have it, and tells the outbox what their answers mean.
+/// Carries a NamusKitSync `Outbox`'s items to Nostr relays: it makes and signs each item's event only when it sends it,
+/// sends the same event again until the relays have it, and tells the outbox what their answers mean.
 ///
 /// The outbox keeps what to say, as the app encoded it in each item's payload: an unsigned event, or a rumor and its
 /// recipient. When the item is sent, the transport asks the app's `makeEvent` for its event, dated then, signed, and
@@ -25,12 +25,14 @@ import NamusKitSync
 /// - **Made again only when it must be.** When the relays answer that the kept event is too old for their dates, or
 ///   that it needs more proof of work (NIP-13), the transport makes it again within the same send, mining it to the
 ///   work asked for, and sends that. Its age is the event's own date, so a gift wrap dated back by its spread is made
-///   again sooner than one dated when it was made. An event made in the same send that's still too old, or still short
-///   of work, isn't made again a third time: that try ends refused, and the error is logged.
-/// - **What the outbox does next.** Accepted and held are ``Outbox/SendOutcome/accepted``: the relay has the event. A
-///   wait the relay asked for is ``Outbox/SendOutcome/rateLimited(retryAfter:)``; no answer, or one with no wait, is
-///   ``Outbox/SendOutcome/unavailable``; a refusal, an event the pool kept back as expired or too large, and one that
-///   couldn't be made again in time are ``Outbox/SendOutcome/refused``.
+///   again sooner than one dated when it was made. One send makes the event again at most once for its age and once
+///   for its work: an event made in that send that's still too old, or mined and still short of work, ends the try
+///   refused, and the error is logged, so a relay whose clock or rules can't be met never starts a loop.
+/// - **What the outbox does next.** Accepted and held are `.accepted`: the relay has the event. A wait the relay asked
+///   for is `.rateLimited(retryAfter:)`; no answer, or one with no wait, is `.unavailable`; a refusal, an event the
+///   pool kept back as expired or too large, and one still too old or short of work once made again are `.refused`.
+///   An event that can't be made because its signer or the store can't answer now, or the send was cancelled, is
+///   unavailable; one the signer refuses, or whose payload `makeEvent` can't read, is refused.
 ///
 /// It sends each item under the plan its `plan` gives, at the priority the outbox sends it at.
 ///
@@ -46,8 +48,9 @@ public actor RelayPoolTransport: Outbox.Transport {
     ///   - work: The proof of work to mine the event to before it's signed, as a relay asked for, or `nil` for none
     ///     beyond what the app always does.
     /// - Returns: The event, signed.
-    /// - Throws: Why the event can't be made, such as a signer's ``SignerError``. A signer that can't be reached, or
-    ///   didn't answer in time, leaves the item for later; any other error refuses this try.
+    /// - Throws: Why the event can't be made, such as a signer's ``SignerError``. A signer that can't be reached,
+    ///   didn't answer in time or was cancelled, a `CancellationError` and a NamusKitCore `CoreError`, such as a
+    ///   store that's locked, leave the item for later; any other error refuses this try.
     public typealias MakeEvent = @Sendable (_ item: Outbox.Item, _ date: Date, _ work: ProofOfWork?) async throws
         -> Event
 
@@ -69,7 +72,7 @@ public actor RelayPoolTransport: Outbox.Transport {
     ///     one. It holds signed events, and a private one only wrapped: protect its files as the outbox's.
     ///   - directory: The directory of `store` the events are kept in; one of the transport's own.
     ///   - retention: How long an event is kept at most for an item the relays never took. Make it at least the
-    ///     outbox's ``Outbox/Policy/lifetime``; the standard policy's by default.
+    ///     outbox's `Outbox.Policy.lifetime`; the standard policy's by default.
     ///   - plan: The plan each item is published under; any one relay of the pool by default. Its priority is the one
     ///     the outbox sends the item at.
     ///   - now: The date events are made at and kept from.
@@ -138,8 +141,9 @@ public actor RelayPoolTransport: Outbox.Transport {
     ///
     /// - Parameter item: The item to send.
     /// - Returns: The last answers: those to the event made again, when it was.
-    /// - Throws: What `makeEvent` throws, or the store's error when the kept event can't be read now, such as
-    ///   `CoreError.deviceLocked`; nothing was sent.
+    /// - Throws: What `makeEvent` throws; the store's error when the kept event can't be read now, such as
+    ///   `CoreError.deviceLocked`, and nothing was sent; or `CancellationError` when the task is cancelled before the
+    ///   event is made again.
     public func publish(_ item: Outbox.Item) async throws -> PublishResult {
         pruneOncePerRun()
         var plan = planFor(item)
@@ -169,6 +173,7 @@ public actor RelayPoolTransport: Outbox.Transport {
                     """)
                 return result
             }
+            try Task.checkCancellation()
             log.warning("Making the event for item \(redacted: item.id) again: \(public: result.verdict)")
             event = try await make(item, work: work)
             isMadeNow = true

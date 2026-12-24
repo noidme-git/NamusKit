@@ -206,6 +206,15 @@ struct RelayPoolTransportTests {
         #expect(relays.events.count == 2)
     }
 
+    @Test func aSendCancelledAsTheRelaysAskForANewEventEndsWithoutMakingIt() async {
+        let transport = transport(over: CancellingRelays(.remake(.moreWork(bits: 4))))
+
+        let outcome = await Task { await transport.send(Self.item) }.value
+
+        #expect(outcome == .unavailable)
+        #expect(signer.requests.count == 1)
+    }
+
     // MARK: Dates the relays judge
 
     /// A relay that refuses, as too old for its dates, an event dated more than `window` before its own date, which

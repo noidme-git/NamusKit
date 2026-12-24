@@ -6,7 +6,7 @@ import NamusKitWire
 
 // What a relay transport keeps: the event made for each item, until the relays have it, and its data wipe step.
 extension RelayPoolTransport {
-    /// Adds the transport's step to a data wipe: in the wipe's ``DataWipe/Phase/erase`` phase, it erases every event
+    /// Adds the transport's step to a data wipe: in the wipe's `erase` phase, it erases every event
     /// kept for an item.
     ///
     /// - Parameter registry: The registry the app builds its data wipe from.
