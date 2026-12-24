@@ -134,3 +134,13 @@ They aren't held in the repository, and each comes with its own notices.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools), released into the public domain under the Unlicense, which
   only the conformance check in `Tools/nostr-conformance` installs, with the packages its README lists.
   `Tests/NamusKitNostrTests/Molecules/NIP44ExtendedLengthVectors.swift` holds payloads it sealed.
+
+### Go modules of the relay parts
+
+[`relay/go.mod`](relay/go.mod) requires these modules at these versions, and [`relay/go.sum`](relay/go.sum) pins
+their hashes. Each is given to one package of the relay parts, by the maintainers' decision that the allowlist in
+[`relay/layout/deps_test.go`](relay/layout/deps_test.go) names. A server built from that package includes the
+module's code, so whoever ships one carries its notices, which come with the module's source.
+
+- [golang.org/x/text](https://pkg.go.dev/golang.org/x/text) v0.45.0, under the 3-clause BSD licence (the Go
+  Authors): its `unicode/norm` package, given to `relay/fold` for Normalization Form KC.

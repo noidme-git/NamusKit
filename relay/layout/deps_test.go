@@ -41,10 +41,19 @@ type allowedModule struct {
 	packages                            []string
 }
 
-// allowedModules lists every module from outside the standard library the module may use. It is empty: an entry
-// comes only with the owner's decision, which it names.
+// allowedModules lists every module from outside the standard library the module may use. An entry comes only with
+// the owner's decision, which it names with the option he chose.
 func allowedModules() []allowedModule {
-	return nil
+	return []allowedModule{
+		{
+			module:   "golang.org/x/text",
+			version:  "v0.45.0",
+			packages: []string{"golang.org/x/text/unicode/norm"},
+			importer: "fold",
+			decision: "decision 2a, option i (23 Dec 2026): Normalization Form KC for folding from the Go team's " +
+				"x/text, rather than tables generated here",
+		},
+	}
 }
 
 // directive is one directive of a go.mod or go.work file, with comments removed: its verb, its arguments and its
@@ -499,6 +508,16 @@ func TestDependencyRules(t *testing.T) {
 			{"cgo/cgo.go:4", ruleOutside, "C"},
 			{"molecule/molecule.go:4", ruleOutside, "example.com/other/thing"},
 		}},
+		{"the owner's grants", "granted", allowedModules(), []problem{
+			{"fold/fold.go:5", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4"},
+			{"fold/fold.go:6", ruleOutside, "golang.org/x/text/transform"},
+			{"nostr/nostr.go:5", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4"},
+			{"nostr/nostr.go:6", ruleOutside, "golang.org/x/text/unicode/norm"},
+			{"seal/seal.go:5", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4"},
+			{"seal/seal.go:6", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"},
+			{"seal/seal.go:7", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4/schnorr"},
+			{"seal/seal.go:8", ruleOutside, "golang.org/x/text/unicode/norm"},
+		}},
 		{"test support outside a test", "testsupport", nil, []problem{
 			{"atom/atom.go:5", ruleTestSupport, "example.com/fixture/contract/contracttest"},
 			{"atom/atom.go:6", ruleTestSupport, "example.com/fixture/follow/followtest"},
@@ -516,6 +535,25 @@ func TestDependencyRules(t *testing.T) {
 			got := sortedProblems(dependencyProblems(read, fixtureModule, test.allowed))
 			if want := sortedProblems(test.want); !slices.Equal(got, want) {
 				t.Errorf("got %v\nwant %v", got, want)
+			}
+		})
+	}
+}
+
+func TestGrantDecisions(t *testing.T) {
+	// The owner's decisions of 23 Dec 2026 behind the grants: 2a, option i, Normalization Form KC from the Go team's
+	// x/text for the fold. Each is pinned at the version he approved.
+	tests := []struct {
+		importer, importPath, version, decision string
+	}{
+		{"fold", "golang.org/x/text/unicode/norm", "v0.45.0", "decision 2a, option i"},
+	}
+	for _, test := range tests {
+		t.Run(test.importPath, func(t *testing.T) {
+			grant, granted := grantFor(allowedModules(), test.importer, test.importPath)
+			if !granted || grant.version != test.version || !strings.HasPrefix(grant.decision, test.decision) {
+				t.Errorf("got %v, %s, %q; want %s, %q", granted, grant.version, grant.decision, test.version,
+					test.decision)
 			}
 		})
 	}
