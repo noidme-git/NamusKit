@@ -40,6 +40,7 @@ import NamusKitSync
 /// - **Appeals.** ``appeal(_:statement:)`` goes to the operator while the decision's appeal is open.
 /// - **Files.** The tickets live in one file under the desk's directory of the store, and the waiting reports in its
 ///   outbox's, beside it. A ticket closed or failed is kept ``Limits/keepClosedTickets`` after it ended, then goes.
+///   ``register(into:)`` adds the step of a data wipe that erases them all.
 ///
 /// Its log, under "moderation.desk", holds states, counts and error cases, never a report's words, a subject, a
 /// number or an identifier; its outbox writes under "sync", with identifiers redacted.
@@ -118,6 +119,10 @@ public actor ReportDesk {
     var ignoredUpdateCount = 0
     /// The tickets whose appeal is on its way.
     var appealing: Set<Report.ID> = []
+    /// How many data wipes have begun, so a report filed as one begins isn't left on its way.
+    var wipeCount = 0
+    /// Whether a data wipe is under way, while no report is filed.
+    var isWiping = false
     var subscribers: [UInt64: AsyncStream<ReportTicket>.Continuation] = [:]
     var lastSubscriberID: UInt64 = 0
 
@@ -220,95 +225,6 @@ public actor ReportDesk {
         cachedCatalogue = catalogue
         log.debug("Read the catalogue: \(catalogue.reasons.count) reasons")
         return catalogue
-    }
-
-    // MARK: Filing
-
-    /// Files `report`: checks it, keeps its ticket and sends it, and gives back the ticket, waiting to be sent, with
-    /// its number. A repeat gets the ticket filed before, as it is now: the same report again, or one on the same
-    /// subject for the same reason within ``Limits/sameReportWindow``, unless that one failed.
-    ///
-    /// - Parameter report: What the person reports.
-    /// - Throws: ``ModerationError/unknownReason`` for a reason the catalogue doesn't list for the subject's kind;
-    ///   ``ModerationError/invalidReport`` for a report past ``Limits/report``; ``ModerationError/listFull`` at
-    ///   ``Limits/maximumOpenTickets``; ``ModerationError/rateLimited(retryAfter:)`` at
-    ///   ``Limits/maximumReportsPerHour``; and ``ModerationError/storeFailed`` before the desk has started.
-    public func file(_ report: Report) async throws(ModerationError) -> ReportTicket {
-        let catalogue = await catalogue()
-        guard isLoaded else {
-            log.warning("Asked to file a report before the tickets were read: refused")
-            throw .storeFailed
-        }
-        let kind = report.subject.kind.rawValue
-        guard catalogue.lists(report.reasonID, for: report.subject.kind) else {
-            log.warning("A report on a \(public: kind) named a reason the catalogue doesn't list for it: refused")
-            throw .unknownReason
-        }
-        do {
-            _ = try report.validated(limits: limits.report)
-        } catch {
-            log.warning("A report on a \(public: kind) is past the limits of a report: refused")
-            throw error
-        }
-        prune()
-        let date = now()
-        if let ticket = repeatTicket(of: report, at: date) {
-            log.info("A report on a \(public: kind) repeats one filed before: its ticket stands")
-            return ticket
-        }
-        try checkLimits(at: date)
-        let payload: Data
-        do {
-            payload = try ReportTransport.payload(for: report)
-        } catch {
-            log.warning("Couldn't write a report on a \(public: kind) to send: refused")
-            throw .invalidReport
-        }
-        let ticket = ReportTicket(
-            id: report.id,
-            subject: report.subject,
-            reasonID: report.reasonID,
-            filedDate: date,
-            recordDigest: report.recordDigest
-        )
-        store(Record(ticket: ticket))
-        await outbox.add(Outbox.Item(
-            id: report.id.rawValue,
-            destination: ReportTransport.destination(for: report.id),
-            payload: payload
-        ))
-        log.info("Filed a report on a \(public: kind): \(openCount) open")
-        return ticket
-    }
-
-    /// The ticket a report repeats: the report's own, or one on its subject for its reason filed within the window
-    /// that didn't fail.
-    private func repeatTicket(of report: Report, at date: Date) -> ReportTicket? {
-        if let record = records[report.id] {
-            return record.ticket
-        }
-        let window = limits.sameReportWindow.timeInterval
-        return records.values.map(\.ticket).filter { ticket in
-            ticket.subject.id == report.subject.id
-                && ticket.reasonID == report.reasonID
-                && ticket.state != .failed
-                && date.timeIntervalSince(ticket.filedDate) < window
-        }.max { $0.filedDate < $1.filedDate }
-    }
-
-    /// Throws when another report would pass the open tickets' limit, or the hour's.
-    private func checkLimits(at date: Date) throws(ModerationError) {
-        guard openCount < limits.maximumOpenTickets else {
-            log.warning("A report would pass the most open tickets, \(limits.maximumOpenTickets): refused")
-            throw .listFull
-        }
-        let hour: TimeInterval = 3_600
-        let recent = records.values.map(\.ticket.filedDate).filter { date.timeIntervalSince($0) < hour }
-        guard recent.count < limits.maximumReportsPerHour else {
-            let oldest = recent.min() ?? date
-            log.warning("A report would pass the most reports an hour, \(limits.maximumReportsPerHour): it waits")
-            throw .rateLimited(retryAfter: .seconds(oldest.timeIntervalSince(date) + hour))
-        }
     }
 
     // MARK: Reading
