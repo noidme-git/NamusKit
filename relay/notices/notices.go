@@ -3,6 +3,7 @@ package notices
 import (
 	"context"
 	"io/fs"
+	"maps"
 	"net/url"
 	"strconv"
 	"strings"
@@ -27,17 +28,18 @@ type Notices struct {
 	titles       Titles
 	appealWithin time.Duration // zero for no appeal
 	appealRoute  string
+	zone         *time.Location
 }
 
-// Options say how an operator's notices are worded.
+// Options say how an operator's notices are worded, and the appeal they offer.
 type Options struct {
-	// Templates are the page's template files: a folder for each language, named by its language tag, such as en,
-	// holding a file for each notice, in text/template's syntax, which writes Fields: author-removed.tmpl,
-	// author-held.tmpl, author-approved.tmpl, reporter-acknowledged.tmpl, reporter-removed.tmpl, reporter-held.tmpl
-	// and reporter-approved.tmpl. New reads them once.
+	// Templates are the page's template files: a folder for each language, named by its language tag, such as en or
+	// zh-Hans, holding a file for each notice and nothing else but hidden files. Each is in text/template's syntax,
+	// and writes Fields: author-removed.tmpl, author-held.tmpl, author-approved.tmpl, reporter-acknowledged.tmpl,
+	// reporter-removed.tmpl, reporter-held.tmpl and reporter-approved.tmpl. New reads them once.
 	Templates fs.FS
-	// Fallback are the languages a notice is written in, in order: one or more of the folders of Templates, each
-	// once.
+	// Fallback are the languages, in order, a notice is written in when its subject's language isn't one of the
+	// page's, or it gives none: one or more of the folders of Templates, each once, named in any case.
 	Fallback []string
 	// Titles are the operator's reasons' titles, as its catalogue words them.
 	Titles Titles
@@ -48,16 +50,29 @@ type Options struct {
 	// https link with a host and no user, such as https://example.org/appeal; empty for none. A notice of a decision
 	// that offers an appeal gives its deadline and this route, so the two are given together, or neither.
 	AppealRoute string
+	// Zone is the zone a notice's words give its times in, such as the operator's; UTC when nil. Its tags give them
+	// in seconds, which have no zone.
+	Zone *time.Location
 }
 
-// Titles are an operator's reasons' titles, by the reason's ID and then by language tag, as its catalogue words
-// them, such as Titles["spam"]["en"]: a removal's notice gives its reason's title in each language it's written in.
+// Titles are an operator's reasons' titles, by the reason's ID and then by language tag, as the folders of the page's
+// templates name them, in the words of its catalogue, such as Titles["spam"]["en"]: a removal's notice gives its
+// reason's title in each language it's written in.
 type Titles map[string]map[string]string
 
-// New makes the notices the operator's mailbox writes, in the words options give. It refuses, with an Error, options
-// with no mailbox or no template files (ErrOptions), template files it can't read (ErrTemplates), fallback languages
-// that aren't one or more of their folders, each once (ErrFallback), and an appeal offered without its deadline or
-// its route (ErrAppeal).
+// clone is a copy of t that shares nothing with it.
+func (t Titles) clone() Titles {
+	copied := make(Titles, len(t))
+	for reason, byLanguage := range t {
+		copied[reason] = maps.Clone(byLanguage)
+	}
+	return copied
+}
+
+// New makes the notices the operator's mailbox writes, in the words options give, of which it keeps its own copy. It
+// refuses, with an Error, options with no mailbox or no template files (ErrOptions), template files it can't write
+// every notice with (ErrTemplates), fallback languages that aren't one or more of their folders, each once
+// (ErrFallback), and an appeal offered without its deadline or its route (ErrAppeal).
 func New(mailbox contract.Mailbox, options Options) (*Notices, error) {
 	if mailbox == nil || options.Templates == nil {
 		return nil, ErrOptions
@@ -69,8 +84,12 @@ func New(mailbox contract.Mailbox, options Options) (*Notices, error) {
 	if !isAppeal(options.AppealWithin, options.AppealRoute) {
 		return nil, ErrAppeal
 	}
-	return &Notices{mailbox: mailbox, templates: read, titles: options.Titles, appealWithin: options.AppealWithin,
-		appealRoute: options.AppealRoute}, nil
+	zone := options.Zone
+	if zone == nil {
+		zone = time.UTC
+	}
+	return &Notices{mailbox: mailbox, templates: read, titles: options.Titles.clone(),
+		appealWithin: options.AppealWithin, appealRoute: options.AppealRoute, zone: zone}, nil
 }
 
 // isAppeal reports whether within and route are an appeal a notice can offer, or none: a time after the decision and
@@ -99,6 +118,10 @@ type Notice struct {
 	// To is the key the notice is for, as 64 lowercase hex digits: the author's, or the one the reporter's report
 	// came from.
 	To string
+	// Language is the language tag of the case's subject, as the caller reads it, such as hi or hi-IN; empty for
+	// none. A notice is written in the page's language it finds, by RFC 4647's lookup, or else in the fallback
+	// languages, one after the other, a blank line between them.
+	Language string
 	// Digest is the digest of the reporter's report as the operator recorded it, as 64 lowercase hex digits, which
 	// their device checks against its own copy: an acknowledgement gives it. An author's notice takes none.
 	Digest string
@@ -150,7 +173,7 @@ func (n *Notices) write(ctx context.Context, notice Notice, to audience) (nostr.
 	if err != nil {
 		return nostr.Event{}, err
 	}
-	languages := n.templates.fallback
+	languages := n.templates.languagesFor(notice.Language)
 	reasons, err := n.reasonTitles(told, languages)
 	if err != nil {
 		return nostr.Event{}, err
@@ -158,7 +181,10 @@ func (n *Notices) write(ctx context.Context, notice Notice, to audience) (nostr.
 	name := templateName(to, notice.Outcome)
 	var text strings.Builder
 	for i, language := range languages {
-		if err := n.templates.execute(&text, language, name, told.fields(reasons[i])); err != nil {
+		if i > 0 {
+			text.WriteString(languageBreak)
+		}
+		if err := language.write(&text, name, told.fields(reasons[i], n.zone)); err != nil {
 			return nostr.Event{}, err
 		}
 	}
@@ -169,13 +195,13 @@ func (n *Notices) write(ctx context.Context, notice Notice, to audience) (nostr.
 
 // reasonTitles are the titles of told's reason in each of languages, in order: empty for an update that gives no
 // reason. It refuses a reason with no title in one of them (ErrReason).
-func (n *Notices) reasonTitles(told update, languages []string) ([]string, error) {
+func (n *Notices) reasonTitles(told update, languages []language) ([]string, error) {
 	reasons := make([]string, len(languages))
 	if told.decision == nil || told.decision.reason == "" {
 		return reasons, nil
 	}
 	for i, language := range languages {
-		if reasons[i] = n.titles[told.decision.reason][language]; reasons[i] == "" {
+		if reasons[i] = n.titles[told.decision.reason][language.tag]; reasons[i] == "" {
 			return nil, ErrReason
 		}
 	}
@@ -189,6 +215,16 @@ func templateName(to audience, outcome plans.Outcome) string {
 		return string(to) + "-acknowledged"
 	}
 	return string(to) + "-" + string(outcome)
+}
+
+// noticeNames are the names of the templates each of a page's languages gives: one for each notice.
+func noticeNames() []string {
+	return []string{
+		templateName(toAuthor, plans.OutcomeRemoved), templateName(toAuthor, plans.OutcomeHeld),
+		templateName(toAuthor, plans.OutcomeApproved), templateName(toReporter, ""),
+		templateName(toReporter, plans.OutcomeRemoved), templateName(toReporter, plans.OutcomeHeld),
+		templateName(toReporter, plans.OutcomeApproved),
+	}
 }
 
 // update is a ticket's update as a notice's tags carry it, in the words a moderation-aware app reads them.
@@ -282,11 +318,12 @@ func toldState(c cases.Case, outcome plans.Outcome) (cases.TicketState, error) {
 	return moved.TicketState(), nil
 }
 
-// fields are what a template writes the update with, reason being its reason's title in the template's language.
-func (u update) fields(reason string) Fields {
-	fields := Fields{Ticket: u.ticket.String(), Reason: reason, Due: u.due}
+// fields are what a template writes the update with, reason being its reason's title in the template's language, and
+// its times in zone.
+func (u update) fields(reason string, zone *time.Location) Fields {
+	fields := Fields{Ticket: u.ticket.String(), Reason: reason, Due: u.due.In(zone)}
 	if u.decision != nil && u.decision.appeal != nil {
-		fields.AppealUntil, fields.AppealRoute = u.decision.appeal.until, u.decision.appeal.route
+		fields.AppealUntil, fields.AppealRoute = u.decision.appeal.until.In(zone), u.decision.appeal.route
 	}
 	return fields
 }

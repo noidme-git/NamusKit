@@ -12,7 +12,10 @@ func (e Error) Error() string {
 const (
 	// ErrOptions is options New can't make notices with: no mailbox, or no template files.
 	ErrOptions Error = "notices: options with no mailbox or no template files"
-	// ErrTemplates is template files New can't read, or a notice can't be written with.
+	// ErrTemplates is template files New can't write every notice with: none in any language; a file beside the
+	// languages' folders, a folder not named by a language tag, or two that name one language in different cases; a
+	// language without a notice's template, or with a file that isn't one; or a template that isn't UTF-8, doesn't
+	// parse, or fails to write a notice with every field a notice gives, or with none, when it must still write words.
 	ErrTemplates Error = "notices: template files a notice can't be written with"
 	// ErrFallback is fallback languages that aren't one or more of the template files' languages, each once.
 	ErrFallback Error = "notices: fallback languages that aren't the template files' own, each once"
