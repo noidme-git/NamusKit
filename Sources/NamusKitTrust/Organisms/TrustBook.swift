@@ -6,7 +6,7 @@ import NamusKitCore
 ///
 /// ```swift
 /// let contacts = ClosureTrustSource { people in await contactBook.trustSignals(for: people) }
-/// let book = TrustBook(me: myID, sources: [contacts], policy: TrustPolicy(operators: pinnedOperatorKeys))
+/// let book = TrustBook(me: myID, sources: [contacts], policy: TrustPolicy(operators: pinnedOperatorKeys), log: log)
 /// var registry = Registry()
 /// book.register(into: &registry)
 ///
@@ -51,6 +51,7 @@ public actor TrustBook {
     private let sourceTimeLimit: Duration
     private let stopwatch: Stopwatch
     private let now: @Sendable () -> Date
+    private let log: Log
     /// The answers kept, by person.
     private var entries: [PersonID: Entry] = [:]
     /// The lookups under way, by number, each with the people whose answers it may still keep: an invalidation takes
@@ -71,6 +72,9 @@ public actor TrustBook {
     ///     5 seconds by default.
     ///   - clock: The clock the freshness window and the time limit are measured on. Tests pass one they move by hand.
     ///   - now: The date people are weighed at, which marks must be valid at.
+    ///   - log: Where the book writes, under "trust.book", how many people it was asked about, how many it found
+    ///     kept, and the sources that dropped out, by their place in `sources`; never a person's identifier, even
+    ///     redacted, or a mark's words.
     public init(
         me: PersonID,
         sources: [any TrustSource],
@@ -78,7 +82,8 @@ public actor TrustBook {
         freshness: Duration = .seconds(3_600),
         sourceTimeLimit: Duration = .seconds(5),
         clock: some Clock<Duration> = ContinuousClock(),
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() },
+        log: Log = .disabled
     ) {
         self.me = me
         self.sources = sources
@@ -87,6 +92,9 @@ public actor TrustBook {
         self.sourceTimeLimit = sourceTimeLimit
         self.stopwatch = Stopwatch(clock)
         self.now = now
+        var log = log
+        log.category = "trust.book"
+        self.log = log
     }
 
     /// How far `person` can be trusted, from the answer kept for them, or from the sources when none is fresh.
@@ -122,21 +130,29 @@ public actor TrustBook {
             }
         }
         let missing = people.subtracting(known.keys)
-        guard missing.isEmpty == false else { return known }
+        guard missing.isEmpty == false else {
+            log.debug("Answered \(people.count) from the book, asking no source")
+            return known
+        }
+        let (asking, found) = (missing.count, known.count)
+        log.info("Asking \(sources.count) source(s) about \(asking) of \(people.count); \(found) found in the book")
         lastLookup += 1
         let lookup = lastLookup
         lookups[lookup] = missing
         let outcomes = await ask(about: missing)
         let keepable = lookups.removeValue(forKey: lookup) ?? []
-        let answers = outcomes.compactMap { outcome in
-            if case .answered(let answer) = outcome { answer } else { nil }
-        }
+        let answers = answers(from: outcomes)
         var merged: [PersonID: TrustSignals] = [:]
         for person in missing {
             merged[person] = answers.reduce(TrustSignals()) { $0.merging($1[person] ?? TrustSignals()) }
         }
         if answers.count == sources.count {
-            keep(merged.filter { keepable.contains($0.key) })
+            let kept = merged.filter { keepable.contains($0.key) }
+            keep(kept)
+            log.debug("Kept \(kept.count) of \(missing.count) answer(s) for \(freshness)")
+        } else {
+            let left = sources.count - answers.count
+            log.debug("Kept none of the \(missing.count) answer(s): \(left) of \(sources.count) source(s) left out")
         }
         return known.merging(merged) { $1 }
     }
@@ -148,6 +164,7 @@ public actor TrustBook {
         for lookup in lookups.keys {
             lookups[lookup]?.remove(person)
         }
+        log.debug("Forgot one person's answer")
     }
 
     /// Adds the book's step to a data wipe, named "trust-book": it forgets every answer kept, and every answer under
@@ -158,10 +175,12 @@ public actor TrustBook {
 
     /// Forgets every answer kept, and every answer under way.
     private func removeAll() {
+        let count = entries.count
         entries.removeAll()
         for lookup in lookups.keys {
             lookups[lookup] = []
         }
+        log.info("Wiped the book: \(count) kept answer(s) removed")
     }
 
     /// Keeps `answers`, from now until they're as old as the freshness window.
@@ -172,6 +191,25 @@ public actor TrustBook {
         for (person, signals) in answers {
             entries[person] = Entry(signals: signals, reading: reading)
         }
+    }
+
+    /// The answers of the sources that answered, in the sources' order, having logged why each of the others dropped
+    /// out, by its place among the sources.
+    private func answers(from outcomes: [Outcome]) -> [[PersonID: TrustSignals]] {
+        var answers: [[PersonID: TrustSignals]] = []
+        for (place, outcome) in outcomes.enumerated() {
+            switch outcome {
+            case .answered(let answer):
+                answers.append(answer)
+            case .failed(let error):
+                log.warning("Left source \(place) out of this answer: it failed with \(error)")
+            case .timedOut:
+                log.warning("Left source \(place) out of this answer: no answer within \(sourceTimeLimit)")
+            case .cancelled:
+                log.debug("Left source \(place) out of this answer: the question was cancelled")
+            }
+        }
+        return answers
     }
 
     /// How each source, in the sources' order, answered the question about `people`, all asked at once.
