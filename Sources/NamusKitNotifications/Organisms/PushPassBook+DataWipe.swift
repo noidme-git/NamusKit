@@ -69,8 +69,7 @@ extension PushPassBook {
         }
         await sendLines()
         guard !Task.isCancelled, let notBefore = currentState().notBefore else {
-            log.warning("The withdrawal from the push relay hasn't been taken: the wipe waits for it")
-            throw .withdrawalUnfinished
+            throw withdrawalNotTaken()
         }
         state = currentState()
         let (released, denied) = planReleases(in: &state, notBefore: notBefore, at: relayNow)
@@ -79,12 +78,22 @@ extension PushPassBook {
             log.info("Releasing \(released) lines, and \(denied) deny the passes dated from the withdrawal on")
         }
         await sendLines()
+        // A relay that started afresh as it took the releases holds the withdrawal only once it has taken it again.
+        guard !Task.isCancelled, currentState().notBefore != nil else {
+            throw withdrawalNotTaken()
+        }
         let time = relayNow
-        guard !Task.isCancelled, !currentState().lines.values.contains(where: { needsSending($0, at: time) }) else {
+        guard !currentState().lines.values.contains(where: { needsSending($0, at: time) }) else {
             log.warning("The push relay hasn't taken every line released: the wipe waits for them")
             throw .withdrawalUnfinished
         }
         log.info("Withdrew from the push relay")
+    }
+
+    /// Notes that the relay doesn't hold the withdrawal, and gives the error the withdraw step fails with.
+    private func withdrawalNotTaken() -> NotificationError {
+        log.warning("The withdrawal from the push relay hasn't been taken: the wipe waits for it")
+        return .withdrawalUnfinished
     }
 
     /// Erases what the book saved, and keeps it from saving or sending anything again: a request still under way,
