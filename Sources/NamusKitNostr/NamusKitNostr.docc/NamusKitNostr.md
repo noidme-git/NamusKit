@@ -13,8 +13,10 @@ never has to.
 A ``Relay`` is a connection to one relay, on a NamusKitRealtime `WebSocketConnection` that reconnects and moves
 between networks. It publishes events and returns each answer as a ``PublishOutcome``, with the relay's
 ``RelayReason`` for a refusal such as `rate-limited:`. It runs subscriptions, delivering each event that matches once,
-and restores them on every new socket. It presents credentials when the relay asks (NIP-42). A ``RelayPool`` uses several
-relays together: it publishes to the ones you choose and merges subscriptions across them.
+and restores them on every new socket. It logs in when the relay challenges it (NIP-42): each ``RelayCredential``'s
+signer signs a login, which carries the proof tags the credential makes for that challenge, if any. Messages of a type
+the kit doesn't read, such as a relay's own reports, come on ``Relay/otherFrames``. A ``RelayPool`` uses several relays
+together: it publishes to the ones you choose and merges subscriptions across them.
 
 A ``NostrSigner`` signs for a person, and seals and opens text with their key: a ``LocalSigner`` for a ``PrivateKey``
 the app keeps, or a signer that keeps the key elsewhere, such as a signer app that asks the person first and fails
@@ -81,6 +83,10 @@ checks; nothing from nostr-tools ships in the kit.
 - ``SubscriptionUpdate``
 - ``PublishOutcome``
 - ``RelayReason``
+- ``RelayCredential``
+- ``LoginTags``
+- ``LoginContext``
+- ``OtherFrame``
 
 ### Blobs
 

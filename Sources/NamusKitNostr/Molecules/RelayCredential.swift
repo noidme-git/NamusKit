@@ -7,6 +7,9 @@ import Foundation
 /// login's `relay` and `challenge` tags. When it throws, the login goes without them, and the relay decides. Its
 /// work counts towards the login's time: when it and the signer haven't finished within the relay's
 /// ``Relay/Configuration/credentialTimeout``, the key counts as refused.
+///
+/// Bind a proof to the context's relay as well as its challenge: a relay chooses its challenge, so it could pass on one
+/// another relay sent it, to present the proof there. The tags go to the relay as they are, and are never logged.
 public typealias LoginTags = @Sendable (LoginContext) async throws -> [Event.Tag]
 
 /// What one login answers (NIP-42): the relay that challenged the client, its challenge, and the key that logs in.

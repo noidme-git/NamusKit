@@ -17,9 +17,9 @@ extension Relay {
         /// subscriptions go out with the credentials accepted, instead of being refused and sent again once the
         /// challenge comes. A relay that sends none costs this long on every new socket.
         ///
-        /// When it's more than zero, the connection's ``WebSocketConnection/Configuration/authenticationTimeout`` is
-        /// lengthened by this wait and by ``credentialTimeout``, so a relay slow to challenge or to give its verdict
-        /// never fails the attempt.
+        /// When it's more than zero, the connection's NamusKitRealtime `authenticationTimeout` is lengthened by this
+        /// wait and by ``credentialTimeout``, so a relay slow to challenge or to give its verdict never fails the
+        /// attempt.
         public var challengeTimeout: Duration
 
         /// How long the logins to a challenge may take in all, from the challenge, their signers' signing and their
