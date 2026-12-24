@@ -39,7 +39,9 @@ import NamusKitCore
 /// ```
 ///
 /// It's a plain value: every date comes in with the call, so it reads no clock, and it logs nothing; the code that
-/// applies the events logs what changed.
+/// applies the events logs what changed. It keeps the latest version of every thing it's given, with no bound of its
+/// own, for as long as the value lives: apply a bounded set, such as a page or what a filter's ``Filter/limit`` asks
+/// for, or start a new value.
 public struct CurrentEvents: Sendable {
     /// What an event changed in ``events``.
     public enum Change: Sendable, Equatable {
