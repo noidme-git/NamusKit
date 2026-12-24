@@ -1,8 +1,8 @@
 // Package counts keeps a program's counts and writes them as one log line an hour: how many events it took, refused
-// or held, how many queries it answered, and so on. A line holds the program's label, the hour's length and each
-// counter's name and number, and nothing else. The names are fixed when the counts are made, each a word of
-// lower-case letters and digits, so no key, address, query or event's text can reach a line; and an hour is the
-// shortest window, so a line can't tell when one person acted.
+// or held, how many queries it answered, and so on. A line holds the program's label, its length in seconds, a whole
+// number of hours, and each counter's name and number, and nothing else. The names are fixed when the counts are
+// made, each a word of lower-case letters and digits, so no key, address, query or event's text can reach a line; and
+// an hour is the shortest window, so a line can't tell when one person acted.
 //
 //	c, err := counts.New("policy", []string{"accepted", "refused.kinds", "held"}, nil,
 //		func(line string) { logger.Print(line) })
@@ -33,7 +33,7 @@ func (e Error) Error() string {
 const (
 	// ErrName is a label or name that isn't a word: lower-case ASCII letters and digits, starting with a letter,
 	// joined by single dots, hyphens or underscores, at most MaxName characters, and not "seconds", which the line
-	// gives the hour's length by.
+	// gives its length by.
 	ErrName Error = "counts: a label or name that isn't a word"
 	// ErrTwice is a name given twice.
 	ErrTwice Error = "counts: a name given twice"
@@ -53,7 +53,7 @@ const (
 // hour is every line's window: an hour, never shorter.
 const hour = time.Hour
 
-// lengthName is the name the line gives the hour's length, in seconds, by; no counter takes it.
+// lengthName is the name the line gives its length in seconds by; no counter takes it.
 const lengthName = "seconds"
 
 // Clock is the time the counts' hours are measured on.
@@ -132,8 +132,10 @@ func (c *Counts) Add(name string, n int) {
 }
 
 // Run writes a line at the end of each hour from the time it starts, with each counter's count for that hour, and
-// starts each counter again from zero; until ctx ends. The hour it ends in isn't written: a line for less than an
-// hour could tell when one person acted. Run once for each Counts.
+// starts each counter again from zero; until ctx ends. When it finds more than one hour's end gone by, as after a
+// stopped process or a write that blocked, it writes one line for all of them, which gives their length, and waits
+// for the next hour's end from there: a line for the moments between catching up could tell when one person acted.
+// The hour it ends in isn't written, for the same reason. Run once for each Counts.
 func (c *Counts) Run(ctx context.Context) {
 	next := c.clock.Now().Add(hour)
 	for {
@@ -141,17 +143,20 @@ func (c *Counts) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-c.clock.After(next.Sub(c.clock.Now())):
-			c.write(c.take())
-			next = next.Add(hour)
+			hours := 0
+			for now := c.clock.Now(); !next.After(now); next = next.Add(hour) {
+				hours++
+			}
+			c.write(c.take(hours))
 		}
 	}
 }
 
-// take renders the hour's line and starts each counter again from zero.
-func (c *Counts) take() string {
+// take renders the line for the hours that ended since the last one and starts each counter again from zero.
+func (c *Counts) take(hours int) string {
 	var line strings.Builder
 	line.WriteString(c.label)
-	line.WriteString(" " + lengthName + "=" + strconv.Itoa(int(hour/time.Second)))
+	line.WriteString(" " + lengthName + "=" + strconv.Itoa(hours*int(hour/time.Second)))
 	for position, name := range c.names {
 		line.WriteString(" " + name + "=" + strconv.FormatInt(c.values[position].Swap(0), 10))
 	}
