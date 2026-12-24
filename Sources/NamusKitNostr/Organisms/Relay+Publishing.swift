@@ -1,22 +1,32 @@
 import Foundation
+import NamusKitAPI
 import NamusKitRealtime
 
 extension Relay {
     /// Publishes `event`, and returns the relay's answer: accepted, refused with its reason, or why there was none.
     ///
-    /// The event waits its turn in the connection's queue, and goes out once a socket is open. If the socket drops
+    /// The event first takes a write from the relay's write budget, as its ``Pacing`` sizes it: waiting writes go
+    /// from the most urgent to the least, and a priority below `.high` leaves the last writes for more urgent ones.
+    /// It then waits its turn in the connection's queue, and goes out once a socket is open. If the socket drops
     /// before the relay answers, it's sent again on the next one; relays answer an event they already have with
     /// `duplicate:`, as accepted. When the relay has credentials, a refusal for want of them waits for the relay's
     /// verdict on them, and the event goes again once a key is accepted.
     ///
-    /// The whole wait, queue included, lasts at most ``Configuration/publishTimeout``; a refusal still waiting for
-    /// credentials then comes back as ``PublishOutcome/refused(_:)``.
+    /// From the moment the event has its write, the wait, queue included, lasts at most
+    /// ``Configuration/publishTimeout``; a refusal still waiting for credentials then comes back as
+    /// ``PublishOutcome/refused(_:)``. A publish whose task is cancelled, or that the relay stops, while it waits for
+    /// its write ends at once, and nothing is sent.
     ///
     /// The relay logs an acceptance as info, a publish whose task was cancelled at debug, and every other outcome, a
     /// closed connection's included, as a warning: it's one relay's answer, which the caller can still make good by
     /// publishing again or to other relays. Whether the publish failed is for the caller to say and log, as a
     /// ``RelayPool`` does with its verdict under a ``PublishPlan``, an error when the event is refused.
-    public func publish(_ event: Event) async -> PublishOutcome {
+    /// - Parameters:
+    ///   - event: The event to publish.
+    ///   - priority: How urgent the write is: `.high` for what a person just did, `.normal` by default, `.low` for
+    ///     bulk work and events sent again.
+    /// - Returns: The relay's answer, or why there was none.
+    public func publish(_ event: Event, priority: WriteBudget.Priority = .normal) async -> PublishOutcome {
         if case .closed(let reason) = connection.state {
             log.warning("""
                 Didn't publish \(redacted: event.id.hexEncodedString()) to \(redacted: url.absoluteString): the \
@@ -28,7 +38,7 @@ extension Relay {
         let token = lastToken
         let outcome = await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<PublishOutcome, Never>) in
-                begin(event, token: token, continuation: continuation)
+                begin(event, priority: priority, token: token, continuation: continuation)
             }
         } onCancel: {
             Task { await self.resolve(event.id, token: token, with: .failed(.cancelled)) }
@@ -45,32 +55,52 @@ extension Relay {
         return outcome
     }
 
-    func begin(_ event: Event, token: UInt64, continuation: CheckedContinuation<PublishOutcome, Never>) {
+    /// Starts one publish of `event`, its outcome to come through `continuation`: it takes a write at `priority` from
+    /// the write budget, then writes the event while its timeout runs. Ending the publish cancels both, the wait for
+    /// the write included.
+    func begin(
+        _ event: Event,
+        priority: WriteBudget.Priority,
+        token: UInt64,
+        continuation: CheckedContinuation<PublishOutcome, Never>
+    ) {
         guard !Task.isCancelled else {
             continuation.resume(returning: .failed(.cancelled))
             return
         }
         let text = ClientMessage.event(event).encoded()
+        let budget = writeBudget?.budget
         let writing = Task { [connection] in
+            do {
+                try await budget?.acquire(priority)
+            } catch {
+                // The publish ended while it waited for its write; whatever ended it gave its outcome.
+                return
+            }
+            async let timing: Void = timeOut(event.id, token: token)
             do throws(RealtimeError) {
                 try await connection.send(.text(text))
                 self.noteWritten(event)
             } catch {
                 self.resolve(event.id, token: token, with: .failed(error))
             }
-        }
-        let timer = Task { [stopwatch, configuration] in
-            do {
-                try await stopwatch.sleep(for: configuration.publishTimeout)
-            } catch {
-                return
-            }
-            self.resolve(event.id, token: token, with: self.heldRefusal(of: event.id).map { .refused($0) } ?? .timedOut)
+            await timing
         }
         publications[event.id, default: PendingPublication(event: event)].waiters[token] = PublicationWaiter(
             continuation: continuation,
-            tasks: [writing, timer]
+            tasks: [writing]
         )
+    }
+
+    /// Ends one publish of the event once ``Configuration/publishTimeout`` passes without an answer: refused, when a
+    /// refusal waits for credentials, or timed out. Ending the publish first cancels the wait.
+    private func timeOut(_ id: Event.ID, token: UInt64) async {
+        do {
+            try await stopwatch.sleep(for: configuration.publishTimeout)
+        } catch {
+            return
+        }
+        resolve(id, token: token, with: heldRefusal(of: id).map { .refused($0) } ?? .timedOut)
     }
 
     /// The event is written: until the relay answers, it's sent again on every new socket.
