@@ -48,6 +48,9 @@ type Options struct {
 	Name string
 	// Targets are what the plans' steps act on.
 	Targets Targets
+	// Backoff is how long the executor waits before it runs a failed step again; the zero value means
+	// DefaultBackoff.
+	Backoff Backoff
 	// Now is the time a step is run at; nil means time.Now.
 	Now func() time.Time
 	// After times the executor's waits: it returns a channel that receives once d has passed, as time.After does,
@@ -70,6 +73,7 @@ type Executor struct {
 	targets Targets
 	now     func() time.Time
 	after   func(d time.Duration) <-chan time.Time
+	backoff Backoff
 	log     func(line string)
 
 	lock sync.Mutex
@@ -86,11 +90,16 @@ type run struct {
 }
 
 // Open opens the executor whose journal o names, making the journal when it isn't there, and reads back the runs it
-// holds. It refuses options with no Runner or one for a kind the executor runs itself (ErrOptions); with a wrapped
-// ErrDamaged, a journal whose records aren't runs it writes; with ErrNoTarget, a journal holding an unfinished run
-// with a step whose target o doesn't give; and with package journal's refusals, a file it can't keep.
+// holds. It refuses a backoff it can't wait by, and a Runner that's nil or given for a kind the executor runs itself
+// (ErrOptions); with a wrapped ErrDamaged, a journal whose records aren't runs it writes; with ErrNoTarget, a journal
+// holding an unfinished run with a step whose target o doesn't give; and with package journal's refusals, a file it
+// can't keep.
 func Open(o Options) (*Executor, error) {
 	if err := o.Targets.validate(); err != nil {
+		return nil, err
+	}
+	backoff, err := o.Backoff.orDefault()
+	if err != nil {
 		return nil, err
 	}
 	if o.Now == nil {
@@ -104,8 +113,8 @@ func Open(o Options) (*Executor, error) {
 	if err != nil {
 		return nil, err
 	}
-	e := &Executor{journal: j, name: o.Name, targets: o.Targets, now: o.Now, after: o.After, log: o.Log,
-		runs: map[int]*run{}}
+	e := &Executor{journal: j, name: o.Name, targets: o.Targets, now: o.Now, after: o.After, backoff: backoff,
+		log: o.Log, runs: map[int]*run{}}
 	if err := e.replay(); err != nil {
 		j.Close()
 		return nil, err
@@ -120,11 +129,12 @@ func Open(o Options) (*Executor, error) {
 }
 
 // Run journals plan as a run of its case, then runs its steps in order, each once the one before it has succeeded,
-// and journals each as it's done. It returns once the last step is done. It refuses, writing nothing, a plan
+// and journals each as it's done. A step that fails is run again after a wait, by the executor's Backoff, until it
+// succeeds, and each failure is logged. It returns once the last step is done. It refuses, writing nothing, a plan
 // plans.ParsePlan would refuse (strict.Errors), one with a step whose target the executor wasn't given (a wrapped
 // ErrNoTarget), and one for a case whose last plan hasn't finished (ErrBusy). It returns ctx's error when ctx ends
-// before the run finishes, a step's error when one fails, and the journal's when a record can't be written: then the
-// run stays in the journal, unfinished, and Resume goes on with it.
+// before the run finishes, as while it waits to run a step again, and the journal's when a record can't be written:
+// then the run stays in the journal, unfinished, and Resume goes on with it.
 func (e *Executor) Run(ctx context.Context, plan plans.Plan) error {
 	written, err := plan.MarshalJSON()
 	if err != nil {
@@ -191,17 +201,12 @@ func (e *Executor) start(plan plans.Plan) (*run, error) {
 	return r, nil
 }
 
-// finish runs r's steps from the first not done, journaling each as it's done, until the last is done, a step fails,
-// a record can't be written or ctx ends; then it lets r go.
+// finish runs r's steps from the first not done, journaling each as it's done, until the last is done, a record
+// can't be written or ctx ends; then it lets r go.
 func (e *Executor) finish(ctx context.Context, r *run) error {
 	defer e.release(r)
 	for index := r.next; index < len(r.plan.Steps); index++ {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := e.targets.run(ctx, e.now(), r.plan, r.plan.Steps[index]); err != nil {
-			e.logf("executor: run %d, step %d of %d (%s) failed: %v", r.number, index+1, len(r.plan.Steps),
-				r.plan.Steps[index].Kind, err)
+		if err := e.try(ctx, r, index); err != nil {
 			return err
 		}
 		done := index
@@ -211,6 +216,32 @@ func (e *Executor) finish(ctx context.Context, r *run) error {
 		e.done(r)
 	}
 	return nil
+}
+
+// try runs r's step at index until it succeeds, waiting by the backoff after each failure, which it logs, or until
+// ctx ends, whose error it returns.
+func (e *Executor) try(ctx context.Context, r *run, index int) error {
+	step := r.plan.Steps[index]
+	for failures := 1; ; failures++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		err := e.targets.run(ctx, e.now(), r.plan, step)
+		if err == nil {
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		wait := e.backoff.wait(failures)
+		e.logf("executor: run %d, step %d of %d (%s) failed, %d in a row; trying again in %v: %v", r.number,
+			index+1, len(r.plan.Steps), step.Kind, failures, wait, err)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-e.after(wait):
+		}
+	}
 }
 
 // done records in memory that r's next step is done, and lets r go from the runs that haven't finished once it was
