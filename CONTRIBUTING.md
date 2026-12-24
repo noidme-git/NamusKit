@@ -125,10 +125,10 @@ register, consistency and plural forms, and each change that reviewer proposed w
 before it was applied. No native speaker has reviewed these words yet. If you speak one of these languages, corrections
 are welcome as an issue or a pull request.
 
-Then it runs the whole suite with `NAMUSKIT_RELEASE_GATE=1`, on the Mac and then on an iOS simulator. The tests that
-read the compiled translations, which the everyday suite skips where the build compiled no String Catalogs, run under
-the gate and fail there instead: NamusKitUI's words resolve from the built bundle in each language, and the count words
-its components' tests read take their forms for one and for several in English, Hindi, Tamil and Telugu; the count
+Then the gate runs the whole suite with `NAMUSKIT_RELEASE_GATE=1`, on the Mac and then on an iOS simulator. The tests
+that read the compiled translations, which the everyday suite skips where the build compiled no String Catalogs, run
+under the gate and fail there instead: NamusKitUI's words resolve from the built bundle in each language, and the count
+words its components' tests read take their forms for one and for several in English, Hindi, Tamil and Telugu; the count
 words NamusKitChatsUI's and NamusKitListingsUI's tests read take theirs in English. The everyday tests of those three
 kits check, in each kit's catalogue itself, that every count word it holds has both forms in each language; no other
 kit's tests check its count words yet. On iOS, text grows with Dynamic Type, so the tests at the largest text size run
