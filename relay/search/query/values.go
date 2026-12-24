@@ -8,9 +8,9 @@ import (
 	"unicode/utf8"
 )
 
-// extension splits a token into an extension's key and value: a key of a lowercase ASCII letter and then lowercase
+// splitExtension splits a token into an extension's key and value: a key of a lowercase ASCII letter, then lowercase
 // letters, digits and hyphens, a colon, and the rest. A token of another shape isn't an extension.
-func extension(token string) (key, value string, isExtension bool) {
+func splitExtension(token string) (key, value string, isExtension bool) {
 	key, value, found := strings.Cut(token, ":")
 	if !found || key == "" || key[0] < 'a' || key[0] > 'z' {
 		return "", "", false

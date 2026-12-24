@@ -149,7 +149,7 @@ func (r *reading) text(text string) error {
 		}
 		token := text[:end]
 		text = text[end:]
-		if key, value, isExtension := extension(token); isExtension {
+		if key, value, isExtension := splitExtension(token); isExtension {
 			if err := r.extension(key, value); err != nil {
 				return err
 			}
