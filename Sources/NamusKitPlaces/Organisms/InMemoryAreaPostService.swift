@@ -32,8 +32,8 @@ import Synchronization
 ///   next page starts after that place, so a post that comes or goes in between neither repeats one nor skips one.
 ///   A cursor it didn't give is ``AreaPostError/malformed``.
 /// - **Write keys.** It keeps the answer of each publish and each withdrawal under its key, and gives it again to a
-///   publish or a withdrawal that repeats the key, whatever that one names, changing nothing. A write that fails
-///   keeps nothing, so it can be tried again.
+///   publish or a withdrawal that repeats the key, whatever that one names, changing nothing, even while it's
+///   unreachable or set to fail. A write that fails keeps nothing, so it can be tried again.
 ///
 /// To test what others do, `receive(_:)` their posts and their withdrawals. To test a failure, ``setError(_:for:)`` a
 /// kind of call; to test slow calls, ``hold(_:)`` a kind and ``release(_:)`` it later; to test a lost network,
@@ -175,7 +175,8 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
     /// Publishes `draft` as its author, dated now, once for `key`: posted, or held while it holds posts for review.
     /// An ephemeral post goes only to the open streams that read it, and isn't stored.
     ///
-    /// - Throws: ``AreaPostError/unavailable`` while it's unreachable, unless `key` has its answer.
+    /// - Throws: The error set for publishing, and ``AreaPostError/unavailable`` while it's unreachable, unless `key`
+    ///   has its answer.
     public func publish(
         _ draft: AreaPost<Body>.Draft,
         key: AreaPost<Body>.WriteKey
@@ -207,8 +208,8 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
 
     /// Withdraws `targets` as its author, dated now, once for `key`.
     ///
-    /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post it published, and
-    ///   ``AreaPostError/unavailable`` while it's unreachable, unless `key` has its answer.
+    /// - Throws: The error set for withdrawing, ``AreaPostError/unsupported`` when a target is an ephemeral post it
+    ///   published, and ``AreaPostError/unavailable`` while it's unreachable, unless `key` has its answer.
     public func withdraw(
         _ targets: Set<AreaPost<Body>.Target>,
         key: AreaPost<Body>.WriteKey
@@ -225,15 +226,26 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
 // MARK: Helpers
 
 extension InMemoryAreaPostService {
-    /// Records `request`, waits while its kind is held, and throws the error set for its kind.
+    /// Records `request`, waits while its kind is held, and throws the error set for its kind, unless `request` is a
+    /// write whose key has its answer: that one goes on to get it. Whether it has one is read once the call is let
+    /// through, so a held call sees the answers made while it waited.
     ///
     /// - Throws: ``AreaPostError/unavailable`` when the task is cancelled while the call is held, and the error set
     ///   for its kind.
     private func arrive(_ request: Request) async throws(AreaPostError) {
         requests.append(request)
         guard await gate.pass(request.kind) else { throw .unavailable }
-        if let error = errors[request.kind] {
+        if let error = errors[request.kind], !hasAnswer(request) {
             throw error
+        }
+    }
+
+    /// Whether `request` is a write whose key has its answer: a publication, or a withdrawal done.
+    private func hasAnswer(_ request: Request) -> Bool {
+        switch request {
+        case .publish(_, let key): publications[key] != nil
+        case .withdraw(_, let key): withdrawals.contains(key)
+        case .updates, .page, .posts: false
         }
     }
 
