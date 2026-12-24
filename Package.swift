@@ -48,6 +48,7 @@ let package = Package(
         .library(name: "NamusKitPlaces", targets: ["NamusKitPlaces"]),
         .library(name: "NamusKitListings", targets: ["NamusKitListings"]),
         .library(name: "NamusKitListingsNostr", targets: ["NamusKitListingsNostr"]),
+        .library(name: "NamusKitListingsUI", targets: ["NamusKitListingsUI"]),
         .library(name: "NamusKitSafety", targets: ["NamusKitSafety"]),
     ],
     dependencies: [
@@ -90,6 +91,7 @@ let package = Package(
         .target(name: "NamusKitSettingsUI", dependencies: ["NamusKitCore"], resources: [.process("Resources")]),
         .target(name: "NamusKitOnboardingUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces", "NamusKitPlacesUI"]),
         .target(name: "NamusKitPlacesUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitPlaces"], resources: [.process("Resources")]),
+        .target(name: "NamusKitListingsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitListings"], resources: [.process("Resources")]),
         .target(name: "NamusKitLanguage", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         .target(name: "NamusKitRenderer", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitLanguage", "NamusKitUI", "NamusKitApp", "NamusKitRealtime", "NamusKitAPI"], resources: [.process("Resources")]),
         .target(name: "NamusKitRendererTesting", dependencies: ["NamusKitRenderer", "NamusKitLanguage", "NamusKitUI", "NamusKitCore"]),
@@ -133,6 +135,7 @@ let package = Package(
         .testTarget(name: "NamusKitSettingsUITests", dependencies: ["NamusKitSettingsUI", "NamusKitCore"]),
         .testTarget(name: "NamusKitOnboardingUITests", dependencies: ["NamusKitOnboardingUI", "NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces"]),
         .testTarget(name: "NamusKitPlacesUITests", dependencies: ["NamusKitPlacesUI", "NamusKitCore", "NamusKitUI", "NamusKitPlaces", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitListingsUITests", dependencies: ["NamusKitListingsUI", "NamusKitListings", "NamusKitUI", "NamusKitCore", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitLanguageTests", dependencies: ["NamusKitLanguage", "NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitTesting", "NamusKitUI", "NamusKitOnboardingUI"]),
         .testTarget(name: "NamusKitRendererTests", dependencies: ["NamusKitRenderer", "NamusKitLanguage", "NamusKitUI", "NamusKitApp", "NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitRealtime", "NamusKitAPI", "NamusKitTesting", "NamusKitRendererTesting"], resources: [.process("Resources")]),
         .testTarget(

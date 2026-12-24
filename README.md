@@ -279,6 +279,16 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   carried on after a relaunch; and nearby channels, the geohash cell the person is in and the eight around it. Every
   model starts at the coarsest precision, the search is told only the coarse location, no model asks for permission
   by itself, and the log carries places and people only redacted.
+- **NamusKitListingsUI** (Screens): the Listings kit on the UI kit, drawing no views: a listing's attributes as filter
+  facets and the choices made in them as a query and back, its measures as the UI kit's one number format, a listing
+  as a product card's summary (its price a range or per period, and sponsored only by a paid placement while it's
+  live), its values as facts, an allowance as a quota, an offer as a request's status and actions, a listing a
+  conversation carries as a chat row's subject, and a problem as a field's reason; and the model behind the posting
+  form, whose fields are bindings, kept a moment after the person stops, with each choice's options loaded as the
+  values they depend on change and errors shown only once a field is left or a submit is tried; and the model behind
+  the cards' hearts, bound to the person's saved listings, which says once when one couldn't change. The backend's
+  words are shown as they are; the kit's own, in every language the kits ship, are in one value an app replaces as it
+  likes. The log carries the draft and the listings only redacted.
 - **NamusKitApp** (Scaffold): the frame an app starts from: each part of the app is a module that names the modules
   and capabilities it needs, what it offers and the routes its links lead to, and the app lists its modules once. An
   app model checks the dependency graph, starts the modules in order, each within a time limit on an injected clock,
