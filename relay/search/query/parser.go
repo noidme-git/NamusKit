@@ -11,10 +11,13 @@ import (
 )
 
 // Limits bound a query, so what one costs an index is known before the index reads it: the words it holds, its
-// extensions and the cells its area may take. An operator sets them in the search relay's profile, and the relay
-// publishes them (Parser.Limits gives them with their defaults). A zero field keeps its default.
+// phrases' words among them, its extensions and the cells its area may take. An operator sets them in the search
+// relay's profile, and the relay publishes them (Parser.Limits gives them with their defaults). A zero field keeps its
+// default.
 type Limits struct {
-	// Words is the most distinct words a query holds, in its text and its phrases together: DefaultWords by default.
+	// Words is the most words a query holds, the words an index looks up: each of its words, and each word of each
+	// of its phrases, so a word in a phrase and out, or in two phrases, counts in each, and a word or a phrase given
+	// again counts once. DefaultWords by default.
 	Words int `json:"words"`
 	// Extensions is the most key:value extensions a query holds, known or not: DefaultExtensions by default.
 	Extensions int `json:"extensions"`
@@ -24,7 +27,7 @@ type Limits struct {
 
 // The limits' defaults.
 const (
-	// DefaultWords is the most distinct words a query holds when the limits don't say.
+	// DefaultWords is the most words a query holds, its phrases' words among them, when the limits don't say.
 	DefaultWords = 16
 	// DefaultExtensions is the most extensions a query holds when the limits don't say.
 	DefaultExtensions = 16
@@ -100,7 +103,6 @@ func (p Parser) Parse(filter nostr.Filter) (Query, error) {
 	read := reading{
 		parser:  p,
 		query:   &query,
-		keys:    map[string]bool{},
 		words:   map[string]bool{},
 		phrases: map[string]bool{},
 		given:   map[string]bool{},
@@ -119,7 +121,7 @@ func (p Parser) Parse(filter nostr.Filter) (Query, error) {
 type reading struct {
 	parser     Parser
 	query      *Query
-	keys       map[string]bool // the distinct keys, in Words and Phrases, which the word limit counts
+	held       int             // the words the query holds, as the word limit counts them
 	extensions int             // the extensions read, known or not, which the extension limit counts
 	words      map[string]bool // the keys in Words
 	phrases    map[string]bool // the phrases in Phrases, as phraseID gives them
@@ -169,7 +171,7 @@ func (r *reading) word(key string) error {
 	if key == "" || r.words[key] {
 		return nil
 	}
-	if err := r.count(key); err != nil {
+	if err := r.hold(1); err != nil {
 		return err
 	}
 	r.words[key] = true
@@ -177,39 +179,38 @@ func (r *reading) word(key string) error {
 	return nil
 }
 
-// count counts a key against the word limit, once, and refuses one past it with ErrTooManyWords.
-func (r *reading) count(key string) error {
-	if r.keys[key] {
-		return nil
-	}
-	if len(r.keys) == r.parser.limits.Words {
+// hold counts count more words against the word limit, and refuses them with ErrTooManyWords when they'd pass it.
+func (r *reading) hold(count int) error {
+	if count > r.parser.limits.Words-r.held {
 		return ErrTooManyWords
 	}
-	r.keys[key] = true
+	r.held += count
 	return nil
 }
 
-// phrase adds a quoted phrase's keys: as a phrase, once, when it has two or more, and as a word when it has one.
+// phrase adds a quoted phrase's keys: as a phrase, once, when it has two or more, each key counted, and as a word
+// when it has one.
 func (r *reading) phrase(text string) error {
 	var keys []string
 	for _, key := range r.parser.keys(text) {
-		if key == "" {
-			continue
+		if key != "" {
+			keys = append(keys, key)
 		}
-		if err := r.count(key); err != nil {
-			return err
-		}
-		keys = append(keys, key)
 	}
 	switch len(keys) {
 	case 0:
 	case 1:
 		return r.word(keys[0])
 	default:
-		if id := phraseID(keys); !r.phrases[id] {
-			r.phrases[id] = true
-			r.query.Phrases = append(r.query.Phrases, keys)
+		id := phraseID(keys)
+		if r.phrases[id] {
+			return nil
 		}
+		if err := r.hold(len(keys)); err != nil {
+			return err
+		}
+		r.phrases[id] = true
+		r.query.Phrases = append(r.query.Phrases, keys)
 	}
 	return nil
 }

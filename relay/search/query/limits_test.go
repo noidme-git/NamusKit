@@ -21,9 +21,20 @@ func numbered(pattern string, count int) string {
 	return strings.Join(parts, " ")
 }
 
-// A query holds at most the limits' words and extensions, 16 of each by default. Words count once each, in the
-// text and in phrases alike; every key:value counts as an extension, known or not, so an unknown one costs what a
-// known one does, though it changes nothing.
+// chained gives count phrases of two words, each sharing a word with the next, over count + 1 words: chained(2) is
+// `"w0 w1" "w1 w2"`.
+func chained(count int) string {
+	phrases := make([]string, count)
+	for index := range phrases {
+		phrases[index] = `"w` + strconv.Itoa(index) + " w" + strconv.Itoa(index+1) + `"`
+	}
+	return strings.Join(phrases, " ")
+}
+
+// A query holds at most the limits' words and extensions, 16 of each by default. The words are those an index
+// looks up: each word of the text once, and each word of each phrase, so a word in a phrase and out, or in two
+// phrases, counts in each, and a word or a phrase given again counts once. Every key:value counts as an extension,
+// known or not, so an unknown one costs what a known one does, though it changes nothing.
 func TestParseKeepsTheLimits(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -37,8 +48,25 @@ func TestParseKeepsTheLimits(t *testing.T) {
 		{"16 words in phrases", query.Limits{}, `"` + numbered("w", 8) + `" "` + numbered("v", 8) + `"`, nil},
 		{"17 words in phrases and out", query.Limits{}, numbered("w", 10) + ` "` + numbered("v", 7) + `"`,
 			query.ErrTooManyWords},
-		{"a word in a phrase and out counts once", query.Limits{}, numbered("w", 16) + ` "w0 w1"`, nil},
+		{"a word in a phrase and out counts in each", query.Limits{}, numbered("w", 16) + ` "w0 w1"`,
+			query.ErrTooManyWords},
+		{"a word in a phrase and out, 16 in all", query.Limits{}, numbered("w", 14) + ` "w0 w1"`, nil},
+		{"a phrase of one word is a word", query.Limits{}, numbered("w", 16) + ` "w0"`, nil},
+		{"8 phrases of 2 words, 16 in all", query.Limits{}, chained(8), nil},
+		{"9 phrases of 2 words, over 10 words", query.Limits{}, chained(9), query.ErrTooManyWords},
+		{"phrases over 2 words, 16 in all", query.Limits{}, `"a b" "b a" "a a" "b b" "a a b" "a b a" a b`, nil},
+		{"phrases over 2 words, 17 in all", query.Limits{}, `"a b" "b a" "a a" "b b" "a a b" "a b a" "b a a"`,
+			query.ErrTooManyWords},
+		{"a phrase of one word 16 times", query.Limits{}, `"` + strings.Repeat("a ", 16) + `"`, nil},
+		{"a phrase of one word 17 times", query.Limits{}, `"` + strings.Repeat("a ", 17) + `"`,
+			query.ErrTooManyWords},
+		{"a phrase of one word 40,000 times", query.Limits{}, `"` + strings.Repeat("a ", 40_000) + `"`,
+			query.ErrTooManyWords},
 		{"one phrase 40 times", query.Limits{}, strings.Repeat(`"red bike" `, 40), nil},
+		{"a phrase of 16 words twice", query.Limits{}, strings.Repeat(`"`+numbered("w", 16)+`" `, 2), nil},
+		{"a limit of 3 words, a phrase of 2 and a word", query.Limits{Words: 3}, `"red bike" red`, nil},
+		{"a limit of 3 words, a phrase of 2 and 2 words", query.Limits{Words: 3}, `"red bike" red frame`,
+			query.ErrTooManyWords},
 		{"16 extensions", query.Limits{}, numbered("include:s", 16), nil},
 		{"17 extensions", query.Limits{}, numbered("include:s", 17), query.ErrTooManyExtensions},
 		{"16 extensions it doesn't know", query.Limits{}, numbered("lang:x", 16), nil},

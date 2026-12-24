@@ -14,7 +14,7 @@ const (
 	// ErrLimits is limits no query can keep: a count below zero, or cell lengths outside 1 to 12 or the shortest over
 	// the longest.
 	ErrLimits Error = "query: limits no query can keep"
-	// ErrTooManyWords is a search text with more distinct words than the limits allow.
+	// ErrTooManyWords is a search text with more words than the limits allow, its phrases' words among them.
 	ErrTooManyWords Error = "query: more words than the limit"
 	// ErrTooManyExtensions is a search text with more key:value extensions than the limits allow.
 	ErrTooManyExtensions Error = "query: more extensions than the limit"
