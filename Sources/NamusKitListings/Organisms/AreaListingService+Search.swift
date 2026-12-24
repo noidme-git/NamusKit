@@ -6,7 +6,8 @@ import NamusKitPlaces
 extension AreaListingService {
     /// A page of the live listings that match `query`: read from the area page after page, the area as its cells,
     /// the category as its one topic and the price as the bands it reaches, until the posts read hold
-    /// ``Policy/pageSize`` matches or number ``Policy/scanLimit``, then checked on the device; with no total count.
+    /// ``Policy/pageSize`` matches or number ``Policy/scanLimit``, or the area gives an empty page, then checked on
+    /// the device; with no total count, and with where to go on while the area has more.
     ///
     /// The newest come first, as the area gives them, for ``ListingQuery/Sort/newest`` and for
     /// ``ListingQuery/Sort/relevance``, which the area doesn't rank; the prices and the distance from a search's point
@@ -27,12 +28,14 @@ extension AreaListingService {
             let areaPage = try await asking("read a page") { () async throws(AreaPostError) in
                 try await area.page(in: cover, matching: narrowing, after: cursor)
             }
+            cursor = areaPage.next
+            // An empty page ends this search with where to go on, so the next one does, and empty pages never loop.
+            guard !areaPage.posts.isEmpty else { break }
             let date = now()
             for post in areaPage.posts {
                 _ = read.apply(.post(post), at: date)
             }
             scanned += areaPage.posts.count
-            cursor = areaPage.posts.isEmpty ? nil : areaPage.next
             matches = read.posts.compactMap(listing(from:)).filter { listing in
                 listing.state(at: date) == .live && !hiding(listing) && check.matches(
                     listing,

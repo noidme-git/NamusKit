@@ -26,10 +26,10 @@ import NamusKitPlaces
 ///   exact place stays on the device, its topics are its category and those above it, and its labels its price's
 ///   bands (``ListingIndexing``).
 /// - **Searching** reads the area's pages, the area as an `AreaCover`, the category as one topic and the price as the
-///   bands it reaches when there are few enough, until a page holds ``Policy/pageSize`` matches or
-///   ``Policy/scanLimit`` posts were read, and checks each listing on the device with
+///   bands it reaches when there are few enough, until a page holds ``Policy/pageSize`` matches,
+///   ``Policy/scanLimit`` posts were read or the area gave an empty page, and checks each listing on the device with
 ///   ``ListingQuery/matches(_:in:currencyCode:locale:areaTolerance:)``. A page holds every match of the posts it read,
-///   so at least ``Policy/pageSize`` of them, or all there were within the scan limit; there's no total count.
+///   so at least ``Policy/pageSize`` of them, or all there were until the scan stopped; there's no total count.
 /// - **Moves.** Pausing withdraws the post, and resuming publishes it again; closing with a deal publishes it as sold
 ///   for ``Policy/soldLifetime``, and closing without one withdraws it; renewing publishes it for another
 ///   ``Policy/lifetime``. An edit or a move keeps the date it was first posted, and an edit its expiry. Appeals go to
@@ -37,8 +37,8 @@ import NamusKitPlaces
 ///   moderators' own moves ``ListingsError/notAllowed``.
 /// - **The journal.** The device keeps, in its file store, each listing its owner posted or changed here, as last
 ///   published or changed: the area no longer serves one paused, closed without a deal, or past its post's expiry,
-///   sold or not, nor yet one held for review, so the person's own listings merge them in. Its data wipe step removes the journal; the area keeps
-///   serving what it serves.
+///   sold or not, nor yet one held for review, so the person's own listings merge them in. Its data wipe step
+///   removes the journal; the area keeps serving what it serves.
 /// - **Moderation and hiding.** `hiding` keeps listings out of every search and every read, such as those an
 ///   operator's deny list names; `moderation` gives the marketplace's decisions on the listings read one by one and
 ///   on the person's own.

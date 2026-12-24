@@ -163,6 +163,50 @@ actor SavedListingsInMemory: SavedListingsSync {
     }
 }
 
+/// An area that answers the pages it's given, the first without a cursor and each next one after the cursor of
+/// the one before, as an adapter does that leaves out every post of a page it can't read but keeps where the next
+/// page starts. It serves nothing else and takes no writes.
+struct ScriptedPagesArea: AreaPostService {
+    let pages: [AreaPost<Listing>.Page]
+
+    func page(
+        in cover: AreaCover,
+        matching query: AreaPostQuery,
+        after cursor: AreaPost<Listing>.Page.Cursor?
+    ) async throws(AreaPostError) -> AreaPost<Listing>.Page {
+        guard let cursor else { return pages[0] }
+        guard let index = pages.firstIndex(where: { $0.next == cursor }), pages.indices.contains(index + 1) else {
+            throw .malformed
+        }
+        return pages[index + 1]
+    }
+
+    func updates(
+        in cover: AreaCover,
+        matching query: AreaPostQuery
+    ) async throws(AreaPostError) -> AsyncStream<AreaPost<Listing>.Update> {
+        throw .unsupported
+    }
+
+    func posts(_ targets: Set<AreaPost<Listing>.Target>) async throws(AreaPostError) -> [AreaPost<Listing>] {
+        []
+    }
+
+    func publish(
+        _ draft: AreaPost<Listing>.Draft,
+        key: AreaPost<Listing>.WriteKey
+    ) async throws(AreaPostError) -> AreaPost<Listing>.Publication {
+        throw .unsupported
+    }
+
+    func withdraw(
+        _ targets: Set<AreaPost<Listing>.Target>,
+        key: AreaPost<Listing>.WriteKey
+    ) async throws(AreaPostError) {
+        throw .unsupported
+    }
+}
+
 extension Coordinate {
     /// The coordinate at `latitude` and `longitude`, for samples known to be in range.
     static func sample(latitude: Double, longitude: Double) -> Coordinate {
