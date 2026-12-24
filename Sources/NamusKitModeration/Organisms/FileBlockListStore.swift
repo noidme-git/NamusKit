@@ -2,7 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitWire
 
-/// A block list kept in a file of an app's ``FileStore``, on this device only.
+/// A block list kept in a file of an app's `FileStore`, on this device only.
 ///
 /// ```swift
 /// let files = DiskFileStore(directory: appGroupURL, protection: .completeUntilFirstUserAuthentication)
