@@ -45,6 +45,21 @@ git config core.hooksPath Tools/publish-guard/hooks
 It reads only what the remote doesn't have yet, so a first push to a new remote reads all the history it publishes.
 To read the whole history yourself, run `python3 -I Tools/publish-guard/guard.py push --checkout . -- --all`.
 
+## Public API and versions
+
+Every kit shares one version, and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While
+the version is 0.x, a patch version (0.1.1) only fixes, and changes no public API; a minor version (0.2.0) may add,
+deprecate and remove it.
+
+From 0.1.0, public API is deprecated before it's removed. Deprecate a declaration in a minor version with
+`@available(*, deprecated, message: "Use … instead.")`, naming what replaces it, and keep it working; remove it no
+sooner than the next minor version, so one deprecated in 0.2.0 may go in 0.3.0. Before 0.1.0 there was nothing to
+deprecate: an old public form was deleted outright, in the change that added its replacement.
+
+Every change an app's developer notices gets a line in [CHANGELOG.md](CHANGELOG.md), under `## [Unreleased]` and one
+of Added, Changed, Deprecated, Removed, Fixed and Security: the kit, what changed for an app, and what replaces anything
+deprecated or removed. When a version is tagged, its lines move under its own heading, with the date.
+
 ## Before a release: the release gate
 
 Before a release is tagged, run the release gate. It isn't part of the everyday `swift test`:
