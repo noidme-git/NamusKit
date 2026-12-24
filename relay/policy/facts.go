@@ -28,6 +28,9 @@ type Facts interface {
 	// accepted since. The relay holds it no more: Held answers false for it, and its chain lets it pass every hold, as
 	// it's imported byte for byte.
 	Approved(id string) bool
+	// HeldAt reports whether the relay holds a version of the address a for review, awaiting a moderator's decision
+	// or, once approved, its import, as Held and Approved report it by its ID.
+	HeldAt(a nostr.Address) bool
 	// Bans is the ban list in force, never nil.
 	Bans() *bans.List
 }

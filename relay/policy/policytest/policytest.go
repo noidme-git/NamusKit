@@ -58,7 +58,8 @@ func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
 //     Expires;
 //   - SetTally replaces what is kept of a tally, and Tally gives it back, lapsed or not, as a relay may;
 //   - a held event a test marks approved (Held.Approved) is held no more: Held answers false for it, and Approved
-//     reports it, until Accept takes it, which drops it.
+//     reports it, until Accept takes it, which drops it;
+//   - HeldAt reports an address of which Holds keeps a version that Held gives a reason for, or Approved reports.
 //
 // Its zero value knows nothing: no key seen, no address, no hold, no tally, and an empty ban list. Use a *Facts,
 // from one goroutine at a time, as a relay's plugin does.
@@ -136,6 +137,18 @@ func (f *Facts) Held(id string) (nostr.Reason, bool) {
 func (f *Facts) Approved(id string) bool {
 	held, found := f.Holds[id]
 	return found && held.Approved
+}
+
+// HeldAt reports whether Holds keeps a version of a that Held gives a reason for, or that Approved reports.
+func (f *Facts) HeldAt(a nostr.Address) bool {
+	for id, held := range f.Holds {
+		if at, has := held.Input.Event.Address(); has && at == a {
+			if _, isHeld := f.Held(id); isHeld || f.Approved(id) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Bans is BanList, or an empty list when it's nil.
