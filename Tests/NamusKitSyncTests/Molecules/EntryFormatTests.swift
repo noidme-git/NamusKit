@@ -30,6 +30,7 @@ struct EntryFormatTests {
         entry.handedOverAt = Date(timeIntervalSince1970: 1_800_000_030)
         entry.isRedelivered = true
         entry.isResendRequested = true
+        entry.isAddedBeforeLoading = true
         return entry
     }
 
@@ -55,6 +56,7 @@ struct EntryFormatTests {
         #expect(decoded.handedOverAt == entry.handedOverAt)
         #expect(decoded.isRedelivered == entry.isRedelivered)
         #expect(decoded.isResendRequested == entry.isResendRequested)
+        #expect(decoded.isAddedBeforeLoading == entry.isAddedBeforeLoading)
     }
 
     @Test func whatsKeptOnlyInMemoryIsntSaved() throws {
@@ -166,10 +168,11 @@ struct EntryFormatTests {
     }
 
     @Test(arguments: [
-        // Offsets of the priority, the expiration date's marker, the state, and the flags.
+        // Offsets of the priority, the expiration date's marker, the state, and the flags, with the first flag the
+        // version doesn't know: version 1 has no mark for an entry added before the load.
         (EntryFormatTests.firstVersionGolden, [(11, 3), (12, 2), (22, 3), (34, 4)]),
         // And of the replacement key's marker, in the version that has one.
-        (EntryFormatTests.golden, [(11, 3), (12, 2), (13, 2), (28, 3), (40, 4)])
+        (EntryFormatTests.golden, [(11, 3), (12, 2), (13, 2), (28, 3), (40, 8)])
     ] as [(String, [(Int, UInt8)])])
     func valuesNoEncoderWritesAreRefused(record: String, changes: [(Int, UInt8)]) throws {
         let golden = try Hex.decode(record)

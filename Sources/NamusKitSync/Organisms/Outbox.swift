@@ -185,7 +185,6 @@ public actor Outbox {
                 throw error
             }
             isLoaded = true
-            takeOutReplacedItems()
         }
         isRunning = true
         log.info("Started, holding \(entries.count) items")
@@ -239,12 +238,13 @@ public actor Outbox {
             publish(update(key, saved.state))
             return
         }
-        let entry = Entry(item: item, sequence: nextSequence, addedAt: now())
+        var entry = Entry(item: item, sequence: nextSequence, addedAt: now())
         nextSequence &+= 1
-        entries[key] = entry
         if !isLoaded {
+            entry.isAddedBeforeLoading = true
             requestsBeforeLoading.addedKeys.insert(key)
         }
+        entries[key] = entry
         if isLoaded || !requestsBeforeLoading.unreadKeys.contains(key) {
             save(entry)
         }

@@ -113,6 +113,32 @@ struct KeyRingLockedTests {
         #expect(try await ring.load(named: "main") == nil)
     }
 
+    /// A list of names the store lost, or another process's list written over it, would leave the key out of what
+    /// `names()` and a data wipe find.
+    @Test("A new key whose name the list doesn't keep fails to be made, and no key is written", arguments: [
+        nil, Data(#"["other"]"#.utf8)
+    ])
+    func newKeyWhoseNameIsNotListedFails(listAfterTheWrite: Data?) async throws {
+        let secrets = TestSecretStore()
+        let ring = KeyRing<SigningKey>(secrets: secrets, namespace: "keys")
+        if let listAfterTheWrite {
+            secrets.writeFromAnotherProcess(listAfterTheWrite, afterNextWriteTo: "keys")
+        } else {
+            secrets.forgetNextWrite(to: "keys")
+        }
+        await #expect(throws: IdentityError.notSaved) { try await ring.create(named: "main") }
+        #expect(!secrets.storedKeys.contains("keys/main"))
+    }
+
+    @Test("A list another process wrote at the same moment is kept when it names the new key too")
+    func listFromAnotherProcessThatNamesTheKeyIsKept() async throws {
+        let secrets = TestSecretStore()
+        let ring = KeyRing<SigningKey>(secrets: secrets, namespace: "keys")
+        secrets.writeFromAnotherProcess(Data(#"["main","other"]"#.utf8), afterNextWriteTo: "keys")
+        let key = try await ring.create(named: "main")
+        #expect(try await ring.load(named: "main")?.verifyingKey == key.verifyingKey)
+    }
+
     @Test("A new key another process stored at the same moment is the one handed out")
     func newKeyRacedByAnotherProcessIsTheirs() async throws {
         let secrets = TestSecretStore()

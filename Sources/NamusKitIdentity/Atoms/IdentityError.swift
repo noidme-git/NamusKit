@@ -2,7 +2,8 @@
 ///
 /// Keys, signatures, fingerprints, sealing and opening throw only these, as typed throws. Operations on a
 /// ``KeyRing`` can also rethrow the secret store's own errors, for example while a keychain is locked, and the error
-/// of its key type's ``StoredKey/generate()``.
+/// of its key type's ``StoredKey/generate()``. An ``InstallAttestation``'s proofs can also throw an ``AppAttestError``
+/// and the secret store's errors.
 ///
 /// No case carries a value, so a log writes each by its name alone, such as `IdentityError.authenticationFailed`:
 /// never a key, a passphrase or a salt.
@@ -58,8 +59,8 @@ public enum IdentityError: Error, Equatable, Sendable {
     /// The secret store took a key but held something else when it was read back, so the key isn't stored.
     ///
     /// A store such as the keychain can lose a write, or another process sharing it can write the same item at the
-    /// same moment. A ``KeyRing`` reads every key it writes back and throws this rather than hand out a key that's gone
-    /// the next time the app starts.
+    /// same moment. A ``KeyRing`` reads every key it writes back, and its list of names when a name joins it, and
+    /// throws this rather than hand out a key that's gone the next time the app starts, or one its list doesn't name.
     case notSaved
 
     /// The task was cancelled before the work finished, so it stopped and gave nothing back.

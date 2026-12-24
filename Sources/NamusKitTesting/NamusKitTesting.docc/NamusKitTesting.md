@@ -74,7 +74,7 @@ import Testing
 ```swift
 let secrets = FaultInjectingSecretStore()
 secrets.fail([.load, .save], with: CoreError.deviceLocked)
-let identities = IdentityStore(secrets: secrets)
+let identities = KeyRing<Identity>(secrets: secrets, namespace: "identities")
 await #expect(throws: CoreError.deviceLocked) { try await identities.loadOrCreate(named: "main") }
 secrets.stopFailing()
 ```

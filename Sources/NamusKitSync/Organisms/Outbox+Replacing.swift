@@ -15,7 +15,8 @@ extension Outbox {
     ///
     /// Items are added in the order of their sequences once the saved ones are loaded, so the outbox calls this only
     /// from then on: when an item is added, when a send ends without a transport accepting its item, and once the
-    /// saved items are in.
+    /// saved items are in. Each time, it runs before the outbox makes room, so a replaced item never pushes out the
+    /// version that replaces it.
     ///
     /// - Parameter destination: The destination whose items to look at, or nil, the default, for every destination.
     func takeOutReplacedItems(to destination: String? = nil) {

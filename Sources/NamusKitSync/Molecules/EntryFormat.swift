@@ -8,8 +8,10 @@ import NamusKitWire
 /// as one byte; its attempts as LEB128; when a transport that keeps items took it; when one that doesn't took it; and
 /// a byte of flags. A date is a byte saying whether it's there, then its seconds since 1970 as the bits of a
 /// big-endian double; when it was added is always there, so it has no such byte. The replacement key is a byte saying
-/// whether it's there, then its LEB128 length and its UTF-8. Version 1, written before items had replacement keys,
-/// holds the same without the key.
+/// whether it's there, then its LEB128 length and its UTF-8. The flags say, from the lowest bit, whether the one extra
+/// copy after the redelivery delay has gone, whether the app asked for another copy, and whether the entry was added
+/// before the outbox loaded what earlier runs saved. Version 1, written before items had replacement keys, holds the
+/// same without the key, and its flags have only the first two.
 enum EntryFormat {
     /// The versions of the record. A newer app may write one this code doesn't know; it's left for that app to read.
     enum Version: UInt8 {
@@ -31,7 +33,15 @@ enum EntryFormat {
 
     private static let redeliveredFlag: UInt8 = 1 << 0
     private static let resendRequestedFlag: UInt8 = 1 << 1
-    private static let knownFlags = redeliveredFlag | resendRequestedFlag
+    private static let addedBeforeLoadingFlag: UInt8 = 1 << 2
+
+    /// The flags a record of `version` can hold.
+    private static func knownFlags(in version: Version) -> UInt8 {
+        switch version {
+        case .first: redeliveredFlag | resendRequestedFlag
+        case .second: redeliveredFlag | resendRequestedFlag | addedBeforeLoadingFlag
+        }
+    }
 
     /// The record of `entry`.
     ///
@@ -55,6 +65,7 @@ enum EntryFormat {
         var flags: UInt8 = 0
         if entry.isRedelivered { flags |= redeliveredFlag }
         if entry.isResendRequested { flags |= resendRequestedFlag }
+        if entry.isAddedBeforeLoading { flags |= addedBeforeLoadingFlag }
         writer.write(flags)
         return try envelope.encode(writer.data, version: .second)
     }
@@ -83,7 +94,7 @@ enum EntryFormat {
             let handedOverAt = try readOptionalDate(from: &reader)
             let flags = try reader.read(UInt8.self)
             try reader.expectEnd()
-            guard flags & ~knownFlags == 0, let attemptCount = Int(exactly: attempts) else {
+            guard flags & ~knownFlags(in: version) == 0, let attemptCount = Int(exactly: attempts) else {
                 throw .valueOutOfRange
             }
             var entry = Entry(
@@ -104,6 +115,7 @@ enum EntryFormat {
             entry.handedOverAt = handedOverAt
             entry.isRedelivered = flags & redeliveredFlag != 0
             entry.isResendRequested = flags & resendRequestedFlag != 0
+            entry.isAddedBeforeLoading = flags & addedBeforeLoadingFlag != 0
             guard state != .accepted || heldSince != nil || handedOverAt != nil else {
                 // An accepted entry says which kind of transport took it.
                 throw .valueOutOfRange

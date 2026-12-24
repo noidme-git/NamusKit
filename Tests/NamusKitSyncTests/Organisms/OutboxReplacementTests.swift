@@ -175,14 +175,14 @@ struct OutboxReplacementTests {
 
     // MARK: Relaunches
 
-    /// A store holding `v1`, saved by an outbox that couldn't send it.
-    private func storeWithAQueuedVersion() async throws -> InMemoryFileStore {
+    /// A store holding `v1` at `priority`, saved by an outbox that couldn't send it.
+    private func storeWithAQueuedVersion(priority: Outbox.Priority = .normal) async throws -> InMemoryFileStore {
         let store = InMemoryFileStore()
         let server = FakeTransport()
         server.setReachable(false)
         let earlier = makeOutbox([server], store: store)
         try await earlier.start()
-        await earlier.add(version("v1"))
+        await earlier.add(version("v1", priority: priority))
         await earlier.settle()
         await earlier.stop()
         return store
@@ -217,5 +217,50 @@ struct OutboxReplacementTests {
         #expect(server.sentIDs == ["v2"])
         #expect(await outbox.state(of: "v1", to: "ana") == nil)
         #expect(try savedNames(in: store) == [EntryFiles.name(for: Key(destination: "ana", id: "v2"))])
+    }
+
+    /// An edit made in a run that ends before its outbox loads, as when the app closes while the device is locked,
+    /// still replaces the version an earlier run saved: counted before the load, its place never ranks it below them.
+    @Test(arguments: [["x"], []])
+    func anEditAddedInARunThatNeverLoadedReplacesTheSavedVersion(savedFirst: [String]) async throws {
+        let store = InMemoryFileStore()
+        let offline = FakeTransport()
+        offline.setReachable(false)
+        let earlier = makeOutbox([offline], store: store)
+        try await earlier.start()
+        for id in savedFirst {
+            await earlier.add(item(id))
+        }
+        await earlier.add(version("v1"))
+        await earlier.settle()
+        await earlier.stop()
+        let neverLoaded = makeOutbox([offline], store: store)
+        await neverLoaded.add(version("v2"))
+        let server = FakeTransport()
+        let outbox = makeOutbox([server], store: store)
+
+        try await outbox.start()
+        await outbox.settle()
+
+        #expect(server.sentIDs == savedFirst + ["v2"])
+        #expect(await outbox.state(of: "v1", to: "ana") == nil)
+    }
+
+    /// At load, the saved version an earlier add replaces leaves before the outbox makes room, as it does when an item
+    /// is added: it never pushes out the newer version, even a less urgent one, at a destination's limit.
+    @Test func aSavedVersionTheLoadReplacesTakesNoRoomFromTheNewerOne() async throws {
+        let store = try await storeWithAQueuedVersion(priority: .high)
+        var policy = Outbox.Policy.exact
+        policy.maximumItemsPerDestination = 1
+        let server = FakeTransport()
+        let outbox = makeOutbox([server], store: store, policy: policy)
+        var updates = await outbox.updates().makeAsyncIterator()
+
+        await outbox.add(version("v2"))
+        try await outbox.start()
+        await outbox.settle()
+
+        #expect(server.sentIDs == ["v2"])
+        #expect(await updates.next(3) == [update("v2", .queued), update("v2", .sending), update("v2", .accepted)])
     }
 }
