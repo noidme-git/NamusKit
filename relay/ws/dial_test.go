@@ -38,7 +38,7 @@ type dialing struct {
 }
 
 // dialOver runs Dial to ws://[::1]:7777/feed?since=1 over one end of a pipe. The server at the other end reads
-// the opening handshake and sends the answer given, then a blank line.
+// the opening handshake and sends the answer given, then a blank line, for as long as Dial reads it.
 func dialOver(t *testing.T, answer string) dialing {
 	t.Helper()
 	clientEnd, serverEnd := net.Pipe()
@@ -70,8 +70,13 @@ func dialOver(t *testing.T, answer string) dialing {
 	if err != nil {
 		t.Fatalf("reading the handshake: %v", err)
 	}
-	server.raw([]byte(answer + "\r\n"))
+	answered := errorAsync(func() error {
+		_, err := serverEnd.Write([]byte(answer + "\r\n"))
+		return err
+	})
 	got := <-dialed
+	// An answer Dial refused part way meets a closed pipe, which is no news here.
+	<-answered
 	return dialing{got.conn, got.err, server, request}
 }
 
@@ -126,6 +131,7 @@ func TestDialRefusesABadAnswer(t *testing.T) {
 		{"no upgrade in Connection", strings.ReplaceAll(goodAnswer, "Connection: Upgrade", "Connection: keep-alive")},
 		{"an extension no one asked for", goodAnswer + "Sec-WebSocket-Extensions: permessage-deflate\r\n"},
 		{"a subprotocol no one asked for", goodAnswer + "Sec-WebSocket-Protocol: chat\r\n"},
+		{"an answer over 64 KiB", goodAnswer + "X-Padding: " + strings.Repeat("a", 64<<10) + "\r\n"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -134,6 +140,19 @@ func TestDialRefusesABadAnswer(t *testing.T) {
 				t.Fatalf("Dial: %v, %v; want ErrBadHandshake", dialed.conn, dialed.err)
 			}
 		})
+	}
+}
+
+func TestTheAnswersCapEndsWithTheAnswer(t *testing.T) {
+	// The answer comes just under the 64 KiB cap, and the frame after it takes what Dial's reader has read past it.
+	dialed := dialOver(t, goodAnswer+"X-Padding: "+strings.Repeat("a", 64800)+"\r\n")
+	if dialed.err != nil {
+		t.Fatalf("Dial: %v", dialed.err)
+	}
+	read := readAsync(dialed.conn)
+	dialed.server.raw(append(header(true, 0, opBinary, false, 1000), filled(1, 1000)...))
+	if got := <-read; got.err != nil || !bytes.Equal(got.data, filled(1, 1000)) {
+		t.Fatalf("read %d bytes, %v; want the 1000 after the answer", len(got.data), got.err)
 	}
 }
 
