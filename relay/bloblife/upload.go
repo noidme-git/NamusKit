@@ -41,7 +41,7 @@ func (l *Lifecycle) Upload(uploader string, blob contract.BlobRef, known Record)
 		return Record{}, OwnersFull
 	}
 	record := known
-	record.Owners = slices.Sorted(slices.Values(append(slices.Clone(known.Owners), uploader)))
+	record.Owners = added(known.Owners, uploader)
 	return record, nil
 }
 

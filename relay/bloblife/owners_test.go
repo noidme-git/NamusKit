@@ -147,3 +147,47 @@ func TestARecordRebuiltInAnotherOrderLosesNothing(t *testing.T) {
 		t.Fatalf("released by both its tickets: holds %v; want none", released.Holds)
 	}
 }
+
+// TestEachChangeSortsARebuiltRecordsLists: whatever a decision adds to or removes from a record's owners or holds, a
+// record a store rebuilt in another order comes back with the list it changed sorted ascending, as Record says.
+func TestEachChangeSortsARebuiltRecordsLists(t *testing.T) {
+	keys := sortedKeys(alice, bob, carol)
+	tests := []struct {
+		name   string
+		change func(*testing.T, *bloblife.Lifecycle, bloblife.Record) []string
+		want   []string
+	}{
+		{"an owner's delete", func(t *testing.T, life *bloblife.Lifecycle, record bloblife.Record) []string {
+			left, _, err := life.Delete(record, keys[1])
+			if err != nil {
+				t.Fatalf("Delete: %v", err)
+			}
+			return left.Owners
+		}, []string{keys[0], keys[2]}},
+		{"an upload by a new owner", func(t *testing.T, life *bloblife.Lifecycle, record bloblife.Record) []string {
+			record.Owners = []string{keys[2], keys[0]}
+			return upload(t, life, keys[1], sealed, record).Owners
+		}, keys},
+		{"a ticket's release", func(_ *testing.T, life *bloblife.Lifecycle, record bloblife.Record) []string {
+			return life.Release(record, "T-2").Holds
+		}, []string{"T-1", "T-3"}},
+		{"a new ticket's hold", func(t *testing.T, life *bloblife.Lifecycle, record bloblife.Record) []string {
+			record.Holds = []string{"T-3", "T-1"}
+			held, err := life.Hold(record, "T-2")
+			if err != nil {
+				t.Fatalf("Hold: %v", err)
+			}
+			return held.Holds
+		}, []string{"T-1", "T-2", "T-3"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			life, _ := lifecycle(t, sealedOptions())
+			rebuilt := heldBy(t, alice, sealed)
+			rebuilt.Owners, rebuilt.Holds = []string{keys[2], keys[0], keys[1]}, []string{"T-3", "T-1", "T-2"}
+			if got := tc.change(t, life, rebuilt); !slices.Equal(got, tc.want) {
+				t.Fatalf("the list it changed: %v; want %v", got, tc.want)
+			}
+		})
+	}
+}

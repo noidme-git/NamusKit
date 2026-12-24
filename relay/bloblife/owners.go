@@ -16,7 +16,7 @@ func (l *Lifecycle) Delete(record Record, owner string) (Record, Effects, error)
 	if !slices.Contains(record.Owners, owner) {
 		return record, Effects{}, NotOwner
 	}
-	record.Owners = slices.DeleteFunc(slices.Clone(record.Owners), func(key string) bool { return key == owner })
+	record.Owners = removed(record.Owners, owner)
 	effects := l.Retain(record)
 	effects.Purge = effects.Purge || len(record.Owners) == 0
 	return record, effects, nil

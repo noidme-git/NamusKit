@@ -38,6 +38,20 @@ type Record struct {
 	Holds []string
 }
 
+// added is list with value, which it doesn't hold, sorted ascending, as Record keeps its Owners and Holds: a new
+// slice, so the record a caller passed in is never changed.
+func added(list []string, value string) []string {
+	return slices.Sorted(slices.Values(append(slices.Clone(list), value)))
+}
+
+// removed is list without value, sorted ascending, as Record keeps its Owners and Holds: a new slice, so the record a
+// caller passed in is never changed.
+func removed(list []string, value string) []string {
+	return slices.Sorted(slices.Values(slices.DeleteFunc(slices.Clone(list), func(item string) bool {
+		return item == value
+	})))
+}
+
 // IsHeld reports whether the blob is kept for a moderator, past every retention clock: a ticket holds it, or it's
 // quarantined, as a flagged or blocked blob is until a moderator decides it or a takedown deletes it.
 func (r Record) IsHeld() bool {

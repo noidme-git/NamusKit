@@ -43,7 +43,7 @@ func (l *Lifecycle) Hold(record Record, ticket string) (Record, error) {
 		return record, fmt.Errorf("%w: a ticket that isn't a ticket's name", ErrInput)
 	}
 	if !slices.Contains(record.Holds, ticket) {
-		record.Holds = slices.Sorted(slices.Values(append(slices.Clone(record.Holds), ticket)))
+		record.Holds = added(record.Holds, ticket)
 	}
 	return record, nil
 }
@@ -51,7 +51,7 @@ func (l *Lifecycle) Hold(record Record, ticket string) (Record, error) {
 // Release returns record no longer held by ticket; one it doesn't hold changes nothing.
 func (l *Lifecycle) Release(record Record, ticket string) Record {
 	if slices.Contains(record.Holds, ticket) {
-		record.Holds = slices.DeleteFunc(slices.Clone(record.Holds), func(held string) bool { return held == ticket })
+		record.Holds = removed(record.Holds, ticket)
 	}
 	return record
 }
