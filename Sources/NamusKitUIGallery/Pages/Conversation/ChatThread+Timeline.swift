@@ -154,7 +154,7 @@ extension ChatThread {
     func canRetry(_ message: SampleMessage) -> Bool {
         guard message.status == .failed else { return false }
         if case .offer = message.content {
-            return subject.isGroup
+            return party.isGroup
         }
         return true
     }
