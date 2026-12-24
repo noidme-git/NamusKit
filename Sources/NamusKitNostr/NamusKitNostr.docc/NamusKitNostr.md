@@ -55,6 +55,7 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event``
 - ``UnsignedEvent``
 - ``PrivateKey``
+- ``KeySecurity``
 - ``PublicKey``
 - ``NostrError``
 
@@ -84,6 +85,7 @@ checks; nothing from nostr-tools ships in the kit.
 - ``PublishOutcome``
 - ``RelayReason``
 - ``RelayCredential``
+- ``RelayCredential/attested(signer:attestation:tagName:label:)``
 - ``LoginTags``
 - ``LoginContext``
 - ``OtherFrame``
