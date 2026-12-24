@@ -29,6 +29,7 @@ extension LogCoverageTests {
         expectEntry(.warning, category, "Couldn't read: AreaPostError.unauthorized; reading again in 2.0 seconds")
         expectEntry(.error, category, "Couldn't read: AreaPostError.unsupported, for good")
         expectEntry(.info, category, "Moved to an area of 1 cells")
+        expectEntry(.error, category, "Couldn't load older posts: AreaPostError.unsupported, for good")
         expectEntry(.warning, category, "No source answered: connecting, and reading again in 1.0 seconds")
         expectEntry(.info, category, "Stopped reading, with 0 posts kept")
         expectEntry(.debug, category, "Asked to stop while stopped: nothing to do")
@@ -120,12 +121,14 @@ private struct AreaFeedRun {
         _ = await feed.firstSnapshot { $0.phase == .unavailable(.unsupported) }
     }
 
-    /// Moves elsewhere, where no source answers, and stops twice.
+    /// Moves elsewhere, where no source answers and the backend doesn't page, and stops twice.
     func moveAndStop() async {
         await service.setError(nil, for: .updates)
+        await service.setError(.unsupported, for: .page)
         await service.setReachable(false)
         await feed.move(to: AreaCover(cells: [AreaSample.farAway.cell]))
         _ = await feed.firstSnapshot { $0.phase == .connecting }
+        await #expect(throws: AreaPostError.unsupported) { try await feed.loadOlder() }
         await feed.stop()
         await feed.stop()
     }

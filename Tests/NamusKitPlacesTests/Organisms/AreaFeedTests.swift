@@ -138,6 +138,24 @@ extension AreaFeedTests {
         #expect(await service.requests.count == asked)
     }
 
+    @Test(
+        "A page the backend doesn't do, or answers in a way that can't be read, ends the older posts for good",
+        arguments: [AreaPostError.unsupported, .malformed]
+    )
+    func loadOlderUnsupportedEnds(error: AreaPostError) async throws {
+        let service = AreaSample.service(on: clock, posts: [AreaSample.post("stored", at: clock.date - 60)])
+        await service.setError(error, for: .page)
+        let feed = makeFeed(service)
+        await feed.start()
+        _ = await feed.firstSnapshot { $0.phase == .live }
+
+        await #expect(throws: error) { try await feed.loadOlder() }
+        #expect(feed.snapshot.hasOlder == false)
+        let asked = await service.requests.count
+        try await feed.loadOlder()
+        #expect(await service.requests.count == asked)
+    }
+
     @Test("A page asked for before a move is dropped, and a load while one is on its way asks for nothing more")
     func olderPageAfterMoveIsDropped() async throws {
         let here = AreaSample.post("here", at: clock.date.addingTimeInterval(-60))

@@ -212,7 +212,8 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     /// its way. A page asked for before ``move(to:query:)`` is dropped when it comes.
     ///
     /// - Throws: The service's ``AreaPostError`` when no page could be read. The snapshot stays as it was, and the
-    ///   next call asks for the same page again.
+    ///   next call asks for the same page again, but for ``AreaPostError/unsupported`` and ``AreaPostError/malformed``:
+    ///   asking again would fail the same way, so from then on the snapshot has no older posts, until a move.
     public func loadOlder() async throws(AreaPostError) {
         guard hasOlder else {
             log.debug("Asked for older posts with none left: nothing to do")
@@ -231,7 +232,13 @@ public actor AreaFeed<Body: Sendable & Hashable> {
         } catch {
             guard moves == moveCount else { return }
             isLoadingOlder = false
-            log.warning("Couldn't load older posts: \(error)")
+            if Self.isFinal(error) {
+                hasOlder = false
+                log.error("Couldn't load older posts: \(error), for good")
+                publish()
+            } else {
+                log.warning("Couldn't load older posts: \(error)")
+            }
             throw error
         }
         guard moves == moveCount else {
