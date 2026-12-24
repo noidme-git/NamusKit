@@ -53,6 +53,27 @@ struct FileBlockListStoreTests {
         #expect(try files.load("blocks.json") == newer)
     }
 
+    @Test("An entry this version doesn't read is left out alone: the rest of the list loads, and still blocks")
+    func entryLeftOut() async throws {
+        // "person:" names a person by empty text, which IdentifierLimits refuses; "colour:" is a kind no version knows.
+        let json = #"{"items":{"colour:red":30,"person:":10,"person:person-1":20},"#
+            + #""removals":{"subject:":40,"word:rumour":50},"updatedDate":50}"#
+        let file = Data([1]) + Data(json.utf8)
+        try files.save(file, to: "blocks.json")
+        let person = BlockList.Item.person(try #require(PersonID(rawValue: "person-1")))
+        #expect(try await FileBlockListStore(store: files).load() == BlockList.Snapshot(
+            items: [person: Date(timeIntervalSinceReferenceDate: 20)],
+            removals: [.word("rumour"): Date(timeIntervalSinceReferenceDate: 50)],
+            updatedDate: Date(timeIntervalSinceReferenceDate: 50)
+        ))
+
+        let clock = ManualClock()
+        let list = BlockList(store: FileBlockListStore(store: files), clock: clock, now: { clock.date })
+        try await list.start()
+        #expect(list.isBlocked(try #require(PersonID(rawValue: "person-1"))))
+        #expect(list.snapshot.items.count == 1)
+    }
+
     @Test(
         "A file that doesn't parse, or has no version, loads as nothing: the list starts, and its save replaces it",
         arguments: [Data([1]) + Data("not json".utf8), Data()]
