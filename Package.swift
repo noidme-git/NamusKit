@@ -95,7 +95,7 @@ let package = Package(
         .target(name: "NamusKitNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitAPI", "NamusKitRealtime", .product(name: "P256K", package: "swift-secp256k1")]),
         .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
-        .testTarget(name: "NamusKitIdentityTests", dependencies: ["NamusKitIdentity", "NamusKitCore", "NamusKitCoreTesting"]),
+        .testTarget(name: "NamusKitIdentityTests", dependencies: ["NamusKitIdentity", "NamusKitCore", "NamusKitCoreTesting", "NamusKitTesting"]),
         .testTarget(name: "NamusKitAPITests", dependencies: ["NamusKitAPI", "NamusKitCore", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitRealtimeTests", dependencies: ["NamusKitRealtime", "NamusKitCore", "NamusKitAPI", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitSyncTests", dependencies: ["NamusKitSync", "NamusKitCore", "NamusKitWire", "NamusKitCoreTesting"]),

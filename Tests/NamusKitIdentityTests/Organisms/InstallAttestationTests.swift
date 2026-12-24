@@ -1,0 +1,194 @@
+import Foundation
+import NamusKitCore
+import NamusKitIdentity
+import NamusKitTesting
+import Synchronization
+import Testing
+
+/// An install's App Attest proofs: the first attests a new key, which the secret store keeps; once the server knows
+/// the key, each proof is an assertion.
+@Suite(.timeLimit(.minutes(1))) struct InstallAttestationTests {
+    static let label = "example-attest-v1"
+    static let server = "wss://relay.example"
+
+    let service = FakeAppAttest()
+    let secrets = InMemorySecretStore()
+    let assertionData = AttestationClientData.assertion(
+        label: label,
+        server: server,
+        challenge: "challenge-1",
+        loginKey: "login-key-1"
+    )
+
+    static func attestationData(_ keyID: String) -> AttestationClientData {
+        .attestation(label: label, server: server, keyID: keyID)
+    }
+
+    func makeAttestation(secrets: (any SecretStore)? = nil, key: String? = nil) -> InstallAttestation {
+        if let key {
+            InstallAttestation(service: service, secrets: secrets ?? self.secrets, key: key)
+        } else {
+            InstallAttestation(service: service, secrets: secrets ?? self.secrets)
+        }
+    }
+
+    func proof(from attestation: InstallAttestation) async throws -> InstallAttestation.Proof? {
+        try await attestation.proof(
+            attestationData: { .attestation(label: Self.label, server: Self.server, keyID: $0) },
+            assertionData: assertionData
+        )
+    }
+
+    var keysMade: Int {
+        service.calls.count { $0 == .generateKey }
+    }
+}
+
+// MARK: - The first proof, and the ones after
+
+extension InstallAttestationTests {
+    @Test func theFirstProofMakesAKeyAndAttestsIt() async throws {
+        let attestation = makeAttestation()
+
+        let proof = try await proof(from: attestation)
+
+        #expect(proof == .attestation(keyID: "key-1", data: Data("attestation-1".utf8)))
+        #expect(service.calls == [
+            .generateKey,
+            .attestKey(keyID: "key-1", clientDataHash: Self.attestationData("key-1").hash)
+        ])
+    }
+
+    @Test func untilTheServerKnowsTheKeyEachProofAttestsTheSameKeyAgain() async throws {
+        let attestation = makeAttestation()
+        _ = try await proof(from: attestation)
+
+        let second = try await proof(from: attestation)
+
+        #expect(second == .attestation(keyID: "key-1", data: Data("attestation-2".utf8)))
+        #expect(keysMade == 1)
+    }
+
+    @Test func theKeyIDIsKeptInTheSecretStoreForTheNextLaunch() async throws {
+        _ = try await proof(from: makeAttestation())
+
+        let relaunched = makeAttestation()
+        let proof = try await proof(from: relaunched)
+
+        #expect(proof == .attestation(keyID: "key-1", data: Data("attestation-2".utf8)))
+        #expect(keysMade == 1)
+    }
+
+    @Test func onceTheServerKnowsTheKeyEachProofIsAnAssertion() async throws {
+        let attestation = makeAttestation()
+        _ = try await proof(from: attestation)
+
+        try await attestation.serverKnowsKey()
+        let first = try await proof(from: attestation)
+        let second = try await proof(from: attestation)
+
+        #expect(first == .assertion(keyID: "key-1", data: Data("assertion-1".utf8)))
+        #expect(second == .assertion(keyID: "key-1", data: Data("assertion-2".utf8)))
+        #expect(service.calls.suffix(2) == [
+            .generateAssertion(keyID: "key-1", clientDataHash: assertionData.hash),
+            .generateAssertion(keyID: "key-1", clientDataHash: assertionData.hash)
+        ])
+        #expect(keysMade == 1)
+    }
+
+    @Test func thatTheServerKnowsTheKeyIsKeptForTheNextLaunch() async throws {
+        let attestation = makeAttestation()
+        _ = try await proof(from: attestation)
+        try await attestation.serverKnowsKey()
+
+        let proof = try await proof(from: makeAttestation())
+
+        #expect(proof == .assertion(keyID: "key-1", data: Data("assertion-1".utf8)))
+    }
+
+    @Test func theServerKnowingAKeyBeforeAnyIsMadeChangesNothing() async throws {
+        let attestation = makeAttestation()
+
+        try await attestation.serverKnowsKey()
+        let proof = try await proof(from: attestation)
+
+        #expect(proof == .attestation(keyID: "key-1", data: Data("attestation-1".utf8)))
+    }
+
+    @Test func proofsAskedForAtOnceShareOneNewKey() async throws {
+        let held = HeldAppAttest(service)
+        let attestation = InstallAttestation(service: held, secrets: secrets)
+
+        async let first = proof(from: attestation)
+        #expect(await eventually { held.keysHeld == 1 })
+        async let second = proof(from: attestation)
+        // Each proof asks whether the device can attest, then decides at once whether to make a key.
+        #expect(await eventually { held.supportChecks == 2 })
+        held.releaseKeys()
+
+        // The two go on in either order once the key is made, so which attestation each gets isn't fixed.
+        let attestedKeyIDs = [try await first, try await second].map { proof -> String? in
+            guard case .attestation(let keyID, _)? = proof else { return nil }
+            return keyID
+        }
+        #expect(attestedKeyIDs == ["key-1", "key-1"])
+        #expect(keysMade == 1)
+    }
+}
+
+/// An App Attest service that holds each key it's asked for until the test lets it go, and counts the checks of
+/// whether the device can attest, over a scripted service that records the calls.
+private final class HeldAppAttest: AppAttestService {
+    private struct State {
+        var supportChecks = 0
+        var heldKeys: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let service: FakeAppAttest
+    private let state = Mutex(State())
+
+    init(_ service: FakeAppAttest) {
+        self.service = service
+    }
+
+    var isSupported: Bool {
+        state.withLock { $0.supportChecks += 1 }
+        return service.isSupported
+    }
+
+    /// How many times the device was asked whether it can attest.
+    var supportChecks: Int {
+        state.withLock { $0.supportChecks }
+    }
+
+    /// How many keys are being held.
+    var keysHeld: Int {
+        state.withLock { $0.heldKeys.count }
+    }
+
+    /// Lets every held key be made.
+    func releaseKeys() {
+        let held = state.withLock { state in
+            defer { state.heldKeys = [] }
+            return state.heldKeys
+        }
+        for continuation in held {
+            continuation.resume()
+        }
+    }
+
+    func generateKey() async -> String {
+        await withCheckedContinuation { continuation in
+            state.withLock { $0.heldKeys.append(continuation) }
+        }
+        return service.generateKey()
+    }
+
+    func attestKey(_ keyID: String, clientDataHash: Data) -> Data {
+        service.attestKey(keyID, clientDataHash: clientDataHash)
+    }
+
+    func generateAssertion(_ keyID: String, clientDataHash: Data) -> Data {
+        service.generateAssertion(keyID, clientDataHash: clientDataHash)
+    }
+}

@@ -118,7 +118,8 @@ enum LogCoverage {
     /// The public types that log, and the category each writes under.
     static let categories: [String: String] = [
         "KeyRing": "identity.key-ring",
-        "IdentityStore": "identity.key-ring"
+        "IdentityStore": "identity.key-ring",
+        "InstallAttestation": "identity.install-attestation"
     ]
 
     /// The public types that don't log, and why. Sealing and opening, signing and verifying are methods on these
