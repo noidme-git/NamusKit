@@ -1,0 +1,56 @@
+import Foundation
+import NamusKitCore
+import NamusKitCoreTesting
+import NamusKitListings
+import NamusKitMedia
+import Testing
+
+// MARK: - The photos of listings as area posts
+
+extension LogCoverageTests {
+    @Test("A marketplace of area posts logs its photos by sizes, counts and cases, never an address or a hash")
+    func areaPhotos() async throws {
+        let fixture = AreaPhotoFixture(log: log)
+        let service = fixture.service
+        let first = try await fixture.uploaded(1)
+        let second = try await fixture.uploaded(2)
+        var content = Personal.content
+        content.photos = [first, second]
+        let listing = try await service.create(in: Samples.bicycles, content, key: .sample("write-1"))
+        content.photos = [first]
+        _ = try await service.update(
+            listing.id, in: Samples.bicycles, to: content, baseRevision: listing.revision, key: .sample("write-2")
+        )
+        await #expect(throws: ListingsError.notAllowed) {
+            try await service.deletePhoto(first, key: .sample("write-3"))
+        }
+        let third = try await fixture.uploaded(3)
+        await fixture.host.setError(.hostUnavailable)
+        await #expect(throws: ListingsError.networkUnavailable) {
+            try await service.deletePhoto(third, key: .sample("write-4"))
+        }
+        await fixture.host.setError(nil)
+        try await service.delete(listing.id, key: .sample("write-5"))
+        let notAPhoto = Listing.Photo.Upload(id: .sample("photo-4"), data: Data([1, 2, 3]), contentType: "image/jpeg")
+        await #expect(throws: ListingsError.self) { try await service.upload(notAPhoto, key: .sample("upload-4")) }
+
+        let category = "listings.area"
+        let uploaded = try #require(await fixture.published().first)
+        expectEntry(.info, "media.photos", "Prepared a photo of \(uploaded.image.pixelSize)")
+        expectEntry(.info, category, "Uploaded the photo \(token(first.id)): \(uploaded.image.data.count) bytes")
+        expectEntry(.debug, category, "Took down 1 photos; 0 wait in the journal")
+        expectEntry(.warning, category, "Didn't delete the photo \(token(first.id)), which a listing kept here shows")
+        expectEntry(.warning, category, "Couldn't take down the photo \(token(third.id)), which waits: ")
+        expectEntry(.debug, category, "Took down 0 photos; 1 wait in the journal")
+        expectEntry(.debug, category, "Took down 2 photos; 0 wait in the journal")
+        expectEntry(.warning, category, "Couldn't upload the photo \(token(notAPhoto.id)): MediaError.unreadable")
+        expectNothingPersonal()
+        let hashes = await fixture.published().map { photo in ContentHash(of: photo.image.data).hexEncodedString() }
+        for entry in sink.entries {
+            #expect(entry.message.contains("photo-") == false, "\(entry.message)")
+            for hash in hashes {
+                #expect(entry.message.contains(hash) == false, "\(entry.message)")
+            }
+        }
+    }
+}

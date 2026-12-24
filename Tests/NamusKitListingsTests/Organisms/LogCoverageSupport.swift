@@ -20,11 +20,13 @@ enum Personal {
     static let regionCode = "zebra-region"
     static let coordinate = Coordinate(latitude: 12.3456, longitude: 76.5432)
     static let photoURL = URL(string: "https://photos.example/zebra.jpg")
+    /// Where an in-memory photo host keeps the photos it publishes, which no log line names.
+    static let photoHost = "photos.invalid"
     static let reportDetails = "Zebra asked for a deposit first"
 
     /// The text no message may hold: the personal data above, and identifiers, which go only redacted.
     static let forbidden = [
-        "zebra", "Zebra", "1234.56", "1234,56", "12.3456", "76.5432",
+        "zebra", "Zebra", "1234.56", "1234,56", "12.3456", "76.5432", photoHost,
         "seller-1", "buyer-1", "bike-1", "listing-1", "search-1", "offer-1"
     ]
 
