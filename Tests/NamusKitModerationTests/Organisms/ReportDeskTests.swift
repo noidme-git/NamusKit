@@ -269,6 +269,22 @@ extension ReportDeskTests {
         #expect(ticket.acknowledgedDate == fixture.clock.startDate.addingTimeInterval(60))
     }
 
+    @Test("An update dated as the last applied that comes before its turn waits for it, as quick moves share a second")
+    func sameDatedUpdateWaits() async throws {
+        let fixture = try DeskFixture()
+        try await fixture.desk.start()
+        let report = try DeskSamples.report()
+        // Taken by the operator at the clock's start, which dates its answer so.
+        _ = try await fixture.fileAndSend(report)
+        let decision = Self.removal(at: fixture.clock.startDate, appealUntil: nil)
+
+        await fixture.desk.receive(Self.update(report, .decided, at: 0, clock: fixture.clock, decision: decision))
+        await fixture.desk.receive(Self.update(report, .acknowledged, at: 0, clock: fixture.clock))
+        let ticket = try #require(await fixture.ticket(report.id))
+        #expect(ticket.state == .decided)
+        #expect(ticket.decision == decision)
+    }
+
     @Test("A copy of an update, or one older than the last applied, changes nothing")
     func copiesAndOlderUpdates() async throws {
         let fixture = try DeskFixture()

@@ -241,8 +241,8 @@ extension ReportDesk.Record {
     }
 
     /// Applies the held updates the state map allows, the earliest first, until none applies; then drops those that
-    /// can't apply later: one dated no later than the last applied, all of them once the ticket has ended, and the
-    /// latest past ``keptUpdateCount``.
+    /// can't apply later: one dated before the last applied, all of them once the ticket has ended, and the latest
+    /// past ``keptUpdateCount``. One dated as the last applied waits, as an operator's quick moves share a second.
     ///
     /// - Returns: How many updates were dropped.
     mutating func applyHeldUpdates() -> Int {
@@ -256,7 +256,7 @@ extension ReportDesk.Record {
         if ticket.state.isEnd {
             heldUpdates = []
         } else {
-            heldUpdates.removeAll { held in operatorDate.map { held.date <= $0 } ?? false }
+            heldUpdates.removeAll { held in operatorDate.map { held.date < $0 } ?? false }
             heldUpdates = Array(heldUpdates.sorted { $0.date < $1.date }.prefix(Self.keptUpdateCount))
         }
         return count - heldUpdates.count
