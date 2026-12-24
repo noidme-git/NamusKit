@@ -3,6 +3,7 @@ package blobauth
 import (
 	"encoding/base64"
 	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -62,10 +63,10 @@ const (
 	NoExpiration strict.Problem = "authorization has no expiration"
 	// Expired is an event whose expiration isn't after the time of the check.
 	Expired strict.Problem = "authorization has expired"
-	// ExpiresTooLate is an event whose expiration is further after the time of the check than the server's longest
-	// life.
+	// ExpiresTooLate is an event whose expiration is further after the time of the check than the server's MaxLife
+	// and ClockAhead together.
 	ExpiresTooLate strict.Problem = "authorization expires too late"
-	// CreatedAhead is an event whose created_at is after the time of the check.
+	// CreatedAhead is an event whose created_at is further after the time of the check than the server's ClockAhead.
 	CreatedAhead strict.Problem = "authorization's created_at is ahead"
 	// NotAnUploader is a request that stores a blob, an upload or media, whose key the server's Uploaders don't let
 	// upload. A server answers it with 403 Forbidden.
@@ -91,9 +92,16 @@ type Config struct {
 	// "media.example.com", in any case, with no scheme, port or path. An authorization with server tags must name
 	// one of them. It needs at least one.
 	Servers []string
-	// MaxLife is the most an authorization's expiration may be after the time of the check, so none a client signs
-	// lasts long, and none Accept remembers stays longer: above zero.
+	// MaxLife is the most an authorization's expiration may be after the time of the check, beside ClockAhead, so
+	// none a client signs lasts long, and none Accept remembers stays longer: above zero. It's at least the life the
+	// server's clients give their authorizations, from their created_at, or one checked as soon as it's signed is
+	// refused.
 	MaxLife time.Duration
+	// ClockAhead is how far a client's clock may run ahead of the server's: an authorization's created_at may be that
+	// far after the time of the check, and its expiration that much more than MaxLife after it. A client dates its
+	// authorization by its own clock, so with zero, as BUD-11 asks, one that runs ahead at all is refused. Not below
+	// zero.
+	ClockAhead time.Duration
 	// MaxRemembered is the most authorizations Accept remembers at once, each until it expires. When it holds that
 	// many, Accept forgets the one that expires soonest to take another, and that one could be replayed until it
 	// expires: so a server gives it room for every request it acts on within MaxLife, its uploads and deletions. Zero
@@ -119,16 +127,17 @@ type Request struct {
 // Auth checks the authorizations a server takes, by its config, on its clock, and remembers those it accepts until
 // they expire. Several goroutines may use it at once.
 type Auth struct {
-	servers   []string
-	maxLife   time.Duration
-	uploaders Uploaders
-	now       func() time.Time
-	accepted  *memory
+	servers    []string
+	maxLife    time.Duration
+	clockAhead time.Duration
+	uploaders  Uploaders
+	now        func() time.Time
+	accepted   *memory
 }
 
 // New makes the check for config on the clock now. It refuses a config with no servers, a server name that isn't a
-// domain (letters, digits, hyphens and dots alone), a MaxLife that isn't above zero, a MaxRemembered below zero, or
-// no Uploaders.
+// domain (letters, digits, hyphens and dots alone), a MaxLife that isn't above zero, a ClockAhead below zero or that
+// with MaxLife passes the longest time.Duration, a MaxRemembered below zero, or no Uploaders.
 func New(config Config, now func() time.Time) (*Auth, error) {
 	if len(config.Servers) == 0 {
 		return nil, fmt.Errorf("%w: no servers", ErrConfig)
@@ -141,8 +150,13 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 		}
 		servers = append(servers, name)
 	}
-	if config.MaxLife <= 0 {
+	switch {
+	case config.MaxLife <= 0:
 		return nil, fmt.Errorf("%w: a MaxLife that isn't above zero", ErrConfig)
+	case config.ClockAhead < 0:
+		return nil, fmt.Errorf("%w: a ClockAhead below zero", ErrConfig)
+	case config.ClockAhead > math.MaxInt64-config.MaxLife:
+		return nil, fmt.Errorf("%w: a MaxLife and ClockAhead past the longest duration", ErrConfig)
 	}
 	remembered := config.MaxRemembered
 	switch {
@@ -155,11 +169,12 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 		return nil, fmt.Errorf("%w: no Uploaders", ErrConfig)
 	}
 	return &Auth{
-		servers:   servers,
-		maxLife:   config.MaxLife,
-		uploaders: config.Uploaders,
-		now:       now,
-		accepted:  newMemory(remembered),
+		servers:    servers,
+		maxLife:    config.MaxLife,
+		clockAhead: config.ClockAhead,
+		uploaders:  config.Uploaders,
+		now:        now,
+		accepted:   newMemory(remembered),
 	}, nil
 }
 
@@ -167,13 +182,13 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 // returns its event when it passes, so the caller knows the key that asks: the event's PubKey. It reads the header as
 // httpauth.ReadEvent does, with the event in base64url, as BUD-11 writes it, or in base64, as clients written before it
 // do: in either alphabet, with or without its padding. Then it checks that the event is kind 24242; that request.Verb
-// is one of this package's, and the event has one t tag, exactly it; an x tag that is exactly request.Hash,
-// when the request names a blob, but for a get with no x tags; a server tag that names this server, when it has any,
-// compared in ASCII without case; one expiration tag, after now and no more than MaxLife after it; a created_at that
-// isn't after now; that its ID and signature verify; for a request that stores a blob, an upload or media, that the
-// Uploaders let its key upload; and that Accept hasn't accepted it before. It returns the first problem it finds. The
-// signature comes after every check of the event's values, since checking it costs far more than they do, and the
-// Uploaders are asked only of a key it proves.
+// is one of this package's, and the event has one t tag, exactly it; an x tag that is exactly request.Hash, when the
+// request names a blob, but for a get with no x tags; a server tag that names this server, when it has any, compared
+// in ASCII without case; one expiration tag, after now and no more than MaxLife and ClockAhead after it; a created_at
+// no more than ClockAhead after now; that its ID and signature verify; for a request that stores a blob, an upload or
+// media, that the Uploaders let its key upload; and that Accept hasn't accepted it before. It returns the first
+// problem it finds. The signature comes after every check of the event's values, since checking it costs far more
+// than they do, and the Uploaders are asked only of a key it proves.
 //
 // It remembers nothing, so it suits a request that only asks whether the server would take another, such as an upload's
 // preflight (BUD-06).
@@ -257,9 +272,9 @@ func (a *Auth) check(event nostr.Event, request Request, now time.Time) (time.Ti
 	switch {
 	case untilExpiry <= 0:
 		return time.Time{}, Expired
-	case untilExpiry > a.maxLife:
+	case untilExpiry > a.maxLife+a.clockAhead:
 		return time.Time{}, ExpiresTooLate
-	case time.Unix(event.CreatedAt, 0).After(now):
+	case time.Unix(event.CreatedAt, 0).After(now.Add(a.clockAhead)):
 		return time.Time{}, CreatedAhead
 	}
 	return expires, nil

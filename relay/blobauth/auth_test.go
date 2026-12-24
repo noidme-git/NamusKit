@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"math"
 	"strconv"
 	"strings"
 	"testing"
@@ -241,6 +242,45 @@ func TestCheckRefuses(t *testing.T) {
 	}
 }
 
+// A client dates its authorization by its own clock. ClockAhead lets one whose clock runs ahead of the server's
+// through: its created_at may be that far after the check, and its expiration that much more than MaxLife after it.
+// Zero lets neither through, as BUD-11 asks.
+func TestCheckAllowsAClockAhead(t *testing.T) {
+	alice := nostrtest.NewSigner("alice")
+	life := int(maxLife.Seconds())
+	tests := []struct {
+		name       string
+		ahead      time.Duration
+		at         time.Duration // the server's clock past checkedAt
+		created    int           // the event's created_at, in seconds past checkedAt
+		expiration int           // its expiration, in seconds past checkedAt
+		want       error
+	}{
+		{"no allowance, made a second ahead", 0, 0, 1, life, blobauth.CreatedAhead},
+		{"no allowance, expiring a second past the longest life", 0, 0, 0, life + 1, blobauth.ExpiresTooLate},
+		{"no allowance, a client 300 ms ahead, late in the server's second", 0, 800 * time.Millisecond, 1, 1 + life,
+			blobauth.ExpiresTooLate},
+		{"a second's allowance, the same client", time.Second, 800 * time.Millisecond, 1, 1 + life, nil},
+		{"made the allowance ahead, for the longest life", 2 * time.Second, 0, 2, 2 + life, nil},
+		{"made past the allowance", 2 * time.Second, 0, 3, 2 + life, blobauth.CreatedAhead},
+		{"expiring past the longest life and the allowance", 2 * time.Second, 0, 0, 3 + life,
+			blobauth.ExpiresTooLate},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			clock := testkit.NewManualClock(time.Unix(checkedAt, 0).Add(test.at))
+			auth := newAuth(t, clock, blobauth.Config{ClockAhead: test.ahead})
+			credential := header(t, authorization(t, alice, func(e *nostr.Event) {
+				e.CreatedAt = checkedAt + int64(test.created)
+				withTag("expiration", strconv.Itoa(checkedAt+test.expiration))(e)
+			}))
+			if _, err := auth.Check(credential, uploadPhoto); !errors.Is(err, test.want) {
+				t.Errorf("Check: got %v, want %v", err, test.want)
+			}
+		})
+	}
+}
+
 // An authorization passes until its expiration, on the server's clock, and not from then on.
 func TestCheckExpiresOnTheClock(t *testing.T) {
 	clock := testkit.NewManualClock(time.Unix(checkedAt, 0))
@@ -276,6 +316,10 @@ func TestNewRefuses(t *testing.T) {
 		{"a server name with a space", blobauth.Config{Servers: []string{"media example.com"}, MaxLife: maxLife}},
 		{"no longest life", blobauth.Config{Servers: []string{server}}},
 		{"a longest life below zero", blobauth.Config{Servers: []string{server}, MaxLife: -time.Second}},
+		{"a clock ahead below zero", blobauth.Config{Servers: []string{server}, MaxLife: maxLife,
+			ClockAhead: -time.Second}},
+		{"a longest life and clock ahead past the longest duration", blobauth.Config{Servers: []string{server},
+			MaxLife: maxLife, ClockAhead: time.Duration(math.MaxInt64)}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
