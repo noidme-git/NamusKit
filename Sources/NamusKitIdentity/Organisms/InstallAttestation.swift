@@ -52,8 +52,9 @@ import NamusKitCore
 /// ``IdentityError/malformedStoredData``, or ``IdentityError/unsupportedVersion`` if its first byte isn't 1, and stays
 /// until ``reset()``.
 ///
-/// One server keeps track of the keys it knows, so use one attestation for each server that checks them, each under
-/// its own `key`.
+/// A server keeps track of the keys it knows, and Apple asks for a key for each account on a device, so that a server
+/// can't tie one person's accounts together by their key. So use one attestation for each server and each account on
+/// it, each under its own `key`, such as one that names the server and the login.
 public actor InstallAttestation {
     /// A proof for a server to check against the client data it builds itself.
     public enum Proof: Sendable, Equatable {
@@ -86,7 +87,8 @@ public actor InstallAttestation {
     /// - Parameters:
     ///   - service: The device's App Attest service; the system's by default.
     ///   - secrets: Where the key's ID and attestation are kept, such as the keychain.
-    ///   - key: The secret key the record is kept under, one for each server that checks proofs.
+    ///   - key: The secret key the record is kept under, one for each server that checks proofs and each account on
+    ///     it.
     ///   - log: Where it writes what it makes, attests, asserts and forgets, and what fails, under
     ///     "identity.install-attestation". Key IDs and proofs are never written.
     public init(
