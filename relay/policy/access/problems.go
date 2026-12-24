@@ -21,4 +21,14 @@ const (
 	BadKey strict.Problem = "a list with a value that isn't a key: 64 lowercase hex digits"
 	// BadTag is a tag with no name, which no tag has.
 	BadTag strict.Problem = "a tag with no name"
+	// NoBuckets is a rate rule with neither a network's bucket nor a key's, which would pace nothing.
+	NoBuckets strict.Problem = "no buckets: a rate rule paces each network, each key, or both"
+	// BadBurst is a bucket that holds fewer than one event at once.
+	BadBurst strict.Problem = "a burst below 1"
+	// BadRate is a bucket that gains no events a second, or fewer than none.
+	BadRate strict.Problem = "a rate a second that isn't above zero"
+	// NoSources is a rate rule given no sources to pace, which would pace nothing.
+	NoSources strict.Problem = "no sources: a rate rule paces events from some sources"
+	// BadSource is a source the relay's plugin protocol doesn't name: IP4, IP6, Import, Stream or Sync.
+	BadSource strict.Problem = "a source other than IP4, IP6, Import, Stream and Sync"
 )

@@ -8,4 +8,5 @@ func Register(r *profile.Registry) {
 	r.Add("pow", newPow)
 	r.Add("authors", newAuthors)
 	r.Add("bans", newBans)
+	r.Add("rate", newRate)
 }
