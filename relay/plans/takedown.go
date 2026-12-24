@@ -36,8 +36,8 @@ type Photo struct {
 	Hash string
 	// URLs are the links it's served at, which a purge removes from the cache.
 	URLs []string
-	// NamedElsewhere says another live event names it too, so it stays: it isn't sealed, banned, deleted, purged or
-	// evicted.
+	// NamedElsewhere says a live event the takedown doesn't remove names it too, so it stays: it isn't sealed,
+	// banned, deleted, purged or evicted. A blob subject's own photo goes whatever names it.
 	NamedElsewhere bool
 }
 
