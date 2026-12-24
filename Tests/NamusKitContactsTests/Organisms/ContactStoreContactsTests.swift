@@ -43,6 +43,11 @@ struct ContactStoreContactsTests {
         #expect(try await ada.store.snapshot().contacts == [grace])
     }
 
+    @Test("The store gives the public half of the identity it was given, at once")
+    func ownIdentity() {
+        #expect(ada.store.ownIdentity == ada.publicIdentity)
+    }
+
     @Test("You can't save yourself as a contact")
     func savingYourself() async throws {
         await #expect(throws: ContactsError.ownIdentity) {

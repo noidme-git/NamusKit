@@ -104,6 +104,11 @@ public actor ContactStore {
 
     // MARK: Reading
 
+    /// Your public identity, the public half of the one the store was given: whom requests to you are sealed to.
+    public nonisolated var ownIdentity: PublicIdentity {
+        identity.publicIdentity
+    }
+
     /// Everything the store holds now.
     public func snapshot() throws -> Snapshot {
         try state().snapshot(limits: limits)
