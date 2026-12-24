@@ -13,6 +13,8 @@ const (
 	// ReadNeedsRecipientLogin is a read of events for a recipient (#p) the connection didn't log in as, and who has
 	// logged in to the relay.
 	ReadNeedsRecipientLogin Refusal = "read.recipient-key"
+	// ReadNeedsModerator is a read of events only moderators read, by a connection logged in as none of them.
+	ReadNeedsModerator Refusal = "read.moderators"
 	// ReadNotServed is a read of events the relay serves to no one.
 	ReadNotServed Refusal = "read.none"
 )

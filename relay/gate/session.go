@@ -29,6 +29,11 @@ func (s Session) loggedInAs(key string) bool {
 	return slices.Contains(s.Logins, key)
 }
 
+// loggedInAsAny reports whether the connection logged in as one of keys.
+func (s Session) loggedInAsAny(keys []string) bool {
+	return slices.ContainsFunc(s.Logins, func(login string) bool { return slices.Contains(keys, login) })
+}
+
 // claimed reports whether key has logged in to the relay, counting every key as claimed when there's no record.
 func (s Session) claimed(key string) bool {
 	return s.Claims == nil || s.Claims.Claimed(key)

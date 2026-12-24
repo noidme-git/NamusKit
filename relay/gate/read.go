@@ -19,6 +19,8 @@ const (
 	// or one that has never logged in to the relay: a group's tag or a mailbox, which has no private key to log in
 	// with.
 	Recipient Who = "recipient"
+	// AnyModerator is a connection logged in as one of the policy's moderators.
+	AnyModerator Who = "moderators"
 	// NoOne is no connection.
 	NoOne Who = "none"
 )
@@ -36,6 +38,8 @@ type ReadPolicy struct {
 	// Rules decide in their order: a kind's rule is the first that names it, or names no kinds. A kind no rule
 	// decides is read by no one.
 	Rules []ReadRule
+	// Moderators are the keys AnyModerator lets read, each a public key as 64 lowercase hex digits.
+	Moderators []string
 }
 
 // Check finds the refusal of the first of filters the policy refuses to s, or none. A filter meets the rule of each
@@ -46,7 +50,7 @@ func (p ReadPolicy) Check(s Session, filters ...nostr.Filter) (Refusal, bool) {
 	for _, filter := range filters {
 		indexes, undecided := deciding(p.Rules, filter.Kinds)
 		for _, index := range indexes {
-			if refusal, refused := p.Rules[index].Who.readRefusal(s, filter); refused {
+			if refusal, refused := p.refusal(p.Rules[index].Who, s, filter); refused {
 				return refusal, true
 			}
 		}
@@ -57,8 +61,8 @@ func (p ReadPolicy) Check(s Session, filters ...nostr.Filter) (Refusal, bool) {
 	return "", false
 }
 
-// readRefusal is why who refuses filter to s, if it does.
-func (who Who) readRefusal(s Session, filter nostr.Filter) (Refusal, bool) {
+// refusal is why who, in the policy, refuses filter to s, if it does.
+func (p ReadPolicy) refusal(who Who, s Session, filter nostr.Filter) (Refusal, bool) {
 	switch who {
 	case Anyone:
 		return "", false
@@ -79,6 +83,14 @@ func (who Who) readRefusal(s Session, filter nostr.Filter) (Refusal, bool) {
 			if !s.loggedInAs(key) && s.claimed(key) {
 				return ReadNeedsRecipientLogin, true
 			}
+		}
+		return "", false
+	case AnyModerator:
+		if !s.hasLogin() {
+			return ReadNeedsLogin, true
+		}
+		if !s.loggedInAsAny(p.Moderators) {
+			return ReadNeedsModerator, true
 		}
 		return "", false
 	}

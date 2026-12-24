@@ -155,3 +155,39 @@ func TestReadPolicy(t *testing.T) {
 		})
 	}
 }
+
+func TestModeratorReads(t *testing.T) {
+	moderator := strings.Repeat("e", 64)
+	// reports is a listings relay's, with reports (kind 1984) served only to its moderators.
+	reports := gate.ReadPolicy{
+		Rules: []gate.ReadRule{
+			{Kinds: kinds(1984), Who: gate.AnyModerator},
+			{Kinds: kinds(30402, 0, 1985, 5), Who: gate.Anyone},
+		},
+		Moderators: []string{moderator},
+	}
+	tests := []struct {
+		name    string
+		policy  gate.ReadPolicy
+		session gate.Session
+		filter  string
+		want    gate.Refusal
+	}{
+		{"a guest can't read reports", reports, guest, `{"kinds":[1984]}`, gate.ReadNeedsLogin},
+		{"a login that isn't a moderator's can't", reports, loggedIn, `{"kinds":[1984]}`, gate.ReadNeedsModerator},
+		{"a moderator can", reports, gate.Session{Logins: []string{own, moderator}}, `{"kinds":[1984]}`, ""},
+		{"a guest's filter with no kinds meets the moderators' rule", reports, guest, `{"ids":["` + id + `"]}`,
+			gate.ReadNeedsLogin},
+		{"a guest still reads listings", reports, guest, `{"kinds":[30402]}`, ""},
+		{"with no moderators, no one can", gate.ReadPolicy{Rules: reports.Rules},
+			gate.Session{Logins: []string{moderator}}, `{"kinds":[1984]}`, gate.ReadNeedsModerator},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, refused := test.policy.Check(test.session, filters(t, test.filter)...)
+			if got != test.want || refused != (test.want != "") {
+				t.Errorf("Check = %q, %v; want %q", got, refused, test.want)
+			}
+		})
+	}
+}
