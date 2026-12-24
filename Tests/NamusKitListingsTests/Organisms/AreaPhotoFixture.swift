@@ -214,7 +214,7 @@ final class ShortNameFileStore: FileStore {
     }
 
     func removeAll() throws {
-        try base.removeAll()
+        base.removeAll()
     }
 
     /// Throws what a disk does for a name too long: the system's "File name too long".
