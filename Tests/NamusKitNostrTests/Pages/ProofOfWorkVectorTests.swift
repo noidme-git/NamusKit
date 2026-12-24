@@ -39,8 +39,23 @@ struct ProofOfWorkVectorTests {
         UnsignedEvent(author: author.publicKey, kind: .textNote, tags: tags, content: content, createdAt: date)
     }
 
-    /// The events whose credit the area holds, by name: hand-made nonce tags, and work the kit mined. The clock never
-    /// moves, so mining never runs out of time and its nonces are the same on every run.
+    /// A note by ``author`` with the tags `tags` makes for a nonce, tried with one nonce after another until its ID
+    /// begins with `bits` zero bits or more: work its nonce tag doesn't earn all of, so a relay that credits the ID
+    /// alone, or reads the tag otherwise than the kit, gives another credit.
+    static func worked(_ content: String, bits: Int, tags: (String) -> [Event.Tag]) -> UnsignedEvent {
+        var nonce = 0
+        while true {
+            let candidate = note(content, tags: tags(String(nonce)))
+            if ProofOfWork.leadingZeroBits(of: candidate.id) >= bits {
+                return candidate
+            }
+            nonce += 1
+        }
+    }
+
+    /// The events whose credit the area holds, by name: hand-made nonce tags, some worked by ``worked(_:bits:tags:)``,
+    /// and work the kit mined. The clock never moves, so mining never runs out of time and its nonces are the same on
+    /// every run.
     static func events() async throws -> [(name: String, event: UnsignedEvent)] {
         let mined = await ProofOfWork().mine(note("a note mined at the usual target"), clock: ManualClock())
         // The first of a few notes mined at 4 bits whose ID happens to begin with more.
@@ -55,11 +70,14 @@ struct ProofOfWorkVectorTests {
             ("event-whose-id-beats-its-commitment", try #require(beyond)),
             ("event-committing-more-than-its-id-has", note("a boastful note", tags: [nonce("0", "32")])),
             ("event-whose-nonce-tag-commits-no-target", note("a note without a target", tags: [nonce("0")])),
-            ("event-whose-target-isnt-a-number", note("a note with a word for a target", tags: [nonce("0", "eight")])),
+            (
+                "event-whose-target-isnt-a-number",
+                worked("a note with a word for a target", bits: 8) { [nonce($0, "eight")] }
+            ),
             ("event-whose-target-has-a-sign", note("a note with a signed target", tags: [nonce("0", "+8")])),
             (
                 "event-with-two-nonce-tags-the-first-counts",
-                note("a note with two nonce tags", tags: [nonce("0", "0"), nonce("1", "16")])
+                worked("a note with two nonce tags", bits: 8) { [nonce($0, "4"), nonce("1", "16")] }
             )
         ]
     }
@@ -71,6 +89,17 @@ struct ProofOfWorkVectorTests {
     @Test(arguments: ids)
     func eachIDBeginsWithTheBitsItsHexShows(_ sample: IDSample) throws {
         #expect(ProofOfWork.leadingZeroBits(of: try Event.ID(hexEncoded: sample.hex)) == sample.bits)
+    }
+
+    @Test("No event's credit is what its ID alone, or its committed target alone, would give")
+    func eachEventTellsTheCreditFromAPartOfIt() async throws {
+        for (name, unsigned) in try await Self.events() {
+            let event = try unsigned.signed(with: Self.author)
+            let credit = ProofOfWork.credit(of: event)
+            let parts = [ProofOfWork.leadingZeroBits(of: event.id), ProofOfWork.committedTarget(in: event.tags)]
+                .compactMap(\.self)
+            #expect(parts.contains { $0 != credit }, "\(name) gives \(credit), as a relay reading one part would")
+        }
     }
 
     @Test func theProofOfWorkAreaIsWhatTheKitMakes() async throws {

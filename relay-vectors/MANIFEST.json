@@ -8,7 +8,7 @@
     "proof-of-work": {
       "cases": 14,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "aa19f6f65b2b8a88368ec4acb6fddf052318fbdf686e86d43ff87c65fbc2c3c9"
+      "sha256": "86d57acb9150a0b899234d7e48026e7f358af14d0fec3101e6bec77478effdd2"
     },
     "reasons": {
       "cases": 64,
