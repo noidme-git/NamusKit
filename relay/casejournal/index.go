@@ -14,6 +14,8 @@ type CaseFile struct {
 	Number cases.TicketNumber
 	// Case is the case as it stands. Once shredded, it names no reporter and no evidence.
 	Case cases.Case
+	// Traces are what the case's subject is known by: those its subject gives by itself, and those Trace added.
+	Traces Traces
 	// Shredded is when the case's material in the sealed store was shredded; the zero time while it's kept.
 	Shredded time.Time
 }
@@ -22,17 +24,35 @@ type CaseFile struct {
 func (f CaseFile) clone() CaseFile {
 	f.Case.Evidence = slices.Clone(f.Case.Evidence)
 	f.Case.Trail = slices.Clone(f.Case.Trail)
+	f.Traces = Traces{}.merged(f.Traces)
 	return f
 }
 
-// index is the cases the journal's lines have opened, as they stand, by ticket number.
+// index is the cases the journal's lines have opened, as they stand, by ticket number, and by each of their traces.
 type index struct {
-	files map[cases.TicketNumber]CaseFile
+	files  map[cases.TicketNumber]CaseFile
+	traced map[trace]map[cases.TicketNumber]bool
 }
+
+// trace is one value of a case's traces, and its kind.
+type trace struct {
+	kind  traceKind
+	value string
+}
+
+// traceKind is a kind of trace.
+type traceKind int
+
+// The kinds of trace.
+const (
+	traceOwner traceKind = iota
+	traceDevice
+	traceBlob
+)
 
 // newIndex is an index of no cases.
 func newIndex() *index {
-	return &index{files: map[cases.TicketNumber]CaseFile{}}
+	return &index{files: map[cases.TicketNumber]CaseFile{}, traced: map[trace]map[cases.TicketNumber]bool{}}
 }
 
 // next is the case file l makes, leaving the index as it is, so a line is applied the same way as it's written and as
@@ -52,6 +72,20 @@ func (x *index) next(l line) (CaseFile, error) {
 		}
 		file.Case, err = file.Case.Move(data.To, l.time())
 		return file, err
+	case opTrace:
+		file, err := x.named(l)
+		if err != nil {
+			return CaseFile{}, err
+		}
+		var data Traces
+		if err := strict.Decode(l.Data, &data); err != nil {
+			return CaseFile{}, err
+		}
+		if !data.isValid(mostTraces) {
+			return CaseFile{}, ErrTrace
+		}
+		file.Traces = file.Traces.merged(data)
+		return file, nil
 	case opShred:
 		file, err := x.named(l)
 		switch {
@@ -84,7 +118,7 @@ func (x *index) opened(l line) (CaseFile, error) {
 	case x.has(number):
 		return CaseFile{}, ErrDuplicate
 	}
-	return CaseFile{Number: number, Case: c}, nil
+	return CaseFile{Number: number, Case: c, Traces: tracesOf(c.Subject)}, nil
 }
 
 // named is the case file of the case l names, ErrNoCase when the index has none.
@@ -106,7 +140,19 @@ func (x *index) has(n cases.TicketNumber) bool {
 	return found
 }
 
-// put keeps file in the index, in place of any with its number.
+// put keeps file in the index, in place of any with its number, under each of its traces.
 func (x *index) put(file CaseFile) {
 	x.files[file.Number] = file
+	for _, kind := range []struct {
+		kind   traceKind
+		values []string
+	}{{traceOwner, file.Traces.Owners}, {traceDevice, file.Traces.Devices}, {traceBlob, file.Traces.Blobs}} {
+		for _, value := range kind.values {
+			at := trace{kind.kind, value}
+			if x.traced[at] == nil {
+				x.traced[at] = map[cases.TicketNumber]bool{}
+			}
+			x.traced[at][file.Number] = true
+		}
+	}
 }

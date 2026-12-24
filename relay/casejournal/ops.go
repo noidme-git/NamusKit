@@ -1,8 +1,18 @@
 package casejournal
 
 import (
+	"slices"
+
 	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 )
+
+// ErrTrace is traces Trace refuses: none at all, more than 64 values of one kind, or a value that isn't 64
+// lowercase hex digits.
+const ErrTrace Error = "casejournal: not traces: 1 to 64 values of a kind, each 64 lowercase hex digits"
+
+// mostTraces is the most values of one kind a Trace op adds.
+const mostTraces = 64
 
 // Actor is who makes a change to a case: a member of staff, by the identity the operator's access system gives them,
 // such as "staff:7f3a", or one of the operator's modules, such as "system:auto-hold". It's 1 to 128 ASCII letters,
@@ -23,15 +33,23 @@ func (a Actor) isValid() bool {
 	return true
 }
 
-// Op is a change Apply makes to a case: Move or Shred. The zero Op is none, which Apply refuses.
+// Op is a change Apply makes to a case: Move, Trace or Shred. The zero Op is none, which Apply refuses.
 type Op struct {
-	name string
-	to   cases.State
+	name   string
+	to     cases.State
+	traces Traces
 }
 
 // Move is the op that moves a case to the state to, as cases.Case.Move allows, at the time Apply writes it.
 func Move(to cases.State) Op {
 	return Op{name: opMove, to: to}
+}
+
+// Trace is the op that adds traces to a case, so the cases about one offender find each other: each value the case
+// doesn't have yet, after those it has, in the order given. It's refused, with ErrTrace, for traces with no value, more
+// than 64 values of one kind, or a value that isn't 64 lowercase hex digits.
+func Trace(t Traces) Op {
+	return Op{name: opTrace, traces: t}
 }
 
 // Shred is the op that records that the case's material in the sealed store, its reporter's contact and its
@@ -53,8 +71,81 @@ func (o Op) data() ([]byte, error) {
 	switch o.name {
 	case opMove:
 		return encode(moveData{To: o.to})
+	case opTrace:
+		if !o.traces.isValid(mostTraces) {
+			return nil, ErrTrace
+		}
+		return encode(o.traces)
 	case opShred:
 		return nil, nil
 	}
 	return nil, ErrNoOp
+}
+
+// Traces are what a case's subject is known by beyond its own value, so the cases about one offender find each
+// other: the keys that own it, the devices it came from and the blobs it holds. Each value is 64 lowercase hex
+// digits, and none is personal data in clear: a key is public, a device is the keyed hash package bans makes of its
+// ID, and a blob is its SHA-256.
+type Traces struct {
+	// Owners are the public keys of the subject's authors.
+	Owners []string `json:"owners,omitempty"`
+	// Devices are the devices the subject came from, each as bans.DeviceValue makes it.
+	Devices []string `json:"devices,omitempty"`
+	// Blobs are the SHA-256 of the blobs the subject holds, such as its photos.
+	Blobs []string `json:"blobs,omitempty"`
+}
+
+// tracesOf is the traces a subject gives by itself: a key owns itself, an address names its author, and a blob is
+// its own hash. An event gives none: its author isn't in its ID.
+func tracesOf(subject cases.Subject) Traces {
+	switch subject.Type {
+	case cases.SubjectKey:
+		return Traces{Owners: []string{subject.Value}}
+	case cases.SubjectAddress:
+		if address, err := nostr.ParseAddress(subject.Value); err == nil {
+			return Traces{Owners: []string{address.PubKey}}
+		}
+	case cases.SubjectBlob:
+		return Traces{Blobs: []string{subject.Value}}
+	}
+	return Traces{}
+}
+
+// isValid reports whether the traces hold a value, at most most of each kind when most is above zero, each 64
+// lowercase hex digits.
+func (t Traces) isValid(most int) bool {
+	count := 0
+	for _, values := range [][]string{t.Owners, t.Devices, t.Blobs} {
+		if most > 0 && len(values) > most {
+			return false
+		}
+		for _, value := range values {
+			if !isHash(value) {
+				return false
+			}
+		}
+		count += len(values)
+	}
+	return count > 0
+}
+
+// merged is t with each value of more it doesn't have added after its own, in more's order, sharing nothing with
+// either.
+func (t Traces) merged(more Traces) Traces {
+	add := func(values, more []string) []string {
+		values = slices.Clone(values)
+		for _, value := range more {
+			if !slices.Contains(values, value) {
+				values = append(values, value)
+			}
+		}
+		return values
+	}
+	return Traces{Owners: add(t.Owners, more.Owners), Devices: add(t.Devices, more.Devices),
+		Blobs: add(t.Blobs, more.Blobs)}
+}
+
+// isEmpty reports whether the traces hold no value.
+func (t Traces) isEmpty() bool {
+	return len(t.Owners) == 0 && len(t.Devices) == 0 && len(t.Blobs) == 0
 }

@@ -13,12 +13,16 @@ import (
 // snapshotData is a snapshot's data: a case file as it stands.
 type snapshotData struct {
 	Case     *cases.Case `json:"case"`
+	Traces   *Traces     `json:"traces,omitempty"`
 	Shredded int64       `json:"shredded,omitempty"`
 }
 
 // snapshotOf is the snapshot's data that holds file.
 func snapshotOf(file CaseFile) snapshotData {
 	data := snapshotData{Case: &file.Case}
+	if !file.Traces.isEmpty() {
+		data.Traces = &file.Traces
+	}
 	if !file.Shredded.IsZero() {
 		data.Shredded = file.Shredded.Unix()
 	}
@@ -85,7 +89,13 @@ func (x *index) snapshotted(l line) (CaseFile, error) {
 	if data.Case == nil {
 		return CaseFile{}, ErrDamaged
 	}
-	file := CaseFile{Number: cases.TicketNumberOf(data.Case.ID), Case: *data.Case}
+	file := CaseFile{Number: cases.TicketNumberOf(data.Case.ID), Case: *data.Case, Traces: tracesOf(data.Case.Subject)}
+	if data.Traces != nil {
+		if !data.Traces.isValid(0) {
+			return CaseFile{}, ErrDamaged
+		}
+		file.Traces = file.Traces.merged(*data.Traces)
+	}
 	if data.Shredded != 0 {
 		file.Shredded = time.Unix(data.Shredded, 0).UTC()
 	}

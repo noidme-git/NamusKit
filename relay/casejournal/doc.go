@@ -32,10 +32,12 @@
 //   - "open" opens a case: its data is the case, as cases.Open opened it at the line's time.
 //   - "move" moves a case to the state its data names, {"to":"reviewing"}, at the line's time, as cases.Case.Move
 //     allows.
+//   - "trace" adds traces to a case: its data is {"owners": […], "devices": […], "blobs": […]}, with the kinds it
+//     adds, 1 to 64 values of each, each 64 lowercase hex digits.
 //   - "shred" records that the case's material in the sealed store has been shredded, and takes no data.
 //   - "checkpoint", by the actor "system:journal" and about no case, vouches for every line before it.
 //   - "snapshot", by "system:journal", holds a case as it stood when the journal was compacted: its data is
-//     {"case": …}, with "shredded", the time, once its material is.
+//     {"case": …}, with "traces" when it has any, and "shredded", the time, once its material is.
 //
 // Opening a journal checks every line. A line that doesn't read as one the store writes, or whose op doesn't apply,
 // is ErrDamaged; a line whose hash isn't its own is ErrEdited; one that doesn't follow the line before it, by its
@@ -75,6 +77,15 @@
 // that first checkpoint: an operator who keeps the history copies the file before compacting, and the copy's last
 // checkpoint is the compacted journal's first line.
 //
+// # Finding cases
+//
+// Get finds a case by its ticket number, and Query finds the cases in a state, on a clock class, or about one
+// offender. A case's Traces say what its subject is known by beyond its own value: the keys that own it, the devices
+// it came from (each the keyed hash package bans makes of a device's ID) and the blobs it holds, such as photos, by
+// their SHA-256. A case about a key, an address or a blob has the trace its subject gives by itself; the program adds
+// the rest with Trace as it learns them, such as an event's author, the device a key posted from, or an event's
+// photos. So a key, a device or a photo seen in one case finds every case it's in, for repeat offenders.
+//
 // # What the journal never holds
 //
 // A case holds no personal data (package cases): its reporter's contact and its evidence are references into the
@@ -84,7 +95,8 @@
 // written before keep theirs, which name nothing once the key is gone, so every line still checks; and a compaction
 // after it leaves no reference to the material in the file.
 //
-// It logs nothing but what package journal recovers from, through Options.Log, and never a line.
+// It logs only what it recovers from, through Options.Log: what package journal recovers from, and a checkpoint that
+// couldn't be written. It never logs a line, a case or a key.
 //
 // Level: organism.
 package casejournal
