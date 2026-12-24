@@ -1,0 +1,19 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "number", "type": "digits", "class": "contact",
+    "numberWords": ["numbers.hi"], "multipliers": ["multipliers.hi"]}], "lists": {
+    "numbers.hi": [{"text": "शून्य", "value": 0}, {"text": "एक", "value": 1}, {"text": "दो", "value": 2},
+      {"text": "तीन", "value": 3}, {"text": "चार", "value": 4}, {"text": "पाँच", "value": 5},
+      {"text": "छह", "value": 6}, {"text": "सात", "value": 7}, {"text": "आठ", "value": 8},
+      {"text": "नौ", "value": 9}],
+    "multipliers.hi": [{"text": "डबल", "value": 2}, {"text": "ट्रिपल", "value": 3}]}},
+  "texts": [
+    {"text": "मेरा नंबर १२३४ ५६७८ है", "found": ["number/contact: १२३४ ५६७८"]},
+    {"text": "नौ आठ सात छह पांच चार तीन दो", "found": ["number/contact: नौ आठ सात छह पांच चार तीन दो"]},
+    {"text": "डबल नौ १२३ ट्रिपल चार ५", "found": ["number/contact: डबल नौ १२३ ट्रिपल चार ५"]},
+    {"text": "एक🙂दो🙂तीन🙂चार🙂पाँच🙂छह🙂सात🙂आठ",
+      "found": ["number/contact: एक🙂दो🙂तीन🙂चार🙂पाँच🙂छह🙂सात🙂आठ"]},
+    {"text": "१२३ 456 ७८", "found": ["number/contact: १२३ 456 ७८"]},
+    {"text": "१२३४५६७ पर कॉल करें", "found": []},
+    {"text": "दो दिन में मिलेंगे", "found": []}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "number", "type": "digits", "class": "contact",
+    "numberWords": ["numbers.hinglish"], "multipliers": ["multipliers.hinglish"]}], "lists": {
+    "numbers.hinglish": [{"text": "shunya", "value": 0}, {"text": "ek", "value": 1}, {"text": "do", "value": 2},
+      {"text": "teen", "value": 3}, {"text": "char", "value": 4}, {"text": "paanch", "value": 5},
+      {"text": "chhe", "value": 6}, {"text": "saat", "value": 7}, {"text": "aath", "value": 8},
+      {"text": "nau", "value": 9}],
+    "multipliers.hinglish": [{"text": "double", "value": 2}, {"text": "triple", "value": 3}]}},
+  "texts": [
+    {"text": "mera number hai 1234 5678 yaad rakhna", "found": ["number/contact: 1234 5678"]},
+    {"text": "ek do teen char paanch chhe saat aath",
+      "found": ["number/contact: ek do teen char paanch chhe saat aath"]},
+    {"text": "EK DO TEEN CHAR 5678", "found": ["number/contact: EK DO TEEN CHAR 5678"]},
+    {"text": "double nau 123 triple ek 4", "found": ["number/contact: double nau 123 triple ek 4"]},
+    {"text": "nau-aath-saat-chhe 5.4.3-2", "found": ["number/contact: nau-aath-saat-chhe 5.4.3-2"]},
+    {"text": "1 2 3 char 5 6 saat 8", "found": ["number/contact: 1 2 3 char 5 6 saat 8"]},
+    {"text": "do din mein milte hain, 1234567", "found": []}
+  ]
+}

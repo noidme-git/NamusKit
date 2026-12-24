@@ -1,0 +1,14 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "links", "type": "links", "class": "contact", "schemes": ["https"],
+    "tlds": ["tlds"], "spelledForms": ["dots.hi"], "allowedHosts": ["example.org"]}], "lists": {
+    "tlds": ["com", "net", "org", "test"], "dots.hi": ["डॉट कॉम", "डॉट नेट"]}},
+  "texts": [
+    {"text": "हमारी साइट https://example.com पर देखें", "found": ["links/contact: https://example.com"]},
+    {"text": "https://उदाहरण.test/पन्ना", "found": ["links/contact: https://उदाहरण.test"]},
+    {"text": "देखें दुकान.test", "found": ["links/contact: दुकान.test"]},
+    {"text": "उदाहरण डॉट कॉम पर लिखें", "found": ["links/contact: उदाहरण डॉट कॉम"]},
+    {"text": "ज़ोरब डॉट नेट", "found": ["links/contact: ज़ोरब डॉट नेट"]},
+    {"text": "example.org पर आइए", "found": []},
+    {"text": "डॉट कॉम", "found": []}
+  ]
+}

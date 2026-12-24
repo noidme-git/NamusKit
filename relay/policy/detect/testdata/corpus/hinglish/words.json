@@ -1,0 +1,14 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "words", "type": "words", "class": "listed", "lists": ["words.hinglish"]}],
+    "lists": {"words.hinglish": ["phurki", {"text": "jhilmot", "mode": "skeleton"}, {"text": "zhupt", "mode": "prefix"},
+      {"text": "flim zorb", "class": "offer", "mode": "phrase"}]}},
+  "texts": [
+    {"text": "bhai jhiilmoot chahiye", "found": ["words/listed: jhiilmoot"]},
+    {"text": "JHILLMOTT mil jayega", "found": ["words/listed: JHILLMOTT"]},
+    {"text": "jhalmot nahi", "found": []},
+    {"text": "zhuptiyan aur zhuptwala", "found": ["words/listed: zhuptiyan", "words/listed: zhuptwala"]},
+    {"text": "flim-zorb deal pakki", "found": ["words/offer: flim-zorb"]},
+    {"text": "ek phurki do", "found": ["words/listed: phurki"]},
+    {"text": "phurkiyan", "found": []}
+  ]
+}

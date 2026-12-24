@@ -1,0 +1,13 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "links", "type": "links", "class": "contact", "schemes": ["http", "https"],
+    "tlds": ["tlds"], "spelledForms": ["dots.hinglish"], "allowedHosts": ["example.org"]}], "lists": {
+    "tlds": ["com", "net", "org", "test"], "dots.hinglish": ["dot com", "dot net"]}},
+  "texts": [
+    {"text": "meri site dekho zorblat dot com par", "found": ["links/contact: zorblat dot com"]},
+    {"text": "zorblat DOT COM", "found": ["links/contact: zorblat DOT COM"]},
+    {"text": "link hai https://shop.example.net bhai", "found": ["links/contact: https://shop.example.net"]},
+    {"text": "seedha zorb.test pe jao", "found": ["links/contact: zorb.test"]},
+    {"text": "example.org pe sab hai", "found": []},
+    {"text": "dot com wala kaam", "found": []}
+  ]
+}

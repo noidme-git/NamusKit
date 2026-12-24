@@ -1,0 +1,10 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "reserved", "type": "reservedNames", "class": "reserved-name",
+    "lists": ["reserved.hi"]}], "lists": {"reserved.hi": ["सहायता", "सहायता केंद्र"]}},
+  "texts": [
+    {"text": "सहायता से बात करें", "found": ["reserved/reserved-name: सहायता"]},
+    {"text": "सहायता केंद्र", "found": ["reserved/reserved-name: सहायता", "reserved/reserved-name: सहायता केंद्र"]},
+    {"text": "सहायता केन्द्र", "found": ["reserved/reserved-name: सहायता", "reserved/reserved-name: सहायता केन्द्र"]},
+    {"text": "सहायताएँ", "found": []}
+  ]
+}

@@ -219,6 +219,18 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   deletion reaches every one, a sold listing goes to them all as sold before its deletion, searches by area ask for
   the cells that cover it, the app's moderators' labels (NIP-32) become the listing's decisions, and saved listings
   are the person's private bookmark list (NIP-51).
+- **NamusKitModeration** (Domain): reporting and moderation for any app, with no backend and no screens of its own,
+  and apart from NamusKitSafety's SOS and check-ins: what a person reports (a person, an item, a message or a photo
+  or video, with who made it and where it sits); the report itself, with the reason the operator lists, the person's
+  own words, their answers and evidence, bounded so a report can't grow past what a server takes; the ticket it
+  becomes, whose number (R-XXXX-XXXX-XXXX) the phone works out from the report before sending and the operator works
+  out the same, read back whatever the case and with the letters people mistake for digits; the operator's decision,
+  with its outcome, reasons and the appeal it offers; the operator's catalogue of reasons, checked as untrusted input
+  and listed for each kind of subject, with its response clocks; content labels and warnings; a deny list that
+  hides a subject by itself, its owner or where it sits; and a text screen that finds long numbers in any script or
+  spelled out, links, email addresses, listed words, checked ID or card numbers and reserved names, each at its
+  range in the text as given, from one strict document a server reads too. A person's words and identifiers never
+  reach the log.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,

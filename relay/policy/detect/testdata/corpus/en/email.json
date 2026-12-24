@@ -1,0 +1,15 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "email", "type": "email", "class": "contact", "spelledForms": ["ats.en"]}],
+    "lists": {"ats.en": ["at", "at the rate"]}},
+  "texts": [
+    {"text": "mail zorb.flim@example.com today", "found": ["email/contact: zorb.flim@example.com"]},
+    {"text": "zorb @ example.com", "found": ["email/contact: zorb @ example.com"]},
+    {"text": "ＺＯＲＢ＠ＥＸＡＭＰＬＥ．ＣＯＭ", "found": ["email/contact: ＺＯＲＢ＠ＥＸＡＭＰＬＥ．ＣＯＭ"]},
+    {"text": "zorb at example.com", "found": ["email/contact: zorb at example.com"]},
+    {"text": "zorb (at) example.net", "found": ["email/contact: zorb (at) example.net"]},
+    {"text": "zorb at the rate example.org", "found": ["email/contact: zorb at the rate example.org"]},
+    {"text": "stay-at-home.com", "found": []},
+    {"text": "@example.com", "found": []},
+    {"text": "zorb@localhost", "found": []}
+  ]
+}
