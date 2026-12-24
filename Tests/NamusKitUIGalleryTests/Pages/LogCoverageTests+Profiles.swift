@@ -34,7 +34,7 @@ extension LogCoverageTests {
             .writes(.answerCard)
         case .celebrationOverlay, .celebrationOverlaySparkle:
             .writes(.celebrationOverlay)
-        case .photoSlotGrid, .photoSlotGridVideo:
+        case .photoSlotGrid, .photoSlotGridLarge, .photoSlotGridVideo:
             .writes(.photoSlotGrid)
         }
     }

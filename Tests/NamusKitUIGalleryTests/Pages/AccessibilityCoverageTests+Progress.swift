@@ -417,6 +417,23 @@ extension AccessibilityCoverageTests {
             ))
         case .quotaMeterUnlimited:
             .element(QuotaMeterLook.accessibility(.unlimited, noun: Text(verbatim: "Likes")))
+        case .quotaMeterRenewsOn:
+            // The meter, then its line a month out, the day read in full: "Renews on" and the day. The day is a month
+            // from when it's drawn, so only its structure is compared here.
+            .element(QuotaMeterLook.renewalAccessibility(
+                .renewsOn(moment.addingTimeInterval(30 * 24 * 60 * 60)),
+                calendar: calendar,
+                timeZone: utc,
+                locale: Locale(identifier: "en_IN")
+            ))
+        case .quotaMeterValidTill:
+            // The meter, then the last day it's valid, read in full: "Valid till Wednesday, 30 December 2026".
+            .element(QuotaMeterLook.renewalAccessibility(
+                .validTill(DisplaySampleView.boostsEnd),
+                calendar: calendar,
+                timeZone: utc,
+                locale: Locale(identifier: "en_IN")
+            ))
         case .receiptRow:
             receipt(.status(.read))
         case .receiptRowMember:

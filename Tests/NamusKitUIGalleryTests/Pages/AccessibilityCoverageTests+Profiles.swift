@@ -52,6 +52,9 @@ extension AccessibilityCoverageTests {
             // Each photo a button read by its place, main and hidden, with its menu's actions by name; each upload's
             // control its own button; then "Add Photo", with how many more fit; the empty slots skipped.
             .element(PhotoSlotGridLook.addAccessibility([.photo], isRequired: false, placesLeft: 3))
+        case .photoSlotGridLarge:
+            // The same photos, then "Add Photo" with the 17 places left of 20; no empty frames after it to skip.
+            .element(PhotoSlotGridLook.addAccessibility([.photo], isRequired: false, placesLeft: 17))
         case .photoSlotGridVideo:
             // A video read with its length in words; then "Add Photo, required" and "Add video, required"; the help
             // read after the grid as it's drawn.

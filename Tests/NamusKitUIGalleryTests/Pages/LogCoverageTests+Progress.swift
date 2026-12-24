@@ -271,7 +271,8 @@ extension LogCoverageTests {
             .writes(.actionBar)
         case .categoryTileMarked:
             .writes(.categoryTile)
-        case .quotaMeter, .quotaMeterRenewsInDays, .quotaMeterExhausted, .quotaMeterUnlimited:
+        case .quotaMeter, .quotaMeterRenewsInDays, .quotaMeterExhausted, .quotaMeterUnlimited, .quotaMeterRenewsOn,
+             .quotaMeterValidTill:
             .writes(.quotaMeter)
         case .receiptRow, .receiptRowMember:
             .silent(.receiptRow)

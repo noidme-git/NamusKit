@@ -1,13 +1,15 @@
 import NamusKitUI
 import SwiftUI
 
-/// The samples of the components people fill in forms with: the phone number field, the form field, for words, money,
+/// The samples of the components people fill in forms with: the phone number field, with a code to choose or a fixed
+/// one, the form field, for words, money,
 /// an area and a year too, the cooldown button, the report form, the delivery check, a field the app checks, the
 /// address form under a shop's names and the kit's own, the review composer, and an app's own input laid out as a
 /// field.
 enum FormSample: String, CaseIterable {
     case phoneField
     case phoneFieldInvalid
+    case phoneFieldFixedCode
     case formField
     case formFieldHelp
     case formFieldError
@@ -62,6 +64,14 @@ struct FormSampleView: View {
                 number: .constant(SamplePhoneNumber.partial),
                 isValid: false
             ) {}
+            .frame(width: Self.fieldWidth)
+        case .phoneFieldFixedCode:
+            // An app for one country's numbers: its code drawn as words beside the number, with nothing to tap.
+            PhoneField(
+                code: SamplePhoneNumber.callingCode,
+                number: .constant(SamplePhoneNumber.national),
+                onChooseCode: nil
+            )
             .frame(width: Self.fieldWidth)
         case .formField:
             FormField(Text(verbatim: "Name"), text: .constant("Asha"), limit: 50, isRequired: true)

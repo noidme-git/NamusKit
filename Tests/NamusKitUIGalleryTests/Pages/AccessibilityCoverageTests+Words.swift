@@ -33,7 +33,8 @@ extension AccessibilityCoverageTests {
         .conversation(.timestampCompact), .conversation(.timestampDay), .conversation(.timestampLastSeen),
         .progress(.countdown), .progress(.countdownEndingSoon), .progress(.countdownEnded),
         .form(.cooldownButtonCooling),
-        .share(.locationCardLive), .share(.locationCardCourier)
+        .share(.locationCardLive), .share(.locationCardCourier),
+        .display(.quotaMeterRenewsOn)
     ]
 
     /// What VoiceOver gets from a countdown the gallery draws in minutes, 200 of them, or in days, five of them.

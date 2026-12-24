@@ -4,7 +4,8 @@ import SwiftUI
 /// The samples of the components about people's profiles and the requests between them: a request's action bar and
 /// its row, a profile's tile, card, photo gallery and sections, the safety menu, a person's own checks, how well a
 /// profile matches what a person asked for, a person's answers to questions, the moment two people match, and the
-/// grid of photos a person puts on their own profile, and one that takes videos too, with help, that must have one.
+/// grid of photos a person puts on their own profile, one with room for many that ends at its add slot, and one that
+/// takes videos too, with help, that must have one.
 enum ProfileSample: String, CaseIterable {
     case requestActionBarNotSent
     case requestActionBarReceived
@@ -28,6 +29,7 @@ enum ProfileSample: String, CaseIterable {
     case celebrationOverlay
     case celebrationOverlaySparkle
     case photoSlotGrid
+    case photoSlotGridLarge
     case photoSlotGridVideo
 }
 
@@ -195,6 +197,10 @@ struct ProfileSampleView: View {
             .frame(width: Self.barWidth, height: Self.celebrationHeight)
         case .photoSlotGrid:
             PhotoSlotGrid(.constant(Self.ownPhotos), maximum: 6, offersConcealing: true, onAdd: {}, onRetry: { _ in })
+                .frame(width: Self.barWidth)
+        case .photoSlotGridLarge:
+            // Room for 20: the grid ends at the add slot, which says how many more fit, with no empty frames after it.
+            PhotoSlotGrid(.constant(Self.ownPhotos), maximum: 20, offersConcealing: true, onAdd: {}, onRetry: { _ in })
                 .frame(width: Self.barWidth)
         case .photoSlotGridVideo:
             PhotoSlotGrid(

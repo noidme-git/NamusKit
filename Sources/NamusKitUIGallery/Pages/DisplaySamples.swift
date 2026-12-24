@@ -33,6 +33,8 @@ enum DisplaySample: String, CaseIterable {
     case quotaMeterRenewsInDays
     case quotaMeterExhausted
     case quotaMeterUnlimited
+    case quotaMeterRenewsOn
+    case quotaMeterValidTill
     case receiptRow
     case receiptRowMember
     case priceBreakdown
@@ -261,18 +263,9 @@ struct DisplaySampleView: View {
         case .categoryTileMarked:
             MarkedCategoryTilesSample()
                 .frame(width: Self.rowWidth)
-        case .quotaMeter:
-            RenewingQuotaSample()
-                .frame(width: Self.rowWidth)
-        case .quotaMeterRenewsInDays:
-            // In its last week, the days until it renews: "Renews in 5 days".
-            RenewingQuotaSample(renewsAfter: 5 * 24 * 60 * 60)
-                .frame(width: Self.rowWidth)
-        case .quotaMeterExhausted:
-            QuotaMeter(.limited(remaining: 0, total: 30), noun: Text(verbatim: "Contacts you can view"))
-                .frame(width: Self.rowWidth)
-        case .quotaMeterUnlimited:
-            QuotaMeter(.unlimited, noun: Text(verbatim: "Likes"))
+        case .quotaMeter, .quotaMeterRenewsInDays, .quotaMeterExhausted, .quotaMeterUnlimited, .quotaMeterRenewsOn,
+             .quotaMeterValidTill:
+            quotaSample(sample)
                 .frame(width: Self.rowWidth)
         case .receiptRow:
             ReceiptRow(.read, date: Self.moment)
@@ -444,21 +437,6 @@ struct DisplaySampleView: View {
         case .railSplit, .listingRow, .listingRowOutOfStock:
             railOrOfferSample(sample)
         }
-    }
-}
-
-/// An allowance that renews `renewsAfter` from when it first appears, four hours by default, so it counts down rather
-/// than starting again at each update; renewing in its last week, it says how many days are left.
-private struct RenewingQuotaSample: View {
-    var renewsAfter: TimeInterval = 4 * 60 * 60
-
-    @State private var start = Date.now
-
-    var body: some View {
-        QuotaMeter(
-            .limited(remaining: 3, total: 5, renewalDate: start.addingTimeInterval(renewsAfter)),
-            noun: Text(verbatim: "Highlights")
-        )
     }
 }
 

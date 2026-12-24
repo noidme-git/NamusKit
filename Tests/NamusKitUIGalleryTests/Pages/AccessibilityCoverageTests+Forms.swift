@@ -12,6 +12,9 @@ extension AccessibilityCoverageTests {
                 name: PhoneFieldLook.codeAccessibility(SamplePhoneNumber.callingCode),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .phoneFieldFixedCode:
+            // No code to tap: the code is read before the number's own name, at every stop on the field.
+            .element(PhoneFieldLook.numberAccessibility(fixedCode: SamplePhoneNumber.callingCode))
         case .formField:
             formField("Name", isRequired: true)
         case .formFieldHelp:
@@ -159,7 +162,7 @@ extension LogCoverageTests {
     /// `FormSampleView`.
     static func formDuty(of sample: FormSample) -> Duty {
         switch sample {
-        case .phoneField, .phoneFieldInvalid:
+        case .phoneField, .phoneFieldInvalid, .phoneFieldFixedCode:
             .writes(.phoneField)
         case .formField, .formFieldHelp, .formFieldError, .formFieldOverLimit, .formFieldSecure, .formFieldMultiline:
             .writes(.formField)
