@@ -259,7 +259,7 @@ func (p panicking) Commit(policy.Input, policy.FactsWriter) {
 }
 
 // secretText is an event's text that no answer may repeat.
-const secretText = "call me on 98765 43210"
+const secretText = "words only this event holds"
 
 func TestDecideFailure(t *testing.T) {
 	failedWithRule := "error: the relay's write policy failed [b]"
