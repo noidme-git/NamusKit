@@ -42,6 +42,24 @@ struct ListingShareLinkTests {
         #expect(opened.naddr == link.naddr)
     }
 
+    @Test func subjectIsTheAddress() throws {
+        let withoutHints = try NostrEntity.address(try Self.address()).bech32
+
+        let opened = try #require(ListingShareLink(naddr: withoutHints))
+        #expect(opened.listingID == Samples.listingID)
+        #expect(opened.relays.isEmpty)
+    }
+
+    @Test func addressFitsSubjectLimit() throws {
+        let link = try #require(ListingShareLink(Samples.listingID, relays: [Self.relay]))
+        #expect(link.listingID.rawValue.utf8.count == 97)
+
+        let longest = try NostrEntity.address(try Self.address(identifier: String(repeating: "k", count: 57))).bech32
+        #expect(try #require(ListingShareLink(naddr: longest)).listingID.rawValue.utf8.count == 128)
+        let tooLong = try NostrEntity.address(try Self.address(identifier: String(repeating: "k", count: 58))).bech32
+        #expect(ListingShareLink(naddr: tooLong) == nil)
+    }
+
     @Test func aLinkToSomethingElseNamesNoListing() throws {
         let article = try #require(
             Event.Address(kind: Event.Kind(rawValue: 30_023), author: Samples.seller.publicKey, identifier: "notes")
