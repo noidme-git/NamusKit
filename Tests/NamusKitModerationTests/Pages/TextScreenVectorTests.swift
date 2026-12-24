@@ -314,6 +314,9 @@ extension TextScreenVectorTests {
         ]),
         Sample("spelled-out-at-of-three-words", .links, "name (at the rate) example.org", [
             Found("email", "contact", "name (at the rate) example.org")
+        ]),
+        Sample("spelled-out-at-inside-a-name", .links, "stay-at-home.com", [
+            Found("links", "contact", "stay-at-home.com")
         ])
     ]
 

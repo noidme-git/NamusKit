@@ -175,6 +175,11 @@ extension TextScreen {
         var `class`: String
 
         func spans(in text: ScreenedText) -> [ScreenedText.Span] {
+            (addresses(in: text) + spelledOutAddresses(in: text)).map { ScreenedText.Span(range: $0, class: `class`) }
+        }
+
+        /// The addresses with an at sign, spaces allowed on either side of it.
+        private func addresses(in text: ScreenedText) -> [Range<Int>] {
             var spans: [Range<Int>] = []
             for index in 0..<text.count where text.characters[index] == "@" {
                 var end = index
@@ -185,31 +190,44 @@ extension TextScreen {
                 while domain < text.count, text.characters[domain].isWhitespace {
                     domain += 1
                 }
-                if let address = address(before: end, domainAt: domain, in: text) {
-                    spans.append(address)
+                if let start = nameStart(endingAt: end, in: text),
+                   let addressEnd = domainEnd(startingAt: domain, in: text) {
+                    spans.append(start..<addressEnd)
                 }
             }
+            return spans
+        }
+
+        /// The addresses whose at sign is spelled out from the lists.
+        private func spelledOutAddresses(in text: ScreenedText) -> [Range<Int>] {
+            var spans: [Range<Int>] = []
             for index in text.words.indices {
-                for (_, end) in spelledForms.matchingPhrases(at: index, in: text) {
-                    var nameEnd = text.words[index].range.lowerBound
-                    while nameEnd > 0, isBetween(nameEnd - 1, in: text) {
-                        nameEnd -= 1
-                    }
+                let forms = spelledForms.matchingPhrases(at: index, in: text)
+                guard !forms.isEmpty else { continue }
+                // A spelled-out at sign stands apart: at least one character between it and the name, and between it
+                // and the domain. An "at" inside a name, as in "stay-at-home", isn't one, and each name and each gap
+                // is read only from the at sign beside it, so the work stays linear.
+                let atSign = text.words[index].range.lowerBound
+                var nameEnd = atSign
+                while nameEnd > 0, isBetween(nameEnd - 1, in: text) {
+                    nameEnd -= 1
+                }
+                guard nameEnd < atSign, let start = nameStart(endingAt: nameEnd, in: text) else { continue }
+                for (_, end) in forms {
                     var domain = end
                     while domain < text.count, isBetween(domain, in: text) {
                         domain += 1
                     }
-                    if let address = address(before: nameEnd, domainAt: domain, in: text) {
-                        spans.append(address)
+                    if domain > end, let addressEnd = domainEnd(startingAt: domain, in: text) {
+                        spans.append(start..<addressEnd)
                     }
                 }
             }
-            return spans.map { ScreenedText.Span(range: $0, class: `class`) }
+            return spans
         }
 
-        /// The address whose name ends at `nameEnd` and whose domain starts at `domainStart`, from the name's start to
-        /// the domain's end; nil when either is missing, or the domain has one label or doesn't end in letters.
-        private func address(before nameEnd: Int, domainAt domainStart: Int, in text: ScreenedText) -> Range<Int>? {
+        /// Where the name that ends at `nameEnd` starts, past any dots it starts with; nil when there's no name.
+        private func nameStart(endingAt nameEnd: Int, in text: ScreenedText) -> Int? {
             var start = nameEnd
             while start > 0, isInName(start - 1, in: text) {
                 start -= 1
@@ -217,11 +235,16 @@ extension TextScreen {
             while start < nameEnd, text.characters[start] == "." {
                 start += 1
             }
-            guard start < nameEnd else { return nil }
+            return start < nameEnd ? start : nil
+        }
+
+        /// Where the domain that starts at `domainStart` ends; nil when it has one label, or its last label isn't two
+        /// letters or more.
+        private func domainEnd(startingAt domainStart: Int, in text: ScreenedText) -> Int? {
             let host = text.hostLabels(at: domainStart)
             guard host.count >= 2, let last = host.last, last.count >= 2,
                   last.allSatisfy({ text.roles[$0] == .letter }) else { return nil }
-            return start..<last.upperBound
+            return last.upperBound
         }
 
         /// Whether the character at `index` may be in an address's name: a letter, a digit, or `.`, `_`, `%`, `+`

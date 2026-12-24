@@ -217,6 +217,9 @@ struct TextScreenTests {
             Found("email", "contact", "name (at the rate) example.com")
         ])
         #expect(screen.found(in: "see you at 5.30").isEmpty, "a time isn't a domain")
+        #expect(screen.found(in: "stay-at-home.org").isEmpty, "an at inside a name isn't an at sign")
+        #expect(screen.found(in: "name-at example.org").isEmpty, "nothing between the name and the at")
+        #expect(screen.found(in: "name at-example.org").isEmpty, "nothing between the at and the domain")
     }
 }
 
@@ -297,6 +300,7 @@ extension TextScreenTests {
         ("number words and multipliers", "double nine triple one "),
         ("at signs", "a.b@ @c.d "),
         ("spelled-out at signs", "x at at the rate "),
+        ("spelled-out at signs inside a name", "at-at."),
         ("schemes", "https://a.b.c"),
         ("one long host", "a."),
         ("one long word", "a"),

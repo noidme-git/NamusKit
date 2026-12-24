@@ -87,7 +87,8 @@ extension TextScreen {
         /// - Parameters:
         ///   - id: The detector's ID.
         ///   - class: The class of what it finds.
-        ///   - spelledForms: Lists of the ways the at sign is spelled out, such as "at" or "(at)".
+        ///   - spelledForms: Lists of the ways the at sign is spelled out, such as "at" or "(at)", each found with at
+        ///     least one space or punctuation mark between it and the name, and between it and the domain.
         public static func email(id: String, class: String, spelledForms: [String] = []) -> Detector {
             Detector(id: id, class: `class`, kind: .email(spelledForms: spelledForms))
         }

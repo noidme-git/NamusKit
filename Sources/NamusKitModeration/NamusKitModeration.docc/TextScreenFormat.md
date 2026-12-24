@@ -186,9 +186,10 @@ one, to the end of the host; a spelled-out link covers the word before the endin
 
 An address is a name, an at sign and a domain. The name is letters, digits and `.`, `_`, `%`, `+` and `-`, not starting
 with a dot; the domain is a host of two or more labels whose last label is two or more letters. Spaces may sit on either
-side of the at sign. A spelled-out at sign is the words of a `spelledForms` entry, with spaces, brackets or other
-punctuation between them and the name and the domain: "name (at) example.org". A finding covers the name to the end of
-the domain.
+side of the at sign. A spelled-out at sign is the words of a `spelledForms` entry with at least one character between
+them and the name, and at least one between them and the domain, each a space, a bracket, or other punctuation or a
+symbol that can't be in an address: "name (at) example.org". The "at" in "stay-at-home.com" isn't one. A finding covers
+the name to the end of the domain.
 
 ### Words
 
@@ -214,10 +215,11 @@ may find the same text: an email address's domain is also a bare domain. Only th
 
 Every detector reads the folded text from left to right and never backtracks: it looks ahead or back only as far as a
 bound the document sets (the `maxGap` characters after a multiplier, the words of a phrase) or to the next separator
-(the name before an at sign, the labels of a host), so each character is read a bounded number of times. The work a
-text takes grows in proportion to the characters read, which `maxLength` bounds, and a server that screens every text
-it takes can't be held up by one made to be slow. A reader of the format that
-needs a regular expression uses one that runs in linear time, such as RE2, never one that backtracks.
+(the name before an at sign, the labels of a host). Each such stretch is read only from its edge, never again from a
+match inside it, which is why a spelled-out at sign needs a character between it and the name and the domain; so each
+character is read a bounded number of times. The work a text takes grows in proportion to the characters read, which
+`maxLength` bounds, and a server that screens every text it takes can't be held up by one made to be slow. A reader of
+the format that needs a regular expression uses one that runs in linear time, such as RE2, never one that backtracks.
 
 The kit counts its work as steps (one for each character folded, and one each time a detector reads a folded character
 or a word), and its tests check that a 10 KB text of any shape takes no more than 4 steps a character for each
