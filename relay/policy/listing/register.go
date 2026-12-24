@@ -15,9 +15,11 @@ import (
 // Register adds the package's rules to r, by the names a profile gives them: "geochain", "mediaurls", "catalogue"
 // and "price". A rule's options are its configuration's fields, by their JSON names (GeoChainConfig, MediaURLsConfig,
 // CatalogueConfig and PriceConfig), and a Catalogue's and a Price's name the catalogue's file beside the profile as
-// "file", such as "@catalogue.json", which their constructors parse (catalogue.Parse) with atLeast, the catalogue's
-// edition in force: one older is refused, so a profile that names an old copy never replaces a chain that checks
-// against a newer one; 0 takes any. A program calls it as it makes the Registry it builds profiles with.
+// "file", such as "@catalogue.json", which their constructors parse (catalogue.Parse) with atLeast: a catalogue of an
+// older edition is refused, and 0 takes any. A program calls it once, as it makes the Registry it builds profiles
+// with, so atLeast is fixed then: the edition in force as the program starts, such as one it kept from its last run.
+// A profile built again later is checked against that edition, not against the editions built since, so keeping a
+// restored older catalogue from replacing a newer one while the program runs is the program's.
 //
 // Its constructors refuse, each at its path under the rule's options, every fault they find at once: what each New
 // function refuses; words that aren't one line a client reads, at their path under $.words (profile.BadWords); a
