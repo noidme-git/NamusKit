@@ -16,9 +16,9 @@ import Foundation
 ///
 /// Both run off the caller's actor, take the strength's memory (64 MiB at ``PassphraseStrength/standard``) and about
 /// as long as one guess at the passphrase does, and stop with ``IdentityError/cancelled`` when their task is
-/// cancelled. Never call them in a notification extension: its memory limit is far below 64 MiB, and the system would
-/// end it. Opening refuses a secret sealed at more than the strength it allows before it does any work, so sealed
-/// data from elsewhere can't make it take gigabytes.
+/// cancelled. Never call them in a notification service extension: its memory limit is far below 64 MiB, and the
+/// system would end it. Opening refuses a secret sealed at more than the strength it allows before it does any work,
+/// so sealed data from elsewhere can't make it take gigabytes.
 ///
 /// Neither logs: what fails is thrown as an ``IdentityError``, which the caller's log writes by its name alone.
 public enum PassphraseSealing {

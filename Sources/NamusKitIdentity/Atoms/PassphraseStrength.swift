@@ -1,7 +1,8 @@
 /// How much work a secret sealed with a passphrase takes to open: scrypt's cost, so guessing the passphrase is slow.
 ///
 /// Each step of ``logN`` doubles the memory and the time that sealing, opening and every guess take. ``standard`` uses
-/// 64 MiB and ``strong`` 256 MiB, so neither runs where memory is tight, such as in a notification extension.
+/// 64 MiB and ``strong`` 256 MiB, so neither runs where memory is tight, such as in a notification service
+/// extension.
 public struct PassphraseStrength: Sendable, Hashable {
     /// scrypt's cost as a power of two: N = 2^`logN`, with 1 KiB of memory for each.
     public let logN: UInt8
