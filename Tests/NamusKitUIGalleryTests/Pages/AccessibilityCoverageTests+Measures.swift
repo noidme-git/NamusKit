@@ -62,11 +62,11 @@ extension AccessibilityCoverageTests {
             // One button by the file's name, its line as the value; the download beside it is the overlay's own.
             .element(FileCardLook.accessibility(name: ShareSampleView.fileName, detail: ShareSampleView.fileDetail))
         case .pollCard, .pollCardResults, .pollCardInBubble:
-            // A group named by the question; in it each option's own button, then View votes.
+            // A group named by the question; in it each option's own button, then View Votes.
             .element(PollCardLook.accessibility(question: ShareSampleView.pollQuestion))
         case .locationCard, .locationCardLive, .locationCardCourier:
             // One button by the place's name, its address and where a live location or a courier stands as the
-            // value; Stop sharing is a text button of its own.
+            // value; Stop Sharing is a text button of its own.
             .element(
                 LocationCardLook.accessibility(name: ShareSampleView.placeName, details: [ShareSampleView.placeAddress])
             )
@@ -95,7 +95,7 @@ extension AccessibilityCoverageTests {
                 target: ButtonChromeLook.labelAccessibility
             )
         case .shutterButtonDisabled:
-            // Disabled, it offers no Record video.
+            // Disabled, it offers no Record Video.
             .control(
                 name: ShutterButtonLook.accessibility(isRecording: false, isEnabled: false),
                 target: ButtonChromeLook.labelAccessibility
@@ -141,7 +141,7 @@ extension AccessibilityCoverageTests {
             // Each tile one button joining its thumbnail's words, selected while it's ticked.
             .element(MediaGridLook.tileAccessibility(isSelecting: true, isSelected: true))
         case .thumbnailStrip:
-            // The title and count one heading, See all a button by its words, then each picture its own button, read
+            // The title and count one heading, See All a button by its words, then each picture its own button, read
             // by its kind and its place among the four that open as pictures, the fifth under the count of the rest,
             // read as how many more; the samples have no loader, so each picture reads as still loading.
             .element(

@@ -23,7 +23,7 @@ extension AccessibilityCoverageTests {
     }
 
     /// The words of the listing rows' add button in the display samples.
-    static let addToCart = Text(verbatim: "Add to cart")
+    static let addToCart = Text(verbatim: "Add to Cart")
 
     /// What VoiceOver gets from the offer of a listing row the display samples draw for `provider`: one button.
     static func listingOffer(provider: String) -> ViewAccessibility {

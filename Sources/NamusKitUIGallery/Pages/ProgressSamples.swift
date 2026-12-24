@@ -85,7 +85,7 @@ struct ProgressSampleView: View {
         case .ongoingBar:
             // A call on hold for the moment, four minutes and twelve seconds in: the same time each drawing.
             OngoingBar(
-                String("Return to call"),
+                String("Return to Call"),
                 systemImage: "phone.fill",
                 since: Self.moment.addingTimeInterval(-252),
                 pausedAt: Self.moment
@@ -96,7 +96,7 @@ struct ProgressSampleView: View {
                 String("Sharing your location"),
                 systemImage: "location.fill",
                 tone: .accent,
-                stop: BarAction(String("Stop sharing"), systemImage: "stop.fill", role: .destructive) {}
+                stop: BarAction(String("Stop Sharing"), systemImage: "stop.fill", role: .destructive) {}
             ) {}
             .frame(width: Self.width)
         case .dealCard:
@@ -201,7 +201,7 @@ struct ProgressSampleView: View {
         ImageReference(id: "parcel-mugs", accessibilityLabel: Text(verbatim: "Two mugs"))
     ]
 
-    /// A return's history, its refund started and not yet in the account: the newest two show under Show all.
+    /// A return's history, its refund started and not yet in the account: the newest two show under Show All.
     static var returnHistory: [ProgressStep] {
         let reached = ["Return requested", "Return approved", "Picked up", "Received", "Refund started"]
         let steps = reached.enumerated().map { index, title in

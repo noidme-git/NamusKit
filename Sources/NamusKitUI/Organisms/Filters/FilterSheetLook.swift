@@ -22,7 +22,7 @@ enum FilterSheetLook {
             bundle: #bundle,
             comment: """
                 The main button of a sheet of filters: how many results the chosen filters find, such as Show 128 \
-                results; it applies the filters and closes the sheet.
+                Results; it applies the filters and closes the sheet.
                 """
         )
     }

@@ -23,7 +23,7 @@ extension AccessibilityCoverageTests {
             // A group: "New" first, then the app's reason in the person's place and its way forward; never the name.
             .element(ProfileTileLook.hiddenAccessibility)
         case .safetyMenu:
-            // A button named More actions, whose items are the app's and Report… and Block.
+            // A button named More Actions, whose items are the app's and Report… and Block.
             .element(OverflowMenuLook.accessibility())
         case .profilePhotoGallery, .profilePhotoGalleryConcealed:
             // A group named Photos holding the current photo, then the bars; the halves are left to the bars, and a
@@ -33,7 +33,7 @@ extension AccessibilityCoverageTests {
             // The title as a heading, the words, each fact as one element, the hidden one as Hidden, then the button.
             .element(FactRowLook.accessibility)
         case .profileCard, .profileCardShort:
-            // One element, the details' words in order, with View profile as its action; the photos skipped.
+            // One element, the details' words in order, with View Profile as its action; the photos skipped.
             .element(ProfileCardLook.accessibility(canExpand: true))
         case .verificationList:
             // Each row one element: the check's name, the app's line, where it stands, then its action, as a button.
@@ -56,7 +56,7 @@ extension AccessibilityCoverageTests {
             // The same photos, then "Add Photo" with the 17 places left of 20; no empty frames after it to skip.
             .element(PhotoSlotGridLook.addAccessibility([.photo], isRequired: false, placesLeft: 17))
         case .photoSlotGridVideo:
-            // A video read with its length in words; then "Add Photo, required" and "Add video, required"; the help
+            // A video read with its length in words; then "Add Photo, required" and "Add Video, required"; the help
             // read after the grid as it's drawn.
             .element(PhotoSlotGridLook.addAccessibility([.video], isRequired: true, placesLeft: 3))
         }

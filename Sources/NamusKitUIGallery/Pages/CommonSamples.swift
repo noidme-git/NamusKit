@@ -64,7 +64,7 @@ struct CommonSampleView: View {
                 state: .locked,
                 reason: .acceptance,
                 message: Text(verbatim: "Contact details show once she accepts"),
-                actionTitle: Text(verbatim: "Send request")
+                actionTitle: Text(verbatim: "Send Request")
             ) {} content: {
                 Text(verbatim: SamplePhoneNumber.full).textRole(.body)
             }
@@ -138,7 +138,7 @@ struct CommonSampleView: View {
                 image: Image(systemName: "star"),
                 title: Text(verbatim: "Star a message"),
                 message: Text(verbatim: "Starred messages stay at the top of the chat, so they're easy to find."),
-                actions: [TipCardStyle.Action(id: "learn-more", title: Text(verbatim: "Learn more")) {}],
+                actions: [TipCardStyle.Action(id: "learn-more", title: Text(verbatim: "Learn More")) {}],
                 close: {}
             )
             .frame(width: Self.width)
