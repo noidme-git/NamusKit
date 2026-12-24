@@ -13,10 +13,16 @@
 // after the header is one record, as encoding/json writes it, and Replay reads each strictly (package strict), so a
 // record type keeps a field for every key its lines hold.
 //
-// Append returns once its record is written and synced to the disk, so a record it kept outlasts a crash. One
-// program opens a journal at a time. A new journal's file is made whole or not at all: written beside its name,
-// synced, then renamed into place. Files are readable and writable by their owner alone (mode 0600), in a folder
-// the program owns, which Open doesn't make.
+// Append returns once its record is written and synced to the disk, so a record it kept outlasts a crash. When a
+// write or a sync fails, what it may have left is cut off the file before anything else is written, so a later record
+// is never glued to a broken one. A crash in the middle of a write can leave the last line cut short: Open drops it,
+// and logs that it did. Now and then the program compacts its journal: Compact replaces the records with a snapshot
+// of the state they built.
+//
+// A file is made whole or not at all: a new journal's, and a compacted one's, is written beside its name, synced, then
+// renamed over it, so a crash at any point leaves the old file or the new one, never a mix. One program opens a
+// journal at a time. Files are readable and writable by their owner alone (mode 0600), in a folder the program owns,
+// which Open doesn't make.
 //
 // It logs nothing but what it recovers from, through Options.Log, and never a record or the salt.
 //
@@ -32,6 +38,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"iter"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,13 +111,16 @@ type Journal[R any] struct {
 	generation string
 	salt       []byte
 
-	lock sync.Mutex
-	file File  // nil once closed
-	size int64 // the file's length through its last whole, synced line
+	lock  sync.Mutex
+	file  File  // nil once closed
+	size  int64 // the file's length through its last whole, synced line
+	dirty bool  // a failed write may have left bytes past size, which are cut off before the next
 }
 
 // Open opens the journal o names, making a new one, with a new generation and salt, when its file isn't there. It
-// returns ErrName for a name that isn't a file's name, and ErrHeader for a file whose header doesn't read.
+// drops a last line a crash cut short, and logs that it did, and removes what a compaction a crash stopped left
+// beside the file. It returns ErrName for a name that isn't a file's name, and ErrHeader for a file whose header
+// doesn't read.
 func Open[R any](o Options) (*Journal[R], error) {
 	if !isFileName(o.Name) {
 		return nil, ErrName
@@ -123,6 +133,8 @@ func Open[R any](o Options) (*Journal[R], error) {
 	}
 	path := filepath.Join(o.Dir, o.Name)
 	j := &Journal[R]{files: o.Files, dir: o.Dir, path: path, temp: path + ".new", name: o.Name, log: o.Log}
+	// A copy a compaction left when a crash stopped it holds records the journal no longer needs.
+	j.files.Remove(j.temp)
 	data, err := j.read()
 	if errors.Is(err, fs.ErrNotExist) {
 		if err := j.create(o.Random); err != nil {
@@ -141,7 +153,15 @@ func Open[R any](o Options) (*Journal[R], error) {
 	if err != nil {
 		return nil, err
 	}
-	j.file, j.size = file, int64(len(data))
+	whole := int64(bytes.LastIndexByte(data, '\n') + 1)
+	if torn := int64(len(data)) - whole; torn > 0 {
+		if err := cut(file, whole); err != nil {
+			file.Close()
+			return nil, err
+		}
+		j.logf("journal %s: dropped a torn last line of %d bytes, which a crash cut short", j.name, torn)
+	}
+	j.file, j.size = file, whole
 	return j, nil
 }
 
@@ -204,6 +224,34 @@ func (j *Journal[R]) Replay(fn func(R) error) error {
 		}
 	}
 	return nil
+}
+
+// Compact replaces every record the journal holds with snapshot's, in snapshot's order, under the same header, and
+// appends after them from then on. Appends wait while it runs. The snapshot must hold every record appended before
+// Compact is called that the state still needs: Compact can't tell which records the snapshot stands for.
+//
+// It writes the new file beside the journal's name, syncs it and renames it over that name, then syncs the folder. An
+// error before the rename leaves the old file in place, and the journal appending to it; an error syncing the folder
+// leaves the new file in place, and the journal appending to it. Either way, a crash leaves one whole file, the old or
+// the new.
+func (j *Journal[R]) Compact(snapshot iter.Seq[R]) error {
+	data, err := j.headerLine()
+	if err != nil {
+		return err
+	}
+	for r := range snapshot {
+		line, err := encodeLine(r)
+		if err != nil {
+			return err
+		}
+		data = append(data, line...)
+	}
+	j.lock.Lock()
+	defer j.lock.Unlock()
+	if j.file == nil {
+		return ErrClosed
+	}
+	return j.install(data)
 }
 
 // Close closes the journal's file. Every call after it returns ErrClosed.
@@ -300,7 +348,7 @@ func (j *Journal[R]) install(data []byte) error {
 		return err
 	}
 	j.closeFile()
-	j.file, j.size = file, int64(len(data))
+	j.file, j.size, j.dirty = file, int64(len(data)), false
 	if err := j.files.SyncDir(j.dir); err != nil {
 		return fmt.Errorf("journal %s: the folder couldn't be synced after the file was renamed into it: %w", j.name,
 			err)
@@ -308,18 +356,41 @@ func (j *Journal[R]) install(data []byte) error {
 	return nil
 }
 
-// write appends lines, whole lines each ending with a newline, to the file and syncs them. The caller holds the
+// write appends lines, whole lines each ending with a newline, to the file and syncs them. What a failed write or
+// sync left is cut off the file before anything else is written, and until it is, nothing is. The caller holds the
 // lock.
 func (j *Journal[R]) write(lines []byte) error {
+	if j.dirty {
+		if err := j.file.Truncate(j.size); err != nil {
+			return err
+		}
+		j.dirty = false
+	}
 	_, err := j.file.Write(lines)
 	if err == nil {
 		err = j.file.Sync()
 	}
 	if err != nil {
+		j.dirty = j.file.Truncate(j.size) != nil
 		return err
 	}
 	j.size += int64(len(lines))
 	return nil
+}
+
+// logf writes a line to the journal's log, when it has one.
+func (j *Journal[R]) logf(format string, values ...any) {
+	if j.log != nil {
+		j.log(fmt.Sprintf(format, values...))
+	}
+}
+
+// cut cuts file to size bytes and syncs it.
+func cut(file File, size int64) error {
+	if err := file.Truncate(size); err != nil {
+		return err
+	}
+	return file.Sync()
 }
 
 // encodeLine is v as one line of JSON, ending with a newline, its text as it is: encoding/json's escapes for
