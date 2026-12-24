@@ -26,6 +26,15 @@ also reads the rule a relay names in brackets and the wait it asks for (``RelayR
 as the relay publishes its limits. A `pow:` answer means making the event again with more work (NIP-13), when the
 plan's ``PublishPlan/proofOfWork`` reaches the difficulty the relay publishes; without it, the answer is final.
 
+A relay paces the events it sends, as its ``Relay/Pacing`` says: each first takes a write from a NamusKitAPI
+`WriteBudget`, by default 30 at once and then 1.5 a second, half of what a common relay allows one network address, as
+the devices behind one address spend the same allowance. A plan's ``PublishPlan/priority`` says how urgent an event is:
+`.high` for what a person just did, `.normal`, and `.low` for bulk work and events sent again, which leave the last
+writes for the more urgent, so background work never holds up what a person types. Logins, subscriptions and their ends
+aren't paced. A pool paces each relay no faster than the write buckets it publishes, for its network and for one key,
+when they're stricter, and a `rate-limited:` answer holds every write for the wait the relay asks, at most
+``Relay/Pacing/maximumRetryAfter``. The relay logs only the numbers it paces by and how long it holds its writes.
+
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
 conservative fallback, and how far its clock is from the device's, so events can be dated as the relay will judge them.
@@ -95,6 +104,7 @@ checks; nothing from nostr-tools ships in the kit.
 ### Relays
 
 - ``Relay``
+- ``Relay/Pacing``
 - ``RelayPool``
 - ``Filter``
 - ``Filter/TagName``
