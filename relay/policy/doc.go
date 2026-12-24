@@ -5,8 +5,9 @@
 // once its chain accepts the event.
 //
 // Package chain runs a profile's rules in order and decides; package profile reads a profile and builds its chain;
-// each rule package registers its rules with a profile's Registry. Every write rule of one relay runs in that one
-// chain, in one process, as the relay runs one write-policy plugin.
+// each rule package registers its rules with a profile's Registry; and package plugin reads the requests a relay
+// makes of its write-policy plugin and writes the replies. Every write rule of one relay runs in that one chain, in
+// one process, as the relay runs one write-policy plugin. Package policytest is their test support.
 //
 // It holds values and interfaces only: no I/O, no clock and no logging. The time comes in as a value.
 //
