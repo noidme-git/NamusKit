@@ -16,6 +16,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/plans"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
@@ -178,6 +179,13 @@ type Result struct {
 	// RetryAfter is how long until the limits take another report from where this one came: set when it was refused
 	// with RateLimited, and zero otherwise.
 	RetryAfter time.Duration
+	// Delete deletes the gift wrap the report came in from the relay, so the relay keeps no copy of it: a
+	// delete-events step (package plans) naming the wrap's ID, for the program to run once it has done the rest. It's
+	// set for a wrap intake is done with: one that opened a case, joined one, repeated one or was refused for good.
+	// It's the zero Step for a wrap refused with RateLimited, which the program takes again after RetryAfter; for one
+	// made for another key (contract.NotForThisKey), which isn't the report key's to delete; for one whose ID isn't
+	// 64 lowercase hex digits, which no relay keeps; and for a public report and a draft, which came in no wrap.
+	Delete plans.Step
 }
 
 // Wrap takes a gift wrap made for the report key: it opens it with the report key's mailbox and takes the report
@@ -185,20 +193,30 @@ type Result struct {
 // knows.
 //
 // It returns the Result, Refused for a wrap the mailbox refuses with a strict.Problem, such as contract.NotForThisKey
-// for one made for another key; and an error when it can't finish: the context's when it ends, the mailbox's when it
-// fails otherwise, and the stores'.
+// for one made for another key, and with the step that deletes the wrap once intake is done with it (Result.Delete);
+// and an error when it can't finish: the context's when it ends, the mailbox's when it fails otherwise, and the
+// stores'.
 func (in *Intake) Wrap(ctx context.Context, wrap nostr.Event, from Origin) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
+	var result Result
 	unwrapped, err := in.mailbox.Unwrap(ctx, wrap)
-	if err != nil {
-		if problem, isRefusal := problemOf(err); isRefusal {
-			return refused(Result{}, problem), nil
+	switch problem, isRefusal := problemOf(err); {
+	case err == nil:
+		result, err = in.takeEvent(ctx, unwrapped.Rumor, from, false)
+		if err != nil {
+			return Result{}, err
 		}
+	case isRefusal:
+		result = refused(Result{}, problem)
+	default:
 		return Result{}, err
 	}
-	return in.takeEvent(ctx, unwrapped.Rumor, from, false)
+	if result.Problem != RateLimited && result.Problem != contract.NotForThisKey && isHex64(wrap.ID) {
+		result.Delete = plans.Step{Kind: plans.KindDeleteEvents, Events: []string{wrap.ID}}
+	}
+	return result, nil
 }
 
 // Public takes a public report: an event of kind 1984, signed by its reporter. from is where it came from, when the
