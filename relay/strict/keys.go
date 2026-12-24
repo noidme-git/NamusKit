@@ -31,11 +31,10 @@ func structKeys(t reflect.Type) map[string]reflect.Type {
 			visited[structType] = true
 			for index := range structType.NumField() {
 				f := structType.Field(index)
-				tag := f.Tag.Get("json")
-				if tag == "-" {
+				if isLeftOut(f) {
 					continue
 				}
-				name, _, _ := strings.Cut(tag, ",")
+				name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 				if f.Anonymous {
 					embedded := f.Type
 					if embedded.Kind() == reflect.Pointer {
@@ -79,4 +78,10 @@ func structKeys(t reflect.Type) map[string]reflect.Type {
 		keys[name] = candidates[0].t
 	}
 	return keys
+}
+
+// isLeftOut reports whether encoding/json leaves a struct field out of every document, reading and writing: its json
+// tag is "-". The tag "-," names a key "-" instead.
+func isLeftOut(f reflect.StructField) bool {
+	return f.Tag.Get("json") == "-"
 }

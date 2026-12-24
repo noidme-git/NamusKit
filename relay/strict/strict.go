@@ -42,8 +42,11 @@ import (
 // Decode reads data, one JSON value, into v, which must be a non-nil pointer. When the document breaks a rule, the
 // error is an Errors listing its refusals, and v is unchanged, and so is what its fields point to: it decodes into a
 // copy of v whose pointers, maps and slices, in the fields encoding/json sets, are copies too, and stores that copy
-// in v only when nothing was refused. Fields the document doesn't give keep the values v had. Options add the
-// caller's own rules to strict's.
+// in v only when nothing was refused. So the fields the document doesn't give keep equal values, their pointers, maps
+// and slices as copies, and the fields encoding/json never sets, unexported or tagged "-", keep what they hold. The one
+// exception is a pointer to an unexported embedded struct, which reflect can't replace with a copy: encoding/json
+// writes into the struct it points to, even when it then refuses the document. Options add the caller's own rules to
+// strict's.
 func Decode(data []byte, v any, options ...Option) error {
 	return decode(data, v, false, options)
 }
@@ -109,16 +112,19 @@ type shared struct {
 
 // unshare gives v, an addressable copy of a value, copies of its own of the pointers, maps and slices it holds in the
 // fields encoding/json may set, at any depth, so that decoding into v writes into nothing the value it was copied from
-// holds. copies holds what it has copied. A field reflect can't set keeps what it holds: an unexported field, which
-// encoding/json doesn't set either, and the pointer to an unexported embedded struct, whose exported fields
-// encoding/json does set when the pointer isn't nil.
+// holds. copies holds what it has copied. A field encoding/json never sets keeps what it holds: one tagged "-", and an
+// unexported one, which reflect can't set either. So does the pointer to an unexported embedded struct, which reflect
+// can't set, though encoding/json sets the exported fields of what it points to when it isn't nil.
 func unshare(v reflect.Value, copies map[shared]reflect.Value) {
 	switch v.Kind() {
 	case reflect.Struct:
 		for index := range v.NumField() {
-			field := v.Field(index)
+			described, field := v.Type().Field(index), v.Field(index)
+			if isLeftOut(described) {
+				continue
+			}
 			// An unexported embedded struct can't be set, but encoding/json sets its exported fields.
-			if field.CanSet() || v.Type().Field(index).Anonymous && field.Kind() == reflect.Struct {
+			if field.CanSet() || described.Anonymous && field.Kind() == reflect.Struct {
 				unshare(field, copies)
 			}
 		}

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -626,6 +627,53 @@ func TestARefusedDocumentWritesNothingItsFieldsHold(t *testing.T) {
 		*got.Note != "after" || !reflect.DeepEqual(got.Sets, map[string]int{"a": 1, "b": 2}) ||
 		got.List[0].ID != "before" || got.Any.(*owner).Owner != "before" {
 		t.Errorf("a clean document: got %+v, %v", got, err)
+	}
+}
+
+// extras is a part of a document's type that encoding/json leaves out, embedded with the tag "-".
+type extras struct {
+	At *int `json:"at"`
+}
+
+// kept is a document whose type holds, beside the one key it takes, fields encoding/json never sets: tagged "-", or
+// unexported.
+type kept struct {
+	Name   string         `json:"name"`
+	Lock   *sync.Mutex    `json:"-"`
+	Counts map[string]int `json:"-"`
+	Seen   []string       `json:"-"`
+	extras `json:"-"`
+	note   *string
+}
+
+// A field encoding/json never sets keeps what it holds after a clean Decode: the same pointer, map or slice, not a
+// copy of it, which for a pointed-to lock would be a copy of its state.
+func TestFieldsEncodingJSONNeverSetsKeepWhatTheyHold(t *testing.T) {
+	at, note := 1, "before"
+	before := kept{Lock: &sync.Mutex{}, Counts: map[string]int{"a": 1}, Seen: []string{"a"}, extras: extras{At: &at},
+		note: &note}
+	before.Lock.Lock()
+	defer before.Lock.Unlock()
+	got := before
+	if err := strict.Decode([]byte(`{"name":"after"}`), &got); err != nil || got.Name != "after" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	tests := []struct {
+		name        string
+		got, before any
+	}{
+		{`a pointer tagged "-"`, got.Lock, before.Lock},
+		{`a map tagged "-"`, got.Counts, before.Counts},
+		{`a slice tagged "-"`, got.Seen, before.Seen},
+		{`a pointer in an embedded struct tagged "-"`, got.At, before.At},
+		{"an unexported pointer", got.note, before.note},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if reflect.ValueOf(test.got).Pointer() != reflect.ValueOf(test.before).Pointer() {
+				t.Errorf("holds a copy of what it held")
+			}
+		})
 	}
 }
 
