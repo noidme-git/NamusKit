@@ -7,14 +7,14 @@ import NamusKitCore
 /// A replaceable or addressable event is a version of the thing at its ``Event/Address``: the newest wins, and of two
 /// with one date, the one with the lower ID, first in the lexical order of its hex (NIP-01). Any other event is a
 /// thing of its own, under its ``Event/ID``. An event that's already there changes nothing, and so does an older
-/// version that arrives later. An event dated more than 15 minutes after it arrives is ignored.
+/// version that arrives later. An event or a deletion dated more than 15 minutes ahead of its arrival is ignored.
 ///
 /// A deletion (NIP-09, kind 5) is never one of the events: it takes down its author's own, through its
 /// ``Event/deletionTargets``, and a deletion by anyone else changes nothing. By ID, it takes that event down; by
 /// address, the versions there dated up to the deletion's date, while a newer version comes back. What it took down
-/// stays out when it arrives again, from another relay, say, and so does what it names before that arrives. A thing
-/// whose latest version was deleted by ID has no version until a newer one arrives: an older copy stays out, as a
-/// relay that replaced it would have it.
+/// stays out when it arrives again, from another relay, say, and so does an event it names that arrives after it. A
+/// thing whose latest version was deleted by ID has no version until a newer one arrives: an older copy stays out, as
+/// a relay that replaced it would have it.
 ///
 /// An event leaves at its ``Event/expirationDate`` (NIP-40): ``advance(to:)`` takes out those that have expired by
 /// the moment it's given, so call it at ``nextExpirationDate``. An event that has expired when it arrives is ignored,
@@ -38,7 +38,7 @@ import NamusKitCore
 public struct CurrentEvents: Sendable {
     /// What an event changed in ``events``.
     public enum Change: Sendable, Equatable {
-        /// A thing's first version.
+        /// A thing's first version, or its first since its last one went.
         case added(Event)
 
         /// A newer version of a thing, in place of the one with the ID `old`.
@@ -50,10 +50,10 @@ public struct CurrentEvents: Sendable {
 
     /// Why an event went.
     public enum Removal: Sendable, Hashable {
-        /// Its author deleted it.
+        /// Its author deleted it, or a newer version of its thing came in already deleted by ID and took it out.
         case deleted
 
-        /// It expired.
+        /// It expired, or a newer version of its thing came in already expired and took it out.
         case expired
     }
 
@@ -83,6 +83,11 @@ public struct CurrentEvents: Sendable {
         latest.apply(Self.update(for: event), at: now).compactMap(Change.init)
     }
 
+    /// Takes out the events that have expired by `now`, and returns what that changed.
+    public mutating func advance(to now: Date) -> [Change] {
+        latest.advance(to: now).compactMap(Change.init)
+    }
+
     /// What `event` says to Core's rules: a deletion of its author's events, or a version of a thing.
     private static func update(for event: Event) -> LatestVersions<Version>.Update {
         guard let targets = event.deletionTargets else { return .version(Version(event)) }
@@ -92,11 +97,6 @@ public struct CurrentEvents: Sendable {
             by: event.author,
             at: event.createdAt
         ))
-    }
-
-    /// Takes out the events that have expired by `now`, and returns what that changed.
-    public mutating func advance(to now: Date) -> [Change] {
-        latest.advance(to: now).compactMap(Change.init)
     }
 }
 
