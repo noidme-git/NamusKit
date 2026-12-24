@@ -1,6 +1,7 @@
 package chain_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -359,5 +360,44 @@ func TestCommitFailure(t *testing.T) {
 	}
 	if want := []string{"accept", "commit a", "commit c"}; !slices.Equal(calls.calls, want) {
 		t.Errorf("recorded %q, want %q: a committer's panic stops no other", calls.calls, want)
+	}
+}
+
+func TestNewRefuses(t *testing.T) {
+	named := func(ids ...string) []policy.Rule {
+		made := make([]policy.Rule, len(ids))
+		for index, id := range ids {
+			made[index] = rule{id: id}
+		}
+		return made
+	}
+	tests := []struct {
+		name    string
+		rules   []policy.Rule
+		options chain.Options
+		want    chain.Errors
+	}{
+		{"an ID in capitals", named("kinds", "Dates"), chain.Options{},
+			chain.Errors{{Rule: 1, Fault: chain.BadRuleID}}},
+		{"no ID", named(""), chain.Options{}, chain.Errors{{Rule: 0, Fault: chain.BadRuleID}}},
+		{"an ID with a space", named("rate limit"), chain.Options{}, chain.Errors{{Rule: 0, Fault: chain.BadRuleID}}},
+		{"an ID twice", named("kinds", "dates", "kinds"), chain.Options{},
+			chain.Errors{{Rule: 2, Fault: chain.RepeatedRuleID}}},
+		{"failure words on two lines", named("kinds"), chain.Options{Failed: "it\nfailed"},
+			chain.Errors{{Rule: -1, Fault: chain.BadFailedWords}}},
+		{"failure words that end as a rule does", named("kinds"), chain.Options{Failed: "it failed [kinds]"},
+			chain.Errors{{Rule: -1, Fault: chain.BadFailedWords}}},
+		{"every fault at once, in order", named("A", "b", "b"), chain.Options{Failed: "\t"},
+			chain.Errors{{Rule: 0, Fault: chain.BadRuleID}, {Rule: 2, Fault: chain.RepeatedRuleID},
+				{Rule: -1, Fault: chain.BadFailedWords}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			c, err := chain.New(test.rules, test.options)
+			got, isErrors := errors.AsType[chain.Errors](err)
+			if c != nil || !isErrors || !slices.Equal(got, test.want) {
+				t.Errorf("got %v, %v, want %v", c, err, test.want)
+			}
+		})
 	}
 }

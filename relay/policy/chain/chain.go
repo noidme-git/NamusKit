@@ -48,15 +48,38 @@ type committer struct {
 	policy.Committer
 }
 
-// New makes the chain that runs rules in their order, answering as options say.
+// New makes the chain that runs rules, none of them nil, in their order, answering as options say. It refuses, all at
+// once, as Errors: a rule whose ID isn't a rule's name, or is an earlier rule's, and failure words a client can't
+// read.
 func New(rules []policy.Rule, options Options) (*Chain, error) {
+	var refusals Errors
 	c := &Chain{rules: slices.Clone(rules), options: options}
-	for _, r := range c.rules {
+	seen := make(map[string]bool, len(rules))
+	for index, r := range c.rules {
+		id := r.ID()
+		switch {
+		case !isRuleName(id):
+			refusals = append(refusals, Error{Rule: index, Fault: BadRuleID})
+		case seen[id]:
+			refusals = append(refusals, Error{Rule: index, Fault: RepeatedRuleID})
+		}
+		seen[id] = true
 		if commits, isCommitter := r.(policy.Committer); isCommitter {
-			c.committers = append(c.committers, committer{r.ID(), commits})
+			c.committers = append(c.committers, committer{id, commits})
 		}
 	}
+	if options.Failed != "" && (nostr.Reason{Code: nostr.CodeError, Words: options.Failed}).Validate() != nil {
+		refusals = append(refusals, Error{Rule: -1, Fault: BadFailedWords})
+	}
+	if len(refusals) > 0 {
+		return nil, refusals
+	}
 	return c, nil
+}
+
+// isRuleName reports whether id is a rule's name as a reason writes one, which nostr.Reason checks.
+func isRuleName(id string) bool {
+	return id != "" && (nostr.Reason{Code: nostr.CodeError, Words: "x", Rule: id}).Validate() == nil
 }
 
 // Decision is what a chain decides about one event.
