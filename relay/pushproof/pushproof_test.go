@@ -195,13 +195,13 @@ func TestMemoryIsBounded(t *testing.T) {
 		for n := range 5 {
 			memory.Remember(wrap(n, seller), start().Add(time.Duration(n)*time.Minute))
 		}
-		if got := memory.Len(start().Add(4 * time.Minute)); got != 5 {
+		if got := memory.Counts(start().Add(4 * time.Minute)).Held; got != 5 {
 			t.Errorf("holds %d at the last sighting, want 5", got)
 		}
-		if got := memory.Len(start().Add(12*time.Minute + time.Second)); got != 2 {
+		if got := memory.Counts(start().Add(12*time.Minute + time.Second)).Held; got != 2 {
 			t.Errorf("holds %d just over ten minutes after the third, want 2", got)
 		}
-		if got := memory.Len(start().Add(15 * time.Minute)); got != 0 {
+		if got := memory.Counts(start().Add(15 * time.Minute)).Held; got != 0 {
 			t.Errorf("holds %d after the window, want 0", got)
 		}
 	})
@@ -210,7 +210,7 @@ func TestMemoryIsBounded(t *testing.T) {
 		memory.Remember(wrap(1, seller), start())
 		memory.Remember(wrap(2, seller), start().Add(time.Second))
 		memory.Remember(wrap(3, seller), start().Add(2*time.Second))
-		if got := memory.Len(start().Add(2 * time.Second)); got != 2 {
+		if got := memory.Counts(start().Add(2 * time.Second)).Held; got != 2 {
 			t.Errorf("holds %d, want its capacity, 2", got)
 		}
 		run(t, memory, []check{

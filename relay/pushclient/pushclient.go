@@ -11,6 +11,12 @@
 // the clock Options give. A try again carries the same request ID, so a relay that remembers the IDs it answered
 // tells it from a new request; it is stamped with the time of the try and sealed again.
 //
+// It logs what its operator may want to know through Options.Log: each try again, and each request that ends without
+// an answer or is answered only after a try again. Its lines hold counts, statuses, waits and fixed words, never a
+// request's fields, ID or JSON, an answer, or the relay's URL, labels or key: a request through a public pass carries
+// a key and a proof that, beside the pass, link a person to a device. A request answered at its first try writes no
+// line, so the log doesn't date each push.
+//
 // Level: organism.
 package pushclient
 
@@ -107,6 +113,9 @@ type Options struct {
 	Random io.Reader
 	// Transport carries the client's requests; nil means http.DefaultTransport.
 	Transport http.RoundTripper
+	// Log takes a line for each thing the client does that its operator may want to know; nil means none. A line
+	// holds counts, statuses, waits and fixed words only.
+	Log func(line string)
 }
 
 // Client sends requests to one push relay. Make one with New. Several goroutines may send through it at once.
@@ -119,6 +128,7 @@ type Client struct {
 	wait     time.Duration
 	clock    Clock
 	http     *http.Client
+	log      func(line string)
 
 	randomLock sync.Mutex
 	random     io.Reader
@@ -155,7 +165,8 @@ func New(opts Options) (*Client, error) {
 		opts.Transport = http.DefaultTransport
 	}
 	return &Client{url: opts.URL, key: opts.Key, envelope: envelope, timeout: opts.Timeout, tries: opts.Tries,
-		wait: opts.Wait, clock: opts.Clock, random: opts.Random, http: &http.Client{Transport: opts.Transport,
+		wait: opts.Wait, clock: opts.Clock, random: opts.Random, log: opts.Log, http: &http.Client{
+			Transport:     opts.Transport,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
@@ -174,26 +185,63 @@ func New(opts Options) (*Client, error) {
 func (c *Client) Send(ctx context.Context, op string, fields map[string]any) ([]byte, error) {
 	id, err := c.newRequestID()
 	if err != nil {
+		c.logf("pushclient: sent nothing (no request ID)")
 		return nil, err
 	}
 	wait := c.wait
 	for try := 1; ; try++ {
 		answer, failure, err := c.try(ctx, op, fields, id)
 		if failure == "" {
+			c.logEnd(try, err)
 			return answer, err
 		}
 		if try == c.tries {
+			c.logf("pushclient: no answer after %d tries (%s)", try, failure)
 			return nil, fmt.Errorf("%w after %d tries: %s", ErrNoAnswer, try, failure)
 		}
 		wake := c.clock.After(wait)
+		c.logf("pushclient: try %d of %d had no answer (%s); trying again in %v", try, c.tries, failure, wait)
 		select {
 		case <-wake:
 		case <-ctx.Done():
+			c.logf("pushclient: stopped after try %d of %d (its context ended)", try, c.tries)
 			return nil, ctx.Err()
 		}
 		if wait < time.Duration(1<<62) {
 			wait *= 2
 		}
+	}
+}
+
+// logEnd logs how a request ended at try, but for an answer at its first try.
+func (c *Client) logEnd(try int, err error) {
+	var refused refusal
+	switch {
+	case err == nil && try == 1:
+	case err == nil:
+		c.logf("pushclient: answered at try %d of %d", try, c.tries)
+	case errors.As(err, &refused):
+		c.logf("pushclient: refused at try %d of %d (status %d)", try, c.tries, refused.status)
+	case errors.Is(err, pushenv.ErrAnswer):
+		c.logf("pushclient: an answer that doesn't open, at try %d of %d", try, c.tries)
+	case errors.Is(err, ErrFields):
+		c.logf("pushclient: sent nothing (fields that make no JSON)")
+	case errors.Is(err, pushenv.ErrTooLarge):
+		c.logf("pushclient: sent nothing (a request longer than the format holds)")
+	case errors.Is(err, pushenv.ErrServerKey):
+		c.logf("pushclient: sent nothing (a relay key no request seals to)")
+	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
+		c.logf("pushclient: stopped at try %d of %d (its context ended)", try, c.tries)
+	default:
+		c.logf("pushclient: failed at try %d of %d", try, c.tries)
+	}
+}
+
+// logf writes a line to the client's log, if it has one. Its callers give it counts, statuses, waits and fixed words
+// only.
+func (c *Client) logf(format string, values ...any) {
+	if c.log != nil {
+		c.log(fmt.Sprintf(format, values...))
 	}
 }
 
@@ -237,7 +285,7 @@ func (c *Client) try(ctx context.Context, op string, fields map[string]any, id p
 	case status == http.StatusRequestTimeout || status == http.StatusTooManyRequests || status >= 500:
 		return nil, fmt.Sprintf("status %d", status), nil
 	default:
-		return nil, "", fmt.Errorf("%w: status %d", ErrRefused, status)
+		return nil, "", refusal{status}
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, pushenv.AnswerSize+1))
 	if err != nil {
@@ -262,6 +310,21 @@ func (c *Client) compose(op string, fields map[string]any, id pushenv.RequestID)
 		return nil, ErrFields
 	}
 	return text, nil
+}
+
+// refusal is a status the relay, or something in front of it, refused a request with. It is ErrRefused.
+type refusal struct {
+	status int
+}
+
+// Error renders the refusal with its status.
+func (r refusal) Error() string {
+	return fmt.Sprintf("%v: status %d", ErrRefused, r.status)
+}
+
+// Is reports whether target is ErrRefused.
+func (r refusal) Is(target error) bool {
+	return target == ErrRefused
 }
 
 // limited is ctx, ended with errTimedOut as its cause once the client's time limit passes on its clock, and what stops

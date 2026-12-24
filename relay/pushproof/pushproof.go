@@ -16,6 +16,10 @@
 // the follower hands a wrap on a moment after the relay accepts it, so a caller may check a proof that isn't seen
 // again a moment later.
 //
+// A memory keeps counts of what it did, which its caller logs: the gift wraps it holds and those it forgot to stay
+// within its count, and its checks' results. They are numbers only: a push through a public pass shows the push relay
+// a key and a device together, so no key, proof or time of a check reaches a log through them.
+//
 // It works on values only: no I/O, no clock and no logging. The time comes in as a value. A Memory is safe for use by
 // several goroutines at once, such as a follower's and a server's.
 //
@@ -24,6 +28,7 @@ package pushproof
 
 import (
 	"encoding/hex"
+	"fmt"
 	"sync"
 	"time"
 
@@ -89,14 +94,40 @@ type Options struct {
 	Capacity int
 }
 
+// Counts are what a memory holds and has done, as numbers only, for its caller to log: the gift wraps it holds at a
+// time, and, since it was made, those it forgot before their window ended and the results of its checks.
+type Counts struct {
+	// Held is how many gift wraps the memory holds, used or not.
+	Held int
+	// Dropped is how many gift wraps the memory forgot before their window ended, to stay within its count: proofs a
+	// flood of gift wraps took away.
+	Dropped int
+	// Passed is how many proofs passed.
+	Passed int
+	// NotSeen is how many proofs the memory refused with ErrNotSeen.
+	NotSeen int
+	// WrongKey is how many proofs the memory refused with ErrWrongKey.
+	WrongKey int
+	// Used is how many proofs the memory refused with ErrUsed.
+	Used int
+}
+
+// String renders the counts as one line of names and numbers, such as
+// "held=2 dropped=0 passed=1 not-seen=0 wrong-key=0 used=0".
+func (c Counts) String() string {
+	return fmt.Sprintf("held=%d dropped=%d passed=%d not-seen=%d wrong-key=%d used=%d", c.Held, c.Dropped, c.Passed,
+		c.NotSeen, c.WrongKey, c.Used)
+}
+
 // Memory holds the gift wraps a relay accepted lately, and checks proofs against them. Make one with New.
 type Memory struct {
 	window   time.Duration
 	capacity int
 
-	lock  sync.Mutex
-	held  map[Proof]*sighting
-	order []Proof // the IDs held, in the order the memory saw them, the first first
+	lock   sync.Mutex
+	held   map[Proof]*sighting
+	order  []Proof // the IDs held, in the order the memory saw them, the first first
+	counts Counts  // what the memory has done; Held is counted when asked
 }
 
 // sighting is a gift wrap the memory holds: its recipient, when the memory saw it and whether it proved a push.
@@ -138,6 +169,7 @@ func (m *Memory) Remember(e nostr.Event, now time.Time) {
 	for len(m.order) >= m.capacity {
 		delete(m.held, m.order[0])
 		m.order = m.order[1:]
+		m.counts.Dropped++
 	}
 	m.held[wrapID] = &sighting{recipient: recipient, seen: now}
 	m.order = append(m.order, wrapID)
@@ -153,23 +185,29 @@ func (m *Memory) Check(proof Proof, boundKey Key, now time.Time) error {
 	wrap, known := m.held[proof]
 	switch {
 	case !known || m.expired(wrap, now):
+		m.counts.NotSeen++
 		return ErrNotSeen
 	case wrap.used:
+		m.counts.Used++
 		return ErrUsed
 	case wrap.recipient != boundKey:
+		m.counts.WrongKey++
 		return ErrWrongKey
 	}
 	wrap.used = true
+	m.counts.Passed++
 	return nil
 }
 
-// Len is how many gift wraps the memory holds at now, used or not: at most its count, and none seen longer than the
+// Counts are the memory's counts at now. It holds at most its count of gift wraps, and none seen longer than the
 // window before now, unless a clock went back.
-func (m *Memory) Len(now time.Time) int {
+func (m *Memory) Counts(now time.Time) Counts {
 	m.lock.Lock()
 	defer m.lock.Unlock()
 	m.forgetExpired(now)
-	return len(m.order)
+	counts := m.counts
+	counts.Held = len(m.order)
+	return counts
 }
 
 // forgetExpired forgets the gift wraps seen longer than the window before now, from the first seen on, until one

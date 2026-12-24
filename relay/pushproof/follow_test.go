@@ -68,7 +68,7 @@ func TestMemoryFollowsTheRelaysGiftWraps(t *testing.T) {
 		{proof(4), seller, 11 * time.Minute, nil},
 	})
 	clock.Advance(10 * time.Minute)
-	if got := memory.Len(clock.Now()); got != 1 {
+	if got := memory.Counts(clock.Now()).Held; got != 1 {
 		t.Errorf("holds %d ten minutes on, want only the wrap seen last", got)
 	}
 }
