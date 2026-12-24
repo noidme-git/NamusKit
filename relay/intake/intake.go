@@ -59,7 +59,9 @@ type Options struct {
 	// which is never the operator's own (contract.Mailbox).
 	Mailbox contract.Mailbox
 	// Catalogue gives the operator's report catalogue as it stands, as ParseCatalogue reads it from the document the
-	// operator signs, so a new copy counts from the next report on.
+	// operator signs, so a new copy counts from the next report on. Until it gives a reason, as the zero Catalogue a
+	// program holds before it has read the operator's copy, Wrap and Public take no report: they return
+	// ErrNoCatalogue, and the caller takes the report again later. Drafts don't wait for it.
 	Catalogue func() Catalogue
 	// Cases opens the cases and finds them.
 	Cases Cases
@@ -92,6 +94,9 @@ func (e Error) Error() string {
 
 // ErrOptions is Options New refuses. The error it wraps says what's missing or wrong.
 const ErrOptions Error = "intake: options refused"
+
+// ErrNoCatalogue is the error Wrap and Public return while the catalogue gives no reason (Options.Catalogue).
+const ErrNoCatalogue Error = "intake: no catalogue with a reason yet"
 
 // Intake takes reports and drafts and opens a case for each. It takes one at a time; several goroutines may call it.
 type Intake struct {
@@ -222,8 +227,8 @@ type Result struct {
 //
 // It returns the Result, Refused for a wrap the mailbox refuses with a strict.Problem, such as contract.NotForThisKey
 // for one made for another key, and with the step that deletes the wrap once intake is done with it (Result.Delete);
-// and an error when it can't finish: the context's when it ends, the mailbox's when it fails otherwise, the stores',
-// and the records'.
+// and an error when it can't finish, so the caller takes the wrap again later: ErrNoCatalogue while the catalogue
+// gives no reason, the context's when it ends, the mailbox's when it fails otherwise, the stores', and the records'.
 func (in *Intake) Wrap(ctx context.Context, wrap nostr.Event, from Origin) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
@@ -320,8 +325,13 @@ func (in *Intake) Draft(ctx context.Context, draft contract.TicketDraft) (Result
 	return result, nil
 }
 
-// takeEvent takes a report event: one a wrap held, or a public one, whose signature it verifies first.
+// takeEvent takes a report event: one a wrap held, or a public one, whose signature it verifies first. It reads the
+// catalogue once, for the whole report, and takes nothing while it gives no reason.
 func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin, isPublic bool) (Result, error) {
+	catalogue := in.catalogue()
+	if len(catalogue.Reasons) == 0 {
+		return Result{}, ErrNoCatalogue
+	}
 	report, err := ParseReport(event)
 	if err != nil {
 		return refusal(Result{}, err)
@@ -342,7 +352,7 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 	case report.Reason == "":
 		return refused(result, NoReason), nil
 	}
-	reason, isGiven := in.catalogue().Reason(report.Reason)
+	reason, isGiven := catalogue.Reason(report.Reason)
 	switch {
 	case !isGiven:
 		return refused(result, UnknownReason), nil

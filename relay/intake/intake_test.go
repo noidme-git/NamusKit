@@ -250,6 +250,46 @@ func TestNewRefusesMissingOptions(t *testing.T) {
 	}
 }
 
+func TestNoReportIsTakenBeforeTheCatalogue(t *testing.T) {
+	ctx := context.Background()
+	tests := []struct {
+		name string
+		take func(t *testing.T, f *fixture) (intake.Result, error)
+	}{
+		{"a wrap", func(t *testing.T, f *fixture) (intake.Result, error) {
+			return f.intake.Wrap(ctx, wrapped(t, reportOn("report-1", "bicycle")), intake.Origin{})
+		}},
+		{"a public report", func(t *testing.T, f *fixture) (intake.Result, error) {
+			return f.intake.Public(ctx, signed(t, reportOn("report-1", "bicycle")), intake.Origin{})
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// catalogue is the zero Catalogue, as a program holds before it has read the operator's signed copy.
+			var catalogue intake.Catalogue
+			f := newFixture(t, withLimits(intake.Limits{PerKey: intake.Pace{Burst: 1, Every: time.Hour}}),
+				func(o *intake.Options) { o.Catalogue = func() intake.Catalogue { return catalogue } })
+			result, err := test.take(t, f)
+			if !errors.Is(err, intake.ErrNoCatalogue) || !reflect.DeepEqual(result, intake.Result{}) {
+				t.Errorf("result %+v, error %v; want no result, and ErrNoCatalogue, so it's taken again", result, err)
+			}
+			if len(f.cases.opened) != 0 || len(f.material.order) != 0 {
+				t.Errorf("cases %v, material %v; want none", f.cases.opened, f.material.order)
+			}
+			catalogue = testCatalogue()
+			if again, err := test.take(t, f); err != nil || again.Outcome != intake.Opened {
+				t.Errorf("once the catalogue came: outcome %q (%q), error %v; want opened, as nothing was spent",
+					again.Outcome, again.Problem, err)
+			}
+		})
+	}
+	f := newFixture(t, func(o *intake.Options) { o.Catalogue = func() intake.Catalogue { return intake.Catalogue{} } })
+	if draft, err := f.intake.Draft(ctx, blobDraft()); err != nil || draft.Outcome != intake.Opened {
+		t.Errorf("draft: outcome %q (%q), error %v; want opened: a draft's reason is the relay's own", draft.Outcome,
+			draft.Problem, err)
+	}
+}
+
 func TestTheReasonAndItsKindAreTheCatalogues(t *testing.T) {
 	ctx := context.Background()
 	person := withTags(itemReport("report-1"), []string{"p", seller}, []string{"reason", "scam"},

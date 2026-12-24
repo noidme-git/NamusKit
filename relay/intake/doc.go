@@ -41,7 +41,8 @@
 //
 // A Result says what became of a report: Opened, Joined, Repeated, or Refused with the problem why, a strict.Problem
 // that says what a report must be and never what it was. An error means intake couldn't finish, as when the case
-// store fails or the context ends: the caller takes the report again later.
+// store fails, the context ends, or the catalogue gives no reason yet (ErrNoCatalogue), as before the program has
+// read the operator's copy: the caller takes the report again later, so none is refused for want of a catalogue.
 //
 // # What the program does next
 //
