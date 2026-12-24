@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/journal"
@@ -186,5 +187,94 @@ func TestOpenRefuses(t *testing.T) {
 				t.Errorf("Open: %v, want %v", err, test.want)
 			}
 		})
+	}
+}
+
+func TestReplayStopsAtADamagedLine(t *testing.T) {
+	tests := []struct {
+		name   string
+		damage func(t *testing.T, path string) // spoils the journal at path, which holds record 1
+		line   string                          // what the error names; "" for no line
+	}{
+		{"a line of another type", func(t *testing.T, path string) {
+			appendRaw(t, path, `{"n":"secret words"}`+"\n")
+		}, "line 3"},
+		{"a line that isn't JSON", func(t *testing.T, path string) {
+			appendRaw(t, path, "secret words\n")
+		}, "line 3"},
+		{"a line with a key the record doesn't have", func(t *testing.T, path string) {
+			appendRaw(t, path, `{"n":3,"secret":"words"}`+"\n")
+		}, "line 3"},
+		{"a file cut shorter than what was written", func(t *testing.T, path string) {
+			if err := os.Truncate(path, 10); err != nil {
+				t.Fatal(err)
+			}
+		}, ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "state")
+			j := open(t, options(dir))
+			defer j.Close()
+			for _, r := range numbered(1) {
+				if err := j.Append(r); err != nil {
+					t.Fatal(err)
+				}
+			}
+			test.damage(t, path)
+			if test.line != "" {
+				// The damage is in the middle: the journal goes on after it.
+				j.Close()
+				j = open(t, options(dir))
+				if err := j.Append(record{N: 5}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var got []record
+			err := j.Replay(func(r record) error {
+				got = append(got, r)
+				return nil
+			})
+			if !errors.Is(err, journal.ErrDamaged) {
+				t.Fatalf("Replay: %v, want %v", err, journal.ErrDamaged)
+			}
+			if !strings.Contains(err.Error(), test.line) || strings.Contains(err.Error(), "secret") {
+				t.Errorf("Replay's error %q, want one naming %q and quoting nothing of the line", err, test.line)
+			}
+			if test.line != "" && !slices.Equal(got, numbered(1)) {
+				t.Errorf("Replay gave %v before the damaged line, want the record before it, %v", got, numbered(1))
+			}
+		})
+	}
+}
+
+func TestEveryCallAfterCloseIsRefused(t *testing.T) {
+	j := open(t, options(t.TempDir()))
+	if err := j.Append(record{N: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := j.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	read := false
+	calls := []struct {
+		name string
+		call func() error
+	}{
+		{"Append", func() error { return j.Append(record{N: 2}) }},
+		{"Replay", func() error { return j.Replay(func(record) error { read = true; return nil }) }},
+		{"Compact", func() error {
+			return j.Compact(func(func(record) bool) { read = true })
+		}},
+		{"Close", j.Close},
+	}
+	for _, c := range calls {
+		if err := c.call(); !errors.Is(err, journal.ErrClosed) {
+			t.Errorf("%s after Close: %v, want %v", c.name, err, journal.ErrClosed)
+		}
+	}
+	if read {
+		t.Errorf("a call after Close read the journal or the snapshot")
 	}
 }
