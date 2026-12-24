@@ -63,6 +63,7 @@ extension LogCoverageTests {
     @Test func anAttestationLogsWhatItMakesAttestsAssertsAndForgets() async throws {
         let attestation = InstallAttestation(service: makeAttestationService(), secrets: secrets, log: log)
         _ = try await proof(from: attestation)
+        _ = try await proof(from: attestation)
         try await attestation.serverKnowsKey()
         try await attestation.serverKnowsKey()
         _ = try await proof(from: attestation)
@@ -74,11 +75,29 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "No key yet")
         expectEntry(.info, category, "Made a key to attest")
         expectEntry(.info, category, "Attested the key")
+        expectEntry(.info, category, "Gave the kept attestation again: the server doesn't know the key yet")
         expectEntry(.info, category, "The server knows the key: proofs are assertions from now on")
         expectEntry(.debug, category, "The server already knew the key")
         expectEntry(.info, category, "Signed an assertion with the key the server knows")
         expectEntry(.info, category, "Forgot the key: the next proof attests a new one")
         expectEntry(.warning, category, "No key yet for the server to know: the next proof attests a new one")
+        expectNoAttestationSecrets()
+    }
+
+    @Test func aKeptAttestationOverOtherClientDataIsAWarning() async throws {
+        let attestation = InstallAttestation(service: makeAttestationService(), secrets: secrets, log: log)
+        _ = try await proof(from: attestation)
+
+        _ = try await attestation.proof(
+            attestationData: { .attestation(label: "example-attest-v2", server: "wss://relay.example", keyID: $0) },
+            assertionData: Self.assertionClientData
+        )
+
+        expectEntry(
+            .warning,
+            Self.attestationCategory,
+            "The kept attestation is over other client data: attesting a new key"
+        )
         expectNoAttestationSecrets()
     }
 

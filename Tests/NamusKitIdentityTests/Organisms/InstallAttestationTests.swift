@@ -5,9 +5,10 @@ import NamusKitTesting
 import Synchronization
 import Testing
 
-/// An install's App Attest proofs: the first attests a new key, which the secret store keeps; once the server knows
-/// the key, each proof is an assertion; a reset forgets the key; a device that can't attest gives none; and a secret
-/// store that can't be read never leads to a new key.
+/// An install's App Attest proofs: the first attests a new key, and the secret store keeps the key and its attestation,
+/// which each proof gives again until the server knows the key; from then on each proof is an assertion; a reset
+/// forgets the key; a device that can't attest gives none; and a secret store that can't be read never leads to a new
+/// key.
 @Suite(.timeLimit(.minutes(1))) struct InstallAttestationTests {
     static let label = "example-attest-v1"
     static let server = "wss://relay.example"
@@ -43,6 +44,14 @@ import Testing
     var keysMade: Int {
         service.calls.count { $0 == .generateKey }
     }
+
+    /// How many times Apple was asked to attest a key.
+    var attestationsAsked: Int {
+        service.calls.count { call in
+            guard case .attestKey = call else { return false }
+            return true
+        }
+    }
 }
 
 // MARK: - The first proof, and the ones after
@@ -60,24 +69,50 @@ extension InstallAttestationTests {
         ])
     }
 
-    @Test func untilTheServerKnowsTheKeyEachProofAttestsTheSameKeyAgain() async throws {
+    @Test func untilTheServerKnowsTheKeyEachProofGivesTheKeptAttestation() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
 
         let second = try await proof(from: attestation)
 
-        #expect(second == .attestation(keyID: "key-1", data: Data("attestation-2".utf8)))
+        #expect(second == .attestation(keyID: "key-1", data: Data("attestation-1".utf8)))
         #expect(keysMade == 1)
+        #expect(attestationsAsked == 1)
     }
 
-    @Test func theKeyIDIsKeptInTheSecretStoreForTheNextLaunch() async throws {
+    @Test func theKeyAndItsAttestationAreKeptInTheSecretStoreForTheNextLaunch() async throws {
         _ = try await proof(from: makeAttestation())
 
         let relaunched = makeAttestation()
         let proof = try await proof(from: relaunched)
 
-        #expect(proof == .attestation(keyID: "key-1", data: Data("attestation-2".utf8)))
+        #expect(proof == .attestation(keyID: "key-1", data: Data("attestation-1".utf8)))
         #expect(keysMade == 1)
+        #expect(attestationsAsked == 1)
+    }
+
+    @Test func aKeptAttestationOverOtherClientDataGivesWayToANewKey() async throws {
+        let attestation = makeAttestation()
+        _ = try await proof(from: attestation)
+
+        let proof = try await attestation.proof(
+            attestationData: { .attestation(label: "example-attest-v2", server: Self.server, keyID: $0) },
+            assertionData: assertionData
+        )
+
+        // A key is attested once, so the kept attestation is the only one key-1 will have.
+        #expect(proof == .attestation(keyID: "key-2", data: Data("attestation-2".utf8)))
+        #expect(service.calls.suffix(2) == [
+            .generateKey,
+            .attestKey(
+                keyID: "key-2",
+                clientDataHash: AttestationClientData.attestation(
+                    label: "example-attest-v2",
+                    server: Self.server,
+                    keyID: "key-2"
+                ).hash
+            )
+        ])
     }
 
     @Test func onceTheServerKnowsTheKeyEachProofIsAnAssertion() async throws {
@@ -116,7 +151,7 @@ extension InstallAttestationTests {
         #expect(proof == .attestation(keyID: "key-1", data: Data("attestation-1".utf8)))
     }
 
-    @Test func proofsAskedForAtOnceShareOneNewKey() async throws {
+    @Test func proofsAskedForAtOnceShareOneNewKeyAndOneAttestation() async throws {
         let held = HeldAppAttest(service)
         let attestation = InstallAttestation(service: held, secrets: secrets)
 
@@ -127,13 +162,10 @@ extension InstallAttestationTests {
         #expect(await eventually { held.supportChecks == 2 })
         held.releaseKeys()
 
-        // The two go on in either order once the key is made, so which attestation each gets isn't fixed.
-        let attestedKeyIDs = [try await first, try await second].map { proof -> String? in
-            guard case .attestation(let keyID, _)? = proof else { return nil }
-            return keyID
-        }
-        #expect(attestedKeyIDs == ["key-1", "key-1"])
+        let proofs = [try await first, try await second]
+        #expect(proofs == Array(repeating: .attestation(keyID: "key-1", data: Data("attestation-1".utf8)), count: 2))
         #expect(keysMade == 1)
+        #expect(attestationsAsked == 1)
     }
 }
 
@@ -177,6 +209,19 @@ extension InstallAttestationTests {
         #expect(keysMade == 2)
     }
 
+    @Test func theRecordIsTheFormatItsDocumentationGives() async throws {
+        let attestation = makeAttestation()
+        _ = try await proof(from: attestation)
+        let attested = secrets.load("install-attestation.key-id")
+        try await attestation.serverKnowsKey()
+        let known = secrets.load("install-attestation.key-id")
+
+        let hash = [UInt8](Self.attestationData("key-1").hash)
+        let attestationBytes = [0, 0, 0, 13] + [UInt8]("attestation-1".utf8)
+        #expect(attested == Self.record([1, 2, 0, 5], keyID: "key-1", [32] + hash + attestationBytes))
+        #expect(known == Self.record([1, 1, 0, 5], keyID: "key-1"))
+    }
+
     @Test func aResetIsKeptForTheNextLaunch() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
@@ -215,13 +260,27 @@ extension InstallAttestationTests {
         #expect(keysMade == 1)
     }
 
-    @Test(arguments: [
-        (Data(), IdentityError.malformedStoredData),
-        (Data([1, 0]), .malformedStoredData),
-        (Data([1, 2]) + Data("key-9".utf8), .malformedStoredData),
-        (Data([1, 0, 0xFF]), .malformedStoredData),
-        (Data([2, 1]) + Data("key-9".utf8), .unsupportedVersion)
-    ])
+    /// A stored record's bytes: `head`, the UTF-8 of `keyID`, then `tail`.
+    static func record(_ head: [UInt8], keyID: String = "", _ tail: [UInt8] = []) -> Data {
+        Data(head) + Data(keyID.utf8) + Data(tail)
+    }
+
+    /// Records that don't parse: empty, cut short, with no key ID, a key ID longer or shorter than its length, a
+    /// state this version doesn't know, a key ID that isn't UTF-8, an attested key with no attestation, and a newer
+    /// format.
+    static let unreadableRecords: [(Data, IdentityError)] = [
+        (record([]), .malformedStoredData),
+        (record([1, 0]), .malformedStoredData),
+        (record([1, 0, 0, 0]), .malformedStoredData),
+        (record([1, 0, 0, 6], keyID: "key-9"), .malformedStoredData),
+        (record([1, 1, 0, 5], keyID: "key-9", [0]), .malformedStoredData),
+        (record([1, 3, 0, 5], keyID: "key-9"), .malformedStoredData),
+        (record([1, 0, 0, 1, 0xFF]), .malformedStoredData),
+        (record([1, 2, 0, 5], keyID: "key-9", [32] + [UInt8](repeating: 0, count: 32)), .malformedStoredData),
+        (record([2, 1, 0, 5], keyID: "key-9"), .unsupportedVersion)
+    ]
+
+    @Test(arguments: InstallAttestationTests.unreadableRecords)
     func aStoredKeyIDThatCantBeReadThrowsAndStays(record: Data, error: IdentityError) async throws {
         secrets.save(record, to: "attestation")
         let attestation = makeAttestation(key: "attestation")
