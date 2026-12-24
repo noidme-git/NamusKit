@@ -26,7 +26,8 @@ const ReasonVanish = "rights.vanish"
 // an adapter the program writes, which makes each change as the actor "system:rights".
 type Cases interface {
 	// Open opens c, a case not yet opened (cases.Open), at the store's time, on the store's clocks, and returns it
-	// as opened. It opens nothing, and returns an error, when another case holds c's ticket number.
+	// as opened. It opens nothing, and returns an error, when another case holds c's ticket number. The store's
+	// clocks are a table Clocks made, so a request's case is due when its period ends.
 	Open(ctx context.Context, c cases.Case) (cases.Case, error)
 	// Find returns the case numbered n, and whether there's one.
 	Find(ctx context.Context, n cases.TicketNumber) (cases.Case, bool, error)
@@ -82,14 +83,11 @@ type Labels interface {
 	About(ctx context.Context, key string) ([]nostr.Event, error)
 }
 
-// Options are what a Rights works with. Each is required.
+// Options are what a Rights works with. Each is required, but ExportLife.
 type Options struct {
 	// Instance is what a vanishing's plan needs of the instance: the links its relay answers at, one of which a
 	// request to vanish must name, unless it names every relay, and the modules it runs beside its relay.
 	Instance plans.Instance
-	// Clocks is the table the case store opens its cases on, as Clocks gives it. New refuses one with no clock for
-	// Class, or one that isn't a clock Clocks gives, so no request runs on a clock past its longest period.
-	Clocks cases.Table
 	// Cases opens the data-rights cases, and finds the cases about a key.
 	Cases Cases
 	// Executor runs a vanishing's plan.
@@ -129,8 +127,7 @@ type Rights struct {
 	lock sync.Mutex
 }
 
-// New makes a Rights. It returns ErrOptions for options that leave one out or give an export's life below none,
-// and, wrapping ErrPeriod too, for clocks that give Class none, or one past the longest period.
+// New makes a Rights. It returns ErrOptions for options that leave one out or give an export's life below none.
 func New(o Options) (*Rights, error) {
 	refused := ""
 	switch {
@@ -156,13 +153,6 @@ func New(o Options) (*Rights, error) {
 	if refused != "" {
 		return nil, fmt.Errorf("%w: %s", ErrOptions, refused)
 	}
-	clock, named := o.Clocks[Class]
-	if !named {
-		return nil, fmt.Errorf("%w: no clock for %s: %w", ErrOptions, Class, ErrPeriod)
-	}
-	if err := checkPeriod(clock); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrOptions, err)
-	}
 	life := o.ExportLife
 	if life == 0 {
 		life = DefaultExportLife
@@ -170,6 +160,21 @@ func New(o Options) (*Rights, error) {
 	return &Rights{instance: o.Instance, cases: o.Cases, executor: o.Executor, material: o.Material,
 		registrations: o.Registrations, labels: o.Labels, bans: o.Bans, mailbox: o.Mailbox, now: o.Now,
 		exportLife: life}, nil
+}
+
+// openRequest opens c, the case of a data-rights request, in the case store, and returns it as opened: due to be
+// resolved when its period ends, LongestPeriod after it opened at the latest. A case the store opened due later, or
+// never, as on a table Clocks didn't make, stays opened, and openRequest returns ErrPeriod; the request taken again
+// finds it and goes on, so a store set up wrong stops no request for good.
+func (r *Rights) openRequest(ctx context.Context, c cases.Case) (cases.Case, error) {
+	opened, err := r.cases.Open(ctx, c)
+	if err != nil {
+		return cases.Case{}, err
+	}
+	if due := opened.Due.Resolve; due.IsZero() || due.After(opened.Opened().Add(LongestPeriod)) {
+		return cases.Case{}, ErrPeriod
+	}
+	return opened, nil
 }
 
 // acknowledge moves c to acknowledged while it's received, as a case moves on from received to nowhere else, and

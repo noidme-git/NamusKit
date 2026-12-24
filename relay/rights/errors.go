@@ -11,9 +11,9 @@ func (e Error) Error() string {
 // What this package refuses.
 const (
 	// ErrPeriod is a clock for data-rights requests that resolves them later than LongestPeriod after they open, or
-	// not at all.
-	ErrPeriod Error = "rights: a period past the longest, 90 days, or none: give the rights clock a resolveWithin " +
-		"of 90 days at most"
+	// not at all: one given to Clocks, or one the case store opened a request's case on.
+	ErrPeriod Error = "rights: a period past the longest, 90 days, or none: open the case store on the table " +
+		"rights.Clocks makes, with a rights resolveWithin of 90 days at most"
 	// ErrOptions is Options New refuses. The error it wraps says what's missing or wrong.
 	ErrOptions Error = "rights: options refused"
 	// ErrErasureOptions is ErasureOptions NewErasures refuses. The error it wraps says which.

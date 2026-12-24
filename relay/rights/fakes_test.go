@@ -435,19 +435,19 @@ func newWorld(t *testing.T, start time.Time) *world {
 	w.cases = newFakeCases(table, w.clock.Now)
 	w.relay = newFakeRelay(w.clock.Now, w.cases)
 	w.registrations = &fakeRegistrations{relay: w.relay, devices: map[string][]string{}, last: map[string]time.Time{}}
-	w.rights, err = rights.New(w.options(table))
+	w.rights, err = rights.New(w.options())
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	return w
 }
 
-// options are the options a world's Rights is made with, on table.
-func (w *world) options(table cases.Table) rights.Options {
+// options are the options a world's Rights is made with.
+func (w *world) options() rights.Options {
 	return rights.Options{
 		Instance: plans.Instance{Relays: []string{thisRelay}, Modules: []plans.Module{plans.ModulePolicy,
 			plans.ModuleSearch, plans.ModuleBlob, plans.ModuleCache, plans.ModulePush}},
-		Clocks: table, Cases: w.cases, Executor: w.relay, Material: w.material, Registrations: w.registrations,
+		Cases: w.cases, Executor: w.relay, Material: w.material, Registrations: w.registrations,
 		Labels: w.labels, Bans: w.relay.bans, Mailbox: w.operator, Now: w.clock.Now,
 	}
 }

@@ -84,8 +84,9 @@ func (l Link) Path() string {
 // A request is a data-rights case of the key's, for ReasonExport, which the export is the evidence of, decided once
 // it's made. While a key's export lasts, Export answers each request for another with its link, and makes none.
 //
-// A credential that doesn't pass is ErrCredential, wrapping httpauth's or nostr's problem, and nothing is made. Any
-// other error is the stores' or the mailbox's, and the request is to be made again.
+// A credential that doesn't pass is ErrCredential, wrapping httpauth's or nostr's problem, and nothing is made. A case
+// the store opened off the request's period, on a table Clocks didn't make, is ErrPeriod; the export is kept, and the
+// next request gets its link. Any other error is the stores' or the mailbox's, and the request is to be made again.
 func (r *Rights) Export(ctx context.Context, header string, request httpauth.Request) (Link, error) {
 	now := r.now()
 	credential, err := httpauth.Verify(header, request, httpauth.Window{Before: credentialWindow,
@@ -116,7 +117,7 @@ func (r *Rights) Export(ctx context.Context, header string, request httpauth.Req
 	if err != nil {
 		return Link{}, err
 	}
-	c, err := r.cases.Open(ctx, cases.Case{ID: exportPrefix + credential.ID, Kind: cases.Rights,
+	c, err := r.openRequest(ctx, cases.Case{ID: exportPrefix + credential.ID, Kind: cases.Rights,
 		Subject: cases.Subject{Type: cases.SubjectKey, Value: key}, Reason: ReasonExport, Class: Class,
 		Evidence: []cases.SealedRef{ref}})
 	if err != nil {

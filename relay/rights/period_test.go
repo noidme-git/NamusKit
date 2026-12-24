@@ -1,6 +1,7 @@
 package rights_test
 
 import (
+	"context"
 	"errors"
 	"maps"
 	"testing"
@@ -92,6 +93,42 @@ func TestClocksLeaveTheTableGivenAsItWas(t *testing.T) {
 	}
 	if _, added := given[rights.Class]; added || len(given) != 1 {
 		t.Errorf("the table given became %v; want it as it was", given)
+	}
+}
+
+func TestARequestWhoseCaseOpensOffItsPeriodFailsOnce(t *testing.T) {
+	tests := []struct {
+		name  string
+		table cases.Table
+	}{
+		{"a case store with no clock for rights", cases.Table{"report": {ResolveWithin: day}}},
+		{"a case store whose rights clock is past the longest period",
+			cases.Table{rights.Class: {ResolveWithin: 91 * day}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			w := newExportWorld(t)
+			w.cases.table = test.table // a store the program gave a table Clocks didn't make
+			request := vanishRequest(t, thisRelay)
+			_, vanishErr := w.rights.Vanish(context.Background(), request)
+			_, exportErr := w.ask(t, "alice")
+			if !errors.Is(vanishErr, rights.ErrPeriod) || !errors.Is(exportErr, rights.ErrPeriod) {
+				t.Errorf("Vanish: %v; Export: %v; want ErrPeriod for both, whose cases opened off the period",
+					vanishErr, exportErr)
+			}
+			if runs := len(w.relay.plansRun()); runs != 0 {
+				t.Errorf("plans run: %d; want none for a request whose case opened off its period", runs)
+			}
+
+			w.clock.Advance(time.Second) // each request taken again, the export's with a credential of its own
+			number, vanishErr := w.rights.Vanish(context.Background(), request)
+			link, exportErr := w.ask(t, "alice")
+			if vanishErr != nil || exportErr != nil || w.cases.get(number).State() != cases.Decided ||
+				w.cases.get(link.Ticket).State() != cases.Decided {
+				t.Errorf("taken again, Vanish: %v; Export: %v; want both carried out on the cases they opened, so "+
+					"no request is stopped for good", vanishErr, exportErr)
+			}
+		})
 	}
 }
 

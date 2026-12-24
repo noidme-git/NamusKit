@@ -18,8 +18,8 @@
 //
 // For example:
 //
-//	table, err := rights.Clocks(operatorTable) // the case store opens cases on table too
-//	r, err := rights.New(rights.Options{Instance: instance, Clocks: table, Cases: journal, ...})
+//	table, err := rights.Clocks(operatorTable) // the table the case store opens its cases on
+//	r, err := rights.New(rights.Options{Instance: instance, Cases: journal, ...})
 //	number, err := r.Vanish(ctx, request) // a request to vanish, kind 62, as the relay took it
 //	link, err := r.Export(ctx, header, httpauth.Request{Method: "GET", URL: url})
 //
