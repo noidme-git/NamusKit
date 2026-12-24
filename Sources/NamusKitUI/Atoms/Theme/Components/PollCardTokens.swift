@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Values that change how a poll's card spaces its parts: the question, what may be chosen, the options and View
-/// votes. ``PollCard`` draws with them; each option's row follows the poll option row's tokens.
+/// Votes. ``PollCard`` draws with them; each option's row follows the poll option row's tokens.
 ///
 /// Every value is optional: nil keeps the theme's own, worked out where the card is drawn. Lengths are in points at the
 /// regular density, before the theme's density scales them.

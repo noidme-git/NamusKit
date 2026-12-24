@@ -284,7 +284,7 @@ enum SecurityCodeCardLook {
 }
 
 /// What a security code card writes to the log, under "ui.security-code-card": taps on Scan Code, copies, taps on Mark
-/// as verified, and a changed code as it shows. Never the code or what the QR code holds.
+/// as Verified, and a changed code as it shows. Never the code or what the QR code holds.
 struct SecurityCodeCardEvents: ShowingEvents {
     private let log: Log
 

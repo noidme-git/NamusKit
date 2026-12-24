@@ -63,7 +63,7 @@ struct ProductCardSaveToggle: View {
 
 /// The plus button on a product's card that puts the product in the cart, in the card's corner or its foot: a button
 /// of its own, which VoiceOver reads, Voice Control answers to and Full Keyboard Access reaches by its name, "Add to
-/// cart", so the card offers no second add among its actions. While the app updates the cart it waits where it is,
+/// Cart", so the card offers no second add among its actions. While the app updates the cart it waits where it is,
 /// disabled, so the card keeps its shape, with "In progress" as its value, which VoiceOver hears once as the wait
 /// starts.
 ///

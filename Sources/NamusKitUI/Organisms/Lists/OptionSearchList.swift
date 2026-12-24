@@ -46,7 +46,7 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.option-search-list": at notice how many options it has as it appears; at info each
 /// option a person chooses or clears, by its place among the app's options, one that stands alone chosen, and "Clear
-/// all", with how many it cleared; at warning a tap refused at the limit, and how many options no search can find, as
+/// All", with how many it cleared; at warning a tap refused at the limit, and how many options no search can find, as
 /// it appears and as that changes, where any; at debug how many are chosen whenever that changes, and a search that
 /// finds nothing. Never an option's words or identifier, or what was typed. Its search field writes its own under
 /// "ui.search-field".

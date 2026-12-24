@@ -64,7 +64,7 @@ public struct RequestActionBar: View {
     ///   - actions: The actions the app supports; each shows only where it applies to the request as it stands. All
     ///     of them by default.
     ///   - sendTitle: What the send button says, in the app's words, such as "Send interest"; the kit's "Send
-    ///     request" by default.
+    ///     Request" by default.
     ///   - expiresAt: When a request that waits for an answer runs out, if it does: the time left shows until then.
     ///   - isSaved: Whether the person saved the profile for later, where the app keeps a list of saved profiles: a
     ///     toggle in the summary changes it. No toggle by default.

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The sheet where people set every filter on a list at once: each of the app's facets in turn, under the title
 /// "Filters", and a bar with "Clear All" and a button that shows how many results the choice finds, such as "Show 128
-/// results", which applies it and closes the sheet.
+/// Results", which applies it and closes the sheet.
 ///
 /// The sheet edits the selection it's given as people choose, facet by facet, through ``FacetSection``s, one under
 /// another, or in two panes where the app sets ``FilterSheetStyle/panes`` and there are two facets or more: the facets'
@@ -12,7 +12,7 @@ import SwiftUI
 /// sheet edits the selection so the app can count the results as the choice changes and pass the count back; while
 /// it counts, pass
 /// nil, and the button says "Show Results". A choice that finds nothing can't be applied: the button says "Show 0
-/// results" and waits for another choice. Give it a copy of the list's selection, taken as the sheet opens, and copy
+/// Results" and waits for another choice. Give it a copy of the list's selection, taken as the sheet opens, and copy
 /// it back in `onApply`, so that closing the sheet with Close leaves the list as it was. It brings its own navigation
 /// stack, so a long list of options opens inside it.
 ///

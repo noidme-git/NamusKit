@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The kit's words for lists and what they hold: "Show All", which reveals the items a list hides at first; "See
-/// all", which opens every item of a row on a screen of their own; "12 items", how many a collection or a row
+/// All", which opens every item of a row on a screen of their own; "12 items", how many a collection or a row
 /// holds; and "Applied", an offer or a code in use on an order, as a list of offers and a coupon field say it. Each
 /// is declared here once, so it keeps one entry in the kit's catalogue.
 extension KitWords {
