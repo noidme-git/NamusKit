@@ -176,6 +176,7 @@ func TestRefs(t *testing.T) {
 		{"@.", config.Target{}, config.BadRef},
 		{`@lists\x`, config.Target{}, config.BadRef},
 		{"@a b", config.Target{}, config.BadRef},
+		{"@lists/.hidden", config.Target{}, config.BadRef},
 		{"@a\u0000", config.Target{}, config.BadRef},
 		{"@lists/еn", config.Target{}, config.BadRef},
 		{"#secret:push-key", config.Target{}, config.BadRef},
@@ -243,6 +244,8 @@ func TestSecrets(t *testing.T) {
 		{"#secret:", "", config.BadSecret},
 		{"#secret:a/b", "", config.BadSecret},
 		{"#secret:a b", "", config.BadSecret},
+		{"#secret:-key", "", config.BadSecret},
+		{"#secret:" + strings.Repeat("k", 65), "", config.BadSecret},
 		{"#Secret:push-key", "", config.BadSecret},
 		{"#secrets:push-key", "", config.BadSecret},
 		{"secret:push-key", "", config.BadSecret},
@@ -269,6 +272,36 @@ func TestSecrets(t *testing.T) {
 			t.Errorf("got %q, %v, want %v", path, err, config.UnknownSecret)
 		}
 	})
+}
+
+// IsName and IsRelativePath are the one rule for the names and paths every file the relay reads gives.
+func TestPlainNamesAndRelativePaths(t *testing.T) {
+	names := []struct {
+		text string
+		want bool
+	}{
+		{"push-key", true}, {"9lives", true}, {"a.b_c-d", true}, {strings.Repeat("k", 64), true},
+		{"", false}, {"-key", false}, {".hidden", false}, {"_key", false}, {"..", false}, {"a b", false},
+		{"a/b", false}, {"é", false}, {strings.Repeat("k", 65), false},
+	}
+	for _, test := range names {
+		if got := config.IsName(test.text); got != test.want {
+			t.Errorf("IsName(%q) = %v, want %v", test.text, got, test.want)
+		}
+	}
+	paths := []struct {
+		text string
+		want bool
+	}{
+		{"profiles/policy.json", true}, {"bans", true}, {"a/b/c", true},
+		{"", false}, {"/etc/relay", false}, {"a/", false}, {"a//b", false}, {"a/../b", false}, {"./a", false},
+		{"a/.hidden", false}, {`a\b`, false}, {"a/x y", false}, {"a/" + strings.Repeat("k", 65), false},
+	}
+	for _, test := range paths {
+		if got := config.IsRelativePath(test.text); got != test.want {
+			t.Errorf("IsRelativePath(%q) = %v, want %v", test.text, got, test.want)
+		}
+	}
 }
 
 func TestInlineKeys(t *testing.T) {
