@@ -90,14 +90,17 @@ public final class ListingOfferPolicy: Sendable {
     /// the offer it makes for the answers.
     ///
     /// A message with no step, a deleted one, the person's own not sent yet or failed, and one whose step is about
-    /// another subject than the listing take nothing.
+    /// another subject than the listing take nothing. The step is read on the listing the centre holds, so it reaches
+    /// the centre while the backend can't be reached; the backend is read only for a listing the centre holds no copy
+    /// of.
     ///
     /// - Parameter message: A message of the conversation.
     /// - Returns: The offer as the step leaves it; nil for a message that takes nothing.
     /// - Throws: ``NamusKitListings/ListingsError/notAllowed`` for a step dated further ahead of now than the centre's
     ///   rules' ``NamusKitListings/ListingOffer/Negotiation/clockTolerance``, what the step's mapping refuses (another
-    ///   currency, an accept of another amount than the latest), and what the centre's
-    ///   ``NamusKitListings/ListingCenter/receive(_:from:at:)`` throws, as for a step the rules refuse.
+    ///   currency, an accept of another amount than the latest), the backend's error for a listing the centre holds no
+    ///   copy of and can't read, and what the centre's ``NamusKitListings/ListingCenter/receive(_:from:at:)`` throws,
+    ///   as for a step the rules refuse.
     @discardableResult
     public func receive(_ message: MessageRecord) async throws(ListingsError) -> ListingOffer? {
         guard !message.isDeleted, let record = message.body.offer, Self.hasReachedTheOtherSide(message) else {
@@ -119,7 +122,9 @@ public final class ListingOfferPolicy: Sendable {
 
     // MARK: Helpers
 
-    /// Takes `record`, by `author` at `date`, to the centre, and keeps the offer it makes.
+    /// Takes `record`, by `author` at `date`, to the centre, and keeps the offer it makes. The step is read on the
+    /// listing and offer the centre holds, as the centre works it out, so it reaches the centre while the backend
+    /// can't be reached; only a listing the centre holds no copy of is read from the backend.
     private func take(
         _ record: MessageRecord.Offer,
         by author: PersonID,
@@ -127,8 +132,14 @@ public final class ListingOfferPolicy: Sendable {
     ) async throws(ListingsError) -> ListingOffer {
         let tolerance = center.policy.negotiation.clockTolerance
         guard date <= now().addingTimeInterval(tolerance.timeInterval) else { throw .notAllowed }
-        let listing = try await center.listing(listingID)
-        let answered = await center.snapshot.offers.first { $0.id.rawValue == record.id.rawValue }
+        let snapshot = await center.snapshot
+        let listing: Listing
+        if let held = snapshot.listing(listingID) {
+            listing = held
+        } else {
+            listing = try await center.listing(listingID)
+        }
+        let answered = snapshot.offers.first { $0.id.rawValue == record.id.rawValue }
         let step = try ListingOffer.Step(record, on: listing, answering: answered)
         let offer = try await center.receive(step, from: author, at: date)
         keep([offer])

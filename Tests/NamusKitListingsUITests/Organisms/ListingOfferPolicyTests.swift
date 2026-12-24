@@ -20,6 +20,7 @@ struct ListingOfferPolicyTests {
     static let negotiable = Listing.Pricing(amount: 450, currencyCode: "EUR", isNegotiable: true)
 
     let clock = ManualClock(startDate: Samples.now)
+    let service: InMemoryListingService
     let center: ListingCenter
     let policy: ListingOfferPolicy
 
@@ -31,7 +32,7 @@ struct ListingOfferPolicyTests {
     /// given no rules of its own, so it answers by the centre's.
     init(rules: ListingOffer.Negotiation, pricing: Listing.Pricing = negotiable, log: Log = .disabled) async throws {
         let clock = clock
-        let service = InMemoryListingService(
+        service = InMemoryListingService(
             account: Samples.seller, categories: [Samples.category], listings: [Samples.bicycle(pricing: pricing)],
             negotiation: rules, now: { clock.date }
         )
@@ -165,6 +166,16 @@ struct ListingOfferPolicyTests {
     }
 
     // MARK: What reaches the centre
+
+    @Test("With the backend out of reach, a step reaches the centre on the listing it holds, and nothing is read")
+    func backendOutOfReach() async throws {
+        await service.setError(.networkUnavailable, for: .listing)
+        let offer = try #require(try await policy.receive(Self.make))
+        #expect(offer.state == .made)
+        let chat = try Self.folded([Self.make])
+        #expect(Set(policy.answers(to: chat, by: Samples.seller)) == [.counter, .accept, .decline])
+        #expect(await service.requests.contains { $0.kind == .listing } == false)
+    }
 
     @Test("A step dated further ahead than the clocks may differ is refused, and the centre keeps nothing")
     func fromTheFuture() async throws {
