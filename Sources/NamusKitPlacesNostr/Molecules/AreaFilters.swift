@@ -17,7 +17,8 @@ extension AreaEventMapping {
     /// cover lists first.
     ///
     /// The mapping has no limit of its own: pass the relay's, such as the `max_filter_values` its information
-    /// document publishes, or a conservative one when it publishes none.
+    /// document publishes, or a conservative one when it publishes none. The list may be longer than the relay's
+    /// `max_filters`, the most filters it takes in one request: send it over as many requests as that needs.
     ///
     /// ```swift
     /// let filters = try mapping.filters(in: cover, matching: query, maximumValuesPerFilter: 50, limit: 100)

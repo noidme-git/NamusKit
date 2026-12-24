@@ -32,7 +32,9 @@ NIP-40 `expiration` tag. These tags are the mapping's alone, so a codec that wri
 
 A relay takes only so many values in one filter, and publishes how many. The mapping has no limit of its own: it
 takes the relay's, and when the cover's cells, the feed's kinds and the query's topics and labels are more, it splits
-them into filters that together match the same posts, the cells nearest the cover's centre first.
+them into filters that together match the same posts, the cells nearest the cover's centre first. A relay also takes
+only so many filters in one request, its `max_filters`, and the list may be longer: send it over as many requests as
+that needs.
 
 ### People
 
