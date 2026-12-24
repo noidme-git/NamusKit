@@ -50,7 +50,9 @@ type SweeperOptions struct {
 	// no blob named, so a policy with an OrphanAfter deletes each blob that long after its upload.
 	Source follow.Source
 	// Filter matches the events that may name the namespace's blobs, such as the kinds an app puts photos in; the
-	// zero Filter reads every event the relay stores. It takes no limit, search or until, which a follower refuses.
+	// zero Filter reads every event the relay stores. It takes no since or until: a sweep reads every stored event it
+	// matches, whatever its date, as only that tells which blobs no event names. Nor does it take a limit or a search,
+	// which a follower refuses.
 	Filter nostr.Filter
 	// Every is how often Run sweeps, and the longest a sweep reads the relay before it gives up; zero means
 	// DefaultEvery.
@@ -87,14 +89,17 @@ type Sweeper struct {
 }
 
 // NewSweeper makes a Sweeper, or refuses options that break their rules: with an error that wraps ErrOptions and says
-// which, for no Index or Lifecycle, a Source with no Origins, an origin that isn't a URL's scheme and host alone, or
-// an Every below zero; and with follow.New's error for a Filter no follower reads.
+// which, for no Index or Lifecycle, a Source with no Origins, an origin that isn't a URL's scheme and host alone, a
+// Filter with a since or an until, or an Every below zero; and with follow.New's error for a Filter no follower
+// reads.
 func NewSweeper(options SweeperOptions) (*Sweeper, error) {
 	switch {
 	case options.Index == nil || options.Lifecycle == nil:
 		return nil, fmt.Errorf("%w: no Index or no Lifecycle", ErrOptions)
 	case options.Source != nil && len(options.Origins) == 0:
 		return nil, fmt.Errorf("%w: a Source and no Origins to find its blobs' URLs at", ErrOptions)
+	case options.Filter.Since != nil || options.Filter.Until != nil:
+		return nil, fmt.Errorf("%w: a Filter with a since or an until, as a sweep reads every stored event", ErrOptions)
 	case options.Every < 0:
 		return nil, fmt.Errorf("%w: an Every below zero", ErrOptions)
 	}

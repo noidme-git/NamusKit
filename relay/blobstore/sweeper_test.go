@@ -339,12 +339,13 @@ func TestRunSweepsAtOnceAndThenOnTheClock(t *testing.T) {
 }
 
 // TestNewSweeperRefusesOptionsItCantSweepWith: an index, a lifecycle, and, to read a relay, an origin to find URLs
-// at and a filter a follower reads, are required; an origin is a URL's scheme and host alone.
+// at, are required; an origin is a URL's scheme and host alone; and the filter is one a follower reads with no since
+// or until, as only a read of every stored event tells which blobs no event names.
 func TestNewSweeperRefusesOptionsItCantSweepWith(t *testing.T) {
 	n := newNamespace(t)
 	valid := blobstore.SweeperOptions{Index: n.index, Lifecycle: n.life, Origins: []string{origin},
 		Source: n.relay, Filter: nostr.Filter{Kinds: []nostr.Kind{1}}}
-	limit := int64(10)
+	limit, since, until := int64(10), start.Add(-24*time.Hour).Unix(), start.Unix()
 	tests := []struct {
 		name   string
 		change func(*blobstore.SweeperOptions)
@@ -363,6 +364,8 @@ func TestNewSweeperRefusesOptionsItCantSweepWith(t *testing.T) {
 		{"a period below zero", func(o *blobstore.SweeperOptions) { o.Every = -time.Second }, blobstore.ErrOptions},
 		{"a filter no follower reads", func(o *blobstore.SweeperOptions) { o.Filter.Limit = &limit },
 			follow.ErrFilter},
+		{"a filter with a since", func(o *blobstore.SweeperOptions) { o.Filter.Since = &since }, blobstore.ErrOptions},
+		{"a filter with an until", func(o *blobstore.SweeperOptions) { o.Filter.Until = &until }, blobstore.ErrOptions},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
