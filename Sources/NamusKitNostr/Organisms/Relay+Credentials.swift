@@ -132,8 +132,15 @@ extension Relay {
             await self?.take(login, token: token)
         }
         let date = now()
-        let task = Task { [url] in
-            await RelayCredential.logIn(credentials, to: url, challenge: challenge, at: date, answered: answered)
+        let task = Task { [url, stopwatch] in
+            await RelayCredential.logIn(
+                credentials,
+                to: url,
+                challenge: challenge,
+                at: date,
+                on: stopwatch,
+                answered: answered
+            )
         }
         let socket = session.startLogin(
             RelaySession.Login(token: token, task: task),

@@ -2,6 +2,7 @@ import Foundation
 @testable import NamusKitNostr
 import NamusKitRealtime
 import NamusKitTesting
+import Synchronization
 import Testing
 
 /// Logins through a signer (NIP-42): each is signed asynchronously, as by a signer that asks a person, carries the
@@ -159,6 +160,34 @@ struct RelayLoginTests {
         withExtendedLifetime(subscription) {}
     }
 
+    @Test func aLoginAtConnectWhoseSignerIgnoresCancellationStillEndsAtTheCredentialTimeout() async throws {
+        let harness = RelayHarness(configuration: Self.challengedAtConnect)
+        let signer = SignerIgnoringCancellation(alice)
+        await harness.relay.setCredentials([RelayCredential(signer: signer)])
+        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "inbox")
+        await harness.relay.start()
+        let socket = try await harness.server.nextSocket()
+        socket.deliver(.challenge("challenge-1"))
+        socket.accept()
+
+        // The signer waits for a person who never answers, and ignores the setup giving up on it: 10 seconds after the
+        // challenge, the setup restores the subscription all the same, with no key accepted.
+        await waitUntil { signer.requestCount == 1 }
+        harness.clock.advance(by: .seconds(10))
+        #expect(try await socket.nextClientMessage() == .request(subscriptionID: "inbox", filters: [Filter()]))
+        await harness.relay.waitUntil { $0 == .open }
+        #expect(await harness.relay.acceptedKeys.isEmpty)
+
+        // When the signer answers at last, its login is dropped: what the relay sends next is the app's own.
+        signer.release()
+        await waitUntil { signer.answerCount == 1 }
+        let probeFilters = [Filter(kinds: [.reaction])]
+        let probe = try await harness.relay.subscribe(to: probeFilters, id: "probe")
+        #expect(try await socket.nextClientMessage() == .request(subscriptionID: "probe", filters: probeFilters))
+        #expect(try socket.sentClientMessages().allSatisfy { !$0.isLogin })
+        withExtendedLifetime((subscription, probe)) {}
+    }
+
     // MARK: Each socket's logins
 
     @Test func aChallengeOnANewSocketEndsTheOldSocketsLoginWhoseAnswerIsNeverSent() async throws {
@@ -244,6 +273,73 @@ struct RelayLoginTests {
 
 /// What a credential's proof tags throw when they can't make the proof.
 struct ProofUnavailable: Error {}
+
+/// A signer that ignores cancellation, as a bridge to a signer app or a remote signer that waits for a person: it signs
+/// as its key does only once the test releases it, whether or not its request was cancelled meanwhile.
+final class SignerIgnoringCancellation: NostrSigner, Sendable {
+    private struct State {
+        var requestCount = 0
+        var answerCount = 0
+        var isReleased = false
+        var waiting: [CheckedContinuation<Void, Never>] = []
+    }
+
+    let publicKey: PublicKey
+    private let key: LocalSigner
+    private let state = Mutex(State())
+
+    init(_ key: PrivateKey) {
+        publicKey = key.publicKey
+        self.key = LocalSigner(key)
+    }
+
+    /// How many requests to sign it has had.
+    var requestCount: Int {
+        state.withLock { $0.requestCount }
+    }
+
+    /// How many requests to sign it has answered.
+    var answerCount: Int {
+        state.withLock { $0.answerCount }
+    }
+
+    /// Answers the requests waiting, and every later one at once.
+    func release() {
+        let waiting = state.withLock { state in
+            state.isReleased = true
+            defer { state.waiting = [] }
+            return state.waiting
+        }
+        for request in waiting {
+            request.resume()
+        }
+    }
+
+    func sign(_ event: UnsignedEvent) async throws(SignerError) -> Event {
+        await withCheckedContinuation { request in
+            let isReleased = state.withLock { state in
+                state.requestCount += 1
+                if !state.isReleased {
+                    state.waiting.append(request)
+                }
+                return state.isReleased
+            }
+            if isReleased {
+                request.resume()
+            }
+        }
+        defer { state.withLock { $0.answerCount += 1 } }
+        return try await key.sign(event)
+    }
+
+    func seal(_ text: String, for publicKey: PublicKey) async throws(SignerError) -> String {
+        try await key.seal(text, for: publicKey)
+    }
+
+    func open(_ payload: String, from publicKey: PublicKey) async throws(SignerError) -> String {
+        try await key.open(payload, from: publicKey)
+    }
+}
 
 extension ClientMessage {
     /// Whether the message is a login: a response to a relay's challenge.

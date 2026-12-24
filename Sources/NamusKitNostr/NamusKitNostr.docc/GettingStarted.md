@@ -126,8 +126,9 @@ no verdict within ``Relay/Configuration/credentialTimeout``, the refusal is fina
 same socket are then final at once, until the relay challenges again.
 
 A signer that keeps the key elsewhere may take a while to sign, or say no. The credential timeout counts its time
-too: a key whose login isn't signed by then counts as refused, like one the relay gave no verdict on. A login belongs
-to its socket, so one signed after a new challenge or a new socket is never sent. A socket presents at most
+too, even for a signer that never returns: a key whose login isn't signed by then counts as refused, like one the
+relay gave no verdict on. A login belongs to its socket, so one signed after a new challenge or a new socket is never
+sent. A socket presents at most
 ``Relay/Configuration/maxCredentialsPerSocket`` keys, 16 by default: the first given, each once.
 
 A relay that asks for more than the key, such as proof that the app is genuine, reads it from the login's tags. Make

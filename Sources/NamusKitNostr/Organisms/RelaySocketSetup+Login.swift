@@ -30,9 +30,9 @@ extension RelaySocketSetup {
         let (steps, continuation) = AsyncStream.makeStream(of: LoginStep.self)
         log.info("Presenting \(credentials.count) credentials to \(redacted: relayURL.absoluteString) on a new socket")
         var phase = try await withThrowingTaskGroup(of: Void.self) { group in
-            group.addTask { [relayURL] in
-                await RelayCredential.logIn(credentials, to: relayURL, challenge: challenge, at: date) { login in
-                    continuation.yield(.signed(login))
+            group.addTask { [relayURL, stopwatch] in
+                await RelayCredential.logIn(credentials, to: relayURL, challenge: challenge, at: date, on: stopwatch) {
+                    continuation.yield(.signed($0))
                 }
             }
             group.addTask { [stopwatch] in

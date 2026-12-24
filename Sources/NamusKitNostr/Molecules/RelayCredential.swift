@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// The proof tags a credential's login carries beside NIP-42's own, made for each challenge: a ``RelayCredential``'s
 /// way to prove more than the key, such as that the app is genuine.
@@ -6,7 +7,9 @@ import Foundation
 /// It's called once for each challenge the credential answers, with what the login answers, and its tags follow the
 /// login's `relay` and `challenge` tags. When it throws, the login goes without them, and the relay decides. Its
 /// work counts towards the login's time: when it and the signer haven't finished within the relay's
-/// ``Relay/Configuration/credentialTimeout``, the key counts as refused.
+/// ``Relay/Configuration/credentialTimeout``, the key counts as refused. A login no longer wanted, as then or when its
+/// socket goes, is cancelled: end promptly, and pass the cancellation on to what you await. The relay doesn't wait for
+/// tags that ignore it, and drops what they make late.
 ///
 /// Bind a proof to the context's relay as well as its challenge: a relay chooses its challenge, so it could pass on one
 /// another relay sent it, to present the proof there. The tags go to the relay as they are, and are never logged.
@@ -94,27 +97,43 @@ extension RelayCredential {
     /// Signs the logins of `credentials` to `challenge` at once, and hands each to `answered` as it's done, the first
     /// done first, so a slow signer holds up no other key; returns once every one is.
     ///
-    /// Cancelling it cancels the logins still being made: their signers are cancelled, or never asked, and the logins
-    /// fail with ``SignerError/cancelled``.
+    /// Cancelling it ends it at once: the logins still being made fail with ``SignerError/cancelled``, and their
+    /// signers and login tags are cancelled, or never asked. Those are code an app passes in, such as a bridge to a
+    /// person who never answers, so one that ignores its cancellation is left to end on its own, on `stopwatch`'s
+    /// clock, and what it makes then is dropped.
     static func logIn(
         _ credentials: [RelayCredential],
         to relay: URL,
         challenge: String,
         at date: Date,
+        on stopwatch: Stopwatch,
         answered: @escaping @Sendable (Login) async -> Void
     ) async {
         await withDiscardingTaskGroup { group in
             for credential in credentials {
                 group.addTask {
-                    await answered(await credential.login(to: relay, challenge: challenge, at: date))
+                    await answered(await credential.login(to: relay, challenge: challenge, at: date, on: stopwatch))
                 }
             }
         }
     }
 
+    /// The login that presents this credential to `relay` for `challenge`, made while the caller waits for it, and
+    /// failed with ``SignerError/cancelled`` at once when the caller is cancelled, whatever its signer and login tags
+    /// do then.
+    private func login(to relay: URL, challenge: String, at date: Date, on stopwatch: Stopwatch) async -> Login {
+        do throws(SignerError) {
+            return try await Deadline.run(within: nil, on: stopwatch, orThrow: { _ in .cancelled }) {
+                () async throws(SignerError) -> Login in await makeLogin(to: relay, challenge: challenge, at: date)
+            }
+        } catch {
+            return Login(publicKey: publicKey, response: .failure(error), tagsFailure: nil)
+        }
+    }
+
     /// The login that presents this credential to `relay` for `challenge` (NIP-42): kind 22242, dated `date`, with the
     /// relay's URL and the challenge as its first tags, then the credential's own, signed by its signer.
-    func login(to relay: URL, challenge: String, at date: Date) async -> Login {
+    private func makeLogin(to relay: URL, challenge: String, at date: Date) async -> Login {
         var tags = [Event.Tag("relay", [relay.absoluteString]), Event.Tag("challenge", [challenge])]
         var tagsFailure: (any Error)?
         if let loginTags {
