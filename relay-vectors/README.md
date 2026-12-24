@@ -22,6 +22,7 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
+| `proof-of-work` | NamusKitNostr's proof of work, NIP-13 (`ProofOfWorkVectorTests`) | `id`, or `event`: the five fields its ID covers | `leadingZeroBits` the ID begins with; for an event also its `id`, the target its first nonce tag commits in decimal digits alone (`committed`, left out when there's none) and its `credit`, the lower of the two |
 | `relay-information` | NamusKitNostr's reading of a relay's information document, NIP-11 (`RelayInformationVectorTests`) | `document`: the document | `limitation`: the limits the kit keeps to, written back in the document's fields, each one not published at its fallback; `supported_nips`: the NIPs it takes, in order |
 
 ## The manifest
