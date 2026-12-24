@@ -24,6 +24,12 @@ also reads the rule a relay names in brackets and the wait it asks for (``RelayR
 as the relay publishes its limits. A `pow:` answer means making the event again with more work (NIP-13), when the
 plan's ``PublishPlan/proofOfWork`` reaches the difficulty the relay publishes; without it, the answer is final.
 
+Code that publishes and reads takes a ``RelayService``, the seam a pool fills in an app: it publishes under a plan,
+subscribes, and says which relays are connected, so a reader can tell "nothing is stored" from "no relay answered".
+In tests and previews an ``InMemoryRelay`` fills it, with no network and on an injected date: it keeps events as
+NIP-01, NIP-09 and NIP-40 say, answers as relays do, and can refuse or hold an event, or be unreachable. The relay
+vectors' `store-rules` area records what it keeps and answers, so a relay's own tests can hold that relay to the same.
+
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
 conservative fallback, and how far its clock is from the device's, so events can be dated as the relay will judge them.
@@ -107,6 +113,8 @@ checks; nothing from nostr-tools ships in the kit.
 - ``PublishPlan``
 - ``PublishVerdict``
 - ``PublishResult``
+- ``RelayService``
+- ``InMemoryRelay``
 
 ### Relay information
 
