@@ -121,6 +121,21 @@ struct NostrEntityTests {
         #expect(try NostrEntity(bech32: text) == profile)
     }
 
+    @Test func skipsTheRecordsAProfileDoesntHoldHoweverOftenTheyAppear() throws {
+        // NIP-19 gives an author (type 2) and a kind (3) only to events and addresses.
+        let key = try PublicKey(hexEncoded: Self.author)
+        let records = [
+            TLVRecord(tag: 0, value: key.rawRepresentation),
+            TLVRecord(tag: 2, value: key.rawRepresentation),
+            TLVRecord(tag: 3, value: MalformedLink.kind(1)),
+            TLVRecord(tag: 2, value: key.rawRepresentation),
+            TLVRecord(tag: 3, value: MalformedLink.kind(7))
+        ]
+        let text = Bech32.encode(try Bech32.tlv.encode(records), prefix: "nprofile")
+
+        #expect(try NostrEntity(bech32: text) == .profile(key))
+    }
+
     @Test func keepsOnlyWebSocketRelayHints() throws {
         // https://relay.example.com, wss://relay.example.com, "not a relay", ws://relay.example.org:7777/path, wss://
         let text = "nprofile1qqs8ul5ug253hlh3n75jne0a5xmjur4urfxpzst88cnegg6ds6ka7nspr958garswvaz7tmjv4kxz7fwv4uxzmt"
