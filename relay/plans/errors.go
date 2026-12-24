@@ -30,4 +30,14 @@ const (
 	ErrModule Error = "plans: an instance's module plans don't know"
 	// ErrNamespace is a label namespace that isn't one, or labels on holds with no namespace.
 	ErrNamespace Error = "plans: a label namespace that isn't one, or labels on holds with no namespace"
+	// ErrRelay is a relay's link that isn't a ws or wss URL with a host and no user.
+	ErrRelay Error = "plans: a relay's link that isn't a ws or wss URL with a host and no user"
+	// ErrNotVanish is an event that isn't a request to vanish, kind 62.
+	ErrNotVanish Error = "plans: an event that isn't a request to vanish, kind 62"
+	// ErrUnsigned is a request whose ID isn't its hash, or whose key didn't sign it.
+	ErrUnsigned Error = "plans: a request whose ID isn't its hash, or whose key didn't sign it"
+	// ErrNotThisRelay is a request to vanish that names neither one of the instance's relays nor ALL_RELAYS.
+	ErrNotThisRelay Error = "plans: a request to vanish that names neither this relay nor ALL_RELAYS"
+	// ErrKeep is a case kept from a vanishing with no ID, about nothing, or about another key's address or key.
+	ErrKeep Error = "plans: a kept case with no ID, about nothing, or about another key's"
 )

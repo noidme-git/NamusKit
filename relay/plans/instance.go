@@ -1,11 +1,18 @@
 package plans
 
-import "slices"
+import (
+	"net/url"
+	"slices"
+	"strings"
+)
 
-// Instance is what a plan needs to know of the instance its executor runs on: the modules it runs beside its relay
-// and its moderation worker, and how it labels its moderators' decisions in public. The operator's wiring makes it
-// from the instance's file and its moderation profile; nothing here gives one.
+// Instance is what a plan needs to know of the instance its executor runs on: the links its relay answers at, the
+// modules it runs beside its relay and its moderation worker, and how it labels its moderators' decisions in public.
+// The operator's wiring makes it from the instance's file and its moderation profile; nothing here gives one.
 type Instance struct {
+	// Relays are the links the instance's relay answers at, ws or wss URLs, as a request to vanish (NIP-62) names
+	// the relays it's meant for.
+	Relays []string
 	// Modules are the modules the instance runs beside its relay and its moderation worker. A plan leaves out a
 	// step for a module it doesn't run.
 	Modules []Module
@@ -26,8 +33,8 @@ type Labels struct {
 	Holds bool
 }
 
-// check refuses an instance a plan can't be made for: a module this package doesn't know, and a namespace that isn't
-// one or labels on holds with none.
+// check refuses an instance a plan can't be made for: a module this package doesn't know, a namespace that isn't one
+// or labels on holds with none, and a relay's link that isn't a ws or wss URL with a host and no user.
 func (in Instance) check() error {
 	for _, module := range in.Modules {
 		if !slices.Contains([]Module{ModulePolicy, ModuleSearch, ModuleBlob, ModuleCache, ModulePush}, module) {
@@ -36,6 +43,11 @@ func (in Instance) check() error {
 	}
 	if in.Labels.Namespace != "" && !isPlainName(in.Labels.Namespace) || in.Labels.Holds && in.Labels.Namespace == "" {
 		return ErrNamespace
+	}
+	for _, relay := range in.Relays {
+		if _, isRelay := relayOf(relay); !isRelay {
+			return ErrRelay
+		}
 	}
 	return nil
 }
@@ -54,4 +66,33 @@ func (in Instance) only(steps []Step) []Step {
 // labels reports whether the instance labels in public.
 func (in Instance) labels() bool {
 	return in.Labels.Namespace != ""
+}
+
+// answersAt reports whether one of the instance's relays is relay, each as relayOf compares them.
+func (in Instance) answersAt(relay string) bool {
+	asked, isRelay := relayOf(relay)
+	return isRelay && slices.ContainsFunc(in.Relays, func(own string) bool {
+		compared, _ := relayOf(own)
+		return compared == asked
+	})
+}
+
+// relayOf is a relay's link as two links to one relay compare: its scheme and host in lower case, without the
+// scheme's own port, and without a path of "/" alone. It returns false for text that isn't a ws or wss URL with a
+// host and no user.
+func relayOf(text string) (string, bool) {
+	link, err := url.Parse(text)
+	if err != nil || link.Scheme != "ws" && link.Scheme != "wss" || link.Hostname() == "" || link.User != nil ||
+		link.Opaque != "" {
+		return "", false
+	}
+	host := strings.TrimSuffix(link.Host, ":")
+	if port := link.Port(); link.Scheme == "ws" && port == "80" || link.Scheme == "wss" && port == "443" {
+		host = strings.TrimSuffix(host, ":"+port)
+	}
+	path := link.EscapedPath()
+	if path == "/" {
+		path = ""
+	}
+	return link.Scheme + "://" + strings.ToLower(host) + path, true
 }
