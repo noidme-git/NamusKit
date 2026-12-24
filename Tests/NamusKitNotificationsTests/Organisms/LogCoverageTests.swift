@@ -323,6 +323,7 @@ enum LogCoverage {
         "PushContentRewriter": "notifications.push-content",
         "PushPassBook": "notifications.push-passes",
         "PushRelayClient": "notifications.push-relay",
+        "PushSender": "notifications.push-sender",
         "SystemNotificationScheduler": "notifications.system"
     ]
 
@@ -355,6 +356,7 @@ enum LogCoverage {
         "PushPass": "A value that carries the device's sealed tokens: never logged; the pass book counts them.",
         "PushRelayConfiguration": "A value: the push relay client logs what comes of the requests it sends by it.",
         "PushServerKey": "A value: a public key, which the push relay client logs only as moving to the next one.",
+        "PushTemplate": "A value the app names: the push sender logs its classes, never its name.",
         "SchedulingOutcome": "A value: the notifier logs it with each notification it schedules."
     ]
 }
