@@ -24,6 +24,7 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 |---|---|---|---|
 | `blossom-auth` | NamusKitNostr's `BlossomClient`, signing with a test key (`BlossomAuthVectorTests`) | `action` (`upload` or `delete`), `author` (a public key in hex), `createdAt` and `lifetimeSeconds` (whole seconds), `server` (a URL), `sha256` (the blob's) | `authorization`: the `Authorization` header's value, `Nostr ` and the event's JSON in base64; `event`: that event, kind 24242 with its `t`, `x`, `expiration` and `server` tags. Check its `id` and `sig`; a signature is never made again to compare |
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
+| `relay-information` | NamusKitNostr's reading of a relay's information document, NIP-11 (`RelayInformationVectorTests`) | `document`: the document | `limitation`: the limits the kit keeps to, written back in the document's fields, each one not published at its fallback; `supported_nips`: the NIPs it takes, in order |
 
 ## The manifest
 

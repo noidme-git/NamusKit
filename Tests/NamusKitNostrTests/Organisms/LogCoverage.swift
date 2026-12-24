@@ -43,7 +43,9 @@ enum LogCoverage {
     static let categories: [String: String] = [
         "Relay": "nostr.relay",
         "RelayPool": "nostr.pool",
-        "BlossomClient": "nostr.blossom"
+        "BlossomClient": "nostr.blossom",
+        "RelayInformationFetcher": "nostr.relay-information",
+        "NostrAddressResolver": "nostr.addresses"
     ]
 
     /// The categories a relay's connection writes under, NamusKitRealtime's own.
@@ -74,7 +76,11 @@ enum LogCoverage {
         "SignerError": "A value: why a signer didn't answer, which the caller logs by its case.",
         "LocalSigner": "Pure cryptography: signs, seals and opens with a key in memory, throwing what went wrong.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
-        "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
+        "GiftWrapping":
+            "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log.",
+        "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
+        "RelayLimits": "A value: a relay's limits, read and written as its information document says them.",
+        "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups."
     ]
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
