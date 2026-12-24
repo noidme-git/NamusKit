@@ -47,6 +47,22 @@ once. A backend that keeps no saved listings or searches leaves them to the devi
 ``SavedSearchSchedule`` says, for the app to tell the person of in its own words. Its data wipe step erases everything
 it keeps, and <doc:DataFormats> gives the files.
 
+### Searching
+
+What a search finds has one rule, ``ListingQuery/matches(_:in:currencyCode:locale:areaTolerance:)``: each word of the
+query starts a word of the listing's title or details, folded so that case, accents and how a keyboard wrote a word
+don't count; the listing is in the query's category or one under it; its attributes meet the constraints; its price,
+or some part of its range, is within the span, in the marketplace's currency; and it's in the area. A backend that
+searches on the device, such as ``InMemoryListingService``, decides with it, as does one that checks on the device what
+a coarser search found. A server that searches for itself decides for itself, and the centre shows, and alerts, what
+the backend finds.
+
+A backend that narrows a search by exact values, such as a relay's tags, indexes listings with ``ListingIndexing``. A
+listing's topics are its category and every one above it, so a search in any category sends one topic. Its price
+labels are the bands its price reaches: the catalogue's bands, or the standard ones when there's no catalogue. A
+search by price is narrowed by the labels of the bands its span reaches, at most twelve, and the matcher then checks
+each listing exactly. Both are pure value code, and log nothing.
+
 ### An adapter over Nostr
 
 An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's, follows these rules:
@@ -108,11 +124,15 @@ An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's,
 - ``ListingPackage``
 - ``PackageOrder``
 
+### Searching
+
+- ``ListingQuery``
+- ``ListingResults``
+- ``ListingIndexing``
+
 ### Saved listings and searches
 
 - ``SavedListing``
-- ``ListingQuery``
-- ``ListingResults``
 - ``SavedSearch``
 - ``SavedSearchSchedule``
 - ``SavedSearchAlert``
