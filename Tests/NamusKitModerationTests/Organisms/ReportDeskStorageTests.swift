@@ -88,6 +88,8 @@ struct ReportDeskStorageTests {
         await fixture.service.setError(nil, for: .file)
         fixture.clock.advance(by: .seconds(1))
         #expect(await fixture.waitFor(.sent, of: ticket.id))
+        // The ticket is sent before the outbox lets the report go: restored sooner, its files would go with it.
+        #expect(await eventually { (try? Self.outboxFiles(in: fixture.files).isEmpty) == true })
         // As when the app ends after the operator took the report and before it left the outbox.
         for (path, data) in queued {
             try fixture.files.save(data, to: path)

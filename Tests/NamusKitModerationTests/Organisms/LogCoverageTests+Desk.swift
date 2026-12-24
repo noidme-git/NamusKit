@@ -207,6 +207,8 @@ extension LogCoverageTests {
         await movedOn.service.setError(nil, for: .file)
         movedOn.clock.advance(by: .seconds(1))
         #expect(await movedOn.waitFor(.sent, of: report.id))
+        // The ticket is sent before the outbox lets the report go: restored sooner, its files would go with it.
+        #expect(await eventually { (try? ReportDeskStorageTests.outboxFiles(in: movedOn.files).isEmpty) == true })
         for (path, data) in queued {
             try movedOn.files.save(data, to: path)
         }
