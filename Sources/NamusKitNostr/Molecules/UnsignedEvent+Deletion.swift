@@ -47,6 +47,24 @@ extension UnsignedEvent {
     }
 }
 
+extension Event {
+    /// What the event asks to delete, when it's a deletion request (NIP-09, kind 5): the events its `e` tags name, by
+    /// ID, and the addresses its `a` tags name. Nil for an event of any other kind.
+    ///
+    /// A deletion takes down only its author's own events. An address names its author, so one of another author's is
+    /// left out; an ID doesn't, so take an event down only when its ``author`` is the deletion's. An address's versions
+    /// go up to the deletion's ``createdAt``, and a newer version stays. A tag whose value is neither an ID nor an
+    /// address is left out.
+    public var deletionTargets: (ids: Set<ID>, addresses: Set<Address>)? {
+        guard kind == .deletion else { return nil }
+        let ids = tags(named: "e").compactMap { tag in tag.value.flatMap { try? ID(hexEncoded: $0) } }
+        let addresses = tags(named: "a")
+            .compactMap { tag in tag.value.flatMap { Address(tagValue: $0) } }
+            .filter { $0.author == author }
+        return (Set(ids), Set(addresses))
+    }
+}
+
 extension Array where Element: Hashable {
     /// The elements, each once, where it first comes.
     fileprivate func uniqued() -> [Element] {

@@ -59,4 +59,59 @@ struct DeletionTests {
         #expect(try Event(parsing: Data(JSONEncoder().encode(deletion))) == deletion)
     }
 
+    // MARK: Reading what a deletion names
+
+    @Test func aDeletionByIDNamesTheEventsInItsETags() throws {
+        let first = try makeEvent("first")
+        let second = try makeEvent("second")
+        let deletion = try makeEvent("", kind: .deletion, tags: [
+            .event(first.id), .event(second.id, relay: relayURL), .event(first.id), .kind(.textNote)
+        ])
+
+        let targets = try #require(deletion.deletionTargets)
+        #expect(targets.ids == [first.id, second.id])
+        #expect(targets.addresses.isEmpty)
+    }
+
+    @Test func aDeletionByAddressNamesTheAddressesInItsATags() throws {
+        let other = try #require(Event.Address(kind: 10003, author: alice.publicKey))
+        let deletion = try makeEvent("", kind: .deletion, tags: [
+            .address(listing), .address(other, relay: relayURL), .kind(30402), .kind(10003)
+        ])
+
+        let targets = try #require(deletion.deletionTargets)
+        #expect(targets.ids.isEmpty)
+        #expect(targets.addresses == [listing, other])
+    }
+
+    @Test func aDeletionByIDAndAddressNamesBoth() throws {
+        let note = try makeEvent("old words")
+        let deletion = try UnsignedEvent.deletion(
+            of: [note.id], kinds: [.textNote], addresses: [listing], by: alice.publicKey, createdAt: fixedNow
+        ).signed(with: alice)
+
+        let targets = try #require(deletion.deletionTargets)
+        #expect(targets.ids == [note.id])
+        #expect(targets.addresses == [listing])
+    }
+
+    @Test func anAddressOfAnotherAuthorsAndATagThatNamesNothingAreLeftOut() throws {
+        let note = try makeEvent("old words")
+        let bobs = try #require(Event.Address(kind: 30402, author: bob.publicKey, identifier: "bike"))
+        let deletion = try makeEvent("", kind: .deletion, tags: [
+            .event(note.id), .address(bobs), Event.Tag("e", ["not an id"]), Event.Tag("a", ["30402:nobody:bike"]),
+            Event.Tag("e"), .kind(.textNote), .kind(30402)
+        ])
+
+        let targets = try #require(deletion.deletionTargets)
+        #expect(targets.ids == [note.id])
+        #expect(targets.addresses.isEmpty)
+    }
+
+    @Test func anEventOfAnotherKindNamesNoTargets() throws {
+        let note = try makeEvent("old words")
+        let reply = try makeEvent("a reply", tags: [.event(note.id), .address(listing)])
+
+        #expect(reply.deletionTargets == nil)
+    }
 }
