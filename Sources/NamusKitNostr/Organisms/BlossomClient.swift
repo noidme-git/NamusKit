@@ -180,9 +180,7 @@ public struct BlossomClient: Sendable {
     }
 
     /// Asks `server` to keep a copy of the blob at `url`, which it fetches from there itself (BUD-04), so the bytes
-    /// aren't sent from the device again, and gives back the copy's URL.
-    ///
-    /// The server's answer must describe the blob `url` names: its hash.
+    /// aren't sent from the device again, and gives back the copy's URL. The answer must describe the blob's hash.
     ///
     /// - Parameters:
     ///   - url: The blob's URL on another of ``servers``, as ``upload(_:contentType:to:signedBy:)`` gave it.

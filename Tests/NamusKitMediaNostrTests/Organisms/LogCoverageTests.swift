@@ -55,14 +55,15 @@ struct LogCoverageTests {
     @Test func aHostLogsWhatItTakesDownAndWhatFails() async throws {
         let server = FakeBlossomServer(keeping: [BlossomPhotoHostTests.imageHash, BlossomPhotoHostTests.thumbnailHash])
         let limited = FakeBlossomServer(responses: [.status(429, headers: ["Retry-After": "30"])])
-        let hosted = try await makeHost(FakeBlossomServer(), signer: signer).publish(BlossomPhotoHostTests.photo())
+        let origin = FakeBlossomServer()
+        let hosted = try await makeHost(origin, signer: signer).publish(BlossomPhotoHostTests.photo())
 
         try await makeHost(server, signer: signer).remove(hosted)
         _ = try? await makeHost(limited, signer: signer).remove(hosted)
 
         expectEntry(.info, "Took down a photo and 1 thumbnail(s) from 1 server(s)")
         expectEntry(.warning, "Couldn't take down a photo: MediaError.rateLimited")
-        expectNothingShown(on: [server, limited])
+        expectNothingShown(on: [origin, server, limited])
     }
 
     /// Expects an entry at `level` under "media-nostr" whose message holds `fragment`.

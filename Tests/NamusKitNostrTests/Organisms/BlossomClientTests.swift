@@ -228,6 +228,55 @@ struct BlossomClientTests {
         #expect(elsewhere.requests.isEmpty)
     }
 
+    // MARK: Addresses
+
+    @Test func aBlobsCanonicalURLIsItsServerAndHashWhateverItsExtension() {
+        let canonical = server.baseURL.appending(path: Self.hash)
+        let elsewhere = StubServer(responses: [])
+
+        #expect(client.canonicalURL(of: server.baseURL.appending(path: "\(Self.hash).jpg")) == canonical)
+        #expect(client.canonicalURL(of: canonical) == canonical)
+        #expect(client.canonicalURL(of: server.baseURL.appending(path: "photo.jpg")) == nil)
+        #expect(client.canonicalURL(of: elsewhere.baseURL.appending(path: Self.hash)) == nil)
+    }
+
+    // MARK: Deleting
+
+    @Test func aDeleteIsSignedForThatBlob() async throws {
+        let server = StubServer(responses: [.status(200)])
+        let client = Self.client(for: server)
+
+        try await client.delete(server.baseURL.appending(path: "\(Self.hash).jpg"), signedBy: signer)
+
+        let request = try #require(server.requests.first)
+        #expect(request.method == .delete)
+        #expect(request.url.path == "/\(Self.hash)")
+        #expect(try Self.authorization(of: request).tags.map(\.fields) == [
+            ["t", "delete"],
+            ["x", Self.hash],
+            ["expiration", "1700000600"],
+            ["server", server.host]
+        ])
+    }
+
+    @Test func deletingABlobThatsGoneSucceeds() async throws {
+        let server = StubServer(responses: [.status(404)])
+        try await Self.client(for: server).delete(server.baseURL.appending(path: Self.hash), signedBy: signer)
+        #expect(server.requests.count == 1)
+    }
+
+    @Test func aRefusedDeleteFails() async throws {
+        let server = StubServer(responses: [.status(403)])
+        let error = await #expect(throws: APIError.self) {
+            try await Self.client(for: server).delete(server.baseURL.appending(path: Self.hash), signedBy: signer)
+        }
+        #expect(error?.statusCode == 403)
+    }
+}
+
+// MARK: - Asking for a blob, and copies
+
+extension BlossomClientTests {
     // MARK: Asking for a blob
 
     @Test func aBlobTheServerKeepsExistsAskedForByItsHashAlone() async throws {
@@ -329,50 +378,5 @@ struct BlossomClientTests {
         #expect(server.requests.isEmpty)
         #expect(elsewhere.requests.isEmpty)
         #expect(signer.requests.isEmpty)
-    }
-
-    // MARK: Addresses
-
-    @Test func aBlobsCanonicalURLIsItsServerAndHashWhateverItsExtension() {
-        let canonical = server.baseURL.appending(path: Self.hash)
-        let elsewhere = StubServer(responses: [])
-
-        #expect(client.canonicalURL(of: server.baseURL.appending(path: "\(Self.hash).jpg")) == canonical)
-        #expect(client.canonicalURL(of: canonical) == canonical)
-        #expect(client.canonicalURL(of: server.baseURL.appending(path: "photo.jpg")) == nil)
-        #expect(client.canonicalURL(of: elsewhere.baseURL.appending(path: Self.hash)) == nil)
-    }
-
-    // MARK: Deleting
-
-    @Test func aDeleteIsSignedForThatBlob() async throws {
-        let server = StubServer(responses: [.status(200)])
-        let client = Self.client(for: server)
-
-        try await client.delete(server.baseURL.appending(path: "\(Self.hash).jpg"), signedBy: signer)
-
-        let request = try #require(server.requests.first)
-        #expect(request.method == .delete)
-        #expect(request.url.path == "/\(Self.hash)")
-        #expect(try Self.authorization(of: request).tags.map(\.fields) == [
-            ["t", "delete"],
-            ["x", Self.hash],
-            ["expiration", "1700000600"],
-            ["server", server.host]
-        ])
-    }
-
-    @Test func deletingABlobThatsGoneSucceeds() async throws {
-        let server = StubServer(responses: [.status(404)])
-        try await Self.client(for: server).delete(server.baseURL.appending(path: Self.hash), signedBy: signer)
-        #expect(server.requests.count == 1)
-    }
-
-    @Test func aRefusedDeleteFails() async throws {
-        let server = StubServer(responses: [.status(403)])
-        let error = await #expect(throws: APIError.self) {
-            try await Self.client(for: server).delete(server.baseURL.appending(path: Self.hash), signedBy: signer)
-        }
-        #expect(error?.statusCode == 403)
     }
 }

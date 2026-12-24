@@ -102,10 +102,9 @@ public struct BlossomPhotoHost: PhotoHost {
             if let file = photo.thumbnail {
                 thumbnail = try await keep(file)
             }
-            log.info(
-                "Published a photo of \(photo.image.data.count) bytes and \(thumbnail == nil ? 0 : 1) thumbnail(s) "
-                    + "on \(copies) server(s)"
-            )
+            let byteCount = photo.image.data.count
+            let thumbnails = thumbnail == nil ? 0 : 1
+            log.info("Published a photo of \(byteCount) bytes and \(thumbnails) thumbnail(s) on \(copies) server(s)")
             return HostedPhoto(
                 url: image.url,
                 thumbnailURL: thumbnail?.url,
@@ -113,7 +112,7 @@ public struct BlossomPhotoHost: PhotoHost {
                 thumbnailHash: thumbnail?.hash,
                 pixelSize: photo.image.pixelSize,
                 mimeType: photo.image.format.mimeType,
-                byteCount: photo.image.data.count
+                byteCount: byteCount
             )
         } catch {
             log.write("Couldn't publish a photo: \(error)", at: error.logLevel)
@@ -156,13 +155,16 @@ extension BlossomPhotoHost {
         let name = hash.hexEncodedString()
         let source = servers[0].appending(path: name)
         do throws(APIError) {
-            if try await isKept(source, byteCount: file.data.count) == false {
-                _ = try await client.upload(
-                    file.data, contentType: file.format.mimeType, to: servers[0], signedBy: signer
-                )
-            }
-            for server in servers[1..<copies] {
-                if try await isKept(server.appending(path: name), byteCount: file.data.count) == false {
+            for (index, server) in servers.prefix(copies).enumerated() {
+                guard try await client.exists(server.appending(path: name)) == false else {
+                    log.debug("A server keeps a file of \(file.data.count) bytes already: not sending it again")
+                    continue
+                }
+                if index == 0 {
+                    _ = try await client.upload(
+                        file.data, contentType: file.format.mimeType, to: server, signedBy: signer
+                    )
+                } else {
                     _ = try await client.mirror(source, to: server, signedBy: signer)
                 }
             }
@@ -170,13 +172,6 @@ extension BlossomPhotoHost {
             throw MediaError(hostFailure: error)
         }
         return Kept(url: source, hash: hash)
-    }
-
-    /// Whether the server keeps the file at `url`, of `byteCount` bytes, already: noted in the log when it does.
-    private func isKept(_ url: URL, byteCount: Int) async throws(APIError) -> Bool {
-        guard try await client.exists(url) else { return false }
-        log.debug("A server keeps a file of \(byteCount) bytes already: not sending it again")
-        return true
     }
 }
 

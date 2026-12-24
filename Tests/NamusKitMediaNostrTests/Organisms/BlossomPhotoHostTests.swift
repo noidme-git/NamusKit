@@ -219,7 +219,7 @@ struct BlossomPhotoHostTests {
     }
 
     @Test(arguments: [
-        (StubResponse.status(503), MediaError.hostUnavailable),
+        (.status(503), .hostUnavailable),
         (.status(500), .hostUnavailable),
         (.failure(.notConnectedToInternet), .hostUnavailable),
         (.status(401), .unauthorized),
@@ -228,7 +228,7 @@ struct BlossomPhotoHostTests {
         (.status(429), .rateLimited(retryAfter: nil)),
         (.status(400), .hostRefused),
         (.status(415), .hostRefused)
-    ])
+    ] as [(StubResponse, MediaError)])
     func eachRefusalBecomesAHostError(answer: StubResponse, error: MediaError) async throws {
         let server = FakeBlossomServer(responses: [.status(404), answer])
 
