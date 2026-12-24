@@ -8,7 +8,8 @@ gift-wrapped private messages.
 An ``Event`` is a signed note of any kind: its ``Event/id`` is the SHA-256 of its serialization, and its
 ``Event/signature`` a BIP-340 Schnorr signature by its author's ``PublicKey`` (NIP-01). Every `Event` is authentic:
 each way of making one, by signing an ``UnsignedEvent`` or reading JSON, checks both, so code that holds an event
-never has to.
+never has to. An event's ``Event/expirationDate`` reads when it expires (NIP-40). ``ProofOfWork`` mines an event
+before it's signed, for the work some relays ask of it, and scores the work a signed event carries (NIP-13).
 
 A ``Relay`` is a connection to one relay, on a NamusKitRealtime `WebSocketConnection` that reconnects and moves
 between networks. It publishes events and returns each answer as a ``PublishOutcome``, with the relay's
