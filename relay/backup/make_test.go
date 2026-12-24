@@ -186,6 +186,7 @@ func TestMakeRefusesWhatItCantBackUp(t *testing.T) {
 		want   error
 	}{
 		{"a kind out of range", func(o *backup.Options) { o.Kinds = []int{65536} }, backup.ErrOptions},
+		{"gift wraps", func(o *backup.Options) { o.Kinds = []int{30402, 1059} }, backup.ErrOptions},
 		{"a program not named by its full path", func(o *backup.Options) { o.Events.Binary = "strfry" },
 			backup.ErrOptions},
 		{"no public key", func(o *backup.Options) { o.Key = keyfile.Key{} }, backup.ErrKey},

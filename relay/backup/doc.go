@@ -14,7 +14,8 @@
 //
 // Make asks the event store, strfry, for the kinds of event it's given and deletions (kind 5), always: a restore
 // without the deletions would bring back what their authors deleted. It keeps an event of another kind the store gives
-// out of the backup, so a backup holds only what it was asked for, never gift wraps. Then it copies each state file
+// out of the backup, so a backup holds only what it was asked for, and it refuses to be asked for gift wraps (kind
+// 1059), whose p tags name who each was for, so a backup never holds one. Then it copies each state file
 // it's given: the ban list, the hold store, the case journal, the blob index. It copies them after the export, so the
 // ban list a backup holds is at least as new as its events.
 //

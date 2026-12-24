@@ -35,7 +35,8 @@ type Options struct {
 	// Events is the relay's event store, which exports the events a backup keeps.
 	Events Strfry
 	// Kinds lists the kinds of event a backup keeps: those the relay keeps for good, such as profiles, listings and
-	// labels. Deletions, kind 5, are kept whether it lists them or not.
+	// labels. Deletions, kind 5, are kept whether it lists them or not, and gift wraps, kind 1059, never are: their
+	// p tags name who each was for.
 	Kinds []int
 	// Files lists the state files a backup copies, each by its full, clean path: the ban list, the hold store, the
 	// case journal and the blob index, say. They're copied after the export, so a ban list a backup holds is at least
@@ -70,10 +71,11 @@ type Made struct {
 // Make makes a backup: it exports the events of the kinds o names, and deletions, from the event store, then copies
 // each state file; it seals them to the backup key, and puts the backup at the target under a name from the time. It
 // leaves out any event of another kind the export gives, and counts it, so a backup never holds what it wasn't asked
-// to, such as gift wraps. Each state file is copied as its program would reopen it after a crash at that moment (see
-// copyState), one after another, not all at one instant.
+// to, and it refuses to be asked for gift wraps. Each state file is copied as its program would reopen it after a
+// crash at that moment (see copyState), one after another, not all at one instant.
 //
-// It returns ErrOptions or ErrKey for options it can't work with, before it runs anything; ErrExport for an export
+// It returns ErrOptions or ErrKey for options it can't work with, gift wraps among the kinds included, before it runs
+// anything; ErrExport for an export
 // that failed; the error opening a state file, such as one fs.ErrNotExist matches, or ErrState for one that isn't a
 // regular file; and the target's error. A backup that fails goes nowhere, and Make removes what it made in Work.
 func Make(ctx context.Context, o Options) (Made, error) {
@@ -173,8 +175,11 @@ func (o Options) check() ([]int, error) {
 	}
 	kinds := append([]int{deletionKind}, o.Kinds...)
 	for _, kind := range kinds {
-		if kind < 0 || kind > largestKind {
+		switch {
+		case kind < 0 || kind > largestKind:
 			return nil, fmt.Errorf("%w: a kind that isn't 0 to 65535", ErrOptions)
+		case kind == int(nostr.GiftWrap):
+			return nil, fmt.Errorf("%w: gift wraps, kind 1059, which a backup never keeps", ErrOptions)
 		}
 	}
 	slices.Sort(kinds)

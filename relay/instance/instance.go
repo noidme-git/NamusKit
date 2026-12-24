@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
@@ -60,7 +61,7 @@ type Backup struct {
 	// private half stays off the server.
 	Key config.Secret `json:"key"`
 	// Kinds lists the kinds of event a backup keeps, those the relay keeps for good; deletions are kept whether it
-	// lists them or not.
+	// lists them or not, and gift wraps (1059) never are.
 	Kinds []int `json:"kinds"`
 	// Files lists the state files a backup copies, each by its absolute, clean path, each once.
 	Files []string `json:"files"`
@@ -192,7 +193,11 @@ func (i Instance) checkBackup(c *checker) {
 		c.refuse("$.backup.key", config.UnknownSecret)
 	}
 	for index, kind := range i.Backup.Kinds {
-		c.kind("$.backup.kinds"+item(index), kind)
+		if kind == int(nostr.GiftWrap) {
+			c.refuse("$.backup.kinds"+item(index), BadBackupKind)
+		} else {
+			c.kind("$.backup.kinds"+item(index), kind)
+		}
 	}
 	for index, file := range i.Backup.Files {
 		if c.isFull() {
