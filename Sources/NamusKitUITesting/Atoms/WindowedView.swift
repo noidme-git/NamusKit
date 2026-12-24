@@ -50,6 +50,33 @@ package final class WindowedView {
         }
     }
 
+    /// Slides what the window's largest scroll view shows by `distance`, then back to where it began, `steps` steps
+    /// each way, laying the view out after each, as the frames of a scroll there and back draw it: a view that
+    /// measures itself as it goes hears every step, and one the slide takes wholly out of view hears that while it's
+    /// still laid out. Returns false when the window has no scroll view.
+    ///
+    /// The window lays each step out itself, with no frames from the display and no turn of the run loop, so a slide
+    /// is the same with the display asleep, when the system skips a scroll's animation and jumps to its end, and a
+    /// page a lazy stack lets go in that one drawing never sees itself leave. A scroll view that keeps its own
+    /// position, such as one paging, may put itself back before the slide back does.
+    package func slideScroll(by distance: CGVector, steps: Int = 10) -> Bool {
+        guard let scroll = Self.largestScrollView(in: host) else { return false }
+        let clip = scroll.contentView
+        let start = clip.bounds.origin
+        func slide(to end: CGPoint) {
+            let from = clip.bounds.origin
+            for step in 1...steps {
+                let share = CGFloat(step) / CGFloat(steps)
+                clip.scroll(to: CGPoint(x: from.x + (end.x - from.x) * share, y: from.y + (end.y - from.y) * share))
+                scroll.reflectScrolledClipView(clip)
+                host.layoutSubtreeIfNeeded()
+            }
+        }
+        slide(to: CGPoint(x: start.x + distance.dx, y: start.y + distance.dy))
+        slide(to: start)
+        return true
+    }
+
     /// Whether a text field in the window has the keyboard: the window's first responder is the field's editor.
     package var isEditingText: Bool {
         window.firstResponder is NSText
@@ -58,6 +85,13 @@ package final class WindowedView {
     /// Takes the view out of its window, so it goes as a screen's view does.
     package func close() {
         window.contentView = nil
+    }
+
+    /// The scroll view in `view`, or under it, with the most area: a screen's main content, such as pages, rather than
+    /// a strip of small pictures beside them.
+    private static func largestScrollView(in view: NSView) -> NSScrollView? {
+        let found = ([view as? NSScrollView] + view.subviews.map { largestScrollView(in: $0) }).compactMap { $0 }
+        return found.max { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
     }
 }
 #endif
