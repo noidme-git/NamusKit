@@ -207,26 +207,18 @@ public actor RelayPool {
 
     /// Publishes `event` to the chosen relays at once, and returns each one's answer.
     ///
-    /// Each relay's answer comes within its own ``Relay/Configuration/publishTimeout``, so a slow relay holds the
-    /// result up no longer than that.
+    /// It publishes under a plan of the chosen relays, any one of them enough, as ``publish(_:plan:)`` does, and
+    /// keeps only each relay's answer: so a relay that would refuse the event, as its published limits say, isn't sent
+    /// it, and has no answer here.
     ///
     /// - Parameters:
     ///   - event: The event to publish.
     ///   - urls: The relays to publish to; every relay of the pool by default. URLs the pool has no relay for are
     ///     left out of the result.
-    /// - Returns: Each chosen relay's outcome, by URL.
+    /// - Returns: Each outcome, by the URL of the relay it was sent to.
+    @available(*, deprecated, message: "Use publish(_:plan:), whose result holds each relay's answer and the verdict")
     public func publish(_ event: Event, to urls: Set<URL>? = nil) async -> [URL: PublishOutcome] {
-        let outcomes = await send(event, to: members.filter { urls?.contains($0.url) ?? true })
-        let accepted = outcomes.values.filter(\.isAccepted).count
-        let eventID = event.id.hexEncodedString()
-        if outcomes.isEmpty {
-            log.warning("Published \(redacted: eventID) to no relay: none was chosen")
-        } else if accepted == 0 {
-            log.error("Event \(redacted: eventID) accepted by none of \(outcomes.count) relay(s)")
-        } else {
-            log.info("Event \(redacted: eventID) accepted by \(accepted) of \(outcomes.count) relay(s)")
-        }
-        return outcomes
+        await publish(event, plan: PublishPlan(relays: urls)).outcomes
     }
 
     /// Sends `event` to `relays` at once, and returns each one's answer, by URL, each within its own
