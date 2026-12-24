@@ -98,6 +98,16 @@ struct RelayHarness {
             }
         }
     }
+
+    /// The ID of the next subscription the relay is asked to close, past any other message.
+    func nextClose(on socket: ScriptedSocket) async throws -> String {
+        while true {
+            guard case .text(let text) = try await socket.nextSentMessage() else { continue }
+            if case .close(let id) = try ClientMessage(parsing: text) {
+                return id
+            }
+        }
+    }
 }
 
 extension ScriptedSocket {

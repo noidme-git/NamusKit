@@ -33,6 +33,9 @@ public struct CatalogueSource: Sendable {
 
     private let source: OperatorDocumentSource<Copy>
     private let fallback: ReportCatalogue
+    /// Where the newest valid copy is kept, and its path there.
+    private let store: any FileStore
+    private let path: String
     private let log: Log
 
     /// Creates a source of the operator's catalogue.
@@ -71,12 +74,13 @@ public struct CatalogueSource: Sendable {
         var log = log
         log.category = "moderation-nostr.catalogue"
         let copyLog = log
+        let path = "\(directory)/\(identifier).json"
         source = OperatorDocumentSource(
             identifier: identifier,
             operators: operators,
             pool: pool,
             store: store,
-            path: "\(directory)/\(identifier).json",
+            path: path,
             timeLimit: timeLimit,
             clock: clock,
             now: now,
@@ -90,6 +94,8 @@ public struct CatalogueSource: Sendable {
             )
         }
         self.fallback = fallback
+        self.store = store
+        self.path = path
         self.log = log
     }
 
@@ -114,6 +120,29 @@ public struct CatalogueSource: Sendable {
             return nil
         }
         return copy.reportKey
+    }
+
+    /// Adds the source's step to a data wipe, under the ID "moderation-nostr.catalogue": it removes the kept copy, in
+    /// whichever directory it's kept. An ``OperatorFeed``'s step removes it as well when it's kept in the feed's
+    /// directory, as it is by default; either step may run first.
+    ///
+    /// When the store can't remove the copy, as before the device's first unlock, the step throws, so the wipe stays
+    /// pending and runs it again.
+    ///
+    /// - Parameter registry: The registry the app builds its data wipe from.
+    public func register(into registry: inout Registry) {
+        let store = store
+        let path = path
+        let log = log
+        registry.add(DataWipe.Step("moderation-nostr.catalogue") {
+            do {
+                try store.remove(path)
+            } catch {
+                log.error("Couldn't remove the kept catalogue, for a data wipe: \(error)")
+                throw error
+            }
+            log.info("Removed the kept catalogue, for a data wipe")
+        })
     }
 
     /// The key the first `report-key` tag of `event` holds; nil when it has none, or the tag holds no key.

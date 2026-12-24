@@ -62,13 +62,15 @@ public actor OperatorFeed {
     /// The wait before asking again after the relays close the subscription: 5 seconds, growing to 5 minutes.
     private static let retry = Backoff(initialDelay: .seconds(5), maximumDelay: .seconds(300))
 
-    private let pool: RelayPool
+    let pool: RelayPool
     let operators: Set<PublicKey>
     let namespace: String
     let keys: PersonKeys
     let values: Set<String>
     let removal: String
     let store: any FileStore
+    /// The feed's directory in the store, which holds its file.
+    let directory: String
     let path: String
     private let stopwatch: Stopwatch
     let now: @Sendable () -> Date
@@ -89,7 +91,7 @@ public actor OperatorFeed {
 
     var targets = LabelTargets([], keys: .npub)
     var labelsByID: [ContentID: [ContentLabel]] = [:]
-    private var isStarted = false
+    var isStarted = false
     var isCatchingUp = false
     /// Counts each subscription the feed asks for, so an answer to an older one is ignored.
     private var generation = 0
@@ -133,6 +135,7 @@ public actor OperatorFeed {
         values = vocabulary.values.union([vocabulary.removal])
         removal = vocabulary.removal
         self.store = store
+        self.directory = directory
         let path = "\(directory)/deny-list"
         self.path = path
         stopwatch = Stopwatch(clock)
@@ -164,16 +167,21 @@ public actor OperatorFeed {
     /// Stops following, and closes the subscription. What the feed holds stays.
     public func stop() async {
         guard isStarted else { return }
+        if let subscription = halt() {
+            await pool.unsubscribe(subscription)
+        }
+        log.info("Stopped")
+    }
+
+    /// Stops following at once, so no answer the relays send after it is taken, and gives the subscription to close.
+    func halt() -> Subscription? {
         isStarted = false
         generation += 1
         reading?.cancel()
         reading = nil
         let subscription = current
         current = nil
-        if let subscription {
-            await pool.unsubscribe(subscription)
-        }
-        log.info("Stopped")
+        return subscription
     }
 
     /// Follows the labels on `subjects`, the ones the app shows now, in place of those it followed before; the

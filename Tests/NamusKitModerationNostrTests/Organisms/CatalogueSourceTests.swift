@@ -16,11 +16,14 @@ struct CatalogueHarness {
     let relay = RelayHarness()
     let source: CatalogueSource
 
-    /// A source of the operator's catalogue in `languages`, requiring `required`, keeping its copy in `store`.
+    /// A source of the operator's catalogue in `languages`, requiring `required`, keeping its copy in `directory` of
+    /// `store`, and logging to `log`.
     init(
         languages: [String] = ["en"],
         required: Set<ReportCatalogue.Reason.ID> = [],
-        store: any FileStore = InMemoryFileStore()
+        store: any FileStore = InMemoryFileStore(),
+        directory: String = "operator-feed",
+        log: Log = .disabled
     ) {
         let clock = relay.clock
         source = CatalogueSource(
@@ -30,9 +33,11 @@ struct CatalogueHarness {
             requiring: required,
             fallback: Self.fallback,
             store: store,
+            directory: directory,
             timeLimit: Self.timeLimit,
             clock: clock,
-            now: { Samples.now }
+            now: { Samples.now },
+            log: log
         )
     }
 
@@ -216,6 +221,22 @@ struct CatalogueSourceTests {
 
         #expect(key == nil)
         #expect(catalogue.version == 3)
+    }
+
+    @Test("A data wipe removes the copy the source kept, in whichever directory it keeps it")
+    func dataWipeRemovesTheKeptCopy() async throws {
+        let store = InMemoryFileStore()
+        let harness = CatalogueHarness(store: store, directory: "catalogues")
+        let socket = try await harness.relay.open()
+        _ = try await harness.load(answering: [try CatalogueHarness.copy()], on: socket)
+        #expect(try store.contentsOfDirectory(at: "catalogues") == ["report-catalogue.json"])
+        var registry = Registry()
+        harness.source.register(into: &registry)
+
+        let report = await DataWipe(steps: registry.entries(), journal: InMemoryKeyValueStore()).run()
+
+        #expect(report.succeeded == ["moderation-nostr.catalogue"])
+        #expect(try store.contentsOfDirectory(at: "catalogues").isEmpty)
     }
 
     @Test("A catalogue without a report-key tag announces no key, so the report service keeps its pinned one")
