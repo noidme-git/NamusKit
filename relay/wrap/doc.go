@@ -10,10 +10,10 @@
 // names no sender, and names the recipient in its one p tag. The seal and the wrap are each dated a random time up to
 // two days before now, as NIP-59 suggests, so their dates don't tell when the rumor was written.
 //
-// Opening checks each layer before it reads the next, and refuses at the first that fails: the wrap's kind and its
-// one p tag; its ID and signature; the seal's kind, that it has no tags, and its ID and signature; and that the
-// rumor's author is the key that signed the seal, so no one passes a rumor off as another's. Its errors name the
-// layer and the problem, never what a layer holds.
+// Opening checks each layer before it reads the next, and refuses at the first that fails: the wrap's kind; its size,
+// before anything in it is hashed or decrypted; its one p tag; its ID and signature; the seal's kind, that it has no
+// tags, and its ID and signature; and that the rumor's author is the key that signed the seal, so no one passes a rumor
+// off as another's. Its errors name the layer and the problem, never what a layer holds.
 //
 // It's a molecule: it reads its randomness from the io.Reader it's given and the time from the func() time.Time it's
 // given, does no I/O and logs nothing.

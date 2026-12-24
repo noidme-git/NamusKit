@@ -27,10 +27,17 @@ type Options struct {
 	// two days by default, as NIP-59 suggests. A relay that refuses events older than a limit of its own needs a
 	// spread below it.
 	DateSpread time.Duration
+	// MaxOpened is the largest gift wrap Unwrap opens, in bytes of its content and its tags as JSON writes them
+	// unescaped: 1 MiB by default. A larger one is refused with TooLarge before any of it is hashed or decrypted, and
+	// every layer inside is smaller still, so what opening a wrap allocates grows with this bound, not with the wrap.
+	MaxOpened int
 }
 
 // Options' defaults.
-const defaultDateSpread = 2 * 24 * time.Hour
+const (
+	defaultDateSpread = 2 * 24 * time.Hour
+	defaultMaxOpened  = 1 << 20
+)
 
 // oneTimeKeyTries is how many times Wrap reads 32 bytes for a one-time key before it gives up: bytes that are no
 // key come from a reader that works with a chance below 2^-127, so a second try already means the reader is broken.
@@ -41,11 +48,12 @@ const oneTimeKeyTries = 4
 // from the reader it was made with, one call at a time, so several goroutines may use it at once when its holder and
 // its now allow that.
 type Mailbox struct {
-	holder  seal.KeyHolder
-	random  io.Reader
-	reading sync.Mutex
-	now     func() time.Time
-	spread  int64
+	holder    seal.KeyHolder
+	random    io.Reader
+	reading   sync.Mutex
+	now       func() time.Time
+	spread    int64
+	maxOpened int
 }
 
 // NewMailbox makes the mailbox of holder's key, with options. random gives its randomness: crypto/rand's Reader in a
@@ -57,11 +65,20 @@ func NewMailbox(holder seal.KeyHolder, random io.Reader, now func() time.Time, o
 		spread = defaultDateSpread
 	}
 	return &Mailbox{
-		holder: holder,
-		random: random,
-		now:    now,
-		spread: int64(spread / time.Second),
+		holder:    holder,
+		random:    random,
+		now:       now,
+		spread:    int64(spread / time.Second),
+		maxOpened: positiveOr(options.MaxOpened, defaultMaxOpened),
 	}
+}
+
+// positiveOr is value when it's above zero, and fallback otherwise.
+func positiveOr(value, fallback int) int {
+	if value <= 0 {
+		return fallback
+	}
+	return value
 }
 
 // PublicKey is the holder's key, as 64 lowercase hex digits.
@@ -129,20 +146,23 @@ func (m *Mailbox) Wrap(ctx context.Context, rumor nostr.Event, to string) (nostr
 	return wrapped, nil
 }
 
-// Unwrap opens a gift wrap made for the mailbox's key, as contract.Mailbox says, and returns the seal its sender
-// signed and the rumor inside. It checks each layer before it reads the next, in this order, and returns the first
-// problem it finds, naming the layer, never what the layer holds: ctx's error when it has ended; NotAGiftWrap for
-// an event of another kind than 1059; contract.NotForThisKey for a wrap with no p tag, more than one, or one that
-// names another key; nostr.WrongID or nostr.BadSignature for a wrap someone changed; seal's errors for a payload that
-// doesn't open, such as seal.AuthenticationFailed; NotASeal for a wrap with no seal inside; WrongID or BadSignature
-// for a seal someone changed; NotARumor for a seal with no rumor inside; and NotTheSender for a rumor whose author
-// isn't the seal's signer.
+// Unwrap opens a gift wrap made for the mailbox's key, as contract.Mailbox says, and returns the seal its sender signed
+// and the rumor inside. It checks each layer before it reads the next, in this order, and returns the first problem it
+// finds, naming the layer, never what the layer holds: ctx's error when it has ended; NotAGiftWrap for an event of
+// another kind than 1059; TooLarge for a wrap larger than Options.MaxOpened; contract.NotForThisKey for a wrap with no
+// p tag, more than one, or one that names another key; nostr.WrongID or nostr.BadSignature for a wrap someone changed;
+// seal's errors for a payload that doesn't open, such as seal.AuthenticationFailed; NotASeal for a wrap with no seal
+// inside; WrongID or BadSignature for a seal someone changed; NotARumor for a seal with no rumor inside; and
+// NotTheSender for a rumor whose author isn't the seal's signer.
 func (m *Mailbox) Unwrap(ctx context.Context, wrap nostr.Event) (contract.Unwrapped, error) {
 	if err := ctx.Err(); err != nil {
 		return contract.Unwrapped{}, err
 	}
 	if wrap.Kind != giftWrapKind {
 		return contract.Unwrapped{}, NotAGiftWrap
+	}
+	if size(wrap) > m.maxOpened {
+		return contract.Unwrapped{}, TooLarge
 	}
 	if to := wrap.TagValues("p"); len(to) != 1 || to[0] != m.PublicKey() {
 		return contract.Unwrapped{}, contract.NotForThisKey
@@ -201,6 +221,19 @@ func checkKey(to string) error {
 	return contract.Ref{Type: contract.RefKey, Value: to}.Validate()
 }
 
+// size is a gift wrap's size as Options.MaxOpened counts it: its content's bytes, and its tags' as JSON writes them
+// unescaped, each tag in its brackets and each value in its quotes, with a comma.
+func size(wrap nostr.Event) int {
+	total := len(wrap.Content)
+	for _, tag := range wrap.Tags {
+		total += len("[]")
+		for _, value := range tag {
+			total += len(value) + len(`"",`)
+		}
+	}
+	return total
+}
+
 // encrypt encrypts text from holder's key to the key to under nonce, within NIP-44's default limit.
 func (m *Mailbox) encrypt(ctx context.Context, holder seal.KeyHolder, to string, text []byte,
 	nonce [32]byte) (string, error) {
@@ -211,13 +244,13 @@ func (m *Mailbox) encrypt(ctx context.Context, holder seal.KeyHolder, to string,
 	return key.Encrypt(string(text), bytes.NewReader(nonce[:]))
 }
 
-// decrypt opens payload, which the key from sealed to the mailbox's key, within NIP-44's default limit.
+// decrypt opens payload, which the key from sealed to the mailbox's key, within Options.MaxOpened.
 func (m *Mailbox) decrypt(ctx context.Context, from, payload string) (string, error) {
 	key, err := m.holder.ConversationKey(ctx, from)
 	if err != nil {
 		return "", err
 	}
-	return key.Decrypt(payload)
+	return key.WithLimits(seal.Limits{MaxDecrypted: m.maxOpened}).Decrypt(payload)
 }
 
 // oneTimeKey makes the holder of a key for one wrap alone: the key from 32 bytes of the reader, and its signature's
