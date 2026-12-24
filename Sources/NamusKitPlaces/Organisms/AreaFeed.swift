@@ -41,6 +41,8 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     private enum Work: Hashable, Sendable {
         /// Reading the service's stream of updates.
         case read
+        /// Waiting to read again, after a read ended or failed.
+        case resubscribe
     }
 
     /// Where the posts come from.
@@ -74,6 +76,8 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     private var hasOlder = true
     /// Whether the app has started the feed and not stopped it.
     private var isStarted = false
+    /// How many reads in a row have ended or failed before their stored posts all came: the backoff's count.
+    private var failures = 0
 
     /// Creates a feed. It reads nothing until ``start()``.
     ///
@@ -143,10 +147,16 @@ public actor AreaFeed<Body: Sendable & Hashable> {
         broadcast.makeStream()
     }
 
+    /// Whether the feed waits to read again by itself; false once a read has failed for good. For tests.
+    var isWaitingToReadAgain: Bool {
+        tasks.task(for: .resubscribe) != nil
+    }
+
     // MARK: Reading
 
     /// Opens a read of the cover with the query, replacing the one before it, and hands its updates on.
     private func read() {
+        tasks.cancel(.resubscribe)
         let service = service
         let cover = cover
         let query = query
@@ -155,14 +165,18 @@ public actor AreaFeed<Body: Sendable & Hashable> {
             do throws(AreaPostError) {
                 updates = try await service.updates(in: cover, matching: query)
             } catch {
+                await self?.readFailed(error)
                 return
             }
+            var ending: AreaPostError?
             for await update in updates {
-                if case .ended = update {
+                if case .ended(let error) = update {
+                    ending = error
                     break
                 }
                 await self?.handle(update)
             }
+            await self?.readEnded(ending)
         })
     }
 
@@ -177,18 +191,79 @@ public actor AreaFeed<Body: Sendable & Hashable> {
             if state.apply(update, at: now()) {
                 publish()
             }
-        case .endOfStoredPosts(let isComplete):
-            if isComplete {
-                phase = .live
-                log.debug("The stored posts ended: live with \(state.posts.count) posts")
-            } else {
-                phase = .connecting
-                log.warning("No source answered: connecting")
-            }
+        case .endOfStoredPosts(isComplete: true):
+            phase = .live
+            failures = 0
+            log.debug("The stored posts ended: live with \(state.posts.count) posts")
+            publish()
+        case .endOfStoredPosts(isComplete: false):
+            phase = .connecting
+            let wait = readAgain(after: nil)
+            log.warning("No source answered: connecting, and reading again in \(wait)")
             publish()
         case .ended:
             break
         }
+    }
+
+    /// Goes on from the end of the read running now: with no error, it connects again after a wait; with one, the
+    /// read has failed.
+    private func readEnded(_ error: AreaPostError?) {
+        guard !Task.isCancelled else { return }
+        if let error {
+            readFailed(error)
+            return
+        }
+        phase = .connecting
+        let wait = readAgain(after: nil)
+        log.warning("The read ended: connecting, and reading again in \(wait)")
+        publish()
+    }
+
+    /// Shows that the read running now failed, and reads again after a wait unless it failed for good: the backend
+    /// doesn't do it, or answered in a way that can't be read, and trying again would fail the same way.
+    private func readFailed(_ error: AreaPostError) {
+        guard !Task.isCancelled else { return }
+        phase = .unavailable(error)
+        switch error {
+        case .unsupported, .malformed:
+            log.error("Couldn't read: \(error), for good")
+        default:
+            let wait = readAgain(after: error)
+            log.warning("Couldn't read: \(error); reading again in \(wait)")
+        }
+        publish()
+    }
+
+    /// Reads again once a wait has passed, which grows with each failure in a row and is at least what a backend
+    /// asked for.
+    ///
+    /// - Returns: The wait.
+    private func readAgain(after error: AreaPostError?) -> Duration {
+        failures += 1
+        var wait = backoff.delay(afterFailures: failures, randomUnit: Double.random(in: 0..<1))
+        if case .rateLimited(let retryAfter?) = error {
+            wait = max(wait, retryAfter)
+        }
+        let deadline = stopwatch.elapsed + wait
+        let stopwatch = stopwatch
+        tasks.run(.resubscribe, Task { [weak self] in
+            do {
+                try await stopwatch.sleep(until: deadline)
+            } catch {
+                return
+            }
+            await self?.resubscribe()
+        })
+        return wait
+    }
+
+    /// Reads again, once the wait has passed, unless the timer was replaced or cancelled meanwhile.
+    private func resubscribe() {
+        guard !Task.isCancelled else { return }
+        tasks.finish(.resubscribe)
+        log.debug("Reading again")
+        read()
     }
 
     /// Hands the snapshot to its readers; the broadcast drops one equal to the last.
@@ -208,7 +283,8 @@ extension AreaFeed.Snapshot {
         /// No source answers now: the feed reads again after a wait. Show the posts as they are, not the area as
         /// empty.
         case connecting
-        /// The read failed with an error.
+        /// The read failed with an error. The feed reads again after a wait, unless the error is
+        /// ``AreaPostError/unsupported`` or ``AreaPostError/malformed``, which would fail the same way again.
         case unavailable(AreaPostError)
     }
 }
