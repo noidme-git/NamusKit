@@ -11,7 +11,8 @@ const (
 	// TooLarge is a blob larger than its namespace's maxBytes.
 	TooLarge Reason = "blob.size"
 	// WrongType is a blob whose bytes aren't a type its namespace takes, whatever the request calls it: HEIC and
-	// WebP, say, where the namespace takes JPEG.
+	// WebP, say, where the namespace takes JPEG. Before the bytes arrive, it's a blob declared as such a type (see
+	// Rules.Preflight).
 	WrongType Reason = "blob.type"
 	// Corrupt is an image that doesn't decode, a truncated one among them.
 	Corrupt Reason = "blob.corrupt"

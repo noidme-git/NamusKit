@@ -3,6 +3,7 @@ package blob
 import (
 	"io"
 	"math"
+	"mime"
 	"slices"
 	"strconv"
 
@@ -204,6 +205,31 @@ func (r Rules) Accept(from io.Reader) (Type, error) {
 		return "", err
 	}
 	return r.checkImage(data)
+}
+
+// Preflight says whether the rules would take a blob of size bytes, declared as the type declared, before any of
+// its bytes arrive: what a server answers a preflight with, or an upload's declared length before reading its body.
+// It refuses Empty and TooLarge as Accept would, and, for rules that take images, WrongType for a declared type
+// that isn't one of Types, its parameters and letter case aside. A declaration of no type passes, and sealed bytes
+// pass whatever type they declare, as Accept takes them unread.
+//
+// A declaration is the uploader's word: Accept still checks the bytes that arrive. The error is a Reason when the
+// declaration is refused, and a strict.Errors when the rules aren't whole (see Validate).
+func (r Rules) Preflight(size int64, declared string) error {
+	if err := r.Validate(); err != nil {
+		return err
+	}
+	if err := r.checkSize(size); err != nil {
+		return err
+	}
+	if declared == "" || r.sealed() {
+		return nil
+	}
+	mediaType, _, err := mime.ParseMediaType(declared)
+	if err != nil || !slices.Contains(r.Types, Type(mediaType)) {
+		return WrongType
+	}
+	return nil
 }
 
 // checkSize refuses a blob of no bytes, or of more than MaxBytes.
