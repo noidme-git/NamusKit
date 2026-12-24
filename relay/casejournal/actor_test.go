@@ -33,17 +33,30 @@ func TestAChangeIsByAMemberOfStaffOrAModule(t *testing.T) {
 			store := h.open()
 			defer closeStore(t, store)
 			file := openCase(t, store, report("report-1"), "system:intake")
-			_, openErr := store.OpenCase(report("report-2"), test.by)
-			_, applyErr := store.Apply(file.Number, casejournal.Move(cases.Acknowledged), test.by)
-			for _, change := range []struct {
-				name string
-				err  error
-			}{{"OpenCase", openErr}, {"Apply", applyErr}} {
-				if !errors.Is(change.err, test.want) {
-					t.Errorf("%s by %q: got %v, want %v", change.name, test.by, change.err, test.want)
+			apply := func(op casejournal.Op) func() error {
+				return func() error {
+					_, err := store.Apply(file.Number, op, test.by)
+					return err
 				}
 			}
-			want := 3
+			changes := []struct {
+				name   string
+				change func() error
+			}{
+				{"OpenCase", func() error {
+					_, err := store.OpenCase(report("report-2"), test.by)
+					return err
+				}},
+				{"Apply's Move", apply(casejournal.Move(cases.Acknowledged))},
+				{"Apply's Trace", apply(casejournal.Trace(casejournal.Traces{Devices: []string{deviceE}}))},
+				{"Apply's Shred", apply(casejournal.Shred())},
+			}
+			for _, change := range changes {
+				if err := change.change(); !errors.Is(err, test.want) {
+					t.Errorf("%s by %q: got %v, want %v", change.name, test.by, err, test.want)
+				}
+			}
+			want := 1 + len(changes)
 			if test.want != nil {
 				want = 1
 			}
