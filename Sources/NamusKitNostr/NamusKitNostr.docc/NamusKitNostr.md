@@ -30,6 +30,12 @@ In tests and previews an ``InMemoryRelay`` fills it, with no network and on an i
 NIP-01, NIP-09 and NIP-40 say, answers as relays do, and can refuse or hold an event, or be unreachable. The relay
 vectors' `store-rules` area records what it keeps and answers, so a relay's own tests can hold that relay to the same.
 
+An app that sends through NamusKitSync's `Outbox` gives it a ``RelayPoolTransport`` over its relays. The outbox keeps
+what to say, an unsigned event or a rumor and its recipient, and the transport makes and signs each item's event only
+when it sends it. It keeps that event in a file store until the relays have it, so a retry after a lost answer, or
+after a relaunch, sends the same event ID; it makes the event again in the same send when the relays find it too old
+for their dates or short of proof of work, and tells the outbox what their answers mean.
+
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
 conservative fallback, and how far its clock is from the device's, so events can be dated as the relay will judge them.
@@ -121,6 +127,11 @@ checks; nothing from nostr-tools ships in the kit.
 - ``PublishResult``
 - ``RelayService``
 - ``InMemoryRelay``
+
+### Sending through an outbox
+
+- ``RelayPoolTransport``
+- ``RelayPoolTransport/MakeEvent``
 
 ### Relay information
 
