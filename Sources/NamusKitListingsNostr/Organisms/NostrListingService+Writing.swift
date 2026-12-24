@@ -251,23 +251,24 @@ extension NostrListingService {
         if mirroring == .everywhere, let address = event.address {
             mirrors.formUnion(recordedRelays(of: address).subtracting([relay]))
         }
-        let outcomes = await relays.publish(event, to: mirroring == .everywhere ? mirrors.union([relay]) : [relay])
+        let publication = await relays.publish(event, to: mirroring == .everywhere ? mirrors.union([relay]) : [relay])
         let answer: RelayAnswer
         do throws(ListingsError) {
-            answer = try RelayAnswer(outcomes[relay], heldPrefix: configuration.heldReasonPrefix)
+            answer = try RelayAnswer(publication, from: relay, heldPrefix: configuration.heldReasonPrefix)
         } catch {
             if !error.isRetryable {
                 signedChanges.forget(key)
             }
-            let outcome = outcomes[relay].map(String.init(describing:)) ?? "not sent to it"
+            let outcome = publication.outcomes[relay].map(String.init(describing:))
+                ?? (publication.deferred.contains(relay) ? "deferred for its health" : "not sent to it")
             log.warning("The relay didn't take the change \(redacted: key.rawValue): \(public: outcome), \(error)")
             throw error
         }
         let held = answer == .held ? ", held for review" : ""
         log.info("The relay took the change \(redacted: key.rawValue)\(public: held)")
-        var took = Set(outcomes.filter { $0.key != relay && $0.value.mayHoldEvent }.keys).union([relay])
+        var took = Set(publication.outcomes.filter { $0.key != relay && $0.value.mayHoldEvent }.keys).union([relay])
         if mirroring == .onceShown, answer == .done, !mirrors.isEmpty {
-            let copies = await relays.publish(event, to: mirrors)
+            let copies = await relays.publish(event, to: mirrors).outcomes
             took.formUnion(copies.filter(\.value.mayHoldEvent).keys)
             let accepted = copies.values.filter(\.isAccepted).count
             log.info("\(accepted) of \(mirrors.count) mirror(s) took the change \(redacted: key.rawValue)")

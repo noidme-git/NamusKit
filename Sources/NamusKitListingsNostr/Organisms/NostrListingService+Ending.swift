@@ -130,15 +130,16 @@ extension NostrListingService {
 
     /// Sends `deletion` to the relays at `urls`, and gives those done with it and the app's relay's refusal, when it
     /// refused it or wasn't sent it. A relay is done with it once it holds it; so is one other than the app's that
-    /// wasn't sent it, or refused it in a way sending it again won't change, which is left out.
+    /// wasn't sent it, or refused it in a way sending it again won't change, which is left out. One the pool deferred
+    /// it at for its health isn't done, and is sent it again when the change is.
     private func send(_ deletion: Event, to urls: Set<URL>) async -> (done: Set<URL>, refusal: ListingsError?) {
-        let outcomes = urls.isEmpty ? [:] : await relays.publish(deletion, to: urls)
+        let publication = urls.isEmpty ? Publication() : await relays.publish(deletion, to: urls)
         var done: Set<URL> = []
         var refusal: ListingsError?
         for url in urls.sorted(by: { $0.absoluteString < $1.absoluteString }) {
             if url == configuration.relay {
                 do throws(ListingsError) {
-                    _ = try RelayAnswer(outcomes[url], heldPrefix: configuration.heldReasonPrefix)
+                    _ = try RelayAnswer(publication, from: url, heldPrefix: configuration.heldReasonPrefix)
                     done.insert(url)
                 } catch {
                     refusal = error
@@ -146,7 +147,11 @@ extension NostrListingService {
                 continue
             }
             let host = Self.host(of: url)
-            guard let outcome = outcomes[url] else {
+            if publication.deferred.contains(url) {
+                log.notice("\(public: host) was deferred for its health: it's sent the deletion again later")
+                continue
+            }
+            guard let outcome = publication.outcomes[url] else {
                 log.notice("\(public: host) wasn't sent a deletion: it's left out")
                 done.insert(url)
                 continue

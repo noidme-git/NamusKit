@@ -1,0 +1,162 @@
+import Foundation
+import NamusKitCore
+import NamusKitListings
+@testable import NamusKitListingsNostr
+import NamusKitNostr
+import NamusKitRealtime
+import NamusKitTesting
+import Testing
+
+/// The service on a real pool whose health defers a write at a relay, a mirror resting or with its writes paused, or
+/// the app's relay with its writes paused: that relay isn't done with the change, which fails in a way that's sent
+/// again, and reaches it once the pool's clock ends the wait.
+@Suite(.timeLimit(.minutes(1)))
+struct DeferredRelaysTests {
+    let clock = ManualClock()
+    let app: PlayedRelay
+    let mirror: PlayedRelay
+    let store = InMemoryFileStore()
+    let categories: CategoryTree
+
+    init() throws {
+        app = PlayedRelay(url: FakeRelays.app, clock: clock)
+        mirror = PlayedRelay(url: FakeRelays.mirror, clock: clock)
+        categories = try Samples.categories()
+    }
+
+    /// A service over a pool of `relays`, the app's first, copying listings to the others, on the test's clock.
+    func service(over relays: [PlayedRelay]) -> (NostrListingService, RelayPool) {
+        let pool = RelayPool(relays: relays.map(\.relay), clock: clock, now: { Samples.now })
+        let service = NostrListingService(
+            pool: pool,
+            signer: LocalSigner(Samples.seller),
+            codec: ListingEventCodec(categories: categories),
+            configuration: .init(relay: FakeRelays.app, mirrorRelays: Set(relays.dropFirst().map(\.url))),
+            store: store,
+            now: { Samples.now }
+        )
+        return (service, pool)
+    }
+
+    /// Starts `pool`, with each of `relays` serving its socket until the pool stops.
+    func start(_ pool: RelayPool, serving relays: [PlayedRelay]) async throws -> [Task<Void, any Error>] {
+        let serving = relays.map { relay in Task { try await relay.serve() } }
+        await pool.start()
+        for relay in relays {
+            await relay.waitUntilOpen()
+        }
+        return serving
+    }
+
+    @Test(arguments: [["rate-limited: slow down"], Array(repeating: "error: the disk is full", count: 3)])
+    func aMirrorThePoolDefersAtIsSentTheDeletionOnceItsWaitEnds(answers: [String]) async throws {
+        let (service, pool) = service(over: [app, mirror])
+        let serving = try await start(pool, serving: [app, mirror])
+        var listings: [Listing.ID] = []
+        for (index, answer) in answers.enumerated() {
+            await mirror.answer(answer)
+            let key = ListingWrite.ID.sample("write-\(index)")
+            listings.append(try await service.create(in: Samples.bicycles, Samples.content(), key: key).id)
+        }
+
+        await #expect(throws: ListingsError.serverUnavailable) {
+            try await service.delete(listings[0], key: .sample("delete-1"))
+        }
+        #expect(await mirror.received.map(\.kind).contains(.deletion) == false)
+
+        clock.advance(by: .seconds(60))
+        try await service.delete(listings[0], key: .sample("delete-1"))
+
+        #expect(await mirror.received.last?.kind == .deletion)
+        await pool.stop()
+        serving.forEach { $0.cancel() }
+    }
+
+    @Test func aChangeThePoolDefersAtTheAppsRelayIsSentAgainOnceItsWaitEnds() async throws {
+        let (service, pool) = service(over: [app])
+        let serving = try await start(pool, serving: [app])
+        let key = ListingWrite.ID.sample("write-1")
+        await app.answer("rate-limited: slow down")
+        await #expect(throws: ListingsError.rateLimited(retryAfter: nil)) {
+            try await service.create(in: Samples.bicycles, Samples.content(), key: key)
+        }
+
+        await #expect(throws: ListingsError.serverUnavailable) {
+            try await service.create(in: Samples.bicycles, Samples.content(), key: key)
+        }
+        #expect(await app.received.count == 1)
+
+        clock.advance(by: .seconds(60))
+        _ = try await service.create(in: Samples.bicycles, Samples.content(), key: key)
+
+        #expect(await app.received.count == 2)
+        await pool.stop()
+        serving.forEach { $0.cancel() }
+    }
+}
+
+/// A relay a scripted server plays for a pool: it answers each event it's sent with the next answer queued for it, OK
+/// when none is, keeping each it takes, and each read with what it keeps that matches, then the end of stored events.
+actor PlayedRelay {
+    nonisolated let url: URL
+    nonisolated let relay: Relay
+    private let server: ScriptedServer
+    private var answers: [String] = []
+    private var stored: [Event] = []
+    /// The events the relay was sent, in order.
+    private(set) var received: [Event] = []
+
+    init(url: URL, clock: ManualClock) {
+        let server = ScriptedServer()
+        self.url = url
+        self.server = server
+        relay = Relay(
+            url: url, connector: server, networkMonitor: nil,
+            configuration: Relay.Configuration(connection: WebSocketConnection.Configuration(pingInterval: nil)),
+            clock: clock, now: { Samples.now }
+        )
+    }
+
+    /// Queues the relay's answer to the next event it's sent: a reason, empty for a plain OK.
+    func answer(_ reason: String) {
+        answers.append(reason)
+    }
+
+    /// Returns once the pool's relay has opened its socket.
+    func waitUntilOpen() async {
+        for await state in relay.stateUpdates() where state == .open {
+            return
+        }
+    }
+
+    /// Accepts the relay's socket and answers what it sends until it closes.
+    func serve() async throws {
+        let socket = try await server.nextSocket()
+        socket.accept()
+        while true {
+            guard case .text(let text) = try await socket.nextSentMessage() else { continue }
+            switch try ClientMessage(parsing: text) {
+            case .event(let event):
+                received.append(event)
+                let reason = answers.isEmpty ? "" : answers.removeFirst()
+                let isAccepted = reason.isEmpty || reason.hasPrefix("duplicate:")
+                if isAccepted {
+                    stored.append(event)
+                }
+                let answer = RelayReason(reason)
+                deliver(.eventResult(eventID: event.id, isAccepted: isAccepted, reason: answer), on: socket)
+            case .request(let id, let filters):
+                for event in stored where filters.contains(where: { $0.matches(event) }) {
+                    deliver(.event(subscriptionID: id, event), on: socket)
+                }
+                deliver(.endOfStoredEvents(subscriptionID: id), on: socket)
+            default:
+                continue
+            }
+        }
+    }
+
+    private func deliver(_ message: RelayMessage, on socket: ScriptedSocket) {
+        socket.deliver(.text(message.encoded()))
+    }
+}

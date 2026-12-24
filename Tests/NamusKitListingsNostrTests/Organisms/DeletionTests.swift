@@ -239,7 +239,7 @@ struct DeletionTests {
             by: Samples.seller.publicKey, createdAt: Samples.now
         ).signed(with: Samples.seller)
 
-        async let outcomes = relays.publish(deletion, to: [dropped])
+        async let publication = relays.publish(deletion, to: [dropped])
         let socket = try await server.nextSocket()
         socket.accept()
         guard case .text(let sent) = try await socket.nextSentMessage(),
@@ -250,8 +250,8 @@ struct DeletionTests {
         socket.deliver(.text(RelayMessage.eventResult(eventID: event.id, isAccepted: true, reason: RelayReason(""))
             .encoded()))
 
-        #expect(await outcomes == [dropped: .accepted(RelayReason(""))])
+        #expect(await publication == Publication(outcomes: [dropped: .accepted(RelayReason(""))]))
         #expect(event.id == deletion.id)
-        #expect(await PoolRelays(pool: RelayPool()).publish(deletion, to: [dropped]).isEmpty)
+        #expect(await PoolRelays(pool: RelayPool()).publish(deletion, to: [dropped]) == Publication())
     }
 }
