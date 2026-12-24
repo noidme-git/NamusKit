@@ -111,8 +111,7 @@ const (
 
 // The counts a follower keeps to when Options don't say.
 const (
-	// DefaultPage is how many events a follower asks for in each read of a backfill: 500, strfry's own default limit
-	// on a read.
+	// DefaultPage is how many events a follower asks for in each read of a backfill.
 	DefaultPage = 500
 	// DefaultQueue is how many arriving events a follower holds while it backfills.
 	DefaultQueue = 1000
