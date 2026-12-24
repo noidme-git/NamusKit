@@ -32,8 +32,9 @@ the devices behind one address spend the same allowance. A plan's ``PublishPlan/
 `.high` for what a person just did, `.normal`, and `.low` for bulk work and events sent again, which leave the last
 writes for the more urgent, so background work never holds up what a person types. Logins, subscriptions and their ends
 aren't paced. A pool paces each relay no faster than the write buckets it publishes, for its network and for one key,
-when they're stricter, and a `rate-limited:` answer holds every write for the wait the relay asks, at most
-``Relay/Pacing/maximumRetryAfter``. The relay logs only the numbers it paces by and how long it holds its writes.
+when they're stricter, and a `rate-limited:` answer holds every write for the wait the relay asks. A relay isn't
+trusted, so neither makes a write wait longer than ``Relay/Pacing/maximumRetryAfter``. The relay logs only the numbers
+it paces by and how long it holds its writes.
 
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a

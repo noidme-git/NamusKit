@@ -25,6 +25,7 @@ extension Relay {
     /// closed connection's included, as a warning: it's one relay's answer, which the caller can still make good by
     /// publishing again or to other relays. Whether the publish failed is for the caller to say and log, as a
     /// ``RelayPool`` does with its verdict under a ``PublishPlan``, an error when the event is refused.
+    ///
     /// - Parameters:
     ///   - event: The event to publish.
     ///   - priority: How urgent the write is: `.high` for what a person just did, `.normal` by default, `.low` for
@@ -101,8 +102,9 @@ extension Relay {
 
     /// Paces the relay's events no faster than the write buckets `limits` publish, for the relay's network and for one
     /// key (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``): the smallest burst and the slowest refill
-    /// of the app's pacing and those buckets, with the app's reserves. Buckets as fast or faster leave the app's pacing
-    /// as it is, and a relay made without pacing stays without.
+    /// of the app's pacing and those buckets, with the app's reserves, a bucket refilling one write in
+    /// ``Pacing/maximumRetryAfter`` at the slowest. Buckets as fast or faster leave the app's pacing as it is, and a
+    /// relay made without pacing stays without.
     ///
     /// A new pacing makes a new, full budget, which the writes to come take from; writes already waiting keep their
     /// place in the budget they wait in.
