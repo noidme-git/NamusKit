@@ -22,3 +22,10 @@ func MessageKeys(key ConversationKey, nonce []byte) (chachaKey, chachaNonce, hma
 func EncodeNSec(secretKey []byte) string {
 	return bech32Encode("nsec", secretKey)
 }
+
+// KeyBytes are a conversation key's 32 bytes, for the conformance fixture, which gives each agreed key for the other
+// side to check: the package itself never gives them out.
+func KeyBytes(key ConversationKey) []byte {
+	bytes := key.key()
+	return bytes[:]
+}
