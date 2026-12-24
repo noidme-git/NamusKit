@@ -6,11 +6,15 @@ import Testing
 extension ContactStoreRequestsTests {
     // MARK: Blocking
 
-    /// A store of `device`'s identity, on files of its own, that asks `blocked` whom its person blocks.
-    func store(of device: Device, blocking blocked: BlockedPeople) -> ContactStore {
+    /// A store of `device`'s identity, on `files`, new ones by default, that asks `blocked` whom its person blocks.
+    func store(
+        of device: Device,
+        blocking blocked: BlockedPeople,
+        files: TestFileStore = TestFileStore()
+    ) -> ContactStore {
         ContactStore(
             identity: device.identity,
-            files: TestFileStore(),
+            files: files,
             now: clock.reading,
             isBlocked: { blocked.contains($0) }
         )
@@ -75,5 +79,38 @@ extension ContactStoreRequestsTests {
         #expect(try await bobs.snapshot().requests.isEmpty)
         await #expect(throws: ContactsError.notFound) { try await bobs.acceptRequest(from: ada.id) }
         #expect(try await bobs.load(dan.fingerprint) != nil)
+    }
+
+    @Test("A request a block ended stays ended once the store starts again, though the block was lifted")
+    func requestEndedByBlockIsSaved() async throws {
+        let files = TestFileStore()
+        let blocked = BlockedPeople()
+        let bobs = store(of: bob, blocking: blocked, files: files)
+        _ = try await bobs.receive(try await ada.store.makeRequest(to: bob.publicIdentity).data)
+
+        blocked.block(ada.id)
+        #expect(try await bobs.snapshot().requests.isEmpty)
+        blocked.unblock(ada.id)
+
+        let restarted = store(of: bob, blocking: blocked, files: files)
+        #expect(try await restarted.snapshot().requests.isEmpty)
+    }
+
+    @Test("Reading while the file can't be written still ends a blocked person's request, and the next change saves it")
+    func requestEndedByBlockWithoutWrites() async throws {
+        let files = TestFileStore()
+        let blocked = BlockedPeople()
+        let bobs = store(of: bob, blocking: blocked, files: files)
+        _ = try await bobs.receive(try await ada.store.makeRequest(to: bob.publicIdentity).data)
+
+        files.refusesWrites = true
+        blocked.block(ada.id)
+        #expect(try await bobs.snapshot().requests.isEmpty)
+        files.refusesWrites = false
+        blocked.unblock(ada.id)
+        try await bobs.save(Contact(publicIdentity: Identity().publicIdentity, dateAdded: clock.now))
+
+        let restarted = store(of: bob, blocking: blocked, files: files)
+        #expect(try await restarted.snapshot().requests.isEmpty)
     }
 }

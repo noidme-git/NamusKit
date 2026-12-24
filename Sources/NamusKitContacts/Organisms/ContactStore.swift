@@ -27,8 +27,9 @@ import NamusKitIdentity
 ///
 /// Whom the person blocks is the app's to keep, in one list for the whole app, such as NamusKitModeration's
 /// `BlockList`: the store asks it through the `isBlocked` it's given. It ignores messages from someone blocked, refuses
-/// to ask them, and ends a request waiting either way with them at its next call. A contact the person blocks stays a
-/// contact; remove them too to have them gone.
+/// to ask them, and at its next call ends a request waiting either way with them, saving that at once, so unblocking
+/// them doesn't bring it back. That save never fails the call: if it fails, the request stays ended, and the next
+/// change saves it. A contact the person blocks stays a contact; remove them too to have them gone.
 ///
 /// Keep one store per file, in one process. The store reads its file once and keeps the state in memory, so two stores
 /// on one file, such as an app's and its extension's over a shared container, would overwrite each other's changes.
@@ -240,7 +241,7 @@ public actor ContactStore {
     // MARK: State
 
     /// The state, read from the file the first time, with expired requests and those with people the person blocks
-    /// ended, and handled messages past their time forgotten.
+    /// ended, and handled messages past their time forgotten. The requests a block ends are saved at once.
     func state() throws -> ContactStoreState {
         if var state = cachedState {
             if tidy(&state) {
@@ -258,6 +259,10 @@ public actor ContactStore {
     /// Ends the requests in `state` that expired by now, and those with people the person blocks, and forgets the
     /// messages past their time.
     ///
+    /// What expires is worked out again from the file, but a block can be lifted before another change is saved, and
+    /// the file would then bring back the requests it ended, so those are saved at once. The save is best effort, so a
+    /// read never fails for it: if it fails, they stay ended in memory, and the next change saves them with the rest.
+    ///
     /// - Returns: Whether anything changed.
     @discardableResult
     private func tidy(_ state: inout ContactStoreState) -> Bool {
@@ -265,11 +270,14 @@ public actor ContactStore {
         if pruned {
             log.debug("Ended expired requests, and forgot messages past their time")
         }
-        let ended = state.endRequests(withBlocked: isBlocked)
-        if ended {
-            log.debug("Ended the requests with people you block")
+        guard state.endRequests(withBlocked: isBlocked) else { return pruned }
+        log.debug("Ended the requests with people you block")
+        do {
+            try files.save(StoredContacts.encode(state), to: path)
+        } catch {
+            log.warning("Couldn't save the requests a block ended: \(error); saving them with the next change")
         }
-        return pruned || ended
+        return true
     }
 
     /// The state in the store's file, or an empty one when there's no file yet.

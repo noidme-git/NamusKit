@@ -25,4 +25,23 @@ extension LogCoverageTests {
         ])
         expectNothingPersonal()
     }
+
+    @Test func aStoreLogsTheRequestsABlockEndedThatItCouldntSave() async throws {
+        let files = TestFileStore()
+        let blocked = BlockedPeople()
+        let contacts = store(ada, files: files, blocked: blocked)
+        _ = try await contacts.receive(try await store(bob, isLogged: false).makeRequest(to: ada.publicIdentity).data)
+        files.refusesWrites = true
+        blocked.block(bob.fingerprint)
+        _ = try await contacts.snapshot()
+
+        #expect(sink.entries.map(Written.init).filter { $0.level > .info } == [
+            Written(
+                .warning,
+                "contacts",
+                "Couldn't save the requests a block ended: TestFileStore.Unavailable; saving them with the next change"
+            )
+        ])
+        expectNothingPersonal()
+    }
 }
