@@ -31,7 +31,9 @@ type Facts interface {
 type FactsWriter interface {
 	Facts
 	// Accept records an event the chain accepted. The chain calls it before its committers, so the store learns
-	// whatever every accepted event teaches it, such as its author's FirstSeen, whichever rules a profile lists.
+	// whatever every accepted event teaches it, such as its author's FirstSeen, whichever rules a profile lists. It
+	// holds no version of the event's address older than the event, as NIP-01 orders them, since the relay serves the
+	// newer one.
 	Accept(in Input)
 	// Hold keeps an event the chain holds for review: its exact bytes (in.Raw), and every hold's reason, in the
 	// chain's order. The first is the answer its sender got, which Held gives back. Of the versions of an address it

@@ -19,8 +19,13 @@ type line struct {
 	Held *heldPart `json:"held,omitempty"`
 	// Approved records that a moderator approved the held event by this ID.
 	Approved string `json:"approved,omitempty"`
-	// Forget records that the store keeps nothing more of the held event by this ID.
-	Forget string `json:"forget,omitempty"`
+	// Forget records that the store keeps nothing more of the held events by these IDs.
+	Forget []string `json:"forget,omitempty"`
+}
+
+// isEmpty reports whether l holds no part: a write that records nothing.
+func (l line) isEmpty() bool {
+	return l.Seen == nil && l.Address == nil && l.Held == nil && l.Approved == "" && len(l.Forget) == 0
 }
 
 // seenPart is when the relay first took an event by Key.

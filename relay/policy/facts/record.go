@@ -12,7 +12,7 @@ import (
 // snapshot failed, l waits in memory with the writes before it, and the store tries no snapshot until it's due. Then
 // it compacts the journal when that's due. The caller holds the lock.
 func (s *Store) commit(l line) {
-	if l == (line{}) {
+	if l.isEmpty() {
 		return
 	}
 	s.writes++

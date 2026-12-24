@@ -55,6 +55,7 @@ func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
 //   - Hold keeps the event with its reasons, unless it holds it already, and Held gives back the first reason; of the
 //     versions of an address, it keeps the newest alone, as NIP-01 orders them; a held event lapses at its expiry
 //     (NIP-40), at the time Now gives, and a lapsed version keeps out no other;
+//   - Accept ends the hold of each version of its event's address older than the event;
 //   - SetAddress replaces what is kept of an address, and Live counts a key's addresses in a category that no
 //     deletion, sale or takedown freed and that haven't lapsed at the time Now gives, an address lapsing at its
 //     Expires.
@@ -129,10 +130,19 @@ func (f *Facts) Bans() *bans.List {
 	return f.BanList
 }
 
-// Accept records in as accepted, and its author as first seen at in.Now unless it was seen before.
+// Accept records in as accepted, and its author as first seen at in.Now unless it was seen before. It holds no
+// version of in's address older than in, as NIP-01 orders them: the relay serves in.
 func (f *Facts) Accept(in policy.Input) {
 	f.Accepted = append(f.Accepted, in)
 	f.see(in)
+	if address, has := in.Event.Address(); has {
+		for id, held := range f.Holds {
+			if other, hasOther := held.Input.Event.Address(); hasOther && other == address &&
+				isNewer(in.Event, held.Input.Event) {
+				delete(f.Holds, id)
+			}
+		}
+	}
 }
 
 // Hold keeps in with reasons, unless it holds an event by its ID already, and records its author as first seen at

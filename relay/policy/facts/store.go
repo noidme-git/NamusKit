@@ -181,22 +181,24 @@ func banListOf(reader *banfile.Reader) func() *bans.List {
 }
 
 // Accept records an event the chain accepted: its author as first seen at in.Now, unless it was seen before. An event
-// a moderator approved is kept no longer: the approval did its work.
+// a moderator approved is kept no longer: the approval did its work. Nor is a version of its address awaiting a
+// decision that it's newer than, as NIP-01 orders them: the relay serves the newer one.
 func (s *Store) Accept(in policy.Input) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	l := line{Seen: s.state.newlySeen(in)}
+	l := line{Seen: s.state.newlySeen(in), Forget: s.state.olderPending(in)}
 	if held, found := s.state.holds[in.Event.ID]; found && held.approved {
-		l.Forget = in.Event.ID
+		l.Forget = append(l.Forget, in.Event.ID)
 	}
 	s.commit(l)
 }
 
 // Hold keeps an event the chain holds for review, its exact bytes (in.Raw) with every hold's reason, in the chain's
 // order, unless it holds an event by its ID already, or one a moderator approved; and records its author as first seen
-// at in.Now, unless it was seen before. Of the versions of an address awaiting a decision, it keeps the newest alone,
-// as NIP-01 orders them: a newer version replaces the one it holds, and an older one isn't kept, unless the one it
-// holds has lapsed. A held event lapses at its expiry (NIP-40), on the store's clock.
+// at in.Now, unless it was seen before. Of the versions of an address, as NIP-01 orders them, it keeps none older than
+// one it holds, awaiting a decision or approved, unless that one has lapsed: a newer version replaces the one awaiting
+// a decision, and is held beside an approved one, which waits for its import. A held event lapses at its expiry
+// (NIP-40), on the store's clock.
 func (s *Store) Hold(in policy.Input, reasons []nostr.Reason) {
 	now := s.now()
 	s.lock.Lock()
@@ -204,7 +206,10 @@ func (s *Store) Hold(in policy.Input, reasons []nostr.Reason) {
 	l := line{Seen: s.state.newlySeen(in)}
 	if _, found := s.state.holds[in.Event.ID]; !found {
 		if replaced, kept := s.state.replaced(in, now); kept {
-			l.Held, l.Forget = heldPartOf(in.Event.ID, holdOf(in, reasons)), replaced
+			l.Held = heldPartOf(in.Event.ID, holdOf(in, reasons))
+			if replaced != "" {
+				l.Forget = []string{replaced}
+			}
 		}
 	}
 	s.commit(l)

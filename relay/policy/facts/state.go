@@ -15,7 +15,7 @@ type state struct {
 	addresses map[string]map[nostr.Address]policy.AddressFacts // what's kept of each address, by its key
 	counted   int                                              // the addresses kept, every key's
 	holds     map[string]hold                                  // the events held for review, by ID
-	heldAt    map[nostr.Address]string                         // the ID of the version of each address held
+	versions  map[nostr.Address][]string                       // the IDs of the versions of each address held
 }
 
 // hold is an event held for review: when the relay took it, its exact bytes, every hold's reason, when it lapses,
@@ -66,27 +66,46 @@ func newState() state {
 		seen:      map[string]time.Time{},
 		addresses: map[string]map[nostr.Address]policy.AddressFacts{},
 		holds:     map[string]hold{},
-		heldAt:    map[nostr.Address]string{},
+		versions:  map[nostr.Address][]string{},
 	}
 }
 
-// replaced is the ID of the version of in's address the state holds, awaiting a decision, which in replaces, as a
+// replaced is the ID of the version of in's address the state holds awaiting a decision, which in replaces, as a
 // newer version or one held after it lapsed at now; empty when there's none. kept reports whether in is kept: it
-// isn't when it's older than a version that hasn't lapsed.
-func (st *state) replaced(in policy.Input, now time.Time) (id string, kept bool) {
+// isn't when it's older than a version of its address the state holds, awaiting a decision or approved, that hasn't
+// lapsed at now, since the relay would never serve it once that version is imported. A newer version is held beside an
+// approved one, which waits for its import.
+func (st *state) replaced(in policy.Input, now time.Time) (replaced string, kept bool) {
 	a, has := in.Event.Address()
 	if !has {
 		return "", true
 	}
-	id, found := st.heldAt[a]
-	if !found {
-		return "", true
+	for _, id := range st.versions[a] {
+		held := st.holds[id]
+		switch {
+		case !held.lapsedAt(now) && !newer(in.Event.ID, in.Event.CreatedAt, id, held.version):
+			return "", false
+		case !held.approved:
+			replaced = id
+		}
 	}
-	held := st.holds[id]
-	if !held.lapsedAt(now) && !newer(in.Event.ID, in.Event.CreatedAt, id, held.version) {
-		return "", false
+	return replaced, true
+}
+
+// olderPending are the IDs of the versions of in's address the state holds awaiting a decision that in, which the
+// chain accepted, is newer than: the relay serves in, so it would never serve them.
+func (st *state) olderPending(in policy.Input) []string {
+	a, has := in.Event.Address()
+	if !has {
+		return nil
 	}
-	return id, true
+	var ids []string
+	for _, id := range st.versions[a] {
+		if held := st.holds[id]; !held.approved && newer(in.Event.ID, in.Event.CreatedAt, id, held.version) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // held is the event the state holds by id at now; false when it holds none, or the one it holds has lapsed at now.
@@ -135,26 +154,33 @@ func (st *state) apply(l line) {
 	if p := l.Held; p != nil {
 		// A snapshot's line holds an approved event with its approval: it never awaits a decision.
 		held := p.hold(l.Approved == p.ID)
-		st.holds[p.ID] = held
-		if held.version != nil && !held.approved {
-			st.heldAt[held.version.address] = p.ID
+		if _, kept := st.holds[p.ID]; !kept && held.version != nil {
+			st.versions[held.version.address] = append(st.versions[held.version.address], p.ID)
 		}
+		st.holds[p.ID] = held
 	}
 	if held, found := st.holds[l.Approved]; found && l.Approved != "" && !held.approved {
 		held.approved = true
 		st.holds[l.Approved] = held
-		st.unindex(l.Approved, held)
 	}
-	if held, found := st.holds[l.Forget]; found && l.Forget != "" {
-		delete(st.holds, l.Forget)
-		st.unindex(l.Forget, held)
+	for _, id := range l.Forget {
+		if held, found := st.holds[id]; found {
+			delete(st.holds, id)
+			st.unindex(id, held)
+		}
 	}
 }
 
-// unindex takes the held event by id out of the index of the versions awaiting a decision, if it's there.
+// unindex takes the held event by id out of its address's versions, if it has an address.
 func (st *state) unindex(id string, held hold) {
-	if held.version != nil && st.heldAt[held.version.address] == id {
-		delete(st.heldAt, held.version.address)
+	if held.version == nil {
+		return
+	}
+	a := held.version.address
+	if rest := slices.DeleteFunc(st.versions[a], func(other string) bool { return other == id }); len(rest) > 0 {
+		st.versions[a] = rest
+	} else {
+		delete(st.versions, a)
 	}
 }
 

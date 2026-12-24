@@ -62,7 +62,7 @@ func (s *Store) Reject(id string) (HeldEvent, error) {
 	if !found {
 		return HeldEvent{}, ErrNotHeld
 	}
-	if err := s.decide(line{Forget: id}); err != nil {
+	if err := s.decide(line{Forget: []string{id}}); err != nil {
 		return HeldEvent{}, err
 	}
 	return held.event(), nil

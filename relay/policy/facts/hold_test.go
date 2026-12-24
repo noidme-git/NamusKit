@@ -3,6 +3,7 @@ package facts_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -235,5 +236,81 @@ func TestANewerVersionOfAHeldAddressReplacesTheOlder(t *testing.T) {
 	if _, isHeld := store.Held(newest.Event.ID); !isHeld || !store.Approved(lower.Event.ID) {
 		t.Errorf("held %v and approved %v, want the newest held beside the approved one", isHeld,
 			store.Approved(lower.Event.ID))
+	}
+}
+
+func TestAVersionOlderThanAnApprovedOneIsntHeld(t *testing.T) {
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock)
+	store := open(t, o)
+	approved := bikeAt(5, "approved")
+	store.Hold(approved, heldReasons)
+	if _, err := store.Approve(approved.Event.ID); err != nil {
+		t.Fatalf("Approve: %v", err)
+	}
+	// The relay will serve the approved version once it's imported, so it would never serve an older one.
+	store.Hold(bikeAt(3, "older"), heldReasons)
+	if _, isHeld := store.Held(bikeAt(3, "older").Event.ID); isHeld {
+		t.Error("a version older than an approved one is held")
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	store = open(t, o)
+	store.Hold(bikeAt(4, "older still after a restart"), heldReasons)
+	if _, isHeld := store.Held(bikeAt(4, "older still after a restart").Event.ID); isHeld {
+		t.Error("after a restart, a version older than an approved one is held")
+	}
+	if !store.Approved(approved.Event.ID) {
+		t.Error("after a restart, the approved version isn't approved")
+	}
+}
+
+func TestAnAcceptedVersionEndsTheHoldOfAnOlderOne(t *testing.T) {
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock)
+	store := open(t, o)
+	fake := &policytest.Facts{Now: clock.Now}
+	pending, accepted := bikeAt(5, "awaiting a decision"), bikeAt(7, "accepted")
+	helmet := bob.Input(listing("helmet", 2), start.Add(2*time.Minute))
+	heldNow := func(f policy.Facts) string {
+		_, bike := f.Held(pending.Event.ID)
+		_, other := f.Held(helmet.Event.ID)
+		return fmt.Sprintf("the bike held %v, the helmet held %v", bike, other)
+	}
+	tests := []struct {
+		name   string
+		accept policy.Input
+		want   string
+	}{
+		{"an older version accepted", bikeAt(1, "older"), "the bike held true, the helmet held true"},
+		// The relay serves the newer version, so it would never serve the one awaiting a decision.
+		{"a newer version accepted", accepted, "the bike held false, the helmet held true"},
+	}
+	for _, w := range []policy.FactsWriter{store, fake} {
+		w.Hold(pending, heldReasons)
+		w.Hold(helmet, heldReasons)
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			for _, w := range []policy.FactsWriter{store, fake} {
+				w.Accept(test.accept)
+			}
+			if got := heldNow(store); got != test.want {
+				t.Errorf("the store answers %s, want %s", got, test.want)
+			}
+			if got := heldNow(fake); got != test.want {
+				t.Errorf("the contract's fake answers %s, want %s", got, test.want)
+			}
+		})
+	}
+	if _, err := store.Approve(pending.Event.ID); !errors.Is(err, facts.ErrNotHeld) {
+		t.Errorf("Approve of a version older than an accepted one: %v, want ErrNotHeld", err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if got, want := heldNow(open(t, o)), "the bike held false, the helmet held true"; got != want {
+		t.Errorf("after a restart the store answers %s, want %s", got, want)
 	}
 }
