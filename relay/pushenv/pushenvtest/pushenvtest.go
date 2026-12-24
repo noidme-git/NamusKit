@@ -5,6 +5,7 @@
 // check.
 //
 // Level: molecule.
+// Test support.
 package pushenvtest
 
 import (

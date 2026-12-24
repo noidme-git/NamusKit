@@ -4,6 +4,7 @@
 // or a rule writes. Only tests and other test support import it, which the layout tests check.
 //
 // Level: molecule.
+// Test support.
 package policytest
 
 import (

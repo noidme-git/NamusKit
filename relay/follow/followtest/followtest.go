@@ -12,6 +12,7 @@
 //   - a delete run on the relay's own machine (Remove) is told to no read.
 //
 // Level: organism.
+// Test support.
 package followtest
 
 import (
