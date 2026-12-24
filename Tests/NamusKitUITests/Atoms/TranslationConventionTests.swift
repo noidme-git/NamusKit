@@ -63,10 +63,6 @@ struct TranslationConventionTests {
         )
     ]
 
-    /// The kits on hold, whose code and catalogue stay as they are until the hold lifts: what they break of a
-    /// convention is a known issue until then, when their settled forms go in and they leave this list.
-    static let onHold: Set<String> = ["NamusKitRenderer"]
-
     @Test("Each convention finds the form the review changed, and not the one it settled", arguments: conventions)
     func conventionFindsWhatItSettled(_ convention: Convention) throws {
         let expression = try convention.expression
@@ -84,13 +80,7 @@ struct TranslationConventionTests {
                 guard let localization = entry.localizations[convention.language] else { continue }
                 for (form, unit) in localization.forms where unit.value.contains(expression) {
                     let finding = "\(kit): \(key) in \(convention.language), \(form): \(unit.value)"
-                    if Self.onHold.contains(kit) {
-                        withKnownIssue("\(kit) is on hold", isIntermittent: true) {
-                            Issue.record(Comment(rawValue: finding))
-                        }
-                    } else {
-                        Issue.record(Comment(rawValue: finding))
-                    }
+                    Issue.record(Comment(rawValue: finding))
                 }
             }
         }
