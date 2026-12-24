@@ -1,5 +1,10 @@
 {
   "areas": {
+    "catalogue": {
+      "cases": 72,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "02d51f959f3f68c600d3b7171b4d7944380c159603fa70a8d927a50f3e0e857f"
+    },
     "fold": {
       "cases": 41,
       "madeOn": "macOS 27.2.1 (26B131)",
@@ -14,6 +19,11 @@
       "cases": 19,
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "0797440be38d4456a5cd61e42429503462f823c5463ce1c34df159bfc8184c81"
+    },
+    "tickets": {
+      "cases": 88,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "b043a97257ee2dd597a45b8ea88ecc616d4558551656cfe98c787a7c49f0ca52"
     }
   },
   "v": 1
