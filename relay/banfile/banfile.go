@@ -12,7 +12,10 @@
 // loads it again when it has changed, and a file it can't read keeps the last list that loaded. OpenReader fails when
 // there's no file, so a wrong path never passes for an empty list: an operator starts a list with an empty file. A
 // line Parse can't read, or that its hash doesn't cover, is skipped; each load counts those on the log, and the lines
-// kept that don't follow the line before them, by number, never with their text.
+// kept that don't follow the line before them, by number, never with their text. A file with lines and none of them
+// an entry isn't taken for an empty list, so a wrong file at the path, or the list saved with CRLF line endings, lifts
+// no ban: OpenReader refuses it, a Reader keeps the last list that loaded and says so, and a Writer appends nothing
+// (ErrUnreadable).
 //
 // A Writer appends whole lines, and syncs them to the disk before Append returns. Writers take turns: each holds a
 // lock on a file beside the list, named for it with ".lock" after, while it reads the file and appends, so each line
@@ -37,19 +40,35 @@ import (
 	"github.com/noidme-git/NamusKit/relay/reload"
 )
 
+// Error is a refusal of the package's.
+type Error string
+
+// Error renders the refusal.
+func (e Error) Error() string {
+	return string(e)
+}
+
+// ErrUnreadable is a ban file with whole lines, none of them an entry Parse keeps: another file put at the path, or
+// the list saved in another form, such as with CRLF line endings. Its error names how many lines and the first by its
+// number, never their text.
+const ErrUnreadable Error = "banfile: a file whose lines hold no entry"
+
 // Reader keeps the ban list in a file current, for the parts that enforce it. Several goroutines may use it at once.
 type Reader struct {
 	file *reload.File[*bans.List]
 }
 
 // OpenReader reads the ban file at path, and keeps its list current as o says, reporting on o.Log. It returns the
-// error reading the file, such as one fs.ErrNotExist matches for a file that isn't there, and reload's refusal of o.
+// error reading the file, such as one fs.ErrNotExist matches for a file that isn't there, ErrUnreadable for a file
+// whose lines hold no entry, and reload's refusal of o.
 func OpenReader(path string, o reload.Options) (*Reader, error) {
 	name, log := filepath.Base(path), o.Log
 	load := func(data []byte) (*bans.List, error) {
-		list := bans.Parse(data)
-		report(log, name, list.Problems())
-		return list, nil
+		list, err := parse(data)
+		if err == nil {
+			report(log, name, list.Problems())
+		}
+		return list, err
 	}
 	file, err := reload.Open(path, load, o)
 	if err != nil {
@@ -61,6 +80,16 @@ func OpenReader(path string, o reload.Options) (*Reader, error) {
 // List is the ban list as the file last gave it. It looks at the file first, when a look is due.
 func (r *Reader) List() *bans.List {
 	return r.file.Value()
+}
+
+// parse reads a ban file's whole lines as a list. It refuses them with ErrUnreadable when there are some and none
+// holds an entry Parse keeps, so a wrong file, or the list in another form, never passes for an empty list.
+func parse(data []byte) (*bans.List, error) {
+	list := bans.Parse(data)
+	if problems := list.Problems(); len(problems) > 0 && len(list.Entries()) == 0 {
+		return nil, fmt.Errorf("%w: %s; the first: %s", ErrUnreadable, lines(len(problems)), problems[0])
+	}
+	return list, nil
 }
 
 // report counts a load's problems on log, if it has any: the lines skipped, and those kept that don't follow the
@@ -104,9 +133,10 @@ func NewWriter(path string, log func(line string)) *Writer {
 
 // Append adds entries at the file's end, in their order, each a line following the one before, and returns once they
 // are synced to the disk. It makes the file when it isn't there. It cuts off what a writer stopped in the middle of its
-// write left, and logs that it did. Append refuses an entry package bans refuses, naming it by its place, and then
-// writes nothing. When a write fails, the entries before the one it failed on may be in the file: appending them
-// again is harmless, since the latest entry for a value is the one in force.
+// write left, and logs that it did. Append refuses an entry package bans refuses, naming it by its place, and a file
+// whose lines hold no entry, with ErrUnreadable, and then writes nothing. When a write fails, the entries before the
+// one it failed on may be in the file: appending them again is harmless, since the latest entry for a value is the one
+// in force.
 func (w *Writer) Append(entries ...bans.Entry) error {
 	if len(entries) == 0 {
 		return nil
@@ -122,7 +152,11 @@ func (w *Writer) Append(entries ...bans.Entry) error {
 		return err
 	}
 	whole := bytes.LastIndexByte(data, '\n') + 1
-	next, err := bans.Parse(data[:whole]).Append(entries...)
+	list, err := parse(data[:whole])
+	if err != nil {
+		return err
+	}
+	next, err := list.Append(entries...)
 	if err != nil {
 		return err
 	}

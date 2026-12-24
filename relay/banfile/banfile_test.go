@@ -1,6 +1,7 @@
 package banfile_test
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -262,5 +263,74 @@ func TestARefusedEntryWritesNothing(t *testing.T) {
 func TestOpenReaderRefusesAFileThatIsntThere(t *testing.T) {
 	if _, err := banfile.OpenReader(banFile(t), reload.Options{}); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("got %v, want %v: a reader never takes a missing file for an empty list", err, os.ErrNotExist)
+	}
+}
+
+func TestAFileWithNoEntryIsntTakenForAList(t *testing.T) {
+	tests := []struct {
+		name    string
+		spoil   func(data []byte) []byte // what is put at the path in place of a list of keys 1 and 2
+		refused bool                     // whether the file's lines hold no entry
+		keys    []string                 // the keys the reader bans after the change
+	}{
+		{"saved with CRLF line endings", func(data []byte) []byte {
+			return bytes.ReplaceAll(data, []byte("\n"), []byte("\r\n"))
+		}, true, keysFrom(1, 2)},
+		{"another file put at the path", func([]byte) []byte {
+			return []byte(`{"listen":"secret.example:443"}` + "\n")
+		}, true, keysFrom(1, 2)},
+		{"every line edited", func(data []byte) []byte {
+			return bytes.ReplaceAll(data, []byte("spam.repeat"), []byte("spam.secret"))
+		}, true, keysFrom(1, 2)},
+		{"an empty file", func([]byte) []byte { return nil }, false, nil},
+		{"one line edited of two", func(data []byte) []byte {
+			return bytes.Replace(data, []byte("spam.repeat"), []byte("spam.secret"), 1)
+		}, false, keysFrom(2)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			path := banFile(t)
+			if err := banfile.NewWriter(path, nil).Append(ban(1), ban(2)); err != nil {
+				t.Fatal(err)
+			}
+			clock := testkit.NewManualClock(day)
+			log := &lines{}
+			reader, err := banfile.OpenReader(path, reload.Options{Now: clock.Now, Log: log.log})
+			if err != nil {
+				t.Fatal(err)
+			}
+			spoiled := test.spoil(read(t, path))
+			if err := os.WriteFile(path, spoiled, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chtimes(path, day.Add(time.Hour), day.Add(time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+			clock.Advance(time.Second)
+			if got := keysOf(reader.List()); !slices.Equal(got, test.keys) {
+				t.Errorf("the reader bans %d keys, want %d", len(got), len(test.keys))
+			}
+			kept := slices.ContainsFunc(log.kept, func(line string) bool {
+				return strings.Contains(line, "kept the last good copy")
+			})
+			if kept != test.refused {
+				t.Errorf("logged %q; want the last good copy kept: %v", log.kept, test.refused)
+			}
+			if slices.ContainsFunc(log.kept, func(line string) bool { return strings.Contains(line, "secret") }) {
+				t.Errorf("logged %q, which holds what the file holds", log.kept)
+			}
+
+			_, err = banfile.OpenReader(path, reload.Options{})
+			if refused := errors.Is(err, banfile.ErrUnreadable); refused != test.refused || !refused && err != nil {
+				t.Errorf("OpenReader: %v; want it refused: %v", err, test.refused)
+			}
+			err = banfile.NewWriter(path, nil).Append(ban(3))
+			if refused := errors.Is(err, banfile.ErrUnreadable); refused != test.refused || !refused && err != nil {
+				t.Errorf("Append: %v; want it refused: %v", err, test.refused)
+			}
+			if after := read(t, path); test.refused && !bytes.Equal(after, spoiled) {
+				t.Errorf("a refused Append changed the file from %d bytes to %d", len(spoiled), len(after))
+			}
+		})
 	}
 }
