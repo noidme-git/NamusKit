@@ -80,8 +80,14 @@ struct ReportHarness {
         let publicRelay: ScriptedSocket
     }
 
+    /// - Parameters:
+    ///   - delivery: How the service sends reports.
+    ///   - catalogue: The app's own catalogue, which the service files under while the operator's relay holds none.
+    ///   - proofOfWork: The work the service does on what it sends.
+    ///   - log: Where the service logs.
     init(
         delivery: NostrReportService.Delivery = privately,
+        catalogue: ReportCatalogue = fallback,
         proofOfWork: ProofOfWork? = ProofOfWork(),
         log: Log = .disabled
     ) {
@@ -90,7 +96,7 @@ struct ReportHarness {
             pool: catalogueRelay.pool,
             operators: [Samples.operatorKey.publicKey],
             languages: ["en"],
-            fallback: Self.fallback,
+            fallback: catalogue,
             store: InMemoryFileStore(),
             timeLimit: .seconds(5),
             clock: catalogueRelay.clock,
