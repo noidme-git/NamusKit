@@ -40,8 +40,8 @@ func snapshotOf(file CaseFile) snapshotData {
 // crash leaves the old journal or the new one, never a mix. An error leaves one of them in place, by the step that
 // failed: the old one, with its last lines signed, when the new one couldn't be written or renamed, and the new one
 // when the folder couldn't be synced after the rename. The store reads the file back to tell which, and appends after
-// whichever it is; until it can read it, it writes nothing, and each change, checkpoint and compaction tries again,
-// returning the error reading it.
+// whichever it is. Until it can tell, it writes nothing: each change, checkpoint and compaction reads the file again,
+// and returns the error reading it, or ErrShort's *Break for a file that ends with neither.
 func (s *Store) Compact() error {
 	s.lock.Lock()
 	defer s.lock.Unlock()

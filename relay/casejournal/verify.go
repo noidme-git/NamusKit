@@ -9,9 +9,9 @@ import (
 	"github.com/noidme-git/NamusKit/relay/journal"
 )
 
-// Report says how much of a journal checks, from its first line: how many of its lines the store vouches for as its
-// own, each following the line before it with its own hash, up to the store's last line, or when the journal doesn't
-// end with that line, up to its last checkpoint, after which the store can't tell its lines from others'.
+// Report says how much of a journal checks, from its first line. Of a journal whose lines check but that doesn't end
+// with the store's last line, the store can't tell the lines after its last checkpoint from others', so Verify
+// reports it only up to that checkpoint.
 type Report struct {
 	// Lines is how many lines check, from the first.
 	Lines int
