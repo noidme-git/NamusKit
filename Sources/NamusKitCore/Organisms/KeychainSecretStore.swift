@@ -4,8 +4,9 @@ import Security
 /// A secret store backed by the keychain: one generic-password item per key, all under one service.
 ///
 /// Saving updates an existing item in place, so a failed save never loses the secret it was replacing, and every save
-/// also applies the store's ``protection``, so items saved under an older setting move to the current one. Removing
-/// a key that isn't there succeeds.
+/// also applies the store's ``protection``, so items saved under an older setting move to the current one, to sync or
+/// to stop. Reads, saves and removals reach a key's item whether it syncs or not. Removing a key that isn't there
+/// succeeds.
 ///
 /// A store with an ``accessGroup`` reaches only that group's items. A store without one saves new items in the app's
 /// default access group, but the keychain looks for the service's items in every group the app belongs to, so the
@@ -24,7 +25,13 @@ import Security
 /// ```
 public struct KeychainSecretStore: SecretStore {
     /// When the keychain lets the app read an item, and whether the item can leave this device: the data protection
-    /// an item gets, as ``DiskFileStore/protection`` is for files. The cases keep the keychain's own names.
+    /// an item gets, as ``DiskFileStore/protection`` is for files. The cases keep the keychain's own names, and those
+    /// that end in `Synced` add the keychain's syncing to the person's other devices.
+    ///
+    /// A synced item leaves the device. iCloud Keychain encrypts it end to end and copies it to the person's other
+    /// devices, so losing this one no longer loses it, but it's kept wherever their iCloud Keychain is. For a key that
+    /// holds the person's account, that's a custody choice each app makes. Removing a synced item removes it from
+    /// every one of those devices, as ``KeychainSecretStore/removeAll()`` does in a data wipe.
     public enum Protection: Sendable, CaseIterable {
         /// Readable while the device is unlocked. Moves to a new device with an encrypted backup.
         case whenUnlocked
@@ -40,6 +47,11 @@ public struct KeychainSecretStore: SecretStore {
         /// Readable while the device is unlocked, and only while it has a passcode: removing the passcode deletes
         /// the item. Never leaves this device.
         case whenPasscodeSetThisDeviceOnly
+        /// Readable while the device is unlocked. Syncs through iCloud Keychain to the person's other devices.
+        case whenUnlockedSynced
+        /// Readable from the first unlock after the device starts until it restarts. Syncs through iCloud Keychain to
+        /// the person's other devices.
+        case afterFirstUnlockSynced
     }
 
     /// The service every item is saved under, such as "com.example.app.tokens".
@@ -133,16 +145,17 @@ public struct KeychainSecretStore: SecretStore {
         let query = itemQuery(for: key)
         let attributes: [String: Any] = [
             kSecValueData as String: data,
-            kSecAttrAccessible as String: protection.attributeValue
+            kSecAttrAccessible as String: protection.attributes.accessible,
+            kSecAttrSynchronizable as String: protection.attributes.synchronizable
         ]
-        var status = keychain.update(query, with: attributes)
+        var status = update(query, with: attributes, key: key)
         if status == errSecItemNotFound {
             log.debug("No item under \(redacted: key) to update: adding one")
             status = keychain.add(query.merging(attributes) { _, new in new })
             // Another writer added the item between the update and the add: update it rather than lose either value.
             if status == errSecDuplicateItem {
                 log.warning("Another writer added an item under \(redacted: key) first: updating it instead")
-                status = keychain.update(query, with: attributes)
+                status = update(query, with: attributes, key: key)
             }
         }
         guard status == errSecSuccess else {
@@ -171,7 +184,7 @@ public struct KeychainSecretStore: SecretStore {
     }
 
     /// Removes every item under the store's service: in its access group or, for a store without one, in every group
-    /// the app belongs to.
+    /// the app belongs to. Items that sync go too, from every device they sync to.
     ///
     /// - Throws: ``CoreError/deviceLocked``, ``CoreError/missingEntitlement``, or
     ///   ``CoreError/unexpected(domain:code:)``.
@@ -188,6 +201,24 @@ public struct KeychainSecretStore: SecretStore {
         }
     }
 
+    /// Updates the item `query` matches, whether it syncs or not, and moves it to sync, or stop, as `attributes` say.
+    ///
+    /// When the key has two items, one that syncs and one that doesn't, as another writer could leave it, moving one
+    /// would make it the other's duplicate: the twin the protection doesn't ask for goes first, as this save replaces
+    /// its secret anyway.
+    private func update(_ query: [String: Any], with attributes: [String: Any], key: String) -> OSStatus {
+        let status = keychain.update(query, with: attributes)
+        guard status == errSecDuplicateItem else { return status }
+        log.warning(
+            "Two items under \(redacted: key), one synced and one not: removing the one the protection doesn't ask for"
+        )
+        var twin = query
+        twin[kSecAttrSynchronizable as String] = !protection.attributes.synchronizable
+        let removal = keychain.delete(twin)
+        guard removal == errSecSuccess || removal == errSecItemNotFound else { return removal }
+        return keychain.update(query, with: attributes)
+    }
+
     /// Deletes the items `query` matches, and returns whether there were any.
     private func delete(_ query: [String: Any]) throws(CoreError) -> Bool {
         let status = keychain.delete(query)
@@ -198,11 +229,14 @@ public struct KeychainSecretStore: SecretStore {
         }
     }
 
-    /// Every item of this store.
+    /// Every item of this store, whether it syncs or not: a query that doesn't say reaches only the items that don't,
+    /// so a store would miss what a synced protection saved, and a change of protection would leave a twin. A save's
+    /// attributes say which kind its item is.
     private func serviceQuery() -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
+            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
             kSecUseDataProtectionKeychain as String: true
         ]
         if let accessGroup {
@@ -230,14 +264,19 @@ public struct KeychainSecretStore: SecretStore {
 }
 
 extension KeychainSecretStore.Protection {
-    /// The keychain's value for this protection, which it calls an accessibility.
-    var attributeValue: CFString {
+    /// What the keychain keeps for this protection: its accessibility, and whether the item syncs.
+    ///
+    /// Each case names both, so syncing only ever goes with an accessibility that lets the item leave this device: the
+    /// keychain refuses an item that syncs but must stay on this device.
+    var attributes: (accessible: CFString, synchronizable: Bool) {
         switch self {
-        case .whenUnlocked: kSecAttrAccessibleWhenUnlocked
-        case .whenUnlockedThisDeviceOnly: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        case .afterFirstUnlock: kSecAttrAccessibleAfterFirstUnlock
-        case .afterFirstUnlockThisDeviceOnly: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        case .whenPasscodeSetThisDeviceOnly: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+        case .whenUnlocked: (kSecAttrAccessibleWhenUnlocked, false)
+        case .whenUnlockedThisDeviceOnly: (kSecAttrAccessibleWhenUnlockedThisDeviceOnly, false)
+        case .afterFirstUnlock: (kSecAttrAccessibleAfterFirstUnlock, false)
+        case .afterFirstUnlockThisDeviceOnly: (kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, false)
+        case .whenPasscodeSetThisDeviceOnly: (kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, false)
+        case .whenUnlockedSynced: (kSecAttrAccessibleWhenUnlocked, true)
+        case .afterFirstUnlockSynced: (kSecAttrAccessibleAfterFirstUnlock, true)
         }
     }
 }
