@@ -1,0 +1,112 @@
+package quota_test
+
+import (
+	"errors"
+	"slices"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/policy"
+	"github.com/noidme-git/NamusKit/relay/policy/chain"
+	"github.com/noidme-git/NamusKit/relay/policy/policytest"
+	"github.com/noidme-git/NamusKit/relay/policy/profile"
+	"github.com/noidme-git/NamusKit/relay/policy/quota"
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
+
+// built builds a profile, text, as p.json, with the package's rules, which read items with the tests' reader.
+func built(text string) (*chain.Chain, error) {
+	loaded, err := profile.Load(fstest.MapFS{"p.json": {Data: []byte(text)}}, "p.json")
+	if err != nil {
+		return nil, err
+	}
+	var rules profile.Registry
+	quota.Register(&rules, read)
+	return profile.Build(loaded, profile.Deps{Rules: &rules})
+}
+
+// itemsProfile is a made-up profile for items: one live item a category for each key, a new key's first item a day,
+// and every key's first item held for review, each in the profile's words.
+const itemsProfile = `{
+  "v": 1,
+  "reasons": {"ruleRefs": true, "held": "waiting for a moderator"},
+  "rules": [
+    {"rule": "quota", "options": {"kinds": [30402], "activePerCategory": 1,
+     "newKey": {"youngerThan": "7d", "newPerDay": 1}, "words": {"active": "one live item a category"}}},
+    {"rule": "hold", "options": {"kinds": [30402], "when": {"newKey": {"first": 1}},
+     "words": {"rejected": "turned down by a moderator"}}}
+  ]
+}`
+
+func TestRegisterMakesTheRulesAProfileNames(t *testing.T) {
+	c, err := built(itemsProfile)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	r := &relay{chain: c, facts: &policytest.Facts{}}
+	r.facts.Now = func() time.Time { return r.now }
+	r.facts.Seen = map[string]time.Time{bob.Signer.PublicKey(): noon.Add(-8 * 24 * time.Hour)}
+	r.facts.Tallies = map[string]policy.Tally{"hold:first:" + bob.Signer.PublicKey(): {N: 1}}
+	held := alice.Input(item("one", "bikes", noon), noon)
+	r.play(t, []step{
+		{"an old key's item, its first passed long ago", bob.Input(item("one", "bikes", noon), noon), ""},
+		{"its second in the category", bob.Input(item("two", "bikes", noon), noon),
+			"blocked: one live item a category [quota.active]"},
+		{"a key's first item", held, "restricted: waiting for a moderator [hold.new-key]"},
+	})
+	r.reject(t, held, noon.Add(time.Hour))
+	r.play(t, []step{{"sent again once a moderator rejected it", resent(held, noon.Add(2*time.Hour)),
+		"blocked: turned down by a moderator [hold.rejected]"}})
+}
+
+func TestRegisterRefusesEachFaultAtItsPath(t *testing.T) {
+	tests := []struct {
+		name string
+		rule string // the profile's one rule
+		want strict.Errors
+	}{
+		{"every fault of a quota at once", `{"rule": "quota", "options": {"newPerDay": -1,
+			"words": {"active": "two\nlines"}}}`,
+			strict.Errors{
+				{Path: "$.rules[0].options.words.active", Problem: profile.BadWords},
+				{Path: "$.rules[0].options.kinds", Problem: quota.NoKinds},
+				{Path: "$.rules[0].options.newPerDay", Problem: quota.BadMost},
+			}},
+		{"a quota's kind with no address", `{"rule": "quota", "options": {"kinds": [1], "newPerDay": 1}}`,
+			strict.Errors{{Path: "$.rules[0].options.kinds[0]", Problem: quota.BadKind}}},
+		{"a new key's cap with no most", `{"rule": "quota", "options": {"kinds": [30402],
+			"newKey": {"youngerThan": "7d"}}}`,
+			strict.Errors{{Path: "$.rules[0].options.newKey.newPerDay", Problem: quota.NoMost}}},
+		{"a quota's misspelt option", `{"rule": "quota", "options": {"kinds": [30402], "newPerDya": 1}}`,
+			strict.Errors{{Path: "$.rules[0].options.newPerDya", Problem: strict.UnknownKey}}},
+		{"a hold with nothing to hold for", `{"rule": "hold", "options": {"kinds": [30402]}}`,
+			strict.Errors{{Path: "$.rules[0].options.when", Problem: quota.NoTriggers}}},
+		{"every fault of a hold at once", `{"rule": "hold", "options": {"kinds": [30402],
+			"when": {"areas": [{"cell": "tdr1"}]}, "words": {"rejected": "a rule [hold.rejected]"}}}`,
+			strict.Errors{
+				{Path: "$.rules[0].options.words.rejected", Problem: profile.BadWords},
+				{Path: "$.rules[0].options.when.areas[0].until", Problem: quota.NoEnd},
+			}},
+		{"a hold's option in another case", `{"rule": "hold", "options": {"kinds": [30402],
+			"when": {"newkey": {"first": 1}}}}`,
+			strict.Errors{{Path: "$.rules[0].options.when.newkey", Problem: strict.KeyInAnotherCase}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := built(`{"v": 1, "rules": [` + test.rule + `]}`)
+			if got, _ := errors.AsType[strict.Errors](err); !slices.Equal(got, test.want) {
+				t.Errorf("got %v, want %v", err, test.want)
+			}
+		})
+	}
+
+	t.Run("no reader", func(t *testing.T) {
+		defer func() {
+			if recover() == nil {
+				t.Error("Register took no reader")
+			}
+		}()
+		quota.Register(&profile.Registry{}, nil)
+	})
+}

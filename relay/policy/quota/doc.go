@@ -1,5 +1,6 @@
 // Package quota holds a relay's write-policy rules about how much each author may keep and change, and which events
-// wait for a moderator: each one step of a profile's chain (package chain).
+// wait for a moderator: each one step of a profile's chain (package chain), made by the constructor Register adds to a
+// profile's Registry, from its options as the profile gives them, as "quota" and "hold".
 //
 //   - Quota caps an author's live items in each category, their new items and the edits of each item in a day, the
 //     times one item is renewed, and the new keys one network brings in a day; and keeps each item's first published
@@ -13,8 +14,8 @@
 //
 // An item is an address (NIP-01): every version of one replaceable or addressable event. Which category's slot a
 // version takes, if any, and the date it says its item was first published, a program reads with its own reader of
-// the events its profile counts, such as its listings' reader and catalogue, and passes to the Quota; so a rule names
-// no app: kinds, caps and areas are its configuration's.
+// the events its profile counts, such as its listings' reader and catalogue, and passes to the Quota, or to Register;
+// so a rule names no app: kinds, caps and areas are its configuration's.
 //
 // A rule reads the time from the event's Input, and keeps nothing between events but what it worked out for the event
 // its chain decides, which it records only once its chain accepts that event. It does no I/O and no logging.
