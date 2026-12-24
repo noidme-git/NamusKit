@@ -16,6 +16,14 @@ type Record struct {
 	Owners []string
 	// Stored is when the blob was first uploaded.
 	Stored time.Time
+	// Safety is where the blob stands in its safety check.
+	Safety contract.SafetyState
+	// Label names what a classifier found in a flagged or blocked blob, as a reason ID; empty for nothing.
+	Label string
+	// Quarantined says the server serves the blob to no one and keeps its bytes for a moderator.
+	Quarantined bool
+	// NextCheck is when the classifier is asked about the blob next; zero for never.
+	NextCheck time.Time
 }
 
 // Descriptor is a blob as a server describes it to a client (BUD-02), as its JSON gives it.

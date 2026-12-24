@@ -45,4 +45,6 @@ const (
 	// ErrInput is a decision asked with values the server should never give it, such as a key that isn't 64
 	// lowercase hex digits, or a record of another blob.
 	ErrInput Error = "bloblife: values the server should never give"
+	// ErrDecision is a moderator's decision a blob doesn't take.
+	ErrDecision Error = "bloblife: a decision the blob doesn't take"
 )

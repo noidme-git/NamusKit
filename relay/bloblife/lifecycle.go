@@ -26,6 +26,8 @@ type Policy struct {
 	// ServePending lets the server serve a blob before a classifier has found it clean. It is false for public
 	// images, so a reader gets nothing until the check is done, and true for sealed bytes, which no one checks.
 	ServePending bool
+	// DefaultClass names the clock class of a ticket about a blob a classifier flagged or blocked.
+	DefaultClass string
 	// MaxOwners is the most owners a blob has: an upload by one more uploader is refused. Zero keeps
 	// DefaultMaxOwners.
 	MaxOwners int
@@ -44,10 +46,13 @@ type Lifecycle struct {
 }
 
 // New makes a Lifecycle, or refuses options that break their rules with an error that wraps ErrOptions and says
-// which: a Bans or Now not given, or a MaxOwners below zero.
+// which: a Bans or Now not given; no Classifier where pending blobs aren't served, so no blob would ever be; or a
+// MaxOwners below zero.
 func New(options Options) (*Lifecycle, error) {
 	policy := options.Policy
 	switch {
+	case options.Classifier == nil && !policy.ServePending:
+		return nil, fmt.Errorf("%w: no Classifier, and pending blobs aren't served", ErrOptions)
 	case options.Bans == nil:
 		return nil, fmt.Errorf("%w: no Bans", ErrOptions)
 	case options.Now == nil:

@@ -7,6 +7,11 @@
 //   - An upload of a hash the server holds already stores nothing again: its uploader becomes one of the blob's
 //     owners, and the server answers with the blob's Descriptor (BUD-02). A hash the relay's ban list bans is
 //     refused with Banned.
+//   - A new blob is pending, and a namespace with a Classifier asks it at once: its verdict makes the blob clean,
+//     which is served; flagged, which is quarantined until a moderator Decides it clean or blocked; or blocked, which
+//     is quarantined, refused on every upload as a ban is, and kept until a takedown deletes it. A namespace for
+//     public images serves no pending blob; one for sealed bytes has no classifier and serves each blob at once. A
+//     hash the ban list bans is served to no one.
 //
 // It works on values, the ban list and the time it's given, and the classifier it's made with: no I/O and no
 // logging. The server logs what it does with the effects, in counts.
