@@ -1,7 +1,7 @@
 // Package catalogue reads a marketplace's catalogue: its categories and their parents, the attributes a listing in
 // each may carry as labels, and their types, the label namespace those labels are in, the price each category takes
 // and its bands by currency, and the risk flags and legal tags a category carries. One versioned document holds it,
-// the one the operator publishes for phones too, so a phone and a relay check a listing against the same catalogue.
+// in the relay's format below, which phones will read through the operator's published document.
 //
 // A catalogue is JSON, read strictly (package strict):
 //
