@@ -19,7 +19,10 @@ import NamusKitCore
 /// stays where it is.
 ///
 /// Every key the ring writes is read back. A secret store that took the write but holds something else then fails
-/// the call with ``IdentityError/notSaved``, so a key is never handed out unstored.
+/// the call with ``IdentityError/notSaved``, so a key is never handed out unstored. So is the list of names when a name
+/// joins it, before the key is written: a list the secret store lost, or another process wrote over it without the
+/// name, fails the call the same way and writes no key, so no key is left where ``names()`` and ``removeAll()`` can't
+/// find it.
 ///
 /// The ring keeps its list of names under the secret key `<namespace>` and each key under `<namespace>/<name>`, as
 /// its ``StoredKey/storedFormat`` byte followed by its ``StoredKey/storedBytes``. A namespace is never empty and has
@@ -70,8 +73,8 @@ public actor KeyRing<Key: StoredKey> {
     /// storing a new key it returns the one the secret store then holds.
     ///
     /// - Throws: ``IdentityError/malformedStoredData`` or ``IdentityError/unsupportedVersion`` if stored data can't be
-    ///   read, ``IdentityError/notSaved`` if the secret store didn't keep the new key, the error of the key type's
-    ///   ``StoredKey/generate()``, or the secret store's error.
+    ///   read, ``IdentityError/notSaved`` if the secret store didn't keep the new key or its name, the error of the key
+    ///   type's ``StoredKey/generate()``, or the secret store's error.
     public func loadOrCreate(named name: String) throws -> Key {
         try reportingFailure(of: .loadOrCreate, named: name) {
             if let key = try storedKey(named: name) { return key }
@@ -83,8 +86,8 @@ public actor KeyRing<Key: StoredKey> {
     ///
     /// - Returns: The key the secret store holds once it's stored.
     /// - Throws: ``IdentityError/alreadyExists`` if a key is stored under `name`, ``IdentityError/malformedStoredData``
-    ///   if the list of names can't be read, ``IdentityError/notSaved`` if the secret store didn't keep the new key,
-    ///   the error of the key type's ``StoredKey/generate()``, or the secret store's error.
+    ///   if the list of names can't be read, ``IdentityError/notSaved`` if the secret store didn't keep the new key or
+    ///   its name, the error of the key type's ``StoredKey/generate()``, or the secret store's error.
     public func create(named name: String) throws -> Key {
         try reportingFailure(of: .create, named: name) {
             guard try secrets.load(recordKey(for: name)) == nil else { throw IdentityError.alreadyExists }
@@ -100,7 +103,8 @@ public actor KeyRing<Key: StoredKey> {
     /// stays.
     ///
     /// - Throws: ``IdentityError/malformedStoredData`` if the list of names can't be read, ``IdentityError/notSaved``
-    ///   if the secret store holds something else once it's written, or the secret store's error.
+    ///   if the secret store holds another key, or a list without the name, once they're written, or the secret
+    ///   store's error.
     public func save(_ key: Key, named name: String) throws {
         try reportingFailure(of: .save, named: name) {
             try store(key, named: name)
@@ -313,11 +317,7 @@ public actor KeyRing<Key: StoredKey> {
     /// Lists the name before writing the key: a failure in between leaves a listed name without a key, never a key
     /// that `removeAll()` can't find. Then reads the key back, and fails if the secret store holds something else.
     private func store(_ key: Key, named name: String) throws {
-        var names = try storedNames()
-        if !names.contains(where: { Self.isSameKey($0, name) }) {
-            names.append(name)
-            try saveNames(names)
-        }
+        try list(name)
         let record = Self.record(of: key)
         try secrets.save(record, to: recordKey(for: name))
         guard let held = try secrets.load(recordKey(for: name)), Self.isSameSecret(held, record) else {
@@ -351,6 +351,19 @@ public actor KeyRing<Key: StoredKey> {
         }
         log.info("Made a key under \(redacted: recordKey(for: name))")
         return key
+    }
+
+    /// Adds `name` to the list of names if it isn't there, and reads the list back. A list that then doesn't name it,
+    /// because the secret store lost the write or another process wrote its own list over it, fails with
+    /// ``IdentityError/notSaved``; another process's list that names it too is kept.
+    private func list(_ name: String) throws {
+        var names = try storedNames()
+        guard !names.contains(where: { Self.isSameKey($0, name) }) else { return }
+        names.append(name)
+        try saveNames(names)
+        guard try storedNames().contains(where: { Self.isSameKey($0, name) }) else {
+            throw IdentityError.notSaved
+        }
     }
 
     private func storedNames() throws -> [String] {

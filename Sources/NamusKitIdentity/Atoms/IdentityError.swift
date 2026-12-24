@@ -52,7 +52,7 @@ public enum IdentityError: Error, Equatable, Sendable {
     /// The secret store took a key but held something else when it was read back, so the key isn't stored.
     ///
     /// A store such as the keychain can lose a write, or another process sharing it can write the same item at the
-    /// same moment. A ``KeyRing`` reads every key it writes back and throws this rather than hand out a key that's gone
-    /// the next time the app starts.
+    /// same moment. A ``KeyRing`` reads every key it writes back, and its list of names when a name joins it, and
+    /// throws this rather than hand out a key that's gone the next time the app starts, or one its list doesn't name.
     case notSaved
 }
