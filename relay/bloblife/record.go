@@ -23,8 +23,8 @@ type Record struct {
 	// Stored is when the blob was first uploaded, as its Descriptor gives it and its Lifetime counts from.
 	Stored time.Time
 	// LastUploaded is when the blob was last uploaded, by a new owner or one again: Stored, until another upload comes.
-	// Each upload gives its uploader the policy's OrphanAfter to name the blob, so the retention clocks of a blob no
-	// live event has named since count from it. It never moves back.
+	// Each upload of a blob no live event has ever named gives its uploader the policy's OrphanAfter to name it, and
+	// one of a blob named before starts its UnusedAfter again when it came after the last name. It never moves back.
 	LastUploaded time.Time
 	// Safety is where the blob stands in its safety check.
 	Safety contract.SafetyState
