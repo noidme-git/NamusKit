@@ -48,14 +48,47 @@ extension AreaListingService {
         return ListingResults(listings: sorted(matches, by: query), nextPage: cursor?.rawValue)
     }
 
-    /// Not built yet.
+    /// The listing at the address `id`, as the area serves it now, with the marketplace's decision on it.
+    ///
+    /// - Throws: ``ListingsError/notFound`` when the area serves none there, or the app hides it, and as the area
+    ///   answers.
     public func listing(_ id: Listing.ID) async throws(ListingsError) -> Listing {
-        throw .unsupported
+        let posts = try await asking("read a listing") { () async throws(AreaPostError) in
+            try await area.posts([.address(Self.address(of: id))])
+        }
+        guard let listing = posts.lazy.compactMap(listing(from:)).first(where: { $0.id == id }), !hiding(listing) else {
+            throw .notFound
+        }
+        return await moderated([listing])[0]
     }
 
-    /// Not built yet.
+    /// A page of the person's own listings, wherever they're filed, the newest change first, with the marketplace's
+    /// decisions on them: those the area serves, as this device last published them, and on the first page those the
+    /// journal keeps that the area doesn't serve: in review, paused, closed without a deal, and expired.
+    ///
+    /// - Throws: ``ListingsError/malformed`` for a page mark the area didn't give, and as the area answers.
     public func ownListings(page: String?) async throws(ListingsError) -> ListingResults {
-        throw .unsupported
+        let cursor = try Self.cursor(page)
+        let areaPage = try await asking("read a page") { () async throws(AreaPostError) in
+            try await area.page(in: .everywhere, matching: AreaPostQuery(authors: [owner]), after: cursor)
+        }
+        let date = now()
+        let entries = Dictionary(keptEntries().map { ($0.listing.id, $0) }) { first, _ in first }
+        var listings = areaPage.posts.filter { $0.author == owner }.compactMap(listing(from:)).map { served in
+            reconciled(served, with: entries[served.id])
+        }
+        var unserved: [Listing] = []
+        if cursor == nil {
+            unserved = try await notServed(entries.values.filter { !$0.isServed(at: date) }, besides: listings)
+            listings += unserved.map { listing in
+                var listing = listing
+                listing.state = listing.state(at: date)
+                return listing
+            }
+        }
+        listings = await moderated(listings).sorted { $0.modificationDate > $1.modificationDate }
+        log.debug("Read \(listings.count) own listings, \(unserved.count) of them from the journal")
+        return ListingResults(listings: listings, nextPage: areaPage.next?.rawValue)
     }
 
     // MARK: Helpers
@@ -115,5 +148,21 @@ extension AreaListingService {
             case (nil, _): false
             }
         }
+    }
+
+    /// The listings of `entries` that aren't among `shown` and the area doesn't serve, as the journal keeps them.
+    private func notServed(
+        _ entries: [JournalEntry],
+        besides shown: [Listing]
+    ) async throws(ListingsError) -> [Listing] {
+        let shownIDs = Set(shown.map(\.id))
+        let candidates = entries.map(\.listing).filter { !shownIDs.contains($0.id) }
+        guard !candidates.isEmpty else { return [] }
+        let targets = Set(candidates.map { AreaPost<Listing>.Target.address(Self.address(of: $0.id)) })
+        let served = try await asking("read listings") { () async throws(AreaPostError) in
+            try await area.posts(targets)
+        }
+        let servedIDs = Set(served.filter { $0.author == owner }.compactMap(listing(from:)).map(\.id))
+        return candidates.filter { !servedIDs.contains($0.id) }
     }
 }

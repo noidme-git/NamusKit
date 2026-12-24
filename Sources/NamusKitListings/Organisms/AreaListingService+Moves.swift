@@ -77,19 +77,59 @@ extension AreaListingService {
         return edited
     }
 
-    /// Not built yet.
+    /// Makes the owner's move: pausing withdraws the post, and the journal keeps the listing; resuming publishes it
+    /// again, unless it expired meanwhile, when it's expired; closing with a deal publishes it as sold for
+    /// ``Policy/soldLifetime``, telling no one who it went to, and closing without one withdraws it; renewing, or
+    /// submitting a rejected listing again, publishes it for another ``Policy/lifetime``. The date it was first posted
+    /// stays.
+    ///
+    /// - Throws: ``ListingsError/unsupported`` for an appeal, which goes to the marketplace's moderators;
+    ///   ``ListingsError/notAllowed`` for the moderators' and time's moves, an edit, someone else's listing, or a move
+    ///   its state doesn't allow; ``ListingsError/notFound`` for a listing the area doesn't serve and this device
+    ///   didn't post; and as the area answers.
     public func apply(
         _ move: Listing.Move,
         to id: Listing.ID,
         closing: Listing.Closing?,
         key: ListingWrite.ID
     ) async throws(ListingsError) -> Listing {
-        throw .unsupported
+        switch move {
+        case .appeal: throw .unsupported
+        case .edit, .approve, .reject, .remove, .reinstate, .expire: throw .notAllowed
+        case .submit, .pause, .resume, .close, .renew: break
+        }
+        if let kept = keptEntry(for: id), kept.lastWrite == key {
+            return kept.listing
+        }
+        let entry = try await current(id)
+        let date = now()
+        let state = await standing(of: entry.listing, at: date)
+        if move == .resume, state == .expired {
+            var expired = entry.listing
+            expired.state = .expired
+            log.info("Didn't resume the listing \(redacted: id), which expired while it was paused")
+            return expired
+        }
+        guard ListingLifecycle.standard.allows(move, from: state) else { throw .notAllowed }
+        let moved = try await make(move, closing: closing, at: date, on: entry, for: key)
+        log.info("Made the move \(public: move.rawValue) on \(redacted: id): \(public: moved.state.rawValue)")
+        return moved
     }
 
-    /// Not built yet.
+    /// Withdraws the listing's post and forgets the listing here. Deleting a listing that's gone already changes
+    /// nothing.
+    ///
+    /// - Throws: ``ListingsError/notAllowed`` for someone else's listing, and as the area answers.
     public func delete(_ id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
-        throw .unsupported
+        let served = try await asking("read a listing") { () async throws(AreaPostError) in
+            try await area.posts([.address(Self.address(of: id))])
+        }
+        guard served.allSatisfy({ $0.author == owner }) else { throw .notAllowed }
+        try await asking("withdraw") { () async throws(AreaPostError) in
+            try await area.withdraw([.address(Self.address(of: id))], key: Self.writeKey(for: key))
+        }
+        forget(id)
+        log.info("Deleted the listing \(redacted: id)")
     }
 
     // MARK: Publishing
@@ -186,9 +226,59 @@ extension AreaListingService {
         }
     }
 
+    /// Withdraws the listing's post once for the change `write`, keeps `listing` in the journal as the change left
+    /// it, and returns it.
+    private func withdraw(
+        _ listing: Listing,
+        for write: ListingWrite.ID,
+        from entry: JournalEntry
+    ) async throws(ListingsError) -> Listing {
+        try await asking("withdraw") { () async throws(AreaPostError) in
+            try await area.withdraw([.address(Self.address(of: listing.id))], key: Self.writeKey(for: write))
+        }
+        keep(JournalEntry(key: entry.key, listing: listing, lastWrite: write))
+        return listing
+    }
+
     /// The state `listing` is in at `date`, with the marketplace's decision on it: rejected or removed when the
     /// decision says so.
     func standing(of listing: Listing, at date: Date) async -> Listing.State {
         await moderated([listing])[0].state(at: date)
+    }
+
+    /// Makes `move` at `date` on the listing `entry` keeps, once for the change `write`, and returns the listing as it
+    /// leaves it.
+    private func make(
+        _ move: Listing.Move,
+        closing: Listing.Closing?,
+        at date: Date,
+        on entry: JournalEntry,
+        for write: ListingWrite.ID
+    ) async throws(ListingsError) -> Listing {
+        var listing = entry.listing
+        listing.modificationDate = date
+        switch move {
+        case .pause:
+            listing.state = .paused
+            return try await withdraw(listing, for: write, from: entry)
+        case .close where closing?.outcome == .completed:
+            listing.state = .closed
+            listing.closing = Listing.Closing(
+                outcome: .completed,
+                counterparty: closing?.counterparty,
+                closedDate: date
+            )
+            listing.expirationDate = date.addingTimeInterval(policy.soldLifetime.timeInterval)
+        case .close:
+            listing.state = .closed
+            listing.closing = Listing.Closing(outcome: .withdrawn, closedDate: date)
+            return try await withdraw(listing, for: write, from: entry)
+        case .resume:
+            listing.state = .live
+        default:
+            listing.state = .live
+            listing.expirationDate = date.addingTimeInterval(policy.lifetime.timeInterval)
+        }
+        return try await publish(listing, at: entry.postKey, for: write)
     }
 }
