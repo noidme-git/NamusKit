@@ -22,10 +22,19 @@ struct SavedBindingTests {
         try await self.init(policy: .standard)
     }
 
-    /// A model over a started centre with `policy`, whose backend holds `saved` already.
+    /// The listings whose hearts the tests change, as the backend holds them: the bicycle and a tandem like it.
+    static let listings: [Listing] = {
+        var tandem = Samples.bicycle()
+        tandem.id = Self.tandem
+        return [Samples.bicycle(), tandem]
+    }()
+
+    /// A model over a started centre with `policy`, whose backend holds ``listings``, and `saved` saved already.
     init(policy: ListingCenter.Policy, saved: [SavedListing] = [], log: Log = .disabled) async throws {
         let clock = ManualClock(startDate: Samples.now)
-        service = InMemoryListingService(account: Samples.buyer, savedListings: saved, now: { clock.date })
+        service = InMemoryListingService(
+            account: Samples.buyer, listings: Self.listings, savedListings: saved, now: { clock.date }
+        )
         center = ListingCenter(
             service: service,
             account: Samples.buyer,
@@ -67,6 +76,7 @@ struct SavedBindingTests {
         #expect(heart.wrappedValue == false)
         #expect(await eventually { await !centreSaved(Self.bicycle) })
         #expect(heart.wrappedValue == false)
+        #expect(await eventually { await center.snapshot.writes.allSatisfy { $0.state == .applied } })
         #expect(model.failure == nil)
     }
 

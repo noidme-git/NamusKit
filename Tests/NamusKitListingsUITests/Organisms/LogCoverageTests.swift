@@ -10,7 +10,10 @@ import Testing
 /// refused for problems, options that couldn't load and an upload that couldn't be tried again at warning, and a
 /// submit that failed at error; with the draft's identifier redacted, and never a value the person gave. The saved
 /// hearts' model writes under "listings-ui.saved": a heart a person changed at info, one that couldn't change at
-/// warning. The mappings are pure value code and write nothing.
+/// warning. A conversation's moves write under "listings-ui.conversation": the moves offered at debug, a move made at
+/// info, one that couldn't be made at warning, never the other person. A conversation's offers write under
+/// "listings-ui.offers": a step taken at info, one about another subject at debug, one refused at warning, the offer
+/// redacted and never an amount. The mappings are pure value code and write nothing.
 ///
 /// It drives the models over a started centre and the in-memory service, so it sits with the organisms.
 @MainActor
@@ -109,6 +112,44 @@ struct LogCoverageTests {
         expectEntry(.info, category, "Saved the listing \(listing)")
         expectEntry(.warning, category, "Couldn't change whether the listing \(listing) is saved: ")
         expectNothingPersonal(identifiers: [SavedBindingTests.bicycle.rawValue])
+    }
+
+    @Test("A conversation's moves log at their levels, the listing redacted and the other person never written")
+    func conversationActions() async throws {
+        let suite = try await MarkSoldFromChatTests(account: Samples.seller, log: log)
+        let category = "listings-ui.conversation"
+        let listing = redactor.redact(Samples.bicycle().id)
+
+        #expect(await eventually { suite.actions.moves == [.close] })
+        expectEntry(.debug, category, "Offers 1 moves on the listing \(listing)")
+        #expect(await suite.actions.perform(.resume) == nil)
+        expectEntry(.warning, category, "Couldn't make the move resume on the listing \(listing): ")
+        #expect(await suite.actions.perform(.close) != nil)
+        expectEntry(.info, category, "Made the move close on the listing \(listing)")
+        expectNothingPersonal(identifiers: [Samples.bicycle().id.rawValue, Samples.buyer.rawValue])
+    }
+
+    @Test("A conversation's offer steps log at their levels, the offer redacted and no amount written")
+    func offerPolicy() async throws {
+        let suite = try await ListingOfferPolicyTests(rules: .standard, log: log)
+        let category = "listings-ui.offers"
+        let offer = redactor.redact(ListingOfferPolicyTests.offerID)
+
+        _ = try await suite.policy.receive(ListingOfferPolicyTests.make)
+        expectEntry(.info, category, "Took a step of the offer \(offer) from the conversation")
+        let ahead = ListingOfferPolicyTests.message(
+            "m-2", by: Samples.seller, .counter, 420, at: Samples.now.addingTimeInterval(3_600)
+        )
+        await #expect(throws: ListingsError.notAllowed) { try await suite.policy.receive(ahead) }
+        expectEntry(.warning, category, "A step of the offer \(offer) wasn't taken: ")
+        let elsewhere = ListingOfferPolicyTests.message(
+            "m-3", by: Samples.buyer, .make, 400, subject: .sample("bike-2")
+        )
+        #expect(try await suite.policy.receive(elsewhere) == nil)
+        expectEntry(.debug, category, "A step of the offer \(offer) is about another subject: nothing taken")
+        expectNothingPersonal(identifiers: [
+            ListingOfferPolicyTests.offerID.rawValue, Samples.buyer.rawValue, "400", "420"
+        ])
     }
 
     /// Expects an entry at `level` under `category` whose message holds `fragment`.

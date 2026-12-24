@@ -51,4 +51,40 @@ extension ProductSummary {
             isSponsored: listing.isSponsored(at: date)
         )
     }
+
+    /// What the card pinned over a conversation about `listing` shows at `date`: what
+    /// ``init(_:at:subtitle:notes:highlights:)`` shows, with where the listing stands as its first highlight, in
+    /// `words`, once it's no longer live: "Sold" once its deal went through, and the app's word for a paused listing,
+    /// such as "Reserved". The state is the one at `date`, so a listing past its expiry reads as expired before the
+    /// backend says so.
+    ///
+    /// ```swift
+    /// ProductCard(ProductSummary(conversationAbout: listing, at: now, words: words),
+    ///             menuItems: actions.menuItems) { open(listing) } accessory: { EmptyView() }
+    ///     .productCardStyle(.list)
+    /// ```
+    ///
+    /// Pure value code: it writes nothing to the log.
+    ///
+    /// - Parameters:
+    ///   - listing: The listing the conversation is about.
+    ///   - date: The moment it's shown at, which decides its state and whether it's sponsored.
+    ///   - words: What each state is called; the kit's own by default.
+    ///   - lifecycle: The marketplace's lifecycle, which decides the state time leads to; the standard one by default.
+    ///   - subtitle: A line under the title, such as its locality; none by default.
+    ///   - notes: The app's notes after the price, such as "Negotiable"; none by default.
+    ///   - highlights: The app's marks, after the state; none by default.
+    public init(
+        conversationAbout listing: Listing,
+        at date: Date,
+        words: ListingWords = .standard,
+        lifecycle: ListingLifecycle = .standard,
+        subtitle: Text? = nil,
+        notes: [Highlight] = [],
+        highlights: [Highlight] = []
+    ) {
+        let state = listing.state(at: date, lifecycle: lifecycle)
+        let stateHighlight = state == .live ? [] : [Highlight(Text(words.state(state, listing.closing?.outcome)))]
+        self.init(listing, at: date, subtitle: subtitle, notes: notes, highlights: stateHighlight + highlights)
+    }
 }
