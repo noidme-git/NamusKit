@@ -28,7 +28,7 @@ import SwiftUI
 /// It's a part of a code field, kept inside the kit until an app needs to build its own: the field owns the text, the
 /// focus and the keyboard, is the one element VoiceOver reads, and writes the field's state to the log once. So
 /// VoiceOver skips the box, and it writes nothing to the log, and never the code.
-struct CodeCharacterBox: View {
+package struct CodeCharacterBox: View {
     private let character: Character?
     private let alphabet: CodeAlphabet
     private let isFocused: Bool
@@ -41,7 +41,7 @@ struct CodeCharacterBox: View {
     ///   - alphabet: The characters the code is made of, which decide how wide every box is.
     ///   - isFocused: Whether the next character goes here.
     ///   - isInvalid: Whether the code was rejected.
-    init(character: Character?, alphabet: CodeAlphabet, isFocused: Bool = false, isInvalid: Bool = false) {
+    package init(character: Character?, alphabet: CodeAlphabet, isFocused: Bool = false, isInvalid: Bool = false) {
         self.character = character
         self.alphabet = alphabet
         self.isFocused = isFocused
@@ -51,7 +51,7 @@ struct CodeCharacterBox: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.displayScale) private var displayScale
 
-    var body: some View {
+    package var body: some View {
         let symbol = FieldLook.symbol(
             isInvalid: isInvalid,
             differentiatesWithoutColor: theme.differentiatesWithoutColor
@@ -89,7 +89,7 @@ struct CodeCharacterBox: View {
 }
 
 /// The characters a code is made of: what decides how wide each of its boxes is.
-enum CodeAlphabet: Hashable, CaseIterable {
+package enum CodeAlphabet: Hashable, CaseIterable {
     /// Digits only, as most verification codes are.
     case digits
     /// Letters and digits.

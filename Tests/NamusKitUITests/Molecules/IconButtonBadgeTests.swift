@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -52,7 +53,7 @@ struct IconButtonBadgeTests {
         let button = IconButton(String("Cart"), systemImage: "cart", style: .floating, badge: 3) { taps += 1 }
         try DrawnAccessibility(button.log(log.log)).activate(named: "Cart")
         #expect(taps == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "tapped style=floating role=none")])
+        #expect(log.written == [Written(.info, "tapped style=floating role=none")])
     }
 
     @Test(

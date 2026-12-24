@@ -1,12 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct OptionSearchListSectionsTests {
-    typealias Written = LogCoverageTests.Written
-
     static let locale = Locale(identifier: "en_IN")
 
     /// The group of the options under `letter`, which the index shows as the letter too.

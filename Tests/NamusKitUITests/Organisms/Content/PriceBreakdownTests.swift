@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -44,8 +45,8 @@ struct PriceBreakdownTests {
         PriceBreakdownLook.toggleDetails(isExpanded.binding, motion: motion, events: PriceBreakdownEvents(log: log.log))
         #expect(isExpanded.value)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "detailsToggled isExpanded=false"),
-            LogCoverageTests.Written(.info, "detailsToggled isExpanded=true")
+            Written(.info, "detailsToggled isExpanded=false"),
+            Written(.info, "detailsToggled isExpanded=true")
         ])
     }
 
@@ -62,9 +63,9 @@ struct PriceBreakdownTests {
         stage.show(breakdown(3))
         stage.show(breakdown(3, isShown: false))
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "shown lines=2"),
-            LogCoverageTests.Written(.debug, "changed lines=3"),
-            LogCoverageTests.Written(.debug, "disappeared")
+            Written(.debug, "shown lines=2"),
+            Written(.debug, "changed lines=3"),
+            Written(.debug, "disappeared")
         ])
     }
 

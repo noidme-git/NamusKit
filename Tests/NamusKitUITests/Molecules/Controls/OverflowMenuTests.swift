@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,8 +8,6 @@ import Testing
 /// circle, so they look, take taps and show focus alike.
 @MainActor
 struct OverflowMenuTests {
-    typealias Written = LogCoverageTests.Written
-
     static func items(_ chosen: HeldValue<[String]>? = nil) -> [MenuAction] {
         [
             MenuAction(id: "edit", String("Edit"), systemImage: "pencil") { chosen?.value.append("edit") },

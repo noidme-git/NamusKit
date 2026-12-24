@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,7 +9,6 @@ import Testing
 /// never Stop sharing, and never where anyone is in the log.
 @MainActor
 struct LocationCardCourierTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = LocationCardLook
 
     /// Monday, 30 November 2026, 00:53:20 UTC: the injected clock.
@@ -162,10 +162,5 @@ struct LocationCardCourierTests {
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { status in
             LocationCard(Self.order, sharing: .courier(arrival: nil), status: status) {}
         }
-    }
-
-    @Test("The gallery shows a courier on the way")
-    func sample() {
-        #expect(ShareSample.allCases.contains(.locationCardCourier))
     }
 }

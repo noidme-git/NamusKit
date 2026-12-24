@@ -9,14 +9,14 @@ import NamusKitCore
 /// any of them. Words are matched character code by character code rather than letter by letter, so a word typed
 /// part-way through a joined letter, such as "हिन्" before the "द" that joins it, still finds "हिन्दी". While nothing
 /// but spaces is typed, nothing is searched for and everything is found.
-struct SearchQuery: Sendable, Equatable {
+package struct SearchQuery: Sendable, Equatable {
     /// The words typed, folded, in the order typed; none while only spaces are.
     let words: [String]
     /// The language the words are folded in, as a thing's words must be to be matched against them.
     let locale: Locale
 
     /// The query for `text`, folded as `locale`'s language folds it.
-    init(_ text: String, locale: Locale) {
+    package init(_ text: String, locale: Locale) {
         self.locale = locale
         words = TextFolding.fold(text, locale: locale)
             .split(whereSeparator: { $0.isWhitespace || $0.isNewline })
@@ -24,13 +24,13 @@ struct SearchQuery: Sendable, Equatable {
     }
 
     /// Whether anything is searched for.
-    var isSearching: Bool {
+    package var isSearching: Bool {
         !words.isEmpty
     }
 
     /// Whether a thing whose words are `terms` is found: always while nothing is searched for, and never, while
     /// something is, for a thing without words of its own.
-    func finds(_ terms: [String]) -> Bool {
+    package func finds(_ terms: [String]) -> Bool {
         guard isSearching else { return true }
         return finds(folded: terms.map { TextFolding.fold($0, locale: locale) })
     }

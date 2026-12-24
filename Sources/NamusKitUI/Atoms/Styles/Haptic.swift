@@ -72,11 +72,11 @@ private struct HapticModifier<Trigger: Equatable>: ViewModifier {
 /// Like ``AppliedAccessibility``, nothing in an app reads it, so it costs an app nothing. The tests draw a control as
 /// an app does, draw it again once a person or the app has changed it, and read this off both drawings: so a control
 /// whose haptic plays for a change the app makes, or no longer for a person's own, fails there.
-struct AppliedHaptics: PreferenceKey {
+package struct AppliedHaptics: PreferenceKey {
     /// One haptic, as a drawing applied it.
-    struct Haptic {
+    package struct Haptic {
         /// The event the theme's haptic is played for.
-        let event: Theme.HapticEvent
+        package let event: Theme.HapticEvent
         /// The value that plays it each time it changes.
         private let trigger: Any
         /// Whether it plays as a later drawing applies the given haptic in its place.
@@ -99,16 +99,16 @@ struct AppliedHaptics: PreferenceKey {
 
         /// Whether it plays as a later drawing applies `next` in its place, as the system's sensory feedback plays:
         /// when the value that plays it has changed, and its condition holds for the old value and the new.
-        func plays(as next: Haptic) -> Bool {
+        package func plays(as next: Haptic) -> Bool {
             playsAs(next)
         }
     }
 
-    static var defaultValue: [Haptic] {
+    package static var defaultValue: [Haptic] {
         []
     }
 
-    static func reduce(value: inout [Haptic], nextValue: () -> [Haptic]) {
+    package static func reduce(value: inout [Haptic], nextValue: () -> [Haptic]) {
         value += nextValue()
     }
 }

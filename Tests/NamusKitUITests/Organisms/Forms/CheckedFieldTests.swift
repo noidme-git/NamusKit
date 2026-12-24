@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,8 +8,6 @@ import Testing
 /// that ends writes, how each answer is told, which answer shows, what VoiceOver reads, and its layout.
 @MainActor
 struct CheckedFieldTests {
-    typealias Written = LogCoverageTests.Written
-
     /// A value the tests check, which no log entry may hold.
     static let value = "asha@bank"
     static let english = Locale(identifier: "en")

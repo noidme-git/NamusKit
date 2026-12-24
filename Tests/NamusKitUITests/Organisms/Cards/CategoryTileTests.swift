@@ -1,10 +1,10 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct CategoryTileTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = CategoryTileLook
 
     @Test("A tap is written at info, then runs the app's action; never the category's name")

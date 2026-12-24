@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -86,8 +87,8 @@ extension DataTableTests {
         #expect(removed.value == [2])
         let own = log.sink.entries
             .filter { $0.category == DataTableEvents.category }
-            .map { LogCoverageTests.Written($0) }
-        #expect(own.contains(LogCoverageTests.Written(.info, "columnRemoved index=2")))
+            .map { Written($0) }
+        #expect(own.contains(Written(.info, "columnRemoved index=2")))
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("Waist") }, "never a title")
     }
 
@@ -223,6 +224,6 @@ extension DataTableTests {
         var removed: [Int] = []
         DataTableLook.removeColumn(1, events: events) { removed.append($0) }
         #expect(removed == [1])
-        #expect(log.written == [LogCoverageTests.Written(.info, "columnRemoved index=1")])
+        #expect(log.written == [Written(.info, "columnRemoved index=1")])
     }
 }

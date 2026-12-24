@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -129,8 +130,8 @@ struct AddressCardTests {
         AddressCardLook.run(.edit, events: events, handler: nil)
         #expect(ran == ["edit", "delete"])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "editTapped"),
-            LogCoverageTests.Written(.info, "deleteTapped")
+            Written(.info, "editTapped"),
+            Written(.info, "deleteTapped")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("home-1") && !$0.message.contains("Bengaluru") })
     }

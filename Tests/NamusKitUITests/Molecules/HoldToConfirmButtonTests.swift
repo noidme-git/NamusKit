@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -13,7 +14,7 @@ struct HoldToConfirmButtonTests {
     }
 
     /// What the button writes for a hold of two seconds that goes through `events`, as the hold's phases report them.
-    static func written(_ events: [HoldPhase.Event]) -> [LogCoverageTests.Written] {
+    static func written(_ events: [HoldPhase.Event]) -> [Written] {
         let log = ComponentLog()
         let buttonEvents = HoldToConfirmButtonEvents(log: log.log)
         var phase = HoldPhase.idle
@@ -34,8 +35,8 @@ struct HoldToConfirmButtonTests {
     func letGo() {
         let start = Date(timeIntervalSinceReferenceDate: 1_000)
         #expect(Self.written([.pressed(start), .released(start.addingTimeInterval(0.6))]) == [
-            LogCoverageTests.Written(.debug, "holdBegan"),
-            LogCoverageTests.Written(.debug, "holdCancelled band=1")
+            Written(.debug, "holdBegan"),
+            Written(.debug, "holdCancelled band=1")
         ])
     }
 
@@ -44,8 +45,8 @@ struct HoldToConfirmButtonTests {
         let start = Date(timeIntervalSinceReferenceDate: 1_000)
         let end = start.addingTimeInterval(2)
         let confirmed = [
-            LogCoverageTests.Written(.debug, "holdBegan"),
-            LogCoverageTests.Written(.info, "confirmed source=hold")
+            Written(.debug, "holdBegan"),
+            Written(.info, "confirmed source=hold")
         ]
         #expect(Self.written([.pressed(start), .completed, .released(end)]) == confirmed)
         #expect(Self.written([.pressed(start), .released(end), .completed]) == confirmed)
@@ -101,8 +102,8 @@ struct HoldToConfirmButtonTests {
         HoldToConfirmLook.confirm(source: .accessibility, events: HoldToConfirmButtonEvents(log: log.log)) { ran += 1 }
         #expect(ran == 2)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "confirmed source=hold"),
-            LogCoverageTests.Written(.info, "confirmed source=accessibility")
+            Written(.info, "confirmed source=hold"),
+            Written(.info, "confirmed source=accessibility")
         ])
     }
 

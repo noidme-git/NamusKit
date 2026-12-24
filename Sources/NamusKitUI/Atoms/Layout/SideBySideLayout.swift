@@ -15,7 +15,7 @@ extension ResolvedTheme {
     ///     unitPrice
     /// }
     /// ```
-    func sideBySideLayout(
+    package func sideBySideLayout(
         alignment: VerticalAlignment = .center,
         spacing: CGFloat,
         stackedSpacing: CGFloat,

@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 /// of a product opened and of a reminder; in both directions and at the largest text size.
 @MainActor
 struct LiveStreamTemplateTests {
-    typealias Written = LogCoverageTests.Written
-
     /// A stream screen in `phase` whose header is the red probe and its chat the blue one; its upcoming list a word of
     /// the app's.
     static func stream(_ phase: StreamPhase = .live) -> some View {
@@ -20,7 +19,7 @@ struct LiveStreamTemplateTests {
         } chat: {
             ComponentDirection.probe(ComponentDirection.blue)
         } upcoming: { _ in
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
         }
         .frame(width: 390, height: 640)
     }
@@ -162,7 +161,7 @@ struct LiveStreamTemplateTests {
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "disappeared")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("What's pinned, opened through the proxy, is written at info under the slot's name, then opened by the app")

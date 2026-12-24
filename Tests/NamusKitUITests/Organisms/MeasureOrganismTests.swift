@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -78,8 +79,8 @@ struct MeasureOrganismTests {
             events: events
         )
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "reached"),
-            LogCoverageTests.Written(.debug, "belowAgain")
+            Written(.debug, "reached"),
+            Written(.debug, "belowAgain")
         ])
     }
 
@@ -142,7 +143,7 @@ struct MeasureOrganismTests {
         var tapped = 0
         CompletenessCardLook.tapNextStep(events: CompletenessCardEvents(log: log.log)) { tapped += 1 }
         #expect(tapped == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "nextStepTapped")])
+        #expect(log.written == [Written(.info, "nextStepTapped")])
     }
 
     @Test("Its tokens set its tones, the ring's size and its space, over the theme's")

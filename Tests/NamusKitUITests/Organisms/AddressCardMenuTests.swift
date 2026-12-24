@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -51,8 +52,8 @@ struct AddressCardMenuTests {
         try drawn.performAction(named: "Set as default")
         #expect(runs.names == ["share", "default"])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "menuItemChosen index=1"),
-            LogCoverageTests.Written(.info, "menuItemChosen index=0")
+            Written(.info, "menuItemChosen index=1"),
+            Written(.info, "menuItemChosen index=0")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == AddressCardEvents.category })
         for words in ["Share", "share", "Bengaluru", "home-1", "guard"] {

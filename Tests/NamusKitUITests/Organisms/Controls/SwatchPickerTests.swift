@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -30,8 +31,8 @@ struct SwatchPickerTests {
         #expect(SwatchPickerLook.choose(options[2], at: 2, selection: chosen.binding, events: events))
         #expect(chosen.value == "colour2", "one that's unavailable can be chosen, to show it's out of stock")
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "chosen index=1"),
-            LogCoverageTests.Written(.info, "chosen index=2")
+            Written(.info, "chosen index=1"),
+            Written(.info, "chosen index=2")
         ])
     }
 
@@ -69,9 +70,9 @@ struct SwatchPickerTests {
         stage.show(picker("colour2"))
         stage.show(picker(nil))
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "selection index=2"),
-            LogCoverageTests.Written(.debug, "unavailableChosen index=2"),
-            LogCoverageTests.Written(.debug, "selection index=none")
+            Written(.debug, "selection index=2"),
+            Written(.debug, "unavailableChosen index=2"),
+            Written(.debug, "selection index=none")
         ])
     }
 
@@ -93,7 +94,7 @@ struct SwatchPickerTests {
             events: SwatchPickerEvents(log: log.log)
         )
         #expect(isShowingAll.value)
-        #expect(log.written == [LogCoverageTests.Written(.info, "showAll")])
+        #expect(log.written == [Written(.info, "showAll")])
         #expect(AccessibilityWords(SwatchPickerLook.overflowAccessibility(3)).label == "Show 3 more")
     }
 
@@ -152,7 +153,7 @@ struct SwatchPickerTests {
         #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "no button of its own to try again")
         try drawn.activate { $0.activation == ViewAccessibility.ActionValue(0) }
         #expect(chosen.value == "check", "a tap on the swatch is the picker's, and chooses it")
-        #expect(log.written.contains(LogCoverageTests.Written(.info, "chosen index=0")))
+        #expect(log.written.contains(Written(.info, "chosen index=0")))
     }
 
     @Test(

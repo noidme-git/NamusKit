@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -32,11 +33,11 @@ extension StepFlowTemplateTests {
         #expect(state.step == 0)
         #expect(read.headingCount == headings + 1, "the summary's heading")
         let written = sink.entries.filter { $0.category == StepFlowTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.warning, "stepBlocked step=1 fieldCount=2")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.warning, "stepBlocked step=1 fieldCount=2")
         ])
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("What to fix waits for a try, then clears on the next step until people try there")
@@ -77,8 +78,8 @@ extension StepFlowTemplateTests {
         func problem(_ field: FormHostField) -> FormProblem<FormHostField> {
             FormProblem(
                 field,
-                name: Text(verbatim: LogCoverageTests.appText),
-                ValidationMessage(LogCoverageTests.appText, reason: .missing)
+                name: Text(verbatim: Written.appText),
+                ValidationMessage(Written.appText, reason: .missing)
             )
         }
         let events = StepFlowTemplateEvents(log: Log(category: "app", sink: InMemoryLogSink(), minimumLevel: .debug))
@@ -152,7 +153,7 @@ private struct StepFlowHost: View {
     let kept: KeptStepFlowProxy
 
     @FocusState private var focus: FormHostField?
-    @State private var name = LogCoverageTests.appText
+    @State private var name = Written.appText
 
     var body: some View {
         StepFlowTemplate(
@@ -162,12 +163,12 @@ private struct StepFlowHost: View {
             problems: problems.map { field in
                 FormProblem(
                     field,
-                    name: Text(verbatim: LogCoverageTests.appText),
-                    ValidationMessage(LogCoverageTests.appText, reason: .missing)
+                    name: Text(verbatim: Written.appText),
+                    ValidationMessage(Written.appText, reason: .missing)
                 )
             }
         ) {
-            TextField(text: $name) { Text(verbatim: LogCoverageTests.appText) }
+            TextField(text: $name) { Text(verbatim: Written.appText) }
                 .formField(.name, focus: $focus)
         } bar: { proxy in
             kept.keep(proxy)

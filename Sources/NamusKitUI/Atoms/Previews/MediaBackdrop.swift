@@ -12,12 +12,17 @@ import SwiftUI
 ///     }
 /// }
 /// ```
-struct MediaBackdrop<Content: View>: View {
+package struct MediaBackdrop<Content: View>: View {
     @ViewBuilder let content: Content
 
     @Environment(\.theme) private var theme
 
-    var body: some View {
+    /// The stand-in, with `content` over it.
+    package init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    package var body: some View {
         content
             .padding(theme.spacing.large)
             .background(

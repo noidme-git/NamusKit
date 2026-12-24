@@ -1,10 +1,10 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct SlotPickerTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = SlotPickerLook
 
     /// The calendar the windows are counted in: days start at midnight in India.

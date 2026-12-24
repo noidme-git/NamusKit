@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,7 +8,6 @@ import Testing
 /// chosen, the app's hint and Try Again.
 @MainActor
 struct ScanOverlayTests {
-    typealias Written = LogCoverageTests.Written
     typealias Placement = ScanOverlayLook.Placement
 
     /// An overlay 300 points wide and 400 tall: its aim frame is 180 points square in the middle.

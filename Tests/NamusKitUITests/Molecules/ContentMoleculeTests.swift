@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -34,7 +35,7 @@ struct ContentMoleculeTests {
         )
         try drawn.activate()
         #expect(runs.value == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "actionTapped")])
+        #expect(log.written == [Written(.info, "actionTapped")])
         #expect(throws: DrawnAccessibility.Missing.self) {
             try DrawnAccessibility(SectionHeader(String("Recent"))).activate()
         }

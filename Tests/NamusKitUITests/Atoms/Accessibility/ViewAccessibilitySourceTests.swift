@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import Testing
 
 /// Where the kit's sources hide views from VoiceOver, read as text: `viewAccessibility(_:)` is the one place the kit's

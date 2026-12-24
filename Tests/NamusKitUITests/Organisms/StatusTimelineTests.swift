@@ -1,10 +1,23 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct StatusTimelineTests {
+    /// A delivery's history: placed, then shipped with a detail to show, then delivered, still to come.
+    static let order = [
+        ProgressStep(id: "placed", title: Text(verbatim: "Placed"), status: .complete),
+        ProgressStep(
+            id: "shipped",
+            title: Text(verbatim: "Shipped"),
+            detail: Text(verbatim: "Left the warehouse"),
+            status: .current
+        ),
+        ProgressStep(id: "delivered", title: Text(verbatim: "Delivered"), status: .upcoming)
+    ]
+
     @Test("The latest step is the last that isn't upcoming, and none before any is reached")
     func latest() {
         let steps = StepProgressTests.steps([.complete, .failed, .upcoming])
@@ -31,13 +44,13 @@ struct StatusTimelineTests {
 
     @Test("A step with a detail is a button that says whether it shows or hides it")
     func hints() {
-        let step = ProgressSampleView.order[1]
+        let step = Self.order[1]
         let collapsed = StatusTimelineLook.accessibility(of: step, isExpandable: true, isExpanded: false)
         #expect(collapsed.element == .asDrawn)
         #expect(collapsed.englishHint == "Shows the details")
         let expanded = StatusTimelineLook.accessibility(of: step, isExpandable: true, isExpanded: true)
         #expect(expanded.englishHint == "Hides the details")
-        let applied = AppliedAccessibilityReading.values(in: StatusTimeline(ProgressSampleView.order))
+        let applied = AppliedAccessibilityReading.values(in: StatusTimeline(Self.order))
         #expect(applied.contains(collapsed))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
         #expect(applied.contains(StatusTimelineLook.accessibility))

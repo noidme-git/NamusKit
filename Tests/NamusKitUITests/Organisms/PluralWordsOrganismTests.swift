@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitUITesting
 import Testing
 @testable import NamusKitUI
 

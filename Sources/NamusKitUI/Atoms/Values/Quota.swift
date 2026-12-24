@@ -19,7 +19,7 @@ public enum Quota: Sendable, Hashable {
     case limited(remaining: Int, total: Int? = nil, renewalDate: Date? = nil, endDate: Date? = nil)
 
     /// Whether none is left.
-    var isExhausted: Bool {
+    package var isExhausted: Bool {
         shownRemaining == 0
     }
 

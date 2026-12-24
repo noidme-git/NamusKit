@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -11,8 +12,6 @@ struct ProfilePhotoGalleryTests {
         .concealed(id: "third", preview: ImageReference(id: "blurred"))
     ]
     private typealias Look = ProfilePhotoGalleryLook
-    private typealias Written = LogCoverageTests.Written
-
     @Test("A tap on a photo's leading half goes back a photo and on its trailing half on, never past either end")
     func halves() {
         #expect(Look.step(from: 1, side: .leading, count: 3) == 0)

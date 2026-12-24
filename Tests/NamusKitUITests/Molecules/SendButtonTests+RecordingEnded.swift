@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -37,7 +38,7 @@ extension SendButtonTests {
         host.isRecording = false
         host.mode = .send
         // The button hears it as it next updates: its Cancel, a recording's, goes then.
-        await PageChecks.settle(drawn) {
+        await settle(drawn) {
             !drawn.applied.contains { $0.actions.contains { $0.name.spokenEnglish == "Cancel" } }
         }
         try drawn.activate(named: "Send")

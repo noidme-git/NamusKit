@@ -1,10 +1,10 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct QuestionAnswerRowTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = QuestionAnswerRowLook
 
     /// A question a buyer answered, with more answers behind it, that has helped twelve other people.

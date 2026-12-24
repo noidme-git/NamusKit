@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -34,7 +35,7 @@ extension MediaViewerTests {
         let drawn = DrawnAccessibility(viewer.frame(width: 390, height: 700).log(log.log))
         try drawn.activate(named: "Close")
         #expect(closed == 1)
-        #expect(log.written.contains(LogCoverageTests.Written(.notice, "dismissed reason=closeButton")))
+        #expect(log.written.contains(Written(.notice, "dismissed reason=closeButton")))
         #expect(!drawn.applied.contains(MediaViewerLook.detailsAccessibility), "no item, so no author or date")
     }
 
@@ -85,8 +86,8 @@ extension MediaViewerTests {
                                      moves: &moves)
         #expect(moves.count == 1, "the item showing again: no haptic")
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "thumbnailTapped index=2"),
-            LogCoverageTests.Written(.info, "thumbnailTapped index=2")
+            Written(.info, "thumbnailTapped index=2"),
+            Written(.info, "thumbnailTapped index=2")
         ])
     }
 

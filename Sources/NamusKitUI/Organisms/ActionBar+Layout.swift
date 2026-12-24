@@ -132,14 +132,14 @@ struct ActionBarLayout: Layout {
 }
 
 /// An action bar's padding and spacing where it's drawn: its tokens over the theme's, at the density there.
-struct ActionBarMetrics: Hashable {
+package struct ActionBarMetrics: Hashable {
     /// The space inside the bar.
-    let padding: Theme.ControlPadding
+    package let padding: Theme.ControlPadding
     /// The space between its summary and actions.
     let spacing: CGFloat
 
     /// The metrics of an action bar with `tokens` in `theme`.
-    init(_ tokens: ActionBarTokens, in theme: ResolvedTheme) {
+    package init(_ tokens: ActionBarTokens, in theme: ResolvedTheme) {
         padding = TokenSafety.padding(
             tokens.padding.map { theme.density.padding($0) }
                 ?? Theme.ControlPadding(vertical: theme.spacing.medium, horizontal: theme.spacing.large)

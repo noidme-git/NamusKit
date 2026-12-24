@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,8 +8,6 @@ import Testing
 /// both directions, the pane's phases, what VoiceOver reads, and what it writes.
 @MainActor
 struct RailSplitTests {
-    typealias Written = LogCoverageTests.Written
-
     /// An aisle of a shop, as an app's category.
     struct Aisle: Identifiable {
         let id: String

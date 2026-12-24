@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -6,7 +7,6 @@ import Testing
 /// last captures, and the shutter with the button that flips the camera; each a part of its own, named.
 @MainActor
 struct CaptureControlsTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = CaptureControlsLook
 
     static let recent = (0..<4).map { GalleryItem(id: "capture-\($0)", image: ImageReference(id: "capture-\($0)")) }

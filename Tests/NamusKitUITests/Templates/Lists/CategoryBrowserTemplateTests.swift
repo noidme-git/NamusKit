@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 /// what it writes, in both directions and at the largest text size.
 @MainActor
 struct CategoryBrowserTemplateTests {
-    typealias Written = LogCoverageTests.Written
-
     /// Four of an app's categories.
     static let categories = RailSplitTests.aisles(4)
 
@@ -126,11 +125,11 @@ struct CategoryBrowserTemplateTests {
                     items: Self.categories,
                     selection: .constant("aisle-1"),
                     phase: phase,
-                    failure: Text(verbatim: LogCoverageTests.appText)
+                    failure: Text(verbatim: Written.appText)
                 ) { _ in
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } pane: { _ in
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
                 .frame(width: 390, height: 640)
             }
@@ -146,7 +145,7 @@ struct CategoryBrowserTemplateTests {
         ])
         let rail = log.sink.entries.filter { $0.category == RailSplitEvents.category }
         #expect(rail.map(Written.init) == [Written(.warning, "paneFailed index=1")])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("A failed pane's Try Again runs the app's own main-actor action, as every template's actions are")

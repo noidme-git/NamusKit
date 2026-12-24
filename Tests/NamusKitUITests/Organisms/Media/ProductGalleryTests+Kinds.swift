@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -63,9 +64,9 @@ extension ProductGalleryTests {
         }
         #expect(shown == 2)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "modelTapped index=2"),
-            LogCoverageTests.Written(.notice, "fullScreenShown index=1"),
-            LogCoverageTests.Written(.notice, "fullScreenShown index=2")
+            Written(.info, "modelTapped index=2"),
+            Written(.notice, "fullScreenShown index=1"),
+            Written(.notice, "fullScreenShown index=2")
         ])
     }
 
@@ -106,8 +107,8 @@ extension ProductGalleryTests {
         MediaThumbnailLook.open(kind: Self.turntable.kind, viewOnce: nil, events: events) {}
         MediaThumbnailLook.open(kind: Self.model.kind, viewOnce: nil, events: events) {}
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "opened kind=turntable"),
-            LogCoverageTests.Written(.info, "opened kind=model")
+            Written(.info, "opened kind=turntable"),
+            Written(.info, "opened kind=model")
         ])
         #expect(!log.sink.entries.contains { $0.message.contains("360") || $0.message.contains("room") })
     }

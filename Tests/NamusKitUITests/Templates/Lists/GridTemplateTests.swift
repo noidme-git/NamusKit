@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -19,7 +20,7 @@ struct GridTemplateTests {
         let sink = InMemoryLogSink()
         _ = Stage(
             GridTemplate {
-                ForEach(0..<6, id: \.self) { card in Text(verbatim: "\(LogCoverageTests.appText) \(card)") }
+                ForEach(0..<6, id: \.self) { card in Text(verbatim: "\(Written.appText) \(card)") }
             }
             .frame(width: grid.width, height: 640)
             .environment(\.dynamicTypeSize, grid.textSize)
@@ -27,7 +28,7 @@ struct GridTemplateTests {
         )
         let written = sink.entries.filter { $0.category == GridTemplateEvents.category && $0.level == .debug }
         #expect(written.map(\.message) == ["columns count=\(grid.columns)"])
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("A grid writes its columns again when the width changes how many fit")

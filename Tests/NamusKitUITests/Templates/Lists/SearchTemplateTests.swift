@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -43,28 +44,28 @@ struct SearchTemplateTests {
         func search(_ query: String, _ results: ContentPhase) -> some View {
             SearchTemplate(text: .constant(query), phase: results) {
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } header: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
             } suggestions: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
             .frame(width: 390, height: 640)
             .log(log)
         }
         let stage = Stage(search("", .loaded))
-        stage.show(search(LogCoverageTests.appText, .loading))
+        stage.show(search(Written.appText, .loading))
         // More typed while the results load: still typing.
-        stage.show(search("\(LogCoverageTests.appText) more", .loading))
-        stage.show(search(LogCoverageTests.appText, .loaded))
-        stage.show(search(LogCoverageTests.appText, .empty))
+        stage.show(search("\(Written.appText) more", .loading))
+        stage.show(search(Written.appText, .loaded))
+        stage.show(search(Written.appText, .empty))
         let phases = sink.entries.filter { $0.category == SearchTemplateEvents.category && $0.level == .debug }
         #expect(phases.map(\.message) == [
             "searchPhase phase=idle", "searchPhase phase=typing", "searchPhase phase=results",
             "searchPhase phase=noResults"
         ])
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("Idle, the suggestions show and not the results; with results, the results and not the suggestions")
@@ -105,8 +106,8 @@ struct SearchTemplateTests {
         #expect(choice.wrappedValue == .products)
         choice.wrappedValue = .products
         state.scope = .people
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.info, "scopeChosen index=2")
+        #expect(sink.entries.map(Written.init) == [
+            Written(.info, "scopeChosen index=2")
         ])
         #expect(sink.entries.map(\.category) == [SearchTemplateEvents.category])
         // A search without scopes has no scope bar to choose with.
@@ -119,8 +120,8 @@ struct SearchTemplateTests {
         let report = SearchTemplateLook.report(log: Log(category: "app", sink: sink, minimumLevel: .debug))
         let rowTapped = try #require(report.rowTapped)
         rowTapped(TemplateRowPosition(section: 1, index: 0))
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.info, "resultOpened section=1 index=0")
+        #expect(sink.entries.map(Written.init) == [
+            Written(.info, "resultOpened section=1 index=0")
         ])
         #expect(sink.entries.map(\.category) == [SearchTemplateEvents.category])
         // A search writes no section coming into view.
@@ -132,12 +133,12 @@ struct SearchTemplateTests {
         let sink = InMemoryLogSink()
         let kept = KeptRowTaps()
         func search() -> some View {
-            SearchTemplate(text: .constant(LogCoverageTests.appText)) {
+            SearchTemplate(text: .constant(Written.appText)) {
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
                 Section {
-                    Button {} label: { Text(verbatim: LogCoverageTests.appText) }
+                    Button {} label: { Text(verbatim: Written.appText) }
                 }
             }
             .frame(width: 390, height: 640)
@@ -152,7 +153,7 @@ struct SearchTemplateTests {
         tapped()
         let written = sink.entries.filter { $0.category == SearchTemplateEvents.category && $0.level == .info }
         #expect(written.map(\.message) == ["resultOpened section=1 index=0"])
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("A kit row that's a button, such as a place row, keeps its own tap, which the template doesn't write again")
@@ -160,10 +161,10 @@ struct SearchTemplateTests {
         let sink = InMemoryLogSink()
         let kept = KeptRowTaps()
         func search() -> some View {
-            SearchTemplate(text: .constant(LogCoverageTests.appText)) {
+            SearchTemplate(text: .constant(Written.appText)) {
                 Section {
-                    PlaceRow(LogCoverageTests.appText, index: 0) {}
-                    Button {} label: { Text(verbatim: LogCoverageTests.appText) }
+                    PlaceRow(Written.appText, index: 0) {}
+                    Button {} label: { Text(verbatim: Written.appText) }
                 }
             }
             .frame(width: 390, height: 640)

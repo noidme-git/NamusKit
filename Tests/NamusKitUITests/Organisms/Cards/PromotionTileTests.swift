@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -58,14 +59,14 @@ struct PromotionTileTests {
         }
         #expect(opened.value == 1)
         #expect(entriesBefore.value == 1, "written before the app's list opens")
-        #expect(log.written == [LogCoverageTests.Written(.info, "opened index=2")])
+        #expect(log.written == [Written(.info, "opened index=2")])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.promotion-tile" })
     }
 
     @Test("Drawing it writes nothing, and nothing it writes holds the app's words")
     func neverTheWords() {
         let log = ComponentLog()
-        let appText = Text(verbatim: LogCoverageTests.appText)
+        let appText = Text(verbatim: Written.appText)
         _ = Stage(Self.tile(appText, headline: appText, isApplied: true, unavailableReason: appText).log(log.log))
         #expect(log.sink.entries.isEmpty)
     }

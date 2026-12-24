@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -94,12 +95,12 @@ extension TemplateFrameTests {
         func screen(showsRows: Bool) -> some View {
             TemplateScreen(ListTemplateEvents.self) { _ in
                 if showsRows {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } else {
                     Color.clear
                 }
             } bars: {
-                Banner(Text(verbatim: LogCoverageTests.appText))
+                Banner(Text(verbatim: Written.appText))
             }
             .frame(width: 390, height: 640)
             .log(Log(category: "app", sink: sink, minimumLevel: .notice))

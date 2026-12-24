@@ -1,12 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct ProductCardTests {
-    typealias Written = LogCoverageTests.Written
-
     /// A sponsored shirt on sale, three left, in six colours.
     static let shirt = ProductSummary(
         id: "sku-1",

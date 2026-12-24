@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -27,8 +28,6 @@ struct ProfileTileTests {
     static let moment = Date(timeIntervalSince1970: 1_796_000_000)
     static let upgrade = Text(verbatim: "Upgrade to see who liked you")
     private typealias Look = ProfileTileLook
-    private typealias Written = LogCoverageTests.Written
-
     @Test("The picture is the first photo where it's visible; a hidden profile or photo a lock; none a placeholder")
     func photo() {
         #expect(Look.photo(of: Self.asha, access: .unlocked) == .visible(Self.photo))

@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -76,7 +77,7 @@ struct SearchSuggestionRowScopeTests {
     @Test("Choosing it writes its kind and place, never its words or its scope")
     func logs() {
         let log = ComponentLog()
-        let appText = LogCoverageTests.appText
+        let appText = Written.appText
         _ = Stage(SearchSuggestionRow(appText, scope: Text(verbatim: appText), index: 3) {}.log(log.log))
         #expect(log.sink.entries.isEmpty)
         SearchSuggestionRowLook.choose(
@@ -85,7 +86,7 @@ struct SearchSuggestionRowScopeTests {
             events: SearchSuggestionRowEvents(log: log.log),
             onChoose: {}
         )
-        #expect(log.written == [LogCoverageTests.Written(.info, "chosen kind=category index=3")])
+        #expect(log.written == [Written(.info, "chosen kind=category index=3")])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains(appText) })
     }
 

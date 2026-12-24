@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -167,9 +168,9 @@ struct AddressFormTests {
         events.validationFailed(part: AddressFormLook.logName(of: .line(0)), reason: .missing)
         events.edited(part: AddressFormLook.logName(of: .postalCode))
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "shown parts=12"),
-            LogCoverageTests.Written(.warning, "validationFailed part=line1 reason=missing"),
-            LogCoverageTests.Written(.debug, "edited part=postalCode")
+            Written(.notice, "shown parts=12"),
+            Written(.warning, "validationFailed part=line1 reason=missing"),
+            Written(.debug, "edited part=postalCode")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.address-form" })
     }
@@ -177,7 +178,7 @@ struct AddressFormTests {
     @Test("Drawn, it writes that it shows and each part in error, under its own category, never what was typed")
     func drawnLogs() {
         let log = ComponentLog()
-        let appText = LogCoverageTests.appText
+        let appText = Written.appText
         let address = PostalAddress(
             id: appText,
             label: appText,
@@ -191,9 +192,9 @@ struct AddressFormTests {
         )
         _ = Stage(Host(address, fields: Self.everyKind(error: Self.missing)).frame(width: 360).log(log.log))
         let own = log.sink.entries.filter { $0.category == AddressFormEvents.category }
-        #expect(own.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "shown parts=12"),
-            LogCoverageTests.Written(.warning, "validationFailed part=city reason=missing")
+        #expect(own.map(Written.init) == [
+            Written(.notice, "shown parts=12"),
+            Written(.warning, "validationFailed part=city reason=missing")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains(appText) })
     }

@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -49,7 +50,7 @@ struct TabStripTests {
         #expect(!TabStripLook.choose(9, in: Self.tabs, selection: chosen.binding, writeChoice: write), "no such tab")
         #expect(chosen.tab == "Vegetables")
         #expect(chosen.changes == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "chosen index=2")])
+        #expect(log.written == [Written(.info, "chosen index=2")])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("Vegetables") })
     }
 
@@ -106,7 +107,7 @@ struct TabStripTests {
             .log(log.log)
         try DrawnAccessibility(strip).activate(named: "Dairy")
         #expect(chosen.tab == "Dairy")
-        #expect(log.written == [LogCoverageTests.Written(.info, "chosen index=3")])
+        #expect(log.written == [Written(.info, "chosen index=3")])
     }
 
     @Test("The line slides in the theme's motion and fades with Reduce Motion; the chosen title is also heavier")

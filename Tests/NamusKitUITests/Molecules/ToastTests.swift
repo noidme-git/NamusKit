@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -94,7 +95,7 @@ struct ToastTests {
         }
         #expect(reasons.all == [.action])
         #expect(reasons.ranAction == [1], "the toast was asked to go before the action ran")
-        #expect(log.written == [LogCoverageTests.Written(.info, "actionTapped")])
+        #expect(log.written == [Written(.info, "actionTapped")])
     }
 
     /// The kit handed a toast what takes it away through a closure in the environment, built again with each update.
@@ -119,9 +120,9 @@ struct ToastTests {
         drawn.draw()
         #expect(presentation.item?.id == 2, "the toast shown in its place stays")
         #expect(log.written.filter { $0.level != .debug } == [
-            LogCoverageTests.Written(.notice, "shown edge=bottom action=true"),
-            LogCoverageTests.Written(.notice, "dismissed reason=accessibility"),
-            LogCoverageTests.Written(.notice, "shown edge=bottom action=true")
+            Written(.notice, "shown edge=bottom action=true"),
+            Written(.notice, "dismissed reason=accessibility"),
+            Written(.notice, "shown edge=bottom action=true")
         ])
     }
 
@@ -147,7 +148,7 @@ struct ToastTests {
         await settle()
         drawn.draw()
         #expect(presentation.item == nil)
-        #expect(log.written.last == LogCoverageTests.Written(.notice, "dismissed reason=timeout"))
+        #expect(log.written.last == Written(.notice, "dismissed reason=timeout"))
     }
 
     /// Only VoiceOver doubled a toast's time: with Switch Control running, its Undo was gone in four seconds.
@@ -211,9 +212,9 @@ struct ToastTests {
         stage.show(screen())
         #expect(heard.words == ["Saved"])
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "shown edge=top action=false"),
-            LogCoverageTests.Written(.debug, "announced spoken=true"),
-            LogCoverageTests.Written(.notice, "dismissed reason=app")
+            Written(.notice, "shown edge=top action=false"),
+            Written(.debug, "announced spoken=true"),
+            Written(.notice, "dismissed reason=app")
         ])
     }
 

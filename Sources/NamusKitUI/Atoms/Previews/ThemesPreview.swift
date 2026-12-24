@@ -38,7 +38,7 @@ struct ThemesPreview<Content: View>: View {
 
 extension Theme.Family {
     /// The family's name over its previews, such as "High contrast": for developers, so not localised.
-    var previewName: String {
+    package var previewName: String {
         switch self {
         case .glass: "Glass"
         case .solid: "Solid"

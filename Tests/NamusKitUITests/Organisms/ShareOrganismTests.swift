@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -65,7 +66,7 @@ struct ShareOrganismTests {
         var chosen = 0
         PlaceRowLook.choose(index: 3, events: PlaceRowEvents(log: log.log)) { chosen += 1 }
         #expect(chosen == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "chosen index=3")])
+        #expect(log.written == [Written(.info, "chosen index=3")])
     }
 
     @Test(
@@ -186,9 +187,9 @@ struct ShareOrganismTests {
         #expect(opened == 1)
         #expect(actions == [.add, .message])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "opened"),
-            LogCoverageTests.Written(.info, "actionTapped kind=add"),
-            LogCoverageTests.Written(.info, "actionTapped kind=message")
+            Written(.info, "opened"),
+            Written(.info, "actionTapped kind=add"),
+            Written(.info, "actionTapped kind=message")
         ])
     }
 

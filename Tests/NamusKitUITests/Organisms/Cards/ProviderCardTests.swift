@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -6,7 +7,6 @@ import Testing
 /// rating and facts, then the app's own actions, which VoiceOver offers by name on the one element the card is.
 @MainActor
 struct ProviderCardTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = ProviderCardLook
 
     /// Records which of the app's actions ran, by identifier.

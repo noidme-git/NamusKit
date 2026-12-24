@@ -66,6 +66,8 @@ let package = Package(
         .target(name: "NamusKitSearch", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitGroups", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         .target(name: "NamusKitUI", dependencies: ["NamusKitCore"], resources: [.process("Resources")]),
+        .target(name: "NamusKitUIGallery", dependencies: ["NamusKitUI", "NamusKitCore"]),
+        .target(name: "NamusKitUITesting", dependencies: ["NamusKitUI", "NamusKitCore"]),
         .target(name: "NamusKitCoreTesting", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitCoreTesting", "NamusKitIdentity", "NamusKitAPI", "NamusKitNostr"]),
         .target(name: "NamusKitMessaging", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitSync", "NamusKitGroups"]),
@@ -100,7 +102,12 @@ let package = Package(
         .testTarget(name: "NamusKitRealtimeTests", dependencies: ["NamusKitRealtime", "NamusKitCore", "NamusKitAPI", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitSyncTests", dependencies: ["NamusKitSync", "NamusKitCore", "NamusKitWire", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitAITests", dependencies: ["NamusKitAI", "NamusKitCore"]),
-        .testTarget(name: "NamusKitUITests", dependencies: ["NamusKitUI", "NamusKitCore", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitUITests", dependencies: ["NamusKitUI", "NamusKitUITesting", "NamusKitCore", "NamusKitTesting"]),
+        .testTarget(
+            name: "NamusKitUIGalleryTests",
+            dependencies: ["NamusKitUIGallery", "NamusKitUI", "NamusKitUITesting", "NamusKitCore", "NamusKitTesting"]
+        ),
+        .testTarget(name: "NamusKitUITestingTests", dependencies: ["NamusKitUITesting"]),
         .testTarget(name: "NamusKitCoreTestingTests", dependencies: ["NamusKitCoreTesting", "NamusKitCore"]),
         .testTarget(
             name: "NamusKitTestingTests",

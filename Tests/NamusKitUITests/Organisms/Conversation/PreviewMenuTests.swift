@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 /// is reduced; and each way it closes runs what was chosen once it has gone and writes how it closed.
 @MainActor
 struct PreviewMenuTests {
-    typealias Written = LogCoverageTests.Written
-
     /// A phone's room, under its status bar and over its home indicator.
     static let room = CGRect(x: 0, y: 59, width: 390, height: 751)
     /// A message in the room's left half.

@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -50,7 +51,7 @@ extension TurntableTests {
         let asked = loader.pixelSizes.count
         stand.side = 200
         // The settle window: as many turns as a load takes to ask for its first frame, and more.
-        await PageChecks.settle(drawn) { false }
+        await settle(drawn) { false }
         #expect(loader.pixelSizes.count == asked, "nothing loaded again")
         #expect(Self.angle(in: drawn) == "45°", "still turning, where it was")
     }
@@ -63,8 +64,8 @@ extension TurntableTests {
         let failing = FakeImageLoader(.failure)
         stand.loader = failing
         stand.side = 320
-        await PageChecks.settle(drawn) { !failing.pixelSizes.isEmpty }
-        await PageChecks.settle(drawn) { false }
+        await settle(drawn) { !failing.pixelSizes.isEmpty }
+        await settle(drawn) { false }
         #expect(!failing.pixelSizes.isEmpty, "the larger size asked for sharper frames")
         #expect(Self.angle(in: drawn) == "45°", "never back to loading, nor to the first frame alone")
     }
@@ -77,7 +78,7 @@ extension TurntableTests {
             drawn.redraw()
         }
         try drawn.adjust(.increment)
-        await PageChecks.settle(drawn) { angle(in: drawn) == "45°" }
+        await settle(drawn) { angle(in: drawn) == "45°" }
         try #require(angle(in: drawn) == "45°")
     }
 

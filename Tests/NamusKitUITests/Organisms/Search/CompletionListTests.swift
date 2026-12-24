@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct CompletionListTests {
-    typealias Written = LogCoverageTests.Written
     typealias Look = CompletionListLook
 
     struct Person: Identifiable, Hashable {

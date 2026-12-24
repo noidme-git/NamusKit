@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -67,8 +68,8 @@ struct MediaViewerTests {
             "with nothing left to show, no picture takes the tap that shows them again"
         )
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "chromeToggled shown=false"),
-            LogCoverageTests.Written(.info, "chromeToggled shown=true")
+            Written(.info, "chromeToggled shown=false"),
+            Written(.info, "chromeToggled shown=true")
         ])
     }
 
@@ -79,7 +80,7 @@ struct MediaViewerTests {
         let share = MediaViewerAction("Share", kind: .share, systemImage: "square.and.arrow.up") { ran.append($0) }
         MediaViewerLook.tap(share, index: 1, events: MediaViewerEvents(log: log.log))
         #expect(ran == [1])
-        #expect(log.written == [LogCoverageTests.Written(.info, "actionTapped kind=share index=1")])
+        #expect(log.written == [Written(.info, "actionTapped kind=share index=1")])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("clip") })
     }
 
@@ -95,11 +96,11 @@ struct MediaViewerTests {
         MediaViewerLook.dismiss(.escape, events: events) { closed += 1 }
         #expect(closed == 3)
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "shown index=0 count=3"),
-            LogCoverageTests.Written(.debug, "page index=1"),
-            LogCoverageTests.Written(.notice, "dismissed reason=closeButton"),
-            LogCoverageTests.Written(.notice, "dismissed reason=picture"),
-            LogCoverageTests.Written(.notice, "dismissed reason=escape")
+            Written(.notice, "shown index=0 count=3"),
+            Written(.debug, "page index=1"),
+            Written(.notice, "dismissed reason=closeButton"),
+            Written(.notice, "dismissed reason=picture"),
+            Written(.notice, "dismissed reason=escape")
         ])
     }
 
@@ -114,7 +115,7 @@ struct MediaViewerTests {
         #expect(drawn.applied.contains(MediaViewerLook.detailsAccessibility), "who sent it and when, as one")
         try drawn.escape()
         #expect(closed == 1)
-        #expect(log.written.contains(LogCoverageTests.Written(.notice, "dismissed reason=escape")))
+        #expect(log.written.contains(Written(.notice, "dismissed reason=escape")))
     }
 
     @Test("A page is the app's player for a video, where it gave one, and else the picture to zoom into")

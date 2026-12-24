@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -19,7 +20,7 @@ struct LiveProgressTemplateTests {
     /// The progress in `layout`, its brand the red probe and its title a word of the app's.
     static func progress(_ layout: LiveProgressLayout, stages: [ProgressStep] = stages) -> some View {
         LiveProgressTemplate(layout, stages: stages, arrival: nil) {
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
         } brand: {
             ComponentDirection.probe(ComponentDirection.red)
         }
@@ -46,7 +47,7 @@ struct LiveProgressTemplateTests {
         calendar.timeZone = ArrivalFormatStyleTests.kolkata
         let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: .now))
         let view = LiveProgressTemplate(layout, stages: Self.stages, arrival: tomorrow...tomorrow) {
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
         }
         .frame(width: 360, height: 200)
         .environment(\.calendar, calendar)
@@ -116,7 +117,7 @@ struct LiveProgressTemplateTests {
     func writesNothing() {
         let log = ComponentLog()
         _ = Stage(Self.progress(.lockScreen).log(log.log))
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
         #expect(!log.sink.entries.contains { $0.category.hasPrefix("ui.live-progress") })
     }
 

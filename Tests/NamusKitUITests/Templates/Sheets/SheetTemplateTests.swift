@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -108,8 +109,8 @@ struct SheetTemplateTests {
             drawn.redraw()
         }
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "presented detent=medium"),
-            LogCoverageTests.Written(.info, "closed source=\(source)")
+            Written(.notice, "presented detent=medium"),
+            Written(.info, "closed source=\(source)")
         ])
     }
 
@@ -117,7 +118,7 @@ struct SheetTemplateTests {
     func presentedLargeAtAccessibilitySizes() {
         let log = ComponentLog()
         let stage = Stage(Self.sheet().environment(\.dynamicTypeSize, .accessibility3).log(log.log))
-        #expect(log.written == [LogCoverageTests.Written(.notice, "presented detent=large")])
+        #expect(log.written == [Written(.notice, "presented detent=large")])
         withExtendedLifetime(stage) {}
     }
 
@@ -136,8 +137,8 @@ struct SheetTemplateTests {
         let stage = Stage(sheet(isShown: true))
         stage.show(sheet(isShown: false))
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "sheetShown"),
-            LogCoverageTests.Written(.notice, "sheetDismissed")
+            Written(.notice, "sheetShown"),
+            Written(.notice, "sheetDismissed")
         ])
     }
 

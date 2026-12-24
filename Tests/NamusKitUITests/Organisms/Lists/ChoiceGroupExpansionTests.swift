@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -9,8 +10,6 @@ import Testing
 @MainActor
 struct ChoiceGroupExpansionTests {
     typealias Method = ChoiceGroupTests.Method
-    typealias Written = LogCoverageTests.Written
-
     /// UPI opens red and the card nothing; cash, which can't be chosen, would open blue.
     static let opened = ["upi": ComponentDirection.red, "cash": ComponentDirection.blue]
 
@@ -200,7 +199,7 @@ struct ChoiceGroupExpansionTests {
         let direct = ComponentLog()
         ChoiceGroupEvents(log: direct.log).expanded(index: 2)
         #expect(direct.written == [Written(.debug, "expanded index=2")])
-        #expect(LogCoverageTests.hasEntryShape("expanded index=2"))
+        #expect(Written.hasEntryShape("expanded index=2"))
         let upi = ComponentLog()
         _ = Stage(Self.group(selection: .constant("upi")).log(upi.log))
         #expect(upi.written.filter { $0.message.hasPrefix("expanded") } == [Written(.debug, "expanded index=0")])

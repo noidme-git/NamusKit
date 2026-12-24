@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct ComposerTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = ComposerLook
 
     /// The draft's words: what a person might type, which the log never holds.

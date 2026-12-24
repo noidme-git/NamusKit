@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -136,10 +137,10 @@ struct RangeSliderTests {
         selection.step(.lower, by: -20, source: .keyboard, in: scale, events: events)
         #expect(range.value == 0...5_100)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "adjusted thumb=upper source=accessibility"),
-            LogCoverageTests.Written(.debug, "settled lowerBand=1 upperBand=3"),
-            LogCoverageTests.Written(.info, "adjusted thumb=lower source=keyboard"),
-            LogCoverageTests.Written(.debug, "settled lowerBand=1 upperBand=3")
+            Written(.info, "adjusted thumb=upper source=accessibility"),
+            Written(.debug, "settled lowerBand=1 upperBand=3"),
+            Written(.info, "adjusted thumb=lower source=keyboard"),
+            Written(.debug, "settled lowerBand=1 upperBand=3")
         ])
     }
 
@@ -244,7 +245,7 @@ extension RangeSliderTests {
         selection.end(tap, isCancelled: false, in: scale, events: RangeSliderEvents(log: log.log))
         #expect(log.written.isEmpty)
         selection.end(tap, isCancelled: true, in: scale, events: RangeSliderEvents(log: log.log))
-        #expect(log.written == [LogCoverageTests.Written(.debug, "cancelled thumb=value")])
+        #expect(log.written == [Written(.debug, "cancelled thumb=value")])
     }
 
     @Test("A step at a bound, or against the other thumb, moves nothing and is written as refused at warning")
@@ -264,9 +265,9 @@ extension RangeSliderTests {
         #expect(touching.value == 5_000...5_000)
         #expect(single.value == 10_000)
         #expect(log.written == [
-            LogCoverageTests.Written(.warning, "atMinimum thumb=lower"),
-            LogCoverageTests.Written(.warning, "atMaximum thumb=lower"),
-            LogCoverageTests.Written(.warning, "atMaximum thumb=value")
+            Written(.warning, "atMinimum thumb=lower"),
+            Written(.warning, "atMaximum thumb=lower"),
+            Written(.warning, "atMaximum thumb=value")
         ])
     }
 

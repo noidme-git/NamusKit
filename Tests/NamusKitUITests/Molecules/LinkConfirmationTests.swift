@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -118,10 +119,10 @@ struct LinkConfirmationTests {
             "https://someone@example.com/"
         )])
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "asked punycode=false userInfo=false"),
-            LogCoverageTests.Written(.notice, "asked punycode=false userInfo=true"),
-            LogCoverageTests.Written(.info, "opened asked=false"),
-            LogCoverageTests.Written(.warning, "refused")
+            Written(.notice, "asked punycode=false userInfo=false"),
+            Written(.notice, "asked punycode=false userInfo=true"),
+            Written(.info, "opened asked=false"),
+            Written(.warning, "refused")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("example") && !$0.message.contains("someone") })
     }
@@ -142,7 +143,7 @@ struct LinkConfirmationTests {
             events: LinkConfirmationEvents(log: log.log)
         )
         #expect(opened.value == destination.url)
-        #expect(log.written == [LogCoverageTests.Written(.info, "opened asked=true")])
+        #expect(log.written == [Written(.info, "opened asked=true")])
     }
 
     @Test(

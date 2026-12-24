@@ -25,7 +25,7 @@ public enum RequestAction: Sendable, Hashable, CaseIterable {
     case remind
 
     /// Whether the action applies to a request that stands at `status`.
-    func applies(to status: RequestStatus) -> Bool {
+    package func applies(to status: RequestStatus) -> Bool {
         switch self {
         case .send: status == .notSent || status == .expired
         case .accept, .decline: status == .received

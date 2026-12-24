@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -108,7 +109,7 @@ struct IconButtonTests {
         for tap in taps {
             let sink = InMemoryLogSink()
             let counter = TapCounter()
-            let button = IconButton(LogCoverageTests.appText, systemImage: "trash", style: tap.style, role: tap.role) {
+            let button = IconButton(Written.appText, systemImage: "trash", style: tap.style, role: tap.role) {
                 counter.taps += 1
             }
             button.tap(log: Log(category: "app", sink: sink, minimumLevel: .debug))
@@ -178,7 +179,7 @@ struct IconButtonAccessibilityTests {
         let button = IconButton(String("Share"), systemImage: "square.and.arrow.up", role: .confirm) { taps += 1 }
         try DrawnAccessibility(button.log(log.log)).activate(named: "Share")
         #expect(taps == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "tapped style=borderless role=confirm")])
+        #expect(log.written == [Written(.info, "tapped style=borderless role=confirm")])
         // A disabled button never acts, however it's asked.
         try DrawnAccessibility(button.disabled(true).log(log.log)).activate(named: "Share")
         #expect(taps == 1)
@@ -204,7 +205,7 @@ struct IconButtonAccessibilityTests {
         #expect(words.inputLabels == ["Share", "Share Birthday ideas", "Send"], "the name it shows first")
         try DrawnAccessibility(button.log(log.log)).activate(named: "Share Birthday ideas")
         #expect(taps == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "tapped style=floating role=none")])
+        #expect(log.written == [Written(.info, "tapped style=floating role=none")])
     }
 }
 

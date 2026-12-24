@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -35,8 +36,8 @@ struct DisclosureRowTests {
         #expect(!DisclosureRowLook.toggle(isExpanded.binding, motion: .standard, events: events), "it closed")
         #expect(!isExpanded.value)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "expanded"),
-            LogCoverageTests.Written(.info, "collapsed")
+            Written(.info, "expanded"),
+            Written(.info, "collapsed")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.disclosure-row" })
     }
@@ -55,13 +56,13 @@ struct DisclosureRowTests {
         )
         try drawn.activate { $0 == DisclosureRowLook.accessibility(isExpanded: false) }
         #expect(isExpanded.value)
-        #expect(log.written == [LogCoverageTests.Written(.info, "expanded")])
+        #expect(log.written == [Written(.info, "expanded")])
     }
 
     @Test("Drawing it writes nothing, and nothing it writes holds its title or content")
     func neverTheWords() {
         let log = ComponentLog()
-        let appText = LogCoverageTests.appText
+        let appText = Written.appText
         _ = Stage(Self.row(Text(verbatim: appText), isExpanded: true) { Text(verbatim: appText) }.log(log.log))
         #expect(log.sink.entries.isEmpty)
         _ = DisclosureRowLook.toggle(.constant(false), motion: .standard, events: DisclosureRowEvents(log: log.log))

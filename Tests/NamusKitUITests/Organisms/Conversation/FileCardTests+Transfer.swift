@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -23,11 +24,11 @@ extension FileCardTests {
         func written() -> [Written] {
             log.sink.entries.filter { $0.category == TransferOverlayEvents.category }.map(Written.init)
         }
-        await PageChecks.settle(drawn) { written().count == 2 }
+        await settle(drawn) { written().count == 2 }
         message.transfer = .transferring(progress: 0.9)
-        await PageChecks.settle(drawn) { written().count == 3 }
+        await settle(drawn) { written().count == 3 }
         message.transfer = .complete
-        await PageChecks.settle(drawn) { written().count == 4 }
+        await settle(drawn) { written().count == 4 }
         #expect(heard.words == ["Download complete"])
         #expect(written() == [
             Written(.info, "downloadTapped"),

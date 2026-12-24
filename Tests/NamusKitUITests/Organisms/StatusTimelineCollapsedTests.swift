@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -85,8 +86,8 @@ struct StatusTimelineCollapsedTests {
         )
         #expect(isShowingAll.value)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "showAll"),
-            LogCoverageTests.Written(.debug, "revealed count=3")
+            Written(.info, "showAll"),
+            Written(.debug, "revealed count=3")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == StatusTimelineEvents.category })
         // Drawing a collapsed timeline writes nothing of its own until the latest step changes.

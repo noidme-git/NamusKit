@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -37,7 +38,7 @@ extension PagedFeedTemplateTests {
         let scrollView = try #require(host.firstScrollView)
         scrollView.contentView.scroll(to: NSPoint(x: 0, y: 844))
         scrollView.reflectScrolledClipView(scrollView.contentView)
-        let second = LogCoverageTests.Written(.debug, "page index=1")
+        let second = Written(.debug, "page index=1")
         window.settle { log.written.contains(second) && plays.latest[11] == true }
         #expect(log.written.contains(second))
         #expect(plays.latest[11] == true, "the second page's video plays by itself, as autoplay lets it")

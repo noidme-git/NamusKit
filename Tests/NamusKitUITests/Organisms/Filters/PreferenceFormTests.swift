@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -13,8 +14,6 @@ struct PreferenceFormTests {
     static let verified = FilterFacet(id: "verified", title: Text(verbatim: "Verified profiles only"), kind: .toggle)
     static let facets = [age, verified]
     private typealias Look = PreferenceFormLook
-    private typealias Written = LogCoverageTests.Written
-
     /// A save the test settles: it succeeds, or throws `failure`.
     private struct Saving {
         var failure: (any Error)?

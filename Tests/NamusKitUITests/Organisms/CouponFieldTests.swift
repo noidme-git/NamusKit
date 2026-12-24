@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -51,10 +52,10 @@ struct CouponFieldTests {
         #expect(removed == 1)
         #expect(heard.words == ["Code applied"])
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "applied"),
-            LogCoverageTests.Written(.warning, "rejected reason=alreadyUsed"),
-            LogCoverageTests.Written(.debug, "applied"),
-            LogCoverageTests.Written(.info, "removeTapped")
+            Written(.debug, "applied"),
+            Written(.warning, "rejected reason=alreadyUsed"),
+            Written(.debug, "applied"),
+            Written(.info, "removeTapped")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("SAVE10") })
     }

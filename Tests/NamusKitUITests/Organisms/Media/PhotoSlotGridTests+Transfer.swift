@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -25,11 +26,11 @@ extension PhotoSlotGridTests {
         func written() -> [Written] {
             log.sink.entries.filter { $0.category == TransferOverlayEvents.category }.map(Written.init)
         }
-        await PageChecks.settle(drawn) { written().count == 2 }
+        await settle(drawn) { written().count == 2 }
         album.photos[2].upload = .transferring(progress: 0.9)
-        await PageChecks.settle(drawn) { written().count == 3 }
+        await settle(drawn) { written().count == 3 }
         album.photos[2].upload = .complete
-        await PageChecks.settle(drawn) { written().count == 4 }
+        await settle(drawn) { written().count == 4 }
         #expect(heard.words == ["Sending complete"])
         #expect(written() == [
             Written(.info, "retryTapped"),

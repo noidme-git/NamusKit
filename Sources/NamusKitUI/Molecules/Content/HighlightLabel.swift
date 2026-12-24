@@ -12,12 +12,18 @@ import SwiftUI
 /// - Used by: ``CartRow``'s highlights, ``ListingRow``, ``ProductCard``, ``ProfileCard``, ``ProfileTile`` and
 ///   ``PromotionTile``, ``GeneratedAnswerCard``'s disclosure, and the status after a name in ``PersonTitle``,
 ///   ``RequestRow`` and ``ThreadRow``.
-struct HighlightLabel: View {
+package struct HighlightLabel: View {
     let highlight: Highlight
     /// Whether the words show; without them, the symbol alone, where the highlight has one.
     var showsTitle = true
 
-    var body: some View {
+    /// `highlight`, with its words where `showsTitle`, or its symbol alone.
+    package init(highlight: Highlight, showsTitle: Bool = true) {
+        self.highlight = highlight
+        self.showsTitle = showsTitle
+    }
+
+    package var body: some View {
         if showsTitle {
             Label {
                 highlight.title

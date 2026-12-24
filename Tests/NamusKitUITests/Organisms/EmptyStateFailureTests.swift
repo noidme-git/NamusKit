@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -15,8 +16,8 @@ struct EmptyStateFailureTests {
         #expect(EmptyStateLook.tap(isRetrying: false, events: events))
         #expect(!EmptyStateLook.tap(isRetrying: true, events: events), "a second quick tap starts no second retry")
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "retryTapped"),
-            LogCoverageTests.Written(.debug, "retrying isOn=true")
+            Written(.info, "retryTapped"),
+            Written(.debug, "retrying isOn=true")
         ])
     }
 
@@ -33,7 +34,7 @@ struct EmptyStateFailureTests {
         )
         #expect(runs == 1)
         #expect(heard.words.isEmpty)
-        #expect(log.written == [LogCoverageTests.Written(.debug, "retrying isOn=false")])
+        #expect(log.written == [Written(.debug, "retrying isOn=false")])
     }
 
     @Test("A retry that fails again is announced as Still couldn't load, and its error written at error")
@@ -48,8 +49,8 @@ struct EmptyStateFailureTests {
         )
         #expect(heard.words == ["Still couldn't load"])
         #expect(log.written == [
-            LogCoverageTests.Written(.error, "retryFailed error=FakeLoadFailure.offline"),
-            LogCoverageTests.Written(.debug, "retrying isOn=false")
+            Written(.error, "retryFailed error=FakeLoadFailure.offline"),
+            Written(.debug, "retrying isOn=false")
         ])
     }
 
@@ -64,7 +65,7 @@ struct EmptyStateFailureTests {
             announcer: Announcer { heard.announce($0) }
         )
         #expect(heard.words.isEmpty)
-        #expect(log.written == [LogCoverageTests.Written(.debug, "retrying isOn=false")])
+        #expect(log.written == [Written(.debug, "retrying isOn=false")])
     }
 
     /// A retry that awaits a URL session throws `URLError(.cancelled)` when the button goes away mid-retry.
@@ -85,7 +86,7 @@ struct EmptyStateFailureTests {
         retry.cancel()
         await retry.value
         #expect(heard.words.isEmpty)
-        #expect(log.written == [LogCoverageTests.Written(.debug, "retrying isOn=false")])
+        #expect(log.written == [Written(.debug, "retrying isOn=false")])
     }
 
     @Test("A failure is an empty state with actions, which its log calls a failure")

@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -29,14 +30,14 @@ struct LocationLineTests {
         }
         #expect(opened.times == 1)
         #expect(opened.entriesBefore == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "tapped status=\(name)")])
+        #expect(log.written == [Written(.info, "tapped status=\(name)")])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.location-line" })
     }
 
     @Test("Drawing it writes nothing, and nothing it writes holds the place")
     func neverThePlace() {
         let log = ComponentLog()
-        let appText = LogCoverageTests.appText
+        let appText = Written.appText
         _ = Stage(Self.line(Text(verbatim: appText), status: .notServiceable).log(log.log))
         #expect(log.sink.entries.isEmpty)
         LocationLine.tap(.notServiceable, events: LocationLineEvents(log: log.log)) {}

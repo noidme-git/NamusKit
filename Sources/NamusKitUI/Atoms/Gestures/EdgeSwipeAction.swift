@@ -150,7 +150,7 @@ extension View {
 
     /// The swipe as it shows partway through `drag`, for the kit's previews and samples of its dragging and armed
     /// states; it acts on nothing.
-    func edgeSwipeAction(
+    package func edgeSwipeAction(
         edge: HorizontalEdge,
         systemImage: String,
         label: Text,
@@ -245,10 +245,10 @@ private struct EdgeSwipeActionModifier: ViewModifier {
 
 /// The distances a swipe is measured by, from the platform's minimum tap area, so a swipe is as deliberate as a tap
 /// is large.
-enum EdgeSwipeMetrics {
+package enum EdgeSwipeMetrics {
     /// How far the view must move before the swipe acts, unless the app gives its own: one and a half times the
     /// minimum tap area, 66 points on iOS.
-    static let threshold = HitArea.minimumSize * 1.5
+    package static let threshold = HitArea.minimumSize * 1.5
     /// How much of the finger's movement past the threshold the view follows, so it resists being pulled further.
     static let resistance: CGFloat = 0.25
 
@@ -262,7 +262,7 @@ enum EdgeSwipeMetrics {
 
 /// Where a swipe has got to: which way the drag went, how far along its edge's direction, and whether it's past the
 /// threshold. A value the view keeps while the finger is down, and the tests drive.
-struct EdgeSwipeDrag: Equatable {
+package struct EdgeSwipeDrag: Equatable {
     /// What the drag is doing.
     enum Phase: Equatable {
         /// No drag, or one that hasn't moved yet.
@@ -285,7 +285,7 @@ struct EdgeSwipeDrag: Equatable {
 
     /// A sideways drag `distance` points along the swipe's direction, armed from `threshold` on: how the kit's
     /// previews and samples show a swipe partway through.
-    init(distance: CGFloat, threshold: CGFloat) {
+    package init(distance: CGFloat, threshold: CGFloat) {
         self.distance = max(distance, 0)
         phase = self.distance >= threshold ? .armed : self.distance > 0 ? .dragging : .idle
     }

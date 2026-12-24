@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -181,20 +182,20 @@ struct DeliveryPromiseLineTests {
     }
 
     /// What `view` writes under the line's own category as it's drawn: its countdown writes its own.
-    static func written(drawing view: some View) -> [LogCoverageTests.Written] {
+    static func written(drawing view: some View) -> [Written] {
         let log = ComponentLog()
         _ = Stage(view.log(log.log))
         return log.sink.entries
             .filter { $0.category == DeliveryPromiseLineEvents.category }
-            .map { LogCoverageTests.Written($0) }
+            .map { Written($0) }
     }
 
     @Test("Showing writes how many options and whether a cut-off shows, at debug; never a date, a fee or a word")
     func logs() {
         #expect(Self.written(drawing: Self.face())
-            == [LogCoverageTests.Written(.debug, "shown options=2 hasCutoff=true")])
+            == [Written(.debug, "shown options=2 hasCutoff=true")])
         #expect(Self.written(drawing: Self.face(alternative: nil, style: .compact))
-            == [LogCoverageTests.Written(.debug, "shown options=1 hasCutoff=false")])
+            == [Written(.debug, "shown options=1 hasCutoff=false")])
     }
 
     @Test("It updates each minute before a cut-off, at the cut-off, and as each day starts; compact, only at midnight")

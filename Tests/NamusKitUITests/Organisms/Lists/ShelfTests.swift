@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,7 +9,6 @@ import Testing
 /// sizes and in other scripts.
 @MainActor
 struct ShelfTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = ShelfLook
 
     /// One of the app's things, which a test card draws in a colour of its own.

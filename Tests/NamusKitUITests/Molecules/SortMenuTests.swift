@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -38,9 +39,9 @@ struct SortMenuTests {
         #expect(selection.value == "rating")
         events.changed(index: SortMenuLook.index(of: "priceAscending", in: Self.options))
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "chosen index=2"),
-            LogCoverageTests.Written(.info, "chosen listed=false"),
-            LogCoverageTests.Written(.debug, "selection index=1")
+            Written(.info, "chosen index=2"),
+            Written(.info, "chosen listed=false"),
+            Written(.debug, "selection index=1")
         ])
     }
 

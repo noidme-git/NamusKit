@@ -125,7 +125,7 @@ public struct GridTemplate<
 
     /// A grid of `items` whose request for more numbered `failedRequest` already failed, so Try Again shows after the
     /// cards from the start: for a gallery sample of that state, which a drawing can't wait for.
-    init(
+    package init(
         failedRequest: Int,
         loadMore: @escaping @MainActor () async throws -> Void,
         @ViewBuilder items: () -> Items

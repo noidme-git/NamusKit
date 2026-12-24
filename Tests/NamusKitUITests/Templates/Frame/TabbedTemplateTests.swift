@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -65,7 +66,7 @@ struct TabbedTemplateTests {
         _ = ImageRenderer(content: Self.tabbed(.items).frame(width: 390, height: 844).log(log.log)).cgImage
         let written = log.sink.entries.filter { $0.category == TabbedTemplateEvents.category }
         #expect(
-            written.map(LogCoverageTests.Written.init) == [LogCoverageTests.Written(.notice, "appeared phase=loaded")]
+            written.map(Written.init) == [Written(.notice, "appeared phase=loaded")]
         )
         #expect(!log.sink.entries.contains { $0.message.contains("Reviews") || $0.message.contains("Items") })
     }

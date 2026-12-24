@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -81,7 +82,7 @@ struct MediaThumbnailTests {
             drawn.redraw()
         }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the picture again")
-        #expect(log.written.filter { $0.level == .info } == [LogCoverageTests.Written(.info, "retryTapped")])
+        #expect(log.written.filter { $0.level == .info } == [Written(.info, "retryTapped")])
         try drawn.activate { $0.traits.contains(.isButton) && $0.element == .ignoringParts }
         #expect(opened == 1, "a tap on the failed picture opens the item")
     }
@@ -106,10 +107,10 @@ struct MediaThumbnailTests {
         )
         .activate(where: { $0.traits.contains(.isButton) && $0.element == .ignoringParts })
         #expect(opened == 1)
-        #expect(log.written.filter { $0.level == .info } == [LogCoverageTests.Written(.info, "opened kind=video")])
+        #expect(log.written.filter { $0.level == .info } == [Written(.info, "opened kind=video")])
         let viewOnce = ComponentLog()
         MediaThumbnailLook.open(kind: .photo, viewOnce: .unopened, events: MediaThumbnailEvents(log: viewOnce.log)) {}
-        #expect(viewOnce.written == [LogCoverageTests.Written(.info, "opened kind=photo viewOnce=true")])
+        #expect(viewOnce.written == [Written(.info, "opened kind=photo viewOnce=true")])
     }
 
     @Test("A video's play mark waits for its transfer to complete; a photo has none")
@@ -150,7 +151,7 @@ struct MediaThumbnailTests {
     /// next swipe read its time and status.
     @Test("VoiceOver reads the time, its marks and status in the item's one element, and leaves out the line it draws")
     func timeWords() throws {
-        let moment = AccessibilityCoverageTests.moment
+        let moment = Date(timeIntervalSince1970: 1_796_000_000)
         let calendar = Calendar(identifier: .gregorian)
         let utc = try #require(TimeZone(identifier: "UTC"))
         let time = TimestampLineLook.spokenWords(

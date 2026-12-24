@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -46,7 +47,7 @@ struct ChoiceGroupTests {
         #expect(chosen.value == "card", "a tap on the chosen row keeps it, as a radio button does")
         #expect(choose("cash", at: 2) == .unchanged)
         #expect(chosen.value == "card")
-        #expect(log.written == [LogCoverageTests.Written(.info, "chosen index=1")])
+        #expect(log.written == [Written(.info, "chosen index=1")])
     }
 
     @Test("Of several, a tap chooses or clears its row; a disabled row that's chosen can be cleared, not chosen again")
@@ -65,8 +66,8 @@ struct ChoiceGroupTests {
         #expect(chosen.value == ["upi", "card"])
         #expect(choose("cash", at: 2) == .unchanged)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "chosen index=1"),
-            LogCoverageTests.Written(.info, "cleared index=2")
+            Written(.info, "chosen index=1"),
+            Written(.info, "cleared index=2")
         ])
         #expect(ChoiceRowLook.isTakingTaps(isEnabled: false, isSelected: true, allowsMultiple: true))
         #expect(!ChoiceRowLook.isTakingTaps(isEnabled: false, isSelected: true, allowsMultiple: false))
@@ -103,7 +104,7 @@ struct ChoiceGroupTests {
     func disabledReason() throws {
         let log = ComponentLog()
         _ = Stage(Self.group(selection: .constant(nil)).log(log.log))
-        #expect(log.written.contains(LogCoverageTests.Written(.debug, "disabledShown index=2")))
+        #expect(log.written.contains(Written(.debug, "disabledShown index=2")))
         #expect(!log.written.contains { $0.message.contains("Not for this order") })
         let probed = ChoiceGroup(String("Pay with"), options: Self.methods, selection: .constant(nil)) { method in
             Text(verbatim: method.id)
@@ -127,7 +128,7 @@ struct ChoiceGroupTests {
         let selection = log.written.filter { $0.message.hasPrefix("selection") }
         #expect(selection.count == 1)
         #expect(selection.first?.level == .debug)
-        #expect(selection.first.map { LogCoverageTests.hasEntryShape($0.message) } == true)
+        #expect(selection.first.map { Written.hasEntryShape($0.message) } == true)
         #expect(selection.first?.message.contains("card") == false, "the identifier is redacted")
         let several = ComponentLog()
         func group(_ chosen: Set<String>) -> some View {
@@ -138,7 +139,7 @@ struct ChoiceGroupTests {
         }
         let multiple = Stage(group(["upi"]))
         multiple.show(group(["upi", "card"]))
-        #expect(several.written == [LogCoverageTests.Written(.debug, "selection count=2")])
+        #expect(several.written == [Written(.debug, "selection count=2")])
     }
 
     @Test(

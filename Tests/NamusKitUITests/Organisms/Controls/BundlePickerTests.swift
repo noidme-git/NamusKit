@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct BundlePickerTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = BundlePickerLook
 
     static func product(

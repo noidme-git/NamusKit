@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import Synchronization
 import SwiftUI
 import Testing
@@ -28,7 +29,7 @@ extension TurntableTests {
         try #require(Self.angle(in: drawn) == "0°", "its frames loaded")
         #expect(Set(loader.asked) == Set(stride(from: 0, to: 72, by: 2).map { frames[$0] }), "every second frame")
         try drawn.adjust(.increment)
-        await PageChecks.settle(drawn) { Self.angle(in: drawn) == "40°" }
+        await settle(drawn) { Self.angle(in: drawn) == "40°" }
         #expect(Self.angle(in: drawn) == "40°", "an eighth of its 36 frames, 10° apart, is 4 of them")
         let own = log.sink.entries.filter { $0.category == TurntableEvents.category }.map(Written.init)
         #expect(own == [

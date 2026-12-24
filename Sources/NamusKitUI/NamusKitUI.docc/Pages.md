@@ -6,13 +6,16 @@ sample data, in every state a person meets it in.
 ## Overview
 
 A page is the level above the templates. It fills one template with organisms and molecules, keeps what a person
-changes in one value, and draws the state it's given from sample data. Pages are internal: the kit's gallery and its
-tests use them to show and to check how the parts fit, and an app builds its own screens the same way, from its own
-data, words and actions.
+changes in one value, and draws the state it's given from sample data. Pages aren't part of this kit: they live in
+the package's NamusKitUIGallery target, which ships no product. It uses the kit as an app does, through its public
+API, and reaches only the few internal parts its samples show, such as a deal card's phases, at package access. The
+gallery and its tests use the pages to show and to check how the parts fit, and an app builds its own screens the
+same way, from its own data, words and actions.
 
 ### Where pages sit
 
-The pages' folder holds the shell and the pages, the pages by the template they fill, as the templates' folders are:
+The gallery's `Pages` folder holds the shell, the pages and every component's samples, the pages by the template they
+fill, as the templates' folders are; its tests are in NamusKitUIGalleryTests:
 
 | Folder | What's in it |
 |---|---|

@@ -79,7 +79,7 @@ public struct RatingSymbol: View {
 }
 
 /// How full a rating symbol is.
-enum RatingFill: Hashable {
+package enum RatingFill: Hashable {
     /// Nothing filled.
     case empty
     /// Filled by a share between 0 and 1, both left out.
@@ -101,12 +101,12 @@ enum RatingFill: Hashable {
     /// The fill of the symbol at `position` in a row showing `rating`: the symbols up to the rating full, the one it
     /// falls in filled by its fraction, and the rest empty. Positions count from 1, as ratings do, so a rating of 4.3
     /// fills positions 1 to 4 and 0.3 of position 5.
-    init(position: Int, rating: Double) {
+    package init(position: Int, rating: Double) {
         self.init(rating - Double(position - 1))
     }
 
     /// The share filled, from 0 to 1.
-    var share: Double {
+    package var share: Double {
         switch self {
         case .empty: 0
         case .partial(let share): share

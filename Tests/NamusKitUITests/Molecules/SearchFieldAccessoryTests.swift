@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -113,11 +114,11 @@ struct SearchFieldAccessoryTests {
     func reasonWritten() {
         let log = ComponentLog()
         let reason = Text(verbatim: "Microphone access is off in Settings")
-        func written() -> [LogCoverageTests.Written] {
-            log.sink.entries.filter { $0.category == DisabledReasonEvents.category }.map(LogCoverageTests.Written.init)
+        func written() -> [Written] {
+            log.sink.entries.filter { $0.category == DisabledReasonEvents.category }.map(Written.init)
         }
         let stage = Stage(Self.field([Self.microphone(reason: reason), Self.camera()]).log(log.log))
-        #expect(written() == [LogCoverageTests.Written(.debug, "shown")])
+        #expect(written() == [Written(.debug, "shown")])
         stage.show(Self.field([Self.microphone(reason: Text(verbatim: "Off")), Self.camera()]).log(log.log))
         #expect(written().count == 1, "still dimmed, for other words")
         stage.show(Self.field([Self.microphone(), Self.camera()]).log(log.log))
@@ -145,8 +146,8 @@ struct SearchFieldAccessoryTests {
         try DrawnAccessibility(field).activate(named: "Camera")
         #expect(tapped == ["camera"])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "tapped style=borderless role=none"),
-            LogCoverageTests.Written(.info, "accessoryTapped index=1")
+            Written(.info, "tapped style=borderless role=none"),
+            Written(.info, "accessoryTapped index=1")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("Camera") })
     }

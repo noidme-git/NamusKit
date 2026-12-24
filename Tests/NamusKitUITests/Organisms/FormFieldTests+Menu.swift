@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -60,8 +61,8 @@ struct FormFieldMenuTests {
         FormFieldLook.choose("wrong", selection: selection.binding, options: Self.reasons, events: events)
         #expect(selection.value == "wrong")
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "chosen index=1"),
-            LogCoverageTests.Written(.info, "chosen index=2")
+            Written(.info, "chosen index=1"),
+            Written(.info, "chosen index=2")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == FormFieldEvents.category })
     }
@@ -92,7 +93,7 @@ struct FormFieldMenuTests {
             events: FormFieldEvents(log: log.log)
         )
         #expect(selection.value == "late")
-        #expect(log.written == [LogCoverageTests.Written(.info, "chosen index=0")])
+        #expect(log.written == [Written(.info, "chosen index=0")])
     }
 
     @Test("Choosing nothing clears the choice, and writes nothing")
