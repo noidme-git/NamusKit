@@ -136,37 +136,59 @@ struct VideoTranscoderTests {
         #expect(details.pixelSize == PixelSize(width: 160, height: 120))
     }
 
-    @Test("A cancelled transcode throws cancelled and leaves no file behind")
-    func cancels() async throws {
-        let directory = try TemporaryDirectory()
-        let source = directory.file("source.mp4")
-        let destination = directory.file("out.mp4")
-        try await Fixtures.writeVideo(to: source, width: 320, height: 240, frameCount: 60)
-
-        let operation = transcoder.transcode(source, to: destination)
-        operation.cancel()
-        await #expect(throws: MediaError.cancelled) {
-            try await operation.output
-        }
-        #expect(!FileManager.default.fileExists(atPath: destination.path))
-    }
-
-    @Test("Cancelling the task that awaits a transcode cancels the transcode")
+    @Test(
+        "Cancelling the task that awaits a transcode stops it with cancelled and leaves no file behind",
+        .timeLimit(.minutes(1))
+    )
     func cancelsFromAwaitingTask() async throws {
         let directory = try TemporaryDirectory()
         let source = directory.file("source.mp4")
         let destination = directory.file("out.mp4")
-        try await Fixtures.writeVideo(to: source, width: 320, height: 240, frameCount: 60)
+        try await Fixtures.writeVideo(to: source, width: 160, height: 120, frameCount: 30)
 
-        let transcoder = transcoder
-        let waiting = Task {
-            withUnsafeCurrentTask { $0?.cancel() }
-            return try await transcoder.transcode(source, to: destination).output
-        }
+        // Once its file is written, the transcode waits for its own cancellation before moving the file into place, so
+        // it can end only once the cancel reaches it, by whatever way and however late that is: even if the awaiting
+        // task starts awaiting only after it was cancelled.
+        let transcoder = VideoTranscoder(
+            afterEachSample: { _ in },
+            beforeMovingIntoPlace: { await MediaOperationTests.waitForCancellation() }
+        )
+        let operation = transcoder.transcode(source, to: destination)
+        let waiting = Task { try await operation.output }
+        waiting.cancel()
+
         await #expect(throws: MediaError.cancelled) {
-            try await waiting.value
+            // Should the cancel never reach the transcode, the time limit stops it, failing the test instead of
+            // leaving it waiting for good.
+            try await withTaskCancellationHandler {
+                try await waiting.value
+            } onCancel: {
+                operation.cancel()
+            }
         }
-        #expect(!FileManager.default.fileExists(atPath: destination.path))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.url.path) == ["source.mp4"])
+    }
+
+    @Test(
+        "A transcode cancelled once its file is written, before the file moves into place, is cancelled",
+        .timeLimit(.minutes(1))
+    )
+    func cancelsAtTheLastMoment() async throws {
+        let directory = try TemporaryDirectory()
+        let source = directory.file("source.mp4")
+        let destination = directory.file("out.mp4")
+        try await Fixtures.writeVideo(to: source, width: 160, height: 120, frameCount: 10)
+
+        // The cancel comes from the transcode's own task, after every frame is written and the new file's details
+        // read, which AVFoundation finishes even for a cancelled task.
+        let transcoder = VideoTranscoder(
+            afterEachSample: { _ in },
+            beforeMovingIntoPlace: { withUnsafeCurrentTask { $0?.cancel() } }
+        )
+        await #expect(throws: MediaError.cancelled) {
+            try await transcoder.transcode(source, to: destination).output
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.url.path) == ["source.mp4"])
     }
 
     @Test("An HDR video comes out tone-mapped and tagged as standard Rec. 709")

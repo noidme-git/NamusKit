@@ -23,6 +23,8 @@ public struct VideoTranscoder: Sendable {
     private let log: Log
     /// Runs on a track's own queue after each sample the writer takes, with the track's index.
     private let afterEachSample: @Sendable (_ track: Int) -> Void
+    /// Runs in the transcode's task once the new file is whole and its details read, just before it moves into place.
+    private let beforeMovingIntoPlace: @Sendable () async -> Void
 
     /// A transcoder that decodes videos within `limits`, writing what it does to `log` under "media.videos", with
     /// sizes, lengths and byte counts but never a file's name or a frame.
@@ -30,19 +32,22 @@ public struct VideoTranscoder: Sendable {
         self.init(limits: limits, log: log, afterEachSample: { _ in })
     }
 
-    /// A transcoder as ``init(limits:log:)`` makes, that runs `afterEachSample` on a track's own queue after each
-    /// sample the writer takes: where a test holds a transcode in flight, so what it checks doesn't depend on how fast
-    /// the machine is.
+    /// A transcoder as ``init(limits:log:)`` makes, with the places a test holds or cancels a transcode, so what it
+    /// checks doesn't depend on how fast the machine is: `afterEachSample` runs on a track's own queue after each
+    /// sample the writer takes, and `beforeMovingIntoPlace` in the transcode's task once the new file is whole and its
+    /// details read, just before it moves into place.
     init(
         limits: DecodingLimits = .standard,
         log: Log = .disabled,
-        afterEachSample: @escaping @Sendable (_ track: Int) -> Void
+        afterEachSample: @escaping @Sendable (_ track: Int) -> Void,
+        beforeMovingIntoPlace: @escaping @Sendable () async -> Void = {}
     ) {
         self.limits = limits
         var log = log
         log.category = "media.videos"
         self.log = log
         self.afterEachSample = afterEachSample
+        self.beforeMovingIntoPlace = beforeMovingIntoPlace
     }
 
     /// Starts writing the video at `source` again as an MP4 at `destination`, as `settings` say, replacing any file
@@ -111,8 +116,11 @@ public struct VideoTranscoder: Sendable {
                 log.notice("The video's sound can't be written again: it's written silent")
             }
             try await session.run()
-            try MediaError.checkCancellation()
             let details = try await VideoDetails(contentsOf: output.temporary)
+            await beforeMovingIntoPlace()
+            // The last chance to stop, with nothing awaited between it and the move, so a cancel that misses it comes
+            // as the work ends. It follows the details, as AVFoundation reads them even for a cancelled task.
+            try MediaError.checkCancellation()
             try output.moveIntoPlace()
             return details
         } catch {
