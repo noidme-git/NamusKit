@@ -1,0 +1,218 @@
+package nip99_test
+
+import (
+	"errors"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/nip99"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+)
+
+// seller is the made-up key of every listing here: Read checks no signature.
+var seller = strings.Repeat("ab", 32)
+
+// photo is a made-up photo's address on a made-up blob server.
+const photo = "https://blobs.example.org/" + "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+
+// listing is a classified listing with every field this package reads, written as phones write one, with tags
+// replaced or added by extra.
+func listing(extra ...[]string) nostr.Event {
+	tags := [][]string{
+		{"d", "bike-42"},
+		{"title", "A blue bicycle"},
+		{"summary", "Barely ridden"},
+		{"published_at", "1767225600"},
+		{"location", "Riverside"},
+		{"price", "1500.50", "XYZ"},
+		{"status", "active"},
+		{"t", "sport"},
+		{"t", "bicycles"},
+		{"g", "tdr"},
+		{"g", "tdr1"},
+		{"L", "listing"},
+		{"l", "negotiable", "listing"},
+		{"image", photo, "800x600"},
+		{"imeta", "url " + photo, "m image/jpeg", "alt A blue bicycle"},
+	}
+	for _, tag := range extra {
+		if index := slices.IndexFunc(tags, func(t []string) bool { return t[0] == tag[0] }); index >= 0 &&
+			!slices.Contains([]string{"t", "g", "L", "l", "image", "imeta"}, tag[0]) {
+			tags[index] = tag
+			continue
+		}
+		tags = append(tags, tag)
+	}
+	return nostr.Event{PubKey: seller, CreatedAt: 1767312000, Kind: 30402, Tags: tags, Content: "Details."}
+}
+
+// added is listing with tag added after its own, even one of a name it has.
+func added(tag []string) nostr.Event {
+	event := listing()
+	event.Tags = append(event.Tags, tag)
+	return event
+}
+
+func TestReadGivesEveryField(t *testing.T) {
+	got, err := nip99.Read(listing())
+	if err != nil {
+		t.Fatalf("got %v, want no error", err)
+	}
+	want := nip99.Listing{
+		Address:     nostr.Address{Kind: 30402, PubKey: seller, Identifier: "bike-42"},
+		Title:       "A blue bicycle",
+		Summary:     "Barely ridden",
+		Description: "Details.",
+		Published:   time.Unix(1767225600, 0).UTC(),
+		Location:    "Riverside",
+		Price:       nip99.Price{Amount: mustAmount(t, "1500.50"), Currency: "XYZ"},
+		Status:      "active",
+		Topics:      []string{"sport", "bicycles"},
+		Cells:       []string{"tdr", "tdr1"},
+		Namespaces:  []string{"listing"},
+		Labels:      []nip99.Label{{Value: "negotiable", Namespace: "listing"}},
+		Images:      []nip99.Image{{URL: photo, Tag: "image"}, {URL: photo, Tag: "imeta"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestReadLeavesOutWhatTheListingDoesntGive(t *testing.T) {
+	bare := nostr.Event{PubKey: seller, Kind: 30403, Tags: [][]string{{"d", "x"}}}
+	got, err := nip99.Read(bare)
+	if err != nil {
+		t.Fatalf("got %v, want no error", err)
+	}
+	want := nip99.Listing{Address: nostr.Address{Kind: 30403, PubKey: seller, Identifier: "x"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if got.Price.IsZero() != true || !got.Published.IsZero() {
+		t.Errorf("a listing with no price and no date gives the zero Price and the zero Time")
+	}
+}
+
+func TestReadGivesAFrequencyAndALabelInTheDefaultNamespace(t *testing.T) {
+	got, err := nip99.Read(listing([]string{"price", "15", "XYZ", "month"}, []string{"l", "shared"}))
+	if err != nil {
+		t.Fatalf("got %v, want no error", err)
+	}
+	if want := (nip99.Price{Amount: mustAmount(t, "15"), Currency: "XYZ", Frequency: "month"}); got.Price != want {
+		t.Errorf("got %+v, want %+v", got.Price, want)
+	}
+	if want := (nip99.Label{Value: "shared", Namespace: "ugc"}); got.Labels[len(got.Labels)-1] != want {
+		t.Errorf("got %+v, want %+v: an l with no mark is in NIP-32's ugc", got.Labels[len(got.Labels)-1], want)
+	}
+}
+
+func TestReadRefusesMalformedFields(t *testing.T) {
+	tests := []struct {
+		name  string
+		event nostr.Event
+		field string
+		want  nip99.Problem
+	}{
+		{"a regular kind", nostr.Event{PubKey: seller, Kind: 1, Tags: [][]string{{"d", "x"}}}, "kind",
+			nip99.NotAddressable},
+		{"two d", added([]string{"d", "other"}), "d", nip99.Repeated},
+		{"two titles", added([]string{"title", "Another"}), "title", nip99.Repeated},
+		{"two summaries", added([]string{"summary", "Another"}), "summary", nip99.Repeated},
+		{"two locations", added([]string{"location", "Elsewhere"}), "location", nip99.Repeated},
+		{"two statuses", added([]string{"status", "sold"}), "status", nip99.Repeated},
+		{"two prices", added([]string{"price", "1", "XYZ"}), "price", nip99.Repeated},
+		{"two dates", added([]string{"published_at", "1"}), "published_at", nip99.Repeated},
+		{"a date with a sign", listing([]string{"published_at", "+1767225600"}), "published_at", nip99.NotADate},
+		{"a date with a leading zero", listing([]string{"published_at", "01767225600"}), "published_at",
+			nip99.NotADate},
+		{"a date past 2^53 − 1", listing([]string{"published_at", "9007199254740992"}), "published_at",
+			nip99.NotADate},
+		{"a price with no currency", listing([]string{"price", "100"}), "price", nip99.NotAPrice},
+		{"a price with an exponent", listing([]string{"price", "1e3", "XYZ"}), "price", nip99.NotAPrice},
+		{"a price with a sign", listing([]string{"price", "-5", "XYZ"}), "price", nip99.NotAPrice},
+		{"a price with a comma", listing([]string{"price", "1,500", "XYZ"}), "price", nip99.NotAPrice},
+		{"a price with a leading zero", listing([]string{"price", "0100", "XYZ"}), "price", nip99.NotAPrice},
+		{"a price with a bare point", listing([]string{"price", "100.", "XYZ"}), "price", nip99.NotAPrice},
+		{"a price with spaces", listing([]string{"price", " 100", "XYZ"}), "price", nip99.NotAPrice},
+		{"a currency of two letters", listing([]string{"price", "100", "XY"}), "price", nip99.NotAPrice},
+		{"a currency with a space", listing([]string{"price", "100", "X YZ"}), "price", nip99.NotAPrice},
+		{"a frequency in capitals", listing([]string{"price", "100", "XYZ", "Month"}), "price", nip99.NotAPrice},
+		{"a price with five values", listing([]string{"price", "100", "XYZ", "month", "extra"}), "price",
+			nip99.NotAPrice},
+		{"an empty status", listing([]string{"status", ""}), "status", nip99.NotAWord},
+		{"a status in capitals", listing([]string{"status", "Sold"}), "status", nip99.NotAWord},
+		{"an empty topic", listing([]string{"t", ""}), "t", nip99.Empty},
+		{"a cell with an a", listing([]string{"g", "tdra"}), "g", nip99.NotACell},
+		{"a cell in capitals", listing([]string{"g", "TDR"}), "g", nip99.NotACell},
+		{"an empty namespace", listing([]string{"L", ""}), "L", nip99.Empty},
+		{"an empty label", listing([]string{"l", "", "listing"}), "l", nip99.Empty},
+		{"an empty mark", listing([]string{"l", "used", ""}), "l", nip99.Empty},
+		{"an image with no scheme", listing([]string{"image", "blobs.example.org/x.jpg"}), "image", nip99.NotAURL},
+		{"an image on ftp", listing([]string{"image", "ftp://blobs.example.org/x.jpg"}), "image", nip99.NotAURL},
+		{"an image with no host", listing([]string{"image", "https:///x.jpg"}), "image", nip99.NotAURL},
+		{"an image with a user", listing([]string{"image", "https://user@blobs.example.org/x.jpg"}), "image",
+			nip99.NotAURL},
+		{"an imeta with no url", listing([]string{"imeta", "m image/jpeg"}), "imeta", nip99.NotMediaInfo},
+		{"an imeta with two urls", listing([]string{"imeta", "url " + photo, "url " + photo}), "imeta",
+			nip99.NotMediaInfo},
+		{"an imeta field with no value", listing([]string{"imeta", "url " + photo, "alt"}), "imeta",
+			nip99.NotMediaInfo},
+		{"an imeta url that isn't one", listing([]string{"imeta", "url not a url"}), "imeta", nip99.NotMediaInfo},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := nip99.Read(test.event)
+			faults, isFaults := errors.AsType[nip99.Errors](err)
+			if !isFaults {
+				t.Fatalf("got %v, want nip99.Errors", err)
+			}
+			if got, found := faults.Of(test.field); !found || got != test.want {
+				t.Errorf("got %v (%v) for %s in %v, want %v", got, found, test.field, faults, test.want)
+			}
+		})
+	}
+}
+
+func TestReadKeepsTheFieldsThatReadWell(t *testing.T) {
+	got, err := nip99.Read(listing([]string{"g", "TDR"}, []string{"price", "-5", "XYZ"}))
+	faults, _ := errors.AsType[nip99.Errors](err)
+	if len(faults) != 2 {
+		t.Fatalf("got %v, want one fault for g and one for price", err)
+	}
+	if got.Title != "A blue bicycle" || !slices.Equal(got.Topics, []string{"sport", "bicycles"}) {
+		t.Errorf("got %+v, want the fields that read well", got)
+	}
+	if got.Cells != nil || !got.Price.IsZero() {
+		t.Errorf("got cells %v and price %+v, want none for the fields that didn't read", got.Cells, got.Price)
+	}
+}
+
+func TestErrorsNameFieldsNotValues(t *testing.T) {
+	event := listing([]string{"price", "a secret price", "XYZ"})
+	event.Tags = append(event.Tags, []string{"title", "a secret title"})
+	_, err := nip99.Read(event)
+	text := err.Error()
+	if !strings.Contains(text, "price") || !strings.Contains(text, "title") || strings.Contains(text, "secret") {
+		t.Errorf("got %q, want the fields at fault and none of what they hold", text)
+	}
+}
+
+func TestErrorsOfAFieldThatReadWell(t *testing.T) {
+	var none nip99.Errors
+	if _, found := none.Of("price"); found {
+		t.Error("no errors give no fault for any field")
+	}
+}
+
+// mustAmount reads text as an amount, or fails the test.
+func mustAmount(t *testing.T, text string) nip99.Amount {
+	t.Helper()
+	amount, err := nip99.ParseAmount(text)
+	if err != nil {
+		t.Fatalf("%q: %v", text, err)
+	}
+	return amount
+}
