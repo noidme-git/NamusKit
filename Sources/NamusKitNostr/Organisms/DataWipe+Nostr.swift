@@ -11,7 +11,8 @@ extension DataWipe.Step {
     /// ``NostrError/requestNotTaken(refusals:retries:)`` or the wipe's time limit, so the wipe erases nothing and stays
     /// pending, as ``DataWipe/WithdrawRule/mustSucceed`` says. The deletions are kept in `journal` until every relay
     /// has its own: a resumed wipe, after a relaunch too, sends the same deletion, with the same ID, to the relays that
-    /// haven't taken it, and makes it again with the date now only for a relay that finds it too old.
+    /// haven't taken it, and makes it again with the date now only for a relay that finds it too old. Each is kept as
+    /// soon as it's signed, so a resumed wipe asks the signer only for those it didn't sign before.
     ///
     /// ```swift
     /// registry.add(DataWipe.Step.nostrDeletion(
@@ -222,25 +223,28 @@ struct RelayWithdrawal: Sendable {
     }
 
     /// Sends each of `requests` to its destinations that haven't taken it: as it was signed before, when the journal
-    /// keeps it, or signed now. The journal keeps them, and forgets those no longer asked for, until every destination
-    /// has its request.
+    /// keeps it, or signed now. The journal keeps them, each from when it's signed, and forgets those no longer asked
+    /// for, until every destination has its request.
     ///
     /// - Throws: ``NostrError/requestNotTaken(refusals:retries:)`` when a destination hasn't taken its request, and
     ///   what signing throws.
     func send(_ requests: [Request]) async throws {
         let earlier = keptRequests()
         var sendings: [(request: Request, kept: Kept)] = []
-        var reusedCount = 0
+        var unsigned: [Request] = []
         for request in requests {
             if let kept = earlier.first(where: { request.made($0.event) }) {
                 sendings.append((request, kept))
-                reusedCount += 1
             } else {
-                sendings.append((request, Kept(event: try await sign(request), taken: [])))
+                unsigned.append(request)
             }
         }
-        log.info("Sending \(sendings.count) request(s), \(reusedCount) kept from an earlier try")
+        log.info("Sending \(requests.count) request(s), \(sendings.count) kept from an earlier try")
         keep(sendings.map(\.kept))
+        for request in unsigned {
+            sendings.append((request, Kept(event: try await sign(request), taken: [])))
+            keep(sendings.map(\.kept))
+        }
         var refusals = 0
         var retries = 0
         for index in sendings.indices {

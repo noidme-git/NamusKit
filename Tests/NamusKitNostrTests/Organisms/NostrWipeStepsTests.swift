@@ -206,6 +206,30 @@ struct NostrWipeStepsTests {
         #expect(taken.deletionTargets?.addresses == [bike])
     }
 
+    @Test func aSignatureGotBeforeTheSignerStoppedIsKeptAndTheResumedWipeAsksOnlyForTheRest() async throws {
+        let relays = InMemoryRelays([relayURL, otherRelayURL], now: { [clock] in clock.date })
+        let note = try makeEvent("alice's note", at: clock.date)
+        let posted: [DeletionTarget: Set<URL>] = [
+            .address(bike): [relayURL],
+            .event(note.id, kind: .textNote): [otherRelayURL]
+        ]
+        let signer = FakeSigner(alice, answers: [.correct, .refusal])
+        let wipe = wipe(deletion(of: posted, relays: relays, signer: signer))
+
+        let first = await wipe.run()
+        #expect(first.failures.first?.error as? SignerError == .refused)
+        #expect(erased.steps.isEmpty)
+        clock.advance(by: .seconds(60))
+        let resumed = await wipe.resume()
+
+        #expect(resumed.succeeded == ["nostr.deletion", "messages"])
+        #expect(signer.requests.count == 3)
+        let firstSigned = try #require(signedEvents(by: signer).first)
+        let sent = await relays[relayURL].receivedEvents + relays[otherRelayURL].receivedEvents
+        #expect(sent.count == 2)
+        #expect(sent.map(\.id).contains(firstSigned.id))
+    }
+
     @Test func aDeletionKeptFromAWipeThatErasedAnywayIsNeverSentForTheNextOne() async throws {
         let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date })
         await relay.setReachable(false)
