@@ -13,8 +13,6 @@ import (
 const (
 	// NoNamespaces is a list with no namespace in it.
 	NoNamespaces strict.Problem = "no namespaces"
-	// BadName is text that isn't a namespace's name.
-	BadName strict.Problem = "not a name: a lowercase letter, then up to 31 lowercase letters, digits and -"
 	// NameTwice is a name an earlier namespace has.
 	NameTwice strict.Problem = "a name given twice"
 	// NoHosts is a namespace with no host to answer on.
@@ -34,8 +32,8 @@ const (
 // folder its blobs are kept under, and its profile. P is the profile's type, which the server that composes the
 // parts defines: the namespace's rules, its quotas, and whatever else it keeps apart from the other namespaces.
 type Namespace[P any] struct {
-	// Name names the namespace in counts and logs: a lowercase letter, then up to 31 lowercase letters, digits
-	// and "-".
+	// Name is the name of the app the namespace is for, as config.IsAppName takes one, which counts and logs give
+	// the namespace by.
 	Name string `json:"name"`
 	// Hosts are the hostnames the namespace answers on, as config.IsHostname takes them: a Blossom client builds a
 	// blob's URL from the server's, so a namespace has hosts of its own rather than a path.
@@ -70,8 +68,8 @@ func NewNamespaces[P any](list []Namespace[P]) (Namespaces[P], error) {
 		at := "$[" + strconv.Itoa(index) + "]"
 		earlier := list[:index]
 		switch {
-		case !isName(space.Name):
-			refusals.Refuse(at+".name", BadName)
+		case !config.IsAppName(space.Name):
+			refusals.Refuse(at+".name", config.BadAppName)
 		case slices.ContainsFunc(earlier, func(other Namespace[P]) bool { return other.Name == space.Name }):
 			refusals.Refuse(at+".name", NameTwice)
 		}
@@ -131,17 +129,4 @@ func requestHost(host string) string {
 		}
 	}
 	return string(lower)
-}
-
-// isName reports whether text is a namespace's name.
-func isName(text string) bool {
-	if len(text) == 0 || len(text) > 32 || text[0] < 'a' || text[0] > 'z' {
-		return false
-	}
-	for _, c := range []byte(text) {
-		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
-			return false
-		}
-	}
-	return true
 }

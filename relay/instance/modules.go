@@ -118,7 +118,8 @@ type Module struct {
 
 // App is one app a shared module serves.
 type App struct {
-	// Name names the app's namespace, as a plain name (config.IsName), different from the module's other apps.
+	// Name is the app's name, as config.IsAppName takes one, different from the module's other apps: the name the
+	// shared module knows the app by.
 	Name string `json:"name"`
 	// Profile is the path of the app's profile, relative to the instance file's folder, as config.IsRelativePath
 	// takes one.
@@ -246,8 +247,8 @@ func (s Software) check(c *checker, at string) {
 func (a App) check(c *checker, at string, earlier []App) {
 	switch {
 	case !c.required(at+".name", a.Name):
-	case !config.IsName(a.Name):
-		c.refuse(at+".name", BadName)
+	case !config.IsAppName(a.Name):
+		c.refuse(at+".name", config.BadAppName)
 	case slices.ContainsFunc(earlier, func(e App) bool { return e.Name == a.Name }):
 		c.refuse(at+".name", Repeated)
 	}

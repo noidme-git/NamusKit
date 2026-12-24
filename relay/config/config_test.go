@@ -274,7 +274,31 @@ func TestSecrets(t *testing.T) {
 	})
 }
 
-// IsName and IsRelativePath are the one rule for the names and paths every file the relay reads gives.
+// IsAppName is the one rule for an app's name, which the modules several apps share know it by: the blob server's
+// namespace, the push relay's profile and the instance file that lists them all take the same names. It is the
+// strictest of the rules those used to keep apart, so each takes every name it takes.
+func TestAppNames(t *testing.T) {
+	tests := []struct {
+		text string
+		want bool
+	}{
+		{"photos", true}, {"a", true}, {"chat2", true}, {"sealed-files", true}, {"a" + strings.Repeat("0", 31), true},
+		{"", false}, {"Chat", false}, {"9lives", false}, {"-chat", false}, {"a.b", false}, {"a_b", false},
+		{"a b", false}, {"a/b", false}, {"..", false}, {"é", false}, {"a" + strings.Repeat("0", 32), false},
+	}
+	for _, test := range tests {
+		got := config.IsAppName(test.text)
+		if got != test.want {
+			t.Errorf("IsAppName(%q) = %v, want %v", test.text, got, test.want)
+		}
+		if got && !config.IsName(test.text) {
+			t.Errorf("IsAppName(%q) takes a name IsName doesn't", test.text)
+		}
+	}
+}
+
+// IsName and IsRelativePath are the one rule for the plain names and relative paths an instance file and a
+// profile give.
 func TestPlainNamesAndRelativePaths(t *testing.T) {
 	names := []struct {
 		text string

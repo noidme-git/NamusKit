@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/instance"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
@@ -110,7 +111,13 @@ func TestModuleRefusals(t *testing.T) {
 		{"an app with no name", `{"module":"push","data":"/var/lib/push","port":7779,"apps":[{"profile":"apps/chat.json"}]}`,
 			strict.Errors{{Path: "$.modules[0].apps[0].name", Problem: instance.Missing}}},
 		{"an app's name that climbs", `{"module":"push","data":"/var/lib/push","port":7779,"apps":[{"name":"..","profile":"apps/chat.json"}]}`,
-			strict.Errors{{Path: "$.modules[0].apps[0].name", Problem: instance.BadName}}},
+			strict.Errors{{Path: "$.modules[0].apps[0].name", Problem: config.BadAppName}}},
+		{"an app's name in capitals", `{"module":"blob","data":"/var/lib/blob","port":7780,"apps":[{"name":"Chat","profile":"apps/chat.json"}]}`,
+			strict.Errors{{Path: "$.modules[0].apps[0].name", Problem: config.BadAppName}}},
+		{"an app's name that starts with a digit", `{"module":"blob","data":"/var/lib/blob","port":7780,"apps":[{"name":"9lives","profile":"apps/chat.json"}]}`,
+			strict.Errors{{Path: "$.modules[0].apps[0].name", Problem: config.BadAppName}}},
+		{"an app's name with a dot", `{"module":"push","data":"/var/lib/push","port":7779,"apps":[{"name":"a.b","profile":"apps/chat.json"}]}`,
+			strict.Errors{{Path: "$.modules[0].apps[0].name", Problem: config.BadAppName}}},
 		{"a port on a module that doesn't listen", `{"module":"policy","data":"/var/lib/policy","profile":"policy.json","port":7777}`,
 			strict.Errors{{Path: "$.modules[0].port", Problem: instance.NotTaken}}},
 		{"no port on a module that listens", `{"module":"relay","data":"/var/lib/relay"}`,

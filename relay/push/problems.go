@@ -15,7 +15,8 @@ const (
 	// NotTaken is a field the value it's given for doesn't take, such as a loc-key for a wake, or an ID for an
 	// asked rule.
 	NotTaken strict.Problem = "a field this value doesn't take"
-	// BadName is a name that isn't a plain name.
+	// BadName is a template's, class's, flag's, bucket's or value key's name that isn't one, as the package takes
+	// them.
 	BadName strict.Problem = `not a name: a lower-case ASCII letter, then letters, digits, ".", "_" and "-", up to 64`
 	// BadPushType is a push type this package doesn't make.
 	BadPushType strict.Problem = "not a push type: alert or voip"

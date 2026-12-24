@@ -24,7 +24,7 @@ const (
 type AppProfile struct {
 	// V is the file format's version: Version.
 	V int `json:"v"`
-	// ID names the app, as a plain name its passes and requests carry.
+	// ID is the app's name, as config.IsAppName takes one, which its passes and requests carry.
 	ID string `json:"id"`
 	// APNs is how the provider knows the app.
 	APNs APNs `json:"apns"`
@@ -118,7 +118,9 @@ func (p AppProfile) check(c *checker, scope config.Scope) {
 	if p.V != Version {
 		c.refuse("$.v", UnsupportedVersion)
 	}
-	c.name("$.id", p.ID)
+	if c.required("$.id", p.ID) && !config.IsAppName(p.ID) {
+		c.refuse("$.id", config.BadAppName)
+	}
 	if c.required("$.apns.topic", p.APNs.Topic) && !isTopic(p.APNs.Topic) {
 		c.refuse("$.apns.topic", BadTopic)
 	}
