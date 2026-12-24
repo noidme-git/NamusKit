@@ -16,7 +16,7 @@ func (e Error) Error() string {
 }
 
 // ErrNotHeld is an ID the store holds no event by for a moderator to decide on: it never held one, or a moderator
-// refused it, or the chain accepted it once approved.
+// refused it, or the chain accepted it once approved, or it lapsed at its expiry.
 const ErrNotHeld Error = "facts: no event held for review by that ID"
 
 // HeldEvent is an event the store holds for review, as it came, for a moderator's decision.
@@ -35,11 +35,12 @@ type HeldEvent struct {
 // returns ErrNotHeld when the store holds no event by id, and the journal's error when the disk refused the approval,
 // which then changes nothing.
 func (s *Store) Approve(id string) (HeldEvent, error) {
+	now := s.now()
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	held, found := s.state.holds[id]
+	held, found := s.state.held(id, now)
 	switch {
-	case !found || id == "":
+	case !found:
 		return HeldEvent{}, ErrNotHeld
 	case !held.approved:
 		if err := s.decide(line{Approved: id}); err != nil {
@@ -54,10 +55,11 @@ func (s *Store) Approve(id string) (HeldEvent, error) {
 // ban it there. It returns ErrNotHeld when the store holds no event by id, and the journal's error when the disk
 // refused the refusal, which then changes nothing.
 func (s *Store) Reject(id string) (HeldEvent, error) {
+	now := s.now()
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	held, found := s.state.holds[id]
-	if !found || id == "" {
+	held, found := s.state.held(id, now)
+	if !found {
 		return HeldEvent{}, ErrNotHeld
 	}
 	if err := s.decide(line{Forget: id}); err != nil {
@@ -66,11 +68,14 @@ func (s *Store) Reject(id string) (HeldEvent, error) {
 	return held.event(), nil
 }
 
-// Approved reports whether a moderator approved the event held by id, which the chain hasn't accepted since.
+// Approved reports whether a moderator approved the event held by id, which the chain hasn't accepted since, and
+// which hasn't lapsed at its expiry on the store's clock.
 func (s *Store) Approved(id string) bool {
+	now := s.now()
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	return s.state.holds[id].approved
+	held, found := s.state.held(id, now)
+	return found && held.approved
 }
 
 // event is the held event as a moderator gets it: a copy, which changes nothing the store keeps.

@@ -53,7 +53,8 @@ func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
 //
 //   - Accept and Hold record the event's author as first seen at the input's Now, unless it was seen before;
 //   - Hold keeps the event with its reasons, unless it holds it already, and Held gives back the first reason; of the
-//     versions of an address, it keeps the newest alone, as NIP-01 orders them;
+//     versions of an address, it keeps the newest alone, as NIP-01 orders them; a held event lapses at its expiry
+//     (NIP-40), at the time Now gives, and a lapsed version keeps out no other;
 //   - SetAddress replaces what is kept of an address, and Live counts a key's addresses in a category that no
 //     deletion, sale or takedown freed and that haven't lapsed at the time Now gives, an address lapsing at its
 //     Expires.
@@ -61,7 +62,8 @@ func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
 // Its zero value knows nothing: no key seen, no address, no hold, and an empty ban list. Use a *Facts, from one
 // goroutine at a time, as a relay's plugin does.
 type Facts struct {
-	// Now is the store's clock, which Live reads; nil for one that shows the zero Time, at which nothing has lapsed.
+	// Now is the store's clock, which Live, Held and Hold read; nil for one that shows the zero Time, at which nothing
+	// has lapsed.
 	Now func() time.Time
 	// Seen are when the relay first took an event by each key.
 	Seen map[string]time.Time
@@ -92,10 +94,7 @@ func (f *Facts) FirstSeen(key string) (time.Time, bool) {
 // Live counts key's addresses that hold a slot in category, which isn't empty, and that are neither freed nor lapsed
 // at the time Now gives.
 func (f *Facts) Live(key, category string) int {
-	var now time.Time
-	if f.Now != nil {
-		now = f.Now()
-	}
+	now := f.now()
 	live := 0
 	for address, facts := range f.Addresses {
 		lapsed := !facts.Expires.IsZero() && !now.Before(facts.Expires)
@@ -112,10 +111,11 @@ func (f *Facts) Address(a nostr.Address) (policy.AddressFacts, bool) {
 	return facts, kept
 }
 
-// Held is the first reason of the event the relay holds by id; false when it holds none.
+// Held is the first reason of the event the relay holds by id; false when it holds none, or the one it holds has
+// lapsed at the time Now gives.
 func (f *Facts) Held(id string) (nostr.Reason, bool) {
 	held, found := f.Holds[id]
-	if !found || len(held.Reasons) == 0 {
+	if !found || len(held.Reasons) == 0 || f.lapsed(held.Input.Event) {
 		return nostr.Reason{}, false
 	}
 	return held.Reasons[0], true
@@ -137,7 +137,7 @@ func (f *Facts) Accept(in policy.Input) {
 
 // Hold keeps in with reasons, unless it holds an event by its ID already, and records its author as first seen at
 // in.Now unless it was seen before. Of the versions of an address, it keeps the newest alone: a newer version
-// replaces the one it holds, and an older one isn't kept.
+// replaces the one it holds, and an older one isn't kept, unless the one it holds has lapsed at the time Now gives.
 func (f *Facts) Hold(in policy.Input, reasons []nostr.Reason) {
 	f.see(in)
 	if _, found := f.Holds[in.Event.ID]; found {
@@ -146,7 +146,7 @@ func (f *Facts) Hold(in policy.Input, reasons []nostr.Reason) {
 	if address, has := in.Event.Address(); has {
 		for id, held := range f.Holds {
 			if other, hasOther := held.Input.Event.Address(); hasOther && other == address {
-				if !isNewer(in.Event, held.Input.Event) {
+				if !isNewer(in.Event, held.Input.Event) && !f.lapsed(held.Input.Event) {
 					return
 				}
 				delete(f.Holds, id)
@@ -163,6 +163,21 @@ func (f *Facts) Hold(in policy.Input, reasons []nostr.Reason) {
 // or in the same second with the lower ID.
 func isNewer(event, other nostr.Event) bool {
 	return event.CreatedAt > other.CreatedAt || event.CreatedAt == other.CreatedAt && event.ID < other.ID
+}
+
+// lapsed reports whether event has lapsed at the time Now gives, at its expiry (NIP-40). An expiration tag that
+// doesn't read gives none.
+func (f *Facts) lapsed(event nostr.Event) bool {
+	seconds, has, _ := event.Expiration()
+	return has && !f.now().Before(time.Unix(seconds, 0))
+}
+
+// now is the time Now gives, or the zero Time when Now is nil.
+func (f *Facts) now() time.Time {
+	if f.Now == nil {
+		return time.Time{}
+	}
+	return f.Now()
 }
 
 // SetAddress records facts for a, in place of what was kept.

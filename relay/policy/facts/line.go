@@ -40,13 +40,14 @@ type addressPart struct {
 	Freed     bool     `json:"freed,omitempty"`
 }
 
-// heldPart is an event held for review: its ID, when the relay took it, its exact bytes, every hold's reason and,
-// for an event that has an address, which version of it the event is.
+// heldPart is an event held for review: its ID, when the relay took it, its exact bytes, every hold's reason, when it
+// lapses (NIP-40), if it does, and, for an event that has an address, which version of it the event is.
 type heldPart struct {
 	ID      string       `json:"id"`
 	At      *instant     `json:"at,omitempty"`
 	Raw     []byte       `json:"raw,omitempty"`
 	Reasons []reasonPart `json:"reasons,omitempty"`
+	Expires *instant     `json:"expires,omitempty"`
 	Version *versionPart `json:"version,omitempty"`
 }
 
@@ -119,7 +120,8 @@ func reasonParts(reasons []nostr.Reason) []reasonPart {
 
 // heldPartOf is the hold of the event by id, as a line records it.
 func heldPartOf(id string, held hold) *heldPart {
-	part := &heldPart{ID: id, At: instantOf(held.at), Raw: held.raw, Reasons: reasonParts(held.reasons)}
+	part := &heldPart{ID: id, At: instantOf(held.at), Raw: held.raw, Reasons: reasonParts(held.reasons),
+		Expires: instantOf(held.expires)}
 	if v := held.version; v != nil {
 		part.Version = &versionPart{Kind: int(v.address.Kind), Key: v.address.PubKey, D: v.address.Identifier,
 			Created: v.created}
@@ -129,7 +131,8 @@ func heldPartOf(id string, held hold) *heldPart {
 
 // hold is the hold p records, approved when approved says so.
 func (p *heldPart) hold(approved bool) hold {
-	held := hold{at: p.At.time(), raw: p.Raw, reasons: make([]nostr.Reason, len(p.Reasons)), approved: approved}
+	held := hold{at: p.At.time(), raw: p.Raw, reasons: make([]nostr.Reason, len(p.Reasons)),
+		expires: p.Expires.time(), approved: approved}
 	for index, r := range p.Reasons {
 		held.reasons[index] = nostr.Reason{Code: r.Code, Words: r.Words, Rule: r.Rule, Field: r.Field, Retry: r.Retry}
 	}

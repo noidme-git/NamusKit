@@ -61,8 +61,10 @@ func (s *Store) compactWhenDue() {
 	}
 }
 
-// compact replaces the journal's lines with a snapshot of the facts. The caller holds the lock.
+// compact replaces the journal's lines with a snapshot of the facts, which leaves out the held events that have
+// lapsed. The caller holds the lock.
 func (s *Store) compact() error {
+	s.state.prune(s.now())
 	written := 0
 	err := s.journal.Compact(func(yield func(line) bool) {
 		for l := range s.state.snapshot() {

@@ -18,14 +18,21 @@ type state struct {
 	heldAt    map[nostr.Address]string                         // the ID of the version of each address held
 }
 
-// hold is an event held for review: when the relay took it, its exact bytes, every hold's reason, which version of
-// its address it is, if it has one, and whether a moderator approved it.
+// hold is an event held for review: when the relay took it, its exact bytes, every hold's reason, when it lapses,
+// which version of its address it is, if it has one, and whether a moderator approved it.
 type hold struct {
 	at       time.Time
 	raw      []byte
 	reasons  []nostr.Reason
+	expires  time.Time // the zero Time for an event that doesn't lapse
 	version  *version
 	approved bool
+}
+
+// lapsedAt reports whether the held event has lapsed at now, at its expiry (NIP-40): from then on the relay wouldn't
+// serve it, so the store holds it no longer.
+func (h hold) lapsedAt(now time.Time) bool {
+	return lapsed(h.expires, now)
 }
 
 // version is which version of an address an event is: the address, and when the event was made.
@@ -34,9 +41,13 @@ type version struct {
 	created int64
 }
 
-// holdOf is in held for reasons: a copy of its bytes and its reasons, held at in.Now.
+// holdOf is in held for reasons: a copy of its bytes and its reasons, held at in.Now, lapsing at its expiry. An
+// expiration tag that doesn't read (nostr.BadExpiration) gives none.
 func holdOf(in policy.Input, reasons []nostr.Reason) hold {
 	held := hold{at: in.Now, raw: slices.Clone(in.Raw), reasons: slices.Clone(reasons)}
+	if seconds, has, _ := in.Event.Expiration(); has {
+		held.expires = time.Unix(seconds, 0).UTC()
+	}
 	if a, has := in.Event.Address(); has {
 		held.version = &version{address: a, created: in.Event.CreatedAt}
 	}
@@ -59,22 +70,43 @@ func newState() state {
 	}
 }
 
-// replaced is the ID of the version of in's address the state holds, awaiting a decision, which in is newer than,
-// and so replaces; empty when there's none. kept reports whether in is kept: it isn't when it's older than that
-// version.
-func (st *state) replaced(in policy.Input) (id string, kept bool) {
+// replaced is the ID of the version of in's address the state holds, awaiting a decision, which in replaces, as a
+// newer version or one held after it lapsed at now; empty when there's none. kept reports whether in is kept: it
+// isn't when it's older than a version that hasn't lapsed.
+func (st *state) replaced(in policy.Input, now time.Time) (id string, kept bool) {
 	a, has := in.Event.Address()
 	if !has {
 		return "", true
 	}
-	held, found := st.heldAt[a]
+	id, found := st.heldAt[a]
 	if !found {
 		return "", true
 	}
-	if !newer(in.Event.ID, in.Event.CreatedAt, held, st.holds[held].version) {
+	held := st.holds[id]
+	if !held.lapsedAt(now) && !newer(in.Event.ID, in.Event.CreatedAt, id, held.version) {
 		return "", false
 	}
+	return id, true
+}
+
+// held is the event the state holds by id at now; false when it holds none, or the one it holds has lapsed at now.
+func (st *state) held(id string, now time.Time) (hold, bool) {
+	held, found := st.holds[id]
+	if !found || id == "" || held.lapsedAt(now) {
+		return hold{}, false
+	}
 	return held, true
+}
+
+// prune forgets the held events that have lapsed at now, which no answer gives any more, so neither memory nor a
+// snapshot keeps their bytes.
+func (st *state) prune(now time.Time) {
+	for id, held := range st.holds {
+		if held.lapsedAt(now) {
+			delete(st.holds, id)
+			st.unindex(id, held)
+		}
+	}
 }
 
 // newlySeen is the part that records in's author as first seen at in.Now; nil when the author was seen before.

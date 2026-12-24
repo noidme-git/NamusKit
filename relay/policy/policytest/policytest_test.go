@@ -2,6 +2,7 @@ package policytest_test
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -208,5 +209,37 @@ func TestFactsHoldTheNewestVersionOfAnAddress(t *testing.T) {
 	}
 	if len(f.Holds) != 1 {
 		t.Errorf("%d held, want the newest version alone", len(f.Holds))
+	}
+}
+
+func TestFactsHeldEventsLapseAtTheirExpiry(t *testing.T) {
+	bob := policytest.NewSender("bob")
+	expires := now.Add(24 * time.Hour)
+	version := func(minutes int, lapses time.Time) policy.Input {
+		event := nostr.Event{CreatedAt: now.Unix() + int64(minutes)*60, Kind: 30402, Tags: [][]string{{"d", "bike"},
+			{"expiration", strconv.FormatInt(lapses.Unix(), 10)}}, Content: "bike"}
+		return bob.Input(event, now.Add(time.Duration(minutes)*time.Minute))
+	}
+	lapsing, older := version(5, expires), version(1, expires.Add(24*time.Hour))
+	clock := now
+	f := &policytest.Facts{Now: func() time.Time { return clock }}
+	reasons := []nostr.Reason{policy.HoldFor("new-key").Reason}
+	f.Hold(lapsing, reasons)
+	for _, test := range []struct {
+		name string
+		at   time.Time
+		want bool
+	}{
+		{"a nanosecond before its expiry", expires.Add(-time.Nanosecond), true},
+		{"at its expiry", expires, false},
+	} {
+		clock = test.at
+		if _, held := f.Held(lapsing.Event.ID); held != test.want {
+			t.Errorf("%s: held %v, want %v", test.name, held, test.want)
+		}
+	}
+	f.Hold(older, reasons)
+	if _, held := f.Held(older.Event.ID); !held {
+		t.Error("an older version isn't held once the newer one lapsed")
 	}
 }

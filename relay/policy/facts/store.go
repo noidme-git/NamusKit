@@ -141,11 +141,13 @@ func (s *Store) Address(a nostr.Address) (policy.AddressFacts, bool) {
 }
 
 // Held is the first reason of the event the relay holds for review by id: the answer its sender got, so a resent held
-// event gets the same answer; false when it holds none, as once a moderator decided on it.
+// event gets the same answer; false when it holds none, as once a moderator decided on it, or once it lapsed at its
+// expiry (NIP-40) on the store's clock.
 func (s *Store) Held(id string) (nostr.Reason, bool) {
+	now := s.now()
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	held, found := s.state.holds[id]
+	held, found := s.state.held(id, now)
 	if !found || held.approved || len(held.reasons) == 0 {
 		return nostr.Reason{}, false
 	}
@@ -172,13 +174,15 @@ func (s *Store) Accept(in policy.Input) {
 // Hold keeps an event the chain holds for review, its exact bytes (in.Raw) with every hold's reason, in the chain's
 // order, unless it holds an event by its ID already, or one a moderator approved; and records its author as first seen
 // at in.Now, unless it was seen before. Of the versions of an address awaiting a decision, it keeps the newest alone,
-// as NIP-01 orders them: a newer version replaces the one it holds, and an older one isn't kept.
+// as NIP-01 orders them: a newer version replaces the one it holds, and an older one isn't kept, unless the one it
+// holds has lapsed. A held event lapses at its expiry (NIP-40), on the store's clock.
 func (s *Store) Hold(in policy.Input, reasons []nostr.Reason) {
+	now := s.now()
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	l := line{Seen: s.state.newlySeen(in)}
 	if _, found := s.state.holds[in.Event.ID]; !found {
-		if replaced, kept := s.state.replaced(in); kept {
+		if replaced, kept := s.state.replaced(in, now); kept {
 			l.Held, l.Forget = heldPartOf(in.Event.ID, holdOf(in, reasons)), replaced
 		}
 	}
