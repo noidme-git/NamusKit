@@ -6,7 +6,9 @@
 //   - PushProvider, which delivers one push to one device (Notification in, PushResult out);
 //   - Step, one idempotent step of a plan, which a plan's executor records as it runs it;
 //   - Mailbox, one key role's private mail (NIP-59 gift wraps and NIP-44 payloads), whose key never leaves its holder;
-//   - KnownKeys, which says whether the relay knows a key, as a server that takes uploads only from such keys asks.
+//   - KnownKeys, which says whether the relay knows a key, as a server that takes uploads only from such keys asks;
+//   - TicketDraft, what a service writes down for a moderator to look at, with the Refs it names, read and written
+//     as strict JSON.
 //
 // A seam's implementations are organisms, and only a command wires the real ones in; contracttest holds a fake of
 // each. This package holds values and interfaces only: no I/O, no clock and no logging.

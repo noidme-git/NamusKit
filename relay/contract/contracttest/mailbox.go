@@ -3,9 +3,7 @@ package contracttest
 import (
 	"context"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
-	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -180,8 +178,7 @@ func parseRumor(text string) (nostr.Event, bool) {
 	return rumor, rumor.ID == rumor.ComputeID()
 }
 
-// isKey reports whether text is a public key as Nostr writes one: 64 lowercase hex digits.
+// isKey reports whether text is a public key as Nostr writes one, as contract's references check it.
 func isKey(text string) bool {
-	_, err := hex.DecodeString(text)
-	return len(text) == 64 && err == nil && strings.ToLower(text) == text
+	return contract.Ref{Type: contract.RefKey, Value: text}.Validate() == nil
 }
