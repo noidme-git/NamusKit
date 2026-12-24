@@ -28,7 +28,7 @@ enum DeskSamples {
 
     /// An item, such as a listing, by its identifier.
     static func item(_ text: String = "item-1") throws -> ReportSubject {
-        .item(try #require(ContentID(rawValue: text)), owner: try #require(PersonID(rawValue: "owner-1")))
+        .item(try #require(ContentID(rawValue: text)), owner: PersonID(rawValue: "owner-1"))
     }
 
     /// A message in a conversation.
@@ -55,5 +55,64 @@ enum DeskSamples {
             details: details,
             creationDate: creationDate
         )
+    }
+}
+
+/// A desk over the in-memory operator, on a clock the test moves, with its files in a store that fails on demand.
+struct DeskFixture {
+    let clock: ManualClock
+    let files: FaultInjectingFileStore
+    let service: InMemoryReportService
+    let limits: ReportDesk.Limits
+    let log: Log
+    let desk: ReportDesk
+
+    /// Creates a desk, not started, over a new operator unless one is given.
+    init(
+        limits: ReportDesk.Limits = ReportDesk.Limits(),
+        clock: ManualClock = ManualClock(),
+        files: FaultInjectingFileStore = FaultInjectingFileStore(),
+        service: InMemoryReportService? = nil,
+        log: Log = .disabled
+    ) throws {
+        let catalogue = try DeskSamples.catalogue()
+        let service = service ?? InMemoryReportService(catalogue: catalogue, now: { clock.date })
+        self.clock = clock
+        self.files = files
+        self.service = service
+        self.limits = limits
+        self.log = log
+        desk = ReportDesk(
+            service: service,
+            catalogueSource: { catalogue },
+            store: files,
+            limits: limits,
+            clock: clock,
+            now: { clock.date },
+            log: log
+        )
+    }
+
+    /// The same files, clock and operator, with a new desk, as after the app is launched again.
+    func relaunched() throws -> DeskFixture {
+        try DeskFixture(limits: limits, clock: clock, files: files, service: service, log: log)
+    }
+
+    /// The desk's ticket for the report `id`, if it holds one.
+    func ticket(_ id: Report.ID) async -> ReportTicket? {
+        await desk.tickets().first { $0.id == id }
+    }
+
+    /// Waits until the desk's ticket for the report `id` is in `state`.
+    func waitFor(_ state: ReportTicket.State, of id: Report.ID) async -> Bool {
+        await eventually { await ticket(id)?.state == state }
+    }
+
+    /// Files `report`, and waits until the operator has taken it.
+    @discardableResult
+    func fileAndSend(_ report: Report) async throws -> ReportTicket {
+        _ = try await desk.file(report)
+        #expect(await waitFor(.sent, of: report.id))
+        return try #require(await ticket(report.id))
     }
 }

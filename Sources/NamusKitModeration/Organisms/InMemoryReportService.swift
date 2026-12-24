@@ -97,9 +97,7 @@ public actor InMemoryReportService: ReportService {
         if let answer = answers[report.id] {
             return answer
         }
-        guard storedCatalogue.reasons.contains(where: {
-            $0.id == report.reasonID && $0.subjects.contains(report.subject.kind)
-        }) else { throw .unknownReason }
+        guard storedCatalogue.lists(report.reasonID, for: report.subject.kind) else { throw .unknownReason }
         let answer = ReportTicket.Update(
             number: ReportTicket.Number(report.id),
             state: .sent,
