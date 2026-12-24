@@ -5,14 +5,14 @@ import NamusKitMessaging
 /// through the `Messenger` that keeps it, in NamusKitChatUI's records.
 ///
 /// Give it the messenger and the store the messenger was made with, so the changes the messenger's actions make reach
-/// the screen, and the kind of part the messenger sends offers as, if the app names its own. Each call goes straight
-/// to theirs, which write what they do to their own logs, under "messaging" and "messaging.store".
+/// the screen. Each call goes straight to theirs, which write what they do to their own logs, under "messaging" and
+/// "messaging.store".
 ///
 /// - **Records.** A conversation about a subject is a direct conversation with its person and that subject. A message
 ///   is named by its key: its conversation, its author's fingerprint as a `PersonID`, and its identifier. Its dates
 ///   are its own: the sent date for its bubble, the history date for its place.
-/// - **Offers.** A part of the offer kind that holds a step reads as the record's offer, and an offer the screen sends
-///   goes as that part, with the words standing for it. A part of any other kind stays as it is.
+/// - **Offers.** A part of the messenger's `offerKind` that holds a step reads as the record's offer, and an offer the
+///   screen sends goes as that part, with the words standing for it. A part of any other kind stays as it is.
 /// - **Refusals.** An identifier no NamusKitMessaging conversation or message can have throws
 ///   `MessagingError.conversationNotFound` or `messageNotFound`. A message the messenger won't change, such as a step
 ///   of an offer or one someone else sent, throws the screen's own `ConversationError.notAllowed(_:)`.
@@ -26,20 +26,21 @@ public struct MessengerConversationService: ConversationService {
     private let messenger: Messenger
     /// The store the messenger keeps its conversations in.
     private let store: MessageStore
-    /// The kind of part the messenger sends offers as.
-    private let offerKind: Message.Part.Kind
+
+    /// The kind of part the messenger sends offers as, which it alone holds.
+    private var offerKind: Message.Part.Kind {
+        messenger.offerKind
+    }
 
     /// Creates the service.
     ///
     /// - Parameters:
-    ///   - messenger: The messenger that sends, edits, deletes, reacts and marks read.
+    ///   - messenger: The messenger that sends, edits, deletes, reacts and marks read, whose offer kind the service
+    ///     reads offers in.
     ///   - store: The store the messenger was made with.
-    ///   - offerKind: The kind of part the messenger sends offers as: the one it was given, `Message.Offer.defaultKind`
-    ///     by default.
-    public init(messenger: Messenger, store: MessageStore, offerKind: Message.Part.Kind = Message.Offer.defaultKind) {
+    public init(messenger: Messenger, store: MessageStore) {
         self.messenger = messenger
         self.store = store
-        self.offerKind = offerKind
     }
 
     /// The conversation with `id` in the store, or nil.

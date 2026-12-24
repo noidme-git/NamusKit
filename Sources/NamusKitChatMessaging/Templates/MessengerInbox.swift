@@ -55,7 +55,8 @@ public final class MessengerInbox {
     /// Creates an inbox. It reads nothing until ``run()``.
     ///
     /// - Parameters:
-    ///   - messenger: The messenger that marks read, sending receipts, and removes conversations.
+    ///   - messenger: The messenger that marks read, sending receipts, and removes conversations, whose offer kind
+    ///     the inbox reads offers in.
     ///   - store: The store the messenger was made with.
     ///   - contacts: The person's contacts, which name people, fill the contacts filter, and say who is blocked.
     ///   - groups: Who is in each group, the membership the messenger was made with; nil, the default, when the app
@@ -68,8 +69,6 @@ public final class MessengerInbox {
     ///     protection: they name conversations.
     ///   - path: The file they're kept in, within `files`; `"inbox"` by default.
     ///   - policy: The filters offered, the pin limit, whether blocked people show, and how search behaves.
-    ///   - offerKind: The kind of part the messenger sends offers as: the one it was given, `Message.Offer.defaultKind`
-    ///     by default.
     ///   - verifications: What the app checked about a contact, shown after their name; nothing by default.
     ///   - highlight: One status the app shows after a person's name and its checks; none by default.
     ///   - subject: What a subject is, as the row of a conversation about it shows it; no subject line by default.
@@ -88,7 +87,6 @@ public final class MessengerInbox {
         files: any FileStore,
         path: String = "inbox",
         policy: InboxPolicy = InboxPolicy(),
-        offerKind: Message.Part.Kind = Message.Offer.defaultKind,
         verifications: @escaping @Sendable (Contact) -> [VerificationKind] = { _ in [] },
         highlight: @escaping @Sendable (PersonID) -> Highlight? = { _ in nil },
         subject: @escaping @Sendable (ConversationRecord.Subject, ConversationRecord.ID) -> ThreadSummary.Subject? =
@@ -98,7 +96,7 @@ public final class MessengerInbox {
         preview: @escaping @Sendable (MessageRecord) -> MessagePreview = MessagePreview.init,
         log: Log = .disabled
     ) {
-        service = MessagingInboxService(store: store, messenger: messenger, mutes: mutes, offerKind: offerKind)
+        service = MessagingInboxService(store: store, messenger: messenger, mutes: mutes)
         marks = ContactsInboxDirectory.Marks(verifications: verifications, highlight: highlight, subject: subject)
         model = InboxModel(
             service: service,

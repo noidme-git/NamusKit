@@ -25,16 +25,18 @@ final class MessagingInboxService: InboxService {
     let messenger: Messenger
     /// Where the mutes are kept.
     let mutes: MuteList
-    /// The kind of part the messenger sends offers as.
-    let offerKind: Message.Part.Kind
     /// The streams of the list open now, each by its own identifier, told when the mutes changed.
     private let mutesChanged = Mutex<[UUID: @Sendable () -> Void]>([:])
 
-    init(store: MessageStore, messenger: Messenger, mutes: MuteList, offerKind: Message.Part.Kind) {
+    /// The kind of part the messenger sends offers as, which it alone holds.
+    var offerKind: Message.Part.Kind {
+        messenger.offerKind
+    }
+
+    init(store: MessageStore, messenger: Messenger, mutes: MuteList) {
         self.store = store
         self.messenger = messenger
         self.mutes = mutes
-        self.offerKind = offerKind
     }
 
     // MARK: The list

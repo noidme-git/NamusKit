@@ -14,10 +14,9 @@ extension ConversationModel {
     ///
     /// - Parameters:
     ///   - conversation: The conversation to show.
-    ///   - messenger: The messenger that sends, edits, deletes, reacts and marks read.
+    ///   - messenger: The messenger that sends, edits, deletes, reacts and marks read, whose offer kind the model
+    ///     reads offers in and sends them as.
     ///   - store: The store the messenger was made with.
-    ///   - offerKind: The kind of part the messenger sends offers as: the one it was given, `Message.Offer.defaultKind`
-    ///     by default.
     ///   - people: How the app shows the conversation's people, each named by their fingerprint's `PersonID`.
     ///   - media: Where the app keeps the descriptions of attachments' media; none by default.
     ///   - pageSize: How many messages a page of history holds; 50 by default. The first page holds the unread
@@ -37,7 +36,6 @@ extension ConversationModel {
         conversation: Conversation.ID,
         messenger: Messenger,
         store: MessageStore,
-        offerKind: Message.Part.Kind = Message.Offer.defaultKind,
         people: some PeopleDirectory,
         media: (any MediaDirectory)? = nil,
         pageSize: Int = 50,
@@ -55,7 +53,7 @@ extension ConversationModel {
     ) {
         self.init(
             conversationID: ConversationRecord.ID(conversation),
-            service: MessengerConversationService(messenger: messenger, store: store, offerKind: offerKind),
+            service: MessengerConversationService(messenger: messenger, store: store),
             people: people,
             media: media,
             pageSize: pageSize,

@@ -31,6 +31,7 @@ struct ConversationModelMessagingTests {
         }
     }
 
+    /// The model is given no offer kind: it reads offers in the one the messenger was made with.
     @Test("A model made over the messenger shows the history, a sent message as pending, and offers in its kind")
     func modelOverMessenger() async throws {
         let kind = try #require(Message.Part.Kind(rawValue: "bid"))
@@ -41,7 +42,6 @@ struct ConversationModelMessagingTests {
             conversation: chat.id,
             messenger: chats.messenger,
             store: chats.store,
-            offerKind: kind,
             people: People(),
             clock: ManualClock(),
             now: chats.now.closure
