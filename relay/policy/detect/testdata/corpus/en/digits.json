@@ -1,0 +1,24 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "number", "type": "digits", "class": "contact",
+    "numberWords": ["numbers.en"], "multipliers": ["multipliers.en"]}], "lists": {
+    "numbers.en": [{"text": "zero", "value": 0}, {"text": "one", "value": 1}, {"text": "two", "value": 2},
+      {"text": "three", "value": 3}, {"text": "four", "value": 4}, {"text": "five", "value": 5},
+      {"text": "six", "value": 6}, {"text": "seven", "value": 7}, {"text": "eight", "value": 8},
+      {"text": "nine", "value": 9}],
+    "multipliers.en": [{"text": "double", "value": 2}, {"text": "triple", "value": 3}]}},
+  "texts": [
+    {"text": "Call me on 1234 5678 after six.", "found": ["number/contact: 1234 5678"]},
+    {"text": "one two three four five six seven eight",
+      "found": ["number/contact: one two three four five six seven eight"]},
+    {"text": "Seven Eight NINE 1 2 3 4 5", "found": ["number/contact: Seven Eight NINE 1 2 3 4 5"]},
+    {"text": "double one 2 triple three 45", "found": ["number/contact: double one 2 triple three 45"]},
+    {"text": "1🙂2🙂3🙂4🙂5🙂6🙂7🙂8", "found": ["number/contact: 1🙂2🙂3🙂4🙂5🙂6🙂7🙂8"]},
+    {"text": "1\u200d2\u200d3\u200d4\u200d5\u200d6\u200d7\u200d8",
+      "found": ["number/contact: 1\u200d2\u200d3\u200d4\u200d5\u200d6\u200d7\u200d8"]},
+    {"text": "ｃａｌｌ １２３４ ５６７８", "found": ["number/contact: １２３４ ５６７８"]},
+    {"text": "Order 1234567 is ready", "found": []},
+    {"text": "(1234) 5678", "found": []},
+    {"text": "two two two two, four four four four", "found": []},
+    {"text": "room 12, floor 3, gate 45678", "found": []}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "document": {"v": 1, "detectors": [
+    {"id": "card", "type": "checkedNumber", "class": "payment-card", "length": 16, "checksum": "luhn"},
+    {"id": "identity", "type": "checkedNumber", "class": "identity-number", "length": 12, "checksum": "verhoeff"}]},
+  "texts": [
+    {"text": "कार्ड ११११ २२२२ ३३३३ ४४४४", "found": ["card/payment-card: ११११ २२२२ ३३३३ ४४४४"]},
+    {"text": "११११ 2222 ३३३३ 4444", "found": ["card/payment-card: ११११ 2222 ३३३३ 4444"]},
+    {"text": "पहचान संख्या २४६८ १३५७ ९०२६", "found": ["identity/identity-number: २४६८ १३५७ ९०२६"]},
+    {"text": "पहचान संख्या २४६८ १३५७ ९०२७", "found": []},
+    {"text": "डबल एक ११ २२२२ ३३३३ ४४४४", "found": []}
+  ]
+}

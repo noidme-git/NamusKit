@@ -1,0 +1,12 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "reserved", "type": "reservedNames", "class": "reserved-name",
+    "lists": ["reserved.hinglish"]}], "lists": {"reserved.hinglish": ["madad", "madad kendra", "support team"]}},
+  "texts": [
+    {"text": "madad chahiye", "found": ["reserved/reserved-name: madad"]},
+    {"text": "MADAD!!!", "found": ["reserved/reserved-name: MADAD"]},
+    {"text": "Madad Kendra se baat karo", "found": ["reserved/reserved-name: Madad",
+      "reserved/reserved-name: Madad Kendra"]},
+    {"text": "support-team", "found": ["reserved/reserved-name: support-team"]},
+    {"text": "madadgar", "found": []}
+  ]
+}

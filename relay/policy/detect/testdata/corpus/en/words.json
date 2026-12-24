@@ -1,0 +1,20 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "words", "type": "words", "class": "listed", "lists": ["words.en"]}],
+    "lists": {"words.en": ["zorblat", {"text": "glim flarn", "class": "offer", "mode": "phrase"},
+      {"text": "snorf", "mode": "prefix"}, {"text": "quibbet", "class": "spelled", "mode": "skeleton"}]}},
+  "texts": [
+    {"text": "Selling a zorblat, barely used", "found": ["words/listed: zorblat"]},
+    {"text": "ZORBLAT for sale", "found": ["words/listed: ZORBLAT"]},
+    {"text": "ｚｏｒｂｌａｔ", "found": ["words/listed: ｚｏｒｂｌａｔ"]},
+    {"text": "z\u200dorblat", "found": ["words/listed: z\u200dorblat"]},
+    {"text": "zorblats galore", "found": []},
+    {"text": "Get glim, flarn now", "found": ["words/offer: glim, flarn"]},
+    {"text": "glim and flarn", "found": []},
+    {"text": "snorfing snorfed snorf", "found": ["words/listed: snorfing", "words/listed: snorfed",
+      "words/listed: snorf"]},
+    {"text": "unsnorf", "found": []},
+    {"text": "quiibbbeet", "found": ["words/spelled: quiibbbeet"]},
+    {"text": "quibet", "found": ["words/spelled: quibet"]},
+    {"text": "quabet", "found": []}
+  ]
+}

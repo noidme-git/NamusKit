@@ -1,0 +1,14 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "words", "type": "words", "class": "listed", "lists": ["words.hi"]}],
+    "lists": {"words.hi": ["ढिलमोफ", "बिंदाफ", {"text": "झुपटी", "mode": "prefix"},
+      {"text": "गुलफा बिरको", "class": "offer", "mode": "phrase"},
+      {"text": "चुरमोक", "class": "spelled", "mode": "skeleton"}]}},
+  "texts": [
+    {"text": "यह ढिलमोफ बेचना है", "found": ["words/listed: ढिलमोफ"]},
+    {"text": "ढिलमोफों", "found": []},
+    {"text": "बिन्दाफ मिला", "found": ["words/listed: बिन्दाफ"]},
+    {"text": "झुपटीयाँ और झुपटीवाला", "found": ["words/listed: झुपटीयाँ", "words/listed: झुपटीवाला"]},
+    {"text": "गुलफा, बिरको!", "found": ["words/offer: गुलफा, बिरको"]},
+    {"text": "चुरमोमोक", "found": ["words/spelled: चुरमोमोक"]}
+  ]
+}
