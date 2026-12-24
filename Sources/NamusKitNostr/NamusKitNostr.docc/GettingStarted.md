@@ -4,17 +4,30 @@ Make a key, publish a note, follow what others publish, and send a private messa
 
 ## Make or restore a key
 
-A ``PrivateKey`` signs everything its owner publishes. Make a new one, or read the one the person backed up:
+A ``PrivateKey`` signs everything its owner publishes. Keep it in NamusKitIdentity's `KeyRing`, over a secret store
+such as NamusKitCore's `KeychainSecretStore`; the ring's `loadOrCreate(named:)` makes the key the first time:
 
 ```swift
+import NamusKitCore
+import NamusKitIdentity
 import NamusKitNostr
 
-let key = PrivateKey()
-let restored = try PrivateKey(nsec: backupText)
+let keychain = KeychainSecretStore(service: "com.example.app.keys")
+let keys = KeyRing<PrivateKey>(secrets: keychain, namespace: "nostr-keys")
+let key = try await keys.loadOrCreate(named: "main")
 ```
 
-Keep its ``PrivateKey/rawRepresentation`` in a secret store, such as NamusKitCore's `KeychainSecretStore`, and share
-its ``PrivateKey/publicKey``, whose ``PublicKey/npub`` is the form people copy.
+Share its ``PrivateKey/publicKey``, whose ``PublicKey/npub`` is the form people copy. To back the key up, seal it with
+a passphrase the person chooses (NIP-49), and restore it from that backup, or from one another Nostr app made:
+
+```swift
+let backup = try await key.ncryptsec(passphrase: passphrase)
+let restored = try await PrivateKey(ncryptsec: backup, passphrase: passphrase)
+try await keys.save(restored, named: "main")
+```
+
+At the standard strength each takes 64 MiB, and about as long as one guess at the passphrase does, so never run them
+in a notification service extension. A key the person kept as an `nsec` opens with ``PrivateKey/init(nsec:)``.
 
 ## Connect to relays
 

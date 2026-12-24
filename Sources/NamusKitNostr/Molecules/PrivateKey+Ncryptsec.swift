@@ -21,7 +21,8 @@ extension PrivateKey {
     /// - Parameters:
     ///   - passphrase: The passphrase the person chose, in any Unicode form.
     ///   - strength: How much work opening the backup takes, and so each guess at the passphrase: `.standard`, 2^16,
-    ///     by default. Every Nostr app that follows NIP-49 opens up to 2^16; this kit opens up to `.strong`, 2^18.
+    ///     by default. ``init(ncryptsec:passphrase:)`` opens up to `.strong`, 2^18, so a backup sealed above that opens
+    ///     only in an app that allows more work.
     ///   - security: What the app knows of how the key has been handled, which the backup carries in the clear:
     ///     ``KeySecurity/untracked`` by default.
     /// - Returns: The backup: `ncryptsec1`, then 152 more characters.
