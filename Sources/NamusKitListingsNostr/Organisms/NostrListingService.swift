@@ -33,7 +33,7 @@ import NamusKitPlacesNostr
 /// - **Where it goes.** Each change goes to the app's relay, whose answer decides it, and once the relay has it, to the
 ///   mirrors, whose answers never do; one the relay holds for review is in review, and isn't copied. The answers mean
 ///   what `NostrAreaPostService` says, and a rule that names a field of the event (`[rule@field]`) is a
-///   ``ListingProblem`` with the part of the listing that field carries.
+///   `ListingProblem` with the part of the listing that field carries.
 /// - **Endings.** A sale publishes the listing as sold, to the app's relay and the mirrors, for the policy's sold
 ///   lifetime. A deletion (NIP-09) of its address goes to every relay each version of it went to, kept by the area
 ///   service in the file store, so it reaches a mirror the app has since dropped, after a relaunch too, and every relay
@@ -44,10 +44,10 @@ import NamusKitPlacesNostr
 ///   own key: the relay sees a list but not what's in it. A list that doesn't open is never replaced, and one holds
 ///   about 450 listings.
 /// - **Moderation.** The newest label (NIP-32) one of the app's moderators signed about a listing is its
-///   ``Listing/moderation``, and a listing they rejected or removed is in that state, on each listing read by its
+///   `Listing.moderation`, and a listing they rejected or removed is in that state, on each listing read by its
 ///   identifier and on the person's own.
 /// - **Unsupported.** Offers travel in the chat between buyer and seller, and saved searches stay on the device; with
-///   reports, allowances and packages, they're ``ListingsError/unsupported``, so nothing of them goes to a relay.
+///   reports, allowances and packages, they're `ListingsError.unsupported`, so nothing of them goes to a relay.
 ///
 /// It writes under "listings-nostr.saved" and "listings-nostr.moderation", and its parts under their own categories:
 /// "listings.area", "places-nostr.posts", "nostr.transport", "media-nostr" and "media.photos"; each by counts, codes

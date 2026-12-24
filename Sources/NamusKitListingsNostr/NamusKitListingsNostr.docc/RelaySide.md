@@ -45,8 +45,8 @@ The relay takes only what the marketplace is made of, and answers in the codes t
 
 Anyone may read listings, labels and deletions, so people browse without an account. A bookmark list is served only
 to its author, after a login (NIP-42): what it holds is sealed, but its size and its changes say something about its
-owner. A read the relay closes with `auth-required:` is `ListingsError.unauthorized` on the phone, and one closed with
-`restricted:` or `blocked:` is `ListingsError.notAllowed`.
+owner. The phone logs in with the person's key, which the app gives its relay. A read the relay closes, for want of a
+login or for any other reason, is `ListingsError.networkUnavailable` on the phone, as a read no relay answers.
 
 ### Photo host
 

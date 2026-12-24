@@ -63,7 +63,7 @@ public struct ListingEventCodec: AreaEventCodec {
 
     /// The format's kind for a replaceable post, which a listing always is.
     ///
-    /// - Throws: ``AreaPostError/unsupported`` for an ephemeral or a stored post.
+    /// - Throws: `AreaPostError.unsupported` for an ephemeral or a stored post.
     public func kind(for persistence: AreaPost<Listing>.Persistence) throws(AreaPostError) -> Event.Kind {
         guard case .replaceable = persistence else { throw .unsupported }
         return format.kind
@@ -71,9 +71,9 @@ public struct ListingEventCodec: AreaEventCodec {
 
     /// The listing's details as the content, and its own tags, once it's checked.
     ///
-    /// - Throws: ``AreaPostError/unsupported`` for a listing in a state that isn't published, as when it's paused;
-    ///   ``AreaPostError/invalid(field:)`` naming `image` for a photo with no address yet, or `content` for details
-    ///   longer than the format's ``ListingEventFormat/maximumContentLength``; and ``AreaPostError/tooLarge`` when
+    /// - Throws: `AreaPostError.unsupported` for a listing in a state that isn't published, as when it's paused;
+    ///   `AreaPostError.invalid(field:)` naming `image` for a photo with no address yet, or `content` for details
+    ///   longer than the format's ``ListingEventFormat/maximumContentLength``; and `AreaPostError.tooLarge` when
     ///   its event, signed, could take more than the format's ``ListingEventFormat/maximumEventBytes``.
     public func encode(_ listing: Listing) throws(AreaPostError) -> (content: String, tags: [Event.Tag]) {
         let content = listing.content
