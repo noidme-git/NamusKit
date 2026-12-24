@@ -117,3 +117,36 @@ func TestRegisterRefusesEachFaultAtItsPath(t *testing.T) {
 		quota.Register(&profile.Registry{}, nil)
 	})
 }
+
+// newKeysProfile is a made-up profile that holds a new key's items for review, for a week or until three passed, and
+// caps a new key's new items at two a day, and a network's new keys at one a day.
+const newKeysProfile = `{
+  "v": 1,
+  "reasons": {"ruleRefs": true},
+  "rules": [
+    {"rule": "hold", "options": {"kinds": [30402], "when": {"newKey": {"youngerThan": "7d", "first": 3}}}},
+    {"rule": "quota", "options": {"kinds": [30402], "newKey": {"youngerThan": "7d", "newPerDay": 2},
+     "newKeysPerNetworkPerDay": 1}}
+  ]
+}`
+
+func TestAProfileCapsWhatNewKeysSendForReview(t *testing.T) {
+	c, err := built(newKeysProfile)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	r := &relay{chain: c, facts: &policytest.Facts{}}
+	r.facts.Now = func() time.Time { return r.now }
+	carol, dave := atHome("carol"), atHome("dave")
+	r.play(t, []step{
+		{"a new key's first item, held", carol.Input(item("one", "bikes", noon), noon), heldNew},
+		{"its second", carol.Input(item("two", "bikes", noon), noon), heldNew},
+		{"its third today, over its cap", carol.Input(item("three", "bikes", noon), noon), tightForNew("43200")},
+		{"a second new key from the same network", dave.Input(item("one", "bikes", noon), noon),
+			"rate-limited: too many new keys from this network today [quota.network retry=43200]"},
+		{"the new key's third, the next day", carol.Input(item("three", "bikes", day(1)), day(1)), heldNew},
+	})
+	if len(r.facts.Holds) != 3 {
+		t.Errorf("holding %d items, want the three the caps let through", len(r.facts.Holds))
+	}
+}
