@@ -100,10 +100,8 @@ func (c Case) TicketState() TicketState {
 	case Acknowledged:
 		return TicketAcknowledged
 	case Held, Reviewing:
-		for _, step := range c.Trail {
-			if step.State == Decided {
-				return TicketAppealed
-			}
+		if c.hasBeen(Decided) {
+			return TicketAppealed
 		}
 		return TicketAcknowledged
 	case Decided:
