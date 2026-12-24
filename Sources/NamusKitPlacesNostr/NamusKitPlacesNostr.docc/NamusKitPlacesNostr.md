@@ -12,7 +12,8 @@ to a place: notices for a neighbourhood, things lost and found, listings, or a c
 A feed writes only its own body, through an ``AreaEventCodec``: the event's content and the tags that are the body's.
 An ``AreaEventMapping`` writes the rest of the event, the same for every feed, and checks it when it reads one back.
 A ``NostrAreaPostService`` is the feed's `AreaPostService` over relays: it publishes, reads and withdraws posts, and
-copies them to mirrors, as <doc:AreaPostsOverNostr> describes.
+copies them to mirrors, as <doc:AreaPostsOverNostr> describes. An ``AreaWatchRegistrar`` registers a saved search with
+a matcher beside the relay, which alerts the device to new posts while the app is closed.
 
 ### Getting started
 
@@ -56,6 +57,7 @@ mapping refuses a kind relays don't keep that way.
 
 - <doc:AreaPostsOverNostr>
 - ``NostrAreaPostService``
+- ``AreaWatchRegistrar``
 
 ### Events
 

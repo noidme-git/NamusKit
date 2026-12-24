@@ -1,6 +1,7 @@
 # Area posts over Nostr
 
-Publish, read and withdraw a feed's area posts on Nostr relays with ``NostrAreaPostService``.
+Publish, read and withdraw a feed's area posts on Nostr relays with ``NostrAreaPostService``, and have a matcher alert
+to new ones with ``AreaWatchRegistrar``.
 
 ## Overview
 
@@ -77,8 +78,48 @@ event is read back checked: one the filters don't match, the mapping or the code
 that has expired at the service's date, is skipped. Pages read through the relays' paged fetch, whose cursor is the
 page's: keep its text to read on, after a relaunch too, for the same cover and query.
 
+### Alerts while the app is closed
+
+A saved search can alert the person while the app is closed through a matcher: a server beside the relay that reads
+each post as it's published, and sends a push when one is what a watch asks for. An ``AreaWatchRegistrar`` registers
+each watch with it:
+
+```swift
+let registrar = AreaWatchRegistrar(endpoint: URL(string: "https://relay.example.com/watch/v1/")!, signer: watchKey)
+try await registrar.register(
+    search.id,
+    cover: cover,
+    query: AreaPostQuery(topics: ["bikes"], labels: ["free"]),
+    kinds: [30402],
+    quietPeriod: .seconds(15 * 60),
+    pushPass: pass,
+    lifetime: AreaWatchRegistrar.maximumLifetime
+)
+```
+
+A watch holds only what the matcher's filter needs: the cover's cells, the query's topics, and its labels under the
+feed's label namespace, and the kinds. Then come the least time between two alerts, the push pass sealed to the
+matcher's push relay, and the watch's end, at most 30 days on: register it again to keep it, and unregister it when
+the search goes. The matcher still learns, for each pass, the areas and what the person looks for, so register a
+watch only when the person turns its alerts on. Every request carries a NIP-98 credential, NamusKitNostr's
+`HTTPAuthorization`, signed by the watches' own key, and the matcher's answers mean:
+
+| The matcher answers | The registrar gives |
+|---|---|
+| `2xx` | done |
+| `400` | `invalid(field:)`, naming no field |
+| `401`, or a signer that says no | `unauthorized` |
+| `403` | `refused` |
+| `404` | `unsupported`; for a removal, done, as the watch is gone |
+| `413` | `tooLarge` |
+| `429` | `rateLimited(retryAfter:)`, with the wait its `Retry-After` asks for |
+| anything else, or no answer | `unavailable` |
+
+A lifetime past 30 days, a cover of everywhere, or a query of some people's posts is refused before anything is sent.
+
 ### Logs
 
 The service writes under "places-nostr.posts", and the transport that sends its posts under "nostr.transport", by
 counts and codes: never a post's body, cells, topics, labels, author or keys, nor a relay's words. Write keys and post
-IDs are redacted.
+IDs are redacted. The registrar writes under "places-nostr.watches" what came of each request, with the watch's ID
+redacted, and the client that sends them under "api" and "api.signing": never a watch's cells, topics, labels or pass.
