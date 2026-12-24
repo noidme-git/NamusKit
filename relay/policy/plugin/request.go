@@ -73,15 +73,15 @@ type Request struct {
 	Authed string
 }
 
-// wireRequest is a request as strict reads it: a key the line leaves out, or gives as null, stays nil. authed may be
-// left out, and is then empty.
+// wireRequest is a request as strict reads it: a key the line leaves out, or gives as null, stays nil. authed is the
+// one a request may leave out, or give as null, for none.
 type wireRequest struct {
 	Type       *string            `json:"type"`
 	Event      *signedEvent       `json:"event"`
 	ReceivedAt *int64             `json:"receivedAt"`
 	SourceType *policy.SourceType `json:"sourceType"`
 	SourceInfo *string            `json:"sourceInfo"`
-	Authed     string             `json:"authed"`
+	Authed     *string            `json:"authed"`
 }
 
 // signedEvent is a request's event: as nostr.ParseEvent reads it, and its JSON exactly as the line gave it.
@@ -102,7 +102,7 @@ func (s *signedEvent) UnmarshalJSON(raw []byte) error {
 
 // ParseRequest reads line, one JSON object with or without the newline that ends it, as a request, strictly: the
 // keys the protocol names, each exactly as it's written and none twice at any depth, with authed the only one it may
-// leave out; type "new"; the event as nostr.ParseEvent reads it; receivedAt in whole seconds from 0 to 2^53 − 1;
+// leave out or give as null, for none; type "new"; the event as nostr.ParseEvent reads it; receivedAt in whole seconds from 0 to 2^53 − 1;
 // sourceType one of the five the protocol names; for a client's source, sourceInfo its address, IPv4 or IPv6 as its
 // sourceType says; and authed empty or a public key, as 64 lowercase hex digits. A refusal is a strict.Errors:
 // strict's own, for a line it refuses, the event's included at their paths under $.event, or else the values this
@@ -139,7 +139,11 @@ func ParseRequest(line []byte) (Request, error) {
 			refusals.Refuse("$.sourceInfo", NotClientAddress)
 		}
 	}
-	if wire.Authed != "" && !isLowercaseHex(wire.Authed) {
+	var authed string
+	if wire.Authed != nil {
+		authed = *wire.Authed
+	}
+	if authed != "" && !isLowercaseHex(authed) {
 		refusals.Refuse("$.authed", nostr.NotLowercaseHex)
 	}
 	if err := refusals.Err(); err != nil {
@@ -151,7 +155,7 @@ func ParseRequest(line []byte) (Request, error) {
 		Received: time.Unix(*wire.ReceivedAt, 0).UTC(),
 		Source:   *wire.SourceType,
 		Address:  address,
-		Authed:   wire.Authed,
+		Authed:   authed,
 	}, nil
 }
 

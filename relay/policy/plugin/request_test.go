@@ -58,6 +58,8 @@ func TestParseRequest(t *testing.T) {
 			`"sourceInfo":"192.0.2.9","authed":""}`, nil, policy.SourceIPv4, "192.0.2.9", ""},
 		{"a client over IPv6, with no authed", `{"type":"new","event":EVENT,"receivedAt":1700000005,` +
 			`"sourceType":"IP6","sourceInfo":"2001:db8::1"}`, nil, policy.SourceIPv6, "2001:db8::1", ""},
+		{"a client over IPv4, with a null authed", `{"type":"new","event":EVENT,"receivedAt":1700000005,` +
+			`"sourceType":"IP4","sourceInfo":"192.0.2.9","authed":null}`, nil, policy.SourceIPv4, "192.0.2.9", ""},
 		{"a client that proved its key", `{"type":"new","event":EVENT,"receivedAt":1700000005,"sourceType":"IP4",` +
 			`"sourceInfo":"192.0.2.9","authed":"` + bob + `"}`, nil, policy.SourceIPv4, "192.0.2.9", bob},
 		{"an import", `{"type":"new","event":EVENT,"receivedAt":1700000005,"sourceType":"Import",` +
@@ -149,8 +151,6 @@ func TestParseRequestRefuses(t *testing.T) {
 		{"an authed that isn't a key", `{"type":"new","event":EVENT,"receivedAt":1700000005,"sourceType":"IP4",` +
 			`"sourceInfo":"192.0.2.9","authed":"ABC"}`,
 			strict.Errors{{Path: "$.authed", Problem: nostr.NotLowercaseHex}}},
-		{"a null authed", `{"type":"new","event":EVENT,` + strings.Replace(rest, `"authed":""`, `"authed":null`, 1),
-			strict.Errors{{Path: "$.authed", Problem: strict.WrongType}}},
 		{"an unknown key", `{"type":"new","event":EVENT,"extra":1,` + rest,
 			strict.Errors{{Path: "$.extra", Problem: strict.UnknownKey}}},
 		{"a key in another case", `{"type":"new","event":EVENT,"SourceType":"IP4",` + rest,
