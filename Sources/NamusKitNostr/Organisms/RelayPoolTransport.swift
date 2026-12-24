@@ -270,6 +270,37 @@ public actor RelayPoolTransport: Outbox.Transport {
     }
 }
 
+extension Outbox.Item {
+    /// Creates an item that says `event`, for a ``RelayPoolTransport`` whose `makeEvent` reads it back with
+    /// ``UnsignedEvent/init(parsing:)``, dates it and signs it.
+    ///
+    /// The item's payload is the event's JSON. When the event has an ``UnsignedEvent/address``, as a replaceable or
+    /// addressable one does, that address, `<kind>:<author>:<d>`, is the item's replacement key: a newer version
+    /// added for the same destination before the relays have the older takes its place, so an edit made offline goes
+    /// instead of the version it edits.
+    ///
+    /// ```swift
+    /// let draft = UnsignedEvent(author: signer.publicKey, kind: .classifiedListing, tags: [.identifier("bike")],
+    ///                           content: description, createdAt: .now)
+    /// await outbox.add(Outbox.Item(id: edit.id, destination: "relays", event: draft))
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - id: A stable identifier, unique among the items for `destination`: one per version.
+    ///   - destination: Where the item goes.
+    ///   - event: What the item says, unsigned.
+    ///   - priority: How urgent the item is; normal by default.
+    public init(id: String, destination: String, event: UnsignedEvent, priority: Outbox.Priority = .normal) {
+        self.init(
+            id: id,
+            destination: destination,
+            payload: Data(event.jsonText.utf8),
+            priority: priority,
+            replacementKey: event.address?.tagValue
+        )
+    }
+}
+
 extension WriteBudget.Priority {
     /// The write priority an outbox's item is sent at.
     init(_ priority: Outbox.Priority) {
