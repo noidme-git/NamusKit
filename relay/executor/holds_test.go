@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -51,7 +52,8 @@ func (t *trail) list() []string {
 	return slices.Clone(t.calls)
 }
 
-// errNotHeld is the fake hold store's answer for an ID it holds no event by.
+// errNotHeld is the fake hold store's answer for an ID it holds no event by. Trying again can't mend it, as when the
+// event lapsed at its expiry, so the store's Approve wraps it in executor.ErrFinal, as HoldStore says.
 var errNotHeld = errors.New("no event held by that ID")
 
 // holdStore is a fake executor.HoldStore: it keeps events by ID, records each call on its trail, and calls
@@ -99,7 +101,7 @@ func (h *holdStore) Approve(ctx context.Context, id string) ([]byte, error) {
 	defer h.lock.Unlock()
 	raw, found := h.held[id]
 	if !found {
-		return nil, errNotHeld
+		return nil, fmt.Errorf("%w: %w", executor.ErrFinal, errNotHeld)
 	}
 	return bytes.Clone(raw), nil
 }

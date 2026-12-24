@@ -57,21 +57,22 @@ func NewStrfry(command []string, opts StrfryOptions) (*Strfry, error) {
 
 // Delete deletes every event filter takes from the store, as Relay says, by running strfry delete: the command,
 // then "delete" and "--filter=" followed by the filter as NIP-01's JSON, as nostr.Filter writes it, in one argument.
-// It refuses, with the filter's own strict.Errors, a filter that doesn't write as one.
+// It refuses for good (ErrFinal), running nothing, with the filter's own strict.Errors, a filter that doesn't write as
+// NIP-01's JSON.
 func (s *Strfry) Delete(ctx context.Context, filter nostr.Filter) error {
 	written, err := filter.MarshalJSON()
 	if err != nil {
-		return err
+		return final(err)
 	}
 	return s.run(ctx, nil, "delete", "--filter="+string(written))
 }
 
 // Import adds the event raw holds to the store, as Relay says, by running strfry import with raw, as it is, and a
-// newline on its standard input: strfry checks the event and keeps it as its author signed it. It returns
-// ErrNotOneLine, running nothing, for raw that's empty or holds a line break.
+// newline on its standard input: strfry checks the event and keeps it as its author signed it. It refuses for good,
+// running nothing, raw that's empty or holds a line break (ErrNotOneLine, wrapped in ErrFinal).
 func (s *Strfry) Import(ctx context.Context, raw []byte) error {
 	if len(raw) == 0 || bytes.ContainsAny(raw, "\n\r") {
-		return ErrNotOneLine
+		return final(ErrNotOneLine)
 	}
 	return s.run(ctx, append(slices.Clone(raw), '\n'), "import")
 }

@@ -19,6 +19,10 @@ import (
 // Targets are the services a plan's steps act on, each step on those its kind needs. A step whose targets aren't
 // given makes its plan refused (ErrNoTarget), so an instance gives the targets of the steps its plans hold: a plan
 // leaves out the steps for a module the instance doesn't run.
+//
+// A target that fails returns an error, and the executor runs the step again after a wait. When trying again can't
+// mend the failure, as for an event the hold store no longer holds, the target's error wraps ErrFinal, and the step's
+// run ends there, failed: so an adapter wraps in ErrFinal each answer of its service's that won't change.
 type Targets struct {
 	// Relay is the relay's own store, which delete-events deletes from and import imports into: Strfry, for a relay
 	// that runs strfry.
@@ -75,7 +79,9 @@ type HoldStore interface {
 	Hold(ctx context.Context, id string, raw []byte, why string) error
 	// Approve records that a moderator approved the event held by id, so the write policy lets it through as it's
 	// imported (P-17), and returns its JSON exactly as the store keeps it. Asked again, it gives it again, until the
-	// relay has taken it. It returns an error for an ID the store holds no event by.
+	// relay has taken it. For an ID the store holds no event by, as one that lapsed at its expiry, that a newer
+	// version replaced, that a moderator refused or that the relay has taken, it returns an error that wraps ErrFinal,
+	// since trying again can't mend it.
 	Approve(ctx context.Context, id string) ([]byte, error)
 	// Release drops the event held by id from the store. It's idempotent: releasing an event the store doesn't hold,
 	// or released before, is no error.
@@ -98,8 +104,9 @@ type BlobOwners interface {
 // reporter the outcome.
 type Runner interface {
 	// Run does step, of plan: it's idempotent, so a second run of a step already done changes nothing and succeeds.
-	// It returns an error when it can't, as when ctx ends first; then the executor runs it again later. Its errors
-	// name what failed, never a value the step names, as the executor logs them.
+	// It returns an error when it can't, as when ctx ends first; then the executor runs it again later, unless the
+	// error wraps ErrFinal, as Targets says. Its errors name what failed, never a value the step names, as the
+	// executor logs them.
 	Run(ctx context.Context, plan plans.Plan, step plans.Step) error
 }
 
@@ -308,7 +315,8 @@ func (t Targets) deleteBlobs(ctx context.Context, step plans.Step) error {
 }
 
 // evict evicts e from search, in parts while search's client finds it too long for a control line (control.TooLong),
-// which control.Client leaves its caller to split: in halves, and each half again while it's too long.
+// which control.Client leaves its caller to split: in halves, and each half again while it's too long. One value too
+// long for a line fails for good.
 func evict(ctx context.Context, search contract.Evicter, e contract.Eviction) error {
 	err := search.Evict(ctx, e)
 	if !errors.Is(err, control.TooLong) {
@@ -316,7 +324,7 @@ func evict(ctx context.Context, search contract.Evicter, e contract.Eviction) er
 	}
 	first, second, split := halve(e)
 	if !split {
-		return err
+		return final(err)
 	}
 	if err := evict(ctx, search, first); err != nil {
 		return err
@@ -349,7 +357,8 @@ func halve(e contract.Eviction) (first, second contract.Eviction, split bool) {
 const giftWrapKind nostr.Kind = 1059
 
 // move moves plan's case to the state to in the case journal, by the executor; a case that stands there already
-// was moved before, and isn't moved again.
+// was moved before, and isn't moved again. A case the journal doesn't have (casejournal.ErrNoCase), and a move the
+// case's states don't allow from where it stands, as when it was closed meanwhile (cases.NotAMove), fail for good.
 func (t Targets) move(plan plans.Plan, to cases.State) error {
 	number, err := cases.ParseTicketNumber(plan.Ticket)
 	if err != nil {
@@ -357,12 +366,15 @@ func (t Targets) move(plan plans.Plan, to cases.State) error {
 	}
 	file, found := t.Cases.Get(number)
 	if !found {
-		return casejournal.ErrNoCase
+		return final(casejournal.ErrNoCase)
 	}
 	if file.Case.State() == to {
 		return nil
 	}
 	_, err = t.Cases.Apply(number, casejournal.Move(to), Actor)
+	if errors.Is(err, cases.NotAMove) || errors.Is(err, casejournal.ErrNoCase) {
+		return final(err)
+	}
 	return err
 }
 

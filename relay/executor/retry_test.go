@@ -50,6 +50,21 @@ func (c watchedClock) expectWait(t *testing.T, ran <-chan error, want time.Durat
 	}
 }
 
+// expectEnd waits for what runs on ran, a Run or a Resume, to return, and gives its error. It fails the test when the
+// executor starts a wait to try a step again first, as it would for a step that can't succeed, and then ends what
+// runs with stop.
+func (c watchedClock) expectEnd(t *testing.T, ran <-chan error, stop context.CancelFunc) error {
+	t.Helper()
+	select {
+	case err := <-ran:
+		return err
+	case wait := <-c.waits:
+		stop()
+		t.Fatalf("the executor waits %v to try a step again, want it to end; stopped, it returned %v", wait, <-ran)
+		return nil
+	}
+}
+
 // lines is a log that keeps its lines.
 type lines struct {
 	lock sync.Mutex

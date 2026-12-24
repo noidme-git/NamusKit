@@ -17,6 +17,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/executor"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/plans"
+	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
@@ -184,13 +185,26 @@ func TestStrfryRefusesToImportWhatIsntOneLine(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			strfry, folder := newFakeStrfry(t, executor.StrfryOptions{})
-			if err := strfry.Import(context.Background(), []byte(raw)); !errors.Is(err, executor.ErrNotOneLine) {
-				t.Errorf("Import: %v, want ErrNotOneLine", err)
+			err := strfry.Import(context.Background(), []byte(raw))
+			if !errors.Is(err, executor.ErrNotOneLine) || !errors.Is(err, executor.ErrFinal) {
+				t.Errorf("Import: %v, want ErrNotOneLine, which trying again can't mend", err)
 			}
 			if calls := strfryCalls(t, folder); len(calls) > 0 {
 				t.Errorf("strfry ran %d times, want none", len(calls))
 			}
 		})
+	}
+}
+
+func TestStrfryRefusesForGoodADeleteWhoseFilterDoesntWrite(t *testing.T) {
+	strfry, folder := newFakeStrfry(t, executor.StrfryOptions{})
+	err := strfry.Delete(context.Background(), nostr.Filter{IDs: []string{"not an ID"}})
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !errors.Is(err, executor.ErrFinal) {
+		t.Errorf("Delete: %v, want the filter's refusals, which trying again can't mend", err)
+	}
+	if calls := strfryCalls(t, folder); len(calls) > 0 {
+		t.Errorf("strfry ran %d times, want none", len(calls))
 	}
 }
 

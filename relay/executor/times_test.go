@@ -24,13 +24,20 @@ const none = -1
 
 // stepAt is a step's start and end, each that many seconds after the tests' clocks start, or none.
 func stepAt(started, done int) executor.StepTimes {
-	at := func(seconds int) time.Time {
-		if seconds == none {
-			return time.Time{}
-		}
-		return start.Add(time.Duration(seconds) * time.Second)
+	return executor.StepTimes{Started: startPlus(started), Done: startPlus(done)}
+}
+
+// failedAt is a step that started, and failed for good, each that many seconds after the tests' clocks start.
+func failedAt(started, failed int) executor.StepTimes {
+	return executor.StepTimes{Started: startPlus(started), Failed: startPlus(failed)}
+}
+
+// startPlus is the time seconds after the tests' clocks start, or the zero time for none.
+func startPlus(seconds int) time.Time {
+	if seconds == none {
+		return time.Time{}
 	}
-	return executor.StepTimes{Started: at(started), Done: at(done)}
+	return start.Add(time.Duration(seconds) * time.Second)
 }
 
 // taking is a runner's answer that takes as long on clock as takes gives for each kind of step, then fails a label
@@ -46,11 +53,12 @@ func taking(clock *testkit.ManualClock, takes map[plans.Kind]time.Duration,
 // sameTimes reports whether two lists of a run's step times are the same, in order.
 func sameTimes(a, b []executor.StepTimes) bool {
 	return slices.EqualFunc(a, b, func(a, b executor.StepTimes) bool {
-		return a.Started.Equal(b.Started) && a.Done.Equal(b.Done)
+		return a.Started.Equal(b.Started) && a.Done.Equal(b.Done) && a.Failed.Equal(b.Failed)
 	})
 }
 
-// described writes a run's step times as a test's failure gives them: each step's start and end, by the clock.
+// described writes a run's step times as a test's failure gives them: each step's start and end, by the clock, and
+// when it failed for good, if it did.
 func described(times []executor.StepTimes) string {
 	clock := func(t time.Time) string {
 		if t.IsZero() {
@@ -60,7 +68,11 @@ func described(times []executor.StepTimes) string {
 	}
 	var steps []string
 	for _, step := range times {
-		steps = append(steps, clock(step.Started)+" to "+clock(step.Done))
+		text := clock(step.Started) + " to " + clock(step.Done)
+		if !step.Failed.IsZero() {
+			text += " failed " + clock(step.Failed)
+		}
+		steps = append(steps, text)
 	}
 	return "[" + strings.Join(steps, ", ") + "]"
 }
@@ -334,6 +346,16 @@ func TestOpenRefusesStartsAndEndsTheExecutorDoesntWrite(t *testing.T) {
 		{"a time before 1970", []string{`{"run":1,"started":0,"at":-1}`}, 3},
 		{"a time past 2^53 − 1 seconds from it", []string{`{"run":1,"started":0,"at":9007199254740992}`}, 3},
 		{"a plan with a time", []string{`{"run":2,"plan":` + planJSON(t, "report-2") + `,"at":` + second + `}`}, 3},
+		{"a start and a failure as the executor writes them", []string{
+			`{"run":1,"started":0,"at":` + second + `}`, `{"run":1,"failed":0,"at":` + second + `}`}, 0},
+		{"a failure with no start", []string{`{"run":1,"failed":0,"at":` + second + `}`}, 3},
+		{"a failure of a step after the one started", []string{`{"run":1,"started":0,"at":` + second + `}`,
+			`{"run":1,"failed":1,"at":` + second + `}`}, 4},
+		{"a failure and an end on one line", []string{`{"run":1,"started":0,"at":` + second + `}`,
+			`{"run":1,"done":0,"failed":0,"at":` + second + `}`}, 4},
+		{"a failure with no time", []string{`{"run":1,"started":0,"at":` + second + `}`, `{"run":1,"failed":0}`}, 4},
+		{"a step of a run that failed", []string{`{"run":1,"started":0,"at":` + second + `}`,
+			`{"run":1,"failed":0,"at":` + second + `}`, `{"run":1,"started":1,"at":` + second + `}`}, 5},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
