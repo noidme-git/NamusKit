@@ -213,6 +213,16 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   spelled out, links, email addresses, listed words, checked ID or card numbers and reserved names, each at its
   range in the text as given, from one strict document a server reads too. A person's words and identifiers never
   reach the log.
+- **NamusKitTrust** (Domain): how far to trust a person, with no backend and no screens of its own, and apart from
+  NamusKitSafety's SOS and check-ins: verification marks that say what an issuer checked about a person (a phone
+  number, an email address, an identity document, a business, a photo, a purchase, or a kind of the issuer's own), in
+  the issuer's words and never as a claim that someone is genuine, with when each stops holding; the signals the
+  app's sources know of a person (when they were first seen, their marks, how far they are through contacts and how
+  many contacts they share), merged across sources; and a policy that weighs them into where the person stands (the
+  person using the app, an operator, someone known, someone checked, or a stranger), with the marks that count, from
+  the issuers the app trusts and while they hold, and whether the account is new. A graph of who knows whom gives the
+  distance and the shared contacts, and the app hands in what it knows through a source seam, so the kit imports no
+  contacts kit.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
@@ -301,6 +311,15 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   the cards' hearts, bound to the person's saved listings, which says once when one couldn't change. The backend's
   words are shown as they are; the kit's own, in every language the kits ship, are in one value an app replaces as it
   likes. The log carries the draft and the listings only redacted.
+- **NamusKitModerationUI** (Screens): reporting and moderation on screen, with no look and no words of its own: the
+  operator's reasons offered in NamusKitUI's report form, pinned ones first and titles as the operator words them,
+  and what the person chose and wrote filed through NamusKitModeration's desk as a report on what they reported,
+  whose ticket comes back to the app; and a content gate that draws a view only where the visibility policy shows it,
+  so hidden content, and for now content behind a warning, isn't drawn at all.
+- **NamusKitTrustUI** (Screens): how far to trust a person, on screen, with no look and no words of its own: a trust
+  assessment's marks as the badges of what was checked, each kind once and in one order, in the issuer's words where
+  the kit has none, and never as a seller; and the one status a name shows, official for one of the app's operators
+  and new for a new account, as NamusKitUI's highlight in the app's own words, symbol and tone.
 - **NamusKitApp** (Scaffold): the frame an app starts from: each part of the app is a module that names the modules
   and capabilities it needs, what it offers and the routes its links lead to, and the app lists its modules once. An
   app model checks the dependency graph, starts the modules in order, each within a time limit on an injected clock,
