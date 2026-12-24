@@ -222,9 +222,11 @@ struct MalformedLink: Sendable, CustomTestStringConvertible {
         self.error = error
     }
 
-    /// The 32 bytes of ``NostrEntityTests/author``'s key and ``NostrEntityTests/eventID``.
-    static let key = bytes(ofHex: NostrEntityTests.author)
-    static let id = bytes(ofHex: NostrEntityTests.eventID)
+    // swiftlint:disable force_try
+    /// The 32 bytes of ``NostrEntityTests/author``'s key and ``NostrEntityTests/eventID``, fixtures known to be hex.
+    static let key = try! Hex.decode(NostrEntityTests.author)
+    static let id = try! Hex.decode(NostrEntityTests.eventID)
+    // swiftlint:enable force_try
     static let bike = Data("bike".utf8)
 
     static let all: [MalformedLink] = [
@@ -248,11 +250,5 @@ struct MalformedLink: Sendable, CustomTestStringConvertible {
     /// `number` as a link's kind record holds it: four bytes, big-endian.
     static func kind(_ number: UInt32) -> Data {
         Data((0..<4).map { UInt8(truncatingIfNeeded: number >> (24 - 8 * $0)) })
-    }
-
-    /// The bytes of a fixture's hex, which is known to be hex.
-    static func bytes(ofHex hex: String) -> Data {
-        let digits = Array(hex)
-        return Data(stride(from: 0, to: digits.count, by: 2).map { UInt8(String(digits[$0...$0 + 1]), radix: 16) ?? 0 })
     }
 }
