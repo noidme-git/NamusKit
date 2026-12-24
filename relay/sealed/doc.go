@@ -10,8 +10,10 @@
 // # Kinds and their retention
 //
 // The instance gives the store its schedule: each kind of material it keeps, by a name of its own, with the kind's
-// class and its retention. There is no default retention: Put refuses a kind the schedule doesn't name. An object is
-// kept for its kind's retention from the moment it's put, and Sweep shreds every object whose date has come.
+// class and its retention. There is no default retention: Open refuses a schedule without one, so a service that
+// keeps evidence doesn't start until its instance sets how long, and Put refuses a kind the schedule doesn't name.
+// An object is kept for its kind's retention from the moment it's put, and Sweep shreds every object whose date has
+// come.
 //
 // # Two classes of key
 //

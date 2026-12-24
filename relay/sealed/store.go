@@ -23,6 +23,9 @@ func (e Error) Error() string {
 }
 
 const (
+	// ErrRetention is a schedule without a retention: no kind at all, or a kind kept for no time. There is no
+	// default retention: the instance gives each kind it keeps one, and the store won't open without it.
+	ErrRetention Error = "sealed: no retention: the instance's schedule gives each kind a retention above zero"
 	// ErrKind is a kind the schedule doesn't name, or a schedule with a kind that isn't one: a name that isn't 1 to
 	// 64 ASCII letters, digits, and - _ or ., a class that isn't Online or Offline, or a name given twice.
 	ErrKind Error = "sealed: a kind the schedule doesn't name"
@@ -137,12 +140,19 @@ type object struct {
 }
 
 // Open opens the store o describes, making a new one when its folder holds none. It removes every file the index
-// doesn't name, such as one a crash in the middle of Put left. It refuses a schedule with a kind that isn't one
-// (ErrKind), a key a schedule needs and doesn't have (ErrKey), and an index that's damaged (ErrDamaged).
+// doesn't name, such as one a crash in the middle of Put left. It refuses a schedule without a retention
+// (ErrRetention) or with a kind that isn't one (ErrKind), a key a schedule needs and doesn't have (ErrKey), and an
+// index that's damaged (ErrDamaged).
 func Open(o Options) (*Store, error) {
+	if len(o.Kinds) == 0 {
+		return nil, ErrRetention
+	}
 	kinds := map[string]Kind{}
 	classes := map[Class]bool{}
 	for _, k := range o.Kinds {
+		if k.Retention <= 0 {
+			return nil, ErrRetention
+		}
 		if _, twice := kinds[k.Name]; twice || !isName(k.Name, 64) || k.Class != Online && k.Class != Offline {
 			return nil, ErrKind
 		}
