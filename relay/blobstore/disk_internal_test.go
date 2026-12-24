@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -219,6 +220,70 @@ func TestACrashAtEachStepOfAnUploadLeavesTheBlobWholeOrNotThere(t *testing.T) {
 			entries, err := os.ReadDir(filepath.Join(dir, uploads))
 			if err != nil || len(entries) != 0 {
 				t.Fatalf("the uploads folder holds %v, %v after the store opened again", entries, err)
+			}
+		})
+	}
+}
+
+// put writes data to a new upload of disk and commits it under its hash, and returns Commit's error.
+func put(t *testing.T, disk *Disk, data []byte) error {
+	t.Helper()
+	written, err := disk.Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer written.Discard()
+	if _, err := written.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	return written.Commit(sumOf(data))
+}
+
+// TestACommitSyncsEveryFolderOnTheBlobsPath: once the file is renamed into place, Commit syncs its shard, the
+// shard's folder and the store's folder, whoever made them, so the blob outlasts a crash when Commit returns, even
+// when another commit made its folders and hadn't synced them yet, or failed before it did.
+func TestACommitSyncsEveryFolderOnTheBlobsPath(t *testing.T) {
+	data := []byte("a photo")
+	hash := sumOf(data)
+	before := []byte("a photo before it")
+	for n := 0; sumOf(before)[0:2] != hash[0:2]; n++ {
+		before = []byte("a photo before it, " + strconv.Itoa(n))
+	}
+	tests := []struct {
+		name   string
+		before func(t *testing.T, disk *Disk, faulty *faultyFolder)
+	}{
+		{"in folders it makes", func(*testing.T, *Disk, *faultyFolder) {}},
+		{"in a folder another commit made", func(t *testing.T, disk *Disk, _ *faultyFolder) {
+			if err := put(t, disk, before); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"in a folder whose commit failed to sync the store's folder", func(t *testing.T, disk *Disk,
+			faulty *faultyFolder) {
+			faulty.failAt = "sync ."
+			if err := put(t, disk, before); !errors.Is(err, fault) {
+				t.Fatalf("Commit with the store's folder failing to sync: %v, want the fault", err)
+			}
+			faulty.failAt = ""
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			disk, faulty := openFaulty(t, t.TempDir())
+			test.before(t, disk, faulty)
+			faulty.steps = nil
+			if err := put(t, disk, data); err != nil {
+				t.Fatal(err)
+			}
+			var synced []string
+			for _, step := range faulty.steps {
+				if folder, isSync := strings.CutPrefix(step, "sync "); isSync {
+					synced = append(synced, folder)
+				}
+			}
+			if want := []string{shard(hash), hash[0:2], "."}; !slices.Equal(synced, want) {
+				t.Fatalf("Commit synced the folders %q, want %q", synced, want)
 			}
 		})
 	}

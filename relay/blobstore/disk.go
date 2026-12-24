@@ -151,8 +151,10 @@ func (u *diskUpload) ReadAt(data []byte, offset int64) (int, error) {
 	return u.file.ReadAt(data, offset)
 }
 
-// Commit puts the bytes in place under hash, as Upload says: it syncs the file, makes the blob's folders, renames the
-// file into place and syncs each folder whose list changed.
+// Commit puts the bytes in place under hash, as Upload says: it syncs the file, makes the blob's folders unless
+// they're there, renames the file into place and syncs each folder on its path, its shard, the shard's folder and the
+// store's, whoever made them: another commit may have made them and not synced them yet, or failed before it did, and
+// a folder with nothing to sync is synced at little cost.
 func (u *diskUpload) Commit(hash string) error {
 	if err := checkHash(hash); err != nil {
 		return err
@@ -166,35 +168,22 @@ func (u *diskUpload) Commit(hash string) error {
 	if err := u.file.Sync(); err != nil {
 		return err
 	}
-	first, err := u.disk.mkdir(hash[0:2])
-	if err != nil {
-		return err
-	}
-	second, err := u.disk.mkdir(shard(hash))
-	if err != nil {
-		return err
+	for _, folder := range []string{hash[0:2], shard(hash)} {
+		if err := u.disk.files.Mkdir(folder, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+			return err
+		}
 	}
 	if err := u.disk.files.Rename(u.name, path(hash)); err != nil {
 		return err
 	}
 	u.ended = true
-	err = u.disk.files.Sync(shard(hash))
-	if second && err == nil {
-		err = u.disk.files.Sync(hash[0:2])
-	}
-	if first && err == nil {
-		err = u.disk.files.Sync(".")
+	var err error
+	for _, folder := range []string{shard(hash), hash[0:2], "."} {
+		if err = u.disk.files.Sync(folder); err != nil {
+			break
+		}
 	}
 	return errors.Join(err, u.file.Close())
-}
-
-// mkdir makes the folder name, unless it's there, and reports whether it made it.
-func (d *Disk) mkdir(name string) (bool, error) {
-	err := d.files.Mkdir(name, 0o700)
-	if errors.Is(err, fs.ErrExist) {
-		return false, nil
-	}
-	return err == nil, err
 }
 
 // Discard drops the upload's file, unless Commit put it in place.
