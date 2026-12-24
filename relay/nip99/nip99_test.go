@@ -216,3 +216,23 @@ func mustAmount(t *testing.T, text string) nip99.Amount {
 	}
 	return amount
 }
+
+func TestValidFrequencyTakesTheWordsAPriceGives(t *testing.T) {
+	for _, text := range []string{"month", "day", "2-weeks", strings.Repeat("a", 32)} {
+		if !nip99.ValidFrequency(text) {
+			t.Errorf("%q: got not a frequency, want one", text)
+		}
+	}
+	for _, text := range []string{"", "Month", "per month", "month.", strings.Repeat("a", 33)} {
+		if nip99.ValidFrequency(text) {
+			t.Errorf("%q: got a frequency, want none", text)
+		}
+	}
+	for _, text := range []string{"month", "Month"} {
+		_, err := nip99.Read(listing([]string{"price", "1", "XYZ", text}))
+		faults, _ := errors.AsType[nip99.Errors](err)
+		if _, bad := faults.Of("price"); bad == nip99.ValidFrequency(text) {
+			t.Errorf("%q: Read and ValidFrequency disagree", text)
+		}
+	}
+}

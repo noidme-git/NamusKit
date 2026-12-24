@@ -46,6 +46,12 @@ func (a Amount) String() string {
 	return a.whole + "." + a.fraction
 }
 
+// Decimals is how many digits the amount has after its point, as written: 2 for 1.50, and 0 for 1 and for the zero
+// Amount.
+func (a Amount) Decimals() int {
+	return len(a.fraction)
+}
+
 // IsZero reports whether a is the zero Amount, which is no amount: 0 is an amount.
 func (a Amount) IsZero() bool {
 	return a.whole == ""

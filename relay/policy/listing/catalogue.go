@@ -11,9 +11,6 @@ import (
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
-// NoCatalogue is a Catalogue rule with no catalogue: what NewCatalogue refuses, beside NoKinds.
-const NoCatalogue strict.Problem = "no catalogue"
-
 // CatalogueConfig configures a Catalogue rule. Its fields' JSON names are its options' in a profile, but for the
 // catalogue, which a profile names by its file ("file": "@catalogue") and its builder parses.
 type CatalogueConfig struct {

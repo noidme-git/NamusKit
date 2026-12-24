@@ -63,3 +63,25 @@ func TestTheZeroAmountIsNone(t *testing.T) {
 		t.Error("the zero Amount is no amount, and 0 is an amount")
 	}
 }
+
+func TestAmountDecimalsAreTheDigitsAfterItsPointAsWritten(t *testing.T) {
+	tests := []struct {
+		text string
+		want int
+	}{
+		{"0", 0},
+		{"1500", 0},
+		{"1500.5", 1},
+		{"1500.50", 2},
+		{"0.000001", 6},
+	}
+	for _, test := range tests {
+		if got := mustAmount(t, test.text).Decimals(); got != test.want {
+			t.Errorf("%s: got %d decimals, want %d", test.text, got, test.want)
+		}
+	}
+	var none nip99.Amount
+	if none.Decimals() != 0 {
+		t.Error("the zero Amount has no decimals")
+	}
+}

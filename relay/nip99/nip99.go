@@ -102,7 +102,8 @@ const longestWord = 32
 //   - d, title, summary, published_at, location, price and status: given more than once (Repeated);
 //   - published_at: not a date in seconds, in decimal, with no sign and no leading zero, up to 2^53 − 1
 //     (NotADate);
-//   - price: not an amount (ParseAmount), a currency, and perhaps a frequency, which is a word (NotAPrice);
+//   - price: not an amount (ParseAmount), a currency (ValidCurrency), and perhaps a frequency (ValidFrequency)
+//     (NotAPrice);
 //   - status: not a word, 1 to 32 lowercase ASCII letters, digits and hyphens (NotAWord);
 //   - t, L and l: an empty value, or an l's empty mark (Empty);
 //   - g: not a geohash cell (NotACell);
@@ -226,7 +227,7 @@ func (r *reader) date(value string) {
 // price reads a price tag's amount, and its currency and frequency in rest.
 func (r *reader) price(amountText string, rest []string) {
 	amount, err := ParseAmount(amountText)
-	isPrice := err == nil && (len(rest) == 1 || len(rest) == 2 && isWord(rest[1])) && ValidCurrency(rest[0])
+	isPrice := err == nil && (len(rest) == 1 || len(rest) == 2 && ValidFrequency(rest[1])) && ValidCurrency(rest[0])
 	if !isPrice {
 		r.fault("price", NotAPrice)
 		return
@@ -340,6 +341,12 @@ func ValidCurrency(text string) bool {
 		}
 	}
 	return true
+}
+
+// ValidFrequency reports whether text is how often a price is due, as a price gives it: a word, 1 to 32 lowercase
+// ASCII letters, digits and hyphens, such as "month".
+func ValidFrequency(text string) bool {
+	return isWord(text)
 }
 
 // isPhotoURL reports whether text is an http or https URL with a host and no user.

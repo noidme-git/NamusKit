@@ -8,7 +8,10 @@
 //     profile allows;
 //   - Catalogue takes a listing only in one leaf of the marketplace's catalogue (package catalogue), with its
 //     ancestors as its topics, and its labels about itself only in the catalogue's namespace, each one the
-//     category takes, with every required one there.
+//     category takes, with every required one there;
+//   - Price takes a listing's price only where its category takes one, in a currency and at a frequency the profile
+//     takes, with no more decimals than it takes, and holds for review a price outside the band its category
+//     expects: a band says what prices usually are, so a price outside it is never refused.
 //
 // Each rule reads only the kinds its configuration lists, and refuses what breaks it as invalid, in its
 // configuration's words or else its own neutral ones, with the rule "<id>.<why>" and the tag it read, so a client
@@ -36,6 +39,8 @@ const (
 	// BadTag is a tag a rule can't read: for a GeoChain, one a reason can't name as its field; for a MediaURLs, one
 	// other than image and imeta, or one given twice.
 	BadTag strict.Problem = "a tag the rule can't read"
+	// NoCatalogue is a Catalogue or a Price with no catalogue.
+	NoCatalogue strict.Problem = "no catalogue"
 )
 
 // rule is what every rule here shares: its ID, the kinds it reads, and how it refuses.
