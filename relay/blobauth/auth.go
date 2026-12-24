@@ -1,0 +1,226 @@
+package blobauth
+
+import (
+	"encoding/base64"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/httpauth"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
+
+// Kind is BUD-11's kind for an authorization a blob server takes.
+const Kind nostr.Kind = 24242
+
+// Verb is what an authorization lets a server do, as its t tag names it.
+type Verb string
+
+// BUD-11's verbs.
+const (
+	// VerbGet fetches a blob.
+	VerbGet Verb = "get"
+	// VerbUpload stores a blob.
+	VerbUpload Verb = "upload"
+	// VerbList lists the blobs a key owns; it names no blob.
+	VerbList Verb = "list"
+	// VerbDelete deletes a blob, or the asker's claim on it.
+	VerbDelete Verb = "delete"
+)
+
+// The problems Check finds, beside the header's (httpauth's NoCredential, NotBase64 and NotAnEvent) and the event's
+// own (nostr's BadExpiration, WrongID and BadSignature). A server answers each with 401 Unauthorized, and may log
+// which it was: none holds a value from the request.
+const (
+	// WrongKind is an event of another kind than 24242.
+	WrongKind strict.Problem = "authorization isn't kind 24242"
+	// WrongVerb is an event with no t tag, more than one, or one that isn't the request's verb exactly, or a request
+	// that names no verb.
+	WrongVerb strict.Problem = "authorization names another verb"
+	// WrongBlob is an event none of whose x tags is the hash of the blob the request names, or a request that names
+	// no blob when its verb isn't VerbList.
+	WrongBlob strict.Problem = "authorization names another blob"
+	// WrongServer is an event with server tags none of which names this server.
+	WrongServer strict.Problem = "authorization names other servers"
+	// NoExpiration is an event with no expiration tag.
+	NoExpiration strict.Problem = "authorization has no expiration"
+	// Expired is an event whose expiration isn't after the time of the check.
+	Expired strict.Problem = "authorization has expired"
+	// ExpiresTooLate is an event whose expiration is further after the time of the check than the server's longest
+	// life.
+	ExpiresTooLate strict.Problem = "authorization expires too late"
+	// CreatedAhead is an event whose created_at is after the time of the check.
+	CreatedAhead strict.Problem = "authorization's created_at is ahead"
+)
+
+// Error is a refusal of this package's own.
+type Error string
+
+// Error renders the refusal.
+func (e Error) Error() string {
+	return string(e)
+}
+
+// ErrConfig is a config New refuses. The error it wraps says what's wrong with it.
+const ErrConfig Error = "blobauth: config refused"
+
+// Config is what a server takes authorizations for.
+type Config struct {
+	// Servers are the server's own names, as a server tag names a server: its domains, such as
+	// "media.example.com", in any case, with no scheme, port or path. An authorization with server tags must name
+	// one of them. It needs at least one.
+	Servers []string
+	// MaxLife is the most an authorization's expiration may be after the time of the check, so none a client signs
+	// lasts long: above zero.
+	MaxLife time.Duration
+}
+
+// Request is what a request does, which its authorization must name.
+type Request struct {
+	// Verb is what the request does, such as VerbUpload for an upload.
+	Verb Verb
+	// Hash is the SHA-256 of the blob the request names, as 64 lowercase hex digits: its address in the request's
+	// path, or the hash the client gives for an upload. It's empty when the request names no blob, as a list.
+	Hash string
+}
+
+// Auth checks the authorizations a server takes, by its config, on its clock. Several goroutines may use it at once.
+type Auth struct {
+	servers []string
+	maxLife time.Duration
+	now     func() time.Time
+}
+
+// New makes the check for config on the clock now. It refuses a config with no servers, a server name that isn't a
+// domain (letters, digits, hyphens and dots alone), or a MaxLife that isn't above zero.
+func New(config Config, now func() time.Time) (*Auth, error) {
+	if len(config.Servers) == 0 {
+		return nil, fmt.Errorf("%w: no servers", ErrConfig)
+	}
+	servers := make([]string, 0, len(config.Servers))
+	for index, name := range config.Servers {
+		name = asciiLower(name)
+		if !isDomain(name) {
+			return nil, fmt.Errorf("%w: server %d isn't a domain", ErrConfig, index)
+		}
+		servers = append(servers, name)
+	}
+	if config.MaxLife <= 0 {
+		return nil, fmt.Errorf("%w: a MaxLife that isn't above zero", ErrConfig)
+	}
+	return &Auth{servers: servers, maxLife: config.MaxLife, now: now}, nil
+}
+
+// Check reads header, the value of a request's Authorization header, as an authorization for request, checked now, and
+// returns its event when it passes, so the caller knows the key that asks: the event's PubKey. It reads the header as
+// httpauth.ReadEvent does, with the event in base64, then checks that the event is kind 24242; that it has one t tag,
+// exactly request.Verb; an x tag that is exactly request.Hash, when the request names a blob; a server tag that names
+// this server, when it has any, compared in ASCII without case; one expiration tag, after now and no more than MaxLife
+// after it; a created_at that isn't after now; and that its ID and signature verify. It returns the first problem it
+// finds. The signature comes after every check of the event's values, since checking it costs far more than they do.
+func (a *Auth) Check(header string, request Request) (nostr.Event, error) {
+	event, _, err := a.verify(header, request, a.now())
+	if err != nil {
+		return nostr.Event{}, err
+	}
+	return event, nil
+}
+
+// verify reads header and runs every check Check runs, at now, and returns the event and when it expires.
+func (a *Auth) verify(header string, request Request, now time.Time) (nostr.Event, time.Time, error) {
+	event, err := httpauth.ReadEvent(header, base64.StdEncoding)
+	if err != nil {
+		return nostr.Event{}, time.Time{}, err
+	}
+	expires, err := a.check(event, request, now)
+	if err != nil {
+		return nostr.Event{}, time.Time{}, err
+	}
+	if err := event.Verify(); err != nil {
+		return nostr.Event{}, time.Time{}, err
+	}
+	return event, expires, nil
+}
+
+// check runs every check of an authorization's event's values at now, and returns when it expires.
+func (a *Auth) check(event nostr.Event, request Request, now time.Time) (time.Time, error) {
+	switch {
+	case event.Kind != Kind:
+		return time.Time{}, WrongKind
+	case request.Verb == "" || !isOnly(event.TagValues("t"), string(request.Verb)):
+		return time.Time{}, WrongVerb
+	case !namesBlob(event, request):
+		return time.Time{}, WrongBlob
+	case !a.namesServer(event):
+		return time.Time{}, WrongServer
+	}
+	expiration, found, err := event.Expiration()
+	switch {
+	case err != nil:
+		return time.Time{}, err
+	case !found:
+		return time.Time{}, NoExpiration
+	}
+	expires := time.Unix(expiration, 0)
+	// Sub saturates, so a date far ahead compares as far ahead, however long MaxLife is.
+	untilExpiry := expires.Sub(now)
+	switch {
+	case untilExpiry <= 0:
+		return time.Time{}, Expired
+	case untilExpiry > a.maxLife:
+		return time.Time{}, ExpiresTooLate
+	case time.Unix(event.CreatedAt, 0).After(now):
+		return time.Time{}, CreatedAhead
+	}
+	return expires, nil
+}
+
+// namesBlob reports whether the event names the blob the request does, among its x tags; a request that names no
+// blob passes only for VerbList.
+func namesBlob(event nostr.Event, request Request) bool {
+	if request.Hash == "" {
+		return request.Verb == VerbList
+	}
+	return slices.Contains(event.TagValues("x"), request.Hash)
+}
+
+// namesServer reports whether the event has no server tags, or one that names one of the server's names.
+func (a *Auth) namesServer(event nostr.Event) bool {
+	named := event.TagValues("server")
+	if len(named) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(named, func(name string) bool { return slices.Contains(a.servers, asciiLower(name)) })
+}
+
+// isOnly reports whether values holds one value, want.
+func isOnly(values []string, want string) bool {
+	return len(values) == 1 && values[0] == want
+}
+
+// asciiLower lowers text's ASCII capitals and leaves every other byte as it is. A domain is compared without case in
+// ASCII alone, so a letter Unicode lowers to an ASCII one, such as the capital I with a dot, makes another name.
+func asciiLower(text string) string {
+	lowered := []byte(text)
+	for index, c := range lowered {
+		if 'A' <= c && c <= 'Z' {
+			lowered[index] = c + ('a' - 'A')
+		}
+	}
+	return string(lowered)
+}
+
+// isDomain reports whether name, lowered, is a domain as a server tag names one: lowercase letters, digits, hyphens
+// and dots, and not empty.
+func isDomain(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, c := range []byte(name) {
+		if !('a' <= c && c <= 'z' || '0' <= c && c <= '9' || c == '-' || c == '.') {
+			return false
+		}
+	}
+	return true
+}
