@@ -89,6 +89,10 @@ extension RelayHealth.Answer {
             case .refused(let reason) where reason.code == .rateLimited:
                 self = .refusal(.rateLimited)
             case .refused, .timedOut:
+                // shortcut: `.timedOut` also stands for an event that got no write from the device's own write budget
+                // in time and was never sent (Relay+Publishing.swift, `giveUpWaiting`), which says nothing of the
+                // relay, yet counts here as its failure. The fix is a `PublishOutcome` of its own for "never sent",
+                // owned by the write budget's work, that records nothing.
                 self = .failure
             case .failed(let error):
                 guard RelayHealth.ConnectionResult(failure: error) != nil else { return nil }
