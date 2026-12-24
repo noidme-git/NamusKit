@@ -117,6 +117,11 @@ extension StringCatalogTests {
         "Couldn't do that. Try again.",
         // What it announces once a request was withdrawn or a reminder sent, which change none of its words.
         "Request withdrawn", "Reminder sent",
+        // An offer of an amount in a conversation: its card's captions, button and state lines, its sheet's problem,
+        // and the message text each of its steps sends. Accept, Decline, Withdraw, Send and Close are shared words.
+        "Offer", "Counteroffer", "Counter", "Waiting for a reply", "Countered", "Withdrawn",
+        "Enter an amount above zero", "Offered %@", "Countered with %@", "Accepted the offer of %@",
+        "Declined the offer", "Withdrew the offer",
         // A profile's tile kept hidden.
         "Hidden profile",
         // A person's safety menu.
@@ -243,8 +248,10 @@ extension StringCatalogTests {
         // profile's may differ from a new message's. And "Expired", once a tile's or a request's time runs out: an
         // adjective other languages may make agree with the profile or the request.
         "profile-tile.new": "New", "profile-tile.expired": "Expired", "request-status.expired": "Expired",
-        // Where a request stands once answered: adjectives other languages may make agree with the request.
+        // Where a request stands once answered, and where an offer of an amount in a conversation stands once it ends:
+        // adjectives other languages may make agree with the request or the offer.
         "request-status.accepted": "Accepted", "request-status.declined": "Declined",
+        "offer-state.accepted": "Accepted", "offer-state.declined": "Declined", "offer-state.expired": "Expired",
         // An offer's badges once it can't be used any more: adjectives other languages may make agree with the offer.
         "promotion-list.used": "Used", "promotion-list.expired": "Expired",
         // The menu of where a call's sound goes: "Audio" is also a kind of content. And the call's own "Mute", for its

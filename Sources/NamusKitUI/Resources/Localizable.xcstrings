@@ -3812,6 +3812,35 @@
         }
       }
     },
+    "Accepted the offer of %@" : {
+      "comment" : "The message text sent to the other person in a conversation when the person accepts their offer, in the sender's language. The placeholder is the amount accepted, with its currency: Accepted the offer of ₹4,500.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accepted the offer of %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ का ऑफ़र स्वीकार किया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ முன்மொழிவு ஏற்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ఆఫర్‌ను అంగీకరించారు"
+          }
+        }
+      }
+    },
     "Active today" : {
       "comment" : "Under a person's name at the top of a conversation or their profile: they used the app earlier today, without saying when.",
       "localizations" : {
@@ -5523,6 +5552,122 @@
         }
       }
     },
+    "Counter" : {
+      "comment" : "The button that answers another person's offer of an amount in a conversation with another amount, which the person enters next. A verb.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counter"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जवाबी ऑफ़र दें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "எதிர் முன்மொழிவு செய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కౌంటర్ ఆఫర్ ఇవ్వండి"
+          }
+        }
+      }
+    },
+    "Countered" : {
+      "comment" : "Under an amount offered in a conversation, once a later step answered it with another amount, which shows after it. An adjective about the offer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Countered"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जवाबी ऑफ़र दिया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "எதிர் முன்மொழிவு செய்யப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కౌంటర్ ఆఫర్ ఇచ్చారు"
+          }
+        }
+      }
+    },
+    "Countered with %@" : {
+      "comment" : "The message text sent to the other person in a conversation when the person answers their offer with another amount, in the sender's language. The placeholder is the amount, with its currency: Countered with ₹4,500.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Countered with %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ का जवाबी ऑफ़र दिया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிலுக்கு %@ முன்மொழியப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ కౌంటర్ ఆఫర్ ఇచ్చారు"
+          }
+        }
+      }
+    },
+    "Counteroffer" : {
+      "comment" : "Small words over an amount in a conversation, when it answers another person's offer with another amount; and the name of the field, at the top of the sheet, where the person enters that amount. A noun.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counteroffer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जवाबी ऑफ़र"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "எதிர் முன்மொழிவு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కౌంటర్ ఆఫర్"
+          }
+        }
+      }
+    },
     "Country code" : {
       "comment" : "The spoken name of the button before a phone number that shows the country's calling code, such as +91.",
       "localizations" : {
@@ -5635,6 +5780,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఈ అభ్యర్థనను నిరాకరించాలా?"
+          }
+        }
+      }
+    },
+    "Declined the offer" : {
+      "comment" : "The message text sent to the other person in a conversation when the person declines their offer of an amount, in the sender's language. A neutral sentence: never one that blames or shames.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declined the offer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ऑफ़र अस्वीकार किया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முன்மொழிவு நிராகரிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆఫర్‌ను నిరాకరించారు"
           }
         }
       }
@@ -6418,6 +6592,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సరైన పిన్ కోడ్ నమోదు చేయండి"
+          }
+        }
+      }
+    },
+    "Enter an amount above zero" : {
+      "comment" : "Under the field where a person enters an amount to offer another person in a conversation, when they tapped Send with no amount, or zero: it tells them what to enter.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter an amount above zero"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शून्य से ज़्यादा राशि डालें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பூஜ்ஜியத்தை விட அதிகமான தொகையை உள்ளிடவும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సున్నా కంటే ఎక్కువ మొత్తాన్ని నమోదు చేయండి"
           }
         }
       }
@@ -8805,6 +9008,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ప్లే చేయలేదు"
+          }
+        }
+      }
+    },
+    "Offer" : {
+      "comment" : "Small words over an amount one person offers another in a conversation, such as for an item for sale; and the name of the field, at the top of the sheet, where the person enters an amount to offer. A noun.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ऑफ़र"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முன்மொழிவு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆఫర్"
+          }
+        }
+      }
+    },
+    "Offered %@" : {
+      "comment" : "The message text sent to the other person in a conversation when the person offers them an amount for something, such as an item for sale, in the sender's language. The placeholder is the amount, with its currency: Offered ₹4,500.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offered %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ का ऑफ़र दिया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ முன்மொழியப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ఆఫర్ చేశారు"
           }
         }
       }
@@ -13921,6 +14182,35 @@
         }
       }
     },
+    "Waiting for a reply" : {
+      "comment" : "Under an amount the person offered another person in a conversation, while it waits for their answer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for a reply"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जवाब की प्रतीक्षा में"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிலுக்குக் காத்திருக்கிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "జవాబు కోసం వేచి ఉంది"
+          }
+        }
+      }
+    },
     "Why am I seeing this ad?" : {
       "comment" : "The spoken name of the information button beside a Sponsored label, and the name of the menu item and VoiceOver action on a sponsored product's card; each explains why the advert shows.",
       "localizations" : {
@@ -14004,6 +14294,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఉపసంహరించండి"
+          }
+        }
+      }
+    },
+    "Withdrawn" : {
+      "comment" : "Under an amount offered in a conversation, once the person who offered it took it back before an answer, which ends the offer. An adjective about the offer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdrawn"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वापस लिया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திரும்பப் பெறப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వెనక్కి తీసుకున్నారు"
+          }
+        }
+      }
+    },
+    "Withdrew the offer" : {
+      "comment" : "The message text sent to the other person in a conversation when the person takes back the offer of an amount they made, before it was answered, in the sender's language.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdrew the offer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ऑफ़र वापस लिया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முன்மொழிவு திரும்பப் பெறப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆఫర్‌ను వెనక్కి తీసుకున్నారు"
           }
         }
       }
@@ -15956,6 +16304,93 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "తెలియదు"
+          }
+        }
+      }
+    },
+    "offer-state.accepted" : {
+      "comment" : "Under an amount offered in a conversation, once the other person said yes to it, which ends the offer. An adjective about the offer, which other languages may make agree with it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accepted"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्वीकार किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஏற்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అంగీకరించబడింది"
+          }
+        }
+      }
+    },
+    "offer-state.declined" : {
+      "comment" : "Under an amount offered in a conversation, once the other person said no to it, which ends the offer. An adjective about the offer, which other languages may make agree with it. Neutral: never blames or shames.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declined"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अस्वीकार किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நிராகரிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిరాకరించబడింది"
+          }
+        }
+      }
+    },
+    "offer-state.expired" : {
+      "comment" : "Under an amount offered in a conversation, once it ran out before anyone answered it, which ends the offer. An adjective about the offer, which other languages may make agree with it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "समय समाप्त"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "காலாவதியானது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గడువు ముగిసింది"
           }
         }
       }
