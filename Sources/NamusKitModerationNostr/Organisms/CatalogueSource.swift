@@ -4,7 +4,7 @@ import NamusKitModeration
 import NamusKitNostr
 
 /// The operator's report catalogue, read from the document its pinned keys sign on Nostr relays, in the person's
-/// language.
+/// language, with the report key it announces.
 ///
 /// The catalogue is the operator's application data (NIP-78, kind 30078) under an identifier, "report-catalogue" by
 /// default, which NamusKitNostr's `OperatorDocumentSource` reads: only a copy one of the operator's keys signed
@@ -25,7 +25,13 @@ import NamusKitNostr
 /// or kept. Its log, under "moderation-nostr.catalogue", holds counts and the fallbacks taken, never a word of the
 /// catalogue, a key or the identifier.
 public struct CatalogueSource: Sendable {
-    private let source: OperatorDocumentSource<ReportCatalogue>
+    /// What a valid copy holds: the catalogue, and the report key it announces.
+    private struct Copy: Sendable {
+        let catalogue: ReportCatalogue
+        let reportKey: PublicKey?
+    }
+
+    private let source: OperatorDocumentSource<Copy>
     private let fallback: ReportCatalogue
     private let log: Log
 
@@ -64,6 +70,7 @@ public struct CatalogueSource: Sendable {
     ) {
         var log = log
         log.category = "moderation-nostr.catalogue"
+        let copyLog = log
         source = OperatorDocumentSource(
             identifier: identifier,
             operators: operators,
@@ -75,8 +82,11 @@ public struct CatalogueSource: Sendable {
             now: now,
             log: log
         ) { event in
-            try ReportCatalogue(
-                document: Data(event.content.utf8), languages: languages, requiring: required, limits: limits
+            Copy(
+                catalogue: try ReportCatalogue(
+                    document: Data(event.content.utf8), languages: languages, requiring: required, limits: limits
+                ),
+                reportKey: Self.reportKey(in: event, log: copyLog)
             )
         }
         self.fallback = fallback
@@ -86,11 +96,33 @@ public struct CatalogueSource: Sendable {
     /// The catalogue of the newest valid copy, from the relays or kept from before; the app's fallback when there's
     /// none.
     public func load() async -> ReportCatalogue {
-        guard let catalogue = await source.load() else {
+        guard let copy = await source.load() else {
             log.notice("No valid catalogue from the relays or kept: using the app's own")
             return fallback
         }
-        log.debug("Read the operator's catalogue: \(catalogue.reasons.count) reasons")
-        return catalogue
+        log.debug("Read the operator's catalogue: \(copy.catalogue.reasons.count) reasons")
+        return copy.catalogue
+    }
+
+    /// The key reports go to, as the newest valid copy announces it in a `["report-key", hex]` tag; nil when it
+    /// announces none, or there's no valid copy, so the report service keeps the key the app pinned.
+    ///
+    /// A tag that holds no key, such as one in uppercase hex or a point off the curve, is ignored.
+    public func reportKey() async -> PublicKey? {
+        guard let copy = await source.load() else {
+            log.notice("No valid catalogue from the relays or kept: no report key announced")
+            return nil
+        }
+        return copy.reportKey
+    }
+
+    /// The key the first `report-key` tag of `event` holds; nil when it has none, or the tag holds no key.
+    private static func reportKey(in event: Event, log: Log) -> PublicKey? {
+        guard let tag = event.tags(named: "report-key").first else { return nil }
+        guard let value = tag.value, let key = try? PublicKey(hexEncoded: value) else {
+            log.warning("Ignored the catalogue's report key: its tag holds no key")
+            return nil
+        }
+        return key
     }
 }

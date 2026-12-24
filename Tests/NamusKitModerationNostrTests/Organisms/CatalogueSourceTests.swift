@@ -51,28 +51,38 @@ struct CatalogueHarness {
         """#
     }
 
-    /// `content` as a catalogue `key` signed `age` seconds before the samples' moment.
+    /// `content` as a catalogue `key` signed `age` seconds before the samples' moment, with `tags` after its `d` tag.
     static func copy(
         _ content: String = document(),
         by key: PrivateKey = Samples.operatorKey,
-        age: TimeInterval = 60
+        age: TimeInterval = 60,
+        tags: [Event.Tag] = []
     ) throws -> Event {
         try UnsignedEvent(
             author: key.publicKey,
             kind: .applicationData,
-            tags: [.identifier("report-catalogue")],
+            tags: [.identifier("report-catalogue")] + tags,
             content: content,
             createdAt: Samples.now.addingTimeInterval(-age)
         ).signed(with: key)
     }
 
-    /// The catalogue, loaded while the relay answers with `events`, then the end of its stored events.
-    func load(answering events: [Event], on socket: ScriptedSocket) async throws -> ReportCatalogue {
+    /// Runs `read` while the relay answers its request with `events`, then the end of its stored events.
+    func answering<Result: Sendable>(
+        _ events: [Event],
+        on socket: ScriptedSocket,
+        _ read: @escaping @Sendable (CatalogueSource) async -> Result
+    ) async throws -> Result {
         let source = source
-        let reading = Task { await source.load() }
+        let reading = Task { await read(source) }
         let (id, _) = try await relay.nextRequest(on: socket)
         socket.answer(id, with: events)
         return await reading.value
+    }
+
+    /// The catalogue, loaded while the relay answers with `events`.
+    func load(answering events: [Event], on socket: ScriptedSocket) async throws -> ReportCatalogue {
+        try await answering(events, on: socket) { await $0.load() }
     }
 }
 
@@ -177,5 +187,44 @@ struct CatalogueSourceTests {
         let catalogue = await reading.value
         #expect(catalogue.version == 3)
         #expect(catalogue.reasons.map(\.title) == ["धोखा"])
+    }
+
+    @Test("The report key is read from the catalogue's report-key tag")
+    func reportKeyRead() async throws {
+        let harness = CatalogueHarness()
+        let socket = try await harness.relay.open()
+        let reportKey = PrivateKey(testSeed: "report-desk").publicKey
+        let copy = try CatalogueHarness.copy(tags: [Event.Tag("report-key", [reportKey.hexEncodedString()])])
+
+        let key = try await harness.answering([copy], on: socket) { await $0.reportKey() }
+
+        #expect(key == reportKey)
+    }
+
+    @Test(
+        "A report-key tag that holds no key is ignored, and the catalogue still serves",
+        arguments: [[], [""], ["abc"], [String(repeating: "f", count: 64)], [PrivateKey(testSeed: "report-desk")
+            .publicKey.hexEncodedString().uppercased()]]
+    )
+    func malformedReportKeyIgnored(values: [String]) async throws {
+        let harness = CatalogueHarness()
+        let socket = try await harness.relay.open()
+        let copy = try CatalogueHarness.copy(tags: [Event.Tag("report-key", values)])
+
+        let key = try await harness.answering([copy], on: socket) { await $0.reportKey() }
+        let catalogue = try await harness.load(answering: [copy], on: socket)
+
+        #expect(key == nil)
+        #expect(catalogue.version == 3)
+    }
+
+    @Test("A catalogue without a report-key tag announces no key, so the report service keeps its pinned one")
+    func noReportKey() async throws {
+        let harness = CatalogueHarness()
+        let socket = try await harness.relay.open()
+
+        let key = try await harness.answering([try CatalogueHarness.copy()], on: socket) { await $0.reportKey() }
+
+        #expect(key == nil)
     }
 }

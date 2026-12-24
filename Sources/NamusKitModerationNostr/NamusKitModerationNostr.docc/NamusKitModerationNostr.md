@@ -1,6 +1,6 @@
 # ``NamusKitModerationNostr``
 
-NamusKitModeration over Nostr relays: the operator's report catalogue.
+NamusKitModeration over Nostr relays: the operator's report catalogue and the report key it announces.
 
 ## Overview
 
@@ -13,7 +13,9 @@ which namespace are the app's configuration; the kit holds no operator of its ow
 A ``CatalogueSource`` reads the operator's `ReportCatalogue` from the document its keys sign (NIP-78, kind 30078,
 "report-catalogue" by default), in the person's languages, checked against the reasons the app requires and the
 catalogue's limits. The newest valid copy wins and is kept, so it serves when no relay answers; the app's own
-catalogue serves when there's no valid copy at all, since the kit ships no reasons.
+catalogue serves when there's no valid copy at all, since the kit ships no reasons. The same signed document may
+announce the key reports go to, in a `["report-key", hex]` tag, so the operator can rotate it:
+``CatalogueSource/reportKey()`` gives nil when it announces none, and the report service keeps the key the app pinned.
 
 ```swift
 let catalogue = CatalogueSource(
