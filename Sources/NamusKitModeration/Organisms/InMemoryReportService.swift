@@ -29,6 +29,8 @@ import Foundation
 ///   ``ModerationError/refused``.
 /// - **Scripted errors.** ``setError(_:for:)`` makes every call of a kind fail, before it does anything, until it's
 ///   cleared: a refusal, a duplicate, a rate limit or an outage, as a test needs.
+/// - **Held calls.** ``hold(_:)`` makes the calls of a kind wait until ``release(_:)``, so a test sees what happens
+///   while a report or an appeal is on its way.
 ///
 /// As a stand-in for tests and previews it never logs.
 public actor InMemoryReportService: ReportService {
@@ -72,6 +74,10 @@ public actor InMemoryReportService: ReportService {
     private var tickets: [ReportTicket.Number: ReportTicket] = [:]
     private var errors: [Call: ModerationError] = [:]
     private var callCounts: [Call: Int] = [:]
+    private var heldKinds: Set<Call> = []
+    /// The held calls, by kind and by the order they arrived in.
+    private var waitingCalls: [Call: [Int: CheckedContinuation<Void, Never>]] = [:]
+    private var heldCallCount = 0
     private var readers: [UInt64: AsyncStream<ReportTicket.Update>.Continuation] = [:]
     private var lastReaderID: UInt64 = 0
 
@@ -99,9 +105,25 @@ public actor InMemoryReportService: ReportService {
         errors[kind] = error
     }
 
-    /// How many calls of `kind` it was asked, failed ones too.
+    /// How many calls of `kind` it was asked, failed ones too, and held ones as they arrive.
     public func callCount(of kind: Call) -> Int {
         callCounts[kind, default: 0]
+    }
+
+    /// Makes every call of `kind` wait from now on, until ``release(_:)``. A held call is counted as it arrives, and
+    /// works out its answer once released; one whose task is cancelled while it waits fails with
+    /// ``ModerationError/unavailable``, as a request an adapter gives up on does.
+    public func hold(_ kind: Call) {
+        heldKinds.insert(kind)
+    }
+
+    /// Lets the held calls of `kind` go on, in the order they arrived, and stops holding the calls that follow.
+    public func release(_ kind: Call) {
+        heldKinds.remove(kind)
+        let waiting = waitingCalls.removeValue(forKey: kind) ?? [:]
+        for call in waiting.keys.sorted() {
+            waiting[call]?.resume()
+        }
     }
 
     /// Moves its copy of the ticket `number` to `state`, as the operator does when it acknowledges, decides or closes
@@ -156,15 +178,15 @@ public actor InMemoryReportService: ReportService {
     // MARK: ReportService
 
     /// The catalogue it was given, unless a scripted error fails the call.
-    public func catalogue() throws(ModerationError) -> ReportCatalogue {
-        try begin(.catalogue)
+    public func catalogue() async throws(ModerationError) -> ReportCatalogue {
+        try await begin(.catalogue)
         return storedCatalogue
     }
 
     /// Keeps `report` and answers with its number as sent, or gives the answer it gave before for the same
     /// identifier.
-    public func file(_ report: Report) throws(ModerationError) -> ReportTicket.Update {
-        try begin(.file)
+    public func file(_ report: Report) async throws(ModerationError) -> ReportTicket.Update {
+        try await begin(.file)
         if let answer = answers[report.id] {
             return answer
         }
@@ -195,8 +217,8 @@ public actor InMemoryReportService: ReportService {
     ///
     /// - Throws: ``ModerationError/refused`` for a ticket it doesn't hold, one not decided, or one whose decision's
     ///   appeal isn't open now; or the error scripted for appeals.
-    public func appeal(_ number: ReportTicket.Number, statement: String) throws(ModerationError) {
-        try begin(.appeal)
+    public func appeal(_ number: ReportTicket.Number, statement: String) async throws(ModerationError) {
+        try await begin(.appeal)
         guard var ticket = tickets[number], ticket.state.canMove(to: .appealed),
               ticket.decision?.appeal?.isOpen(at: now()) == true
         else { throw .refused }
@@ -206,12 +228,42 @@ public actor InMemoryReportService: ReportService {
         appeals.append(Appeal(number: number, statement: statement))
     }
 
-    /// Counts a call of `kind`, and throws the error scripted for it.
-    private func begin(_ kind: Call) throws(ModerationError) {
+    /// Counts a call of `kind`, waits while its kind is held, and throws the error scripted for it.
+    private func begin(_ kind: Call) async throws(ModerationError) {
         callCounts[kind, default: 0] += 1
+        if heldKinds.contains(kind) {
+            try await waitForRelease(of: kind)
+        }
         if let error = errors[kind] {
             throw error
         }
+    }
+
+    /// Waits until ``release(_:)`` lets calls of `kind` go on.
+    ///
+    /// - Throws: ``ModerationError/unavailable`` when the task is cancelled first.
+    private func waitForRelease(of kind: Call) async throws(ModerationError) {
+        heldCallCount += 1
+        let call = heldCallCount
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume()
+                } else {
+                    waitingCalls[kind, default: [:]][call] = continuation
+                }
+            }
+        } onCancel: {
+            Task { await self.stopWaiting(call, of: kind) }
+        }
+        if Task.isCancelled {
+            throw .unavailable
+        }
+    }
+
+    /// Lets the held call `call` of `kind` go on, if it still waits.
+    private func stopWaiting(_ call: Int, of kind: Call) {
+        waitingCalls[kind]?.removeValue(forKey: call)?.resume()
     }
 
     private func removeReader(_ id: UInt64) {

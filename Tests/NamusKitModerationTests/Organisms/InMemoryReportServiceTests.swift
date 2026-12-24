@@ -70,6 +70,23 @@ struct InMemoryReportServiceTests {
         #expect(await service.reports == [report])
     }
 
+    @Test("A held call waits until it's released, and one cancelled while it waits fails as unavailable")
+    func heldCalls() async throws {
+        let service = try makeService()
+        let report = try DeskSamples.report()
+        await service.hold(.file)
+        let held = Task { try await file(report, through: service) }
+        let cancelled = Task { try await file(DeskSamples.report(id: "report-2"), through: service) }
+        #expect(await eventually { await service.callCount(of: .file) == 2 })
+        #expect(await service.reports.isEmpty)
+
+        cancelled.cancel()
+        await #expect(throws: ModerationError.unavailable) { try await cancelled.value }
+        await service.release(.file)
+        #expect(try await held.value.state == .sent)
+        #expect(await service.reports == [report])
+    }
+
     @Test("Its catalogue is the one it was given, and it fails as scripted")
     func catalogue() async throws {
         let service = try makeService()
