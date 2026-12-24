@@ -1,0 +1,250 @@
+import CryptoKit
+import Foundation
+import NamusKitCore
+import NamusKitNostr
+import NamusKitPlaces
+import NamusKitWire
+
+/// Where each of the person's posts went: the relays that may hold it, by its ID or its address, kept in a file store
+/// so its withdrawal reaches each of them after a relaunch too, even a relay the app has since dropped; with its kind,
+/// for the withdrawal's `k` tag, and the cell its signer was chosen for.
+///
+/// Each post has a file of its own, named by the SHA-256 of its name, in a NamusKitWire envelope whose form number
+/// comes before the record as JSON. A file in a newer form than this version of the kit reads can't be read, so it's
+/// left as it is and read as no record; one that's damaged reads as no record, and the next save replaces it.
+///
+/// It's on the device only, for the person's own posts, and holds no content: relays' URLs, a kind and a cell.
+struct RelayLedger: Sendable {
+    /// What's kept about one post.
+    struct Record: Codable, Hashable, Sendable {
+        /// The relays that may hold the post and haven't yet taken its withdrawal.
+        var relays: Set<URL> = []
+        /// The post's kind, by number.
+        var kind: Int?
+        /// The cell its signer was chosen for: its scope's finest cell.
+        var cell: String?
+    }
+
+    let store: any FileStore
+    /// The directory of the store the records are in.
+    let directory: String
+
+    /// The record kept under `name`; nil when there's none, or it can't be read.
+    ///
+    /// - Throws: What the store throws when it can't read the file now.
+    func load(_ name: String) throws -> Record? {
+        guard let data = try store.load(path(of: name)) else { return nil }
+        do {
+            switch try Self.format.decode(data) {
+            case .known(.first, let payload):
+                return try JSONDecoder().decode(Record.self, from: payload)
+            case .unknown:
+                return nil
+            }
+        } catch {
+            return nil
+        }
+    }
+
+    /// Keeps `record` under `name`, or removes the file once no relay is left to reach.
+    ///
+    /// - Throws: What the store throws when it can't write or remove the file.
+    func save(_ record: Record, as name: String) throws {
+        guard !record.relays.isEmpty else {
+            try store.remove(path(of: name))
+            return
+        }
+        try store.save(Self.format.encode(JSONEncoder().encode(record), version: .first), to: path(of: name))
+    }
+
+    /// The file of the record under `name`.
+    private func path(of name: String) -> String {
+        "\(directory)/\(Hex.encode(SHA256.hash(data: Data(name.utf8)))).json"
+    }
+
+    private static var format: EnvelopeFormat<Version> {
+        EnvelopeFormat()
+    }
+
+    /// The forms a record's file is written in.
+    private enum Version: UInt8 {
+        /// The record as JSON.
+        case first = 1
+    }
+}
+
+extension NostrAreaPostService {
+    // MARK: Withdrawing
+
+    /// Withdraws `targets`, once for `key`: a deletion (NIP-09) of each, by the key that signed it, to every relay it
+    /// was recorded on and every configured one. Done once each configured relay has the deletion; a mirror that
+    /// failed or didn't answer stays recorded, so a later withdrawal of the post tries it again. Someone else's posts
+    /// are left out.
+    ///
+    /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, and what the relays' answers mean.
+    public func withdraw(
+        _ targets: Set<AreaPost<Body>.Target>,
+        key: AreaPost<Body>.WriteKey
+    ) async throws(AreaPostError) {
+        if withdrawals.contains(key) {
+            log.debug("Write \(redacted: key.rawValue) is answered already")
+            return
+        }
+        for case .post(let id) in targets where ephemeralIDs.contains(id) {
+            log.warning("Write \(redacted: key.rawValue) names an ephemeral post, which can't be withdrawn")
+            throw .unsupported
+        }
+        let requests = try await withdrawals(of: targets)
+        for withdrawal in requests {
+            try await send(withdrawal, key: key)
+        }
+        log.info("Withdrew \(targets.count) post(s) in \(requests.count) deletion(s)")
+        withdrawals.insert(key)
+    }
+
+    /// Sends `withdrawal`'s deletion to its relays and the configured ones, and records which have it.
+    func send(_ withdrawal: Withdrawal, key: AreaPost<Body>.WriteKey) async throws(AreaPostError) {
+        let unsigned: UnsignedEvent
+        do throws(NostrError) {
+            unsigned = try UnsignedEvent.deletion(
+                of: withdrawal.ids, kinds: withdrawal.kinds, addresses: withdrawal.addresses,
+                by: withdrawal.signer.publicKey, createdAt: now()
+            )
+        } catch {
+            log.error("Write \(redacted: key.rawValue)'s deletion can't be made: \(error)")
+            throw .unsupported
+        }
+        let event: Event
+        do throws(SignerError) {
+            event = try await unsigned.signed(by: withdrawal.signer)
+        } catch {
+            let failure = Self.error(ofFailure: error)
+            log.warning("Write \(redacted: key.rawValue)'s deletion wasn't signed: \(failure)")
+            throw failure
+        }
+        let plan = PublishPlan(
+            relays: configuration.relays.map { $0.union(withdrawal.relays) },
+            acceptance: configuration.relays.map { .these($0) } ?? .anyOne,
+            priority: .high,
+            heldAnswer: configuration.heldAnswer
+        )
+        let result = await relays.publish(event, plan: plan)
+        let answered = Self.answered(result.outcomes, held: configuration.heldAnswer)
+        for name in withdrawal.names {
+            unrecord(answered, for: name)
+        }
+        if let failure = Self.error(of: result, held: configuration.heldAnswer) {
+            log.warning("The relays didn't take write \(redacted: key.rawValue): \(public: result.verdict), \(failure)")
+            throw failure
+        }
+    }
+
+    /// A deletion to send, of posts one key signed: the signer, the posts by ID and by address with their kinds, the
+    /// relays recorded for them, and the names of their records.
+    struct Withdrawal {
+        let signer: any NostrSigner
+        var ids: [Event.ID] = []
+        var addresses: [Event.Address] = []
+        var kinds: Set<Event.Kind> = []
+        var relays: Set<URL> = []
+        var names: [String] = []
+    }
+
+    /// The withdrawals of `targets`, one for each key that signed them: each post's kind and signer from its record, or
+    /// for a post with none, as the service signs and the feed keeps posts. Someone else's posts are left out.
+    func withdrawals(of targets: Set<AreaPost<Body>.Target>) async throws(AreaPostError) -> [Withdrawal] {
+        var byAuthor: [PublicKey: Withdrawal] = [:]
+        for target in targets.sorted(by: { Self.name(of: $0) < Self.name(of: $1) }) {
+            let name = Self.name(of: target)
+            let record = loadRecord(name)
+            guard let signer = try await signer(for: target, record: record) else { continue }
+            var withdrawal = byAuthor[signer.publicKey] ?? Withdrawal(signer: signer)
+            switch target {
+            case .post(let id):
+                guard let eventID = try? Event.ID(hexEncoded: id.rawValue) else { continue }
+                withdrawal.ids.append(eventID)
+                withdrawal.kinds.formUnion(record?.kind.map { [Event.Kind(rawValue: $0)] } ?? storedKinds)
+            case .address(let address):
+                guard let address = Event.Address(tagValue: address.rawValue),
+                      address.author == signer.publicKey else { continue }
+                withdrawal.addresses.append(address)
+            }
+            withdrawal.relays.formUnion(record?.relays ?? [])
+            withdrawal.names.append(name)
+            byAuthor[signer.publicKey] = withdrawal
+        }
+        return byAuthor.sorted { $0.key.hexEncodedString() < $1.key.hexEncodedString() }.map(\.value)
+    }
+
+    /// The signer of the post `target` names: the one signer, or under signing for each cell, the signer of the cell
+    /// its record keeps, or of the post as the relays serve it; nil when it can't be told.
+    func signer(
+        for target: AreaPost<Body>.Target,
+        record: RelayLedger.Record?
+    ) async throws(AreaPostError) -> (any NostrSigner)? {
+        if case .single(let signer) = signing {
+            return signer
+        }
+        var scope = record?.cell.flatMap(Geohash.init(rawValue:)).map { AreaScope($0, lengths: $0.length...$0.length) }
+        if scope == nil {
+            scope = try await posts([target]).first?.scope
+        }
+        guard let scope else { return nil }
+        return try await signer(for: scope)
+    }
+
+    /// The kinds the feed keeps posts in, for a withdrawal by ID of a post with no record: never an ephemeral kind or
+    /// a deletion's.
+    var storedKinds: Set<Event.Kind> {
+        mapping.codec.kinds.filter { !$0.isEphemeral && $0 != .deletion }
+    }
+
+    // MARK: Ledger
+
+    /// The record kept under `name`; nil when there's none or it can't be read now.
+    func loadRecord(_ name: String) -> RelayLedger.Record? {
+        do {
+            return try ledger.load(name)
+        } catch {
+            log.warning("Couldn't read where a post went: \(error)")
+            return nil
+        }
+    }
+
+    /// Adds `relays` to the record under `name`, with the post's kind and cell.
+    func record(_ relays: Set<URL>, kind: Event.Kind, cell: Geohash, for name: String) {
+        var record = loadRecord(name) ?? RelayLedger.Record()
+        record.relays.formUnion(relays)
+        record.kind = kind.rawValue
+        record.cell = cell.rawValue
+        save(record, as: name)
+    }
+
+    /// Drops `relays` from the record under `name`: they've answered its withdrawal.
+    func unrecord(_ relays: Set<URL>, for name: String) {
+        guard var record = loadRecord(name) else { return }
+        record.relays.subtract(relays)
+        save(record, as: name)
+    }
+
+    func save(_ record: RelayLedger.Record, as name: String) {
+        do {
+            try ledger.save(record, as: name)
+        } catch {
+            log.warning("Couldn't keep where a post went: \(error)")
+        }
+    }
+
+    /// The name of the record of the post `target` names.
+    static func name(of target: AreaPost<Body>.Target) -> String {
+        switch target {
+        case .post(let id): "e:\(id.rawValue)"
+        case .address(let address): "a:\(address.rawValue)"
+        }
+    }
+
+    /// The name of the record of `post`: its address, when it's replaceable, or its ID.
+    static func name(of post: AreaPost<Body>) -> String {
+        name(of: post.address.map { .address($0) } ?? .post(post.id))
+    }
+}
