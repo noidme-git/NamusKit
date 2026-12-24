@@ -1,0 +1,52 @@
+package bloblife
+
+import (
+	"strings"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/contract"
+)
+
+// Record is what a server keeps about one blob beside its bytes. A Lifecycle makes it and changes it; the server
+// stores it as it is given. The zero Record is no blob.
+type Record struct {
+	// Blob names the blob: its hash, its type and its size.
+	Blob contract.BlobRef
+	// Owners are the keys that uploaded the blob and haven't deleted it, as 64 lowercase hex digits each, in order.
+	Owners []string
+	// Stored is when the blob was first uploaded.
+	Stored time.Time
+}
+
+// Descriptor is a blob as a server describes it to a client (BUD-02), as its JSON gives it.
+type Descriptor struct {
+	// URL is where the server serves the blob.
+	URL string `json:"url"`
+	// SHA256 is the blob's hash, as 64 lowercase hex digits.
+	SHA256 string `json:"sha256"`
+	// Size is the blob's length in bytes.
+	Size int64 `json:"size"`
+	// Type is the blob's media type.
+	Type string `json:"type"`
+	// Uploaded is when the blob was first uploaded, in seconds since 1970 began.
+	Uploaded int64 `json:"uploaded"`
+}
+
+// Descriptor describes the blob as server serves it: server is the namespace's origin, such as
+// "https://blobs.example", which its configuration checks. The URL is the origin, then the hash, then, for an image
+// a client opens by its name, the extension of its type: ".jpg" for a JPEG and ".png" for a PNG.
+func (r Record) Descriptor(server string) Descriptor {
+	url := strings.TrimSuffix(server, "/") + "/" + r.Blob.Hash + extension(r.Blob.Type)
+	return Descriptor{URL: url, SHA256: r.Blob.Hash, Size: r.Blob.Size, Type: r.Blob.Type, Uploaded: r.Stored.Unix()}
+}
+
+// extension is the extension a URL of a blob of mediaType ends in: none for a type no client opens by its name.
+func extension(mediaType string) string {
+	switch mediaType {
+	case "image/jpeg":
+		return ".jpg"
+	case "image/png":
+		return ".png"
+	}
+	return ""
+}

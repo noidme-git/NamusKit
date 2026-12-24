@@ -1,0 +1,56 @@
+package bloblife
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/noidme-git/NamusKit/relay/bans"
+	"github.com/noidme-git/NamusKit/relay/contract"
+)
+
+// Upload decides on an upload of blob by uploader, a key as 64 lowercase hex digits that the request's auth proved;
+// known is the server's record of the blob, or the zero Record when it holds none. It returns the record the server
+// keeps: for a new blob, one stored now with uploader its owner; for a known one, known with uploader among its
+// owners, and the server keeps the bytes it holds and drops the copy. Either way the server answers with the
+// record's Descriptor. It refuses, and returns no record, with Banned for a hash the ban list bans now; and with
+// OwnersFull for a new uploader of a blob that has as many owners as the policy keeps. Values the server should never
+// give are refused with an error that wraps ErrInput: an uploader or a hash that isn't 64 lowercase hex digits, a
+// size below zero, no type, or a known record of another blob.
+func (l *Lifecycle) Upload(uploader string, blob contract.BlobRef, known Record) (Record, error) {
+	if err := checkUpload(uploader, blob, known); err != nil {
+		return Record{}, err
+	}
+	if _, banned := l.bans().Match(bans.Hash, blob.Hash, l.now()); banned {
+		return Record{}, Banned
+	}
+	if known.Blob.Hash == "" {
+		return Record{Blob: blob, Owners: []string{uploader}, Stored: l.now()}, nil
+	}
+	at, owns := slices.BinarySearch(known.Owners, uploader)
+	if owns {
+		return known, nil
+	}
+	if len(known.Owners) >= l.policy.MaxOwners {
+		return Record{}, OwnersFull
+	}
+	record := known
+	record.Owners = slices.Insert(slices.Clone(known.Owners), at, uploader)
+	return record, nil
+}
+
+// checkUpload refuses an upload's values the server should never give.
+func checkUpload(uploader string, blob contract.BlobRef, known Record) error {
+	switch {
+	case (contract.Ref{Type: contract.RefKey, Value: uploader}).Validate() != nil:
+		return fmt.Errorf("%w: an uploader that isn't a key", ErrInput)
+	case (contract.Ref{Type: contract.RefBlob, Value: blob.Hash}).Validate() != nil:
+		return fmt.Errorf("%w: a hash that isn't a SHA-256", ErrInput)
+	case blob.Size < 0:
+		return fmt.Errorf("%w: a size below zero", ErrInput)
+	case blob.Type == "":
+		return fmt.Errorf("%w: no type", ErrInput)
+	case known.Blob.Hash != "" && known.Blob.Hash != blob.Hash:
+		return fmt.Errorf("%w: a known record of another blob", ErrInput)
+	}
+	return nil
+}

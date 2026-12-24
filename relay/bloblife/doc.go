@@ -1,0 +1,15 @@
+// Package bloblife decides what becomes of a blob a server holds, from its first upload to its deletion: who owns
+// it, whether it may be served, what a safety check found and what a moderator must see, and when it goes. It keeps
+// no blob and no record itself: each decision takes a blob's Record and returns the new one, with the Effects the
+// server carries out, so the server stores the record, writes the drafts and deletes the bytes, and this package
+// holds every rule they follow.
+//
+//   - An upload of a hash the server holds already stores nothing again: its uploader becomes one of the blob's
+//     owners, and the server answers with the blob's Descriptor (BUD-02). A hash the relay's ban list bans is
+//     refused with Banned.
+//
+// It works on values, the ban list and the time it's given, and the classifier it's made with: no I/O and no
+// logging. The server logs what it does with the effects, in counts.
+//
+// Level: molecule.
+package bloblife
