@@ -8,6 +8,9 @@ type Reason string
 const (
 	// Banned is an upload of a hash the relay's ban list bans. The server answers it with 403 Forbidden.
 	Banned Reason = "blob.banned"
+	// BannedKey is a request by a key the relay's ban list bans, which is refused everywhere: a report its signature
+	// proves the key sent. The server answers it with 403 Forbidden.
+	BannedKey Reason = "blob.key.banned"
 	// OwnersFull is an upload by a new uploader of a blob that has as many owners as its policy keeps. The server
 	// answers it with 403 Forbidden.
 	OwnersFull Reason = "blob.owners"
@@ -27,6 +30,8 @@ func (r Reason) Words() string {
 	switch r {
 	case Banned:
 		return "this blob is banned on this server"
+	case BannedKey:
+		return "this key is banned on this server"
 	case OwnersFull:
 		return "this blob has as many owners as this server keeps"
 	case NotOwner:

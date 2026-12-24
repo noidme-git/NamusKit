@@ -19,7 +19,8 @@
 //   - A namespace that takes reports (BUD-09) reads each, signed by its reporter, as a ticket draft about every blob
 //     it names that the server holds, for the type of report it gives it, naming the report, its reporter, what else
 //     it names and the blob's owners, and never what it says. A body that isn't such a report is refused with
-//     BadReport, and one of blobs the server holds none of with NotHeld.
+//     BadReport, one signed by a key the ban list bans with BannedKey, and one of blobs the server holds none of
+//     with NotHeld.
 //   - Retention deletes a blob no live event named within OrphanAfter of its upload, one no live event has named for
 //     UnusedAfter, and any blob past its Lifetime, by its record and the time; never one a ticket holds, or one
 //     quarantined for a moderator.

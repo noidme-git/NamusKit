@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 )
@@ -40,9 +41,11 @@ const reportKind nostr.Kind = 1984
 // that isn't a report the server takes: one longer than MaxReportBytes; one that isn't a report (NIP-56, kind 1984)
 // as package nostr reads an event, strictly, signed by its own key; one with no x tag or more than MaxReportedBlobs,
 // or more than MaxReportRefs e and p tags; or one whose x, e or p tag doesn't name a blob's hash, an event's ID or a
-// key, as 64 lowercase hex digits; and with NotHeld for a report of blobs the server holds none of. It checks the
-// signature last, since that costs the most. Values the server should never give are refused with an error that
-// wraps ErrInput: no held, or a record held gives of another blob.
+// key, as 64 lowercase hex digits; with BannedKey for a report by a key the ban list bans now, which it asks only
+// once the signature proves the key, so a report that only claims one learns nothing of the list; and with NotHeld
+// for a report of blobs the server holds none of. It checks the signature after the report's form, since that costs
+// the most. Values the server should never give are refused with an error that wraps ErrInput: no held, or a record
+// held gives of another blob.
 func (l *Lifecycle) Report(raw []byte, held func(hash string) (Record, bool)) ([]contract.TicketDraft, error) {
 	switch {
 	case !l.policy.Reports:
@@ -50,11 +53,14 @@ func (l *Lifecycle) Report(raw []byte, held func(hash string) (Record, bool)) ([
 	case held == nil:
 		return nil, fmt.Errorf("%w: no lookup of the blobs held", ErrInput)
 	}
-	blobs, refs, err := readReport(raw)
+	author, blobs, refs, err := readReport(raw)
 	if err != nil {
 		return nil, err
 	}
 	now := l.now()
+	if _, banned := l.bans().Match(bans.Key, author, now); banned {
+		return nil, BannedKey
+	}
 	var drafts []contract.TicketDraft
 	for _, blob := range blobs {
 		record, isHeld := held(blob.hash)
@@ -77,18 +83,18 @@ type reportedBlob struct {
 	hash, reason string
 }
 
-// readReport reads raw as a report the server takes, as Report says, and returns the blobs it names, once each in
-// its order, and the references each draft about one names before the blob's owners. Every refusal is BadReport.
-func readReport(raw []byte) ([]reportedBlob, []contract.Ref, error) {
+// readReport reads raw as a report the server takes, as Report says, and returns its author's key, which its
+// signature proves, the blobs it names, once each in its order, and the references each draft about one names before
+// the blob's owners. Every refusal is BadReport.
+func readReport(raw []byte) (author string, blobs []reportedBlob, refs []contract.Ref, err error) {
 	if len(raw) > MaxReportBytes {
-		return nil, nil, BadReport
+		return "", nil, nil, BadReport
 	}
 	event, err := nostr.ParseEvent(raw)
 	if err != nil || event.Kind != reportKind {
-		return nil, nil, BadReport
+		return "", nil, nil, BadReport
 	}
-	var blobs []reportedBlob
-	refs := []contract.Ref{{Type: contract.RefEvent, Value: event.ID}, {Type: contract.RefKey, Value: event.PubKey}}
+	refs = []contract.Ref{{Type: contract.RefEvent, Value: event.ID}, {Type: contract.RefKey, Value: event.PubKey}}
 	blobTags, refTags := 0, 0
 	for _, tag := range event.Tags {
 		var named contract.Ref
@@ -109,7 +115,7 @@ func readReport(raw []byte) ([]reportedBlob, []contract.Ref, error) {
 			named.Value = tag[1]
 		}
 		if named.Validate() != nil || blobTags > MaxReportedBlobs || refTags > MaxReportRefs {
-			return nil, nil, BadReport
+			return "", nil, nil, BadReport
 		}
 		switch {
 		case named.Type != contract.RefBlob:
@@ -121,9 +127,9 @@ func readReport(raw []byte) ([]reportedBlob, []contract.Ref, error) {
 		}
 	}
 	if blobs == nil || event.Verify() != nil {
-		return nil, nil, BadReport
+		return "", nil, nil, BadReport
 	}
-	return blobs, refs, nil
+	return event.PubKey, blobs, refs, nil
 }
 
 // reportType is the type of report a report's tag gives what it names, its third value: one of NIP-56's types, or

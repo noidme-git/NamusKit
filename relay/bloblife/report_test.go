@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/bloblife"
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -323,5 +324,61 @@ func TestAReportsDraftFitsOneDraft(t *testing.T) {
 	}
 	if err := drafts[0].Validate(); err != nil {
 		t.Fatalf("the longest draft doesn't validate: %v", err)
+	}
+}
+
+// TestAReportByABannedKeyIsRefused: a key the ban list bans is refused everywhere, so a report its signature proves
+// it sent is refused with BannedKey and drafts nothing. A report that only claims a banned key, with another key's
+// signature, is refused with BadReport, so the answer tells no one whom the list bans; a report by a key whose ban
+// was lifted, or one naming a banned key, drafts as any other.
+func TestAReportByABannedKeyIsRefused(t *testing.T) {
+	ban := bans.Entry{Subject: bans.Key, Value: reporter.PublicKey(), Why: "spam.reports", Ticket: "T-5",
+		At: start.Add(-time.Hour)}
+	lifted := ban
+	lifted.Lift, lifted.Why, lifted.At = true, "appeal.upheld", start.Add(-time.Minute)
+	named := ban
+	named.Value = alice
+	report := func(t *testing.T) nostr.Event {
+		return signedReport(t, reporter, []string{"x", photo.Hash, "spam"}, []string{"p", alice, "spam"})
+	}
+	claimed := func(t *testing.T) []byte {
+		event := signedReport(t, nostrtest.NewSigner("erin"), []string{"x", photo.Hash, "spam"})
+		event.PubKey = reporter.PublicKey()
+		event.ID = event.ComputeID()
+		return body(t, event)
+	}
+	tests := []struct {
+		name    string
+		entries []bans.Entry
+		body    func(*testing.T) []byte
+		want    error
+	}{
+		{"a report by a banned key", []bans.Entry{ban}, func(t *testing.T) []byte { return body(t, report(t)) },
+			bloblife.BannedKey},
+		{"a report claiming a banned key, signed by another", []bans.Entry{ban}, claimed, bloblife.BadReport},
+		{"a report by a key whose ban was lifted", []bans.Entry{ban, lifted},
+			func(t *testing.T) []byte { return body(t, report(t)) }, nil},
+		{"a report naming a banned key", []bans.Entry{named}, func(t *testing.T) []byte { return body(t, report(t)) },
+			nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			options := reportingOptions()
+			options.Bans = banList(t, tc.entries...)
+			life, _ := lifecycle(t, options)
+			drafts, err := life.Report(tc.body(t), holding(heldBy(t, alice, photo)))
+			if tc.want == nil {
+				if err != nil || len(drafts) != 1 {
+					t.Fatalf("Report: %v, %v; want one draft", drafts, err)
+				}
+				return
+			}
+			if !errors.Is(err, tc.want) || drafts != nil {
+				t.Fatalf("Report: %v, %v; want %v and no draft", drafts, err, tc.want)
+			}
+			if header := err.Error(); strings.Contains(header, reporter.PublicKey()) {
+				t.Fatalf("X-Reason %q names the key", header)
+			}
+		})
 	}
 }
