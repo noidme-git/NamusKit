@@ -2,31 +2,37 @@ import Foundation
 import NamusKitCore
 
 extension MessageRecord {
-    /// What a message says: its words, the files it carries by reference, and a part the app defines.
+    /// What a message says: its words, the files it carries by reference, a step of an offer, and a part the app
+    /// defines.
     public struct Body: Sendable, Hashable {
-        /// The words; empty for files alone. With a ``part``, they're its fallback: what an app shows that doesn't know
-        /// the part's kind or version.
+        /// The words; empty for files alone. With an ``offer`` or a ``part``, they're its fallback: what a screen shows
+        /// that can't draw it, such as an inbox row, a notification or an app that doesn't know it.
         public var text: String
         /// The files it carries, by reference: the app keeps the files themselves.
         public var attachments: [Attachment]
-        /// A part the app defines, such as an offer or a shared item; nil for none.
+        /// The step of an offer it carries, as the kit reads offers; nil for none. Its words are the step's sentence,
+        /// as `OfferSummary.fallbackText(for:price:locale:)` writes it.
+        public var offer: Offer?
+        /// A part the app defines, such as a shared item; nil for none. An offer is the kit's own, in ``offer``.
         public var part: Part?
 
         /// Creates a body.
         ///
         /// - Parameters:
-        ///   - text: The words; empty for files alone, and the fallback of a part.
+        ///   - text: The words; empty for files alone, and the fallback of an offer or a part.
         ///   - attachments: The files it carries; none by default.
+        ///   - offer: The step of an offer it carries; none by default.
         ///   - part: A part the app defines; none by default.
-        public init(text: String, attachments: [Attachment] = [], part: Part? = nil) {
+        public init(text: String, attachments: [Attachment] = [], offer: Offer? = nil, part: Part? = nil) {
             self.text = text
             self.attachments = attachments
+            self.offer = offer
             self.part = part
         }
 
-        /// Whether there's nothing to show: no words beyond white space, no file and no part.
+        /// Whether there's nothing to show: no words beyond white space, no file, no offer and no part.
         public var isEmpty: Bool {
-            attachments.isEmpty && part == nil && text.allSatisfy(\.isWhitespace)
+            attachments.isEmpty && offer == nil && part == nil && text.allSatisfy(\.isWhitespace)
         }
     }
 
@@ -57,14 +63,14 @@ extension MessageRecord {
         }
     }
 
-    /// A part of a message the app defines, such as an offer or a shared item: its kind, the version of its payload's
-    /// format, and the payload.
+    /// A part of a message the app defines, such as a shared item: its kind, the version of its payload's format, and
+    /// the payload.
     ///
     /// The message's words are its fallback. An app's view draws the part when it knows the kind and the version, and
     /// shows the words otherwise, as an app that doesn't know the part does. The kit's logs write only that a message
     /// has a part, never its kind or payload.
     public struct Part: Sendable, Hashable {
-        /// What kind of part it is, as the app names it, such as "offer".
+        /// What kind of part it is, as the app names it, such as "item".
         public var kind: String
         /// The version of the payload's format, from 1.
         public var version: Int

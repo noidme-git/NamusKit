@@ -215,13 +215,13 @@ extension LogCoverageTests {
         let item = ProductSummary(
             id: appText,
             title: Text(verbatim: appText),
-            price: Price(amount: 1_000, currencyCode: "INR"),
+            price: Pricing(amount: 1_000, currencyCode: "INR"),
             isSponsored: false
         )
         let suggestion = ProductSummary(
             id: appText + "-2",
             title: Text(verbatim: appText),
-            price: Price(amount: 500, currencyCode: "INR"),
+            price: Pricing(amount: 500, currencyCode: "INR"),
             isSponsored: false
         )
         let chosen = HeldValue<Set<ProductSummary.ID>>([])

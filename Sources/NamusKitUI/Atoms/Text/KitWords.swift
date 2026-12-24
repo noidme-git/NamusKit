@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The kit's words that more than one of its views says: the names of shared actions ("Accept", "Decline",
+/// The kit's words that more than one of its views says: the names of shared actions ("Accept", "Decline", "Withdraw",
 /// "Cancel", "Close", "Copy", "Delete", "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play",
 /// "Pause", "Like", "Mute", "Unmute", "Clear", "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice
 /// message"), shared states ("Unavailable", "Unlimited", "Unread", "Pinned", "Couldn't play", "Couldn't load",
@@ -15,33 +15,6 @@ import SwiftUI
 ///
 /// Pure value code: it writes nothing to the log.
 enum KitWords {
-    /// "Accept": the action that says yes to what another person asked, such as a request to connect, or a call ringing
-    /// here.
-    static var accept: LocalizedStringResource {
-        LocalizedStringResource(
-            "Accept",
-            bundle: #bundle,
-            comment: """
-                The name of a button and an action that say yes to what another person asked: a request they sent, \
-                such as one to connect; and the word under the button that answers a call ringing.
-                """
-        )
-    }
-
-    /// "Decline": the action that says no to what another person asked, such as a request to connect, or a call ringing
-    /// here. A neutral word.
-    static var decline: LocalizedStringResource {
-        LocalizedStringResource(
-            "Decline",
-            bundle: #bundle,
-            comment: """
-                The name of a button and an action that say no to what another person asked: a request they sent, \
-                such as one to connect, and the button that confirms it; and the word under the button that turns \
-                down a call ringing. A neutral word: never one that blames or shames.
-                """
-        )
-    }
-
     /// "Cancel": the action that leaves things as they were, such as the button in a question asked before an action
     /// that's hard to undo or before a link opens, or the action that throws away a recording.
     static var cancel: LocalizedStringResource {
@@ -110,12 +83,16 @@ enum KitWords {
         )
     }
 
-    /// "Send": the name of a button or an action that sends a message, a recording or a file.
+    /// "Send": the name of a button or an action that sends a message, a recording, a file, or an amount offered in a
+    /// conversation.
     static var send: LocalizedStringResource {
         LocalizedStringResource(
             "Send",
             bundle: #bundle,
-            comment: "The name of a button or an action that sends a message, a recording or a file."
+            comment: """
+                The name of a button or an action that sends a message, a recording or a file; and the button in the \
+                sheet where a person enters an amount to offer another person in a conversation, which sends it.
+                """
         )
     }
 

@@ -3,9 +3,59 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The lines a product card draws after its price: the app's delivery promise, in its compact form, then the app's
-/// notes, as many as the card's style keeps room for.
+/// The price a product card draws, one price, a range or a price per period, and the lines after it: the app's delivery
+/// promise, in its compact form, then the app's notes, as many as the card's style keeps room for.
 extension ProductCardTests {
+    /// The English words of what `card`'s views give VoiceOver, inner views first.
+    static func words(_ card: some View) -> [AccessibilityWords] {
+        AppliedAccessibilityReading.values(in: card).map(AccessibilityWords.init)
+    }
+
+    /// The shirt priced as `pricing`, with the price it sold at before still given.
+    static func priced(_ pricing: Pricing) -> ProductSummary {
+        var product = shirt
+        product.price = pricing
+        return product
+    }
+
+    @Test(
+        "A card draws a range of prices, lowest first, with no price struck beside it or discount, in every style",
+        arguments: ProductCardStyle.allCases
+    )
+    func rangeDrawn(style: ProductCardStyle) throws {
+        let range = try #require(Pricing(
+            price: Price(amount: 899, currencyCode: "INR"),
+            highestPrice: Price(amount: 499, currencyCode: "INR")
+        ))
+        let words = Self.words(Self.card(Self.priced(range)).productCardStyle(style).frame(width: 340))
+        #expect(words.contains { $0.label == "From 499 Indian rupees to 899 Indian rupees" })
+        #expect(!words.contains { $0.label?.hasPrefix("Original price") == true }, "a range has no one price to strike")
+        #expect(!words.contains { $0.label == "50 percent off" })
+    }
+
+    @Test("A card draws a price per period, and a range per period, with the period after the amounts")
+    func periodDrawn() throws {
+        let rent = Pricing(amount: 15_000, currencyCode: "INR", period: .month)
+        let rentWords = Self.words(Self.card(Self.priced(rent)).frame(width: 340))
+        #expect(rentWords.contains { $0.label == "15,000 Indian rupees a month" })
+        #expect(!rentWords.contains { $0.label?.hasPrefix("Original price") == true })
+        let lessons = try #require(Pricing(
+            price: Price(amount: 500, currencyCode: "INR"),
+            highestPrice: Price(amount: 800, currencyCode: "INR"),
+            period: .hour
+        ))
+        let lessonWords = Self.words(Self.card(Self.priced(lessons)).frame(width: 340))
+        #expect(lessonWords.contains { $0.label == "From 500 Indian rupees to 800 Indian rupees an hour" })
+    }
+
+    @Test("One price paid once still shows the price it sold at before, struck through, and the discount")
+    func singlePriceKeepsItsDiscount() {
+        let words = Self.words(Self.card().frame(width: 340))
+        #expect(words.contains { $0.label == "499 Indian rupees" })
+        #expect(words.contains { $0.label == "Original price 999 Indian rupees" })
+        #expect(words.contains { $0.label == "50 percent off" })
+    }
+
     /// The shirt with a delivery the app promises and three notes about its offer.
     static var promised: ProductSummary {
         var product = shirt
@@ -73,7 +123,7 @@ extension ProductCardTests {
         let product = ProductSummary(
             id: "p",
             title: ComponentDirection.probe(InfoTemplateTests.yellow),
-            price: Price(amount: 499, currencyCode: "INR"),
+            price: Pricing(amount: 499, currencyCode: "INR"),
             notes: [Highlight(ComponentDirection.probe(note))],
             delivery: Self.promise(ComponentDirection.probe(delivery)),
             isSponsored: false
@@ -126,7 +176,7 @@ extension ProductCardTests {
         let product = ProductSummary(
             id: "s",
             title: Text(verbatim: sample.label),
-            price: Price(amount: 499, currencyCode: "INR"),
+            price: Pricing(amount: 499, currencyCode: "INR"),
             notes: [Highlight(Text(verbatim: sample.title)), Highlight(Text(verbatim: sample.title))],
             delivery: DeliveryEstimate(isDeliverable: true, title: Text(verbatim: sample.title)),
             isSponsored: false
