@@ -45,7 +45,8 @@ enum LogCoverage {
         "RelayPool": "nostr.pool",
         "BlossomClient": "nostr.blossom",
         "RelayInformationFetcher": "nostr.relay-information",
-        "NostrAddressResolver": "nostr.addresses"
+        "NostrAddressResolver": "nostr.addresses",
+        "RelayPoolTransport": "nostr.transport"
     ]
 
     /// The categories the parts a relay is built on write under: its connection's, NamusKitRealtime's own, and its
@@ -68,6 +69,8 @@ enum LogCoverage {
         "PublishPlan": "A value: how to publish an event; the pool logs the verdict it reaches under it.",
         "PublishVerdict": "A value: what a plan's answers mean, which the pool logs by its case and code.",
         "PublishResult": "A value: the answers and the verdict, which the pool logs as it gives them.",
+        "RelayService": "A seam: where code publishes and reads; the pool behind it logs, and so do its callers.",
+        "InMemoryRelay": "A stand-in for a relay in tests and previews, whose answers the code under test logs.",
         "RelayReason": "A value: a relay's code and text; logs carry only the code.",
         "RelayCredential": "A value: a key to present, and its proof tags; the relay logs what comes of its logins.",
         "LoginContext": "A value: what one login answers, given to a credential's proof tags.",
@@ -77,11 +80,13 @@ enum LogCoverage {
         "PublicKey": "A value: a public key.",
         "SchnorrSignature": "A value.",
         "ConversationKey": "A value: an encryption key between two people, which seals and opens.",
-        "EventAddress": "A value: an addressable event's address, which reads and writes its tag value.",
+        "NostrEntity": "A value: a link to a person, an event or an address, which reads and writes its NIP-19 text.",
+        "PersonKeys": "A value: how the app's people map to keys, through the app's own closures or npubs.",
         "NostrSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
         "SignerError": "A value: why a signer didn't answer, which the caller logs by its case.",
         "LocalSigner": "Pure cryptography: signs, seals and opens with a key in memory, throwing what went wrong.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
+        "VanishScope": "A value: the relays a request to vanish names.",
         "GiftWrapping":
             "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log.",
         "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",

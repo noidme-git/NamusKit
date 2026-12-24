@@ -19,7 +19,9 @@ import NamusKitCore
 ///     if case .event(let wrap, _) = update { open(wrap) }
 /// }
 /// ```
-public actor RelayPool {
+///
+/// It's the ``RelayService`` an app runs, and code that takes the service runs on it unchanged.
+public actor RelayPool: RelayService {
     /// How a pool merges subscriptions.
     public struct Configuration: Sendable, Equatable {
         /// How long a merged subscription waits for every relay to send the end of its stored events before it
@@ -123,6 +125,12 @@ public actor RelayPool {
     /// The relay with `url`, if the pool has one.
     public func relay(for url: URL) -> Relay? {
         members.first { $0.url == url }
+    }
+
+    /// The URLs of the pool's relays whose connection is open now: none before ``start()`` and after ``stop()``, and
+    /// none of those connecting or waiting to try again.
+    public func connectedRelays() -> Set<URL> {
+        Set(members.filter { $0.state == .open }.map(\.url))
     }
 
     /// Starts every relay connecting, and the relays added later too, and reads what each publishes about itself.

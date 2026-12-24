@@ -38,6 +38,22 @@ hold lasts at most ``Relay/Pacing/maximumRetryAfter``, one write refills in no l
 ``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by and
 how long it holds its writes.
 
+Code that publishes and reads takes a ``RelayService``, the seam a pool fills in an app: it publishes under a plan,
+subscribes, and says which relays are connected, so a reader can tell "nothing is stored" from "no relay answered".
+In tests and previews an ``InMemoryRelay`` fills it, with no network and on an injected date: it keeps events as
+NIP-01, NIP-09 and NIP-40 say, answers as relays do, and can refuse or hold an event, or be unreachable. The relay
+vectors' `store-rules` area records what it keeps and answers, so a relay's own tests can hold that relay to the same.
+
+An app that sends through NamusKitSync's `Outbox` gives it a ``RelayPoolTransport`` over its relays. The outbox keeps
+what to say, an unsigned event or a rumor and its recipient, and the transport makes and signs each item's event only
+when it sends it. It keeps that event in a file store until the relays have it, so a retry after a lost answer, or
+after a relaunch, sends the same event ID; it makes the event again in the same send when the relays find it too old
+for their dates or short of proof of work, and tells the outbox what their answers mean. An item made with
+`Outbox.Item(id:destination:event:priority:)` says an unsigned event, which `makeEvent` reads back with
+``UnsignedEvent/init(parsing:)``. When that event has an address, the item is a version of it: an edit made while the
+version it edits still waits, as when the device is offline, goes in that version's place. The transport takes an item
+while a relay its plan needs is connected, or connecting and so taking events once its socket opens.
+
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
 conservative fallback, and how far its clock is from the device's, so events can be dated as the relay will judge them.
@@ -52,14 +68,18 @@ with a ``SignerError`` when they say no. Code that signs or seals for a person t
 ``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who sends
 what to whom, and when (NIP-59), as private messages need (NIP-17), through the sender's and the recipient's signers.
 
-An addressable event, such as a listing its author replaces, is known by its ``EventAddress``, `<kind>:<author>:<d>`,
-which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away. A ``ListEvent`` is a
-list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key through the
-signer. A ``BlossomClient`` keeps blobs such as photos on Blossom servers under their SHA-256, with a kind-24242
-authorization the signer signs for each upload and deletion.
+An addressable event, such as a listing its author replaces, is known by its ``Event/Address``, `<kind>:<author>:<d>`,
+which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away, and a request to vanish
+(NIP-62) asks the relays it names, or every relay, to forget its author. Both are built as an ``UnsignedEvent``, which
+refuses a request no relay should take, such as a deletion of a deletion, and signed like any other. A ``ListEvent`` is
+a list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key through the signer.
+A ``BlossomClient`` keeps blobs such as photos on Blossom servers under their SHA-256, with a kind-24242 authorization
+the signer signs for each upload and deletion.
 
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
-(NIP-19). A ``PrivateKey`` never shows itself in a description or a log.
+(NIP-19). A ``PrivateKey`` never shows itself in a description or a log. A ``NostrEntity`` is a link people share to a
+person, an event or an address: an `nprofile`, `nevent` or `naddr`, with relays it may be found on. ``PersonKeys`` maps
+an app's people to their keys, so every kit names a key's owner the way the app does.
 
 ### Checked against another implementation
 
@@ -93,7 +113,13 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/Tag``
 - ``Event/expirationDate``
 - ``Event/isExpired(at:)``
-- ``EventAddress``
+- ``Event/Address``
+- ``UnsignedEvent/deletion(of:kinds:addresses:by:reason:createdAt:)``
+- ``Event/deletionTargets``
+- ``UnsignedEvent/requestToVanish(from:by:reason:createdAt:)``
+- ``VanishScope``
+- ``NostrEntity``
+- ``PersonKeys``
 - ``ListEvent``
 - ``ProofOfWork``
 - ``SchnorrSignature``
@@ -122,6 +148,13 @@ checks; nothing from nostr-tools ships in the kit.
 - ``PublishPlan``
 - ``PublishVerdict``
 - ``PublishResult``
+- ``RelayService``
+- ``InMemoryRelay``
+
+### Sending through the Outbox
+
+- ``RelayPoolTransport``
+- ``RelayPoolTransport/MakeEvent``
 
 ### Relay information
 

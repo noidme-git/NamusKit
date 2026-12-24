@@ -8,18 +8,18 @@ extension NostrListingService {
     // MARK: Where each listing went
 
     /// The relays recorded as having taken a version of the listing at `address`; none when its record can't be read.
-    func recordedRelays(of address: EventAddress) -> Set<URL> {
+    func recordedRelays(of address: Event.Address) -> Set<URL> {
         loadRecord(of: address)?.relays ?? []
     }
 
     /// The version a deletion under way ends, for the listing at `address`; nil when none is under way.
-    func recordedEnding(of address: EventAddress) -> Event? {
+    func recordedEnding(of address: Event.Address) -> Event? {
         guard let record = loadRecord(of: address), record.deletion != nil else { return nil }
         return record.endedVersion
     }
 
     /// Records that the relays `took` have a version of the listing at `address`.
-    func record(_ took: Set<URL>, for address: EventAddress) {
+    func record(_ took: Set<URL>, for address: Event.Address) {
         guard var record = loadRecord(of: address) else { return }
         record.relays.formUnion(took)
         saveRecord(record, for: address)
@@ -39,7 +39,7 @@ extension NostrListingService {
     /// - Throws: As ``sendDeletion(of:recorded:)`` does, and ``ListingsError/unexpected`` when the signer doesn't sign
     ///   it.
     func end(
-        _ address: EventAddress,
+        _ address: Event.Address,
         after version: Event,
         deletingPhotos photos: [Listing.Photo]
     ) async throws(ListingsError) {
@@ -88,7 +88,7 @@ extension NostrListingService {
     ///   while a photo is left: each sent again when the change is. When the app's relay refuses the deletion for
     ///   good, it's forgotten with its photos, so the next attempt signs one afresh.
     func sendDeletion(
-        of address: EventAddress,
+        of address: Event.Address,
         recorded: RelayRecords.Record? = nil
     ) async throws(ListingsError) {
         guard let record = recorded ?? loadRecord(of: address), let deletion = record.deletion else { return }
@@ -172,7 +172,7 @@ extension NostrListingService {
     /// app's relay won't let the person's listings be read.
     func deletePhotos(
         _ photos: Set<URL>,
-        of address: EventAddress
+        of address: Event.Address
     ) async -> (gone: Set<URL>, failure: ListingsError?) {
         guard let client = self.photos else {
             log.notice("No photo host to delete \(photos.count) photo(s) from: they're left to it")
@@ -222,7 +222,7 @@ extension NostrListingService {
     ///
     /// - Throws: The relay's refusal of the read.
     private func blobsShown(
-        besides address: EventAddress,
+        besides address: Event.Address,
         on client: BlossomClient
     ) async throws(ListingsError) -> Set<URL> {
         let filter = Filter(authors: [signer.publicKey], kinds: [codec.format.kind])
@@ -246,7 +246,7 @@ extension NostrListingService {
     // MARK: The record's file
 
     /// The record of the listing at `address`; nil when it can't be read now.
-    private func loadRecord(of address: EventAddress) -> RelayRecords.Record? {
+    private func loadRecord(of address: Event.Address) -> RelayRecords.Record? {
         do {
             return try records.load(address)
         } catch {
@@ -256,7 +256,7 @@ extension NostrListingService {
     }
 
     /// Keeps `record` for the listing at `address`.
-    private func saveRecord(_ record: RelayRecords.Record, for address: EventAddress) {
+    private func saveRecord(_ record: RelayRecords.Record, for address: Event.Address) {
         do {
             try records.save(record, for: address)
         } catch {
