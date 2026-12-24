@@ -230,6 +230,31 @@ struct PushPassBlockingTests {
         let until = try #require(last.timestamp) + Self.lineLife
         #expect(Self.withoutKey(entries[blocked[0]]) == Self.denying(until: until))
     }
+
+    // MARK: The vector
+
+    @Test(arguments: ["set-deny", "set-deny-several", "set-most-entries"])
+    func theBlocksRequestIsTheRelayVectorsByteForByte(_ name: String) async throws {
+        let sample = try #require(PushPassVectorTests.setSamples.first { $0.name == name })
+        let vector = try PushPassVectorTests.made(sample)
+        let fixture = PushPassBookFixture()
+        try await KeyRing<SigningKey>(secrets: fixture.secrets, namespace: "push-install")
+            .save(try sample.installKey(), named: "install")
+
+        await fixture.book.setBlocked(sample.audiences.reversed())
+
+        // The request's ID is the book's own, and its signature differs on every run: both are left out, and the
+        // book's ID put in place of the vector's in what's signed.
+        let request = try #require(fixture.lineRequests.only)
+        let id = try #require(request.id)
+        let isCompared = { (field: (key: String, value: JSONValue)) in field.key != "id" && field.key != "sig" }
+        #expect(request.fields.filter(isCompared) == vector.request.filter(isCompared))
+        var message = vector.message
+        message.replaceSubrange(sample.label.count..<(sample.label.count + id.count), with: id)
+        #expect(try PushPassBookFixture.signedBytes(of: request, under: sample.label) == message)
+        let installKey = try sample.installKey().verifyingKey
+        #expect(try PushPassBookFixture.isSignedAsTheFormatSays(request, by: installKey, under: sample.label))
+    }
 }
 
 extension PushPassBookFixture {
