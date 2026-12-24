@@ -5,7 +5,8 @@ extension RelayPool {
     /// Publishes `event` as `plan` says, and returns each relay's answer with the plan's verdict on them.
     ///
     /// The event goes to the plan's ``PublishPlan/relays``, and to the relays its ``PublishPlan/acceptance`` names,
-    /// all at once; each answers within its own ``Relay/Configuration/publishTimeout``. A relay's answer means what
+    /// all at once, one the pool has none for through a relay made for this publish when the pool was given a way to
+    /// make one; each answers within its own ``Relay/Configuration/publishTimeout``. A relay's answer means what
     /// ``RelayReason/meaning(held:)`` says, with the plan's ``PublishPlan/heldAnswer``: an acceptance or `duplicate:`
     /// is accepted, a held answer held, `rate-limited:`, `error:`, no answer or a failed socket a retry, after the wait
     /// the relay asked for if it gave one, an event too old for the relay's dates a remake, and any other refusal,
@@ -28,9 +29,10 @@ extension RelayPool {
     /// a retry, a remake, held, refused, and refused locally. With ``PublishPlan/Acceptance/all`` and
     /// ``PublishPlan/Acceptance/these(_:)`` it's the least hopeful of the answers of the relays the plan needs:
     /// refused locally, then refused, a remake, a retry, held, and accepted only when they all accepted. A relay the
-    /// plan needs that the pool doesn't have counts as one that didn't answer, and so does a plan with no relay. Waits
-    /// combine as the verdict does: the shortest for any one, `nil` when one relay gave none; the longest for every
-    /// one. So does the work a remake for more work asks for: the least for any one, the most for every one.
+    /// plan needs that the pool doesn't have and can't make counts as one that didn't answer, and so does a plan with
+    /// no relay. Waits combine as the verdict does: the shortest for any one, `nil` when one relay gave none; the
+    /// longest for every one. So does the work a remake for more work asks for: the least for any one, the most for
+    /// every one.
     ///
     /// - Parameters:
     ///   - event: The event to publish.
@@ -38,7 +40,8 @@ extension RelayPool {
     /// - Returns: Each answer, by the URL of the relay it was sent to, and the plan's verdict.
     public func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
         let needed = plan.acceptance.relays
-        let chosen = members.filter { (plan.relays?.contains($0.url) ?? true) || needed.contains($0.url) }
+        let made = madeRelays(for: (plan.relays ?? []).union(needed))
+        let chosen = members.filter { (plan.relays?.contains($0.url) ?? true) || needed.contains($0.url) } + made
         let eventID = event.id.hexEncodedString()
         guard !chosen.isEmpty else {
             log.warning("Didn't publish \(redacted: eventID): its plan names no relay of the pool")
@@ -63,7 +66,14 @@ extension RelayPool {
                 """, at: Self.level(of: bestCase))
             return PublishResult(eventID: event.id, outcomes: [:], verdict: bestCase)
         }
+        let reached = made.filter { relay in sendable.contains { $0 === relay } }
+        for relay in reached {
+            await relay.start()
+        }
         let outcomes = await send(event, to: sendable)
+        for relay in reached {
+            await relay.stop()
+        }
         let credit = ProofOfWork.credit(of: event)
         for (url, outcome) in outcomes {
             let asked = publishedLimits(of: url).limits.minPowDifficulty
@@ -77,6 +87,15 @@ extension RelayPool {
             \(public: verdict)
             """, at: Self.level(of: verdict))
         return PublishResult(eventID: event.id, outcomes: outcomes, verdict: verdict)
+    }
+
+    /// A relay made for each of `urls` the pool has none for, not started; none when the pool has no way to make one.
+    private func madeRelays(for urls: Set<URL>) -> [Relay] {
+        guard let makeRelay else { return [] }
+        let missing = urls.subtracting(members.map(\.url)).sorted { $0.absoluteString < $1.absoluteString }
+        guard !missing.isEmpty else { return [] }
+        log.notice("Making \(missing.count) relay(s) the pool has none for, for one publish")
+        return missing.map(makeRelay)
     }
 
     /// The verdict on `event`, whose message is `length` bytes, at the relay with `url` before it's sent, judged on
