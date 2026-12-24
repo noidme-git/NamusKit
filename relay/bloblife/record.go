@@ -23,7 +23,8 @@ type Record struct {
 	Label string
 	// Quarantined says the server serves the blob to no one and keeps its bytes for a moderator.
 	Quarantined bool
-	// NextCheck is when the classifier is asked about the pending blob next; zero for never.
+	// NextCheck is when the classifier is asked about the pending blob next, after a check that reached no verdict;
+	// zero for at once.
 	NextCheck time.Time
 	// Tries counts the checks in a row that reached no verdict, from which the wait before the next grows.
 	Tries int

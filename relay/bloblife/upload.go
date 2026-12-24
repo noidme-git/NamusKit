@@ -8,16 +8,17 @@ import (
 	"github.com/noidme-git/NamusKit/relay/contract"
 )
 
-// Upload decides on an upload of blob by uploader, a key as 64 lowercase hex digits that the request's auth proved;
-// known is the server's record of the blob, or the zero Record when it holds none. It returns the record the server
-// keeps: for a new blob, one stored now with uploader its owner, pending, and due for its check at once when the
-// namespace has a classifier; for a known one, known with uploader among its
-// owners, and the server keeps the bytes it holds and drops the copy. Either way the server answers with the
-// record's Descriptor. It refuses, and returns no record, with Banned for a hash the ban list bans now, or a blob
-// blocked on the server, which the ban list may not name yet; and with
-// OwnersFull for a new uploader of a blob that has as many owners as the policy keeps. Values the server should never
-// give are refused with an error that wraps ErrInput: an uploader or a hash that isn't 64 lowercase hex digits, a
-// size below zero, no type, or a known record of another blob.
+// Upload decides on an upload of blob by uploader, a key as 64 lowercase hex digits that the request's auth proved,
+// once the server has the bytes and their hash; known is the server's record of the blob, or the zero Record when it
+// holds none. It returns the record the server keeps: for a new blob, one stored now with uploader its owner,
+// pending, and due for its check at once when the namespace has a classifier; for a known one, known with uploader
+// among its owners, and the server keeps the bytes it holds and drops the copy. Either way the server answers with
+// the record's Descriptor.
+//
+// It refuses, and returns no record, with Banned for a hash the ban list bans now, or a blob blocked on the server,
+// which the ban list may not name yet; and with OwnersFull for a new uploader of a blob that has as many owners as
+// the policy keeps. Values the server should never give are refused with an error that wraps ErrInput: an uploader or
+// a hash that isn't 64 lowercase hex digits, a size below zero, no type, or a known record of another blob.
 func (l *Lifecycle) Upload(uploader string, blob contract.BlobRef, known Record) (Record, error) {
 	if err := checkUpload(uploader, blob, known); err != nil {
 		return Record{}, err
@@ -27,11 +28,7 @@ func (l *Lifecycle) Upload(uploader string, blob contract.BlobRef, known Record)
 		return Record{}, Banned
 	}
 	if known.Blob.Hash == "" {
-		record := Record{Blob: blob, Owners: []string{uploader}, Stored: now}
-		if l.classifier != nil {
-			record.NextCheck = now
-		}
-		return record, nil
+		return Record{Blob: blob, Owners: []string{uploader}, Stored: now}, nil
 	}
 	at, owns := slices.BinarySearch(known.Owners, uploader)
 	if owns {

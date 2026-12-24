@@ -10,11 +10,11 @@ import (
 )
 
 // Due reports whether the classifier is to be asked about record now: the namespace has one, the blob is pending,
-// and its next check has come. The server asks, with Check, when a blob is uploaded and whenever its clock passes a
-// pending blob's NextCheck.
+// and its next check has come, as it has at once for a new blob, and for one taken before the namespace had a
+// classifier. The server asks, with Check, when a blob is uploaded and whenever its clock passes a pending blob's
+// NextCheck.
 func (l *Lifecycle) Due(record Record) bool {
-	return l.classifier != nil && record.Safety == contract.SafetyPending && !record.NextCheck.IsZero() &&
-		!l.now().Before(record.NextCheck)
+	return l.classifier != nil && record.Safety == contract.SafetyPending && !l.now().Before(record.NextCheck)
 }
 
 // DraftSource is the source of the drafts a Lifecycle writes, as a ticket names the part of the relay that wrote it.

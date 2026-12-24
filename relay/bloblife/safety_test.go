@@ -191,3 +191,18 @@ func TestNewRefusesANamespaceThatCouldNeverServe(t *testing.T) {
 		t.Fatalf("New: %v; want %v", err, bloblife.ErrOptions)
 	}
 }
+
+// TestAPendingBlobIsDueWhereANamespaceGainsAClassifier: a blob a namespace took with no classifier is pending with
+// no check set; once the namespace has a classifier, it's due at once, and served to no one until it's clean.
+func TestAPendingBlobIsDueWhereANamespaceGainsAClassifier(t *testing.T) {
+	before, _ := lifecycle(t, sealedOptions())
+	record := upload(t, before, bob, photo, bloblife.Record{})
+	after, _ := lifecycle(t, publicOptions(answers(contract.SafetyVerdict{State: contract.SafetyClean})))
+	if after.Serves(record) || !after.Due(record) {
+		t.Fatalf("a blob taken with no classifier, where there is one: served %t, due %t; want not served, due",
+			after.Serves(record), after.Due(record))
+	}
+	if clean, _ := check(t, after, record); !after.Serves(clean) {
+		t.Fatalf("after its check: %v, not served; want it clean and served", clean.Safety)
+	}
+}
