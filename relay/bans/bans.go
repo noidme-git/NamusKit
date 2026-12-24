@@ -12,7 +12,8 @@
 // The file is JSON lines, one entry a line, that only grow; a program that writes them appends what Append builds, and
 // those that read them Parse the file. A line Parse can't read is left out, and Problems says which, by number, never
 // by its text. The moderators' tools are the only writers; every other part reads. Now and then a writer compacts the
-// file: Snapshot builds the entries in force, and the writer puts them in the file's place.
+// file: Snapshot builds the entries in force, and the writer puts them in the file's place. Package banfile keeps the
+// list in its file: its reader keeps a list current as the file changes, and its writer appends to it.
 //
 // # The file
 //
