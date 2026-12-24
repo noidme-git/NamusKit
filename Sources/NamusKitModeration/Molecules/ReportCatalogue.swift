@@ -3,17 +3,19 @@ import Foundation
 /// The reasons an operator lets people report for, the clocks it promises to answer them by, and whom to contact,
 /// which the app shows and every ``Report`` names a reason of.
 ///
-/// The operator publishes it, and it's untrusted input even when it's signed: ``validated(requiring:limits:)``
-/// checks it before the app uses it, and the app falls back to a catalogue of its own when it's refused. Fields it
-/// doesn't know are ignored as it's read.
+/// The operator publishes it as its document, the catalogue's one written format, and it's untrusted input even when
+/// it's signed: ``init(document:languages:requiring:limits:)`` reads it strictly in the person's language and checks
+/// it with ``validated(requiring:limits:)``, and the app falls back to a catalogue of its own when it's refused.
+/// ``document(language:)`` writes one.
 ///
 /// ```swift
-/// let catalogue = (try? published.validated(requiring: [childSafety])) ?? fallback
+/// let catalogue = (try? ReportCatalogue(document: published, languages: Locale.preferredLanguages,
+///                                       requiring: [childSafety])) ?? fallback
 /// let (first, groups) = catalogue.reasons(for: subject.kind)
 /// ```
 ///
 /// Every word in it is the operator's or the app's: the kit ships none. Pure value code: it doesn't log.
-public struct ReportCatalogue: Sendable, Hashable, Codable {
+public struct ReportCatalogue: Sendable, Hashable {
     /// The catalogue's version, as the operator counts them.
     public var version: Int
     /// When the operator issued it.
@@ -166,7 +168,7 @@ extension ReportCatalogue {
     }
 
     /// Whom people may contact about their reports, such as the operator's grievance officer, in the operator's words.
-    public struct Contact: Sendable, Hashable, Codable {
+    public struct Contact: Sendable, Hashable {
         /// The contact's title, such as their role.
         public var title: String
         /// Their name; nil when the operator gives none.
