@@ -47,13 +47,14 @@ extension TextScreen {
             [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
         ]
 
-        /// The permutation applied to a digit at each position from the right, repeating every eight.
+        /// The permutation applied to a digit at each position from the right, repeating every eight: the one at
+        /// position k is the one at position 1 applied k times.
         private static let verhoeffPermutations: [[Int]] = [
             [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
             [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
             [5, 8, 0, 3, 7, 9, 6, 1, 4, 2],
             [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
-            [9, 4, 5, 3, 1, 2, 7, 8, 6, 0],
+            [9, 4, 5, 3, 1, 2, 6, 8, 7, 0],
             [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
             [2, 7, 9, 3, 8, 0, 6, 4, 1, 5],
             [7, 0, 4, 6, 9, 1, 3, 2, 5, 8]

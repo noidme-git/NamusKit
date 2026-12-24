@@ -117,11 +117,23 @@ struct TextScreenDigitsTests {
         let screen = try TextScreen(detectors: [
             .checkedNumber(id: "identity", class: "identity-number", length: 12, checksum: .verhoeff)
         ])
-        #expect(screen.found(in: "id 3141 5926 5352") == [Found("identity", "identity-number", "3141 5926 5352")])
+        #expect(screen.found(in: "id 3141 5926 5351") == [Found("identity", "identity-number", "3141 5926 5351")])
         #expect(screen.found(in: "id 3141 5926 5353").isEmpty, "a wrong check digit")
-        #expect(screen.found(in: "id 3145 1926 5352").isEmpty, "two digits swapped")
+        #expect(screen.found(in: "id 3145 1926 5351").isEmpty, "two digits swapped")
         #expect(screen.found(in: "id 2363").isEmpty, "a valid number of another length")
-        #expect(screen.found(in: "id 3141 5926 5352 1").isEmpty, "a longer run")
+        #expect(screen.found(in: "id 3141 5926 5351 1").isEmpty, "a longer run")
+    }
+
+    /// The fifth digit from the right reads by the fifth of Verhoeff's eight permutations, the first applied four
+    /// times. 3141 5926 5351 has a 6 there, where that permutation and one with its 6 and 8 swapped differ, so it
+    /// passes the standard check, as a relay's detector finds it, and 3141 5926 5352 passes only the swapped one.
+    @Test("Verhoeff's check reads every place by its standard permutation")
+    func verhoeffPermutations() throws {
+        let screen = try TextScreen(detectors: [
+            .checkedNumber(id: "identity", class: "identity-number", length: 12, checksum: .verhoeff)
+        ])
+        #expect(screen.found(in: "3141 5926 5351") == [Found("identity", "identity-number", "3141 5926 5351")])
+        #expect(screen.found(in: "3141 5926 5352").isEmpty, "the check digit of a permutation with two entries swapped")
     }
 
     @Test("A Luhn number is found only when its check digit is right")

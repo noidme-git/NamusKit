@@ -294,10 +294,11 @@ extension TextScreenVectorTests {
         Sample("luhn-check-digit-wrong", .numbers, "4111 1111 1111 1112", [
             Found("number", "contact", "4111 1111 1111 1112")
         ]),
-        Sample("verhoeff", .numbers, "3141 5926 5352", [
-            Found("number", "contact", "3141 5926 5352"), Found("identity", "identity-number", "3141 5926 5352")
+        Sample("verhoeff", .numbers, "3141 5926 5351", [
+            Found("number", "contact", "3141 5926 5351"), Found("identity", "identity-number", "3141 5926 5351")
         ]),
-        Sample("verhoeff-check-digit-wrong", .numbers, "3141 5926 5353", [Found("number", "contact", "3141 5926 5353")])
+        // The check digit a permutation table with two entries swapped gives: only the standard tables refuse it.
+        Sample("verhoeff-check-digit-wrong", .numbers, "3141 5926 5352", [Found("number", "contact", "3141 5926 5352")])
     ]
 
     static let linkSamples = [
