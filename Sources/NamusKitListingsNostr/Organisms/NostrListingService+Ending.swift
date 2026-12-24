@@ -53,14 +53,13 @@ extension NostrListingService {
             throw .unexpected
         }
         let deletion: Event
-        do {
-            deletion = try await signer.sign(unsigned)
+        do throws(SignerError) {
+            deletion = try await unsigned.signed(by: signer)
+        } catch .invalidAnswer {
+            log.error("The signer signed another event than the deletion of \(redacted: address.tagValue)")
+            throw .unexpected
         } catch {
             log.error("The signer didn't sign the deletion of \(redacted: address.tagValue)")
-            throw .unexpected
-        }
-        guard deletion.id == unsigned.id else {
-            log.error("The signer signed another event than the deletion of \(redacted: address.tagValue)")
             throw .unexpected
         }
         let loaded = loadRecord(of: address)

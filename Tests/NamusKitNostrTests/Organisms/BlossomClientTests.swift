@@ -5,8 +5,8 @@ import NamusKitTesting
 import Synchronization
 import Testing
 
-/// A Blossom client against a fake host: what each call sends, the kind-24242 authorization it signs for it (BUD-01),
-/// and the answers it refuses. "hello" hashes to 2cf24dba… (SHA-256, as `shasum -a 256` gives it).
+/// A Blossom client against a fake host: what each call sends, the kind-24242 authorization a fake signer signs for it
+/// (BUD-01), and the answers it refuses. "hello" hashes to 2cf24dba… (SHA-256, as `shasum -a 256` gives it).
 @Suite(.timeLimit(.minutes(1)))
 struct BlossomClientTests {
     static let bytes = Data("hello".utf8)
@@ -16,6 +16,7 @@ struct BlossomClientTests {
 
     let server: StubServer
     let client: BlossomClient
+    let signer = FakeSigner(alice)
 
     init() {
         server = StubServer { request in
@@ -53,7 +54,7 @@ struct BlossomClientTests {
     // MARK: Uploading
 
     @Test func anUploadAsksFirstThenSendsTheBytesSignedForThem() async throws {
-        let url = try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: alice)
+        let url = try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: signer)
 
         #expect(url == server.baseURL.appending(path: Self.hash))
         let requests = server.requests
@@ -86,7 +87,7 @@ struct BlossomClientTests {
         let client = Self.client(for: server)
 
         let error = await #expect(throws: APIError.self) {
-            try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: alice)
+            try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: signer)
         }
         #expect(error?.statusCode == 413)
         #expect(server.requests.map(\.method) == [.head])
@@ -97,7 +98,7 @@ struct BlossomClientTests {
         let server = StubServer(responses: [.status(status), Self.descriptor(hash: Self.hash, size: 5)])
         let client = Self.client(for: server)
 
-        let url = try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: alice)
+        let url = try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: signer)
 
         #expect(url == server.baseURL.appending(path: Self.hash))
         #expect(server.requests.map(\.method) == [.head, .put])
@@ -109,7 +110,7 @@ struct BlossomClientTests {
         let client = Self.client(for: server)
 
         let error = await #expect(throws: APIError.self) {
-            try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: alice)
+            try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: signer)
         }
         guard case .decodingFailed = error else {
             Issue.record("Expected a decoding failure, got \(String(describing: error))")
@@ -124,31 +125,63 @@ struct BlossomClientTests {
             fixedNow.addingTimeInterval(TimeInterval(seconds.add(1, ordering: .relaxed).newValue))
         }
 
-        _ = try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: alice)
+        _ = try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: signer)
 
         let uploads = server.requests.filter { $0.method == .put }
         #expect(uploads.count == 2)
         let dates = try uploads.map { try Self.authorization(of: $0).createdAt }
         #expect(dates[0] < dates[1])
+        #expect(signer.requests.count == 3)
     }
 
     @Test func anUploadToAHostOffTheListIsNeverSent() async throws {
         let elsewhere = StubServer()
         await #expect(throws: APIError.self) {
-            try await client.upload(Self.bytes, contentType: "image/jpeg", to: elsewhere.baseURL, signedBy: alice)
+            try await client.upload(Self.bytes, contentType: "image/jpeg", to: elsewhere.baseURL, signedBy: signer)
         }
         #expect(server.requests.isEmpty)
         #expect(elsewhere.requests.isEmpty)
     }
 
     @Test func aSignerThatSignsSomethingElseStopsTheRequest() async throws {
+        let signer = FakeSigner(alice, fallback: .wrongSignature)
         let error = await #expect(throws: APIError.self) {
-            try await client.upload(
-                Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: SwappingSigner()
-            )
+            try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: signer)
         }
-        guard case .signingFailed = error else {
+        guard case .signingFailed(let cause) = error else {
             Issue.record("Expected a signing failure, got \(String(describing: error))")
+            return
+        }
+        #expect(cause as? SignerError == .invalidAnswer)
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test func aSignerThatRefusesStopsTheRequest() async throws {
+        let signer = FakeSigner(alice, fallback: .refusal)
+        let error = await #expect(throws: APIError.self) {
+            try await client.delete(server.baseURL.appending(path: Self.hash), signedBy: signer)
+        }
+        guard case .signingFailed(let cause) = error else {
+            Issue.record("Expected a signing failure, got \(String(describing: error))")
+            return
+        }
+        #expect(cause as? SignerError == .refused)
+        #expect(server.requests.isEmpty)
+    }
+
+    /// The person's signer is still deciding when the upload is cancelled: the upload ends as a cancelled request does.
+    @Test func anUploadCancelledWhileItsSignerWaitsEndsAsCancelled() async throws {
+        let clock = ManualClock()
+        let signer = FakeSigner(alice, delay: .seconds(30), clock: clock)
+        let uploading = Task { [client, server] in
+            try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: signer)
+        }
+        await clock.waitForSleepers(count: 1)
+        uploading.cancel()
+
+        let error = await #expect(throws: APIError.self) { try await uploading.value }
+        guard case .cancelled = error else {
+            Issue.record("Expected a cancelled request, got \(String(describing: error))")
             return
         }
         #expect(server.requests.isEmpty)
@@ -213,7 +246,7 @@ struct BlossomClientTests {
         let server = StubServer(responses: [.status(200)])
         let client = Self.client(for: server)
 
-        try await client.delete(server.baseURL.appending(path: "\(Self.hash).jpg"), signedBy: alice)
+        try await client.delete(server.baseURL.appending(path: "\(Self.hash).jpg"), signedBy: signer)
 
         let request = try #require(server.requests.first)
         #expect(request.method == .delete)
@@ -228,34 +261,15 @@ struct BlossomClientTests {
 
     @Test func deletingABlobThatsGoneSucceeds() async throws {
         let server = StubServer(responses: [.status(404)])
-        try await Self.client(for: server).delete(server.baseURL.appending(path: Self.hash), signedBy: alice)
+        try await Self.client(for: server).delete(server.baseURL.appending(path: Self.hash), signedBy: signer)
         #expect(server.requests.count == 1)
     }
 
     @Test func aRefusedDeleteFails() async throws {
         let server = StubServer(responses: [.status(403)])
         let error = await #expect(throws: APIError.self) {
-            try await Self.client(for: server).delete(server.baseURL.appending(path: Self.hash), signedBy: alice)
+            try await Self.client(for: server).delete(server.baseURL.appending(path: Self.hash), signedBy: signer)
         }
         #expect(error?.statusCode == 403)
-    }
-}
-
-/// A signer that signs another event than the one it's asked to sign, as a misbehaving signer app might.
-private struct SwappingSigner: EventSigner {
-    var publicKey: PublicKey { alice.publicKey }
-
-    func sign(_ event: UnsignedEvent) async throws -> Event {
-        var other = event
-        other.content = "something else"
-        return try other.signed(with: alice)
-    }
-
-    func seal(_ text: String, for publicKey: PublicKey) async throws -> String {
-        try await alice.seal(text, for: publicKey)
-    }
-
-    func open(_ payload: String, from publicKey: PublicKey) async throws -> String {
-        try await alice.open(payload, from: publicKey)
     }
 }

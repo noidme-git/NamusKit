@@ -3,7 +3,7 @@
 What the kits make for the inputs a relay also handles, so a relay's own tests can check that it does the same. The
 kits' tests write these files and check them on every run; a relay's tests only read them. The data is neutral:
 everyday or made-up words, never a real person's name, an app's text, a real key or a real address. Keys are test
-keys made from a fixed seed, never used anywhere else.
+keys made from a fixed seed, never used anywhere else, and hosts sit under the example domains.
 
 ## An area's file
 
@@ -23,9 +23,12 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
+| `blossom-auth` | NamusKitNostr's `BlossomClient`, signing with a test key (`BlossomAuthVectorTests`) | `action` (`upload` or `delete`), `author` (a public key in hex), `createdAt` and `lifetimeSeconds` (whole seconds), `server` (a URL), `sha256` (the blob's) | `authorization`: the `Authorization` header's value, `Nostr ` and the event's JSON in base64; `event`: that event, kind 24242 with its `t`, `x`, `expiration` and `server` tags. Check its `id` and `sig`; a signature is never made again to compare |
 | `catalogue` | NamusKitModeration's catalogue document, read with the kit's default limits: 64 reasons, 16 clocks, titles of 120 characters, summaries of 400 and contact fields of 254, counted as extended grapheme clusters (`CatalogueVectorTests`) | `document`: its text; `languages`: the person's; `required`: the app's reasons | `error`, or `language`: the one picked, and `kinds`: each kind's `first` and `groups` of reasons |
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
 | `labels` | NamusKitNostr's `LabelEvent`, self-labels and content warnings (`LabelVectorTests`) | `event`: a signed event | for a label event: its `labels` (`namespace`, `value`), `targets` (`type`, `value`), `comment` and other `tags` (NIP-32), or `refused`; for any other event: its `selfLabels`, and its `contentWarning` (NIP-36) with any `reason` |
+| `lists` | NamusKitNostr's `ListEvent`, the mute list (kind 10000) and a set's `d` tag (`ListVectorTests`) | `event`: a signed event | `identifier`: the first `d` tag's value, when that tag holds one value; `publicItems`: each other tag in order, as its `type` (`person`, `event`, `address`, `topic` or `word`) and `value` when it's exactly that item's tag (NIP-51: `p`, `e`, `a`, `t` or `word` and one value naming it, written as the kit writes it), or `other` and its `tag` as it is |
+| `proof-of-work` | NamusKitNostr's proof of work, NIP-13 (`ProofOfWorkVectorTests`) | `id`, or `event`: the five fields its ID covers | `leadingZeroBits` the ID begins with; for an event also its `id`, the target its first nonce tag commits in decimal digits alone (`committed`, left out when there's none) and its `credit`, the lower of the two |
 | `reports` | NamusKitNostr's `ReportEvent` (`ReportEventVectorTests`) | `event`: a signed event | `report`: its `target` (its `type`, `person`, `event`, `address` or `blob`; the `person` reported; and the type's `event`, `address`, `sha256` and `server`), `category`, `comment` and other `tags` (NIP-56); or `refused` |
 | `text-screen` | NamusKitModeration's text screen (`TextScreenVectorTests`) | `document`: a text screen document's bytes, as a string; `text` when it's screened | `findings`: each `detector`, `class` and `span`, Unicode-scalar offsets into `text`, the end excluded; or `error`: the refused document's `path` and `problem` |
 | `tickets` | NamusKitModeration's ticket numbers, state map and record digests (`TicketVectorTests`) | `rule`, and what it takes: `reportID`, `text`, `from` and `to`, or `report`, whose subject's identifiers the record leaves out | `number` (null for none), `allowed`, or the `record` and its `digest` |

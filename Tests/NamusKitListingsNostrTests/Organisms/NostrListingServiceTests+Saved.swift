@@ -10,11 +10,13 @@ import Testing
 extension NostrListingServiceTests {
     static let bicycle = Listing.ID.sample("30402:\(Samples.buyer.publicKey.hexEncodedString()):bike")
     static let lamp = Listing.ID.sample("30402:\(Samples.buyer.publicKey.hexEncodedString()):lamp")
+    /// Bookmarks as a client that seals with NIP-04 writes them: base64 text, then its IV.
+    static let sealedWithNIP04 = "c2VhbGVkIGVsc2V3aGVyZQ==?iv=MDEyMzQ1Njc4OWFiY2RlZg=="
 
     /// The newest bookmark list the app's relay was sent, opened with the seller's key.
     func sentList() async throws -> (list: ListEvent, event: Event) {
         let event = try #require(await relays.sentEvents(to: FakeRelays.app).last { $0.kind == .bookmarks })
-        return (try await ListEvent(opening: event, with: Samples.seller), event)
+        return (try await ListEvent(opening: event, with: LocalSigner(Samples.seller)), event)
     }
 
     @Test func aSavedListingIsAPrivateItemOfTheBookmarkListOnTheAppsRelay() async throws {
@@ -27,7 +29,7 @@ extension NostrListingServiceTests {
         #expect(event.author == Samples.seller.publicKey)
         #expect(event.tags.isEmpty)
         #expect(!event.content.contains("bike"))
-        #expect(list.privateItems.map(\.fields) == [["a", Self.bicycle.rawValue, "", "1800000000"]])
+        #expect(list.privateItems.map(\.tag.fields) == [["a", Self.bicycle.rawValue, "", "1800000000"]])
         #expect(await relays.sentEvents(to: FakeRelays.mirror).isEmpty)
         #expect(try await service.savedListings() == [SavedListing(listingID: Self.bicycle, savedDate: Samples.now)])
     }
@@ -67,14 +69,12 @@ extension NostrListingServiceTests {
     }
 
     @Test func whatTheListHoldsBesideTheKitsListingsIsKept() async throws {
-        let note = Event.Tag("e", [String(repeating: "ab", count: 32)])
-        let article = Event.Tag("a", ["30023:\(Samples.buyer.publicKey.hexEncodedString()):essay"])
-        let earlier = ListEvent(
-            kind: .bookmarks, publicItems: [note], privateItems: [article, Event.Tag("t", ["bikes"])]
-        )
-        let earlierEvent = try await Samples.seller.sign(
-            try await earlier.event(sealedBy: Samples.seller, createdAt: Samples.now.addingTimeInterval(-60))
-        )
+        let note = ListEvent.Item(Event.Tag("e", [String(repeating: "ab", count: 32)]))
+        let article = ListEvent.Item(Event.Tag("a", ["30023:\(Samples.buyer.publicKey.hexEncodedString()):essay"]))
+        let earlier = ListEvent(kind: .bookmarks, publicItems: [note], privateItems: [article, .topic("bikes")])
+        let seller = LocalSigner(Samples.seller)
+        let earlierEvent = try await earlier.event(sealedBy: seller, createdAt: Samples.now.addingTimeInterval(-60))
+            .signed(by: seller)
         await relays.store(earlierEvent)
         let service = service()
 
@@ -83,7 +83,7 @@ extension NostrListingServiceTests {
 
         let (list, _) = try await sentList()
         #expect(list.publicItems == [note])
-        #expect(list.privateItems.map(\.name) == ["a", "t", "a"])
+        #expect(list.privateItems.map(\.tag.name) == ["a", "t", "a"])
         #expect(list.privateItems.first == article)
         #expect(try await service.savedListings().map(\.listingID) == [Self.bicycle])
     }
@@ -92,7 +92,8 @@ extension NostrListingServiceTests {
         let listDate = Samples.now.addingTimeInterval(-60)
         let lamp = try #require(Event.Address(tagValue: Self.lamp.rawValue))
         let earlier = ListEvent(kind: .bookmarks, privateItems: [.address(lamp)])
-        await relays.store(try await Samples.seller.sign(earlier.event(sealedBy: Samples.seller, createdAt: listDate)))
+        let seller = LocalSigner(Samples.seller)
+        await relays.store(try await earlier.event(sealedBy: seller, createdAt: listDate).signed(by: seller))
 
         #expect(try await service().savedListings() == [SavedListing(listingID: Self.lamp, savedDate: listDate)])
     }
@@ -102,6 +103,22 @@ extension NostrListingServiceTests {
             author: Samples.seller.publicKey, kind: .bookmarks, content: "not sealed", createdAt: Samples.now
         ).signed(with: Samples.seller)
         await relays.store(unreadable)
+        let service = service()
+
+        await #expect(throws: ListingsError.malformed) {
+            try await service.savedListings()
+        }
+        await #expect(throws: ListingsError.malformed) {
+            try await service.setSaved(true, for: Self.bicycle, key: .sample("save-1"))
+        }
+        #expect(await relays.sentEvents(to: FakeRelays.app).isEmpty)
+    }
+
+    @Test func aListAnotherClientSealedWithNIP04IsNeverReplaced() async throws {
+        let theirs = try UnsignedEvent(
+            author: Samples.seller.publicKey, kind: .bookmarks, content: Self.sealedWithNIP04, createdAt: Samples.now
+        ).signed(with: Samples.seller)
+        await relays.store(theirs)
         let service = service()
 
         await #expect(throws: ListingsError.malformed) {
