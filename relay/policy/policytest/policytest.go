@@ -1,0 +1,166 @@
+// Package policytest is test support for write-policy rules and the chains that run them: the inputs a relay gives a
+// rule, made from events signed by keys that short seeds work out (package nostrtest), so a test names its people
+// ("alice", "bob"); and a fake of the facts a relay keeps, which knows what a test tells it and records what a chain
+// or a rule writes. Only tests and other test support import it, which the layout tests check.
+//
+// Level: molecule.
+package policytest
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/bans"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/policy"
+)
+
+// Sender is one person who sends a relay events: the key a seed works out, and the source the events come from.
+// Two senders on one home network share a Source.
+type Sender struct {
+	// Signer signs the sender's events.
+	Signer nostrtest.Signer
+	// Source is how the sender's events come, and from which network.
+	Source policy.Source
+}
+
+// NewSender makes the sender whose key seed works out (nostrtest.NewSigner): a client over IPv4, on a network of its
+// own, named "network:" and the seed, in place of the keyed hash a relay names it by.
+func NewSender(seed string) Sender {
+	return Sender{
+		Signer: nostrtest.NewSigner(seed),
+		Source: policy.Source{Type: policy.SourceIPv4, Network: "network:" + seed},
+	}
+}
+
+// Input is event as a rule reads it when the sender sends it, and the relay receives it and decides at now: signed by
+// the sender's key, with the JSON a relay sends as its Raw, from the sender's source. The same event and time give
+// the same input. A test that needs the event received before it's decided sets Received.
+func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
+	signed, err := s.Signer.Sign(context.Background(), event)
+	if err != nil {
+		panic("policytest: a seed's signer signs every event: " + err.Error())
+	}
+	raw, _ := signed.MarshalJSON() // it writes into memory: nothing to fail
+	return policy.Input{Event: signed, Raw: raw, Source: s.Source, Received: now, Now: now}
+}
+
+// Facts is a fake of the facts a relay keeps (policy.Facts and policy.FactsWriter), in memory. It knows what a test
+// tells it, through its fields or through the writes a chain makes, and keeps every write, so a test reads both back.
+// It does what those interfaces say a relay's store does:
+//
+//   - Accept and Hold record the event's author as first seen at the input's Now, unless it was seen before;
+//   - Hold keeps the event with its reasons, unless it holds it already, and Held gives back the first reason;
+//   - SetAddress replaces what is kept of an address, and Live counts a key's addresses in a category that no
+//     deletion, sale or takedown freed and that haven't lapsed at the time Now gives, an address lapsing at its
+//     Expires.
+//
+// Its zero value knows nothing: no key seen, no address, no hold, and an empty ban list. Use a *Facts, from one
+// goroutine at a time, as a relay's plugin does.
+type Facts struct {
+	// Now is the store's clock, which Live reads; nil for one that shows the zero Time, at which nothing has lapsed.
+	Now func() time.Time
+	// Seen are when the relay first took an event by each key.
+	Seen map[string]time.Time
+	// Addresses are what the relay keeps of each address.
+	Addresses map[nostr.Address]policy.AddressFacts
+	// Holds are the events the relay holds for review, by their IDs.
+	Holds map[string]Held
+	// BanList is the ban list in force; nil for an empty one.
+	BanList *bans.List
+	// Accepted are the events the relay accepted, in order.
+	Accepted []policy.Input
+}
+
+// Held is an event a Facts holds for review: as it came, and every hold's reason, in the chain's order.
+type Held struct {
+	// Input is the event as it came, its exact bytes in Raw.
+	Input policy.Input
+	// Reasons are every hold's reason; the first is the answer its sender got.
+	Reasons []nostr.Reason
+}
+
+// FirstSeen is when the relay first took an event by key, accepting it or holding it; false when it never has.
+func (f *Facts) FirstSeen(key string) (time.Time, bool) {
+	at, seen := f.Seen[key]
+	return at, seen
+}
+
+// Live counts key's addresses that hold a slot in category, which isn't empty, and that are neither freed nor lapsed
+// at the time Now gives.
+func (f *Facts) Live(key, category string) int {
+	var now time.Time
+	if f.Now != nil {
+		now = f.Now()
+	}
+	live := 0
+	for address, facts := range f.Addresses {
+		lapsed := !facts.Expires.IsZero() && !now.Before(facts.Expires)
+		if address.PubKey == key && category != "" && facts.Category == category && !facts.Freed && !lapsed {
+			live++
+		}
+	}
+	return live
+}
+
+// Address is what the relay keeps of a; false when it keeps nothing.
+func (f *Facts) Address(a nostr.Address) (policy.AddressFacts, bool) {
+	facts, kept := f.Addresses[a]
+	return facts, kept
+}
+
+// Held is the first reason of the event the relay holds by id; false when it holds none.
+func (f *Facts) Held(id string) (nostr.Reason, bool) {
+	held, found := f.Holds[id]
+	if !found || len(held.Reasons) == 0 {
+		return nostr.Reason{}, false
+	}
+	return held.Reasons[0], true
+}
+
+// Bans is BanList, or an empty list when it's nil.
+func (f *Facts) Bans() *bans.List {
+	if f.BanList == nil {
+		return bans.Parse(nil)
+	}
+	return f.BanList
+}
+
+// Accept records in as accepted, and its author as first seen at in.Now unless it was seen before.
+func (f *Facts) Accept(in policy.Input) {
+	f.Accepted = append(f.Accepted, in)
+	f.see(in)
+}
+
+// Hold keeps in with reasons, unless it holds an event by its ID already, and records its author as first seen at
+// in.Now unless it was seen before.
+func (f *Facts) Hold(in policy.Input, reasons []nostr.Reason) {
+	if _, found := f.Holds[in.Event.ID]; !found {
+		if f.Holds == nil {
+			f.Holds = map[string]Held{}
+		}
+		f.Holds[in.Event.ID] = Held{Input: in, Reasons: slices.Clone(reasons)}
+	}
+	f.see(in)
+}
+
+// SetAddress records facts for a, in place of what was kept.
+func (f *Facts) SetAddress(a nostr.Address, facts policy.AddressFacts) {
+	if f.Addresses == nil {
+		f.Addresses = map[nostr.Address]policy.AddressFacts{}
+	}
+	f.Addresses[a] = facts
+}
+
+// see records in's author as first seen at in.Now, unless it was seen before.
+func (f *Facts) see(in policy.Input) {
+	if _, seen := f.Seen[in.Event.PubKey]; seen {
+		return
+	}
+	if f.Seen == nil {
+		f.Seen = map[string]time.Time{}
+	}
+	f.Seen[in.Event.PubKey] = in.Now
+}
