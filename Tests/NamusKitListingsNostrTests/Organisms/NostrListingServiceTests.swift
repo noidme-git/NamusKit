@@ -196,7 +196,7 @@ struct NostrListingServiceTests {
         market.service().register(into: &registry)
 
         #expect(Set(registry.entries(of: DataWipe.Step.self).map(\.id)) == [
-            "listings.area:listings",
+            "listings.area:area-listings",
             "relay-pool-transport:listing-posts/sending",
             "area-post-service:listing-posts/relays"
         ])

@@ -84,6 +84,24 @@ extension DeletionTests {
         #expect(await market.app.receivedEvents.last?.kind == .deletion)
         #expect(Self.deletedFiles(on: server).contains(url.lastPathComponent))
     }
+
+    @Test func aPhotoStillLeavesTheHostWhenTheAppsCentreKeepsItsFilesInTheSameStore() async throws {
+        let server = Self.blossomServer()
+        let service = market.service(photos: photoClient(server))
+        let photo = try await service.upload(Self.pickedPhoto(), key: .sample("upload-1"))
+        // The app's centre starts over the service and the same store, and clears the photos none of its drafts shows.
+        let clock = market.clock
+        let center = ListingCenter(
+            service: service, account: Samples.sellerID, store: market.store, clock: clock, now: { clock.date }
+        )
+        try await center.start()
+        await center.stop()
+
+        try await service.deletePhoto(photo, key: .sample("delete-photo-1"))
+
+        let url = try #require(photo.url)
+        #expect(Self.deletedFiles(on: server).contains(url.lastPathComponent))
+    }
 }
 
 /// A small JPEG made in the test, so nothing is read from the bundle or the network.

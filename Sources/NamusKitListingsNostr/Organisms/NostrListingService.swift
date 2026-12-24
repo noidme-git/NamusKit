@@ -113,8 +113,9 @@ public struct NostrListingService: ListingService {
     ///   - codec: How listings are written as events, and the marketplace's catalogue.
     ///   - configuration: Where listings are published and read.
     ///   - store: Where the service keeps the listings the person posted here, the events being sent, and the relays
-    ///     each listing went to, so its deletion reaches them all after a relaunch: in the directories "listings" and
-    ///     "listing-posts". Protect it as the app's other records.
+    ///     each listing went to, so its deletion reaches them all after a relaunch: in the directories "area-listings"
+    ///     and "listing-posts", apart from a `ListingCenter`'s, so the app's centre can keep its files in the same
+    ///     store. Protect it as the app's other records.
     ///   - photos: The Blossom servers photos are kept on, the first of them the one they're published to; nil for a
     ///     marketplace without photos, whose uploads are unsupported.
     ///   - now: Today's date, which dates changes and says what's live.
@@ -186,7 +187,6 @@ public struct NostrListingService: ListingService {
             indexing: configuration.indexing ?? Self.categoriesOnly,
             photos: photoHost,
             store: store,
-            directory: "listings",
             moderation: moderation,
             savedListings: savedListings,
             policy: configuration.policy,
