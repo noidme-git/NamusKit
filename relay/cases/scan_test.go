@@ -1,6 +1,7 @@
 package cases_test
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 	"time"
@@ -141,6 +142,28 @@ func TestScanLeavesOutWhatWasSent(t *testing.T) {
 				t.Errorf("Scan =\n %v\nwant %v", got, test.want)
 			}
 		})
+	}
+}
+
+func TestScanLeavesOutTheAlertsKeptAsJSON(t *testing.T) {
+	table := readTable(t, sampleTable)
+	open := []cases.Case{openCase(t, "report-2", "complaint", at(1_800_000_000))}
+	warnAt := at(1_800_064_800) // six hours before the acknowledgement is due
+	sent := cases.Scan(warnAt, open, table, nil)
+	if len(sent) != 1 {
+		t.Fatalf("Scan = %v, want one warning", sent)
+	}
+	// The alerts sent, as a worker keeps them across a restart: written and read back with encoding/json.
+	kept, err := json.Marshal(sent)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	var readBack []cases.Alert
+	if err := json.Unmarshal(kept, &readBack); err != nil {
+		t.Fatalf("Unmarshal(%s): %v", kept, err)
+	}
+	if got := cases.Scan(warnAt, open, table, readBack); got != nil {
+		t.Errorf("Scan with the alerts kept as %s =\n %v\nwant nothing", kept, got)
 	}
 }
 

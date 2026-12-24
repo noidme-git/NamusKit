@@ -9,7 +9,8 @@ import (
 // TicketNumber is the number a person quotes for a case, such as R-7K2M-9QXD-4HTA: "R-", then the first 60 bits of
 // SHA-256 over the case's raw ID, in Crockford's base32, in three groups of four. The reporter's device works out
 // the same number from the report's ID before it sends the report, so it shows the number at once, and the
-// operator's server finds the case by it. Its zero value is the number R-0000-0000-0000.
+// operator's server finds the case by it. Its zero value is the number R-0000-0000-0000. It's written and read as
+// text, as JSON is, in the form String gives.
 type TicketNumber struct {
 	value uint64 // the 60 bits, in the low bits
 }
@@ -64,6 +65,23 @@ func (n TicketNumber) String() string {
 		text = append(text, ticketAlphabet[n.value>>(5*(ticketSymbols-1-place))&0x1F])
 	}
 	return string(text)
+}
+
+// MarshalText writes the number as String does, so a value that holds one, such as an Alert a worker keeps or a
+// notifier sends, writes it as its text.
+func (n TicketNumber) MarshalText() ([]byte, error) {
+	return []byte(n.String()), nil
+}
+
+// UnmarshalText reads a number only as MarshalText writes it: text a person typed is ParseTicketNumber's to read. It
+// returns NotATicketNumber for any other text.
+func (n *TicketNumber) UnmarshalText(text []byte) error {
+	number, err := ParseTicketNumber(string(text))
+	if err != nil || number.String() != string(text) {
+		return NotATicketNumber
+	}
+	*n = number
+	return nil
 }
 
 // ticketSymbol is the value of one byte of a ticket number as a person may type it, in either case, with I and L
