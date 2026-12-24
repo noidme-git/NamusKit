@@ -52,6 +52,11 @@ const (
 	ExpiresTooLate strict.Problem = "authorization expires too late"
 	// CreatedAhead is an event whose created_at is after the time of the check.
 	CreatedAhead strict.Problem = "authorization's created_at is ahead"
+	// Replayed is an authorization the server has accepted before, and that hasn't expired.
+	Replayed strict.Problem = "authorization was used before"
+	// TooManyRemembered is an authorization Accept can't take because it remembers MaxRemembered others that
+	// haven't expired. A server answers it with 503 Service Unavailable: room frees as they expire, within MaxLife.
+	TooManyRemembered strict.Problem = "server remembers too many authorizations"
 )
 
 // Error is a refusal of this package's own.
@@ -72,9 +77,16 @@ type Config struct {
 	// one of them. It needs at least one.
 	Servers []string
 	// MaxLife is the most an authorization's expiration may be after the time of the check, so none a client signs
-	// lasts long: above zero.
+	// lasts long, and none Accept remembers stays longer: above zero.
 	MaxLife time.Duration
+	// MaxRemembered is the most authorizations Accept remembers at once, each until it expires. Zero keeps
+	// DefaultMaxRemembered.
+	MaxRemembered int
 }
+
+// DefaultMaxRemembered is the most authorizations Accept remembers at once when the config doesn't say: some
+// megabytes of IDs.
+const DefaultMaxRemembered = 1 << 16
 
 // Request is what a request does, which its authorization must name.
 type Request struct {
@@ -85,15 +97,17 @@ type Request struct {
 	Hash string
 }
 
-// Auth checks the authorizations a server takes, by its config, on its clock. Several goroutines may use it at once.
+// Auth checks the authorizations a server takes, by its config, on its clock, and remembers those it accepts until
+// they expire. Several goroutines may use it at once.
 type Auth struct {
-	servers []string
-	maxLife time.Duration
-	now     func() time.Time
+	servers  []string
+	maxLife  time.Duration
+	now      func() time.Time
+	accepted *memory
 }
 
 // New makes the check for config on the clock now. It refuses a config with no servers, a server name that isn't a
-// domain (letters, digits, hyphens and dots alone), or a MaxLife that isn't above zero.
+// domain (letters, digits, hyphens and dots alone), a MaxLife that isn't above zero, or a MaxRemembered below zero.
 func New(config Config, now func() time.Time) (*Auth, error) {
 	if len(config.Servers) == 0 {
 		return nil, fmt.Errorf("%w: no servers", ErrConfig)
@@ -109,7 +123,14 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 	if config.MaxLife <= 0 {
 		return nil, fmt.Errorf("%w: a MaxLife that isn't above zero", ErrConfig)
 	}
-	return &Auth{servers: servers, maxLife: config.MaxLife, now: now}, nil
+	remembered := config.MaxRemembered
+	switch {
+	case remembered < 0:
+		return nil, fmt.Errorf("%w: a MaxRemembered below zero", ErrConfig)
+	case remembered == 0:
+		remembered = DefaultMaxRemembered
+	}
+	return &Auth{servers: servers, maxLife: config.MaxLife, now: now, accepted: newMemory(remembered)}, nil
 }
 
 // Check reads header, the value of a request's Authorization header, as an authorization for request, checked now, and
@@ -117,17 +138,43 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 // httpauth.ReadEvent does, with the event in base64, then checks that the event is kind 24242; that it has one t tag,
 // exactly request.Verb; an x tag that is exactly request.Hash, when the request names a blob; a server tag that names
 // this server, when it has any, compared in ASCII without case; one expiration tag, after now and no more than MaxLife
-// after it; a created_at that isn't after now; and that its ID and signature verify. It returns the first problem it
-// finds. The signature comes after every check of the event's values, since checking it costs far more than they do.
+// after it; a created_at that isn't after now; that its ID and signature verify; and that Accept hasn't accepted it
+// before. It returns the first problem it finds. The signature comes after every check of the event's values, since
+// checking it costs far more than they do.
+//
+// It remembers nothing, so it suits a request that only asks whether the server would take another, such as an upload's
+// preflight (BUD-06).
 func (a *Auth) Check(header string, request Request) (nostr.Event, error) {
 	event, _, err := a.verify(header, request, a.now())
 	if err != nil {
 		return nostr.Event{}, err
 	}
+	if a.accepted.has(event.ID) {
+		return nostr.Event{}, Replayed
+	}
 	return event, nil
 }
 
-// verify reads header and runs every check Check runs, at now, and returns the event and when it expires.
+// Accept checks header for request as Check does, then remembers the authorization until it expires, so no copy of
+// it passes again: a request that acts on a blob, such as an upload or a deletion, is accepted with it once. It
+// returns Replayed for one it accepted before, and TooManyRemembered when it remembers MaxRemembered others that
+// haven't expired: it never forgets one before its time, since that one could then be replayed. Of requests that
+// carry one authorization at once, one passes. A server paces each network's requests (package ratelimit) before
+// it checks their authorizations, so no one network fills the memory.
+func (a *Auth) Accept(header string, request Request) (nostr.Event, error) {
+	now := a.now()
+	event, expires, err := a.verify(header, request, now)
+	if err != nil {
+		return nostr.Event{}, err
+	}
+	if err := a.accepted.remember(event.ID, expires, now); err != nil {
+		return nostr.Event{}, err
+	}
+	return event, nil
+}
+
+// verify reads header and runs every check Check runs but the memory's, at now, and returns the event and when it
+// expires.
 func (a *Auth) verify(header string, request Request, now time.Time) (nostr.Event, time.Time, error) {
 	event, err := httpauth.ReadEvent(header, base64.StdEncoding)
 	if err != nil {
