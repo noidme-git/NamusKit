@@ -5,11 +5,11 @@ import "github.com/noidme-git/NamusKit/relay/nostr"
 // WriteRule says who may write the events of some kinds.
 type WriteRule struct {
 	// Kinds are the kinds the rule decides; nil for every kind.
-	Kinds []nostr.Kind
+	Kinds []nostr.Kind `json:"kinds"`
 	// Who may write them: Anyone, AnyLogin, Author or NoOne. Any other value refuses, as NoOne does.
-	Who Who
+	Who Who `json:"who"`
 	// Attest is how the rule asks for an attestation of the writes it lets through.
-	Attest AttestMode
+	Attest AttestMode `json:"attest"`
 }
 
 // WritePolicy decides which events a connection may write (EVENT).

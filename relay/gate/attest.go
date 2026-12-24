@@ -32,10 +32,10 @@ const (
 // AttestPolicy is how a relay takes attestations: of which apps, and of which writes.
 type AttestPolicy struct {
 	// Scope is which writes the rules' modes ask an attestation of.
-	Scope AttestScope
+	Scope AttestScope `json:"scope"`
 	// Apps are the apps whose attestations the relay takes, as their provider names them: App Attest's App ID, a
 	// team's ID and the app's bundle ID. With none, it takes no attestation.
-	Apps []string
+	Apps []string `json:"apps"`
 }
 
 // Attestation is what an attestation provider verified of the proof a login carried, once it checked its signatures

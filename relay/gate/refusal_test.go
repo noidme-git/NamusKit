@@ -1,7 +1,6 @@
 package gate_test
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/gate"
@@ -45,34 +44,7 @@ func TestWordsFromAProfile(t *testing.T) {
 	if reason != want {
 		t.Fatalf("Reason = %+v; want %+v", reason, want)
 	}
-	// A profile that keeps its refusals' text as it was sends them with no rule.
-	reason.Rule = ""
-	if got := reason.String(); got != "restricted: gift wraps are read by their recipient (#p)" {
-		t.Errorf("without its rule = %q", got)
-	}
 	if got := words.Reason(gate.ReadNeedsLogin).Words; got != "log in to read from this relay" {
 		t.Errorf("a refusal the profile doesn't word = %q; want the package's own", got)
-	}
-}
-
-func TestWordsValidate(t *testing.T) {
-	tests := []struct {
-		name  string
-		words gate.Words
-		want  error
-	}{
-		{"none", nil, nil},
-		{"one line", gate.Words{gate.WriteNeedsAuthor: "sign in as the author to post"}, nil},
-		{"a refusal the gate doesn't give", gate.Words{"read.everything": "no"}, gate.ErrWordsRefusal},
-		{"none for a refusal", gate.Words{gate.WriteNeedsAuthor: ""}, gate.ErrWords},
-		{"two lines", gate.Words{gate.WriteNeedsAuthor: "log in\nas the author"}, gate.ErrWords},
-		{"words that end as a rule does", gate.Words{gate.WriteNeedsAuthor: "log in [write.author]"}, gate.ErrWords},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if err := test.words.Validate(); !errors.Is(err, test.want) {
-				t.Errorf("Validate = %v; want %v", err, test.want)
-			}
-		})
 	}
 }

@@ -5,10 +5,11 @@
 // connection asks and what the gate knows of it (Session) to a Refusal, or none, and Words gives a refusal the code
 // and words a relay sends it with, as package nostr's Reason writes them.
 //
-// An operator's profile gives the rules, the sets of keys they name (moderators, operators), the apps whose
-// attestations the relay takes, and the words; an app's values are parameters, and the package's own words are
-// neutral defaults. A kind no rule decides is refused, so a profile that serves or takes every other kind ends with a
-// rule that names no kinds; and a value a rule doesn't name refuses, as the strictest one does.
+// An operator's profile, a JSON file that ParseProfile reads strictly (Profile), gives the rules, the list files of
+// the keys they name (moderators, operators) and the ban file, the apps whose attestations the relay takes, and the
+// words; an app's values are parameters, and the package's own words are neutral defaults. A kind no rule decides is
+// refused, so a profile that serves or takes every other kind ends with a rule that names no kinds; and a value a rule
+// doesn't name refuses, as the strictest one does.
 //
 // Attestation has two halves. A provider, App Attest or another, verifies a proof's signatures and certificates and
 // gives what it attests (Attestation); AttestPolicy checks the rest, the app, the challenge and a replay, and each

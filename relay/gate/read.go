@@ -5,9 +5,9 @@ import "github.com/noidme-git/NamusKit/relay/nostr"
 // ReadRule says who may read the events of some kinds.
 type ReadRule struct {
 	// Kinds are the kinds the rule decides; nil for every kind.
-	Kinds []nostr.Kind
+	Kinds []nostr.Kind `json:"kinds"`
 	// Who may read them. A value Who doesn't name refuses, as NoOne does.
-	Who Who
+	Who Who `json:"who"`
 }
 
 // ReadPolicy decides which filters a connection may read with: a REQ's, a COUNT's (NIP-45) or a NEG-OPEN's (NIP-77).

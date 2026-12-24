@@ -1,12 +1,6 @@
 package gate
 
-import (
-	"fmt"
-	"maps"
-	"slices"
-
-	"github.com/noidme-git/NamusKit/relay/nostr"
-)
+import "github.com/noidme-git/NamusKit/relay/nostr"
 
 // Error is a refusal of the package's: a value it doesn't take.
 type Error string
@@ -59,8 +53,8 @@ const (
 type Words map[Refusal]string
 
 // Reason is the refusal r as a relay sends it: its code, its words, and r as its rule, which a client maps to words
-// of its own. A profile that keeps its refusals' text as it was sends them with no rule (Rule set to ""). A refusal
-// the package doesn't give is restricted, with no rule.
+// of its own; Profile.Reason leaves the rule out for a profile that keeps its refusals' text as it was. A refusal the
+// package doesn't give is restricted, with no rule.
 func (w Words) Reason(r Refusal) nostr.Reason {
 	code, words, known := r.wording()
 	if !known {
@@ -101,28 +95,21 @@ func (r Refusal) wording() (nostr.Code, string, bool) {
 	return "", "", false
 }
 
-// The words a profile may not give.
-const (
-	// ErrWordsRefusal is words for a refusal the gate doesn't give.
-	ErrWordsRefusal Error = "gate: words for a refusal the gate doesn't give"
-	// ErrWords is words a refusal can't hold.
-	ErrWords Error = "gate: words a refusal can't hold"
-)
-
-// Validate returns nil when every refusal w words is one the package gives (ErrWordsRefusal), and its words are one
-// line a reason holds, read back as they are whether the reason gives its rule or not (ErrWords). Its error names the
-// first such refusal, in the order of their ids, and never quotes the words.
-func (w Words) Validate() error {
-	for _, r := range slices.Sorted(maps.Keys(w)) {
-		code, _, known := r.wording()
-		if !known {
-			return fmt.Errorf("gate: words for %q: %w", r, ErrWordsRefusal)
-		}
-		withRule := nostr.Reason{Code: code, Words: w[r], Rule: string(r)}
-		withoutRule := nostr.Reason{Code: code, Words: w[r]}
-		if withRule.Validate() != nil || withoutRule.Validate() != nil {
-			return fmt.Errorf("gate: words for %q: %w", r, ErrWords)
-		}
+// UnmarshalText reads a refusal the gate gives, by its id, as a profile's words name it, and refuses any other with
+// UnknownRefusal.
+func (r *Refusal) UnmarshalText(text []byte) error {
+	if _, _, known := Refusal(text).wording(); !known {
+		return UnknownRefusal
 	}
+	*r = Refusal(text)
 	return nil
+}
+
+// fitsReason reports whether words are words r can hold: one line, read back as they are whether the reason names
+// its rule or not.
+func fitsReason(r Refusal, words string) bool {
+	code, _, _ := r.wording()
+	withRule := nostr.Reason{Code: code, Words: words, Rule: string(r)}
+	withoutRule := nostr.Reason{Code: code, Words: words}
+	return withRule.Validate() == nil && withoutRule.Validate() == nil
 }
