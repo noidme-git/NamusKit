@@ -25,11 +25,14 @@
 //
 // # Restoring
 //
-// Restore checks the whole archive before it writes anything, puts each state file back at its path, then imports
-// the events into the store, but none the ban list bans. Every way a relay removes an event leaves a ban: a takedown
-// bans the event's address and ID, a rejection its ID, a hold keeps it from being served, and a key that vanished
-// bans its events dated before it did. So checking the import against the ban list brings back no removed listing,
-// whatever the backup's age, and a ban list newer than the backup, kept elsewhere, covers what was removed since.
+// Restore checks the whole archive and reads the ban list before it writes anything, puts each state file back at its
+// path, then imports the events into the store, but none the ban list bans. Every way a relay removes an event leaves
+// a ban: a takedown bans the event's address and ID, a rejection its ID, a hold keeps it from being served, and a key
+// that vanished bans its events dated before it did. So checking the import against the ban list brings back no
+// removed listing, whatever the backup's age, and a ban list newer than the backup, kept elsewhere, covers what was
+// removed since. A restore never replaces a state file that's there and differs from the backup's copy, since that
+// would lose what was written to it since, such as a ban: an operator moves such a file aside to replace it, and
+// moves a newer ban list to its path once the restore is done.
 //
 // # Sealing
 //

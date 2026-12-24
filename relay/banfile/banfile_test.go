@@ -379,6 +379,12 @@ func TestAFileWithNoEntryIsntTakenForAList(t *testing.T) {
 			if refused := errors.Is(err, banfile.ErrUnreadable); refused != test.refused || !refused && err != nil {
 				t.Errorf("OpenReader: %v; want it refused: %v", err, test.refused)
 			}
+			parsed, err := banfile.ParseFile("bans", spoiled, nil)
+			if refused := errors.Is(err, banfile.ErrUnreadable); refused != test.refused || !refused && err != nil {
+				t.Errorf("ParseFile: %v; want it refused: %v", err, test.refused)
+			} else if !refused && !slices.Equal(keysOf(parsed), test.keys) {
+				t.Errorf("ParseFile bans %d keys, want %d", len(keysOf(parsed)), len(test.keys))
+			}
 			err = banfile.NewWriter(path, nil).Append(ban(3))
 			if refused := errors.Is(err, banfile.ErrUnreadable); refused != test.refused || !refused && err != nil {
 				t.Errorf("Append: %v; want it refused: %v", err, test.refused)

@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -289,6 +291,9 @@ func TestARestoreStopsWhenTheImportFailsOrTheBanListIsMissing(t *testing.T) {
 	}
 
 	t.Setenv(fakeExit, "")
+	if err := os.Remove(listed); err != nil { // the failed import's restore put it back
+		t.Fatal(err)
+	}
 	missing := filepath.Join(t.TempDir(), "bans")
 	fake = newFake(t)
 	_, err = backup.Restore(context.Background(), backup.RestoreOptions{
@@ -298,7 +303,111 @@ func TestARestoreStopsWhenTheImportFailsOrTheBanListIsMissing(t *testing.T) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("no ban list: %v, want the error that it isn't there", err)
 	}
+	if _, err := os.Lstat(listed); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a state file was put back for a restore with no ban list")
+	}
 	if calls := fake.calls(t); len(calls) != 0 {
 		t.Errorf("strfry imported events with no ban list to leave out what it bans")
 	}
+}
+
+func TestARestoreLeavesAStateFileThatsThereAndDiffersAlone(t *testing.T) {
+	listing := event(30402, 1, `[["d","bench"]]`)
+	for _, test := range []struct {
+		name string
+		// there puts what's at the ban list's path when the restore runs, or nothing.
+		there func(t *testing.T, path string)
+		// refused says whether the restore refuses, leaving what's there alone.
+		refused bool
+	}{
+		{"a newer ban list", func(t *testing.T, path string) {
+			if err := os.WriteFile(path, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := banfile.NewWriter(path, nil).Append(bans.Entry{Subject: bans.Event,
+				Value: fmt.Sprintf("%064x", 1), Why: "takedown", Ticket: "T-1", At: madeAt.Add(time.Hour)}); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+		{"a folder", func(t *testing.T, path string) {
+			if err := os.Mkdir(path, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+		{"a link to the backup's copy", func(t *testing.T, path string) {
+			copied := filepath.Join(t.TempDir(), "bans")
+			if err := os.WriteFile(copied, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(copied, path); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+		{"the backup's own copy, as a restore that failed left it", func(t *testing.T, path string) {
+			if err := os.WriteFile(path, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		{"nothing, as on a new machine", func(*testing.T, string) {}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			state := t.TempDir()
+			bansPath := filepath.Join(state, "bans")
+			test.there(t, bansPath)
+			before, _ := os.Lstat(bansPath)
+			entriesBefore := names(t, state)
+			var beforeBytes []byte
+			if before != nil && before.Mode().IsRegular() {
+				beforeBytes, _ = os.ReadFile(bansPath)
+			}
+			fake := newFake(t)
+			restored, err := backup.Restore(context.Background(), backup.RestoreOptions{
+				Archive: tarOf(t, handMadeArchive{"events.jsonl", tar.TypeReg, lines(listing)},
+					handMadeArchive{"files" + bansPath, tar.TypeReg, ""}),
+				Events: backup.Strfry{Binary: fake.binary}, Files: []string{bansPath}, Bans: bansPath,
+				Now: func() time.Time { return madeAt.Add(2 * time.Hour) },
+			})
+			if !test.refused {
+				if err != nil {
+					t.Fatalf("Restore: %v", err)
+				}
+				if want := (backup.Restored{Events: 1, Files: 1}); restored != want {
+					t.Errorf("restored %+v, want %+v", restored, want)
+				}
+				return
+			}
+			if !errors.Is(err, fs.ErrExist) || !strings.Contains(fmt.Sprint(err), bansPath) {
+				t.Fatalf("Restore: %v, want an error fs.ErrExist matches, naming %s", err, bansPath)
+			}
+			after, _ := os.Lstat(bansPath)
+			if after == nil || after.Mode() != before.Mode() || !os.SameFile(before, after) {
+				t.Errorf("what was at the state file's path was replaced")
+			}
+			if beforeBytes != nil {
+				if afterBytes, _ := os.ReadFile(bansPath); !bytes.Equal(afterBytes, beforeBytes) {
+					t.Errorf("the newer ban list was changed")
+				}
+			}
+			if after := names(t, state); !slices.Equal(after, entriesBefore) {
+				t.Errorf("the state folder holds %q, want what it held, %q", after, entriesBefore)
+			}
+			if calls := fake.calls(t); len(calls) != 0 {
+				t.Errorf("strfry ran for a restore that was refused")
+			}
+		})
+	}
+}
+
+// names are the names of what's in the folder at path.
+func names(t *testing.T, path string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	for _, e := range entries {
+		found = append(found, e.Name())
+	}
+	return found
 }
