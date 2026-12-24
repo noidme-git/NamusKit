@@ -34,7 +34,9 @@ import NamusKitPlacesNostr
 ///   place's cells as `AreaListingService` posts it: its identifier is its address, `<kind>:<owner's key>:<key>`, the
 ///   key 26 characters made from the change that created it, so a create sent again after a lost answer replaces the
 ///   first, and its owner is the person its author's key belongs to under the service's `PersonKeys`, the key's
-///   `npub` by default. Of two versions, the later one wins.
+///   `npub` by default. Of two versions, the later one wins, but each is dated to the second it's signed in, and of
+///   two versions made in the same second relays keep the one with the lower event ID (NIP-01), which may be the
+///   earlier one.
 /// - **Where it goes.** Each change goes to the app's relay, whose answer decides it, and once the relay has it, to the
 ///   mirrors, whose answers never do; one the relay holds for review is in review, and isn't copied. The answers mean
 ///   what `NostrAreaPostService` says, and a rule that names a field of the event (`[rule@field]`) is a

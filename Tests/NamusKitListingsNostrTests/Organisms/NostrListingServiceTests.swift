@@ -137,6 +137,25 @@ struct NostrListingServiceTests {
         #expect(await market.app.storedEvents.filter { $0.kind == .listing }.count == 1)
     }
 
+    @Test func anEditInTheSecondOfTheVersionItChangesIsDatedAfterItAndWins() async throws {
+        let service = market.service()
+        let created = try await service.create(in: Samples.bicycles, Samples.content(), key: Samples.write)
+
+        await withKnownIssue("""
+            NostrAreaPostService dates each version at now(), so an edit in the same second has the same created_at \
+            as the version it replaces, and relays keep the lower event ID (NIP-01)
+            """) {
+            _ = try await service.update(
+                created.id, in: Samples.bicycles, to: Samples.content(details: "New tyres."),
+                baseRevision: created.revision, key: .sample("write-2")
+            )
+            let versions = await listingEvents(on: market.app)
+            #expect(versions.count == 2)
+            #expect(versions.last?.createdAt ?? .distantPast > created.modificationDate)
+            #expect(try await service.listing(created.id).content.details == "New tyres.")
+        }
+    }
+
     @Test func movesPublishTheStateTheyLeadTo() async throws {
         let service = market.service()
         let id = try await service.create(in: Samples.bicycles, Samples.content(), key: Samples.write).id
