@@ -137,6 +137,18 @@ struct SearchAndCountTests {
         try await Self.expectNothingSent(on: sockets[0], in: harness.pool)
     }
 
+    @Test func aFetchCursorFromOneSearchIsRefusedForAnother() async throws {
+        let lamps = try (1...3).map { try FetchTests.note("lamp \($0)", secondsAgo: $0) }
+        let relay = await FetchTests.relay(holding: lamps)
+        let first = try await relay.fetch([Filter(kinds: [.textNote], search: "lamp")], pageSize: 2)
+
+        await #expect(throws: NostrError.invalidCursor) {
+            try await relay.fetch([Filter(kinds: [.textNote], search: "bicycle")], pageSize: 2, after: first.next)
+        }
+        let more = try await relay.fetch([Filter(kinds: [.textNote], search: "lamp")], pageSize: 2, after: first.next)
+        #expect(more.events.map(\.content) == ["lamp 3"])
+    }
+
     // MARK: Count
 
     @Test func aCountGivesEachRelaysNumberAndWhetherItsAnEstimate() async throws {
