@@ -72,7 +72,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 37 | NamusKitCoreTesting | Scaffold | test doubles for Core's seams, built with Core alone: clocks, stores that fail on demand, sample data and a wait until a condition holds; NamusKitTesting gives them too | 2 |
 | 38 | NamusKitListings | Domain | listings for any marketplace: a listing's life and its moves, category schemas and their checks, offers, allowances and packages, saved listings, saved searches with alerts, moderation outcomes; a service seam neutral of any backend, and the centre that caches, queues writes and works offline; no UI | 8 |
 | 39 | NamusKitListingsNostr | Domain | wiring: NamusKitListings' service seam over Nostr relays and Blossom photo hosts: a listing as an addressable event (NIP-99 by default) checked before it's signed, with its price, status, expiry (NIP-40) and geohash tags at several lengths; the relays' answers mapped onto the kit's errors, deletions (NIP-09) to every relay a listing reached, moderators' labels (NIP-32) as decisions, and saved listings as a private list (NIP-51) | 8 |
-| 40 | NamusKitModeration | Domain | reports and their tickets, moderation decisions, blocks, what to show or hide, and text screens; no backend and no screens | 8 |
+| 40 | NamusKitModeration | Domain | reports and their tickets, a report desk over Sync's outbox, moderation decisions, blocks, what to show or hide, and text screens; no backend and no screens | 8 |
 
 ## Naming and API design
 
