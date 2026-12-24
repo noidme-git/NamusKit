@@ -8,15 +8,13 @@ import Testing
 extension PushPassRenewalTests {
     @Test func aRevokesLineMattersUntilAnOlderPassDatedLaterThanTheLastHasLapsed() async throws {
         // The device's clock is 30 days fast: the first pass is dated day 30 by the relay's clock, and lapses on day
-        // 430. Once the relay says so, the pass is made again, dated day 0.
+        // 430. Once the relay answers the book, the pass is made again, dated day 0.
         let fixture = try await makeFixture([Self.noJitter], replies: [
-            .answer("clock", time: ScriptedPushRelay.time - 30 * Self.day),
-            .answer("ok"),
+            .answer("ok", fields: ["gen": .string("g1")]),
             .answer("ok", fields: ["gen": .string("g1")]),
             .answer("ok", fields: ["gen": .string("g1")]),
             .answer("ok", fields: ["gen": .string("g2")])
-        ])
-        _ = await fixture.client.send(operation: "hello")
+        ], relayClockAhead: -30 * Self.day)
         try #require(await fixture.book.renewDue().keys.contains(Self.noJitter))
         // Revoked on day 1; refreshed on day 340, before the relay would drop it, the line is kept to day 739.
         fixture.advance(days: 1)
@@ -30,7 +28,6 @@ extension PushPassRenewalTests {
         _ = await fixture.book.renewDue()
 
         let operations = fixture.relay.received.map { $0.fields["op"] }
-        #expect(operations == [.string("hello"), .string("hello"), .string("set"), .string("set"), .string("hello"),
-                               .string("set")])
+        #expect(operations == [.string("hello"), .string("set"), .string("set"), .string("hello"), .string("set")])
     }
 }

@@ -96,6 +96,7 @@ extension LogCoverageTests {
             Written(.warning, category, "Left out a device token a pass can't carry"),
             Written(.info, category, "The device's push tokens changed: every pass is due"),
             Written(.info, category, "Made 1 passes again"),
+            Written(.debug, category, "Asking the push relay whether it started afresh"),
             Written(.info, category, "Made 1 passes again")
         ])
         try await expectNothingSecret(
@@ -170,13 +171,13 @@ extension LogCoverageTests {
 
         let category = Self.passBookCategory
         #expect(Array(passBookEntries.dropFirst(before)) == [
-            Written(.debug, category, "No pass is due"),
             Written(.debug, category, "Sending 2 lines"),
             Written(.warning, category, "The push relay refused 2 lines: they go again 1 to a request"),
             Written(.debug, category, "Sending 1 lines"),
             Written(.error, category, "The push relay refused 1 lines: they go again when it starts afresh"),
             Written(.debug, category, "Sending 1 lines"),
-            Written(.info, category, "The push relay took 1 lines")
+            Written(.info, category, "The push relay took 1 lines"),
+            Written(.debug, category, "No pass is due")
         ])
         try await expectNothingSecret(fromBook: fixture, audiences: audiences, passes: [pass])
     }
@@ -201,14 +202,14 @@ extension LogCoverageTests {
         let noneDue = Written(.debug, category, "No pass is due")
         let asking = Written(.debug, category, "Asking the push relay whether it started afresh")
         #expect(Array(passBookEntries.dropFirst(before)) == [
-            noneDue,
             asking,
             Written(.warning, category, "The push relay didn't say whether it started afresh"),
             noneDue,
             asking,
             Written(.notice, category, "The push relay started afresh: its 1 lines go again"),
             Written(.debug, category, "Sending 1 lines"),
-            Written(.info, category, "The push relay took 1 lines")
+            Written(.info, category, "The push relay took 1 lines"),
+            noneDue
         ])
         try await expectNothingSecret(fromBook: fixture, audiences: [audience], passes: [pass])
     }
@@ -248,9 +249,9 @@ extension LogCoverageTests {
             revoked,
             Written(.warning, category, "Couldn't read the install key, so the lines wait: CoreError.deviceLocked"),
             Written(.info, category, "Made a pass"),
-            Written(.debug, category, "No pass is due"),
             Written(.debug, category, "Sending 2 lines"),
-            Written(.info, category, "The push relay took 2 lines")
+            Written(.info, category, "The push relay took 2 lines"),
+            Written(.debug, category, "No pass is due")
         ])
         try await expectNothingSecret(fromBook: fixture, audiences: [early, later, kept], passes: [pass])
     }

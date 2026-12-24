@@ -10,11 +10,10 @@ extension PushPassWithdrawTests {
     @Test func aPassDatedAfterTheTimeTheRelayTookIsDeniedWhenTheWipeResumesDaysLater() async throws {
         // The device's clock is two days fast, which the relay first says when the withdrawal goes, from the next
         // launch's book: the pass made before is dated after the time the relay takes. The wipe resumes 4 days later.
-        let fixture = PushPassBookFixture(replies: [
-            .response(.failure(.cannotConnectToHost)),
-            .answer("clock", time: ScriptedPushRelay.time - 2 * PushPassBookFixture.day),
-            .answer("ok")
-        ])
+        let fixture = PushPassBookFixture(
+            replies: [.response(.failure(.cannotConnectToHost)), .answer("clock"), .answer("ok")],
+            relayClockAhead: -2 * PushPassBookFixture.day
+        )
         await fixture.giveTokens()
         let ahead = PassAudience()
         let pass = try await fixture.book.pass(for: ahead, classes: Self.calls)

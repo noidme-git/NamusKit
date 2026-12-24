@@ -221,7 +221,7 @@ extension PushRelayClientTests {
 
     @Test func aClockAnswerSetsTheTimeAndAsksOnceMore() async throws {
         let relayTime = Self.deviceTime + 300
-        let relay = ScriptedPushRelay(replies: [.answer("clock", time: relayTime), .answer("taken")])
+        let relay = ScriptedPushRelay(replies: [.answer("clock"), .answer("taken")], time: { relayTime })
         let client = client(relay)
 
         let outcome = await client.send(operation: "push")

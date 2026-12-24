@@ -42,9 +42,9 @@ import NamusKitWire
 /// ``PassPolicy/freshStartCheckInterval``, until every pass made before the revoke is older than
 /// ``PassPolicy/passLife``. One the relay didn't take waits for the next request.
 ///
-/// The book dates passes and times lines by the relay's clock, as its client learns it from the relay's answers, so a
-/// device whose clock is wrong still makes passes the relay takes. A pass dated more than a day ahead of that clock,
-/// made before the relay said the device's was fast, is made again.
+/// The book dates passes and times lines by the relay's clock, as its client learns it from the relay's answers, which
+/// the book asks for each ``PassPolicy/freshStartCheckInterval`` while it holds passes, so a device whose clock is
+/// wrong still makes passes the relay takes. A pass dated more than a day ahead of that clock is made again.
 ///
 /// Passes and lines are bound to the labels of the client's ``PushRelayConfiguration``, so the book can't seal for one
 /// relay and send to another.
@@ -172,9 +172,10 @@ public actor PushPassBook {
         return pass
     }
 
-    /// Makes again every pass that's due, and gives those to send again to their holders. Then it sends the lines
-    /// that wait or that the relay would soon drop, and asks the relay whether it has started afresh when it hasn't
-    /// answered for the policy's ``PassPolicy/freshStartCheckInterval``.
+    /// Sends the lines that wait or that the relay would soon drop, and asks the relay whether it has started afresh
+    /// when it hasn't answered for the policy's ``PassPolicy/freshStartCheckInterval`` while the book holds passes or
+    /// lines. Then, by the relay's clock as its answers gave it, it makes again every pass that's due, and gives those
+    /// to send again to their holders.
     ///
     /// Call it when the app opens, and each time the client's `sealingKeyUpdates()` gives a key: every pass sealed to
     /// another key is due.
@@ -182,10 +183,9 @@ public actor PushPassBook {
     /// - Returns: The passes made again, by audience. A pass that couldn't be made again, as before the device has a
     ///   token, stays due and is made at a later call.
     public func renewDue() async -> [PassAudience: PushPass] {
-        let renewed = await renewPasses()
         await sendLines()
         await checkForFreshStart()
-        return renewed
+        return await renewPasses()
     }
 
     /// Takes the device's push tokens, and makes every pass again when they changed.
