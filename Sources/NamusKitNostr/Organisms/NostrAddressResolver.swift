@@ -11,10 +11,10 @@ import NamusKitWire
 /// client, so only the domain itself can say whose a name is: a redirect's answer fails the lookup.
 ///
 /// A name it finds is kept in the cache for `lifetime`, so asking again within it sends nothing; a name the domain
-/// doesn't list is asked again each time. Every name is kept under one key, `nostr.addresses`, and those past their
-/// lifetime are dropped whenever the resolver reads it, so the cache holds only the names found within the lifetime.
-/// Whether an app shows or checks these addresses at all is the app's choice, and a lookup should come only from a
-/// person asking for one, as each tells the domain about them.
+/// doesn't list is asked again each time. Every name is kept under one key, `nostr.addresses`, and each lookup drops
+/// those past their lifetime, so names looked up long ago don't build up in the cache. Whether an app shows or checks
+/// these addresses at all is the app's choice, and a lookup should come only from a person asking for one, as each
+/// tells the domain about them.
 ///
 /// ```swift
 /// let resolver = NostrAddressResolver(route: network.route, cache: settings, log: log)
@@ -68,8 +68,8 @@ public struct NostrAddressResolver: Sendable {
     ///   2xx, a redirect among them, and `decodingFailed` for a document that isn't NIP-05's, or that lists the name
     ///   for something other than a key in hex.
     public func resolve(_ address: NostrAddress) async throws(APIError) -> (key: PublicKey, relays: [URL])? {
-        let cacheName = "\(address.name)@\(address.domain)"
-        if let kept = keptEntries()[cacheName] {
+        let entryKey = "\(address.name)@\(address.domain)"
+        if let kept = keptEntries()[entryKey] {
             log.debug("A name at \(redacted: address.domain) came from the cache")
             return (kept.key, kept.relays)
         }
@@ -95,7 +95,7 @@ public struct NostrAddressResolver: Sendable {
         }
         found.foundAt = now().timeIntervalSince1970
         var entries = keptEntries()
-        entries[cacheName] = found
+        entries[entryKey] = found
         keep(entries)
         log.info("A name at \(redacted: address.domain) gave a key and \(found.relays.count) relay(s)")
         return (found.key, found.relays)
