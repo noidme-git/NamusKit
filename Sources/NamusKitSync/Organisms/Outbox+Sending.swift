@@ -223,7 +223,7 @@ extension Outbox {
             if !wasAccepted {
                 publish(update(key, .accepted))
             }
-        } else {
+        } else if !takeOutIfReplaced(entry) {
             scheduleNextTry(of: entry, sentFor: reason, after: report)
         }
     }

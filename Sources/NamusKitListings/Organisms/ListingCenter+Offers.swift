@@ -106,6 +106,10 @@ extension ListingCenter {
     }
 
     /// The offers as they'll stand once the person's steps on their way land.
+    ///
+    /// Each step is taken when it was made, or at the offer's last change when that's later: the backend takes a
+    /// step when it arrives, after the steps before it, so a step made offline counts after the backend dates the
+    /// one before it on its own clock.
     func expectedOffers() -> [ListingOffer] {
         var offers = current.offers
         for write in current.writes where write.isOnItsWay {
@@ -115,9 +119,10 @@ extension ListingCenter {
             case .make(_, let listing, _, _): listing
             case .respond: kept?.listingID
             }
+            let date = max(write.creationDate, kept?.modificationDate ?? write.creationDate)
             guard let listing = listingID.flatMap(current.listing),
                   let offer = try? policy.negotiation.applying(
-                    step, by: account, listing: listing, offer: kept, openOffers: offers, at: write.creationDate
+                    step, by: account, listing: listing, offer: kept, openOffers: offers, at: date
                   ) else { continue }
             offers.removeAll { $0.id == offer.id }
             offers.insert(offer, at: 0)

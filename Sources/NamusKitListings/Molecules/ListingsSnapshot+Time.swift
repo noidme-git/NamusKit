@@ -21,9 +21,13 @@ extension ListingsSnapshot {
     }
 
     /// The first moment after `date` at which time changes the snapshot or what it shows: a listing's expiration
-    /// while `lifecycle` lets it expire, an open offer's, a placement's start or end, or an allowance's end or
-    /// renewal. Nil when nothing waits on time.
-    public func nextChange(after date: Date, lifecycle: ListingLifecycle) -> Date? {
+    /// while `lifecycle` lets it expire, an open offer's expiration and the first moment `negotiation` takes an answer
+    /// to it, a placement's start or end, or an allowance's end or renewal. Nil when nothing waits on time.
+    public func nextChange(
+        after date: Date,
+        lifecycle: ListingLifecycle,
+        negotiation: ListingOffer.Negotiation
+    ) -> Date? {
         var dates: [Date] = []
         for listing in ownListings + viewedListings {
             if let expirationDate = listing.expirationDate,
@@ -37,6 +41,7 @@ extension ListingsSnapshot {
         }
         for offer in offers where offer.isOpen(at: date) {
             dates.append(contentsOf: offer.expirationDate.map { [$0] } ?? [])
+            dates.append(negotiation.earliestAnswerDate(for: offer))
         }
         for allowance in allowances {
             dates.append(contentsOf: [allowance.endDate, allowance.renewalDate].compactMap { $0 })

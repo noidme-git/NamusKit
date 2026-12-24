@@ -5,14 +5,18 @@ receiver, and move large files in checked, resumable chunks.
 
 ## Overview
 
-The kit has no interface: pickers, players and recorders' buttons belong to the app. It takes what the app picked or
-recorded and gives back files and bytes ready to send, and on the other side checks what arrives before anything is
-decoded or kept.
+The kit has no interface and sends nothing: pickers, players and recorders' buttons belong to the app, and so does
+the network. It takes what the app picked or recorded and gives back files and bytes ready to send, and on the other
+side checks what arrives before anything is decoded or kept.
 
 - **Photos.** ``PhotoProcessor`` decodes a photo only after its header passes the ``DecodingLimits``, at no more
   pixels than each copy needs, turns it upright, removes its metadata unless ``MetadataPolicy`` says otherwise, and
   writes it as JPEG or HEIC (``ImageEncoding``), within a byte limit if asked, with a thumbnail and a
   ``Placeholder``.
+- **Public photos.** A ``PhotoHost`` publishes a ``PreparedPhoto`` where anyone with its address can fetch it, and
+  says where in a ``HostedPhoto``. It takes only a photo prepared with ``MetadataPolicy/removeAll``, and refuses any
+  other before any work. The seam is a protocol: a host that publishes over a network lives in a wiring kit, and
+  ``InMemoryPhotoHost`` stands in for one in tests and previews.
 - **Videos.** ``VideoTranscoder`` writes a video again as an MP4 at the size, bit rates and codec of its
   ``VideoSettings``, in standard-range Rec. 709 colour with HDR tone-mapped, and takes poster frames, both within the
   ``DecodingLimits``. ``VideoDetails`` reads a video's length, size and sound.
@@ -99,6 +103,12 @@ try await assembler.finish()
 - ``DecodingLimits``
 - ``PixelSize``
 - ``Placeholder``
+
+### Public photos
+
+- ``PhotoHost``
+- ``HostedPhoto``
+- ``InMemoryPhotoHost``
 
 ### Videos
 

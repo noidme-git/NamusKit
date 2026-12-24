@@ -1,44 +1,49 @@
-import CryptoKit
 import Foundation
-import NamusKitCore
 import NamusKitListings
 import NamusKitNostr
 import NamusKitPlaces
-import NamusKitWire
+import NamusKitPlacesNostr
 
-/// Writes a listing as a Nostr event, and reads one back: a classified listing (NIP-99) by default, in the app's
-/// ``ListingEventFormat``, with labels from the app's moderators (NIP-32).
+/// A listing as the body of an area post over Nostr: the part of its event that is the listing's own, a classified
+/// listing (NIP-99) by default, in the app's ``ListingEventFormat``, with labels from the app's moderators (NIP-32).
 ///
-/// A listing is an addressable event its owner replaces, so its identifier is the event's address,
-/// `<kind>:<owner's key>:<d>`, and its owner is the event's author, as a `PersonID` holding the key in hex. What a
-/// listing holds goes into these tags, in this order:
+/// A listing is a replaceable post, so its event is addressable: the area's mapping writes the post's key as its `d`
+/// tag, its place's cells as `g` tags, its category's path as `t` tags, its labels and its expiry (NIP-40), and the
+/// codec writes the rest, in this order:
 ///
-/// | Listing | Tag |
+/// | Listing | Event |
 /// |---|---|
-/// | the identifier's last part | `["d", …]` |
 /// | `content.title` | `["title", …]` |
 /// | `postedDate` | `["published_at", <seconds>]` |
-/// | `state` | `["status", …]`: `active` when live, `paused`, `sold` when closed with a deal, `closed` when withdrawn |
-/// | `content.pricing` | `["price", amount, currency, period?]`, `["price_max", amount]`, and the label `negotiable` |
-/// | `categoryID` | one `["t", …]` for each category on its path, from the top |
-/// | `content.locality` | `["location", name]`, and `["g", cell]` at each of the format's lengths from its coordinate |
-/// | each photo, cover first | `["image", url]` and `["imeta", "url …", "id …", "alt …"]` |
+/// | `state` | `["status", …]`: `active` when live, `sold` when closed with a deal |
+/// | `content.pricing` | `["price", amount, currency, period?]`, `["price_max", amount]`, `["negotiable", "true"]` |
+/// | `content.locality` | `["location", name]` |
+/// | each photo, cover first | `["image", url]` and `["imeta", "url …", "id …", "thumb …", "alt …"]` |
 /// | `content.attributes` | `["spec", key, value…]`, by key, a choice's options each in a tag of its own |
-/// | `expirationDate` | `["expiration", <seconds>]` (NIP-40) |
+/// | `content.details` | the content |
 ///
-/// The details are the event's content, its date is the listing's ``Listing/modificationDate``, and its revision is
-/// that date in seconds: of two versions, relays keep the newer. A listing in review, expired, rejected or removed
-/// isn't written by its owner: review is a relay's answer, and the moderators' decisions are labels of their own.
+/// A listing paused, or closed without a deal, isn't a post: its owner withdraws it instead. The listing it reads
+/// back is named by its key, live or sold, placed at the middle of its finest cell, in the deepest category of its
+/// topics the catalogue has, and by the author its key is under `PersonKeys.npub`; its reader takes its address, owner,
+/// dates and revision from the post.
 ///
 /// Reading skips what it can't use: tags it doesn't know, images that aren't `https`, specs the category's schema
 /// doesn't have or can't read, and events of another kind or in no category the catalogue has.
 ///
+/// A relay that refuses a listing's event may name the field it refused, as `[rule@field]`: a tag's name, or
+/// `content`. The service reports it as a problem with the listing's field that carries it: `title` the title;
+/// `content` and `summary` the details; `price`, `price_max`, `negotiable` and the `l` labels of the price's bands the
+/// price; `image` and `imeta` the photos; `location` and the `g` cells the locality; and `t` the category.
+///
 /// Pure value code: it doesn't log.
-public struct ListingEventCodec: Sendable {
+public struct ListingEventCodec: AreaEventCodec {
+    /// The listing, as its owner publishes it.
+    public typealias Body = Listing
+
     /// How the app writes its listings.
     public let format: ListingEventFormat
 
-    /// The marketplace's catalogue: a listing is tagged with its category's path, and read in its deepest category.
+    /// The marketplace's catalogue: a listing is read in the deepest category of its topics the catalogue has.
     public let categories: CategoryTree
 
     /// Creates a codec.
@@ -51,47 +56,33 @@ public struct ListingEventCodec: Sendable {
         self.categories = categories
     }
 
-    /// The identifier of the listing `author` makes with the change `key`: its address, whose `d` is the key's text,
-    /// or a hash of it when that's too long for an address to fit 128 bytes. The same key makes the same listing, so
-    /// a create sent again, even after a relaunch, replaces the first.
-    public func listingID(for key: ListingWrite.ID, by author: PublicKey) -> Listing.ID {
-        let longest = 128 - String(format.kind.rawValue).utf8.count - 66
-        let identifier = key.rawValue.utf8.count <= longest
-            ? key.rawValue
-            : Hex.encode(SHA256.hash(data: Data(key.rawValue.utf8)).prefix(20))
-        guard let address = EventAddress(kind: format.kind, author: author, identifier: identifier),
-              let id = Listing.ID(rawValue: address.tagValue) else {
-            preconditionFailure("A listing's address always fits its identifier.")
-        }
-        return id
+    /// The format's kind, the one kind the codec writes and reads.
+    public var kinds: Set<Event.Kind> {
+        [format.kind]
     }
 
-    /// The address of the listing `id`; nil when it isn't the address of a listing in this format.
-    public func address(of id: Listing.ID) -> EventAddress? {
-        EventAddress(tagValue: id.rawValue).flatMap { $0.kind == format.kind ? $0 : nil }
-    }
-
-    /// The event that publishes `listing`, ready to sign by its owner, once it's checked.
+    /// The format's kind for a replaceable post, which a listing always is.
     ///
-    /// - Throws: ``ListingsError/notAllowed`` when the listing's identifier isn't its owner's address in this format,
-    ///   or its state isn't one its owner publishes: live, paused or closed;
-    ///   ``ListingsError/invalid(_:)`` when its category isn't in the catalogue, or a photo has no address yet; and
-    ///   ``ListingsError/limitReached`` when the event, signed, would take more than the format's
-    ///   ``ListingEventFormat/maximumEventBytes``.
-    public func event(for listing: Listing) throws(ListingsError) -> UnsignedEvent {
-        guard let address = address(of: listing.id), listing.owner == Self.person(address.author) else {
-            throw .notAllowed
-        }
-        let status = try Self.status(of: listing)
-        guard categories[listing.categoryID] != nil else {
-            throw .invalid([ListingProblem(.category, .notAnOption)])
-        }
+    /// - Throws: `AreaPostError.unsupported` for an ephemeral or a stored post.
+    public func kind(for persistence: AreaPost<Listing>.Persistence) throws(AreaPostError) -> Event.Kind {
+        guard case .replaceable = persistence else { throw .unsupported }
+        return format.kind
+    }
+
+    /// The listing's details as the content, and its own tags, once it's checked.
+    ///
+    /// - Throws: `AreaPostError.unsupported` for a listing in a state that isn't published, as when it's paused;
+    ///   `AreaPostError.invalid(field:)` naming `image` for a photo with no address yet, or `content` for details
+    ///   longer than the format's ``ListingEventFormat/maximumContentLength``, or long enough that its event, signed,
+    ///   could take more than the format's ``ListingEventFormat/maximumEventBytes`` when it would fit without them;
+    ///   and `AreaPostError.tooLarge` when its event could take more than that even without its details, for its
+    ///   photos and its other fields.
+    public func encode(_ listing: Listing) throws(AreaPostError) -> (content: String, tags: [Event.Tag]) {
         let content = listing.content
         var tags: [Event.Tag] = [
-            .identifier(address.identifier),
             Event.Tag("title", [content.title]),
             Event.Tag("published_at", [TagText.seconds(listing.postedDate ?? listing.modificationDate)]),
-            Event.Tag("status", [status])
+            Event.Tag("status", [try Self.status(of: listing)])
         ]
         if let pricing = content.pricing {
             let period = pricing.period.map { [$0.rawValue] } ?? []
@@ -99,67 +90,48 @@ public struct ListingEventCodec: Sendable {
             if let upper = pricing.upperAmount {
                 tags.append(Event.Tag("price_max", [TagText.decimal(upper)]))
             }
+            if pricing.isNegotiable {
+                tags.append(Event.Tag("negotiable", ["true"]))
+            }
         }
-        tags += categories.path(to: listing.categoryID).map { Event.Tag("t", [$0.id.rawValue]) }
-        tags += localityTags(content.locality)
-        tags += try photoTags(content.photos)
+        if let name = content.locality?.name, !name.isEmpty {
+            tags.append(Event.Tag("location", [name]))
+        }
+        tags += try Self.photoTags(content.photos)
         tags += Self.specTags(content.attributes)
-        if content.pricing?.isNegotiable == true {
-            tags += [Event.Tag("L", [format.labelNamespace]), Event.Tag("l", ["negotiable", format.labelNamespace])]
+        if let most = format.maximumContentLength, content.details.unicodeScalars.count > most {
+            throw .invalid(field: "content")
         }
-        if let expirationDate = listing.expirationDate {
-            tags.append(.expiration(expirationDate))
+        guard Self.size(of: content.details, tags) <= format.maximumEventBytes else {
+            // The details are what makes it too large when the event fits without them: the part to shorten.
+            throw Self.size(of: "", tags) <= format.maximumEventBytes ? .invalid(field: "content") : .tooLarge
         }
-        let event = UnsignedEvent(
-            author: address.author,
-            kind: format.kind,
-            tags: tags,
-            content: content.details,
-            createdAt: listing.modificationDate
-        )
-        guard Self.signedSize(of: event) <= format.maximumEventBytes else { throw .limitReached }
-        return event
+        return (content.details, tags)
     }
 
-    /// The person who owns the key, as the kit names people: the key in lowercase hex.
-    static func person(_ key: PublicKey) -> PersonID {
-        guard let person = PersonID(rawValue: key.hexEncodedString()) else {
-            preconditionFailure("A key's hex is never empty.")
-        }
-        return person
+    /// The address of the listing `id`; nil when it isn't the address of a listing in this format.
+    public func address(of id: Listing.ID) -> Event.Address? {
+        Event.Address(tagValue: id.rawValue).flatMap { $0.kind == format.kind ? $0 : nil }
     }
 
     /// The `status` a listing's owner publishes it with.
-    private static func status(of listing: Listing) throws(ListingsError) -> String {
+    private static func status(of listing: Listing) throws(AreaPostError) -> String {
         switch (listing.state, listing.closing?.outcome) {
         case (.live, _): "active"
-        case (.paused, _): "paused"
-        case (.closed, .withdrawn): "closed"
-        case (.closed, _): "sold"
-        case (.draft, _), (.inReview, _), (.expired, _), (.rejected, _), (.removed, _): throw .notAllowed
+        case (.closed, .completed): "sold"
+        default: throw .unsupported
         }
     }
 
-    /// The place's name, and its cells at the format's lengths.
-    private func localityTags(_ locality: Listing.Locality?) -> [Event.Tag] {
-        guard let locality else { return [] }
-        var tags = locality.name.isEmpty ? [] : [Event.Tag("location", [locality.name])]
-        if let coordinate = locality.coordinate {
-            tags += Geohash.cells(containing: coordinate, lengths: format.geohashLengths).map {
-                Event.Tag("g", [$0.rawValue])
-            }
-        }
-        return tags
-    }
-
-    /// Each photo's address, and what the kit keeps of it beside: its identifier and its caption.
-    private func photoTags(_ photos: [Listing.Photo]) throws(ListingsError) -> [Event.Tag] {
+    /// Each photo's address, and what the kit keeps of it beside: its identifier, its thumbnail and its caption.
+    private static func photoTags(_ photos: [Listing.Photo]) throws(AreaPostError) -> [Event.Tag] {
         var tags: [Event.Tag] = []
         for photo in photos {
-            guard let url = photo.url?.absoluteString else { throw .invalid([ListingProblem(.photos, .missing)]) }
+            guard let url = photo.url?.absoluteString else { throw .invalid(field: "image") }
+            let thumbnail = photo.thumbnailURL.map { ["thumb \($0.absoluteString)"] } ?? []
             let caption = photo.caption.map { ["alt \($0)"] } ?? []
             tags.append(Event.Tag("image", [url]))
-            tags.append(Event.Tag("imeta", ["url \(url)", "id \(photo.id.rawValue)"] + caption))
+            tags.append(Event.Tag("imeta", ["url \(url)", "id \(photo.id.rawValue)"] + thumbnail + caption))
         }
         return tags
     }
@@ -171,12 +143,50 @@ public struct ListingEventCodec: Sendable {
         }
     }
 
-    /// How many bytes `event` takes as JSON once signed: its JSON with its ID, and room for its signature.
-    private static func signedSize(of event: UnsignedEvent) -> Int {
-        let json = (try? JSONEncoder().encode(event))?.count ?? .max
-        return json > .max - signatureRoom ? .max : json + signatureRoom
+    /// How many bytes an event with `content` and `tags` could take as JSON once the area's mapping adds its tags and
+    /// it's signed: theirs as JSON, and ``eventRoom``.
+    private static func size(of content: String, _ tags: [Event.Tag]) -> Int {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        let json = (try? encoder.encode(OwnPart(content: content, tags: tags.map(\.fields))))?.count ?? .max
+        return json > .max - eventRoom ? .max : json + eventRoom
     }
 
-    /// What a signature adds to an event's JSON: `,"sig":"<128 hex digits>"`.
-    private static let signatureRoom = 136
+    /// The most bytes the rest of a listing's event takes: its ID, author, date, kind and signature, and the tags the
+    /// area's mapping writes around the codec's own, its key, cells, topics, labels and expiry.
+    static let eventRoom = 2_048
+
+    /// The part of an event the codec writes, as JSON measures it.
+    private struct OwnPart: Encodable {
+        let content: String
+        let tags: [[String]]
+    }
+}
+
+// MARK: The fields relays name
+
+extension ListingEventCodec {
+    /// The field of a listing that a field of its event carries, as a relay's rule names the event's field (a tag's
+    /// name, or `content`) and as `AreaListingService` names a listing's: nil for one a person doesn't fill in, such
+    /// as its key, its expiry or an attribute's spec.
+    ///
+    /// | The event's | The listing's |
+    /// |---|---|
+    /// | `title` | `title` |
+    /// | `content`, `summary` | `details` |
+    /// | `price`, `price_max`, `negotiable`, and the labels `l` of its price's bands | `price` |
+    /// | `image`, `imeta` | `photos` |
+    /// | `location`, and the cells `g` | `locality` |
+    /// | `t` | `category` |
+    static func listingField(carriedBy field: String) -> String? {
+        switch field {
+        case "title": "title"
+        case "content", "summary": "details"
+        case "price", "price_max", "negotiable", "l": "price"
+        case "image", "imeta": "photos"
+        case "location", "g": "locality"
+        case "t": "category"
+        default: nil
+        }
+    }
 }

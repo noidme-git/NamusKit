@@ -33,10 +33,11 @@ extension LogCoverageTests {
         let closed = StubServer { _ in .status(403) }
         let client = blossom([open])
         let elsewhere = blossom([closed])
+        let signer = FakeSigner(alice)
 
-        _ = try await client.upload(Self.blob, contentType: "image/jpeg", to: open.baseURL, signedBy: alice)
-        _ = try? await elsewhere.upload(Self.blob, contentType: "image/jpeg", to: closed.baseURL, signedBy: alice)
-        _ = try? await client.upload(Self.blob, contentType: "image/jpeg", to: closed.baseURL, signedBy: alice)
+        _ = try await client.upload(Self.blob, contentType: "image/jpeg", to: open.baseURL, signedBy: signer)
+        _ = try? await elsewhere.upload(Self.blob, contentType: "image/jpeg", to: closed.baseURL, signedBy: signer)
+        _ = try? await client.upload(Self.blob, contentType: "image/jpeg", to: closed.baseURL, signedBy: signer)
         _ = try await client.blob(at: open.baseURL.appending(path: Self.blobHash))
         _ = try? await client.blob(at: closed.baseURL.appending(path: Self.blobHash))
 
@@ -64,11 +65,12 @@ extension LogCoverageTests {
             }
         }
         let client = blossom([server])
+        let signer = FakeSigner(alice)
 
-        try await client.delete(server.baseURL.appending(path: Self.blobHash), signedBy: alice)
-        try await client.delete(server.baseURL.appending(path: gone), signedBy: alice)
-        _ = try? await client.delete(server.baseURL.appending(path: refused), signedBy: alice)
-        _ = try? await client.delete(server.baseURL.appending(path: "photo.jpg"), signedBy: alice)
+        try await client.delete(server.baseURL.appending(path: Self.blobHash), signedBy: signer)
+        try await client.delete(server.baseURL.appending(path: gone), signedBy: signer)
+        _ = try? await client.delete(server.baseURL.appending(path: refused), signedBy: signer)
+        _ = try? await client.delete(server.baseURL.appending(path: "photo.jpg"), signedBy: signer)
 
         expectEntry(.info, "nostr.blossom", "Deleted a blob")
         expectEntry(.debug, "nostr.blossom", "A blob to delete was gone already")
@@ -77,6 +79,50 @@ extension LogCoverageTests {
             .warning, "nostr.blossom", "Didn't delete a blob: its URL isn't a blob's on a server the client may reach"
         )
         expectNoBlobShown(on: [server], hashes: [gone, refused])
+    }
+
+    @Test func aBlossomClientLogsWhatItAsksForAndMirrors() async throws {
+        let missing = String(repeating: "a", count: 64)
+        let refused = String(repeating: "b", count: 64)
+        let source = StubServer()
+        let target = StubServer { request in
+            switch (request.method, request.url.lastPathComponent) {
+            case (.head, Self.blobHash): .status(200)
+            case (.head, refused): .status(403)
+            case (.put, "mirror") where request.body.range(of: Data(Self.blobHash.utf8)) != nil:
+                .text(#"{"sha256":"\#(Self.blobHash)","size":5}"#, headers: ["Content-Type": "application/json"])
+            case (.put, _): .status(403)
+            default: .status(404)
+            }
+        }
+        let client = blossom([target, source])
+        let elsewhere = StubServer()
+        let signer = FakeSigner(alice)
+
+        _ = try await client.exists(target.baseURL.appending(path: Self.blobHash))
+        _ = try await client.exists(target.baseURL.appending(path: missing))
+        _ = try? await client.exists(target.baseURL.appending(path: refused))
+        _ = try? await client.exists(elsewhere.baseURL.appending(path: Self.blobHash))
+        let blob = source.baseURL.appending(path: Self.blobHash)
+        _ = try await client.mirror(blob, to: target.baseURL, signedBy: signer)
+        _ = try? await client.mirror(source.baseURL.appending(path: missing), to: target.baseURL, signedBy: signer)
+        let offTheList = elsewhere.baseURL.appending(path: Self.blobHash)
+        _ = try? await client.mirror(offTheList, to: target.baseURL, signedBy: signer)
+        _ = try? await client.mirror(blob, to: elsewhere.baseURL, signedBy: signer)
+
+        expectEntry(.debug, "nostr.blossom", "A server keeps a blob asked for")
+        expectEntry(.debug, "nostr.blossom", "A server doesn't keep a blob asked for")
+        expectEntry(.warning, "nostr.blossom", "Couldn't ask a server for a blob: APIError.unacceptableStatus 403")
+        expectEntry(
+            .warning, "nostr.blossom", "Didn't ask for a blob: its URL isn't a blob's on a server the client may reach"
+        )
+        expectEntry(.info, "nostr.blossom", "Mirrored a blob to another server")
+        expectEntry(.warning, "nostr.blossom", "A server didn't mirror a blob: APIError.unacceptableStatus 403")
+        expectEntry(
+            .warning, "nostr.blossom", "Didn't mirror a blob: its URL isn't a blob's on a server the client may reach"
+        )
+        expectEntry(.warning, "nostr.blossom", "Didn't mirror a blob: the server isn't one the client may reach")
+        expectNoBlobShown(on: [source, target, elsewhere], hashes: [missing, refused])
     }
 
     /// Expects every entry to be under "nostr.blossom" or its requests' "api" and "api.signing", and none to show a

@@ -16,12 +16,13 @@ copy written by hand:
 
 | Events | Made by |
 |---|---|
-| listings, valid and refused | ``ListingEventCodec/event(for:)``, in the app's ``ListingEventFormat`` |
+| listings, valid and invalid | the service, in the app's ``ListingEventFormat``: the `listing-events` relay vectors |
+| the relay's answers to a listing | the service's reading of them: the `listing-reasons` relay vectors |
 | deletions | NamusKitNostr's `UnsignedEvent.deletion(of:kinds:addresses:by:reason:createdAt:)` |
 | moderators' labels | the shape ``ListingEventCodec/decision(from:)`` reads |
 | saved listings | NamusKitNostr's `ListEvent`, kind 10003, with private items |
 | photo authorizations | NamusKitNostr's `BlossomClient`, kind 24242 |
-| geohash cells | NamusKitPlaces' `Geohash.cells(containing:lengths:)` and `Geohash.cells(covering:length:limit:)` |
+| geohash cells | NamusKitPlaces' `Geohash.chain(lengths:)` and `Geohash.cells(covering:length:limit:)` |
 | saved searches' queries | NamusKitListings' `ListingQuery.normalized(locale:)`, with no locale, as JSON |
 
 ### Write policy
@@ -29,22 +30,23 @@ copy written by hand:
 The relay takes only what the marketplace is made of, and answers in the codes the adapter reads:
 
 - **Listings** of the format's kind, signed by their owner, whose `d` keeps the address within 128 bytes, with a
-  `status` of `active`, `paused`, `sold` or `closed`, an `expiration` (NIP-40) no further off than the format's
-  ``ListingEventFormat/lifetime``, or its ``ListingEventFormat/soldLifetime`` when sold, `g` cells at the format's
-  lengths only, `https` images, and no more bytes than ``ListingEventFormat/maximumEventBytes``.
+  `status` of `active` or `sold`, an `expiration` (NIP-40) no further off than the marketplace's lifetime, or its
+  sold lifetime when sold (`AreaListingService.Policy`), `g` cells in one chain from length 3 to 6, `https` images,
+  and no more bytes than ``ListingEventFormat/maximumEventBytes``.
 - **Deletions** (kind 5) by the author of what they name; **labels** (kind 1985) only from the moderators' keys; and
   each person's own **bookmark list** (kind 10003).
 - **Answers.** OK for what it keeps; `duplicate:` for an event it has; `rate-limited:` when a writer goes too fast,
-  which the adapter sends again later; the app's held prefix, `restricted: held` by default, for a listing it keeps for
-  review; and `blocked:`, `invalid:` or `restricted:` for anything else it refuses, which the adapter doesn't send
-  again. The service's documentation has the whole table.
+  which the adapter sends again later; the configuration's held answer, `restricted: held …` by default, for a listing
+  it keeps for review; and `blocked:`, `invalid:` or `restricted:` for anything else it refuses. An `invalid:` answer
+  whose rule names the tag it refused, such as `invalid: too dear [price-cap@price]`, is that listing field's problem
+  on the phone, as ``ListingEventCodec`` lists.
 
 ### Public reads
 
 Anyone may read listings, labels and deletions, so people browse without an account. A bookmark list is served only
 to its author, after a login (NIP-42): what it holds is sealed, but its size and its changes say something about its
-owner. A read the relay closes with `auth-required:` is `ListingsError.unauthorized` on the phone, and one closed with
-`restricted:` or `blocked:` is `ListingsError.notAllowed`.
+owner. The phone logs in with the person's key, which the app gives its relay. A read the relay closes, for want of a
+login or for any other reason, is `ListingsError.networkUnavailable` on the phone, as a read no relay answers.
 
 ### Photo host
 
@@ -58,10 +60,11 @@ listing's once its sold copy expires, or a photo whose deletion it refused.
 
 ### Search
 
-The adapter asks the relay for the listing kind, a category's `t` tag and, for an area, at most 49 geohash cells at
-one of the format's lengths, newest first, a page at a time by `until`; it matches words, attributes, price and
-distance on the phone. A relay serves these filters as NIP-01 describes, with `created_at` order and `limit`; a
-search index of its own (NIP-50) is optional and the adapter doesn't need one.
+The adapter asks the relay for the listing kind, a category's `t` tag, for a price the `l` labels of the bands it
+reaches when there are few enough, and for an area the geohash cells covering it, newest first, a page at a time, as
+NamusKitPlacesNostr's `NostrAreaPostService` reads an area; it matches words, attributes, price and distance on the
+phone, prices in the marketplace's currency alone. A relay serves these filters as NIP-01 describes, with `created_at`
+order and `limit`; a search index of its own (NIP-50) is optional and the adapter doesn't need one.
 
 ### Saved-search matcher
 
@@ -100,5 +103,6 @@ publishes.
 The relay keeps only the newest version at each address. It honours NIP-09: a deletion by `a` takes down every version
 at the address dated up to the deletion, one by `e` that event, and neither is served again, nor taken again if it's
 sent again. It drops what has passed its `expiration` (NIP-40). The photo host deletes a blob when its uploader asks.
-Public relays the app mirrors listings to may do none of this, so the adapter sends a sold listing to them as sold, with
-a short expiry, before its deletion.
+Public relays the app mirrors listings to may do none of this. A sale reaches them as the listing marked sold, with an
+expiry at the end of the marketplace's sold lifetime, 7 days by default (`AreaListingService.Policy`), so one that
+ignores deletions shows it sold rather than for sale; a deletion reaches them only when the owner deletes the listing.
