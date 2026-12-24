@@ -28,6 +28,7 @@ feed's identifiers from standing for another's, even when two feeds share a back
 - An ``AreaPost/WriteKey`` names one write, made on the device.
 
 Each holds 1 to 128 bytes of UTF-8 and is checked when it's made from text or decoded, which it is from its bare text.
+A backend may take a shorter key, since the address it makes from the key and the author holds 128 bytes at most.
 Only a write key has `init()`, since only it is made on the device. A page's ``AreaPost/Page/Cursor`` is the backend's
 own text, of up to 4 KiB, which the app passes back as it is.
 

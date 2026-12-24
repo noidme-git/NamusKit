@@ -109,6 +109,9 @@ extension AreaPost {
 
     /// The author's own name for a replaceable post, which its ``Address`` is made from: 1 to 128 bytes of UTF-8,
     /// compared as it is and never shown. Publishing again with the same key replaces the post.
+    ///
+    /// A backend may take fewer bytes, since the address made from the key and its author holds at most 128; one it
+    /// can't address is refused as ``AreaPostError/invalid(field:)``.
     public struct Key: TextIdentifier, RawRepresentable, Sendable, Hashable, Codable, CodingKeyRepresentable,
         CustomStringConvertible {
         /// The author's text for the post.
