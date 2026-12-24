@@ -34,10 +34,11 @@
 // deletes it's told of as they come, and now and then calls Reconcile with the IDs it holds, which reports those the
 // relay no longer holds.
 //
-// When the source fails, or more events arrive while it backfills than it holds, the follower waits and reads again
-// from its resume point: the waits grow from a second to a minute, partly random so followers that failed together
-// don't all try again together, on the clock and the randomness Options give. Its states are Backfilling, Live and
-// Reconnecting, and Stopped while Run doesn't run.
+// When the source fails, or more events arrive than its queue holds, while it backfills or while handle is slower
+// than they arrive, the follower waits and reads again from its resume point; one that reads live only has none, and
+// misses what arrives meanwhile. The waits grow from a second to a minute, partly random so followers that failed
+// together don't all try again together, on the clock and the randomness Options give. Its states are Backfilling,
+// Live and Reconnecting, and Stopped while Run doesn't run.
 //
 // A SocketSource reads a relay over a WebSocket with NIP-01's REQ and CLOSE, each read a connection of its own:
 // a service beside the relay reads the relay's own port on loopback, without the gate in front of it. A ScanSource
@@ -45,7 +46,7 @@
 // through a shell; it reads no live event, so a follower takes it as Options.Stored, for its backfill, beside a
 // SocketSource for what arrives.
 //
-// Every bound is a count: the events a page asks for, the arriving events held while it backfills, the IDs it
+// Every bound is a count: the events a page asks for, the arriving events held until it hands them on, the IDs it
 // remembers, and the IDs each of Reconcile's reads asks for; a ScanSource's lines are held to a length too. It logs what it does through Options.Log: its states' changes, its backfills' counts and its failures,
 // never an event or its ID.
 //

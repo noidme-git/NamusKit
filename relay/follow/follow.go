@@ -84,7 +84,8 @@ const (
 	BackfillThenLive Mode = iota
 	// BackfillOnly reads the stored events, and Run returns once it has.
 	BackfillOnly
-	// LiveOnly follows the events that arrive from when Run starts, and reads no stored one.
+	// LiveOnly follows the events that arrive from when Run starts, and reads no stored one: having no resume point, it
+	// misses what arrives while it reads again after a failure.
 	LiveOnly
 )
 
@@ -117,7 +118,7 @@ const (
 const (
 	// DefaultPage is how many events a follower asks for in each read of a backfill.
 	DefaultPage = 500
-	// DefaultQueue is how many arriving events a follower holds while it backfills.
+	// DefaultQueue is how many arriving events a follower holds until it hands them on.
 	DefaultQueue = 1000
 	// DefaultWindow is how many IDs of the events it handed on a follower remembers, to drop an event that comes
 	// again.
@@ -148,8 +149,9 @@ type Options struct {
 	// so a second the relay cuts short is logged, as reading it whole gives no more than the page did; a second that
 	// holds just a page is logged too, as the follower can't tell it from one cut short.
 	Page int
-	// Queue is how many arriving events the follower holds while it backfills; zero means DefaultQueue. When more
-	// arrive, the follower has fallen behind, and reads again from its resume point, as after a failure.
+	// Queue is how many arriving events the follower holds until it hands them on, while it backfills and while live,
+	// when handle is slower than they arrive; zero means DefaultQueue. When more arrive, the follower has fallen
+	// behind, and reads again from its resume point, as after a failure.
 	Queue int
 	// Window is how many IDs of the events it handed on the follower remembers, to drop an event that comes again,
 	// from a page's edge, from both the backfill and the live read, or from a read again after a failure; zero means
@@ -263,9 +265,10 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 // Run reads the source and hands each event the filter matches on to handle, until ctx ends, when it returns ctx's
 // error, or, for a follower that backfills only, until it has read the stored events, when it returns nil. It
 // returns the first error handle returns, as it is, and hands nothing on after it. When the source fails, or more
-// events arrive while it backfills than Options.Queue holds, it waits by its backoff and reads again from its resume
-// point, its waits growing while the failures follow one another, and starting again from the first once a read
-// has gone live. Run runs once at a time: it returns ErrRunning while it runs.
+// events arrive than Options.Queue holds before it hands them on, while it backfills or while live, it waits by its
+// backoff and reads again from its resume point, its waits growing while the failures follow one another, and
+// starting again from the first once a read has gone live. Run runs once at a time: it returns ErrRunning while it
+// runs.
 func (f *Follower) Run(ctx context.Context, handle func(nostr.Event) error) error {
 	if !f.running.CompareAndSwap(false, true) {
 		return ErrRunning
@@ -471,9 +474,9 @@ func (f *Follower) enter(s State) {
 const (
 	// errLiveEnded is a live read that ended without an error, which a Source's live read never does.
 	errLiveEnded Error = "follow: the source ended a live read"
-	// errBehind is a follower that fell behind the events arriving: more arrived while it backfilled than
-	// Options.Queue holds.
-	errBehind Error = "follow: more events arrived while backfilling than the queue holds"
+	// errBehind is a follower that fell behind the events arriving: more arrived than Options.Queue holds before it
+	// handed them on, while it backfilled or while handle was slower than they arrived.
+	errBehind Error = "follow: more events arrived than the queue holds"
 )
 
 // queue holds the events a live read gives, up to a count, until the follower takes them.

@@ -70,7 +70,8 @@ func (c watchedClock) expectWait(t *testing.T, want time.Duration) {
 type running struct {
 	follower *follow.Follower
 	handled  chan nostr.Event
-	gated    chan struct{} // while it holds a signal, handle waits for open before it hands an event on
+	gated    chan struct{}    // while it holds a signal, handle waits for open before it hands an event on
+	holding  chan nostr.Event // the event handle waits with, while gated
 	states   chan follow.State
 	done     chan struct{} // closed once Run has returned
 	err      error         // what Run returned, once done is closed
@@ -97,7 +98,7 @@ func started(t *testing.T, source follow.Source, filter nostr.Filter, opts follo
 		opts.Clock = newWatchedClock()
 	}
 	r := &running{handled: make(chan nostr.Event, 256), gated: make(chan struct{}, 1),
-		states: make(chan follow.State, 256), done: make(chan struct{})}
+		holding: make(chan nostr.Event, 1), states: make(chan follow.State, 256), done: make(chan struct{})}
 	if gated {
 		r.gated <- struct{}{}
 	}
@@ -112,7 +113,12 @@ func started(t *testing.T, source follow.Source, filter nostr.Filter, opts follo
 	go func() {
 		defer close(r.done)
 		r.err = follower.Run(ctx, func(e nostr.Event) error {
-			r.gated <- struct{}{}
+			select {
+			case r.gated <- struct{}{}:
+			default:
+				r.holding <- e
+				r.gated <- struct{}{}
+			}
 			<-r.gated
 			r.handled <- e
 			return nil
@@ -123,6 +129,14 @@ func started(t *testing.T, source follow.Source, filter nostr.Filter, opts follo
 		<-r.done
 	})
 	return r
+}
+
+// held waits until handle waits with an event, while gated, and checks it's the event of id.
+func (r *running) held(t *testing.T, id int) {
+	t.Helper()
+	if got := <-r.holding; got.ID != event(id, 0, 0).ID {
+		t.Fatalf("handle holds %v, want %d", numbers([]string{got.ID}), id)
+	}
 }
 
 // open lets handle hand events on again.

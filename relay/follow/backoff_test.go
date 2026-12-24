@@ -78,6 +78,29 @@ func TestAFollowerThatFallsBehindReadsAgainAndLosesNothing(t *testing.T) {
 	r.stop(t)
 }
 
+func TestAFollowerWhoseHandleIsSlowerThanTheEventsFallsBehindAndReadsAgain(t *testing.T) {
+	clock := newWatchedClock()
+	source := fake()
+	var log lines
+	r := runGated(t, source, kinds(note), follow.Options{Queue: 2, Random: fixed(0), Clock: clock, Log: log.log})
+	r.waitFor(t, follow.Live)
+	source.Publish(event(1, note, at(0)))
+	r.held(t, 1)
+	// While handle holds the first event, three more arrive, one more than the queue holds.
+	source.Publish(event(2, note, at(0)), event(3, note, at(0)), event(4, note, at(0)))
+	source.Flush()
+	r.open()
+	r.expect(t, 1, 2, 3)
+	r.waitFor(t, follow.Reconnecting)
+	clock.expectWait(t, time.Second)
+	r.expect(t, 4)
+	r.waitFor(t, follow.Live)
+	r.stop(t)
+	if !log.holds("more events arrived than the queue holds") {
+		t.Errorf("logged %q, want a line saying more events arrived than the queue holds", log.got)
+	}
+}
+
 func TestNewRefusesABackoffOutOfRange(t *testing.T) {
 	tests := []struct {
 		name    string
