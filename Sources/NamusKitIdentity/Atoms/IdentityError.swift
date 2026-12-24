@@ -2,7 +2,8 @@
 ///
 /// Keys, signatures, fingerprints, sealing and opening throw only these, as typed throws. Operations on a
 /// ``KeyRing`` can also rethrow the secret store's own errors, for example while a keychain is locked, and the error
-/// of its key type's ``StoredKey/generate()``.
+/// of its key type's ``StoredKey/generate()``. An ``InstallAttestation``'s proofs can also throw an ``AppAttestError``
+/// and the secret store's errors.
 public enum IdentityError: Error, Equatable, Sendable {
     /// The bytes or text don't hold a key of the expected kind.
     ///
