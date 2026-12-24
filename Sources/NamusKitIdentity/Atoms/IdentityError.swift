@@ -3,6 +3,9 @@
 /// Keys, signatures, fingerprints, sealing and opening throw only these, as typed throws. Operations on a
 /// ``KeyRing`` can also rethrow the secret store's own errors, for example while a keychain is locked, and the error
 /// of its key type's ``StoredKey/generate()``.
+///
+/// No case carries a value, so a log writes each by its name alone, such as `IdentityError.authenticationFailed`:
+/// never a key, a passphrase or a salt.
 public enum IdentityError: Error, Equatable, Sendable {
     /// The bytes or text don't hold a key of the expected kind.
     ///
@@ -27,6 +30,9 @@ public enum IdentityError: Error, Equatable, Sendable {
     case unsupportedVersion
 
     /// The data isn't sealed data this kit reads: it's too short, or what it holds doesn't parse.
+    ///
+    /// A ``SealedSecret`` gives it when its strength is 0, its nonce isn't 24 bytes, or its ciphertext is shorter than
+    /// its tag.
     case malformedSealedData
 
     /// Stored data doesn't parse: a stored key or a ring's list of names is damaged, or the stored key is of
