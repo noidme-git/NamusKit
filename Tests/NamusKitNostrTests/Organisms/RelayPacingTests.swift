@@ -172,6 +172,94 @@ struct RelayPacingTests {
         await harness.relay.stop()
     }
 
+    // MARK: Refused as too many
+
+    /// Publishes `event` urgently on the open `socket`, which refuses it as too many with `message`, and returns once
+    /// the publish has the refusal.
+    func refuseAsTooMany(
+        _ event: Event,
+        _ message: String,
+        in harness: RelayHarness,
+        on socket: ScriptedSocket
+    ) async throws {
+        let publishing = Task { await harness.relay.publish(event, priority: .high) }
+        #expect(try await socket.nextClientMessage() == .event(event))
+        socket.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: RelayReason(message)))
+        #expect(await publishing.value == .refused(RelayReason(message)))
+    }
+
+    /// Publishes `next` urgently, and expects it to wait `hold` with the budget empty, then one refill, before it goes.
+    func expectHeld(
+        _ next: Event,
+        for hold: Duration,
+        in harness: RelayHarness,
+        on socket: ScriptedSocket
+    ) async throws {
+        let sent = socket.sentMessages.count
+        let publishing = Task { await harness.relay.publish(next, priority: .high) }
+        await waitUntil { socket.sentMessages.count > sent || harness.clock.pendingWaits.contains(hold) }
+        #expect(socket.sentMessages.count == sent)
+        #expect(harness.clock.pendingWaits.contains(hold))
+
+        harness.clock.advance(by: hold)
+        await waitUntil {
+            socket.sentMessages.count > sent || harness.clock.pendingWaits.contains(where: Self.isOneRefill)
+        }
+        #expect(socket.sentMessages.count == sent)
+        harness.clock.advance(by: .seconds(1))
+        #expect(try await socket.nextClientMessage() == .event(next))
+        socket.acknowledge(next)
+        #expect(await publishing.value.isAccepted)
+    }
+
+    @Test func aRefusalAsTooManyHoldsEveryWriteForTheWaitTheRelayAsks() async throws {
+        let harness = RelayHarness(pacing: Relay.Pacing())
+        let socket = try await harness.open()
+
+        try await refuseAsTooMany(
+            makeEvent("too many"), "rate-limited: slow down [rate.network retry=3]", in: harness, on: socket
+        )
+
+        try await expectHeld(makeEvent("next"), for: .seconds(3), in: harness, on: socket)
+    }
+
+    @Test func aRefusalAsTooManyWithNoWaitHoldsEveryWriteForASecond() async throws {
+        let harness = RelayHarness(pacing: Relay.Pacing())
+        let socket = try await harness.open()
+
+        try await refuseAsTooMany(makeEvent("too many"), "rate-limited: slow down", in: harness, on: socket)
+
+        try await expectHeld(makeEvent("next"), for: .seconds(1), in: harness, on: socket)
+    }
+
+    @Test func aWaitLongerThanThePacingsMaximumHoldsWritesOnlyForTheMaximum() async throws {
+        let harness = RelayHarness(pacing: Relay.Pacing(maximumRetryAfter: .seconds(60)))
+        let socket = try await harness.open()
+
+        try await refuseAsTooMany(
+            makeEvent("too many"),
+            "rate-limited: come back tomorrow [rate.network retry=86400]",
+            in: harness,
+            on: socket
+        )
+
+        try await expectHeld(makeEvent("next"), for: .seconds(60), in: harness, on: socket)
+    }
+
+    @Test func withoutPacingARefusalAsTooManyHoldsNoWrite() async throws {
+        let harness = RelayHarness(pacing: nil)
+        let socket = try await harness.open()
+        try await refuseAsTooMany(
+            makeEvent("too many"), "rate-limited: slow down [rate.network retry=3]", in: harness, on: socket
+        )
+
+        let next = try makeEvent("next")
+        let publishing = Task { await harness.relay.publish(next, priority: .high) }
+        #expect(try await socket.nextClientMessage() == .event(next))
+        socket.acknowledge(next)
+        #expect(await publishing.value.isAccepted)
+    }
+
     // MARK: Waiting for a write
 
     @Test func aPublishsTimeoutStartsOnceItHasItsWrite() async throws {

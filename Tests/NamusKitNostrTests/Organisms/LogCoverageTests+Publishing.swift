@@ -56,8 +56,9 @@ extension LogCoverageTests {
 
         try await publish(accepted, to: pool, on: socket, accepted: true, "")
         try await publish(held, to: pool, on: socket, accepted: false, "restricted: held for alice")
-        try await publish(limited, to: pool, on: socket, accepted: false, "rate-limited: alice [r retry=2]")
         try await publish(refused, to: pool, on: socket, accepted: false, "blocked: alice is banned")
+        // Last: a refusal as too many holds the relay's writes for the wait it asks.
+        try await publish(limited, to: pool, on: socket, accepted: false, "rate-limited: alice [r retry=2]")
 
         let category = "nostr.pool"
         expectEntry(.info, category, "Published \(token(accepted)) under its plan to 1 relay(s), 1 accepting: accepted")

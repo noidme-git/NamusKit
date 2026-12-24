@@ -17,6 +17,10 @@ extension Relay {
     /// ``PublishOutcome/refused(_:)``. A publish whose task is cancelled, or that the relay stops, while it waits for
     /// its write ends at once, and nothing is sent.
     ///
+    /// When the relay refuses the event as too many (`rate-limited:`), its count is ahead of the client's: the budget
+    /// empties, and every write waits the time the refusal asks for (``RelayReason/retryAfter``), at most the pacing's
+    /// ``Pacing/maximumRetryAfter``, or a second when it asks for none, before the budget starts to refill.
+    ///
     /// The relay logs an acceptance as info, a publish whose task was cancelled at debug, and every other outcome, a
     /// closed connection's included, as a warning: it's one relay's answer, which the caller can still make good by
     /// publishing again or to other relays. Whether the publish failed is for the caller to say and log, as a
@@ -42,6 +46,9 @@ extension Relay {
             }
         } onCancel: {
             Task { await self.resolve(event.id, token: token, with: .failed(.cancelled)) }
+        }
+        if case .refused(let reason) = outcome, reason.code == .rateLimited {
+            await holdWrites(asked: reason.retryAfter)
         }
         let eventID = event.id.hexEncodedString()
         switch outcome {
@@ -90,6 +97,15 @@ extension Relay {
             continuation: continuation,
             tasks: [writing]
         )
+    }
+
+    /// Empties the write budget and holds every write for the wait a refusal as too many asks for, `asked`: at most
+    /// the pacing's ``Pacing/maximumRetryAfter``, and a second when it asks for none. Does nothing without pacing.
+    private func holdWrites(asked: Duration?) async {
+        guard let writeBudget else { return }
+        let hold = min(asked ?? .seconds(1), writeBudget.pacing.maximumRetryAfter)
+        await writeBudget.budget.exhaust(for: hold)
+        log.notice("Holding every write to \(redacted: url.absoluteString) for \(hold): it refused one as too many")
     }
 
     /// Ends one publish of the event once ``Configuration/publishTimeout`` passes without an answer: refused, when a
