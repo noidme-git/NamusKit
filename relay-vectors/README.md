@@ -21,8 +21,10 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
+| `catalogue` | NamusKitModeration's catalogue document, read with the kit's default limits: 64 reasons, 16 clocks, titles of 120 characters, summaries of 400 and contact fields of 254, counted as extended grapheme clusters (`CatalogueVectorTests`) | `document`: its text; `languages`: the person's; `required`: the app's reasons | `error`, or `language`: the one picked, and `kinds`: each kind's `first` and `groups` of reasons |
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
 | `text-screen` | NamusKitModeration's text screen (`TextScreenVectorTests`) | `document`: a text screen document's bytes, as a string; `text` when it's screened | `findings`: each `detector`, `class` and `span`, Unicode-scalar offsets into `text`, the end excluded; or `error`: the refused document's `path` and `problem` |
+| `tickets` | NamusKitModeration's ticket numbers, state map and record digests (`TicketVectorTests`) | `rule`, and what it takes: `reportID`, `text`, `from` and `to`, or `report`, whose subject's identifiers the record leaves out | `number` (null for none), `allowed`, or the `record` and its `digest` |
 
 ## The manifest
 

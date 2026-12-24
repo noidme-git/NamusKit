@@ -1,6 +1,6 @@
 extension ReportCatalogue {
     /// A reason people may report for, with what it asks of them and the clock its reports run on.
-    public struct Reason: Sendable, Hashable, Codable, Identifiable {
+    public struct Reason: Sendable, Hashable, Identifiable {
         /// The reason's identifier, which a report names.
         public var id: ID
         /// Its title, in the person's language, as the operator or the app gives it.
