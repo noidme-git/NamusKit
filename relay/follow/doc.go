@@ -32,6 +32,9 @@
 // don't all try again together, on the clock and the randomness Options give. Its states are Backfilling, Live and
 // Reconnecting, and Stopped while Run doesn't run.
 //
+// A SocketSource reads a relay over a WebSocket with NIP-01's REQ and CLOSE, each read a connection of its own:
+// a service beside the relay reads the relay's own port on loopback, without the gate in front of it.
+//
 // Every bound is a count: the events a page asks for, the arriving events held while it backfills, and the IDs it
 // remembers. It logs what it does through Options.Log: its states' changes, its backfills' counts and its failures,
 // never an event or its ID.
