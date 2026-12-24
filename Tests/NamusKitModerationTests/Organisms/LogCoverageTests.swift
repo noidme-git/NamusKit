@@ -5,7 +5,8 @@ import Testing
 ///
 /// So the kit's coverage starts with this list: every public type, either among the types that log, with the
 /// categories it writes under, or silent, with the reason it doesn't log, checked against the sources, so a new type
-/// can't arrive without a decision. The types that log have tests of what they write.
+/// can't arrive without a decision. The types that log have tests of what they write, which wait on the desk.
+@Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
     @Test("Every public type either logs under its categories, or is listed as silent with its reason")
     func everyPublicTypeIsAccountedFor() throws {

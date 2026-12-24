@@ -27,9 +27,9 @@ extension ReportDesk {
         try check(report, against: catalogue)
         prune()
         let date = now()
-        let kind = report.subject.kind.rawValue
+        let kind = report.subject.kind.logPhrase
         if let ticket = repeatTicket(of: report, at: date) {
-            log.info("A report on a \(public: kind) repeats one filed before: its ticket stands")
+            log.info("A report on \(public: kind) repeats one filed before: its ticket stands")
             return ticket
         }
         try checkLimits(at: date)
@@ -37,7 +37,7 @@ extension ReportDesk {
         do {
             payload = try ReportTransport.payload(for: report)
         } catch {
-            log.warning("Couldn't write a report on a \(public: kind) to send: refused")
+            log.warning("Couldn't write a report on \(public: kind) to send: refused")
             throw .invalidReport
         }
         let ticket = ReportTicket(
@@ -48,22 +48,22 @@ extension ReportDesk {
             recordDigest: report.recordDigest
         )
         try await queue(ticket, carrying: payload)
-        log.info("Filed a report on a \(public: kind): \(openCount) open")
+        log.info("Filed a report on \(public: kind): \(openCount) open")
         return ticket
     }
 
     /// Throws for a report whose reason the catalogue doesn't list for its subject's kind, or that's past
     /// ``Limits/report``.
     private func check(_ report: Report, against catalogue: ReportCatalogue) throws(ModerationError) {
-        let kind = report.subject.kind.rawValue
+        let kind = report.subject.kind.logPhrase
         guard catalogue.lists(report.reasonID, for: report.subject.kind) else {
-            log.warning("A report on a \(public: kind) named a reason the catalogue doesn't list for it: refused")
+            log.warning("A report on \(public: kind) named a reason the catalogue doesn't list for it: refused")
             throw .unknownReason
         }
         do {
             _ = try report.validated(limits: limits.report)
         } catch {
-            log.warning("A report on a \(public: kind) is past the limits of a report: refused")
+            log.warning("A report on \(public: kind) is past the limits of a report: refused")
             throw error
         }
     }
@@ -116,6 +116,18 @@ extension ReportDesk {
             await outbox.cancel(item.id, to: item.destination)
             log.warning("A wipe began as a report was filed: it isn't sent")
             throw .storeFailed
+        }
+    }
+}
+
+extension ReportSubject.Kind {
+    /// The kind with its article, for the log: "a person", "an item", "a message", "a photo or video".
+    var logPhrase: String {
+        switch self {
+        case .person: "a person"
+        case .item: "an item"
+        case .message: "a message"
+        case .media: "a photo or video"
         }
     }
 }
