@@ -21,8 +21,9 @@ type Queued struct {
 // soonest due first by the promise that places each (Queued.PromiseDue); of cases due at one time, the earliest opened
 // first, then in the order of their ticket numbers; and after them the cases with no promise running, the earliest
 // opened first, then by number. A decided or closed case awaits no decision, so it's never in the queue; nil when no
-// case is. A held event is the subject of a held case, so Queue(Query{State: cases.Held}) is the queue of held
-// events, and Queue(Query{Class: class}) a class's queue.
+// case is. The queue holds cases alone: an event held for review is in it only once the module that holds it, such
+// as "system:auto-hold", opens a case about it and moves the case to held. So Queue(Query{State: cases.Held}) is the
+// queue of held events, and Queue(Query{Class: class}) a class's queue.
 //
 // The order depends on the cases alone, never on the time or the table: a case keeps the due times it opened with,
 // so the queue is the same after the journal is replayed or compacted, on any table.

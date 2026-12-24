@@ -98,9 +98,10 @@
 //
 // Queue gives the cases a Query matches that await a decision, in the order they're due: the soonest due first, by
 // the promise of each case's that still runs, its acknowledgement until it's acknowledged and its resolution until
-// it's decided; then the cases with none running, such as those on no clock. A held event is the subject of a held
-// case, so the queue of held events is the held cases'. A case keeps the due times it opened with, so the queue is the
-// same after the journal is replayed or compacted.
+// it's decided; then the cases with none running, such as those on no clock. The queue holds cases alone: an event
+// held for review is in it only once the module that holds it opens a case about it and moves the case to held, so
+// the queue of held events is the held cases'. A case keeps the due times it opened with, so the queue is the same
+// after the journal is replayed or compacted.
 //
 // # What the journal never holds
 //
