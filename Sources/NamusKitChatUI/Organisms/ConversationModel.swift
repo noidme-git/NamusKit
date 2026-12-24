@@ -1,12 +1,10 @@
 import Foundation
 import NamusKitCore
-import NamusKitIdentity
-import NamusKitMessaging
 import NamusKitUI
 import Observation
 
 /// The brain of a conversation screen: its timeline of messages, its composer, who's typing, and every action people
-/// take on its messages, over a ``ConversationService`` such as NamusKitMessaging's.
+/// take on its messages, over the app's ``ConversationService``, in the app's own identifiers.
 ///
 /// The model draws nothing. It turns the conversation's messages into plain values for NamusKitUI's conversation
 /// views (a ``TimelineItem`` for each message, day and unread line, with the bubble's ``MessageItem``) and carries out
@@ -23,6 +21,11 @@ import Observation
 ///   person has seen.
 /// - **Typing.** ``updateComposing(_:by:)`` takes what the app's transport hears, and each person shows in
 ///   ``composingAuthors`` until they stop, send a message, or go quiet for the composing timeout.
+/// - **Offers.** ``makeOffer(amount:currencyCode:subject:expirationDate:)`` and
+///   ``respond(to:with:amount:expirationDate:)`` send the steps of an offer, each with its sentence as its words, in
+///   the person's locale, as its turn and the app's offer policy allow, one answer at a time, and hand back the
+///   failure they leave. Each make and counter shows as an ``MessageItem/offer`` card, from ``OfferProgress``, and an
+///   open offer lapses on the injected clock while it shows.
 ///
 /// What the screen shows comes from the service's stream of changes, never from what an action returns, so it always
 /// matches the store, whichever device or transport made a change. An action that fails, or that the policy no longer
@@ -31,8 +34,8 @@ import Observation
 /// ```swift
 /// @State private var model = ConversationModel(
 ///     conversationID: chat.id,
-///     service: MessengerConversationService(messenger: messenger, store: store),
-///     people: People(you: identity.fingerprint, contacts: contacts),
+///     service: conversations,
+///     people: People(you: me, names: names),
 ///     log: log
 /// )
 ///
@@ -65,10 +68,10 @@ public final class ConversationModel {
     }
 
     /// The conversation the model shows.
-    public let conversationID: Conversation.ID
+    public let conversationID: ConversationRecord.ID
     /// The conversation as the store holds it, kept current while the model follows it; nil until it's read, and once
     /// it's removed.
-    public internal(set) var conversation: Conversation?
+    public internal(set) var conversation: ConversationRecord?
     /// Where the model is in opening the conversation.
     public internal(set) var phase: Phase = .idle
     /// The items to show, oldest first: each message, each day's start, and the unread line.
@@ -111,8 +114,10 @@ public final class ConversationModel {
     @ObservationIgnored let pageSize: Int
     @ObservationIgnored let runPolicy: RunPolicy
     @ObservationIgnored let actionPolicy: MessageActionPolicy
+    @ObservationIgnored let offerPolicy: @Sendable (OfferProgress.Negotiation, PersonID) -> [OfferSummary.Step]
     @ObservationIgnored let composingTimeout: Duration
     @ObservationIgnored let calendar: Calendar
+    @ObservationIgnored let locale: Locale
     @ObservationIgnored let stopwatch: Stopwatch
     @ObservationIgnored let now: @Sendable () -> Date
     @ObservationIgnored let log: Log
@@ -120,17 +125,17 @@ public final class ConversationModel {
 
     // MARK: State behind the timeline
 
-    /// The messages shown, oldest first, at most one with each identifier.
-    @ObservationIgnored var messages: [Message] = []
-    /// Messages replies quote that are older than those shown, by identifier.
-    @ObservationIgnored var quotedMessages: [Message.ID: Message] = [:]
+    /// The messages shown, oldest first, each once by its key: two authors' messages with one identifier both show.
+    @ObservationIgnored var messages: [MessageRecord] = []
+    /// Messages replies quote that are older than those shown, by identifier: the first in history of those found.
+    @ObservationIgnored var quotedMessages: [MessageRecord.ID: MessageRecord] = [:]
     /// Quoted messages being looked up now: their replies show no quote yet.
-    @ObservationIgnored var pendingQuotes: Set<Message.ID> = []
+    @ObservationIgnored var pendingQuotes: Set<MessageRecord.ID> = []
     /// Quoted messages looked up and not in the conversation, or removed since: no page reaches them, and they aren't
     /// looked up again.
-    @ObservationIgnored var missingQuotes: Set<Message.ID> = []
+    @ObservationIgnored var missingQuotes: Set<MessageRecord.ID> = []
     /// Quoted messages whose lookup failed: they aren't looked up again, but a page may still reach them.
-    @ObservationIgnored var failedQuoteLookups: Set<Message.ID> = []
+    @ObservationIgnored var failedQuoteLookups: Set<MessageRecord.ID> = []
     /// Changes to messages beyond those shown that came while older history was being read, for what the read
     /// brings.
     @ObservationIgnored var heldChanges = HeldChanges()
@@ -140,12 +145,17 @@ public final class ConversationModel {
     @ObservationIgnored var unreadDivider: UnreadDivider?
     /// The draft as it was before editing began, to give back when the edit ends.
     @ObservationIgnored var draftBeforeEditing: String?
-    /// When each person composing stops showing, by their fingerprint, as the stopwatch reads.
-    @ObservationIgnored var composingDeadlines: [Fingerprint: Duration] = [:]
+    /// When each person composing stops showing, as the stopwatch reads.
+    @ObservationIgnored var composingDeadlines: [PersonID: Duration] = [:]
     /// Whether a read mark is on its way to the service.
     @ObservationIgnored var isMarkingRead = false
     /// The message to mark read through once the read mark on its way is done.
-    @ObservationIgnored var nextReadTarget: Message.ID?
+    @ObservationIgnored var nextReadTarget: MessageRecord.Key?
+    /// Where the offers among the messages shown stood when the timeline was last laid out.
+    @ObservationIgnored var offerProgress = OfferProgress([], at: .distantPast)
+    /// The offers the person just answered, by identifier, until their answer shows or fails: answered no more
+    /// meanwhile, so a second tap sends no second step.
+    @ObservationIgnored var offerAnswersInFlight: [MessageRecord.Offer.ID: OfferAnswerInFlight] = [:]
     /// Counts starts and stops, so work begun before the latest one drops its result.
     @ObservationIgnored var session = 0
 
@@ -157,6 +167,8 @@ public final class ConversationModel {
         case composingExpiry
         /// Looking up the messages new replies quote, numbered so lookups don't replace each other.
         case quoteLookup(Int)
+        /// Waiting for the next open offer shown to lapse.
+        case offerExpiry
     }
 
     /// The most unread messages read beyond the first page as the conversation opens, so it can open at the first
@@ -174,22 +186,30 @@ public final class ConversationModel {
     ///     messages too, up to 450 more.
     ///   - runPolicy: When messages from one author run together; by author and day by default.
     ///   - actionPolicy: Which actions a message allows; edits for 15 minutes by default.
+    ///   - offerPolicy: The answers the app's rules allow the person on an offer as it stands, such as no counter past
+    ///     a marketplace's last round. It narrows those turn-taking gives, and never widens them; turn-taking alone
+    ///     by default.
     ///   - composingTimeout: How long someone shows as composing after the app last heard they were; 7 seconds by
     ///     default.
     ///   - calendar: The calendar whose days the timeline starts and runs break at; the person's by default.
-    ///   - clock: The clock composing times out on. Tests pass one they move by hand.
-    ///   - now: The clock the edit and deletion windows are measured by.
+    ///   - locale: The locale an offer's steps are worded in as they're sent; the person's by default.
+    ///   - clock: The clock composing times out and offers lapse on. Tests pass one they move by hand.
+    ///   - now: The clock the edit and deletion windows, and offers' expiry dates, are measured by.
     ///   - log: Where the model writes what it does, under "chat-ui.conversation".
     public init(
-        conversationID: Conversation.ID,
+        conversationID: ConversationRecord.ID,
         service: some ConversationService,
         people: some PeopleDirectory,
         media: (any MediaDirectory)? = nil,
         pageSize: Int = 50,
         runPolicy: RunPolicy = RunPolicy(),
         actionPolicy: MessageActionPolicy = MessageActionPolicy(),
+        offerPolicy: @escaping @Sendable (OfferProgress.Negotiation, PersonID) -> [OfferSummary.Step] = {
+            $0.responses(for: $1)
+        },
         composingTimeout: Duration = .seconds(7),
         calendar: Calendar = .autoupdatingCurrent,
+        locale: Locale = .autoupdatingCurrent,
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
@@ -202,8 +222,10 @@ public final class ConversationModel {
         self.pageSize = pageSize
         self.runPolicy = runPolicy
         self.actionPolicy = actionPolicy
+        self.offerPolicy = offerPolicy
         self.composingTimeout = composingTimeout
         self.calendar = calendar
+        self.locale = locale
         stopwatch = Stopwatch(clock)
         self.now = now
         var log = log
@@ -279,8 +301,9 @@ public final class ConversationModel {
     }
 
     /// Ends the model's work and forgets what it showed, as it closes or its conversation goes: its tasks, the
-    /// conversation, the messages and their quotes, the unread line, paging, quote lookups and read marks under way,
-    /// and who was composing. The draft and the composer's mode stay; work begun before drops its result.
+    /// conversation, the messages and their quotes, the unread line, paging, quote lookups, read marks and offer
+    /// answers under way, and who was composing. The draft and the composer's mode stay; work begun before drops its
+    /// result.
     func forgetShownConversation() {
         session += 1
         tasks.cancelAll()
@@ -296,6 +319,8 @@ public final class ConversationModel {
         isLoadingOlderMessages = false
         isMarkingRead = false
         nextReadTarget = nil
+        offerProgress = OfferProgress([], at: .distantPast)
+        offerAnswersInFlight = [:]
         composingDeadlines = [:]
         composingAuthors = []
         timeline = []
@@ -310,21 +335,28 @@ public final class ConversationModel {
 
     // MARK: Helpers
 
-    /// The message shown with `id`, or nil.
-    public func message(_ id: Message.ID) -> Message? {
-        messages.first { $0.id == id }
+    /// The message shown with `key`, or nil.
+    public func message(_ key: MessageRecord.Key) -> MessageRecord? {
+        messages.first { $0.key == key }
     }
 
-    /// `page` with each identifier once, the first copy kept, as the store keeps the first a second author's copy
-    /// doesn't replace.
-    func deduplicated(_ page: [Message]) -> [Message] {
-        var seen: Set<Message.ID> = []
-        return page.filter { $0.conversationID == conversationID && seen.insert($0.id).inserted }
+    /// The first message shown with identifier `id`, whoever wrote it, or nil: what a reply naming `id` quotes.
+    func shownMessage(withID id: MessageRecord.ID) -> MessageRecord? {
+        messages.first { $0.key.id == id }
     }
 
-    /// Keeps a failure for the screen to show.
-    func report(_ operation: ConversationFailure.Operation, _ error: any Error) {
-        failure = ConversationFailure(operation: operation, error: error)
+    /// `page` with each message of the conversation once, by its key, the first copy kept.
+    func deduplicated(_ page: [MessageRecord]) -> [MessageRecord] {
+        var seen: Set<MessageRecord.Key> = []
+        return page.filter { $0.key.conversationID == conversationID && seen.insert($0.key).inserted }
+    }
+
+    /// Keeps a failure for the screen to show, and gives it back.
+    @discardableResult
+    func report(_ operation: ConversationFailure.Operation, _ error: any Error) -> ConversationFailure {
+        let failure = ConversationFailure(operation: operation, error: error)
+        self.failure = failure
+        return failure
     }
 }
 

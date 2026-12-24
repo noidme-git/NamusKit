@@ -58,7 +58,8 @@ extension AccessibilityCoverageTests {
         case .copyableTextLabelled:
             .element(CopyableTextLook.accessibility(text: "ORD-4821-9930", label: Text(verbatim: "Order ID")))
         case .couponField, .couponFieldRejected:
-            .element(CouponFieldLook.fieldAccessibility(label: nil))
+            // A checked field: the field, then Apply, which reads its title.
+            .element(CheckedFieldLook.actionAccessibility(isChecking: false))
         case .couponFieldApplied:
             .element(CouponFieldLook.appliedAccessibility(code: "SAVE10", label: nil))
         case .numberPad:

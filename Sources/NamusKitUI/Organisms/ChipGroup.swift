@@ -15,7 +15,8 @@ import SwiftUI
 /// from the leading edge, so they mirror in right-to-left languages. On one line, a chip that's chosen is scrolled into
 /// view as the group shows and as a person or the app chooses it, at once, so a choice past the edge never hides. An
 /// accessory after the chips takes what the app adds, such as a "+" chip for a new list. Its title keeps room for the
-/// marks its script draws past its lines.
+/// marks its script draws past its lines. Under `labelsHidden()`, as inside a ``LabelledInput`` or under a heading that
+/// names it, it draws no title nor its count; VoiceOver names it by its title either way.
 ///
 /// ```swift
 /// ChipGroup("Size", options: sizes.map { FilterFacet.Option(id: $0.id, title: Text($0.name)) }, selection: $size)
@@ -58,7 +59,6 @@ public struct ChipGroup<Accessory: View>: View {
     private let selection: OptionSelection<String>
     private let layout: Layout
     private let accessory: Accessory
-    private let showsTitle: Bool
     private let unavailable: Set<String>
     private let unavailableWords: LocalizedStringResource?
     private let prices: [String: OptionPrice]
@@ -227,8 +227,6 @@ public struct ChipGroup<Accessory: View>: View {
     /// Creates a chip group choosing into `selection`.
     ///
     /// - Parameters:
-    ///   - showsTitle: Whether it draws its title, and the count beside it, above its chips: `false` under a heading
-    ///     that already names it, as a facet's section is. VoiceOver names the group by its title either way.
     ///   - unavailable: The identifiers of the options that can't be had now, such as a variant picker's size that's
     ///     sold out: each is struck through and read as unavailable. An enabled one can still be chosen, as a swatch
     ///     picker's colour can, so the app can say when it's back. None by default.
@@ -243,7 +241,6 @@ public struct ChipGroup<Accessory: View>: View {
         selection: OptionSelection<String>,
         layout: Layout,
         accessory: Accessory,
-        showsTitle: Bool = true,
         unavailable: Set<String> = [],
         unavailableWords: LocalizedStringResource? = nil,
         prices: [String: OptionPrice] = [:]
@@ -253,7 +250,6 @@ public struct ChipGroup<Accessory: View>: View {
         self.selection = selection
         self.layout = layout
         self.accessory = accessory
-        self.showsTitle = showsTitle
         self.unavailable = unavailable
         self.unavailableWords = unavailableWords
         self.prices = prices
@@ -262,6 +258,7 @@ public struct ChipGroup<Accessory: View>: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
+    @Environment(\.labelsVisibility) private var labelsVisibility
     @EnvironmentLog private var log
     @State private var refusals = 0
 
@@ -276,7 +273,7 @@ public struct ChipGroup<Accessory: View>: View {
             stackedSpacing: theme.spacing.xxSmall
         )
         VStack(alignment: .leading, spacing: metrics.spacing) {
-            if showsTitle {
+            if labelsVisibility.showsTitle {
                 header {
                     title
                         .textRole(.label)
@@ -290,16 +287,20 @@ public struct ChipGroup<Accessory: View>: View {
                 }
                 .textMarkRoom([.top, .horizontal])
             }
-            switch layout {
-            case .wrapping:
-                FlowLayout(alignment: .leading, spacing: metrics.spacing, lineSpacing: metrics.lineSpacing) {
-                    chips(chosen: chosen)
-                }
-            case .scrolling:
-                ScrollingChoiceLine(chosen: chosen, order: options.map(\.id), spacing: metrics.spacing) {
-                    chips(chosen: chosen)
+            // The chips are toggles, and the accessory the app's: they keep their labels where the title is hidden.
+            Group {
+                switch layout {
+                case .wrapping:
+                    FlowLayout(alignment: .leading, spacing: metrics.spacing, lineSpacing: metrics.lineSpacing) {
+                        chips(chosen: chosen)
+                    }
+                case .scrolling:
+                    ScrollingChoiceLine(chosen: chosen, order: options.map(\.id), spacing: metrics.spacing) {
+                        chips(chosen: chosen)
+                    }
                 }
             }
+            .labelsVisibility(.automatic)
         }
         .viewAccessibility(ChipGroupLook.accessibility(title: title))
         .haptic(.warning, trigger: refusals)

@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitCore
-import NamusKitMessaging
 
 extension ConversationModel {
     // MARK: Older messages
@@ -15,36 +14,36 @@ extension ConversationModel {
         _ = await readOlderPage()
     }
 
-    /// Reads older pages until the timeline shows the message with `id`, as for jumping to the message a reply
-    /// quotes, for at most 20 pages.
+    /// Reads older pages until the timeline shows the message with `key`, as for jumping to the message a reply
+    /// quotes, its ``MessageItem/inReplyTo``, for at most 20 pages.
     ///
-    /// A message whose quote shows as unavailable because it isn't in the conversation reads no page; one whose
-    /// lookup failed may still be reached.
+    /// A message that isn't in the conversation, as one removed since its reply quoted it, reads no page.
     ///
     /// - Returns: Whether the timeline shows the message.
     @discardableResult
-    public func loadOlderMessages(through id: Message.ID) async -> Bool {
+    public func loadOlderMessages(through key: MessageRecord.Key) async -> Bool {
         var pages = 0
-        while message(id) == nil {
-            if missingQuotes.contains(id) {
-                log.debug("Message \(redacted: id) isn't in the conversation: no page reaches it")
+        while message(key) == nil {
+            if missingQuotes.contains(key.id) {
+                log.debug("Message \(redacted: key) isn't in the conversation: no page reaches it")
                 return false
             }
-            if let quoted = quotedMessages[id], let oldest = messages.first, quoted.sentDate > oldest.sentDate {
-                log.debug("Message \(redacted: id) is no longer among those shown: no page reaches it")
+            if let quoted = quotedMessages[key.id], quoted.key == key, let oldest = messages.first,
+               quoted.historyDate > oldest.historyDate {
+                log.debug("Message \(redacted: key) is no longer among those shown: no page reaches it")
                 return false
             }
             guard pages < Self.maximumPagesPerJump else {
-                log.warning("Message \(redacted: id) is more than \(pages) pages back: stopped reading")
+                log.warning("Message \(redacted: key) is more than \(pages) pages back: stopped reading")
                 return false
             }
             guard await readOlderPage() else {
-                log.debug("Message \(redacted: id) isn't in the conversation's history as read")
+                log.debug("Message \(redacted: key) isn't in the conversation's history as read")
                 return false
             }
             pages += 1
         }
-        log.info("Showing message \(redacted: id), \(pages) pages back")
+        log.info("Showing message \(redacted: key), \(pages) pages back")
         return true
     }
 
@@ -68,7 +67,7 @@ extension ConversationModel {
         isLoadingOlderMessages = true
         log.debug("Reading older messages of \(redacted: conversationID)")
         do {
-            let page = try await service.loadMessages(in: conversationID, before: oldest.id, limit: pageSize)
+            let page = try await service.loadMessages(in: conversationID, before: oldest.key, limit: pageSize)
             guard session == self.session else { return false }
             let read = deduplicated(page)
             let hasMore = page.count >= pageSize
@@ -76,7 +75,7 @@ extension ConversationModel {
             let placed = moveShownMessages(into: read)
             // Changes that came while the page and its quotes were read are newer than the copies read.
             let held = heldChanges.count
-            let older = heldChanges.applied(to: placed, excluding: Set(messages.map(\.id)), reachesStart: !hasMore)
+            let older = heldChanges.applied(to: placed, excluding: Set(messages.map(\.key)), reachesStart: !hasMore)
             messages.insert(contentsOf: older, at: messages.startIndex)
             hasOlderMessages = hasMore
             isLoadingOlderMessages = false
@@ -103,57 +102,57 @@ extension ConversationModel {
 
     /// Moves the messages shown that `page` holds too out of those shown, to their place in it, at the copy shown.
     ///
-    /// The store orders messages sent at one moment as it saved them, but a message arriving among those shown is
-    /// placed by its sent date alone: one sent at the same moment as the oldest shown goes after it, though the store
-    /// may keep it before, as it does an older message that changed. The page before the oldest then holds it again.
+    /// The store orders messages of one moment in history as it saved them, but a message arriving among those shown is
+    /// placed by its history date alone: one of the same moment as the oldest shown goes after it, though the store may
+    /// keep it before, as it does an older message that changed. The page before the oldest then holds it again.
     /// It moves to the page's place, so it shows once and in the store's order, and the next page reads on from
     /// before it. The copy shown stays, as the latest the model has.
     ///
     /// - Returns: The page, with the copies shown in place of those read.
-    private func moveShownMessages(into page: [Message]) -> [Message] {
-        let pageIDs = Set(page.map(\.id))
-        var moved: [Message.ID: Message] = [:]
+    private func moveShownMessages(into page: [MessageRecord]) -> [MessageRecord] {
+        let pageKeys = Set(page.map(\.key))
+        var moved: [MessageRecord.Key: MessageRecord] = [:]
         messages.removeAll { message in
-            guard pageIDs.contains(message.id) else { return false }
-            moved[message.id] = message
+            guard pageKeys.contains(message.key) else { return false }
+            moved[message.key] = message
             return true
         }
         guard !moved.isEmpty else { return page }
         log.debug("Moved \(moved.count) messages shown out of the store's order to their place in the page read")
-        return page.map { moved[$0.id] ?? $0 }
+        return page.map { moved[$0.key] ?? $0 }
     }
 
     // MARK: Read marks
 
-    /// Marks the conversation read up to and including the message with `id`, as the person has seen it, and sends
+    /// Marks the conversation read up to and including the message with `key`, as the person has seen it, and sends
     /// read receipts as the service's policy allows.
     ///
     /// Call it as messages come into view while the app is active. Nothing is sent when nothing from others is
     /// unread up to there; a mark asked for while one is on its way is sent after it, for the latest message asked.
     /// A failure is logged, not shown: the next mark covers the same messages.
-    public func markRead(through id: Message.ID) async {
+    public func markRead(through key: MessageRecord.Key) async {
         guard phase == .ready else {
             log.debug("Not open: nothing marked read")
             return
         }
-        guard hasUnread(through: id) else {
-            log.debug("Nothing unread through \(redacted: id): no read mark")
+        guard hasUnread(through: key) else {
+            log.debug("Nothing unread through \(redacted: key): no read mark")
             return
         }
         guard !isMarkingRead else {
-            if nextReadTarget.map({ isLater(id, than: $0) }) ?? true {
-                nextReadTarget = id
+            if nextReadTarget.map({ isLater(key, than: $0) }) ?? true {
+                nextReadTarget = key
             }
-            log.debug("A read mark is on its way: the next goes through \(redacted: id)")
+            log.debug("A read mark is on its way: the next goes through \(redacted: key)")
             return
         }
         let session = session
         isMarkingRead = true
-        var target: Message.ID? = id
+        var target: MessageRecord.Key? = key
         while let through = target, session == self.session {
             target = nil
             do {
-                let read = try await service.markRead(in: conversationID, through: through)
+                let read = try await service.markRead(through: through)
                 log.info("Marked \(read.count) messages of \(redacted: conversationID) read")
             } catch {
                 log.error("Couldn't mark messages of \(redacted: conversationID) read: \(error)")
@@ -173,19 +172,19 @@ extension ConversationModel {
             log.debug("No messages: nothing marked read")
             return
         }
-        await markRead(through: newest.id)
+        await markRead(through: newest.key)
     }
 
-    /// Whether a message from someone else is unread, shown up to and including the message with `id`.
-    private func hasUnread(through id: Message.ID) -> Bool {
-        guard let index = messages.firstIndex(where: { $0.id == id }) else { return false }
+    /// Whether a message from someone else is unread, shown up to and including the message with `key`.
+    private func hasUnread(through key: MessageRecord.Key) -> Bool {
+        guard let index = messages.firstIndex(where: { $0.key == key }) else { return false }
         return messages[...index].contains { $0.direction == .incoming && !$0.isRead && !$0.isDeleted }
     }
 
-    /// Whether the message with `id` comes after the one with `other` among those shown.
-    private func isLater(_ id: Message.ID, than other: Message.ID) -> Bool {
-        guard let index = messages.firstIndex(where: { $0.id == id }) else { return false }
-        guard let otherIndex = messages.firstIndex(where: { $0.id == other }) else { return true }
+    /// Whether the message with `key` comes after the one with `other` among those shown.
+    private func isLater(_ key: MessageRecord.Key, than other: MessageRecord.Key) -> Bool {
+        guard let index = messages.firstIndex(where: { $0.key == key }) else { return false }
+        guard let otherIndex = messages.firstIndex(where: { $0.key == other }) else { return true }
         return index > otherIndex
     }
 }

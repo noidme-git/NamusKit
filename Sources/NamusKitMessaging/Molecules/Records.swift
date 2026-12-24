@@ -109,6 +109,36 @@ extension Message.Attachment {
     }
 }
 
+extension Message.Part {
+    private enum Tag {
+        static let kind: UInt64 = 1
+        static let version: UInt64 = 2
+        static let payload: UInt64 = 3
+    }
+
+    /// The part as records: as an event carries it, and the store keeps it.
+    var encoded: Data {
+        var writer = RecordWriter()
+        writer.append(Tag.kind, kind.rawValue)
+        writer.append(Tag.version, UInt64(version))
+        writer.append(Tag.payload, payload)
+        return writer.encoded()
+    }
+
+    /// Reads a part from its records.
+    ///
+    /// - Throws: ``MessagingError/malformedPayload`` when a field is missing, doesn't parse, or breaks a part's limits.
+    init(encoded bytes: Data) throws(MessagingError) {
+        let reader = try RecordReader(bytes)
+        guard let kind = try reader.string(Tag.kind).flatMap(Kind.init(rawValue:)),
+              let version = try reader.number(Tag.version).flatMap({ Int(exactly: $0) }),
+              let payload = try reader.data(Tag.payload),
+              let part = Self(kind: kind, version: version, payload: payload)
+        else { throw .malformedPayload }
+        self = part
+    }
+}
+
 extension Reaction {
     private enum Tag {
         static let author: UInt64 = 1

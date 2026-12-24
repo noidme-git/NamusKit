@@ -29,7 +29,7 @@ struct SampleProduct: Sendable, Equatable, Identifiable {
             title: Text(verbatim: name),
             subtitle: Text(verbatim: colour.title),
             image: ImageReference(id: id),
-            price: SampleShop.rupees(price),
+            price: Pricing(SampleShop.rupees(price)),
             originalPrice: mrp > price ? SampleShop.rupees(mrp) : nil,
             rating: ratingSummary,
             stock: stock,

@@ -91,7 +91,7 @@ struct DeliveryCheckTests {
 
     @Test("Its words are the kit's")
     func words() {
-        #expect(String(localized: DeliveryCheckLook.postalCodeWords) == "Postal code")
+        #expect(String(localized: KitWords.postalCode) == "Postal code")
         #expect(String(localized: DeliveryCheckLook.checkWords) == "Check")
         #expect(String(localized: DeliveryCheckLook.changeWords) == "Change")
         #expect(String(localized: DeliveryCheckLook.invalidWords) == "Enter a valid postal code")

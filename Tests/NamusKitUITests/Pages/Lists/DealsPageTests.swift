@@ -42,7 +42,7 @@ struct DealsPageTests {
         #expect(Deals(.live, now: Self.now).deals.allSatisfy { $0.claimed != nil })
         // A deal's price is lower than the product's own, which shows struck through beside it.
         let deal = Deals(.live, now: Self.now).deals[0]
-        #expect(deal.summary.price == SampleShop.rupees(539), "40% off ₹899, in whole rupees")
+        #expect(deal.summary.price == Pricing(SampleShop.rupees(539)), "40% off ₹899, in whole rupees")
         #expect(deal.summary.originalPrice == SampleShop.rupees(deal.product.price))
     }
 

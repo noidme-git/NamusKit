@@ -39,22 +39,25 @@ extension LogCoverageTests {
         try await store.add(message)
         try await store.add(message)
         try await store.save(message)
-        _ = try await store.loadMessage(message.id)
-        _ = try await store.loadMessages([message.id])
+        _ = try await store.loadMessage(message.key)
+        _ = try await store.loadMessages([message.id], in: id)
         _ = try await store.loadMessages(in: id, limit: 10)
-        _ = try await store.loadMessages(in: id, after: message.id, limit: 10)
-        _ = try await store.loadMessages(in: id, sentSince: startDate, limit: 10)
-        _ = try await store.loadMessages(in: id, sentSince: startDate, limit: 0)
+        _ = try await store.loadMessages(in: id, after: message.key, limit: 10)
+        _ = try await store.loadMessages(in: id, since: startDate, limit: 10)
+        _ = try await store.loadMessages(in: id, since: startDate, limit: 0)
         _ = try await store.unreadCount(in: id)
         _ = try await store.unreadCount()
-        try await store.markRead(in: id, through: message.id)
+        try await store.markRead(through: message.key)
+        // From a sender whose clock is behind: filed after the message before it.
+        let late = storedMessage("zebra late", in: id, author: person.fingerprint, sentAt: -5)
+        try await store.add(late)
 
         let category = "messaging.store"
         let chatToken = token(id)
         let messageToken = token(message.id)
         expectEntry(.info, category, "Opened a new history in memory")
         expectEntry(.debug, category, """
-            Saved conversation \(chatToken): 1 participants, muted false, archived false, a request false
+            Saved conversation \(chatToken): archived false, a request false
             """)
         expectEntry(.debug, category, "Loaded conversation \(chatToken): found true")
         expectEntry(.debug, category, "Listed 1 conversations, archived ones too true")
@@ -62,14 +65,17 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "Message \(messageToken) is here already: the copy is dropped")
         expectEntry(.debug, category, "Saved message \(messageToken) in \(chatToken)")
         expectEntry(.debug, category, "Loaded message \(messageToken): found true")
-        expectEntry(.debug, category, "Loaded 1 messages for 1 identifiers")
+        expectEntry(.debug, category, "Loaded 1 messages of \(chatToken) for 1 identifiers")
         expectEntry(.debug, category, "Loaded 1 messages of \(chatToken), 10 at most, before one: false")
         expectEntry(.debug, category, "Loaded 0 messages of \(chatToken) after one, 10 at most")
         expectEntry(.debug, category, "Loaded 1 messages of \(chatToken) from a date, 10 at most")
         expectEntry(.debug, category, "Asked for a page of no messages of \(chatToken)")
         expectEntry(.debug, category, "1 unread in \(chatToken)")
-        expectEntry(.debug, category, "1 unread in every conversation, muted ones too true")
+        expectEntry(.debug, category, "1 unread in every conversation")
         expectEntry(.debug, category, "Marked 1 messages of \(chatToken) read, through \(messageToken)")
+        expectEntry(.debug, category, """
+            Filed \(token(late.id)) after its conversation's latest, 5s behind its sender's time
+            """)
         expectNothingPersonal()
     }
 
@@ -79,13 +85,13 @@ extension LogCoverageTests {
         try await store.save(chat)
         try await store.updateConversation(chat.id) { conversation in
             conversation.title = "zebra"
-            conversation.isMuted = true
+            conversation.isArchived = true
         }
-        try await store.updateConversation(chat.id) { $0.isMuted = true }
+        try await store.updateConversation(chat.id) { $0.isArchived = true }
 
         let category = "messaging.store"
         expectEntry(.debug, category, """
-            Updated conversation \(token(chat.id)): 1 participants, muted true, archived false, a request false
+            Updated conversation \(token(chat.id)): archived true, a request false
             """)
         expectEntry(.debug, category, "The change left conversation \(token(chat.id)) as it was: nothing saved")
         expectNothingPersonal()
@@ -98,12 +104,12 @@ extension LogCoverageTests {
         try await store.save(Conversation(with: person))
         let message = storedMessage("zebra one", in: id, author: person.fingerprint)
         try await store.add(message)
-        try await store.removeMessage(message.id)
-        try await store.removeMessage(message.id)
+        try await store.removeMessage(message.key)
+        try await store.removeMessage(message.key)
         try await store.add(message)
         try await store.add(storedMessage("zebra two", in: id, author: person.fingerprint))
-        try await store.removeMessages(sentBefore: at(10), in: id)
-        try await store.removeMessages(sentBefore: at(10))
+        try await store.removeMessages(before: at(10), in: id)
+        try await store.removeMessages(before: at(10))
         try await store.removeConversation(id)
         try await store.removeConversation(id)
         try await store.removeAll()
@@ -152,22 +158,22 @@ extension LogCoverageTests {
         let person = Identity().publicIdentity
         let chat = Conversation(with: person)
         try await store.save(chat)
-        let invalid = Conversation(group: "", participants: [person])
+        let invalid = Conversation(group: "")
         let elsewhere = Conversation.ID.group("zebra-elsewhere")
         let stray = storedMessage("zebra", in: elsewhere, author: person.fingerprint)
-        let unknown = Message.ID()
+        let unknown = Message.ID().key(in: chat.id, by: person.fingerprint)
 
         await #expect(throws: MessagingError.invalidConversation) { try await store.save(invalid) }
         await #expect(throws: MessagingError.conversationNotFound) { try await store.add(stray) }
         await #expect(throws: MessagingError.conversationNotFound) { try await store.save(stray) }
         await #expect(throws: MessagingError.conversationNotFound) {
-            try await store.updateConversation(elsewhere) { $0.isMuted = true }
+            try await store.updateConversation(elsewhere) { $0.isArchived = true }
         }
         await #expect(throws: MessagingError.messageNotFound) {
             try await store.loadMessages(in: chat.id, before: unknown, limit: 10)
         }
         await #expect(throws: MessagingError.messageNotFound) {
-            try await store.markRead(in: chat.id, through: unknown)
+            try await store.markRead(through: unknown)
         }
         let nowhere = URL(filePath: "/zebra-nowhere-\(UUID().uuidString)/messages.sqlite")
         #expect(throws: MessagingError.self) { try MessageStore(location: .file(nowhere), log: log) }
@@ -225,6 +231,9 @@ enum LogCoverage {
         "Reaction": "A value whose emoji is personal: never logged.",
         "ReceiptPolicy": "A value: the messenger logs it as a notice when the app changes it.",
         "SenderDecision": "A value: the messenger logs what it does with each decision.",
-        "MessagingError": "A value: the error this kit throws, which the store and the messenger log by its case."
+        "MessagingError": "A value: the error this kit throws, which the store and the messenger log by its case.",
+        "GroupMembership": "A protocol: the messenger logs what it does with each group it reads, redacted.",
+        "GroupStoreMembership": "Reads NamusKitGroups' store, which logs what it can't read under its own category.",
+        "ConversationFiling": "A value: the messenger logs, as a flag, whether what it starts is about a subject."
     ]
 }

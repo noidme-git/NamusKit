@@ -336,9 +336,9 @@ extension FacetSectionTests {
                 options: [FacetRating(id: 4)],
                 selection: .single(.constant(nil)),
                 row: { rating in FacetRatingRow(rating: rating.id, maximum: 5, words: words) },
-                disabledReason: { _ in nil },
-                showsTitle: false
+                disabledReason: { _ in nil }
             )
+            .labelsHidden()
         }
         let price = FilterFacet(id: "price", title: Text(verbatim: sample.label), kind: .range(0...5_000, step: 100))
         try ComponentScripts.expectNativeDigits(

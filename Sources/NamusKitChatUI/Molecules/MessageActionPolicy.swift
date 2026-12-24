@@ -1,5 +1,4 @@
 import Foundation
-import NamusKitMessaging
 import NamusKitUI
 
 /// Which actions a message allows, for its menu and for the ``ConversationModel``, which refuses the rest.
@@ -7,8 +6,10 @@ import NamusKitUI
 /// - **Anyone's message**: reply and react, unless it failed to send; copy, when it has words; forward, when it has
 ///   words or files; and remove from this device, always.
 /// - **The person's own**: edit, once it has left the device (sent, delivered or read) and while the ``editWindow``
-///   since it was sent lasts, when it has words; info; resend, once it failed; and delete for everyone, while the
-///   ``deletionWindow`` lasts.
+///   since it was sent lasts, when it has words and no part or offer step, since the composer edits words alone, which
+///   could leave them saying something other than the part, and an offer's step is answered or withdrawn, never
+///   changed; info; resend, once it failed; and delete for everyone, while the ``deletionWindow`` lasts, unless it's
+///   an offer's step, which would rewrite the offer on both sides: withdrawing ends an offer instead.
 /// - **A deleted message**: remove from this device, and nothing else.
 /// - **In a request**, a conversation someone the person doesn't know started: copy, forward and remove only, and no
 ///   sending, unless ``allowsAnsweringRequests``. Replying, reacting or sending would tell the stranger this identity
@@ -47,7 +48,7 @@ public struct MessageActionPolicy: Sendable, Hashable {
 
     /// Whether the person may send messages in `conversation`: in any conversation but a request they haven't
     /// accepted, unless the policy ``allowsAnsweringRequests``.
-    public func allowsSending(in conversation: Conversation) -> Bool {
+    public func allowsSending(in conversation: ConversationRecord) -> Bool {
         !conversation.isRequest || allowsAnsweringRequests
     }
 
@@ -58,7 +59,11 @@ public struct MessageActionPolicy: Sendable, Hashable {
     ///   - conversation: The conversation it's in.
     ///   - date: The time now, for the edit and deletion windows. A message dated ahead of it, by a clock that runs
     ///     ahead, is within both.
-    public func actions(for message: Message, in conversation: Conversation, at date: Date) -> [MessageAction] {
+    public func actions(
+        for message: MessageRecord,
+        in conversation: ConversationRecord,
+        at date: Date
+    ) -> [MessageAction] {
         MessageAction.allCases.filter { allows($0, for: message, in: conversation, at: date) }
     }
 
@@ -71,8 +76,8 @@ public struct MessageActionPolicy: Sendable, Hashable {
     ///   - date: The time now, for the edit and deletion windows.
     public func allows(
         _ action: MessageAction,
-        for message: Message,
-        in conversation: Conversation,
+        for message: MessageRecord,
+        in conversation: ConversationRecord,
         at date: Date
     ) -> Bool {
         if action == .remove { return true }
@@ -88,9 +93,9 @@ public struct MessageActionPolicy: Sendable, Hashable {
 
     /// Whether anyone's message allows `action`: replying and reacting unless it failed, copying its words, and
     /// forwarding what it holds. The person's own actions aren't allowed on anyone's.
-    private static func allowsAnyone(_ action: MessageAction, for message: Message) -> Bool {
+    private static func allowsAnyone(_ action: MessageAction, for message: MessageRecord) -> Bool {
         switch action {
-        case .reply, .react: DeliveryStatus(message) != .failed
+        case .reply, .react: message.status != .failed
         case .copy: !message.body.text.allSatisfy(\.isWhitespace)
         case .forward: !message.body.isEmpty
         case .remove: true
@@ -100,27 +105,29 @@ public struct MessageActionPolicy: Sendable, Hashable {
 
     /// Whether the person's own `message` allows `action` at `date`, for the actions only their own messages allow;
     /// nil for the others, which anyone's message decides.
-    private func ownAction(_ action: MessageAction, for message: Message, at date: Date) -> Bool? {
-        let status = DeliveryStatus(message)
+    private func ownAction(_ action: MessageAction, for message: MessageRecord, at date: Date) -> Bool? {
+        let status = message.status
         switch action {
         case .edit:
             let hasLeft = status == .sent || status == .delivered || status == .read
             return hasLeft
                 && !message.body.text.allSatisfy(\.isWhitespace)
+                && message.body.part == nil
+                && message.body.offer == nil
                 && Self.isWithin(editWindow, of: message, at: date)
         case .info:
             return true
         case .resend:
             return status == .failed
         case .delete:
-            return Self.isWithin(deletionWindow, of: message, at: date)
+            return message.body.offer == nil && Self.isWithin(deletionWindow, of: message, at: date)
         case .reply, .react, .copy, .forward, .remove:
             return nil
         }
     }
 
     /// Whether `date` is within `window` of when `message` was sent; always, for no window.
-    private static func isWithin(_ window: Duration?, of message: Message, at date: Date) -> Bool {
+    private static func isWithin(_ window: Duration?, of message: MessageRecord, at date: Date) -> Bool {
         guard let window else { return true }
         return Duration.seconds(date.timeIntervalSince(message.sentDate)) <= window
     }

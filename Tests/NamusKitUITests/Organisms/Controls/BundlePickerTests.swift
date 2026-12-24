@@ -3,32 +3,6 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The app's add, as the bundle picker tests stand in for it: it counts the adds it's asked for, then waits until the
-/// test lets it finish.
-@MainActor
-final class BundleAddGate {
-    /// How many adds the app was asked for.
-    private(set) var asked = 0
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    /// The app's add: what a picker runs as its `onAdd`.
-    func add() async {
-        asked += 1
-        await withCheckedContinuation { continuation in
-            waiting.append(continuation)
-        }
-    }
-
-    /// Lets every add waiting finish.
-    func finish() {
-        let resumed = waiting
-        waiting = []
-        for continuation in resumed {
-            continuation.resume()
-        }
-    }
-}
-
 @MainActor
 struct BundlePickerTests {
     typealias Written = LogCoverageTests.Written
@@ -44,7 +18,7 @@ struct BundlePickerTests {
             id: id,
             title: Text(verbatim: name),
             image: ImageReference(id: id, accessibilityLabel: Text(verbatim: name)),
-            price: Price(amount: rupees, currencyCode: "INR"),
+            price: Pricing(amount: rupees, currencyCode: "INR"),
             stock: stock,
             isSponsored: false
         )
@@ -67,7 +41,7 @@ struct BundlePickerTests {
     static func picker(
         chosen: HeldValue<Set<ProductSummary.ID>>,
         suggestions: [ProductSummary] = BundlePickerTests.suggestions,
-        gate: BundleAddGate = BundleAddGate(),
+        gate: LoadGate = LoadGate(),
         actionTitle: String = "Add 2 to cart"
     ) -> BundlePicker {
         BundlePicker(
@@ -78,7 +52,7 @@ struct BundlePickerTests {
             total: Text(verbatim: "Total ₹15,998"),
             actionTitle: Text(verbatim: actionTitle)
         ) {
-            await gate.add()
+            await gate.load()
         }
     }
 
@@ -147,16 +121,11 @@ struct BundlePickerTests {
 
     @Test("Add starts the app's work once at a time, written at info with how many items it adds, never a price")
     func add() {
-        var work = BundlePickerWork()
         let log = ComponentLog()
         let events = BundlePickerEvents(log: log.log)
-        #expect(Look.add(work: &work, count: 2, events: events))
-        #expect(work.isAdding && work.pending == 1)
-        #expect(!Look.add(work: &work, count: 2, events: events), "one add at a time")
-        work.end()
-        #expect(!work.isAdding && work.pending == nil)
-        #expect(Look.add(work: &work, count: 3, events: events))
-        #expect(work.pending == 2, "adding again is new work, so the picker's task starts again")
+        #expect(Look.add(count: 2, isAdding: false, events: events))
+        #expect(!Look.add(count: 2, isAdding: true, events: events), "one add at a time")
+        #expect(Look.add(count: 3, isAdding: false, events: events), "the last one done, a new add")
         #expect(log.written == [Written(.info, "addTapped count=2"), Written(.info, "addTapped count=3")])
     }
 
@@ -189,7 +158,7 @@ struct BundlePickerTests {
 
     @Test("Activating Add runs the app's add once, announced In progress, its value so until the app is done")
     func adding() async throws {
-        let gate = BundleAddGate()
+        let gate = LoadGate()
         let heard = HeardAnnouncements()
         let log = ComponentLog()
         let drawn = DrawnAccessibility(
@@ -198,25 +167,47 @@ struct BundlePickerTests {
                 .log(log.log)
                 .environment(\.announcer, Announcer { heard.announce($0) })
         )
-        try drawn.activate(named: "Add 2 to cart")
-        for _ in 0..<20 where gate.asked == 0 {
-            await Task.yield()
-            drawn.redraw()
-        }
-        #expect(gate.asked == 1 && heard.words == ["In progress"])
         let add = { drawn.applied.first { $0.activation == ViewAccessibility.ActionValue(BundlePickerAction.add) } }
-        drawn.redraw()
+        try drawn.activate(named: "Add 2 to cart")
+        await Self.settle(drawn) { add()?.value != nil }
+        #expect(gate.started == 1 && heard.words == ["In progress"])
         #expect(add().map { AccessibilityWords($0).value } == "In progress")
         try drawn.activate(named: "Add 2 to cart")
-        gate.finish()
-        for _ in 0..<20 where add()?.value != nil {
-            await Task.yield()
-            drawn.redraw()
-        }
+        gate.open()
+        await Self.settle(drawn) { add()?.value == nil }
         #expect(add()?.value == nil, "added: the button is the app's words again")
-        #expect(gate.asked == 1, "a second tap while it added did nothing")
+        #expect(gate.started == 1, "a second tap while it added did nothing")
         let own = log.sink.entries.filter { $0.category == BundlePickerEvents.category }.map(Written.init)
         #expect(own == [Written(.info, "addTapped count=2")])
+    }
+
+    /// The picker awaited the app's add in its own task, so the picker going cut a person's add-to-cart short, and one
+    /// that came back with its state before the add returned ran it a second time.
+    @Test("An add runs to its end though the picker goes first, and runs once, whether or not the picker comes back")
+    func runsToItsEnd() async throws {
+        let gate = LoadGate()
+        let heard = HeardAnnouncements()
+        let chosen = HeldValue<Set<ProductSummary.ID>>(["charger"])
+        func picker(isShown: Bool) -> some View {
+            Shown(isShown: isShown) {
+                Self.picker(chosen: chosen, gate: gate)
+                    .frame(width: 360)
+                    .environment(\.announcer, Announcer { heard.announce($0) })
+            }
+        }
+        let drawn = DrawnAccessibility(picker(isShown: true))
+        try drawn.activate(named: "Add 2 to cart")
+        await Self.settle(drawn) { gate.started == 1 }
+        try #require(gate.started == 1, "the app is adding")
+        drawn.show(picker(isShown: false))
+        gate.open()
+        await Self.settle(drawn) { gate.finished == 1 }
+        drawn.show(picker(isShown: true))
+        await Self.settle(drawn) { false }
+        #expect(gate.finished == 1, "the add went on")
+        #expect(gate.cancelled == 0, "never cut off as the picker went")
+        #expect(gate.started == 1, "and never asked for again")
+        #expect(heard.words == ["In progress"], "nothing more")
     }
 
     @Test("Its photos' side and the space in its strip come from its tokens, over the theme's")
@@ -253,5 +244,15 @@ struct BundlePickerTests {
             textSize: textSize,
             width: ComponentScripts.narrowWidth
         )
+    }
+
+    /// Draws `drawn` again until `isDone`, each time after letting the main actor run what the last change scheduled,
+    /// such as the app's add or the update a change of state asks for: at most 20 turns, so a change that never shows
+    /// fails the test rather than holding it.
+    private static func settle(_ drawn: DrawnAccessibility, until isDone: () -> Bool) async {
+        for _ in 0..<20 where !isDone() {
+            await Task.yield()
+            drawn.redraw()
+        }
     }
 }

@@ -1,6 +1,6 @@
 # The NamusKit map
 
-NamusKit is a family of 38 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+NamusKit is a family of 39 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
 Every kit is one library product in one package, with one version for all of them.
 
 ## Layers
@@ -12,7 +12,7 @@ kit has one row in [The kits](#the-kits), in the layer this table gives it.
 | Layer | Kits |
 |---|---|
 | Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting |
-| Screens | ChatUI, ChatsUI, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI |
+| Screens | ChatUI, ChatsUI, ChatMessaging, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI |
 | Design | UI |
 | Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings |
 | Network | API, Realtime, Nostr, Mesh, Tor, RTC, Sync |
@@ -43,7 +43,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 8 | NamusKitTor | Network | a private network route through Tor, for API and Realtime | 3 |
 | 9 | NamusKitRTC | Network | WebRTC helpers: peer connections, ICE ordering, codecs, audio session | 3 |
 | 10 | NamusKitSync | Network | an outbox: send once, retry, acknowledge, route across transports | 2 |
-| 11 | NamusKitMessaging | Domain | conversations, messages, receipts, history storage | 3 |
+| 11 | NamusKitMessaging | Domain | conversations with a person, a group, or a person about a subject; messages, with offers and parts an app defines; receipts, history storage; a group's members from NamusKitGroups, or the app's own `GroupMembership` | 3 |
 | 12 | NamusKitContacts | Domain | contacts, requests, invites by link or QR | 3 |
 | 13 | NamusKitGroups | Domain | group membership and group keys with epochs | 4 |
 | 14 | NamusKitMedia | Domain | photos, videos and voice notes, with no interface: prepare (compress, thumbnail, strip metadata), describe, and chunk and reassemble for transfer | 3 |
@@ -55,8 +55,8 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 20 | NamusKitAI | Domain | on-device AI through Apple's Foundation Models: availability, prompts, tools, fakes for tests | 1 |
 | 21 | NamusKitPurchases | Domain | StoreKit 2: products, purchases, subscriptions, entitlements | 4 |
 | 22 | NamusKitUI | Design | the design system: switchable themes from a brand, surfaces by role, tokens, atoms, molecules, organisms | 1 |
-| 23 | NamusKitChatUI | Screens | wiring: screen models that connect Messaging and Media to NamusKitUI's conversation views (bubbles, composer, reactions, replies) | 5 |
-| 24 | NamusKitChatsUI | Screens | wiring: screen models that connect Messaging, Contacts, Groups and Search to NamusKitUI's inbox views (rows, filters, search) | 5 |
+| 23 | NamusKitChatUI | Screens | wiring: screen models that connect a conversation service in the app's own identifiers, and Media's descriptions of attachments, to NamusKitUI's conversation views (bubbles, composer, reactions, replies); NamusKitChatMessaging puts Messaging behind that service | 5 |
+| 24 | NamusKitChatsUI | Screens | wiring: screen models that connect an inbox service, a directory of people, groups and subjects, and a message search, all in the app's own identifiers, to NamusKitUI's inbox views (rows, filters, folders, search); NamusKitSearch's index is one such search, and a wiring kit puts Messaging, Contacts and Groups behind the rest | 5 |
 | 25 | NamusKitCallsUI | Screens | wiring: screen models that connect Calls and Contacts to NamusKitUI's call views (call screen, call bar) | 5 |
 | 26 | NamusKitContactsUI | Screens | wiring: screen models that connect Contacts and Identity to NamusKitUI's people views (lists, profiles, invites) | 5 |
 | 27 | NamusKitMediaUI | Screens | wiring: screen models that connect Media to NamusKitUI's media views (viewer, picker); editing stays in apps | 5 |
@@ -71,6 +71,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 36 | NamusKitRendererTesting | Scaffold | for tests and tools, never an app: an outline of what the renderer draws for a screen, as text, for goldens, and the work drawing it takes, which its tests hold to a measured baseline | 7 |
 | 37 | NamusKitCoreTesting | Scaffold | test doubles for Core's seams, built with Core alone: clocks, stores that fail on demand, sample data and a wait until a condition holds; NamusKitTesting gives them too | 2 |
 | 38 | NamusKitListings | Domain | listings for any marketplace: a listing's life and its moves, category schemas and their checks, offers, allowances and packages, saved listings, saved searches with alerts, moderation outcomes; a service seam neutral of any backend, and the centre that caches, queues writes and works offline; no UI | 8 |
+| 39 | NamusKitChatMessaging | Screens | wiring: NamusKitMessaging behind NamusKitChatUI's conversation service and NamusKitChatsUI's inbox, with names from NamusKitContacts, a group's members from its `GroupMembership`, mutes in NamusKitNotifications' `MuteList`, and the search index kept in step; so the screen kits import no backend | 8 |
 
 ## Naming and API design
 

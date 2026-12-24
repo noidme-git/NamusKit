@@ -5,9 +5,9 @@ import Foundation
 ///
 /// A ``ConversationModel`` keeps its latest failure in ``ConversationModel/failure`` until the screen dismisses it.
 /// The error says why: a ``ConversationError`` when the model turned the action down itself, as for an edit whose
-/// window closed while the person typed; otherwise what the service threw, such as NamusKitMessaging's
-/// `MessagingError` for a message too large to send. Its description may hold details that aren't for the person to
-/// read; word the message from the operation and the error's case.
+/// window closed while the person typed; otherwise what the app's service threw, such as its own error for a message
+/// too large to send. Its description may hold details that aren't for the person to read; word the message from the
+/// operation and the error's case.
 public struct ConversationFailure: Sendable, Identifiable, Equatable {
     /// What didn't happen.
     public enum Operation: Sendable, Hashable, CaseIterable {
@@ -39,7 +39,7 @@ public struct ConversationFailure: Sendable, Identifiable, Equatable {
     /// Creates a failure with a new identifier, as the model does, or for a preview of the screen that tells it.
     ///
     /// ```swift
-    /// ConversationFailure(operation: .send, error: MessagingError.tooLarge)
+    /// ConversationFailure(operation: .send, error: ConversationError.requestNotAccepted)
     /// ```
     ///
     /// - Parameters:
