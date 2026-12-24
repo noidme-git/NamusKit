@@ -1,6 +1,35 @@
 // Package backup backs up a relay and restores it: the events it keeps for good, and the files that hold its state,
 // sealed to a backup key whose private half its operator keeps off the server.
 //
+//	key, err := keyfile.Load(scope, settings.Key) // the public half
+//	made, err := backup.Make(ctx, backup.Options{Events: store, Kinds: settings.Kinds, Files: settings.Files,
+//		Key: key, Target: backup.Folder{Path: "/var/backups/relay"}, Work: workFolder, Now: clock.Now, Log: log})
+//
+//	err = backup.Open(privateHalf, made.Name, sealed, archive) // where the private half is kept
+//
+//	restored, err := backup.Restore(ctx, backup.RestoreOptions{Archive: archive, Events: store,
+//		Files: settings.Files, Bans: banListPath, Now: clock.Now, Log: log})
+//
+// # What a backup holds
+//
+// Make asks the event store, strfry, for the kinds of event it's given and deletions (kind 5), always: a restore
+// without the deletions would bring back what their authors deleted. It keeps an event of another kind the store gives
+// out of the backup, so a backup holds only what it was asked for, never gift wraps. Then it copies each state file
+// it's given: the ban list, the hold store, the case journal, the blob index. It copies them after the export, so the
+// ban list a backup holds is at least as new as its events.
+//
+// The archive is a tar: "events.jsonl", the events, one a line, as the store gave them; then each state file under
+// "files" and its full path. A backup goes to a Target: a Folder on this machine, or S3, storage that speaks S3's
+// protocol, signed with Signature Version 4.
+//
+// # Restoring
+//
+// Restore checks the whole archive before it writes anything, puts each state file back at its path, then imports
+// the events into the store, but none the ban list bans. Every way a relay removes an event leaves a ban: a takedown
+// bans the event's address and ID, a rejection its ID, a hold keeps it from being served, and a key that vanished
+// bans its events dated before it did. So checking the import against the ban list brings back no removed listing,
+// whatever the backup's age, and a ban list newer than the backup, kept elsewhere, covers what was removed since.
+//
 // # Sealing
 //
 // A backup is sealed with HPKE (RFC 9180) in its base mode, DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM,
