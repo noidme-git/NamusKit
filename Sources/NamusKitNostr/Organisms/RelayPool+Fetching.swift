@@ -19,8 +19,8 @@ extension RelayPool {
     /// filters.
     ///
     /// It pages by every event the relays send, and only then leaves out those that have expired (NIP-40), unless
-    /// every relay that sent one has ``Relay/Configuration/dropsExpiredEvents`` off: a relay may still send an event
-    /// it hasn't deleted yet. So a page can hold fewer events than its size, or none, and still have a cursor.
+    /// a relay that sent one has ``Relay/Configuration/dropsExpiredEvents`` off: a relay may still send an event it
+    /// hasn't deleted yet. So a page can hold fewer events than its size, or none, and still have a cursor.
     ///
     /// A fetch whose filters search reads one page, with no cursor: a relay ranks its matches, best first, and sends
     /// its best by the page's size, so they can't be read on by date. The page holds the best of each relay's answer,
