@@ -18,6 +18,10 @@ const (
 	Unused Removal = "unused"
 	// Expired is a blob past the policy's Lifetime.
 	Expired Removal = "expired"
+	// Unowned is a blob whose owners have all deleted it.
+	Unowned Removal = "unowned"
+	// TakenDown is a blob a moderator's takedown deletes.
+	TakenDown Removal = "taken-down"
 )
 
 // longestTicket is the longest ticket's name, in bytes, as package bans names a ticket.
@@ -55,10 +59,10 @@ func (l *Lifecycle) Release(record Record, ticket string) Record {
 }
 
 // Retain decides whether the server keeps the blob now, by its record: never deleted while it's held (IsHeld);
-// otherwise, of the policy's clocks, deleted as expired once its Lifetime has passed since its upload, as orphaned
-// once OrphanAfter has passed with no live event naming it, and as unused once UnusedAfter has passed since one last
-// did. Its Effects' Removal says why, or is empty to keep it. The server's sweeper asks of each blob, now and then,
-// after it has recorded the references it found.
+// otherwise deleted as unowned once no owner is left, and, by the policy's clocks, as expired once its Lifetime has
+// passed since its upload, as orphaned once OrphanAfter has passed with no live event naming it, and as unused once
+// UnusedAfter has passed since one last did. Its Effects' Removal says why, or is empty to keep it. The server's
+// sweeper asks of each blob, now and then, after it has recorded the references it found.
 func (l *Lifecycle) Retain(record Record) Effects {
 	if record.IsHeld() {
 		return Effects{}
@@ -68,6 +72,8 @@ func (l *Lifecycle) Retain(record Record) Effects {
 		return after > 0 && !since.IsZero() && !now.Before(since.Add(after))
 	}
 	switch {
+	case len(record.Owners) == 0:
+		return Effects{Removal: Unowned}
 	case passed(l.policy.Lifetime, record.Stored):
 		return Effects{Removal: Expired}
 	case record.Referenced.IsZero() && passed(l.policy.OrphanAfter, record.Stored):

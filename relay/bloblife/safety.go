@@ -98,11 +98,11 @@ func (l *Lifecycle) draft(record Record, now time.Time) contract.TicketDraft {
 		ReasonID: record.Label, Class: class, Source: DraftSource, At: now, Refs: refs}
 }
 
-// Serves reports whether the server serves record's blob now: it isn't quarantined, the ban list doesn't ban its
-// hash, and it's clean, or pending in a namespace that serves pending blobs. A flagged or blocked blob is served to
-// no one.
+// Serves reports whether the server serves record's blob now: it has an owner and isn't quarantined, the ban list
+// doesn't ban its hash, and it's clean, or pending in a namespace that serves pending blobs. A flagged or blocked
+// blob is served to no one, and nor is one its last owner deleted, which a ticket holds.
 func (l *Lifecycle) Serves(record Record) bool {
-	if record.Quarantined {
+	if record.Quarantined || len(record.Owners) == 0 {
 		return false
 	}
 	if _, banned := l.bans().Match(bans.Hash, record.Blob.Hash, l.now()); banned {

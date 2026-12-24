@@ -11,6 +11,8 @@ const (
 	// OwnersFull is an upload by a new uploader of a blob that has as many owners as its policy keeps. The server
 	// answers it with 403 Forbidden.
 	OwnersFull Reason = "blob.owners"
+	// NotOwner is a delete by a key that doesn't own the blob.
+	NotOwner Reason = "blob.owner"
 )
 
 // Words are the server's words for the reason, in English, for the X-Reason header.
@@ -20,6 +22,8 @@ func (r Reason) Words() string {
 		return "this blob is banned on this server"
 	case OwnersFull:
 		return "this blob has as many owners as this server keeps"
+	case NotOwner:
+		return "only an owner of this blob deletes it"
 	}
 	return "the request is refused"
 }

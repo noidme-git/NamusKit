@@ -19,6 +19,8 @@
 //   - Retention deletes a blob no live event named within OrphanAfter of its upload, one no live event has named for
 //     UnusedAfter, and any blob past its Lifetime, by its record and the time; never one a ticket holds, or one
 //     quarantined for a moderator.
+//   - An owner's delete (BUD-12) removes that owner: the blob goes once no owner is left, unless something holds it,
+//     and a moderator's Takedown deletes it at once, whoever owns it. List gives an owner's blobs.
 //
 // It works on values, the ban list and the time it's given, and the classifier it's made with: no I/O and no
 // logging. The server logs what it does with the effects, in counts.

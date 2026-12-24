@@ -167,7 +167,8 @@ func TestNewRefusesSafetyRulesThatBreakTheirRules(t *testing.T) {
 // TestADraftNamesEveryOwner: the most owners a policy may keep fit in one draft, so a ticket about a blob names every
 // key that uploaded it; a policy that keeps more is refused.
 func TestADraftNamesEveryOwner(t *testing.T) {
-	options := publicOptions(answers(contract.SafetyVerdict{State: contract.SafetyBlocked, Label: strings.Repeat("a", 64)}))
+	longest := contract.SafetyVerdict{State: contract.SafetyBlocked, Label: strings.Repeat("a", 64)}
+	options := publicOptions(answers(longest))
 	options.Policy.MaxOwners = bloblife.MostOwners
 	options.Policy.DefaultClass = strings.Repeat("b", 64)
 	life, _ := lifecycle(t, options)

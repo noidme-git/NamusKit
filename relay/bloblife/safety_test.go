@@ -89,7 +89,8 @@ func TestAModeratorDecidesAFlaggedBlob(t *testing.T) {
 	flagged, _ := check(t, life, upload(t, life, bob, photo, bloblife.Record{}))
 
 	clean, err := life.Decide(flagged, contract.SafetyClean)
-	if err != nil || clean.Safety != contract.SafetyClean || clean.Quarantined || clean.Label != "" || !life.Serves(clean) {
+	if err != nil || clean.Safety != contract.SafetyClean || clean.Quarantined || clean.Label != "" ||
+		!life.Serves(clean) {
 		t.Fatalf("a flagged blob found clean: %+v, %v; want clean, served, with no label", clean, err)
 	}
 	blocked, err := life.Decide(flagged, contract.SafetyBlocked)
