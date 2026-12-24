@@ -228,10 +228,11 @@ struct BundlePickerTests {
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func directions(family: Theme.Family, direction: LayoutDirection) throws {
+        // As tall as it is: the roomier families' strip wraps, and iOS text is larger than the Mac's.
         try ComponentDirection.expectDraws(
             Self.picker(chosen: HeldValue(["charger"])).frame(width: 360).padding(20),
             width: 400,
-            height: 520,
+            height: nil,
             family: family,
             direction: direction
         )

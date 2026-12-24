@@ -127,17 +127,25 @@ package enum ComponentDirection {
         #expect(isOrdered, "\(family), \(direction): \(one) and \(other)", sourceLocation: sourceLocation)
     }
 
-    /// Checks that `view`, drawn in `family` in `direction`, draws something and keeps it inside its frame.
+    /// Checks that `view`, drawn `width` points wide and `height` tall, or as tall as it is at that width where
+    /// `height` is nil, in `family` in `direction`, draws something and keeps it inside its frame.
     package static func expectDraws(
         _ view: some View,
         width: CGFloat,
-        height: CGFloat,
+        height: CGFloat?,
         family: Theme.Family,
         direction: LayoutDirection,
         sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
         let pixels = try draw(view.frame(width: width, height: height), in: family, direction: direction)
-        let frame = PixelFrame(left: 8, top: 8, width: Int(width), height: Int(height)).scaled(by: 2)
+        // The 8 points of room around the view, at two pixels a point.
+        let margin = 16
+        let frame = PixelFrame(
+            left: margin,
+            top: margin,
+            width: Int(width) * 2,
+            height: height.map { Int($0) * 2 } ?? pixels.height - 2 * margin
+        )
         #expect(pixels.isVisible(inside: frame), "\(family), \(direction)", sourceLocation: sourceLocation)
         #expect(!pixels.isVisible(outside: frame), "\(family), \(direction)", sourceLocation: sourceLocation)
     }
