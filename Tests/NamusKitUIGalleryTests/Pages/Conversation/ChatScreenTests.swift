@@ -6,8 +6,8 @@ import Testing
 @testable import NamusKitUI
 @testable import NamusKitUIGallery
 
-/// What every conversation page shares through its thread and its screen: an item made elsewhere, such as an offer,
-/// sent as the person's newest; a comment on something from outside the conversation; the notes a page gives its
+/// What every conversation page shares through its thread and its screen: an item made elsewhere, such as a place,
+/// sent as the person's newest, but never an offer, which only the offer actions send; a comment on something from outside the conversation; the notes a page gives its
 /// conversation, shown even before anything is written; who's named in a conversation with someone outside the
 /// contacts; and the page's own first row.
 @MainActor
@@ -38,18 +38,30 @@ struct ChatScreenTests {
         )
     }
 
-    @Test("An item made elsewhere, such as an offer, goes in as the person's newest, still sending, past the draft")
+    @Test("An item made elsewhere, such as a place, goes in as the person's newest, still sending, past the draft")
     func sendItem() throws {
         var thread = ChatThread(outsider)
         thread.draft = "And the colour?"
-        let offer = SampleMessageContent.offer(SampleOfferStep(offer: "o1", .make, amount: 1_500))
-        thread.perform(.sendItem(offer), at: now.addingTimeInterval(60))
+        let place = SampleMessageContent.place(name: SamplePlaces.here.name, address: SamplePlaces.here.address)
+        thread.perform(.sendItem(place), at: now.addingTimeInterval(60))
         let sent = try #require(thread.messages.last)
-        #expect(sent.content == offer)
+        #expect(sent.content == place)
         #expect(sent.isMine)
         #expect(sent.status == .pending)
         #expect(sent.replyTo == nil)
         #expect(thread.draft == "And the colour?", "what the person was writing stays theirs")
+    }
+
+    @Test("An offer made elsewhere sends nothing: only making, answering and countering one sends an offer's step")
+    func sendItemSendsNoOffer() {
+        var thread = ChatThread(outsider)
+        let before = thread.messages
+        let offer = SampleMessageContent.offer(SampleOfferStep(offer: "o1", .make, amount: 1_500))
+        thread.perform(.sendItem(offer), at: now.addingTimeInterval(60))
+        thread.send([offer], at: now.addingTimeInterval(60))
+        #expect(thread.messages == before)
+        thread.perform(.makeOffer(1_500), at: now.addingTimeInterval(60))
+        #expect(thread.messages.count == before.count + 1, "the offer actions still send one")
     }
 
     @Test("A reply to something from outside the conversation quotes it as given and comments on it")

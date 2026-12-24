@@ -85,7 +85,8 @@ struct ChatEntry: Equatable {
 enum ChatAction: Equatable {
     /// Send the draft, or save it over the item being edited.
     case send
-    /// Send an item the person made somewhere else, such as photos or a place, as their newest.
+    /// Send an item the person made somewhere else, such as photos or a place, as their newest. Never an offer's
+    /// step: only ``makeOffer(_:)``, ``respond(_:_:)`` and ``counter(_:)`` send one, checked against the offers.
     case sendItem(SampleMessageContent)
     /// Offer an amount, in rupees, for what the conversation is about, as a new offer.
     case makeOffer(Decimal)

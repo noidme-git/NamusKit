@@ -171,7 +171,7 @@ struct ChatThread: Equatable {
     }
 
     /// Sends `contents`, made somewhere else, such as what the send screen or the place picker hands back, as the
-    /// person's newest items, in order.
+    /// person's newest items, in order; an offer's step among them is never sent, as ``ChatAction/sendItem(_:)`` says.
     mutating func send(_ contents: [SampleMessageContent], at date: Date) {
         for content in contents {
             perform(.sendItem(content), at: date)
@@ -200,6 +200,8 @@ extension ChatThread {
         case .send:
             send(at: date)
         case .sendItem(let content):
+            // An offer's step goes only through the offer actions, which check it against the conversation's offers.
+            if case .offer = content { return }
             append(content, replyingTo: nil, at: date)
         case .cancelComposing:
             if case .editing = composing {
