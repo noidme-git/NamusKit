@@ -28,7 +28,8 @@ Blossom servers under their SHA-256, with a kind-24242 authorization the signer 
 
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
 (NIP-19). A ``PrivateKey`` never shows itself in a description or a log. A ``NostrEntity`` is a link people share to a
-person, an event or an address: an `nprofile`, `nevent` or `naddr`, with relays it may be found on.
+person, an event or an address: an `nprofile`, `nevent` or `naddr`, with relays it may be found on. ``PersonKeys`` maps
+an app's people to their keys, so every kit names a key's owner the way the app does.
 
 ### Checked against another implementation
 
@@ -62,6 +63,7 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/Tag``
 - ``Event/Address``
 - ``NostrEntity``
+- ``PersonKeys``
 - ``EventSigner``
 - ``ListEvent``
 - ``SchnorrSignature``

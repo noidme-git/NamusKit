@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitWire
 
 /// Bech32 (BIP-173), the text form NIP-19 gives keys, IDs and links: a prefix, the separator `1`, then the data in a
@@ -167,4 +168,19 @@ extension Event.ID {
     public var note: String {
         Bech32.encode(rawRepresentation, prefix: "note")
     }
+}
+
+extension PersonKeys {
+    /// The neutral mapping: a person's ID is their key's `npub` (NIP-19), which can't be mistaken for another scheme's
+    /// identifier, such as a key's fingerprint in hex.
+    ///
+    /// Only an npub as its key writes it, in lowercase, maps to a key, so a person has one ID: any other ID, a
+    /// private key's `nsec` included, has none.
+    public static let npub = PersonKeys(
+        key: { person in
+            guard let key = try? PublicKey(npub: person.rawValue), key.npub == person.rawValue else { return nil }
+            return key
+        },
+        person: { key in PersonID(rawValue: key.npub) }
+    )
 }
