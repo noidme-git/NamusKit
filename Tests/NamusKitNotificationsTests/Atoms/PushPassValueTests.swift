@@ -76,6 +76,7 @@ struct PushPassValueTests {
         let day: Int64 = 86_400
 
         #expect(policy.softLife == .seconds(90 * day))
+        #expect(policy.passLife == .seconds(400 * day))
         #expect(policy.renewAfter == .seconds(40 * day))
         #expect(policy.renewJitter == .seconds(10 * day))
         #expect(policy.lineLife == .seconds(399 * day))

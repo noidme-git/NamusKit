@@ -40,7 +40,8 @@ import NamusKitWire
 /// line, signed with the install key and named by a key only passes for that audience lead to. Lines go in requests
 /// of at most ``PassPolicy/linesPerRequest``, ``PassPolicy/requestSpacing`` apart, and go again before the relay would
 /// drop them and whenever it has started afresh, which the book asks when the relay hasn't answered it for
-/// ``PassPolicy/freshStartCheckInterval``. One the relay didn't take waits for the next request.
+/// ``PassPolicy/freshStartCheckInterval``, until every pass made before the revoke is older than
+/// ``PassPolicy/passLife``. One the relay didn't take waits for the next request.
 ///
 /// The book dates passes and times lines by the relay's clock, as its client's ``PushRelayClient/relayTime`` gives it,
 /// so a device whose clock is wrong still makes passes the relay takes. A pass dated more than a day ahead of that
@@ -123,7 +124,7 @@ public actor PushPassBook {
         precondition((1...255).contains(policy.linesPerRequest), "A request carries from 1 to 255 lines.")
         precondition(
             [
-                policy.softLife, policy.renewAfter, policy.lineLife, policy.resendBeforeLapse,
+                policy.softLife, policy.passLife, policy.renewAfter, policy.lineLife, policy.resendBeforeLapse,
                 policy.freshStartCheckInterval
             ].allSatisfy { $0 > .zero }
                 && policy.renewJitter >= .zero && policy.requestSpacing >= .zero,
@@ -234,9 +235,11 @@ public actor PushPassBook {
     /// - Parameter audience: Whom the passes were made for.
     public func revoke(_ audience: PassAudience) async {
         var state = currentState()
+        // A pass dated ahead of the relay's clock, by one that was fast, lapses that much later.
+        let time = max(relayNow, state.given[audience]?.madeAt ?? .min)
         state.given[audience] = nil
         if state.lines[audience] == nil {
-            state.lines[audience] = Line(until: nil, isPending: true)
+            state.lines[audience] = Line(until: nil, isPending: true, revokedAt: time)
             log.info("Revoked an audience's passes")
         } else {
             log.debug("The audience was revoked before")

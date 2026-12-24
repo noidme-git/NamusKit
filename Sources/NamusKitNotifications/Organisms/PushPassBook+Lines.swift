@@ -52,7 +52,7 @@ extension PushPassBook {
     func checkForFreshStart() async {
         let time = relayNow
         let state = currentState()
-        guard !state.lines.isEmpty else { return }
+        guard state.lines.values.contains(where: { matters($0, at: time) }) else { return }
         if let heardAt = state.heardAt, time >= heardAt,
            time - heardAt < policy.freshStartCheckInterval.components.seconds {
             return
@@ -69,11 +69,17 @@ extension PushPassBook {
         await sendLines()
     }
 
-    /// Whether `line` goes to the relay at `time`: it waits, or the relay drops it within the policy's
-    /// ``PassPolicy/resendBeforeLapse`` or sooner.
+    /// Whether `line` matters at `time`: a pass made before its audience was revoked may still wake the device.
+    private func matters(_ line: Line, at time: Int64) -> Bool {
+        time - line.revokedAt <= policy.passLife.components.seconds
+    }
+
+    /// Whether `line` goes to the relay at `time`: it matters, and it waits, or the relay drops it within the policy's
+    /// ``PassPolicy/resendBeforeLapse`` or sooner, before it stops mattering.
     private func needsSending(_ line: Line, at time: Int64) -> Bool {
+        guard matters(line, at: time) else { return false }
         if line.isPending { return true }
-        guard let until = line.until else { return false }
+        guard let until = line.until, until - line.revokedAt < policy.passLife.components.seconds else { return false }
         return until - time <= policy.resendBeforeLapse.components.seconds
     }
 
@@ -106,8 +112,9 @@ extension PushPassBook {
         switch answer.result {
         case .taken:
             let until = relayNow + policy.lineLife.components.seconds
-            for audience in batch where state.lines[audience] != nil {
-                state.lines[audience] = Line(until: until, isPending: false)
+            for audience in batch {
+                state.lines[audience]?.until = until
+                state.lines[audience]?.isPending = false
             }
             log.info("The push relay took \(batch.count) lines")
             next = .full
@@ -116,8 +123,9 @@ extension PushPassBook {
             log.warning("The push relay refused \(batch.count) lines: they go again \(batch.count / 2) to a request")
         case .refused:
             // Refused alone, it's neither sent again nor refreshed until the relay starts afresh.
-            for audience in batch where state.lines[audience] != nil {
-                state.lines[audience] = Line(until: nil, isPending: false)
+            for audience in batch {
+                state.lines[audience]?.until = nil
+                state.lines[audience]?.isPending = false
             }
             log.error("The push relay refused \(batch.count) lines: they go again when it starts afresh")
             next = .full
@@ -134,15 +142,16 @@ extension PushPassBook {
     }
 
     /// Notes that the relay answered at `time`, and the generation of its state the answer gave, if any: a new one,
-    /// after another, means the relay has started afresh and forgotten its lines, so they all go again.
+    /// after another, means the relay has started afresh and forgotten its lines, so those that still matter go again.
     private func learn(_ generation: String?, in state: inout State, at time: Int64) {
         state.heardAt = time
         guard let generation, generation != state.generation else { return }
         if state.generation != nil {
-            for audience in state.lines.keys {
+            let mattering = state.lines.filter { matters($0.value, at: time) }.keys
+            for audience in mattering {
                 state.lines[audience]?.isPending = true
             }
-            log.notice("The push relay started afresh: its \(state.lines.count) lines go again")
+            log.notice("The push relay started afresh: its \(mattering.count) lines go again")
         }
         state.generation = generation
     }

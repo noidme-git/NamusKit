@@ -241,7 +241,71 @@ struct PushPassRenewalTests {
         #expect(fixture.lineRequests.count == 2)
     }
 
+    @Test func aLineSettlesOnceEveryPassMadeBeforeTheRevokeHasLapsed() async throws {
+        let fixture = try await makeFixture([Self.noJitter])
+        await fixture.book.revoke(Self.noJitter)
+        fixture.advance(days: 339)
+        _ = await fixture.book.renewDue()
+        let refreshed = fixture.relay.received.count
+
+        // Past 400 days no pass made before the revoke wakes the device: the line is neither refreshed nor asked
+        // after, and its audience is still never given a pass.
+        fixture.advance(days: 62)
+        _ = await fixture.book.renewDue()
+        fixture.advance(days: 279)
+        _ = await fixture.book.renewDue()
+
+        #expect(refreshed == 2)
+        #expect(fixture.relay.received.count == 2)
+        await #expect(throws: NotificationError.audienceRevoked) {
+            try await fixture.book.pass(for: Self.noJitter, classes: [Self.calls])
+        }
+    }
+
+    @Test func aLineMattersUntilItsAudiencesLastPassHasLapsedThoughItWasDatedAheadOfTheRevoke() async throws {
+        // The pass is made while the device's clock is two days fast; the relay says so before the revoke.
+        let fixture = try await makeFixture([Self.tenDays], replies: [
+            .answer("clock", time: ScriptedPushRelay.time - 2 * Self.day)
+        ])
+        _ = await fixture.client.send(operation: "hello")
+        await fixture.book.revoke(Self.tenDays)
+        fixture.advance(days: 339)
+        _ = await fixture.book.renewDue()
+
+        // 399 days by the relay's clock after the pass's date, it may still wake the device.
+        fixture.advance(days: 62)
+        let beforeLapse = fixture.relay.received.count
+        _ = await fixture.book.renewDue()
+        let asked = fixture.relay.received.count - beforeLapse
+        fixture.advance(days: 2)
+        _ = await fixture.book.renewDue()
+
+        #expect(asked == 1)
+        #expect(fixture.relay.received.count == beforeLapse + 1)
+    }
+
     // MARK: The relay starting afresh
+
+    @Test func aRelayThatStartedAfreshGetsOnlyTheLinesThatStillMatter() async throws {
+        let fixture = try await makeFixture([Self.noJitter, Self.fiveDays], replies: [
+            .answer("ok", fields: ["gen": .string("g1")]),
+            .answer("ok", fields: ["gen": .string("g1")]),
+            .answer("ok", fields: ["gen": .string("g2")])
+        ])
+        await fixture.book.revoke(Self.noJitter)
+        fixture.advance(days: 339)
+        _ = await fixture.book.renewDue()
+
+        fixture.advance(days: 62)
+        await fixture.book.revoke(Self.fiveDays)
+
+        let installKey = try await fixture.installKey()
+        let keys = [Self.noJitter, Self.fiveDays].map {
+            JSONValue.string(PushPassBookFixture.entryKey(installKey: installKey, audience: $0))
+        }
+        let requests = fixture.lineRequests.map { PushPassBookFixture.entries(of: $0).compactMap { $0["k"] } }
+        #expect(requests == [[keys[0]], [keys[0]], [keys[1]]])
+    }
 
     @Test func aDayAfterTheRelayLastAnsweredTheBookAsksWhetherItStartedAfreshAndSendsTheLinesAgain() async throws {
         let fixture = try await makeFixture([Self.noJitter], replies: [

@@ -82,6 +82,10 @@ extension PushPassBook {
         var until: Int64?
         /// Whether it waits to be sent.
         var isPending: Bool
+        /// When its audience was revoked, by the relay's clock, in whole seconds since 1970, or the date its last pass
+        /// carried when that's later, as one made by a clock that was fast: no pass made for the audience is dated
+        /// after it, and the line matters until a pass dated then has lapsed.
+        var revokedAt: Int64
     }
 }
 
