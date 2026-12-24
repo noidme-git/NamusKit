@@ -78,6 +78,31 @@ struct DataWipeResumingTests: DataWipeTesting {
         _ = await interrupted.value
     }
 
+    /// The server didn't answer the withdraw step, so nothing was erased; at the next launch, a new wipe over the same
+    /// journal asks the server again before it erases.
+    @Test func aWipeHeldBackByAFailedWithdrawalStartsThereAgainAfterARelaunch() async {
+        let earlier = DataWipe(steps: [
+            step("server posts", phase: .withdraw),
+            failingStep("server account", phase: .withdraw),
+            step("messages"),
+            step("keys", phase: .finish)
+        ], journal: journal)
+        _ = await earlier.run()
+        #expect(ran.values == ["server posts", "server account"])
+
+        let resumed = Recorder<String>()
+        let nextLaunch = DataWipe(steps: [
+            DataWipe.Step("server posts", phase: .withdraw) { resumed.record("server posts") },
+            DataWipe.Step("server account", phase: .withdraw) { resumed.record("server account") },
+            DataWipe.Step("messages") { resumed.record("messages") },
+            DataWipe.Step("keys", phase: .finish) { resumed.record("keys") }
+        ], journal: journal)
+        #expect(nextLaunch.isPending)
+        #expect(await nextLaunch.resume().isComplete)
+        #expect(resumed.values == ["server account", "messages", "keys"])
+        #expect(nextLaunch.isPending == false)
+    }
+
     @Test func resumingWhenNoWipeIsPendingDoesNothing() async {
         let wipe = DataWipe(steps: [step("messages")], journal: journal)
         let report = await wipe.resume()
