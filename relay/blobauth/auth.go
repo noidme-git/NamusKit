@@ -39,7 +39,7 @@ const (
 	// that names no verb.
 	WrongVerb strict.Problem = "authorization names another verb"
 	// WrongBlob is an event none of whose x tags is the hash of the blob the request names, or a request that names
-	// no blob when its verb isn't VerbList.
+	// no blob when its verb isn't VerbList. A get's event may have no x tags, and then covers every blob.
 	WrongBlob strict.Problem = "authorization names another blob"
 	// WrongServer is an event with server tags none of which names this server.
 	WrongServer strict.Problem = "authorization names other servers"
@@ -152,12 +152,12 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 // returns its event when it passes, so the caller knows the key that asks: the event's PubKey. It reads the header as
 // httpauth.ReadEvent does, with the event in base64url, as BUD-11 writes it, or in base64, as clients written before it
 // do: in either alphabet, with or without its padding. Then it checks that the event is kind 24242; that it has one t
-// tag, exactly request.Verb; an x tag that is exactly request.Hash, when the request names a blob; a server tag that
-// names this server, when it has any, compared in ASCII without case; one expiration tag, after now and no more than
-// MaxLife after it; a created_at that isn't after now; that its ID and signature verify; for an upload, that the
-// Uploaders let its key upload; and that Accept hasn't accepted it before. It returns the first problem it finds. The
-// signature comes after every check of the event's values, since checking it costs far more than they do, and the
-// Uploaders are asked only of a key it proves.
+// tag, exactly request.Verb; an x tag that is exactly request.Hash, when the request names a blob, but for a get with
+// no x tags; a server tag that names this server, when it has any, compared in ASCII without case; one expiration tag,
+// after now and no more than MaxLife after it; a created_at that isn't after now; that its ID and signature verify;
+// for an upload, that the Uploaders let its key upload; and that Accept hasn't accepted it before. It returns the
+// first problem it finds. The signature comes after every check of the event's values, since checking it costs far
+// more than they do, and the Uploaders are asked only of a key it proves.
 //
 // It remembers nothing, so it suits a request that only asks whether the server would take another, such as an upload's
 // preflight (BUD-06).
@@ -248,13 +248,17 @@ func (a *Auth) check(event nostr.Event, request Request, now time.Time) (time.Ti
 	return expires, nil
 }
 
-// namesBlob reports whether the event names the blob the request does, among its x tags; a request that names no
-// blob passes only for VerbList.
+// namesBlob reports whether the event names the blob the request does, among its x tags, or for VerbGet has none,
+// as BUD-11 lets a get cover every blob; a request that names no blob passes only for VerbList.
 func namesBlob(event nostr.Event, request Request) bool {
 	if request.Hash == "" {
 		return request.Verb == VerbList
 	}
-	return slices.Contains(event.TagValues("x"), request.Hash)
+	named := event.TagValues("x")
+	if request.Verb == VerbGet && len(named) == 0 {
+		return true
+	}
+	return slices.Contains(named, request.Hash)
 }
 
 // namesServer reports whether the event has no server tags, or one that names one of the server's names.

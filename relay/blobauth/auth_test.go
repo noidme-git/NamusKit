@@ -35,8 +35,11 @@ func hashOf(data string) string {
 // photo is the blob the authorizations below name.
 var photo = hashOf("a photo")
 
-// uploadPhoto is the request an upload of the photo makes.
-var uploadPhoto = blobauth.Request{Verb: blobauth.VerbUpload, Hash: photo}
+// uploadPhoto is the request an upload of the photo makes, and getPhoto the one a fetch of it makes.
+var (
+	uploadPhoto = blobauth.Request{Verb: blobauth.VerbUpload, Hash: photo}
+	getPhoto    = blobauth.Request{Verb: blobauth.VerbGet, Hash: photo}
+)
 
 // authorization is an upload of the photo to the server as the kit's Blossom client signs one, made a few seconds
 // before the check and good for ten minutes, changed by edit, then signed by signer.
@@ -125,6 +128,11 @@ func TestCheckAccepts(t *testing.T) {
 			nil, uploadPhoto},
 		{"another blob's x beside this one's", blobauth.Config{}, withTag("x", hashOf("another photo"), photo),
 			uploadPhoto},
+		{"a get with no x, which covers every blob", blobauth.Config{}, func(e *nostr.Event) {
+			withTag("t", "get")(e)
+			withTag("x")(e)
+		}, getPhoto},
+		{"a get with this blob's x", blobauth.Config{}, withTag("t", "get"), getPhoto},
 		{"made at the time of the check", blobauth.Config{}, func(e *nostr.Event) { e.CreatedAt = checkedAt },
 			uploadPhoto},
 		{"expiring a second after the check", blobauth.Config{}, withTag("expiration", strconv.Itoa(checkedAt+1)),
@@ -178,6 +186,16 @@ func TestCheckRefuses(t *testing.T) {
 		{"the x in capitals", changed(withTag("x", strings.ToUpper(photo))), uploadPhoto, blobauth.WrongBlob},
 		{"an upload that names no blob", changed(withTag("x", "")), blobauth.Request{Verb: blobauth.VerbUpload},
 			blobauth.WrongBlob},
+		{"a get with another blob's x", changed(func(e *nostr.Event) {
+			withTag("t", "get")(e)
+			withTag("x", hashOf("another photo"))(e)
+		}), getPhoto, blobauth.WrongBlob},
+		{"a get that names no blob", changed(withTag("t", "get")), blobauth.Request{Verb: blobauth.VerbGet},
+			blobauth.WrongBlob},
+		{"a deletion with no x", changed(func(e *nostr.Event) {
+			withTag("t", "delete")(e)
+			withTag("x")(e)
+		}), blobauth.Request{Verb: blobauth.VerbDelete, Hash: photo}, blobauth.WrongBlob},
 		{"another server", changed(withTag("server", "files.example.org")), uploadPhoto, blobauth.WrongServer},
 		{"a name this server's is the start of", changed(withTag("server", server+".example.org")), uploadPhoto,
 			blobauth.WrongServer},
