@@ -54,8 +54,9 @@ public struct ReportCatalogue: Sendable, Hashable, Codable {
 
     /// The catalogue, once it's known to keep its rules and `limits` and to hold every reason in `required`.
     ///
-    /// Its rules: reasons' and clocks' identifiers are each unique, every clock a reason names is in the catalogue, no
-    /// pinned reason sits in a group, and no anonymous reason asks for contact details.
+    /// Its rules: reasons' and clocks' identifiers are each unique, every clock a reason names is in the catalogue,
+    /// every clock promises only times after a report is filed, no pinned reason sits in a group, no anonymous reason
+    /// asks for contact details, and every word the app shows holds something to see.
     ///
     /// - Parameters:
     ///   - required: The reasons the app insists on, such as one it must always offer; none by default.
@@ -73,10 +74,18 @@ public struct ReportCatalogue: Sendable, Hashable, Codable {
         guard reasonIDs.count == reasons.count,
               clockIDs.count == clocks.count,
               required.isSubset(of: reasonIDs),
-              (contact?.title.count ?? 0) <= limits.maximumTitleLength,
+              clocks.allSatisfy(\.keepsTheRules),
+              contact?.keepsTheRules(limits: limits) ?? true,
               reasons.allSatisfy({ $0.keepsTheRules(clocks: clockIDs, limits: limits) })
         else { throw .invalidCatalogue }
         return self
+    }
+
+    /// Whether the app may show `text`: there's none, or it holds something to see in at most `length` characters,
+    /// counted as a person sees them.
+    static func admits(_ text: String?, upTo length: Int) -> Bool {
+        guard let text else { return true }
+        return text.count <= length && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
     }
 
     /// The reasons for reporting a kind of subject, as the app lists them.
@@ -128,6 +137,9 @@ extension ReportCatalogue {
         public var maximumTitleLength: Int
         /// The most characters a reason's summary may hold, counted as a person sees them. 400 by default.
         public var maximumSummaryLength: Int
+        /// The most characters the contact's name, email address, phone number and postal address may each hold,
+        /// counted as a person sees them. 254 by default, an email address's longest.
+        public var maximumContactLength: Int
 
         /// Creates limits.
         ///
@@ -136,16 +148,20 @@ extension ReportCatalogue {
         ///   - maximumClocks: The most clocks; 16 by default.
         ///   - maximumTitleLength: The most characters of a title; 120 by default.
         ///   - maximumSummaryLength: The most characters of a summary; 400 by default.
+        ///   - maximumContactLength: The most characters of the contact's name, email, phone or address; 254 by
+        ///     default.
         public init(
             maximumReasons: Int = 64,
             maximumClocks: Int = 16,
             maximumTitleLength: Int = 120,
-            maximumSummaryLength: Int = 400
+            maximumSummaryLength: Int = 400,
+            maximumContactLength: Int = 254
         ) {
             self.maximumReasons = maximumReasons
             self.maximumClocks = maximumClocks
             self.maximumTitleLength = maximumTitleLength
             self.maximumSummaryLength = maximumSummaryLength
+            self.maximumContactLength = maximumContactLength
         }
     }
 
@@ -187,6 +203,14 @@ extension ReportCatalogue {
             self.phone = phone
             self.address = address
             self.url = url
+        }
+
+        /// Whether the contact keeps the catalogue's rules and limits: its title, and the name, email address, phone
+        /// number and postal address it gives, each hold something to see within its length.
+        func keepsTheRules(limits: Limits) -> Bool {
+            let fields = [name, email, phone, address]
+            return ReportCatalogue.admits(title, upTo: limits.maximumTitleLength)
+                && fields.allSatisfy { ReportCatalogue.admits($0, upTo: limits.maximumContactLength) }
         }
     }
 }

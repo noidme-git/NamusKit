@@ -69,9 +69,9 @@ extension ReportCatalogue {
             (clockID.map(clocks.contains) ?? true)
                 && (isPinned && group != nil) == false
                 && (isAnonymous && asks.contains(.contact)) == false
-                && title.count <= limits.maximumTitleLength
-                && (group?.count ?? 0) <= limits.maximumTitleLength
-                && (summary?.count ?? 0) <= limits.maximumSummaryLength
+                && ReportCatalogue.admits(title, upTo: limits.maximumTitleLength)
+                && ReportCatalogue.admits(group, upTo: limits.maximumTitleLength)
+                && ReportCatalogue.admits(summary, upTo: limits.maximumSummaryLength)
         }
     }
 }

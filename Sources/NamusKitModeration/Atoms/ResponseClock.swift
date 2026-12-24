@@ -23,6 +23,12 @@ public struct ResponseClock: Sendable, Hashable, Identifiable {
         self.acknowledgeWithin = acknowledgeWithin
         self.resolveWithin = resolveWithin
     }
+
+    /// Whether every time the clock promises is after a report is filed: one of zero or less would make the report
+    /// due as, or before, it's filed.
+    var keepsTheRules: Bool {
+        [acknowledgeWithin, resolveWithin].compactMap { $0 }.allSatisfy { $0 > .zero }
+    }
 }
 
 extension ResponseClock: Codable {

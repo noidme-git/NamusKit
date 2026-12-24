@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import NamusKitModeration
 import Testing
 
@@ -19,6 +20,12 @@ struct ReportCatalogueTests {
         #expect(throws: ModerationError.invalidCatalogue) { try catalogue.validated() }
     }
 
+    @Test("A catalogue with a word the app would show as nothing is refused as invalid", arguments: BlankWord.allCases)
+    func blankWord(_ word: BlankWord) throws {
+        let catalogue = try word.catalogue()
+        #expect(throws: ModerationError.invalidCatalogue) { try catalogue.validated() }
+    }
+
     @Test("A catalogue past a limit is refused as invalid", arguments: PassedLimit.allCases)
     func passedLimit(_ limit: PassedLimit) throws {
         let catalogue = try limit.catalogue()
@@ -35,10 +42,17 @@ struct ReportCatalogueTests {
             summary: String(repeating: "s", count: 400),
             group: String(repeating: "g", count: 120)
         ))
+        let line = String(repeating: "a", count: 254)
         let catalogue = try Self.catalogue(
             reasons: reasons,
             clocks: clocks,
-            contact: ReportCatalogue.Contact(title: String(repeating: "c", count: 120))
+            contact: ReportCatalogue.Contact(
+                title: String(repeating: "c", count: 120),
+                name: line,
+                email: line,
+                phone: line,
+                address: line
+            )
         )
         #expect(try catalogue.validated() == catalogue)
     }
@@ -52,6 +66,12 @@ struct ReportCatalogueTests {
         let many = try Self.catalogue(reasons: (1...65).map { try Self.reason("reason-\($0)") }, clocks: [])
         #expect(throws: ModerationError.invalidCatalogue) { try many.validated() }
         #expect(try many.validated(limits: ReportCatalogue.Limits(maximumReasons: 65)) == many)
+        let phone = ReportCatalogue.Contact(title: "Grievance officer", phone: "+91 12345")
+        let reachable = try Self.catalogue(contact: phone)
+        #expect(throws: ModerationError.invalidCatalogue) {
+            try reachable.validated(limits: ReportCatalogue.Limits(maximumContactLength: 8))
+        }
+        #expect(try reachable.validated(limits: ReportCatalogue.Limits(maximumContactLength: 9)) == reachable)
     }
 
     @Test("A catalogue lacking a reason the app requires is refused, and one holding it passes")
@@ -139,6 +159,7 @@ struct ReportCatalogueTests {
     /// A rule a catalogue can break.
     enum BrokenRule: CaseIterable {
         case duplicateReason, duplicateClock, missingClock, pinnedInGroup, anonymousAsksForContact
+        case negativeAcknowledgement, instantResolution
 
         func catalogue() throws -> ReportCatalogue {
             var catalogue = try ReportCatalogueTests.catalogue()
@@ -155,6 +176,32 @@ struct ReportCatalogueTests {
             case .anonymousAsksForContact:
                 catalogue.reasons[0].isAnonymous = true
                 catalogue.reasons[0].asks = [.links, .contact]
+            case .negativeAcknowledgement:
+                catalogue.clocks[0].acknowledgeWithin = .seconds(-3_600)
+            case .instantResolution:
+                catalogue.clocks[0].resolveWithin = .zero
+            }
+            return catalogue
+        }
+    }
+
+    /// A word the app shows that a catalogue can leave with nothing to see: empty, or only spaces and line breaks.
+    enum BlankWord: CaseIterable {
+        case reasonTitle, groupTitle, summary, contactTitle, contactName
+
+        func catalogue() throws -> ReportCatalogue {
+            var catalogue = try ReportCatalogueTests.catalogue()
+            switch self {
+            case .reasonTitle:
+                catalogue.reasons[0].title = SampleText.empty
+            case .groupTitle:
+                catalogue.reasons[0].group = SampleText.whitespace
+            case .summary:
+                catalogue.reasons[0].summary = SampleText.empty
+            case .contactTitle:
+                catalogue.contact = ReportCatalogue.Contact(title: SampleText.whitespace)
+            case .contactName:
+                catalogue.contact = ReportCatalogue.Contact(title: "Grievance officer", name: SampleText.whitespace)
             }
             return catalogue
         }
@@ -163,6 +210,7 @@ struct ReportCatalogueTests {
     /// A limit a catalogue can pass, each by one.
     enum PassedLimit: CaseIterable {
         case reasons, clocks, title, groupTitle, contactTitle, summary
+        case contactName, contactEmail, contactPhone, contactAddress
 
         func catalogue() throws -> ReportCatalogue {
             var catalogue = try ReportCatalogueTests.catalogue()
@@ -180,9 +228,20 @@ struct ReportCatalogueTests {
                 catalogue.contact = ReportCatalogue.Contact(title: String(repeating: "c", count: 121))
             case .summary:
                 catalogue.reasons[0].summary = String(repeating: "s", count: 401)
+            case .contactName:
+                catalogue.contact = ReportCatalogue.Contact(title: "Grievance officer", name: Self.pastTheLine)
+            case .contactEmail:
+                catalogue.contact = ReportCatalogue.Contact(title: "Grievance officer", email: Self.pastTheLine)
+            case .contactPhone:
+                catalogue.contact = ReportCatalogue.Contact(title: "Grievance officer", phone: Self.pastTheLine)
+            case .contactAddress:
+                catalogue.contact = ReportCatalogue.Contact(title: "Grievance officer", address: Self.pastTheLine)
             }
             return catalogue
         }
+
+        /// One character more than a contact's name, email address, phone number or postal address may hold.
+        static let pastTheLine = String(repeating: "a", count: 255)
     }
 
     /// A valid catalogue: "spam" with no clock, and the pinned "urgent" on the "fast" clock.
