@@ -4,8 +4,9 @@ import NamusKitCoreTesting
 import NamusKitTrust
 import Testing
 
-/// A trust book asks its sources about the people it's asked about, merges and weighs their answers, and keeps them for
-/// its freshness window; a source that fails or doesn't answer in time drops out, and a wipe empties the book.
+/// A trust book asks its sources about the people it's asked about, merges and weighs their answers, and keeps each
+/// source's for its freshness window; a source that fails or doesn't answer in time drops out and is asked again, and a
+/// wipe empties the book.
 @Suite(.timeLimit(.minutes(1)))
 struct TrustBookTests {
     /// The clock the books measure on, and whose date they weigh at, starting at ``Samples/now``.
@@ -102,22 +103,62 @@ struct TrustBookTests {
         #expect(await server.asked == [[Samples.friend, Samples.stranger]])
     }
 
-    @Test("A source that fails drops out of that answer, which isn't kept, so the next question asks again")
-    func dropsASourceThatFails() async {
+    @Test("A source that keeps failing is asked again at each question, and only it: the others' answers stay kept")
+    func asksOnlyASourceThatFailsAgain() async {
         let server = ScriptedSource(.fail(.unavailable))
         let contacts = ScriptedSource(knowing: [Samples.friend: TrustSignals(distance: 1)])
         let book = makeBook([server, contacts])
 
         #expect(await book.assessment(of: Samples.friend).standing == .known)
-        await server.set(.answer)
-        _ = await book.assessment(of: Samples.friend)
-        _ = await book.assessment(of: Samples.friend)
+        clock.advance(by: .seconds(60))
+        #expect(await book.assessment(of: Samples.friend).standing == .known)
 
-        #expect(await server.asked.count == 2)
-        #expect(await contacts.asked.count == 2)
+        #expect(await server.asked == [[Samples.friend], [Samples.friend]])
+        #expect(await contacts.asked == [[Samples.friend]])
     }
 
-    @Test("A source that doesn't answer within five seconds drops out of that answer, which isn't kept")
+    @Test("Each source's answer is kept for an hour from when that source gave it")
+    func keepsEachSourcesAnswerForItsOwnHour() async {
+        let server = ScriptedSource(.fail(.unavailable))
+        let contacts = ScriptedSource(knowing: [Samples.friend: TrustSignals(distance: 1)])
+        let book = makeBook([server, contacts])
+
+        /// How many questions each source was asked, the server's first.
+        func asked() async -> [Int] {
+            [await server.asked.count, await contacts.asked.count]
+        }
+
+        _ = await book.assessment(of: Samples.friend)
+        #expect(await asked() == [1, 1])
+        clock.advance(by: .seconds(1_800))
+        await server.set(.answer)
+        _ = await book.assessment(of: Samples.friend)
+        #expect(await asked() == [2, 1])
+        // The contacts' answer, from the first question, is an hour old; the server's, from the second, half an hour.
+        clock.advance(by: .seconds(1_800))
+        _ = await book.assessment(of: Samples.friend)
+        #expect(await asked() == [2, 2])
+        // And now the server's is an hour old, and the contacts' half an hour.
+        clock.advance(by: .seconds(1_800))
+        _ = await book.assessment(of: Samples.friend)
+        #expect(await asked() == [3, 2])
+    }
+
+    @Test("Kept answers and new ones are merged in the sources' order, whichever came first")
+    func mergesKeptAndNewAnswersInTheSourcesOrder() async {
+        let first = Samples.phoneMark("mark-1")
+        let second = Samples.phoneMark("mark-2")
+        let contacts = ScriptedSource(knowing: [Samples.stranger: TrustSignals(marks: [first])])
+        let server = ScriptedSource(knowing: [Samples.stranger: TrustSignals(marks: [second, first])], .fail(.refused))
+        let book = makeBook([contacts, server])
+
+        #expect(await book.assessment(of: Samples.stranger).marks == [first])
+        await server.set(.answer)
+        #expect(await book.assessment(of: Samples.stranger).marks == [first, second])
+        #expect(await contacts.asked.count == 1)
+    }
+
+    @Test("A source that doesn't answer within five seconds drops out of that answer, and is asked again next time")
     func dropsASourceThatHangs() async {
         let server = ScriptedSource(.hang)
         let contacts = ScriptedSource(knowing: [Samples.friend: TrustSignals(distance: 1)])
@@ -138,6 +179,7 @@ struct TrustBookTests {
         await server.set(.answer)
         _ = await book.assessment(of: Samples.friend)
         #expect(await server.asked.count == 2)
+        #expect(await contacts.asked.count == 1)
     }
 
     // MARK: Forgetting

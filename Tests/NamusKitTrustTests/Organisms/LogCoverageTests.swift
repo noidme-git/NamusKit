@@ -48,18 +48,18 @@ struct LogCoverageTests {
         _ = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
 
         #expect(sink.entries.map(Written.init) == [
-            Written(.info, "Asking 1 source(s) about 2 of 2; 0 found in the book"),
+            Written(.info, "Asking 1 of 1 source(s) about 2 of 2; 0 found in the book"),
             Written(.debug, "Kept 2 of 2 answer(s) for 3600.0 seconds"),
             Written(.debug, "Answered 1 from the book, asking no source"),
-            Written(.debug, "Forgot one person's answer"),
-            Written(.info, "Asking 1 source(s) about 1 of 2; 1 found in the book"),
+            Written(.debug, "Forgot one person's answers"),
+            Written(.info, "Asking 1 of 1 source(s) about 1 of 2; 1 found in the book"),
             Written(.debug, "Kept 1 of 1 answer(s) for 3600.0 seconds"),
             Written(.info, "Wiped the book: 2 kept answer(s) removed")
         ])
         expectNothingPersonal()
     }
 
-    @Test func aBookLogsEachSourceThatDropsOutAndKeepsNothing() async {
+    @Test func aBookLogsEachSourceThatDropsOutKeepsTheOthersAndAsksOnlyItAgain() async {
         let failing = ScriptedSource(.fail(.unavailable))
         let hanging = ScriptedSource(.hang)
         let contacts = ScriptedSource(knowing: [Samples.friend: TrustSignals(distance: 1)])
@@ -73,12 +73,17 @@ struct LogCoverageTests {
         #expect(await eventually { clock.pendingWaits == [.seconds(5)] })
         clock.advance(by: .seconds(5))
         _ = await answer
+        await hanging.set(.answer)
+        _ = await book.assessment(of: Samples.friend)
 
         #expect(sink.entries.map(Written.init) == [
-            Written(.info, "Asking 3 source(s) about 1 of 1; 0 found in the book"),
+            Written(.info, "Asking 3 of 3 source(s) about 1 of 1; 0 found in the book"),
             Written(.warning, "Left source 0 out of this answer: it failed with TrustError.unavailable"),
             Written(.warning, "Left source 1 out of this answer: no answer within 5.0 seconds"),
-            Written(.debug, "Kept none of the 1 answer(s): 2 of 3 source(s) left out")
+            Written(.debug, "Kept 1 of 3 answer(s) for 3600.0 seconds"),
+            Written(.info, "Asking 2 of 3 source(s) about 1 of 1; 0 found in the book"),
+            Written(.warning, "Left source 0 out of this answer: it failed with TrustError.unavailable"),
+            Written(.debug, "Kept 1 of 2 answer(s) for 3600.0 seconds")
         ])
         expectNothingPersonal()
     }
@@ -93,9 +98,9 @@ struct LogCoverageTests {
         _ = await question.value
 
         #expect(sink.entries.map(Written.init) == [
-            Written(.info, "Asking 1 source(s) about 1 of 1; 0 found in the book"),
+            Written(.info, "Asking 1 of 1 source(s) about 1 of 1; 0 found in the book"),
             Written(.debug, "Left source 0 out of this answer: the question was cancelled"),
-            Written(.debug, "Kept none of the 1 answer(s): 1 of 1 source(s) left out")
+            Written(.debug, "Kept 0 of 1 answer(s) for 3600.0 seconds")
         ])
         expectNothingPersonal()
     }

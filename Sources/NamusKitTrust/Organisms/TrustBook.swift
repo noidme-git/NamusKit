@@ -13,20 +13,23 @@ import NamusKitCore
 /// let shown = await book.assessments(of: Set(rows.map(\.person)))
 /// ```
 ///
-/// A screen asks for a batch, such as the people on its rows, and the book asks its sources only about those it holds
-/// no fresh answer for, all at once. It merges their answers with ``TrustSignals/merging(_:)``, in the order the
-/// sources were given, and weighs each person at the moment of the question, so a mark that expires while its answer
-/// is kept stops counting.
+/// A screen asks for a batch, such as the people on its rows, and the book asks each source, all at once, only about
+/// those it holds no fresh answer from that source for. It keeps each source's answer about each person apart, for the
+/// freshness window from when that source gave it, and merges what each source knows with
+/// ``TrustSignals/merging(_:)``, in the order the sources were given, whether the answer was kept or has just come. It
+/// weighs each person at the moment of the question, so a mark that expires while its answer is kept stops counting.
 ///
 /// A source that throws, or doesn't answer within the time limit on the book's clock, drops out of that answer, and the
-/// book goes on with the others. An answer some source dropped out of is given, but not kept, so the next question
-/// asks the sources again. The book keeps an answer for its freshness window, an hour by default; ``invalidate(_:)``
-/// forgets one person's sooner, and a data wipe forgets them all. An answer under way when either happens is given to
-/// the question that asked for it, but not kept.
+/// book goes on with the others and keeps their answers. The one that dropped out has no answer kept, so the next
+/// question asks it again, and only it: a source that keeps failing, such as contacts the person hasn't allowed yet,
+/// costs one question to that source alone. A person a source was asked about and didn't name is one it knows nothing
+/// of, and that answer is kept too. The book keeps an answer for its freshness window, an hour by default;
+/// ``invalidate(_:)`` forgets every source's answer about one person sooner, and a data wipe forgets them all. An
+/// answer under way when either happens is given to the question that asked for it, but not kept.
 public actor TrustBook {
-    /// A merged answer the book keeps, and when it came.
+    /// One source's answer about one person that the book keeps, and when it came.
     private struct Entry {
-        /// What the sources knew of the person, merged.
+        /// What the source knew of the person.
         let signals: TrustSignals
         /// The stopwatch's reading when the answer came.
         let reading: Duration
@@ -52,8 +55,8 @@ public actor TrustBook {
     private let stopwatch: Stopwatch
     private let now: @Sendable () -> Date
     private let log: Log
-    /// The answers kept, by person.
-    private var entries: [PersonID: Entry] = [:]
+    /// The answers kept, by person, then by the place in `sources` of the source that gave each.
+    private var entries: [PersonID: [Int: Entry]] = [:]
     /// The lookups under way, by number, each with the people whose answers it may still keep: an invalidation takes
     /// its person out, and a wipe takes everyone, so an answer that comes after them isn't kept.
     private var lookups: [Int: Set<PersonID>] = [:]
@@ -72,9 +75,9 @@ public actor TrustBook {
     ///     5 seconds by default.
     ///   - clock: The clock the freshness window and the time limit are measured on. Tests pass one they move by hand.
     ///   - now: The date people are weighed at, which marks must be valid at.
-    ///   - log: Where the book writes, under "trust.book", how many people it was asked about, how many it found
-    ///     kept, and the sources that dropped out, by their place in `sources`; never a person's identifier, even
-    ///     redacted, or a mark's words.
+    ///   - log: Where the book writes, under "trust.book", how many sources it asked about how many people, how many
+    ///     people it found kept, how many answers it kept, and the sources that dropped out, by their place in
+    ///     `sources`; never a person's identifier, even redacted, or a mark's words.
     public init(
         me: PersonID,
         sources: [any TrustSource],
@@ -97,17 +100,18 @@ public actor TrustBook {
         self.log = log
     }
 
-    /// How far `person` can be trusted, from the answer kept for them, or from the sources when none is fresh.
+    /// How far `person` can be trusted, from each source's answer kept for them, and from the sources whose answers
+    /// aren't fresh.
     ///
-    /// It waits at most the time limit for the sources, and answers with what those that answered know: a person
-    /// no source knows is weighed with no signals at all.
+    /// It waits at most the time limit for the sources it asks, and answers with what those that answered know and
+    /// what the book kept: a person no source knows is weighed with no signals at all.
     public func assessment(of person: PersonID) async -> TrustAssessment {
         let known = await signals(of: [person])
         return policy.assess(person, me: me, signals: known[person] ?? TrustSignals(), at: now())
     }
 
-    /// How far each of `people` can be trusted, keyed by person: one question to every source about all those the book
-    /// holds no fresh answer for, which is how a screen should ask about the people on its rows.
+    /// How far each of `people` can be trusted, keyed by person: one question to each source about all those the book
+    /// holds no fresh answer from that source for, which is how a screen should ask about the people on its rows.
     ///
     /// - Returns: An assessment for each of `people`.
     public func assessments(of people: Set<PersonID>) async -> [PersonID: TrustAssessment] {
@@ -120,51 +124,67 @@ public actor TrustBook {
         return assessments
     }
 
-    /// What is known of each of `people`, merged: kept where fresh, asked of the sources otherwise.
+    /// What is known of each of `people`, merged in the sources' order: each source's answer kept where it's fresh,
+    /// and asked of that source otherwise.
     private func signals(of people: Set<PersonID>) async -> [PersonID: TrustSignals] {
-        let asked = stopwatch.elapsed
-        var known: [PersonID: TrustSignals] = [:]
+        let reading = stopwatch.elapsed
+        // Each source's fresh answers, by person, and the people each source is to be asked about, by its place.
+        var kept: [PersonID: [Int: TrustSignals]] = [:]
+        var questions: [Int: Set<PersonID>] = [:]
         for person in people {
-            if let entry = entries[person], asked - entry.reading < freshness {
-                known[person] = entry.signals
+            for place in sources.indices {
+                if let entry = entries[person]?[place], reading - entry.reading < freshness {
+                    kept[person, default: [:]][place] = entry.signals
+                } else {
+                    questions[place, default: []].insert(person)
+                }
             }
         }
-        let missing = people.subtracting(known.keys)
-        guard missing.isEmpty == false else {
+        guard questions.isEmpty == false else {
             log.debug("Answered \(people.count) from the book, asking no source")
-            return known
+            return merged(people, kept: kept, answers: [:])
         }
-        let (asking, found) = (missing.count, known.count)
-        log.info("Asking \(sources.count) source(s) about \(asking) of \(people.count); \(found) found in the book")
+        let missing = questions.values.reduce(into: Set<PersonID>()) { $0.formUnion($1) }
+        let (asking, total, found) = (questions.count, sources.count, people.count - missing.count)
+        let (unknown, asked) = (missing.count, people.count)
+        log.info("Asking \(asking) of \(total) source(s) about \(unknown) of \(asked); \(found) found in the book")
         lastLookup += 1
         let lookup = lastLookup
         lookups[lookup] = missing
-        let outcomes = await ask(about: missing)
+        let outcomes = await ask(questions)
         let keepable = lookups.removeValue(forKey: lookup) ?? []
-        let answers = answers(from: outcomes)
-        var merged: [PersonID: TrustSignals] = [:]
-        for person in missing {
-            merged[person] = answers.reduce(TrustSignals()) { $0.merging($1[person] ?? TrustSignals()) }
-        }
-        if answers.count == sources.count {
-            let kept = merged.filter { keepable.contains($0.key) }
-            keep(kept)
-            log.debug("Kept \(kept.count) of \(missing.count) answer(s) for \(freshness)")
-        } else {
-            let left = sources.count - answers.count
-            log.debug("Kept none of the \(missing.count) answer(s): \(left) of \(sources.count) source(s) left out")
-        }
-        return known.merging(merged) { $1 }
+        let answers = answers(from: outcomes, to: questions)
+        let keptCount = keep(answers, about: keepable)
+        let askedCount = questions.values.reduce(0) { $0 + $1.count }
+        log.debug("Kept \(keptCount) of \(askedCount) answer(s) for \(freshness)")
+        return merged(people, kept: kept, answers: answers)
     }
 
-    /// Forgets what the book keeps of `person`, so the next question about them asks the sources again, as when the
-    /// app learns something new of them.
+    /// What each of `people` is known for, each source's kept answer or new one merged in the sources' order: nothing
+    /// known for a person no source knows of.
+    private func merged(
+        _ people: Set<PersonID>,
+        kept: [PersonID: [Int: TrustSignals]],
+        answers: [Int: [PersonID: TrustSignals]]
+    ) -> [PersonID: TrustSignals] {
+        var merged: [PersonID: TrustSignals] = [:]
+        for person in people {
+            merged[person] = sources.indices.reduce(TrustSignals()) { signals, place in
+                guard let told = answers[place]?[person] ?? kept[person]?[place] else { return signals }
+                return signals.merging(told)
+            }
+        }
+        return merged
+    }
+
+    /// Forgets every source's answer the book keeps about `person`, so the next question about them asks the sources
+    /// again, as when the app learns something new of them.
     public func invalidate(_ person: PersonID) {
         entries[person] = nil
         for lookup in lookups.keys {
             lookups[lookup]?.remove(person)
         }
-        log.debug("Forgot one person's answer")
+        log.debug("Forgot one person's answers")
     }
 
     /// Adds the book's step to a data wipe, named "trust-book": it forgets every answer kept, and every answer under
@@ -175,7 +195,7 @@ public actor TrustBook {
 
     /// Forgets every answer kept, and every answer under way.
     private func removeAll() {
-        let count = entries.count
+        let count = entries.values.reduce(0) { $0 + $1.count }
         entries.removeAll()
         for lookup in lookups.keys {
             lookups[lookup] = []
@@ -183,24 +203,42 @@ public actor TrustBook {
         log.info("Wiped the book: \(count) kept answer(s) removed")
     }
 
-    /// Keeps `answers`, from now until they're as old as the freshness window.
-    private func keep(_ answers: [PersonID: TrustSignals]) {
+    /// Keeps each source's answers about the people in `keepable`, from now until they're as old as the freshness
+    /// window.
+    ///
+    /// - Returns: How many answers it kept, one for each source and person.
+    private func keep(_ answers: [Int: [PersonID: TrustSignals]], about keepable: Set<PersonID>) -> Int {
         let reading = stopwatch.elapsed
         // Answers past the window go as new ones come, so the book holds only those it could still give.
-        entries = entries.filter { reading - $0.value.reading < freshness }
-        for (person, signals) in answers {
-            entries[person] = Entry(signals: signals, reading: reading)
+        entries = entries.compactMapValues { bySource in
+            let fresh = bySource.filter { reading - $0.value.reading < freshness }
+            return fresh.isEmpty ? nil : fresh
         }
+        var count = 0
+        for (place, answer) in answers {
+            for (person, signals) in answer where keepable.contains(person) {
+                entries[person, default: [:]][place] = Entry(signals: signals, reading: reading)
+                count += 1
+            }
+        }
+        return count
     }
 
-    /// The answers of the sources that answered, in the sources' order, having logged why each of the others dropped
-    /// out, by its place among the sources.
-    private func answers(from outcomes: [Outcome]) -> [[PersonID: TrustSignals]] {
-        var answers: [[PersonID: TrustSignals]] = []
-        for (place, outcome) in outcomes.enumerated() {
+    /// What each source that answered told of the people it was asked about in `questions`, by its place among the
+    /// sources, having logged, in that order, why each of the others dropped out.
+    ///
+    /// A person a source was asked about and didn't name is one it knows nothing of, so its answer about them is
+    /// nothing known; a person it named that it wasn't asked about is left out.
+    private func answers(
+        from outcomes: [Int: Outcome],
+        to questions: [Int: Set<PersonID>]
+    ) -> [Int: [PersonID: TrustSignals]] {
+        var answers: [Int: [PersonID: TrustSignals]] = [:]
+        for (place, outcome) in outcomes.sorted(by: { $0.key < $1.key }) {
             switch outcome {
             case .answered(let answer):
-                answers.append(answer)
+                let asked = questions[place] ?? []
+                answers[place] = Dictionary(uniqueKeysWithValues: asked.map { ($0, answer[$0] ?? TrustSignals()) })
             case .failed(let error):
                 log.warning("Left source \(place) out of this answer: it failed with \(error)")
             case .timedOut:
@@ -212,17 +250,19 @@ public actor TrustBook {
         return answers
     }
 
-    /// How each source, in the sources' order, answered the question about `people`, all asked at once.
-    private func ask(about people: Set<PersonID>) async -> [Outcome] {
+    /// How each source asked in `questions` answered, by its place among the sources: each asked about its own people,
+    /// all at once.
+    private func ask(_ questions: [Int: Set<PersonID>]) async -> [Int: Outcome] {
         await withTaskGroup(of: (Int, Outcome).self) { group in
-            for (index, source) in sources.enumerated() {
+            for (place, people) in questions {
+                let source = sources[place]
                 group.addTask { [stopwatch, sourceTimeLimit] in
-                    (index, await Self.ask(source, about: people, within: sourceTimeLimit, on: stopwatch))
+                    (place, await Self.ask(source, about: people, within: sourceTimeLimit, on: stopwatch))
                 }
             }
-            var outcomes = [Outcome](repeating: .cancelled, count: sources.count)
-            for await (index, outcome) in group {
-                outcomes[index] = outcome
+            var outcomes: [Int: Outcome] = [:]
+            for await (place, outcome) in group {
+                outcomes[place] = outcome
             }
             return outcomes
         }
