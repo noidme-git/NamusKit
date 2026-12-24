@@ -103,6 +103,33 @@ extension OperatorFeedStorageTests {
         #expect(await harness.feed.denyList.subjects == [Samples.contentID(Samples.bicycle)])
     }
 
+    @Test("A relay that closes the subscription while another answers it whole holds the page, asked for after a wait")
+    func oneRelayClosingAsksForTheSamePageAfterAWait() async throws {
+        let harness = FeedHarness(relays: [Samples.relayURL, Samples.otherRelayURL], pageSize: 2)
+        var changes = await harness.feed.updates().makeAsyncIterator()
+        let sockets = try await harness.relay.openEach()
+        let (closing, answering) = (sockets[0], sockets[1])
+        await harness.feed.start()
+        let (id, first) = try await harness.relay.nextRequest(on: answering)
+        _ = try await harness.relay.nextRequest(on: closing)
+
+        closing.deliver(.closed(subscriptionID: id, reason: RelayReason("restricted: not allowed")))
+        answering.answer(id, with: [
+            try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], age: 60),
+            try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 120)
+        ])
+        #expect(await changes.next() == .denyList)
+        let clock = harness.relay.clock
+        #expect(await eventually { !clock.pendingWaits.isEmpty })
+        clock.advance(by: clock.pendingWaits.max() ?? .zero)
+        let again = try await harness.relay.nextRequest(on: answering).filters
+
+        // What came stands, but the request wasn't answered whole: the same page again, from the same date.
+        #expect(first == [FeedHarness.removals(limit: 2)])
+        #expect(again == first)
+        #expect(await harness.feed.denyList.subjects == Set([Samples.bicycle, Samples.lamp].map(Samples.contentID)))
+    }
+
     /// The first request of a feed relaunched over `store`, reading removals in pages of 2.
     static func relaunchedRequest(over store: InMemoryFileStore) async throws -> [Filter] {
         let relaunched = FeedHarness(pageSize: 2, store: store)

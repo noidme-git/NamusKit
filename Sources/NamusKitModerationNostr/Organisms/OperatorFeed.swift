@@ -32,8 +32,8 @@ import NamusKitNostr
 /// for await change in await feed.updates() { refresh(change) }
 /// ```
 ///
-/// When the relays close its subscription, the feed asks again after a wait that grows with each try, until they
-/// answer a request whole. Its log, under
+/// When the relays close its subscription, or one of them closes it before they answered a request whole, the feed
+/// asks again after a wait that grows with each try, until they answer a request whole. Its log, under
 /// "moderation-nostr.feed", holds counts, the fallbacks taken and error cases, never an identifier, a key or a label.
 /// ``issuers`` names the operators as its labels do, for a `VisibilityPolicy`, and ``register(into:)`` adds the step
 /// that erases what it keeps to the app's data wipe.
@@ -265,11 +265,11 @@ public actor OperatorFeed {
                 var asksAtOnce = false
                 for await update in subscription {
                     guard let step = await self?.receive(update, for: asked) else { return }
-                    if step != .read {
+                    if step == .caughtUp || step == .askAgain {
                         failures = 0
                     }
-                    if step == .askAgain {
-                        asksAtOnce = true
+                    if step == .askAgain || step == .waitAndAskAgain {
+                        asksAtOnce = step == .askAgain
                         break
                     }
                 }
@@ -337,6 +337,10 @@ public actor OperatorFeed {
         /// Asks again at once: the relays answered the request whole, and the feed asks for the next page, or for
         /// what's new once the pages are read.
         case askAgain
+        /// Asks again after a wait that grows with each try, for the same page from the same date: a relay closed the
+        /// subscription before the relays answered the request whole. The others may keep it open, so the feed
+        /// doesn't wait for its sequence to end.
+        case waitAndAskAgain
     }
 
     /// Takes an update of the subscription `asked`, unless the feed has asked again since, and gives what the reading
@@ -353,7 +357,7 @@ public actor OperatorFeed {
             storedEventsEnded(end)
             switch end {
             case .cutShort:
-                return .read
+                return .waitAndAskAgain
             case .fullPage, .caughtUp(_, asksAgain: true):
                 return .askAgain
             case .caughtUp(_, asksAgain: false):
