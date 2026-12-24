@@ -15,8 +15,10 @@ const (
 	// BadName is a name that isn't a plain name, as config.IsName takes one: 1 to 64 ASCII letters, digits, ".",
 	// "_" and "-", starting with a letter or a digit.
 	BadName strict.Problem = `not a name: 1 to 64 ASCII letters, digits, ".", "_" and "-", starting with a letter or digit`
-	// BadHostname is a hostname that isn't a lower-case DNS name of two or more labels.
-	BadHostname strict.Problem = `not a hostname: two or more lower-case labels of letters, digits and "-", joined by dots`
+	// BadHostname is a hostname that isn't a lower-case DNS name of two or more labels, the last not all digits, as
+	// an IPv4 address's is.
+	BadHostname strict.Problem = `not a hostname: two or more lower-case labels of letters, digits and "-", joined by dots, ` +
+		`the last not all digits`
 	// BadSecretPath is a secret's path that isn't absolute and clean. A secret's value, written where its path
 	// belongs, is refused with it, or with config.InlineKey when it's shaped like a key.
 	BadSecretPath strict.Problem = `not a secret's path: an absolute, clean path to the file that holds it`
