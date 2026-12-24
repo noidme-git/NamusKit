@@ -14,7 +14,8 @@ import NamusKitCore
 import NamusKitGroups
 import NamusKitIdentity
 
-let identity = try await IdentityStore(secrets: keychain).loadOrCreate(named: "main")
+let identities = KeyRing<Identity>(secrets: keychain, namespace: "identities")
+let identity = try await identities.loadOrCreate(named: "main")
 let groups = GroupStore(
     identity: identity,
     files: DiskFileStore(directory: dataDirectory, protection: .completeUntilFirstUserAuthentication),

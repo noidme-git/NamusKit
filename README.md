@@ -49,7 +49,7 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   X25519 agreement key kept together; its public identity carries the verifying key, the agreement key and a
   fingerprint. Seal to an identity with the sender's signature, seal anonymously with HPKE, agree a shared key for
   each direction, and seal with ChaCha20-Poly1305. Public values have raw, base64url text and `Codable` forms, and an
-  identity store keeps identities in a Core secret store, rotates them without losing the old keys and joins Core's
+  identity `KeyRing` keeps identities in a Core secret store, rotates them without losing the old keys and joins Core's
   data wipe.
 - **NamusKitLanguage** (Identity, draft): a small, strict JSON format for an app's screens, with no SwiftUI of its own:
   an app manifest, screens, fragments, themes, data, settings and words in a String Catalog, checked against the
