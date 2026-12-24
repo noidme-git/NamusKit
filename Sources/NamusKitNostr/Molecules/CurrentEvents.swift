@@ -16,6 +16,10 @@ import NamusKitCore
 /// whose latest version was deleted by ID has no version until a newer one arrives: an older copy stays out, as a
 /// relay that replaced it would have it.
 ///
+/// An event leaves at its ``Event/expirationDate`` (NIP-40): ``advance(to:)`` takes out those that have expired by
+/// the moment it's given, so call it at ``nextExpirationDate``. An event that has expired when it arrives is ignored,
+/// and one that expired stays out, as does an older version of its thing, until a newer one arrives.
+///
 /// ```swift
 /// var current = CurrentEvents()
 /// for event in arrived {
@@ -23,9 +27,13 @@ import NamusKitCore
 ///         show(change)
 ///     }
 /// }
+/// // Later, at current.nextExpirationDate:
+/// for change in current.advance(to: .now) {
+///     show(change)
+/// }
 /// ```
 ///
-/// It's a plain value: every date comes in with the event, so it reads no clock, and it logs nothing; the code that
+/// It's a plain value: every date comes in with the call, so it reads no clock, and it logs nothing; the code that
 /// applies the events logs what changed.
 public struct CurrentEvents: Sendable {
     /// What an event changed in ``events``.
@@ -44,6 +52,9 @@ public struct CurrentEvents: Sendable {
     public enum Removal: Sendable, Hashable {
         /// Its author deleted it.
         case deleted
+
+        /// It expired.
+        case expired
     }
 
     /// The rules for which version is current: Core's, which keep every version.
@@ -55,6 +66,11 @@ public struct CurrentEvents: Sendable {
     /// The latest version of each thing, newest first, and of equal dates the lower ID first.
     public var events: [Event] {
         latest.versions.map(\.event)
+    }
+
+    /// When the first of the events there expires, if any does: when to call ``advance(to:)`` next.
+    public var nextExpirationDate: Date? {
+        latest.nextExpirationDate
     }
 
     /// The latest version of the thing at `address`, if there is one.
@@ -76,6 +92,11 @@ public struct CurrentEvents: Sendable {
             by: event.author,
             at: event.createdAt
         ))
+    }
+
+    /// Takes out the events that have expired by `now`, and returns what that changed.
+    public mutating func advance(to now: Date) -> [Change] {
+        latest.advance(to: now).compactMap(Change.init)
     }
 }
 
@@ -100,16 +121,17 @@ extension CurrentEvents {
         let event: Event
         let versionKey: Key
         let versionID: OrderedID
+        let versionExpirationDate: Date?
 
         init(_ event: Event) {
             self.event = event
             versionKey = event.address.map(Key.address) ?? .id(event.id)
             versionID = OrderedID(id: event.id)
+            versionExpirationDate = event.expirationDate
         }
 
         var versionAuthor: PublicKey { event.author }
         var versionDate: Date { event.createdAt }
-        var versionExpirationDate: Date? { nil }
     }
 }
 
@@ -123,7 +145,10 @@ extension CurrentEvents.Change {
             self = .replaced(old: old.event.id, new: new.event)
         case .removed(let version, .deleted):
             self = .removed(version.event.id, .deleted)
-        case .removed:
+        case .removed(let version, .expired):
+            self = .removed(version.event.id, .expired)
+        case .removed(_, .overCapacity):
+            // CurrentEvents keeps every version, so none goes over capacity.
             return nil
         }
     }

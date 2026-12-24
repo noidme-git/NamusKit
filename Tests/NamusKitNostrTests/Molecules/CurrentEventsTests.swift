@@ -147,9 +147,11 @@ struct CurrentEventsTests {
         #expect(current.apply(justInTime, at: arrival) == [.added(justInTime)])
         #expect(current.events == [justInTime])
     }
+}
 
-    // MARK: Deletions
+// MARK: Deletions
 
+extension CurrentEventsTests {
     @Test("Its author's deletion by ID removes an event, which stays gone when it arrives again")
     func deletionByIDRemoves() throws {
         var current = CurrentEvents()
@@ -252,5 +254,64 @@ struct CurrentEventsTests {
         let note = try Self.event("hello", at: 10)
         #expect(current.apply(try Self.deletion(of: [note.id], kinds: [.textNote], at: 20), at: Self.now) == [])
         #expect(current.events == [])
+    }
+}
+
+// MARK: Expiry
+
+extension CurrentEventsTests {
+    @Test("An event that expires while it's there leaves at its expiry, and stays out when it arrives again")
+    func expiresWhileThere() throws {
+        var current = CurrentEvents()
+        let expiry = Self.start.addingTimeInterval(2_000)
+        let note = try Self.event("for a while", tags: [.expiration(expiry)], at: 10)
+        #expect(current.apply(note, at: Self.now) == [.added(note)])
+        #expect(current.nextExpirationDate == expiry)
+        #expect(current.advance(to: expiry.addingTimeInterval(-1)) == [])
+        #expect(current.advance(to: expiry) == [.removed(note.id, .expired)])
+        #expect(current.events == [])
+        #expect(current.nextExpirationDate == nil)
+        #expect(current.apply(note, at: Self.now) == [])
+    }
+
+    @Test("An event that has expired when it arrives is ignored")
+    func expiredOnArrivalIgnored() throws {
+        var current = CurrentEvents()
+        let note = try Self.event("gone", tags: [.expiration(Self.now)], at: 10)
+        #expect(current.apply(note, at: Self.now) == [])
+        #expect(current.events == [])
+    }
+
+    @Test("When a thing's latest version expires, an older copy stays out and a newer version comes back")
+    func expiredVersionKeepsOlderOut() throws {
+        var current = CurrentEvents()
+        let address = try Self.address(.applicationData, "bike")
+        let expiry = Self.start.addingTimeInterval(2_000)
+        let older = try Self.event("bike", kind: .applicationData, tags: [.identifier("bike")], at: 10)
+        let expiring = try Self.event(
+            "bike, for a while", kind: .applicationData, tags: [.identifier("bike"), .expiration(expiry)], at: 20
+        )
+        let newer = try Self.event("bike, back", kind: .applicationData, tags: [.identifier("bike")], at: 30)
+        _ = current.apply(expiring, at: Self.now)
+        #expect(current.advance(to: expiry) == [.removed(expiring.id, .expired)])
+        #expect(current.apply(older, at: expiry) == [])
+        #expect(current.event(at: address) == nil)
+        #expect(current.apply(newer, at: expiry) == [.added(newer)])
+    }
+
+    @Test("The next expiry is the earliest of the events there, and an unreadable one counts as none")
+    func nextExpirationIsEarliest() throws {
+        var current = CurrentEvents()
+        let early = Self.start.addingTimeInterval(2_000)
+        let late = Self.start.addingTimeInterval(3_000)
+        let unreadable = try Self.event("never", tags: [Event.Tag("expiration", ["soon"])], at: 10)
+        #expect(current.nextExpirationDate == nil)
+        _ = current.apply(unreadable, at: Self.now)
+        #expect(current.nextExpirationDate == nil)
+        _ = current.apply(try Self.event("late", tags: [.expiration(late)], at: 20), at: Self.now)
+        _ = current.apply(try Self.event("early", tags: [.expiration(early)], at: 30), at: Self.now)
+        #expect(current.nextExpirationDate == early)
+        _ = current.advance(to: late)
+        #expect(current.events == [unreadable])
     }
 }
