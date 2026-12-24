@@ -21,6 +21,7 @@ package plugin
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/netip"
 	"slices"
 	"strings"
@@ -138,7 +139,7 @@ func ParseRequest(line []byte) (Request, error) {
 			refusals.Refuse("$.sourceInfo", NotClientAddress)
 		}
 	}
-	if wire.Authed != "" && !isPublicKey(wire.Authed) {
+	if wire.Authed != "" && !isLowercaseHex(wire.Authed) {
 		refusals.Refuse("$.authed", nostr.NotLowercaseHex)
 	}
 	if err := refusals.Err(); err != nil {
@@ -171,7 +172,26 @@ func clientAddress(source policy.SourceType, info string) (netip.Addr, bool) {
 	return address, isAddress
 }
 
-// isPublicKey reports whether text is a public key, as 64 lowercase hex digits.
-func isPublicKey(text string) bool {
+// EventID is the ID of the event line names, as 64 lowercase hex digits, read as far as the line can be read: the id
+// a plugin answers a line ParseRequest refuses with, since a relay matches a reply to the event it asked about by
+// that ID, and takes no reply that names another. It's empty when the line isn't JSON or names no such ID.
+//
+// It reads the line leniently, as encoding/json does, for it only names the event: whatever it finds, the plugin's
+// reply to a line it refused refuses the event.
+func EventID(line []byte) string {
+	var named struct {
+		Event struct {
+			ID string `json:"id"`
+		} `json:"event"`
+	}
+	_ = json.Unmarshal(line, &named) // a line it can't read, or a value of another type, names no ID
+	if !isLowercaseHex(named.Event.ID) {
+		return ""
+	}
+	return named.Event.ID
+}
+
+// isLowercaseHex reports whether text is 64 lowercase hex digits: a public key, or an event's ID.
+func isLowercaseHex(text string) bool {
 	return len(text) == 64 && strings.Trim(text, "0123456789abcdef") == ""
 }

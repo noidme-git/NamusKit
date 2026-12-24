@@ -176,3 +176,32 @@ func TestParseRequestRefuses(t *testing.T) {
 		})
 	}
 }
+
+func TestEventID(t *testing.T) {
+	event, raw := signed(t)
+	tests := []struct {
+		name, line, want string
+	}{
+		{"a request ParseRequest reads", `{"type":"new","event":EVENT,"receivedAt":1700000005,"sourceType":"IP4",` +
+			`"sourceInfo":"192.0.2.9","authed":""}`, event.ID},
+		{"a request it refuses for its source", `{"type":"new","event":EVENT,"receivedAt":1700000005,` +
+			`"sourceType":"IP5","sourceInfo":"192.0.2.9","authed":""}`, event.ID},
+		{"a request it refuses for a key it doesn't know", `{"type":"new","event":EVENT,"extra":1}`, event.ID},
+		{"an event it refuses, whose ID reads", `{"type":"new","event":{"id":"` + event.ID + `","kind":-1}}`,
+			event.ID},
+		{"a line that isn't JSON", `{"type":"new","event":EVENT`, ""},
+		{"an ID that isn't one", `{"type":"new","event":{"id":"ABC"}}`, ""},
+		{"an ID in capitals", `{"type":"new","event":{"id":"` + strings.ToUpper(event.ID) + `"}}`, ""},
+		{"an ID that isn't text", `{"type":"new","event":{"id":7}}`, ""},
+		{"an event that isn't an object", `{"type":"new","event":"text"}`, ""},
+		{"no event", `{"type":"new"}`, ""},
+		{"a line that isn't an object", `[1,2]`, ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := plugin.EventID(withEvent(test.line, raw)); got != test.want {
+				t.Errorf("got %q, want %q", got, test.want)
+			}
+		})
+	}
+}
