@@ -64,6 +64,9 @@ public struct LabelEvent: Sendable, Hashable {
     public var comment: String
 
     /// Tags of the caller's own, such as an expiration (NIP-40), written after the targets and kept in order.
+    ///
+    /// An `e`, `p`, `a`, `r` or `t` tag that names something of its kind is a target: one passed here reads back
+    /// among the ``targets``, so pass those there.
     public var tags: [Event.Tag]
 
     /// Creates labels about `targets`.
