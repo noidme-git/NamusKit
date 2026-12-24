@@ -175,6 +175,28 @@ struct VideoTranscoderTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.url.path) == ["source.mp4"])
     }
 
+    @Test(
+        "A transcode cancelled once its file is written, before the file moves into place, is cancelled",
+        .timeLimit(.minutes(1))
+    )
+    func cancelsAtTheLastMoment() async throws {
+        let directory = try TemporaryDirectory()
+        let source = directory.file("source.mp4")
+        let destination = directory.file("out.mp4")
+        try await Fixtures.writeVideo(to: source, width: 160, height: 120, frameCount: 10)
+
+        // The cancel comes from the transcode's own task, after every frame is written and the new file's details
+        // read, which AVFoundation finishes even for a cancelled task.
+        let transcoder = VideoTranscoder(
+            afterEachSample: { _ in },
+            beforeMovingIntoPlace: { withUnsafeCurrentTask { $0?.cancel() } }
+        )
+        await #expect(throws: MediaError.cancelled) {
+            try await transcoder.transcode(source, to: destination).output
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.url.path) == ["source.mp4"])
+    }
+
     @Test("An HDR video comes out tone-mapped and tagged as standard Rec. 709")
     func convertsHDRToStandardRange() async throws {
         let directory = try TemporaryDirectory()
