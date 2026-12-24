@@ -11,10 +11,15 @@ extension PushPassBook {
 
     /// Sends the lines that wait or that the relay would soon drop, until none do or the relay doesn't take a
     /// request. A send under way takes the lines added meanwhile.
+    ///
+    /// After the relay refuses a request of several lines, the next carries half as many, until it takes one or
+    /// refuses a line alone, which then waits for the relay to start afresh. So a relay that takes fewer lines to a
+    /// request than the policy's, or one line it won't take, never holds up the rest, and a send always ends.
     func sendLines() async {
         guard !isSendingLines else { return }
         isSendingLines = true
         defer { isSendingLines = false }
+        var limit = policy.linesPerRequest
         while true {
             let time = Self.seconds(now())
             let waiting = currentState().lines
@@ -31,10 +36,14 @@ extension PushPassBook {
                     return
                 }
             }
-            let batch = Array(waiting.prefix(policy.linesPerRequest))
+            let batch = Array(waiting.prefix(limit))
             let outcome = await send(batch, signedWith: key)
             nextRequestReading = max(nextRequestReading, stopwatch.elapsed + policy.requestSpacing)
-            guard record(outcome, of: batch) else { return }
+            switch record(outcome, of: batch) {
+            case .full: limit = policy.linesPerRequest
+            case .narrowed(let count): limit = count
+            case .later: return
+            }
         }
     }
 
@@ -62,24 +71,16 @@ extension PushPassBook {
         }
     }
 
-    /// Notes what came of a request of `batch`, and whether the next request may go now.
-    private func record(_ outcome: PushRelayClient.Outcome, of batch: [PassAudience]) -> Bool {
+    /// Notes what came of a request of `batch`, and gives the request that may go next.
+    private func record(_ outcome: PushRelayClient.Outcome, of batch: [PassAudience]) -> NextRequest {
         guard case .answered(let json) = outcome else {
             log.warning("\(batch.count) lines wait for the push relay")
-            return false
+            return .later
         }
         let answer = LineAnswer(json)
         var state = currentState()
-        if let generation = answer.generation, generation != state.generation {
-            if state.generation != nil {
-                for audience in state.lines.keys {
-                    state.lines[audience]?.isPending = true
-                }
-                log.notice("The push relay started afresh: its \(state.lines.count) lines go again")
-            }
-            state.generation = generation
-        }
-        let mayGoOn: Bool
+        learn(answer.generation, in: &state)
+        let next: NextRequest
         switch answer.result {
         case .taken:
             let until = Self.seconds(now()) + policy.lineLife.components.seconds
@@ -87,24 +88,51 @@ extension PushPassBook {
                 state.lines[audience] = Line(until: until, isPending: false)
             }
             log.info("The push relay took \(batch.count) lines")
-            mayGoOn = true
+            next = .full
+        case .refused where batch.count > 1:
+            next = .narrowed(batch.count / 2)
+            log.warning("The push relay refused \(batch.count) lines: they go again \(batch.count / 2) to a request")
         case .refused:
-            for audience in batch {
-                state.lines[audience]?.isPending = false
+            // Refused alone, it's neither sent again nor refreshed until the relay starts afresh.
+            for audience in batch where state.lines[audience] != nil {
+                state.lines[audience] = Line(until: nil, isPending: false)
             }
             log.error("The push relay refused \(batch.count) lines: they go again when it starts afresh")
-            mayGoOn = true
+            next = .full
         case .wait(let seconds):
             nextRequestReading = max(nextRequestReading, stopwatch.elapsed + .seconds(seconds))
             log.warning("The push relay asked for a wait of \(seconds) s before more lines")
-            mayGoOn = false
+            next = .later
         case .other:
             log.warning("The push relay didn't take \(batch.count) lines; they wait")
-            mayGoOn = false
+            next = .later
         }
         save(state)
-        return mayGoOn
+        return next
     }
+
+    /// Notes the relay's state's generation an answer gave, if any: a new one, after another, means the relay has
+    /// started afresh and forgotten its lines, so they all go again.
+    private func learn(_ generation: String?, in state: inout State) {
+        guard let generation, generation != state.generation else { return }
+        if state.generation != nil {
+            for audience in state.lines.keys {
+                state.lines[audience]?.isPending = true
+            }
+            log.notice("The push relay started afresh: its \(state.lines.count) lines go again")
+        }
+        state.generation = generation
+    }
+}
+
+/// The request a send of lines makes next.
+private enum NextRequest {
+    /// The next request may go, with as many lines as the policy allows.
+    case full
+    /// The next request may go, with at most this many lines.
+    case narrowed(Int)
+    /// No request goes until the next send.
+    case later
 }
 
 /// What the relay answered a request of lines.

@@ -295,6 +295,39 @@ extension PushPassBookTests {
         #expect(counts == [1, 2])
     }
 
+    // MARK: Refusals
+
+    @Test func aRefusedRequestGoesAgainInHalvesUntilTheLineTheRelayWontTakeIsFound() async throws {
+        let fixture = PushPassBookFixture(replies: [
+            .answer("bad"), .answer("ok"), .answer("bad"), .answer("bad"), .answer("ok")
+        ])
+        // Before any pass is made there's no install key to sign lines with, so these wait.
+        let audiences = [PassAudience(), PassAudience(), PassAudience()]
+            .sorted { $0.bytes.lexicographicallyPrecedes($1.bytes) }
+        for audience in audiences {
+            await fixture.book.revoke(audience)
+        }
+        await fixture.giveTokens()
+        _ = try await fixture.book.pass(for: PassAudience(), classes: [Self.calls])
+
+        let renewal = Task { await fixture.book.renewDue() }
+        for count in 1...4 {
+            await fixture.relay.stub.waitForRequests(count: count)
+            await fixture.clock.waitForSleepers(count: 1)
+            fixture.clock.advance(by: .seconds(5))
+        }
+        _ = await renewal.value
+        _ = await fixture.book.renewDue()
+
+        let installKey = try await fixture.installKey()
+        let keys = audiences.map {
+            JSONValue.string(PushPassBookFixture.entryKey(installKey: installKey, audience: $0))
+        }
+        let requests = fixture.lineRequests.map { PushPassBookFixture.entries(of: $0).compactMap { $0["k"] } }
+        #expect(requests == [keys, [keys[0]], [keys[1], keys[2]], [keys[1]], [keys[2]]])
+        #expect(fixture.clock.sleeperCount == 0)
+    }
+
     // MARK: The relay starting afresh
 
     @Test func aRelayThatStartedAfreshGetsEveryLineAgain() async throws {

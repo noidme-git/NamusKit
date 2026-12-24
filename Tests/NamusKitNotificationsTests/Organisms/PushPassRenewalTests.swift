@@ -193,6 +193,20 @@ struct PushPassRenewalTests {
         _ = await fixture.book.renewDue()
         #expect(fixture.lineRequests.count == 2)
     }
+
+    @Test func aRefreshTheRelayRefusesWaitsForTheRelayToStartAfresh() async throws {
+        let fixture = try await makeFixture([Self.noJitter], replies: [.answer("ok"), .answer("bad")])
+        await fixture.book.revoke(Self.noJitter)
+
+        fixture.advance(days: 339)
+        _ = await fixture.book.renewDue()
+
+        #expect(fixture.lineRequests.count == 2)
+        #expect(fixture.clock.sleeperCount == 0)
+        fixture.advance(days: 1)
+        _ = await fixture.book.renewDue()
+        #expect(fixture.lineRequests.count == 2)
+    }
 }
 
 extension Array {
