@@ -185,7 +185,6 @@ public actor Outbox {
                 throw error
             }
             isLoaded = true
-            takeOutReplacedItems()
         }
         isRunning = true
         log.info("Started, holding \(entries.count) items")

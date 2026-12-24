@@ -136,6 +136,9 @@ extension Outbox {
     /// cancelled and added afresh, or nothing was saved for it. Only when its saved copy couldn't be read at the time
     /// does the saved copy win: the outbox wasn't running, so the one in memory hasn't been sent. Items this run added
     /// afresh come after the saved ones in the order of first sends.
+    ///
+    /// Then, as ``add(_:)`` does, it takes out the versions later ones replace before it makes room, so a replaced
+    /// saved item never pushes out the version that replaces it.
     func loadSavedEntries() throws {
         let savedFiles = try files.loadAll()
         var loaded: [Key: Entry] = [:]
@@ -173,6 +176,7 @@ extension Outbox {
         nextSequence = max(nextSequence, sequence)
         requestsBeforeLoading = RequestsBeforeLoading()
         log.info("Loaded \(loaded.count) saved items")
+        takeOutReplacedItems()
         for destination in Set(loaded.keys.map(\.destination)) {
             makeRoom(for: destination)
         }
