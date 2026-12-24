@@ -37,6 +37,18 @@ struct RequestToVanishTests {
         }
     }
 
+    /// A scoped request names only relays: a URL that isn't one, `ALL_RELAYS` above all, which would widen it to
+    /// every relay, is refused rather than written into a `relay` tag.
+    @Test(arguments: ["ALL_RELAYS", "https://relay.example.com", "wss://", "relay.example.com"])
+    func aRequestToVanishThatNamesSomethingOtherThanARelayIsRefused(_ text: String) throws {
+        let notARelay = try #require(URL(string: text))
+        #expect(throws: NostrError.invalidRequestToVanish) {
+            try UnsignedEvent.requestToVanish(
+                from: .relays([relayURL, notARelay]), by: alice.publicKey, createdAt: fixedNow
+            )
+        }
+    }
+
     @Test func aSignedRequestToVanishIsAnEventLikeAnyOther() throws {
         let request = try UnsignedEvent.requestToVanish(
             from: .relays([relayURL]), by: alice.publicKey, createdAt: fixedNow

@@ -137,7 +137,7 @@ private struct LinkRecords {
             switch record.tag {
             case Self.relayType:
                 if let relay = String(bytes: record.value, encoding: .utf8).flatMap(URL.init(string:)),
-                   Self.isRelayHint(relay) {
+                   relay.isRelayURL {
                     relays.append(relay)
                 }
             case Self.specialType, Self.authorType, Self.kindType:
@@ -181,7 +181,7 @@ private struct LinkRecords {
         var records = [TLVRecord(tag: specialType, value: special)]
         var room = Bech32.maximumDataCount(prefix: prefix) - 2 - special.count - (author == nil ? 0 : 34)
             - (kind == nil ? 0 : 6)
-        for relay in relays where isRelayHint(relay) {
+        for relay in relays where relay.isRelayURL {
             let value = Data(relay.absoluteString.utf8)
             guard value.count <= maximumValueCount else { continue }
             guard 2 + value.count <= room else { break }
@@ -200,11 +200,5 @@ private struct LinkRecords {
         } catch {
             preconditionFailure("Every record's value fits its one-byte length.")
         }
-    }
-
-    /// Whether `url` is a relay hint a link keeps: a `ws` or `wss` URL with a host.
-    private static func isRelayHint(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased(), let host = url.host(percentEncoded: true) else { return false }
-        return (scheme == "ws" || scheme == "wss") && !host.isEmpty
     }
 }
