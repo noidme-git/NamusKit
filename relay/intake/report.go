@@ -123,12 +123,6 @@ type Report struct {
 	From string
 }
 
-// categories are the report types NIP-56 names.
-var categories = map[string]bool{
-	"nudity": true, "malware": true, "profanity": true, "illegal": true, "spam": true, "impersonation": true,
-	"other": true,
-}
-
 // ParseReport reads event, a NIP-56 report, as an operator does: its subject, its category and the tags the kits
 // add to a report. The first p tag names the person, and the first x, a or e tag, in that order, names the subject; a
 // photo's subject takes the first e tag too, as the message that holds it, and the first server tag that holds a
@@ -309,7 +303,8 @@ func categoryOf(subjectTag, personTag []string) string {
 	case len(personTag) > 2:
 		word = personTag[2]
 	}
-	if categories[word] {
+	switch word {
+	case "nudity", "malware", "profanity", "illegal", "spam", "impersonation":
 		return word
 	}
 	return "other"
