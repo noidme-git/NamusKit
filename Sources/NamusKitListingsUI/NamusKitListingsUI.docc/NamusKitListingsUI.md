@@ -120,7 +120,7 @@ struct PostListingFlow: View {
                 ActionBar(primary: BarAction("Continue") { flow.next() })
             }
         }
-        .onDisappear { Task { await model.flush() } }
+        .onDisappear { Task { await model.leave() } }
     }
 }
 ```

@@ -11,8 +11,8 @@ import SwiftUI
 ///
 /// - **Writing.** Each field is a binding: ``text(_:)``, ``price``, ``amount(_:)``, ``choice(_:)`` and the others.
 ///   Every change goes into ``draft`` at once and is kept by the centre a moment after the person stops, after the
-///   model's `autosaveDelay` on its clock; ``flush()`` keeps it at once, as when the form goes. The centre stays the
-///   one owner of the draft, its checks and its photos.
+///   model's `autosaveDelay` on its clock; ``flush()`` keeps it at once, as between a flow's steps, and ``leave()`` as
+///   the form goes. The centre stays the one owner of the draft, its checks and its photos.
 /// - **What's asked.** ``attributes`` are the category's attributes asked in a form that apply to the values given so
 ///   far, in the schema's order. ``options(for:)`` gives a choice's options: the listed ones whose condition holds, or
 ///   those the backend loads for the values they depend on, asked again as those values change. ``isRequired(_:)`` and
@@ -26,10 +26,10 @@ import SwiftUI
 ///   upload at once; the draft takes the photo from the centre's copy, and a change kept meanwhile waits for it.
 ///   ``photos`` gives them to a `PhotoSlotGrid`, whose reordering and removing write through: the first is the cover.
 ///   Each shows its upload as the centre reports it, waiting, on its way or failed, until the backend keeps it; the
-///   grid's Try Again calls ``retryUpload(of:)``. A photo removed goes from the form at once, while the centre keeps
-///   it, its upload and its bytes, until the removal's Undo has gone: ``photoRemoval`` is the toast's item, whose
-///   Undo calls ``undoPhotoRemoval()``, and which, as the toast goes, lets the centre drop the photo. Submitting lets
-///   it go too.
+///   grid's Try Again calls ``retryUpload(of:)``. A photo removed goes from the form at once; the centre keeps it, its
+///   upload and its bytes until the removal's Undo has gone: ``photoRemoval`` is the toast's item, whose Undo calls
+///   ``undoPhotoRemoval()``, and whose going lets the photo go in its turn among the model's writes, so the Undo that
+///   runs just after still puts it back. Leaving the form, ``leave()``, and submitting let it go too.
 ///
 /// ```swift
 /// PhotoSlotGrid(model.photos, maximum: model.limit(for: .photos) ?? .max) {
@@ -50,7 +50,7 @@ import SwiftUI
 ///                 .formField(ListingField.title, focus: $focus)
 ///                 .onSubmit { model.fieldDidEndEditing(.title) }
 ///         }
-///         .onDisappear { Task { await model.flush() } }
+///         .onDisappear { Task { await model.leave() } }
 ///     }
 /// }
 /// ```
@@ -91,8 +91,8 @@ public final class ListingDraftModel {
     /// The photos whose upload the person asked to try again, shown as waiting until the centre has it.
     var retrying: Set<Listing.Photo.ID> = []
 
-    /// The photos the person removed whose Undo hasn't gone, each with where it was, in the order they went: the
-    /// centre keeps them, as they were, until then.
+    /// The photos the person removed, each with where it was, in the order they went, until their removal is let go
+    /// and its turn among the model's writes comes: the centre keeps them, as they were, until then.
     var removedPhotos: [RemovedPhoto] = []
 
     /// How many removals the person made, which tells each from the one before it.
@@ -252,8 +252,8 @@ public final class ListingDraftModel {
 
     // MARK: Keeping and sending
 
-    /// Keeps the draft at once, and checks it, rather than after the autosave's delay: before the form goes, or before
-    /// a step reads its problems.
+    /// Keeps the draft at once, and checks it, rather than after the autosave's delay: between steps, or before a step
+    /// reads its problems, the photos removed kept for their Undo; as the form goes, ``leave()`` lets them go.
     public func flush() async {
         tasks.cancel(.autosave)
         await save()
