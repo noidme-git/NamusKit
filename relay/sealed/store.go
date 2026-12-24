@@ -122,6 +122,7 @@ type Store struct {
 
 	lock  sync.Mutex
 	index *journal.Journal[line] // nil once closed
+	head  string                 // the hash of the index's last line
 	held  map[Ref]*object
 }
 
@@ -131,6 +132,7 @@ type object struct {
 	class    Class
 	at       time.Time // when it was put
 	until    time.Time // when its retention ends
+	sum      string    // the SHA-256 of its sealed bytes
 	shredded bool
 }
 
@@ -198,55 +200,59 @@ func (s *Store) Put(kind string, data []byte) (Ref, error) {
 	ref := newRef()
 	now := s.now()
 	at, until := time.Unix(now.Unix(), 0).UTC(), roundUp(now.Add(k.Retention))
+	var sum string
 	var err error
 	switch k.Class {
 	case Online:
-		err = s.putOnline(ref, kind, data)
+		sum, err = s.putOnline(ref, kind, data)
 	case Offline:
-		err = s.putOffline(ref, kind, at, data)
+		sum, err = s.putOffline(ref, kind, at, data)
 	}
 	if err != nil {
 		return "", err
 	}
-	l := line{Op: opPut, Ref: ref, At: at.Unix(), Kind: kind, Class: k.Class, Until: until.Unix()}
-	if err := s.index.Append(l); err != nil {
+	l := line{Op: opPut, Ref: ref, At: at.Unix(), Kind: kind, Class: k.Class, Until: until.Unix(), Sum: sum}
+	if err := s.appendLine(l); err != nil {
 		s.remove(ref)
 		return "", err
 	}
-	s.held[ref] = &object{kind: kind, class: k.Class, at: at, until: until}
+	s.held[ref] = &object{kind: kind, class: k.Class, at: at, until: until, sum: sum}
 	return ref, nil
 }
 
-// putOnline writes an Online object's files: its bytes sealed under a new data key, and that key wrapped by the
-// master key. What it wrote is removed when it fails.
-func (s *Store) putOnline(ref Ref, kind string, data []byte) error {
+// putOnline writes an Online object's files, its bytes sealed under a new data key and that key wrapped by the
+// master key, and returns the sum of its sealed bytes. What it wrote is removed when it fails.
+func (s *Store) putOnline(ref Ref, kind string, data []byte) (string, error) {
 	dataKey := randomBytes(32)
 	defer clear(dataKey)
 	sealer, err := newAEAD(dataKey)
 	if err != nil {
-		return err
+		return "", err
 	}
-	err = writeWhole(s.objects, string(ref), seal(sealer, data, objectData(ref, kind)))
+	sealedBytes := seal(sealer, data, objectData(ref, kind))
+	err = writeWhole(s.objects, string(ref), sealedBytes)
 	if err == nil {
 		err = writeWhole(s.keys, string(ref), seal(s.master, dataKey, keyData(ref)))
 	}
 	if err != nil {
 		s.remove(ref)
+		return "", err
 	}
-	return err
+	return sumOf(sealedBytes), nil
 }
 
-// putOffline writes an Offline object's file: its bytes sealed to the evidence key. What it wrote is removed when it
-// fails.
-func (s *Store) putOffline(ref Ref, kind string, at time.Time, data []byte) error {
+// putOffline writes an Offline object's file, its bytes sealed to the evidence key, and returns the sum of its sealed
+// bytes. What it wrote is removed when it fails.
+func (s *Store) putOffline(ref Ref, kind string, at time.Time, data []byte) (string, error) {
 	sealedBytes, err := sealRecord(s.evidence, Record{Ref: ref, Kind: kind, At: at}, data)
 	if err == nil {
 		err = writeWhole(s.objects, string(ref), sealedBytes)
 	}
 	if err != nil {
 		s.remove(ref)
+		return "", err
 	}
-	return err
+	return sumOf(sealedBytes), nil
 }
 
 // remove removes an object's files: its data key first, so its sealed bytes open no more from then on.
@@ -275,7 +281,7 @@ func (s *Store) Get(ref Ref, by Actor, reason string) ([]byte, error) {
 	if s.master == nil {
 		return nil, ErrKey
 	}
-	sealedBytes, err := os.ReadFile(filepath.Join(s.objects, string(ref)))
+	sealedBytes, err := s.sealedBytes(ref, o)
 	if err != nil {
 		return nil, err
 	}
@@ -305,11 +311,24 @@ func (s *Store) Record(ref Ref, by Actor, reason string) (Record, error) {
 	if err != nil {
 		return Record{}, err
 	}
-	sealedBytes, err := os.ReadFile(filepath.Join(s.objects, string(ref)))
+	sealedBytes, err := s.sealedBytes(ref, o)
 	if err != nil {
 		return Record{}, err
 	}
 	return Record{Ref: ref, Kind: o.kind, At: o.at, Sealed: sealedBytes}, nil
+}
+
+// sealedBytes are the sealed bytes of the object ref references, when they're the bytes its put line's sum is of:
+// otherwise ErrAuthentication, and none.
+func (s *Store) sealedBytes(ref Ref, o *object) ([]byte, error) {
+	sealedBytes, err := os.ReadFile(filepath.Join(s.objects, string(ref)))
+	if err != nil {
+		return nil, err
+	}
+	if sumOf(sealedBytes) != o.sum {
+		return nil, ErrAuthentication
+	}
+	return sealedBytes, nil
 }
 
 // read is the object of the class ref references, while it's kept, once the index has journaled its read, by whom
@@ -322,7 +341,7 @@ func (s *Store) read(ref Ref, class Class, by Actor, reason string) (*object, er
 	if o.class != class {
 		return nil, ErrClass
 	}
-	if err := s.index.Append(line{Op: opRead, Ref: ref, At: s.now().Unix(), By: by, Reason: reason}); err != nil {
+	if err := s.appendLine(line{Op: opRead, Ref: ref, At: s.now().Unix(), By: by, Reason: reason}); err != nil {
 		return nil, err
 	}
 	return o, nil
@@ -364,7 +383,7 @@ func (s *Store) Sweep() ([]Ref, error) {
 	for index, ref := range due {
 		err := s.remove(ref)
 		if err == nil {
-			err = s.index.Append(line{Op: opShred, Ref: ref, At: now.Unix()})
+			err = s.appendLine(line{Op: opShred, Ref: ref, At: now.Unix()})
 		}
 		if err != nil {
 			return due[:index], err

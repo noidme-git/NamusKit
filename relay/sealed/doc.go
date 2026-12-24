@@ -32,11 +32,21 @@
 //
 // # The folder
 //
-// The store keeps its files in a folder the program owns, which Open doesn't make: its index, a journal (package
-// journal) of what was put, read and shredded, and a file for each object's sealed bytes and one for each data key,
-// each readable and writable by its owner alone. The index holds an object's reference, kind, class and dates, and
-// never its contents or a key. Each file is written beside its name, synced and renamed into place, so a crash
-// leaves it whole or not there at all. One program opens a store at a time; several goroutines may use it at once.
+// The store keeps its files in a folder the program owns, which Open doesn't make, each readable and writable by its
+// owner alone: "index", a journal (package journal) of what was put, read and shredded; "objects", a file for each
+// object's sealed bytes, named by its reference; and "keys", a file for each Online object's wrapped data key, named
+// the same way. A copy of "objects" taken without "keys" stays shreddable. Each file is written beside its name,
+// synced and renamed into place, so a crash leaves it whole or not there at all, and Open removes every file the
+// index doesn't name. One program opens a store at a time; several goroutines may use it at once.
+//
+// # The index
+//
+// The index holds, for each object, its reference, kind, class and dates and the SHA-256 of its sealed bytes, and for
+// each read who read it and why: never an object's contents or a key. It only grows, and its lines make a chain:
+// each holds the hash of the line before it, and its own hash covers all it holds, so a line edited, removed from
+// between two others, or moved stops Open (ErrDamaged), and an object's file that isn't the one put is never given out
+// (ErrAuthentication). The chain can't show lines removed from the index's end, and its hashes take no key: it finds
+// edits, not someone who rewrites every line after one, which the folder's permissions stop.
 //
 // Level: organism.
 package sealed
