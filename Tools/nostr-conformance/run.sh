@@ -96,12 +96,18 @@ echo "== NamusKitNostr checks nostr-tools' fixtures and the relay module's"
 log="$folder/input-tests.log"
 if ! $swift test "$@" --filter ConformanceInputTests >"$log" 2>&1; then
     cat "$log"
-    echo "run.sh: NamusKitNostr refused nostr-tools' fixtures; they're in $folder" >&2
+    echo "run.sh: NamusKitNostr refused nostr-tools' or the relay module's fixtures; they're in $folder" >&2
     exit 1
 fi
 if ! grep -q "Suite ConformanceInputTests passed" "$log"; then
     cat "$log"
-    echo "run.sh: the input tests didn't run; they're skipped without nostr-tools' fixtures" >&2
+    echo "run.sh: the input tests didn't run; did the test filter match them?" >&2
+    exit 1
+fi
+# The tests of an implementation's fixtures are skipped when they find none, so here too a skip is a check not made.
+if grep -q -E '(Test|Suite) [^ ]+ skipped' "$log"; then
+    cat "$log"
+    echo "run.sh: NamusKitNostr skipped an input test; the log above says why" >&2
     exit 1
 fi
 grep "Suite ConformanceInputTests passed" "$log"

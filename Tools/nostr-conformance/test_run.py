@@ -69,6 +69,7 @@ elif tool == "swift" and "ConformanceOutputTests" in arguments:
     write(fixtures / "namuskit-nostr", plan["kitFixtures"])
 elif tool == "swift" and "ConformanceInputTests" in arguments:
     print(plan["inputLog"])
+    sys.exit(plan["inputStatus"])
 '''
 
 # What the relay module's tests print when every conformance test runs.
@@ -117,6 +118,7 @@ class Run:
             "relayStatus": 0,
             "kitFixtures": list(KIT_FIXTURES),
             "inputLog": INPUT_LOG,
+            "inputStatus": 0,
         } | plan
         (self.folder / "plan.json").write_text(json.dumps(full_plan))
         calls = self.folder / "calls.jsonl"
@@ -216,6 +218,35 @@ class RelayModuleTests(unittest.TestCase):
         self.assertIn("relay module refused", run.errors)
         self.assertNotIn("swift ConformanceInputTests", run.tools())
 
+
+class InputTestsTests(unittest.TestCase):
+    """NamusKitNostr's input tests run last, over both implementations' fixtures, and every one must run: a test of an
+    implementation's fixtures is skipped when it finds none, so here too a skip is a check not made."""
+
+    def test_an_input_test_that_skips_fails_the_run(self):
+        skipped = '➜ Test giftWraps() skipped: "Tools/nostr-conformance/run.sh runs these"\n' + INPUT_LOG
+        run = Run(self, inputLog=skipped)
+        self.assertEqual(run.status, 1)
+        self.assertIn("giftWraps() skipped", run.output)
+        self.assertIn("skipped an input test", run.errors)
+        self.assertNotIn("== The publish guard", run.output)
+
+    def test_a_skipped_suite_fails_it_too(self):
+        skipped = '➜ Suite RelayModule skipped: "Tools/nostr-conformance/run.sh runs these"\n' + INPUT_LOG
+        run = Run(self, inputLog=skipped)
+        self.assertEqual(run.status, 1)
+        self.assertIn("skipped an input test", run.errors)
+
+    def test_a_refusal_stops_the_run_with_the_log_naming_both_implementations(self):
+        run = Run(self, inputLog="✘ Test giftWraps() recorded an issue", inputStatus=1)
+        self.assertEqual(run.status, 1)
+        self.assertIn("✘ Test giftWraps() recorded an issue", run.output)
+        self.assertIn("refused nostr-tools' or the relay module's fixtures", run.errors)
+
+    def test_input_tests_that_all_run_and_pass_pass(self):
+        run = Run(self)
+        self.assertEqual(run.status, 0, run.errors)
+        self.assertIn("Suite ConformanceInputTests passed", run.output)
 
 
 class PublishGuardTests(unittest.TestCase):
