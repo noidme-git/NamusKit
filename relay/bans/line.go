@@ -36,6 +36,19 @@ const (
 	hashEnd = `"}`
 )
 
+// opening is how every line encodeLine writes starts: the version, 1, and the key of the subject.
+const opening = `{"v":1,"type":"`
+
+// isTorn reports whether text, a last line with no newline, is torn: the start of a line, as a writer stopped in the
+// middle of its write leaves, rather than a whole line, which ends with its hash, or something else.
+func isTorn(text []byte) bool {
+	if _, _, whole := splitHash(text); whole {
+		return false
+	}
+	start := min(len(text), len(opening))
+	return string(text[:start]) == opening[:start]
+}
+
 // encodeLine is e's line following prev, ended by a newline, and its hash.
 func encodeLine(prev string, e Entry) ([]byte, string, error) {
 	w := line{V: version, Type: e.Subject, Value: e.Value, Lift: e.Lift, Why: e.Why, Ticket: e.Ticket,
