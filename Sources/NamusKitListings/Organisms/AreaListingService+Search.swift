@@ -15,7 +15,7 @@ extension AreaListingService {
     /// - Throws: ``ListingsError/malformed`` for a page mark the area didn't give, and as the area answers.
     public func search(_ query: ListingQuery, page: String?) async throws(ListingsError) -> ListingResults {
         var cursor = try Self.cursor(page)
-        let cover = cover(of: query.area)
+        let (cover, check) = reading(query)
         let narrowing = AreaPostQuery(
             topics: query.categoryID.flatMap(indexing.topic(for:)).map { [$0] } ?? [],
             labels: query.price.flatMap(indexing.labels(overlapping:)).map(Set.init) ?? []
@@ -34,7 +34,7 @@ extension AreaListingService {
             scanned += areaPage.posts.count
             cursor = areaPage.posts.isEmpty ? nil : areaPage.next
             matches = read.posts.compactMap(listing(from:)).filter { listing in
-                listing.state(at: date) == .live && !hiding(listing) && query.matches(
+                listing.state(at: date) == .live && !hiding(listing) && check.matches(
                     listing,
                     in: tree,
                     currencyCode: indexing.currencyCode,
@@ -102,14 +102,21 @@ extension AreaListingService {
         return cursor
     }
 
-    /// The cells a search reads: those covering the circle around a point, a region's own, or everywhere for a region
-    /// the app doesn't know or no area at all.
-    private func cover(of area: ListingQuery.Area?) -> AreaCover {
-        switch area {
+    /// The cells a search reads, and the query the device checks what they hold against: the cells covering the
+    /// circle around a point, whose listings the device checks by distance; a region's own cells, which are the
+    /// region, so its listings need no region code; or everywhere, for a region the app doesn't know, whose code the
+    /// device checks, or no area at all.
+    private func reading(_ query: ListingQuery) -> (cover: AreaCover, check: ListingQuery) {
+        switch query.area {
         case .around(let center, let radius):
-            AreaCover(Region(center: center, radius: radius), budget: policy.cellBudget)
-        case .region(let code): regions(code) ?? .everywhere
-        case nil: .everywhere
+            return (AreaCover(Region(center: center, radius: radius), budget: policy.cellBudget), query)
+        case .region(let code):
+            guard let cover = regions(code) else { return (.everywhere, query) }
+            var check = query
+            check.area = nil
+            return (cover, check)
+        case nil:
+            return (.everywhere, query)
         }
     }
 

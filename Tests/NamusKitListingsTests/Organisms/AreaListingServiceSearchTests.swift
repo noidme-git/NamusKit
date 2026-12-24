@@ -171,6 +171,19 @@ extension AreaListingServiceSearchTests {
         #expect(reads.map(\.cover) == [AreaCover(cells: [cell]), .everywhere])
     }
 
+    @Test("A region the app knows finds the listings filed in its cells, whatever region they name")
+    func knownRegionFindsItsCells() async throws {
+        let cell = Geohash(AreaListingFixture.town, length: 5)
+        let fixture = AreaListingFixture(posts: [
+            AreaListingFixture.post(1),
+            AreaListingFixture.post(2, at: AreaListingFixture.town.north(50_000))
+        ])
+
+        let results = try await fixture.service.search(ListingQuery(area: .region(cell.rawValue)), page: nil)
+
+        #expect(results.listings.map(\.id.rawValue) == Self.ids(1))
+    }
+
     @Test("A listing the app hides is never in the results")
     func hiddenNeverReturned() async throws {
         let fixture = AreaListingFixture(
