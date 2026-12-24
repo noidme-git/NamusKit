@@ -14,8 +14,10 @@ const largestKind nostr.Kind = 65535
 // unlimited stands for a limit a rule's options leave out.
 const unlimited = -1
 
-// byKind maps each kind a rule reads to what the rule asks of that kind's events: the set of its options that lists
-// the kind. A kind it doesn't hold is one the rule has no opinion on.
+// byKind maps each kind a rule's options list to what the rule makes of it. Most rules read the events of the kinds
+// they list: there it's what the rule asks of that kind's events, the set of its options that lists the kind, and a
+// kind it doesn't hold is one the rule has no opinion on. The kinds rule holds the kinds a relay takes, and the
+// deletion rule the kinds a deletion may delete.
 type byKind[S any] map[nostr.Kind]S
 
 // list records s as what the rule asks of the events of kinds, a list at path under the rule's options, as in

@@ -11,4 +11,5 @@ func Register(r *profile.Registry) {
 	r.Add("size", newSize)
 	r.Add("tags", newTags)
 	r.Add("expiry", newExpiry)
+	r.Add("deletion", newDeletion)
 }
