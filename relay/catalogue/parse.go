@@ -186,12 +186,8 @@ func (p *parser) readAttributes() {
 			p.refusals.Refuse(at+".name", Repeated)
 			continue
 		}
-		a, ok := p.attribute(at, entry)
-		if !ok {
-			p.attributes[entry.Name] = attribute{} // known, so the categories naming it aren't refused again
-			continue
-		}
-		p.attributes[entry.Name] = a
+		// Kept even when refused, so the categories naming it aren't refused again.
+		p.attributes[entry.Name], _ = p.attribute(at, entry)
 	}
 }
 
@@ -350,9 +346,10 @@ func (p *parser) checkOwn(index int, entry categoryEntry) bool {
 	}
 	for k, a := range entry.Attributes {
 		path := at + ".attributes[" + strconv.Itoa(k) + "].name"
+		given := func(b categoryAttribute) bool { return b.Name == a.Name }
 		if _, known := p.attributes[a.Name]; !known {
 			refuse(path, UnknownAttribute)
-		} else if slices.ContainsFunc(entry.Attributes[:k], func(b categoryAttribute) bool { return b.Name == a.Name }) {
+		} else if slices.ContainsFunc(entry.Attributes[:k], given) {
 			refuse(path, Repeated)
 		}
 	}

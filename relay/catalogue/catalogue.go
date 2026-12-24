@@ -13,12 +13,13 @@
 //	    {"name": "year", "type": "year", "min": 1950, "max": 2030},
 //	    {"name": "power", "type": "enum", "values": ["corded", "cordless"]},
 //	    {"name": "teeth", "type": "int", "min": 1, "max": 120},
-//	    {"name": "weight", "type": "bucket", "buckets": [{"value": "light", "from": 0}, {"value": "heavy", "from": 5000}]},
+//	    {"name": "weight", "type": "bucket",
+//	     "buckets": [{"value": "light", "from": 0}, {"value": "heavy", "from": 5000}]},
 //	    {"name": "boxed", "type": "flag"}
 //	  ],
 //	  "categories": [
-//	    {"id": "tools", "attributes": [{"name": "power"}], "price": "required", "flags": ["sharp"], "legal": ["tool-safety"],
-//	     "bands": [{"currency": "XYZ", "min": "10", "max": "50000"}]},
+//	    {"id": "tools", "attributes": [{"name": "power"}], "price": "required",
+//	     "bands": [{"currency": "XYZ", "min": "10", "max": "50000"}], "flags": ["sharp"], "legal": ["tool-safety"]},
 //	    {"id": "saws", "parent": "tools", "attributes": [{"name": "teeth", "required": true}]}
 //	  ]
 //	}
