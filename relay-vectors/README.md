@@ -22,6 +22,7 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
+| `relay-information` | NamusKitNostr's reading of a relay's information document, NIP-11 (`RelayInformationVectorTests`) | `document`: the document | `limitation`: the limits the kit keeps to, written back in the document's fields, each one not published at its fallback; `supported_nips`: the NIPs it takes, in order |
 
 ## The manifest
 
