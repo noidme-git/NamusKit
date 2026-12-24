@@ -25,7 +25,8 @@ await pool.start()
 
 A ``CatalogueSource`` reads the catalogue the operator signs, in the person's languages, and gives the app's own
 catalogue when there's no valid copy, from the relays or kept. Hand its ``CatalogueSource/load()`` to
-NamusKitModeration's `ReportDesk`, which asks for the catalogue each time it checks a report:
+NamusKitModeration's `ReportDesk`, which asks for the catalogue when it first needs it and keeps it, and asks again
+on `catalogue(refresh:)`, so a new catalogue applies once the app refreshes:
 
 ```swift
 let catalogue = CatalogueSource(
@@ -39,8 +40,9 @@ try await desk.start()
 ```
 
 A copy without a reason the app requires, such as its child-safety reason, never counts, so a misused operator key
-can't take that reason away. The same signed copy may announce a new key for reports; keep the pinned one when it
-announces none:
+can't take that reason away. The same signed copy may announce a new key for reports:
+``CatalogueSource/reportKey()`` gives the key of the copy the last load read, without asking the relays again, so a
+report goes to the key of the catalogue it was made with. Keep the pinned one when it announces none:
 
 ```swift
 let reportKey = await catalogue.reportKey() ?? pinnedReportKey

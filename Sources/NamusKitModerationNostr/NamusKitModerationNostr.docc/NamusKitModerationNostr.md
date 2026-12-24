@@ -16,7 +16,8 @@ A ``CatalogueSource`` reads the operator's `ReportCatalogue` from the document i
 catalogue's limits. The newest valid copy wins and is kept, so it serves when no relay answers; the app's own
 catalogue serves when there's no valid copy at all, since the kit ships no reasons. The same signed document may
 announce the key reports go to, in a `["report-key", hex]` tag, so the operator can rotate it:
-``CatalogueSource/reportKey()`` gives nil when it announces none, and the report service keeps the key the app pinned.
+``CatalogueSource/reportKey()`` gives the key of the copy the last load read, or nil when it announces none, and the
+report service keeps the key the app pinned.
 
 ```swift
 let catalogue = CatalogueSource(
@@ -34,7 +35,8 @@ operator's namespace, and only in its coarse words, "removed", "held" and "warni
 reason; anything else is ignored and counted. ``OperatorFeed/labels(for:)`` gives a subject's labels, and those on
 where it sits, as `ContentLabel`s. Every removal joins ``OperatorFeed/denyList``, which hides copies the phone cached;
 the list and the date the feed has read removals up to are kept in a versioned file, so a relaunch neither loses them
-nor reads every removal again. ``OperatorFeed/updates()`` tells the app when labels or the deny list change.
+nor reads every removal again. Removals are read in pages, newest first, and that date moves only once every removal
+since it is read. ``OperatorFeed/updates()`` tells the app when labels or the deny list change.
 
 ```swift
 let feed = OperatorFeed(
