@@ -29,9 +29,9 @@ import NamusKitCore
 ///   package has a price: such a listing shows as sponsored while one is active.
 /// - **Offers.** Steps go through the negotiation, whoever takes them: ``send(_:key:)`` as the account, and
 ///   ``receive(_:from:)`` as the other side.
-/// - **Search.** It finds live listings whose title and details hold every folded word of the query, in its category
-///   or one under it, whose attributes, price and place match, in the order the listings were given and made. Pages
-///   hold `pageSize` listings, and a page mark it didn't give is ``ListingsError/notFound``.
+/// - **Search.** It finds the live listings the query ``ListingQuery/matches(_:in:currencyCode:locale:areaTolerance:)``
+///   in its currency, with its categories and words folded in no language, in the order the listings were given and
+///   made. Pages hold `pageSize` listings, and a page mark it didn't give is ``ListingsError/notFound``.
 /// - **Saved listings.** It keeps them in the order they were saved, each dated by its clock, and keeps one whose
 ///   listing has gone until it's unsaved; saving a listing it doesn't hold is ``ListingsError/notFound``.
 /// - **Photos.** It keeps each photo uploaded until it's deleted; deleting one it doesn't keep is
@@ -48,6 +48,8 @@ public actor InMemoryListingService: ListingService {
     /// The person every call is made as.
     let account: PersonID
     let storedCategories: [ListingCategory]
+    /// The currency its search compares prices and amounts in.
+    let currencyCode: String
     let storedOptions: [ListingAttribute.Key: [ListingAttribute.Option]]
     let storedPackages: [ListingPackage]
     var storedOffers: [ListingOffer]
@@ -81,6 +83,9 @@ public actor InMemoryListingService: ListingService {
     /// - Parameters:
     ///   - account: The person every call is made as.
     ///   - categories: The marketplace's categories, parents before their children.
+    ///   - currencyCode: The marketplace's currency, as an ISO 4217 code such as "EUR": its search finds by price
+    ///     only listings priced in it. "XXX", ISO 4217's code for no currency, by default, so a search by price finds
+    ///     no listing until it's given the currency its listings are priced in.
     ///   - listings: The listings it holds at first.
     ///   - offers: The offers it holds at first.
     ///   - savedSearches: The person's saved searches at first.
@@ -97,6 +102,7 @@ public actor InMemoryListingService: ListingService {
     public init(
         account: PersonID,
         categories: [ListingCategory] = [],
+        currencyCode: String = "XXX",
         listings: [Listing] = [],
         offers: [ListingOffer] = [],
         savedSearches: [SavedSearch] = [],
@@ -112,6 +118,7 @@ public actor InMemoryListingService: ListingService {
     ) {
         self.account = account
         self.storedCategories = categories
+        self.currencyCode = currencyCode
         self.listings = listings
         self.storedOffers = offers
         self.storedSearches = savedSearches

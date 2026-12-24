@@ -45,18 +45,39 @@ struct SnapshotTimeTests {
             ],
             allowances: [Self.allowance(endDate: Samples.day(6), renewalDate: Samples.day(2))]
         )
-        #expect(snapshot.nextChange(after: Samples.now, lifecycle: .standard) == Samples.day(2))
-        #expect(snapshot.nextChange(after: Samples.day(2), lifecycle: .standard) == Samples.day(3))
-        #expect(snapshot.nextChange(after: Samples.day(3), lifecycle: .standard) == Samples.day(4))
-        #expect(snapshot.nextChange(after: Samples.day(4), lifecycle: .standard) == Samples.day(5))
-        #expect(snapshot.nextChange(after: Samples.day(5), lifecycle: .standard) == Samples.day(6))
-        #expect(snapshot.nextChange(after: Samples.day(6), lifecycle: .standard) == nil)
+        let steps: [(after: Date, next: Date?)] = [
+            (Samples.now, Samples.day(2)),
+            (Samples.day(2), Samples.day(3)),
+            (Samples.day(3), Samples.day(4)),
+            (Samples.day(4), Samples.day(5)),
+            (Samples.day(5), Samples.day(6)),
+            (Samples.day(6), nil)
+        ]
+        for step in steps {
+            #expect(snapshot.nextChange(after: step.after, lifecycle: .standard, negotiation: .standard) == step.next)
+        }
 
         snapshot.allowances = []
         snapshot.offers = []
         snapshot.ownListings[0].placements = []
         let neverExpiring = ListingLifecycle.standard.removing([ListingLifecycle.Transition(.live, .expire, .expired)])
-        #expect(snapshot.nextChange(after: Samples.now, lifecycle: neverExpiring) == nil)
+        #expect(snapshot.nextChange(after: Samples.now, lifecycle: neverExpiring, negotiation: .standard) == nil)
+    }
+
+    @Test("An open offer whose last change is dated ahead past the clock tolerance changes when it may be answered")
+    func nextChangeOfAnswers() {
+        var ahead = Self.offer("offer-1", expirationDate: nil)
+        ahead.modificationDate = Samples.now.addingTimeInterval(6 * 60)
+        var snapshot = ListingsSnapshot(offers: [ahead])
+        #expect(snapshot.nextChange(after: Samples.now, lifecycle: .standard, negotiation: .standard)
+            == Samples.now.addingTimeInterval(60))
+        let strict = ListingOffer.Negotiation(clockTolerance: .zero)
+        #expect(snapshot.nextChange(after: Samples.now, lifecycle: .standard, negotiation: strict)
+            == Samples.now.addingTimeInterval(6 * 60))
+
+        snapshot.offers = [Self.offer("offer-1", state: .accepted, expirationDate: nil)]
+        snapshot.offers[0].modificationDate = ahead.modificationDate
+        #expect(snapshot.nextChange(after: Samples.now, lifecycle: .standard, negotiation: .standard) == nil)
     }
 
     @Test("Advancing past their dates expires listings and offers, ends placements and drops allowances")
