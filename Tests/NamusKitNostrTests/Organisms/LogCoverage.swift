@@ -66,8 +66,11 @@ enum LogCoverage {
         "PublicKey": "A value: a public key.",
         "SchnorrSignature": "A value.",
         "ConversationKey": "A value: an encryption key between two people, which seals and opens.",
-        "EventAddress": "A value: an addressable event's address, which reads and writes its tag value.",
-        "EventSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
+        "NostrEntity": "A value: a link to a person, an event or an address, which reads and writes its NIP-19 text.",
+        "PersonKeys": "A value: how the app's people map to keys, through the app's own closures or npubs.",
+        "NostrSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
+        "SignerError": "A value: why a signer didn't answer, which the caller logs by its case.",
+        "LocalSigner": "Pure cryptography: signs, seals and opens with a key in memory, throwing what went wrong.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
         "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
     ]

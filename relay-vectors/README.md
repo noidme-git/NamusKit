@@ -2,7 +2,8 @@
 
 What the kits make for the inputs a relay also handles, so a relay's own tests can check that it does the same. The
 kits' tests write these files and check them on every run; a relay's tests only read them. The data is neutral:
-everyday or made-up words, never a person's name, an app's text, a key or an address.
+everyday or made-up words, never a person's name, an app's text, or a real key or address. Keys are test keys, made
+from a seed, and hosts sit under the example domains.
 
 ## An area's file
 
@@ -21,8 +22,16 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
+| `area-tags` | NamusKitPlacesNostr's `AreaEventMapping`, for a feed whose codec writes no tags of its own (`AreaTagVectorTests`) | `operation`, and for `tags`: `cell`, `shortest` and `longest` (its chain's lengths), `topics`, `labels`, `namespace` (the labels'), and `key` and `expiration` (whole seconds) when the post has them; `filters`: `cells` (the cover's, in its order, none for everywhere), `kinds`, `topics`, `labels`, `maximumValuesPerFilter`, and `authors` (public keys in hex), `since` and `until` (whole seconds) and `limit` when the read sets them | `tags`: the event's tags in order, each as its fields; or `filters`: the filters in order, each as a `REQ` message carries it, its lists sorted |
+| `blossom-auth` | NamusKitNostr's `BlossomClient`, signing with a test key (`BlossomAuthVectorTests`) | `action` (`upload` or `delete`), `author` (a public key in hex), `createdAt` and `lifetimeSeconds` (whole seconds), `server` (a URL), `sha256` (the blob's) | `authorization`: the `Authorization` header's value, `Nostr ` and the event's JSON in base64; `event`: that event, kind 24242 with its `t`, `x`, `expiration` and `server` tags. Check its `id` and `sig`; a signature is never made again to compare |
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
 | `geohash` | NamusKitPlaces' `Geohash` (`GeohashVectorTests`) | `operation`, and for `encode`: `latitude`, `longitude`, `length`; `bounds`, `neighbors`: `cell`; `chain`: `cell`, `shortest`, `longest`; `covering`: `latitude`, `longitude`, `radiusMeters`, `length`, `limit` | `cell`; `south`, `north`, `west`, `east`; or `cells` in order, null for a covering past its limit |
+
+In `area-tags`, a post carries its key's `d` first when it's replaceable, then a `g` for each cell of its chain,
+coarsest first, a `t` for each topic, the labels' `L` and an `l` for each label under it, and its `expiration` when it
+has one. A read's filters together ask for what one filter would; each holds at most `maximumValuesPerFilter` values
+across its kinds, authors and tags, and the first hold the cells the cover lists first. A read that asks for labels
+asks for their namespace as `#L` too, `ugc` in every case, so the same label under another namespace isn't read.
 
 In `geohash`, neighbours run north, north-east, east, south-east, south, south-west, west, north-west, leaving out any
 across a pole. A covering holds the cells whose nearest point is within the radius and a metre more, measured on a
