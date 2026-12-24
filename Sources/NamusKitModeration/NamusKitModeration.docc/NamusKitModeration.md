@@ -26,6 +26,13 @@ What an operator says about content comes as values too: a ``ContentLabel`` on a
 asks before showing, and a ``DenyList`` that denies a subject by its own identifier, by who made it, or by where it
 sits.
 
+A ``TextScreen`` finds what an app screens text for, and where each is in the text: contact details such as numbers,
+links and email addresses, listed words, numbers that pass a checksum, and names only an operator may use. Its
+detectors and their lists are one JSON document, defined in <doc:TextScreenFormat>, which a server reads too, so a
+phone and a relay find the same things. ``TextScreen/contactDetails`` is a neutral default an app adds its own to, and
+``TextScreen/Limits`` bound the work one text takes. The screen only finds things: what an app does with a finding is
+the app's.
+
 This kit is about content and reports. NamusKitSafety is about a person's own safety (SOS, check-ins and reminders),
 and the two share no types.
 
@@ -73,3 +80,17 @@ writes an identifier only redacted, never a report's words.
 - ``ReportCatalogue/Contact``
 - ``ReportCatalogue/Limits``
 - ``ResponseClock``
+
+### Text screens
+
+- <doc:TextScreenFormat>
+- ``TextScreen``
+- ``TextScreen/contactDetails``
+- ``TextScreen/Limits``
+- ``TextScreen/Detector``
+- ``TextScreen/Entry``
+- ``TextScreen/WordMode``
+- ``TextScreen/Checksum``
+- ``TextScreen/Finding``
+- ``TextScreen/DocumentError``
+- ``TextScreen/DocumentProblem``
