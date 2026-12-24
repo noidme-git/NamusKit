@@ -17,7 +17,7 @@ below. The layout tests check this on every run.
 |---|---|---|---|
 | Atom | `Level: atom.` | a value, a rule, a parser or a seam (an interface) | no I/O, no logging, no clock and no shared randomness: the time and random bytes come in as values |
 | Molecule | `Level: molecule.` | a composition of atoms that gives the same result for the same input | takes the time as a `func() time.Time` and randomness as an `io.Reader`; no I/O |
-| Organism | `Level: organism.` | I/O and state: files, sockets, processes, the clock; every command and every seam's implementation | takes its clock, stores and network through its constructor |
+| Organism | `Level: organism.` | I/O and state: files, sockets, processes, the clock; every command and every seam's implementation that does I/O | takes its clock, stores and network through its constructor |
 | Template | `Level: template.` | a ready-made wiring of organisms for one kind of use, with neutral values | uses any level below it |
 
 - **Test support** (fakes, a manual clock, fixtures) declares its level like any package, says so on the line beside
