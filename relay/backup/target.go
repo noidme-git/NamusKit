@@ -14,7 +14,7 @@ type Target interface {
 
 // ErrName is a name that isn't a backup's: 1 to 128 ASCII letters, digits, ".", "_" and "-", not starting with ".",
 // so a name is a file's in any folder and an object's in any storage, and never a path.
-const ErrName Error = `backup: not a backup's name: 1 to 128 ASCII letters, digits, ".", "_" and "-", not starting with "."`
+const ErrName Error = "backup: not a backup's name: 1 to 128 ASCII letters, digits, dots, dashes and underscores"
 
 // longestName is the longest name a backup has.
 const longestName = 128

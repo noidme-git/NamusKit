@@ -141,6 +141,6 @@ func event(kind, n int, tags string) string {
 	if tags == "" {
 		tags = "[]"
 	}
-	return fmt.Sprintf(`{"id":"%s","pubkey":"%s","created_at":%d,"kind":%d,"tags":%s,"content":"plinth vosk %d","sig":"%0128x"}`,
-		id, author, 1_766_000_000+n, kind, tags, n, n)
+	return fmt.Sprintf(`{"id":"%s","pubkey":"%s","created_at":%d,"kind":%d,"tags":%s,`+
+		`"content":"plinth vosk %d","sig":"%0128x"}`, id, author, 1_766_000_000+n, kind, tags, n, n)
 }

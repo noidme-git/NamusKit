@@ -152,7 +152,8 @@ func TestS3StorageGetsTheBackupSigned(t *testing.T) {
 
 func TestStorageThatRefusesTheBackupIsAnError(t *testing.T) {
 	for _, status := range []int{http.StatusForbidden, http.StatusInternalServerError, http.StatusMovedPermanently} {
-		server, _ := fakeStorage(t, status, "<Error><Code>SignatureDoesNotMatch</Code><StringToSign>plinth</StringToSign></Error>")
+		server, _ := fakeStorage(t, status,
+			"<Error><Code>SignatureDoesNotMatch</Code><StringToSign>plinth</StringToSign></Error>")
 		storage, err := backup.NewS3(server.URL+"/bucket", credentials(t), server.Client(), time.Now)
 		if err != nil {
 			t.Fatal(err)

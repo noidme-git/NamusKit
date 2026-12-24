@@ -56,6 +56,14 @@ type Backup struct {
 	Target string `json:"target"`
 	// Credentials names the secret that holds the storage's credentials, or is zero when it needs none.
 	Credentials config.Secret `json:"credentials"`
+	// Key names the secret that holds the public half of the offline backup key every backup is sealed to. Its
+	// private half stays off the server.
+	Key config.Secret `json:"key"`
+	// Kinds lists the kinds of event a backup keeps, those the relay keeps for good; deletions are kept whether it
+	// lists them or not.
+	Kinds []int `json:"kinds"`
+	// Files lists the state files a backup copies, each by its absolute, clean path, each once.
+	Files []string `json:"files"`
 }
 
 // Canaries is how the monitor checks an instance.
@@ -167,7 +175,8 @@ func (i Instance) check(c *checker) {
 	i.checkSecrets(c)
 }
 
-// checkBackup checks the backup's target, and that the secret its credentials name is one the instance names.
+// checkBackup checks the backup's target, its kinds and state files, and that the secrets its credentials and key
+// name are ones the instance names. A backup's key is required: every backup is sealed.
 func (i Instance) checkBackup(c *checker) {
 	if c.required("$.backup.target", i.Backup.Target) && !isTarget(i.Backup.Target) {
 		c.refuse("$.backup.target", BadTarget)
@@ -175,6 +184,25 @@ func (i Instance) checkBackup(c *checker) {
 	if i.Backup.Credentials != (config.Secret{}) {
 		if _, err := i.Scope("", nil).SecretPath(i.Backup.Credentials); err != nil {
 			c.refuse("$.backup.credentials", config.UnknownSecret)
+		}
+	}
+	if i.Backup.Key == (config.Secret{}) {
+		c.refuse("$.backup.key", Missing)
+	} else if _, err := i.Scope("", nil).SecretPath(i.Backup.Key); err != nil {
+		c.refuse("$.backup.key", config.UnknownSecret)
+	}
+	for index, kind := range i.Backup.Kinds {
+		c.kind("$.backup.kinds"+item(index), kind)
+	}
+	for index, file := range i.Backup.Files {
+		if c.isFull() {
+			break
+		}
+		switch {
+		case !isAbsoluteClean(file):
+			c.refuse("$.backup.files"+item(index), BadStatePath)
+		case slices.Contains(i.Backup.Files[:index], file):
+			c.refuse("$.backup.files"+item(index), Repeated)
 		}
 	}
 }
