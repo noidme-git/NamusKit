@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -24,7 +25,8 @@ type Instance struct {
 	Name string `json:"name"`
 	// Host is the machine the instance runs on.
 	Host Host `json:"host"`
-	// Hostnames lists the hostnames the instance answers on, each once.
+	// Hostnames lists the hostnames the instance answers on, each once: each a hostname (config.IsHostname) of two
+	// or more labels, a name under a domain that the instance's tunnel routes.
 	Hostnames []string `json:"hostnames"`
 	// Modules lists the modules the instance runs: at least one.
 	Modules []Module `json:"modules"`
@@ -154,7 +156,7 @@ func (i Instance) check(c *checker) {
 			break
 		}
 		switch {
-		case !isHostname(hostname):
+		case !config.IsHostname(hostname) || !strings.Contains(hostname, "."):
 			c.refuse("$.hostnames"+item(index), BadHostname)
 		case slices.Contains(i.Hostnames[:index], hostname):
 			c.refuse("$.hostnames"+item(index), Repeated)
@@ -220,9 +222,9 @@ func item(index int) string {
 }
 
 // isTarget reports whether text is a backup target: an https link to a host, with no credentials, query or
-// fragment, or an absolute, clean folder.
+// fragment, or an absolute folder (config.IsAbsolutePath).
 func isTarget(text string) bool {
-	if isAbsoluteClean(text) {
+	if config.IsAbsolutePath(text) {
 		return true
 	}
 	link, err := url.Parse(text)

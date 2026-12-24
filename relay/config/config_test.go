@@ -304,6 +304,73 @@ func TestPlainNamesAndRelativePaths(t *testing.T) {
 	}
 }
 
+// IsAbsolutePath is the one rule for a folder or a file on a host that a file gives, such as a module's data folder,
+// a blob store's root or a secret's file: absolute, written clean, not the root, with no control character.
+func TestAbsolutePaths(t *testing.T) {
+	tests := []struct {
+		text string
+		want bool
+	}{
+		{"/var/lib/relay", true}, {"/srv/blobs/photos", true}, {"/a", true}, {"/var/lib/relay gate", true},
+		{"", false}, {"/", false}, {"var/lib/relay", false}, {"./relay", false}, {"/var/lib/relay/", false},
+		{"/var/lib/../relay", false}, {"/var/./lib", false}, {"//var/lib", false}, {"/var//lib", false},
+		{"/var/lib/blob\n", false}, {"/var/lib/\tblob", false}, {"/var/lib/blob\x00", false}, {"/var/lib/\x7f", false},
+	}
+	for _, test := range tests {
+		if got := config.IsAbsolutePath(test.text); got != test.want {
+			t.Errorf("IsAbsolutePath(%q) = %v, want %v", test.text, got, test.want)
+		}
+	}
+}
+
+// Overlaps is the one rule for two folders whose contents would mix: one folder, or one inside the other. A folder
+// whose name starts as another's doesn't overlap it.
+func TestOverlaps(t *testing.T) {
+	tests := []struct {
+		a, b string
+		want bool
+	}{
+		{"/var/lib/relay", "/var/lib/relay", true},
+		{"/var/lib/relay", "/var/lib/relay/gate", true},
+		{"/var/lib/relay/gate", "/var/lib/relay", true},
+		{"/srv", "/srv/blobs/photos", true},
+		{"/var/lib/relay", "/var/lib/relay-gate", false},
+		{"/var/lib/relay-gate", "/var/lib/relay", false},
+		{"/var/lib/relay", "/var/lib/gate", false},
+		{"/srv/blobs/photos", "/srv/blobs/transit", false},
+	}
+	for _, test := range tests {
+		if got := config.Overlaps(test.a, test.b); got != test.want {
+			t.Errorf("Overlaps(%q, %q) = %v, want %v", test.a, test.b, got, test.want)
+		}
+	}
+}
+
+// IsHostname is the one rule for a hostname a file gives: lower-case DNS labels with no port, final dot or wildcard,
+// and not an address. One label is a hostname; a package that wants a name under a domain asks for a dot itself.
+func TestHostnames(t *testing.T) {
+	long := strings.Repeat("a", 63)
+	tests := []struct {
+		text string
+		want bool
+	}{
+		{"relay.example.org", true}, {"7.example.org", true}, {"a-b.example.org", true}, {"localhost", true},
+		{"example.org1", true}, {long + ".example.org", true},
+		{strings.Repeat(long+".", 3) + strings.Repeat("a", 61), true},
+		{"", false}, {"Relay.example.org", false}, {"relay.example.org.", false}, {".example.org", false},
+		{"relay..example.org", false}, {"-relay.example.org", false}, {"relay-.example.org", false},
+		{"*.example.org", false}, {"relay.example.org:443", false}, {"https://relay.example.org", false},
+		{"relay_1.example.org", false}, {"relay.exämple.org", false}, {"192.0.2.10", false}, {"10", false},
+		{"[2001:db8::1]", false}, {long + "a.example.org", false},
+		{strings.Repeat(long+".", 3) + strings.Repeat("a", 62), false},
+	}
+	for _, test := range tests {
+		if got := config.IsHostname(test.text); got != test.want {
+			t.Errorf("IsHostname(%q) = %v, want %v", test.text, got, test.want)
+		}
+	}
+}
+
 func TestInlineKeys(t *testing.T) {
 	hex := strings.Repeat("0f", 32)
 	nostrSecret := "nsec1" + strings.Repeat("q", 58)

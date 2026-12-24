@@ -134,6 +134,10 @@ func TestNewNamespacesRefuses(t *testing.T) {
 			n[0].Store = "/srv/blobs/transit/../photos"
 			return n
 		}, strict.Errors{{Path: "$[0].store", Problem: blob.BadStore}}},
+		{"a store with a control character", func(n []blob.Namespace[profile]) []blob.Namespace[profile] {
+			n[0].Store = "/srv/blobs/photos\n"
+			return n
+		}, strict.Errors{{Path: "$[0].store", Problem: blob.BadStore}}},
 		{"one store for two", func(n []blob.Namespace[profile]) []blob.Namespace[profile] {
 			n[1].Store = "/srv/blobs/photos"
 			return n

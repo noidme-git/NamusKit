@@ -8,7 +8,8 @@
 //   - Secret, "#secret:name": one of the instance's secret paths.
 //
 // IsName and IsRelativePath are the one rule for the plain names and relative paths those files give, which every
-// package that reads one checks them with. A Scope resolves a profile's references. A secret's value never sits in a
+// package that reads one checks them with; IsAbsolutePath and Overlaps are the one rule for the folders and files on
+// a host they give, and IsHostname for their hostnames. A Scope resolves a profile's references. A secret's value never sits in a
 // profile or an instance file, only the name of the file that holds it: RefuseInlineKeys refuses a value shaped like
 // a key wherever a document gives it.
 //
