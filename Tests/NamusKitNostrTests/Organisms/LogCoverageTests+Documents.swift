@@ -22,7 +22,7 @@ extension LogCoverageTests {
         expectEntry(.debug, "nostr.operator-documents", "Kept a newer copy of the document")
         expectEntry(
             .warning, "nostr.operator-documents",
-            "Ignored a copy of the document its decoder refused: DecodingError.dataCorrupted"
+            "Ignored a copy of the document its decoder refused: TestCatalogue.Refusal.notACatalogue"
         )
         expectEntry(.debug, "nostr.operator-documents", "Copies of the document the relays sent: 2, valid: 1")
         #expect(entries(saying: "Kept a newer copy").count == 1)

@@ -1,12 +1,28 @@
 import Foundation
 import NamusKitCore
 import NamusKitNostr
+import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
 /// The document the tests' operators publish: a catalogue with a version, in JSON.
 struct TestCatalogue: Decodable, Sendable, Equatable {
+    /// Why the tests' decoder refuses a copy.
+    enum Refusal: Error {
+        case notACatalogue
+    }
+
     let version: Int
+
+    /// The catalogue a copy holds.
+    ///
+    /// - Throws: ``Refusal/notACatalogue`` when its content isn't one.
+    static func decode(_ event: Event) throws -> TestCatalogue {
+        guard let catalogue = try? JSONDecoder().decode(Self.self, from: Data(event.content.utf8)) else {
+            throw Refusal.notACatalogue
+        }
+        return catalogue
+    }
 }
 
 /// A source of the tests' catalogue, read through a pool of one relay whose scripted server the test plays, with an
@@ -41,7 +57,7 @@ struct DocumentHarness {
             clock: clock,
             now: { clock.date },
             log: log,
-            decode: { event in try JSONDecoder().decode(TestCatalogue.self, from: Data(event.content.utf8)) }
+            decode: TestCatalogue.decode
         )
     }
 
