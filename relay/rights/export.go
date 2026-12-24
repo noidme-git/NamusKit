@@ -34,7 +34,8 @@ const DefaultExportLife = 7 * 24 * time.Hour
 
 const (
 	// exportPrefix begins the ID of each case a request for an export opens, the ID of the credential that asked
-	// after it; a slash is no character of a report's ID, as with vanishPrefix.
+	// after it; an ID that begins "rights/" is this package's, which intake refuses from outside, as with
+	// vanishPrefix.
 	exportPrefix = "rights/export/"
 	// credentialWindow is how far a credential's date may be from the time it's checked at, either way: NIP-98's
 	// minute.

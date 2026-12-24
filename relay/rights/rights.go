@@ -27,7 +27,9 @@ const ReasonVanish = "rights.vanish"
 type Cases interface {
 	// Open opens c, a case not yet opened (cases.Open), at the store's time, on the store's clocks, and returns it
 	// as opened. It opens nothing, and returns an error, when another case holds c's ticket number. The store's
-	// clocks are a table Clocks made, so a request's case is due when its period ends.
+	// clocks are a table Clocks made, so a request's case is due when its period ends. The case IDs that begin
+	// "rights/" are this package's: the store opens none from outside, such as a report's, as the program's intake
+	// refuses them, so no one takes a request's ticket number first.
 	Open(ctx context.Context, c cases.Case) (cases.Case, error)
 	// Find returns the case numbered n, and whether there's one.
 	Find(ctx context.Context, n cases.TicketNumber) (cases.Case, bool, error)
