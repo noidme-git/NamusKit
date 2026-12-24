@@ -2,6 +2,7 @@ package facts_test
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -156,6 +157,71 @@ func TestReplayAfterARestartGivesTheSameAnswers(t *testing.T) {
 	if got := answers(open(t, o)); !slices.Equal(got, want) {
 		t.Errorf("after a restart the store answers\n%s\nbefore it\n%s", lines(got), lines(want))
 	}
+}
+
+func TestAnAddressGivesBackEveryFactWhole(t *testing.T) {
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock)
+	store := open(t, o)
+	want := everyFactSet(t)
+	phone := addressOf(alice, "phone")
+	store.SetAddress(phone, want)
+	checkEveryFact(t, "as written", store, phone, want)
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	checkEveryFact(t, "after a restart", open(t, o), phone, want)
+}
+
+// everyFactSet is an AddressFacts with each of its fields, which it finds by reflection, set apart from its zero value
+// and from the others: a time with nanoseconds, a word, true, or a count. So a field the store doesn't keep shows,
+// whichever field a later change adds.
+func everyFactSet(t *testing.T) policy.AddressFacts {
+	t.Helper()
+	var facts policy.AddressFacts
+	fields := reflect.ValueOf(&facts).Elem()
+	for index := range fields.NumField() {
+		field, name := fields.Field(index), fields.Type().Field(index).Name
+		switch {
+		case field.Type() == reflect.TypeFor[time.Time]():
+			field.Set(reflect.ValueOf(start.Add(time.Duration(index+1) * (time.Hour + time.Nanosecond))))
+		case field.Kind() == reflect.String:
+			field.SetString("the " + name)
+		case field.Kind() == reflect.Bool:
+			field.SetBool(true)
+		case field.CanInt():
+			field.SetInt(int64(index + 1))
+		default:
+			t.Fatalf("AddressFacts.%s is a %s, which this test can't set yet: teach it", name, field.Type())
+		}
+	}
+	return facts
+}
+
+// checkEveryFact fails the test unless f keeps want for a, field by field; when says when it asks.
+func checkEveryFact(t *testing.T, when string, f policy.Facts, a nostr.Address, want policy.AddressFacts) {
+	t.Helper()
+	got, found := f.Address(a)
+	if !found {
+		t.Fatalf("%s, the address isn't kept", when)
+	}
+	gotFields, wantFields := reflect.ValueOf(got), reflect.ValueOf(want)
+	for index := range wantFields.NumField() {
+		gotValue, wantValue := gotFields.Field(index).Interface(), wantFields.Field(index).Interface()
+		if !isSameFact(gotValue, wantValue) {
+			t.Errorf("%s, AddressFacts.%s comes back %v, want %v", when, wantFields.Type().Field(index).Name, gotValue,
+				wantValue)
+		}
+	}
+}
+
+// isSameFact reports whether got and want are one fact: times at one instant, whatever their zones, or equal values.
+func isSameFact(got, want any) bool {
+	if wantTime, isTime := want.(time.Time); isTime {
+		gotTime, _ := got.(time.Time)
+		return gotTime.Equal(wantTime)
+	}
+	return reflect.DeepEqual(got, want)
 }
 
 // lines is answers as a block of text, a line each.
