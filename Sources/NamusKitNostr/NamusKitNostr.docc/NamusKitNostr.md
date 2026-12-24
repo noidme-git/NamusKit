@@ -13,15 +13,16 @@ never has to.
 A ``Relay`` is a connection to one relay, on a NamusKitRealtime `WebSocketConnection` that reconnects and moves
 between networks. It publishes events and returns each answer as a ``PublishOutcome``, with the relay's
 ``RelayReason`` for a refusal such as `rate-limited:`. It runs subscriptions, delivering each event that matches once,
-and restores them on every new socket. It presents credentials when the relay asks (NIP-42). A ``RelayPool`` uses several
-relays together: it publishes to the ones you choose and merges subscriptions across them.
+and restores them on every new socket. It presents credentials when the relay asks (NIP-42). A ``RelayPool`` uses
+several relays together: it publishes to the ones you choose and merges subscriptions across them.
 
 A pool publishes under a ``PublishPlan``, which says which relays must accept an event and which answer means a relay
 holds it back, and gives a ``PublishResult`` with each relay's answer and a ``PublishVerdict``: accepted, held, send
 it again, make it again, or refused. What each answer means comes from one table, ``RelayReason/meaning(held:)``, which
 also reads the rule a relay names in brackets and the wait it asks for (``RelayReason/ruleRef``,
 ``RelayReason/retryAfter``). The pool doesn't send an event a relay would refuse for its expiry, its size or its date,
-as the relay publishes its limits.
+as the relay publishes its limits. A `pow:` answer means making the event again with more work (NIP-13), when the
+plan's ``PublishPlan/proofOfWork`` reaches the difficulty the relay publishes; without it, the answer is final.
 
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
