@@ -25,6 +25,9 @@ building the kits above.
   the suite's time limit, so a busy machine can't end it early and a condition that never holds fails the test.
   ``settle(isolation:)`` lets other tasks run for the settle window, the one wait a check that something didn't
   happen makes, where the work leaves no sign that it has finished.
+- **Relay vectors.** ``RelayVectors`` checks the cases a kit's suite makes, for one area of what a relay must do as the
+  kits do, against the package's committed `relay-vectors/<area>.json`, which a relay's own tests read; a run writes the
+  file only when it sets `NAMUSKIT_WRITE_RELAY_VECTORS=1`.
 
 NamusKitTesting gives every double here too, with the ones that need the kits above: a stub HTTP server, and keys and
 identities from a seed. NamusKitCore ships in-memory stores of its own, which this kit doesn't repeat:
@@ -88,3 +91,7 @@ files.stopFailing()
 
 - ``eventually(isolation:_:)``
 - ``settle(isolation:)``
+
+### Relay vectors
+
+- ``RelayVectors``

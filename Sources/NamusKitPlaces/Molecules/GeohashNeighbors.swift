@@ -88,27 +88,52 @@ extension Geohash {
     /// where cells are slivers, at most ``maximumCoveringCells``.
     public static func cells(covering region: Region) -> [Geohash] {
         let length = length(covering: region.radius, atLatitude: region.center.latitude)
-        return Array(cells(within: region, length: length, upTo: maximumCoveringCells).prefix(maximumCoveringCells))
+        return search(region, length: length, limit: maximumCoveringCells).cells
     }
 
-    /// The cells of `length` that come within `region`'s radius of its centre: the centre's first, then the others
-    /// ring by ring, until there are no more or at least `count` are found.
-    static func cells(within region: Region, length: Int, upTo count: Int) -> [Geohash] {
+    /// The cells of `length` that come within `region`: the one its centre is in first, then the others ring by ring
+    /// outwards, each cell's neighbours in the order of ``Direction``, so equal areas always give the same cells in
+    /// the same order. Nil when that takes more than `limit` cells, so a caller can choose a coarser length rather
+    /// than get a partial cover, and when no geohash has `length` or `limit` is below 1.
+    ///
+    /// A cell that only nearly touches the circle may be among them. A longer length reads less beyond the circle, in
+    /// more cells: take the longest that fits a relay's limit on a filter's values, trying shorter ones while this
+    /// gives nil.
+    ///
+    /// ```swift
+    /// let cells = (3...6).reversed().lazy.compactMap { Geohash.cells(covering: area, length: $0, limit: 40) }.first
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - region: The area: a centre and a radius.
+    ///   - length: The cells' length, from 1 to ``maximumLength``.
+    ///   - limit: The most cells to give: ``maximumCoveringCells`` by default.
+    public static func cells(covering region: Region, length: Int, limit: Int = maximumCoveringCells) -> [Geohash]? {
+        guard (1...maximumLength).contains(length), limit > 0 else { return nil }
+        let covering = search(region, length: length, limit: limit)
+        return covering.isComplete ? covering.cells : nil
+    }
+
+    /// The breadth-first search both coverings share: the cells of `length` that come within `region`'s radius of its
+    /// centre, the centre's first, then ring by ring, at most `limit` of them, and whether that's all of them.
+    ///
+    /// - Precondition: `length` is from 1 to ``maximumLength`` and `limit` is at least 1.
+    static func search(_ region: Region, length: Int, limit: Int) -> (cells: [Geohash], isComplete: Bool) {
         let start = Geohash(region.center, length: length)
         // A cell counts when its nearest point is within the radius, with a metre to spare for rounding.
         let reach = region.radius + .meters(1)
         var found = [start]
         var seen: Set = [start]
         var next = 0
-        while next < found.count, found.count < count {
+        while next < found.count {
             for neighbor in found[next].neighbors where seen.insert(neighbor).inserted {
-                if neighbor.distance(from: region.center) <= reach {
-                    found.append(neighbor)
-                }
+                guard neighbor.distance(from: region.center) <= reach else { continue }
+                guard found.count < limit else { return (found, false) }
+                found.append(neighbor)
             }
             next += 1
         }
-        return found
+        return (found, true)
     }
 
     /// How far `coordinate` is from the nearest point of this cell, along the Earth's surface: zero when it's inside.
@@ -165,6 +190,7 @@ extension Geohash {
         return (180 / pow(2, Double(latitudeBits)), 360 / pow(2, Double(longitudeBits)))
     }
 
-    /// The most cells ``cells(covering:)`` gives: a bound for a circle around a pole, where cells are slivers.
+    /// The most cells ``cells(covering:)`` gives, and ``cells(covering:length:limit:)`` unless it's given a limit: a
+    /// bound for a circle around a pole, where cells are slivers.
     public static let maximumCoveringCells = 64
 }
