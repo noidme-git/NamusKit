@@ -12,16 +12,20 @@
 // which keeps the same bounds.
 //
 // It finds a type's keys as encoding/json does: from json tags, skipping "-", and through embedded structs. It
-// doesn't take the ",string" tag option. Bytes are base64 text, as encoding/json writes them. A type that decodes
-// itself (a json.Unmarshaler or an encoding.TextUnmarshaler) is given its value, and a refusal from it is
-// reported at that value's path: with the Problem it returns, or else as ValueRefused, since its own words may
-// repeat the value. A type that reads its value with Decode returns an Errors, and each of its refusals is reported at
-// its own path under the value's.
+// doesn't take the ",string" tag option. It reads each value as encoding/json decodes it into what v already holds:
+// where a field that takes any value, or such an element of a slice within its length, holds a pointer that isn't
+// nil, the value is read strictly as what that pointer points to. A map's values, which encoding/json makes new, and
+// a field that takes any value and holds no such pointer take any value. Bytes are base64 text, as encoding/json
+// writes them. A type that decodes itself (a json.Unmarshaler or an encoding.TextUnmarshaler) is given its value, and
+// a refusal from it is reported at that value's path: with the Problem it returns, or else as ValueRefused, since its
+// own words may repeat the value. A type that reads its value with Decode returns an Errors, and each of its refusals
+// is reported at its own path under the value's.
 //
 // It reads a map's keys as encoding/json does too, each refused at its own path: an integer of the key type's size, as
 // a number value is; text the key type's own decoder takes, as a value that decodes itself is; or any text for a
-// string. A map whose keys are of another type is WrongType, even with no keys, and an integer given twice, however
-// it's written (1 and 01), is DuplicateKey.
+// string. A map whose keys are of another type is WrongType, even with no keys, and a key the map would hold as one it
+// holds already is DuplicateKey: an integer given twice, however it's written (1 and 01), or two texts the key type's
+// own decoder reads as one key.
 //
 // It reads a document nested 128 arrays and objects deep, as NamusKitWire's JSON reader does, and refuses one nested
 // deeper with TooDeep, reading nothing past that place, so however deeply a document nests, the walk goes no deeper.
@@ -42,8 +46,11 @@ import (
 // Decode reads data, one JSON value, into v, which must be a non-nil pointer. When the document breaks a rule, the
 // error is an Errors listing its refusals, and v is unchanged, and so is what its fields point to: it decodes into a
 // copy of v whose pointers, maps and slices, in the fields encoding/json sets, are copies too, and stores that copy
-// in v only when nothing was refused. Fields the document doesn't give keep the values v had. Options add the
-// caller's own rules to strict's.
+// in v only when nothing was refused. So the fields the document doesn't give keep equal values, their pointers, maps
+// and slices as copies, and the fields encoding/json never sets, unexported or tagged "-", keep what they hold. The one
+// exception is a pointer to an unexported embedded struct, which reflect can't replace with a copy: encoding/json
+// writes into the struct it points to, even when it then refuses the document. Options add the caller's own rules to
+// strict's.
 func Decode(data []byte, v any, options ...Option) error {
 	return decode(data, v, false, options)
 }
@@ -75,8 +82,8 @@ func decode(data []byte, v any, isFile bool, options []Option) error {
 		return &json.InvalidUnmarshalError{Type: reflect.TypeOf(v)}
 	}
 	var refusals Collector
-	walk := newDecoder(data, nil, map[reflect.Type]map[string]reflect.Type{}, options, &refusals)
-	if walk.value(target.Type().Elem()) {
+	walk := newDecoder(data, nil, map[reflect.Type]map[string]field{}, options, &refusals)
+	if walk.value(target.Type().Elem(), target.Elem()) {
 		if _, err := walk.tokens.Token(); err != io.EOF {
 			walk.refuse(TrailingData)
 		}
@@ -109,16 +116,19 @@ type shared struct {
 
 // unshare gives v, an addressable copy of a value, copies of its own of the pointers, maps and slices it holds in the
 // fields encoding/json may set, at any depth, so that decoding into v writes into nothing the value it was copied from
-// holds. copies holds what it has copied. A field reflect can't set keeps what it holds: an unexported field, which
-// encoding/json doesn't set either, and the pointer to an unexported embedded struct, whose exported fields
-// encoding/json does set when the pointer isn't nil.
+// holds. copies holds what it has copied. A field encoding/json never sets keeps what it holds: one tagged "-", and an
+// unexported one, which reflect can't set either. So does the pointer to an unexported embedded struct, which reflect
+// can't set, though encoding/json sets the exported fields of what it points to when it isn't nil.
 func unshare(v reflect.Value, copies map[shared]reflect.Value) {
 	switch v.Kind() {
 	case reflect.Struct:
 		for index := range v.NumField() {
-			field := v.Field(index)
+			described, field := v.Type().Field(index), v.Field(index)
+			if isLeftOut(described) {
+				continue
+			}
 			// An unexported embedded struct can't be set, but encoding/json sets its exported fields.
-			if field.CanSet() || v.Type().Field(index).Anonymous && field.Kind() == reflect.Struct {
+			if field.CanSet() || described.Anonymous && field.Kind() == reflect.Struct {
 				unshare(field, copies)
 			}
 		}

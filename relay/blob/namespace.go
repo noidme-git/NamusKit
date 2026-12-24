@@ -55,49 +55,53 @@ type Namespaces[P any] struct {
 
 // NewNamespaces checks a list of namespaces, and makes the Namespaces that picks among them. Its error is a
 // strict.Errors, with paths into the list as a JSON document: a bad or repeated name, a namespace without hosts, a
-// bad host or one given twice, and a bad store root or one that overlaps another's.
+// bad host or one given twice, and a bad store root or one that overlaps another's; at once, within the bounds a
+// strict.Collector keeps, so it checks no further once they're full.
 func NewNamespaces[P any](list []Namespace[P]) (Namespaces[P], error) {
-	var refusals strict.Errors
-	refuse := func(path string, problem strict.Problem) {
-		refusals = append(refusals, strict.Error{Path: path, Problem: problem})
-	}
+	var refusals strict.Collector
 	if len(list) == 0 {
-		refuse("$", NoNamespaces)
+		refusals.Refuse("$", NoNamespaces)
 	}
 	byHost := map[string]Namespace[P]{}
 	for index, space := range list {
+		if refusals.IsFull() {
+			break
+		}
 		at := "$[" + strconv.Itoa(index) + "]"
 		earlier := list[:index]
 		switch {
 		case !isName(space.Name):
-			refuse(at+".name", BadName)
+			refusals.Refuse(at+".name", BadName)
 		case slices.ContainsFunc(earlier, func(other Namespace[P]) bool { return other.Name == space.Name }):
-			refuse(at+".name", NameTwice)
+			refusals.Refuse(at+".name", NameTwice)
 		}
 		if len(space.Hosts) == 0 {
-			refuse(at+".hosts", NoHosts)
+			refusals.Refuse(at+".hosts", NoHosts)
 		}
 		for number, host := range space.Hosts {
+			if refusals.IsFull() {
+				break
+			}
 			hostAt := at + ".hosts[" + strconv.Itoa(number) + "]"
 			if _, given := byHost[host]; given {
-				refuse(hostAt, HostTwice)
+				refusals.Refuse(hostAt, HostTwice)
 			} else if !isHostname(host) {
-				refuse(hostAt, BadHost)
+				refusals.Refuse(hostAt, BadHost)
 			} else {
 				byHost[host] = space
 			}
 		}
 		switch {
 		case !isStoreRoot(space.Store):
-			refuse(at+".store", BadStore)
+			refusals.Refuse(at+".store", BadStore)
 		case slices.ContainsFunc(earlier, func(other Namespace[P]) bool {
 			return isStoreRoot(other.Store) && overlaps(other.Store, space.Store)
 		}):
-			refuse(at+".store", StoreShared)
+			refusals.Refuse(at+".store", StoreShared)
 		}
 	}
-	if len(refusals) > 0 {
-		return Namespaces[P]{}, refusals
+	if err := refusals.Err(); err != nil {
+		return Namespaces[P]{}, err
 	}
 	return Namespaces[P]{byHost: byHost}, nil
 }
