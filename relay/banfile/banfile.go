@@ -12,12 +12,12 @@
 //
 // A Reader loads the file as package reload does: it looks at the file at most once a second, and on a signal, and
 // loads it again when it has changed, and a file it can't read keeps the last list that loaded. OpenReader fails when
-// there's no file, so a wrong path never passes for an empty list: an operator starts a list with an empty file. A
-// line Parse can't read, or that its hash doesn't cover, is skipped; each load counts those on the log, and the lines
-// kept that don't follow the line before them, by number, never with their text. A file with lines and none of them
-// an entry isn't taken for an empty list, so a wrong file at the path, or the list saved with CRLF line endings, lifts
-// no ban: OpenReader refuses it, a Reader keeps the last list that loaded and says so, and a Writer appends nothing
-// (ErrUnreadable).
+// there's no file, so a wrong path never passes for an empty list: an operator starts a list with an empty file, or
+// one of an empty line, as echo makes. A line Parse can't read, or that its hash doesn't cover, is skipped; each load
+// counts those on the log, and the lines kept that don't follow the line before them, by number, never with their
+// text. A file with lines and none of them an entry isn't taken for an empty list, so a wrong file at the path, or
+// the list saved with CRLF line endings, lifts no ban: OpenReader refuses it, a Reader keeps the last list that loaded
+// and says so, and a Writer appends nothing (ErrUnreadable).
 //
 // A Writer appends whole lines, and syncs them to the disk before Append returns. Writers take turns: each holds a
 // lock on a file beside the list, named for it with ".lock" after, while it reads the file and appends, so each line

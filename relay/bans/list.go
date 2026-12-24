@@ -65,9 +65,10 @@ func (p Problem) String() string {
 // documentation gives them. A line it can't read, or that its hash doesn't cover, is left out; a line that doesn't
 // follow the line before it is kept. Problems lists each, so one bad line never loses the rest, and an edit by hand
 // shows up where it is, but for lines removed from the file's start or end, which the file alone can't show (see the
-// package's documentation). The first line may follow any hash: 64 zeros for a new list, or a compacted list's last. A
-// last line with no newline is still being written, or was cut short, so it's left out too, and isn't a problem.
-// Parse(nil) is the empty list, which a new file starts from.
+// package's documentation). The first line may follow any hash: 64 zeros for a new list, or a compacted list's last. An
+// empty line is nothing, neither an entry nor a problem, and the line after it must follow the line before it. A last
+// line with no newline is still being written, or was cut short, so it's left out too, and isn't a problem.
+// Parse(nil) is the empty list, which a new file starts from, as does a file of an empty line.
 func Parse(data []byte) *List {
 	l := &List{latest: map[valueOf]int{}, head: genesis}
 	follows := "" // the hash the next line must follow; "" for any, as the first may
@@ -77,6 +78,9 @@ func Parse(data []byte) *List {
 			return l
 		}
 		data = rest
+		if len(text) == 0 {
+			continue
+		}
 		e, prev, hash, fault := decodeLine(text)
 		if fault == "" && follows != "" && prev != follows {
 			fault = Unlinked

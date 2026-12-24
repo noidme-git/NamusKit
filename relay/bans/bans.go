@@ -23,6 +23,8 @@
 //
 //	{"v":1,"type":"key","value":"<64 hex>","why":"spam.repeat","ticket":"T-1","at":1764547200,"prev":"<64 hex>","hash":"<64 hex>"}
 //
+// An empty line holds nothing, as in NDJSON, so a file made with echo starts a list; a line of spaces isn't empty.
+//
 // The two last make a chain. "hash" is the SHA-256, as 64 lowercase hex digits, of every byte of the line before
 // `,"hash":"`, and "prev" is the hash of the line before it, so each line's hash covers the line before it too. A new
 // list's first line follows 64 zeros; a snapshot's first line follows the last line of the list it compacts, so

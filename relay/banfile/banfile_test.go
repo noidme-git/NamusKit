@@ -283,6 +283,7 @@ func TestAFileWithNoEntryIsntTakenForAList(t *testing.T) {
 			return bytes.ReplaceAll(data, []byte("spam.repeat"), []byte("spam.secret"))
 		}, true, keysFrom(1, 2)},
 		{"an empty file", func([]byte) []byte { return nil }, false, nil},
+		{"an empty line, as echo makes a new file", func([]byte) []byte { return []byte("\n") }, false, nil},
 		{"one line edited of two", func(data []byte) []byte {
 			return bytes.Replace(data, []byte("spam.repeat"), []byte("spam.secret"), 1)
 		}, false, keysFrom(2)},
