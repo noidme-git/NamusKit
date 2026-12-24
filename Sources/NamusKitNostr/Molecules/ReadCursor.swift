@@ -19,10 +19,11 @@ import Synchronization
 ///   event when there's none. A filter's own `since`, when it's later, stands.
 /// - **Moving on.** Only at a relay's end of stored events, to the newest event the relay sent, never past the
 ///   device's date and never back. A socket that drops before the end leaves it where it was, and so does an end that
-///   may leave older events unsent: one after a filter got as many stored events as its `limit`, or as the relay
-///   sends for one filter: what its information publishes, as a ``RelayPool`` reads it, or else as many as relays
-///   commonly send (``RelayLimits/conservative``'s ``RelayLimits/maxLimit``). On every new socket, a subscription
-///   asks again from where the cursor got to.
+///   may leave older events unsent: one after a filter got as many stored events as the relay sends for it, its
+///   `limit` or, without one, the relay's ``RelayLimits/defaultLimit``, either within its ``RelayLimits/maxLimit``.
+///   A ``RelayPool`` takes these from what each relay publishes about itself, and 500 for each one a relay leaves out,
+///   as a ``Relay`` subscribed on its own does for both. On every new socket, a subscription asks again from where the
+///   cursor got to.
 /// - **Keeping.** One value in the store, under the key, holding for each relay's URL the second it was read to: no
 ///   events, keys or words. Remove the key from the store to forget where reading got to, as when the app wipes its
 ///   data.
@@ -134,24 +135,19 @@ struct CursorReading {
     let relay: URL
     /// The request's filters, as the relay was sent them.
     let filters: [Filter]
-    /// The most stored events the relay sends for one filter, whatever its `limit`.
-    let storedLimit: Int
+    /// For each filter, the most stored events the relay sends for it, as its limits say.
+    let caps: [Int]
     /// The date of the newest event the relay sent the subscription.
     private var newest: Date?
     /// For each filter, how many events matching it the relay sent since the request went out.
     private var counts: [Int]
 
-    /// The reading of `relay` by a request with `filters`, none of its events sent yet.
-    init(
-        _ cursor: ReadCursor,
-        relay: URL,
-        filters: [Filter],
-        storedLimit: Int
-    ) {
+    /// The reading of `relay`, which keeps to `limits`, by a request with `filters`, none of its events sent yet.
+    init(_ cursor: ReadCursor, relay: URL, filters: [Filter], limits: RelayLimits) {
         self.cursor = cursor
         self.relay = relay
         self.filters = filters
-        self.storedLimit = storedLimit
+        caps = filters.map(limits.mostStoredEvents(for:))
         counts = Array(repeating: 0, count: filters.count)
     }
 
@@ -168,10 +164,7 @@ struct CursorReading {
     mutating func end(at now: Date) -> End {
         defer { restart() }
         guard let newest else { return .nothingSent }
-        let isWhole = zip(filters, counts).allSatisfy { filter, count in
-            count < min(filter.limit ?? storedLimit, storedLimit)
-        }
-        guard isWhole else { return .mayHaveMore }
+        guard zip(caps, counts).allSatisfy({ cap, count in count < cap }) else { return .mayHaveMore }
         cursor.advance(relay, to: newest, now: now)
         return .readOn
     }

@@ -264,8 +264,8 @@ public actor RelayPool: RelayService {
     ///
     /// With a cursor, each relay is asked only for the events since where the cursor has read it to, and the cursor
     /// moves on at each relay's own end of stored events, as ``ReadCursor`` says: a relay slow to send them, or gone,
-    /// keeps its own place. A relay whose information publishes a `max_limit` is taken to send that many stored events
-    /// for a filter at most.
+    /// keeps its own place. Each relay is taken to send as many stored events as its information publishes, so the pool
+    /// first waits for the information it hasn't read yet, as for a search.
     ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
@@ -299,6 +299,7 @@ public actor RelayPool: RelayService {
             log.warning("Refused a subscription whose ID is empty or too long")
             throw error
         }
+        if cursor != nil { await settleInformation(of: members.map(\.url).filter { urls?.contains($0) ?? true }) }
         let urls = await readers(of: filters, among: urls)
         await beginChange()
         defer { endChange() }
@@ -343,7 +344,7 @@ public actor RelayPool: RelayService {
         return Subscription(id: id, token: token, updates: updates)
     }
 
-    /// Subscribes each of `relays` to `filters` under `id`, each taking the limits it publishes for the cursor, and
+    /// Subscribes each of `relays` to `filters` under `id`, each keeping to the limits it publishes for the cursor, and
     /// dropping the expired events it sends as its configuration says, unless `dropsExpiredEvents` is off; returns
     /// each relay's URL with its subscription.
     private func subscribeEach(
@@ -359,7 +360,7 @@ public actor RelayPool: RelayService {
                 to: filters,
                 id: id,
                 resume: cursor,
-                storedLimit: publishedLimits(of: relay.url).limits.maxLimit,
+                limits: publishedLimits(of: relay.url).limits,
                 dropsExpiredEvents: dropsExpiredEvents && relay.configuration.dropsExpiredEvents
             )))
         }

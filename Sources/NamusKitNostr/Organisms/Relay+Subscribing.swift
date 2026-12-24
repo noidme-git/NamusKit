@@ -28,20 +28,20 @@ extension Relay {
             to: filters,
             id: id,
             resume: cursor,
-            storedLimit: RelayLimits.conservative.maxLimit,
+            limits: .conservative,
             dropsExpiredEvents: configuration.dropsExpiredEvents
         )
     }
 
-    /// Subscribes as ``subscribe(to:id:resume:)`` does, taking `storedLimit` as the most stored events the relay
-    /// sends for one filter, as its information publishes, so that the cursor stays where it was after an end that
-    /// may leave older events unsent, and dropping an event that has expired as it comes only when
-    /// `dropsExpiredEvents`: a fetch reads every event the relay sends, to judge whether its answer is whole.
+    /// Subscribes as ``subscribe(to:id:resume:)`` does, taking the relay to send as many stored events as `limits`
+    /// say, as its information publishes them, so that the cursor stays where it was after an end that may leave older
+    /// events unsent, and dropping an event that has expired as it comes only when `dropsExpiredEvents`: a fetch reads
+    /// every event the relay sends, to judge whether its answer is whole.
     func subscribe(
         to filters: [Filter],
         id: String?,
         resume cursor: ReadCursor?,
-        storedLimit: Int,
+        limits: RelayLimits,
         dropsExpiredEvents: Bool
     ) throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
@@ -72,7 +72,7 @@ extension Relay {
             dropsExpiredEvents: dropsExpiredEvents,
             continuation: continuation,
             seen: RecentEventIDs(capacity: configuration.deduplicationCapacity),
-            reading: cursor.map { CursorReading($0, relay: url, filters: filters, storedLimit: storedLimit) }
+            reading: cursor.map { CursorReading($0, relay: url, filters: filters, limits: limits) }
         )
         session.addRequest(id, filters: filters)
         log.info("Subscribing \(redacted: id) on \(redacted: url.absoluteString), with \(filters.count) filter(s)")

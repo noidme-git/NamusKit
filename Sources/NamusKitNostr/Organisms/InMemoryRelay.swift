@@ -53,8 +53,8 @@ public actor InMemoryRelay: RelayService {
     public private(set) var receivedEvents: [Event] = []
 
     private let now: @Sendable () -> Date
-    /// The most stored events one filter gets, whatever its limit.
-    private let maximumLimit: Int
+    /// What it sends of its stored events: at most `maximumLimit` for a filter, with a limit or without.
+    private let limits: RelayLimits
     /// The operator's checks on deletions, beyond those every relay keeps.
     private let deletionRules: DeletionRules
     private var policy: @Sendable (Event) -> RelayReason?
@@ -90,7 +90,10 @@ public actor InMemoryRelay: RelayService {
     ) {
         self.url = url
         self.now = now
-        self.maximumLimit = maximumLimit
+        var limits = RelayLimits.conservative
+        limits.maxLimit = maximumLimit
+        limits.defaultLimit = maximumLimit
+        self.limits = limits
         self.deletionRules = deletionRules
         self.policy = policy
     }
@@ -161,7 +164,7 @@ public actor InMemoryRelay: RelayService {
         let date = now()
         let filters = cursor?.resumed(filters, on: url, now: date) ?? filters
         if isReachable {
-            var reading = cursor.map { CursorReading($0, relay: url, filters: filters, storedLimit: maximumLimit) }
+            var reading = cursor.map { CursorReading($0, relay: url, filters: filters, limits: limits) }
             for event in storedMatches(of: filters) {
                 reading?.note(event)
                 continuation.yield(.event(event, relay: url))
@@ -203,8 +206,6 @@ public actor InMemoryRelay: RelayService {
     ) throws(NostrError) -> FetchPage {
         var pager = try FetchPager(filters, pageSize: pageSize, after: cursor)
         guard isReachable, urls?.contains(url) ?? true else { throw .noRelayAnswered }
-        var limits = RelayLimits.conservative
-        limits.maxLimit = maximumLimit
         let date = now()
         while true {
             let answers = FilterPlan(pager.window, limits: limits).requests.map { request in
@@ -345,8 +346,7 @@ public actor InMemoryRelay: RelayService {
         let events = storedEvents
         var chosen = Set<Event.ID>()
         for filter in filters {
-            let limit = min(filter.limit ?? maximumLimit, maximumLimit)
-            let matches = events.lazy.filter(filter.matches).prefix(max(0, limit))
+            let matches = events.lazy.filter(filter.matches).prefix(max(0, limits.mostStoredEvents(for: filter)))
             chosen.formUnion(matches.map(\.id))
         }
         return events.filter { chosen.contains($0.id) }
