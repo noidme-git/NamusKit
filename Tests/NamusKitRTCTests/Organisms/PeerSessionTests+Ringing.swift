@@ -65,13 +65,14 @@ extension PeerSessionTests {
         await clock.waitForSleepers(count: 1)
         let accepting = Task { try await callee.accept() }
         #expect(await eventually { await callee.isAcceptPending })
-        for _ in 0..<1_000 {
+        // Each turn the answer isn't through yet, its candidates' wait runs out.
+        #expect(await eventually {
             let isAccepted = await callee.isAccepted
             let isNegotiating = await callee.isNegotiating
-            if isAccepted, !isNegotiating { break }
+            if isAccepted, !isNegotiating { return true }
             clock.advance(by: GatheringWait.settleTime)
-            await Task.yield()
-        }
+            return false
+        })
         try await receiving.value
         try await accepting.value
 
