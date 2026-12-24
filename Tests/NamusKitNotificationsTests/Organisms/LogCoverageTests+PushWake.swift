@@ -146,6 +146,28 @@ extension LogCoverageTests {
         ])
     }
 
+    @Test func aPushPassBookLogsWhatItWontDoOnceItsWithdrawalBegins() async throws {
+        let fixture = passBookFixture(replies: [.response(.failure(.cannotConnectToHost))])
+        await fixture.giveTokens()
+        let audience = PassAudience()
+        let pass = try await fixture.book.pass(for: audience, classes: PushClasses(rawValue: 1))
+        _ = await withdrawal(of: fixture.book).run()
+        fixture.advance(days: 60)
+        let before = passBookEntries.count
+
+        _ = try? await fixture.book.pass(for: PassAudience(), classes: PushClasses(rawValue: 1))
+        _ = await fixture.book.tokensChanged(alert: PushPassBookFixture.alertToken, voip: nil)
+        _ = await fixture.book.renewDue()
+
+        let category = Self.passBookCategory
+        #expect(Array(passBookEntries.dropFirst(before).prefix(3)) == [
+            Written(.warning, category, "Refused a pass: the book is leaving the push relay"),
+            Written(.debug, category, "Kept no push tokens: the book is leaving the push relay"),
+            Written(.debug, category, "Made no pass again: the book is leaving the push relay")
+        ])
+        try await expectNothingSecret(fromBook: fixture, audiences: [audience], passes: [pass])
+    }
+
     // MARK: Push sender
 
     @Test func aPushSenderLogsWhatCameOfEachPushAsTheRelaysOwnWordsAndTheClasses() async throws {

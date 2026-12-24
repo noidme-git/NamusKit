@@ -73,6 +73,8 @@ public actor PushPassBook {
     let log: Log
     /// The install key, once read or made.
     var installKey: SigningKey?
+    /// Whether the book has begun leaving the relay in a data wipe, after which it makes no pass and keeps no token.
+    var isWithdrawing = false
     /// The book as saved; nil until it's read, once, at the first call that needs it.
     var saved: State?
     /// Whether lines are being sent: a call meanwhile leaves its lines to that send, and waits for it to end.
@@ -138,10 +140,16 @@ public actor PushPassBook {
     /// - Returns: The pass, to give to the audience's holder.
     /// - Throws: ``NotificationError/noPushToken`` before the device has a token a pass can carry,
     ///   ``NotificationError/installKeyUnavailable`` when the install key can't be read or made now,
-    ///   ``NotificationError/audienceRevoked`` for an audience revoked before, and ``NotificationError/sealingFailed``
-    ///   if the pass can't be sealed.
+    ///   ``NotificationError/audienceRevoked`` for an audience revoked before, ``NotificationError/withdrawn`` once the
+    ///   book has begun leaving the relay in a data wipe, and ``NotificationError/sealingFailed`` if the pass can't be
+    ///   sealed.
     public func pass(for audience: PassAudience, classes: PushClasses) async throws(NotificationError) -> PushPass {
         let key = try await loadOrCreateInstallKey()
+        // Checked after the key is read, so a call that waited for it while a withdrawal began makes nothing either.
+        guard !isWithdrawing else {
+            log.warning("Refused a pass: the book is leaving the push relay")
+            throw .withdrawn
+        }
         var state = currentState()
         guard state.lines[audience]?.isRevoked != true else {
             log.warning("Refused a pass for a revoked audience")
@@ -190,8 +198,13 @@ public actor PushPassBook {
     ///   - alert: The device's alert token, as lowercase hex; nil for none.
     ///   - voip: The device's VoIP token, as lowercase hex; nil for none.
     /// - Returns: The passes made again, by audience, to send again to their holders. A token that isn't hex, or is
-    ///   longer than a pass carries, counts as none.
+    ///   longer than a pass carries, counts as none. Once the book has begun leaving the relay in a data wipe, it keeps
+    ///   no token and makes nothing.
     public func tokensChanged(alert: String?, voip: String?) async -> [PassAudience: PushPass] {
+        guard !isWithdrawing else {
+            log.debug("Kept no push tokens: the book is leaving the push relay")
+            return [:]
+        }
         let alertToken = token(alert)
         let voipToken = token(voip)
         var state = currentState()
@@ -244,6 +257,10 @@ public actor PushPassBook {
             return [:]
         }
         guard let key = try? await loadOrCreateInstallKey() else { return [:] }
+        guard !isWithdrawing else {
+            log.debug("Made no pass again: the book is leaving the push relay")
+            return [:]
+        }
         // Read again: another call may have changed the book while the key was read.
         var state = currentState()
         let time = relayNow

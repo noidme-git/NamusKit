@@ -18,8 +18,9 @@ extension PushPassBook {
     /// the wipe then erases nothing and stays pending, and ``DataWipe/resume()`` runs the step again, which goes on
     /// from where it stopped; under ``DataWipe/WithdrawRule/skipFailed`` the wipe goes on without it, and the passes
     /// lapse as they would. It fails with ``NotificationError/installKeyUnavailable`` while the install key can't be
-    /// read, and succeeds at once when no pass was ever made. The install key's ring erases the key later, in the
-    /// finish phase:
+    /// read, and succeeds at once when no pass was ever made. Once the step begins, the book makes no pass and keeps
+    /// no token, as ``pass(for:classes:)`` fails with ``NotificationError/withdrawn``; after the wipe, the app's next
+    /// book makes them again. The install key's ring erases the key later, in the finish phase:
     ///
     /// ```swift
     /// registry.add(passes.withdrawStep())
@@ -36,6 +37,8 @@ extension PushPassBook {
 
     /// Withdraws the install from the relay: the withdrawal first, then the lines released.
     private func withdraw() async throws(NotificationError) {
+        // Before anything waits, so no pass is made from here on: the withdrawal couldn't reach one made after it.
+        isWithdrawing = true
         guard try await installKeyToWithdraw() != nil else {
             log.debug("No pass was made under this install: nothing to withdraw")
             return
