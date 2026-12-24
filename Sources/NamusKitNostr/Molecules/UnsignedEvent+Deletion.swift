@@ -64,11 +64,3 @@ extension Event {
         return (Set(ids), Set(addresses))
     }
 }
-
-extension Array where Element: Hashable {
-    /// The elements, each once, where it first comes.
-    fileprivate func uniqued() -> [Element] {
-        var seen: Set<Element> = []
-        return filter { seen.insert($0).inserted }
-    }
-}
