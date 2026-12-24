@@ -47,7 +47,7 @@ const (
 	SafetyClean
 	// SafetyFlagged is a blob a moderator must look at: the server quarantines it and drafts a ticket.
 	SafetyFlagged
-	// SafetyBlocked is a blob no one may see again: the server bans its hash and opens a ticket.
+	// SafetyBlocked is a blob no one may see again: its ticket draft has the moderation worker ban its hash.
 	SafetyBlocked
 )
 

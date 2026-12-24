@@ -12,8 +12,9 @@ import (
 // once the server has the bytes and their hash; known is the server's record of the blob, or the zero Record when it
 // holds none. It returns the record the server keeps: for a new blob, one stored now with uploader its owner,
 // pending, and due for its check at once when the namespace has a classifier; for a known one, known with uploader
-// among its owners, uploaded again now (LastUploaded), which gives the uploader the policy's OrphanAfter to name it,
-// and the server keeps the bytes it holds and drops the copy. Either way the server answers with the record's
+// among its owners, uploaded again now (LastUploaded), which gives the uploader the policy's OrphanAfter to name a
+// blob no live event has ever named, or starts a named one's UnusedAfter again, and the server keeps the bytes it
+// holds and drops the copy. Either way the server answers with the record's
 // Descriptor, which gives the first upload's time.
 //
 // It refuses, and returns no record, with BannedKey for an uploader the ban list bans now; with Banned for a hash it
