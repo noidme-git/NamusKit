@@ -8,13 +8,14 @@ import "unicode/utf8"
 // Indic conjunct one character links consonants only by the viramas of the six scripts that first had it (see
 // isFirstLinker); it reads the other linkers, such as Myanmar's virama and Khmer's coeng, as marks that a conjunct can
 // hold. A byte that isn't UTF-8 is a character of its own.
-func clusterEnd(text string, at int) int {
+func (w *work) clusterEnd(text string, at int) int {
 	r, size := utf8.DecodeRuneInString(text[at:])
 	previous := propertiesOf(r)
 	end := at + size
 	var joins clusterJoins
 	joins.read(r, previous)
 	for end < len(text) {
+		w.steps++
 		r, size := utf8.DecodeRuneInString(text[end:])
 		next := propertiesOf(r)
 		if !joins.join(previous, next) {

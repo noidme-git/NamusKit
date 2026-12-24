@@ -23,10 +23,18 @@ type Token struct {
 // keycaps, are read as what they are. Scripts written without spaces between words (Chinese, Japanese, Thai, Lao,
 // Khmer and Myanmar) are read a character at a time. A token whose key would be empty, such as a skin tone on its
 // own, is left out. A byte that isn't UTF-8 separates words.
+//
+// Its work grows linearly with the text, whatever the text holds, even one character of thousands of runes.
 func Tokens(text string) []Token {
+	var w work
+	return w.tokens(text)
+}
+
+// tokens is Tokens, counting its steps.
+func (w *work) tokens(text string) []Token {
 	var tokens []Token
 	add := func(at Range) {
-		if key := Key(text[at.Start:at.End]); key != "" {
+		if key := w.key(text[at.Start:at.End]); key != "" {
 			tokens = append(tokens, Token{Range: at, Key: key})
 		}
 	}
@@ -38,8 +46,9 @@ func Tokens(text string) []Token {
 		}
 	}
 	for at := 0; at < len(text); {
-		end := clusterEnd(text, at)
-		switch roleOf(text[at:end]) {
+		w.steps++
+		end := w.clusterEnd(text, at)
+		switch w.roleOf(text[at:end]) {
 		case roleWordPart:
 			if wordStart < 0 {
 				wordStart = at
@@ -60,12 +69,20 @@ func Tokens(text string) []Token {
 // compatibility form can bring, controls, or ASCII punctuation, so a full-text index's ASCII tokenizer reads it as one
 // token. It is empty when nothing in the word is kept.
 func Key(word string) string {
+	var w work
+	return w.key(word)
+}
+
+// key is Key, counting its steps.
+func (w *work) key(word string) string {
+	folded := w.fold(word).String()
+	w.steps += len(folded)
 	return strings.Map(func(r rune) rune {
 		if isKept(r) {
 			return r
 		}
 		return -1
-	}, Fold(word).String())
+	}, folded)
 }
 
 // isKept reports whether a rune of a folded word stays in its key.
@@ -94,8 +111,9 @@ const (
 
 // roleOf gives a character's role, by its first rune that isn't formatting: a character can start with formatting
 // written before what it formats, such as the Arabic number sign before a digit, and is read as what follows.
-func roleOf(character string) role {
+func (w *work) roleOf(character string) role {
 	for _, r := range character {
+		w.steps++
 		props := propertiesOf(r)
 		switch {
 		case props.class == classFormat:
@@ -112,6 +130,7 @@ func roleOf(character string) role {
 		}
 		return roleSeparator
 	}
+	w.steps += len(character)
 	if strings.ContainsFunc(character, isSeparatingFormat) {
 		return roleSeparator
 	}

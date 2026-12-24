@@ -32,17 +32,26 @@ import (
 // its last steps leave what its first would change, such as an anusvara a joined nasal makes at the start of a word,
 // which a second folding leaves out after the space before it. A word written with its own script's signs folds to a
 // fold that folds to itself.
+//
+// Its work grows linearly with the text, whatever the text holds, even a letter with thousands of marks.
 func Fold(text string) Text {
-	if isASCII(text) {
+	var w work
+	return w.fold(text)
+}
+
+// fold is Fold, counting its steps.
+func (w *work) fold(text string) Text {
+	if w.isASCII(text) {
+		w.steps += len(text)
 		return Text{folded: strings.ToLower(text), length: len(text)}
 	}
-	pieces := decode(text)
-	pieces = normalize(pieces)
-	pieces = foldCaseAndAccents(pieces)
-	pieces = normalize(pieces)
-	pieces = finalForms(pieces)
-	pieces = joinNasals(pieces)
-	return textOf(pieces, len(text))
+	pieces := w.decode(text)
+	pieces = w.normalize(pieces)
+	pieces = w.foldCaseAndAccents(pieces)
+	pieces = w.normalize(pieces)
+	pieces = w.finalForms(pieces)
+	pieces = w.joinNasals(pieces)
+	return w.textOf(pieces, len(text))
 }
 
 // accentedBelow is where the scripts whose marks the fold leaves out end: Latin, IPA, Greek and Cyrillic come
@@ -70,8 +79,9 @@ type piece struct {
 }
 
 // isASCII reports whether every byte of text is ASCII.
-func isASCII(text string) bool {
+func (w *work) isASCII(text string) bool {
 	for index := 0; index < len(text); index++ {
+		w.steps++
 		if text[index] >= utf8.RuneSelf {
 			return false
 		}
@@ -80,9 +90,10 @@ func isASCII(text string) bool {
 }
 
 // decode reads text's runes, each with its bytes; a byte that isn't UTF-8 is U+FFFD, from that byte alone.
-func decode(text string) []piece {
+func (w *work) decode(text string) []piece {
 	pieces := make([]piece, 0, len(text))
 	for at := 0; at < len(text); {
+		w.steps++
 		r, size := utf8.DecodeRuneInString(text[at:])
 		pieces = append(pieces, piece{r: r, from: Range{Start: at, End: at + size}})
 		at += size
@@ -93,10 +104,11 @@ func decode(text string) []piece {
 // normalize brings pieces to Normalization Form KC, segment by segment: a segment the form leaves as it is keeps each
 // rune's own origin, and the runes of one it changes each came from all of it. The form's stream-safe joiner, which
 // it adds after 30 marks in a row, is left out, so the fold adds nothing the text didn't hold.
-func normalize(pieces []piece) []piece {
+func (w *work) normalize(pieces []piece) []piece {
 	text := make([]byte, 0, len(pieces))
 	starts := make([]int, len(pieces))
 	for index, p := range pieces {
+		w.steps++
 		starts[index] = len(text)
 		text = utf8.AppendRune(text, p.r)
 	}
@@ -108,8 +120,10 @@ func normalize(pieces []piece) []piece {
 		begin := segments.Pos()
 		segment := segments.Next()
 		end := segments.Pos()
+		w.steps += end - begin + len(segment)
 		first := next
 		for next < len(pieces) && starts[next] < end {
+			w.steps++
 			next++
 		}
 		read := pieces[first:next]
@@ -128,12 +142,14 @@ func normalize(pieces []piece) []piece {
 		}
 		joiners := 0
 		for _, p := range read {
+			w.steps++
 			from = from.joined(p.from)
 			if p.r == combiningGraphemeJoiner {
 				joiners++
 			}
 		}
 		for len(segment) > 0 {
+			w.steps++
 			r, size := utf8.DecodeRune(segment)
 			segment = segment[size:]
 			if r == combiningGraphemeJoiner {
@@ -150,14 +166,16 @@ func normalize(pieces []piece) []piece {
 
 // foldCaseAndAccents folds pieces for case and accents, a cluster at a time: a rune, and the runes after it that
 // extend it (Grapheme_Cluster_Break Extend: marks, joiners that don't join, skin tones).
-func foldCaseAndAccents(pieces []piece) []piece {
+func (w *work) foldCaseAndAccents(pieces []piece) []piece {
 	folded := make([]piece, 0, len(pieces))
 	for at := 0; at < len(pieces); {
+		w.steps++
 		end := at + 1
 		for end < len(pieces) && propertiesOf(pieces[end].r).breaks == breakExtend {
+			w.steps++
 			end++
 		}
-		folded = foldCluster(folded, pieces[at], pieces[at+1:end])
+		folded = w.foldCluster(folded, pieces[at], pieces[at+1:end])
 		at = end
 	}
 	return folded
@@ -178,7 +196,7 @@ const (
 )
 
 // foldCluster appends a cluster's base and extenders as the kit's folding for case and accents makes them.
-func foldCluster(folded []piece, base piece, extenders []piece) []piece {
+func (w *work) foldCluster(folded []piece, base piece, extenders []piece) []piece {
 	start := len(folded)
 	rule := keepNone
 	switch r := base.r; {
@@ -198,6 +216,7 @@ func foldCluster(folded []piece, base piece, extenders []piece) []piece {
 				cased = slices.DeleteFunc(cased, isMark)
 			}
 			for _, c := range cased {
+				w.steps++
 				folded = append(folded, piece{r: c, from: base.from})
 			}
 			if len(cased) > 0 && cased[0] >= accentedBelow {
@@ -219,8 +238,10 @@ func foldCluster(folded []piece, base piece, extenders []piece) []piece {
 		}
 	}
 	for _, e := range extenders {
+		w.steps++
 		if decomposed := canonicalDecomposition(e.r); len(decomposed) > 0 {
 			for _, d := range decomposed {
+				w.steps++
 				folded = append(folded, piece{r: d, from: e.from})
 			}
 			continue
@@ -228,6 +249,7 @@ func foldCluster(folded []piece, base piece, extenders []piece) []piece {
 		folded = append(folded, e)
 	}
 	slices.SortStableFunc(folded[start:], func(a, b piece) int {
+		w.steps++
 		return cmp.Compare(combiningClass(a.r), combiningClass(b.r))
 	})
 	return folded
@@ -235,9 +257,10 @@ func foldCluster(folded []piece, base piece, extenders []piece) []piece {
 
 // finalForms gives each rune of a normalized, folded text the form the fold ends with, leaving out the runes it
 // doesn't keep.
-func finalForms(pieces []piece) []piece {
+func (w *work) finalForms(pieces []piece) []piece {
 	kept := pieces[:0]
 	for _, p := range pieces {
+		w.steps++
 		if r, ok := finalForm(p.r); ok {
 			kept = append(kept, piece{r: r, from: p.from})
 		}
@@ -269,9 +292,10 @@ func finalForm(r rune) (rune, bool) {
 
 // joinNasals writes each Devanagari nasal that has a virama before another consonant as an anusvara, as Hindi writes
 // either way ("हिन्दी" and "हिंदी", "सम्बन्ध" and "संबंध"); the anusvara came from the nasal and its virama.
-func joinNasals(pieces []piece) []piece {
+func (w *work) joinNasals(pieces []piece) []piece {
 	joined := pieces[:0]
 	for index := 0; index < len(pieces); index++ {
+		w.steps++
 		p := pieces[index]
 		if isNasal(p.r) && index+2 < len(pieces) && pieces[index+1].r == virama &&
 			consonantsFirst <= pieces[index+2].r && pieces[index+2].r <= consonantsLast {
@@ -331,10 +355,11 @@ func combiningClass(r rune) uint8 {
 }
 
 // textOf makes a Text of the fold's pieces, from an original of length bytes.
-func textOf(pieces []piece, length int) Text {
+func (w *work) textOf(pieces []piece, length int) Text {
 	folded := make([]byte, 0, len(pieces))
 	runes := make([]foldedRune, len(pieces))
 	for index, p := range pieces {
+		w.steps++
 		runes[index] = foldedRune{at: len(folded), from: p.from}
 		folded = utf8.AppendRune(folded, p.r)
 	}
