@@ -194,6 +194,7 @@ enum LogCoverage {
         "AreaFeedState": "A value: pure rules on dates that come with the updates, which its users log as counts.",
         "RoundedDistance": "A value: pure rounding for the app to show.",
         "PlacesError": "A value: the error this kit throws, which its callers log by its case and safe details.",
-        "ScriptedLocationSource": "A stand-in for tests and previews: like NamusKitTesting's fakes, it doesn't log."
+        "ScriptedLocationSource": "A stand-in for tests and previews: like NamusKitTesting's fakes, it doesn't log.",
+        "InMemoryAreaPostService": "A stand-in for tests and previews: like NamusKitTesting's fakes, it doesn't log."
     ]
 }
