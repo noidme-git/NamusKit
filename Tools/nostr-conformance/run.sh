@@ -79,6 +79,18 @@ if ! (cd "$root/relay" &&
     echo "run.sh: the relay module refused NamusKitNostr's fixtures, or couldn't write its own; they're in $folder" >&2
     exit 1
 fi
+# A test skips when it hasn't the fixtures it reads, or isn't told to write, so here a skip is a check not made.
+if grep -q -e '--- SKIP:' "$log"; then
+    cat "$log"
+    echo "run.sh: the relay module skipped a conformance test; the log above says why" >&2
+    exit 1
+fi
+for name in events nip44 gift-wraps; do
+    if [ ! -f "$folder/relay-go/$name.json" ]; then
+        echo "run.sh: the relay module wrote no $name.json; did its tests run?" >&2
+        exit 1
+    fi
+done
 
 echo "== NamusKitNostr checks nostr-tools' fixtures and the relay module's"
 log="$folder/input-tests.log"

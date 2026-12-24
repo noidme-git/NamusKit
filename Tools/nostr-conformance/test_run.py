@@ -186,6 +186,31 @@ class RelayModuleTests(unittest.TestCase):
         written = {call["environment"]["NOSTR_CONFORMANCE_DIR"] for call in run.calls if call["tool"] == "swift"}
         self.assertEqual({call["environment"]["NOSTR_CONFORMANCE_DIR"]} | written, {str(run.fixtures)})
 
+    def test_a_test_that_skips_fails_the_run_before_the_kit_reads(self):
+        skipped = RELAY_LOG.replace(
+            "--- PASS: TestConformanceOpensTheKitsGiftWraps (0.01s)",
+            "--- SKIP: TestConformanceOpensTheKitsGiftWraps (0.00s)\n"
+            "    conformance_test.go:1: the kits haven't written namuskit-nostr/gift-wraps.json",
+        )
+        run = Run(self, relayLog=skipped)
+        self.assertEqual(run.status, 1)
+        self.assertIn("TestConformanceOpensTheKitsGiftWraps", run.output)
+        self.assertIn("skipped", run.errors)
+        self.assertNotIn("swift ConformanceInputTests", run.tools())
+
+    def test_a_fixture_it_didnt_write_fails_the_run(self):
+        run = Run(self, relayFixtures=["events", "nip44"])
+        self.assertEqual(run.status, 1)
+        self.assertIn("gift-wraps.json", run.errors)
+        self.assertNotIn("swift ConformanceInputTests", run.tools())
+
+    def test_a_test_that_fails_stops_the_run_with_its_log(self):
+        run = Run(self, relayLog="--- FAIL: TestConformanceOpensTheKitsNIP44 (0.01s)", relayStatus=1)
+        self.assertEqual(run.status, 1)
+        self.assertIn("--- FAIL: TestConformanceOpensTheKitsNIP44", run.output)
+        self.assertIn("relay module refused", run.errors)
+        self.assertNotIn("swift ConformanceInputTests", run.tools())
+
 
 if __name__ == "__main__":
     unittest.main()
