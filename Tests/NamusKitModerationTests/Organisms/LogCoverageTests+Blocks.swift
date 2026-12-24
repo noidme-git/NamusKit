@@ -117,9 +117,9 @@ extension LogCoverageTests {
         await store.hold(.remove)
         let wiping = Task { await wipe.run() }
         #expect(await eventually { await store.waitingCount(of: .remove) == 1 })
-        try await list.start()
+        await #expect(throws: ModerationError.storeFailed) { try await list.start() }
         await store.release(.load)
-        try await starting.value
+        await #expect(throws: ModerationError.storeFailed) { try await starting.value }
         await store.release(.remove)
         #expect(await wiping.value.isComplete)
 

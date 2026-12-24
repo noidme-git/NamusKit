@@ -218,7 +218,7 @@ struct BlockListTests {
         #expect(try files.load("blocks.json") == nil)
     }
 
-    @Test("A wipe during a start wins: what the read brought is dropped, and the list stays cleared")
+    @Test("A wipe during a start wins: the start throws, what its read brought is dropped, and the list stays cleared")
     func wipeDuringStart() async throws {
         let old = BlockList.Item.person(try Self.person("old"))
         let store = HeldBlockListStore(BlockList.Snapshot(items: [old: clock.date], updatedDate: clock.date))
@@ -229,7 +229,7 @@ struct BlockListTests {
 
         #expect(await Self.wipe(list).isComplete)
         await store.release(.load)
-        try await starting.value
+        await #expect(throws: ModerationError.storeFailed) { try await starting.value }
         #expect(list.snapshot.items.isEmpty)
 
         // The next start reads the wiped store, and saves the block made before it without what the wipe removed.
@@ -242,7 +242,7 @@ struct BlockListTests {
         #expect(list.contains(old) == false)
     }
 
-    @Test("A start while a wipe is under way does nothing, so what the store still holds isn't brought back")
+    @Test("A start while a wipe is under way throws, so what the store still holds isn't brought back")
     func startDuringWipe() async throws {
         let old = BlockList.Item.person(try Self.person("old"))
         let store = HeldBlockListStore(BlockList.Snapshot(items: [old: clock.date], updatedDate: clock.date))
@@ -253,7 +253,7 @@ struct BlockListTests {
         let wiping = Task { await Self.wipe(list) }
         #expect(await eventually { await store.waitingCount(of: .remove) == 1 })
 
-        try await list.start()
+        await #expect(throws: ModerationError.storeFailed) { try await list.start() }
         #expect(list.contains(old) == false)
         await store.release(.remove)
         #expect(await wiping.value.isComplete)
