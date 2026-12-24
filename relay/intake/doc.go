@@ -36,12 +36,24 @@
 //
 // # What the program does next
 //
-// Intake sends nothing and deletes nothing: a Result says what the program does next, in this order. First it
-// acknowledges the report at once (SR6): it sends the reporter the Acknowledgement, a ticket update from the
+// Intake sends nothing, holds nothing and deletes nothing: a Result says what the program does next, in this order.
+// First it acknowledges the report at once (SR6): it sends the reporter the Acknowledgement, a ticket update from the
 // operator's key with the case's ticket number, when the operator promises to decide by, and the digest of the report
 // as recorded (Report.RecordDigest), which the reporter's device checks against its own copy; then it moves the case
-// to acknowledged. Last it runs Delete, which deletes the wrap the report came in, so the relay keeps no copy of it. A
-// wrap refused with RateLimited isn't deleted: the program takes it again after RetryAfter.
+// to acknowledged. Then, when a rule holds the case's subject (Hold), it plans the hold with the rule's Hold, given
+// the subject's live events, and runs it: the plan's last step moves the case to held. Last it runs Delete, which
+// deletes the wrap the report came in, so the relay keeps no copy of it. A wrap refused with RateLimited isn't
+// deleted: the program takes it again after RetryAfter. A report or draft taken again, as when the program stopped
+// before it was done, joins its case with what's still owed it: the acknowledgement while the case stands received,
+// and the hold while it stands received or acknowledged.
+//
+// # Automatic holds
+//
+// The operator's hold rules (package holds) weigh each case a report or draft opens: its reason, its class, where
+// its subject is, and who reported it, as the operator's records know them (Records): when it first saw their key,
+// whether it gives their reports standing, and whether they came logged in from an attested device (Origin). Intake
+// tells reporters apart by a keyed hash of their key, which names no one, and remembers the reports it weighed, at
+// most 65,536 of them, for as long as the longest rule's window counts them, and none from before it started.
 //
 // It reads and writes no file and no network, keeps no log, and reads the time from the clock it's given: the
 // stores and the mailbox are seams the program fills.

@@ -12,6 +12,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/contract"
+	"github.com/noidme-git/NamusKit/relay/holds"
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -229,6 +230,9 @@ func TestNewRefusesMissingOptions(t *testing.T) {
 		}},
 		{"a repeat window below zero", func(o *intake.Options) { o.Repeats.Window = -time.Hour }},
 		{"repeats remembered below zero", func(o *intake.Options) { o.Repeats.Most = -1 }},
+		{"hold rules without records", func(o *intake.Options) {
+			o.HoldRules = func() holds.Rules { return nil }
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

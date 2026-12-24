@@ -15,6 +15,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/contract"
+	"github.com/noidme-git/NamusKit/relay/holds"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/plans"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
@@ -50,7 +51,8 @@ type Material interface {
 	Read(ctx context.Context, ref cases.SealedRef, n cases.TicketNumber) ([]byte, error)
 }
 
-// Options are what an Intake works with. Each is required but Repeats, whose zero value is its defaults.
+// Options are what an Intake works with. Each is required but Repeats, whose zero value is its defaults, and
+// HoldRules and Records, which go together.
 type Options struct {
 	// Mailbox opens the gift wraps made for the report key: the key the operator's catalogue announces for reports,
 	// which is never the operator's own (contract.Mailbox).
@@ -69,8 +71,13 @@ type Options struct {
 	Limits Limits
 	// Repeats are how it combines a reporter's repeated reports; the zero Repeats for a day's window.
 	Repeats Repeats
-	// Random is where the salt of the keyed hashes the limits and the repeats keep reporters under is read from,
-	// such as crypto/rand's Reader.
+	// HoldRules gives the operator's automatic hold rules as they stand (package holds), as holds.Rules reads them
+	// from the operator's page, so a new copy counts from the next report on; nil for none, which holds nothing.
+	HoldRules func() holds.Rules
+	// Records are what the hold rules weigh a report by beyond the report itself; required with HoldRules.
+	Records Records
+	// Random is where the salt of the keyed hashes the limits, the repeats and the holds keep reporters under is read
+	// from, such as crypto/rand's Reader.
 	Random io.Reader
 }
 
@@ -95,11 +102,12 @@ type Intake struct {
 	limits    *limiter
 	lock      sync.Mutex // held while a report or a draft is checked against the cases and opens one
 	repeats   *repeats   // under lock
+	holding   *holding   // under lock
 }
 
-// New makes an Intake. It returns ErrOptions for options that leave one out, for limits that set no pace per key or
-// a pace without a burst of 1 or more and a time above zero, for repeats with a window or a count below zero, and for
-// randomness that runs out before a salt.
+// New makes an Intake. It returns ErrOptions for options that leave one out, for hold rules without records, for
+// limits that set no pace per key or a pace without a burst of 1 or more and a time above zero, for repeats with a
+// window or a count below zero, and for randomness that runs out before a salt.
 func New(o Options) (*Intake, error) {
 	missing := ""
 	switch {
@@ -113,6 +121,8 @@ func New(o Options) (*Intake, error) {
 		missing = "no material store"
 	case o.Now == nil:
 		missing = "no clock"
+	case o.HoldRules != nil && o.Records == nil:
+		missing = "hold rules without records"
 	case o.Random == nil:
 		missing = "no randomness"
 	}
@@ -132,17 +142,22 @@ func New(o Options) (*Intake, error) {
 		return nil, fmt.Errorf("%w: %w", ErrOptions, err)
 	}
 	return &Intake{mailbox: o.Mailbox, catalogue: o.Catalogue, cases: o.Cases, material: o.Material, now: o.Now,
-		limits: limits, repeats: repeats}, nil
+		limits: limits, repeats: repeats, holding: &holding{rules: o.HoldRules, records: o.Records, keyer: keyer}}, nil
 }
 
-// Origin is where a report came from, as the caller knows it, for the limits by device and by network (Limits); its
-// zero value when it doesn't know, as for a report read back from the relay's store.
+// Origin is where a report came from, as the caller knows it, for the limits by device and by network (Limits), and
+// for the holds, which count only attested reporters; its zero value when it doesn't know, as for a report read back
+// from the relay's store.
 type Origin struct {
 	// Device names the device the report came from, as the relay names devices: a keyed value, never the device's
 	// own ID; empty when unknown.
 	Device string
 	// Network is the address the report came from; the zero Addr when unknown.
 	Network netip.Addr
+	// AttestedKey is the key the connection the report came over logged in as (NIP-42), as 64 lowercase hex digits,
+	// when the device was attested too, as the operator's instance asks; empty otherwise. The holds take a reporter
+	// as attested only when it's the key their report came from.
+	AttestedKey string
 }
 
 // Outcome says what became of a report.
@@ -183,6 +198,11 @@ type Result struct {
 	// one that joined its case while the case still stands received, as when the acknowledgement was lost; the zero
 	// Acknowledgement, whose To is empty, for a repeat, a refusal and a draft, which no reporter waits on.
 	Acknowledgement Acknowledgement
+	// Hold is the automatic hold rule (package holds) that holds the case's subject at once, which the program plans
+	// with the rule's Hold and runs once the case is acknowledged: set when a rule holds a case a report or draft
+	// opened, or one it joined while the case still stands received or acknowledged, as when the hold didn't run;
+	// the zero Rule, whose Name is empty, otherwise.
+	Hold holds.Rule
 	// Delete deletes the gift wrap the report came in from the relay, so the relay keeps no copy of it: a
 	// delete-events step (package plans) naming the wrap's ID, for the program to run once it has done the rest. It's
 	// set for a wrap intake is done with: one that opened a case, joined one, repeated one or was refused for good.
@@ -265,10 +285,23 @@ func (in *Intake) Draft(ctx context.Context, draft contract.TicketDraft) (Result
 	}
 	in.lock.Lock()
 	defer in.lock.Unlock()
-	if result, isTaken, err := in.taken(ctx, Result{}, c, nil); isTaken || err != nil {
-		return result, err
+	result, isTaken, err := in.taken(ctx, Result{}, c, nil)
+	switch {
+	case err != nil:
+		return Result{}, err
+	case isTaken:
+		return in.joined(ctx, result, "", Origin{})
 	}
-	return in.open(ctx, Result{}, c)
+	weighed, rules, err := in.holding.look(ctx, "", c.Subject, Origin{})
+	if err != nil {
+		return Result{}, err
+	}
+	result, err = in.open(ctx, result, c)
+	if err != nil {
+		return Result{}, err
+	}
+	result.Hold = in.holding.decide(weighed, rules, result.Case, true)
+	return result, nil
 }
 
 // takeEvent takes a report event: one a wrap held, or a public one, whose signature it verifies first.
@@ -313,18 +346,21 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 	record, _ := event.MarshalJSON()
 	in.lock.Lock()
 	defer in.lock.Unlock()
-	return in.openReport(ctx, result, c, record)
+	return in.openReport(ctx, result, c, record, from)
 }
 
 // openReport opens c, the case of the report result holds, keeping record, the report as it came, as its evidence:
-// unless a case holds c's number already (taken), or the report repeats an earlier one (Repeats). The caller holds
-// the lock.
-func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, record []byte) (Result, error) {
-	if result, isTaken, err := in.taken(ctx, result, c, record); isTaken || err != nil {
-		if result.Outcome == Joined && result.Case.State() == cases.Received {
-			result.Acknowledgement = acknowledgementOf(result.Report, result.Case)
-		}
-		return result, err
+// unless a case holds c's number already (taken), or the report repeats an earlier one (Repeats). from is where the
+// report came from. It looks up what the holds weigh the case by before it keeps or opens anything, so records that
+// fail leave nothing behind. The caller holds the lock.
+func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, record []byte,
+	from Origin) (Result, error) {
+	result, isTaken, err := in.taken(ctx, result, c, record)
+	switch {
+	case err != nil:
+		return Result{}, err
+	case isTaken:
+		return in.joined(ctx, result, result.Report.From, from)
 	}
 	now := in.now()
 	repeat := in.repeats.keyOf(result.Report.From, c.Subject, c.Reason)
@@ -338,6 +374,10 @@ func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, r
 			return result, nil
 		}
 	}
+	weighed, rules, err := in.holding.look(ctx, result.Report.From, c.Subject, from)
+	if err != nil {
+		return Result{}, err
+	}
 	ref, err := in.material.Keep(ctx, ReportMaterial, record)
 	if err != nil {
 		return Result{}, err
@@ -349,18 +389,46 @@ func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, r
 	}
 	in.repeats.remember(repeat, result.Number, now)
 	result.Acknowledgement = acknowledgementOf(result.Report, result.Case)
+	result.Hold = in.holding.decide(weighed, rules, result.Case, true)
+	return result, nil
+}
+
+// joined gives result, when it's of a report or draft that joined its case, what the program may still owe that
+// case, as when it stopped before it was done: the acknowledgement, while the case stands received and a reporter
+// waits on it; and the hold, weighed again while the case stands received or acknowledged, as no hold has run yet.
+// reporter and from are as look takes them. It gives any other result as it is; the error is the records'.
+func (in *Intake) joined(ctx context.Context, result Result, reporter string, from Origin) (Result, error) {
+	if result.Outcome != Joined {
+		return result, nil
+	}
+	state := result.Case.State()
+	if state == cases.Received && result.Report.From != "" {
+		result.Acknowledgement = acknowledgementOf(result.Report, result.Case)
+	}
+	if state != cases.Received && state != cases.Acknowledged {
+		return result, nil
+	}
+	weighed, rules, err := in.holding.look(ctx, reporter, result.Case.Subject, from)
+	if err != nil {
+		return Result{}, err
+	}
+	result.Hold = in.holding.decide(weighed, rules, result.Case, false)
 	return result, nil
 }
 
 // taken checks whether a case holds the ticket number of c, a case not yet opened (AR21), and gives the result when
 // one does: Joined with that case when it's c's own, of the same report or draft, and Refused with Duplicate when
-// it's another's. record is the report as it came, which the case of the same report holds as its first evidence; nil
-// for a draft, whose case holds none, as its ID is its content's hash. The error is the stores'.
+// it's another's; and result as it is when none does. record is the report as it came, which the case of the same
+// report holds as its first evidence; nil for a draft, whose case holds none, as its ID is its content's hash. The
+// error is the stores'.
 func (in *Intake) taken(ctx context.Context, result Result, c cases.Case, record []byte) (Result, bool, error) {
 	number := cases.TicketNumberOf(c.ID)
 	held, found, err := in.cases.Find(ctx, number)
-	if err != nil || !found {
+	switch {
+	case err != nil:
 		return Result{}, false, err
+	case !found:
+		return result, false, nil
 	}
 	isSame := held.ID == c.ID && (record == nil) == (len(held.Evidence) == 0)
 	if isSame && record != nil {
