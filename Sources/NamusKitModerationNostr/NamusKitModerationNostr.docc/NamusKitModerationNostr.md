@@ -49,9 +49,14 @@ let hidden = await feed.denyList.denies(subject)
 
 What the operator publishes about a person's things, and the identifiers it names, are personal data: the kit's logs,
 under "moderation-nostr.feed" and "moderation-nostr.catalogue", hold counts, the fallbacks taken and error cases, never
-an identifier, a key, a label's words or the catalogue's.
+an identifier, a key, a label's words or the catalogue's. The feed and the source each add a step to the app's data
+wipe, which removes what they keep.
 
 ## Topics
+
+### Essentials
+
+- <doc:GettingStarted>
 
 ### The catalogue
 

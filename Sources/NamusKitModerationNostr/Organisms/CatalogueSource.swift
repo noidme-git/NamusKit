@@ -23,7 +23,8 @@ import NamusKitNostr
 ///
 /// The kit ships no reasons: the app's own catalogue is the fallback, used when there's no valid copy from the relays
 /// or kept. Its log, under "moderation-nostr.catalogue", holds counts and the fallbacks taken, never a word of the
-/// catalogue, a key or the identifier.
+/// catalogue, a key or the identifier. ``register(into:)`` adds the step that removes the kept copy to the app's data
+/// wipe.
 public struct CatalogueSource: Sendable {
     /// What a valid copy holds: the catalogue, and the report key it announces.
     private struct Copy: Sendable {

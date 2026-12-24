@@ -215,6 +215,25 @@ struct OperatorFeedTests {
         #expect(await feed.labels(for: photo).map(\.subjectID) == [Samples.contentID(Samples.lamp)])
     }
 
+    @Test("Its issuers are its operators as its labels name them: by the app's mapping, else by their npub")
+    func issuersNameTheOperatorsAsTheLabelsDo() async throws {
+        let desk = try #require(PersonID(rawValue: "moderation-desk"))
+        let operatorKey = Samples.operatorKey.publicKey
+        let harness = FeedHarness(keys: PersonKeys(key: { _ in nil }, person: { $0 == operatorKey ? desk : nil }))
+        let started = try await harness.started()
+        let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
+        await harness.feed.follow([bicycle])
+        _ = try await harness.relay.nextRequest(on: started.socket)
+
+        started.socket.answer(started.id, with: [try FeedHarness.label(["warning"], on: [.address(Samples.bicycle)])])
+
+        let feed = harness.feed
+        #expect(await eventually { await !feed.labels(for: bicycle).isEmpty })
+        #expect(feed.issuers == [desk])
+        #expect(await feed.labels(for: bicycle).map(\.issuer) == [desk])
+        #expect(FeedHarness().feed.issuers == [FeedHarness.person(Samples.operatorKey)])
+    }
+
     @Test("When the relays close the subscription, the feed follows again after a wait")
     func followsAgainAfterClosing() async throws {
         let harness = FeedHarness()

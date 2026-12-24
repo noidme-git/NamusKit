@@ -32,6 +32,8 @@ import NamusKitNostr
 ///
 /// When the relays close its subscription, the feed asks again after a wait that grows with each try. Its log, under
 /// "moderation-nostr.feed", holds counts, the fallbacks taken and error cases, never an identifier, a key or a label.
+/// ``issuers`` names the operators as its labels do, for a `VisibilityPolicy`, and ``register(into:)`` adds the step
+/// that erases what it keeps to the app's data wipe.
 public actor OperatorFeed {
     /// What changed in the feed.
     public enum Change: Sendable, Hashable {
@@ -211,6 +213,12 @@ public actor OperatorFeed {
     /// - Parameter subject: The subject the app shows.
     public func labels(for subject: ReportSubject) -> [ContentLabel] {
         (labelsByID[subject.subjectID] ?? []) + (subject.context.flatMap { labelsByID[$0] } ?? [])
+    }
+
+    /// The operators as the feed's labels name their issuer: by the app's ``PersonKeys``, or by their key's `npub`
+    /// when it knows them by no one. A `VisibilityPolicy` given these people takes the feed's labels.
+    public nonisolated var issuers: Set<PersonID> {
+        Set(operators.compactMap { LabelTargets.person(for: $0, keys: keys) })
     }
 
     /// What the operator removed, from every removal the feed has read: subjects by their identifiers, and people
