@@ -354,3 +354,35 @@ func TestAppendRefuses(t *testing.T) {
 		})
 	}
 }
+
+// TestAReasonIDAndATicketAreNamesOtherPartsShare: a reason id is 1 to 64 lowercase letters, digits, "." and "-", as a
+// refusal's rule is, and a ticket's name 1 to 64 letters, digits, ".", "_" and "-", so the parts that name a reason or
+// a ticket beside the ban list name them as its entries do.
+func TestAReasonIDAndATicketAreNamesOtherPartsShare(t *testing.T) {
+	tests := []struct {
+		text             string
+		reasonID, ticket bool
+	}{
+		{"spam", true, true},
+		{"safety.match-2", true, true},
+		{strings.Repeat("a", 64), true, true},
+		{"T-1", false, true},
+		{"case_7", false, true},
+		{"", false, false},
+		{strings.Repeat("a", 65), false, false},
+		{"a b", false, false},
+		{"spam!", false, false},
+		{"case\n", false, false},
+		{"é", false, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.text, func(t *testing.T) {
+			if got := bans.IsReasonID(tc.text); got != tc.reasonID {
+				t.Fatalf("IsReasonID(%q) = %t; want %t", tc.text, got, tc.reasonID)
+			}
+			if got := bans.IsTicket(tc.text); got != tc.ticket {
+				t.Fatalf("IsTicket(%q) = %t; want %t", tc.text, got, tc.ticket)
+			}
+		})
+	}
+}
