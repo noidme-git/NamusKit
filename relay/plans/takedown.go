@@ -21,9 +21,10 @@ type Takedown struct {
 	// and is banned, with the event. Only an event subject takes one.
 	Address string
 	// Photos are the blobs the subject's events name, with their links; for a blob subject, the blob itself, which
-	// goes whatever else names it. A photo goes when no live event the takedown leaves names it; one the case's
-	// hold quarantined goes whatever else names it, as material the case judged, so the hold's ban of its hash
-	// ends in its removal, never in a lift: a takedown lifts no ban, so it ends no other case's.
+	// goes whatever else names it, and the photos its hold quarantined. A photo goes when no live event the takedown
+	// leaves names it; one the case's hold quarantined goes whatever else names it, as material the case judged, so
+	// the hold's ban of its hash ends in its removal, never in a lift: a takedown lifts no ban, so it ends no other
+	// case's.
 	Photos []Photo
 	// Held are the subject's events, by ID, that the hold store holds, held while the case was looked at: they're
 	// released, and their held label withdrawn.
@@ -72,8 +73,8 @@ type targets struct {
 //
 // It refuses, with an Error, a case with no ID, no subject or a reason the ban list can't write; an author or an
 // address that isn't the subject's; a ban of an author who isn't known; a photo given twice, or a blob's takedown
-// naming another blob; a photo that goes with no link, on an instance with a cache, which would go on serving it
-// (ErrNoLink); and a value of the wrong shape.
+// naming another blob its hold didn't quarantine; a photo that goes with no link, on an instance with a cache, which
+// would go on serving it (ErrNoLink); and a value of the wrong shape.
 func (t Takedown) Plan(in Instance) (Plan, error) {
 	plan, err := planFor(t.Case, in)
 	if err != nil {
@@ -184,23 +185,27 @@ func (t Takedown) resolve() (targets, string, error) {
 	return targets{}, "", ErrSubject
 }
 
-// RemovedPhotos are the photos the takedown removes, in the order Photos gives them: those no other live event
-// names, those the case's hold quarantined, and a blob subject's own, whatever names them. It refuses a photo whose
-// hash or one of whose links isn't one (ErrValue), and a photo given twice or a blob's takedown naming another blob
-// (ErrPhoto), as Plan does.
+// RemovedPhotos are the photos the takedown removes, in the order Photos gives them, after a blob subject's own:
+// those no other live event names, those the case's hold quarantined, and a blob subject's own, whatever names them.
+// It refuses a photo whose hash or one of whose links isn't one (ErrValue), a photo given twice, and a blob's
+// takedown naming another blob its hold didn't quarantine (ErrPhoto), as Plan does.
 func (t Takedown) RemovedPhotos() ([]Photo, error) {
 	if err := checkPhotos(t.Photos); err != nil {
 		return nil, err
 	}
 	if blob := t.Case.Subject; blob.Type == cases.SubjectBlob {
-		own := Photo{Hash: blob.Value}
+		removed := []Photo{{Hash: blob.Value}}
 		for _, photo := range t.Photos {
-			if photo.Hash != blob.Value {
+			switch {
+			case photo.Hash == blob.Value:
+				removed[0].URLs = photo.URLs
+			case photo.Quarantined:
+				removed = append(removed, photo)
+			default:
 				return nil, ErrPhoto
 			}
-			own.URLs = photo.URLs
 		}
-		return []Photo{own}, nil
+		return removed, nil
 	}
 	var removed []Photo
 	for _, photo := range t.Photos {

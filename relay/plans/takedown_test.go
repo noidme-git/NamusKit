@@ -181,7 +181,7 @@ func TestTakedownRefusals(t *testing.T) {
 			fullInstance(), plans.ErrNoAuthor},
 		{"a photo given twice", plans.Takedown{Case: reportCase(event, true),
 			Photos: []plans.Photo{{Hash: sampleBlob}, {Hash: sampleBlob}}}, fullInstance(), plans.ErrPhoto},
-		{"a blob's takedown naming another blob", plans.Takedown{Case: reportCase(blob, true),
+		{"a blob's takedown naming another blob its hold didn't quarantine", plans.Takedown{Case: reportCase(blob, true),
 			Photos: []plans.Photo{{Hash: otherBlob}}}, fullInstance(), plans.ErrPhoto},
 		{"a photo's hash that isn't one", plans.Takedown{Case: reportCase(event, true),
 			Photos: []plans.Photo{{Hash: "photo.jpg"}}}, fullInstance(), plans.ErrValue},

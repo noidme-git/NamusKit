@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/bans"
+	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/plans"
 )
 
@@ -103,6 +104,30 @@ func TestATakedownRemovesEveryPhotoItsHoldQuarantined(t *testing.T) {
 	}
 	if slices.ContainsFunc(takedown.Steps, func(s plans.Step) bool { return s.Kind == plans.KindUndeny }) {
 		t.Errorf("the takedown lifts a ban; it lifts none, so it never ends another case's")
+	}
+}
+
+func TestABlobsTakedownRemovesTheOtherPhotosItsHoldQuarantined(t *testing.T) {
+	// The hold of a blob's case quarantined another photo, which another live event names too: it goes with the
+	// blob, after it.
+	blob := cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}
+	ticket := reportTicket()
+	plan, err := plans.Takedown{Case: reportCase(blob, false), Photos: []plans.Photo{
+		{Hash: otherBlob, URLs: []string{otherURL}, NamedElsewhere: true, Quarantined: true},
+		{Hash: sampleBlob, URLs: []string{sampleURL}}}}.Plan(fullInstance())
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	want := planJSON(ticket, "spam.repeat",
+		`{"kind":"deny","bans":[{"type":"hash","value":"`+sampleBlob+`"},{"type":"hash","value":"`+otherBlob+`"}]}`,
+		`{"kind":"seal","ticket":"`+ticket+`","blobs":`+list(sampleBlob, otherBlob)+`}`,
+		`{"kind":"delete-blobs","blobs":`+list(sampleBlob, otherBlob)+`}`,
+		`{"kind":"purge-cache","urls":`+list(sampleURL, otherURL)+`}`,
+		`{"kind":"evict","blobs":`+list(sampleBlob, otherBlob)+`}`,
+		moveDecided)
+	written, err := json.Marshal(plan)
+	if err != nil || string(written) != want {
+		t.Errorf("Plan:\n got %s, %v\nwant %s", written, err, want)
 	}
 }
 
