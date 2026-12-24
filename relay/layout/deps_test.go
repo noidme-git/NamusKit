@@ -597,7 +597,7 @@ func TestDependencies(t *testing.T) {
 	// The module's own test support says so, so the rule above knows it: a package that drops its line would let
 	// code outside tests import it unseen.
 	support, _ := testSupportPackages(read, modulePath)
-	for _, dir := range []string{"testkit", "nostr/nostrtest"} {
+	for _, dir := range []string{"testkit", "nostr/nostrtest", "vectors"} {
 		if !support[modulePath+"/"+dir] {
 			t.Errorf("%s: a test-support package without its %q line", dir, testSupportLine)
 		}
