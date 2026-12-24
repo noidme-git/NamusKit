@@ -22,6 +22,18 @@ func (l *Lifecycle) Due(record Record) bool {
 // it.
 const SafetySource = "blob.safety"
 
+// The reasons a safety check's drafts give beside its classifier's labels.
+const (
+	// BlockedReasonID is the reason of every draft a block writes, whatever the classifier's label, which gives the
+	// draft its clock class: the moderation worker, the ban list's one writer, bans the blob's hash on a draft from
+	// SafetySource for this reason, so the relay refuses the blob everywhere, as contract.SafetyBlocked says. No
+	// flag's draft gives it.
+	BlockedReasonID = "blob.blocked"
+	// FlaggedReasonID is the reason of a flag's draft, and its record's label, when the classifier's label is no
+	// reason id, or is BlockedReasonID, which only a block gives.
+	FlaggedReasonID = "blob.flagged"
+)
+
 // Finding is what one safety check found about a blob, as Check returns it: the classifier's verdict, or the fault
 // that kept it from one, and the try it was asked in. Apply applies it to the blob's record. Its zero value is no
 // finding, which applies to no record.
@@ -67,9 +79,12 @@ func (l *Lifecycle) Check(ctx context.Context, record Record) Finding {
 //
 //   - clean, which the server serves;
 //   - flagged or blocked, which are quarantined, served to no one and kept for a moderator, labelled with the
-//     classifier's label, or "blob.flagged" or "blob.blocked" when that is no reason id. Its Effects hold a ticket
-//     draft about the blob from SafetySource, for that reason, of the clock class the policy gives the label, naming
-//     the owners' keys, and purge the blob's copies, which a namespace that serves pending blobs may have served;
+//     classifier's label, or FlaggedReasonID or BlockedReasonID, by the state, when that is no reason id. Its
+//     Effects hold a ticket draft about the blob from SafetySource, of the clock class the policy gives the label,
+//     naming the owners' keys, and purge the blob's copies, which a namespace that serves pending blobs may have
+//     served. A flag's draft gives the label as its reason, so a moderator Decides the blob; a block's gives
+//     BlockedReasonID, on which the moderation worker bans the blob's hash, so the relay refuses it everywhere, and
+//     the server refuses its uploads meanwhile (Upload);
 //   - pending still, when the check reached no verdict: the classifier returned an error or an answer with no state,
 //     which finding's Err gives, or an undecided verdict. The blob is due again after a wait that doubles with each
 //     try in a row, from the policy's RetryFirst up to its RetryLongest; the server checks it again once its clock
@@ -91,9 +106,13 @@ func (l *Lifecycle) Apply(record Record, finding Finding) (Record, Effects) {
 		return record, Effects{}
 	case contract.SafetyFlagged, contract.SafetyBlocked:
 		record.Safety, record.NextCheck, record.Tries = verdict.State, time.Time{}, 0
-		record.Label, record.Quarantined = reasonOf(verdict), true
-		draft := l.draft(record, record.Label, SafetySource, now, nil)
-		return record, Effects{Draft: &draft, Purge: true}
+		record.Label, record.Quarantined = labelOf(verdict), true
+		reason := record.Label
+		if verdict.State == contract.SafetyBlocked {
+			reason = BlockedReasonID
+		}
+		ticket := draft(record, reason, l.classOf(record.Label), SafetySource, now, nil)
+		return record, Effects{Draft: &ticket, Purge: true}
 	}
 	if record.Tries != finding.round {
 		return record, Effects{}
@@ -116,16 +135,17 @@ func (l *Lifecycle) retry(record Record, now time.Time) Record {
 	return record
 }
 
-// reasonOf is the reason a ticket about a blob of verdict's gives: its label, when that is a reason id, or else its
-// state's own.
-func reasonOf(verdict contract.SafetyVerdict) string {
+// labelOf is the label the record of a blob of verdict's, flagged or blocked, keeps: the classifier's, when that is a
+// reason id and not, for a flag, a block's reason; or else its state's own.
+func labelOf(verdict contract.SafetyVerdict) string {
+	blocked := verdict.State == contract.SafetyBlocked
 	switch {
-	case bans.IsReasonID(verdict.Label):
+	case bans.IsReasonID(verdict.Label) && (blocked || verdict.Label != BlockedReasonID):
 		return verdict.Label
-	case verdict.State == contract.SafetyBlocked:
-		return "blob.blocked"
+	case blocked:
+		return BlockedReasonID
 	}
-	return "blob.flagged"
+	return FlaggedReasonID
 }
 
 // Serves reports whether the server serves record's blob now: it has an owner and isn't quarantined, the ban list

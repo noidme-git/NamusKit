@@ -29,9 +29,9 @@ type Policy struct {
 	// images, so a reader gets nothing until the check is done, and true for sealed bytes, which no one checks.
 	ServePending bool
 	// Classes names the clock class of a ticket about a blob by its label, as the instance's moderation clocks name
-	// them, such as "intimate-images" for "nudity": the label a classifier gives a flagged or blocked blob, or the
-	// type a report gives a reported one, one of NIP-56's. Each label and class is a reason id, as the ban list's
-	// why is (bans.IsReasonID).
+	// them, such as "intimate-images" for "nudity": the label a flagged or blocked blob's record keeps (Record.Label),
+	// or the type a report gives a reported one, one of NIP-56's. Each label and class is a reason id, as the ban
+	// list's why is (bans.IsReasonID).
 	Classes map[string]string
 	// DefaultClass names the clock class of a ticket whose label Classes doesn't name, as Classes names one. A namespace
 	// with a classifier, or that takes reports, gives one.

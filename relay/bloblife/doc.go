@@ -13,7 +13,9 @@
 //     public images serves no pending blob; one for sealed bytes has no classifier and serves each blob at once. A
 //     hash the ban list bans is served to no one.
 //   - A flag or a block drafts a ticket (contract.TicketDraft) for the moderators, of the clock class the policy gives
-//     the classifier's label, which the server hands to the moderation worker. A check that reaches no verdict, as
+//     the classifier's label, which the server hands to the moderation worker. A flag's draft gives that label as its
+//     reason; a block's gives BlockedReasonID, on which the worker, the ban list's one writer, bans the blob's hash,
+//     so the relay refuses it everywhere, as contract.SafetyBlocked says. A check that reaches no verdict, as
 //     when the classifier's service is down, is no failure: it keeps the blob pending and due again after a wait that
 //     grows with each try, and the server, which owns the clock, runs it again then.
 //   - A namespace that takes reports (BUD-09) reads each, signed by its reporter, as a ticket draft about every blob

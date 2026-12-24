@@ -70,7 +70,7 @@ func (l *Lifecycle) Report(raw []byte, held func(hash string) (Record, bool)) ([
 		case record.Blob.Hash != blob.hash:
 			return nil, fmt.Errorf("%w: a record of another blob", ErrInput)
 		}
-		drafts = append(drafts, l.draft(record, blob.reason, ReportSource, now, slices.Clone(refs)))
+		drafts = append(drafts, draft(record, blob.reason, l.classOf(blob.reason), ReportSource, now, slices.Clone(refs)))
 	}
 	if drafts == nil {
 		return nil, NotHeld

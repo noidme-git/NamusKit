@@ -21,8 +21,9 @@ type Record struct {
 	Stored time.Time
 	// Safety is where the blob stands in its safety check.
 	Safety contract.SafetyState
-	// Label names what a classifier found in a flagged or blocked blob, as the reason ID its ticket gives; empty for
-	// nothing.
+	// Label names what a classifier found in a flagged or blocked blob, as a reason ID: its label, or, for one that
+	// is none, FlaggedReasonID or BlockedReasonID, by its state. It is a flag's reason, and for either the label whose
+	// clock class its ticket takes; empty for nothing.
 	Label string
 	// Quarantined says the server serves the blob to no one and keeps its bytes for a moderator.
 	Quarantined bool
@@ -78,15 +79,9 @@ func removing(why Removal) Effects {
 	return Effects{Removal: why, Purge: true}
 }
 
-// draft is a ticket draft about record's blob for the moderators, for reason, from source, written at now: of the
-// clock class the policy gives reason, or its default, naming refs and then each of the blob's owners refs doesn't
-// name, by their keys.
-func (l *Lifecycle) draft(record Record, reason, source string, now time.Time,
-	refs []contract.Ref) contract.TicketDraft {
-	class, named := l.policy.Classes[reason]
-	if !named {
-		class = l.policy.DefaultClass
-	}
+// draft is a ticket draft about record's blob for the moderators, for reason, of class, from source, written at now,
+// naming refs and then each of the blob's owners refs doesn't name, by their keys.
+func draft(record Record, reason, class, source string, now time.Time, refs []contract.Ref) contract.TicketDraft {
 	for _, owner := range record.Owners {
 		if ref := (contract.Ref{Type: contract.RefKey, Value: owner}); !slices.Contains(refs, ref) {
 			refs = append(refs, ref)
@@ -94,6 +89,15 @@ func (l *Lifecycle) draft(record Record, reason, source string, now time.Time,
 	}
 	return contract.TicketDraft{Subject: contract.Ref{Type: contract.RefBlob, Value: record.Blob.Hash},
 		ReasonID: reason, Class: class, Source: source, At: now, Refs: refs}
+}
+
+// classOf is the clock class of a ticket about a blob of label, a classifier's or a report's type: the one the
+// policy's Classes give it, or its DefaultClass.
+func (l *Lifecycle) classOf(label string) string {
+	if class, named := l.policy.Classes[label]; named {
+		return class
+	}
+	return l.policy.DefaultClass
 }
 
 // Descriptor is a blob as a server describes it to a client (BUD-02), as its JSON gives it.

@@ -19,27 +19,37 @@ func classes() map[string]string {
 	return map[string]string{"nudity": "intimate-images", "abuse.match": "child-safety"}
 }
 
-// TestAFlagOrABlockDraftsATicket: a flagged or blocked blob gets a ticket draft about it, from "blob.safety", with
-// the classifier's label as its reason, the clock class the policy gives that label or its default, the time, and
-// the owners' keys; a clean blob gets none. A label that is no reason ID, or none, gives way to the state's own.
+// TestAFlagOrABlockDraftsATicket: a flagged or blocked blob gets a ticket draft about it, from "blob.safety", of the
+// clock class the policy gives the classifier's label or its default, with the time and the owners' keys; a clean
+// blob gets none. A flag's reason is its label, and a block's is "blob.blocked", whatever its label. The record keeps
+// the label, or, for a label that is no reason ID, or none, the state's own; a flag never takes a block's reason.
 func TestAFlagOrABlockDraftsATicket(t *testing.T) {
 	tests := []struct {
-		name          string
-		verdict       contract.SafetyVerdict
-		reason, class string
+		name                 string
+		verdict              contract.SafetyVerdict
+		label, reason, class string
 	}{
 		{"a flag with a label the policy names", contract.SafetyVerdict{State: contract.SafetyFlagged, Label: "nudity"},
-			"nudity", "intimate-images"},
+			"nudity", "nudity", "intimate-images"},
 		{"a block with a label the policy names",
-			contract.SafetyVerdict{State: contract.SafetyBlocked, Label: "abuse.match"}, "abuse.match", "child-safety"},
+			contract.SafetyVerdict{State: contract.SafetyBlocked, Label: "abuse.match"}, "abuse.match", "blob.blocked",
+			"child-safety"},
 		{"a flag with a label the policy doesn't name",
-			contract.SafetyVerdict{State: contract.SafetyFlagged, Label: "violence"}, "violence", "review"},
-		{"a flag with no label", contract.SafetyVerdict{State: contract.SafetyFlagged}, "blob.flagged", "review"},
-		{"a block with no label", contract.SafetyVerdict{State: contract.SafetyBlocked}, "blob.blocked", "review"},
+			contract.SafetyVerdict{State: contract.SafetyFlagged, Label: "violence"}, "violence", "violence", "review"},
+		{"a block with a label the policy doesn't name",
+			contract.SafetyVerdict{State: contract.SafetyBlocked, Label: "violence"}, "violence", "blob.blocked",
+			"review"},
+		{"a flag with no label", contract.SafetyVerdict{State: contract.SafetyFlagged}, "blob.flagged", "blob.flagged",
+			"review"},
+		{"a block with no label", contract.SafetyVerdict{State: contract.SafetyBlocked}, "blob.blocked", "blob.blocked",
+			"review"},
 		{"a label in capitals", contract.SafetyVerdict{State: contract.SafetyFlagged, Label: "Nudity"},
-			"blob.flagged", "review"},
+			"blob.flagged", "blob.flagged", "review"},
 		{"a label longer than a reason ID", contract.SafetyVerdict{State: contract.SafetyBlocked,
-			Label: strings.Repeat("a", 65)}, "blob.blocked", "review"},
+			Label: strings.Repeat("a", 65)}, "blob.blocked", "blob.blocked", "review"},
+		{"a flag labelled as a block's reason",
+			contract.SafetyVerdict{State: contract.SafetyFlagged, Label: "blob.blocked"}, "blob.flagged",
+			"blob.flagged", "review"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -58,8 +68,8 @@ func TestAFlagOrABlockDraftsATicket(t *testing.T) {
 			if err := effects.Draft.Validate(); err != nil {
 				t.Fatalf("the draft doesn't validate: %v", err)
 			}
-			if checked.Label != tc.reason {
-				t.Fatalf("label %q; want the draft's reason, %q", checked.Label, tc.reason)
+			if checked.Label != tc.label {
+				t.Fatalf("label %q; want %q", checked.Label, tc.label)
 			}
 		})
 	}
@@ -67,6 +77,39 @@ func TestAFlagOrABlockDraftsATicket(t *testing.T) {
 	life, _ := lifecycle(t, publicOptions(answers(contract.SafetyVerdict{State: contract.SafetyClean})))
 	if _, effects := check(life, upload(t, life, bob, photo, bloblife.Record{})); effects.Draft != nil {
 		t.Fatalf("a clean blob drafted %+v", effects.Draft)
+	}
+}
+
+// TestABlocksDraftDiffersFromAFlagsWithItsLabel: of a flag and a block with one label, the moderation worker, the
+// ban list's one writer, reads which bans the blob's hash: only the block's draft gives BlockedReasonID as its
+// reason, from SafetySource, and both give the clock class of their label.
+func TestABlocksDraftDiffersFromAFlagsWithItsLabel(t *testing.T) {
+	drafted := func(t *testing.T, verdict contract.SafetyVerdict) contract.TicketDraft {
+		t.Helper()
+		options := publicOptions(answers(verdict))
+		options.Policy.Classes = classes()
+		life, _ := lifecycle(t, options)
+		_, effects := check(life, upload(t, life, bob, photo, bloblife.Record{}))
+		if effects.Draft == nil {
+			t.Fatalf("a %v verdict drafted nothing", verdict.State)
+		}
+		return *effects.Draft
+	}
+	for _, label := range []string{"abuse.match", "nudity", "violence", "", "blob.blocked"} {
+		t.Run(label, func(t *testing.T) {
+			flag := drafted(t, contract.SafetyVerdict{State: contract.SafetyFlagged, Label: label})
+			block := drafted(t, contract.SafetyVerdict{State: contract.SafetyBlocked, Label: label})
+			if block.ReasonID != bloblife.BlockedReasonID || block.Source != bloblife.SafetySource {
+				t.Fatalf("a block's draft: reason %q from %q; want %q from %q", block.ReasonID, block.Source,
+					bloblife.BlockedReasonID, bloblife.SafetySource)
+			}
+			if flag.ReasonID == block.ReasonID {
+				t.Fatalf("a flag's draft gives a block's reason, %q", flag.ReasonID)
+			}
+			if label == "abuse.match" && (flag.Class != "child-safety" || block.Class != "child-safety") {
+				t.Fatalf("classes %q and %q; want both %q, the label's", flag.Class, block.Class, "child-safety")
+			}
+		})
 	}
 }
 
