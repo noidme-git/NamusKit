@@ -202,7 +202,9 @@ func (s *Store) Accept(in policy.Input) {
 // at in.Now, unless it was seen before. Of the versions of an address, as NIP-01 orders them, it keeps none older than
 // one it holds, awaiting a decision or approved, unless that one has lapsed: a newer version replaces the one awaiting
 // a decision, and is held beside an approved one, which waits for its import. A held event lapses at its expiry
-// (NIP-40), on the store's clock.
+// (NIP-40), on the store's clock. The store bounds neither how many events it holds nor their size: each one's bytes
+// stay in memory, and in the journal, until a moderator decides on it or it lapses, so the chain's rules bound what
+// they hold, as by refusing a key's events once enough of them await a decision.
 func (s *Store) Hold(in policy.Input, reasons []nostr.Reason) {
 	now := s.now()
 	s.lock.Lock()
