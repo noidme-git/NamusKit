@@ -161,6 +161,17 @@ func TestParseRefusals(t *testing.T) {
 			strict.Errors{{Path: "$.canaries.every", Problem: instance.Missing}}},
 		{"a canary of no kind", `"secrets"`, `"canaries":{"every":"5m","refused":70000},"secrets"`,
 			strict.Errors{{Path: "$.canaries.refused", Problem: instance.BadKind}}},
+		{"a canary listing", `"secrets"`, `"canaries":{"every":"5m","listing":{"kind":30402,` +
+			`"category":"canary-reserved","tags":[["g","u4pruy"]]}},"secrets"`, nil},
+		{"a canary listing of a kind that isn't addressable", `"secrets"`,
+			`"canaries":{"every":"5m","listing":{"kind":1,"category":"canary-reserved"}},"secrets"`,
+			strict.Errors{{Path: "$.canaries.listing.kind", Problem: instance.NotAddressable}}},
+		{"a canary listing in no category", `"secrets"`, `"canaries":{"every":"5m","listing":{"kind":30402}},"secrets"`,
+			strict.Errors{{Path: "$.canaries.listing.category", Problem: instance.Missing}}},
+		{"a canary listing's tag with no name", `"secrets"`, `"canaries":{"every":"5m","listing":{"kind":30402,` +
+			`"category":"canary-reserved","tags":[["g","u4pruy"],["","x"],[]]}},"secrets"`,
+			strict.Errors{{Path: "$.canaries.listing.tags[1]", Problem: instance.BadTag},
+				{Path: "$.canaries.listing.tags[2]", Problem: instance.BadTag}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

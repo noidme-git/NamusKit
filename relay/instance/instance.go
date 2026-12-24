@@ -66,6 +66,8 @@ type Canaries struct {
 	Accepted *int `json:"accepted"`
 	// Refused is a kind the relay refuses, which a canary expects its profile's refusal for, or nil.
 	Refused *int `json:"refused"`
+	// Listing is the listing a canary lists on the relay and then looks for on the search relay, or nil.
+	Listing *CanaryListing `json:"listing"`
 }
 
 // Parse reads an instance file. It refuses, with strict.Errors listing every refusal at its JSON path within the
@@ -181,6 +183,9 @@ func (i Instance) checkBackup(c *checker) {
 
 // check checks the monitor's interval and kinds.
 func (k Canaries) check(c *checker) {
+	if k.Listing != nil {
+		k.Listing.check(c, "$.canaries.listing")
+	}
 	if k.Every <= 0 {
 		c.refuse("$.canaries.every", Missing)
 	}
