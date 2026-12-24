@@ -38,11 +38,11 @@ import NamusKitRealtime
 /// A subscription gets the stored events that match, newest first and of one date the lower ID first, each filter's
 /// ``Filter/limit`` taking its newest, up to the relay's cap on a limit; then ``SubscriptionUpdate/endOfStoredEvents``;
 /// then each new event that matches, as it's taken. With a ``ReadCursor``, it serves the stored events since the
-/// cursor's place, and moves the cursor on to the newest of them as a ``Relay`` does at their end. A fetch reads
-/// the stored events in pages, as a ``RelayPool`` reads them from a relay with that cap. While the relay is
-/// unreachable (``setReachable(_:)``) it takes nothing, a subscription gets no stored events, only their end, a fetch
-/// throws ``NostrError/noRelayAnswered``, and ``connectedRelays()`` is empty, so a reader can tell that nobody
-/// answered.
+/// cursor's place, and moves the cursor on to the newest of them as a ``Relay`` does at their end. It reads a
+/// ``Filter/search`` as a relay that doesn't search does, matching the rest of the filter. A fetch reads the stored
+/// events in pages, as a ``RelayPool`` reads them from a relay with that cap. While the relay is unreachable
+/// (``setReachable(_:)``) it takes nothing, a subscription gets no stored events, only their end, a fetch throws
+/// ``NostrError/noRelayAnswered``, and ``connectedRelays()`` is empty, so a reader can tell that nobody answered.
 ///
 /// It logs nothing: it stands in for a relay, whose answers the code under test logs.
 public actor InMemoryRelay: RelayService {

@@ -70,7 +70,7 @@ struct FilterTests {
     #endif
 
     @Test func fieldsItDoesntKnowAreIgnored() throws {
-        let json = try JSONValue(parsing: Data(##"{"kinds":[1],"search":"swift","#pp":["x"]}"##.utf8))
+        let json = try JSONValue(parsing: Data(##"{"kinds":[1],"order":"newest","#pp":["x"]}"##.utf8))
         #expect(try Filter(json: json) == Filter(kinds: [.textNote]))
     }
 

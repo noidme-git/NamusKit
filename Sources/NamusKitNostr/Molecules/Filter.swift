@@ -13,7 +13,8 @@ import NamusKitWire
 /// let filter = Filter(kinds: [.giftWrap], tags: ["p": [me.hexEncodedString()]], since: lastWeek)
 /// ```
 ///
-/// Relays aren't trusted to apply filters: a ``Relay`` passes on only the events that match.
+/// Relays aren't trusted to apply filters: a ``Relay`` passes on only the events that match. A ``search`` is the one
+/// condition left to the relay, which alone knows how it reads one.
 public struct Filter: Sendable, Hashable {
     /// The IDs an event must have one of, or `nil` for any.
     public var ids: Set<Event.ID>?
@@ -38,6 +39,15 @@ public struct Filter: Sendable, Hashable {
     /// events, or `nil` for the relay's own limit. Events that come later aren't limited.
     public var limit: Int?
 
+    /// Words to search for (NIP-50), such as `"bicycle red"`, read as the relay reads them: by default, events whose
+    /// content holds them; or `nil` for no search.
+    ///
+    /// Only a relay that lists NIP-50 in its information searches: one that doesn't ignores the field, and sends every
+    /// event the rest of the filter matches. So a ``RelayPool`` sends a filter with a search only to the relays that
+    /// list NIP-50. How a relay matches the words, and in which order it sends what it finds, is the relay's own, so
+    /// ``matches(_:)`` leaves this condition to it. The words are what a person typed: never log them.
+    public var search: String?
+
     /// Creates a filter.
     ///
     /// - Parameters:
@@ -48,6 +58,7 @@ public struct Filter: Sendable, Hashable {
     ///   - since: The earliest date; none by default.
     ///   - until: The latest date; none by default.
     ///   - limit: How many stored events the relay should send at most; the relay's limit by default.
+    ///   - search: Words to search for, at relays that search (NIP-50); none by default.
     public init(
         ids: Set<Event.ID>? = nil,
         authors: Set<PublicKey>? = nil,
@@ -55,7 +66,8 @@ public struct Filter: Sendable, Hashable {
         tags: [TagName: Set<String>] = [:],
         since: Date? = nil,
         until: Date? = nil,
-        limit: Int? = nil
+        limit: Int? = nil,
+        search: String? = nil
     ) {
         self.ids = ids
         self.authors = authors
@@ -64,9 +76,11 @@ public struct Filter: Sendable, Hashable {
         self.since = since
         self.until = until
         self.limit = limit
+        self.search = search
     }
 
-    /// Whether `event` meets every condition of the filter. The ``limit`` isn't a condition, so it's not checked.
+    /// Whether `event` meets every condition of the filter but its ``search``, which is the relay's to apply. The
+    /// ``limit`` isn't a condition, so it's not checked.
     public func matches(_ event: Event) -> Bool {
         if let ids, !ids.contains(event.id) { return false }
         if let authors, !authors.contains(event.author) { return false }
@@ -110,11 +124,13 @@ extension Filter {
         if let limit {
             object["limit"] = .number(Double(max(0, min(limit, JSONValue.largestExactInteger))))
         }
+        if let search {
+            object["search"] = .string(search)
+        }
         return .object(object)
     }
 
-    /// Reads a filter from the JSON object a `REQ` message carries. Fields this kit doesn't know, such as `search`,
-    /// are ignored.
+    /// Reads a filter from the JSON object a `REQ` message carries. Fields this kit doesn't know are ignored.
     init(json: JSONValue) throws(NostrError) {
         guard case .object(let object) = json else { throw .malformedFilter }
         self.init()
@@ -141,6 +157,8 @@ extension Filter {
             until = Date(timeIntervalSince1970: TimeInterval(try Self.wholeNumber(value)))
         case "limit":
             limit = try Self.wholeNumber(value)
+        case "search":
+            search = try Self.string(value)
         default:
             guard key.count == 2, key.first == "#", let letter = key.last, let name = TagName(letter) else { return }
             tags[name] = try Self.set(value) { $0 }
@@ -170,10 +188,13 @@ extension Filter {
     /// The strings of a JSON array.
     private static func strings(_ value: JSONValue) throws(NostrError) -> [String] {
         guard case .array(let elements) = value else { throw .malformedFilter }
-        return try elements.map { element throws(NostrError) in
-            guard case .string(let text) = element else { throw .malformedFilter }
-            return text
-        }
+        return try elements.map(string)
+    }
+
+    /// A JSON string's text.
+    private static func string(_ value: JSONValue) throws(NostrError) -> String {
+        guard case .string(let text) = value else { throw .malformedFilter }
+        return text
     }
 }
 

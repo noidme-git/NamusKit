@@ -14,12 +14,13 @@ extension RelayPool {
     /// A page holds the events of the relays that answered. A relay that closes a request, or is no longer connected
     /// once it has answered, is left out of the page and logged; one whose end of stored events doesn't come before
     /// the timeout is taken as having sent all it holds. So a page can lack events only such a relay holds, and its
-    /// cursor can move past them. A cancelled fetch gives no page at all.
+    /// cursor can move past them. A cancelled fetch gives no page at all. A filter with a ``Filter/search`` is read
+    /// only from the relays that list NIP-50 in their information.
     ///
     /// ```swift
     /// var cursor: FetchCursor?
     /// repeat {
-    ///     let page = try await pool.fetch([Filter(kinds: [.textNote], authors: [friend])], after: cursor)
+    ///     let page = try await pool.fetch([Filter(authors: [friend], kinds: [.textNote])], after: cursor)
     ///     timeline.append(contentsOf: page.events)
     ///     cursor = page.next
     /// } while cursor != nil
@@ -32,9 +33,9 @@ extension RelayPool {
     ///   - pageSize: The most events a page holds, from 1 to 380, others taken to the nearer; 200 by default.
     ///   - cursor: Where the page starts: the ``FetchPage/next`` of the page before, or `nil` for the newest.
     /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave,
-    ///   ``NostrError/noRelayAnswered`` when no chosen relay is connected, or each closes the request or goes away,
-    ///   and ``NostrError/cancelled`` when the task is cancelled; `cursor` still holds the place after either of the
-    ///   last two.
+    ///   ``NostrError/noRelayAnswered`` when no chosen relay is connected (and, for a filter with a search, lists
+    ///   NIP-50), or each closes the request or goes away, and ``NostrError/cancelled`` when the task is cancelled;
+    ///   `cursor` still holds the place after either of the last two.
     public func fetch(
         _ filters: [Filter],
         on urls: Set<URL>? = nil,
@@ -48,8 +49,9 @@ extension RelayPool {
             log.warning("Refused a fetch's cursor: no fetch of these events gave it")
             throw error
         }
+        let readable = await readers(of: filters, among: urls)
         let connected = connectedRelays()
-        let sources = members.map(\.url).filter { (urls?.contains($0) ?? true) && connected.contains($0) }
+        let sources = members.map(\.url).filter { (readable?.contains($0) ?? true) && connected.contains($0) }
         guard !sources.isEmpty else {
             log.warning("Didn't fetch: none of the relays to read is connected")
             throw .noRelayAnswered
@@ -74,6 +76,37 @@ extension RelayPool {
             case .skippedSecond:
                 log.warning("A second's events fill a whole request: skipped the rest of that second")
             }
+        }
+    }
+
+    /// The relays among `urls`, or among every relay of the pool for `nil`, that read `filters` as they're meant: each
+    /// of them, unless a filter has a search, which only the relays that list NIP-50 read; one that doesn't would send
+    /// every event the rest of the filter matches. `nil`, for every relay, when no filter has a search.
+    func readers(of filters: [Filter], among urls: Set<URL>?) async -> Set<URL>? {
+        guard filters.contains(where: { $0.search != nil }) else { return urls }
+        let candidates = members.map(\.url).filter { urls?.contains($0) ?? true }
+        let missing = await missingNIPs([50], on: candidates)
+        if !missing.isEmpty {
+            log.notice("Left \(missing.count) of \(candidates.count) relay(s) out of a search: they don't list NIP-50")
+        }
+        return Set(candidates).subtracting(missing.keys)
+    }
+
+    /// For each of `urls` whose information doesn't list every one of `nips`, the lowest it doesn't: a relay whose
+    /// information the pool can't read lists none.
+    private func missingNIPs(_ nips: Set<Int>, on urls: [URL]) async -> [URL: Int] {
+        await withTaskGroup(of: (URL, Int?).self) { group in
+            for url in urls {
+                group.addTask {
+                    let listed = await self.information(for: url)?.supportedNIPs ?? []
+                    return (url, nips.subtracting(listed).min())
+                }
+            }
+            var missing: [URL: Int] = [:]
+            for await (url, nip) in group {
+                missing[url] = nip
+            }
+            return missing
         }
     }
 

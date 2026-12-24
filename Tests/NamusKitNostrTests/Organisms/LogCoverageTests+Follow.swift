@@ -5,8 +5,9 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// What a relay logs as subscriptions read on with a cursor, and as events that have expired are dropped: IDs and
-/// URLs redacted, and never a date a cursor holds.
+/// What a relay and a pool log as subscriptions read on with a cursor, as events that have expired are dropped, and
+/// as relays are asked to search: counts of relays, and IDs and URLs redacted; never a date a cursor holds, or the
+/// words searched for.
 extension LogCoverageTests {
     @Test func aRelayLogsHowItsCursorReadsOnWithoutItsDates() async throws {
         let harness = RelayHarness(log: log)
@@ -57,6 +58,20 @@ extension LogCoverageTests {
         let dropped = "Dropped \(token(expired)) on \(token("alice-inbox")): it had expired as it came"
         expectEntry(.debug, "nostr.relay", dropped)
         expectNothingPersonal(revealing: [expired])
+    }
+
+    @Test func aPoolLogsTheRelaysItLeavesOutOfASearchButNeverTheWords() async throws {
+        let harness = try InformedPool([SearchAndCountTests.searching, SearchAndCountTests.plain], log: log)
+        let sockets = try await harness.open()
+        let search = Filter(kinds: [.textNote], search: "alice's red bicycle")
+
+        let found = try await harness.pool.subscribe(to: [search], id: "alice-search")
+        #expect(try await sockets[0].nextClientMessage() == .request(subscriptionID: "alice-search", filters: [search]))
+
+        expectEntry(.notice, "nostr.pool", "Left 1 of 2 relay(s) out of a search: they don't list NIP-50")
+        expectNothingPersonal()
+        #expect(entries(saying: "bicycle").isEmpty)
+        withExtendedLifetime(found) {}
     }
 
     /// Returns once `subscription` has had the end of its stored events.

@@ -259,7 +259,8 @@ public actor RelayPool: RelayService {
     /// subscription, or after ``Configuration/storedEventsTimeout``.
     ///
     /// The subscription has the same ID on every relay. It ends when every relay has closed it, when it's no longer
-    /// iterated, or with ``unsubscribe(_:)``.
+    /// iterated, or with ``unsubscribe(_:)``. A filter with a ``Filter/search`` goes only to the relays that list
+    /// NIP-50 in their information.
     ///
     /// With a cursor, each relay is asked only for the events since where the cursor has read it to, and the cursor
     /// moves on at each relay's own end of stored events, as ``ReadCursor`` says: a relay slow to send them, or gone,
@@ -284,6 +285,7 @@ public actor RelayPool: RelayService {
             log.warning("Refused a subscription whose ID is empty or too long")
             throw error
         }
+        let urls = await readers(of: filters, among: urls)
         await beginChange()
         defer { endChange() }
         if let replaced = merges.removeValue(forKey: id) {
