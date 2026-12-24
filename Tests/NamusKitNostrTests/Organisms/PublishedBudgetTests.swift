@@ -157,6 +157,24 @@ struct PublishedBudgetTests {
         await harness.pool.stop()
     }
 
+    @Test func aBucketSlowerThanOneWriteAMinuteCountsAsOneAMinute() async throws {
+        // A relay isn't trusted: one write a day would hold every publish to it for a day.
+        let informed = try InformedRelay(Self.publishing(#""key":{"burst":1,"refill_per_second":0.0000116}"#))
+        let harness = PlanHarness([informed.url], information: informed.fetcher)
+        let socket = try #require(try await harness.open().first)
+        _ = await harness.pool.information(for: informed.url)
+
+        _ = try publish(2, under: PublishPlan(priority: .high), to: harness.pool)
+
+        // The second write's wait for a refill: any wait but the first publish's timeout.
+        let clock = harness.relays[0].clock
+        await waitUntil { socket.sentMessages.count >= 1 }
+        await waitUntil { clock.pendingWaits.contains { $0 != .seconds(10) } || socket.sentMessages.count > 1 }
+        #expect(clock.pendingWaits.contains { $0 > .milliseconds(59_999) && $0 < .milliseconds(60_001) })
+        #expect(socket.sentMessages.count == 1)
+        await harness.pool.stop()
+    }
+
     @Test func aRelayMadeWithoutPacingIsntPacedWhateverItPublishes() async throws {
         let informed = try InformedRelay(Self.publishing(#""key":{"burst":20,"refill_per_second":0.2}"#))
         let relay = RelayHarness(url: informed.url, pacing: nil)

@@ -1,4 +1,5 @@
 import NamusKitAPI
+import NamusKitCore
 
 extension Relay {
     /// How fast a relay sends events: the size of the NamusKitAPI `WriteBudget` that each event takes a write from
@@ -11,7 +12,9 @@ extension Relay {
     /// sent again, leave the last 10, so background work never holds up what a person just typed.
     ///
     /// A ``RelayPool`` paces each relay no faster than the write buckets it publishes, for its network and for one key,
-    /// when they're stricter (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``).
+    /// when they're stricter (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``). A relay isn't trusted,
+    /// so what it asks never makes a write wait longer than ``maximumRetryAfter``: a bucket that refills slower counts
+    /// as one that refills one write in that time.
     public struct Pacing: Sendable, Equatable {
         /// How many events may go at once, when the budget is full; at least 1.
         public var burst: Int
@@ -23,7 +26,8 @@ extension Relay {
         public var reserves: [WriteBudget.Priority: Int]
 
         /// The longest the relay holds every write when it refuses one as too many (`rate-limited:`), whatever wait
-        /// it asks for (``RelayReason/retryAfter``).
+        /// it asks for (``RelayReason/retryAfter``), and the longest a write the budget has room for waits for a
+        /// refill, whatever buckets the relay publishes.
         public var maximumRetryAfter: Duration
 
         /// Creates a pacing.
@@ -47,14 +51,16 @@ extension Relay {
             self.maximumRetryAfter = maximumRetryAfter
         }
 
-        /// This pacing, no faster than a bucket of `burst` writes at once that refills by `refillPerSecond` a second:
-        /// the smaller burst and the slower refill of the two, with the same reserves. A bucket that can't be one,
-        /// with no write or no refill, leaves the pacing as it is.
+        /// This pacing, no faster than a relay's bucket of `burst` writes at once that refills by `refillPerSecond` a
+        /// second: the smaller burst and the slower refill of the two, with the same reserves, the bucket refilling one
+        /// write in ``maximumRetryAfter`` at the slowest. A bucket that can't be one, with no write or no refill,
+        /// leaves the pacing as it is.
         func limited(toBurst burst: Int, refillPerSecond: Double) -> Pacing {
             guard burst >= 1, refillPerSecond > 0, refillPerSecond.isFinite else { return self }
             var limited = self
             limited.burst = min(self.burst, burst)
-            limited.refillPerSecond = min(self.refillPerSecond, refillPerSecond)
+            let slowest = 1 / maximumRetryAfter.timeInterval
+            limited.refillPerSecond = min(self.refillPerSecond, max(refillPerSecond, slowest))
             return limited
         }
     }
