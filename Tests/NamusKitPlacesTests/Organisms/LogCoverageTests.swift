@@ -187,6 +187,7 @@ enum LogCoverage {
         "Geohash": "A value that's a location: encoding and decoding are pure, and never logged.",
         "AreaCover": "A value whose cells are a location: pure maths, which its callers log as counts if at all.",
         "AreaScope": "A value whose cells are a location: pure, and never logged.",
+        "AreaPost": "A value whose body, author and cells are personal: its readers log counts and redacted IDs.",
         "AreaPostQuery": "A value that says what a person looks for: never logged.",
         "AreaPostError": "A value: the error area posts fail with, which its callers log by its case alone.",
         "RoundedDistance": "A value: pure rounding for the app to show.",
