@@ -54,23 +54,34 @@ func recordInfo(r Record) []byte {
 	return []byte("sealed record\x00" + string(r.Ref) + "\x00" + r.Kind + "\x00" + strconv.FormatInt(r.At.Unix(), 10))
 }
 
-// evidencePublicKey reads an evidence key's public half: nil for none, and ErrKey for bytes that aren't an X25519
-// public key's.
-func evidencePublicKey(public []byte) (hpke.PublicKey, error) {
-	if public == nil {
+// evidencePublicKey reads an evidence key's public half from its key file: nil for the zero Key, and ErrKey for a
+// file that doesn't hold an X25519 public key's 32 bytes as 64 hex digits and a newline.
+func evidencePublicKey(key keyfile.Key) (hpke.PublicKey, error) {
+	if isNone(key) {
 		return nil, nil
 	}
-	key, err := recordKEM().NewPublicKey(public)
+	raw, err := keyBytes(key)
+	if err != nil {
+		return nil, err
+	}
+	public, err := recordKEM().NewPublicKey(raw)
 	if err != nil {
 		return nil, ErrKey
 	}
-	return key, nil
+	return public, nil
+}
+
+// isNone reports whether key is the zero Key, which no key file gave.
+func isNone(key keyfile.Key) bool {
+	held := key.Bytes()
+	defer clear(held)
+	return held == nil
 }
 
 // masterAEAD is AES-256-GCM under the master key, with the key's check: nil for the zero Key, and ErrKey for a file
 // that doesn't hold one.
 func masterAEAD(key keyfile.Key) (cipher.AEAD, string, error) {
-	if key.Bytes() == nil {
+	if isNone(key) {
 		return nil, "", nil
 	}
 	raw, err := keyBytes(key)
@@ -87,13 +98,17 @@ func masterAEAD(key keyfile.Key) (cipher.AEAD, string, error) {
 	return aead, hex.EncodeToString(check.Sum(nil)), nil
 }
 
-// keyBytes is the 32 bytes a key file holds as 64 hex digits and a newline, or ErrKey, which never quotes them.
+// keyBytes is the 32 bytes a key file holds as 64 hex digits and a newline, or ErrKey, which never quotes them. It
+// looks at the length before it decodes, so a file of more digits is refused, not decoded past the key's end.
 func keyBytes(key keyfile.Key) ([]byte, error) {
 	held := key.Bytes()
 	defer clear(held)
 	digits := bytes.TrimSuffix(held, []byte("\n"))
+	if len(digits) != hex.EncodedLen(32) {
+		return nil, ErrKey
+	}
 	raw := make([]byte, 32)
-	if n, err := hex.Decode(raw, digits); err != nil || n != 32 || len(digits) != 64 {
+	if _, err := hex.Decode(raw, digits); err != nil {
 		clear(raw)
 		return nil, ErrKey
 	}

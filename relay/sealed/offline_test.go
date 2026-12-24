@@ -12,19 +12,26 @@ import (
 	"github.com/noidme-git/NamusKit/relay/sealed"
 )
 
-// evidenceKey is a new evidence key: its private half, as the operator's key file holds it, and its public half,
-// which the store seals to.
-func evidenceKey(t *testing.T) (keyfile.Key, []byte) {
+// evidenceKey is a new evidence key, each half in a key file of its own: its private half, as the operator keeps it
+// off the server, and its public half, which the store seals to.
+func evidenceKey(t *testing.T) (private, public keyfile.Key) {
 	t.Helper()
-	private, err := ecdh.X25519().GenerateKey(rand.Reader)
+	key := newEvidenceKey(t)
+	return keyHolding(t, key.Bytes()), keyHolding(t, key.PublicKey().Bytes())
+}
+
+// newEvidenceKey is a new X25519 key, as an evidence key is.
+func newEvidenceKey(t *testing.T) *ecdh.PrivateKey {
+	t.Helper()
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return keyHolding(t, private.Bytes()), private.PublicKey().Bytes()
+	return key
 }
 
 // withRecords are o, keeping registrations too, offline, for 180 days, sealed to public.
-func withRecords(o sealed.Options, public []byte) sealed.Options {
+func withRecords(o sealed.Options, public keyfile.Key) sealed.Options {
 	o.Kinds = append(o.Kinds, sealed.Kind{Name: registration, Class: sealed.Offline, Retention: 180 * day})
 	o.EvidenceKey = public
 	return o
@@ -72,7 +79,6 @@ func TestOnlyTheEvidenceKeysPrivateHalfOpensARecord(t *testing.T) {
 		{"a record given another kind", private, changedKind, sealed.ErrAuthentication},
 		{"a record given another reference", private, changedRef, sealed.ErrAuthentication},
 		{"a record given another time", private, changedAt, sealed.ErrAuthentication},
-		{"no key", keyfile.Key{}, record, sealed.ErrKey},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -108,14 +114,5 @@ func TestSweepDeletesARecordAtItsRetentionDate(t *testing.T) {
 	}
 	if _, err := store.Record(ref, moderator, forOrder); !errors.Is(err, sealed.ErrShredded) {
 		t.Errorf("Record after the sweep: %v; want ErrShredded", err)
-	}
-}
-
-func TestOpenRefusesARecordKindWithoutAnEvidenceKey(t *testing.T) {
-	f := newFixture(t)
-	for _, public := range [][]byte{nil, make([]byte, 31), bytes.Repeat([]byte{0xff}, 33)} {
-		if _, err := sealed.Open(withRecords(f.options(), public)); !errors.Is(err, sealed.ErrKey) {
-			t.Errorf("Open with an evidence key of %d bytes: %v; want ErrKey", len(public), err)
-		}
 	}
 }

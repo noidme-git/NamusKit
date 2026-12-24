@@ -30,10 +30,10 @@ const (
 	// ErrKind is a kind the schedule doesn't name, or a schedule with a kind that isn't one: a name that isn't 1 to
 	// 64 ASCII letters, digits, and - _ . or :, a class that isn't Online or Offline, or a name given twice.
 	ErrKind Error = "sealed: a kind the schedule doesn't name"
-	// ErrKey is a key the store needs and doesn't have, or one that isn't a key: a master key, for a schedule with an
-	// Online kind, or an evidence key's private half, for OpenRecord, that isn't 32 bytes its file holds as 64 hex
-	// digits and a newline; or an evidence key, for a schedule with an Offline kind, that isn't an X25519 public key's
-	// 32 bytes.
+	// ErrKey is a key the store needs and doesn't have, or a key file that doesn't hold one: the master key, for a
+	// schedule with an Online kind; the evidence key's public half, for a schedule with an Offline kind; or its
+	// private half, for OpenRecord. Each is 32 bytes, its file holding them as 64 hex digits and a newline. It never
+	// quotes the file.
 	ErrKey Error = "sealed: a key the store needs is missing or isn't a key"
 	// ErrMasterKey is a master key other than the one the store's data keys are wrapped by. Open refuses it, so no
 	// object is opened, or put, under the wrong key.
@@ -116,9 +116,12 @@ type Options struct {
 	// MasterKey wraps the data keys of Online objects: 32 bytes, its file holding them as 64 hex digits and a
 	// newline. A schedule with an Online kind needs it.
 	MasterKey keyfile.Key
-	// EvidenceKey is the public half of the key Offline objects are sealed to: an X25519 public key's 32 bytes. A
-	// schedule with an Offline kind needs it. Its private half stays with the operator, off the server.
-	EvidenceKey []byte
+	// EvidenceKey is the public half of the key Offline objects are sealed to: an X25519 public key's 32 bytes, its
+	// file holding them as 64 hex digits and a newline. A schedule with an Offline kind needs it. Its private half
+	// stays with the operator, off the server. The public half is no secret, but it comes through package keyfile as
+	// the master key does, from a file only its owner may write: a key someone else could write could be swapped for
+	// one whose private half they hold, and every record put from then on would be sealed to them.
+	EvidenceKey keyfile.Key
 	// Now is the time; nil means the system's clock.
 	Now func() time.Time
 	// Log takes a line for each thing the store recovers from; nil means none. A line gives a count, never an

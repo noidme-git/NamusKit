@@ -28,6 +28,11 @@
 // gives such an object out, sealed, and OpenRecord opens it where the private half is, for an order. Sweep deletes
 // it at its date; a copy taken out before then stays open to that key's holder.
 //
+// Every key comes from its own key file, through package keyfile: the master key, the evidence key's private half,
+// and its public half too, which is no secret but mustn't be swapped. Each file holds 32 bytes as 64 hex digits and a
+// newline, and one that doesn't is refused (ErrKey). No refusal of the store's quotes a key, and none of its values
+// prints one.
+//
 // # Reading
 //
 // Get and Record take who reads, an Actor that names an identity or a module, and why, a reason that names the case

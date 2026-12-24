@@ -41,8 +41,14 @@ func keyFor(t *testing.T) (keyfile.Key, []byte) {
 // loads it as an instance's secret.
 func keyHolding(t *testing.T, raw []byte) keyfile.Key {
 	t.Helper()
+	return keyText(t, []byte(hex.EncodeToString(raw)+"\n"))
+}
+
+// keyText writes text, as it is, to a file only its owner may read, and loads it as an instance's secret.
+func keyText(t *testing.T, text []byte) keyfile.Key {
+	t.Helper()
 	path := filepath.Join(testkit.TempDir(t, nil), "key")
-	if err := os.WriteFile(path, []byte(hex.EncodeToString(raw)+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, text, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var secret config.Secret
