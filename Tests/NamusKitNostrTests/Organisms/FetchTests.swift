@@ -182,4 +182,69 @@ struct FetchTests {
             try await relay.fetch([Filter(kinds: [.textNote]), Filter(kinds: [.reaction])], after: first.next)
         }
     }
+
+    /// A field of a cursor's TLV records, as a test writes it.
+    enum Field {
+        case varint(UInt64)
+        case bytes(Data)
+    }
+
+    /// Base64url of TLV records holding `fields`, in order, as a cursor's text holds its records.
+    static func text(_ fields: [(tag: UInt64, value: Field)]) -> String {
+        var writer = TLVFieldWriter()
+        for field in fields {
+            switch field.value {
+            case .varint(let integer): writer.append(field.tag, varints: integer)
+            case .bytes(let data): writer.append(field.tag, data)
+            }
+        }
+        return Base64URL.encode(writer.encoded())
+    }
+
+    /// Cursor texts no fetch gives: too long, not base64url, or records that aren't a cursor's.
+    static let foreignTexts: [String] = {
+        let digest = Field.bytes(Data(repeating: 7, count: 8))
+        let version = (tag: UInt64(0), value: Field.varint(1))
+        return [
+            "",
+            "not a cursor!",
+            String(repeating: "A", count: 4_097),
+            Base64URL.encode(Data([0xFF, 0xFF, 0xFF])),
+            text([(0, .varint(2)), (1, digest), (2, .varint(1_700_000_000))]),
+            text([(1, digest), (2, .varint(1_700_000_000))]),
+            text([version, (1, digest)]),
+            text([version, (1, .bytes(Data([1, 2, 3]))), (2, .varint(9))]),
+            text([version, (1, digest), (2, .varint(UInt64.max))]),
+            text([version, (1, digest), (2, .varint(9)), (2, .varint(9))]),
+            text([version, (1, digest), (2, .varint(9)), (3, .bytes(Data([1, 2])))]),
+            text([version, (1, digest), (2, .varint(9)), (3, .bytes(Data(repeating: 1, count: 381 * 8)))])
+        ]
+    }()
+
+    @Test(arguments: foreignTexts)
+    func textNoFetchGaveIsRefused(_ text: String) {
+        #expect(throws: NostrError.invalidCursor) { try FetchCursor(text) }
+    }
+
+    @Test func anyTextIsReadOrRefusedNeverACrash() async throws {
+        let relay = await Self.relay(holding: try (1...3).map { try Self.note("note \($0)", secondsAgo: 1) })
+        let cursor = try #require(try await relay.fetch([Filter()], pageSize: 1).next)
+        let valid = try Base64URL.decode(cursor.text)
+        var random = SeededRandomNumberGenerator(seed: 4_096)
+        for round in 0..<2_000 {
+            var bytes = valid
+            if round.isMultiple(of: 2) {
+                bytes = Data((0..<Int.random(in: 0..<48, using: &random)).map { _ in
+                    UInt8.random(in: 0...255, using: &random)
+                })
+            } else {
+                bytes[Int.random(in: 0..<bytes.count, using: &random)] = UInt8.random(in: 0...255, using: &random)
+            }
+            do throws(NostrError) {
+                _ = try FetchCursor(Base64URL.encode(bytes))
+            } catch {
+                #expect(error == .invalidCursor)
+            }
+        }
+    }
 }
