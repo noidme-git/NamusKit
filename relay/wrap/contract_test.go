@@ -155,13 +155,19 @@ func TestMailboxSealsBytesToAKey(t *testing.T) {
 	for _, refused := range []struct {
 		name string
 		data []byte
-		want error
+		want []error // contract's problem, which a service branches on, and seal's beside it
 	}{
-		{"no data", nil, seal.PlaintextLength},
-		{"data that isn't UTF-8, which NIP-44 doesn't encrypt", []byte{0xff, 0xfe}, seal.NotText},
+		{"no data", nil, []error{contract.NothingToSeal, seal.PlaintextLength}},
+		{"data that isn't UTF-8, which NIP-44 doesn't encrypt", []byte{0xff, 0xfe},
+			[]error{contract.NotText, seal.NotText}},
+		{"a byte past 65,535, the most it seals by default", []byte(strings.Repeat("a", 1<<16)),
+			[]error{contract.TooLarge, seal.PlaintextLength}},
 	} {
-		if _, err := operator.Seal(ctx, refused.data, person.PublicKey()); !errors.Is(err, refused.want) {
-			t.Errorf("%s: got %v, want %v", refused.name, err, refused.want)
+		_, err := operator.Seal(ctx, refused.data, person.PublicKey())
+		for _, want := range refused.want {
+			if !errors.Is(err, want) {
+				t.Errorf("%s: got %v, want %v", refused.name, err, want)
+			}
 		}
 	}
 }
@@ -206,9 +212,9 @@ func TestWrapRefusesARumorNoOneReads(t *testing.T) {
 			strict.Errors{{Path: "$.tags[1]", Problem: nostr.UnnamedTag}}, nil},
 		{"a kind past 65,535", func(e *nostr.Event) { e.Kind = 65536 },
 			strict.Errors{{Path: "$.kind", Problem: nostr.OutOfRange}}, nil},
-		{"content that isn't UTF-8", func(e *nostr.Event) { e.Content = "bad \xff" }, nil, seal.NotText},
+		{"content that isn't UTF-8", func(e *nostr.Event) { e.Content = "bad \xff" }, nil, contract.NotText},
 		{"a tag that isn't UTF-8", func(e *nostr.Event) { e.Tags = append(e.Tags, []string{"t", "\xc3"}) }, nil,
-			seal.NotText},
+			contract.NotText},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -236,5 +242,48 @@ func TestMailboxCallsEndWithTheirContext(t *testing.T) {
 	}
 	if _, err := operator.Seal(cancelled, []byte("x"), to); !errors.Is(err, context.Canceled) {
 		t.Errorf("seal: %v", err)
+	}
+}
+
+// Wrap takes a rumor whose seal fits what the mailbox seals, 65,535 bytes by default: a seal's JSON holds its rumor's
+// JSON padded and in base64, so by default the largest rumor Wrap takes is 40,960 bytes of JSON, and a byte more
+// makes a seal of 65,971 bytes, which it refuses with TooLarge, beside seal's PlaintextLength.
+func TestWrapTakesARumorWhoseSealFitsWhatItSeals(t *testing.T) {
+	ctx := t.Context()
+	sender := newMailbox("sender", testkit.Random("sender"))
+	person := newMailbox("person", testkit.Random("person"))
+	// sized is a message to the person whose rumor's JSON, as Wrap writes it, is length bytes.
+	sized := func(length int) nostr.Event {
+		rumor := sent(sender.PublicKey(), person.PublicKey(), "")
+		rumor.Content = strings.Repeat("a", length-len(rumor.MarshalRumor()))
+		return rumor
+	}
+	tests := []struct {
+		name   string
+		length int
+		want   []error
+	}{
+		{"40,960 bytes", 40960, nil},
+		{"40,961 bytes", 40961, []error{contract.TooLarge, seal.PlaintextLength}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			rumor := sized(test.length)
+			wrapped, err := sender.Wrap(ctx, rumor, person.PublicKey())
+			for _, want := range test.want {
+				if !errors.Is(err, want) {
+					t.Errorf("got %v, want %v", err, want)
+				}
+			}
+			if test.want != nil {
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if opened, err := person.Unwrap(ctx, wrapped); err != nil || opened.Rumor.Content != rumor.Content {
+				t.Errorf("the person opened %d bytes: %v", len(opened.Rumor.Content), err)
+			}
+		})
 	}
 }

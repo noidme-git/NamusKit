@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -29,12 +30,15 @@ type Options struct {
 	// spread below it.
 	DateSpread time.Duration
 	// MaxSealed is the longest text Wrap and Seal encrypt in one NIP-44 payload, in bytes: a rumor's JSON, a seal's,
-	// which takes about four thirds of its rumor's, or the data given to Seal. 65,535 by default, which every NIP-44
+	// or the data given to Seal; longer text is refused with contract.TooLarge. 65,535 by default, which every NIP-44
 	// version 2 reader opens; a longer text is written with NIP-44's six-byte length, which older readers can't open.
+	// A seal holds its rumor's JSON padded, by up to a quarter, and in base64, which takes four thirds, so the seal
+	// is the longer: by default the largest rumor Wrap takes is 40,960 bytes of JSON.
 	MaxSealed int
 	// MaxOpened is the largest gift wrap Unwrap opens, in bytes of its content and its tags as JSON writes them
-	// unescaped: 1 MiB by default. A larger one is refused with TooLarge before any of it is hashed or decrypted, and
-	// every layer inside is smaller still, so what opening a wrap allocates grows with this bound, not with the wrap.
+	// unescaped: 1 MiB by default. A larger one is refused with contract.TooLarge before any of it is hashed or
+	// decrypted, and every layer inside is smaller still, so what opening a wrap allocates grows with this bound, not
+	// with the wrap.
 	MaxOpened int
 }
 
@@ -101,10 +105,10 @@ func (m *Mailbox) PublicKey() string {
 // dated at random up to Options.DateSpread before now.
 //
 // It returns nostr.NotLowercaseHex for a to that isn't 64 lowercase hex digits, and seal.NotAPublicKey for one that
-// isn't a key; the strict.Errors of nostr.ParseRumor for a rumor no one could read, such as one with a tag with no
-// name; seal.PlaintextLength for a rumor, or a seal, longer than Options.MaxSealed, and seal.NotText for one that
-// isn't UTF-8; seal.NoRandomness when the reader gives too little; the holder's error; and ctx's when it has
-// ended.
+// isn't a key; contract.NotText for a rumor that isn't UTF-8 text; the strict.Errors of nostr.ParseRumor for a rumor
+// no one could read, such as one with a tag with no name; contract.TooLarge for a rumor, or a seal, longer than
+// Options.MaxSealed; seal.NoRandomness when the reader gives too little; the holder's error; and ctx's when it has
+// ended. contract's problems come with seal's beside them (seal.NotText, seal.PlaintextLength).
 func (m *Mailbox) Wrap(ctx context.Context, rumor nostr.Event, to string) (nostr.Event, error) {
 	if err := ctx.Err(); err != nil {
 		return nostr.Event{}, err
@@ -116,7 +120,7 @@ func (m *Mailbox) Wrap(ctx context.Context, rumor nostr.Event, to string) (nostr
 	rumor.ID = rumor.ComputeID()
 	rumorJSON := rumor.MarshalRumor()
 	if !utf8.Valid(rumorJSON) {
-		return nostr.Event{}, fmt.Errorf("rumor: %w", seal.NotText)
+		return nostr.Event{}, fmt.Errorf("rumor: %w", refused(seal.NotText, rumorJSON))
 	}
 	if _, err := nostr.ParseRumor(rumorJSON); err != nil {
 		return nostr.Event{}, fmt.Errorf("rumor: %w", err)
@@ -160,11 +164,11 @@ func (m *Mailbox) Wrap(ctx context.Context, rumor nostr.Event, to string) (nostr
 // Unwrap opens a gift wrap made for the mailbox's key, as contract.Mailbox says, and returns the seal its sender signed
 // and the rumor inside. It checks each layer before it reads the next, in this order, and returns the first problem it
 // finds, naming the layer, never what the layer holds: ctx's error when it has ended; NotAGiftWrap for an event of
-// another kind than 1059; TooLarge for a wrap larger than Options.MaxOpened; contract.NotForThisKey for a wrap with no
-// p tag, more than one, or one that names another key; nostr.WrongID or nostr.BadSignature for a wrap someone changed;
-// seal's errors for a payload that doesn't open, such as seal.AuthenticationFailed; NotASeal for a wrap with no seal
-// inside; WrongID or BadSignature for a seal someone changed; NotARumor for a seal with no rumor inside; and
-// NotTheSender for a rumor whose author isn't the seal's signer.
+// another kind than 1059; contract.TooLarge for a wrap larger than Options.MaxOpened; contract.NotForThisKey for a
+// wrap with no p tag, more than one, or one that names another key; nostr.WrongID or nostr.BadSignature for a wrap
+// someone changed; seal's errors for a payload that doesn't open, such as seal.AuthenticationFailed; NotASeal for a
+// wrap with no seal inside; WrongID or BadSignature for a seal someone changed; NotARumor for a seal with no rumor
+// inside; and NotTheSender for a rumor whose author isn't the seal's signer.
 func (m *Mailbox) Unwrap(ctx context.Context, wrap nostr.Event) (contract.Unwrapped, error) {
 	if err := ctx.Err(); err != nil {
 		return contract.Unwrapped{}, err
@@ -173,7 +177,7 @@ func (m *Mailbox) Unwrap(ctx context.Context, wrap nostr.Event) (contract.Unwrap
 		return contract.Unwrapped{}, NotAGiftWrap
 	}
 	if size(wrap) > m.maxOpened {
-		return contract.Unwrapped{}, TooLarge
+		return contract.Unwrapped{}, contract.TooLarge
 	}
 	if to := wrap.TagValues("p"); len(to) != 1 || to[0] != m.PublicKey() {
 		return contract.Unwrapped{}, contract.NotForThisKey
@@ -208,10 +212,11 @@ func (m *Mailbox) Unwrap(ctx context.Context, wrap nostr.Event) (contract.Unwrap
 
 // Seal seals data from the mailbox's key to the key to, as contract.Mailbox says: a NIP-44 version 2 payload, in
 // base64, that to's holder opens with the conversation key it agrees with the mailbox's key. NIP-44 encrypts text, so
-// data is UTF-8 of 1 to Options.MaxSealed bytes: seal.NotText and seal.PlaintextLength refuse other data.
+// data is UTF-8 of 1 to Options.MaxSealed bytes.
 // It returns nostr.NotLowercaseHex for a to that isn't 64 lowercase hex digits, and seal.NotAPublicKey for one that
-// isn't a key; seal.NoRandomness when the reader can't give the nonce; the holder's error; and ctx's when it has
-// ended.
+// isn't a key; contract.NothingToSeal for no data, contract.NotText for data that isn't UTF-8, and contract.TooLarge
+// for more than Options.MaxSealed, each with seal's problem beside it; seal.NoRandomness when the reader can't give
+// the nonce; the holder's error; and ctx's when it has ended.
 func (m *Mailbox) Seal(ctx context.Context, data []byte, to string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -245,14 +250,32 @@ func size(wrap nostr.Event) int {
 	return total
 }
 
-// encrypt encrypts text from holder's key to the key to under nonce, within Options.MaxSealed.
+// encrypt encrypts text from holder's key to the key to under nonce, within Options.MaxSealed. It refuses text as
+// refused names it.
 func (m *Mailbox) encrypt(ctx context.Context, holder seal.KeyHolder, to string, text []byte,
 	nonce [32]byte) (string, error) {
 	key, err := holder.ConversationKey(ctx, to)
 	if err != nil {
 		return "", err
 	}
-	return key.WithLimits(seal.Limits{MaxEncrypted: m.maxSealed}).Encrypt(string(text), bytes.NewReader(nonce[:]))
+	payload, err := key.WithLimits(seal.Limits{MaxEncrypted: m.maxSealed}).Encrypt(string(text),
+		bytes.NewReader(nonce[:]))
+	return payload, refused(err, text)
+}
+
+// refused is err, which encrypting text gave, with contract's problem for it before seal's, so a service branches on
+// contract's whichever Mailbox it holds: contract.NothingToSeal for no text, contract.TooLarge for text longer than
+// the mailbox seals, and contract.NotText for text that isn't UTF-8. Any other err, or nil, is as it is.
+func refused(err error, text []byte) error {
+	switch {
+	case errors.Is(err, seal.PlaintextLength) && len(text) == 0:
+		return fmt.Errorf("%w: %w", contract.NothingToSeal, err)
+	case errors.Is(err, seal.PlaintextLength):
+		return fmt.Errorf("%w: %w", contract.TooLarge, err)
+	case errors.Is(err, seal.NotText):
+		return fmt.Errorf("%w: %w", contract.NotText, err)
+	}
+	return err
 }
 
 // decrypt opens payload, which the key from sealed to the mailbox's key, within Options.MaxOpened.

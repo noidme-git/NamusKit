@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/nostr"
-	"github.com/noidme-git/NamusKit/relay/seal"
 	"github.com/noidme-git/NamusKit/relay/seal/sealtest"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/wrap"
@@ -62,8 +62,8 @@ func TestUnwrapRefusesAWrapLargerThanItOpensBeforeOpeningIt(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			var err error
 			allocated := bytesAllocated(func() { _, err = reports.Unwrap(ctx, test.wrap) })
-			if !errors.Is(err, wrap.TooLarge) {
-				t.Errorf("got %v, want %v", err, wrap.TooLarge)
+			if !errors.Is(err, contract.TooLarge) {
+				t.Errorf("got %v, want %v", err, contract.TooLarge)
 			}
 			if allocated >= evidenceBound {
 				t.Errorf("refusing it allocated %d bytes, past the %d the mailbox opens", allocated, evidenceBound)
@@ -88,7 +88,7 @@ func TestMaxOpenedBoundsAWrapsSize(t *testing.T) {
 	}{
 		{"the default, 1 MiB", 0, nil},
 		{"twice its content", 2 * length, nil},
-		{"half its content", length / 2, wrap.TooLarge},
+		{"half its content", length / 2, contract.TooLarge},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -112,10 +112,10 @@ func TestMaxSealedBoundsWhatWrapAndSealEncrypt(t *testing.T) {
 		sealing      error
 		wrappingLong error
 	}{
-		{"by default, the most a two-byte length carries", 0, 1<<16 - 1, nil, seal.PlaintextLength},
-		{"by default, a byte past it", 0, 1 << 16, seal.PlaintextLength, seal.PlaintextLength},
+		{"by default, the most a two-byte length carries", 0, 1<<16 - 1, nil, contract.TooLarge},
+		{"by default, a byte past it", 0, 1 << 16, contract.TooLarge, contract.TooLarge},
 		{"a longer bound, past the two-byte length", 1 << 18, 1 << 16, nil, nil},
-		{"a shorter bound", 1 << 10, 1<<10 + 1, seal.PlaintextLength, seal.PlaintextLength},
+		{"a shorter bound", 1 << 10, 1<<10 + 1, contract.TooLarge, contract.TooLarge},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
