@@ -285,6 +285,19 @@ package struct Pixels: Equatable {
     }
 }
 
+extension Pixels: CustomStringConvertible, CustomReflectable {
+    /// Its size, as a failed check prints a drawing it read: a line, not its bytes.
+    package var description: String {
+        "\(width) by \(height) pixels"
+    }
+
+    /// Its size alone, as a failed check expands a drawing it read: a phone screen's bytes, a million numbers, would
+    /// fill the test log.
+    package var customMirror: Mirror {
+        Mirror(self, children: ["width": width, "height": height])
+    }
+}
+
 /// A rectangle of whole pixels, or of whole points before it's scaled.
 package struct PixelFrame {
     package var left: Int

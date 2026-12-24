@@ -50,4 +50,23 @@ struct OffscreenDrawingTests {
         #expect(image.width == 22)
         #expect(image.height == 6)
     }
+
+    /// A failed check printed each drawing it read with its every byte, a million numbers for a phone's screen: a run
+    /// with failures wrote gigabytes of log.
+    @Test("A drawing shows itself by its size, as a failed check prints it, never by its every byte")
+    func describedBySize() throws {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: nil,
+            width: 30,
+            height: 20,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let pixels = try #require(context.makeImage().flatMap { Pixels($0) })
+        #expect(String(describing: pixels) == "30 by 20 pixels")
+        #expect(Mirror(reflecting: pixels).children.map(\.label) == ["width", "height"])
+    }
 }
