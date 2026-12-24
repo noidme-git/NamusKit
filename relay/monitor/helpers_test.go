@@ -47,6 +47,9 @@ type fakeRelay struct {
 	refusesLogins bool
 	// filters receives each REQ's filter, as the relay takes it.
 	filters chan nostr.Filter
+	// indexes, when not nil, is the relay whose events this one gives a REQ too, as a search relay gives what it
+	// indexed of the relay it follows.
+	indexes *fakeRelay
 
 	lock   sync.Mutex
 	kept   []nostr.Event
@@ -60,10 +63,20 @@ func newFakeRelay() *fakeRelay {
 		filters: make(chan nostr.Filter, 64)}
 }
 
-// serve starts serving the relay until the test ends.
+// serve starts serving the relay on loopback until the test ends.
 func (r *fakeRelay) serve(t *testing.T) *fakeRelay {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	server := httptest.NewServer(r.handler(t))
+	t.Cleanup(server.Close)
+	r.documentURL = server.URL
+	r.url = "ws" + strings.TrimPrefix(server.URL, "http")
+	return r
+}
+
+// handler answers the relay's requests, at whatever URL it's served: a GET for its document, and its socket. A login
+// must name the relay's url, which a test that serves the handler itself sets.
+func (r *fakeRelay) handler(t *testing.T) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Header.Get("Upgrade") == "" {
 			r.serveDocument(w, req)
 			return
@@ -74,11 +87,7 @@ func (r *fakeRelay) serve(t *testing.T) *fakeRelay {
 			return
 		}
 		r.answer(conn)
-	}))
-	t.Cleanup(server.Close)
-	r.documentURL = server.URL
-	r.url = "ws" + strings.TrimPrefix(server.URL, "http")
-	return r
+	})
 }
 
 // serveDocument serves the information document to a GET that asks for it.
@@ -168,8 +177,8 @@ func (r *fakeRelay) take(conn *ws.Conn, raw json.RawMessage, loggedIn bool) {
 	}
 }
 
-// request answers a REQ with the kept events its first filter matches, then EOSE; or with CLOSED when the
-// connection hasn't logged in and the relay asks for logins.
+// request answers a REQ with the kept events its first filter matches, and those of the relay it indexes, then EOSE;
+// or with CLOSED when the connection hasn't logged in and the relay asks for logins.
 func (r *fakeRelay) request(conn *ws.Conn, values []json.RawMessage, loggedIn bool) {
 	var subscription string
 	if len(values) < 3 || json.Unmarshal(values[1], &subscription) != nil {
@@ -185,7 +194,11 @@ func (r *fakeRelay) request(conn *ws.Conn, values []json.RawMessage, loggedIn bo
 		return
 	}
 	r.filters <- filter
-	for _, event := range r.events() {
+	given := r.events()
+	if r.indexes != nil {
+		given = append(given, r.indexes.events()...)
+	}
+	for _, event := range given {
 		if filter.Matches(event) {
 			written, _ := event.MarshalJSON()
 			send(conn, `["EVENT",`+quoted(subscription)+`,`+string(written)+`]`)

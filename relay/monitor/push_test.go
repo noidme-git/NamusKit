@@ -36,12 +36,19 @@ type fakePushRelay struct {
 	ops    chan string
 }
 
-// serve serves the push relay until the test ends, and gives its URL.
+// serve serves the push relay on loopback until the test ends, and gives its URL.
 func (f *fakePushRelay) serve(t *testing.T) string {
 	t.Helper()
+	server := httptest.NewServer(f.handler())
+	t.Cleanup(server.Close)
+	return server.URL + "/push/v1"
+}
+
+// handler answers the push relay's requests, at whatever URL it's served.
+func (f *fakePushRelay) handler() http.Handler {
 	f.ops = make(chan string, 8)
 	relay := pushenvtest.NewRelay(pushLabels(), pushKey())
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		opened, err := relay.Open(body)
 		var fields struct {
@@ -67,9 +74,7 @@ func (f *fakePushRelay) serve(t *testing.T) string {
 			return
 		}
 		_, _ = w.Write(sealed)
-	}))
-	t.Cleanup(server.Close)
-	return server.URL + "/push/v1"
+	})
 }
 
 func TestThePushRelaysCanarySendsTheSealedHello(t *testing.T) {
