@@ -3,9 +3,10 @@
 //
 // A connection reads data messages whole, its frames joined, and never past the Options' MaxMessage, the
 // max_message_length a relay publishes: a message over it is refused on its frame's header with MessageTooBig, before
-// any of its payload is read. A frame RFC 6455 doesn't allow fails the connection with the code that says why. The
-// pings, pongs and closes RFC 6455 asks for happen as a connection reads, and every wait it makes runs on the
-// Options' clock until a deadline its caller passes, or its close wait; a peer that lets one pass is dropped.
+// any of its payload is read, and a message takes room as its bytes arrive, not as its frames' headers claim. A frame
+// RFC 6455 doesn't allow fails the connection with the code that says why. The pings, pongs and closes RFC 6455 asks
+// for happen as a connection reads, and every wait it makes runs on the Options' clock until a deadline its caller
+// passes, or its close wait; a peer that lets one pass is dropped.
 //
 // Dial sends cleartext only to the machine itself: ws:// goes only to a loopback address, written as one; wss://
 // goes anywhere, through crypto/tls.

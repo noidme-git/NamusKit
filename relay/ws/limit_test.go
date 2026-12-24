@@ -3,6 +3,7 @@ package ws_test
 import (
 	"bytes"
 	"errors"
+	"runtime"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/ws"
@@ -43,6 +44,28 @@ func TestAMessageOverTheLimitClosesWith1009BeforeItsPayloadIsRead(t *testing.T) 
 				t.Fatalf("read %v, want a close with 1009", got.err)
 			}
 		})
+	}
+}
+
+func TestAFrameHoldsWhatArrivesNotWhatItsHeaderClaims(t *testing.T) {
+	// A peer claims a frame of 64 MiB under a 64 MiB limit, sends 10 bytes of it and hangs up: the server holds what
+	// came, not what was claimed.
+	opts := options()
+	opts.MaxMessage = 64 << 20
+	conn, client := accepted(t, opts)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	read := readAsync(conn)
+	client.raw(header(true, 0, opBinary, true, 64<<20))
+	client.raw(masked(filled('a', 10)))
+	_ = client.conn.Close()
+	got := <-read
+	runtime.ReadMemStats(&after)
+	if !errors.Is(got.err, ws.ErrLost) {
+		t.Fatalf("read %v, want ErrLost", got.err)
+	}
+	if grown := after.TotalAlloc - before.TotalAlloc; grown >= 1<<20 {
+		t.Errorf("reading allocated %d bytes, want under 1 MiB", grown)
 	}
 }
 
