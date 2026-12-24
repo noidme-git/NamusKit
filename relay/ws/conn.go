@@ -32,7 +32,9 @@ const (
 )
 
 // Conn is one WebSocket connection, from Accept or Dial. One goroutine at a time reads; any number may write, ping
-// and close at once with it. Every wait it makes is timed on the Options' clock.
+// and close at once with it. Ping and Close wait until a deadline their caller passes, and a close the connection
+// starts itself waits at most the Options' CloseWait, all on the Options' clock. Read and Write wait on the network
+// with no deadline of their own: a peer that stops reading is dropped only by a Ping or a Close.
 type Conn struct {
 	netConn net.Conn
 	reader  *bufio.Reader
@@ -63,16 +65,18 @@ func newConn(netConn net.Conn, reader *bufio.Reader, role role, opts Options, ra
 // close, which ends the connection. A frame RFC 6455 doesn't allow fails the connection: Read sends a close with the
 // code that says why (ProtocolError; InvalidData for text that isn't UTF-8; MessageTooBig for a message over the
 // Options' MaxMessage, refused on its frame's header before any of its payload is read), drops the connection and
-// returns a CloseError with that code. Once the connection has ended, Read returns why: a CloseError with the peer's code and
-// reason, or one with the code this end failed it with, or another error. One goroutine at a time may read.
+// returns a CloseError with that code. Once the connection has ended, Read returns why: a CloseError with the peer's
+// code and reason, or one with the code this end failed it with, or another error. One goroutine at a time may read.
 func (c *Conn) Read() (Kind, []byte, error) {
 	c.reading.Lock()
 	defer c.reading.Unlock()
 	return c.next()
 }
 
-// Write sends a data message as one frame. Text must be UTF-8. Once a close is on its way, Write refuses with
-// ErrClosing.
+// Write sends a data message as one frame. Text must be UTF-8. It waits for the frames before it to be written, and
+// for the network to take its own, with no deadline: a peer that stops reading holds it until a Ping or a Close
+// drops the connection at its deadline, and Write returns why the connection ended. Once a close is on its way,
+// Write refuses with ErrClosing.
 func (c *Conn) Write(kind Kind, data []byte) error {
 	if kind != Text && kind != Binary || kind == Text && !utf8.Valid(data) {
 		return ErrBadMessage

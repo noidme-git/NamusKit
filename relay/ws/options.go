@@ -15,8 +15,8 @@ type Options struct {
 	// CloseWait is how long the connection waits to send a close frame it starts itself, answering the peer's close
 	// or failing on a frame it refuses, before it drops the connection without one. Zero means DefaultCloseWait.
 	CloseWait time.Duration
-	// Clock times every wait the connection makes: its close waits and the deadlines its caller passes. Nil means
-	// the system clock.
+	// Clock times the connection's close waits and the deadlines its caller passes to Ping and Close; Read and
+	// Write wait on the network with no deadline. Nil means the system clock.
 	Clock Clock
 }
 
