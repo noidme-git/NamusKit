@@ -3812,35 +3812,6 @@
         }
       }
     },
-    "Accepted" : {
-      "comment" : "Where a request between two people stands, such as a request to connect: it was accepted.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accepted"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "स्वीकार किया गया"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ஏற்கப்பட்டது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "అంగీకరించబడింది"
-          }
-        }
-      }
-    },
     "Active today" : {
       "comment" : "Under a person's name at the top of a conversation or their profile: they used the app earlier today, without saying when.",
       "localizations" : {
@@ -5664,35 +5635,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఈ అభ్యర్థనను నిరాకరించాలా?"
-          }
-        }
-      }
-    },
-    "Declined" : {
-      "comment" : "Where a request between two people stands, such as a request to connect: it was declined.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Declined"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "अस्वीकार किया गया"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "மறுக்கப்பட்டது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "నిరాకరించబడింది"
           }
         }
       }
@@ -16478,6 +16420,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సేవ్ చేయండి"
+          }
+        }
+      }
+    },
+    "request-status.accepted" : {
+      "comment" : "Where a request between two people stands, such as a request to connect: it was accepted. An adjective about the request.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accepted"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्वीकार किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஏற்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అంగీకరించబడింది"
+          }
+        }
+      }
+    },
+    "request-status.declined" : {
+      "comment" : "Where a request between two people stands, such as a request to connect: it was declined. An adjective about the request.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declined"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अस्वीकार किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மறுக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిరాకరించబడింది"
           }
         }
       }

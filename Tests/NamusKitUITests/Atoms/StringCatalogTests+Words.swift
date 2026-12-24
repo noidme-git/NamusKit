@@ -113,8 +113,8 @@ extension StringCatalogTests {
         // A person's tile in a call.
         "Speaking", "Microphone off", "Video off", "Video paused", "Pinned to the screen",
         // A request's bar: where it stands, its actions, the question before declining, and a failure.
-        "Request sent", "Accepted", "Declined", "Send request", "Accept", "Decline", "Withdraw", "Remind",
-        "Decline this request?", "Couldn't do that. Try again.",
+        "Request sent", "Send request", "Accept", "Decline", "Withdraw", "Remind", "Decline this request?",
+        "Couldn't do that. Try again.",
         // What it announces once a request was withdrawn or a reminder sent, which change none of its words.
         "Request withdrawn", "Reminder sent",
         // A profile's tile kept hidden.
@@ -243,6 +243,8 @@ extension StringCatalogTests {
         // profile's may differ from a new message's. And "Expired", once a tile's or a request's time runs out: an
         // adjective other languages may make agree with the profile or the request.
         "profile-tile.new": "New", "profile-tile.expired": "Expired", "request-status.expired": "Expired",
+        // Where a request stands once answered: adjectives other languages may make agree with the request.
+        "request-status.accepted": "Accepted", "request-status.declined": "Declined",
         // An offer's badges once it can't be used any more: adjectives other languages may make agree with the offer.
         "promotion-list.used": "Used", "promotion-list.expired": "Expired",
         // The menu of where a call's sound goes: "Audio" is also a kind of content. And the call's own "Mute", for its

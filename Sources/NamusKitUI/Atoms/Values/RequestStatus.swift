@@ -32,6 +32,9 @@ public enum RequestStatus: Sendable, Hashable, CaseIterable {
 
     /// What the request's place says where it shows in words: "Request sent", "Accepted", "Declined" or "Expired";
     /// nil while there's none, or while it waits for the person's answer, which its buttons ask for.
+    ///
+    /// "Accepted", "Declined" and "Expired" are keyed: adjectives about the request, which other languages may make
+    /// agree with it, where an offer's in a conversation agree with the offer.
     var words: LocalizedStringResource? {
         switch self {
         case .notSent, .received:
@@ -47,15 +50,23 @@ public enum RequestStatus: Sendable, Hashable, CaseIterable {
             )
         case .accepted:
             LocalizedStringResource(
-                "Accepted",
+                "request-status.accepted",
+                defaultValue: "Accepted",
                 bundle: #bundle,
-                comment: "Where a request between two people stands, such as a request to connect: it was accepted."
+                comment: """
+                    Where a request between two people stands, such as a request to connect: it was accepted. An \
+                    adjective about the request.
+                    """
             )
         case .declined:
             LocalizedStringResource(
-                "Declined",
+                "request-status.declined",
+                defaultValue: "Declined",
                 bundle: #bundle,
-                comment: "Where a request between two people stands, such as a request to connect: it was declined."
+                comment: """
+                    Where a request between two people stands, such as a request to connect: it was declined. An \
+                    adjective about the request.
+                    """
             )
         case .expired:
             Self.expiredWords
