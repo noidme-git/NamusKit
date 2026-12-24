@@ -1,0 +1,151 @@
+package follow_test
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"math"
+	"testing"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/follow"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+)
+
+// errDropped is a connection the test drops.
+var errDropped = errors.New("the connection dropped")
+
+// fixed is randomness that gives the byte given, over and over.
+func fixed(b byte) io.Reader {
+	return bytes.NewReader(bytes.Repeat([]byte{b}, 4096))
+}
+
+func TestScriptedDisconnectsGiveTheExpectedWaits(t *testing.T) {
+	capped := follow.Backoff{Initial: time.Second, Max: 5 * time.Second, Multiplier: 2, Jitter: 0.5}
+	tests := []struct {
+		name    string
+		backoff follow.Backoff
+		random  io.Reader
+		want    []time.Duration // after each of five failures in a row, then after a live read drops
+	}{
+		{"the default, none of it drawn away", follow.Backoff{}, fixed(0),
+			[]time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second,
+				time.Second}},
+		{"capped, none of it drawn away", capped, fixed(0),
+			[]time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 5 * time.Second, 5 * time.Second,
+				time.Second}},
+		{"capped, all the jitter drawn away", capped, fixed(0xff),
+			[]time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 2500 * time.Millisecond,
+				2500 * time.Millisecond, 500 * time.Millisecond}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			clock := newWatchedClock()
+			source := fake(event(1, note, at(-100)))
+			source.Fail(errDropped, errDropped, errDropped, errDropped, errDropped)
+			r := run(t, source, kinds(note), follow.Options{Backoff: test.backoff, Random: test.random, Clock: clock})
+			for _, wait := range test.want[:5] {
+				r.waitFor(t, follow.Reconnecting)
+				clock.expectWait(t, wait)
+			}
+			r.waitFor(t, follow.Live)
+			r.expect(t, 1)
+			source.Drop(errDropped)
+			r.waitFor(t, follow.Reconnecting)
+			clock.expectWait(t, test.want[5])
+			r.waitFor(t, follow.Live)
+			source.Publish(event(2, note, at(0)))
+			r.expect(t, 2)
+			r.stop(t)
+		})
+	}
+}
+
+func TestAFollowerThatFallsBehindReadsAgainAndLosesNothing(t *testing.T) {
+	clock := newWatchedClock()
+	source := fake(event(1, note, at(-100)))
+	r := runGated(t, source, kinds(note), follow.Options{Queue: 2, Random: fixed(0), Clock: clock})
+	r.held(t, 1) // the backfill has read the stored events, and waits on the first
+	// While the backfill waits on the first event, three arrive, one more than the queue holds.
+	source.Publish(event(2, note, at(0)), event(3, note, at(0)), event(4, note, at(0)))
+	source.Flush()
+	r.open()
+	r.expect(t, 1, 2, 3)
+	r.waitFor(t, follow.Reconnecting)
+	clock.expectWait(t, time.Second)
+	r.expect(t, 4)
+	r.waitFor(t, follow.Live)
+	r.stop(t)
+}
+
+func TestAFollowerWhoseHandleIsSlowerThanTheEventsFallsBehindAndReadsAgain(t *testing.T) {
+	clock := newWatchedClock()
+	source := fake()
+	var log lines
+	r := runGated(t, source, kinds(note), follow.Options{Queue: 2, Random: fixed(0), Clock: clock, Log: log.log})
+	r.waitFor(t, follow.Live)
+	source.Publish(event(1, note, at(0)))
+	r.held(t, 1)
+	// While handle holds the first event, three more arrive, one more than the queue holds.
+	source.Publish(event(2, note, at(0)), event(3, note, at(0)), event(4, note, at(0)))
+	source.Flush()
+	r.open()
+	r.expect(t, 1, 2, 3)
+	r.waitFor(t, follow.Reconnecting)
+	clock.expectWait(t, time.Second)
+	r.expect(t, 4)
+	r.waitFor(t, follow.Live)
+	r.stop(t)
+	if !log.holds("more events arrived than the queue holds") {
+		t.Errorf("logged %q, want a line saying more events arrived than the queue holds", log.got)
+	}
+}
+
+func TestNewRefusesABackoffOutOfRange(t *testing.T) {
+	tests := []struct {
+		name    string
+		backoff follow.Backoff
+	}{
+		{"no first wait", follow.Backoff{Max: time.Second, Multiplier: 2}},
+		{"a longest wait below the first", follow.Backoff{Initial: 2 * time.Second, Max: time.Second, Multiplier: 2}},
+		{"a multiplier below one", follow.Backoff{Initial: time.Second, Max: time.Minute, Multiplier: 0.5}},
+		{"a multiplier that isn't a number", follow.Backoff{Initial: time.Second, Max: time.Minute,
+			Multiplier: math.NaN()}},
+		{"a jitter below zero", follow.Backoff{Initial: time.Second, Max: time.Minute, Multiplier: 2, Jitter: -0.1}},
+		{"a jitter above one", follow.Backoff{Initial: time.Second, Max: time.Minute, Multiplier: 2, Jitter: 1.5}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := follow.New(fake(), nostr.Filter{}, follow.Options{Backoff: test.backoff})
+			if !errors.Is(err, follow.ErrOptions) {
+				t.Errorf("New returned %v, want ErrOptions", err)
+			}
+		})
+	}
+}
+
+func TestTheLogHoldsNoEventNorItsID(t *testing.T) {
+	clock := newWatchedClock()
+	secret := event(1, note, at(-100))
+	secret.Content = "words only its author and reader should see"
+	source := fake(secret)
+	source.Fail(errDropped)
+	var log lines
+	r := run(t, source, kinds(note), follow.Options{Random: fixed(0), Clock: clock, Log: log.log})
+	r.waitFor(t, follow.Reconnecting)
+	clock.expectWait(t, time.Second)
+	r.waitFor(t, follow.Live)
+	r.expect(t, 1)
+	r.stop(t)
+	for _, want := range []string{"follow: backfilling", "follow: live", "follow: reconnecting", "follow: stopped",
+		"backfilled 1 events", "reading again in 1s"} {
+		if !log.holds(want) {
+			t.Errorf("the log holds no line with %q: %q", want, log.got)
+		}
+	}
+	for _, secretText := range []string{secret.ID, secret.Content, secret.PubKey} {
+		if log.holds(secretText) {
+			t.Errorf("the log holds an event's ID, contents or author: %q", log.got)
+		}
+	}
+}
