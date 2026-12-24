@@ -31,6 +31,12 @@ Keys, IDs and signatures read and write their protocol forms: hex, and for peopl
 person, an event or an address: an `nprofile`, `nevent` or `naddr`, with relays it may be found on. ``PersonKeys`` maps
 an app's people to their keys, so every kit names a key's owner the way the app does.
 
+A ``ReportEvent`` reports a person, or something they published, to whoever moderates it (NIP-56), and a
+``LabelEvent`` labels events, people and addresses in a namespace (NIP-32), as moderators do. An event can carry
+labels about itself, and a ``ContentWarningTag`` (NIP-36). An ``OperatorDocumentSource`` reads a document a service's
+operator signs, such as a catalogue of report reasons, from the keys the app pins, and keeps the newest valid copy for
+when no relay answers. <doc:SafetyEvents> shows them together.
+
 ### Checked against another implementation
 
 Besides the specifications' test vectors, the kit is checked against nostr-tools, an independent Nostr
@@ -82,6 +88,14 @@ checks; nothing from nostr-tools ships in the kit.
 ### Blobs
 
 - ``BlossomClient``
+
+### Safety
+
+- <doc:SafetyEvents>
+- ``ReportEvent``
+- ``LabelEvent``
+- ``ContentWarningTag``
+- ``OperatorDocumentSource``
 
 ### Encryption
 
