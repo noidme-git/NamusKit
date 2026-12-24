@@ -125,8 +125,8 @@ struct NostrBlockListStoreTests {
         let existing = try await Harness.list(private: [.word("spoiler")])
         let (started, _) = try await harness.started(answering: [existing])
 
-        try await harness.store.save(Harness.snapshot([.word("spoiler"), .subject(.sample("listing-42"))]))
-
+        let snapshot = Harness.snapshot([.word("spoiler"), .subject(.sample("listing-42"))])
+        try #require(await harness.saveSendingNothing(snapshot))
         #expect(ReportHarness.eventCount(on: started.socket) == 0)
     }
 
@@ -139,8 +139,8 @@ struct NostrBlockListStoreTests {
         #expect(received.items.keys.sorted { "\($0)" < "\($1)" } == [.person(Harness.neighbour)])
         #expect(received.removals.isEmpty)
 
-        try await harness.store.save(Harness.snapshot([.person(Harness.neighbour), .word("spoiler")]))
-
+        let snapshot = Harness.snapshot([.person(Harness.neighbour), .word("spoiler")])
+        try #require(await harness.saveSendingNothing(snapshot))
         #expect(ReportHarness.eventCount(on: started.socket) == 0)
         #expect(await harness.store.holdsUnreadableItems)
 
@@ -213,7 +213,7 @@ struct NostrBlockListStoreTests {
         let harness = Harness(files: files)
         let existing = try await Harness.list(private: [.word("spoiler")])
         let (started, _) = try await harness.started(answering: [existing])
-        try await harness.store.save(Harness.snapshot([.word("spoiler")]))
+        try #require(await harness.saveSendingNothing(Harness.snapshot([.word("spoiler")])))
         _ = try await harness.save(Harness.snapshot([.word("spoiler"), .topic("cars")]), on: started.socket) { event in
             ReportHarness.answer(event, isAccepted: false, "error: the disk is full")
         }

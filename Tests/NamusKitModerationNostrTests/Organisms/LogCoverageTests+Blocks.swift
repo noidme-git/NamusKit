@@ -46,9 +46,9 @@ extension LogCoverageTests {
         let (started, _) = try await harness.started(answering: [sealedElsewhere])
 
         // The list merged the person the relays' copy holds, and blocked a word.
-        try await harness.store.save(
+        try #require(await harness.saveSendingNothing(
             BlockStoreHarness.snapshot([.person(BlockStoreHarness.neighbour), .word("spoiler")])
-        )
+        ))
         let store = harness.store
         let discarding = Task { await store.discardUnreadableItems() }
         let event = try await ReportHarness.nextEvent(on: started.socket)

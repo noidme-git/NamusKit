@@ -6,6 +6,7 @@ import NamusKitModerationNostr
 import NamusKitNostr
 import NamusKitRealtime
 import NamusKitTesting
+import Synchronization
 import Testing
 
 /// A block store over one relay the test plays, keeping its files in memory, for the person `owner`.
@@ -102,6 +103,21 @@ struct BlockStoreHarness {
         return event
     }
 
+    /// Saves `snapshot` where the store should send nothing, and gives whether the save ended. A save that sent the
+    /// list after all waits for the relay's answer, which never comes: the suite's time limit ends this wait then, and
+    /// the save is cancelled, so the test fails instead of the run hanging.
+    func saveSendingNothing(_ snapshot: BlockList.Snapshot) async -> Bool {
+        let store = store
+        let ended = Flag()
+        let saving = Task {
+            try? await store.save(snapshot)
+            ended.raise()
+        }
+        let didEnd = await eventually { ended.isRaised }
+        saving.cancel()
+        return didEnd
+    }
+
     /// A list of the owner's, made by another of their devices or apps, dated `age` seconds before now.
     static func list(
         public publicItems: [ListEvent.Item] = [],
@@ -140,5 +156,16 @@ struct BlockStoreHarness {
     /// The note as a block list's subject.
     static var noteSubject: BlockList.Item {
         .subject(Samples.contentID(note))
+    }
+}
+
+/// A fact one task raises and another reads.
+private final class Flag: Sendable {
+    private let state = Mutex(false)
+
+    var isRaised: Bool { state.withLock { $0 } }
+
+    func raise() {
+        state.withLock { $0 = true }
     }
 }
