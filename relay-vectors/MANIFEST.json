@@ -1,0 +1,30 @@
+{
+  "areas": {
+    "blossom-auth": {
+      "cases": 4,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "d068f9c79c77804c7ce05513bbead37e12f26e863d037ce22b2a3e27ff6460fc"
+    },
+    "fold": {
+      "cases": 41,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "e6fc9b96d939eb8bc5589f223400f638683fba05608df5e2a08243c9732475c0"
+    },
+    "proof-of-work": {
+      "cases": 14,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "aa19f6f65b2b8a88368ec4acb6fddf052318fbdf686e86d43ff87c65fbc2c3c9"
+    },
+    "reasons": {
+      "cases": 64,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "a17aff1f1c1cef5c156a83c30f5f096c75ab8095dc17a1f2ad2785600174c91b"
+    },
+    "relay-information": {
+      "cases": 6,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "7d55aad4ff9818ab46bde0d2f4bb7d49386bfccc1d496948d6951d98eb1bc480"
+    }
+  },
+  "v": 1
+}

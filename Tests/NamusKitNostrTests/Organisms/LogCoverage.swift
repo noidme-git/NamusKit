@@ -43,11 +43,16 @@ enum LogCoverage {
     static let categories: [String: String] = [
         "Relay": "nostr.relay",
         "RelayPool": "nostr.pool",
-        "BlossomClient": "nostr.blossom"
+        "BlossomClient": "nostr.blossom",
+        "RelayInformationFetcher": "nostr.relay-information",
+        "NostrAddressResolver": "nostr.addresses"
     ]
 
-    /// The categories a relay's connection writes under, NamusKitRealtime's own.
-    static let connectionCategories: Set<String> = ["realtime", "realtime.opening", "realtime.heartbeat"]
+    /// The categories the parts a relay is built on write under: its connection's, NamusKitRealtime's own, and its
+    /// write budget's, NamusKitAPI's.
+    static let connectionCategories: Set<String> = [
+        "realtime", "realtime.opening", "realtime.heartbeat", "api.write-budget"
+    ]
 
     /// The public types that don't log, and why. Signing, verifying, sealing and wrapping are methods on these
     /// values: pure cryptography and encoding, which throw what went wrong for their callers to log.
@@ -60,7 +65,13 @@ enum LogCoverage {
         "Subscription": "A stream of updates; the relay and the pool log what they put in it.",
         "SubscriptionUpdate": "A value: one update on a subscription.",
         "PublishOutcome": "A value: what came of a publish, which the relay and the pool log by its code.",
+        "PublishPlan": "A value: how to publish an event; the pool logs the verdict it reaches under it.",
+        "PublishVerdict": "A value: what a plan's answers mean, which the pool logs by its case and code.",
+        "PublishResult": "A value: the answers and the verdict, which the pool logs as it gives them.",
         "RelayReason": "A value: a relay's code and text; logs carry only the code.",
+        "RelayCredential": "A value: a key to present, and its proof tags; the relay logs what comes of its logins.",
+        "LoginContext": "A value: what one login answers, given to a credential's proof tags.",
+        "OtherFrame": "A value: a relay's message of a type this kit doesn't read, which the relay passes on.",
         "NostrError": "A value: the error this kit throws, which the relay and the pool log as they throw it.",
         "PrivateKey": "A value: a secret key, which signs and never shows itself.",
         "PublicKey": "A value: a public key.",
@@ -68,14 +79,19 @@ enum LogCoverage {
         "ConversationKey": "A value: an encryption key between two people, which seals and opens.",
         "NostrEntity": "A value: a link to a person, an event or an address, which reads and writes its NIP-19 text.",
         "PersonKeys": "A value: how the app's people map to keys, through the app's own closures or npubs.",
-        "EventSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
+        "NostrSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
+        "SignerError": "A value: why a signer didn't answer, which the caller logs by its case.",
+        "LocalSigner": "Pure cryptography: signs, seals and opens with a key in memory, throwing what went wrong.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
-        "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
+        "GiftWrapping":
+            "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log.",
+        "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
+        "RelayLimits": "A value: a relay's limits, read and written as its information document says them.",
+        "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups.",
+        "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it."
     ]
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
     /// holds the longest piece of literal text of its line's message, which is how ``LogCall`` knows the line.
-    static let undriven: [String: String] = [
-        #"'s challenge with any credential"#: "Signing a challenge's response fails only with a broken key."
-    ]
+    static let undriven: [String: String] = [:]
 }

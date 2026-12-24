@@ -13,18 +13,50 @@ never has to.
 A ``Relay`` is a connection to one relay, on a NamusKitRealtime `WebSocketConnection` that reconnects and moves
 between networks. It publishes events and returns each answer as a ``PublishOutcome``, with the relay's
 ``RelayReason`` for a refusal such as `rate-limited:`. It runs subscriptions, delivering each event that matches once,
-and restores them on every new socket. It presents credentials when the relay asks (NIP-42). A ``RelayPool`` uses several
-relays together: it publishes to the ones you choose and merges subscriptions across them.
+and restores them on every new socket. It logs in when the relay challenges it (NIP-42): each ``RelayCredential``'s
+signer signs a login, which carries the proof tags the credential makes for that challenge, if any. Messages of a type
+the kit doesn't read, such as a relay's own reports, come on ``Relay/otherFrames``. A ``RelayPool`` uses several relays
+together: it publishes to the ones you choose and merges subscriptions across them.
 
-A ``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who
-sends what to whom, and when (NIP-59), as private messages need (NIP-17).
+A pool publishes under a ``PublishPlan``, which says which relays must accept an event and which answer means a relay
+holds it back, and gives a ``PublishResult`` with each relay's answer and a ``PublishVerdict``: accepted, held, send
+it again, make it again, or refused. What each answer means comes from one table, ``RelayReason/meaning(held:)``, which
+also reads the rule a relay names in brackets and the wait it asks for (``RelayReason/ruleRef``,
+``RelayReason/retryAfter``). The pool doesn't send an event a relay would refuse for its expiry, its size or its date,
+as the relay publishes its limits. A `pow:` answer means making the event again with more work (NIP-13), when the
+plan's ``PublishPlan/proofOfWork`` reaches the difficulty the relay publishes; without it, the answer is final.
+
+A relay paces the events it sends, as its ``Relay/Pacing`` says: each first takes a write from a NamusKitAPI
+`WriteBudget`, by default 30 at once and then 1.5 a second, half of what a common relay allows one network address, as
+the devices behind one address spend the same allowance. A plan's ``PublishPlan/priority`` says how urgent an event is:
+`.high` for what a person just did, `.normal`, and `.low` for bulk work and events the app publishes again, which leave
+the last writes for the more urgent, so background work never holds up what a person types. Logins, subscriptions and
+their ends aren't paced, and an event the relay sends again itself, on a new socket or after a login, takes no second
+write. A pool paces each relay no faster than the write buckets it publishes, for its network and for one key, when
+they're stricter, and a `rate-limited:` answer holds every write for the wait the relay asks. A relay isn't trusted: a
+hold lasts at most ``Relay/Pacing/maximumRetryAfter``, one write refills in no longer, and a publish waits at most
+``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by and
+how long it holds its writes.
+
+A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
+day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
+conservative fallback, and how far its clock is from the device's, so events can be dated as the relay will judge them.
+A ``NostrAddressResolver`` looks up a ``NostrAddress`` such as `harbour@example.com` (NIP-05), on the app's route too:
+the key its domain lists for the name, and the relays for that key. It looks up only what the app asks, and whether an
+app shows or checks these addresses at all is the app's own choice. Both log a relay or a domain only redacted, and
+never a name looked up.
+
+A ``NostrSigner`` signs for a person, and seals and opens text with their key: a ``LocalSigner`` for a ``PrivateKey``
+the app keeps, or a signer that keeps the key elsewhere, such as a signer app that asks the person first and fails
+with a ``SignerError`` when they say no. Code that signs or seals for a person takes a signer, never the key. A
+``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who sends
+what to whom, and when (NIP-59), as private messages need (NIP-17), through the sender's and the recipient's signers.
 
 An addressable event, such as a listing its author replaces, is known by its ``Event/Address``, `<kind>:<author>:<d>`,
-which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away. An ``EventSigner`` signs
-for a person, and seals and opens text with their key: their ``PrivateKey``, or a signer kept elsewhere. A
-``ListEvent`` is a list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key
-through the signer. A ``BlossomClient`` keeps blobs such as photos on
-Blossom servers under their SHA-256, with a kind-24242 authorization the signer signs for each upload and deletion.
+which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away. A ``ListEvent`` is a
+list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key through the
+signer. A ``BlossomClient`` keeps blobs such as photos on Blossom servers under their SHA-256, with a kind-24242
+authorization the signer signs for each upload and deletion.
 
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
 (NIP-19). A ``PrivateKey`` never shows itself in a description or a log. A ``NostrEntity`` is a link people share to a
@@ -61,16 +93,25 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/ID``
 - ``Event/Kind``
 - ``Event/Tag``
+- ``Event/expirationDate``
+- ``Event/isExpired(at:)``
 - ``Event/Address``
 - ``NostrEntity``
 - ``PersonKeys``
-- ``EventSigner``
 - ``ListEvent``
+- ``ProofOfWork``
 - ``SchnorrSignature``
+
+### Signing
+
+- ``NostrSigner``
+- ``LocalSigner``
+- ``SignerError``
 
 ### Relays
 
 - ``Relay``
+- ``Relay/Pacing``
 - ``RelayPool``
 - ``Filter``
 - ``Filter/TagName``
@@ -78,6 +119,25 @@ checks; nothing from nostr-tools ships in the kit.
 - ``SubscriptionUpdate``
 - ``PublishOutcome``
 - ``RelayReason``
+- ``RelayCredential``
+- ``LoginTags``
+- ``LoginContext``
+- ``OtherFrame``
+- ``PublishPlan``
+- ``PublishVerdict``
+- ``PublishResult``
+
+### Relay information
+
+- ``RelayInformationFetcher``
+- ``RelayInformation``
+- ``RelayLimits``
+- ``RelayLimits/WriteBucket``
+
+### Names at a domain
+
+- ``NostrAddress``
+- ``NostrAddressResolver``
 
 ### Blobs
 

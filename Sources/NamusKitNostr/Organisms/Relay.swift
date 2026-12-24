@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitAPI
 import NamusKitCore
 import NamusKitRealtime
 
@@ -23,9 +24,16 @@ import NamusKitRealtime
 /// Relays aren't trusted: every event they send is checked to be authentic and to match the subscription's filters,
 /// and is delivered once.
 ///
-/// When the relay challenges the client for credentials (NIP-42), a relay given keys answers with a signed response
-/// for each, then sends again the subscriptions and events the relay refused for want of them. To present them
-/// before the first subscription goes out, set ``Configuration/challengeTimeout``.
+/// When the relay challenges the client for credentials (NIP-42), a relay given ``RelayCredential``s answers with a
+/// login for each, signed by its signer, then sends again the subscriptions and events the relay refused for want of
+/// them. A signer may take a while, as one that asks a person does: what the relay refused waits for it, and for the
+/// relay's verdicts, at most ``Configuration/credentialTimeout`` from the challenge. To present them before the first
+/// subscription goes out, set ``Configuration/challengeTimeout``.
+///
+/// Each event takes a write from the relay's write budget before it goes, as its ``Pacing`` sizes it, the most urgent
+/// first, and waits at most the pacing's ``Pacing/maximumWait`` for it; logins, subscriptions and their ends take none,
+/// and neither does an event the relay sends again. When the relay refuses an event as too many (`rate-limited:`),
+/// every write waits the time it asks for, or a second when it asks for none.
 public actor Relay {
     /// The relay's URL.
     public nonisolated let url: URL
@@ -42,7 +50,21 @@ public actor Relay {
     /// How many unread notices ``notices`` keeps.
     static let noticeQueueCapacity = 64
 
+    /// The messages the relay sends of a type this kit doesn't read, such as its own reports, in order: read them from
+    /// one task.
+    ///
+    /// The stream keeps the newest 64 nobody has read, dropping the oldest, so a relay that sends many costs no more
+    /// memory than that when the app never reads them. They're the relay's own text: check each before acting on it.
+    public nonisolated let otherFrames: AsyncStream<OtherFrame>
+
+    /// How many unread messages ``otherFrames`` keeps.
+    static let otherFrameQueueCapacity = 64
+
     nonisolated let configuration: Configuration
+    /// How the app asked for the relay's events to be paced, or `nil` when they aren't.
+    nonisolated let pacing: Pacing?
+    /// Makes a write budget of a pacing, on the relay's clock and logging to its log.
+    nonisolated let makeWriteBudget: @Sendable (Pacing) -> WriteBudget
     nonisolated let connection: WebSocketConnection
     nonisolated let session: RelaySession
     /// The relay's clock, started when the relay was made: every wait and timeout goes through it.
@@ -50,9 +72,13 @@ public actor Relay {
     let now: @Sendable () -> Date
     let log: Log
     let noticeContinuation: AsyncStream<String>.Continuation
+    let otherFrameContinuation: AsyncStream<OtherFrame>.Continuation
     let controlStream: AsyncStream<ClientMessage>
     let controlContinuation: AsyncStream<ClientMessage>.Continuation
 
+    /// The budget each event takes a write from before it goes, and the pacing it's made of: the app's, no faster
+    /// than the write buckets the relay publishes. `nil` when events aren't paced.
+    var writeBudget: (pacing: Pacing, budget: WriteBudget)?
     /// Open subscriptions, by ID.
     var channels: [String: SubscriptionChannel] = [:]
     /// Events waiting for the relay's answer, by ID.
@@ -78,21 +104,25 @@ public actor Relay {
     ///   - url: The relay's `wss` URL.
     ///   - connector: Opens the sockets; by default a `URLSessionWebSocketConnector` on a direct route.
     ///   - networkMonitor: Tells the connection which network the device is on; by default the system's.
-    ///   - credentials: The keys to present when the relay challenges the client (NIP-42); none by default.
+    ///   - credentials: The keys to present when the relay challenges the client (NIP-42), as
+    ///     ``setCredentials(_:)-([RelayCredential])`` takes them; none by default.
     ///   - configuration: How the relay connects, waits and presents credentials.
+    ///   - pacing: How fast the relay sends events, from a write budget on `clock`; by default 30 at once, then 1.5 a
+    ///     second, with writes left for the more urgent. `nil` sends each event at once.
     ///   - clock: The clock every wait and timeout goes through.
-    ///   - now: The current date, for the challenge responses the relay signs.
+    ///   - now: The current date, for the logins the relay's credentials sign.
     ///   - log: Where the relay logs what happens to it, under the category "nostr.relay": outcomes and codes, with
-    ///     URLs, keys and IDs redacted, never content or the relay's text. Its connection logs under "realtime".
-    ///     Silent by default. The default connector and network monitor are made without it, so they log nothing: to
-    ///     log what they do too, pass a `URLSessionWebSocketConnector` and a `SystemNetworkMonitor` made with this
-    ///     log, as Getting Started shows.
+    ///     URLs, keys and IDs redacted, never content or the relay's text. Its connection logs under "realtime", and
+    ///     its write budget under "api.write-budget", with counts only. Silent by default. The default connector and
+    ///     network monitor are made without it, so they log nothing: to log what they do too, pass a
+    ///     `URLSessionWebSocketConnector` and a `SystemNetworkMonitor` made with this log, as Getting Started shows.
     public init(
         url: URL,
         connector: some WebSocketConnector = URLSessionWebSocketConnector(),
         networkMonitor: (any NetworkMonitor)? = SystemNetworkMonitor(),
-        credentials: [PrivateKey] = [],
+        credentials: [RelayCredential] = [],
         configuration: Configuration = Configuration(),
+        pacing: Pacing? = Pacing(),
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
@@ -102,11 +132,14 @@ public actor Relay {
         self.now = now
         let stopwatch = Stopwatch(clock)
         self.stopwatch = stopwatch
+        let makeWriteBudget = Self.writeBudgetMaker(on: clock, log: log)
+        self.pacing = pacing
+        self.makeWriteBudget = makeWriteBudget
+        writeBudget = pacing.map { ($0, makeWriteBudget($0)) }
         var log = log
         log.category = "nostr.relay"
         self.log = log
         let session = RelaySession()
-        session.withState { $0.credentials = credentials }
         self.session = session
         var connectionConfiguration = configuration.connection
         if configuration.challengeTimeout > .zero {
@@ -121,7 +154,7 @@ public actor Relay {
                 session: session,
                 relayURL: url,
                 challengeTimeout: configuration.challengeTimeout,
-                verdictTimeout: configuration.credentialTimeout,
+                credentialTimeout: configuration.credentialTimeout,
                 stopwatch: stopwatch,
                 now: now,
                 log: log
@@ -135,10 +168,61 @@ public actor Relay {
             of: String.self,
             bufferingPolicy: .bufferingNewest(Self.noticeQueueCapacity)
         )
+        (otherFrames, otherFrameContinuation) = AsyncStream.makeStream(
+            of: OtherFrame.self,
+            bufferingPolicy: .bufferingNewest(Self.otherFrameQueueCapacity)
+        )
         (controlStream, controlContinuation) = AsyncStream.makeStream(of: ClientMessage.self)
+        keep(credentials)
+    }
+
+    /// Creates a relay that presents `credentials`, each key signing in the app's memory, as the initialiser that takes
+    /// a ``RelayCredential`` for each key does with a ``LocalSigner``.
+    @available(
+        *, deprecated,
+        message: "Pass RelayCredential(signer: LocalSigner(key)) for each key; this form goes before 0.1.0."
+    )
+    @_disfavoredOverload
+    public init(
+        url: URL,
+        connector: some WebSocketConnector = URLSessionWebSocketConnector(),
+        networkMonitor: (any NetworkMonitor)? = SystemNetworkMonitor(),
+        credentials: [PrivateKey],
+        configuration: Configuration = Configuration(),
+        clock: some Clock<Duration> = ContinuousClock(),
+        now: @escaping @Sendable () -> Date = { Date() },
+        log: Log = .disabled
+    ) {
+        self.init(
+            url: url,
+            connector: connector,
+            networkMonitor: networkMonitor,
+            credentials: credentials.map { RelayCredential(signer: LocalSigner($0)) },
+            configuration: configuration,
+            clock: clock,
+            now: now,
+            log: log
+        )
+    }
+
+    /// Makes the write budget of a pacing on `clock`, logging to `log`.
+    private static func writeBudgetMaker(
+        on clock: some Clock<Duration>,
+        log: Log
+    ) -> @Sendable (Pacing) -> WriteBudget {
+        { pacing in
+            WriteBudget(
+                burst: pacing.burst,
+                refillPerSecond: pacing.refillPerSecond,
+                reserves: pacing.reserves,
+                clock: clock,
+                log: log
+            )
+        }
     }
 
     deinit {
+        session.withState { $0.login }?.task.cancel()
         reading?.cancel()
         sending?.cancel()
         following?.cancel()
@@ -147,6 +231,7 @@ public actor Relay {
             channel.continuation.finish()
         }
         noticeContinuation.finish()
+        otherFrameContinuation.finish()
         controlContinuation.finish()
     }
 
@@ -217,9 +302,38 @@ public actor Relay {
     /// Sets the keys to present when the relay next challenges the client (NIP-42), replacing any given before.
     ///
     /// The relay learns every key presented to it, so give only the keys whose events this relay should serve, such
-    /// as those private messages are addressed to.
+    /// as those private messages are addressed to. A key given twice is presented once, with its first credential,
+    /// and only the first ``Configuration/maxCredentialsPerSocket`` keys are presented: the rest are left out, and
+    /// logged.
+    public func setCredentials(_ credentials: [RelayCredential]) {
+        let count = keep(credentials)
+        log.notice("Credentials for \(redacted: url.absoluteString) changed: \(count) key(s)")
+    }
+
+    /// Sets the keys to present, each signing in the app's memory, as ``setCredentials(_:)-([RelayCredential])``
+    /// does with a ``LocalSigner`` for each.
+    @available(
+        *, deprecated,
+        message: "Pass RelayCredential(signer: LocalSigner(key)) for each key; this form goes before 0.1.0."
+    )
+    @_disfavoredOverload
     public func setCredentials(_ keys: [PrivateKey]) {
-        session.withState { $0.credentials = keys }
-        log.notice("Credentials for \(redacted: url.absoluteString) changed: \(keys.count) key(s)")
+        setCredentials(keys.map { RelayCredential(signer: LocalSigner($0)) })
+    }
+
+    /// Keeps `credentials` for the challenges to come: the first for each key, and at most
+    /// ``Configuration/maxCredentialsPerSocket`` of them, logging those it leaves out. Returns how many it keeps.
+    @discardableResult
+    private nonisolated func keep(_ credentials: [RelayCredential]) -> Int {
+        let limit = configuration.maxCredentialsPerSocket
+        let presentable = RelayCredential.presentable(credentials, limit: limit)
+        session.withState { $0.credentials = presentable }
+        if presentable.count < credentials.count {
+            log.warning("""
+                Left out \(credentials.count - presentable.count) of \(credentials.count) credentials for \
+                \(redacted: url.absoluteString): a socket presents at most \(limit) key(s), each once
+                """)
+        }
+        return presentable.count
     }
 }
