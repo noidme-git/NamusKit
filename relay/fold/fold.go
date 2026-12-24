@@ -27,6 +27,11 @@ import (
 // base is Latin, Greek or Cyrillic (below U+0510); after a letter of another script only a first mark from those
 // scripts goes, and after a capital that folds to another script every mark stays; the marks that stay are sorted by
 // their combining class.
+//
+// Fold what was written, not a fold of it: folding a folded text again can change it, as the kit's own fold can, where
+// its last steps leave what its first would change, such as an anusvara a joined nasal makes at the start of a word,
+// which a second folding leaves out after the space before it. A word written with its own script's signs folds to a
+// fold that folds to itself.
 func Fold(text string) Text {
 	if isASCII(text) {
 		return Text{folded: strings.ToLower(text), length: len(text)}

@@ -167,3 +167,37 @@ func TestSource(t *testing.T) {
 		})
 	}
 }
+
+// Folding a folded text again changes it where the kit's own fold does, as the fold's last steps can leave what its
+// first steps would change: a character left out after the folding for accents brings a mark first after a letter of
+// another script, or two parts of a vowel sign together; a digit or an anusvara the script steps make has marks that
+// a Latin letter, or a space, loses; the sort by combining class brings a Latin mark first; and a capital that folds
+// to another script keeps the marks its lowercase loses. These are the kit's fold's results, both times.
+func TestFoldTwice(t *testing.T) {
+	tests := []struct {
+		name, text, once, twice string
+	}{
+		{"a non-joiner before an accent", "\u05d0\u200c\u0301", "\u05d0\u0301", "\u05d0"},
+		{"a variation selector before an accent", "\u05d0\ufe0f\u0301", "\u05d0\u0301", "\u05d0"},
+		{"a non-joiner between a vowel sign's parts", "\u0b92\u200c\u0bd7", "\u0b92\u0bd7", "\u0b94"},
+		{"an anusvara after a Latin letter", "a\u0928\u094d\u0926", "a\u0902\u0926", "a\u0926"},
+		{"an anusvara starting a word after a space", " \u0928\u094d\u092f\u093e\u092f",
+			" \u0902\u092f\u093e\u092f", " \u092f\u093e\u092f"},
+		{"a digit with two accents", "\u0967\u0300\u0301", "1\u0301", "1"},
+		{"a joiner the sort brings first", "\u05d0\u05b8\u034f", "\u05d0\u034f\u05b8", "\u05d0\u05b8"},
+		{"an Armenian capital", "\u0531\u0301", "\u0561\u0301", "\u0561"},
+		{"a Cherokee capital", "\u13a0\u0301", "\uab70\u0301", "\uab70"},
+		{"a Cyrillic capital above U+0510", "\u1c89\u0306", "\u1c8a\u0306", "\u1c8a"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			once := fold.Fold(test.text).String()
+			if once != test.once {
+				t.Fatalf("Fold(%+q) = %+q, want %+q", test.text, once, test.once)
+			}
+			if twice := fold.Fold(once).String(); twice != test.twice {
+				t.Errorf("Fold(%+q) = %+q, want %+q", once, twice, test.twice)
+			}
+		})
+	}
+}
