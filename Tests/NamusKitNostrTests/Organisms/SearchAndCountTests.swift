@@ -125,6 +125,48 @@ struct SearchAndCountTests {
         try await Self.expectNothingSent(on: sockets[0], in: harness.pool)
     }
 
+    @Test func theFiltersWithoutASearchGoToTheRelaysThatDontSearchToo() async throws {
+        let harness = try InformedPool([Self.searching, Self.plain])
+        let sockets = try await harness.open()
+        let search = Filter(kinds: [.textNote], search: "lamp")
+        let reactions = Filter(kinds: [.reaction], tags: ["p": [bob.publicKey.hexEncodedString()]])
+
+        let mixed = try await harness.pool.subscribe(to: [search, reactions], id: "mixed")
+
+        #expect(try await sockets[0].nextClientMessage()
+            == .request(subscriptionID: "mixed", filters: [search, reactions]))
+        let probe = try await harness.pool.subscribe(to: [Filter(kinds: [.metadata])], id: "probe")
+        #expect(try await sockets[1].nextClientMessage() == .request(subscriptionID: "mixed", filters: [reactions]))
+        withExtendedLifetime((mixed, probe)) {}
+    }
+
+    @Test func aFetchReadsItsFiltersWithoutASearchFromTheRelaysThatDontSearchToo() async throws {
+        let harness = try InformedPool([Self.searching, Self.plain])
+        let sockets = try await harness.open()
+        let lamp = try makeEvent("a lamp for sale", at: fixedNow.addingTimeInterval(-10))
+        let like = try makeEvent("+", kind: .reaction, at: fixedNow.addingTimeInterval(-20))
+
+        let fetching = Task {
+            try await harness.pool.fetch([Filter(kinds: [.textNote], search: "lamp"), Filter(kinds: [.reaction])])
+        }
+        guard case .request(let searchingID, let searchingFilters) = try await sockets[0].nextClientMessage() else {
+            Issue.record("The relay that searches wasn't asked")
+            return
+        }
+        #expect(Set(searchingFilters.map(\.search)) == ["lamp", nil])
+        sockets[0].deliver(.event(subscriptionID: searchingID, lamp))
+        sockets[0].deliver(.endOfStoredEvents(subscriptionID: searchingID))
+        guard case .request(let plainID, let plainFilters) = try await sockets[1].nextClientMessage() else {
+            Issue.record("The relay that doesn't search wasn't asked")
+            return
+        }
+        #expect(plainFilters == [Filter(kinds: [.reaction], limit: 200)])
+        sockets[1].deliver(.event(subscriptionID: plainID, like))
+        sockets[1].deliver(.endOfStoredEvents(subscriptionID: plainID))
+
+        #expect(Set(try await fetching.value.events) == [lamp, like])
+    }
+
     @Test func aSearchOnAPoolWithoutARelayThatSearchesEndsAtOnce() async throws {
         let harness = try InformedPool([Self.plain])
         let sockets = try await harness.open()

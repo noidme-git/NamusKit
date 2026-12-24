@@ -15,7 +15,8 @@ extension RelayPool {
     /// once it has answered, is left out of the page and logged; one whose end of stored events doesn't come before
     /// the timeout is taken as having sent all it holds. So a page can lack events only such a relay holds, and its
     /// cursor can move past them. A cancelled fetch gives no page at all. A filter with a ``Filter/search`` is read
-    /// only from the relays that list NIP-50 in their information.
+    /// only from the relays that list NIP-50 in their information, and the others are asked for the rest of the
+    /// filters.
     ///
     /// It pages by every event the relays send, and only then leaves out those that have expired (NIP-40), unless
     /// every relay that sent one has ``Relay/Configuration/dropsExpiredEvents`` off: a relay may still send an event
@@ -37,9 +38,9 @@ extension RelayPool {
     ///   - pageSize: The most events a page holds, from 1 to 380, others taken to the nearer; 200 by default.
     ///   - cursor: Where the page starts: the ``FetchPage/next`` of the page before, or `nil` for the newest.
     /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave,
-    ///   ``NostrError/noRelayAnswered`` when no chosen relay is connected (and, for a filter with a search, lists
-    ///   NIP-50), or each closes the request or goes away, and ``NostrError/cancelled`` when the task is cancelled;
-    ///   `cursor` still holds the place after either of the last two.
+    ///   ``NostrError/noRelayAnswered`` when no chosen relay that reads any of the filters is connected, or each closes
+    ///   the request or goes away, and ``NostrError/cancelled`` when the task is cancelled; `cursor` still holds the
+    ///   place after either of the last two.
     public func fetch(
         _ filters: [Filter],
         on urls: Set<URL>? = nil,
@@ -53,19 +54,21 @@ extension RelayPool {
             log.warning("Refused a fetch's cursor: no fetch of these events gave it")
             throw error
         }
-        let readable = await readers(of: filters, among: urls)
+        if filters.contains(where: { $0.search != nil }) {
+            await settleInformation(among: urls)
+        }
         guard !Task.isCancelled else {
             log.debug("Stopped a fetch: its task was cancelled")
             throw .cancelled
         }
         let connected = connectedRelays()
-        let sources = members.map(\.url).filter { (readable?.contains($0) ?? true) && connected.contains($0) }
+        let sources = readers(of: filters, among: urls).filter { connected.contains($0.relay.url) }
         guard !sources.isEmpty else {
             log.warning("Didn't fetch: none of the relays to read is connected")
             throw .noRelayAnswered
         }
         while true {
-            let byRelay = await answers(from: sources, to: pager.window)
+            let byRelay = await answers(from: sources.map { ($0.relay.url, $0.searches) }, to: pager.window)
             guard !Task.isCancelled else {
                 log.debug("Stopped a fetch: its task was cancelled")
                 throw .cancelled
@@ -109,7 +112,7 @@ extension RelayPool {
     ///   ``NostrError/cancelled`` once the task is cancelled.
     public func count(_ filters: [Filter], on urls: Set<URL>? = nil) async -> [URL: Result<CountResult, NostrError>] {
         let chosen = members.filter { urls?.contains($0.url) ?? true }
-        await settleInformation(of: chosen.map(\.url))
+        await settleInformation(among: urls)
         let needed: Set<Int> = filters.contains { $0.search != nil } ? [45, 50] : [45]
         let missing: [URL: Int] = chosen.reduce(into: [:]) { missing, relay in
             missing[relay.url] = needed.subtracting(knownInformation[relay.url]?.supportedNIPs ?? []).min()
@@ -141,28 +144,36 @@ extension RelayPool {
         return results
     }
 
-    /// The relays among `urls`, or among every relay of the pool for `nil`, that read `filters` as they're meant: each
-    /// of them, unless a filter has a search, which only the relays that list NIP-50 read, as the pool knows them once
-    /// their information is settled; one that doesn't would send every event the rest of the filter matches. `nil`,
-    /// for every relay, when no filter has a search.
-    func readers(of filters: [Filter], among urls: Set<URL>?) async -> Set<URL>? {
-        guard filters.contains(where: { $0.search != nil }) else { return urls }
-        let candidates = members.map(\.url).filter { urls?.contains($0) ?? true }
-        await settleInformation(of: candidates)
-        let searching = candidates.filter { knownInformation[$0]?.supportedNIPs.contains(50) == true }
-        let left = candidates.count - searching.count
-        if left > 0 {
-            log.notice("Left \(left) of \(candidates.count) relay(s) out of a search: they don't list NIP-50")
+    /// The pool's relays among `urls`, or all of them for `nil`, that read any of `filters`, each with whether it reads
+    /// those with a ``Filter/search`` too: only a relay that lists NIP-50 does, as the pool knows its information,
+    /// which the caller settles first; one that doesn't would send every event the rest of such a filter matches, so
+    /// it's asked for the others alone, and left out when there are none.
+    func readers(of filters: [Filter], among urls: Set<URL>?) -> [(relay: Relay, searches: Bool)] {
+        let chosen = members.filter { urls?.contains($0.url) ?? true }
+        let readers = chosen.map { relay in
+            (relay: relay, searches: knownInformation[relay.url]?.supportedNIPs.contains(50) == true)
         }
-        return Set(searching)
+        let left = readers.count(where: { !$0.searches })
+        if filters.contains(where: { $0.search != nil }), left > 0 {
+            log.notice("Left \(left) of \(chosen.count) relay(s) out of a search: they don't list NIP-50")
+        }
+        return readers.filter { Self.filters(filters, readBy: $0.searches) != nil }
     }
 
-    /// Asks each relay at `sources` for `window` at once, and returns the answers of each relay that answered every
-    /// request: one list per relay.
-    private func answers(from sources: [URL], to window: [Filter]) async -> [[FetchAnswer]] {
+    /// The filters of `filters` a relay reads: each of them when it `searches`, and otherwise those without a
+    /// ``Filter/search``; `nil` when that leaves none of them, so the relay isn't asked.
+    static func filters(_ filters: [Filter], readBy searches: Bool) -> [Filter]? {
+        let read = searches ? filters : filters.filter { $0.search == nil }
+        return read.isEmpty && !filters.isEmpty ? nil : read
+    }
+
+    /// Asks each relay at `sources` for what it reads of `window` at once, and returns the answers of each relay that
+    /// answered every request: one list per relay.
+    private func answers(from sources: [(url: URL, searches: Bool)], to window: [Filter]) async -> [[FetchAnswer]] {
         await withTaskGroup(of: [FetchAnswer]?.self) { group in
-            for url in sources {
-                group.addTask { await self.answers(from: url, to: window) }
+            for (url, searches) in sources {
+                let read = Self.filters(window, readBy: searches) ?? []
+                group.addTask { await self.answers(from: url, to: read) }
             }
             var answers: [[FetchAnswer]] = []
             for await answer in group {

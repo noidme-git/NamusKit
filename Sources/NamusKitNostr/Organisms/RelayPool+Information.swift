@@ -15,11 +15,12 @@ extension RelayPool {
         return await read.value
     }
 
-    /// Waits for what the relays at `urls` publish about themselves, those the pool doesn't know yet: for the reads
-    /// under way, or new ones, at most ``Configuration/storedEventsTimeout`` in all, and no longer once the task is
-    /// cancelled. Then the pool decides from what it knows: a relay whose information didn't come counts as one that
-    /// publishes nothing, while its read goes on for the decisions after.
-    func settleInformation(of urls: [URL]) async {
+    /// Waits for what the pool's relays among `urls`, or all of them for `nil`, publish about themselves, those the
+    /// pool doesn't know yet: for the reads under way, or new ones, at most ``Configuration/storedEventsTimeout`` in
+    /// all, and no longer once the task is cancelled. Then the pool decides from what it knows: a relay whose
+    /// information didn't come counts as one that publishes nothing, while its read goes on for the decisions after.
+    func settleInformation(among urls: Set<URL>?) async {
+        let urls = members.map(\.url).filter { urls?.contains($0) ?? true }
         let reads = urls.filter { knownInformation[$0] == nil }.compactMap { readInformation(of: $0) }
         guard !reads.isEmpty else { return }
         do throws(Deadline.Ending) {

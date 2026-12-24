@@ -44,8 +44,9 @@ public struct Filter: Sendable, Hashable {
     ///
     /// Only a relay that lists NIP-50 in its information searches: one that doesn't ignores the field, and sends every
     /// event the rest of the filter matches. So a ``RelayPool`` sends a filter with a search only to the relays that
-    /// list NIP-50. How a relay matches the words, and in which order it sends what it finds, is the relay's own, so
-    /// ``matches(_:)`` leaves this condition to it. The words are what a person typed: never log them.
+    /// list NIP-50, and the other filters of the request to the rest too. How a relay matches the words, and in which
+    /// order it sends what it finds, is the relay's own, so ``matches(_:)`` leaves this condition to it. The words are
+    /// what a person typed: never log them.
     public var search: String?
 
     /// Creates a filter.
