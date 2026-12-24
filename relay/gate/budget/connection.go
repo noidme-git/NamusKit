@@ -73,20 +73,55 @@ func (c *Connection) payRead() Decision {
 }
 
 // Write decides a write of event, as package nostr's ParseEvent reads it, from a connection logged in as logins, each
-// a public key as 64 lowercase hex digits. A gift wrap, an event of one of Wraps' kinds, is paced by each key the
-// connection logged in as, under Wraps.PerLogin, so it writes only while each can pay, and a refused wrap spends none
-// of them. A connection logged in as no key pays nothing here: the write policy decides whether it may write at all.
-func (c *Connection) Write(event nostr.Event, logins []string) Decision {
-	wraps := c.budget.limits.Wraps
-	if !wraps.PerLogin.on() || len(logins) == 0 || !slices.Contains(wraps.Kinds, event.Kind) {
+// a public key as 64 lowercase hex digits, and whose attestation names device: the keyed hash package bans'
+// DeviceValue gives of the device's ID, or "" for a connection with none. An event in a class of writes the limits
+// pace, a gift wrap or a report, is paced by each key the connection logged in as and by its device, under the
+// class's PerLogin and PerDevice, and an event in both classes pays both. It's written only while every one of those
+// can pay, and a refused write spends none of them. A connection logged in as no key pays nothing per login, and one
+// with no device nothing per device: the write policy and its attestation rules decide whether it may write at all.
+func (c *Connection) Write(event nostr.Event, logins []string, device string) Decision {
+	type paying struct {
+		class writeClass
+		keys  []ratelimit.Key
+	}
+	var classes []paying
+	var keys []ratelimit.Key
+	for _, class := range c.budget.limits.writeClasses() {
+		if !class.limit.holds(event) {
+			continue
+		}
+		if classKeys := c.budget.writeKeys(class, logins, device); len(classKeys) > 0 {
+			classes = append(classes, paying{class, classKeys})
+			keys = append(keys, classKeys...)
+		}
+	}
+	if len(keys) == 0 {
 		return Decision{}
 	}
-	keys := make([]ratelimit.Key, 0, len(logins))
-	for _, login := range logins {
-		keys = append(keys, c.budget.keyer.Key(classWrap, ratelimit.ScopePublicKey, login))
+	wait, paid := c.budget.table.Take(1, keys...)
+	if paid {
+		return Decision{}
 	}
-	if wait, paid := c.budget.table.Take(1, keys...); !paid {
-		return Decision{Refusal: TooManyWraps, Retry: wait}
+	refusal := classes[0].class.refusal
+	for _, class := range classes {
+		if slices.ContainsFunc(class.keys, c.budget.spent) {
+			refusal = class.class.refusal
+			break
+		}
+	}
+	return Decision{Refusal: refusal, Retry: wait}
+}
+
+// NewKey decides a login, on this connection, as a key that has never logged in to the relay, from a device as Write
+// takes it: the gate asks it of a key its record of logins hasn't seen. It's paced by the device under
+// NewKeysPerDevice, and a connection with no device pays nothing per device.
+func (c *Connection) NewKey(device string) Decision {
+	if !c.budget.limits.NewKeysPerDevice.on() || device == "" {
+		return Decision{}
+	}
+	key := c.budget.keyer.Key(classNewKey, scopeDevice, device)
+	if wait, paid := c.budget.table.Take(1, key); !paid {
+		return Decision{Refusal: TooManyNewKeys, Retry: wait}
 	}
 	return Decision{}
 }

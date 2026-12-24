@@ -51,7 +51,7 @@ func TestWrapsPerLogin(t *testing.T) {
 	}
 	for _, step := range steps {
 		clock.Advance(step.advance)
-		if got := step.connection.Write(step.event, step.logins); got != step.want {
+		if got := step.connection.Write(step.event, step.logins, ""); got != step.want {
 			t.Errorf("%s: Write = %+v, want %+v", step.name, got, step.want)
 		}
 	}
@@ -60,7 +60,7 @@ func TestWrapsPerLogin(t *testing.T) {
 		b, _ := newBudget(t, budget.Limits{Wraps: budget.WriteLimit{Kinds: []nostr.Kind{1059}}})
 		connection := open(t, b, home)
 		for index := range 100 {
-			if got := connection.Write(wrap(index), []string{alice}); got != (budget.Decision{}) {
+			if got := connection.Write(wrap(index), []string{alice}, ""); got != (budget.Decision{}) {
 				t.Fatalf("wrap %d: Write = %+v, want it to pass", index, got)
 			}
 		}

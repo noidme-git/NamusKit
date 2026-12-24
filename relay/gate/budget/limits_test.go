@@ -67,7 +67,17 @@ func TestNewRefusesLimits(t *testing.T) {
 		{"wraps paced over no time", budget.Limits{Wraps: budget.WriteLimit{Kinds: []nostr.Kind{1059},
 			PerLogin: budget.Rate{Count: 4}}}, "Wraps.PerLogin"},
 		{"wraps paced with no kinds", budget.Limits{Wraps: budget.WriteLimit{
-			PerLogin: budget.Rate{Count: 4, Per: time.Minute}}}, "Wraps.Kinds"},
+			PerLogin: budget.Rate{Count: 4, Per: time.Minute}}}, "Wraps"},
+		{"wraps paced per device over no time", budget.Limits{Wraps: budget.WriteLimit{Kinds: []nostr.Kind{1059},
+			PerDevice: budget.Rate{Count: 4}}}, "Wraps.PerDevice"},
+		{"reports paced with no kinds or recipients", budget.Limits{Reports: budget.WriteLimit{
+			PerDevice: budget.Rate{Count: 4, Per: time.Hour}}}, "Reports"},
+		{"reports paced per login below zero", budget.Limits{Reports: budget.WriteLimit{Kinds: []nostr.Kind{1984},
+			PerLogin: budget.Rate{Count: -1, Per: time.Hour}}}, "Reports.PerLogin"},
+		{"reports paced per device over no time", budget.Limits{Reports: budget.WriteLimit{Kinds: []nostr.Kind{1984},
+			PerDevice: budget.Rate{Count: 4}}}, "Reports.PerDevice"},
+		{"new keys per device over no time", budget.Limits{NewKeysPerDevice: budget.Rate{Count: 3}},
+			"NewKeysPerDevice"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

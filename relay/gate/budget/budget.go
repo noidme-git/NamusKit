@@ -65,3 +65,23 @@ func (b *Budget) end(network string) {
 		delete(b.connections, network)
 	}
 }
+
+// writeKeys are the buckets a write in class pays from: one for each of logins, under the class's PerLogin, and one
+// for device, under its PerDevice, for those that are on.
+func (b *Budget) writeKeys(class writeClass, logins []string, device string) []ratelimit.Key {
+	var keys []ratelimit.Key
+	if class.limit.PerLogin.on() {
+		for _, login := range logins {
+			keys = append(keys, b.keyer.Key(class.class, ratelimit.ScopePublicKey, login))
+		}
+	}
+	if class.limit.PerDevice.on() && device != "" {
+		keys = append(keys, b.keyer.Key(class.class, scopeDevice, device))
+	}
+	return keys
+}
+
+// spent reports whether key's bucket holds less than one token now: the bucket that refused a take of one.
+func (b *Budget) spent(key ratelimit.Key) bool {
+	return b.table.Level(key) < 1
+}

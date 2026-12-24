@@ -32,8 +32,16 @@ const (
 
 // The budget's refusals of writes.
 const (
-	// TooManyWraps is a gift wrap from a login that has spent its Limits.Wraps.
+	// TooManyWraps is a gift wrap from a login or a device that has spent its Limits.Wraps.
 	TooManyWraps Refusal = "budget.wraps"
+	// TooManyReports is a report from a login or a device that has spent its Limits.Reports.
+	TooManyReports Refusal = "budget.reports"
+)
+
+// The budget's refusals of logins.
+const (
+	// TooManyNewKeys is a login as a new key from a device that has spent its Limits.NewKeysPerDevice.
+	TooManyNewKeys Refusal = "budget.new-keys"
 )
 
 // Decision is what the budget decides of one ask.
@@ -79,6 +87,10 @@ func (r Refusal) wording() (nostr.Code, string, bool) {
 		return nostr.CodeRateLimited, "reading too fast from this network", true
 	case TooManyWraps:
 		return nostr.CodeRateLimited, "sending gift wraps too fast", true
+	case TooManyReports:
+		return nostr.CodeRateLimited, "sending reports too fast", true
+	case TooManyNewKeys:
+		return nostr.CodeRateLimited, "too many new keys", true
 	}
 	return "", "", false
 }

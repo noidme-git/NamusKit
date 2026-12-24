@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/gate/budget"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
 	"github.com/noidme-git/NamusKit/relay/testkit"
@@ -48,3 +49,20 @@ const (
 	nextHome = "2001:db8:1234:5679::1"
 	ipv4     = "192.0.2.17"
 )
+
+// device is the value a device is known by, as the gate gives it: the keyed hash package bans' DeviceValue gives of
+// the ID its attestation names.
+func device(t *testing.T, id string) string {
+	t.Helper()
+	value, err := bans.DeviceValue([]byte("a pepper of thirty-two bytes, no"), id)
+	if err != nil {
+		t.Fatalf("DeviceValue: %v", err)
+	}
+	return value
+}
+
+// paced reports whether decision refuses with refusal and a retry of want, or the nanoseconds more a rate's rounding
+// adds: a rate a float doesn't hold exactly waits a little longer, never less.
+func paced(decision budget.Decision, refusal budget.Refusal, want time.Duration) bool {
+	return decision.Refusal == refusal && decision.Retry >= want && decision.Retry-want < time.Microsecond
+}

@@ -2,6 +2,7 @@ package budget
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -29,17 +30,30 @@ type Limits struct {
 	MaxLimit int
 	// ReadsPerNetwork is how often one network reads: REQs and COUNTs, from all its connections together.
 	ReadsPerNetwork Rate
-	// Wraps paces gift wraps (NIP-59): their kinds, such as 1059, and how often each writes them.
+	// Wraps paces gift wraps (NIP-59): their kinds, such as 1059, and how often each login and device writes them.
 	Wraps WriteLimit
+	// Reports paces reports: their kinds, such as NIP-56's 1984, the keys a report is sent to in a gift wrap, such as
+	// a relay's report key, and how often each login and device sends them.
+	Reports WriteLimit
+	// NewKeysPerDevice is how often one device makes a key that has never logged in to the relay, on every connection
+	// it makes, such as three in thirty days.
+	NewKeysPerDevice Rate
 }
 
-// WriteLimit paces the writes of some kinds by who writes them, as the gate knows them, rather than by their author.
+// WriteLimit paces the writes of a class of events by who writes them, as the gate knows them, rather than by their
+// author: by the keys a connection logged in as, and by the device its attestation names. An event is in the class
+// when it's of one of Kinds, or when one of its p tags names one of Recipients, whatever its kind.
 type WriteLimit struct {
-	// Kinds are the kinds of the events it paces. A rate that's on needs them.
+	// Kinds are the kinds of the class's events.
 	Kinds []nostr.Kind
+	// Recipients are keys whose events are in the class whatever their kind, each as 64 lowercase hex digits: a
+	// report gift-wrapped to a relay's report key is a report.
+	Recipients []string
 	// PerLogin is how often each key writes them, on every connection that logged in as it: so a gift wrap, whose
 	// author is a one-time key, is paced by the key its writer logged in as.
 	PerLogin Rate
+	// PerDevice is how often each device writes them, whichever keys its connections logged in as.
+	PerDevice Rate
 }
 
 // Error is a refusal of this package's.
@@ -53,8 +67,27 @@ func (e Error) Error() string {
 // ErrLimits is limits New refuses. The error it wraps names the limit and what's wrong with it.
 const ErrLimits Error = "budget: limits refused"
 
-// check refuses limits a budget can't keep, naming the first it finds: a number below zero, and a rate with a count
-// below zero, or above zero with no time to refill it over. A rate with no count is off, whatever its Per.
+// writeClass is one class of writes a budget paces: its name in Limits, its limit, the class of its buckets and the
+// refusal it gives.
+type writeClass struct {
+	name    string
+	limit   WriteLimit
+	class   ratelimit.Class
+	refusal Refusal
+}
+
+// writeClasses are the classes of writes the limits pace, in the order Write names the one that refuses: the
+// narrower first, so a report gift-wrapped to a report key is refused as a report when both are spent.
+func (l Limits) writeClasses() []writeClass {
+	return []writeClass{
+		{"Reports", l.Reports, classReport, TooManyReports},
+		{"Wraps", l.Wraps, classWrap, TooManyWraps},
+	}
+}
+
+// check refuses limits a budget can't keep, naming the first it finds: a number below zero; a rate with a count
+// below zero, or above zero with no time to refill it over; and a class of writes paced with neither kinds nor
+// recipients. A rate with no count is off, whatever its Per.
 func (l Limits) check() error {
 	numbers := []struct {
 		name  string
@@ -71,14 +104,7 @@ func (l Limits) check() error {
 			return fmt.Errorf("%w: %s: a number below zero", ErrLimits, number.name)
 		}
 	}
-	rates := []struct {
-		name string
-		rate Rate
-	}{
-		{"ReadsPerNetwork", l.ReadsPerNetwork},
-		{"Wraps.PerLogin", l.Wraps.PerLogin},
-	}
-	for _, rate := range rates {
+	for _, rate := range l.rates() {
 		switch {
 		case rate.rate.Count < 0:
 			return fmt.Errorf("%w: %s: a count below zero", ErrLimits, rate.name)
@@ -86,10 +112,34 @@ func (l Limits) check() error {
 			return fmt.Errorf("%w: %s: a count with no time to refill it over", ErrLimits, rate.name)
 		}
 	}
-	if l.Wraps.paces() && len(l.Wraps.Kinds) == 0 {
-		return fmt.Errorf("%w: Wraps.Kinds: none, for a rate that's on", ErrLimits)
+	for _, class := range l.writeClasses() {
+		if class.limit.paces() && len(class.limit.Kinds) == 0 && len(class.limit.Recipients) == 0 {
+			return fmt.Errorf("%w: %s: neither kinds nor recipients, for a rate that's on", ErrLimits, class.name)
+		}
 	}
 	return nil
+}
+
+// namedRate is one of the limits' rates: its name in Limits, and the bucket it keeps when it's on.
+type namedRate struct {
+	name  string
+	rate  Rate
+	class ratelimit.Class
+	scope ratelimit.Scope
+}
+
+// rates are every rate the limits give, on or off.
+func (l Limits) rates() []namedRate {
+	rates := []namedRate{
+		{"ReadsPerNetwork", l.ReadsPerNetwork, classRead, ratelimit.ScopeNetwork64},
+		{"NewKeysPerDevice", l.NewKeysPerDevice, classNewKey, scopeDevice},
+	}
+	for _, class := range l.writeClasses() {
+		rates = append(rates,
+			namedRate{class.name + ".PerLogin", class.limit.PerLogin, class.class, ratelimit.ScopePublicKey},
+			namedRate{class.name + ".PerDevice", class.limit.PerDevice, class.class, scopeDevice})
+	}
+	return rates
 }
 
 // ServedLimit is the most stored events filter is served: its own limit, but MaxLimit when it asks for more or leaves
@@ -121,7 +171,14 @@ const (
 	classRead ratelimit.Class = "read"
 	// classWrap paces gift wraps.
 	classWrap ratelimit.Class = "wrap"
+	// classReport paces reports.
+	classReport ratelimit.Class = "report"
+	// classNewKey paces new keys.
+	classNewKey ratelimit.Class = "new-key"
 )
+
+// scopeDevice is the scope of a bucket kept for each device, by the value the gate knows it by.
+const scopeDevice ratelimit.Scope = "device"
 
 // on reports whether the rate is a budget: whether its Count isn't zero.
 func (r Rate) on() bool {
@@ -136,16 +193,23 @@ func (r Rate) limit(class ratelimit.Class, scope ratelimit.Scope) ratelimit.Limi
 // buckets are the buckets the limits' rates keep, one for each rate that's on.
 func (l Limits) buckets() []ratelimit.Limit {
 	var buckets []ratelimit.Limit
-	if l.ReadsPerNetwork.on() {
-		buckets = append(buckets, l.ReadsPerNetwork.limit(classRead, ratelimit.ScopeNetwork64))
-	}
-	if l.Wraps.PerLogin.on() {
-		buckets = append(buckets, l.Wraps.PerLogin.limit(classWrap, ratelimit.ScopePublicKey))
+	for _, rate := range l.rates() {
+		if rate.rate.on() {
+			buckets = append(buckets, rate.rate.limit(rate.class, rate.scope))
+		}
 	}
 	return buckets
 }
 
 // paces reports whether the limit paces anything: whether one of its rates is on.
 func (w WriteLimit) paces() bool {
-	return w.PerLogin.on()
+	return w.PerLogin.on() || w.PerDevice.on()
+}
+
+// holds reports whether event is in the limit's class: of one of its kinds, or to one of its recipients.
+func (w WriteLimit) holds(event nostr.Event) bool {
+	return slices.Contains(w.Kinds, event.Kind) ||
+		len(w.Recipients) > 0 && slices.ContainsFunc(event.TagValues("p"), func(recipient string) bool {
+			return slices.Contains(w.Recipients, recipient)
+		})
 }
