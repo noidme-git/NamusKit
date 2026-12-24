@@ -100,7 +100,7 @@ func TestLogsHoldCountsOnly(t *testing.T) {
 		"pushclient: an answer that doesn't open, at try 1 of 3",
 		"pushclient: try 1 of 3 had no answer (timed out); trying again in 1s",
 		"pushclient: try 2 of 3 had no answer (status 502); trying again in 2s",
-		"pushclient: no answer after 3 tries (timed out)",
+		"pushclient: no answer at try 3 of 3 (timed out)",
 		"pushclient: sent nothing (a request longer than the format holds)",
 		"pushclient: sent nothing (fields that make no JSON)",
 		"pushclient: try 1 of 3 had no answer (status 503); trying again in 1s",

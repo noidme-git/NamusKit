@@ -29,6 +29,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"sync"
@@ -75,7 +76,7 @@ const (
 const drainLimit = 4096
 
 // errTimedOut is the cause a try's context ends with when its time limit passes.
-var errTimedOut = errors.New("pushclient: timed out")
+const errTimedOut Error = "pushclient: timed out"
 
 // Clock is the time a client stamps requests with and waits by: package ws's clock, so one clock serves every
 // service beside a relay. A client calls it from every goroutine that sends, so it must be safe for concurrent use.
@@ -114,7 +115,8 @@ type Options struct {
 	// Transport carries the client's requests; nil means http.DefaultTransport.
 	Transport http.RoundTripper
 	// Log takes a line for each thing the client does that its operator may want to know; nil means none. A line
-	// holds counts, statuses, waits and fixed words only.
+	// holds counts, statuses, waits and fixed words only. The client calls it from each goroutine that sends, so it
+	// must be safe for concurrent use.
 	Log func(line string)
 }
 
@@ -196,8 +198,8 @@ func (c *Client) Send(ctx context.Context, op string, fields map[string]any) ([]
 			return answer, err
 		}
 		if try == c.tries {
-			c.logf("pushclient: no answer after %d tries (%s)", try, failure)
-			return nil, fmt.Errorf("%w after %d tries: %s", ErrNoAnswer, try, failure)
+			c.logf("pushclient: no answer at try %d of %d (%s)", try, c.tries, failure)
+			return nil, fmt.Errorf("%w at try %d of %d: %s", ErrNoAnswer, try, c.tries, failure)
 		}
 		wake := c.clock.After(wait)
 		c.logf("pushclient: try %d of %d had no answer (%s); trying again in %v", try, c.tries, failure, wait)
@@ -207,7 +209,7 @@ func (c *Client) Send(ctx context.Context, op string, fields map[string]any) ([]
 			c.logf("pushclient: stopped after try %d of %d (its context ended)", try, c.tries)
 			return nil, ctx.Err()
 		}
-		if wait < time.Duration(1<<62) {
+		if wait <= math.MaxInt64/2 {
 			wait *= 2
 		}
 	}
