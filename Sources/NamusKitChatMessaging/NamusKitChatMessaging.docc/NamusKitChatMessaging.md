@@ -34,7 +34,16 @@ Make the messenger, its store, the contacts, the mutes and the block list once, 
 import NamusKitChatMessaging
 import NamusKitChatUI
 import NamusKitChatsUI
+import NamusKitContacts
 import NamusKitMessaging
+import NamusKitModeration
+import NamusKitNotifications
+
+let blocks = BlockList(store: FileBlockListStore(store: sharedFiles), log: log)
+try await blocks.start()
+let reader = blocks.reader
+let contacts = ContactStore(identity: identity, files: files, isBlocked: { reader.isBlocked(PersonID($0)) }, log: log)
+let mutes = MuteList(store: sharedFiles, log: log)
 
 let messages = try MessageStore(location: .file(historyURL), log: log)
 let membership = GroupStoreMembership(store: groupStore)
@@ -57,6 +66,12 @@ let inbox = MessengerInbox(
 InboxScreen(model: inbox.model)
     .task { await inbox.run() }
 ```
+
+The block list is the app's one list, which every screen blocks people in and everything that hides them reads: the
+contact store asks its reader whom the person blocks, the inbox follows it and hides a person's rows the moment
+they're blocked, wherever that was, and NamusKitContactsUI's models block and unblock in it. Each names a person by
+their fingerprint's `PersonID`. NamusKitModeration's article "Blocking" shows the rest, such as quieting a blocked
+person's pushes in a notification service extension.
 
 Open a conversation the person picks with a `ConversationModel` over the same messenger and store, and a
 `PeopleDirectory` that names people by their `PersonID`:

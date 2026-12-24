@@ -45,7 +45,9 @@ await list.start()
 ```
 
 The models name each person in the block list by their fingerprint's `PersonID`, as NamusKitContacts does, so a person
-is the same one in the block list whichever kit blocked them.
+is the same one in the block list whichever kit blocked them. Give NamusKitChatMessaging's inbox the same list, and a
+person blocked here leaves the chat list at once. NamusKitModeration's article "Blocking" shows the rest: blocking
+from NamusKitUI's safety menu, and quieting a blocked person's pushes in a notification service extension.
 
 Show the list with NamusKitUI:
 
@@ -126,7 +128,9 @@ checked, unless the app chooses otherwise.
 
 Each model writes what it does to the `Log` it's given: the list under "contacts-ui.list", a profile under
 "contacts-ui.profile" and invites under "contacts-ui.invites". People and invites are written only redacted; names,
-nicknames, links, safety numbers and searches never.
+nicknames, links, safety numbers and searches never. A block the app's block list turns down is written by its
+error's type and case alone, `ModerationError.listFull`; the list writes its own changes under "moderation.blocks", by
+the kind of thing blocked and never by whom.
 
 ## Topics
 
