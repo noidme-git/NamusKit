@@ -16,9 +16,12 @@
 //
 // Load reads strictly. Each line is {"v":1,"name":…,"input":{…},"expect":{…}}, with exactly those keys, none given
 // twice at any depth; a case of another version, a file the manifest doesn't name byte for byte, or an area file the
-// manifest doesn't list fails the test. An area the kit hasn't written yet skips it, with the writer's name.
+// manifest doesn't list fails the test. An area the kit hasn't written yet skips it, with the writer's name. A test of
+// an area the kit has written reads it with Require instead, which fails the test there, so the area can't drop out
+// of a run unseen.
 //
 // Level: organism.
+// Test support.
 package vectors
 
 import (
@@ -57,8 +60,8 @@ const version = 1
 type Area struct {
 	// Name is the area, such as "geohash"; its file is Name + ".json".
 	Name string
-	// OS is the OS the manifest says made the vectors, such as "macOS 26.0". Text rules, such as Unicode's folding,
-	// can move between OS releases, so a failing case names it.
+	// OS is the OS the manifest says made the area's vectors, such as "macOS 26.0". Text rules, such as Unicode's
+	// folding, can move between OS releases, so a failing case names it.
 	OS string
 	// Cases are the area's cases, in the file's order, none without its name, input and expect.
 	Cases []Case
@@ -77,14 +80,15 @@ type Case struct {
 // manifest is MANIFEST.json, as the kit's writer gives it.
 type manifest struct {
 	V     int                      `json:"v"`
-	OS    string                   `json:"os"`
 	Areas map[string]manifestEntry `json:"areas"`
 }
 
-// manifestEntry is one area's file, as the manifest names it.
+// manifestEntry is one area's file, as the manifest names it: its SHA-256, its number of cases, and the OS that made
+// it.
 type manifestEntry struct {
 	SHA256 string `json:"sha256"`
 	Cases  int    `json:"cases"`
+	MadeOn string `json:"madeOn"`
 }
 
 // line is one case as its line gives it.
@@ -101,20 +105,41 @@ type line struct {
 // It skips the test, naming the writer, when the kit hasn't written the area: when there's no manifest that far up,
 // or the manifest doesn't list the area and its file isn't there. It fails the test, naming the area, when the area
 // isn't a name of lower-case letters, digits and hyphens; when the file and the manifest disagree on its SHA-256 or
-// its number of cases, or only one of them has it; and when a line isn't a case of version 1, read strictly.
+// its number of cases, or only one of them has it; when the manifest doesn't name the OS that made it; and when a line
+// isn't a case of version 1, read strictly.
 func Load(t testing.TB, area string) Area {
+	t.Helper()
+	return load(t, area, t.Skipf)
+}
+
+// Require reads an area's cases as Load does, for a test of an area the kit has written: where Load skips the test
+// because the repository's vectors don't hold the area, Require fails it, with the same hint naming the writer, so an
+// area that exists can't drop out of a run unseen. Outside any repository, as when the module is read from a module
+// cache, there are no vectors to compare with, and it skips the test, as Load does.
+func Require(t testing.TB, area string) Area {
+	t.Helper()
+	return load(t, area, t.Fatalf)
+}
+
+// load reads an area's cases, as Load and Require do, ending the test with missing when its repository's vectors don't
+// hold the area.
+func load(t testing.TB, area string, missing func(format string, args ...any)) Area {
 	t.Helper()
 	if !isAreaName(area) {
 		t.Fatalf("vectors: %q isn't an area's name: lower-case letters and digits, joined by hyphens", area)
 		return Area{}
 	}
-	folder, found, err := findFolder()
-	if err != nil {
+	folder, inRepository, err := findFolder()
+	switch {
+	case err != nil:
 		t.Fatalf("vectors: area %q: %v", area, err)
 		return Area{}
-	}
-	if !found {
-		t.Skipf("vectors: area %q skipped: there's no %s/%s above this test's folder in its repository; the kit "+
+	case folder == "" && !inRepository:
+		t.Skipf("vectors: area %q skipped: this test's folder is in no repository, so there are no %s to read; the "+
+			"kit writes them with %s", area, Folder, Writer)
+		return Area{}
+	case folder == "":
+		missing("vectors: area %q isn't there: there's no %s/%s above this test's folder in its repository; the kit "+
 			"writes them with %s", area, Folder, Manifest, Writer)
 		return Area{}
 	}
@@ -130,8 +155,8 @@ func Load(t testing.TB, area string) Area {
 		t.Fatalf("vectors: area %q: %v", area, err)
 		return Area{}
 	case err != nil && !isListed:
-		t.Skipf("vectors: area %q skipped: the kit hasn't written it yet; its writer, %s, writes the area's file "+
-			"and its line in %s", area, Writer, Manifest)
+		missing("vectors: area %q isn't there: the kit hasn't written it; its writer, %s, writes the area's file and "+
+			"its line in %s", area, Writer, Manifest)
 		return Area{}
 	case err != nil:
 		t.Fatalf("vectors: area %q: %s lists %s.json, which isn't there; write both again with %s", area, Manifest,
@@ -142,12 +167,17 @@ func Load(t testing.TB, area string) Area {
 			Manifest, Writer)
 		return Area{}
 	}
-	cases, err := readCases(data, entry)
-	if err != nil {
-		t.Fatalf("vectors: area %q (made on %s): %v", area, listed.OS, err)
+	if entry.MadeOn == "" {
+		t.Fatalf("vectors: area %q: %s doesn't name the OS that made it; write both again with %s", area, Manifest,
+			Writer)
 		return Area{}
 	}
-	return Area{Name: area, OS: listed.OS, Cases: cases}
+	cases, err := readCases(data, entry)
+	if err != nil {
+		t.Fatalf("vectors: area %q (made on %s): %v", area, entry.MadeOn, err)
+		return Area{}
+	}
+	return Area{Name: area, OS: entry.MadeOn, Cases: cases}
 }
 
 // Run runs check on each case, as a subtest named by the case. When a case fails, it says so with the area and the
@@ -180,7 +210,8 @@ func (c Case) Decode(t testing.TB, input, expect any) {
 }
 
 // findFolder walks up from the working folder, where a test runs, to the first holding relay-vectors/MANIFEST.json,
-// stopping after the repository's root, the first folder holding .git. It reports whether it found one.
+// stopping after the repository's root, the first folder holding .git. It gives the vectors' folder; or, when it finds
+// none, "" and whether it stopped at a repository's root rather than the file system's.
 func findFolder() (string, bool, error) {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -189,12 +220,12 @@ func findFolder() (string, bool, error) {
 	for {
 		folder := filepath.Join(dir, Folder)
 		if _, err := os.Stat(filepath.Join(folder, Manifest)); err == nil {
-			return folder, true, nil
+			return folder, false, nil
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return "", false, err
 		}
 		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-			return "", false, nil
+			return "", true, nil
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
@@ -216,9 +247,6 @@ func readManifest(folder string) (manifest, error) {
 	}
 	if listed.V != version {
 		return manifest{}, fmt.Errorf("%s has \"v\" %d; this reader reads \"v\" %d", Manifest, listed.V, version)
-	}
-	if listed.OS == "" {
-		return manifest{}, fmt.Errorf("%s doesn't name the OS that made the vectors", Manifest)
 	}
 	return listed, nil
 }

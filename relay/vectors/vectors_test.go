@@ -3,6 +3,7 @@ package vectors_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -28,9 +29,11 @@ func digest(contents string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// manifest is a MANIFEST.json naming one area's file by its SHA-256 and case count.
+// manifest is a MANIFEST.json naming one area's file by its SHA-256, its case count and the OS that made it, as the
+// kit's writer gives it.
 func manifest(area, contents string, cases int) string {
-	return fmt.Sprintf(`{"areas":{%q:{"cases":%d,"sha256":%q}},"os":%q,"v":1}`, area, cases, digest(contents), madeOn)
+	return fmt.Sprintf(`{"areas":{%q:{"cases":%d,"madeOn":%q,"sha256":%q}},"v":1}`, area, cases, madeOn,
+		digest(contents))
 }
 
 // sampleTree is a repository holding the sample area, with a test's folder two levels down.
@@ -68,8 +71,26 @@ func (f fakeTest) Fatalf(format string, args ...any) {
 	runtime.Goexit()
 }
 
+// reader is a way to read an area: Load or Require.
+type reader struct {
+	name string
+	read func(t testing.TB, area string) vectors.Area
+}
+
+// readers gives Load and Require.
+func readers() []reader {
+	return []reader{{"Load", vectors.Load}, {"Require", vectors.Require}}
+}
+
 // load runs Load for a fake test whose folder is dir, inside a tree of files, and says how it ended.
 func load(t *testing.T, files map[string]string, dir, area string) outcome {
+	t.Helper()
+	return readIn(t, vectors.Load, files, dir, area)
+}
+
+// readIn runs read for a fake test whose folder is dir, inside a tree of files, and says how it ended.
+func readIn(t *testing.T, read func(testing.TB, string) vectors.Area, files map[string]string, dir,
+	area string) outcome {
 	t.Helper()
 	root := testkit.TempDir(t, files)
 	t.Chdir(filepath.Join(root, filepath.FromSlash(dir)))
@@ -77,27 +98,31 @@ func load(t *testing.T, files map[string]string, dir, area string) outcome {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		result.area = vectors.Load(fakeTest{result: &result}, area)
+		result.area = read(fakeTest{result: &result}, area)
 	}()
 	<-done
 	return result
 }
 
-// Load gives an area's cases, in the file's order, with the OS the manifest says made them, from a folder found by
-// walking up from the test's own.
+// Load and Require give an area's cases, in the file's order, with the OS the manifest says made them, from a folder
+// found by walking up from the test's own.
 func TestLoadReadsAnArea(t *testing.T) {
-	got := load(t, sampleTree(sampleLines), "relay/pkg", "sample")
-	if got.skipped != "" || got.failed != "" {
-		t.Fatalf("Load skipped %q, failed %q", got.skipped, got.failed)
-	}
-	area := got.area
-	if area.Name != "sample" || area.OS != madeOn || len(area.Cases) != 2 {
-		t.Fatalf("Load gave %q made on %q with %d cases", area.Name, area.OS, len(area.Cases))
-	}
-	first, second := area.Cases[0], area.Cases[1]
-	if first.Name != "one cell" || string(first.Input) != `{"cell":"tdr1w"}` ||
-		string(first.Expect) != `{"cells":["tdr1"]}` || second.Name != "another cell" {
-		t.Errorf("Load gave the cases %+v and %+v", first, second)
+	for _, reader := range readers() {
+		t.Run(reader.name, func(t *testing.T) {
+			got := readIn(t, reader.read, sampleTree(sampleLines), "relay/pkg", "sample")
+			if got.skipped != "" || got.failed != "" {
+				t.Fatalf("%s skipped %q, failed %q", reader.name, got.skipped, got.failed)
+			}
+			area := got.area
+			if area.Name != "sample" || area.OS != madeOn || len(area.Cases) != 2 {
+				t.Fatalf("%s gave %q made on %q with %d cases", reader.name, area.Name, area.OS, len(area.Cases))
+			}
+			first, second := area.Cases[0], area.Cases[1]
+			if first.Name != "one cell" || string(first.Input) != `{"cell":"tdr1w"}` ||
+				string(first.Expect) != `{"cells":["tdr1"]}` || second.Name != "another cell" {
+				t.Errorf("%s gave the cases %+v and %+v", reader.name, first, second)
+			}
+		})
 	}
 }
 
@@ -152,12 +177,12 @@ func TestLoadRefuses(t *testing.T) {
 		{"no newline at the end", withManifest(strings.TrimSuffix(sampleLines, "\n"), 2), "sample",
 			[]string{`"sample"`, "newline"}},
 		{"no cases", withManifest("", 0), "sample", []string{`"sample"`, "no cases"}},
-		{"a manifest of another version", badManifest(`{"areas":{},"os":"x","v":2}`), "sample",
+		{"a manifest of another version", badManifest(`{"areas":{},"v":2}`), "sample",
 			[]string{"MANIFEST.json", `"v" 2`}},
-		{"a manifest with an unknown key", badManifest(`{"areas":{},"os":"x","made":"x","v":1}`), "sample",
+		{"a manifest with an unknown key", badManifest(`{"areas":{},"os":"x","v":1}`), "sample",
 			[]string{"MANIFEST.json", "unknown key"}},
-		{"a manifest without its OS", badManifest(`{"areas":{},"v":1}`), "sample",
-			[]string{"MANIFEST.json", "OS"}},
+		{"an area without the OS that made it", badManifest(fmt.Sprintf(`{"areas":{"sample":{"cases":2,`+
+			`"sha256":%q}},"v":1}`, digest(sampleLines))), "sample", []string{`"sample"`, "MANIFEST.json", "OS"}},
 		{"an area that isn't a name", sampleTree(sampleLines), "../sample", []string{`"../sample"`, "area"}},
 	}
 	for _, test := range tests {
@@ -175,9 +200,37 @@ func TestLoadRefuses(t *testing.T) {
 	}
 }
 
+// Require reads every area of the repository's own vectors, as the kit's writer made them, so the reader and the
+// writer agree on the manifest's format.
+func TestLoadReadsTheKitsVectors(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", vectors.Folder, vectors.Manifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed struct {
+		Areas map[string]json.RawMessage `json:"areas"`
+	}
+	if err := json.Unmarshal(data, &listed); err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Areas) == 0 {
+		t.Fatal("the repository's manifest lists no area")
+	}
+	for area := range listed.Areas {
+		t.Run(area, func(t *testing.T) {
+			got := vectors.Require(t, area)
+			if got.Name != area || got.OS == "" || len(got.Cases) == 0 {
+				t.Errorf("Load gave %q made on %q with %d cases", got.Name, got.OS, len(got.Cases))
+			}
+		})
+	}
+}
+
 // Load skips a test, with a hint naming the kit's writer, when the kit hasn't written its area: when the manifest
-// doesn't list it, or there are no vectors above the test's folder in its repository.
-func TestLoadSkipsAMissingArea(t *testing.T) {
+// doesn't list it, or there are no vectors above the test's folder in its repository. Require, for an area the kit has
+// written, fails the test there instead, with the same hint, so an area that exists never drops out of a run unseen.
+// Outside any repository, as in a module cache, there are no vectors to compare with, and both skip.
+func TestAMissingArea(t *testing.T) {
 	outside := sampleTree(sampleLines)
 	delete(outside, ".git")
 	outside["repo/.git"] = "gitdir: elsewhere\n"
@@ -187,24 +240,35 @@ func TestLoadSkipsAMissingArea(t *testing.T) {
 		files map[string]string
 		dir   string
 		area  string
+		// requireSkips is whether Require skips the test too, rather than failing it.
+		requireSkips bool
 	}{
-		{"an area the manifest doesn't list", sampleTree(sampleLines), "relay/pkg", "geohash"},
+		{"an area the manifest doesn't list", sampleTree(sampleLines), "relay/pkg", "geohash", false},
 		{"no vectors in the repository", map[string]string{".git": "x", "relay/pkg/doc.go": "package pkg\n"},
-			"relay/pkg", "geohash"},
-		{"vectors only above the repository", outside, "repo/relay/pkg", "sample"},
+			"relay/pkg", "geohash", false},
+		{"vectors only above the repository", outside, "repo/relay/pkg", "sample", false},
+		{"no repository", map[string]string{"relay/pkg/doc.go": "package pkg\n"}, "relay/pkg", "geohash", true},
 	}
 	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			got := load(t, test.files, test.dir, test.area)
-			if got.failed != "" || got.skipped == "" {
-				t.Fatalf("Load failed %q, skipped %q", got.failed, got.skipped)
-			}
-			for _, part := range []string{fmt.Sprintf("%q", test.area), "Tools/relay-vectors/run.sh"} {
-				if !strings.Contains(got.skipped, part) {
-					t.Errorf("the skip %q doesn't say %q", got.skipped, part)
+		for _, reader := range readers() {
+			t.Run(reader.name+"/"+test.name, func(t *testing.T) {
+				got := readIn(t, reader.read, test.files, test.dir, test.area)
+				skips := reader.name == "Load" || test.requireSkips
+				said := got.failed
+				if skips {
+					said = got.skipped
 				}
-			}
-		})
+				if said == "" {
+					t.Fatalf("%s failed %q, skipped %q; want it to skip: %t", reader.name, got.failed, got.skipped,
+						skips)
+				}
+				for _, part := range []string{fmt.Sprintf("%q", test.area), "Tools/relay-vectors/run.sh"} {
+					if !strings.Contains(said, part) {
+						t.Errorf("%q doesn't say %q", said, part)
+					}
+				}
+			})
+		}
 	}
 }
 
