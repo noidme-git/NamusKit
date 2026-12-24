@@ -227,3 +227,68 @@ func TestAFilterDecodesItselfStrictly(t *testing.T) {
 		t.Errorf("strict.Decode: got %v, want %v", err, want)
 	}
 }
+
+// A filter writes itself as NIP-01 gives it, as a client sends it in a REQ: the keys it sets, in one order, a list
+// left nil left out and an empty one kept, as no event meets it, and a tag name with no values as an empty list.
+func TestAFilterWritesItselfAsNIP01GivesIt(t *testing.T) {
+	since, until, limit, search := int64(10), int64(20), int64(0), `a "quoted" <bike>`
+	tests := []struct {
+		name   string
+		filter nostr.Filter
+		want   string
+	}{
+		{"no condition", nostr.Filter{}, `{}`},
+		{"every key", nostr.Filter{
+			IDs:     []string{sampleID},
+			Authors: []string{samplePubKey},
+			Kinds:   []nostr.Kind{1, 30402},
+			Tags:    map[string][]string{"t": {"go"}, "P": {samplePubKey}, "e": {otherID}},
+			Since:   &since, Until: &until, Limit: &limit, Search: &search,
+		}, `{"ids":["` + sampleID + `"],"authors":["` + samplePubKey + `"],"kinds":[1,30402],"#e":["` + otherID +
+			`"],"#t":["go"],"#P":["` + samplePubKey + `"],"since":10,"until":20,"limit":0,` +
+			`"search":"a \"quoted\" <bike>"}`},
+		{"empty lists, which no event meets", nostr.Filter{IDs: []string{}, Kinds: []nostr.Kind{},
+			Tags: map[string][]string{"t": nil, "g": {}}}, `{"ids":[],"kinds":[],"#g":[],"#t":[]}`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := test.filter.MarshalJSON()
+			if err != nil {
+				t.Fatalf("MarshalJSON: %v", err)
+			}
+			if string(got) != test.want {
+				t.Fatalf("MarshalJSON:\n got %s\nwant %s", got, test.want)
+			}
+			read, err := nostr.ParseFilter(got)
+			if err != nil {
+				t.Fatalf("ParseFilter of what it wrote: %v", err)
+			}
+			for _, e := range []nostr.Event{{ID: sampleID, PubKey: samplePubKey, Kind: 1, CreatedAt: 15,
+				Tags: [][]string{{"e", otherID}, {"t", "go"}, {"P", samplePubKey}}}, {Kind: 1, CreatedAt: 15}} {
+				if read.Matches(e) != test.filter.Matches(e) {
+					t.Errorf("what it wrote reads back as a filter that matches %v otherwise", e.Tags)
+				}
+			}
+		})
+	}
+}
+
+// A filter that ParseFilter would refuse isn't written, so a client never sends a REQ the relay can't read.
+func TestAFilterParseFilterRefusesIsntWritten(t *testing.T) {
+	tooLate := int64(1 << 53)
+	for name, filter := range map[string]nostr.Filter{
+		"an ID that isn't hex":      {IDs: []string{"x"}},
+		"a kind out of range":       {Kinds: []nostr.Kind{70000}},
+		"a tag name of two letters": {Tags: map[string][]string{"ab": {"go"}}},
+		"a tag name that's a digit": {Tags: map[string][]string{"1": {"go"}}},
+		"a p value that isn't hex":  {Tags: map[string][]string{"p": {"x"}}},
+		"a since out of range":      {Since: &tooLate},
+	} {
+		if written, err := json.Marshal(filter); err == nil {
+			t.Errorf("%s: written as %s, want a refusal", name, written)
+		}
+		if _, err := filter.MarshalJSON(); !errors.As(err, new(strict.Errors)) {
+			t.Errorf("%s: MarshalJSON returned %v, want ParseFilter's refusal", name, err)
+		}
+	}
+}

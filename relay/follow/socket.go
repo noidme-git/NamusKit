@@ -1,0 +1,226 @@
+package follow
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"iter"
+	"sync"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/ws"
+)
+
+// DefaultPing is how long a socket source's read waits between pings, and for each pong, when SocketOptions don't
+// say.
+const DefaultPing = 30 * time.Second
+
+// subscription is the ID a socket source's reads subscribe by: each read is a connection of its own, so one ID
+// serves them all.
+const subscription = "follow"
+
+// SocketOptions say how a socket source reaches its relay.
+type SocketOptions struct {
+	// Dial is how each read's connection opens and waits: MaxMessage, the relay's max_message_length, which it must
+	// give; the clock its waits and pings are timed on, nil meaning the system's; and the TLS and dialer of a wss://
+	// URL.
+	Dial ws.DialOptions
+	// Ping is how long a read waits between pings, and for each pong, before it takes the relay as one that stopped
+	// answering and ends with ws.ErrNoPong; zero means DefaultPing. A pong is read as the read's events are, so a
+	// handler that holds one event for longer ends the read too, and the follower reads again.
+	Ping time.Duration
+}
+
+// SocketSource is a relay a follower reads over a WebSocket, with NIP-01's REQ and CLOSE, such as a relay's own port
+// on loopback, read without the gate in front of it. Each read is a connection of its own, which ends when the read
+// does: a stored read sends its filter in a REQ, gives the events the relay sends until EOSE, then sends CLOSE; a
+// live read sends its filter with a limit of 0, so the relay sends no stored event, drops any it sends all the same,
+// returns at EOSE, and gives the events that follow. A read ends with ErrRelayClosed when the relay sends CLOSED,
+// ErrRelayMessage when it sends a message that doesn't read, and the connection's error when that fails, as ws
+// gives it; and it ignores a NOTICE, another subscription's messages and a message of another label. Each refusal of
+// a URL that ws.Dial gives comes from each read. Several goroutines may use it at once.
+type SocketSource struct {
+	url  string
+	dial ws.DialOptions
+	ping time.Duration
+}
+
+// Why a socket source's read ends, besides its connection's errors.
+const (
+	// ErrRelayClosed is a read the relay ended with CLOSED. The error that wraps it names the reason's code when the
+	// reason gives one NIP-01 lists, and never repeats the relay's words.
+	ErrRelayClosed Error = "follow: the relay closed the read"
+	// ErrRelayMessage is a message from the relay that isn't one NIP-01 gives: binary, or text nostr doesn't read.
+	// The error that wraps it gives nostr's refusal, which names JSON paths, never values.
+	ErrRelayMessage Error = "follow: the relay sent a message that doesn't read"
+)
+
+// NewSocketSource makes a source of the relay at url, ws:// on loopback or wss://, as ws.Dial takes it. It returns
+// ErrOptions for options without a message limit, or with a ping below zero.
+func NewSocketSource(url string, opts SocketOptions) (*SocketSource, error) {
+	if opts.Dial.MaxMessage <= 0 || opts.Ping < 0 {
+		return nil, ErrOptions
+	}
+	if opts.Dial.Clock == nil {
+		opts.Dial.Clock = systemClock{}
+	}
+	return &SocketSource{url: url, dial: opts.Dial, ping: cmp.Or(opts.Ping, DefaultPing)}, nil
+}
+
+// Events reads the events f matches, as Source says, over a connection of the read's own.
+func (s *SocketSource) Events(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[nostr.Event, error], error) {
+	if live {
+		none := int64(0)
+		f.Limit = &none
+	}
+	request, err := nostr.RequestMessage(subscription, f)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := ws.Dial(ctx, s.url, s.dial)
+	if err != nil {
+		return nil, err
+	}
+	read := &socketRead{conn: conn, clock: s.dial.Clock, closeWait: cmp.Or(s.dial.CloseWait, ws.DefaultCloseWait),
+		stop: make(chan struct{}), pinged: make(chan struct{})}
+	go read.keepAlive(s.ping)
+	read.unwatch = context.AfterFunc(ctx, read.end)
+	if err := conn.Write(ws.Text, request); err != nil {
+		read.finish()
+		return nil, read.why(ctx, err)
+	}
+	if live {
+		if err := read.awaitStoredEnd(ctx); err != nil {
+			read.finish()
+			return nil, err
+		}
+	}
+	return read.events(ctx, live), nil
+}
+
+// socketRead is one read's connection.
+type socketRead struct {
+	conn      *ws.Conn
+	clock     ws.Clock
+	closeWait time.Duration
+	stop      chan struct{} // closed as the read ends, which stops its pings
+	pinged    chan struct{} // closed once its pings have stopped
+	unwatch   func() bool   // stops watching the read's context, which ends the read when it ends
+	ending    sync.Once
+}
+
+// awaitStoredEnd reads a live read's messages until EOSE, dropping the stored events the relay sends before it.
+func (r *socketRead) awaitStoredEnd(ctx context.Context) error {
+	for {
+		message, err := r.next()
+		switch {
+		case err != nil:
+			return r.why(ctx, err)
+		case message.Type == nostr.MessageClosed:
+			return closedBy(message.Text)
+		case message.Type == nostr.MessageEndOfStored:
+			return nil
+		}
+	}
+}
+
+// events gives the read's events, until EOSE ends a stored read, or until the read breaks.
+func (r *socketRead) events(ctx context.Context, live bool) iter.Seq2[nostr.Event, error] {
+	return func(yield func(nostr.Event, error) bool) {
+		defer r.finish()
+		for {
+			message, err := r.next()
+			switch {
+			case err != nil:
+				yield(nostr.Event{}, r.why(ctx, err))
+				return
+			case message.Type == nostr.MessageClosed:
+				yield(nostr.Event{}, closedBy(message.Text))
+				return
+			case message.Type == nostr.MessageEndOfStored:
+				if !live {
+					return
+				}
+			case !yield(message.Event, nil):
+				return
+			}
+		}
+	}
+}
+
+// next reads the next message about the read's subscription: an EVENT, an EOSE or a CLOSED.
+func (r *socketRead) next() (nostr.RelayMessage, error) {
+	for {
+		kind, data, err := r.conn.Read()
+		if err != nil {
+			return nostr.RelayMessage{}, err
+		}
+		if kind != ws.Text {
+			return nostr.RelayMessage{}, fmt.Errorf("%w: a binary message", ErrRelayMessage)
+		}
+		message, err := nostr.ParseRelayMessage(data)
+		if err != nil {
+			return nostr.RelayMessage{}, fmt.Errorf("%w: %w", ErrRelayMessage, err)
+		}
+		switch message.Type {
+		case nostr.MessageEvent, nostr.MessageEndOfStored, nostr.MessageClosed:
+			if message.Subscription == subscription {
+				return message, nil
+			}
+		}
+	}
+}
+
+// keepAlive pings the relay every interval while the read lasts. A pong that doesn't come within the interval drops
+// the connection, which ends the read with ws.ErrNoPong.
+func (r *socketRead) keepAlive(interval time.Duration) {
+	defer close(r.pinged)
+	for {
+		select {
+		case <-r.stop:
+			return
+		case <-r.clock.After(interval):
+		}
+		if err := r.conn.Ping(r.clock.Now().Add(interval)); err != nil {
+			return
+		}
+	}
+}
+
+// finish ends the read from its own goroutine, as its range ends or it fails, and stops watching its context.
+func (r *socketRead) finish() {
+	r.unwatch()
+	r.end()
+}
+
+// end ends the read, once, whoever calls first: finish, or the read's context ending. It stops the pings, sends
+// CLOSE, which is small enough never to wait on the relay, closes the connection, and returns once the pings have
+// stopped.
+func (r *socketRead) end() {
+	r.ending.Do(func() {
+		close(r.stop)
+		if closing, err := nostr.CloseMessage(subscription); err == nil {
+			_ = r.conn.Write(ws.Text, closing)
+		}
+		_ = r.conn.Close(ws.NormalClosure, "", r.clock.Now().Add(r.closeWait))
+		<-r.pinged
+	})
+}
+
+// why is the error a read ends with: its context's, once that has ended, as the read was ended for it; or else err.
+func (r *socketRead) why(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
+}
+
+// closedBy is the error of a read the relay ended with CLOSED and text: ErrRelayClosed, with the reason's code when
+// it gives one NIP-01 lists, never the relay's words.
+func closedBy(text string) error {
+	if reason, err := nostr.ParseReason(text); err == nil {
+		return fmt.Errorf("%w: %s", ErrRelayClosed, reason.Code)
+	}
+	return ErrRelayClosed
+}
