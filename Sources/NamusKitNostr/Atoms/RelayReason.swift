@@ -18,7 +18,8 @@ import Foundation
 /// ``ruleRef`` and ``retryAfter`` read them, so an app can word a refusal in its own language rather than show the
 /// relay's.
 public struct RelayReason: Sendable, Hashable {
-    /// The machine-readable codes relays start their messages with (NIP-01).
+    /// The machine-readable codes relays start their messages with: NIP-01's and NIP-42's, and the two relays commonly
+    /// use beside them for an event they'll never take, `replaced:` and `deleted:`.
     public enum Code: String, Sendable, Hashable, CaseIterable {
         /// The relay already has the event. It comes with an acceptance: the event is there.
         case duplicate
@@ -40,6 +41,11 @@ public struct RelayReason: Sendable, Hashable {
         case credentialRequired = "auth-required"
         /// The relay doesn't support what was asked of it.
         case unsupported
+        /// The relay keeps a newer version of the event's thing, of a replaceable or addressable kind (NIP-01), so it
+        /// never takes this one.
+        case replaced
+        /// The event's author asked relays to delete it (NIP-09), so the relay never takes it again.
+        case deleted
     }
 
     /// What an answer means for the event it answers, as ``RelayReason/meaning(held:)`` reads it.
@@ -172,6 +178,7 @@ public struct RelayReason: Sendable, Hashable {
     /// | `auth-required:` | ``Meaning/needsLogin`` |
     /// | `pow:` | ``Meaning/needsWork`` |
     /// | `restricted:`, `blocked:`, `invalid:`, `unsupported:`, `mute:` | ``Meaning/refused`` |
+    /// | `replaced:` (a newer version is kept), `deleted:` (its author deleted it) | ``Meaning/refused`` |
     /// | `error:`, or no code this kit knows | ``Meaning/retryLater`` |
     ///
     /// The rows are read from the top: a held answer is held although its code is `restricted:`, an event too old for
@@ -206,7 +213,7 @@ public struct RelayReason: Sendable, Hashable {
         case .rateLimited: return .retrySoon
         case .credentialRequired: return .needsLogin
         case .proofOfWork: return .needsWork
-        case .restricted, .blocked, .invalid, .unsupported, .muted: return .refused
+        case .restricted, .blocked, .invalid, .unsupported, .muted, .replaced, .deleted: return .refused
         case .error, nil: return .retryLater
         }
     }

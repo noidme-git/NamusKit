@@ -16,9 +16,9 @@
       "sha256": "86d57acb9150a0b899234d7e48026e7f358af14d0fec3101e6bec77478effdd2"
     },
     "reasons": {
-      "cases": 64,
+      "cases": 66,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "a17aff1f1c1cef5c156a83c30f5f096c75ab8095dc17a1f2ad2785600174c91b"
+      "sha256": "c8abffcdc98ca46dfe7fa55dab11234b818491d96160406d8745c770b2d7dd63"
     },
     "relay-information": {
       "cases": 6,

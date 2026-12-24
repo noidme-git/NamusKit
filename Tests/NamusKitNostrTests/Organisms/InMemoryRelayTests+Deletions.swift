@@ -97,10 +97,8 @@ extension InMemoryRelayTests {
         let older = await relay.publish(try bookmarks("first", after: 0), plan: PublishPlan()).verdict
         let deleted = await relay.publish(note, plan: PublishPlan()).verdict
 
-        withKnownIssue("RelayReason's table doesn't know replaced: and deleted: yet, so it reads them as a retry") {
-            #expect(older == .refused(RelayReason("replaced: have newer event")))
-            #expect(deleted == .refused(RelayReason("deleted: user requested deletion")))
-        }
+        #expect(older == .refused(RelayReason("replaced: have newer event")))
+        #expect(deleted == .refused(RelayReason("deleted: user requested deletion")))
     }
 
     // MARK: The deletions vectors
