@@ -31,8 +31,8 @@
 //
 // # Anonymous reasons
 //
-// A reason the catalogue gives as anonymous keeps no reporter: its report is sealed by a key the reporter's device
-// made for it alone, and its case has no Reporter, sealed or not. The repeats don't remember who made it, and the
+// A reason the catalogue gives as anonymous keeps no reporter: its report comes from a key the reporter's device made
+// for it alone, and its case has no Reporter, sealed or not. The repeats don't remember who made it, and the
 // holds weigh it with no reporter, so it counts toward no number of reporters; only the limits count the key it came
 // from, for as long as their buckets last. Its acknowledgement still goes to that key, which the device follows for
 // the answer. Such a report that gives a contact anyway is refused (ContactOnAnonymous), so none is kept.

@@ -209,7 +209,8 @@ type Result struct {
 	// set for a wrap intake is done with: one that opened a case, joined one, repeated one or was refused for good.
 	// It's the zero Step for a wrap refused with RateLimited, which the program takes again after RetryAfter; for one
 	// made for another key (contract.NotForThisKey), which isn't the report key's to delete; for one whose ID isn't
-	// 64 lowercase hex digits, which no relay keeps; and for a public report and a draft, which came in no wrap.
+	// the one its fields give (nostr.Event's ComputeID), as one someone changed, whose ID may name another event; and
+	// for a public report and a draft, which came in no wrap.
 	Delete plans.Step
 }
 
@@ -219,8 +220,8 @@ type Result struct {
 //
 // It returns the Result, Refused for a wrap the mailbox refuses with a strict.Problem, such as contract.NotForThisKey
 // for one made for another key, and with the step that deletes the wrap once intake is done with it (Result.Delete);
-// and an error when it can't finish: the context's when it ends, the mailbox's when it fails otherwise, and the
-// stores'.
+// and an error when it can't finish: the context's when it ends, the mailbox's when it fails otherwise, the stores',
+// and the records'.
 func (in *Intake) Wrap(ctx context.Context, wrap nostr.Event, from Origin) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
@@ -238,7 +239,7 @@ func (in *Intake) Wrap(ctx context.Context, wrap nostr.Event, from Origin) (Resu
 	default:
 		return Result{}, err
 	}
-	if result.Problem != RateLimited && result.Problem != contract.NotForThisKey && isHex64(wrap.ID) {
+	if result.Problem != RateLimited && result.Problem != contract.NotForThisKey && wrap.ID == wrap.ComputeID() {
 		result.Delete = plans.Step{Kind: plans.KindDeleteEvents, Events: []string{wrap.ID}}
 	}
 	return result, nil

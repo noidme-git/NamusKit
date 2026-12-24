@@ -8,12 +8,25 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/plans"
 )
 
 // deleting is the step that deletes wrap from the relay.
 func deleting(wrap nostr.Event) plans.Step {
 	return plans.Step{Kind: plans.KindDeleteEvents, Events: []string{wrap.ID}}
+}
+
+// unopenable is a gift wrap to the report key that holds no seal, so the report key's mailbox can't open it, though
+// its ID and signature are its own.
+func unopenable(t *testing.T) nostr.Event {
+	t.Helper()
+	wrap, err := nostrtest.NewSigner("someone").Sign(context.Background(), nostr.Event{CreatedAt: 1_800_000_000,
+		Kind: 1059, Tags: [][]string{{"p", reportKey.PublicKey()}}, Content: "not a seal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return wrap
 }
 
 func TestAWrapIntakeIsDoneWithIsDeleted(t *testing.T) {
@@ -44,11 +57,17 @@ func TestAWrapIntakeIsDoneWithIsDeleted(t *testing.T) {
 		{"a duplicate",
 			func(t *testing.T) nostr.Event { return wrapped(t, reportOn("report-1", "bicycle")) },
 			func(t *testing.T) nostr.Event { return wrapped(t, reportOn("report-1", "chair")) }, intake.Refused, true},
-		{"one the report key's mailbox can't open", nil, func(t *testing.T) nostr.Event {
+		{"one the report key's mailbox can't open", nil, unopenable, intake.Refused, true},
+		{"one whose ID names another event", nil, func(t *testing.T) nostr.Event {
+			wrap := wrapped(t, reportOn("report-1", "bicycle"))
+			wrap.ID = signed(t, itemReport("another")).ID
+			return wrap
+		}, intake.Refused, false},
+		{"one someone changed", nil, func(t *testing.T) nostr.Event {
 			wrap := wrapped(t, reportOn("report-1", "bicycle"))
 			wrap.Kind = 1
 			return wrap
-		}, intake.Refused, true},
+		}, intake.Refused, false},
 		{"one made for another key", nil, func(t *testing.T) nostr.Event {
 			wrap, err := reporter.Wrap(context.Background(), reportOn("report-1", "bicycle"), seller)
 			if err != nil {
