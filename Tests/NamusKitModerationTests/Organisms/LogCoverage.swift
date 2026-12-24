@@ -1,6 +1,12 @@
-/// What this kit's logging covers: nothing logs, and each public type says why.
+/// What this kit's logging covers: the types that log and their categories, and the public types that don't, each
+/// with why.
 enum LogCoverage {
-    /// The public types, which don't log, and why.
+    /// The public types that log, each with the categories it writes under.
+    static let loggingTypes: [String: Set<String>] = [
+        "ReportDesk": ["moderation.desk", "moderation.transport", "sync"]
+    ]
+
+    /// The public types that don't log, and why.
     static let silentTypes: [String: String] = [
         "ContentID": "A value: an identifier, which code that logs writes only redacted.",
         "ReportSubject": "A value: what a person reports, by identifiers code that logs writes only redacted.",
@@ -13,6 +19,8 @@ enum LogCoverage {
         "ContentLabel": "A value: a label on a subject, in its issuer's words.",
         "ContentWarning": "A value: a warning, in the words of whoever set it.",
         "DenyList": "A value: what an operator denies, checked by a pure function.",
-        "ReportCatalogue": "A value: the operator's reasons, checked and listed by pure functions; its check throws."
+        "ReportCatalogue": "A value: the operator's reasons, checked and listed by pure functions; its check throws.",
+        "ReportService": "A protocol: the seam to an operator's desk; its adapters log what they send.",
+        "InMemoryReportService": "A stand-in for tests and previews."
     ]
 }
