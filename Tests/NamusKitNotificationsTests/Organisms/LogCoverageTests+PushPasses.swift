@@ -255,6 +255,39 @@ extension LogCoverageTests {
         try await expectNothingSecret(fromBook: fixture, audiences: [early, later, kept], passes: [pass])
     }
 
+    // MARK: Blocks
+
+    @Test func aPushPassBookLogsTheBlocksItSendsAndLiftsAsCounts() async throws {
+        let fixture = passBookFixture()
+        await fixture.giveTokens()
+        let audiences = (0..<65).map { _ in PassAudience() }
+        let pass = try await fixture.book.pass(for: audiences[0], classes: PushClasses(rawValue: 1))
+        let before = passBookEntries.count
+
+        await fixture.book.setBlocked(Array(audiences.prefix(2)))
+        await fixture.book.setBlocked(Array(audiences.prefix(2).reversed()))
+        fixture.clock.advance(by: .seconds(5))
+        await fixture.book.setBlocked([])
+        fixture.clock.advance(by: .seconds(5))
+        await fixture.book.setBlocked(audiences)
+
+        let category = Self.passBookCategory
+        #expect(Array(passBookEntries.dropFirst(before)) == [
+            Written(.info, category, "Blocked 2 audiences and lifted 0 blocks"),
+            Written(.debug, category, "Sending 2 lines"),
+            Written(.info, category, "The push relay took 2 lines"),
+            Written(.debug, category, "The blocks are the ones the push relay was asked for"),
+            Written(.info, category, "Blocked 0 audiences and lifted 2 blocks"),
+            Written(.debug, category, "Sending 2 lines"),
+            Written(.info, category, "The push relay took 2 lines"),
+            Written(.notice, category, "Left 1 blocks past the first 64 to the device"),
+            Written(.info, category, "Blocked 64 audiences and lifted 0 blocks"),
+            Written(.debug, category, "Sending 64 lines"),
+            Written(.info, category, "The push relay took 64 lines")
+        ])
+        try await expectNothingSecret(fromBook: fixture, audiences: audiences, passes: [pass])
+    }
+
     // MARK: Push sender
 
     @Test func aPushSenderLogsWhatCameOfEachPushAsTheRelaysOwnWordsAndTheClasses() async throws {

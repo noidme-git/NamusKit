@@ -75,8 +75,8 @@ public actor PushPassBook {
     var installKey: SigningKey?
     /// The book as saved; nil until it's read, once, at the first call that needs it.
     var saved: State?
-    /// Whether lines are being sent: a call meanwhile leaves its lines to that send.
-    var isSendingLines = false
+    /// Whether lines are being sent: a call meanwhile leaves its lines to that send, and waits for it to end.
+    let lineSending = StateBroadcast(false)
     /// The stopwatch's reading before which no request of lines goes.
     var nextRequestReading: Duration = .zero
 
@@ -143,7 +143,7 @@ public actor PushPassBook {
     public func pass(for audience: PassAudience, classes: PushClasses) async throws(NotificationError) -> PushPass {
         let key = try await loadOrCreateInstallKey()
         var state = currentState()
-        guard state.lines[audience] == nil else {
+        guard state.lines[audience]?.isRevoked != true else {
             log.warning("Refused a pass for a revoked audience")
             throw .audienceRevoked
         }
@@ -221,11 +221,13 @@ public actor PushPassBook {
         // A pass dated ahead of the relay's clock, by one that was fast, lapses that much later.
         let time = max(relayNow, state.given[audience]?.madeAt ?? .min)
         state.given[audience] = nil
-        if state.lines[audience] == nil {
-            state.lines[audience] = Line(until: nil, isPending: true, revokedAt: time)
-            log.info("Revoked an audience's passes")
-        } else {
+        if let line = state.lines[audience], line.isRevoked {
             log.debug("The audience was revoked before")
+        } else {
+            // A block's line already denies, but its life now runs from the revoke.
+            let until = state.lines[audience]?.until
+            state.lines[audience] = Line(kind: .revoked(since: time), until: until, isPending: true)
+            log.info("Revoked an audience's passes")
         }
         save(state)
         await sendLines()

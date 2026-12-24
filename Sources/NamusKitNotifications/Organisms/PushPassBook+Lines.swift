@@ -3,30 +3,31 @@ import NamusKitCore
 import NamusKitIdentity
 import NamusKitWire
 
-// The book's lines on the relay: sending those that wait or lapse soon, in requests spaced on its clock, what the
-// relay answered, and asking it whether it has started afresh.
+// The book's lines on the relay: sending those that wait or lapse soon, and its withdrawal, in requests spaced on its
+// clock, what the relay answered, and asking it whether it has started afresh.
 
 extension PushPassBook {
     // MARK: Lines
 
-    /// Sends the lines that wait or that the relay would soon drop, until none do or the relay doesn't take a
-    /// request. A send under way takes the lines added meanwhile.
+    /// Sends the withdrawal and the lines that wait or that the relay would soon drop, until none do or the relay
+    /// doesn't take a request. A call while a send is under way waits for that send, which takes its lines too.
     ///
-    /// After the relay refuses a request of several lines, the next carries half as many, until it takes one or
-    /// refuses a line alone, which then waits for the relay to start afresh. So a relay that takes fewer lines to a
-    /// request than the policy's, or one line it won't take, never holds up the rest, and a send always ends.
+    /// The withdrawal goes first, in a request of its own. After the relay refuses a request of several lines, the
+    /// next carries half as many, until it takes one or refuses a line alone, which then waits for the relay to start
+    /// afresh. So a relay that takes fewer lines to a request than the policy's, or one line it won't take, never
+    /// holds up the rest, and a send always ends.
     func sendLines() async {
-        guard !isSendingLines else { return }
-        isSendingLines = true
-        defer { isSendingLines = false }
+        if lineSending.state {
+            for await isSending in lineSending.makeStream() where !isSending {
+                return
+            }
+            return
+        }
+        lineSending.publish(true)
+        defer { lineSending.publish(false) }
         var limit = policy.linesPerRequest
         while true {
-            let time = relayNow
-            let waiting = currentState().lines
-                .filter { needsSending($0.value, at: time) }
-                .map(\.key)
-                .sorted { $0.bytes.lexicographicallyPrecedes($1.bytes) }
-            guard !waiting.isEmpty else { return }
+            guard let request = nextBatch(of: limit) else { return }
             guard let key = await existingInstallKey() else { return }
             if nextRequestReading > stopwatch.elapsed {
                 do {
@@ -36,15 +37,29 @@ extension PushPassBook {
                     return
                 }
             }
-            let batch = Array(waiting.prefix(limit))
-            let outcome = await send(batch, signedWith: key)
+            let outcome = await send(request, signedWith: key)
             nextRequestReading = max(nextRequestReading, stopwatch.elapsed + policy.requestSpacing)
-            switch record(outcome, of: batch) {
+            switch record(outcome, of: request) {
             case .full: limit = policy.linesPerRequest
             case .narrowed(let count): limit = count
             case .later: return
             }
         }
+    }
+
+    /// What the next request carries, with at most `limit` lines: the withdrawal while it waits, then the lines that
+    /// go to the relay now; nil when nothing does.
+    private func nextBatch(of limit: Int) -> LineBatch? {
+        let time = relayNow
+        let state = currentState()
+        if state.withdrawal == .pending {
+            return .withdrawal
+        }
+        let waiting = state.lines
+            .filter { needsSending($0.value, at: time) }
+            .map { PushLineRequest.Entry(audience: $0.key, denies: $0.value.denies) }
+            .sorted { $0.audience.bytes.lexicographicallyPrecedes($1.audience.bytes) }
+        return waiting.isEmpty ? nil : .lines(Array(waiting.prefix(limit)))
     }
 
     /// Asks the relay whether it has started afresh, and so forgotten the lines, when it hasn't answered the book for
@@ -69,76 +84,130 @@ extension PushPassBook {
         await sendLines()
     }
 
-    /// Whether `line` matters at `time`: a pass made before its audience was revoked may still wake the device.
+    /// Whether `line` matters at `time`: it's a block, a block being lifted, or a revoke of passes that may still
+    /// wake the device.
     private func matters(_ line: Line, at time: Int64) -> Bool {
-        time - line.revokedAt <= policy.passLife.components.seconds
+        switch line.kind {
+        case .revoked(let since): time - since <= policy.passLife.components.seconds
+        case .blocked, .released: true
+        }
     }
 
-    /// Whether `line` goes to the relay at `time`: it matters, and it waits, or the relay drops it within the policy's
-    /// ``PassPolicy/resendBeforeLapse`` or sooner, before it stops mattering.
-    private func needsSending(_ line: Line, at time: Int64) -> Bool {
+    /// Whether `line` goes to the relay at `time`: it matters, and it waits, or it denies and the relay drops it within
+    /// the policy's ``PassPolicy/resendBeforeLapse`` or sooner, while it still matters then.
+    func needsSending(_ line: Line, at time: Int64) -> Bool {
         guard matters(line, at: time) else { return false }
         if line.isPending { return true }
-        guard let until = line.until, until - line.revokedAt < policy.passLife.components.seconds else { return false }
+        guard let until = line.until else { return false }
+        switch line.kind {
+        case .revoked(let since):
+            guard until - since < policy.passLife.components.seconds else { return false }
+        case .blocked:
+            break
+        case .released:
+            return false
+        }
         return until - time <= policy.resendBeforeLapse.components.seconds
     }
 
-    /// Sends one request of lines denying `audiences`, signed with `key`.
-    private func send(_ audiences: [PassAudience], signedWith key: SigningKey) async -> PushRelayClient.Outcome {
+    /// Sends one request of `batch`, signed with `key`: the withdrawal, stamped as the relay's clock has it when the
+    /// request is sealed, or lines.
+    private func send(_ batch: LineBatch, signedWith key: SigningKey) async -> PushRelayClient.Outcome {
         let lineRequest = lineRequest
         let lineLife = policy.lineLife.components.seconds
-        log.debug("Sending \(audiences.count) lines")
+        switch batch {
+        case .withdrawal:
+            log.debug("Asking the push relay to take no pass made before now")
+        case .lines(let entries):
+            log.debug("Sending \(entries.count) lines")
+        }
         return await client.send(operation: Self.linesOperation) { request in
-            try lineRequest.fields(
-                denying: audiences,
-                for: lineLife,
-                requestID: request.id,
-                timestamp: request.timestamp,
-                signedWith: key
-            )
+            switch batch {
+            case .withdrawal:
+                try lineRequest.fields(
+                    [],
+                    notBefore: request.timestamp,
+                    lineLife: lineLife,
+                    requestID: request.id,
+                    timestamp: request.timestamp,
+                    signedWith: key
+                )
+            case .lines(let entries):
+                try lineRequest.fields(
+                    entries,
+                    lineLife: lineLife,
+                    requestID: request.id,
+                    timestamp: request.timestamp,
+                    signedWith: key
+                )
+            }
         }
     }
 
     /// Notes what came of a request of `batch`, and gives the request that may go next.
-    private func record(_ outcome: PushRelayClient.Outcome, of batch: [PassAudience]) -> NextRequest {
+    private func record(_ outcome: PushRelayClient.Outcome, of batch: LineBatch) -> NextRequest {
         guard case .answered(let json) = outcome else {
-            log.warning("\(batch.count) lines wait for the push relay")
+            switch batch {
+            case .withdrawal: log.warning("The withdrawal waits for the push relay")
+            case .lines(let entries): log.warning("\(entries.count) lines wait for the push relay")
+            }
             return .later
         }
         let answer = RelayAnswer(json)
         var state = currentState()
         learn(answer.generation, in: &state, at: relayNow)
         let next: NextRequest
-        switch answer.result {
-        case .taken:
-            let until = relayNow + policy.lineLife.components.seconds
-            for audience in batch {
-                state.lines[audience]?.until = until
-                state.lines[audience]?.isPending = false
+        switch (answer.result, batch) {
+        case (.taken, .withdrawal), (.refused, .withdrawal):
+            state.withdrawal = answer.result == .taken ? .taken : .refused
+            if state.withdrawal == .taken {
+                log.info("The push relay took the withdrawal: no pass made before it counts")
+            } else {
+                log.error("The push relay refused the withdrawal")
             }
-            log.info("The push relay took \(batch.count) lines")
             next = .full
-        case .refused where batch.count > 1:
-            next = .narrowed(batch.count / 2)
-            log.warning("The push relay refused \(batch.count) lines: they go again \(batch.count / 2) to a request")
-        case .refused:
-            // Refused alone, it's neither sent again nor refreshed until the relay starts afresh.
-            for audience in batch {
-                state.lines[audience]?.until = nil
-                state.lines[audience]?.isPending = false
-            }
-            log.error("The push relay refused \(batch.count) lines: they go again when it starts afresh")
-            next = .full
-        case .wait(let seconds):
+        case (.taken, .lines(let entries)), (.refused, .lines(let entries)):
+            next = record(entries, taken: answer.result == .taken, in: &state)
+        case (.wait(let seconds), _):
             nextRequestReading = max(nextRequestReading, stopwatch.elapsed + .seconds(seconds))
             log.warning("The push relay asked for a wait of \(seconds) s before more lines")
             next = .later
-        case .other:
-            log.warning("The push relay didn't take \(batch.count) lines; they wait")
+        case (.other, .withdrawal):
+            log.warning("The push relay didn't take the withdrawal; it waits")
+            next = .later
+        case (.other, .lines(let entries)):
+            log.warning("The push relay didn't take \(entries.count) lines; they wait")
             next = .later
         }
         save(state)
         return next
+    }
+
+    /// Notes in `state` that the relay took `entries`, or refused them, and gives the request that may go next. A line
+    /// that changed while the request went is left for the next.
+    private func record(_ entries: [PushLineRequest.Entry], taken: Bool, in state: inout State) -> NextRequest {
+        if !taken, entries.count > 1 {
+            let half = entries.count / 2
+            log.warning("The push relay refused \(entries.count) lines: they go again \(half) to a request")
+            return .narrowed(half)
+        }
+        // Refused alone, a line that denies is neither sent again nor refreshed until the relay starts afresh; one that
+        // takes a line away is forgotten, as the relay keeps that line only until it lapses.
+        let until = taken ? relayNow + policy.lineLife.components.seconds : nil
+        for entry in entries where state.lines[entry.audience]?.denies == entry.denies {
+            if entry.denies {
+                state.lines[entry.audience]?.until = until
+                state.lines[entry.audience]?.isPending = false
+            } else {
+                state.lines[entry.audience] = nil
+            }
+        }
+        if taken {
+            log.info("The push relay took \(entries.count) lines")
+        } else {
+            log.error("The push relay refused \(entries.count) lines: they go again when it starts afresh")
+        }
+        return .full
     }
 
     /// Notes that the relay answered at `time`, and the generation of its state the answer gave, if any: a new one,
@@ -151,10 +220,21 @@ extension PushPassBook {
             for audience in mattering {
                 state.lines[audience]?.isPending = true
             }
+            if state.withdrawal == .taken {
+                state.withdrawal = .pending
+            }
             log.notice("The push relay started afresh: its \(mattering.count) lines go again")
         }
         state.generation = generation
     }
+}
+
+/// What one request of lines carries.
+private enum LineBatch {
+    /// That no pass made before the request counts.
+    case withdrawal
+    /// These lines.
+    case lines([PushLineRequest.Entry])
 }
 
 /// The request a send of lines makes next.

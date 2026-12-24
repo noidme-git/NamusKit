@@ -29,7 +29,7 @@ extension PushPassBook {
 }
 
 extension PushPassBook {
-    /// What a book saves: the device's tokens, the passes it made, and its lines on the relay.
+    /// What a book saves: the device's tokens, the passes it made, its lines on the relay, and its withdrawal from it.
     struct State: Codable, Equatable {
         /// The device's alert token; nil for none.
         var alertToken: Data?
@@ -39,8 +39,11 @@ extension PushPassBook {
         var tokenEpoch = 0
         /// The pass made for each audience.
         var given: [PassAudience: Given] = [:]
-        /// The line of each revoked audience.
+        /// The line of each revoked or blocked audience, and of each whose block is being lifted.
         var lines: [PassAudience: Line] = [:]
+        /// Where the request that no pass made before it counts stands, once the install withdraws from the relay; nil
+        /// before.
+        var withdrawal: Withdrawal?
         /// The relay's state's generation, as its last answer that carried one gave it.
         var generation: String?
         /// When the relay last answered the book, by its clock, in whole seconds since 1970: its generation is known as
@@ -76,16 +79,47 @@ extension PushPassBook {
         var tokenEpoch: Int
     }
 
-    /// A revoked audience's line on the relay.
+    /// An audience's line on the relay.
     struct Line: Codable, Equatable {
+        /// What it asks.
+        var kind: LineKind
         /// When the relay drops it unless it's sent again, in whole seconds since 1970; nil until the relay took it.
         var until: Int64?
         /// Whether it waits to be sent.
         var isPending: Bool
-        /// When its audience was revoked, by the relay's clock, in whole seconds since 1970, or the date its last pass
-        /// carried when that's later, as one made by a clock that was fast: no pass made for the audience is dated
-        /// after it, and the line matters until a pass dated then has lapsed.
-        var revokedAt: Int64
+
+        /// Whether it denies its audience's passes, rather than taking the line away.
+        var denies: Bool {
+            kind != .released
+        }
+
+        /// Whether its audience was revoked.
+        var isRevoked: Bool {
+            if case .revoked = kind { true } else { false }
+        }
+    }
+
+    /// What a line asks of the relay.
+    enum LineKind: Codable, Equatable {
+        /// Deny every pass made for the audience, which was revoked at this time by the relay's clock, in whole seconds
+        /// since 1970, or at the date its last pass carried when that's later, as one made by a clock that was fast: no
+        /// pass made for the audience is dated after it, and the line matters until a pass dated then has lapsed.
+        case revoked(since: Int64)
+        /// Deny every pass made for the audience while the app blocks it.
+        case blocked
+        /// Take the line away: the audience's block is lifted, or the install withdraws from the relay. It's forgotten
+        /// once the relay takes it.
+        case released
+    }
+
+    /// Where the request that no pass made before it counts stands.
+    enum Withdrawal: Codable, Equatable {
+        /// It waits to be sent.
+        case pending
+        /// The relay took it.
+        case taken
+        /// The relay refused it alone, so it goes no more.
+        case refused
     }
 }
 
