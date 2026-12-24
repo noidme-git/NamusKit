@@ -33,6 +33,8 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     let excluding: @Sendable (AreaPost<Body>) -> Bool
     /// The waits before reading again.
     let backoff: Backoff
+    /// A random number from 0 up to 1 for each wait's jitter.
+    let randomUnit: @Sendable () -> Double
     /// The clock the feed waits on.
     let stopwatch: Stopwatch
     /// The date posts arrive at, and expire by.
@@ -76,8 +78,9 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     ///   - policy: How far ahead a post may be dated, and how many posts to keep; by default the newest 1,000, dated
     ///     up to 15 minutes ahead.
     ///   - excluding: Whether to leave a post out, such as one by a person the app hides; none by default.
-    ///   - backoff: The waits before reading again after a read ends or fails: from 1 second up to 30 by default. A
-    ///     backend's own wait, when it asks for a longer one, is kept up to the backoff's longest.
+    ///   - backoff: The waits before reading again after a read ends or fails: by default from 1 second up to 30, each
+    ///     up to half shorter at random. A backend's own wait, when it asks for a longer one, is kept up to the
+    ///     backoff's longest.
     ///   - clock: The clock the feed waits on, to read again and to remove posts as they expire.
     ///   - now: The date posts arrive at, and expire by.
     ///   - log: Where to write what the feed does, under "places.area-feed": its phases and counts, never a post's
@@ -93,12 +96,40 @@ public actor AreaFeed<Body: Sendable & Hashable> {
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
     ) {
+        self.init(
+            service: service,
+            cover: cover,
+            query: query,
+            policy: policy,
+            excluding: excluding,
+            backoff: backoff,
+            clock: clock,
+            now: now,
+            randomUnit: { Double.random(in: 0..<1) },
+            log: log
+        )
+    }
+
+    /// Creates a feed whose waits take their jitter from `randomUnit`, for tests.
+    init(
+        service: some AreaPostService<Body>,
+        cover: AreaCover,
+        query: AreaPostQuery = AreaPostQuery(),
+        policy: AreaFeedState<Body>.Policy = AreaFeedState<Body>.Policy(),
+        excluding: @escaping @Sendable (AreaPost<Body>) -> Bool = { _ in false },
+        backoff: Backoff = Backoff(initialDelay: .seconds(1), maximumDelay: .seconds(30)),
+        clock: some Clock<Duration>,
+        now: @escaping @Sendable () -> Date,
+        randomUnit: @escaping @Sendable () -> Double,
+        log: Log
+    ) {
         self.service = service
         self.cover = cover
         self.query = query
         self.policy = policy
         self.excluding = excluding
         self.backoff = backoff
+        self.randomUnit = randomUnit
         stopwatch = Stopwatch(clock)
         self.now = now
         var log = log

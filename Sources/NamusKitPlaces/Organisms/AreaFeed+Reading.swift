@@ -100,7 +100,7 @@ extension AreaFeed {
     /// - Returns: The wait.
     private func readAgain(after error: AreaPostError?) -> Duration {
         failures += 1
-        var wait = backoff.delay(afterFailures: failures, randomUnit: Double.random(in: 0..<1))
+        var wait = backoff.delay(afterFailures: failures, randomUnit: randomUnit())
         if case .rateLimited(let retryAfter?) = error {
             wait = max(wait, min(retryAfter, backoff.maximumDelay))
         }
