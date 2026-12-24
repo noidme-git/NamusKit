@@ -10,11 +10,16 @@ import Synchronization
 /// the actor, and holds no reference back to the relay.
 ///
 /// It's the one owner of the socket generation: the number of the socket that carries the relay's traffic. That
-/// changes only once a new socket's setup has ended and the socket takes the traffic over, in
-/// ``takeOver(credentialPhase:)``. Until then, as during a network handover, the old socket carries the traffic, and
-/// what it sends counts as its own: its refusals and verdicts settle nothing on the new socket, whose setup keeps the
-/// new socket's credentials to itself until it takes over. Once the traffic has moved, the connection doesn't say
-/// which socket a message came on, so what the old one still delivers as it drains counts as the new one's.
+/// changes in ``takeOver(credentialPhase:)``, once a new socket's setup is done with the relay's challenge and before
+/// it writes what it restores. Until then, as during a network handover, the old socket carries the traffic, and what
+/// it sends counts as its own: its refusals and verdicts settle nothing on the new socket, whose setup keeps the new
+/// socket's credentials to itself until it takes over.
+///
+/// The connection says neither when a handover's socket takes the traffic over nor which socket a message came on, so
+/// the old socket's traffic counts as the new one's in two windows: what the relay writes from the take-over until the
+/// connection moves the traffic goes only to the old socket, and what the old socket delivers as it drains after that
+/// is judged by the new socket's credentials. A setup whose writes fail leaves the generation on a socket that never
+/// carried the traffic.
 final class RelaySession: Sendable {
     /// How far a socket has got with the relay's challenge (NIP-42).
     enum CredentialPhase: Equatable {
@@ -132,10 +137,11 @@ final class RelaySession: Sendable {
         let unanswered: [Event]
     }
 
-    /// Hands the relay's traffic to a new socket whose setup has ended, with `credentialPhase` as the setup left it,
-    /// and returns what the socket must be told: the subscriptions and the unanswered events as they stand now, so
-    /// nothing made while it was set up is missed. Its subscriptions then count as sent on it, and what belonged to
-    /// the socket before it is told apart: the login that socket was signing ends, and what it signs late is dropped.
+    /// Hands the relay's traffic to a new socket whose setup is done with the relay's challenge, with
+    /// `credentialPhase` as the setup left it, and returns what the setup must write on the socket next: the
+    /// subscriptions and the unanswered events as they stand now, so nothing made while it was set up is missed. Its
+    /// subscriptions then count as sent on it, and what belonged to the socket before it is told apart: the login that
+    /// socket was signing ends, and what it signs late is dropped.
     func takeOver(credentialPhase: CredentialPhase) -> Restoration {
         let (restoration, login) = state.withLock { state in
             state.socket += 1
