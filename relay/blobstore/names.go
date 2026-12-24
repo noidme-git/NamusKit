@@ -41,7 +41,7 @@ func urlsIn(text string, origins []string, yield func(hash string)) {
 			if len(rest) < 64 || checkHash(rest[:64]) != nil {
 				continue
 			}
-			if len(rest) > 64 && rest[64] != '.' && isURLByte(rest[64]) && rest[64] != '?' && rest[64] != '#' {
+			if len(rest) > 64 && rest[64] != '.' && isURLByte(rest[64]) {
 				continue
 			}
 			yield(rest[:64])
@@ -50,7 +50,7 @@ func urlsIn(text string, origins []string, yield func(hash string)) {
 }
 
 // isURLByte reports whether b may sit inside a URL's scheme, host or path segment: a letter, a digit, or one of the
-// marks those take.
+// marks those take, and not the "?" or "#" that end a path.
 func isURLByte(b byte) bool {
 	return 'a' <= b && b <= 'z' || 'A' <= b && b <= 'Z' || '0' <= b && b <= '9' || strings.IndexByte("-._~%+/:", b) >= 0
 }

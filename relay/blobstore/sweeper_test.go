@@ -215,11 +215,13 @@ func TestTheSweeperRemovesAnOrphanAndKeepsAHeldOne(t *testing.T) {
 
 // TestABlobNamedOnlyWhileItsEventIsStored: a blob the relay's stored events stop naming, as when its listing is
 // deleted, is deleted once the unused clock has run since a sweep last found it named; and an event names a blob only
-// by its URL at the namespace's origin, its hash in lowercase, in a tag or in the text.
+// by its URL at the namespace's origin, its hash in lowercase, in a tag or in the text, ending there, at an extension,
+// a query or a fragment.
 func TestABlobNamedOnlyWhileItsEventIsStored(t *testing.T) {
 	n := newNamespace(t)
 	inTag, inMeta, inText := n.upload(t, "in an image tag"), n.upload(t, "in an imeta tag"), n.upload(t, "in the text")
 	elsewhere, capitals, longer := n.upload(t, "on another host"), n.upload(t, "in capitals"), n.upload(t, "longer")
+	withQuery, withFragment := n.upload(t, "with a query"), n.upload(t, "with a fragment")
 	listing := note(1, "", []string{"image", origin + "/" + inTag})
 	n.relay.Store(
 		listing,
@@ -228,12 +230,14 @@ func TestABlobNamedOnlyWhileItsEventIsStored(t *testing.T) {
 		note(4, "", []string{"image", "https://other.example/" + elsewhere}),
 		note(5, "", []string{"image", origin + "/" + strings.ToUpper(capitals)}),
 		note(6, "", []string{"image", origin + "/" + longer + "0"}),
+		note(7, "", []string{"image", origin + "/" + withQuery + "?w=640"}),
+		note(8, "the photo at "+origin+"/"+withFragment+"#top"),
 	)
 
 	n.clock.Advance(orphanAfter)
 	n.sweep(t)
 	for hash, want := range map[string]bool{inTag: true, inMeta: true, inText: true, elsewhere: false,
-		capitals: false, longer: false} {
+		capitals: false, longer: false, withQuery: true, withFragment: true} {
 		if got := n.held(t, hash); got != want {
 			t.Errorf("after the orphan clock, %s… is held: %v, want %v", hash[:4], got, want)
 		}
