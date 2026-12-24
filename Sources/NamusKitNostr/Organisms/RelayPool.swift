@@ -1,18 +1,19 @@
 import Foundation
 import NamusKitCore
 
-/// Several relays used together: it publishes to the ones you choose and collects each one's answer, and merges
-/// subscriptions across them, delivering each event once.
+/// Several relays used together: it publishes to the ones you choose under a ``PublishPlan`` and gives its verdict on
+/// their answers, and merges subscriptions across them, delivering each event once.
 ///
 /// Make each ``Relay`` with its own connector and credentials, and hand them to the pool. Each relay reconnects on
-/// its own; the pool only spreads the work and merges the results.
+/// its own; the pool only spreads the work and merges the results. Given a ``RelayInformationFetcher``, it reads
+/// what each relay publishes about itself as it starts, and keeps to those limits as it publishes.
 ///
 /// ```swift
-/// let pool = RelayPool(relays: urls.map { Relay(url: $0) })
+/// let pool = RelayPool(relays: urls.map { Relay(url: $0) }, information: RelayInformationFetcher(route: route))
 /// await pool.start()
 ///
-/// let outcomes = await pool.publish(event)
-/// if !outcomes.values.contains(where: \.isAccepted) { keepForLater(event) }
+/// let result = await pool.publish(event, plan: PublishPlan())
+/// if result.verdict != .accepted { keepForLater(event) }
 ///
 /// for await update in try await pool.subscribe(to: [Filter(kinds: [.giftWrap], tags: ["p": [me]])]) {
 ///     if case .event(let wrap, _) = update { open(wrap) }
@@ -34,6 +35,10 @@ public actor RelayPool {
         /// behind, the oldest updates it hasn't taken are dropped to make room, and the pool logs how many.
         public var updateQueueCapacity: Int
 
+        /// The most bytes one message to a relay may hold when the relay publishes no limit, as
+        /// ``RelayLimits/maxMessageLength`` gives it: a larger event isn't sent to that relay.
+        public var assumedMessageLength: Int
+
         /// Creates a configuration.
         ///
         /// - Parameters:
@@ -41,22 +46,34 @@ public actor RelayPool {
         ///   - deduplicationCapacity: How many event IDs each merged subscription remembers; 10,000 by default.
         ///   - updateQueueCapacity: How many updates each merged subscription keeps for its reader; 1,000 by
         ///     default.
+        ///   - assumedMessageLength: The most bytes one message may hold for a relay that publishes no limit:
+        ///     69,632 by default, which common relays take.
         public init(
             storedEventsTimeout: Duration = .seconds(10),
             deduplicationCapacity: Int = 10_000,
-            updateQueueCapacity: Int = 1_000
+            updateQueueCapacity: Int = 1_000,
+            assumedMessageLength: Int = 69_632
         ) {
             self.storedEventsTimeout = storedEventsTimeout
             self.deduplicationCapacity = deduplicationCapacity
             self.updateQueueCapacity = updateQueueCapacity
+            self.assumedMessageLength = assumedMessageLength
         }
     }
 
-    private let configuration: Configuration
+    let configuration: Configuration
     /// The pool's clock, started when the pool was made: its waits go through it.
     private let stopwatch: Stopwatch
-    private let log: Log
-    private var members: [Relay]
+    /// The device's time, which the pool judges an event's date and expiry against.
+    let now: @Sendable () -> Date
+    let log: Log
+    /// Reads what each relay publishes about itself, when the pool was given a fetcher.
+    let informationFetcher: RelayInformationFetcher?
+    /// What each relay published about itself, as the pool last read it, by URL.
+    var knownInformation: [URL: RelayInformation] = [:]
+    /// The reads of relays' information under way, by URL.
+    var informationReads: [URL: Task<RelayInformation?, Never>] = [:]
+    var members: [Relay]
     private var isStarted = false
     /// The tasks merging each open subscription, by ID, with the token of the subscribe call that started each.
     private var merges: [String: (token: UInt64, task: Task<Void, Never>)] = [:]
@@ -69,13 +86,18 @@ public actor RelayPool {
     ///
     /// - Parameters:
     ///   - relays: The relays, one per URL: of several with the same URL, the last is kept.
-    ///   - configuration: How the pool merges subscriptions.
+    ///   - configuration: How the pool merges subscriptions, and the message limit it assumes.
+    ///   - information: Reads what each relay publishes about itself (NIP-11), on the app's route; none by default,
+    ///     and the pool then keeps to ``RelayLimits/conservative`` limits.
     ///   - clock: The clock the pool's waits go through.
+    ///   - now: The device's time, which an event's date and expiry are judged against.
     ///   - log: Where the pool logs, under the category "nostr.pool", with URLs and IDs redacted. Silent by default.
     public init(
         relays: [Relay] = [],
         configuration: Configuration = Configuration(),
+        information: RelayInformationFetcher? = nil,
         clock: some Clock<Duration> = ContinuousClock(),
+        now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
     ) {
         var unique: [Relay] = []
@@ -85,7 +107,9 @@ public actor RelayPool {
         }
         members = unique
         self.configuration = configuration
+        informationFetcher = information
         stopwatch = Stopwatch(clock)
+        self.now = now
         var log = log
         log.category = "nostr.pool"
         self.log = log
@@ -101,23 +125,25 @@ public actor RelayPool {
         members.first { $0.url == url }
     }
 
-    /// Starts every relay connecting, and the relays added later too.
+    /// Starts every relay connecting, and the relays added later too, and reads what each publishes about itself.
     public func start() async {
         await beginChange()
         defer { endChange() }
         isStarted = true
         log.info("Starting \(members.count) relay(s)")
         for relay in members {
+            readInformation(of: relay.url)
             await relay.start()
         }
     }
 
-    /// Disconnects every relay.
+    /// Disconnects every relay, and stops reading their information.
     public func stop() async {
         await beginChange()
         defer { endChange() }
         isStarted = false
         log.info("Stopping \(members.count) relay(s)")
+        stopReadingInformation()
         for relay in members {
             await relay.stop()
         }
@@ -134,6 +160,7 @@ public actor RelayPool {
         log.notice("\(public: replaced == nil ? "Added" : "Replaced") the relay \(redacted: relay.url.absoluteString)")
         await replaced?.stop()
         if isStarted {
+            readInformation(of: relay.url)
             await relay.start()
         }
     }
@@ -150,9 +177,10 @@ public actor RelayPool {
         await removed.stop()
     }
 
-    /// Removes the relay with `url` from the members, and returns it.
+    /// Removes the relay with `url` from the members, with what the pool read of its information, and returns it.
     private func takeMember(_ url: URL) -> Relay? {
         guard let index = members.firstIndex(where: { $0.url == url }) else { return nil }
+        forgetInformation(of: url)
         return members.remove(at: index)
     }
 
@@ -188,17 +216,7 @@ public actor RelayPool {
     ///     left out of the result.
     /// - Returns: Each chosen relay's outcome, by URL.
     public func publish(_ event: Event, to urls: Set<URL>? = nil) async -> [URL: PublishOutcome] {
-        let chosen = members.filter { urls?.contains($0.url) ?? true }
-        let outcomes = await withTaskGroup(of: (URL, PublishOutcome).self) { group in
-            for relay in chosen {
-                group.addTask { (relay.url, await relay.publish(event)) }
-            }
-            var outcomes: [URL: PublishOutcome] = [:]
-            for await (url, outcome) in group {
-                outcomes[url] = outcome
-            }
-            return outcomes
-        }
+        let outcomes = await send(event, to: members.filter { urls?.contains($0.url) ?? true })
         let accepted = outcomes.values.filter(\.isAccepted).count
         let eventID = event.id.hexEncodedString()
         if outcomes.isEmpty {
@@ -209,6 +227,21 @@ public actor RelayPool {
             log.info("Event \(redacted: eventID) accepted by \(accepted) of \(outcomes.count) relay(s)")
         }
         return outcomes
+    }
+
+    /// Sends `event` to `relays` at once, and returns each one's answer, by URL, each within its own
+    /// ``Relay/Configuration/publishTimeout``.
+    func send(_ event: Event, to relays: [Relay]) async -> [URL: PublishOutcome] {
+        await withTaskGroup(of: (URL, PublishOutcome).self) { group in
+            for relay in relays {
+                group.addTask { (relay.url, await relay.publish(event)) }
+            }
+            var outcomes: [URL: PublishOutcome] = [:]
+            for await (url, outcome) in group {
+                outcomes[url] = outcome
+            }
+            return outcomes
+        }
     }
 
     /// Subscribes on the chosen relays to the events that match any of `filters`, merged: each event comes once,
