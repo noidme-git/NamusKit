@@ -134,8 +134,10 @@ extension Outbox {
     ///
     /// An item this run holds already stays as it is: it was added again and went on from its saved copy, or it was
     /// cancelled and added afresh, or nothing was saved for it. Only when its saved copy couldn't be read at the time
-    /// does the saved copy win: the outbox wasn't running, so the one in memory hasn't been sent. Items this run added
-    /// afresh come after the saved ones in the order of first sends.
+    /// does the saved copy win: the outbox wasn't running, so the one in memory hasn't been sent.
+    ///
+    /// Items added before a load, in this run or in an earlier one that ended before loading, come after the other
+    /// saved items in the order of first sends, and are saved in their places; see ``Entry/isAddedBeforeLoading``.
     ///
     /// Then, as ``add(_:)`` does, it takes out the versions later ones replace before it makes room, so a replaced
     /// saved item never pushes out the version that replaces it.
@@ -146,7 +148,9 @@ extension Outbox {
         for file in savedFiles {
             switch file.content {
             case .entry(let entry):
-                sequence = max(sequence, entry.sequence &+ 1)
+                if !entry.isAddedBeforeLoading {
+                    sequence = max(sequence, entry.sequence &+ 1)
+                }
                 if let entry = takeIn(entry, savedAs: file.name) {
                     loaded[entry.key] = entry
                 }
@@ -158,20 +162,18 @@ extension Outbox {
             }
         }
 
-        let addedAfresh = entries.values
-            .filter { requestsBeforeLoading.addedKeys.contains($0.key) && loaded[$0.key] == nil }
-            .sorted { $0.sequence < $1.sequence }
-        for var entry in addedAfresh {
-            entry.sequence = sequence
-            sequence &+= 1
-            entries[entry.key] = entry
-            save(entry)
-        }
         for (key, entry) in loaded {
             let replaced = entries.updateValue(entry, forKey: key)
             if let replaced, replaced.state != entry.state {
                 publish(update(key, entry.state))
             }
+        }
+        for var entry in entriesAddedBeforeLoading(besides: loaded) {
+            entry.sequence = sequence
+            entry.isAddedBeforeLoading = false
+            sequence &+= 1
+            entries[entry.key] = entry
+            save(entry)
         }
         nextSequence = max(nextSequence, sequence)
         requestsBeforeLoading = RequestsBeforeLoading()
@@ -180,6 +182,22 @@ extension Outbox {
         for destination in Set(loaded.keys.map(\.destination)) {
             makeRoom(for: destination)
         }
+    }
+
+    /// The entries added before a load, in the order the load places them: first those of earlier runs that ended
+    /// before loading, in the order they were added, which only the dates they were added tell apart across runs;
+    /// then this run's own, those `loaded` didn't replace, in the order of their sequences.
+    private func entriesAddedBeforeLoading(besides loaded: [Key: Entry]) -> [Entry] {
+        let addedKeys = requestsBeforeLoading.addedKeys
+        let unplaced = entries.values.filter(\.isAddedBeforeLoading)
+        let isThisRuns = { (entry: Entry) in addedKeys.contains(entry.key) && loaded[entry.key] == nil }
+        let earlierRuns = unplaced
+            .filter { !isThisRuns($0) }
+            .sorted { ($0.addedAt, $0.sequence) < ($1.addedAt, $1.sequence) }
+        let thisRun = unplaced
+            .filter(isThisRuns)
+            .sorted { $0.sequence < $1.sequence }
+        return earlierRuns + thisRun
     }
 
     /// The saved `entry`, from the file named `name`, as the outbox is to hold it, or nil when what this run did

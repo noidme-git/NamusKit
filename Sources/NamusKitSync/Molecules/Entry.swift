@@ -34,7 +34,9 @@ struct Entry: Sendable {
     /// The item itself.
     var item: Outbox.Item
     /// Where the item comes in the order items were added, which carries over relaunches: items of one priority to
-    /// one destination are first sent in this order, and the oldest of the least urgent is the first pushed out.
+    /// one destination are first sent in this order, the oldest of the least urgent is the first pushed out, and of
+    /// the versions of one thing the last replaces the others. One counted before the saved items were loaded is only
+    /// its place among that run's items, until the load places it; see ``isAddedBeforeLoading``.
     var sequence: UInt64
     /// When the item was added. Its lifetime runs from here.
     var addedAt: Date
@@ -51,6 +53,10 @@ struct Entry: Sendable {
     var isRedelivered = false
     /// Whether the app asked for another copy that hasn't been accepted yet.
     var isResendRequested = false
+    /// Whether the item was added before the outbox loaded what earlier runs saved, so its ``sequence`` counts only
+    /// among the items added before that load, from 0. The load that takes it in places it after the items it finds
+    /// saved without this mark, and saves it without the mark; a run that ends before loading saves it with the mark.
+    var isAddedBeforeLoading = false
 
     // Kept in memory only: a relaunch tries every item at once.
 
