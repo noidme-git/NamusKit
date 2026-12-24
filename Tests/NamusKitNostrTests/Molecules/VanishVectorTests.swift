@@ -8,8 +8,8 @@ import Testing
 /// when the kit refuses it; the area's file holds the unsigned event the kit makes, with its ID.
 ///
 /// A relay's tests play the relay at `wss://relay.example.com`: it acts on a request that names it or every relay, and
-/// on no other. A refused request's line holds only what was asked, a request that names no relay, which a relay
-/// ignores.
+/// on no other. A refused request's line holds only what was asked, a request that names no relay or names a web
+/// page's address rather than a relay's, which a relay ignores.
 struct VanishVectorTests {
     /// The key that asks to be forgotten: a test key, which protects nothing.
     static let author = PrivateKey(testSeed: "vanish-author").publicKey
@@ -52,7 +52,8 @@ struct VanishVectorTests {
             tags: [["relay", otherRelay], ["relay", thisRelay]]
         ),
         Sample("everywhere", relays: nil, tags: [["relay", "ALL_RELAYS"]]),
-        Sample("refused-names-no-relay", relays: [], tags: nil)
+        Sample("refused-names-no-relay", relays: [], tags: nil),
+        Sample("refused-names-a-web-address", relays: ["https://relay.example.com"], tags: nil)
     ]
 
     /// A case's input: who asks to be forgotten, and by which relays.

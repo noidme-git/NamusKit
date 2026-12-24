@@ -31,9 +31,9 @@
       "sha256": "7d55aad4ff9818ab46bde0d2f4bb7d49386bfccc1d496948d6951d98eb1bc480"
     },
     "vanish": {
-      "cases": 6,
+      "cases": 7,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "73c51eca4a9ea9d27fe1adf74bcf67e4e6c380c5297285bf1bc73e1161d8751f"
+      "sha256": "db3b2d756555925eb3014a3726bf5559d4ede3ea2cfefc0eb4126f0bd6fcc887"
     }
   },
   "v": 1
