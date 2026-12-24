@@ -111,7 +111,7 @@ let package = Package(
             name: "NamusKitUIGalleryTests",
             dependencies: ["NamusKitUIGallery", "NamusKitUI", "NamusKitUITesting", "NamusKitCore", "NamusKitTesting"]
         ),
-        .testTarget(name: "NamusKitUITestingTests", dependencies: ["NamusKitUITesting"]),
+        .testTarget(name: "NamusKitUITestingTests", dependencies: ["NamusKitUITesting", "NamusKitUI"]),
         .testTarget(name: "NamusKitCoreTestingTests", dependencies: ["NamusKitCoreTesting", "NamusKitCore"]),
         .testTarget(
             name: "NamusKitTestingTests",
