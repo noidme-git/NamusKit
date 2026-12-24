@@ -1,9 +1,11 @@
 // Package fold folds text as the kit's apps fold it, so a word matches however it was typed: the one fold a relay's
 // detectors and search read text through. It agrees with the kit's own fold, NamusKitCore's TextFolding with no
-// locale, case for case on the kit's vectors, relay-vectors/fold.json.
+// locale, and with the kit's search's tokens, case for case on the kit's vectors, relay-vectors/fold.json and
+// relay-vectors/tokens.json.
 //
 // Fold gives a Text: the folded text, and where each of its runes came from in the original, in UTF-8 bytes, so a
-// finding in the folded text can point at what was written.
+// finding in the folded text can point at what was written. Tokens gives a text's words and emoji, each with where
+// it is and its key, and Key gives the key a word typed into a query is matched by.
 //
 // The character data comes in two versions. Normalization Form KC is golang.org/x/text/unicode/norm's, which builds
 // its Unicode 15.0.0 tables under Go 1.26 (its 17.0.0 ones need Go 1.27), so a character added since 15.0 with a
