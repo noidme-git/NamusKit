@@ -133,13 +133,17 @@ extension AreaListingService {
     }
 
     /// The owner's listing as the area serves it, with what only this device knows of that version: who a sold thing
-    /// went to. The journal's own version stands only when it's newer than the area's.
+    /// went to, and its exact place, which the area holds only as its cell's centre. The journal's own version stands
+    /// only when it's newer than the area's.
     func reconciled(_ served: Listing, with kept: JournalEntry?) -> Listing {
         guard let kept else { return served }
         guard kept.listing.modificationDate <= served.modificationDate else { return kept.listing }
         var served = served
         if let closing = kept.listing.closing, served.closing?.closedDate == closing.closedDate {
             served.closing = closing
+        }
+        if kept.listing.modificationDate == served.modificationDate {
+            served.content.locality = kept.listing.content.locality
         }
         return served
     }

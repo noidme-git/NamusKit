@@ -44,6 +44,26 @@ struct AreaListingServiceWriteTests {
         #expect(await fixture.area.posts.compactMap(\.address).map(\.rawValue) == [listing.id.rawValue])
     }
 
+    @Test("Only the centre of the place's length-6 cell leaves the device; the owner's own listing keeps the place")
+    func publishedPlaceIsItsCellCentre() async throws {
+        let fixture = AreaListingFixture()
+        let place = AreaListingFixture.town
+        let cell = Geohash(place, length: 6)
+
+        let listing = try await fixture.service.create(
+            in: AreaListingFixture.bicycles.id,
+            AreaListingFixture.content(at: place),
+            key: .sample("write-1")
+        )
+
+        let published = try #require(await Self.publications(of: fixture.area).first)
+        #expect(cell.center != place)
+        #expect(published.draft.body.content.locality?.coordinate == cell.center)
+        #expect(listing.content.locality?.coordinate == place)
+        let own = try await fixture.relaunched().ownListings(page: nil)
+        #expect(own.listings.map(\.content.locality?.coordinate) == [place])
+    }
+
     @Test("A create sent again, even after a relaunch, has the same address")
     func retryKeepsAddress() async throws {
         let fixture = AreaListingFixture()

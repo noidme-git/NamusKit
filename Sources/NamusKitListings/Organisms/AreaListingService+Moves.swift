@@ -137,7 +137,8 @@ extension AreaListingService {
     // MARK: Publishing
 
     /// Publishes `listing` at `postKey` once for `change`, keeps it in the journal, and returns it as the area now
-    /// holds it: live, closed when sold, or in review when the area holds it for review.
+    /// holds it: live, closed when sold, or in review when the area holds it for review; with what only this device
+    /// knows of it, who a sold thing went to and its exact place.
     func publish(
         _ listing: Listing,
         at postKey: AreaPost<Listing>.Key,
@@ -161,13 +162,15 @@ extension AreaListingService {
             published.state = .inReview
         }
         published.closing = listing.closing
+        published.content.locality = listing.content.locality
         keep(JournalEntry(key: postKey.rawValue, listing: published, lastWrite: change.key), for: change)
         return published
     }
 
     /// The post that publishes `listing` at `postKey`: filed in its place's cells from length 3 to 6, its topics its
     /// category and those above it, its labels its price's bands, until its expiry. Its body names the listing by the
-    /// post's key, and leaves out what the marketplace says rather than its owner, and who a sold thing went to.
+    /// post's key, places it at the centre of its finest cell, so its exact place stays on the device, and leaves out
+    /// what the marketplace says rather than its owner, and who a sold thing went to.
     ///
     /// - Throws: ``ListingsError/invalid(_:)`` for a category the catalogue doesn't hold or can't file, or a
     ///   listing with no coordinate.
@@ -181,11 +184,14 @@ extension AreaListingService {
         guard let coordinate = listing.content.locality?.coordinate else {
             throw .invalid([ListingProblem(.locality, .missing)])
         }
+        let scope = AreaScope(coordinate, lengths: 3...6)
+        var content = listing.content
+        content.locality?.coordinate = scope.center
         let body = Listing(
             id: Self.identifier(postKey.rawValue),
             owner: listing.owner,
             categoryID: listing.categoryID,
-            content: listing.content,
+            content: content,
             state: listing.state == .closed ? .closed : .live,
             postedDate: listing.postedDate,
             modificationDate: listing.modificationDate,
@@ -194,7 +200,7 @@ extension AreaListingService {
         )
         return AreaPost.Draft(
             body: body,
-            scope: AreaScope(coordinate, lengths: 3...6),
+            scope: scope,
             persistence: .replaceable(postKey),
             topics: Set(topics),
             labels: Set(indexing.labels(for: listing.content.pricing)),

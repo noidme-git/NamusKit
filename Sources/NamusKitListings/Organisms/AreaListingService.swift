@@ -22,8 +22,9 @@ import NamusKitPlaces
 ///   lower case, unpadded, 26 characters. So a create sent again after a lost answer replaces the first. The post's
 ///   body is the listing as its owner publishes it, its ``Listing/id`` the post's key; a reader names it by the post's
 ///   address, and takes its owner, dates and revision from the post. A listing filed in an area has a coordinate:
-///   the post is filed in its cells from length 3 to 6, its topics are its category and those above it, and its labels
-///   its price's bands (``ListingIndexing``).
+///   the post is filed in its cells from length 3 to 6, its body places it at the centre of its cell of 6, so its
+///   exact place stays on the device, its topics are its category and those above it, and its labels its price's
+///   bands (``ListingIndexing``).
 /// - **Searching** reads the area's pages, the area as an `AreaCover`, the category as one topic and the price as the
 ///   bands it reaches when there are few enough, until a page holds ``Policy/pageSize`` matches or
 ///   ``Policy/scanLimit`` posts were read, and checks each listing on the device with
