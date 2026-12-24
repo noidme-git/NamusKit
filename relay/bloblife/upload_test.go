@@ -117,6 +117,44 @@ func TestABannedHashIsRefused(t *testing.T) {
 	}
 }
 
+// TestABannedKeyIsRefused: a key the ban list bans at now is refused everywhere, so its upload is refused with
+// BannedKey, of a new blob or a known one, one it owns among them, and no record comes back; a lifted ban, or a ban of
+// another key, refuses nothing.
+func TestABannedKeyIsRefused(t *testing.T) {
+	ban := bans.Entry{Subject: bans.Key, Value: alice, Why: "spam.uploads", Ticket: "T-6", At: start.Add(-time.Hour)}
+	lifted := ban
+	lifted.Lift, lifted.Why, lifted.At = true, "appeal.upheld", start.Add(-time.Minute)
+	other := ban
+	other.Value = carol
+	tests := []struct {
+		name    string
+		entries []bans.Entry
+		refused bool
+	}{
+		{"a ban of the key", []bans.Entry{ban}, true},
+		{"a ban lifted", []bans.Entry{ban, lifted}, false},
+		{"a ban of another key", []bans.Entry{other}, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			options := sealedOptions()
+			options.Bans = banList(t, tc.entries...)
+			life, _ := lifecycle(t, options)
+			for _, known := range []bloblife.Record{{}, heldBy(t, bob, photo), heldBy(t, alice, photo)} {
+				record, err := life.Upload(alice, photo, known)
+				switch {
+				case !tc.refused && err != nil:
+					t.Fatalf("Upload: %v; want it taken", err)
+				case tc.refused && (!errors.Is(err, bloblife.BannedKey) || record.Blob.Hash != ""):
+					t.Fatalf("Upload: %v, %+v; want %v and no record", err, record, bloblife.BannedKey)
+				case tc.refused && strings.Contains(err.Error(), alice):
+					t.Fatalf("X-Reason %q names the key", err.Error())
+				}
+			}
+		})
+	}
+}
+
 // heldBy is the record of blob a server took from owner, on a lifecycle of its own.
 func heldBy(t *testing.T, owner string, blob contract.BlobRef) bloblife.Record {
 	t.Helper()

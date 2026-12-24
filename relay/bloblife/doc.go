@@ -6,7 +6,7 @@
 //
 //   - An upload of a hash the server holds already stores nothing again: its uploader becomes one of the blob's
 //     owners, and the server answers with the blob's Descriptor (BUD-02). A hash the relay's ban list bans is
-//     refused with Banned.
+//     refused with Banned, and an upload by a key it bans with BannedKey.
 //   - A new blob is pending, and a namespace with a Classifier asks it at once: its verdict makes the blob clean,
 //     which is served; flagged, which is quarantined until a moderator Decides it clean or blocked; or blocked, which
 //     is quarantined, refused on every upload as a ban is, and kept until a takedown deletes it. A namespace for

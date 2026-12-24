@@ -15,16 +15,20 @@ import (
 // among its owners, and the server keeps the bytes it holds and drops the copy. Either way the server answers with
 // the record's Descriptor.
 //
-// It refuses, and returns no record, with Banned for a hash the ban list bans now, or a blob blocked on the server,
-// which the ban list may not name yet; and with OwnersFull for a new uploader of a blob that has as many owners as
-// the policy keeps. Values the server should never give are refused with an error that wraps ErrInput: an uploader or
-// a hash that isn't 64 lowercase hex digits, a size below zero, no type, or a known record of another blob.
+// It refuses, and returns no record, with BannedKey for an uploader the ban list bans now; with Banned for a hash it
+// bans now, or a blob blocked on the server, which the ban list may not name yet; and with OwnersFull for a new
+// uploader of a blob that has as many owners as the policy keeps. Values the server should never give are refused
+// with an error that wraps ErrInput: an uploader or a hash that isn't 64 lowercase hex digits, a size below zero, no
+// type, or a known record of another blob.
 func (l *Lifecycle) Upload(uploader string, blob contract.BlobRef, known Record) (Record, error) {
 	if err := checkUpload(uploader, blob, known); err != nil {
 		return Record{}, err
 	}
-	now := l.now()
-	if _, banned := l.bans().Match(bans.Hash, blob.Hash, now); banned || known.Safety == contract.SafetyBlocked {
+	now, list := l.now(), l.bans()
+	if _, banned := list.Match(bans.Key, uploader, now); banned {
+		return Record{}, BannedKey
+	}
+	if _, banned := list.Match(bans.Hash, blob.Hash, now); banned || known.Safety == contract.SafetyBlocked {
 		return Record{}, Banned
 	}
 	if known.Blob.Hash == "" {
