@@ -2,10 +2,13 @@ package quota
 
 import (
 	"slices"
+	"strconv"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
+	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // Version is what a Quota reads of one version of an item, through the program's reader: the slot it takes, and when
@@ -19,21 +22,48 @@ type Version struct {
 	Published time.Time
 }
 
-// QuotaConfig configures a Quota. Its fields' JSON names are its options' in a profile.
+// QuotaConfig configures a Quota. Its fields' JSON names are its options' in a profile. Each cap is nil for none,
+// and 0 takes nothing; a day is a calendar day in UTC.
 type QuotaConfig struct {
 	// ID names the rule in its chain; "quota" when it's empty.
 	ID string `json:"id"`
-	// Kinds are the kinds of the items it counts.
+	// Kinds are the kinds of the items it counts, each replaceable or addressable, so each version has its item's
+	// address.
 	Kinds []nostr.Kind `json:"kinds"`
-	// ActivePerCategory is how many live items one key may have in each category; nil for no cap. An item is live
-	// while its newest version takes a slot in a category, until it lapses at its expiry (NIP-40), or a deletion or
-	// a moderator's takedown frees it.
+	// ActivePerCategory is how many live items one key may have in each category. An item is live while its newest
+	// version takes a slot in a category, until it lapses at its expiry (NIP-40), or a deletion or a moderator's
+	// takedown frees it.
 	ActivePerCategory *int `json:"activePerCategory"`
+	// NewPerDay is how many new items one key may start a day. An item is new with its first version, and with the
+	// first after a deletion or a takedown freed it.
+	NewPerDay *int `json:"newPerDay"`
+	// NewKey caps the new items of a key the relay first took an event by lately more tightly.
+	NewKey *NewKeyQuota `json:"newKey"`
+	// EditsPerAddressPerDay is how many newer versions of one item may come a day. A version that takes no slot, as
+	// a sold one, always passes, and counts.
+	EditsPerAddressPerDay *int `json:"editsPerAddressPerDay"`
+	// RenewalsPerAddress is how many versions of one item may put its expiry later, or take it away. A version that
+	// takes no slot always passes, and counts.
+	RenewalsPerAddress *int `json:"renewalsPerAddress"`
+	// NewKeysPerNetworkPerDay is how many keys the relay never took an event by may send their first item from one
+	// network a day. A key isn't new once the relay has accepted or held any event by it, of any kind; and an event
+	// that came by no client's network, such as an import, counts for none.
+	NewKeysPerNetworkPerDay *int `json:"newKeysPerNetworkPerDay"`
 	// PublishedAtFixed makes each version of an item say the published date its first version said, or none when
 	// that said none, so an edit can't move the item up a search that orders items by it.
 	PublishedAtFixed bool `json:"publishedAtFixed"`
 	// Words are its refusals' words; each left empty is the rule's own.
 	Words QuotaWords `json:"words"`
+}
+
+// NewKeyQuota is a cap on the new items of a key the relay first took an event by lately, or never, tighter than the
+// day's.
+type NewKeyQuota struct {
+	// YoungerThan is how long a key stays new after the relay first takes an event by it (policy.Facts.FirstSeen),
+	// such as "7d".
+	YoungerThan *config.Duration `json:"youngerThan"`
+	// NewPerDay is how many new items a new key may start a day.
+	NewPerDay *int `json:"newPerDay"`
 }
 
 // QuotaWords are a Quota's refusals' words.
@@ -43,37 +73,86 @@ type QuotaWords struct {
 	// Published refuses a version that moves its item's published date: "an edit must keep the item's first
 	// published date".
 	Published string `json:"published"`
+	// Renewals refuses a renewal over its item's cap: "this item can't be renewed again".
+	Renewals string `json:"renewals"`
+	// Network refuses a new key over its network's cap for the day: "too many new keys from this network today".
+	Network string `json:"network"`
+	// New refuses a new item over its key's cap for the day: "too many new items today".
+	New string `json:"new"`
+	// NewKey refuses a new key's new item over its cap for the day: "too many new items today for a new key".
+	NewKey string `json:"newKey"`
+	// Edits refuses an edit over its item's cap for the day: "too many edits to this item today".
+	Edits string `json:"edits"`
 }
 
 // The words a Quota gives when its configuration gives none.
 const (
 	defaultActiveWords    = "too many live items in this category"
 	defaultPublishedWords = "an edit must keep the item's first published date"
+	defaultRenewalsWords  = "this item can't be renewed again"
+	defaultNetworkWords   = "too many new keys from this network today"
+	defaultNewWords       = "too many new items today"
+	defaultNewKeyWords    = "too many new items today for a new key"
+	defaultEditsWords     = "too many edits to this item today"
 )
 
-// Quota is the rule that caps what each author may keep and change. It reads the events of its kinds, and the
-// deletions (NIP-09) of their items. It refuses, blocked:
-//   - with "<id>.published@published_at", a version that says a published date other than its item's first version
-//     said, when its configuration fixes the date;
-//   - with "<id>.active", a version that takes a slot in a category in which its key has as many live items as the
-//     cap, unless its item holds a slot in that category already.
+// What NewQuota refuses a configuration with, each at its option's path. None repeats a value.
+const (
+	// NoKinds is a quota with no kinds to count.
+	NoKinds strict.Problem = "no kinds"
+	// BadKind is a kind whose events have no address: neither replaceable nor addressable.
+	BadKind strict.Problem = "a kind whose events have no address"
+	// NoCaps is a quota with no cap, which would cap nothing.
+	NoCaps strict.Problem = "no caps: a quota caps some of what each key keeps and changes"
+	// BadMost is a cap below 0.
+	BadMost strict.Problem = "a most below 0"
+	// NoAge is a new key's cap that doesn't say how long a key stays new.
+	NoAge strict.Problem = "no age: a new key's cap says how long a key stays new"
+	// BadAge is a new key's age that isn't longer than no time.
+	BadAge strict.Problem = "an age that isn't longer than no time"
+	// NoMost is a new key's cap that doesn't say how many new items it takes a day.
+	NoMost strict.Problem = "no most: a new key's cap says how many new items it takes a day"
+)
+
+// Quota is the rule that caps what each key may keep and change. It reads the versions of the items of its kinds, and
+// the deletions (NIP-09) that free them. It refuses, blocked, and then, rate-limited until the next midnight in UTC:
+//   - "<id>.published@published_at": a version that says a published date other than its item's first version said,
+//     when its configuration fixes the date;
+//   - "<id>.active": a version that takes a slot in a category in which its key has as many live items as the cap,
+//     unless its item holds a slot in that category already;
+//   - "<id>.renewals": a version that puts its item's expiry later, or takes it away, once its item has had as many
+//     renewals as the cap;
+//   - "<id>.network": the first item of a key the relay never took an event by, from a network that has sent as many
+//     new keys' first items today as the cap;
+//   - "<id>.new-key" and "<id>.new": a new item, once its key has started as many today as the cap, the new key's
+//     cap while its key is new;
+//   - "<id>.edits": a newer version of an item that has had as many today as the cap.
 //
 // An item is what the relay keeps at one address, from the first version it takes there until a deletion or a
-// moderator's takedown frees the address; a version the relay takes after that starts a new item.
+// moderator's takedown frees the address; a version the relay takes after that starts a new item. A version older
+// than the newest the relay keeps of its item is one the relay drops (nostr.Event.Replaces): the quota has no opinion
+// on it.
 //
-// As its chain accepts an event, it records what the event teaches the relay (policy.FactsWriter.SetAddress): the slot
-// a version takes, which a sold or closed version gives up, when the version lapses, which version is its item's
-// newest, and the published date its item's first version said; and, for a deletion, the slot of each item of its
-// author's it names by address, unless the item's newest version was made after the deletion. A version older than the newest the relay keeps of its item is one the relay
-// drops: the quota has no opinion on it, and records nothing.
+// As its chain accepts an event, and only then, it records what the event teaches the relay: through
+// policy.FactsWriter.SetAddress, the slot a version takes, which a sold or closed version gives up, when it lapses,
+// which version is its item's newest, its item's first published date and its renewals; or, for a deletion, the slot
+// of each item of its author's it names by address, unless that item's newest version was made after it; and,
+// through policy.FactsWriter.SetTally, what its daily caps count, in tallies named "<id>:new:<key>",
+// "<id>:edits:<address>" and "<id>:network:<network>".
 type Quota struct {
-	id      string
-	kinds   []nostr.Kind
-	read    func(nostr.Event) Version
-	active  *int
-	fixed   bool // whether each version must say its item's first published date
-	words   QuotaWords
-	pending plan // what Check worked out for the event it decided last
+	id       string
+	kinds    []nostr.Kind
+	read     func(nostr.Event) Version
+	active   *int
+	fresh    *int          // the day's cap on a new key's new items
+	young    time.Duration // how long a key stays new; with fresh
+	daily    *int          // the day's cap on a key's new items
+	edits    *int
+	renewals *int
+	network  *int
+	fixed    bool // whether each version must say its item's first published date
+	words    QuotaWords
+	pending  plan // what Check worked out for the event it decided last
 }
 
 // plan is what a Quota works out about one event: its verdict, if it has one, and what it records once its chain
@@ -83,6 +162,7 @@ type plan struct {
 	verdict policy.Verdict
 	has     bool
 	writes  []write
+	tallies []tally
 }
 
 // write is what a plan records of one item.
@@ -91,13 +171,89 @@ type write struct {
 	facts   policy.AddressFacts
 }
 
-// NewQuota makes the Quota c configures, reading the versions of its items with read.
+// tally is what a plan records of one of the quota's tallies.
+type tally struct {
+	name  string
+	tally policy.Tally
+}
+
+// NewQuota makes the Quota c configures, reading the versions of its items with read, which mustn't be nil. It
+// refuses, as a strict.Errors: no kinds (NoKinds, at $.kinds), or one whose events have no address (BadKind, at its
+// path); no cap (NoCaps, at $); a cap below 0 (BadMost, at its path); and a new key's cap with no age (NoAge) or one
+// that isn't longer than no time (BadAge), at $.newKey.youngerThan, or with no most (NoMost) or one below 0
+// (BadMost), at $.newKey.newPerDay.
 func NewQuota(c QuotaConfig, read func(nostr.Event) Version) (*Quota, error) {
+	if read == nil {
+		panic("quota: NewQuota needs a reader")
+	}
+	var refusals strict.Collector
+	if len(c.Kinds) == 0 {
+		refusals.Refuse("$.kinds", NoKinds)
+	}
+	for index, kind := range c.Kinds {
+		if class := kind.Class(); class != nostr.Replaceable && class != nostr.Addressable {
+			refusals.Refuse("$.kinds["+strconv.Itoa(index)+"]", BadKind)
+		}
+	}
+	if c.ActivePerCategory == nil && c.NewPerDay == nil && c.NewKey == nil && c.EditsPerAddressPerDay == nil &&
+		c.RenewalsPerAddress == nil && c.NewKeysPerNetworkPerDay == nil && !c.PublishedAtFixed {
+		refusals.Refuse("$", NoCaps)
+	}
+	for _, each := range []struct {
+		path string
+		most *int
+	}{
+		{"$.activePerCategory", c.ActivePerCategory}, {"$.newPerDay", c.NewPerDay},
+		{"$.editsPerAddressPerDay", c.EditsPerAddressPerDay}, {"$.renewalsPerAddress", c.RenewalsPerAddress},
+		{"$.newKeysPerNetworkPerDay", c.NewKeysPerNetworkPerDay},
+	} {
+		if each.most != nil && *each.most < 0 {
+			refusals.Refuse(each.path, BadMost)
+		}
+	}
 	q := &Quota{id: or(c.ID, "quota"), kinds: slices.Clone(c.Kinds), read: read, active: c.ActivePerCategory,
-		fixed: c.PublishedAtFixed, words: c.Words}
-	q.words.Active = or(q.words.Active, defaultActiveWords)
-	q.words.Published = or(q.words.Published, defaultPublishedWords)
+		daily: c.NewPerDay, edits: c.EditsPerAddressPerDay, renewals: c.RenewalsPerAddress,
+		network: c.NewKeysPerNetworkPerDay, fixed: c.PublishedAtFixed, words: wordsOf(c.Words)}
+	if c.NewKey != nil {
+		q.fresh, q.young = c.NewKey.NewPerDay, newKeyAge(c.NewKey, &refusals)
+	}
+	if err := refusals.Err(); err != nil {
+		return nil, err
+	}
 	return q, nil
+}
+
+// newKeyAge is how long a key stays new under the new key's cap n, recording what's wrong with n in refusals.
+func newKeyAge(n *NewKeyQuota, refusals *strict.Collector) time.Duration {
+	var age time.Duration
+	switch {
+	case n.YoungerThan == nil:
+		refusals.Refuse("$.newKey.youngerThan", NoAge)
+	case time.Duration(*n.YoungerThan) <= 0:
+		refusals.Refuse("$.newKey.youngerThan", BadAge)
+	default:
+		age = time.Duration(*n.YoungerThan)
+	}
+	switch {
+	case n.NewPerDay == nil:
+		refusals.Refuse("$.newKey.newPerDay", NoMost)
+	case *n.NewPerDay < 0:
+		refusals.Refuse("$.newKey.newPerDay", BadMost)
+	}
+	return age
+}
+
+// wordsOf is given, each left empty being the rule's own.
+func wordsOf(given QuotaWords) QuotaWords {
+	return QuotaWords{
+		Active:    or(given.Active, defaultActiveWords),
+		Published: or(given.Published, defaultPublishedWords),
+		Renewals:  or(given.Renewals, defaultRenewalsWords),
+		Network:   or(given.Network, defaultNetworkWords),
+		New:       or(given.New, defaultNewWords),
+		NewKey:    or(given.NewKey, defaultNewKeyWords),
+		Edits:     or(given.Edits, defaultEditsWords),
+	}
 }
 
 // ID names the rule in its chain.
@@ -111,7 +267,8 @@ func (q *Quota) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 	return q.pending.verdict, q.pending.has
 }
 
-// Commit records what Check worked out for in, once the chain accepts it.
+// Commit records what Check worked out for in, once the chain accepts it. The chain has recorded in's author as seen
+// by then, so Commit works out again only an event Check didn't decide last.
 func (q *Quota) Commit(in policy.Input, w policy.FactsWriter) {
 	p := q.pending
 	if p.id != in.Event.ID {
@@ -119,6 +276,9 @@ func (q *Quota) Commit(in policy.Input, w policy.FactsWriter) {
 	}
 	for _, each := range p.writes {
 		w.SetAddress(each.address, each.facts)
+	}
+	for _, each := range p.tallies {
+		w.SetTally(each.name, each.tally)
 	}
 }
 
@@ -143,11 +303,12 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 	}
 	v := q.read(ev)
 	edit := known && !kept.Freed // a newer version of the item the relay keeps there, not the first of a new one
-	published := v.Published
+	next := policy.AddressFacts{Category: v.Category, Published: v.Published, Expires: expiry(ev), Made: madeAt(ev),
+		ID: ev.ID}
 	if edit {
-		published = kept.Published
+		next.Published, next.Renewals = kept.Published, kept.Renewals
 	}
-	if q.fixed && !v.Published.Equal(published) {
+	if q.fixed && !v.Published.Equal(next.Published) {
 		return refuse(p, nostr.Reason{Code: nostr.CodeBlocked, Words: q.words.Published, Rule: q.rule("published"),
 			Field: "published_at"})
 	}
@@ -156,9 +317,72 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 	if q.active != nil && takes && f.Live(ev.PubKey, v.Category) >= *q.active {
 		return refuse(p, nostr.Reason{Code: nostr.CodeBlocked, Words: q.words.Active, Rule: q.rule("active")})
 	}
-	p.writes = append(p.writes, write{a, policy.AddressFacts{Category: v.Category, Published: published,
-		Expires: expiry(ev), Made: madeAt(ev), ID: ev.ID}})
+	if edit && !kept.Expires.IsZero() && (next.Expires.IsZero() || next.Expires.After(kept.Expires)) {
+		if q.renewals != nil && v.Category != "" && kept.Renewals >= *q.renewals {
+			return refuse(p, nostr.Reason{Code: nostr.CodeBlocked, Words: q.words.Renewals, Rule: q.rule("renewals")})
+		}
+		next.Renewals++
+	}
+	if _, seen := f.FirstSeen(ev.PubKey); !seen && q.network != nil && in.Source.Network != "" {
+		name := "network:" + in.Source.Network
+		n := q.today(f, name, in.Now)
+		if n >= *q.network {
+			return q.later(p, in.Now, q.words.Network, "network")
+		}
+		q.add(&p, name, n, in.Now)
+	}
+	switch {
+	case !edit && (q.daily != nil || q.fresh != nil):
+		name := "new:" + ev.PubKey
+		n := q.today(f, name, in.Now)
+		if q.isNew(ev.PubKey, in.Now, f) && n >= *q.fresh {
+			return q.later(p, in.Now, q.words.NewKey, "new-key")
+		}
+		if q.daily != nil && n >= *q.daily {
+			return q.later(p, in.Now, q.words.New, "new")
+		}
+		q.add(&p, name, n, in.Now)
+	case edit && q.edits != nil:
+		name := "edits:" + a.String()
+		n := q.today(f, name, in.Now)
+		if v.Category != "" && n >= *q.edits { // a version that takes no slot always passes, and counts
+			return q.later(p, in.Now, q.words.Edits, "edits")
+		}
+		q.add(&p, name, n, in.Now)
+	}
+	p.writes = append(p.writes, write{a, next})
 	return p
+}
+
+// isNew reports whether key is new at now under the new key's cap: the relay first took an event by it less than the
+// cap's age before, or never.
+func (q *Quota) isNew(key string, now time.Time, f policy.Facts) bool {
+	if q.fresh == nil {
+		return false
+	}
+	first, seen := f.FirstSeen(key)
+	return !seen || now.Sub(first) < q.young
+}
+
+// today is how many the quota's daily tally name has counted today, at now.
+func (q *Quota) today(f policy.Facts, name string, now time.Time) int {
+	return f.Tally(q.id + ":" + name).Count(now)
+}
+
+// add plans one more for today, at now, on the quota's daily tally name, which has counted n today.
+func (q *Quota) add(p *plan, name string, n int, now time.Time) {
+	p.tallies = append(p.tallies, tally{q.id + ":" + name, policy.Tally{N: n + 1, Lapses: midnightAfter(now)}})
+}
+
+// later is p refusing its event, rate-limited until the midnight after now, in words, for why.
+func (q *Quota) later(p plan, now time.Time, words, why string) plan {
+	return refuse(p, nostr.Reason{Code: nostr.CodeRateLimited, Words: words, Rule: q.rule(why),
+		Retry: midnightAfter(now).Sub(now)})
+}
+
+// midnightAfter is the first midnight in UTC after now, when the quota's daily tallies start again.
+func midnightAfter(now time.Time) time.Time {
+	return now.UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
 }
 
 // freedBy is what a deletion records: each item of the quota's kinds it names by address (an a tag), its author's
@@ -202,7 +426,7 @@ func (q *Quota) rule(why string) string {
 
 // refuse is p refusing its event for reason, recording nothing.
 func refuse(p plan, reason nostr.Reason) plan {
-	p.verdict, p.has, p.writes = policy.Verdict{Action: policy.Reject, Reason: reason}, true, nil
+	p.verdict, p.has, p.writes, p.tallies = policy.Verdict{Action: policy.Reject, Reason: reason}, true, nil, nil
 	return p
 }
 

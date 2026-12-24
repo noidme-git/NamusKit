@@ -129,3 +129,23 @@ func (r *relay) play(t *testing.T, steps []step) {
 		}
 	}
 }
+
+// refuser is a rule that refuses, blocked, each item at its d, as a rule after the quota in a chain may refuse what the
+// quota passed.
+type refuser struct {
+	d string
+}
+
+// ID names the rule in its chain.
+func (r refuser) ID() string {
+	return "refuser"
+}
+
+// Check refuses an item at r.d.
+func (r refuser) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool) {
+	if ds := in.Event.TagValues("d"); len(ds) == 0 || ds[0] != r.d {
+		return policy.Verdict{}, false
+	}
+	return policy.Verdict{Action: policy.Reject, Reason: nostr.Reason{Code: nostr.CodeBlocked, Words: "refused",
+		Rule: "refuser"}}, true
+}

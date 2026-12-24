@@ -75,3 +75,35 @@ func TestQuotaKeepsEachItemsFirstPublishedDate(t *testing.T) {
 		})
 	})
 }
+
+func TestQuotaCapsEachItemsRenewals(t *testing.T) {
+	again := "blocked: this item can't be renewed again [quota.renewals]"
+	minute := func(n int) time.Time { return noon.Add(time.Duration(n) * time.Minute) }
+	week := func(n int) time.Time { return noon.Add(time.Duration(n) * 7 * 24 * time.Hour) }
+	r := newRelay(t, newQuota(t, quota.QuotaConfig{Kinds: counted, RenewalsPerAddress: atMost(1)}))
+	r.play(t, []step{
+		{"a bike that lasts a week", alice.Input(item("one", "bikes", minute(0), expiring(week(1))), minute(0)), ""},
+		{"an edit keeping its expiry isn't a renewal", alice.Input(item("one", "bikes", minute(1),
+			expiring(week(1))), minute(1)), ""},
+		{"nor is one ending it sooner", alice.Input(item("one", "bikes", minute(2),
+			expiring(week(1).Add(-time.Hour))), minute(2)), ""},
+		{"its renewal", alice.Input(item("one", "bikes", minute(3), expiring(week(2))), minute(3)), ""},
+		{"a second renewal is over the cap", alice.Input(item("one", "bikes", minute(4), expiring(week(3))),
+			minute(4)), again},
+		{"and so is a version that never lapses", alice.Input(item("one", "bikes", minute(5)), minute(5)), again},
+		{"a version that takes no slot always passes", alice.Input(item("one", "bikes", minute(6), status("sold"),
+			expiring(week(3))), minute(6)), ""},
+		{"a deletion frees the item", alice.Input(deletion(minute(7), addressOf(alice, "one")), minute(7)), ""},
+		{"so its address takes a new item", alice.Input(item("one", "bikes", minute(8), expiring(week(1))),
+			minute(8)), ""},
+		{"with renewals of its own", alice.Input(item("one", "bikes", minute(9), expiring(week(2))), minute(9)), ""},
+		{"an item that never lapses", alice.Input(item("two", "bikes", minute(10)), minute(10)), ""},
+		{"given an expiry, isn't renewed", alice.Input(item("two", "bikes", minute(11), expiring(week(1))),
+			minute(11)), ""},
+		{"an item that lapsed", alice.Input(item("three", "bikes", minute(12), expiring(minute(60))), minute(12)),
+			""},
+		{"is renewed after it lapsed", alice.Input(item("three", "bikes", minute(120), expiring(week(1))),
+			minute(120)), ""},
+		{"once", alice.Input(item("three", "bikes", minute(121), expiring(week(2))), minute(121)), again},
+	})
+}
