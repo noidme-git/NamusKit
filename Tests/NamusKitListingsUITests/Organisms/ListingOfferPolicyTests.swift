@@ -75,9 +75,9 @@ struct ListingOfferPolicyTests {
     /// The buyer's offer of 400 euros, made now.
     static let make = message("m-1", by: Samples.buyer, .make, 400)
 
-    /// The offer as the conversation folds `messages` at `date`.
+    /// The offer as the buyer and seller's direct conversation folds `messages` at `date`.
     static func folded(_ messages: [MessageRecord], at date: Date = Samples.now) throws -> OfferProgress.Negotiation {
-        try #require(OfferProgress(messages, at: date).negotiation(offerID))
+        try #require(OfferProgress(messages, in: .direct, at: date).negotiation(offerID))
     }
 
     // MARK: The answers
