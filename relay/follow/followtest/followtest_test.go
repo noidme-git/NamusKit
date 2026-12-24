@@ -163,3 +163,27 @@ func TestADuplicateGoesToTheLiveReadsAndIsntStored(t *testing.T) {
 		t.Errorf("stored %v, want %v", got, want)
 	}
 }
+
+// A delete on the relay's own machine takes events off it without a word to the reads open, as no message carries it.
+func TestRemoveTakesEventsOffAsALocalDeleteDoes(t *testing.T) {
+	source := followtest.NewSource()
+	source.Store(event(1, "a", 1, 100), event(2, "a", 1, 200), event(3, "a", 1, 300))
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	live, err := source.Events(ctx, nostr.Filter{Kinds: []nostr.Kind{1}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source.Remove(event(2, "a", 1, 200).ID, event(9, "a", 1, 900).ID)
+	source.Publish(event(4, "a", 1, 400))
+	if got := read(t, live, 1); !slices.Equal(got, []int{4}) {
+		t.Errorf("the live read gave %v, want only the event that arrived after the delete", got)
+	}
+	stored, err := source.Events(t.Context(), nostr.Filter{Kinds: []nostr.Kind{1}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, stored, 10); !slices.Equal(got, []int{4, 3, 1}) {
+		t.Errorf("a stored read gave %v, want [4 3 1]", got)
+	}
+}

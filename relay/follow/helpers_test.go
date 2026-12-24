@@ -68,12 +68,13 @@ func (c watchedClock) expectWait(t *testing.T, want time.Duration) {
 // running is a follower running on its own goroutine: what it handed on, the states it entered and, once it has
 // returned, its error.
 type running struct {
-	handled chan nostr.Event
-	gated   chan struct{} // while it holds a signal, handle waits for open before it hands an event on
-	states  chan follow.State
-	done    chan struct{} // closed once Run has returned
-	err     error         // what Run returned, once done is closed
-	cancel  context.CancelFunc
+	follower *follow.Follower
+	handled  chan nostr.Event
+	gated    chan struct{} // while it holds a signal, handle waits for open before it hands an event on
+	states   chan follow.State
+	done     chan struct{} // closed once Run has returned
+	err      error         // what Run returned, once done is closed
+	cancel   context.CancelFunc
 }
 
 // run makes a follower of source with filter and opts and runs it until the test ends, handing each event on to
@@ -105,6 +106,7 @@ func started(t *testing.T, source follow.Source, filter nostr.Filter, opts follo
 	if err != nil {
 		t.Fatal(err)
 	}
+	r.follower = follower
 	ctx, cancel := context.WithCancel(context.Background())
 	r.cancel = cancel
 	go func() {

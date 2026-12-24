@@ -27,6 +27,11 @@
 // follower records an event as handed on, and moves its resume point past it, only once handle returns without an
 // error.
 //
+// A follower sees an event leave the relay only when a message says so: one deleted on the relay's own machine, or
+// one that expired, is simply no longer there. So a service that keeps state from the events it was handed takes the
+// deletes it's told of as they come, and now and then calls Reconcile with the IDs it holds, which reports those the
+// relay no longer holds.
+//
 // When the source fails, or more events arrive while it backfills than it holds, the follower waits and reads again
 // from its resume point: the waits grow from a second to a minute, partly random so followers that failed together
 // don't all try again together, on the clock and the randomness Options give. Its states are Backfilling, Live and

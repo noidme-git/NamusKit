@@ -8,7 +8,8 @@
 //   - a limit keeps the newest events;
 //   - a live read gives only the events that arrive after it's held, in the order they arrive;
 //   - a relay keeps each event once, and of a replaceable or addressable event only the newest version, the lowest
-//     ID of those made in the same second; it keeps no ephemeral event, and passes each on to the live reads.
+//     ID of those made in the same second; it keeps no ephemeral event, and passes each on to the live reads;
+//   - a delete run on the relay's own machine (Remove) is told to no read.
 //
 // Level: organism.
 package followtest
@@ -105,6 +106,15 @@ func (s *Source) Publish(events ...nostr.Event) {
 			s.give(e)
 		}
 	}
+}
+
+// Remove takes the events of the IDs given off the relay, as a delete run on the relay's own machine does: no read
+// gives them again, and no live read is told, as no message carries such a delete. An ID the relay doesn't hold is
+// skipped.
+func (s *Source) Remove(ids ...string) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	s.stored = slices.DeleteFunc(s.stored, func(kept nostr.Event) bool { return slices.Contains(ids, kept.ID) })
 }
 
 // Duplicate gives events again to each live read open whose filter matches them, without storing them, as a reader

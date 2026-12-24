@@ -106,9 +106,9 @@ const (
 	// ErrRunning is a Run called while the follower's Run runs.
 	ErrRunning Error = "follow: Run is running already"
 	// ErrOptions is options no follower takes: an unknown mode; a count or a margin below zero; a backoff out of its
-	// ranges; a window that holds
-	// fewer IDs than a page holds events, as the window drops the events a page's edge reads again; or a resume point
-	// for a follower that reads live only, which never reads from one.
+	// ranges; a window that holds fewer IDs than a page holds events, as the window drops the events a page's edge
+	// reads again; or a resume point for a follower that reads live only, which never reads from one. NewSocketSource
+	// and NewScanSource return it too, for options their sources don't take.
 	ErrOptions Error = "follow: options out of range"
 )
 
@@ -121,6 +121,9 @@ const (
 	// DefaultWindow is how many IDs of the events it handed on a follower remembers, to drop an event that comes
 	// again.
 	DefaultWindow = 100_000
+	// DefaultIDsPerRead is how many IDs a follower asks for in each read of Reconcile: within what relays take as
+	// values in one filter.
+	DefaultIDsPerRead = 50
 )
 
 // Options say how a follower reads, and what it takes from the program. The zero value backfills, then follows
@@ -150,6 +153,9 @@ type Options struct {
 	// DefaultWindow. It holds at least a page. An event that comes again after its ID is forgotten is handed on again,
 	// as is one that comes again after a restart.
 	Window int
+	// IDsPerRead is how many IDs the follower asks for in each read of Reconcile; zero means DefaultIDsPerRead. Keep
+	// it within the values the relay takes in one filter, and its limit on a read.
+	IDsPerRead int
 	// Backoff is how long the follower waits before it reads again after its source fails; the zero value means
 	// DefaultBackoff.
 	Backoff Backoff
@@ -166,18 +172,19 @@ type Options struct {
 
 // Follower reads one filter's events from a source. Make one with New.
 type Follower struct {
-	source  Source
-	stored  Source // where the backfill reads
-	filter  nostr.Filter
-	mode    Mode
-	margin  time.Duration
-	page    int
-	queue   int
-	backoff Backoff
-	clock   Clock
-	random  io.Reader
-	onState func(State)
-	log     func(line string)
+	source     Source
+	stored     Source // where the backfill and Reconcile read
+	filter     nostr.Filter
+	mode       Mode
+	margin     time.Duration
+	page       int
+	idsPerRead int
+	queue      int
+	backoff    Backoff
+	clock      Clock
+	random     io.Reader
+	onState    func(State)
+	log        func(line string)
 
 	running atomic.Bool // whether Run runs
 
@@ -201,7 +208,7 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 	case filter.Limit != nil || filter.Search != nil || filter.Until != nil && opts.Mode != BackfillOnly:
 		return nil, ErrFilter
 	case opts.Mode < BackfillThenLive || opts.Mode > LiveOnly || opts.Page < 0 || opts.Queue < 0 || opts.Window < 0 ||
-		opts.Margin < 0 || opts.Resume != nil && opts.Mode == LiveOnly:
+		opts.Margin < 0 || opts.IDsPerRead < 0 || opts.Resume != nil && opts.Mode == LiveOnly:
 		return nil, ErrOptions
 	}
 	if opts.Margin == 0 {
@@ -215,6 +222,9 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 	}
 	if opts.Window == 0 {
 		opts.Window = DefaultWindow
+	}
+	if opts.IDsPerRead == 0 {
+		opts.IDsPerRead = DefaultIDsPerRead
 	}
 	if opts.Backoff == (Backoff{}) {
 		opts.Backoff = DefaultBackoff()
@@ -231,9 +241,10 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 	if opts.Stored == nil {
 		opts.Stored = source
 	}
-	f := &Follower{source: source, stored: opts.Stored, filter: filter, mode: opts.Mode, margin: opts.Margin, page: opts.Page,
-		queue: opts.Queue, backoff: opts.Backoff, clock: opts.Clock, random: opts.Random, onState: opts.OnState,
-		log: opts.Log, seen: newWindow(opts.Window), resume: opts.Resume, name: fingerprint(filter)}
+	f := &Follower{source: source, stored: opts.Stored, filter: filter, mode: opts.Mode, margin: opts.Margin,
+		page: opts.Page, idsPerRead: opts.IDsPerRead, queue: opts.Queue, backoff: opts.Backoff, clock: opts.Clock,
+		random: opts.Random, onState: opts.OnState, log: opts.Log, seen: newWindow(opts.Window), resume: opts.Resume,
+		name: fingerprint(filter)}
 	if f.resume != nil {
 		if err := f.loadPoint(); err != nil {
 			return nil, err
