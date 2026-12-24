@@ -95,7 +95,7 @@ func TestABackupMadeOpenedAndRestoredBringsBackNoRemovedListing(t *testing.T) {
 	instanceFile := writeFile(t, filepath.Join(dir, "instance.json"), `{"v":1,"name":"sample",
  "host":{"provider":"example-cloud","region":"region-1","size":"small"},
  "hostnames":["relay.example.org"],
- "modules":[{"module":"policy","profile":"profiles/policy.json"}],
+ "modules":[{"module":"policy","data":"/var/lib/policy","profile":"profiles/policy.json"}],
  "backup":{"target":"`+backups+`","key":"#secret:backup-key","kinds":[30402],"files":["`+bansPath+`"]},
  "secrets":{"backup-key":"`+public+`"}}`)
 	strfry, err := os.Executable()
@@ -164,7 +164,7 @@ func TestTheCommandRefusesWhatItCantRun(t *testing.T) {
 	noBackup := writeFile(t, filepath.Join(dir, "instance.json"), `{"v":1,"name":"sample",
  "host":{"provider":"example-cloud","region":"region-1","size":"small"},
  "hostnames":["relay.example.org"],
- "modules":[{"module":"policy","profile":"profiles/policy.json"}],
+ "modules":[{"module":"policy","data":"/var/lib/policy","profile":"profiles/policy.json"}],
  "secrets":{}}`)
 	at := time.Date(2026, 12, 24, 2, 0, 0, 0, time.UTC)
 	for _, test := range []struct {
