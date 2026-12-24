@@ -180,3 +180,44 @@ enum PhotoSamples {
         return properties[kCGImagePropertyGPSDictionary] != nil
     }
 }
+
+// MARK: - A disk's names
+
+/// A file store in memory that refuses, as the Mac's and iPhone's disks do, a path with a name longer than 255 bytes.
+final class ShortNameFileStore: FileStore {
+    /// The longest name a disk takes, in bytes of UTF-8.
+    static let longestName = 255
+
+    private let base = InMemoryFileStore()
+
+    func load(_ path: String) throws -> Data? {
+        try check(path)
+        return try base.load(path)
+    }
+
+    func save(_ data: Data, to path: String) throws {
+        try check(path)
+        try base.save(data, to: path)
+    }
+
+    func remove(_ path: String) throws {
+        try check(path)
+        try base.remove(path)
+    }
+
+    func contentsOfDirectory(at path: String) throws -> [String] {
+        try check(path)
+        return try base.contentsOfDirectory(at: path)
+    }
+
+    func removeAll() throws {
+        try base.removeAll()
+    }
+
+    /// Throws what a disk does for a name too long: the system's "File name too long".
+    private func check(_ path: String) throws {
+        guard path.split(separator: "/").allSatisfy({ $0.utf8.count <= Self.longestName }) else {
+            throw CoreError.unexpected(domain: NSPOSIXErrorDomain, code: Int(POSIXErrorCode.ENAMETOOLONG.rawValue))
+        }
+    }
+}

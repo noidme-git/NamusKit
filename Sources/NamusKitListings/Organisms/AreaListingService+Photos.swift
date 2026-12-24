@@ -1,6 +1,8 @@
+import CryptoKit
 import Foundation
 import NamusKitCore
 import NamusKitMedia
+import NamusKitWire
 
 // Photos: prepared here, published to the photo host, kept in the journal, and taken down once nothing shows them.
 extension AreaListingService {
@@ -164,14 +166,17 @@ extension AreaListingService {
             Listing.Photo(id: photo, url: hosted.url, thumbnailURL: hosted.thumbnailURL)
         }
 
-        /// The name of its file: the upload's key and the photo's identifier, `<write>/<photo>`, each in hex.
+        /// The name of its file, made from the upload's key and the photo's identifier.
         var name: String {
             Self.name(write: write, photo: photo)
         }
 
-        /// The name of the file of the copy the upload `write` made of the photo `photo`.
+        /// The name of the file of the copy the upload `write` made of the photo `photo`: the SHA-256 of their names,
+        /// `<write>-<photo>`, each in hex, itself in hex. So it's 64 characters whatever the identifiers' length, which
+        /// every disk takes, where the two names joined may be over 500.
         static func name(write: ListingWrite.ID, photo: Listing.Photo.ID) -> String {
-            "\(ListingFiles.name(for: write))-\(ListingFiles.name(for: photo))"
+            let pair = "\(ListingFiles.name(for: write))-\(ListingFiles.name(for: photo))"
+            return Hex.encode(SHA256.hash(data: Data(pair.utf8)))
         }
     }
 

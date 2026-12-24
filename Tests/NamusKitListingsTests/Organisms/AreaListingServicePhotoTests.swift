@@ -258,6 +258,26 @@ struct AreaListingServicePhotoTests {
         #expect(await fixture.host.removed.map(\.url) == [dropped])
     }
 
+    @Test("A photo's copy is kept, and taken down, whatever its identifiers' length, under a name a disk takes")
+    func longIdentifiersAreKept() async throws {
+        let fixture = AreaPhotoFixture(store: ShortNameFileStore())
+        // Each 64 characters, as an app that names things by a SHA-256 in hex does.
+        let photoID = String(repeating: "5e", count: 32)
+        let uploadKey = String(repeating: "a7", count: 32)
+        let photo = try await fixture.service.upload(
+            Listing.Photo.Upload(
+                id: .sample(photoID),
+                data: PhotoSamples.cameraPhoto(width: 320, height: 240),
+                contentType: "image/jpeg"
+            ),
+            key: .sample(uploadKey)
+        )
+
+        try await fixture.service.deletePhoto(photo, key: .sample("write-1"))
+
+        #expect(await fixture.host.files.isEmpty)
+    }
+
     @Test("A photo another of the owner's listings shows, or a file another photo shares, stays on the host")
     func sharedPhotosStay() async throws {
         let fixture = AreaPhotoFixture()
