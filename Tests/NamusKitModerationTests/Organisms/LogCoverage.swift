@@ -21,6 +21,8 @@ enum LogCoverage {
         "DenyList": "A value: what an operator denies, checked by a pure function.",
         "ReportCatalogue": "A value: the operator's reasons, checked and listed by pure functions; its check throws.",
         "BlockListStore": "A seam: where a block list is kept, which its adapters and the list log.",
-        "InMemoryBlockListStore": "A stand-in for tests and previews, which doesn't log, as no stand-in does."
+        "InMemoryBlockListStore": "A stand-in for tests and previews, which doesn't log, as no stand-in does.",
+        "ContentVisibility": "A value: whether to show a subject, and why not.",
+        "VisibilityPolicy": "A value: what to show, decided by a pure function its callers log."
     ]
 }
