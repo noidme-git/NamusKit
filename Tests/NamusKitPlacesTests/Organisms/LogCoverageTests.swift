@@ -166,7 +166,8 @@ enum LogCoverage {
         "Locator": "places",
         "LocationShare": "places.sharing",
         "GeofenceMonitor": "places.geofences",
-        "SystemLocationSource": "places.system"
+        "SystemLocationSource": "places.system",
+        "AreaFeed": "places.area-feed"
     ]
 
     /// The public types that don't log, and why.
