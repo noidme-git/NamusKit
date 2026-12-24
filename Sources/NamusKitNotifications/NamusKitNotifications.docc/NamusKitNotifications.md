@@ -35,9 +35,10 @@ for it in tests, where it also acts as the person tapping and replying.
   holds none. A ``PushPassBook`` makes the ``PushPass`` each person gets to wake this device, one per
   ``PassAudience``, with the device's tokens sealed to the relay's key. It makes them again before they lapse, when the
   tokens change and when the relay moves to another key, and revokes them for a person the app no longer lets reach it.
-  It asks the relay to deny the passes of the people the app blocks, and in a data wipe, to take no pass made before
-  it. A ``PushSender`` wakes someone's device with the pass they gave, as a ``PushTemplate`` the relay knows, and
-  sends nothing the pass doesn't allow.
+  Its one public pass, for people the device doesn't know, carries the alert token alone and is bound to a key, which a
+  push through it proves a write to. It asks the relay to deny the passes of the people the app blocks, and in a data
+  wipe, to take no pass made before it. A ``PushSender`` wakes someone's device with the pass they gave, as a
+  ``PushTemplate`` the relay knows, and sends nothing the pass doesn't allow.
 
 Nothing in the kit is global: make each part once, where the app starts, and pass it on.
 
@@ -180,8 +181,8 @@ func application(_ application: UIApplication, didRegisterForRemoteNotifications
 
 ### Ask the app's push relay
 
-Pin the relay's keys in the order it moves through them, and give the labels its format is bound to, its passes'
-and lines' among them:
+Pin the relay's keys in the order it moves through them, give the labels its format is bound to, its passes' and
+lines' among them, and the app's ID on the relay if the app publishes a public pass:
 
 ```swift
 let relay = PushRelayClient(
@@ -193,7 +194,8 @@ let relay = PushRelayClient(
             answer: Data("example-push/v1/resp".utf8),
             pass: Data("example-push/v1/pass".utf8),
             lines: Data("example-push/v1/set".utf8)
-        )
+        ),
+        appID: "example"
     ),
     route: route,
     store: settings,
@@ -247,6 +249,16 @@ relay is asked to deny their passes, and answers a push it drops as it answers o
 await passes.setBlocked(blocked.map(\.audience))   // the first 64; an empty list lifts every block
 ```
 
+Publish one public pass for people the device doesn't know, under ``PassAudience/everyone``. It carries the app's ID
+and the alert token but no VoIP token, so its holders never ring the device, and it's bound to the key people write
+to its person at: the relay takes a push through it only with the ID of a write to that key it saw lately. Renewals
+give it back under everyone. Revoking everyone revokes it, and the next public pass is a new one; blocks leave it out, as the
+relay can't tell its holders apart:
+
+```swift
+let publicPass = try await passes.pass(for: .everyone, classes: .message, boundTo: inboxKey)
+```
+
 ### Wake someone with the pass they gave
 
 Name each push the relay knows by its template and the classes it needs. A push the pass doesn't allow never leaves
@@ -255,6 +267,7 @@ this device:
 ```swift
 extension PushTemplate {
     static let ring = PushTemplate(name: "ring", classes: .call)
+    static let message = PushTemplate(name: "message", classes: .message)
 }
 
 let sender = PushSender(client: relay, log: log)
@@ -267,6 +280,13 @@ case .notSent:
 case .noAnswer(let mayHaveArrived):
     retryLater(sameID: mayHaveArrived)
 }
+```
+
+A push through someone's public pass carries the 32-byte ID of the write it proves, such as the message just sealed
+to them; a proof of any other size never leaves this device:
+
+```swift
+let outcome = await sender.wake(theirPublicPass, as: .message, proof: messageID)
 ```
 
 ### Erase notifications in a data wipe
