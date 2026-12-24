@@ -1,8 +1,9 @@
 # ``NamusKitPlaces``
 
 Location for any app: where the person is, with their permission; sharing it live for a while; knowing when they
-enter or leave a place; and geohash cells for nearby channels. Private by default: every service is as coarse as it
-can be unless the app asks for more, and nothing here ever writes a location into a log.
+enter or leave a place; and geohash cells for nearby channels and for posts filed in an area. Private by default:
+every service is as coarse as it can be unless the app asks for more, and nothing here ever writes a location into a
+log.
 
 ## Overview
 
@@ -25,7 +26,13 @@ where the test says what the person allows and where the device is. Three servic
 
 The values are small and pure: a ``Coordinate``, a ``Location`` with its accuracy and date, a ``Region``, a
 ``Distance`` that can be rounded honestly for display (``Distance/rounded(for:)``), and a ``Geohash`` that encodes,
-decodes, finds its neighbours, picks a length for a radius and covers a region with cells.
+decodes, finds its neighbours and the cells it's in (``Geohash/chain(lengths:)``), picks a length for a radius and
+covers a region with cells.
+
+Two more values file posts in an area and find them again, for any feed of posts tied to a place: an ``AreaScope`` is
+where a post is filed, one cell and the cells it's in, and an ``AreaCover`` is the cells a reader asks for, of one
+length, made from the cell the reader is in rather than from where they are. An ``AreaPostService`` reads and
+publishes ``AreaPost`` values with them, through whatever backend the app uses: see <doc:AreaPosts>.
 
 Nothing in the kit is global: make each part once, where the app starts, and pass it on.
 
@@ -65,6 +72,28 @@ Subscribe to the cells around the person, and post to the one they're in:
 let area = Region(center: here.coordinate, radius: .kilometers(2))
 let channels = Geohash.cells(covering: area).map(\.rawValue)
 ```
+
+### File posts in an area, and find them
+
+Relays match a cell exactly, so a post carries a cell at every length a reader may ask with, and a reader asks for
+cells of one length:
+
+```swift
+let scope = AreaScope(here.coordinate, lengths: 3...6)   // the cells of 3, 4, 5 and 6 the place is in
+let cover = AreaCover(Region(center: here.coordinate, radius: .kilometers(5)))
+let found = cover.contains(post.scope)                    // what a relay sent, checked again
+```
+
+A scope keeps only its cells, but its finest cell still says where a post is, to that cell's size: coarsen the
+location first, as `here` is above, and for anything tied to a home, stay at length 6 or coarser, about a kilometre.
+Check a scope that arrives from someone else with ``AreaScope/init(cells:maximumLength:)``, giving it the longest
+length the app files at.
+
+A cover takes the finest of its lengths whose cells fit its budget (``AreaCover/defaultBudget``), and past the
+coarsest it's ``AreaCover/everywhere``, which the reader filters by distance itself. It's made from the cell the
+reader is in, of 6 by default, so the relay learns that cell and no more: snap to a coarser length to reveal less, at
+the cost of reading more. Add the cells' parents (``AreaCover/addingParents(lengths:)``) to find posts filed only
+more coarsely, such as one for a whole city.
 
 ### Share a live location
 
@@ -134,7 +163,9 @@ await source.waitUntilHandled()
 Every service takes a `Log` and writes under its own category: "places" for the ``Locator``, "places.sharing" for a
 ``LocationShare``, "places.geofences" for a ``GeofenceMonitor`` and "places.system" for the ``SystemLocationSource``.
 They log precision, counts, durations, states and reasons, and geofence identifiers only redacted; never a coordinate,
-a geohash or an accuracy.
+a geohash or an accuracy. The values, ``Geohash``, ``AreaScope`` and ``AreaCover`` among them, are pure and log
+nothing: the code that calls them logs. So are the area posts' values, and an ``AreaPostError`` is logged by its
+case alone.
 
 ## Topics
 
@@ -170,3 +201,12 @@ a geohash or an accuracy.
 ### Geohashes
 
 - ``Geohash``
+
+### Areas
+
+- ``AreaScope``
+- ``AreaCover``
+
+### Area posts
+
+- <doc:AreaPosts>
