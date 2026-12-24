@@ -106,8 +106,8 @@ type Options struct {
 	// the system's clock, which nil means. A test gives a manual clock's.
 	After func(d time.Duration) <-chan time.Time
 	// Timeout is how long a connection may take to send its request, and then to take its answer, before the server
-	// drops it; 0 means DefaultTimeout. The service's own work isn't timed: a client that won't wait for it as long
-	// gives up on its own.
+	// drops it; zero or less means DefaultTimeout. The service's own work isn't timed: a client that won't wait for
+	// it as long gives up on its own.
 	Timeout time.Duration
 }
 
