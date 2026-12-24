@@ -46,8 +46,8 @@ type Options struct {
 	// Mailbox opens the gift wraps made for the report key: the key the operator's catalogue announces for reports,
 	// which is never the operator's own (contract.Mailbox).
 	Mailbox contract.Mailbox
-	// Catalogue gives the operator's report catalogue as it stands, such as a reloading file's Value, so a new copy
-	// counts from the next report on.
+	// Catalogue gives the operator's report catalogue as it stands, as ParseCatalogue reads it from the document the
+	// operator signs, so a new copy counts from the next report on.
 	Catalogue func() Catalogue
 	// Cases opens the cases and finds them.
 	Cases Cases
@@ -222,7 +222,13 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 	case report.Reason == "":
 		return refused(result, NoReason), nil
 	}
-	reason, _ := in.catalogue().Reason(report.Reason)
+	reason, isGiven := in.catalogue().Reason(report.Reason)
+	switch {
+	case !isGiven:
+		return refused(result, UnknownReason), nil
+	case !reason.Covers(report.Subject.Kind):
+		return refused(result, WrongSubject), nil
+	}
 	c := cases.Case{ID: report.ID, Kind: cases.Report, Subject: report.Subject.Case(), Reason: report.Reason,
 		Class: reason.ClockID}
 	if _, err := cases.Open(c, in.now(), nil); err != nil {

@@ -47,7 +47,10 @@ SOFTWARE.
 
 [`Tools/namus/Sources/NamusSyntax/Atoms/UnicodeTables.swift`](Tools/namus/Sources/NamusSyntax/Atoms/UnicodeTables.swift),
 which only the language's own tools build, holds the data Normalization Form C needs, written by
-`Tools/namus/Scripts/unicode-tables.py` from the Unicode Character Database 16.0.0, under the Unicode License v3:
+`Tools/namus/Scripts/unicode-tables.py` from the Unicode Character Database 16.0.0, under the Unicode License v3.
+[`relay/intake/internal/grapheme/tables.go`](relay/intake/internal/grapheme/tables.go) holds the properties that split
+text into grapheme clusters, written by its test, `ucd_test.go`, from the same database and version, under the same
+license:
 
 ```text
 UNICODE LICENSE V3

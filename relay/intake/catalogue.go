@@ -1,6 +1,9 @@
 package intake
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Catalogue is the operator's report catalogue: the reasons a person may report something for, for each kind of
 // subject; the clocks that say how soon the operator answers; and who answers. The operator publishes it, signed, for
@@ -52,6 +55,11 @@ type Reason struct {
 	Extras map[string]string
 }
 
+// Covers reports whether a person may report a subject of kind for the reason.
+func (r Reason) Covers(kind SubjectKind) bool {
+	return slices.Contains(r.Subjects, kind)
+}
+
 // Ask is something a report asks the reporter for.
 type Ask string
 
@@ -66,6 +74,11 @@ const (
 	// AskEvidence asks for evidence: messages, media or links.
 	AskEvidence Ask = "evidence"
 )
+
+// asks are the four asks, in the order a reason lists them.
+func asks() []Ask {
+	return []Ask{AskOnBehalf, AskContact, AskLinks, AskEvidence}
+}
 
 // Clock is a response clock: how soon the operator promises to acknowledge a report, and to resolve it.
 type Clock struct {
@@ -95,4 +108,36 @@ func (c Catalogue) Reason(id string) (Reason, bool) {
 		}
 	}
 	return Reason{}, false
+}
+
+// Group is a group of reasons, listed after the first ones under its title.
+type Group struct {
+	// Title is the group's title, in the catalogue's language.
+	Title string
+	// Reasons are the group's reasons, in the catalogue's order.
+	Reasons []Reason
+}
+
+// ReasonsFor is what a person reporting a subject of kind is offered, as the kits list it: first, the pinned reasons,
+// then those in no group, each in the catalogue's order; then the groups, in the order the catalogue first names each,
+// with their reasons in its order. A group with no reason for kind is left out.
+func (c Catalogue) ReasonsFor(kind SubjectKind) (first []Reason, groups []Group) {
+	var unpinned []Reason
+	for _, reason := range c.Reasons {
+		switch {
+		case !reason.Covers(kind):
+		case reason.Pinned:
+			first = append(first, reason)
+		case reason.Group == "":
+			unpinned = append(unpinned, reason)
+		default:
+			index := slices.IndexFunc(groups, func(group Group) bool { return group.Title == reason.Group })
+			if index < 0 {
+				index = len(groups)
+				groups = append(groups, Group{Title: reason.Group})
+			}
+			groups[index].Reasons = append(groups[index].Reasons, reason)
+		}
+	}
+	return append(first, unpinned...), groups
 }

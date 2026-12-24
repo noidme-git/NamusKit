@@ -28,6 +28,11 @@ const (
 	Media SubjectKind = "media"
 )
 
+// subjectKinds are the four kinds of subject, in the order a reason lists them.
+func subjectKinds() []SubjectKind {
+	return []SubjectKind{Person, Item, Message, Media}
+}
+
 // Subject is what a report is about, as its tags name it (NIP-56): an x tag names media, an a tag an item, an e tag
 // a message, and a p tag alone a person; the first of these the report gives, in that order, whatever order its tags
 // come in.

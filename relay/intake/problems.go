@@ -25,4 +25,51 @@ const (
 	// NotPlainID is a report whose ID isn't a plain name: 1 to 128 ASCII letters, digits, and - _ . or :. A case
 	// keeps its ID for good, so it takes one that can't carry a contact or a message (package casejournal).
 	NotPlainID strict.Problem = "a report ID that isn't a plain name: 1 to 128 ASCII letters, digits, and - _ . or :"
+	// UnknownReason is a report for a reason the operator's catalogue doesn't give.
+	UnknownReason strict.Problem = "a reason the catalogue doesn't give"
+	// WrongSubject is a report about a kind of subject its reason isn't for, as the catalogue says.
+	WrongSubject strict.Problem = "a subject of a kind its reason isn't for"
+)
+
+// The problems ParseCatalogue refuses a catalogue's document with, beside strict's own and the ones it shares with
+// package cases: an ID, a date and a clock's time that aren't one (cases.BadIdentifier, cases.BadTime and
+// cases.NoTime). Each says what the document must hold, never what it held.
+const (
+	// NotUTF8 is a document that isn't UTF-8 text.
+	NotUTF8 strict.Problem = "not UTF-8"
+	// UnsupportedVersion is a document whose "v" isn't CatalogueVersion.
+	UnsupportedVersion strict.Problem = `not a version this reader takes: "v" is 1`
+	// NoValue is a field the format requires that the document leaves out: its "version", "issuedDate",
+	// "languages" and "reasons"; a reason's "id", "title" and "subjects"; a clock's "id"; and a contact's "title".
+	NoValue strict.Problem = "no value"
+	// NoLanguage is a document that offers no language.
+	NoLanguage strict.Problem = "no language: offer one at least"
+	// BadLanguage is a language that isn't a tag: parts of 1 to 8 ASCII letters or digits, joined by hyphens.
+	BadLanguage strict.Problem = "not a language tag: parts of 1 to 8 ASCII letters or digits, joined by hyphens"
+	// RepeatedLanguage is a language offered twice, in any case of its ASCII letters.
+	RepeatedLanguage strict.Problem = "a language offered twice, in any case of its letters"
+	// NoFirstLanguage is words that don't give the first language's, which stand in for those of any other.
+	NoFirstLanguage strict.Problem = "words without the first language's"
+	// UnknownSubjectKind is a kind of subject that isn't one of the four.
+	UnknownSubjectKind strict.Problem = "not a kind of subject: person, item, message or media"
+	// UnknownAsk is an ask that isn't one of the four.
+	UnknownAsk strict.Problem = "not an ask: onBehalf, contact, links or evidence"
+	// NotALink is a link that isn't absolute: one with a scheme, such as https.
+	NotALink strict.Problem = "not an absolute link"
+	// TooMany is a list longer than its limit: the reasons or the clocks.
+	TooMany strict.Problem = "more than the limit allows"
+	// TooLong is text of more characters than its limit.
+	TooLong strict.Problem = "more characters than the limit allows"
+	// Blank is text that's empty, or white space alone.
+	Blank strict.Problem = "blank: words to show, not white space alone"
+	// RepeatedID is an ID another reason, or another clock, has.
+	RepeatedID strict.Problem = "an ID another has"
+	// MissingReason is a catalogue without one of the reasons its reader requires.
+	MissingReason strict.Problem = "without a reason required"
+	// UnknownClock is a reason's clock the catalogue doesn't give.
+	UnknownClock strict.Problem = "a clock the catalogue doesn't give"
+	// PinnedInGroup is a reason both pinned and in a group: pinned reasons come before the groups.
+	PinnedInGroup strict.Problem = "a pinned reason in a group: pinned ones come before the groups"
+	// AnonymousContact is an anonymous reason that asks for a way to reach its reporter.
+	AnonymousContact strict.Problem = "an anonymous reason that asks for a contact"
 )

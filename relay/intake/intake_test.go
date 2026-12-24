@@ -220,3 +220,34 @@ func TestNewRefusesMissingOptions(t *testing.T) {
 		})
 	}
 }
+
+func TestTheReasonAndItsKindAreTheCatalogues(t *testing.T) {
+	ctx := context.Background()
+	person := withTags(itemReport("report-1"), []string{"p", seller}, []string{"reason", "scam"},
+		[]string{"report", "report-1"})
+	tests := []struct {
+		name   string
+		report nostr.Event
+		want   strict.Problem
+	}{
+		{"a reason the catalogue doesn't give", withTags(itemReport("report-1"),
+			[]string{"a", "30402:" + seller + ":bicycle"}, []string{"p", seller}, []string{"reason", "spam"},
+			[]string{"report", "report-1"}), intake.UnknownReason},
+		{"a reason it doesn't give for the subject's kind", person, intake.WrongSubject},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFixture(t)
+			result, err := f.intake.Wrap(ctx, wrapped(t, test.report), intake.Origin{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Outcome != intake.Refused || result.Problem != test.want {
+				t.Errorf("outcome %q (%q); want refused (%q)", result.Outcome, result.Problem, test.want)
+			}
+			if len(f.cases.opened) != 0 || len(f.material.order) != 0 {
+				t.Errorf("cases %v, material %v; want none", f.cases.opened, f.material.order)
+			}
+		})
+	}
+}

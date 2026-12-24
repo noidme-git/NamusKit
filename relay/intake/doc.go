@@ -13,7 +13,10 @@
 //
 // A report is read as NIP-56 reads it, with the tags the kits add to a report for an operator (ParseReport): its
 // subject, its reason in the operator's catalogue, and its ID, which the case's ticket number is worked out from
-// (cases.TicketNumberOf). Its ID must be a plain name, as the case store keeps it for good. The report as it came,
+// (cases.TicketNumberOf). Its ID must be a plain name, as the case store keeps it for good. Its reason must be one
+// the catalogue gives, for the kind of subject it reports, or it's refused (UnknownReason, WrongSubject): the
+// catalogue people's devices show, which ParseCatalogue reads from the document the operator signs, as the kits read
+// it. A draft's reason is the relay's own service's, which the catalogue doesn't list. The report as it came,
 // the rumor a wrap held or the public event, with its details, its contact and its proofs, is kept in the operator's
 // sealed store as ReportMaterial, and its case opens with a reference to it as its evidence, on the clock class its
 // reason names. The case names no reporter.
