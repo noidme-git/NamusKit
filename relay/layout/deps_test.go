@@ -53,6 +53,15 @@ func allowedModules() []allowedModule {
 			decision: "decision 2a, option i (23 Dec 2026): Normalization Form KC for folding from the Go team's " +
 				"x/text, rather than tables generated here",
 		},
+		{
+			module:   "github.com/decred/dcrd/dcrec/secp256k1/v4",
+			version:  "v4.4.1",
+			packages: []string{"github.com/decred/dcrd/dcrec/secp256k1/v4"},
+			importer: "seal",
+			decision: "decision 2b, option i (23 Dec 2026): the secp256k1 curve for secret keys from decred's " +
+				"module, rather than signing only on the operator's machine; only the curve's own package, " +
+				"since its schnorr package is EC-Schnorr-DCRv0, not BIP-340",
+		},
 	}
 }
 
@@ -513,7 +522,6 @@ func TestDependencyRules(t *testing.T) {
 			{"fold/fold.go:6", ruleOutside, "golang.org/x/text/transform"},
 			{"nostr/nostr.go:5", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4"},
 			{"nostr/nostr.go:6", ruleOutside, "golang.org/x/text/unicode/norm"},
-			{"seal/seal.go:5", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4"},
 			{"seal/seal.go:6", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"},
 			{"seal/seal.go:7", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4/schnorr"},
 			{"seal/seal.go:8", ruleOutside, "golang.org/x/text/unicode/norm"},
@@ -542,11 +550,13 @@ func TestDependencyRules(t *testing.T) {
 
 func TestGrantDecisions(t *testing.T) {
 	// The owner's decisions of 23 Dec 2026 behind the grants: 2a, option i, Normalization Form KC from the Go team's
-	// x/text for the fold. Each is pinned at the version he approved.
+	// x/text for the fold; 2b, option i, the secp256k1 curve from decred's module for the package that holds secret
+	// keys. Each is pinned at the version he approved.
 	tests := []struct {
 		importer, importPath, version, decision string
 	}{
 		{"fold", "golang.org/x/text/unicode/norm", "v0.45.0", "decision 2a, option i"},
+		{"seal", "github.com/decred/dcrd/dcrec/secp256k1/v4", "v4.4.1", "decision 2b, option i"},
 	}
 	for _, test := range tests {
 		t.Run(test.importPath, func(t *testing.T) {

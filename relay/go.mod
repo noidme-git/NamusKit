@@ -2,4 +2,7 @@ module github.com/noidme-git/NamusKit/relay
 
 go 1.26.0
 
-require golang.org/x/text v0.45.0 // indirect
+require (
+	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1 // indirect
+	golang.org/x/text v0.45.0 // indirect
+)
