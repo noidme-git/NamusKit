@@ -182,18 +182,10 @@ func (f *fakeRelay) run(ctx context.Context, plan plans.Plan, step plans.Step) e
 	case plans.KindDeny:
 		var entries []bans.Entry
 		for _, ban := range step.Bans {
-			at := ban.At
-			if at.IsZero() {
-				at = f.now()
-			}
 			entries = append(entries, bans.Entry{Subject: ban.Type, Value: ban.Value, Why: plan.Why,
-				Ticket: plan.Ticket, At: at})
+				Ticket: plan.Ticket, At: ban.At})
 		}
-		lines, err := bans.Parse(f.banFile).Append(entries...)
-		if err != nil {
-			return err
-		}
-		f.banFile = append(f.banFile, lines...)
+		return f.appendBans(entries)
 	case plans.KindSeal:
 		for _, event := range f.events {
 			if f.names(step, event) {
@@ -257,6 +249,30 @@ func (f *fakeRelay) names(step plans.Step, event nostr.Event) bool {
 	})
 }
 
+// appendBans adds entries to the ban file, each dated now when it gives no date. The caller holds the lock.
+func (f *fakeRelay) appendBans(entries []bans.Entry) error {
+	for i := range entries {
+		if entries[i].At.IsZero() {
+			entries[i].At = f.now()
+		}
+	}
+	lines, err := bans.Parse(f.banFile).Append(entries...)
+	if err == nil {
+		f.banFile = append(f.banFile, lines...)
+	}
+	return err
+}
+
+// ban adds entries to the ban file, as the operator entered them before the test.
+func (f *fakeRelay) ban(t *testing.T, entries ...bans.Entry) {
+	t.Helper()
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	if err := f.appendBans(entries); err != nil {
+		t.Fatalf("banning: %v", err)
+	}
+}
+
 // bans is the ban list as the relay's ban file holds it.
 func (f *fakeRelay) bans() *bans.List {
 	f.lock.Lock()
@@ -279,13 +295,21 @@ func (f *fakeRelay) plansRun() []plans.Plan {
 }
 
 // fakeMaterial is the operator's sealed store, in memory: it keeps what it's given under references it numbers,
-// and reads back only the kinds it can open, as the sealed store opens Online material and never Offline.
+// and reads back only the kinds it can open, as the sealed store opens Online material and never Offline, noting
+// each read and the case it's for, as the store's index does.
 type fakeMaterial struct {
 	lock    sync.Mutex
 	kept    map[cases.SealedRef]material
 	order   []cases.SealedRef
 	offline map[string]bool
+	reads   []read
 	failing bool
+}
+
+// read is one read of the fake sealed store's: what it read, and for which case.
+type read struct {
+	ref   cases.SealedRef
+	about cases.TicketNumber
 }
 
 // material is what the fake sealed store keeps under one reference.
@@ -295,7 +319,8 @@ type material struct {
 }
 
 func newFakeMaterial() *fakeMaterial {
-	return &fakeMaterial{kept: map[cases.SealedRef]material{}, offline: map[string]bool{rights.RegistrationRecord: true}}
+	return &fakeMaterial{kept: map[cases.SealedRef]material{},
+		offline: map[string]bool{rights.RegistrationRecord: true}}
 }
 
 func (f *fakeMaterial) Keep(ctx context.Context, kind string, data []byte) (cases.SealedRef, error) {
@@ -310,9 +335,11 @@ func (f *fakeMaterial) Keep(ctx context.Context, kind string, data []byte) (case
 	return ref, nil
 }
 
-func (f *fakeMaterial) Read(ctx context.Context, ref cases.SealedRef) ([]byte, bool, error) {
+func (f *fakeMaterial) Read(ctx context.Context, ref cases.SealedRef, about cases.TicketNumber) ([]byte, bool,
+	error) {
 	f.lock.Lock()
 	defer f.lock.Unlock()
+	f.reads = append(f.reads, read{ref: ref, about: about})
 	kept, found := f.kept[ref]
 	switch {
 	case !found:
@@ -321,6 +348,32 @@ func (f *fakeMaterial) Read(ctx context.Context, ref cases.SealedRef) ([]byte, b
 		return nil, false, errors.New("fake material: an object of the other class")
 	}
 	return slices.Clone(kept.data), true, nil
+}
+
+// keep keeps data as material of kind, as a program kept it before the test, and returns its reference.
+func (f *fakeMaterial) keep(t *testing.T, kind, data string) cases.SealedRef {
+	t.Helper()
+	ref, err := f.Keep(context.Background(), kind, []byte(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ref
+}
+
+// spoil replaces what the store keeps under ref with bytes that aren't what was kept, as a fault would.
+func (f *fakeMaterial) spoil(ref cases.SealedRef) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	kept := f.kept[ref]
+	kept.data = []byte("not what was kept")
+	f.kept[ref] = kept
+}
+
+// readsOf is every read of the store's, in order.
+func (f *fakeMaterial) readsOf() []read {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return slices.Clone(f.reads)
 }
 
 // ofKind is everything the store keeps of kind, in the order it kept them.

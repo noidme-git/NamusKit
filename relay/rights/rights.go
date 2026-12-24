@@ -51,9 +51,10 @@ type Executor interface {
 type Material interface {
 	// Keep keeps data as material of kind, sealed, for the kind's retention, and returns its reference.
 	Keep(ctx context.Context, kind string, data []byte) (cases.SealedRef, error)
-	// Read returns the Online material ref references, and whether the store keeps it: false for a reference to
-	// nothing, or to material shredded.
-	Read(ctx context.Context, ref cases.SealedRef) ([]byte, bool, error)
+	// Read returns the Online material ref references, read for the case numbered about, which the store's index
+	// names as the read's reason, and whether the store keeps it: false for a reference to nothing, or to material
+	// shredded.
+	Read(ctx context.Context, ref cases.SealedRef, about cases.TicketNumber) ([]byte, bool, error)
 }
 
 // Registrations says what a relay registered of a key: the devices it came from, as the gate keys them, and when the
@@ -106,6 +107,8 @@ type Options struct {
 	Mailbox contract.Mailbox
 	// Now is the time.
 	Now func() time.Time
+	// ExportLife is how long an export's link works; zero for DefaultExportLife.
+	ExportLife time.Duration
 }
 
 // Rights answers what people ask of a relay's operator about their keys' data. Several goroutines may use it at
@@ -120,33 +123,38 @@ type Rights struct {
 	bans          func() *bans.List
 	mailbox       contract.Mailbox
 	now           func() time.Time
-	lock          sync.Mutex // held while a request's case is found or opened, so a request opens one case
+	exportLife    time.Duration
+	// lock is held while a request's case is found or opened, and while an export is made, so a request opens one
+	// case, and a key has one export at a time.
+	lock sync.Mutex
 }
 
-// New makes a Rights. It returns ErrOptions for options that leave one out, and, wrapping ErrPeriod too, for clocks
-// that give Class none, or one past the longest period.
+// New makes a Rights. It returns ErrOptions for options that leave one out or give an export's life below none,
+// and, wrapping ErrPeriod too, for clocks that give Class none, or one past the longest period.
 func New(o Options) (*Rights, error) {
-	missing := ""
+	refused := ""
 	switch {
 	case o.Cases == nil:
-		missing = "no case store"
+		refused = "no case store"
 	case o.Executor == nil:
-		missing = "no executor"
+		refused = "no executor"
 	case o.Material == nil:
-		missing = "no sealed store"
+		refused = "no sealed store"
 	case o.Registrations == nil:
-		missing = "no registrations"
+		refused = "no registrations"
 	case o.Labels == nil:
-		missing = "no labels"
+		refused = "no labels"
 	case o.Bans == nil:
-		missing = "no ban list"
+		refused = "no ban list"
 	case o.Mailbox == nil:
-		missing = "no mailbox"
+		refused = "no mailbox"
 	case o.Now == nil:
-		missing = "no clock"
+		refused = "no clock"
+	case o.ExportLife < 0:
+		refused = "an export's life below none"
 	}
-	if missing != "" {
-		return nil, fmt.Errorf("%w: %s", ErrOptions, missing)
+	if refused != "" {
+		return nil, fmt.Errorf("%w: %s", ErrOptions, refused)
 	}
 	clock, named := o.Clocks[Class]
 	if !named {
@@ -155,6 +163,20 @@ func New(o Options) (*Rights, error) {
 	if err := checkPeriod(clock); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrOptions, err)
 	}
+	life := o.ExportLife
+	if life == 0 {
+		life = DefaultExportLife
+	}
 	return &Rights{instance: o.Instance, cases: o.Cases, executor: o.Executor, material: o.Material,
-		registrations: o.Registrations, labels: o.Labels, bans: o.Bans, mailbox: o.Mailbox, now: o.Now}, nil
+		registrations: o.Registrations, labels: o.Labels, bans: o.Bans, mailbox: o.Mailbox, now: o.Now,
+		exportLife: life}, nil
+}
+
+// acknowledge moves c to acknowledged while it's received, as a case moves on from received to nowhere else, and
+// returns it as it then stands.
+func (r *Rights) acknowledge(ctx context.Context, c cases.Case) (cases.Case, error) {
+	if c.State() != cases.Received {
+		return c, nil
+	}
+	return r.cases.Move(ctx, cases.TicketNumberOf(c.ID), cases.Acknowledged)
 }

@@ -31,10 +31,10 @@ const vanishPrefix = "rights/vanish/"
 //     and, last, decides the case.
 //
 // A request taken again finds its case: a decided one has been carried out, and Vanish does nothing more; any other
-// runs its plan again, each step of which changes nothing it has done. A request the plan refuses is a plans.Error,
-// and nothing is opened or kept: taken again, it's refused again. A case under the request's ticket number that isn't
-// the request's is ErrTaken. Any other error is the stores' or the executor's, and the request is to be taken again
-// later.
+// runs its plan again, each step of which changes nothing it has done. A request the plan refuses is plans'
+// ErrNotVanish, ErrUnsigned or ErrNotThisRelay, and nothing is opened or kept: taken again, it's refused again. A case
+// under the request's ticket number that isn't the request's is ErrTaken. Another plans.Error is the instance's,
+// which Options gave; any other error is the stores' or the executor's, and the request is to be taken again later.
 func (r *Rights) Vanish(ctx context.Context, request nostr.Event) (cases.TicketNumber, error) {
 	key := request.PubKey
 	asked := cases.Case{ID: vanishPrefix + request.ID, Kind: cases.Rights, Reason: ReasonVanish, Class: Class,
@@ -86,10 +86,7 @@ func (r *Rights) open(ctx context.Context, asked cases.Case, vanished time.Time)
 			return cases.Case{}, err
 		}
 	}
-	if c.State() == cases.Received {
-		return r.cases.Move(ctx, number, cases.Acknowledged)
-	}
-	return c, nil
+	return r.acknowledge(ctx, c)
 }
 
 // record is a key's registration record, as the sealed store keeps it: one JSON object, {"v", "key", "devices",
