@@ -1,9 +1,10 @@
 // Package facts keeps the facts a relay's write policy reads (policy.Facts) and records those its chain and rules write
 // (policy.FactsWriter): when the relay first took an event by each key, what it keeps of each address, the events it
-// holds for review, and the ban list in force. A relay's write-policy plugin opens one Store as it starts and gives it
-// to its chain:
+// holds for review, and the ban list in force, which the reader of the relay's ban file (package banfile) keeps
+// current. A relay's write-policy plugin opens one Store as it starts and gives it to its chain:
 //
-//	store, err := facts.Open(facts.Options{Dir: stateDir, Now: clock.Now, Log: log})
+//	banList, err := banfile.OpenReader(banPath, reload.Options{Now: clock.Now, Signals: banHangups, Log: log})
+//	store, err := facts.Open(facts.Options{Dir: stateDir, Now: clock.Now, Bans: banList, Log: log})
 //	decision := rules.Decide(in, store)
 //	rules.Commit(in, decision, store)
 //
@@ -27,6 +28,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/banfile"
 	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -50,6 +52,9 @@ type Options struct {
 	Bound int
 	// Files are where the journal is kept; nil means the system's (journal.SystemFiles).
 	Files journal.Files
+	// Bans is the reader of the relay's ban file, which keeps the ban list Bans gives current as the file changes;
+	// nil for an empty list.
+	Bans *banfile.Reader
 	// Log takes a line for each thing the store recovers from; nil means none. A line gives counts and errors, never
 	// a fact.
 	Log func(line string)
@@ -60,7 +65,7 @@ type Options struct {
 type Store struct {
 	now   func() time.Time
 	log   func(line string)
-	bans  *bans.List
+	bans  func() *bans.List
 	bound int
 
 	lock    sync.Mutex
@@ -84,7 +89,7 @@ func Open(o Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{now: o.Now, log: o.Log, bans: bans.Parse(nil), bound: o.Bound, journal: j, state: newState()}
+	s := &Store{now: o.Now, log: o.Log, bans: banListOf(o.Bans), bound: o.Bound, journal: j, state: newState()}
 	err = j.Replay(func(l line) error {
 		s.state.apply(l)
 		s.lines++
@@ -154,9 +159,20 @@ func (s *Store) Held(id string) (nostr.Reason, bool) {
 	return held.reasons[0], true
 }
 
-// Bans is the ban list in force: an empty one.
+// Bans is the ban list in force, as the reader Options.Bans gave keeps it current from its file; an empty list when
+// the options gave none.
 func (s *Store) Bans() *bans.List {
-	return s.bans
+	return s.bans()
+}
+
+// banListOf reads the ban list in force from reader, which keeps it current from its file; with no reader, it gives
+// an empty list.
+func banListOf(reader *banfile.Reader) func() *bans.List {
+	if reader != nil {
+		return reader.List
+	}
+	empty := bans.Parse(nil)
+	return func() *bans.List { return empty }
 }
 
 // Accept records an event the chain accepted: its author as first seen at in.Now, unless it was seen before. An event
