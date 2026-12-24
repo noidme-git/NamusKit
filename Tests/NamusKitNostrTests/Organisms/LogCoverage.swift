@@ -76,6 +76,7 @@ enum LogCoverage {
         "ReportEvent": "A codec: a report read from and written to its event, throwing what went wrong for its caller.",
         "LabelEvent": "A codec: labels read from and written to their event, throwing what went wrong for its caller.",
         "ContentWarningTag": "A value: an event's warning that its content may be sensitive, and why.",
+        "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it.",
         "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
     ]
 

@@ -70,9 +70,12 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/Kind``
 - ``Event/Tag``
 - ``Event/Address``
+- ``Event/expirationDate``
+- ``Event/isExpired(at:)``
 - ``NostrEntity``
 - ``PersonKeys``
 - ``ListEvent``
+- ``ProofOfWork``
 - ``SchnorrSignature``
 
 ### Signing
