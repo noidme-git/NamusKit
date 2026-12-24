@@ -1,7 +1,6 @@
 package intake
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -306,7 +305,7 @@ func (in *Intake) Draft(ctx context.Context, draft contract.TicketDraft) (Result
 	}
 	in.lock.Lock()
 	defer in.lock.Unlock()
-	result, isTaken, err := in.taken(ctx, Result{}, c, nil)
+	result, isTaken, err := in.taken(ctx, Result{}, c)
 	switch {
 	case err != nil:
 		return Result{}, err
@@ -389,7 +388,7 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 // leave nothing behind. The caller holds the lock.
 func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, record []byte, reporter Reporter,
 	from Origin) (Result, error) {
-	result, isTaken, err := in.taken(ctx, result, c, record)
+	result, isTaken, err := in.taken(ctx, result, c)
 	switch {
 	case err != nil:
 		return Result{}, err
@@ -470,11 +469,10 @@ func (in *Intake) joined(ctx context.Context, result Result, reporter string, fr
 }
 
 // taken checks whether a case holds the ticket number of c, a case not yet opened (AR21), and gives the result when
-// one does: Joined with that case when it's c's own, of the same report or draft, and Refused with Duplicate when
-// it's another's; and result as it is when none does. record is the report as it came, which the case of the same
-// report holds as its first evidence; nil for a draft, whose case holds none, as its ID is its content's hash. The
-// error is the stores'.
-func (in *Intake) taken(ctx context.Context, result Result, c cases.Case, record []byte) (Result, bool, error) {
+// one does: Joined with that case when it's c's own (isOwn), and Refused with Duplicate when it's another's; and
+// result as it is when none does. c is of result.Report, or of a draft when that's the zero Report. The error is the
+// stores', or one for a record a case keeps that isn't a report.
+func (in *Intake) taken(ctx context.Context, result Result, c cases.Case) (Result, bool, error) {
 	number := cases.TicketNumberOf(c.ID)
 	held, found, err := in.cases.Find(ctx, number)
 	switch {
@@ -483,19 +481,42 @@ func (in *Intake) taken(ctx context.Context, result Result, c cases.Case, record
 	case !found:
 		return result, false, nil
 	}
-	isSame := held.ID == c.ID && (record == nil) == (len(held.Evidence) == 0)
-	if isSame && record != nil {
-		kept, err := in.material.Read(ctx, held.Evidence[0], number)
-		if err != nil {
-			return Result{}, false, err
-		}
-		isSame = bytes.Equal(kept, record)
-	}
-	if !isSame {
+	isOwn, err := in.isOwn(ctx, held, c, result.Report)
+	switch {
+	case err != nil:
+		return Result{}, false, err
+	case !isOwn:
 		return refused(result, Duplicate), true, nil
 	}
 	result.Outcome, result.Case, result.Number = Joined, held, number
 	return result, true, nil
+}
+
+// isOwn reports whether held, the case under c's ticket number, is c's own. For a draft, whose report is the zero
+// Report, it's the case of the same draft: of the same ID, which is the draft's hash, and holding no evidence. For a
+// report, it's the case of the same report: of the same ID, about the same subject, and holding as its first
+// evidence a report the same key made with the same record (Report.RecordDigest), as one the reporter's device sends
+// again is, whether wrapped anew, or mined and signed anew, as its proof of work asks (NIP-13). Its ID or its
+// signature may differ, and tags the record leaves out, such as a nonce. The error is the store's, or one for a
+// record held keeps that isn't a report.
+func (in *Intake) isOwn(ctx context.Context, held, c cases.Case, report Report) (bool, error) {
+	switch {
+	case held.ID != c.ID:
+		return false, nil
+	case report.ID == "":
+		return len(held.Evidence) == 0, nil
+	case held.Subject != c.Subject || len(held.Evidence) == 0:
+		return false, nil
+	}
+	kept, err := in.material.Read(ctx, held.Evidence[0], cases.TicketNumberOf(held.ID))
+	if err != nil {
+		return false, err
+	}
+	first, err := readKept(kept)
+	if err != nil {
+		return false, err
+	}
+	return first.From == report.From && first.RecordDigest() == report.RecordDigest(), nil
 }
 
 // open opens c and gives the result Opened with it.

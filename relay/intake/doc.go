@@ -21,7 +21,8 @@
 //
 // Then the limits apply, by the key that made the report and, when the caller knows them, the device and the network
 // it came from (Limits). A report whose ticket number a case holds already joins it when it's the same report sent
-// again, and is refused as Duplicate when it's another, so its reporter files it again under a new ID. A report that
+// again: under the same ID, about the same subject, by the same key, with the same record (Report.RecordDigest),
+// however it was wrapped, mined or signed. One that's another is refused as Duplicate. A report that
 // repeats its reporter's earlier one, about the same subject, for the same reason, within a day of it, joins that
 // first one's case as Repeated (Repeats). Any other opens a case: the report as it came, the rumor a wrap held or the
 // public event, with its details, its contact and its proofs as the reporter sent them, is kept in the operator's

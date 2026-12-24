@@ -13,27 +13,66 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
+// mined is event as a relay that asks for proof of work (NIP-13) has the reporter's device make it again: with a
+// nonce tag, signed anew, so its ID and signature are new.
+func mined(t *testing.T, event nostr.Event) nostr.Event {
+	t.Helper()
+	event.Tags = append(slices.Clone(event.Tags), []string{"nonce", "4711", "8"})
+	return signed(t, event)
+}
+
 func TestTheSameReportAgainJoinsItsCase(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t)
 	rumor := reportOn("report-1", "bicycle")
-	first, err := f.intake.Wrap(ctx, wrapped(t, rumor), intake.Origin{})
-	if err != nil || first.Outcome != intake.Opened {
-		t.Fatalf("first: outcome %q (%q), error %v; want opened", first.Outcome, first.Problem, err)
+	tests := []struct {
+		name string
+		// first and again take the report, the first time and again.
+		first, again func(t *testing.T, f *fixture) (intake.Result, error)
+	}{
+		{"wrapped again",
+			func(t *testing.T, f *fixture) (intake.Result, error) {
+				return f.intake.Wrap(ctx, wrapped(t, rumor), intake.Origin{})
+			},
+			func(t *testing.T, f *fixture) (intake.Result, error) {
+				return f.intake.Wrap(ctx, wrapped(t, rumor), intake.Origin{})
+			}},
+		{"public, mined and signed again for a relay that asks for work",
+			func(t *testing.T, f *fixture) (intake.Result, error) {
+				return f.intake.Public(ctx, signed(t, rumor), intake.Origin{})
+			},
+			func(t *testing.T, f *fixture) (intake.Result, error) {
+				return f.intake.Public(ctx, mined(t, rumor), intake.Origin{})
+			}},
+		{"wrapped, then made public by the same key",
+			func(t *testing.T, f *fixture) (intake.Result, error) {
+				return f.intake.Wrap(ctx, wrapped(t, rumor), intake.Origin{})
+			},
+			func(t *testing.T, f *fixture) (intake.Result, error) {
+				return f.intake.Public(ctx, signed(t, rumor), intake.Origin{})
+			}},
 	}
-	again, err := f.intake.Wrap(ctx, wrapped(t, rumor), intake.Origin{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if again.Outcome != intake.Joined || again.Number != first.Number || again.Case.ID != "report-1" {
-		t.Errorf("outcome %q (%q), number %s, case %q; want joined, %s", again.Outcome, again.Problem,
-			again.Number, again.Case.ID, first.Number)
-	}
-	if len(f.cases.opened) != 1 || !slices.Equal(f.material.kinds(), oneReport) {
-		t.Errorf("cases %v, material %q; want the first's alone", f.cases.opened, f.material.kinds())
-	}
-	if len(f.material.reads) != 1 || f.material.reads[0] != first.Number {
-		t.Errorf("material read for %v; want the case's own, %s", f.material.reads, first.Number)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFixture(t)
+			first, err := test.first(t, f)
+			if err != nil || first.Outcome != intake.Opened {
+				t.Fatalf("first: outcome %q (%q), error %v; want opened", first.Outcome, first.Problem, err)
+			}
+			again, err := test.again(t, f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if again.Outcome != intake.Joined || again.Number != first.Number || again.Case.ID != "report-1" {
+				t.Errorf("outcome %q (%q), number %s, case %q; want joined, %s", again.Outcome, again.Problem,
+					again.Number, again.Case.ID, first.Number)
+			}
+			if len(f.cases.opened) != 1 || !slices.Equal(f.material.kinds(), oneReport) {
+				t.Errorf("cases %v, material %q; want the first's alone", f.cases.opened, f.material.kinds())
+			}
+			if len(f.material.reads) != 1 || f.material.reads[0] != first.Number {
+				t.Errorf("material read for %v; want the case's own, %s", f.material.reads, first.Number)
+			}
+		})
 	}
 }
 
@@ -50,7 +89,7 @@ func TestACollisionIsADuplicate(t *testing.T) {
 		{"the same ID, other words", differently, reporter, false},
 		{"the same ID, another subject", reportOn("report-1", "chair"), reporter, false},
 		{"the same ID, from another reporter", reportOn("report-1", "bicycle"), neighbour, false},
-		{"the same ID, made public", reportOn("report-1", "bicycle"), nil, true},
+		{"the same ID, other words, made public", differently, nil, true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -140,14 +179,31 @@ func TestTheReportIsKeptWithItsProofs(t *testing.T) {
 
 func TestACollisionWhenTheStoreFailsIsAnError(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t)
 	rumor := reportOn("report-1", "bicycle")
-	if _, err := f.intake.Wrap(ctx, wrapped(t, rumor), intake.Origin{}); err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name  string
+		spoil func(f *fixture, first intake.Result)
+	}{
+		{"the sealed store is down", func(f *fixture, first intake.Result) {
+			f.material.fail = errors.New("the sealed store is down")
+		}},
+		{"the record it keeps isn't a report", func(f *fixture, first intake.Result) {
+			f.material.kept[first.Case.Evidence[0]] = piece{kind: intake.ReportMaterial, data: []byte(`{}`)}
+		}},
 	}
-	f.material.fail = errors.New("the sealed store is down")
-	if _, err := f.intake.Wrap(ctx, wrapped(t, rumor), intake.Origin{}); err == nil {
-		t.Error("no error; want the sealed store's")
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFixture(t)
+			first, err := f.intake.Wrap(ctx, wrapped(t, rumor), intake.Origin{})
+			if err != nil || first.Outcome != intake.Opened {
+				t.Fatalf("first: outcome %q (%q), error %v; want opened", first.Outcome, first.Problem, err)
+			}
+			test.spoil(f, first)
+			if again, err := f.intake.Wrap(ctx, wrapped(t, rumor), intake.Origin{}); err == nil {
+				t.Errorf("outcome %q (%q), no error; want the error, never a refusal of a report whose case may be "+
+					"open", again.Outcome, again.Problem)
+			}
+		})
 	}
 }
 

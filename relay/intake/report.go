@@ -2,12 +2,14 @@ package intake
 
 import (
 	"encoding/base64"
+	"fmt"
 	"net/url"
 	"time"
 	"unicode/utf8"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // KindReport is the kind of a NIP-56 report.
@@ -165,6 +167,34 @@ func ParseReport(event nostr.Event) (Report, error) {
 	}
 	if err := report.readOwnTags(&tags); err != nil {
 		return Report{}, err
+	}
+	return report, nil
+}
+
+// keptEvent is a report's event as intake keeps it, as ReportMaterial: its JSON as nostr.Event's MarshalJSON writes
+// it, a wrap's rumor with an empty sig.
+type keptEvent struct {
+	ID        string     `json:"id"`
+	PubKey    string     `json:"pubkey"`
+	CreatedAt int64      `json:"created_at"`
+	Kind      nostr.Kind `json:"kind"`
+	Tags      [][]string `json:"tags"`
+	Content   string     `json:"content"`
+	Sig       string     `json:"sig"`
+}
+
+// readKept reads the report a case keeps as its first evidence (ReportMaterial): the event as it came, the rumor a
+// wrap held or a public report, in its JSON. It returns an error, which repeats nothing the record holds, for a record
+// that isn't such an event, or whose event isn't a report ParseReport reads.
+func readKept(kept []byte) (Report, error) {
+	var event keptEvent
+	if err := strict.Decode(kept, &event); err != nil {
+		return Report{}, fmt.Errorf("intake: a kept report that isn't an event's JSON: %v", err)
+	}
+	report, err := ParseReport(nostr.Event{ID: event.ID, PubKey: event.PubKey, CreatedAt: event.CreatedAt,
+		Kind: event.Kind, Tags: event.Tags, Content: event.Content, Sig: event.Sig})
+	if err != nil {
+		return Report{}, fmt.Errorf("intake: a kept report that doesn't read: %v", err)
 	}
 	return report, nil
 }
