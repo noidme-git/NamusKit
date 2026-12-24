@@ -212,7 +212,9 @@ NamusKitUI's accessibility is proven by tests, not claimed in its documentation:
 - **Every language.** The kit's words ship in English, Hindi, Tamil and Telugu, as every kit's do. A word that holds a
   count has a form for one and a form for several in each, and those its components' tests read are resolved from the
   built bundle for 1 and 5. The release gate (`Tools/release-gate/run.sh`, see CONTRIBUTING.md) fails while a word is
-  missing from a language or awaits a speaker's review.
+  missing from a language or awaits review. The Hindi, Tamil and Telugu words were reviewed by an AI reviewer, and each
+  change was checked by a second AI reviewer before it was applied. No native speaker has reviewed them yet;
+  CONTRIBUTING.md says how to send a correction.
 - **Every script.** The components that hold words or numbers are drawn in Devanagari, Tamil and Telugu, and in those
   scripts' digits, at the default text size and AX5: what they draw stays in their frame, numbers are drawn in the
   script's digits, text in a fixed frame (an avatar's initials, a step marker's number) isn't cut short to an ellipsis,

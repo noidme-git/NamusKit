@@ -97,7 +97,5 @@ struct StringCatalogTests {
         )
         let hindi = try #require(Bundle(path: path))
         #expect(hindi.localizedString(forKey: "Close", value: nil, table: nil) == "बंद करें")
-        // Words still awaiting a native speaker's review ship too; the release gate stops a tag until they're reviewed.
-        #expect(hindi.localizedString(forKey: "In progress", value: nil, table: nil) == "जारी है")
     }
 }

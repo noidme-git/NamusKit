@@ -128,7 +128,9 @@ VoiceOver and Voice Control hear of them, such as a placeholder's "Loading", an 
 A word that holds a count has a form for one and a form for several in each language, and so does a count with its
 total, by its count: "1 of 6 digits entered" and "2 of 6 digits entered" may read differently.
 To add a language, add it to every word in `Sources/NamusKitUI/Resources/Localizable.xcstrings`; the tests check that
-every word has the same languages, and the release gate (CONTRIBUTING.md) that a speaker has reviewed each one.
+every word has the same languages, and the release gate (CONTRIBUTING.md) that each one is marked reviewed.
+The Hindi, Tamil and Telugu words were reviewed by an AI reviewer, and each change was checked by a second AI reviewer
+before it was applied. No native speaker has reviewed them yet; CONTRIBUTING.md says how to send a correction.
 
 ### Keeping views still
 
