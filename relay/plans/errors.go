@@ -40,4 +40,8 @@ const (
 	ErrNotThisRelay Error = "plans: a request to vanish that names neither this relay nor ALL_RELAYS"
 	// ErrKeep is a case kept from a vanishing with no ID, about nothing, or about another key's address or key.
 	ErrKeep Error = "plans: a kept case with no ID, about nothing, or about another key's"
+	// ErrNoEvents is a hold or an approval of no events.
+	ErrNoEvents Error = "plans: a hold or an approval of no events"
+	// ErrNoHoldStore is a hold or an approval on an instance that runs no write policy, which keeps the hold store.
+	ErrNoHoldStore Error = "plans: a hold or an approval on an instance with no hold store"
 )
