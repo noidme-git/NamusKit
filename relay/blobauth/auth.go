@@ -14,7 +14,8 @@ import (
 // Kind is BUD-11's kind for an authorization a blob server takes.
 const Kind nostr.Kind = 24242
 
-// Verb is what an authorization lets a server do, as its t tag names it.
+// Verb is what an authorization lets a server do, as its t tag names it. Check takes these alone, and refuses
+// another with WrongVerb.
 type Verb string
 
 // BUD-11's verbs.
@@ -23,11 +24,25 @@ const (
 	VerbGet Verb = "get"
 	// VerbUpload stores a blob.
 	VerbUpload Verb = "upload"
+	// VerbMedia stores a blob the server may change first, such as a photo it makes smaller (BUD-05).
+	VerbMedia Verb = "media"
 	// VerbList lists the blobs a key owns; it names no blob.
 	VerbList Verb = "list"
 	// VerbDelete deletes a blob, or the asker's claim on it.
 	VerbDelete Verb = "delete"
 )
+
+// storesBlob reports whether verb is one Check knows, and if so whether a request of it stores a blob, which the
+// Uploaders decide. Each verb is in one case or the other, so none stores a blob without them.
+func storesBlob(verb Verb) (stores, known bool) {
+	switch verb {
+	case VerbUpload, VerbMedia:
+		return true, true
+	case VerbGet, VerbList, VerbDelete:
+		return false, true
+	}
+	return false, false
+}
 
 // The problems Check and Accept find, beside the header's (httpauth's NoCredential, NotBase64 and NotAnEvent) and the
 // event's own (nostr's BadExpiration, WrongID and BadSignature). A server answers each with 401 Unauthorized, but
@@ -36,7 +51,7 @@ const (
 	// WrongKind is an event of another kind than 24242.
 	WrongKind strict.Problem = "authorization isn't kind 24242"
 	// WrongVerb is an event with no t tag, more than one, or one that isn't the request's verb exactly, or a request
-	// that names no verb.
+	// whose verb isn't one of this package's.
 	WrongVerb strict.Problem = "authorization names another verb"
 	// WrongBlob is an event none of whose x tags is the hash of the blob the request names, or a request that names
 	// no blob when its verb isn't VerbList. A get's event may have no x tags, and then covers every blob.
@@ -52,8 +67,8 @@ const (
 	ExpiresTooLate strict.Problem = "authorization expires too late"
 	// CreatedAhead is an event whose created_at is after the time of the check.
 	CreatedAhead strict.Problem = "authorization's created_at is ahead"
-	// NotAnUploader is an upload whose key the server's Uploaders don't let upload. A server answers it with 403
-	// Forbidden.
+	// NotAnUploader is a request that stores a blob, an upload or media, whose key the server's Uploaders don't let
+	// upload. A server answers it with 403 Forbidden.
 	NotAnUploader strict.Problem = "key may not upload"
 	// Replayed is an authorization the server has accepted before, and that hasn't expired.
 	Replayed strict.Problem = "authorization was used before"
@@ -151,13 +166,14 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 // Check reads header, the value of a request's Authorization header, as an authorization for request, checked now, and
 // returns its event when it passes, so the caller knows the key that asks: the event's PubKey. It reads the header as
 // httpauth.ReadEvent does, with the event in base64url, as BUD-11 writes it, or in base64, as clients written before it
-// do: in either alphabet, with or without its padding. Then it checks that the event is kind 24242; that it has one t
-// tag, exactly request.Verb; an x tag that is exactly request.Hash, when the request names a blob, but for a get with
-// no x tags; a server tag that names this server, when it has any, compared in ASCII without case; one expiration tag,
-// after now and no more than MaxLife after it; a created_at that isn't after now; that its ID and signature verify;
-// for an upload, that the Uploaders let its key upload; and that Accept hasn't accepted it before. It returns the
-// first problem it finds. The signature comes after every check of the event's values, since checking it costs far
-// more than they do, and the Uploaders are asked only of a key it proves.
+// do: in either alphabet, with or without its padding. Then it checks that the event is kind 24242; that request.Verb
+// is one of this package's, and the event has one t tag, exactly it; an x tag that is exactly request.Hash,
+// when the request names a blob, but for a get with no x tags; a server tag that names this server, when it has any,
+// compared in ASCII without case; one expiration tag, after now and no more than MaxLife after it; a created_at that
+// isn't after now; that its ID and signature verify; for a request that stores a blob, an upload or media, that the
+// Uploaders let its key upload; and that Accept hasn't accepted it before. It returns the first problem it finds. The
+// signature comes after every check of the event's values, since checking it costs far more than they do, and the
+// Uploaders are asked only of a key it proves.
 //
 // It remembers nothing, so it suits a request that only asks whether the server would take another, such as an upload's
 // preflight (BUD-06).
@@ -209,7 +225,7 @@ func (a *Auth) verify(header string, request Request, now time.Time) (nostr.Even
 	if err := event.Verify(); err != nil {
 		return nostr.Event{}, time.Time{}, err
 	}
-	if request.Verb == VerbUpload && !a.uploaders.MayUpload(event.PubKey, now) {
+	if stores, _ := storesBlob(request.Verb); stores && !a.uploaders.MayUpload(event.PubKey, now) {
 		return nostr.Event{}, time.Time{}, NotAnUploader
 	}
 	return event, expires, nil
@@ -217,10 +233,11 @@ func (a *Auth) verify(header string, request Request, now time.Time) (nostr.Even
 
 // check runs every check of an authorization's event's values at now, and returns when it expires.
 func (a *Auth) check(event nostr.Event, request Request, now time.Time) (time.Time, error) {
+	_, known := storesBlob(request.Verb)
 	switch {
 	case event.Kind != Kind:
 		return time.Time{}, WrongKind
-	case request.Verb == "" || !isOnly(event.TagValues("t"), string(request.Verb)):
+	case !known || !isOnly(event.TagValues("t"), string(request.Verb)):
 		return time.Time{}, WrongVerb
 	case !namesBlob(event, request):
 		return time.Time{}, WrongBlob

@@ -181,6 +181,8 @@ func TestCheckRefuses(t *testing.T) {
 		{"the verb in capitals", changed(withTag("t", "UPLOAD")), uploadPhoto, blobauth.WrongVerb},
 		{"two t tags, both the verb", changed(withTag("t", "upload", "upload")), uploadPhoto, blobauth.WrongVerb},
 		{"a request with no verb", changed(withTag("t", "")), blobauth.Request{Hash: photo}, blobauth.WrongVerb},
+		{"a verb the check doesn't know, which the event names", changed(withTag("t", "purge")),
+			blobauth.Request{Verb: "purge", Hash: photo}, blobauth.WrongVerb},
 		{"no x", changed(withTag("x")), uploadPhoto, blobauth.WrongBlob},
 		{"another blob's x", changed(withTag("x", hashOf("another photo"))), uploadPhoto, blobauth.WrongBlob},
 		{"the x in capitals", changed(withTag("x", strings.ToUpper(photo))), uploadPhoto, blobauth.WrongBlob},

@@ -9,7 +9,7 @@ import (
 
 // Uploaders decides which keys a server takes uploads from: Anyone, the keys on an Allowlist, or the keys its relay
 // knows (RelayKnown); or a policy of the server's own. Auth asks it only of a key whose signature it has checked,
-// and only for an upload. Several goroutines may ask it at once.
+// and only for a request that stores a blob: an upload or media. Several goroutines may ask it at once.
 type Uploaders interface {
 	// MayUpload reports whether key, a public key as 64 lowercase hex digits, may upload at now.
 	MayUpload(key string, now time.Time) bool

@@ -88,13 +88,29 @@ func TestRelayKnownTakesANewSellersFirstUploadOnceTheyLogIn(t *testing.T) {
 	}
 }
 
-// Who may upload decides uploads alone: whose a blob is decides a deletion, which isn't the check's to say.
-func TestUploadersDecideUploadsAlone(t *testing.T) {
+// Who may upload decides every request that stores a blob, and those alone: whose a blob is decides a deletion,
+// which isn't the check's to say.
+func TestUploadersDecideTheRequestsThatStore(t *testing.T) {
 	auth := newAuth(t, testkit.NewManualClock(time.Unix(checkedAt, 0)),
 		blobauth.Config{Uploaders: mustAllowlist(t, nostrtest.NewSigner("alice").PublicKey())})
-	deletion := authorization(t, nostrtest.NewSigner("bob"), withTag("t", "delete"))
-	if _, err := auth.Accept(header(t, deletion), blobauth.Request{Verb: blobauth.VerbDelete, Hash: photo}); err != nil {
-		t.Errorf("a deletion from a key that may not upload: got %v, want it to pass", err)
+	bob := nostrtest.NewSigner("bob")
+	tests := []struct {
+		verb blobauth.Verb
+		want error
+	}{
+		{blobauth.VerbUpload, blobauth.NotAnUploader},
+		{blobauth.VerbMedia, blobauth.NotAnUploader},
+		{blobauth.VerbDelete, nil},
+		{blobauth.VerbGet, nil},
+	}
+	for _, test := range tests {
+		t.Run(string(test.verb), func(t *testing.T) {
+			credential := header(t, authorization(t, bob, withTag("t", string(test.verb))))
+			if _, err := auth.Check(credential, blobauth.Request{Verb: test.verb, Hash: photo}); !errors.Is(err,
+				test.want) {
+				t.Errorf("from a key that may not upload: got %v, want %v", err, test.want)
+			}
+		})
 	}
 }
 
