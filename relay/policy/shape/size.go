@@ -27,7 +27,8 @@ type SizeOptions struct {
 }
 
 // SizeLimits are how large the events of some kinds may be. A limit the options leave out limits nothing, and a set
-// gives at least one. A relay publishes them as they are, so a client checks an event before it signs it.
+// gives at least one. Each is measured as its field says, so a relay can publish the limits as they are, and a client
+// check an event against them before it signs it.
 type SizeLimits struct {
 	// Kinds are the kinds the limits apply to.
 	Kinds []nostr.Kind `json:"kinds"`
@@ -146,6 +147,7 @@ func countLimit(o *profile.Options, path string, given *int) int64 {
 		return unlimited
 	case *given < 0:
 		o.Refuse(path, BadCount)
+		return unlimited
 	}
 	return int64(*given)
 }
