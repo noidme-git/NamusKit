@@ -205,4 +205,72 @@ struct RelayPoolTransportTests {
         #expect(await transport.send(Self.item) == .refused)
         #expect(relays.events.count == 2)
     }
+
+    // MARK: Dates the relays judge
+
+    /// A relay that refuses, as too old for its dates, an event dated more than `window` before its own date, which
+    /// runs `ahead` of the test's clock.
+    func relay(window: Duration, ahead: Duration = .zero) -> InMemoryRelay {
+        let relayNow: @Sendable () -> Date = { [clock] in clock.date.addingTimeInterval(ahead.timeInterval) }
+        return InMemoryRelay(url: relayURL, now: relayNow) { event in
+            relayNow().timeIntervalSince(event.createdAt) > window.timeInterval
+                ? RelayReason("invalid: created_at is too old [dates.past]")
+                : nil
+        }
+    }
+
+    @Test func anEventThatWaitedPastAFifteenMinuteWindowIsMadeAgainOnce() async throws {
+        let relay = relay(window: .seconds(15 * 60))
+        await relay.setReachable(false)
+        let transport = transport(over: relay)
+        #expect(await transport.send(Self.item) == .unavailable)
+        clock.advance(by: .seconds(20 * 60))
+        await relay.setReachable(true)
+
+        #expect(await transport.send(Self.item) == .accepted)
+
+        let sent = await relay.receivedEvents
+        #expect(sent.count == 2)
+        #expect(await relay.storedEvents.map(\.createdAt) == [clock.date])
+    }
+
+    @Test(arguments: [Duration.seconds(15 * 60), .seconds(3 * 86_400)])
+    func anEventMadeNowThatsStillTooOldIsRefusedNotMadeAgain(window: Duration) async {
+        let relay = relay(window: window, ahead: window + .seconds(3_600))
+        let transport = transport(over: relay)
+
+        #expect(await transport.send(Self.item) == .refused)
+
+        #expect(await relay.receivedEvents.count == 1)
+    }
+
+    @Test(arguments: [Duration.seconds(15 * 60), .seconds(3 * 86_400)])
+    func aKeptEventMadeAgainThatsStillTooOldIsRefused(window: Duration) async {
+        let relay = relay(window: window, ahead: window + .seconds(3_600))
+        await relay.setReachable(false)
+        let transport = transport(over: relay)
+        #expect(await transport.send(Self.item) == .unavailable)
+        clock.advance(by: .seconds(60))
+        await relay.setReachable(true)
+
+        #expect(await transport.send(Self.item) == .refused)
+
+        let sent = await relay.receivedEvents
+        #expect(sent.count == 2)
+        #expect(sent.first?.id != sent.last?.id)
+    }
+
+    @Test func aKeptEventWithinAThreeDayWindowGoesAsItIs() async throws {
+        let relay = relay(window: .seconds(3 * 86_400))
+        await relay.setReachable(false)
+        let transport = transport(over: relay)
+        #expect(await transport.send(Self.item) == .unavailable)
+        clock.advance(by: .seconds(2 * 86_400))
+        await relay.setReachable(true)
+
+        #expect(await transport.send(Self.item) == .accepted)
+
+        #expect(await relay.storedEvents.map(\.createdAt) == [clock.startDate])
+        #expect(signer.requests.count == 1)
+    }
 }
