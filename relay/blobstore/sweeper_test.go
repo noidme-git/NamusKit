@@ -338,9 +338,9 @@ func TestRunSweepsAtOnceAndThenOnTheClock(t *testing.T) {
 	}
 }
 
-// TestNewSweeperRefusesOptionsItCantSweepWith: an index, a lifecycle, and, to read a relay, an origin to find URLs
-// at, are required; an origin is a URL's scheme and host alone; and the filter is one a follower reads with no since
-// or until, as only a read of every stored event tells which blobs no event names.
+// TestNewSweeperRefusesOptionsItCantSweepWith: an index, a lifecycle, and, to read a relay or purge a cache, an
+// origin to find URLs at, are required; an origin is a URL's scheme and host alone; and the filter is one a follower
+// reads with no since or until, as only a read of every stored event tells which blobs no event names.
 func TestNewSweeperRefusesOptionsItCantSweepWith(t *testing.T) {
 	n := newNamespace(t)
 	valid := blobstore.SweeperOptions{Index: n.index, Lifecycle: n.life, Origins: []string{origin},
@@ -366,6 +366,9 @@ func TestNewSweeperRefusesOptionsItCantSweepWith(t *testing.T) {
 			follow.ErrFilter},
 		{"a filter with a since", func(o *blobstore.SweeperOptions) { o.Filter.Since = &since }, blobstore.ErrOptions},
 		{"a filter with an until", func(o *blobstore.SweeperOptions) { o.Filter.Until = &until }, blobstore.ErrOptions},
+		{"a cache and no origin", func(o *blobstore.SweeperOptions) {
+			o.Source, o.Origins, o.Purger = nil, nil, n.purger
+		}, blobstore.ErrOptions},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

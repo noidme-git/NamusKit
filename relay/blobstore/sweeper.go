@@ -42,7 +42,7 @@ type SweeperOptions struct {
 	Purger contract.CachePurger
 	// Origins are the namespace's origins, each a URL's scheme and host, such as "https://blobs.example": an event
 	// names a blob by its URL at one of them, and a purge drops its URLs at each (bloblife.Record's URLs). Required
-	// with a Source.
+	// with a Source or a Purger.
 	Origins []string
 	// Source is the relay whose stored events name the namespace's blobs, which each sweep reads whole, as a follower
 	// that backfills only (package follow), through Source as it's given: a SocketSource on the relay's own port, or a
@@ -89,15 +89,17 @@ type Sweeper struct {
 }
 
 // NewSweeper makes a Sweeper, or refuses options that break their rules: with an error that wraps ErrOptions and says
-// which, for no Index or Lifecycle, a Source with no Origins, an origin that isn't a URL's scheme and host alone, a
-// Filter with a since or an until, or an Every below zero; and with follow.New's error for a Filter no follower
-// reads.
+// which, for no Index or Lifecycle, a Source or a Purger with no Origins, an origin that isn't a URL's scheme and host
+// alone, a Filter with a since or an until, or an Every below zero; and with follow.New's error for a Filter no
+// follower reads.
 func NewSweeper(options SweeperOptions) (*Sweeper, error) {
 	switch {
 	case options.Index == nil || options.Lifecycle == nil:
 		return nil, fmt.Errorf("%w: no Index or no Lifecycle", ErrOptions)
 	case options.Source != nil && len(options.Origins) == 0:
 		return nil, fmt.Errorf("%w: a Source and no Origins to find its blobs' URLs at", ErrOptions)
+	case options.Purger != nil && len(options.Origins) == 0:
+		return nil, fmt.Errorf("%w: a Purger and no Origins to purge its blobs' URLs at", ErrOptions)
 	case options.Filter.Since != nil || options.Filter.Until != nil:
 		return nil, fmt.Errorf("%w: a Filter with a since or an until, as a sweep reads every stored event", ErrOptions)
 	case options.Every < 0:
@@ -246,16 +248,15 @@ func (s *Sweeper) Purge(ctx context.Context) error {
 	return err
 }
 
-// purge purges as Purge does, and counts the purges done.
+// purge purges as Purge does, and counts the purges done. A sweeper with no origins has no cache in front of it
+// (purge.NoCache), as NewSweeper refuses a Purger with none.
 func (s *Sweeper) purge(ctx context.Context) (int, error) {
 	var errs []error
 	done := 0
 	for _, blob := range s.index.Purges() {
-		if urls := (bloblife.Record{Blob: blob}).URLs(s.origins...); len(urls) > 0 {
-			if err := s.purger.Purge(ctx, urls); err != nil {
-				errs = append(errs, err)
-				continue
-			}
+		if err := s.purger.Purge(ctx, (bloblife.Record{Blob: blob}).URLs(s.origins...)); err != nil {
+			errs = append(errs, err)
+			continue
 		}
 		if err := s.index.Purged(blob.Hash); err != nil {
 			errs = append(errs, err)
