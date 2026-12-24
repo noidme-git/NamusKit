@@ -44,6 +44,16 @@ func or(text, fallback string) string {
 	return text
 }
 
+// wordsOr is words, checked at path under the rule's options as a reason's words (profile.Options.Words), or
+// fallback, the rule's own, when they're empty.
+func wordsOr(o *profile.Options, path, words, fallback string) string {
+	if words == "" {
+		return fallback
+	}
+	o.Words(path, words)
+	return words
+}
+
 // refusal is the verdict that refuses an event with code, in words, for rule, about field: a tag's name, "content",
 // or empty for none.
 func refusal(code nostr.Code, words, rule, field string) (policy.Verdict, bool) {

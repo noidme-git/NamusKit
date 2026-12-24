@@ -12,4 +12,8 @@ const (
 	// RepeatedKind is a kind a rule lists twice, in one list or in two of its sets, so the rule would be unclear
 	// about what it asks of that kind's events.
 	RepeatedKind strict.Problem = "a kind the rule lists twice"
+	// NoWindows is a dates rule with no windows, which would read no event.
+	NoWindows strict.Problem = "no windows"
+	// NoDuration is a dates window that leaves out how far back or how far ahead it reaches.
+	NoDuration strict.Problem = "no duration"
 )
