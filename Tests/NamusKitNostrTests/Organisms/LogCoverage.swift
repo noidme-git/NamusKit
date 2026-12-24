@@ -70,7 +70,8 @@ enum LogCoverage {
         "PersonKeys": "A value: how the app's people map to keys, through the app's own closures or npubs.",
         "EventSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
-        "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
+        "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log.",
+        "ReportEvent": "A codec: a report read from and written to its event, throwing what went wrong for its caller."
     ]
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
