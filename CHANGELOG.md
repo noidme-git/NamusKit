@@ -369,6 +369,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitMedia:** a video whose file claims an impossibly long running time no longer closes the app while it reads
   the video, makes its preview picture or prepares it to send: one that claims to run longer than a year is refused as
   unreadable when its details are read, it's transcoded or a poster frame is taken (527d78ebf, 30b4a7106).
+- **NamusKitMedia:** a video transcode cancelled after its frames were written, while the new file's details were
+  being read, ends as cancelled and leaves no new file, instead of finishing and moving the file into place
+  (0126d19bc).
 - **NamusKitNotifications:** `MuteList`'s documentation recommends one store, protected until the first unlock, and says
   that mutes can't be read before it (46dc02ae3).
 - **NamusKitSafety:** erasing data no longer stalls on check-ins a newer app version saved when the timer has no
