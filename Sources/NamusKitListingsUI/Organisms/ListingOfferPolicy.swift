@@ -6,15 +6,16 @@ import NamusKitUI
 import Synchronization
 
 /// The offers of a conversation about a listing under the listing's rules: each offer step the conversation carries
-/// reaches the ``NamusKitListings/ListingCenter``, which owns the offer, and each offer's card offers only the answers
-/// the rules allow on the centre's offer.
+/// reaches the ``NamusKitListings/ListingCenter``, which owns the offer and its rules, and each offer's card offers
+/// only the answers those rules allow on the centre's offer.
 ///
 /// - **The answers.** ``answers(to:by:)`` is the conversation model's offer policy: on an offer the centre holds, the
-///   answers ``NamusKitListings/ListingOffer/Negotiation/responses(to:by:at:)`` gives the person now. So there's no
-///   counter at the last round, no answer past the answer window, and none on an offer the rules refused, such as one
-///   on a price that takes no offers. An offer the centre doesn't hold, or holds at another amount or from another
-///   side than the conversation shows, offers none: the two disagree, and the centre is the authority. The model
-///   offers only the answers turn-taking gives too, so the policy hides answers, never adds one.
+///   answers the centre's ``NamusKitListings/ListingCenter/policy`` gives the person now, through
+///   ``NamusKitListings/ListingOffer/Negotiation/responses(to:by:at:)``. So there's no counter at the last round, no
+///   answer past the answer window, and none on an offer the rules refused, such as one on a price that takes no
+///   offers. An offer the centre doesn't hold, or holds at another amount or from another side than the conversation
+///   shows, offers none: the two disagree, and the centre is the authority. The model offers only the answers
+///   turn-taking gives too, so the policy hides answers, never adds one.
 /// - **The steps.** ``receive(_:)`` takes the step a message carries to the centre, which works it out through the
 ///   rules, with the step's own date, so both phones that see the same steps hold the same offer. Pass each message
 ///   the conversation shows, as it comes, before the conversation shows it, so its card is laid out on the offer the
@@ -23,7 +24,7 @@ import Synchronization
 ///   only moves on, so a copy that has come further is never taken back by one that hasn't.
 ///
 /// ```swift
-/// let offers = ListingOfferPolicy(center: listings, listingID: listing.id, negotiation: rules, log: log)
+/// let offers = ListingOfferPolicy(center: listings, listingID: listing.id, log: log)
 /// let model = ConversationModel(conversationID: chat.id, service: conversations, people: people,
 ///                               offerPolicy: offers.answers, log: log)
 /// ```
@@ -34,7 +35,6 @@ public final class ListingOfferPolicy: Sendable {
     private let center: ListingCenter
     private let listingID: Listing.ID
     private let subjectForm: ListingSubjectForm
-    private let negotiation: ListingOffer.Negotiation
     private let now: @Sendable () -> Date
     private let log: Log
     /// The centre's offers on the listing, each the copy that has come furthest.
@@ -44,18 +44,16 @@ public final class ListingOfferPolicy: Sendable {
     /// Creates the policy and starts following the centre's offers on the listing.
     ///
     /// - Parameters:
-    ///   - center: The centre that owns the offers.
+    ///   - center: The centre that owns the offers, whose rules decide the answers.
     ///   - listingID: The listing the conversation is about.
     ///   - subjectForm: How a step's own subject names a listing, as the app's conversations name them; the listing's
     ///     identifier as it is by default.
-    ///   - negotiation: The marketplace's rules for offers: the ones the centre was given.
     ///   - now: The date now, which decides which answers an offer still takes.
     ///   - log: Where to write what happens, under "listings-ui.offers".
     public init(
         center: ListingCenter,
         listingID: Listing.ID,
         subjectForm: ListingSubjectForm = .identifier,
-        negotiation: ListingOffer.Negotiation = .standard,
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
     ) {
@@ -64,7 +62,6 @@ public final class ListingOfferPolicy: Sendable {
         self.center = center
         self.listingID = listingID
         self.subjectForm = subjectForm
-        self.negotiation = negotiation
         self.now = now
         self.log = log
         tasks.run(.follow, Task { [weak self, center] in
@@ -86,7 +83,7 @@ public final class ListingOfferPolicy: Sendable {
               let kept = held.withLock({ $0[id] }),
               kept.agrees(with: offer)
         else { return [] }
-        return negotiation.responses(to: kept, by: person, at: now()).map(\.step)
+        return center.policy.negotiation.responses(to: kept, by: person, at: now()).map(\.step)
     }
 
     /// Takes the offer step `message` carries to the centre, as its author took it at the date they sent it, and keeps
@@ -97,8 +94,8 @@ public final class ListingOfferPolicy: Sendable {
     ///
     /// - Parameter message: A message of the conversation.
     /// - Returns: The offer as the step leaves it; nil for a message that takes nothing.
-    /// - Throws: ``NamusKitListings/ListingsError/notAllowed`` for a step dated further ahead of now than the rules'
-    ///   ``NamusKitListings/ListingOffer/Negotiation/clockTolerance``, what the step's mapping refuses (another
+    /// - Throws: ``NamusKitListings/ListingsError/notAllowed`` for a step dated further ahead of now than the centre's
+    ///   rules' ``NamusKitListings/ListingOffer/Negotiation/clockTolerance``, what the step's mapping refuses (another
     ///   currency, an accept of another amount than the latest), and what the centre's
     ///   ``NamusKitListings/ListingCenter/receive(_:from:at:)`` throws, as for a step the rules refuse.
     @discardableResult
@@ -128,7 +125,8 @@ public final class ListingOfferPolicy: Sendable {
         by author: PersonID,
         at date: Date
     ) async throws(ListingsError) -> ListingOffer {
-        guard date <= now().addingTimeInterval(negotiation.clockTolerance.timeInterval) else { throw .notAllowed }
+        let tolerance = center.policy.negotiation.clockTolerance
+        guard date <= now().addingTimeInterval(tolerance.timeInterval) else { throw .notAllowed }
         let listing = try await center.listing(listingID)
         let answered = await center.snapshot.offers.first { $0.id.rawValue == record.id.rawValue }
         let step = try ListingOffer.Step(record, on: listing, answering: answered)

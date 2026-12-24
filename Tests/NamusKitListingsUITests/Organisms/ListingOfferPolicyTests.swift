@@ -27,7 +27,8 @@ struct ListingOfferPolicyTests {
         try await self.init(rules: .standard)
     }
 
-    /// The seller's policy for the bicycle at `pricing`, under `rules`, over a started centre.
+    /// The seller's policy for the bicycle at `pricing`, over a started centre that applies `rules`. The policy is
+    /// given no rules of its own, so it answers by the centre's.
     init(rules: ListingOffer.Negotiation, pricing: Listing.Pricing = negotiable, log: Log = .disabled) async throws {
         let clock = clock
         let service = InMemoryListingService(
@@ -41,9 +42,7 @@ struct ListingOfferPolicyTests {
         )
         try await center.start()
         await center.refresh([.ownListings])
-        policy = ListingOfferPolicy(
-            center: center, listingID: Samples.bicycle().id, negotiation: rules, now: { clock.date }, log: log
-        )
+        policy = ListingOfferPolicy(center: center, listingID: Samples.bicycle().id, now: { clock.date }, log: log)
     }
 
     /// A message in the conversation, as the seller sees it, carrying a step of the offer by `author` at `date`.
@@ -92,7 +91,7 @@ struct ListingOfferPolicyTests {
         #expect(policy.answers(to: chat, by: Samples.stranger).isEmpty)
     }
 
-    @Test("At the last round there's no counter, only accept and decline")
+    @Test("At the last round of the centre's rules there's no counter, only accept and decline")
     func lastRound() async throws {
         let suite = try await ListingOfferPolicyTests(rules: ListingOffer.Negotiation(maximumRounds: 2))
         let counter = Self.message("m-2", by: Samples.seller, .counter, 420, at: Samples.now.addingTimeInterval(60))

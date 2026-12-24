@@ -104,20 +104,21 @@ its own words.
 
 ## Offers under the listing's rules
 
-The conversation carries an offer's steps between the phones, and the centre owns the offer: it works out each step
-through the marketplace's ``NamusKitListings/ListingOffer/Negotiation``, so both phones that see the same steps hold
-the same offer. ``ListingOfferPolicy`` joins the two. Give the conversation model its answers as the offer policy, so
-an offer's card offers only what the listing's rules allow on the centre's offer: no counter at the last round, no
-answer past the answer window, and none on an offer the rules refused, such as one on a price that takes no offers.
+The conversation carries an offer's steps between the phones, and the centre owns the offer and its rules: it works
+out each step through the ``NamusKitListings/ListingOffer/Negotiation`` of its
+``NamusKitListings/ListingCenter/policy``, so both phones that see the same steps hold the same offer.
+``ListingOfferPolicy`` joins the two, reading the rules from the centre. Give the conversation model its answers as
+the offer policy, so an offer's card offers only what the listing's rules allow on the centre's offer: no counter at
+the last round, no answer past the answer window, and none on an offer the rules refused, such as one on a price that
+takes no offers.
 
 ```swift
-let offers = ListingOfferPolicy(center: listings, listingID: listing.id, subjectForm: form,
-                                negotiation: policy.negotiation, log: log)
+let offers = ListingOfferPolicy(center: listings, listingID: listing.id, subjectForm: form, log: log)
 let model = ConversationModel(conversationID: chat.id, service: conversations, people: people,
                               offerPolicy: offers.answers, log: log)
 ```
 
-Pass the same rules the centre was given. Then take each message the conversation service brings to
+Take each message the conversation service brings to
 ``ListingOfferPolicy/receive(_:)`` before the service hands it to the model, so the card is laid out on the offer the
 step made:
 
@@ -136,12 +137,12 @@ ahead than the rules' clock tolerance is refused. The person's own step goes onc
 only then. Where the conversation and the centre disagree, such as a counter the rules refused, the card offers no
 answers, and the centre's offer is the one that counts.
 
-Show the app's button for making an offer only where the rules allow one, with
+Show the app's button for making an offer only where the centre's rules allow one, with
 ``NamusKitListings/ListingOffer/Negotiation/canMakeOffer(on:by:openOffers:at:)``, and give a make and a counter the
 expiry the rules' answer window sets, so the card lapses when the offer does:
 
 ```swift
-let lapse = policy.negotiation.answerWindow.map { now.addingTimeInterval($0 / .seconds(1)) }
+let lapse = listings.policy.negotiation.answerWindow.map { now.addingTimeInterval($0 / .seconds(1)) }
 await model.makeOffer(amount: amount, currencyCode: listing.content.pricing?.currencyCode ?? "", expirationDate: lapse)
 ```
 
