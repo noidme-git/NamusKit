@@ -81,7 +81,7 @@ extension ConversationModel {
             log.warning("Not open: nothing sent for \(public: response.logName) an offer")
             return report(.send, ConversationError.notOpen)
         }
-        guard let offer = OfferProgress(messages, at: now()).negotiation(id) else {
+        guard let offer = foldShownOffers().negotiation(id) else {
             log.warning("Offer \(redacted: id): turned down \(public: response.logName) it, it isn't shown")
             return report(.send, ConversationError.messageNotShown)
         }
@@ -158,6 +158,12 @@ extension ConversationModel {
     }
 
     // MARK: Where the offers shown stand
+
+    /// Where the offers among the messages shown stand now, folded as the conversation's kind reads a failed step.
+    func foldShownOffers() -> OfferProgress {
+        guard let conversation else { return OfferProgress() }
+        return OfferProgress(messages, in: conversation.kind, at: now())
+    }
 
     /// Keeps `progress`, the offers' standing the timeline was just laid out with: logs each step it newly ignored,
     /// by its kind and why alone, and waits on the stopwatch for the next open offer to lapse.
