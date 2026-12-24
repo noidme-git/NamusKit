@@ -107,6 +107,36 @@ public struct TextScreen: Sendable {
     }
 }
 
+extension TextScreen {
+    /// A screen for contact details, the same in every country: runs of 8 digits or more in any script, with at most
+    /// one character between two digits, links with an `http` or `https` scheme and bare domains ending in `com`,
+    /// `net` or `org`, and email addresses, each of class `contact`.
+    ///
+    /// It knows no country's numbers or endings, nor any language's spelled-out forms: an app that screens for its
+    /// own writes them in its document, or adds detectors to these:
+    ///
+    /// ```swift
+    /// let screen = try TextScreen(
+    ///     detectors: TextScreen.contactDetails.detectors + [mobileNumbers],
+    ///     lists: TextScreen.contactDetails.lists
+    /// )
+    /// ```
+    public static let contactDetails: TextScreen = {
+        do {
+            return try TextScreen(
+                detectors: [
+                    .digits(id: "number", class: "contact"),
+                    .links(id: "links", class: "contact", schemes: ["http", "https"], tlds: ["tlds"]),
+                    .email(id: "email", class: "contact")
+                ],
+                lists: ["tlds": ["com", "net", "org"]]
+            )
+        } catch {
+            preconditionFailure("The contact details screen holds only what the format allows")
+        }
+    }()
+}
+
 extension TextScreen: Hashable {
     /// Whether two screens hold the same detectors, lists and limits.
     public static func == (lhs: TextScreen, rhs: TextScreen) -> Bool {

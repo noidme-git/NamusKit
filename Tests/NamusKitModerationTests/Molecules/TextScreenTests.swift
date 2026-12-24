@@ -340,3 +340,49 @@ extension TextScreenTests {
         #expect(steps == 2 * once)
     }
 }
+
+/// The default screen, for contact details.
+extension TextScreenTests {
+    // MARK: Contact details
+
+    @Test("The contact details screen finds a run of eight digits, and not one of seven")
+    func contactDetailsDigits() {
+        #expect(TextScreen.contactDetails.found(in: "call 12345678 now") == [Found("number", "contact", "12345678")])
+        #expect(TextScreen.contactDetails.found(in: "call 1234567 now").isEmpty)
+    }
+
+    @Test("The contact details screen reads no country's numbers: any first digit, and no prefix", arguments: 0...9)
+    func contactDetailsIsNeutral(_ first: Int) {
+        let number = "\(first)2 34 56 78"
+        #expect(TextScreen.contactDetails.found(in: "+\(number)") == [Found("number", "contact", number)])
+    }
+
+    @Test("The contact details screen finds email addresses and links")
+    func contactDetailsEmailAndLinks() {
+        #expect(TextScreen.contactDetails.found(in: "name@example.com") == [
+            Found("email", "contact", "name@example.com"), Found("links", "contact", "example.com")
+        ])
+        #expect(TextScreen.contactDetails.found(in: "see https://example.zz/page or Example.Org.") == [
+            Found("links", "contact", "https://example.zz"), Found("links", "contact", "Example.Org")
+        ])
+        #expect(TextScreen.contactDetails.found(in: "see example.zz or name@example").isEmpty)
+    }
+
+    @Test("The contact details screen is one document, which an app starts its own from")
+    func contactDetailsDocument() throws {
+        let document = #"{"detectors":[{"class":"contact","id":"number","maxGap":1,"minRun":8,"type":"digits"},"#
+            + #"{"class":"contact","id":"links","schemes":["http","https"],"tlds":["tlds"],"type":"links"},"#
+            + #"{"class":"contact","id":"email","type":"email"}],"limits":{"maxFindings":100,"maxLength":20000},"#
+            + #""lists":{"tlds":["com","net","org"]},"v":1}"#
+        #expect(String(bytes: TextScreen.contactDetails.document(), encoding: .utf8) == document)
+        let own = try TextScreen(
+            detectors: TextScreen.contactDetails.detectors + [
+                .digits(id: "mobile", class: "phone", minRun: 10, prefixes: ["44"], leading: [7])
+            ],
+            lists: TextScreen.contactDetails.lists
+        )
+        #expect(own.found(in: "+44 7123 456789") == [
+            Found("number", "contact", "44 7123 456789"), Found("mobile", "phone", "44 7123 456789")
+        ])
+    }
+}
