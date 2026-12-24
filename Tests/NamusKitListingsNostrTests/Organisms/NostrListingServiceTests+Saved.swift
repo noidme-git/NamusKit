@@ -90,7 +90,7 @@ extension NostrListingServiceTests {
 
     @Test func anItemWithoutADateIsDatedByItsList() async throws {
         let listDate = Samples.now.addingTimeInterval(-60)
-        let lamp = try #require(EventAddress(tagValue: Self.lamp.rawValue))
+        let lamp = try #require(Event.Address(tagValue: Self.lamp.rawValue))
         let earlier = ListEvent(kind: .bookmarks, privateItems: [.address(lamp)])
         await relays.store(try await Samples.seller.sign(earlier.event(sealedBy: Samples.seller, createdAt: listDate)))
 

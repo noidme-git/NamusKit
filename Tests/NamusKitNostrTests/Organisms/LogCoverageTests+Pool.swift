@@ -7,7 +7,7 @@ import Testing
 
 /// What a pool logs: its relays, its publishes and its merged subscriptions.
 extension LogCoverageTests {
-    /// Two relays in a pool that writes to the test's log, open, with their sockets.
+    /// Two relays in a pool that writes to the test's log, its date at ``fixedNow``, open, with their sockets.
     struct LoggedPool {
         let first = RelayHarness(url: relayURL)
         let second = RelayHarness(url: otherRelayURL)
@@ -15,7 +15,13 @@ extension LogCoverageTests {
         let pool: RelayPool
 
         init(log: Log, configuration: RelayPool.Configuration = RelayPool.Configuration()) {
-            pool = RelayPool(relays: [first.relay, second.relay], configuration: configuration, clock: clock, log: log)
+            pool = RelayPool(
+                relays: [first.relay, second.relay],
+                configuration: configuration,
+                clock: clock,
+                now: { fixedNow },
+                log: log
+            )
         }
 
         /// Starts the pool, and returns both relays' sockets once both are open.
@@ -37,7 +43,7 @@ extension LogCoverageTests {
         let sockets = try await harness.open()
         let pool = harness.pool
         let event = try makeEvent("alice's words")
-        let publishing = Task { await pool.publish(event) }
+        let publishing = Task { await pool.publish(event, plan: PublishPlan()) }
         for socket in sockets {
             _ = try await socket.nextClientMessage()
         }
@@ -46,14 +52,14 @@ extension LogCoverageTests {
         _ = await publishing.value
 
         let refused = try makeEvent("alice's refused words")
-        let refusing = Task { await pool.publish(refused) }
+        let refusing = Task { await pool.publish(refused, plan: PublishPlan()) }
         for socket in sockets {
             _ = try await socket.nextClientMessage()
             socket.deliver(.eventResult(eventID: refused.id, isAccepted: false, reason: RelayReason("blocked: alice")))
         }
         _ = await refusing.value
         let elsewhere = try #require(URL(string: "wss://alice.example.net"))
-        _ = await pool.publish(event, to: [elsewhere])
+        _ = await pool.publish(event, plan: PublishPlan(relays: [elsewhere]))
 
         let third = RelayHarness(url: elsewhere)
         await pool.add(third.relay)
@@ -65,9 +71,9 @@ extension LogCoverageTests {
         let category = "nostr.pool"
         let net = token(elsewhere)
         expectEntry(.info, category, "Starting 2 relay(s)")
-        expectEntry(.info, category, "Event \(token(event)) accepted by 1 of 2 relay(s)")
-        expectEntry(.error, category, "Event \(token(refused)) accepted by none of 2 relay(s)")
-        expectEntry(.warning, category, "Published \(token(event)) to no relay: none was chosen")
+        expectEntry(.info, category, "Published \(token(event)) under its plan to 2 relay(s), 1 accepting: accepted")
+        expectEntry(.error, category, "\(token(refused)) under its plan to 2 relay(s), 0 accepting: refused (blocked)")
+        expectEntry(.warning, category, "Didn't publish \(token(event)): its plan names no relay of the pool")
         expectEntry(.notice, category, "Added the relay \(net)")
         expectEntry(.notice, category, "Replaced the relay \(net)")
         expectEntry(.notice, category, "Removed the relay \(net)")
