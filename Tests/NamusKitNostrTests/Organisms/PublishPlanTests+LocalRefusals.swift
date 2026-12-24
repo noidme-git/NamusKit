@@ -93,19 +93,59 @@ extension PublishPlanTests {
         #expect(sent.verdict == .accepted)
     }
 
-    @Test func withNoPublishedWindowAnEventIsMadeAgainAnHourBeforeThreeDaysOld() async throws {
-        let harness = PlanHarness([relayURL])
+    /// What some relay software publishes about itself: four fields, and no dates.
+    static let fourFieldsOnly = #"{"limitation":{"max_message_length":131072,"max_subscriptions":20,"max_limit":500}}"#
+
+    /// A day, in seconds.
+    static let day: TimeInterval = 24 * 60 * 60
+
+    @Test func anEventOfAnyAgeGoesToARelayThatPublishesNoWindow() async throws {
+        let relay = try InformedRelay(Self.fourFieldsOnly)
+        let harness = PlanHarness([relay.url], information: relay.fetcher)
         let sockets = try await harness.open()
+        #expect(await harness.pool.information(for: relay.url)?.limits.maxMessageLength == 131_072)
+        let old = try Self.event(agedSeconds: 5 * Self.day)
+
+        let result = try await publish(
+            old, plan: PublishPlan(), in: harness, on: sockets, answers: [ok(old, accepted: true)]
+        )
+
+        #expect(result.verdict == .accepted)
+    }
+
+    @Test func theWindowAnAppAssumesJudgesAnEventForARelayThatPublishesNone() async throws {
+        // A window of 3 days, so a margin of an hour: from 71 hours old an event is made again.
+        let assumed = RelayPool.Configuration(assumedOldestAccepted: .seconds(3 * Self.day))
+        let relay = try InformedRelay(Self.fourFieldsOnly)
+        let harness = PlanHarness([relay.url], information: relay.fetcher, configuration: assumed)
+        let sockets = try await harness.open()
+        _ = await harness.pool.information(for: relay.url)
         let hour: TimeInterval = 60 * 60
 
-        let old = await harness.pool.publish(try Self.event(agedSeconds: 71 * hour + 1), plan: PublishPlan())
+        let old = await harness.pool.publish(try Self.event(agedSeconds: 71 * hour), plan: PublishPlan())
         #expect(old.verdict == .remake(.tooOld))
+        #expect(old.outcomes.isEmpty)
 
-        let recent = try Self.event(agedSeconds: 70 * hour)
+        let recent = try Self.event(agedSeconds: 71 * hour - 1)
         let sent = try await publish(
             recent, plan: PublishPlan(), in: harness, on: sockets, answers: [ok(recent, accepted: true)]
         )
         #expect(sent.verdict == .accepted)
+    }
+
+    @Test func aWindowTheRelayPublishesWinsOverTheOneAnAppAssumes() async throws {
+        let assumed = RelayPool.Configuration(assumedOldestAccepted: .seconds(3 * Self.day))
+        let relay = try InformedRelay(#"{"limitation":{"created_at_lower_limit":604800}}"#)
+        let harness = PlanHarness([relay.url], information: relay.fetcher, configuration: assumed)
+        let sockets = try await harness.open()
+        #expect(await harness.pool.information(for: relay.url)?.limits.oldestAccepted == .seconds(604_800))
+        let old = try Self.event(agedSeconds: 5 * Self.day)
+
+        let result = try await publish(
+            old, plan: PublishPlan(), in: harness, on: sockets, answers: [ok(old, accepted: true)]
+        )
+
+        #expect(result.verdict == .accepted)
     }
 
     @Test func theRelaysClockDecidesHowOldAnEventIs() async throws {

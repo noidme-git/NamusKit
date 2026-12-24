@@ -13,7 +13,8 @@ extension RelayPool {
     /// the relay asked for if it gave one, an event too old for the relay's dates a remake, and any other refusal,
     /// `auth-required:` among them, refused. A `pow:` answer is a remake for more work when the plan's
     /// ``PublishPlan/proofOfWork`` reaches the work the relay publishes it asks for, ``RelayLimits/minPowDifficulty``,
-    /// and the event has less; otherwise it's refused.
+    /// and the event has less, or, from a relay that publishes none, when the event has less than the plan's whole
+    /// ``ProofOfWork/targetBits``; otherwise it's refused.
     ///
     /// No relay is sent an event it would refuse, as the pool knows its published limits (``information(for:)``), or
     /// the ``RelayLimits/conservative`` ones before it does, judged on the relay's clock:
@@ -21,8 +22,9 @@ extension RelayPool {
     /// - one whose message is larger than the relay's ``RelayLimits/maxMessageLength``, or than
     ///   ``Configuration/assumedMessageLength`` when it publishes none: ``PublishVerdict/LocalRefusal/tooLarge``;
     /// - one dated within an hour, or a quarter of the relay's window when that's shorter, of the oldest date the
-    ///   relay accepts, ``RelayLimits/oldestAccepted``: ``PublishVerdict/RemakeReason/tooOld``, so it's made again
-    ///   before the relay refuses it.
+    ///   relay accepts, ``RelayLimits/oldestAccepted``, or ``Configuration/assumedOldestAccepted`` when it publishes
+    ///   none: ``PublishVerdict/RemakeReason/tooOld``, so it's made again before the relay refuses it. With neither,
+    ///   an event of any age is sent.
     ///
     /// When the plan can't be met even if every relay it may go to accepted it, it goes to none.
     ///
@@ -123,11 +125,10 @@ extension RelayPool {
         if length > limits.maxMessageLength ?? configuration.assumedMessageLength {
             return .refusedLocally(.tooLarge)
         }
-        let margin = min(Self.mostAgeMargin, limits.oldestAccepted / 4)
-        if Duration.seconds(relayNow.timeIntervalSince(event.createdAt)) >= limits.oldestAccepted - margin {
-            return .remake(.tooOld)
-        }
-        return nil
+        guard let window = limits.oldestAccepted ?? configuration.assumedOldestAccepted else { return nil }
+        let margin = min(Self.mostAgeMargin, window / 4)
+        let age = Duration.seconds(relayNow.timeIntervalSince(event.createdAt))
+        return age >= window - margin ? .remake(.tooOld) : nil
     }
 
     /// How long before an event falls out of a relay's window it's made again, at most: the window's quarter when

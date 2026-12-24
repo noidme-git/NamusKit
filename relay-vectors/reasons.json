@@ -8,6 +8,8 @@
 {"expect":{"code":"error","meaning":"retryLater","words":"the database is down"},"input":{"message":"error: the database is down"},"name":"prefix-error","v":1}
 {"expect":{"code":"auth-required","meaning":"needsLogin","words":"log in to publish"},"input":{"message":"auth-required: log in to publish"},"name":"prefix-auth-required","v":1}
 {"expect":{"code":"unsupported","meaning":"refused","words":"kind 4 isn't taken here"},"input":{"message":"unsupported: kind 4 isn't taken here"},"name":"prefix-unsupported","v":1}
+{"expect":{"code":"replaced","meaning":"refused","words":"have newer event"},"input":{"message":"replaced: have newer event"},"name":"prefix-replaced","v":1}
+{"expect":{"code":"deleted","meaning":"refused","words":"user requested deletion"},"input":{"message":"deleted: user requested deletion"},"name":"prefix-deleted","v":1}
 {"expect":{"meaning":"retryLater","words":""},"input":{"message":""},"name":"no-message","v":1}
 {"expect":{"meaning":"retryLater","words":"something went wrong"},"input":{"message":"something went wrong"},"name":"no-code","v":1}
 {"expect":{"meaning":"retryLater","words":"busy: try again"},"input":{"message":"busy: try again"},"name":"a-code-the-kit-doesnt-know","v":1}

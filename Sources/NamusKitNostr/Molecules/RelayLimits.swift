@@ -1,13 +1,13 @@
 import Foundation
 
 /// What a relay accepts, as its information document says (NIP-11's `limitation`), with a conservative fallback for
-/// each limit it leaves out.
+/// each limit it leaves out that a client can safely guess.
 ///
 /// A limit a relay doesn't publish, or publishes as a value that can't be a limit, falls back to its value in
 /// ``conservative``: zero or less, a fraction, a number too large for an `Int`, or anything but a number. Where
-/// ``conservative`` has no value, such as for ``maxMessageLength``, the limit stays `nil`: the relay said nothing, and
-/// the caller decides what to assume. The fallbacks are within what common relays allow, so a client that keeps to
-/// them is rarely refused for size or age.
+/// ``conservative`` has no value, such as for ``maxMessageLength`` and the dates an event may have, the limit stays
+/// `nil`: the relay said nothing, and the caller decides what to assume. The fallbacks are within what common relays
+/// allow, so a client that keeps to them is rarely refused a request.
 ///
 /// Beside NIP-11's own fields it reads two extensions, in the same `limitation` object: `max_filter_values`, the most
 /// values one filter may hold across all its lists, and `write_buckets`, how fast one network and one key may write.
@@ -101,13 +101,13 @@ public struct RelayLimits: Sendable, Equatable, Codable {
     /// Whether the relay accepts events only from some authors or of some kinds (`restricted_writes`).
     public var restrictedWrites: Bool
 
-    /// How long before the relay's present time an event may be dated, in whole seconds (`created_at_lower_limit`):
-    /// 3 days when it isn't published.
-    public var oldestAccepted: Duration
+    /// How long before the relay's present time an event may be dated, in whole seconds (`created_at_lower_limit`),
+    /// or `nil` when it isn't published.
+    public var oldestAccepted: Duration?
 
-    /// How long after the relay's present time an event may be dated, in whole seconds (`created_at_upper_limit`):
-    /// 15 minutes when it isn't published.
-    public var newestAccepted: Duration
+    /// How long after the relay's present time an event may be dated, in whole seconds (`created_at_upper_limit`),
+    /// or `nil` when it isn't published.
+    public var newestAccepted: Duration?
 
     /// How fast the devices behind one network address, which the relay counts as one sender, may write together
     /// (the extension `write_buckets.network`), or `nil` when it isn't published.
@@ -118,30 +118,19 @@ public struct RelayLimits: Sendable, Equatable, Codable {
     public var writesPerKey: WriteBucket?
 
     /// The limits a client keeps to when a relay publishes none: 10 filters a request, 50 values a filter, a `limit`
-    /// of 500, 20 subscriptions, events dated from 3 days back to 15 minutes ahead, and no other limit known.
+    /// of 500, 20 subscriptions, and no other limit known, the dates an event may have among them.
     public static let conservative = RelayLimits(
         maxSubscriptions: 20,
         maxLimit: 500,
         maxFiltersPerRequest: 10,
-        maxValuesPerFilter: 50,
-        oldestAccepted: .seconds(3 * 24 * 60 * 60),
-        newestAccepted: .seconds(15 * 60)
+        maxValuesPerFilter: 50
     )
 
-    private init(
-        maxSubscriptions: Int,
-        maxLimit: Int,
-        maxFiltersPerRequest: Int,
-        maxValuesPerFilter: Int,
-        oldestAccepted: Duration,
-        newestAccepted: Duration
-    ) {
+    private init(maxSubscriptions: Int, maxLimit: Int, maxFiltersPerRequest: Int, maxValuesPerFilter: Int) {
         self.maxSubscriptions = maxSubscriptions
         self.maxLimit = maxLimit
         self.maxFiltersPerRequest = maxFiltersPerRequest
         self.maxValuesPerFilter = maxValuesPerFilter
-        self.oldestAccepted = oldestAccepted
-        self.newestAccepted = newestAccepted
         authRequired = false
         restrictedWrites = false
     }
@@ -186,8 +175,8 @@ public struct RelayLimits: Sendable, Equatable, Codable {
         minPowDifficulty = Self.count(container, .minPowDifficulty)
         authRequired = (try? container.decode(Bool.self, forKey: .authRequired)) ?? fallback.authRequired
         restrictedWrites = (try? container.decode(Bool.self, forKey: .restrictedWrites)) ?? fallback.restrictedWrites
-        oldestAccepted = Self.count(container, .oldestAccepted).map { .seconds($0) } ?? fallback.oldestAccepted
-        newestAccepted = Self.count(container, .newestAccepted).map { .seconds($0) } ?? fallback.newestAccepted
+        oldestAccepted = Self.count(container, .oldestAccepted).map { .seconds($0) }
+        newestAccepted = Self.count(container, .newestAccepted).map { .seconds($0) }
         let buckets = try? container.nestedContainer(keyedBy: BucketKeys.self, forKey: .writeBuckets)
         writesPerNetwork = try? buckets?.decode(WriteBucket.self, forKey: .network)
         writesPerKey = try? buckets?.decode(WriteBucket.self, forKey: .key)
@@ -206,8 +195,8 @@ public struct RelayLimits: Sendable, Equatable, Codable {
         try container.encodeIfPresent(minPowDifficulty, forKey: .minPowDifficulty)
         try container.encode(authRequired, forKey: .authRequired)
         try container.encode(restrictedWrites, forKey: .restrictedWrites)
-        try container.encode(oldestAccepted.components.seconds, forKey: .oldestAccepted)
-        try container.encode(newestAccepted.components.seconds, forKey: .newestAccepted)
+        try container.encodeIfPresent(oldestAccepted?.components.seconds, forKey: .oldestAccepted)
+        try container.encodeIfPresent(newestAccepted?.components.seconds, forKey: .newestAccepted)
         if writesPerNetwork != nil || writesPerKey != nil {
             var buckets = container.nestedContainer(keyedBy: BucketKeys.self, forKey: .writeBuckets)
             try buckets.encodeIfPresent(writesPerNetwork, forKey: .network)
