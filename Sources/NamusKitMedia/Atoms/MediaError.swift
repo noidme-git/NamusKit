@@ -90,8 +90,9 @@ extension MediaError {
     /// The level a log writes this error at: info for work that was cancelled; a warning for media or a request this
     /// kit turned down, as anyone can send media, and for a photo host that's out of reach, turns a photo down or asks
     /// for a wait, which trying again or later can mend; and an error for a failure on this device, a credential a
-    /// host refuses, or a photo with metadata sent to be published, which only a change to the app mends.
-    var logLevel: LogLevel {
+    /// host refuses, or a photo with metadata sent to be published, which only a change to the app mends. The kits
+    /// that put a ``PhotoHost`` on a network log its errors at these levels too.
+    package var logLevel: LogLevel {
         switch self {
         case .cancelled:
             .info
