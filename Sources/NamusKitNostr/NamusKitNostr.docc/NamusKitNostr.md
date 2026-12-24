@@ -67,12 +67,15 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/Address``
 - ``UnsignedEvent/deletion(of:kinds:addresses:by:reason:createdAt:)``
 - ``Event/deletionTargets``
+- ``Event/expirationDate``
+- ``Event/isExpired(at:)``
 - ``UnsignedEvent/requestToVanish(from:by:reason:createdAt:)``
 - ``VanishScope``
 - ``NostrEntity``
 - ``PersonKeys``
 - ``EventSigner``
 - ``ListEvent``
+- ``ProofOfWork``
 - ``SchnorrSignature``
 
 ### Relays

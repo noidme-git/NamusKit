@@ -23,6 +23,7 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 |---|---|---|---|
 | `deletions` | NamusKitNostr's deletion requests, NIP-09 (`DeletionVectorTests`) | `author`, `createdAt`, `ids`, `kinds`, `addresses`, `reason` | `event`: the unsigned request, with its `id`, and `targets`: the `ids` and `addresses` read back from it; or `refused`: `true`, for a request whose event, an `e` tag per ID, an `a` per address and a `k` per kind, a relay refuses |
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
+| `proof-of-work` | NamusKitNostr's proof of work, NIP-13 (`ProofOfWorkVectorTests`) | `id`, or `event`: the five fields its ID covers | `leadingZeroBits` the ID begins with; for an event also its `id`, the target its first nonce tag commits in decimal digits alone (`committed`, left out when there's none) and its `credit`, the lower of the two |
 | `vanish` | NamusKitNostr's requests to vanish, NIP-62 (`VanishVectorTests`) | `author`, `createdAt`, `everywhere`, `relays`, `reason` | `event`: the unsigned request, with its `id`; or `refused`: `true`, for one that names no relay. A relay's tests play `wss://relay.example.com` |
 
 ## The manifest

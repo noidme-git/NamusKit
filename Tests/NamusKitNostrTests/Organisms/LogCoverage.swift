@@ -71,6 +71,7 @@ enum LogCoverage {
         "EventSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
         "VanishScope": "A value: the relays a request to vanish names.",
+        "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it.",
         "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
     ]
 
