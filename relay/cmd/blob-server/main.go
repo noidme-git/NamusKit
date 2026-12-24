@@ -40,6 +40,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/banfile"
 	"github.com/noidme-git/NamusKit/relay/blob"
 	"github.com/noidme-git/NamusKit/relay/blobstore"
+	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/reload"
@@ -162,9 +163,9 @@ func openSite(space namespaceConfig, clock follow.Clock, log func(line string)) 
 	return s, closers, err
 }
 
-// serve answers the namespaces' requests on the configuration's address, and each namespace's control socket, and
-// runs their clocks, until ctx ends; then it lets the requests it's answering finish, for up to shutdownWait, and
-// returns.
+// serve answers the namespaces' requests on the configuration's address, within its limits, and each namespace's
+// control socket, and runs their clocks, until ctx ends; then it lets the requests it's answering finish, for up to
+// shutdownWait, and returns. The HTTP server's own errors, which name clients' addresses, are only counted.
 func serve(ctx context.Context, c serverConfig, list []blob.Namespace[*site], log func(line string)) error {
 	sites, err := blob.NewNamespaces(list)
 	if err != nil {
@@ -181,11 +182,16 @@ func serve(ctx context.Context, c serverConfig, list []blob.Namespace[*site], lo
 		}
 		running.Go(func() { _ = socket.Serve(ctx) })
 	}
+	httpErrors, err := counts.New("blob-server", []string{"http.errors"}, systemClock{}, log)
+	if err != nil {
+		return err
+	}
 	listener, err := net.Listen("tcp", c.Listen)
 	if err != nil {
 		return err
 	}
-	server := &http.Server{Handler: newHandler(sites, c.proxy())}
+	server := newHTTPServer(newHandler(sites, c.proxy()), c.Limits, func() { httpErrors.Add("http.errors", 1) })
+	running.Go(func() { httpErrors.Run(ctx) })
 	for _, space := range list {
 		running.Go(func() { space.Profile.run(ctx) })
 	}

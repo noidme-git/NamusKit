@@ -23,6 +23,8 @@ type serverConfig struct {
 	Listen string `json:"listen"`
 	// Proxy is the proxy in front of the server that says who its clients are; none for a server no proxy fronts.
 	Proxy *proxyConfig `json:"proxy"`
+	// Limits bound what one client may hold of the server; those it leaves out are the defaults.
+	Limits limitsConfig `json:"limits"`
 	// Namespaces are the apps the server serves, one each, by host.
 	Namespaces []namespaceConfig `json:"namespaces"`
 }
