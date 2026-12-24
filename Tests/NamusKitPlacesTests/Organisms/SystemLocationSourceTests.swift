@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import NamusKitTesting
 import Testing
 @testable import NamusKitPlaces
 
@@ -27,7 +28,7 @@ struct SystemLocationSourceTests {
         let system = FakeLocationSystem(authorization: Self.notDetermined)
         let source = source(over: system)
         async let answer = source.requestAuthorization(.whileInUse)
-        await system.waitUntil { $0.requests == [.whileInUse] }
+        #expect(await eventually { system.state.withLock { $0.requests == [.whileInUse] } })
 
         system.change(to: Self.denied)
         #expect(await answer == LocationAuthorization(access: .denied))
@@ -76,7 +77,7 @@ struct SystemLocationSourceTests {
         let system = FakeLocationSystem(authorization: Self.whileInUse)
         let source = source(over: system, activity: .fitness)
         var updates = source.locationUpdates().makeAsyncIterator()
-        await system.waitUntil { $0.isFollowing && !$0.managers.isEmpty }
+        #expect(await eventually { system.state.withLock { $0.isFollowing && !$0.managers.isEmpty } })
         #expect(system.state.withLock({ $0.configurations }) == ["fitness"])
 
         let here = location(Places.square, at: testStartDate)
@@ -97,7 +98,7 @@ struct SystemLocationSourceTests {
     func endsWithTheSystem() async {
         let system = FakeLocationSystem(authorization: Self.whileInUse)
         var updates = source(over: system).locationUpdates().makeAsyncIterator()
-        await system.waitUntil { $0.isFollowing }
+        #expect(await eventually { system.state.withLock { $0.isFollowing } })
 
         system.endLiveUpdates()
         #expect(await updates.next() == nil)
@@ -110,10 +111,10 @@ struct SystemLocationSourceTests {
         let reading = Task {
             for await _ in source.locationUpdates() {}
         }
-        await system.waitUntil { $0.isFollowing }
+        #expect(await eventually { system.state.withLock { $0.isFollowing } })
 
         reading.cancel()
-        await system.waitUntil { !$0.isFollowing }
+        #expect(await eventually { system.state.withLock { !$0.isFollowing } })
     }
 
     // MARK: Regions
@@ -131,7 +132,7 @@ struct SystemLocationSourceTests {
         #expect(system.state.withLock({ $0.added }) == ["home": home])
         #expect(system.state.withLock({ $0.removed }) == ["old"])
 
-        await system.waitUntil { $0.events != nil }
+        #expect(await eventually { system.state.withLock { $0.events != nil } })
         let update = RegionUpdate(identifier: "home", state: .inside, date: testStartDate)
         system.report(RegionEvent(update: update, diagnostics: []))
         #expect(await first.next() == update)

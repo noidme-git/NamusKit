@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitTesting
 import Testing
 @testable import NamusKitPlaces
 
@@ -16,7 +17,7 @@ extension LogCoverageTests {
         _ = await changes.next()
 
         var updates = source.locationUpdates().makeAsyncIterator()
-        await system.waitUntil { $0.isFollowing }
+        #expect(await eventually { system.state.withLock { $0.isFollowing } })
         system.yield(LiveUpdate(location: location(Places.square, at: testStartDate), diagnostics: []))
         _ = await updates.next()
         system.endLiveUpdates()
