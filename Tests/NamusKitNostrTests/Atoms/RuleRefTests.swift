@@ -35,8 +35,19 @@ struct RuleRefTests {
         #expect(reason.retryAfter == .seconds(12))
     }
 
-    @Test func aRetryOfZeroSecondsMeansAtOnce() {
-        #expect(RelayReason("rate-limited: slow down [rate.network retry=0]").retryAfter == .zero)
+    /// A relay writes no `retry=0`: a wait of none is no retry element at all. So the brackets are words, and the
+    /// answer never asks a client to send again at once, over and over.
+    @Test func aRetryOfZeroSecondsNamesNoRule() {
+        let reason = RelayReason("rate-limited: slow down [rate.network retry=0]")
+        #expect(reason.ruleRef == nil)
+        #expect(reason.retryAfter == nil)
+    }
+
+    /// 2^31 − 1 seconds, the longest wait a relay writes: the largest number every client's integer holds.
+    @Test func theLongestRetryARelayWritesIsRead() {
+        let reason = RelayReason("rate-limited: slow down [rate.network retry=2147483647]")
+        #expect(reason.ruleRef == RelayReason.RuleRef(rule: "rate.network", field: nil))
+        #expect(reason.retryAfter == .seconds(2_147_483_647))
     }
 
     @Test func aMessageWithoutABracketedRuleNamesNone() {
@@ -79,6 +90,8 @@ struct RuleRefTests {
             "rate-limited: negative seconds [rate.network retry=-3]",
             "rate-limited: a sign [rate.network retry=+3]",
             "rate-limited: a fraction [rate.network retry=1.5]",
+            "rate-limited: a leading zero [rate.network retry=03]",
+            "rate-limited: more seconds than a relay writes [rate.network retry=2147483648]",
             "rate-limited: more seconds than an Int holds [rate.network retry=99999999999999999999]",
             "rate-limited: two retries [rate.network retry=3 retry=4]",
             "rate-limited: two spaces [rate.network  retry=3]",

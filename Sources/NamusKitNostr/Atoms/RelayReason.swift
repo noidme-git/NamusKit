@@ -7,8 +7,8 @@ import Foundation
 /// ``PublishPlan`` asks it for each relay's answer. The ``message`` is the relay's own text, for diagnostics.
 ///
 /// A relay may end its message with the rule that refused the event, in brackets: `[ruleid]`, or `[ruleid@field]`
-/// naming the field it found a problem in, and then how many whole seconds to wait before sending again,
-/// `[ruleid retry=N]`:
+/// naming the field it found a problem in, and then how many whole seconds to wait before sending again, from 1 to
+/// 2^31 − 1, `[ruleid retry=N]`:
 ///
 /// ```text
 /// invalid: phone numbers aren't allowed [content.phone@content]
@@ -151,6 +151,11 @@ public struct RelayReason: Sendable, Hashable {
 
     /// How long the relay asks the client to wait before sending again, from the `retry=N` the rule ends with, in
     /// whole seconds, or `nil` when it gives none.
+    ///
+    /// `N` is read as relays write it: from 1 to 2^31 − 1 seconds, in decimal digits with no leading zero. Brackets
+    /// with any other wait, such as `retry=0`, `retry=03` or `retry=2147483648`, are words, with no rule and no wait.
+    /// So the wait is never none, which would send again at once, over and over, and never longer than a clock can
+    /// sleep.
     public var retryAfter: Duration? {
         ending?.retryAfter
     }
@@ -227,13 +232,27 @@ public struct RelayReason: Sendable, Hashable {
         var retryAfter: Duration?
         if parts.count == 2 {
             guard parts[1].hasPrefix(Self.retryElement),
-                  let seconds = DecimalDigits.decode(parts[1].dropFirst(Self.retryElement.count)) else {
+                  let seconds = Self.retrySeconds(parts[1].dropFirst(Self.retryElement.count)) else {
                 return nil
             }
             retryAfter = .seconds(seconds)
         }
         return Ending(ruleRef: ruleRef, retryAfter: retryAfter, wordsEnd: message.index(before: open))
     }
+
+    /// The seconds `text` gives a wait, as relays write them: a whole number from 1 to `mostRetrySeconds`, in decimal
+    /// digits with no leading zero; `nil` for any other text, `0` among them, which a relay never writes.
+    private static func retrySeconds(_ text: Substring) -> Int? {
+        guard text.first != "0", let seconds = DecimalDigits.decode(text),
+              (1...mostRetrySeconds).contains(seconds) else {
+            return nil
+        }
+        return seconds
+    }
+
+    /// The longest wait a relay writes, 2^31 − 1 seconds: the largest number every client's integer holds, and a wait
+    /// any clock can sleep.
+    private static let mostRetrySeconds = Int(Int32.max)
 
     /// The bracketed group that ends a message: its rule, the wait it asks for, and where the words before it end.
     private struct Ending {

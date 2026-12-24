@@ -67,7 +67,7 @@ struct ReasonVectorTests {
     static let retries = [
         Sample("retry", "rate-limited: slow down [rate.network retry=3]"),
         Sample("retry-with-a-field", "rate-limited: this key writes too fast [rate.key@pubkey retry=12]"),
-        Sample("retry-of-zero-seconds", "rate-limited: slow down [rate.network retry=0]"),
+        Sample("retry-the-longest", "rate-limited: come back much later [rate.network retry=2147483647]"),
         Sample("retry-on-an-error", "error: busy [load retry=5]"),
         Sample("retry-on-a-quota", "blocked: five active posts at most [quota.active-per-category retry=3600]"),
         Sample("retry-without-seconds", "rate-limited: no seconds [rate.network retry=]"),
@@ -83,8 +83,12 @@ struct ReasonVectorTests {
         Sample("another-element", "rate-limited: another element [rate.network wait=3]")
     ]
 
-    /// Words in brackets that aren't a rule.
+    /// Words in brackets that aren't a rule, retries in a form no relay writes among them: seconds are 1 to 2^31 − 1,
+    /// with no leading zero.
     static let lookAlikes = [
+        Sample("retry-of-zero-seconds", "rate-limited: slow down [rate.network retry=0]"),
+        Sample("retry-with-a-leading-zero", "rate-limited: a leading zero [rate.network retry=03]"),
+        Sample("retry-above-the-longest", "rate-limited: more than a relay writes [rate.network retry=2147483648]"),
         Sample("words-in-capitals", "invalid: see [Docs]"),
         Sample("words-with-a-comma", "invalid: the tags [a, b]"),
         Sample("words-before-the-end", "invalid: [content.phone] is in the words"),
