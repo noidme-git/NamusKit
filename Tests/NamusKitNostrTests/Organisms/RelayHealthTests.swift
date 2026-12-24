@@ -3,7 +3,8 @@ import Foundation
 import NamusKitTesting
 import Testing
 
-/// A relay's health on a manual clock: the rests that follow failures, doubling, and the success that ends them.
+/// A relay's health on a manual clock: the rests that follow failures and the write pauses that follow refusals, each
+/// doubling, the success that ends them, and the exempt relays that have neither.
 @Suite(.timeLimit(.minutes(1)))
 struct RelayHealthTests {
     let clock = ManualClock()
@@ -113,5 +114,91 @@ struct RelayHealthTests {
         let health = health()
         await fail(relayURL, times: 3, in: health)
         #expect(await health.state(of: otherRelayURL).isHealthy)
+    }
+
+    // MARK: Write pauses
+
+    @Test func aFinalRefusalPausesWritesFifteenMinutesDoublingUpToSixHours() async throws {
+        let health = health()
+        var pauses: [Int] = []
+        for _ in 0..<7 {
+            await health.record(.refusal(.blocked), from: relayURL)
+            let state = await health.state(of: relayURL)
+            #expect(state.restingUntil == nil)
+            let until = try #require(state.writesPausedUntil)
+            let pause = Int(until.timeIntervalSince(clock.date))
+            pauses.append(pause)
+            clock.advance(by: .seconds(pause))
+        }
+        #expect(pauses == [900, 1_800, 3_600, 7_200, 14_400, 21_600, 21_600])
+    }
+
+    @Test func aRateLimitPausesWritesAMinuteDoubling() async {
+        let health = health()
+        await health.record(.refusal(.rateLimited), from: relayURL)
+        #expect(await health.state(of: relayURL).writesPausedUntil == inSeconds(60))
+        clock.advance(by: .seconds(60))
+        await health.record(.refusal(.rateLimited), from: relayURL)
+        #expect(await health.state(of: relayURL).writesPausedUntil == inSeconds(120))
+    }
+
+    @Test func aRefusalWithACodeThePolicyDoesntPauseForPausesNothing() async {
+        let health = health()
+        for code in [RelayReason.Code.invalid, .unsupported, .muted, .duplicate] {
+            await health.record(.refusal(code), from: relayURL)
+        }
+        #expect(await health.state(of: relayURL).isHealthy)
+    }
+
+    @Test func aRefusalWhileWritesArePausedDoesntStretchThePause() async {
+        let health = health()
+        await health.record(.refusal(.blocked), from: relayURL)
+        clock.advance(by: .seconds(60))
+        await health.record(.refusal(.rateLimited), from: relayURL)
+        #expect(await health.state(of: relayURL).writesPausedUntil == inSeconds(840))
+    }
+
+    @Test func aWriteAcceptedOutsideAPauseStartsThePausesOver() async {
+        let health = health()
+        await health.record(.refusal(.blocked), from: relayURL)
+        await health.record(.success, from: relayURL)
+        #expect(await health.state(of: relayURL).writesPausedUntil == inSeconds(900))
+
+        clock.advance(by: .seconds(900))
+        await health.record(.success, from: relayURL)
+        await health.record(.refusal(.blocked), from: relayURL)
+        #expect(await health.state(of: relayURL).writesPausedUntil == inSeconds(900))
+    }
+
+    @Test func aConnectionThatOpensLeavesAPauseOn() async {
+        let health = health()
+        await health.record(.refusal(.restricted), from: relayURL)
+        await health.recordConnection(.opened(latency: .milliseconds(80)), at: relayURL)
+        #expect(await health.state(of: relayURL).writesPausedUntil == inSeconds(900))
+    }
+
+    // MARK: Exempt relays
+
+    @Test func anExemptRelayNeverRestsAndNeverHasItsWritesPaused() async {
+        let health = health(exempt: [relayURL])
+        await fail(relayURL, times: 10, in: health)
+        await health.recordConnection(.brokenAnswer, at: relayURL)
+        await health.record(.refusal(.blocked), from: relayURL)
+        await health.record(.refusal(.rateLimited), from: relayURL)
+        #expect(await health.state(of: relayURL).isHealthy)
+    }
+
+    @Test func aRelayMadeExemptStopsRestingAndHasItsWritesResumed() async {
+        let health = health()
+        await fail(relayURL, times: 3, in: health)
+        await health.record(.refusal(.blocked), from: relayURL)
+        await fail(otherRelayURL, times: 3, in: health)
+
+        await health.setExempt([relayURL])
+
+        #expect(await health.state(of: relayURL).isHealthy)
+        #expect(await health.state(of: otherRelayURL).restingUntil == inSeconds(60))
+        await fail(relayURL, times: 3, in: health)
+        #expect(await health.state(of: relayURL).isHealthy)
     }
 }

@@ -140,6 +140,20 @@ public actor RelayHealth {
         return State(restingUntil: until(record?.restEnds), writesPausedUntil: until(record?.pauseEnds))
     }
 
+    /// Sets the relays that never rest and never have their writes paused, as when a person adds one by hand, and
+    /// ends the rest and the pause of each.
+    public func setExempt(_ relays: Set<URL>) {
+        exempt = relays
+        for relay in relays where records[relay] != nil {
+            records[relay]?.failuresInARow = 0
+            records[relay]?.rests = 0
+            records[relay]?.restEnds = nil
+            records[relay]?.writePauses = 0
+            records[relay]?.pauseEnds = nil
+        }
+        log.notice("\(relays.count) relay(s) are exempt")
+    }
+
     // MARK: Recording
 
     /// Records what one relay's answer to a write says of it.
