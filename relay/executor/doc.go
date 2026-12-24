@@ -22,8 +22,9 @@
 // by a clock that gave a time a record can't hold, waits in the journal for it too.
 //
 // Times reads back a case's runs, each step with when it started and when it was done or failed, by Options.Now in
-// whole seconds, as the case journal keeps its times: the proof, step by step, of when a decision was carried out,
-// which the case's clocks are held to, beside the case journal's time of the move that ends it.
+// whole seconds, as the case journal keeps its times: the operator's record of each step. The proof of when a
+// decision was carried out, which the case's clocks are held to, is the case journal's move, which a plan makes last,
+// once every other step is done, and which the case journal's hash chain and signed checkpoints keep.
 //
 // A run is a case's: its plan names the case's ticket. A case has one run at a time, so its plans never interleave:
 // Run refuses a plan for a case whose last plan hasn't finished (ErrBusy), until Resume finishes that one or it fails.

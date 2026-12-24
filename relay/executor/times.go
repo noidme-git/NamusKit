@@ -34,10 +34,12 @@ type StepTimes struct {
 }
 
 // Times gives the runs of the case whose ticket is ticket, the first first, finished or not, each with when its steps
-// started, and were done or failed: the proof, step by step, of when the case's decisions were carried out, which its
-// clocks are held to. It reads the journal whole, as Open does, so it takes as long as the journal is, and it may be
-// called while runs go on. It returns nil for a case with no runs; with a wrapped ErrDamaged, a journal whose records
-// aren't runs the executor writes; and package journal's errors for a file it can't read, as after Close.
+// started, and were done or failed: the operator's record of each step. They aren't the proof the case's clocks are
+// held to, since anyone who can write the executor's journal can change them: that's the case journal's move, a line
+// of its hash chain, which its checkpoints sign, and which a plan makes last, once every other step is done. It reads
+// the journal whole, as Open does, so it takes as long as the journal is, and it may be called while runs go on. It
+// returns nil for a case with no runs; with a wrapped ErrDamaged, a journal whose records aren't runs the executor
+// writes; and package journal's errors for a file it can't read, as after Close.
 func (e *Executor) Times(ticket cases.TicketNumber) ([]RunTimes, error) {
 	text := ticket.String()
 	var found []*run
