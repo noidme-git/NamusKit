@@ -1,5 +1,10 @@
 {
   "areas": {
+    "area-tags": {
+      "cases": 18,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "9ba0fa477083103415fc844fb1f9c02762bad48e954d19a20505db3b31554942"
+    },
     "blossom-auth": {
       "cases": 4,
       "madeOn": "macOS 27.2.1 (26B131)",
