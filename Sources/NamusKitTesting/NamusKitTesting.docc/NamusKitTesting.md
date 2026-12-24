@@ -24,6 +24,9 @@ app's own tests run fast, the same way every time, and without the network, the 
 - **Keys from a seed.** `Identity(testSeed:)`, `SigningKey(testSeed:)`, `PrivateAgreementKey(testSeed:)`,
   `SecretKey(testSeed:)` and NamusKitNostr's `PrivateKey(testSeed:)` give the same keys every run, so tests can name
   their people.
+- **A fake App Attest service.** ``FakeAppAttest`` stands in for the device's App Attest service behind
+  NamusKitIdentity's `InstallAttestation`: it gives scripted key IDs and proofs, fails the calls a test scripts to
+  fail, says whether the device can attest as the test sets it, and records each call with its client-data hash.
 
 The other kits ship doubles of their own, which this kit doesn't repeat: NamusKitCore's `InMemorySecretStore`,
 `InMemoryKeyValueStore`, `InMemoryFileStore` and `InMemoryLogSink`, which records log entries, and NamusKitAI's
@@ -97,3 +100,7 @@ let (opened, sender) = try bob.open(sealed)
 ### A fake signer
 
 - ``FakeSigner``
+
+### A fake App Attest service
+
+- ``FakeAppAttest``

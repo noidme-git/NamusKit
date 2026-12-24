@@ -77,7 +77,10 @@ public enum NostrError: Error, Sendable, Hashable {
     /// A gift-wrapped event names an author other than the key that sealed it, so its author can't be trusted.
     case senderMismatch
 
-    /// A deletion request (NIP-09) names nothing to delete, names a deletion, or names an address of another author,
-    /// whose events no deletion of this author's can take down.
+    /// A deletion request (NIP-09) names nothing to delete, names no kind, names a deletion, or names an address of
+    /// another author, whose events no deletion of this author's can take down.
     case invalidDeletion
+
+    /// A request to vanish (NIP-62) names no relay: it names at least one, or every relay.
+    case invalidRequestToVanish
 }

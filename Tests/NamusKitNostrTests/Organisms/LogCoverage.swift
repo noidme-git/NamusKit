@@ -43,7 +43,10 @@ enum LogCoverage {
     static let categories: [String: String] = [
         "Relay": "nostr.relay",
         "RelayPool": "nostr.pool",
-        "BlossomClient": "nostr.blossom"
+        "BlossomClient": "nostr.blossom",
+        "RelayInformationFetcher": "nostr.relay-information",
+        "NostrAddressResolver": "nostr.addresses",
+        "RelayPoolTransport": "nostr.transport"
     ]
 
     /// The categories a relay's connection writes under, NamusKitRealtime's own.
@@ -60,6 +63,11 @@ enum LogCoverage {
         "Subscription": "A stream of updates; the relay and the pool log what they put in it.",
         "SubscriptionUpdate": "A value: one update on a subscription.",
         "PublishOutcome": "A value: what came of a publish, which the relay and the pool log by its code.",
+        "PublishPlan": "A value: how to publish an event; the pool logs the verdict it reaches under it.",
+        "PublishVerdict": "A value: what a plan's answers mean, which the pool logs by its case and code.",
+        "PublishResult": "A value: the answers and the verdict, which the pool logs as it gives them.",
+        "RelayService": "A seam: where code publishes and reads; the pool behind it logs, and so do its callers.",
+        "InMemoryRelay": "A stand-in for a relay in tests and previews, whose answers the code under test logs.",
         "RelayReason": "A value: a relay's code and text; logs carry only the code.",
         "NostrError": "A value: the error this kit throws, which the relay and the pool log as they throw it.",
         "PrivateKey": "A value: a secret key, which signs and never shows itself.",
@@ -72,7 +80,13 @@ enum LogCoverage {
         "SignerError": "A value: why a signer didn't answer, which the caller logs by its case.",
         "LocalSigner": "Pure cryptography: signs, seals and opens with a key in memory, throwing what went wrong.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
-        "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
+        "VanishScope": "A value: the relays a request to vanish names.",
+        "GiftWrapping":
+            "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log.",
+        "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
+        "RelayLimits": "A value: a relay's limits, read and written as its information document says them.",
+        "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups.",
+        "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it."
     ]
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
