@@ -35,8 +35,16 @@ import (
 	"time"
 )
 
+// Error is a refusal of the package's.
+type Error string
+
+// Error renders the refusal.
+func (e Error) Error() string {
+	return string(e)
+}
+
 // ErrEvery is a time between looks below zero.
-var ErrEvery = errors.New("reload: a time between looks below zero")
+const ErrEvery Error = "reload: a time between looks below zero"
 
 // Options say how often a File looks at its file, what else makes it look, and where it reports.
 type Options struct {

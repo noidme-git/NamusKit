@@ -252,10 +252,11 @@ func TestOpenRefuses(t *testing.T) {
 		name  string
 		text  string // the file's text; "" for no file
 		every time.Duration
+		want  error // the refusal; nil for the loader's own
 	}{
-		{"a file the loader refuses: there's no good copy to keep", refused, 0},
-		{"a file that isn't there", "", 0},
-		{"a time between looks below zero", "one", -time.Second},
+		{"a file the loader refuses: there's no good copy to keep", refused, 0, nil},
+		{"a file that isn't there", "", 0, os.ErrNotExist},
+		{"a time between looks below zero", "one", -time.Second, reload.ErrEvery},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -265,8 +266,8 @@ func TestOpenRefuses(t *testing.T) {
 			}
 			l := &loader{}
 			f, err := reload.Open(path, l.load, reload.Options{Every: test.every})
-			if err == nil || f != nil {
-				t.Fatalf("opened, want a refusal")
+			if err == nil || f != nil || test.want != nil && !errors.Is(err, test.want) {
+				t.Fatalf("got %v, want a refusal, %v", err, test.want)
 			}
 			if strings.Contains(err.Error(), "secret") {
 				t.Errorf("the refusal %q holds what the file held", err)
