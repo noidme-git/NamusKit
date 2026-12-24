@@ -1,5 +1,10 @@
 {
   "areas": {
+    "blossom-auth": {
+      "cases": 4,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "d068f9c79c77804c7ce05513bbead37e12f26e863d037ce22b2a3e27ff6460fc"
+    },
     "deletions": {
       "cases": 10,
       "madeOn": "macOS 27.2.1 (26B131)",

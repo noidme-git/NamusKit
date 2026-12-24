@@ -5,13 +5,13 @@ import Foundation
 ///
 /// Every item is a tag: an `a` tag for an addressable event such as a listing, an `e` tag for a note, a `p` tag for a
 /// person, a `t` tag for a topic. The private ones are written as a JSON array of tags and sealed with NIP-44 version 2
-/// from the owner's key to itself, through the ``EventSigner`` that signs the list, so only that key opens them. Lists
+/// from the owner's key to itself, through the ``NostrSigner`` that signs the list, so only that key opens them. Lists
 /// are replaceable: relays keep each person's newest of each kind, so the newest wins. A set, of a kind from 30000 to
 /// 39999, keeps its `d` tag among its public items.
 ///
 /// ```swift
 /// let saved = ListEvent(kind: .bookmarks, privateItems: [.address(listing)])
-/// let event = try await signer.sign(try await saved.event(sealedBy: signer, createdAt: .now))
+/// let event = try await saved.event(sealedBy: signer, createdAt: .now).signed(by: signer)
 /// let opened = try await ListEvent(opening: event, with: signer)
 /// ```
 ///
@@ -49,8 +49,9 @@ public struct ListEvent: Sendable, Hashable {
     /// - Throws: ``NostrError/authorMismatch`` when another key wrote the list;
     ///   ``NostrError/authenticationFailed`` when its sealed part was changed or wasn't sealed by this key for itself;
     ///   ``NostrError/malformedEvent`` when what it opens to isn't a JSON array of tags, each with a name; another
-    ///   ``NostrError`` when the sealed part isn't a NIP-44 version 2 payload; and whatever the signer throws.
-    public init(opening event: Event, with owner: some EventSigner) async throws {
+    ///   ``NostrError`` when the sealed part isn't a NIP-44 version 2 payload; and the ``SignerError`` the signer
+    ///   throws when it can't or won't open it.
+    public init(opening event: Event, with owner: some NostrSigner) async throws {
         guard event.author == owner.publicKey else { throw NostrError.authorMismatch }
         kind = event.kind
         publicItems = event.tags
@@ -58,7 +59,9 @@ public struct ListEvent: Sendable, Hashable {
             privateItems = []
             return
         }
-        let text = try await owner.open(event.content, from: owner.publicKey)
+        let text = try await Self.protocolErrors { () async throws(SignerError) in
+            try await owner.open(event.content, from: owner.publicKey)
+        }
         do {
             privateItems = try JSONDecoder().decode([Event.Tag].self, from: Data(text.utf8))
         } catch {
@@ -72,9 +75,9 @@ public struct ListEvent: Sendable, Hashable {
     /// - Parameters:
     ///   - owner: The key whose list it is, which seals its private items and signs the event.
     ///   - createdAt: The event's date: make it later than the list it replaces, so relays keep this one.
-    /// - Throws: ``NostrError/invalidPlaintextLength`` when the private items are too long to seal, and whatever the
-    ///   signer throws.
-    public func event(sealedBy owner: some EventSigner, createdAt: Date) async throws -> UnsignedEvent {
+    /// - Throws: ``NostrError/invalidPlaintextLength`` when the private items are too long to seal, and the
+    ///   ``SignerError`` the signer throws when it can't or won't seal them.
+    public func event(sealedBy owner: some NostrSigner, createdAt: Date) async throws -> UnsignedEvent {
         var content = ""
         if !privateItems.isEmpty {
             let encoder = JSONEncoder()
@@ -82,10 +85,26 @@ public struct ListEvent: Sendable, Hashable {
             guard let items = String(bytes: try encoder.encode(privateItems), encoding: .utf8) else {
                 preconditionFailure("JSON is always UTF-8")
             }
-            content = try await owner.seal(items, for: owner.publicKey)
+            content = try await Self.protocolErrors { () async throws(SignerError) in
+                try await owner.seal(items, for: owner.publicKey)
+            }
         }
         return UnsignedEvent(
             author: owner.publicKey, kind: kind, tags: publicItems, content: content, createdAt: createdAt
         )
+    }
+}
+
+extension ListEvent {
+    /// What `body` returns, with what the signer found wrong with the list, ``SignerError/malformed(_:)``, given as
+    /// its ``NostrError``, as the list's own problems are, and the signer's other errors as they are.
+    private static func protocolErrors<Value>(
+        _ body: () async throws(SignerError) -> Value
+    ) async throws -> Value {
+        do throws(SignerError) {
+            return try await body()
+        } catch .malformed(let error) {
+            throw error
+        }
     }
 }

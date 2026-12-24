@@ -72,13 +72,16 @@ the task, or call ``RelayPool/unsubscribe(_:)``, to close the subscription.
 ## Send a private message
 
 Private messages (NIP-17) are rumors, unsigned, sealed by the sender and gift-wrapped for each recipient, so relays
-see neither who wrote them nor what they say. Wrap one for the recipient and one for yourself, for your other devices:
+see neither who wrote them nor what they say. The sender's ``NostrSigner`` seals and signs: a ``LocalSigner`` for a
+key the app keeps, or a signer that keeps the key elsewhere. Wrap one for the recipient and one for yourself, for your
+other devices:
 
 ```swift
 let wrapping = GiftWrapping()
-let message = UnsignedEvent.directMessage("See you at eight", from: key.publicKey, to: [friend], createdAt: .now)
-for recipient in [friend, key.publicKey] {
-    let wrap = try wrapping.wrap(message, for: recipient, sealedBy: key, at: .now)
+let signer = LocalSigner(key)
+let message = UnsignedEvent.directMessage("See you at eight", from: signer.publicKey, to: [friend], createdAt: .now)
+for recipient in [friend, signer.publicKey] {
+    let wrap = try await wrapping.wrap(message, for: recipient, sealedBy: signer, at: .now)
     _ = await pool.publish(wrap, plan: PublishPlan())
 }
 ```
@@ -91,7 +94,7 @@ let since = lastRead.addingTimeInterval(-TimeInterval(wrapping.dateSpread.compon
 let inbox = Filter(kinds: [.giftWrap], tags: ["p": [key.publicKey.hexEncodedString()]], since: since)
 for await case .event(let wrap, _) in try await pool.subscribe(to: [inbox]) {
     // Anyone can send you a wrap, so one that doesn't open is skipped, never the end of the inbox.
-    guard let rumor = try? wrapping.unwrap(wrap, with: key) else { continue }
+    guard let rumor = try? await wrapping.unwrap(wrap, with: signer) else { continue }
     show(rumor.content, from: rumor.author)
 }
 ```
@@ -103,12 +106,12 @@ once, but it costs the relay's and the phone's bandwidth.
 ## Present credentials to a relay
 
 Some relays serve an event only to the keys it's addressed to, and challenge each socket for credentials (NIP-42).
-Give such a relay the keys to present:
+Give such a relay a ``RelayCredential`` for each key to present, with the ``NostrSigner`` that signs its logins:
 
 ```swift
 let relay = Relay(
     url: URL(string: "wss://inbox.example.com")!,
-    credentials: [key],
+    credentials: [RelayCredential(signer: LocalSigner(key))],
     configuration: Relay.Configuration(challengeTimeout: .seconds(2))
 )
 ```
@@ -120,12 +123,32 @@ no verdict within ``Relay/Configuration/credentialTimeout``, the refusal is fina
 ``SubscriptionUpdate/closed(_:relay:)`` and the publish with ``PublishOutcome/refused(_:)``. Later refusals on the
 same socket are then final at once, until the relay challenges again.
 
+A signer that keeps the key elsewhere may take a while to sign, or say no. The credential timeout counts its time
+too, even for a signer that never returns: a key whose login isn't signed by then counts as refused, like one the
+relay gave no verdict on. A login belongs to its socket, so one signed after a new challenge or a new socket is never
+sent. A socket presents at most
+``Relay/Configuration/maxCredentialsPerSocket`` keys, 16 by default: the first given, each once.
+
+A relay that asks for more than the key, such as proof that the app is genuine, reads it from the login's tags. Make
+them for each challenge with ``LoginTags``, from the ``LoginContext`` the login answers:
+
+```swift
+let credential = RelayCredential(signer: signer) { context in
+    [Event.Tag("proof", [try await proof(for: context.relay, challenge: context.challenge)])]
+}
+await relay.setCredentials([credential])
+```
+
+If they throw, the login goes without them, and the relay decides. A relay may report on a login, or on anything
+else, in messages of a type of its own: they come on ``Relay/otherFrames``, each an ``OtherFrame`` holding the relay's
+own text, to check before acting on it.
+
 ## Log what it does
 
 Give relays and pools a NamusKitCore `Log`: a relay logs under "nostr.relay" and a pool under "nostr.pool", with
-URLs, keys and IDs redacted, never an event's content or a relay's text, and a relay's connection logs under
-NamusKitRealtime's "realtime" categories. The connector and the network monitor a relay makes by default log nothing,
-so pass ones made with the same log to have them log too:
+URLs, keys and IDs redacted, never an event's content, a login's challenge or proof tags, or a relay's text, and a
+relay's connection logs under NamusKitRealtime's "realtime" categories. The connector and the network monitor a relay
+makes by default log nothing, so pass ones made with the same log to have them log too:
 
 ```swift
 let log = Log(category: "app", sink: SystemLogSink(subsystem: "com.example.app"), redactor: redactor)

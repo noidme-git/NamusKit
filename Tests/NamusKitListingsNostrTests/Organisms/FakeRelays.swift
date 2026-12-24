@@ -111,7 +111,7 @@ extension NostrListingService {
         mirrors: Set<URL> = [FakeRelays.mirror],
         pageSize: Int = 50,
         photos: BlossomClient? = nil,
-        signer: any EventSigner = Samples.seller,
+        signer: any NostrSigner = LocalSigner(Samples.seller),
         now: @escaping @Sendable () -> Date,
         log: Log = .disabled
     ) -> NostrListingService {
