@@ -51,6 +51,15 @@ struct OffscreenDrawingTests {
         #expect(image.height == 6)
     }
 
+    /// Text on iOS makes a view's ideal height a fraction of a point. Centred in the whole points of its drawing, the
+    /// view's edges fell between pixels, and a bar banner's corner came out part drawn.
+    @Test("A view is drawn from the drawing's top-leading corner, where text makes its height a fraction of a point")
+    func drawnFromTheTopLeadingCorner() throws {
+        let view = Text(verbatim: "Aa").font(.body).frame(width: 40).background(Color(Self.red))
+        let pixels = try #require(OffscreenDrawing.image(of: view, scale: 2).flatMap { Pixels($0) })
+        #expect(pixels.colour(column: 0, row: 0).alpha == 255)
+    }
+
     /// A failed check printed each drawing it read with its every byte, a million numbers for a phone's screen: a run
     /// with failures wrote gigabytes of log.
     @Test("A drawing shows itself by its size, as a failed check prints it, never by its every byte")

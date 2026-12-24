@@ -32,7 +32,9 @@ package enum OffscreenDrawing {
     /// `view` drawn at its ideal size, or nil when it has no size or can't be drawn.
     ///
     /// It's drawn at `scale` pixels to the point, as a Retina display draws at 2, or at the display's own scale when
-    /// `scale` is nil. A given scale rounds the size up to whole points first.
+    /// `scale` is nil. A given scale rounds the drawing's size up to whole points. The Mac lays the view out in that
+    /// size. iOS, whose text makes a view's ideal size a fraction of a point, keeps the view at its ideal size in the
+    /// drawing's top-leading corner, so its top and leading edges fall on whole pixels, as they do on the Mac.
     package static func image(of view: some View, scale: Int? = nil) -> CGImage? {
         #if os(macOS)
         let host = NSHostingView(rootView: view)
@@ -48,7 +50,7 @@ package enum OffscreenDrawing {
         controller.view.backgroundColor = .clear
         let size = controller.view.intrinsicContentSize
         // A test process with no app has no scene, so the window is made without one, which iOS 26 deprecates.
-        let window = UIWindow(frame: CGRect(origin: .zero, size: scale == nil ? size : wholePoints(size)))
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
         window.rootViewController = controller
         window.isHidden = false
         defer {
@@ -57,7 +59,7 @@ package enum OffscreenDrawing {
         }
         controller.view.frame = window.bounds
         controller.view.layoutIfNeeded()
-        return image(of: controller.view, scale: scale)
+        return image(of: controller.view, size: scale == nil ? size : wholePoints(size), scale: scale)
         #endif
     }
 
@@ -109,8 +111,9 @@ package enum OffscreenDrawing {
         )
     }
     #else
-    /// `host` as it draws now, in sRGB with eight bits a channel, or nil when it has no size.
-    private static func image(of host: UIView, scale: Int?) -> CGImage? {
+    /// `host` as it draws now, from the top-leading corner of a drawing `size` points large, in sRGB with eight bits
+    /// a channel, or nil when it has no size.
+    private static func image(of host: UIView, size: CGSize, scale: Int?) -> CGImage? {
         guard !host.bounds.isEmpty else { return nil }
         let format = UIGraphicsImageRendererFormat.preferred()
         format.preferredRange = .standard
@@ -118,7 +121,7 @@ package enum OffscreenDrawing {
         if let scale {
             format.scale = CGFloat(scale)
         }
-        return UIGraphicsImageRenderer(bounds: host.bounds, format: format).image { context in
+        return UIGraphicsImageRenderer(bounds: CGRect(origin: .zero, size: size), format: format).image { context in
             host.layer.render(in: context.cgContext)
         }.cgImage
     }
