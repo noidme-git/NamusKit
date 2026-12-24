@@ -11,35 +11,35 @@ import (
 // The largest TCP port.
 const largestPort = 65535
 
-// Kind names one of the modules an instance runs.
-type Kind string
+// ModuleKind names one of the modules an instance runs. "Kind" alone, in this package, is always an event's kind.
+type ModuleKind string
 
 // The modules an instance can run.
 const (
 	// Relay is the event store and its socket.
-	Relay Kind = "relay"
+	Relay ModuleKind = "relay"
 	// Gate is the gate in front of the relay: logins, read budgets and bans.
-	Gate Kind = "gate"
+	Gate ModuleKind = "gate"
 	// Policy is the relay's write policy, the rules every event is checked against.
-	Policy Kind = "policy"
+	Policy ModuleKind = "policy"
 	// Search is the search relay.
-	Search Kind = "search"
+	Search ModuleKind = "search"
 	// Blob is the blob server, shared by apps, one namespace each.
-	Blob Kind = "blob"
+	Blob ModuleKind = "blob"
 	// Push is the push relay, shared by apps, one profile each.
-	Push Kind = "push"
+	Push ModuleKind = "push"
 	// Moderation is the moderation worker, with its case and evidence stores.
-	Moderation Kind = "moderation"
+	Moderation ModuleKind = "moderation"
 )
 
-// kinds lists every module, in the order the format names them.
-func kinds() []Kind {
-	return []Kind{Relay, Gate, Policy, Search, Blob, Push, Moderation}
+// moduleKinds lists every module, in the order the format names them.
+func moduleKinds() []ModuleKind {
+	return []ModuleKind{Relay, Gate, Policy, Search, Blob, Push, Moderation}
 }
 
-// UnmarshalText reads a Kind, and refuses a module the format doesn't know with UnknownModule.
-func (k *Kind) UnmarshalText(text []byte) error {
-	for _, known := range kinds() {
+// UnmarshalText reads a ModuleKind, and refuses a module the format doesn't know with UnknownModule.
+func (k *ModuleKind) UnmarshalText(text []byte) error {
+	for _, known := range moduleKinds() {
 		if string(text) == string(known) {
 			*k = known
 			return nil
@@ -61,7 +61,7 @@ type shape struct {
 
 // shape is what the module takes. One relay per app is the recommended deployment, so a module serves the
 // instance's one app; only the blob server and the push relay keep no app's content and are shared by namespace.
-func (k Kind) shape() shape {
+func (k ModuleKind) shape() shape {
 	switch k {
 	case Relay:
 		return shape{listens: true, publishes: true, prunes: true}
@@ -84,7 +84,7 @@ func (k Kind) shape() shape {
 // Module is one module an instance runs.
 type Module struct {
 	// Module names which module it is. An instance runs each module at most once.
-	Module Kind `json:"module"`
+	Module ModuleKind `json:"module"`
 	// Profile is the path of the module's profile, relative to the instance file's folder, as config.IsRelativePath
 	// takes one. Every module but the relay, the blob server and the push relay takes one.
 	Profile string `json:"profile"`
@@ -156,7 +156,7 @@ func (i Instance) checkModules(c *checker) {
 	}
 }
 
-// check checks one module, which stands at path in the instance file, against what its kind takes.
+// check checks one module, which stands at path in the instance file, against what its module kind takes.
 func (m Module) check(c *checker, at string, hostnames []string) {
 	if m.Module == "" {
 		c.refuse(at+".module", Missing)

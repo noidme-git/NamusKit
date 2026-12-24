@@ -14,9 +14,9 @@ func withModules(modules string) string {
  "hostnames":["relay.example.org","push.example.org"],"modules":[` + modules + `]}`
 }
 
-// kindsOf lists the modules an instance runs, in its order.
-func kindsOf(i instance.Instance) []instance.Kind {
-	var found []instance.Kind
+// modulesOf lists the modules an instance runs, in its order.
+func modulesOf(i instance.Instance) []instance.ModuleKind {
+	var found []instance.ModuleKind
 	for _, module := range i.Modules {
 		found = append(found, module.Module)
 	}
@@ -42,8 +42,8 @@ func TestAnAppsInstanceNamesItsModules(t *testing.T) {
 	if err != nil {
 		t.Fatalf("refused: %v", err)
 	}
-	if want := []instance.Kind{instance.Relay, instance.Gate, instance.Policy, instance.Push}; !slices.Equal(kindsOf(got), want) {
-		t.Fatalf("runs %v, want %v", kindsOf(got), want)
+	if want := []instance.ModuleKind{instance.Relay, instance.Gate, instance.Policy, instance.Push}; !slices.Equal(modulesOf(got), want) {
+		t.Fatalf("runs %v, want %v", modulesOf(got), want)
 	}
 	gate := got.Modules[1]
 	if gate.Port != 7778 || gate.Route == nil || *gate.Route != (instance.Route{Hostname: "relay.example.org", Path: "/"}) {
@@ -64,8 +64,8 @@ func TestASharedPushRelayListsItsApps(t *testing.T) {
 	if err != nil {
 		t.Fatalf("refused: %v", err)
 	}
-	if !slices.Equal(kindsOf(got), []instance.Kind{instance.Push}) {
-		t.Fatalf("runs %v", kindsOf(got))
+	if !slices.Equal(modulesOf(got), []instance.ModuleKind{instance.Push}) {
+		t.Fatalf("runs %v", modulesOf(got))
 	}
 	push := got.Modules[0]
 	if apps := appsOf(push); !slices.Equal(apps, []string{"chat", "market"}) || push.Apps[1].Profile != "apps/market.json" {
