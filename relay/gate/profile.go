@@ -118,7 +118,8 @@ type profileFile struct {
 // refuses, with strict.Errors listing every refusal at its JSON path, a file strict refuses, a value shaped like a
 // key wherever it stands (config.InlineKey), and a profile that breaks one of the format's rules: a refusal of this
 // package's, or nostr.OutOfRange for a kind NIP-01 doesn't have. So a rule that decides nothing, or that an earlier
-// one decides for, is refused rather than left to surprise its operator.
+// one decides for, is refused rather than left to surprise its operator. The format's rules are checked once strict
+// takes the file, so a file strict refuses gives strict's refusals alone.
 func ParseProfile(data []byte, scope config.Scope) (Profile, error) {
 	var file profileFile
 	if err := strict.DecodeFile(data, &file, config.RefuseInlineKeys()); err != nil {
