@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import NamusKitIdentity
 
 /// The key two people share for NIP-44 version 2 encryption, which seals and opens the text they send each other.
 ///

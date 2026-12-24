@@ -80,24 +80,40 @@ enum Samples {
         )
     }
 
-    /// The seller's person identifier: their public key in hex.
+    /// The person a key is, as NamusKitNostr's neutral mapping names them: the key's `npub`.
+    static func person(_ key: PrivateKey) -> PersonID {
+        guard let person = PersonKeys.npub.person(for: key.publicKey) else {
+            preconditionFailure("Every key's npub is a person's identifier.")
+        }
+        return person
+    }
+
+    /// The seller, as the listings name their owner.
     static var sellerID: PersonID {
-        .sample(seller.publicKey.hexEncodedString())
+        person(seller)
     }
 
-    /// The identifier of the seller's listing made with the change "write-1".
+    /// The change that creates the seller's listing.
+    static let write = ListingWrite.ID.sample("write-1")
+
+    /// The key of the listing the change "write-1" creates: the first 16 bytes of the change's SHA-256 in lower-case
+    /// base32, unpadded, worked out by hand.
+    static let postKey = "7xyizevta3qdjxnh7kx723iacm"
+
+    /// The identifier of the seller's listing the change "write-1" creates: its address.
     static var listingID: Listing.ID {
-        .sample("30402:\(seller.publicKey.hexEncodedString()):write-1")
+        .sample("30402:\(seller.publicKey.hexEncodedString()):\(postKey)")
     }
 
-    /// The seller's live bicycle, posted now for 30 days.
+    /// The seller's bicycle as its owner publishes it, the body of its post: named by its key, live, posted now for
+    /// 30 days, with no revision, which its post gives.
     static func listing(
         content: ListingContent = content(),
         state: Listing.State = .live,
         closing: Listing.Closing? = nil
     ) -> Listing {
         Listing(
-            id: listingID,
+            id: .sample(postKey),
             owner: sellerID,
             categoryID: bicycles,
             content: content,
@@ -105,8 +121,7 @@ enum Samples {
             postedDate: now,
             modificationDate: now,
             expirationDate: now.addingTimeInterval(30 * 86_400),
-            closing: closing,
-            revision: "1800000000"
+            closing: closing
         )
     }
 }

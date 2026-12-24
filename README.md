@@ -91,10 +91,11 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   challenges (what a relay refused for want of credentials is sent again once it accepts a key, within one
   deadline), relay pools that publish to the relays you choose and merge subscriptions, typed publish outcomes with
   the relay's reason for a refusal, NIP-44 encryption and NIP-59 gift wraps for private messages, addressable
-  events' addresses and NIP-09 deletions, NIP-51 lists with private items sealed to the owner's own key, a signer seam
-  that signs and seals, and a Blossom client over the API kit that keeps blobs such as
-  photos under their SHA-256, asks before it uploads, checks what it fetches against its address, and signs a short
-  kind-24242 authorization for each upload and deletion.
+  events' addresses, NIP-09 deletions and NIP-62 requests to vanish, NIP-51 lists with private items sealed to the
+  owner's own key, a signer seam that signs and seals, and a Blossom client over the API kit that keeps blobs such as
+  photos under their SHA-256, asks whether a server keeps one, asks before it uploads, has another server copy one
+  (BUD-04), checks what it fetches against its address, and signs a short kind-24242 authorization for each upload,
+  copy and deletion.
 - **NamusKitMesh** (Network): a Bluetooth LE mesh: nearby devices link in both roles at once, announce their public
   identity from the Identity kit with a little data of the app's own, and relay packets for each other until a hop
   limit runs out, so a message reaches devices out of range of its sender. Announces and messages are signed and
@@ -183,6 +184,15 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   crossing told once after its debounce; geohash cells that encode, decode, find neighbours and cover a region; and
   distances rounded honestly for display. A scripted source stands in for the device in tests, and the log never
   carries a coordinate, a geohash or an accuracy.
+- **NamusKitPlacesNostr** (Domain): the Places kit's area posts over Nostr relays, for any feed tied to a place,
+  such as notices for a neighbourhood, things lost and found, or listings: a feed writes only its own body, through
+  a codec, and the kit writes the rest of the event and checks it when it reads one back: the scope's chain of
+  geohash cells, one `g` tag for each, coarsest first, so a reader who asks at any of their lengths finds the post,
+  and an event whose cells aren't one chain refused; topics as `t` tags, labels as NIP-32 `l` tags under the app's
+  namespace, a replaceable post's `d` and a NIP-40 expiry. The filters that read an area for a query are split so
+  none holds more values than the relay publishes, people map to keys through the Nostr kit's `PersonKeys`, and a
+  feed signs with one signer, or with one the app derives for each cell, so its posts in different cells aren't
+  linked by their key.
 - **NamusKitSafety** (Domain): personal safety, with no contacts and no network of its own: an SOS that counts down
   for a few seconds the person can cancel, then alerts the people the app chose with where they are (from the Places
   kit's locator), follows with newer locations and ends with an all-clear; check-ins on a plan (once, every few hours
@@ -211,14 +221,24 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   the app refreshes in the background. Identifiers are checked where they come in, and people are Core's
   `PersonID`s.
 - **NamusKitListingsNostr** (Domain): the Listings kit's service seam over Nostr relays, with photos on Blossom
-  hosts: a listing is an addressable event its owner signs (NIP-99's classified listing by default, the kind the
-  app's choice), checked before it's signed, carrying its price and period, its status, a NIP-40 expiry, its
-  category's path and geohash tags at the lengths the app chooses, coarse by default; a change is one signed event,
-  so a relay's `duplicate:` answer means it's done, the newest version wins, `rate-limited:` is a retry and
-  `restricted:` a listing held for review or refused; the relays that took each listing are recorded, so its NIP-09
-  deletion reaches every one, a sold listing goes to them all as sold before its deletion, searches by area ask for
-  the cells that cover it, the app's moderators' labels (NIP-32) become the listing's decisions, and saved listings
-  are the person's private bookmark list (NIP-51).
+  hosts, composed from the generic parts: the Listings kit's area listing service over the PlacesNostr kit's area
+  posts, with the MediaNostr kit's photo host and a codec that writes a listing as an addressable event its owner
+  signs (NIP-99's classified listing by default, the kind the app's choice), checked against the relay's published
+  limits before it's signed, carrying its price and period, its status, a NIP-40 expiry, its category's path, its
+  price's bands in the marketplace's currency and its place's geohash cells from length 3 to 6. The app's relay's
+  answer decides each change: `duplicate:` means it's done, `rate-limited:` is a retry and `restricted:` a listing
+  held for review or refused; once the relay has a listing, it's copied to the public relays the app names. A sale
+  publishes the listing as sold until its sold lifetime ends; a deletion (NIP-09) reaches the app's relay and every
+  relay recorded as holding it, those the app has since dropped included. Searches ask for the cells that cover an
+  area and match the rest on the phone, the app's moderators' labels (NIP-32) become the listing's decisions, and
+  saved listings are the person's private bookmark list (NIP-51).
+- **NamusKitMediaNostr** (Domain): the Media kit's photo host seam on Blossom servers, through the Nostr kit's Blossom
+  client: a photo and its thumbnail published only once stripped of all metadata, each file hashed and sent only to a
+  server that doesn't keep it yet, after asking whether the server would take it, with a kind-24242 authorization the
+  app's signer signs for that one file; the server's answer checked against the bytes, copies kept on more servers
+  when the app asks, a takedown from every server, and the servers' answers mapped onto the Media kit's host errors,
+  with a rate limit's wait. The servers, the number of copies and the signer are the app's, and the log carries sizes
+  and outcomes, never a hash, an address or a server.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,

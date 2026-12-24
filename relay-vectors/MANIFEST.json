@@ -1,5 +1,20 @@
 {
   "areas": {
+    "area-tags": {
+      "cases": 18,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "5e477fc1ba888b53c6fae52ed1140645dd95219e8c52de4fb10e0415d1470e8b"
+    },
+    "blossom-auth": {
+      "cases": 4,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "d068f9c79c77804c7ce05513bbead37e12f26e863d037ce22b2a3e27ff6460fc"
+    },
+    "deletions": {
+      "cases": 10,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "fc2a6aaa84d3e51f29665b148d387c0f1f35d86cd201b280bcf0584139cb26e7"
+    },
     "fold": {
       "cases": 41,
       "madeOn": "macOS 27.2.1 (26B131)",
@@ -9,6 +24,56 @@
       "cases": 73,
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "e3c93f3409c27e460a1f33225f6d757ab6352bb381925d1306b4938a413b0d9d"
+    },
+    "labels": {
+      "cases": 19,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "7c01f2d5171918e626b0340d58fc0102320dca4281c2ee8b78cc176e7221fc92"
+    },
+    "listing-events": {
+      "cases": 17,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "3bddb750aa0f83f33aca5dc4c2896505fe23d4a22c84875dc07434bfef7bd209"
+    },
+    "listing-reasons": {
+      "cases": 33,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "aa991fb315b42c0a744dcdf73b8ecb7e98b7fb9ffdc0b7758d47dc56affee339"
+    },
+    "lists": {
+      "cases": 10,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "4bfeb99e86458fc2efce6c00a10c75c8671e5b12954ab1353259561bc56c76de"
+    },
+    "proof-of-work": {
+      "cases": 14,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "86d57acb9150a0b899234d7e48026e7f358af14d0fec3101e6bec77478effdd2"
+    },
+    "reasons": {
+      "cases": 66,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "c8abffcdc98ca46dfe7fa55dab11234b818491d96160406d8745c770b2d7dd63"
+    },
+    "relay-information": {
+      "cases": 6,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "35492e0d6c40f9d35e3395be998c1af51ee1b9be40398d43c6947b0c6acbb9e1"
+    },
+    "reports": {
+      "cases": 19,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "0797440be38d4456a5cd61e42429503462f823c5463ce1c34df159bfc8184c81"
+    },
+    "store-rules": {
+      "cases": 16,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "edef31d7c6608b06f3e27c4aa26605e7ccfd862aac23a653c79d0cb90af11030"
+    },
+    "vanish": {
+      "cases": 7,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "db3b2d756555925eb3014a3726bf5559d4ede3ea2cfefc0eb4126f0bd6fcc887"
     }
   },
   "v": 1

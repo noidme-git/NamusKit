@@ -1,23 +1,32 @@
 # ``NamusKitListingsNostr``
 
-NamusKitListings' service seam over Nostr relays, with photos on Blossom hosts: listings as addressable events their
-owners sign, found by geohash, deleted from every relay they reached, and moderated with labels; saved listings as a
-private list.
+NamusKitListings' service seam over Nostr relays, composed from the kits' generic parts: listings as classified
+listings in an area of posts, their photos on Blossom hosts, saved listings as a private list, and decisions as the
+moderators' labels.
 
 ## Overview
 
-A ``NostrListingService`` is a `ListingService` for an app whose marketplace lives on its own Nostr relay. Each
-listing is an addressable event its owner signs, NIP-99's classified listing by default, published to the app's relay
-and copied to the public relays the app names. Photos go to Blossom hosts through NamusKitNostr's `BlossomClient`.
+A ``NostrListingService`` is a `ListingService` for an app whose marketplace lives on its own Nostr relay. It adds no
+publishing, paging or deletion of its own: it's NamusKitListings' `AreaListingService` over NamusKitPlacesNostr's
+`NostrAreaPostService`, with a ``ListingEventCodec`` for the events, NamusKitMediaNostr's `BlossomPhotoHost` for the
+photos and the person's bookmark list for their saved listings.
 
 ```swift
-let codec = ListingEventCodec(categories: catalogue)
+let codec = ListingEventCodec(
+    format: ListingEventFormat(relayLimits: appRelayLimits),
+    categories: catalogue
+)
 let service = NostrListingService(
     pool: pool,
     makeRelay: { url in Relay(url: url, connector: connector) },
-    signer: key,
+    signer: LocalSigner(key),
     codec: codec,
-    configuration: .init(relay: appRelay, mirrorRelays: publicRelays, moderators: moderatorKeys),
+    configuration: .init(
+        relay: appRelay,
+        indexing: ListingIndexing(currencyCode: currencyCode),
+        mirrorRelays: publicRelays,
+        moderators: moderatorKeys
+    ),
     store: DiskFileStore(
         directory: .applicationSupportDirectory.appending(path: "Listings"),
         protection: .completeUntilFirstUserAuthentication
@@ -26,74 +35,38 @@ let service = NostrListingService(
 )
 ```
 
+<doc:ListingsOverNostr> says what each part does, and sets the marketplace up step by step: the relays, the person's
+key, the codec sized to the relay's limits, and the app's centre over the service.
+
 ### A listing as an event
 
-A ``ListingEventCodec`` writes a listing as an event in the app's ``ListingEventFormat``, and reads one back. A
-listing's identifier is its event's address, `<kind>:<owner's key>:<d>`, so its owner is the event's author and nobody
-else can publish under it. The codec checks a listing before it's signed: its owner's address, a state its owner
-publishes, a category in the catalogue, photos already uploaded, and the format's size limit. Its documentation lists
-the tags: the title, the price and its period, the status, the category's path, the place's geohash cells at the
-format's lengths, coarse by default, the photos, the attributes and a NIP-40 expiry.
+A ``ListingEventCodec`` is the area's codec: it writes a listing as NIP-99's classified listing, kind 30402 by default,
+an addressable event its owner signs, and reads one back, another client's too. The area adds the `d` of the listing's
+key, the `g` cells of its place from length 3 to 6, the `t` topics of its category's path and a NIP-40 expiry. A
+listing's identifier is its event's address, `30402:<owner's key in hex>:<key>`, whose key is 26 characters, so the
+address is 97 bytes; its owner is the person the author's key belongs to under the `PersonKeys` the app gives the
+service, the key's `npub` by default. A listing is refused before it's signed when its event would be larger than the
+app's relay takes, as ``ListingEventFormat`` reads the relay's published limits.
 
-### Changes, once each
+### Where listings go
 
-The service signs one event for each change's key and sends that same event again while the change is retried, so a
-relay's `duplicate:` answer means it's done. A listing's address comes from the key that created it, so a create sent
-again after a relaunch replaces the first. Of two versions of a listing the newer `created_at` wins: a listing's
-revision is that date in seconds, and a change is dated at least a second after the version it changes.
+A listing goes to the app's relay, and once that relay shows it, to the configuration's mirrors; a mirror's refusal
+never fails the change, and a listing the relay holds for review isn't copied. A sale publishes the listing as sold
+until the policy's sold lifetime ends, so a relay that ignores deletions shows it sold; a deletion is sent only when
+its owner deletes it. The relays each listing reached are recorded, so its deletion reaches the app's relay and each of
+them, even a mirror the app has since dropped, through a relay the app's `makeRelay` makes for it. The app's relay's
+answer decides each change, as `NostrAreaPostService` reads it and `AreaListingService` names it: an `invalid:` answer
+whose rule names a listing's tag as its field is that field's problem, as ``ListingEventCodec`` lists.
 
-The app's relay's answer decides each change; the mirrors' never do:
+### Photos, saved listings and moderation
 
-| The relay's answer | The change |
-|---|---|
-| OK, or `duplicate:` either way | done |
-| a reason that starts with the configuration's held prefix | done, and the listing is in review |
-| `rate-limited:` | `ListingsError.rateLimited`, sent again later |
-| `auth-required:` | `ListingsError.unauthorized` |
-| `error:`, or no answer in time | `ListingsError.serverUnavailable` |
-| the connection failed | `ListingsError.networkUnavailable` |
-| `restricted:`, `blocked:`, `invalid:`, `pow:` or any other refusal | `ListingsError.notAllowed` |
-
-A listing goes to the mirrors once the app's relay shows it, never while it's held, and a mirror's refusal never fails
-the change. The relays that may hold each listing, those that took it, said they had it already or didn't answer in
-time, are recorded by its address in the service's file store.
-
-### Endings
-
-A deleted listing goes with a NIP-09 deletion of its address and its latest version, with its kind, to every relay
-recorded for it and every relay listed now, so it reaches a mirror the app has since dropped, through a relay the app's
-`makeRelay` makes for it. A sold listing goes to all of them as sold first, with an expiry no later than the format's
-``ListingEventFormat/soldLifetime``, so a relay that ignores deletions shows it sold, and then its deletion goes to them
-all. While a relay that might take a deletion when it's sent again hasn't, after a rate limit, a want of credentials,
-its own failure, no answer in time or a failed connection, the change fails as `ListingsError.serverUnavailable`, so an
-outbox sends it again, and the same deletion goes to that relay alone, even after a relaunch. A relay other than the
-app's that refuses a deletion for good, with `blocked:`, `restricted:`, `invalid:` or the like, is left out, so it never
-fails the change. The log names such relays by their host alone.
-
-### Photos
-
-Each photo goes to the first of the `BlossomClient`'s hosts as the person adds it, with a kind-24242 authorization
-signed for that one upload; the client reaches no host it doesn't list. A photo removed before any listing shows it is
-deleted with an authorization of its own. Once the app's relay has taken a deleted listing's deletion, its photos are
-deleted too, so the copies on relays that ignore deletions lose them; while one is left, the change fails as the
-host's failure says, and sending it again deletes only what's left. A photo host keeps one blob for the same bytes, so a
-photo whose blob another of the person's listings on the app's relay shows stays, and while those listings can't be
-read the photos wait for the change's next attempt. A sold listing keeps its photos for its sold copy.
-A photo is public by its hash from its upload until it's deleted, a draft's included.
-
-### Saved listings
-
-The person's saved listings are their private bookmark list (NIP-51, kind 10003) on the app's relay, made with
-NamusKitNostr's `ListEvent`: each listing's address in an `a` tag, dated in its fourth field, sealed to their own key
-through the signer. Each change writes a list dated after the newest one, keeping what it holds beside the kit's
-listings, and a list that doesn't open is never replaced.
-
-### Reading, and moderation
-
-Listings are read from the app's relay, newest first, a page at a time. A search asks the relay for the category and,
-for an area, the geohash cells covering it; its words, attributes, price and distance are matched on the device. The
-newest label (NIP-32) the app's moderators signed about a listing is its `ModerationDecision`: a listing they
-rejected or removed is in that state, and searches leave it out.
+- **Photos** go to the first of the `BlossomClient`'s hosts as the person adds them, and a deleted listing's photos are
+  deleted from it.
+- **Saved listings** are the person's private bookmark list (NIP-51, kind 10003) on the app's relay, made with
+  NamusKitNostr's `ListEvent`. A list that doesn't open is never replaced, nor one whose private items another client
+  sealed with NIP-04.
+- **Moderation.** The newest label (NIP-32) the app's moderators signed about a listing is its `ModerationDecision`
+  when the listing is read by its identifier or among its owner's.
 
 ### Offers and saved searches
 
@@ -112,8 +85,9 @@ says what the app's relay and photo host do.
 
 ## Topics
 
-### The service
+### Essentials
 
+- <doc:ListingsOverNostr>
 - ``NostrListingService``
 - ``NostrListingService/Configuration``
 - <doc:RelaySide>
