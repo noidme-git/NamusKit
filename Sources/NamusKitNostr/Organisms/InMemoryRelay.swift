@@ -32,7 +32,8 @@ import NamusKitRealtime
 /// such as `restricted: held for review`, which a plan's ``PublishPlan/heldAnswer`` reads as held. The answers mean
 /// what ``RelayReason/meaning(held:)`` says, so a publish gives the verdict a ``RelayPool`` would give for them. It
 /// plays the relay, not the pool's checks before sending: it publishes no limits, so it's sent what a pool would keep
-/// back, and answers that as a relay does.
+/// back, and answers that as a relay does; and a `pow:` reason from its policy reads as from a relay that publishes no
+/// difficulty, a remake for the whole of the plan's ``PublishPlan/proofOfWork``.
 ///
 /// A subscription gets the stored events that match, newest first and of one date the lower ID first, each filter's
 /// ``Filter/limit`` taking its newest; then ``SubscriptionUpdate/endOfStoredEvents``; then each new event that matches,
@@ -101,14 +102,15 @@ public actor InMemoryRelay: RelayService {
     ///
     /// The relay is sent the event when the plan's ``PublishPlan/relays`` name it, or are every relay, and no relay
     /// but this one must accept it; otherwise it's sent nothing, and the verdict is a retry, as for a pool without
-    /// the relays the plan needs. A `pow:` reason from the policy is final, as the relay publishes no work it asks for.
+    /// the relays the plan needs.
     public func publish(_ event: Event, plan: PublishPlan) -> PublishResult {
         let needed = plan.acceptance.relays
         guard (plan.relays?.contains(url) ?? true) || needed.contains(url), needed.isSubset(of: [url]) else {
             return PublishResult(eventID: event.id, outcomes: [:], verdict: .retry(after: nil))
         }
         let outcome = receive(event)
-        let verdict = PublishVerdict(outcome, held: plan.heldAnswer, moreWork: nil)
+        let moreWork = plan.bitsToMine(asked: nil, credit: ProofOfWork.credit(of: event))
+        let verdict = PublishVerdict(outcome, held: plan.heldAnswer, moreWork: moreWork)
         return PublishResult(eventID: event.id, outcomes: [url: outcome], verdict: verdict)
     }
 

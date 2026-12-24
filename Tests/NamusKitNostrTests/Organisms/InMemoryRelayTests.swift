@@ -136,6 +136,19 @@ struct InMemoryRelayTests {
         #expect(await relay.storedEvents == [note])
     }
 
+    @Test func aPowAnswerIsARemakeForThePlansWholeBudgetAsItPublishesNoDifficulty() async throws {
+        let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date }) { _ in
+            RelayReason("pow: difficulty 0 is less than 12")
+        }
+        let note = try event()
+
+        let mining = await relay.publish(note, plan: PublishPlan(proofOfWork: ProofOfWork(targetBits: 16))).verdict
+        let notMining = await relay.publish(note, plan: PublishPlan()).verdict
+
+        #expect(mining == .remake(.moreWork(bits: 16)))
+        #expect(notMining == .refused(RelayReason("pow: difficulty 0 is less than 12")))
+    }
+
     // MARK: Reading
 
     @Test func aSubscriptionGetsTheStoredMatchesNewestFirstThenTheEnd() async throws {
