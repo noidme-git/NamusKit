@@ -14,6 +14,12 @@
 // Every refusal carries X-Reason, a reason as package nostr writes one, with fixed words and never what the request
 // held. The server logs counts, an hour at a time, and never a key, an address, a hash or a URL.
 //
+// The kit gives profiles to start a namespace from, in relay/templates/blob:
+//
+//   - sealed-transit.json, for files sealed on the phone for the people they're sent to: application/octet-stream in
+//     chunks of up to 4 MiB, taken unread and served at once, and deleted two days after their upload. Any key may
+//     upload, as each such key is made for one file, so its allowances are each network's.
+//
 // Usage:
 //
 //	blob-server -config /etc/relay/blob-server.json
