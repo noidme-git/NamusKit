@@ -228,13 +228,20 @@ extension TokenVectorTests {
             "\u{1F469}\u{200D}\u{1F4BB}",
             [VectorToken("\u{1F469}\u{1F4BB}", 0..<11)]
         ),
-        Sample("emoji-keycap-is-its-digit", "1\u{FE0F}\u{20E3} #\u{FE0F}\u{20E3}", [VectorToken("1", 0..<7)])
+        Sample("emoji-keycap-is-its-digit", "1\u{FE0F}\u{20E3} #\u{FE0F}\u{20E3}", [VectorToken("1", 0..<7)]),
+        // An unassigned pair, so it names no country.
+        Sample("emoji-regional-indicator-pair", "\u{1F1FD}\u{1F1FD}", [VectorToken("\u{1F1FD}\u{1F1FD}", 0..<8)])
     ]
 
     static let invisibleFormatting = [
         Sample("soft-hyphen-inside-a-word", "vel\u{00AD}mora", [VectorToken("velmora", 0..<9)]),
         Sample("word-joiner-inside-a-word", "tor\u{2060}vel", [VectorToken("torvel", 0..<9)]),
         Sample("direction-marks-before-and-inside-a-word", "\u{200F}vel\u{200E}mo", [VectorToken("velmo", 3..<11)]),
+        Sample(
+            "formatting-after-a-word-is-in-its-range",
+            "velmo\u{200E} tarsk",
+            [VectorToken("velmo", 0..<8), VectorToken("tarsk", 9..<14)]
+        ),
         Sample("formatting-outside-a-word-is-no-token", "\u{FEFF}grun \u{2060}", [VectorToken("grun", 3..<7)]),
         Sample(
             "joiner-inside-a-conjunct",
