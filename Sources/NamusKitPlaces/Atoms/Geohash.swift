@@ -146,10 +146,38 @@ public struct Geohash: Sendable, Hashable, RawRepresentable, Codable {
         bounds.center
     }
 
+    /// How far the cell's farthest point is from its ``center``: how far a point in the cell can be from the centre.
+    ///
+    /// A location snapped to the centre is this far off at most, and a circle widened by it around the centre holds
+    /// every circle of the first radius around a point of the cell.
+    public var halfDiagonal: Distance {
+        let bounds = bounds
+        let center = bounds.center
+        // A cell's widest edge is the one nearer the equator, so its farthest corners are there.
+        return max(
+            center.distance(to: Coordinate(checkedLatitude: bounds.north, longitude: bounds.east)),
+            center.distance(to: Coordinate(checkedLatitude: bounds.south, longitude: bounds.east))
+        )
+    }
+
     /// The cell one character shorter that this one is in, or nil for a geohash of one character.
     public var parent: Geohash? {
         guard length > 1 else { return nil }
         return Geohash(trusted: String(rawValue.dropLast()))
+    }
+
+    /// This cell and the cells it's in whose lengths are in `lengths`, coarsest first, each inside the one before:
+    /// the cells a post is filed under, so that a reader who asks for cells of any of those lengths finds it, since
+    /// relays match a cell exactly. Lengths longer than the cell's own, and below 1, are left out.
+    ///
+    /// ```swift
+    /// Geohash(rawValue: "u4pruydqqvj")?.chain(lengths: 3...6)   // "u4p", "u4pr", "u4pru", "u4pruy"
+    /// ```
+    public func chain(lengths: ClosedRange<Int>) -> [Geohash] {
+        let shortest = max(lengths.lowerBound, 1)
+        let longest = min(lengths.upperBound, length)
+        guard shortest <= longest else { return [] }
+        return (shortest...longest).map { Geohash(trusted: String(rawValue.prefix($0))) }
     }
 
     /// Whether `coordinate` is in this cell: whether its geohash of this length is this one.
