@@ -28,8 +28,8 @@ import NamusKitIdentity
 /// Whom the person blocks is the app's to keep, in one list for the whole app, such as NamusKitModeration's
 /// `BlockList`: the store asks it through the `isBlocked` it's given. It ignores messages from someone blocked, refuses
 /// to ask them, and at its next call ends a request waiting either way with them, saving that at once, so unblocking
-/// them doesn't bring it back. That save never fails the call: if it fails, the request stays ended, and the next
-/// change saves it. A contact the person blocks stays a contact; remove them too to have them gone.
+/// them doesn't bring it back. That save never fails the call: if it fails, the request stays ended in memory, and the
+/// next change saves it. A contact the person blocks stays a contact; remove them too to have them gone.
 ///
 /// Keep one store per file, in one process. The store reads its file once and keeps the state in memory, so two stores
 /// on one file, such as an app's and its extension's over a shared container, would overwrite each other's changes.
