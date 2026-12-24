@@ -99,7 +99,7 @@ for await case .event(let wrap, _) in try await pool.subscribe(to: [inbox]) {
 }
 ```
 
-``GiftWrapping/unwrap(_:with:)`` checks that the rumor's author is the key that signed the seal, so the sender can
+``GiftWrapping/unwrap(_:with:)-(_,NostrSigner)`` checks that the rumor's author is the seal's signer, so the sender can
 be trusted. Without `since`, every new socket downloads every wrap again; the subscription still delivers each one
 once, but it costs the relay's and the phone's bandwidth.
 

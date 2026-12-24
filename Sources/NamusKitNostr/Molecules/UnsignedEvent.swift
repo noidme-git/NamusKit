@@ -114,8 +114,8 @@ public struct UnsignedEvent: Sendable, Hashable {
 extension UnsignedEvent {
     /// A private chat message (NIP-17, kind 14) from `sender` to `recipients`, to be sent only gift-wrapped.
     ///
-    /// Wrap it with ``GiftWrapping/wrap(_:for:sealedBy:tags:at:)`` once for each recipient, and once for the sender,
-    /// so the sender's other devices can read it too.
+    /// Wrap it with ``GiftWrapping/wrap(_:for:sealedBy:tags:at:)-(_,_,NostrSigner,_,_)`` once for each recipient,
+    /// and once for the sender, so the sender's other devices can read it too.
     ///
     /// - Parameters:
     ///   - text: The message.

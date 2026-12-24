@@ -115,8 +115,9 @@ public struct GiftWrapping: Sendable {
         return try SignerError.malformedIfThrows { () throws(NostrError) in try parsedRumor(rumorJSON, in: seal) }
     }
 
-    /// Wraps `rumor` for `recipient`, sealed with the sender's private key, as ``wrap(_:for:sealedBy:tags:at:)``
-    /// does through a ``LocalSigner`` for that key with these ``limits``.
+    /// Wraps `rumor` for `recipient`, sealed with the sender's private key, as
+    /// ``wrap(_:for:sealedBy:tags:at:)-(_,_,NostrSigner,_,_)`` does through a ``LocalSigner`` for that key with these
+    /// ``limits``.
     ///
     /// - Throws: ``NostrError/authorMismatch`` if the rumor's author isn't `sender`, and
     ///   ``NostrError/invalidPlaintextLength`` if a layer is longer than ``limits`` lets it seal.
@@ -137,8 +138,8 @@ public struct GiftWrapping: Sendable {
         return try wrapped(seal, for: recipient, tags: tags, before: now)
     }
 
-    /// Unwraps a gift wrap sent to `recipient`, as ``unwrap(_:with:)`` does through a ``LocalSigner`` for that key
-    /// with these ``limits``.
+    /// Unwraps a gift wrap sent to `recipient`, as ``unwrap(_:with:)-(_,NostrSigner)`` does through a ``LocalSigner``
+    /// for that key with these ``limits``.
     ///
     /// - Throws: As the signer's form does, with its ``NostrError`` alone.
     @available(
