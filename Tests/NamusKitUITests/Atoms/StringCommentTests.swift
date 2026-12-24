@@ -14,38 +14,18 @@ struct StringCommentTests {
         let comment: String
     }
 
-    /// The package's root, four folders up from this file.
-    static let packageRoot = URL(filePath: #filePath)
-        .deletingLastPathComponent() // Atoms
-        .deletingLastPathComponent() // NamusKitUITests
-        .deletingLastPathComponent() // Tests
-        .deletingLastPathComponent()
-
-    /// The kits with a String Catalog of their own, by their folder under Sources.
-    static let kits: [String] = {
-        let sources = packageRoot.appending(path: "Sources")
-        let folders = (try? FileManager.default.contentsOfDirectory(atPath: sources.path())) ?? []
-        return folders.filter { folder in
-            FileManager.default.fileExists(
-                atPath: sources.appending(path: "\(folder)/Resources/Localizable.xcstrings").path()
-            )
-        }.sorted()
-    }()
-
     @Test("Every kit with a catalogue of its own is checked, NamusKitUI's among them")
     func everyCatalogueIsChecked() {
-        #expect(Self.kits.contains("NamusKitUI"))
+        #expect(KitCatalogs.kits.contains("NamusKitUI"))
     }
 
     @Test(
         "Each word a kit's code declares has its catalogue's comment, so extracting the strings changes none",
-        arguments: kits
+        arguments: KitCatalogs.kits
     )
     func sourceCommentsAreTheCatalogues(kit: String) throws {
-        let folder = Self.packageRoot.appending(path: "Sources/\(kit)")
-        let catalogURL = folder.appending(path: "Resources/Localizable.xcstrings")
-        let catalog = try JSONDecoder().decode(StringCatalog.self, from: Data(contentsOf: catalogURL))
-        let declarations = try Self.declarations(in: folder)
+        let catalog = try KitCatalogs.catalog(of: kit)
+        let declarations = try Self.declarations(in: KitCatalogs.folder(of: kit))
         // Most of a kit's words are declared this way; a pattern that stopped finding them would pass vacuously.
         #expect(declarations.count * 2 > catalog.strings.count, "\(kit) declares \(declarations.count) words")
         for declaration in declarations {

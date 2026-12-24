@@ -5,7 +5,7 @@ import Testing
 /// translated later keeps them: one screen spelled the same ending two ways, and Tamil wrote a case ending apart from
 /// the name or number it belongs to, where Tamil writes it joined, as in "₹599-இலிருந்து".
 ///
-/// It reads each kit's String Catalog under Sources by path, as StringCatalogTests reads NamusKitUI's.
+/// It reads each kit's String Catalog under Sources by path, through ``KitCatalogs``.
 struct TranslationConventionTests {
     /// One settled spelling: in `language`, no form of any word has what `pattern` finds.
     struct Convention: Sendable, CustomTestStringConvertible {
@@ -67,19 +67,6 @@ struct TranslationConventionTests {
     /// convention is a known issue until then, when their settled forms go in and they leave this list.
     static let onHold: Set<String> = ["NamusKitRenderer"]
 
-    /// Each kit's String Catalog under the package's Sources folder, by the kit's folder name.
-    static func catalogs() throws -> [String: StringCatalog] {
-        let sources = KitSources.root.deletingLastPathComponent()
-        let kits = try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
-        var catalogs: [String: StringCatalog] = [:]
-        for kit in kits {
-            let url = kit.appending(path: "Resources/Localizable.xcstrings")
-            guard FileManager.default.fileExists(atPath: url.path()) else { continue }
-            catalogs[kit.lastPathComponent] = try JSONDecoder().decode(StringCatalog.self, from: Data(contentsOf: url))
-        }
-        return catalogs
-    }
-
     @Test("Each convention finds the form the review changed, and not the one it settled", arguments: conventions)
     func conventionFindsWhatItSettled(_ convention: Convention) throws {
         let expression = try convention.expression
@@ -89,10 +76,10 @@ struct TranslationConventionTests {
 
     @Test("Every kit's words keep the spellings the review settled", arguments: conventions)
     func catalogsKeepTheSpelling(_ convention: Convention) throws {
-        let catalogs = try Self.catalogs()
-        #expect(catalogs["NamusKitUI"] != nil, "the kit's own catalogue is read")
+        #expect(KitCatalogs.kits.contains("NamusKitUI"), "the kit's own catalogue is read")
         let expression = try convention.expression
-        for (kit, catalog) in catalogs {
+        for kit in KitCatalogs.kits {
+            let catalog = try KitCatalogs.catalog(of: kit)
             for (key, entry) in catalog.strings {
                 guard let localization = entry.localizations[convention.language] else { continue }
                 for (form, unit) in localization.forms where unit.value.contains(expression) {
