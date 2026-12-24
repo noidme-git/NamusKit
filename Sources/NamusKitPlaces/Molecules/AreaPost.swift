@@ -122,8 +122,9 @@ extension AreaPost {
     }
 
     /// A write's identifier, made on this device, which a service answers once: a publish or a withdrawal sent again
-    /// with the same key gets the first answer, so trying again after a lost answer never posts twice. It holds 1 to
-    /// 128 bytes of UTF-8, compared as it is and never shown.
+    /// with a key whose write succeeded gets that answer, so trying again after a lost answer never posts twice, and
+    /// one sent again after a write that threw is tried again, as ``AreaPostService`` says. It holds 1 to 128 bytes of
+    /// UTF-8, compared as it is and never shown.
     public struct WriteKey: TextIdentifier, RawRepresentable, Sendable, Hashable, Codable, CodingKeyRepresentable,
         CustomStringConvertible {
         /// The key's text.

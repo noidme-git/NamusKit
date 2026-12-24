@@ -52,8 +52,10 @@ case .held(let post): showAsInReview(post)
 
 The service signs as the person it's made for, so a draft names no author. A backend that reviews posts first holds
 one for review (``AreaPost/Publication/held(_:)``), and serves it to no one until it's approved. Keep the write key
-until the answer comes, and send the same key when trying again: a service answers a key once, so a write tried again
-after its answer was lost never posts twice.
+until the answer comes, and send the same key when trying again: a service answers a key once its write succeeds, so
+a write tried again after its answer was lost never posts twice. A write that throws leaves its key without an answer:
+log in after ``AreaPostError/unauthorized``, or wait after ``AreaPostError/rateLimited(retryAfter:)``, then send the
+same key again.
 
 Withdraw a post by its ``AreaPost/Target``: one version by its ID, or every version at an address. Readers get the
 withdrawal as an ``AreaPost/Deletion``, which removes only its own author's posts. A version published at the address

@@ -24,10 +24,10 @@
 /// - **An expired post is never served,** by a stream, a page or ``posts(_:)``.
 /// - **A withdrawn address serves nothing dated up to the withdrawal,** and a version published at it later is served
 ///   again.
-/// - **A write is answered once for its key.** A publish or a withdrawal sent again with a key already answered gets
-///   that answer again and never posts twice. A key whose write failed in a way that may pass
-///   (``AreaPostError/rateLimited(retryAfter:)`` or ``AreaPostError/unavailable``) has no answer yet: sending it
-///   again tries the same write again.
+/// - **A write is answered once for its key.** A publish or a withdrawal sent again with a key whose write succeeded
+///   (a publication, or a withdrawal done) gets that answer again and never posts twice. A write that throws leaves its
+///   key without an answer, so sending the key again tries the same write again, as after logging in
+///   (``AreaPostError/unauthorized``) or waiting (``AreaPostError/rateLimited(retryAfter:)``).
 /// - **A stream ends with ``AreaPost/Update/ended(_:)``,** its last update, when the service stops. When the consumer
 ///   stops iterating first, the service ends the read itself, so a read never outlives the code that reads it.
 ///
