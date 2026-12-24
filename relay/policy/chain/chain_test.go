@@ -231,5 +231,133 @@ func TestCommit(t *testing.T) {
 
 // equal reports whether two decisions are the same.
 func equal(a, b chain.Decision) bool {
-	return a.Verdict == b.Verdict && a.By == b.By && slices.Equal(a.Holds, b.Holds)
+	return a.Verdict == b.Verdict && a.By == b.By && a.Failed == b.Failed && slices.Equal(a.Holds, b.Holds)
+}
+
+// panicking is a fake rule that panics, with the event's text, on an event whose kind is 7; and, as a committer,
+// panics on every commit.
+type panicking struct {
+	id    string
+	trace *trace
+}
+
+func (p panicking) ID() string {
+	return p.id
+}
+
+func (p panicking) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool) {
+	p.trace.add("check " + p.id)
+	if in.Event.Kind == 7 {
+		panic("cannot read " + in.Event.Content)
+	}
+	return policy.Verdict{}, false
+}
+
+func (p panicking) Commit(policy.Input, policy.FactsWriter) {
+	panic("cannot commit")
+}
+
+// secretText is an event's text that no answer may repeat.
+const secretText = "call me on 98765 43210"
+
+func TestDecideFailure(t *testing.T) {
+	failedWithRule := "error: the relay's write policy failed [b]"
+	tests := []struct {
+		name    string
+		second  policy.Rule
+		options chain.Options
+		want    string
+	}{
+		{"a panic refuses the one event, naming the rule", nil, chain.Options{RuleRefs: true}, failedWithRule},
+		{"a panic gives the words alone without rule references", nil, chain.Options{},
+			"error: the relay's write policy failed"},
+		{"a panic gives the profile's words", nil, chain.Options{RuleRefs: true, Failed: "try again later"},
+			"error: try again later [b]"},
+		{"a verdict of no action fails as a panic does",
+			rule{id: "b", verdict: policy.Verdict{}, has: true}, chain.Options{RuleRefs: true}, failedWithRule},
+		{"a refusal that says the relay has the event fails",
+			rule{id: "b", has: true, verdict: policy.Verdict{Action: policy.Reject,
+				Reason: nostr.Reason{Code: nostr.CodeDuplicate, Words: "have it"}}},
+			chain.Options{RuleRefs: true}, failedWithRule},
+		{"a hold a client can't read fails",
+			rule{id: "b", has: true, verdict: policy.Verdict{Action: policy.Hold,
+				Reason: nostr.Reason{Code: nostr.CodeRestricted, Words: "wait"}}},
+			chain.Options{RuleRefs: true}, failedWithRule},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var calls trace
+			second := test.second
+			if second == nil {
+				second = panicking{id: "b", trace: &calls}
+			} else {
+				r := second.(rule)
+				r.trace = &calls
+				second = r
+			}
+			made := []policy.Rule{
+				rule{id: "a", verdict: newKey, has: true, trace: &calls},
+				second,
+				rule{id: "c", trace: &calls},
+			}
+			c := newChain(t, made, test.options)
+			w := &writer{trace: &calls}
+			failing := policy.Input{Event: nostr.Event{Kind: 7, Content: secretText}}
+
+			got := c.Decide(failing, w)
+			if got.Action != policy.Reject || got.String() != test.want || got.By != "b" || !got.Failed {
+				t.Errorf("got %+v (%q), want a failure by b, %q", got, got.String(), test.want)
+			}
+			if got.Holds != nil {
+				t.Errorf("held %v, want no holds once a rule fails", got.Holds)
+			}
+			if slices.Contains(calls.calls, "check c") {
+				t.Errorf("checked %q, want no rule after the one that failed", calls.calls)
+			}
+
+			calls.calls = nil
+			c.Commit(failing, got, w)
+			if len(calls.calls) > 0 {
+				t.Errorf("recorded %q for a failed event, want nothing", calls.calls)
+			}
+		})
+	}
+}
+
+func TestDecideAfterFailure(t *testing.T) {
+	var calls trace
+	c := newChain(t, []policy.Rule{panicking{id: "a", trace: &calls}, rule{id: "b", trace: &calls}},
+		chain.Options{RuleRefs: true})
+	w := &writer{trace: &calls}
+	if first := c.Decide(policy.Input{Event: nostr.Event{Kind: 7, Content: secretText}}, w); !first.Failed {
+		t.Fatalf("got %+v, want a failure", first)
+	}
+	calls.calls = nil
+	next := c.Decide(policy.Input{Event: nostr.Event{Kind: 1, Content: secretText}}, w)
+	if !equal(next, chain.Decision{Verdict: accepted}) {
+		t.Errorf("got %+v, want the next event accepted", next)
+	}
+	if want := []string{"check a", "check b"}; !slices.Equal(calls.calls, want) {
+		t.Errorf("checked %q, want %q", calls.calls, want)
+	}
+}
+
+func TestCommitFailure(t *testing.T) {
+	var calls trace
+	made := []policy.Rule{
+		committing{rule{id: "a", trace: &calls}},
+		panicking{id: "b", trace: &calls},
+		committing{rule{id: "c", trace: &calls}},
+	}
+	c := newChain(t, made, chain.Options{})
+	w := &writer{trace: &calls}
+	d := c.Decide(policy.Input{}, w)
+	calls.calls = nil
+	failed := c.Commit(policy.Input{}, d, w)
+	if want := []string{"b"}; !slices.Equal(failed, want) {
+		t.Errorf("failed %q, want %q", failed, want)
+	}
+	if want := []string{"accept", "commit a", "commit c"}; !slices.Equal(calls.calls, want) {
+		t.Errorf("recorded %q, want %q: a committer's panic stops no other", calls.calls, want)
+	}
 }

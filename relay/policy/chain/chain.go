@@ -4,6 +4,10 @@
 // no rule refuses: an event some rule holds and none refuses is held, with every hold's reason. An event no rule
 // objects to is accepted, and only then do the rules that record commit.
 //
+// A rule that fails, by panicking or by giving a verdict its sender would misread, refuses that one event with an
+// error, as "error: the relay's write policy failed", and the chain goes on to the next event as before. A failure's
+// answer names the rule, never what the rule or the event said, so it repeats nothing the event holds.
+//
 // A chain is used from one goroutine at a time, as a relay's write-policy plugin decides one event at a time: Decide,
 // then Commit, then the next event's Decide, so each rule reads what the event before it committed.
 //
@@ -24,21 +28,32 @@ type Options struct {
 	// field. Without it, a refusal gives the words alone. A hold always gives its rule, which is how a client tells a
 	// hold from a refusal.
 	RuleRefs bool
+	// Failed are the words of the error a rule's failure gives; empty for DefaultFailedWords.
+	Failed string
 }
+
+// DefaultFailedWords are the words of the error a rule's failure gives when the chain's options give none.
+const DefaultFailedWords = "the relay's write policy failed"
 
 // Chain is a profile's rules in order. Make one with New.
 type Chain struct {
 	rules      []policy.Rule
-	committers []policy.Committer // the rules that commit, in the chain's order
+	committers []committer // the rules that commit, in the chain's order
 	options    Options
+}
+
+// committer is a rule that commits, with its ID.
+type committer struct {
+	id string
+	policy.Committer
 }
 
 // New makes the chain that runs rules in their order, answering as options say.
 func New(rules []policy.Rule, options Options) (*Chain, error) {
 	c := &Chain{rules: slices.Clone(rules), options: options}
 	for _, r := range c.rules {
-		if committer, commits := r.(policy.Committer); commits {
-			c.committers = append(c.committers, committer)
+		if commits, isCommitter := r.(policy.Committer); isCommitter {
+			c.committers = append(c.committers, committer{r.ID(), commits})
 		}
 	}
 	return c, nil
@@ -53,13 +68,19 @@ type Decision struct {
 	// Holds are the reasons of every rule that held the event, in the chain's order, when the chain holds it. The
 	// first is the answer.
 	Holds []nostr.Reason
+	// Failed reports that the rule By failed, by panicking or by giving a verdict its sender would misread: the
+	// event is refused with an error. A relay counts its failures by it.
+	Failed bool
 }
 
 // Decide runs the chain's rules on in, reading f, and decides. Each rule reads the time from in.Now.
 func (c *Chain) Decide(in policy.Input, f policy.Facts) Decision {
 	var held Decision
 	for _, r := range c.rules {
-		v, has := r.Check(in, f)
+		v, has, panicked := check(r, in, f)
+		if panicked || has && v.Validate() != nil {
+			return c.failure(r)
+		}
 		if !has {
 			continue
 		}
@@ -79,6 +100,28 @@ func (c *Chain) Decide(in policy.Input, f policy.Facts) Decision {
 	return Decision{Verdict: policy.Verdict{Action: policy.Accept}}
 }
 
+// check runs one rule's Check, and reports whether it panicked. What the panic held is dropped: it may repeat what
+// the event holds.
+func check(r policy.Rule, in policy.Input, f policy.Facts) (v policy.Verdict, has, panicked bool) {
+	defer func() {
+		if recover() != nil {
+			v, has, panicked = policy.Verdict{}, false, true
+		}
+	}()
+	v, has = r.Check(in, f)
+	return v, has, false
+}
+
+// failure is the decision when rule r fails: an error, naming the rule when the chain gives rule references.
+func (c *Chain) failure(r policy.Rule) Decision {
+	words := c.options.Failed
+	if words == "" {
+		words = DefaultFailedWords
+	}
+	reason := nostr.Reason{Code: nostr.CodeError, Words: words, Rule: r.ID()}
+	return Decision{Verdict: c.shown(policy.Verdict{Action: policy.Reject, Reason: reason}), By: r.ID(), Failed: true}
+}
+
 // shown is a refusal as its sender reads it: with its rule, field and retry only when the chain gives rule
 // references.
 func (c *Chain) shown(v policy.Verdict) policy.Verdict {
@@ -91,14 +134,31 @@ func (c *Chain) shown(v policy.Verdict) policy.Verdict {
 // Commit records what the chain decided about in, which d is the decision on, through w. An accepted event is
 // recorded (FactsWriter.Accept), and then each rule that commits records what it teaches, in the chain's order. A
 // held event is kept with its reasons (FactsWriter.Hold). A refused event records nothing.
-func (c *Chain) Commit(in policy.Input, d Decision, w policy.FactsWriter) {
+//
+// A committer that panics stops no other: Commit returns the IDs of those that did, in the chain's order, for the
+// relay to count, and drops what their panics held. The event stays accepted.
+func (c *Chain) Commit(in policy.Input, d Decision, w policy.FactsWriter) (failed []string) {
 	switch d.Action {
 	case policy.Accept:
 		w.Accept(in)
-		for _, committer := range c.committers {
-			committer.Commit(in, w)
+		for _, each := range c.committers {
+			if !commit(each, in, w) {
+				failed = append(failed, each.id)
+			}
 		}
 	case policy.Hold:
 		w.Hold(in, d.Holds)
 	}
+	return failed
+}
+
+// commit runs one rule's Commit, and reports whether it finished without panicking.
+func commit(committer policy.Committer, in policy.Input, w policy.FactsWriter) (finished bool) {
+	defer func() {
+		if recover() != nil {
+			finished = false
+		}
+	}()
+	committer.Commit(in, w)
+	return true
 }
