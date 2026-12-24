@@ -145,7 +145,8 @@ public struct ListingEventCodec: Sendable {
         guard let locality else { return [] }
         var tags = locality.name.isEmpty ? [] : [Event.Tag("location", [locality.name])]
         if let coordinate = locality.coordinate {
-            tags += Geohash.cells(containing: coordinate, lengths: format.geohashLengths).map {
+            let lengths = format.geohashLengths
+            tags += Geohash(coordinate, length: lengths.upperBound).chain(lengths: lengths).map {
                 Event.Tag("g", [$0.rawValue])
             }
         }

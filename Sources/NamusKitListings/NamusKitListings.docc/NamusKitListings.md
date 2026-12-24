@@ -48,6 +48,37 @@ once. A backend that keeps no saved listings or searches leaves them to the devi
 ``SavedSearchSchedule`` says, for the app to tell the person of in its own words. Its data wipe step erases everything
 it keeps, and <doc:DataFormats> gives the files.
 
+### Searching
+
+What a search finds has one rule, ``ListingQuery/matches(_:in:currencyCode:locale:areaTolerance:)``: each word of the
+query starts a word of the listing's title or details, folded so that case, accents and how a keyboard wrote a word
+don't count, and where every letter of a script written without spaces between words, such as Chinese or Thai, starts
+a word, as an emoji does; the listing is in the query's category or one under it; its attributes meet the
+constraints; its price, or some part of its range, is within the span, in the marketplace's currency; and it's in the
+area. A backend that
+searches on the device, such as ``InMemoryListingService``, decides with it, as does one that checks on the device what
+a coarser search found. A server that searches for itself decides for itself, and the centre shows, and alerts, what
+the backend finds.
+
+A backend that narrows a search by exact values, such as a relay's tags, indexes listings with ``ListingIndexing``. A
+listing's topics are its category and every one above it, so a search in any category sends one topic. Its price
+labels are the bands its price reaches: the catalogue's bands, or the standard ones when there's no catalogue. A
+search by price is narrowed by the labels of the bands its span reaches, at most twelve, and the matcher then checks
+each listing exactly. Both are pure value code, and log nothing.
+
+### Listings as area posts
+
+A marketplace needs no server of its own when its listings are posts filed in areas, such as on relays:
+``AreaListingService`` is a ``ListingService`` over any area post service of NamusKitPlaces. A listing is a replaceable
+post at an address its first change's key makes, filed in its place's cells, its category and those above it as topics,
+and its price's bands as labels (``ListingIndexing``); the post places it only at its finest cell's centre, so the exact
+place stays on the device. A search reads the area's pages until it has a page of matches,
+and checks each listing on the device with the one matcher. The owner's moves withdraw a post or publish it again, and
+a journal on the device keeps what the area no longer serves, or doesn't yet, so the person's own listings show them.
+Saved listings go through a ``SavedListingsSync``, such as a private list on relays, or stay on the device with the
+centre; saved searches stay on the device too, and offers travel in the conversation about a listing. Its data wipe
+step removes the journal.
+
 ### An adapter over Nostr
 
 An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's, follows these rules:
@@ -110,11 +141,15 @@ An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's,
 - ``ListingPackage``
 - ``PackageOrder``
 
+### Searching
+
+- ``ListingQuery``
+- ``ListingResults``
+- ``ListingIndexing``
+
 ### Saved listings and searches
 
 - ``SavedListing``
-- ``ListingQuery``
-- ``ListingResults``
 - ``SavedSearch``
 - ``SavedSearchSchedule``
 - ``SavedSearchAlert``
@@ -136,6 +171,8 @@ An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's,
 ### The backend
 
 - ``ListingService``
+- ``AreaListingService``
+- ``SavedListingsSync``
 - ``InMemoryListingService``
 
 ### Errors

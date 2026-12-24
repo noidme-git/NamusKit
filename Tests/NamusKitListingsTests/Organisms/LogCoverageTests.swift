@@ -297,16 +297,19 @@ extension LogCoverageTests {
 enum LogCoverage {
     /// The public types that log, and the category each writes under.
     static let categories: [String: String] = [
-        "ListingCenter": "listings"
+        "ListingCenter": "listings",
+        "AreaListingService": "listings.area"
     ]
 
-    /// Every category a centre's log holds: its own, its sends', and its outbox's, which Sync names.
-    static let allCategories: Set<String> = ["listings", "listings.writes", "sync"]
+    /// Every category the kit's logs hold: a centre's own, its sends', its outbox's, which Sync names, and an area
+    /// service's.
+    static let allCategories: Set<String> = ["listings", "listings.writes", "listings.area", "sync"]
 
     /// The public types that don't log, and why.
     static let silentTypes: [String: String] = [
         "InMemoryListingService": "A stand-in for tests and previews: the centre logs what it asks of it.",
         "ListingService": "A protocol: the seam the centre logs its calls through; an adapter logs its transport.",
+        "SavedListingsSync": "A protocol: the area service logs its calls through it; an adapter logs its transport.",
         "ListingsSnapshot": "A value: what the centre holds, which it logs by its counts.",
         "ListingsError": "A value: the error this kit throws, which the centre logs by its case alone.",
         "ListingWrite": "A value: a change, which the centre logs by its kind and redacted identifier.",
@@ -321,6 +324,7 @@ enum LogCoverage {
         "ListingResults": "A value.",
         "ListingCategory": "A value: the centre logs how many categories it holds.",
         "CategoryTree": "A value: the centre logs how many categories it holds.",
+        "ListingIndexing": "A value: its topics and labels are pure, and the adapter that sends them logs their count.",
         "ListingSchema": "A value: its checks return problems, which the centre logs by their count.",
         "ListingAttribute": "A value.",
         "AttributeValue": "A value: what the person chose, which is never logged.",

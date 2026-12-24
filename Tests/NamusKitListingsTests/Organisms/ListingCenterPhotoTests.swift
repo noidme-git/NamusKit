@@ -227,4 +227,50 @@ struct ListingCenterPhotoTests {
         #expect(await fixture.center.snapshot.write(for: .photo(.sample("photo-9")))?.state == .failed(.notFound))
         #expect(await fixture.service.requests.contains { $0.kind == .create } == false)
     }
+
+    // MARK: Smaller copies
+
+    @Test("A submit sent while its photos upload sends each with the address of its smaller copy")
+    func submitKeepsSmallerCopies() async throws {
+        let fixture = CenterFixture()
+        try await fixture.start()
+        let draft = try await Self.emptyDraft(in: fixture)
+        await fixture.service.hold(.upload)
+        let photo = try await fixture.center.addPhoto(Self.jpeg, contentType: "image/jpeg", to: draft.id)
+        let write = try await fixture.center.submit(draft.id)
+        await fixture.service.release(.upload)
+        #expect(await fixture.center.outcome(of: write) == .applied)
+        let listing = try #require(await fixture.center.snapshot.ownListings.first)
+        let sent = try #require(listing.content.photos.first { $0.id == photo.id })
+        #expect(sent.thumbnailURL != nil)
+        #expect(sent.thumbnailURL != sent.url)
+    }
+
+    @Test("A draft saved from a copy made before an upload landed keeps its smaller copy, and a deletion names it")
+    func saveAndDeleteKeepSmallerCopies() async throws {
+        let fixture = CenterFixture()
+        try await fixture.start()
+        let draft = try await Self.emptyDraft(in: fixture)
+        await fixture.service.hold(.upload)
+        let kept = try await fixture.center.addPhoto(Self.jpeg, contentType: "image/jpeg", to: draft.id)
+        let removed = try await fixture.center.addPhoto(
+            Self.jpeg, contentType: "image/jpeg", caption: "Side", to: draft.id
+        )
+        var edited = try #require(await fixture.center.snapshot.drafts.first { $0.id == draft.id })
+        await fixture.service.release(.upload)
+        #expect(await Self.uploaded(kept.id, in: draft.id, of: fixture.center))
+        #expect(await Self.uploaded(removed.id, in: draft.id, of: fixture.center))
+        let uploaded = try #require(await Self.shown(removed.id, in: draft.id, of: fixture.center))
+
+        await fixture.service.hold(.deletePhoto)
+        edited.content.photos.removeAll { $0.id == removed.id }
+        try await fixture.center.saveDraft(edited)
+        #expect(await Self.shown(kept.id, in: draft.id, of: fixture.center)?.thumbnailURL != nil)
+        let deletion = Listing.Photo(id: removed.id, url: uploaded.url, thumbnailURL: uploaded.thumbnailURL)
+        #expect(uploaded.thumbnailURL != nil)
+        #expect(await eventually {
+            await fixture.center.snapshot.writes.contains { $0.request == .deletePhoto(deletion) }
+        })
+        await fixture.service.release(.deletePhoto)
+    }
 }
