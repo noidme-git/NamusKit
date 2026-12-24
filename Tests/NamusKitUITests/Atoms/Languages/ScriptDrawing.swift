@@ -209,34 +209,64 @@ enum ScriptDrawing {
     /// A drawing came out empty or at no size.
     struct DrawingFailed: Error {}
 
+    /// What a title draws in a view, as ``titlePixels(shown:hidden:)`` reads it.
+    struct TitleInk {
+        /// The pixels the title draws.
+        let count: Int
+        /// How many of them fall on something else the view draws, rather than on the background the title sits on.
+        let overlapping: Int
+        /// How much ink the title is, which ``ScriptDrawing/keepsInk(_:of:)`` compares: how far every pixel of the
+        /// view drawn with it is from the one without, channel by channel, opacity applied. The same glyphs come to
+        /// the same wherever their strokes fall across the pixels, which the count doesn't: a stroke across two pixels
+        /// touches twice as many as one on a single pixel.
+        let ink: Int
+    }
+
     /// What a title draws in a view: the pixels where the view drawn with the title (`shown`) differs from the same
-    /// view with the title invisible (`hidden`), laid out alike; and how many of them fall on something else the view
+    /// view with the title invisible (`hidden`), laid out alike; how many of them fall on something else the view
     /// draws, rather than on the background the title sits on: the colour most of the title's own box is, drawn
-    /// without it.
+    /// without it; and how much ink it is.
     ///
     /// The background is read under the title, not across the whole view: in a tile whose symbol's shape is larger
     /// than the empty space around a short word, the shape is the colour most of the view is, and every pixel of the
     /// word, drawn on the empty space below it, would count as drawn over the shape.
-    static func titlePixels(shown: Drawn, hidden: Drawn) -> (count: Int, overlapping: Int) {
-        var ink: [(column: Int, row: Int)] = []
+    static func titlePixels(shown: Drawn, hidden: Drawn) -> TitleInk {
+        var drawn: [(column: Int, row: Int)] = []
+        var ink = 0
         for row in hidden.frame.rows {
             for column in hidden.frame.columns {
-                let drawn = shown.pixels.colour(column: column, row: row)
-                if !isSame(drawn, hidden.pixels.colour(column: column, row: row)) {
-                    ink.append((column, row))
+                let pixel = shown.pixels.colour(column: column, row: row)
+                let without = hidden.pixels.colour(column: column, row: row)
+                ink += difference(pixel, without)
+                if !isSame(pixel, without) {
+                    drawn.append((column, row))
                 }
             }
         }
-        guard let left = ink.map(\.column).min(), let right = ink.map(\.column).max(),
-              let top = ink.map(\.row).min(), let bottom = ink.map(\.row).max() else {
-            return (0, 0)
+        guard let left = drawn.map(\.column).min(), let right = drawn.map(\.column).max(),
+              let top = drawn.map(\.row).min(), let bottom = drawn.map(\.row).max() else {
+            return TitleInk(count: 0, overlapping: 0, ink: ink)
         }
         let box = PixelFrame(left: left, top: top, width: right - left + 1, height: bottom - top + 1)
         let background = commonest(in: hidden.pixels, within: box)
-        let overlapping = ink.count { pixel in
+        let overlapping = drawn.count { pixel in
             !isSame(hidden.pixels.colour(column: pixel.column, row: pixel.row), background)
         }
-        return (ink.count, overlapping)
+        return TitleInk(count: drawn.count, overlapping: overlapping, ink: ink)
+    }
+
+    /// How far apart two pixels are: the sum of their channels' differences, each colour channel with its opacity
+    /// applied, as it's drawn.
+    private static func difference(
+        _ one: (colour: SRGBColor, alpha: UInt8),
+        _ other: (colour: SRGBColor, alpha: UInt8)
+    ) -> Int {
+        func channels(_ pixel: (colour: SRGBColor, alpha: UInt8)) -> [Int] {
+            let alpha = Int(pixel.alpha)
+            let colour = [pixel.colour.red, pixel.colour.green, pixel.colour.blue].map { Int($0) * alpha / 255 }
+            return colour + [alpha]
+        }
+        return zip(channels(one), channels(other)).reduce(0) { $0 + abs($1.0 - $1.1) }
     }
 
     /// What a mark drawn over a view covers of its text: the text's ink, the pixels where the view drawn with the text
@@ -262,9 +292,10 @@ enum ScriptDrawing {
     /// than rounding moves.
     nonisolated static let noticeableDifference = scale * scale
 
-    /// Whether a text drawn in a narrow space, with `narrow` pixels of ink, keeps the `ideal` pixels it draws at its
-    /// ideal width: all of them but the anti-aliasing where its lines break. Wrapped, it draws the same glyphs; cut
-    /// short to an ellipsis, it loses some.
+    /// Whether a text drawn in a narrow space, with `narrow` ink, keeps the `ideal` ink it draws at its ideal width:
+    /// all of it but the anti-aliasing where its lines break. Wrapped, it draws the same glyphs; cut short to an
+    /// ellipsis, it loses some. Ink is an amount, such as a drawing's ``Pixels/ink`` or a title's
+    /// (``titlePixels(shown:hidden:)``), never a count of pixels.
     nonisolated static func keepsInk(_ narrow: Int, of ideal: Int) -> Bool {
         Double(narrow) >= Double(ideal) * 0.97
     }

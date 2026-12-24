@@ -44,6 +44,40 @@ struct ScriptRenderingTests {
         #expect(ScriptDrawing.differ(try drawn(digit, width: 40), try drawn(digit + "W", width: 40)))
     }
 
+    /// Counted by the pixels it touched, a title wrapped under a narrow bar on iOS came out short of the same title on
+    /// fewer lines by up to seven in a hundred: each line's glyphs fall across the pixels differently, and a stroke
+    /// across two pixels touches twice as many as one on a single pixel.
+    @Test("A title's ink is how much it draws, the same wherever its strokes fall across the pixels")
+    func inkIsAnAmount() throws {
+        let hidden = try Self.strokes([])
+        let onOne = ScriptDrawing.titlePixels(shown: try Self.strokes([(2, 255)]), hidden: hidden)
+        let acrossTwo = ScriptDrawing.titlePixels(shown: try Self.strokes([(2, 128), (3, 127)]), hidden: hidden)
+        #expect(onOne.count == 4 && acrossTwo.count == 8, "a stroke four pixels tall, on one column or two")
+        #expect(ScriptDrawing.keepsInk(onOne.ink, of: acrossTwo.ink))
+        #expect(ScriptDrawing.keepsInk(acrossTwo.ink, of: onOne.ink))
+    }
+
+    /// A drawing six pixels wide and four tall, its frame the whole of it, with a black stroke down each of `columns`
+    /// at its opacity.
+    private static func strokes(_ columns: [(column: Int, alpha: UInt8)]) throws -> ScriptDrawing.Drawn {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: nil,
+            width: 6,
+            height: 4,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        for (column, alpha) in columns {
+            context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: CGFloat(alpha) / 255))
+            context.fill(CGRect(x: column, y: 0, width: 1, height: 4))
+        }
+        let pixels = try #require(context.makeImage().flatMap { Pixels($0) })
+        return ScriptDrawing.Drawn(pixels: pixels, frame: PixelFrame(left: 0, top: 0, width: 6, height: 4))
+    }
+
     /// The background was the colour most of the view is: under a short word, a symbol's shape larger than the empty
     /// space around the word was taken for it, and the whole word counted as drawn over the shape.
     @Test("The overlap check reads the background under the title, and finds a part the title draws over")
@@ -125,7 +159,7 @@ struct ScriptRenderingTests {
     /// checks the same, and that it holds as much of the title, wrapped rather than cut short.
     ///
     /// A wrapped title draws the same glyphs as the one-line title, so the narrow drawing must hold all but the
-    /// anti-aliasing of the ideal one's title pixels (``ScriptDrawing/keepsInk(_:of:)``); a title that lost its last
+    /// anti-aliasing of the ideal one's title ink (``ScriptDrawing/keepsInk(_:of:)``); a title that lost its last
     /// word to an ellipsis falls short.
     static func checkTitle(
         _ title: String,
@@ -147,7 +181,7 @@ struct ScriptRenderingTests {
         let shownNarrow = try drawn(shown, width: width)
         #expect(!shownNarrow.overflows, "drawn outside the view at \(width) points")
         let narrow = ScriptDrawing.titlePixels(shown: shownNarrow, hidden: try drawn(hidden, width: width))
-        #expect(ScriptDrawing.keepsInk(narrow.count, of: ideal.count), "the title is cut short at \(width) points")
+        #expect(ScriptDrawing.keepsInk(narrow.ink, of: ideal.ink), "the title is cut short at \(width) points")
         #expect(narrow.overlapping <= ScriptDrawing.noticeableDifference, "the title draws over the view's other parts")
     }
 }
