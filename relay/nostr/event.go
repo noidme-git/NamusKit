@@ -56,25 +56,34 @@ func ParseEvent(raw []byte) (Event, error) {
 		return Event{}, err
 	}
 	var refusals strict.Collector
-	present := func(path string, isPresent bool) bool {
-		if !isPresent {
-			refusals.Refuse(path, NoValue)
-		}
-		return isPresent
-	}
-	if present("$.id", wire.ID != nil) && !isLowercaseHex(*wire.ID, 64) {
+	if present(&refusals, "$.id", wire.ID != nil) && !isLowercaseHex(*wire.ID, 64) {
 		refusals.Refuse("$.id", NotLowercaseHex)
 	}
-	if present("$.pubkey", wire.PubKey != nil) && !isLowercaseHex(*wire.PubKey, 64) {
+	wire.checkHashed(&refusals)
+	if present(&refusals, "$.sig", wire.Sig != nil) && !isLowercaseHex(*wire.Sig, 128) {
+		refusals.Refuse("$.sig", NotLowercaseHex)
+	}
+	if err := refusals.Err(); err != nil {
+		return Event{}, err
+	}
+	event := wire.hashed()
+	event.ID, event.Sig = *wire.ID, *wire.Sig
+	return event, nil
+}
+
+// checkHashed records the refusals of the five fields an event's ID hashes, which an event and a rumor share, in the
+// order they're written: pubkey, created_at, kind, tags and content.
+func (wire *wireEvent) checkHashed(refusals *strict.Collector) {
+	if present(refusals, "$.pubkey", wire.PubKey != nil) && !isLowercaseHex(*wire.PubKey, 64) {
 		refusals.Refuse("$.pubkey", NotLowercaseHex)
 	}
-	if present("$.created_at", wire.CreatedAt != nil) && !isDate(*wire.CreatedAt) {
+	if present(refusals, "$.created_at", wire.CreatedAt != nil) && !isDate(*wire.CreatedAt) {
 		refusals.Refuse("$.created_at", OutOfRange)
 	}
-	if present("$.kind", wire.Kind != nil) && !wire.Kind.isValid() {
+	if present(refusals, "$.kind", wire.Kind != nil) && !wire.Kind.isValid() {
 		refusals.Refuse("$.kind", OutOfRange)
 	}
-	if present("$.tags", wire.Tags != nil) {
+	if present(refusals, "$.tags", wire.Tags != nil) {
 		for index, tag := range *wire.Tags {
 			if refusals.IsFull() {
 				break
@@ -84,22 +93,26 @@ func ParseEvent(raw []byte) (Event, error) {
 			}
 		}
 	}
-	present("$.content", wire.Content != nil)
-	if present("$.sig", wire.Sig != nil) && !isLowercaseHex(*wire.Sig, 128) {
-		refusals.Refuse("$.sig", NotLowercaseHex)
-	}
-	if err := refusals.Err(); err != nil {
-		return Event{}, err
-	}
+	present(refusals, "$.content", wire.Content != nil)
+}
+
+// hashed is the event of the five fields its ID hashes, once checkHashed has found each of them.
+func (wire *wireEvent) hashed() Event {
 	return Event{
-		ID:        *wire.ID,
 		PubKey:    *wire.PubKey,
 		CreatedAt: *wire.CreatedAt,
 		Kind:      *wire.Kind,
 		Tags:      *wire.Tags,
 		Content:   *wire.Content,
-		Sig:       *wire.Sig,
-	}, nil
+	}
+}
+
+// present records NoValue at path for a key an event gives as null or leaves out, and reports whether it's there.
+func present(refusals *strict.Collector, path string, isPresent bool) bool {
+	if !isPresent {
+		refusals.Refuse(path, NoValue)
+	}
+	return isPresent
 }
 
 // UnmarshalJSON reads raw as ParseEvent does, so that no decoder takes an event ParseEvent refuses: encoding/json

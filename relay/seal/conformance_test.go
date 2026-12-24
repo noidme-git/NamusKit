@@ -4,13 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -18,26 +14,19 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/seal"
 	"github.com/noidme-git/NamusKit/relay/seal/sealtest"
-	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // The NIP-44 conformance fixture this module writes for the Swift kits to verify, and the kit's own, which it opens.
-// With RELAY_CONFORMANCE_WRITE=1 and NOSTR_CONFORMANCE_DIR set, TestWriteConformanceNIP44 writes relay-go/nip44.json
-// in that folder. With NOSTR_CONFORMANCE_DIR set, TestConformanceOpensTheKitsNIP44 checks namuskit-nostr/nip44.json
-// there once the kit has written it. Otherwise both skip, and TestConformanceNIP44RoundTrip still builds the fixture
-// and checks it, writing nothing.
+// With RELAY_CONFORMANCE_WRITE=1 and NOSTR_CONFORMANCE_DIR set (testkit's ConformanceWrite and ConformanceFolder),
+// TestWriteConformanceNIP44 writes relay-go/nip44.json in that folder. With NOSTR_CONFORMANCE_DIR set,
+// TestConformanceOpensTheKitsNIP44 checks namuskit-nostr/nip44.json there once the kit has written it. Otherwise both
+// skip, and TestConformanceNIP44RoundTrip still builds the fixture and checks it, writing nothing.
 //
 // The file has the shape of the kit's nip44.json, but its keys give no secret key and no nsec: like
 // relay-go/events.json, it names each person by the seed nostrtest works their key out from, which the kit's test
 // support works out the same way. The seeds are public, and their keys protect nothing. Each payload's nonce is in
 // the file, so the other side seals the text again and gets the same payload.
-
-// The environment variables that turn the writing on and name the folder.
-const (
-	conformanceWriteVariable     = "RELAY_CONFORMANCE_WRITE"
-	conformanceDirectoryVariable = "NOSTR_CONFORMANCE_DIR"
-)
 
 const (
 	// longestTwoByteLength is the longest text NIP-44's two-byte length carries; longer text takes the six-byte one.
@@ -54,20 +43,11 @@ type conformanceNIP44 struct {
 	// Implementation names who wrote the file.
 	Implementation string `json:"implementation"`
 	// Keys are the people's keys, by their seeds.
-	Keys map[string]conformanceKey `json:"keys"`
+	Keys sealtest.ConformanceKeys `json:"keys"`
 	// ConversationKeys are the keys pairs of them agree.
 	ConversationKeys []conformanceAgreement `json:"conversationKeys"`
 	// Payloads are the sealed texts.
 	Payloads []conformancePayload `json:"payloads"`
-}
-
-// conformanceKey is a person's key: the public key in hex and as an npub and, in the kit's file only, the secret key
-// in hex and as an nsec.
-type conformanceKey struct {
-	SecretKey string `json:"secretKey,omitempty"`
-	PublicKey string `json:"publicKey"`
-	NSec      string `json:"nsec,omitempty"`
-	NPub      string `json:"npub"`
 }
 
 // conformanceAgreement is the conversation key, in hex, that one person's secret key agrees with another's public
@@ -126,15 +106,7 @@ func agreed(private, peer string) (seal.ConversationKey, error) {
 // sample text sealed with a nonce from a reader that gives the same bytes on every run.
 func makeConformanceNIP44(t *testing.T) conformanceNIP44 {
 	t.Helper()
-	fixture := conformanceNIP44{Implementation: "relay-go", Keys: map[string]conformanceKey{}}
-	for _, name := range []string{"alice", "bob"} {
-		publicKey := sealtest.NewHolder(name).PublicKey()
-		npub, err := seal.EncodeNPub(publicKey)
-		if err != nil {
-			t.Fatalf("%s: EncodeNPub: %v", name, err)
-		}
-		fixture.Keys[name] = conformanceKey{PublicKey: publicKey, NPub: npub}
-	}
+	fixture := conformanceNIP44{Implementation: "relay-go", Keys: sealtest.NewConformanceKeys("alice", "bob")}
 	pairs := conformanceAgreements()
 	for _, pair := range pairs {
 		key, err := agreed(pair[0], fixture.Keys[pair[1]].PublicKey)
@@ -174,17 +146,8 @@ func makeConformanceNIP44(t *testing.T) conformanceNIP44 {
 // sealing the text with its nonce gives the payload again; and the texts reach both ends of the two-byte length and
 // past it. It returns every way the fixture is wrong, joined, naming entries but never quoting texts or keys.
 func verifyConformanceNIP44(fixture conformanceNIP44) error {
-	var problems []error
-	for name, key := range fixture.Keys {
-		problems = append(problems, verifyConformanceKey(name, key))
-	}
-	publicKey := func(name string) (string, error) {
-		key, ok := fixture.Keys[name]
-		if !ok {
-			return "", fmt.Errorf("no key for %q", name)
-		}
-		return key.PublicKey, nil
-	}
+	problems := []error{fixture.Keys.Check()}
+	publicKey := fixture.Keys.PublicKey
 	for _, agreement := range fixture.ConversationKeys {
 		problems = append(problems, verifyConformanceAgreement(agreement, publicKey))
 	}
@@ -216,27 +179,6 @@ func verifyConformanceNIP44(fixture conformanceNIP44) error {
 		problems = append(problems, errors.New("no text of the six-byte length"))
 	}
 	return errors.Join(problems...)
-}
-
-// verifyConformanceKey checks that a person's key is the one their seed works out, in each form the fixture gives.
-func verifyConformanceKey(name string, key conformanceKey) error {
-	seed := sealtest.NewHolder(name)
-	if key.PublicKey != seed.PublicKey() {
-		return fmt.Errorf("%s: the public key isn't the seed's", name)
-	}
-	if read, err := seal.DecodeNPub(key.NPub); err != nil || read != key.PublicKey {
-		return fmt.Errorf("%s: the npub isn't the public key's (%v)", name, err)
-	}
-	if key.SecretKey != "" && key.SecretKey != hex.EncodeToString(nostrtest.SecretKey(name)) {
-		return fmt.Errorf("%s: the secret key isn't the seed's", name)
-	}
-	if key.NSec != "" {
-		holder, err := seal.NewLocalHolder([]byte(key.NSec), zeros{})
-		if err != nil || holder.PublicKey() != key.PublicKey {
-			return fmt.Errorf("%s: the nsec isn't the seed's key (%v)", name, err)
-		}
-	}
-	return nil
 }
 
 // verifyConformanceAgreement checks that both people agree the conversation key the fixture gives them.
@@ -300,33 +242,14 @@ func verifyConformancePayload(payload conformancePayload, publicKey func(string)
 	return nil
 }
 
-// encodeConformanceNIP44 is a fixture as the file holds it.
-func encodeConformanceNIP44(t *testing.T, fixture conformanceNIP44) []byte {
-	t.Helper()
-	var written bytes.Buffer
-	encoder := json.NewEncoder(&written)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(fixture); err != nil {
-		t.Fatal(err)
-	}
-	return written.Bytes()
-}
-
-// decodeConformanceNIP44 reads a fixture's file strictly: a key this type doesn't have, or one given twice, is refused.
-func decodeConformanceNIP44(t *testing.T, data []byte) conformanceNIP44 {
-	t.Helper()
-	var read conformanceNIP44
-	if err := strict.Decode(data, &read); err != nil {
-		t.Fatalf("the file: %v", err)
-	}
-	return read
-}
-
 func TestConformanceNIP44RoundTrip(t *testing.T) {
 	made := makeConformanceNIP44(t)
-	read := decodeConformanceNIP44(t, encodeConformanceNIP44(t, made))
-	if !reflect.DeepEqual(read, made) {
+	encoded, err := testkit.EncodeConformance(made)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := testkit.DecodeConformance[conformanceNIP44](encoded)
+	if err != nil || !reflect.DeepEqual(read, made) {
 		t.Error("the fixture reads back as another")
 	}
 	if err := verifyConformanceNIP44(read); err != nil {
@@ -341,7 +264,7 @@ func TestConformanceNIP44RoundTrip(t *testing.T) {
 // part it checks, so a fixture it passes is right in every one.
 func TestConformanceNIP44CheckRefusesChanges(t *testing.T) {
 	bob := sealtest.NewHolder("bob").PublicKey()
-	withKey := func(change func(*conformanceKey)) func(*conformanceNIP44) {
+	withKey := func(change func(*sealtest.ConformanceKey)) func(*conformanceNIP44) {
 		return func(fixture *conformanceNIP44) {
 			key := fixture.Keys["alice"]
 			change(&key)
@@ -361,12 +284,12 @@ func TestConformanceNIP44CheckRefusesChanges(t *testing.T) {
 				fixture.Keys[name] = key
 			}
 		}, true},
-		{"another public key", withKey(func(key *conformanceKey) { key.PublicKey = bob }), false},
-		{"another key's npub", withKey(func(key *conformanceKey) { key.NPub, _ = seal.EncodeNPub(bob) }), false},
-		{"another secret key", withKey(func(key *conformanceKey) {
+		{"another public key", withKey(func(key *sealtest.ConformanceKey) { key.PublicKey = bob }), false},
+		{"another key's npub", withKey(func(key *sealtest.ConformanceKey) { key.NPub, _ = seal.EncodeNPub(bob) }), false},
+		{"another secret key", withKey(func(key *sealtest.ConformanceKey) {
 			key.SecretKey = hex.EncodeToString(nostrtest.SecretKey("bob"))
 		}), false},
-		{"another key's nsec", withKey(func(key *conformanceKey) {
+		{"another key's nsec", withKey(func(key *sealtest.ConformanceKey) {
 			key.NSec = seal.EncodeNSec(nostrtest.SecretKey("bob"))
 		}), false},
 		{"another conversation key", func(fixture *conformanceNIP44) {
@@ -413,40 +336,13 @@ func TestConformanceNIP44CheckRefusesChanges(t *testing.T) {
 }
 
 func TestWriteConformanceNIP44(t *testing.T) {
-	folder := os.Getenv(conformanceDirectoryVariable)
-	if os.Getenv(conformanceWriteVariable) != "1" || folder == "" {
-		t.Skipf("set %s=1 and %s to write relay-go/nip44.json", conformanceWriteVariable,
-			conformanceDirectoryVariable)
-	}
-	file := filepath.Join(folder, "relay-go", "nip44.json")
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(file, encodeConformanceNIP44(t, makeConformanceNIP44(t)), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := verifyConformanceNIP44(decodeConformanceNIP44(t, data)); err != nil {
+	if err := verifyConformanceNIP44(testkit.WriteConformance(t, "nip44.json", makeConformanceNIP44(t))); err != nil {
 		t.Error(err)
 	}
 }
 
 func TestConformanceOpensTheKitsNIP44(t *testing.T) {
-	folder := os.Getenv(conformanceDirectoryVariable)
-	if folder == "" {
-		t.Skipf("set %s to open namuskit-nostr/nip44.json", conformanceDirectoryVariable)
-	}
-	data, err := os.ReadFile(filepath.Join(folder, "namuskit-nostr", "nip44.json"))
-	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("the kit hasn't written namuskit-nostr/nip44.json")
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	fixture := decodeConformanceNIP44(t, data)
+	fixture := testkit.ReadKitConformance[conformanceNIP44](t, "nip44.json")
 	if fixture.Implementation != "NamusKitNostr" {
 		t.Errorf("written by %q; want the kit's", fixture.Implementation)
 	}
