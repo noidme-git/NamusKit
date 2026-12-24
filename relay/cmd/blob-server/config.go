@@ -1,0 +1,153 @@
+package main
+
+import (
+	"fmt"
+	"net/netip"
+	"os"
+	"path/filepath"
+
+	"github.com/noidme-git/NamusKit/relay/blob"
+	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
+
+// configVersion is the version of the configuration format this server reads.
+const configVersion = 1
+
+// serverConfig is the server's configuration file, which -config names: where it listens, the proxy it trusts, and
+// its namespaces. Paths are the deployment's; every app's own choices are in its namespace's profile.
+type serverConfig struct {
+	// V is the configuration format's version.
+	V int `json:"v"`
+	// Listen is the address the server listens on, such as ":8080".
+	Listen string `json:"listen"`
+	// Proxy is the proxy in front of the server that says who its clients are; none for a server no proxy fronts.
+	Proxy *proxyConfig `json:"proxy"`
+	// Namespaces are the apps the server serves, one each, by host.
+	Namespaces []namespaceConfig `json:"namespaces"`
+}
+
+// proxyConfig names a proxy the server trusts to give its clients' addresses.
+type proxyConfig struct {
+	// From are the networks the proxy's connections come from.
+	From []netip.Prefix `json:"from"`
+	// Header is the header the proxy gives its client's address in.
+	Header string `json:"header"`
+}
+
+// namespaceConfig is one namespace: its name, hosts and store root, as package blob checks them, its profile, and
+// the files and sockets it shares with the relay.
+type namespaceConfig struct {
+	// Name names the namespace in the counts' lines.
+	Name string `json:"name"`
+	// Hosts are the hosts it answers on, the first the one its descriptors name.
+	Hosts []string `json:"hosts"`
+	// Store is the folder its blobs and their index are kept in, its own alone.
+	Store string `json:"store"`
+	// Profile is its profile's file: beside the configuration's when the path is relative.
+	Profile string `json:"profile"`
+	// Bans is the relay's ban list file.
+	Bans string `json:"bans"`
+	// Drafts is the spool folder the moderation worker reads ticket drafts from.
+	Drafts string `json:"drafts"`
+	// Relay is the relay whose events name its blobs, for retention; none where no event names them.
+	Relay *relayConfig `json:"relay"`
+}
+
+// relayConfig is a relay a namespace's sweeps read its stored events from.
+type relayConfig struct {
+	// URL is the relay's WebSocket URL, such as its own port on loopback.
+	URL string `json:"url"`
+	// MaxMessage is the relay's max_message_length, in bytes.
+	MaxMessage config.Size `json:"maxMessage"`
+}
+
+// What a configuration is refused with, beside its values' own refusals.
+const (
+	unknownVersion strict.Problem = "a version this server doesn't read"
+	noListen       strict.Problem = "no address to listen on"
+	noFile         strict.Problem = "no path: the configuration names each file the namespace shares"
+	noProxyHeader  strict.Problem = "no header: a proxy gives its client's address in one"
+)
+
+// readConfig reads the configuration file at path, and refuses one that breaks its rules, saying where. Each
+// namespace's profile path comes back as a path the server opens: beside the configuration when it's relative.
+func readConfig(path string) (serverConfig, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return serverConfig{}, err
+	}
+	var c serverConfig
+	if err := strict.DecodeFile(data, &c, config.RefuseInlineKeys()); err != nil {
+		return serverConfig{}, err
+	}
+	var refusals strict.Collector
+	if c.V != configVersion {
+		refusals.Refuse("$.v", unknownVersion)
+	}
+	if c.Listen == "" {
+		refusals.Refuse("$.listen", noListen)
+	}
+	if c.Proxy != nil && c.Proxy.Header == "" {
+		refusals.Refuse("$.proxy.header", noProxyHeader)
+	}
+	for index, space := range c.Namespaces {
+		at := fmt.Sprintf("$.namespaces[%d]", index)
+		for field, value := range map[string]string{"profile": space.Profile, "bans": space.Bans,
+			"drafts": space.Drafts} {
+			if value == "" {
+				refusals.Refuse(at+"."+field, noFile)
+			}
+		}
+		if space.Profile != "" && !filepath.IsAbs(space.Profile) {
+			c.Namespaces[index].Profile = filepath.Join(filepath.Dir(path), space.Profile)
+		}
+	}
+	if err := refusals.Err(); err != nil {
+		return serverConfig{}, err
+	}
+	if _, err := blob.NewNamespaces(c.namespaces()); err != nil {
+		return serverConfig{}, fmt.Errorf("namespaces: %w", err)
+	}
+	return c, nil
+}
+
+// namespaces are the configuration's namespaces as package blob checks them, each with its configuration.
+func (c serverConfig) namespaces() []blob.Namespace[namespaceConfig] {
+	list := make([]blob.Namespace[namespaceConfig], 0, len(c.Namespaces))
+	for _, space := range c.Namespaces {
+		list = append(list, blob.Namespace[namespaceConfig]{Name: space.Name, Hosts: space.Hosts,
+			Store: space.Store, Profile: space})
+	}
+	return list
+}
+
+// proxy is the proxy the configuration trusts, or none.
+func (c serverConfig) proxy() proxy {
+	if c.Proxy == nil {
+		return proxy{}
+	}
+	return proxy{from: c.Proxy.From, header: c.Proxy.Header}
+}
+
+// readProfile reads the profile file at path, and refuses one that breaks its rules, saying where.
+func readProfile(path string) (profile, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return profile{}, err
+	}
+	var p profile
+	if err := strict.DecodeFile(data, &p, config.RefuseInlineKeys()); err != nil {
+		return profile{}, err
+	}
+	if p.V != profileVersion {
+		return profile{}, strict.Errors{{Path: "$.v", Problem: unknownVersion}}
+	}
+	if err := p.Rules.Validate(); err != nil {
+		return profile{}, fmt.Errorf("rules: %w", err)
+	}
+	if _, err := p.Uploaders.build(); err != nil {
+		return profile{}, strict.Errors{{Path: "$.uploaders", Problem: noUploaders}}
+	}
+	return p, nil
+}

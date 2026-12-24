@@ -1,0 +1,209 @@
+// Command blob-server serves blobs over HTTP, on the routes Blossom's BUDs give, for several apps at once: each
+// request's host picks its namespace, with that namespace's own profile, store and quotas.
+//
+//   - GET and HEAD /<sha256>[.ext] serve a blob the namespace serves, with ranges, its stored type as its
+//     Content-Type, and X-Content-Type-Options: nosniff. At one of its own URLs, which a purge drops, a cache may
+//     keep it a year; anywhere else, nothing.
+//   - PUT /upload takes a blob from a key its authorization proves, within the quota, read against the namespace's
+//     rules and hashed as it arrives; HEAD /upload answers the same checks from what the request declares, before any
+//     byte is sent (BUD-06).
+//   - DELETE /<sha256> removes its owner from a blob; GET /list/<pubkey> lists a key's own blobs; and, where the
+//     namespace takes reports, PUT /report hands a report of blobs to the moderators (BUD-09).
+//   - In a namespace with a classifier, each new blob is checked, and served only once it's found clean.
+//
+// Every refusal carries X-Reason, a reason as package nostr writes one, with fixed words and never what the request
+// held. The server logs counts, an hour at a time, and never a key, an address, a hash or a URL.
+//
+// Usage:
+//
+//	blob-server -config /etc/relay/blob-server.json
+//
+// Level: organism.
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/banfile"
+	"github.com/noidme-git/NamusKit/relay/blob"
+	"github.com/noidme-git/NamusKit/relay/blobstore"
+	"github.com/noidme-git/NamusKit/relay/follow"
+	"github.com/noidme-git/NamusKit/relay/journal"
+	"github.com/noidme-git/NamusKit/relay/reload"
+	"github.com/noidme-git/NamusKit/relay/spool"
+	"github.com/noidme-git/NamusKit/relay/ws"
+)
+
+// shutdownWait is how long the server lets the requests it's answering finish once it's told to stop.
+const shutdownWait = 30 * time.Second
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], os.Stderr)
+	stop()
+	os.Exit(code)
+}
+
+// run serves the configuration args name until ctx ends, logging to stderr, and returns the exit code: 0 once it
+// has stopped, 1 for a configuration it refuses or a server that fails, and 2 for arguments it doesn't take.
+func run(ctx context.Context, args []string, stderr io.Writer) int {
+	var lock sync.Mutex
+	log := func(line string) {
+		lock.Lock()
+		defer lock.Unlock()
+		_, _ = fmt.Fprintln(stderr, "blob-server: "+line)
+	}
+	flags := flag.NewFlagSet("blob-server", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	path := flags.String("config", "", "the server's configuration `file`")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *path == "" || flags.NArg() > 0 {
+		flags.Usage()
+		return 2
+	}
+	c, err := readConfig(*path)
+	if err != nil {
+		log("the configuration is refused: " + err.Error())
+		return 1
+	}
+	sites, closeAll, err := openSites(c, systemClock{}, log)
+	if err != nil {
+		log(err.Error())
+		return 1
+	}
+	defer closeAll()
+	if err := serve(ctx, c, sites, log); err != nil {
+		log("the server failed: " + err.Error())
+		return 1
+	}
+	return 0
+}
+
+// openSites opens each namespace the configuration gives, on clock, and returns them, and what closes their files;
+// it closes what it opened when one fails.
+func openSites(c serverConfig, clock follow.Clock, log func(line string)) ([]blob.Namespace[*site], func(), error) {
+	var closers []func() error
+	closeAll := func() {
+		for _, closeOne := range closers {
+			_ = closeOne()
+		}
+	}
+	var list []blob.Namespace[*site]
+	for _, space := range c.namespaces() {
+		s, closer, err := openSite(space.Profile, clock, log)
+		closers = append(closers, closer...)
+		if err != nil {
+			closeAll()
+			return nil, nil, fmt.Errorf("namespace %s: %w", space.Name, err)
+		}
+		list = append(list, blob.Namespace[*site]{Name: space.Name, Hosts: space.Hosts, Store: space.Store,
+			Profile: s})
+	}
+	return list, closeAll, nil
+}
+
+// openSite opens one namespace: its profile, its store and index under its store root, its spool, its ban list and
+// its relay; and returns its site and what closes what it opened, those it opened before one failed among them.
+func openSite(space namespaceConfig, clock follow.Clock, log func(line string)) (*site, []func() error, error) {
+	var closers []func() error
+	p, err := readProfile(space.Profile)
+	if err != nil {
+		return nil, closers, fmt.Errorf("the profile is refused: %w", err)
+	}
+	store, err := blobstore.OpenDisk(filepath.Join(space.Store, "blobs"))
+	if err != nil {
+		return nil, closers, err
+	}
+	closers = append(closers, store.Close)
+	indexDir := filepath.Join(space.Store, "index")
+	if err := os.MkdirAll(indexDir, 0o700); err != nil {
+		return nil, closers, err
+	}
+	index, err := blobstore.OpenIndex(store, journal.Options{Dir: indexDir, Name: "records", Log: log})
+	if err != nil {
+		return nil, closers, err
+	}
+	closers = append(closers, index.Close)
+	drafts, err := spool.Open(space.Drafts)
+	if err != nil {
+		return nil, closers, err
+	}
+	closers = append(closers, drafts.Close)
+	banned, err := banfile.OpenReader(space.Bans, reload.Options{Now: clock.Now, Log: log})
+	if err != nil {
+		return nil, closers, err
+	}
+	var source follow.Source
+	if space.Relay != nil {
+		source, err = follow.NewSocketSource(space.Relay.URL, follow.SocketOptions{Dial: ws.DialOptions{
+			Options: ws.Options{MaxMessage: int64(space.Relay.MaxMessage), Clock: clock}}})
+		if err != nil {
+			return nil, closers, err
+		}
+	}
+	s, err := newSite(p, siteParts{name: space.Name, hosts: space.Hosts, store: store, index: index, drafts: drafts,
+		source: source, bans: banned.List, clock: clock, random: rand.Reader, log: log})
+	return s, closers, err
+}
+
+// serve answers the namespaces' requests on the configuration's address, and runs their clocks, until ctx ends;
+// then it lets the requests it's answering finish, for up to shutdownWait, and returns.
+func serve(ctx context.Context, c serverConfig, list []blob.Namespace[*site], log func(line string)) error {
+	sites, err := blob.NewNamespaces(list)
+	if err != nil {
+		return err
+	}
+	var running sync.WaitGroup
+	defer running.Wait()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	listener, err := net.Listen("tcp", c.Listen)
+	if err != nil {
+		return err
+	}
+	server := &http.Server{Handler: newHandler(sites, c.proxy())}
+	for _, space := range list {
+		running.Go(func() { space.Profile.run(ctx) })
+	}
+	shutDown := make(chan struct{})
+	go func() {
+		defer close(shutDown)
+		<-ctx.Done()
+		stopping, stopped := context.WithTimeout(context.Background(), shutdownWait)
+		defer stopped()
+		_ = server.Shutdown(stopping)
+	}()
+	log("serving")
+	err = server.Serve(listener)
+	cancel()
+	<-shutDown
+	if errors.Is(err, http.ErrServerClosed) {
+		log("stopped")
+		return nil
+	}
+	return err
+}
+
+// systemClock is the computer's own clock.
+type systemClock struct{}
+
+// Now is the computer's time.
+func (systemClock) Now() time.Time { return time.Now() }
+
+// After returns a channel that receives the time once d has passed.
+func (systemClock) After(d time.Duration) <-chan time.Time { return time.After(d) }

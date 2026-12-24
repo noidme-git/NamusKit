@@ -1,0 +1,144 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/bans"
+	"github.com/noidme-git/NamusKit/relay/blob"
+	"github.com/noidme-git/NamusKit/relay/blobauth"
+	"github.com/noidme-git/NamusKit/relay/blobauth/quota"
+	"github.com/noidme-git/NamusKit/relay/bloblife"
+	"github.com/noidme-git/NamusKit/relay/blobstore"
+	"github.com/noidme-git/NamusKit/relay/contract"
+	"github.com/noidme-git/NamusKit/relay/counts"
+	"github.com/noidme-git/NamusKit/relay/follow"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/ratelimit"
+	"github.com/noidme-git/NamusKit/relay/spool"
+)
+
+// site is one namespace as the server runs it: its rules, and the parts that keep its blobs and decide on them.
+type site struct {
+	origins []string // "https://" and each of its hosts: its blobs' URLs, the first its descriptors'
+	rules   blob.Rules
+	reports bool
+	store   blobstore.Store
+	index   *blobstore.Index
+	life    *bloblife.Lifecycle
+	auth    *blobauth.Auth
+	quota   *quota.Quota
+	sweeper *blobstore.Sweeper
+	drafts  *spool.Spool
+	counts  *counts.Counts
+	safety  *safety
+}
+
+// siteParts are what a site runs on beyond its profile: main opens them from the configuration, and a test gives
+// fakes.
+type siteParts struct {
+	// name is the namespace's name, which its counts' lines give.
+	name string
+	// hosts are the namespace's hosts, the first the one its descriptors name.
+	hosts []string
+	// store keeps the namespace's bytes, and index their records.
+	store blobstore.Store
+	index *blobstore.Index
+	// drafts is the spool the moderation worker reads ticket drafts from.
+	drafts *spool.Spool
+	// classifier checks each new blob; nil for a namespace that checks none.
+	classifier contract.Classifier
+	// purger drops a cache's copies of a blob no longer served; nil for no cache in front of the server.
+	purger contract.CachePurger
+	// source is the relay whose events name the namespace's blobs; nil where none do.
+	source follow.Source
+	// bans gives the relay's ban list as it is now.
+	bans func() *bans.List
+	// clock is the time every part reads and waits on.
+	clock follow.Clock
+	// random keys the quota's hashes of keys and addresses.
+	random io.Reader
+	// log takes the counts' lines and the sweeps'.
+	log func(line string)
+}
+
+// countNames are the counters each site's hourly line gives: what it served, kept and refused, by its fixed names,
+// so no key, address, hash or URL reaches the log.
+func countNames() []string {
+	return []string{"served", "uploaded", "uploaded.again", "preflights", "deleted", "listed", "reported",
+		"refused.invalid", "refused.auth-required", "refused.blocked", "refused.restricted", "refused.rate-limited",
+		"refused.error", "checks.clean", "checks.flagged", "checks.blocked", "checks.undecided", "checks.failed",
+		"failures", "takedowns", "quarantines", "purges.failed"}
+}
+
+// newSite makes the site a namespace runs as, from its profile and its parts, or refuses a profile its parts refuse.
+func newSite(p profile, parts siteParts) (*site, error) {
+	if err := p.Rules.Validate(); err != nil {
+		return nil, fmt.Errorf("rules: %w", err)
+	}
+	origins := make([]string, 0, len(parts.hosts))
+	for _, host := range parts.hosts {
+		origins = append(origins, "https://"+host)
+	}
+	life, err := bloblife.New(bloblife.Options{Policy: p.policy(), Classifier: parts.classifier, Bans: parts.bans,
+		Now: parts.clock.Now})
+	if err != nil {
+		return nil, err
+	}
+	authConfig, err := p.authConfig(parts.hosts)
+	if err != nil {
+		return nil, err
+	}
+	auth, err := blobauth.New(authConfig, parts.clock.Now)
+	if err != nil {
+		return nil, err
+	}
+	keyer, err := ratelimit.NewKeyer(parts.random)
+	if err != nil {
+		return nil, err
+	}
+	allowance, err := quota.New(p.quotaConfig(), keyer, parts.index.Bytes, parts.clock.Now)
+	if err != nil {
+		return nil, err
+	}
+	sweeper, err := blobstore.NewSweeper(blobstore.SweeperOptions{Index: parts.index, Lifecycle: life,
+		Purger: parts.purger, Origins: origins, Source: parts.source, Filter: nostr.Filter{Kinds: p.Sweep.Kinds},
+		Every: time.Duration(p.Sweep.Every), Clock: parts.clock, Log: parts.log})
+	if err != nil {
+		return nil, err
+	}
+	lines, err := counts.New("blob-server."+parts.name, countNames(), parts.clock, parts.log)
+	if err != nil {
+		return nil, err
+	}
+	s := &site{origins: origins, rules: p.Rules, reports: p.Reports, store: parts.store, index: parts.index,
+		life: life, auth: auth, quota: allowance, sweeper: sweeper, drafts: parts.drafts, counts: lines}
+	s.safety = newSafety(s, parts.classifier != nil, parts.clock)
+	return s, nil
+}
+
+// run keeps the site's clocks going until ctx ends: its hourly counts, its sweeps, and its blobs' safety checks,
+// those pending as it starts among them.
+func (s *site) run(ctx context.Context) {
+	s.safety.start(ctx)
+	go s.counts.Run(ctx)
+	_ = s.sweeper.Run(ctx)
+	s.safety.wait()
+}
+
+// refuse answers with the refusal, and counts it by its code.
+func (s *site) refuse(w http.ResponseWriter, r refusal) {
+	s.counts.Add("refused."+string(r.reason.Code), 1)
+	refuse(w, r)
+}
+
+// purge drops the copies a cache keeps of the blobs the namespace no longer serves, as the index owes them. One that
+// fails stays owed, for the next sweep.
+func (s *site) purge(ctx context.Context) {
+	if err := s.sweeper.Purge(ctx); err != nil {
+		s.counts.Add("purges.failed", 1)
+	}
+}
