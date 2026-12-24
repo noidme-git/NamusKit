@@ -104,8 +104,8 @@ type Config struct {
 	ClockAhead time.Duration
 	// MaxRemembered is the most authorizations Accept remembers at once, each until it expires. When it holds that
 	// many, Accept forgets the one that expires soonest to take another, and that one could be replayed until it
-	// expires: so a server gives it room for every request it acts on within MaxLife, its uploads and deletions. Zero
-	// keeps DefaultMaxRemembered.
+	// expires: so a server gives it room for every request it acts on within MaxLife and ClockAhead together, the
+	// longest one is remembered, its uploads and deletions. Zero keeps DefaultMaxRemembered.
 	MaxRemembered int
 	// Uploaders decides which keys may upload: Anyone, an Allowlist or RelayKnown. It's needed.
 	Uploaders Uploaders
