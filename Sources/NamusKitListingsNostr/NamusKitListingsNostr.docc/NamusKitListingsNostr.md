@@ -30,6 +30,9 @@ let service = NostrListingService(
 )
 ```
 
+<doc:ListingsOverNostr> says what each part does, and sets the marketplace up step by step: the relays, the person's
+key, the codec sized to the relay's limits, and the app's centre over the service.
+
 ### A listing as an event
 
 A ``ListingEventCodec`` is the area's codec: it writes a listing as NIP-99's classified listing, kind 30402 by default,
@@ -76,8 +79,9 @@ says what the app's relay and photo host do.
 
 ## Topics
 
-### The service
+### Essentials
 
+- <doc:ListingsOverNostr>
 - ``NostrListingService``
 - ``NostrListingService/Configuration``
 - <doc:RelaySide>

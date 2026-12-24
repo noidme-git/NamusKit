@@ -1,0 +1,149 @@
+# Listings over Nostr
+
+Run a marketplace on Nostr relays and Blossom photo hosts with ``NostrListingService``, composed from the kits' generic
+parts, and wire it into an app.
+
+## Overview
+
+``NostrListingService`` is NamusKitListings' `ListingService` for a marketplace that needs no server of its own beyond a
+relay and a photo host. It has no publishing, paging, deletion or photo hosting of its own: each of those has one owner
+among the kits, and the service puts them together with the app's choices. The app's screens talk to a `ListingCenter`
+over it, so they name no backend.
+
+### The parts
+
+| Part | Kit | What it does for listings |
+|---|---|---|
+| `AreaListingService` | NamusKitListings | the marketplace over area posts: a listing's address made from the change that created it, the owner's moves, searches matched on the device, a journal of the person's own listings, and photos prepared before they go up and taken down once nothing shows them |
+| `NostrAreaPostService` | NamusKitPlacesNostr | the posts on relays: each event written with its key, cells, topics, labels and expiry, signed as it's sent and sent again the same until the relays have it, copied to the mirrors, and recorded where it went, for its deletion |
+| ``ListingEventCodec`` | NamusKitListingsNostr | a listing's own part of its event, a classified listing (NIP-99) by default, within the app's relay's limits, and the field of the listing each field of the event carries |
+| `BlossomPhotoHost` | NamusKitMediaNostr | photos on the app's Blossom servers, each upload signed with the person's key |
+| saved listings | NamusKitListingsNostr, over NamusKitNostr's `ListEvent` | the person's private bookmark list (NIP-51), sealed to their own key |
+| moderators' labels | NamusKitListingsNostr | the newest label (NIP-32) one of the app's moderators signed about a listing, as its decision |
+
+One signer, the person's, signs all they send: their listings, their list and their photo uploads, so what they post is
+theirs to take down.
+
+On its way out, a listing the centre has checked against its category's schema goes from the centre's outbox to the
+service, under its change's key. `AreaListingService` makes its address from the key and files it in its place's cells;
+`NostrAreaPostService` has the codec write the listing's part of the event, and its transport signs the event and sends
+it to the app's relay, whose answer decides the change; once that relay has it, copies go to the mirrors. On its way in,
+a page of events from the app's relay is read back checked, each event the codec reads becomes a listing, and
+`AreaListingService` matches each against the person's search on the device.
+
+### What the app decides
+
+Each choice that belongs to an app comes in as a parameter, and the kits' defaults stand for the rest:
+
+| The app's choice | Given as | By default |
+|---|---|---|
+| its relay, whose answer decides each change | ``NostrListingService/Configuration/relay`` | none: it's required |
+| public relays each listing is copied to | ``NostrListingService/Configuration/mirrorRelays`` | none |
+| its moderators' keys | ``NostrListingService/Configuration/moderators`` | none |
+| the answer for a listing held for review | ``NostrListingService/Configuration/heldAnswer`` | `restricted: held …` |
+| price bands, in the marketplace's currency | ``NostrListingService/Configuration/indexing`` | none: listings are filed by category and place |
+| lifetimes, pages and how photos are prepared | ``NostrListingService/Configuration/policy`` | `AreaListingService.Policy.standard` |
+| the listings' kind and label namespaces, and the relay's limits | ``ListingEventFormat`` | kind 30402, "ugc" and "moderation", 32 KiB |
+| the catalogue | ``ListingEventCodec/categories`` | none: it's required |
+| the photo servers | the `BlossomClient` | none: a marketplace without photos |
+
+### Connect to the relays
+
+The steps below set the marketplace up in an app. The person's key signs everything they publish; keep it in the app's
+secret store, as NamusKitNostr's Getting Started shows. Put the app's relay and the public relays in a pool, with a
+fetcher that reads what each relay publishes about itself as the pool starts. The app's relay serves a person's bookmark
+list only to them, after a login (NIP-42), so give it the person's key to present; public relays get none:
+
+```swift
+import NamusKitCore
+import NamusKitListings
+import NamusKitListingsNostr
+import NamusKitNostr
+
+let signer = LocalSigner(key)
+let pool = RelayPool(
+    relays: [
+        Relay(url: relayURL, credentials: [key], configuration: .init(challengeTimeout: .seconds(2)), log: log),
+        Relay(url: mirrorURL, log: log),
+    ],
+    information: RelayInformationFetcher(log: log),
+    log: log
+)
+await pool.start()
+```
+
+### Write listings within the relay's limits
+
+Make the codec with the marketplace's catalogue and a format sized to what the app's relay publishes of its limits:
+
+```swift
+let limits = await pool.information(for: relayURL)?.limits ?? .conservative
+let codec = ListingEventCodec(format: ListingEventFormat(relayLimits: limits), categories: catalogue)
+```
+
+A listing the relay wouldn't take is refused on the phone, before it's signed: an event larger than the relay's message
+length as a problem with its photos, and details longer than its content length as a problem with its details. A relay
+that publishes no message length is held to 32 KiB. Every reader of the app's listings uses the same format, since a
+reader finds only the kind it asks for.
+
+### Make the service and the centre
+
+The service and the centre keep their files in directories of their own, so they share one store, protected and kept out
+of backups as the person's data. Make the centre as the service's ``NostrListingService/owner``, the person it posts as,
+so the person's own listings are theirs to change:
+
+```swift
+let files = DiskFileStore(
+    directory: .applicationSupportDirectory.appending(path: "Listings"),
+    protection: .completeUntilFirstUserAuthentication,
+    isExcludedFromBackup: true,
+    log: log
+)
+let service = NostrListingService(
+    pool: pool,
+    makeRelay: { url in Relay(url: url, log: log) },
+    signer: signer,
+    codec: codec,
+    configuration: .init(
+        relay: relayURL,
+        mirrorRelays: [mirrorURL],
+        moderators: moderatorKeys,
+        indexing: ListingIndexing(currencyCode: currencyCode)
+    ),
+    store: files,
+    photos: BlossomClient(servers: [photoServerURL], log: log),
+    log: log
+)
+let center = ListingCenter(service: service, account: service.owner, store: files, log: log)
+
+var registry = Registry()
+service.register(into: &registry)  // the listings posted here, the events being sent and where each went
+center.register(into: &registry)   // drafts, photos waiting to upload, and changes on their way
+try await center.start()
+```
+
+`makeRelay` reaches a relay the pool no longer has, such as a public relay the app has since dropped, so a listing's
+deletion still goes everywhere the listing went: make each relay as the pool's are made, on the same network route.
+
+### Saved searches and offers
+
+Neither reaches a relay. Saved searches stay on the phone, and the centre checks them for new listings from the app's
+background refresh, as NamusKitListings' Getting Started shows; offers travel in the chat between buyer and seller. The
+service answers both `ListingsError.unsupported`, as it answers reports, allowances and packages. <doc:RelaySide> says
+what the app's relay and photo host do for the marketplace, and how a saved-search matcher beside the relay would alert
+a person while the app is closed.
+
+### Tests and previews
+
+An app's tests and previews give its centre NamusKitListings' `InMemoryListingService` in place of the service, so they
+need no relay, photo host or network.
+
+### Logs
+
+The service writes under "listings-nostr.saved" and "listings-nostr.moderation", and each part under its own:
+"listings.area" for the marketplace, with "media.photos" as photos are prepared; "places-nostr.posts" for the posts,
+with "nostr.transport" as they're sent; and "media-nostr" for the photo host. The relays, the pool, the fetcher and the
+Blossom client write with the log the app gives them, under "nostr.relay", "nostr.pool", "nostr.relay-information" and
+"nostr.blossom", and their connections and requests under NamusKitRealtime's and NamusKitAPI's. Each writes counts and
+codes, and identifiers only redacted: never a listing's words, price or place, a photo's address or hash, a key, or a
+relay's words.
