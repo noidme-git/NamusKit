@@ -20,6 +20,7 @@ sides follow.
     {"id": "email", "type": "email", "class": "contact", "spelledForms": ["ats.en"]},
     {"id": "offers", "type": "words", "class": "scam", "lists": ["offers.en"]}
   ],
+  "limits": {"maxLength": 20000, "maxFindings": 100},
   "lists": {
     "tlds": ["com", "org"],
     "ats.en": ["at", "(at)"],
@@ -39,6 +40,7 @@ checked; a key the format doesn't have, at any level, is refused.
 | `v` | a whole number | The format's version, `1`. A newer version is refused, so a reader never half-reads a format it doesn't know. |
 | `detectors` | an array of detectors | Required. The detectors in order: findings that start at one place are listed in this order. |
 | `lists` | an object of lists | Optional. Each key is a list's name, each value an array of entries. |
+| `limits` | an object | Optional. How much of a text is read, and how many findings are given (see <doc:TextScreenFormat#Limits>). |
 
 A detector's ID, a class and a list's name are **names**: lowercase ASCII letters and digits, in words joined by single
 `.` or `-`, at most 64 bytes (`contact`, `numbers.en`, `payment-card`). Detector IDs are unique in a document.
@@ -106,9 +108,32 @@ finding carries its own class or the detector's.
 **`reservedNames`**: names only an operator may use, such as "support". `lists` (list names, required) names the lists
 of names, each matched as whole words.
 
+### Limits
+
+| Key | Holds | Default |
+|---|---|---|
+| `maxLength` | 1 to 1,000,000 | 20,000: how many characters of a text are read, counted as below; the rest isn't. |
+| `maxFindings` | 1 to 10,000 | 100: how many findings are given for a text, the first in their order. |
+
+An app or a server that takes longer texts limits its fields to `maxLength`, or writes a longer one: what's past it
+isn't screened.
+
+### The default screen
+
+``TextScreen/contactDetails`` is a document an app starts from. It knows no country's numbers or endings, nor any
+language's spelled-out forms; an app adds its own detectors and lists beside these. Its document, here on four lines:
+
+```json
+{"detectors":[{"class":"contact","id":"number","maxGap":1,"minRun":8,"type":"digits"},
+{"class":"contact","id":"links","schemes":["http","https"],"tlds":["tlds"],"type":"links"},
+{"class":"contact","id":"email","type":"email"}],"limits":{"maxFindings":100,"maxLength":20000},
+"lists":{"tlds":["com","net","org"]},"v":1}
+```
+
 ## Reading the text
 
 A text is read as its characters: Unicode's extended grapheme clusters, as Swift's `Character` and UAX #29 define them.
+Only its first `maxLength` characters are read.
 
 1. **The fold.** Each character is folded alone with NamusKitCore's fold, in no language's case rules: case, accents
    and width are ignored, compatibility forms are plain letters, invisible formatting, variation selectors, skin tones
@@ -183,7 +208,27 @@ A ``TextScreen/Finding`` names its detector's ID and its class, and its range is
 the character its first folded character came from to the end of the character its last came from. Findings come in
 the order they start; those starting at one place in the order of their detectors, then the shorter first, then by
 class. A detector gives one finding for each class and range, however many entries match there. Different detectors
-may find the same text: an email address's domain is also a bare domain.
+may find the same text: an email address's domain is also a bare domain. Only the first `maxFindings` are given.
+
+## Bounded work
+
+Every detector reads the folded text from left to right and never backtracks: it looks ahead or back only as far as a
+bound the document sets (the `maxGap` characters after a multiplier, the words of a phrase) or to the next separator
+(the name before an at sign, the labels of a host), so each character is read a bounded number of times. The work a
+text takes grows in proportion to the characters read, which `maxLength` bounds, and a server that screens every text
+it takes can't be held up by one made to be slow. A reader of the format that
+needs a regular expression uses one that runs in linear time, such as RE2, never one that backtracks.
+
+The kit counts its work as steps (one for each character folded, and one each time a detector reads a folded character
+or a word), and its tests check that a 10 KB text of any shape takes no more than 4 steps a character for each
+detector.
+
+## Relay vectors
+
+The relay vectors' `text-screen` area holds documents, texts and the findings the kit makes of them, each as its
+detector's ID, its class and its span in Unicode-scalar offsets into the text as given, the end excluded; and
+documents the kit refuses, each with its path and problem. A server that reads this format checks itself against
+them.
 
 ## Problems
 
@@ -196,5 +241,5 @@ would be. A screen built in code is checked the same way, at the paths its docum
 
 ``TextScreen/document()`` writes canonical JSON (RFC 8785): keys sorted, no spaces, so one screen is always the same
 bytes. It writes `v`, every detector with its numbers (`minRun`, `maxGap`, `length`), its `checksum`, its `lists`, and
-only the other arrays that aren't empty; and `lists` when there are any, each entry as its text alone when it has
-nothing else.
+only the other arrays that aren't empty; `limits` with both its numbers; and `lists` when there are any, each entry as
+its text alone when it has nothing else.
