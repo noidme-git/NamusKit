@@ -32,10 +32,12 @@ struct ActionTileImageTests {
         #expect(drawnPicture.ink == drawnSymbol.ink, "\(family), \(style)")
     }
 
-    /// `tiles`, their pictures loaded through a loader that hands back a half-clear picture, drawn in `family` side by
-    /// side in time: each drawn again until every picture has loaded, as each tells the views around it through
-    /// `LoadedImageStageKey`, then a few times more, as each tile follows the stage it heard. Drawn in step, so what
-    /// moves in the theme's motion, such as the picture fading in, stands at the same point in each.
+    /// `tiles`, their pictures loaded through a loader that hands back a half-clear picture, drawn in `family` with no
+    /// motion: each drawn again until every picture has loaded, as each tells the views around it through
+    /// `LoadedImageStageKey`, then once more, as each tile follows the stage it heard in the drawing after the one that
+    /// told it. With no motion, how the turns fall can't change what a tile draws: a picture that came in its load's
+    /// animation drew its soft edge one unit apart from one that came without it, where it meets the high-contrast
+    /// border, so two tiles that differed only in that once failed to match.
     static func loaded<Tile: View>(_ tiles: [Tile], family: Theme.Family) async throws -> [Pixels] {
         let heard = tiles.map { _ in HeldValue<LoadedImageStage?>(nil) }
         let drawn = zip(tiles, heard).map { tile, heard in
@@ -48,20 +50,13 @@ struct ActionTileImageTests {
                     .overlayPreferenceValue(LoadedImageStageKey.self) { reported -> Color in
                         heard.value = reported
                         return Color.clear
-                    },
+                    }
+                    .transaction { $0.animation = nil },
                 theme: family.theme
             )
         }
-        func redrawAll() async {
-            await Task.yield()
-            drawn.forEach { $0.redraw() }
-        }
-        for _ in 0..<20 where heard.contains(where: { $0.value != .loaded }) {
-            await redrawAll()
-        }
+        await settle(drawn) { heard.allSatisfy { $0.value == .loaded } }
         try #require(heard.allSatisfy { $0.value == .loaded }, "the pictures loaded")
-        // Each tile hears the stage after the pass that reported it, and follows it on a later one.
-        await redrawAll()
         return try drawn.map { try #require($0.draw().flatMap { Pixels($0) }) }
     }
 
