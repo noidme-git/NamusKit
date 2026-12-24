@@ -1,4 +1,5 @@
 import NamusKitContacts
+import NamusKitModeration
 
 /// What went wrong with something a people screen was asked to do, in words the person can be told.
 ///
@@ -11,7 +12,7 @@ public enum ContactsUIError: Error, Sendable, Hashable, CaseIterable {
     case ownIdentity
     /// The person blocked them. Unblock them first.
     case blocked
-    /// The person blocks as many identities as the app allows. Unblock someone first.
+    /// The person blocks as many people and things as the app's block list allows. Unblock someone first.
     case blockListFull
     /// The contact's keys aren't verified, and the app shares only contacts whose keys the person checked.
     case notShareable
@@ -40,25 +41,26 @@ public enum ContactsUIError: Error, Sendable, Hashable, CaseIterable {
     case storageDamaged
 
     /// The case that says what `error` means for the person: a ``ContactsUIError`` as it is, NamusKitContacts' errors
-    /// by what they mean, and anything else, such as a file store's error, as ``storageFailed``.
+    /// by what they mean, a full block list as ``blockListFull``, and anything else, such as a file store's error, as
+    /// ``storageFailed``.
     init(_ error: any Error) {
         if let error = error as? ContactsUIError {
             self = error
         } else if let error = error as? ContactsError {
             self = ContactsUIError(error)
+        } else if error as? ModerationError == .listFull {
+            self = .blockListFull
         } else {
             self = .storageFailed
         }
     }
 
-    // swiftlint:disable cyclomatic_complexity
     /// The case that says what a NamusKitContacts error means for the person.
     init(_ error: ContactsError) {
         switch error {
         case .notFound: self = .notFound
         case .ownIdentity: self = .ownIdentity
         case .blocked: self = .blocked
-        case .blockListFull: self = .blockListFull
         case .notAnInviteLink: self = .notAnInvite
         case .expired: self = .inviteExpired
         case .malformedInvite, .authenticationFailed: self = .malformedInvite
@@ -68,7 +70,6 @@ public enum ContactsUIError: Error, Sendable, Hashable, CaseIterable {
         case .malformedMessage: self = .storageFailed
         }
     }
-    // swiftlint:enable cyclomatic_complexity
 
     /// Whether the screen turned the action down, a warning in the log, rather than failing at it, an error.
     var isRefusal: Bool {

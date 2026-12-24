@@ -114,9 +114,9 @@ struct ContactStoreContactsTests {
         try await ada.store.save(grace)
         #expect(await snapshots.next()?.contacts == [grace])
 
-        let bob = Identity().fingerprint
-        try await ada.store.block(bob)
-        #expect(await snapshots.next()?.blockedIDs == [bob])
+        let bob = Identity().publicIdentity
+        _ = try await ada.store.makeRequest(to: bob)
+        #expect(await snapshots.next()?.requests.map(\.publicIdentity) == [bob])
     }
 
     @Test("A slow reader of updates gets the newest contents, not every step")
@@ -133,7 +133,7 @@ struct ContactStoreContactsTests {
     @Test("Removing everything empties the store and tells the readers")
     func removingAll() async throws {
         try await ada.store.save(contact(named: "Grace"))
-        try await ada.store.block(Identity().fingerprint)
+        _ = try await ada.store.makeRequest(to: Identity().publicIdentity)
         var snapshots = try await ada.store.updates().makeAsyncIterator()
         _ = await snapshots.next()
 

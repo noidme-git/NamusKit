@@ -80,7 +80,8 @@ make 30 digits. The number is the two identities' digits ordered by fingerprint,
 
 ### Stored contacts
 
-A ``ContactStore`` keeps its state in one file: the format version as an unsigned LEB128 varint (1), then a JSON
-document with the contacts, the pending requests, the messages already handled, the requests it sent and the blocked
-fingerprints.
-Readers ignore keys they don't know and leave out records whose keys don't parse.
+A ``ContactStore`` keeps its state in one file: the format version as an unsigned LEB128 varint (2), then a JSON
+document with the contacts, the pending requests, the messages already handled and the requests it sent.
+Readers ignore keys they don't know and leave out records whose keys don't parse. Version 1 also held the fingerprints
+the person blocked: it's still read, and they're left behind, as the app's block list keeps them now. A reader of
+version 1 refuses version 2 as newer.

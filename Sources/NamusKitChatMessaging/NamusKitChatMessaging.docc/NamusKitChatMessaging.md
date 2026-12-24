@@ -7,12 +7,12 @@ NamusKitMessaging needs, so NamusKitChatUI and NamusKitChatsUI stay free of any 
 
 NamusKitChatUI's conversation screen and NamusKitChatsUI's inbox read conversations and messages in the app's own
 identifiers, through seams an app implements over wherever it keeps them. This kit implements those seams over
-NamusKitMessaging, NamusKitContacts, a group membership and NamusKitNotifications' mutes:
+NamusKitMessaging, NamusKitContacts, a group membership, NamusKitNotifications' mutes and NamusKitModeration's blocks:
 
 - ``MessengerConversationService`` is a conversation screen's `ConversationService` over a `Messenger` and its
   `MessageStore`, and `ConversationModel`'s initialiser here makes one for a conversation.
 - ``MessengerInbox`` is an inbox's `InboxModel` over the same store, named from the person's contacts and groups, with
-  mutes in the app's `MuteList`.
+  mutes in the app's `MuteList`, and the people the app's `BlockList` blocks hidden the moment they're blocked.
 - ``MessageIndexer`` keeps a NamusKitSearch index in step with the store, for the inbox's search.
 
 A person is named on every screen by their fingerprint's `PersonID`, NamusKitContacts' `PersonID(_:)`, and a
@@ -28,7 +28,7 @@ words; the models and the messenger log under their own kits' categories.
 
 ## Getting started
 
-Make the messenger, its store, the contacts and the mutes once, as the app starts:
+Make the messenger, its store, the contacts, the mutes and the block list once, as the app starts:
 
 ```swift
 import NamusKitChatMessaging
@@ -51,7 +51,7 @@ Put the inbox on screen, and run it from the screen's task:
 ```swift
 let inbox = MessengerInbox(
     messenger: messenger, store: messages, contacts: contacts, groups: membership,
-    you: identity.fingerprint, mutes: mutes, search: index, files: files, log: log
+    you: identity.fingerprint, mutes: mutes, blocks: blocks, search: index, files: files, log: log
 )
 
 InboxScreen(model: inbox.model)

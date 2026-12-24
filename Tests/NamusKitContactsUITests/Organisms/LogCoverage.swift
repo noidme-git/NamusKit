@@ -73,6 +73,7 @@ enum LogCoverage {
     /// The organisms that write under the category of the model that owns them, and why.
     static let ownersCategory: [String: String] = [
         "Organisms/SnapshotFeed.swift": "Each model's own feed, made with the model's log.",
+        "Organisms/BlockListFeed.swift": "The list's and the profile's own feed of blocks, made with the model's log.",
         "Organisms/MessageHandoff.swift": "Each model's own hand-off to delivery, made with the model's log.",
         "Organisms/PersonActions.swift": "The list's and the profile's shared actions, made with the model's log.",
         "Organisms/RequestExpiryWait.swift": "The list's and the profile's wait for expiry, made with the model's log.",

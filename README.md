@@ -130,9 +130,10 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   for notification service extensions; and an in-memory scheduler for tests.
 - **NamusKitContacts** (Domain): contacts keyed by the fingerprint of their public identity, with their profile, a
   nickname and whether their keys are verified; requests to become contacts, signed by the sender and sealed to the
-  recipient, that the app delivers over any transport and each of which is applied once; blocked identities; signed
-  invites with an expiration date, shared as a link or a QR code; safety numbers both people can compare; names from
-  others cleaned before an app shows them; and everything kept in the app's own file store.
+  recipient, that the app delivers over any transport and each of which is applied once, turned away from anyone the
+  app's block list blocks; signed invites with an expiration date, shared as a link or a QR code; safety numbers both
+  people can compare; names from others cleaned before an app shows them; and everything kept in the app's own file
+  store.
 - **NamusKitSearch** (Domain): an on-device full-text index on the system's SQLite and FTS5, kept in a file store
   of the app's own: documents with a kind, a container, a title, a body, hidden keywords and a date; text searched as
   a person types it, word starts in any order or quoted phrases, with case, accents and keyboard spellings of Indic
@@ -262,7 +263,8 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   contact's name.
 - **NamusKitChatMessaging** (Screens): the Messaging kit behind the two chat screen kits, so neither imports a
   backend: a conversation service over the messenger and its store, an inbox named from the contacts and the groups'
-  members, with mutes in the Notifications kit's mute list, and the indexer that keeps the Search kit's index in step.
+  members, with mutes in the Notifications kit's mute list and blocks from the Moderation kit's block list, and the
+  indexer that keeps the Search kit's index in step.
 - **NamusKitCallsUI** (Screens): the models behind a call screen and a calls list, drawing nothing themselves: it
   follows the Calls kit's call center and turns each call into NamusKitUI's values (what the screen says under the
   name, who's on the call from the contacts, which controls it offers, how the connection holds, and whether the full
@@ -275,9 +277,10 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   number, where the person answers a request, verifies, sets a nickname, mutes, blocks, removes or shares them; and
   invites, the person's own as a link or a code on the screen and someone else's invite or contact card received.
   Each person is a summary in NamusKitUI's values (name, avatar colour, verification marks, presence), followed as
-  the Contacts kit's store changes. Someone new whose name looks like a contact's, or a contact whose keys changed,
-  carries a safety notice until the person compares safety numbers again; requests and acceptances go out through a
-  delivery the app provides; and the log carries people and invites only redacted, never a name, a link or a search.
+  the Contacts kit's store and the Moderation kit's block list change. Someone new whose name looks like a contact's,
+  or a contact whose keys changed, carries a safety notice until the person compares safety numbers again; requests
+  and acceptances go out through a delivery the app provides; and the log carries people and invites only redacted,
+  never a name, a link or a search.
 - **NamusKitMediaUI** (Screens): the models behind the screens that show photos and videos, drawing nothing
   themselves: a full-screen viewer, a gallery grid and a picker. It turns the app's media into items and those into
   NamusKitUI's media values (an image reference, the kind of content with a clip's length, a download's progress, the

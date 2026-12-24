@@ -2,8 +2,8 @@ import Foundation
 import NamusKitCore
 import NamusKitIdentity
 
-/// Keeps an app's contacts, the requests to become contacts it sent and received, and the identities it blocked; and
-/// makes and reads the messages those requests travel in.
+/// Keeps an app's contacts and the requests to become contacts it sent and received, and makes and reads the messages
+/// those requests travel in.
 ///
 /// The store never sends anything itself. A request or an acceptance comes back as a ``ContactMessage`` for the app to
 /// deliver over any transport, and whatever arrives goes to ``receive(_:)``, which says what it changed. Messages are
@@ -23,7 +23,12 @@ import NamusKitIdentity
 /// ``Limits/maximumIncomingRequests`` from others, and a request expires after ``Limits/requestLifetime``. Declining is
 /// silent. Every message is applied once: a copy of one already handled, or one sent before the newest message from the
 /// same person, changes nothing, so a request you declined doesn't come back, and an old profile doesn't return, when a
-/// transport delivers a message again. Messages from someone you blocked are ignored.
+/// transport delivers a message again.
+///
+/// Whom the person blocks is the app's to keep, in one list for the whole app, such as NamusKitModeration's
+/// `BlockList`: the store asks it through the `isBlocked` it's given. It ignores messages from someone blocked, refuses
+/// to ask them, and ends a request waiting either way with them at its next call. A contact the person blocks stays a
+/// contact; remove them too to have them gone.
 ///
 /// Keep one store per file, in one process. The store reads its file once and keeps the state in memory, so two stores
 /// on one file, such as an app's and its extension's over a shared container, would overwrite each other's changes.
@@ -43,6 +48,8 @@ public actor ContactStore {
     private let files: any FileStore
     let limits: Limits
     let now: @Sendable () -> Date
+    /// Whether the person blocks someone, by the app's block list.
+    let isBlocked: @Sendable (Fingerprint) -> Bool
     /// The log, under the "contacts" category.
     let log: Log
     private(set) var profile: Profile
@@ -60,12 +67,15 @@ public actor ContactStore {
     ///   - profile: What your requests and acceptances tell people about you. Change it with ``setProfile(_:)``.
     ///   - files: Where the state is kept, such as a `DiskFileStore` with data protection.
     ///   - path: The file the state lives in, within `files`. `"contacts"` by default.
-    ///   - limits: How many requests and blocked identities the store keeps, and how long requests last.
+    ///   - limits: How many requests the store keeps, and how long requests last.
     ///   - now: The clock that dates requests, contacts and expirations. The system clock by default, a convenience;
     ///     tests pass their own.
+    ///   - isBlocked: Whether the person blocks someone, by their fingerprint, asked at once, from the store's own
+    ///     actor: the app's one block list, such as `{ blocks.reader.isBlocked(PersonID($0)) }` over
+    ///     NamusKitModeration's `BlockList`. Nobody by default.
     ///   - log: Where the store notes what it does, under the "contacts" category: contacts saved, changed and
-    ///     removed, requests made, answered and received, messages ignored or rejected, identities blocked, and its
-    ///     file read, saved or failing. Identities are redacted; names and profiles are never written.
+    ///     removed, requests made, answered, received and ended, messages ignored or rejected, and its file read,
+    ///     saved or failing. Identities are redacted; names and profiles are never written.
     public init(
         identity: Identity,
         profile: Profile = Profile(),
@@ -73,10 +83,10 @@ public actor ContactStore {
         path: String = "contacts",
         limits: Limits = Limits(),
         now: @escaping @Sendable () -> Date = { Date() },
+        isBlocked: @escaping @Sendable (Fingerprint) -> Bool = { _ in false },
         log: Log = .disabled
     ) {
         precondition(limits.maximumIncomingRequests > 0, "A store must keep at least one incoming request")
-        precondition(limits.maximumBlockedIDs >= 0, "A store can't keep a negative number of blocked IDs")
         precondition(limits.requestLifetime > .zero, "Requests must last some time")
         precondition(limits.maximumClockSkew >= .zero, "A clock skew can't be negative")
         self.identity = identity
@@ -85,6 +95,7 @@ public actor ContactStore {
         self.path = path
         self.limits = limits
         self.now = now
+        self.isBlocked = isBlocked
         var log = log
         log.category = "contacts"
         self.log = log
@@ -134,11 +145,6 @@ public actor ContactStore {
     /// The contact with `id`, or nil when there's none.
     public func load(_ id: Fingerprint) throws -> Contact? {
         try state().contacts[id]
-    }
-
-    /// Whether you blocked `id`.
-    public func isBlocked(_ id: Fingerprint) throws -> Bool {
-        try state().isBlocked(id)
     }
 
     // MARK: Contacts
@@ -207,43 +213,6 @@ public actor ContactStore {
         log.info("Removed the contact \(redacted: id)")
     }
 
-    // MARK: Blocking
-
-    /// Blocks `id`: their requests and acceptances are ignored from now on, and pending requests with them end. A
-    /// contact you block stays a contact; remove them too if you want them gone.
-    ///
-    /// - Throws: ``ContactsError/ownIdentity`` for your own ID, or ``ContactsError/blockListFull`` if the store blocks
-    ///   ``Limits/maximumBlockedIDs`` identities already.
-    public func block(_ id: Fingerprint) throws {
-        guard id != identity.fingerprint else {
-            log.warning("Didn't block your own identity")
-            throw ContactsError.ownIdentity
-        }
-        var state = try state()
-        if !state.isBlocked(id) {
-            guard state.blocked.count < limits.maximumBlockedIDs else {
-                log.warning("Couldn't block \(redacted: id): the block list is full")
-                throw ContactsError.blockListFull
-            }
-            state.blocked.append(id)
-        }
-        state.endRequests(with: id)
-        try commit(state)
-        log.info("Blocked \(redacted: id)")
-    }
-
-    /// Unblocks `id`. Unblocking an ID that isn't blocked does nothing.
-    public func unblock(_ id: Fingerprint) throws {
-        var state = try state()
-        guard state.isBlocked(id) else {
-            log.debug("Unblocked nothing: \(redacted: id) isn't blocked")
-            return
-        }
-        state.blocked.removeAll { $0 == id }
-        try commit(state)
-        log.info("Unblocked \(redacted: id)")
-    }
-
     // MARK: Wiping
 
     /// Removes everything the store holds, and its file, even a file it couldn't read. It's what an app's data wipe
@@ -259,7 +228,7 @@ public actor ContactStore {
         }
         cachedState = ContactStoreState()
         publish()
-        log.info("Removed every contact, request and block")
+        log.info("Removed every contact and request")
     }
 
     /// Adds the store's wipe step to `registry`, so the app's data wipe empties the store. The step's ID is
@@ -270,24 +239,37 @@ public actor ContactStore {
 
     // MARK: State
 
-    /// The state, read from the file the first time, with expired requests ended and handled messages past their time
-    /// forgotten.
+    /// The state, read from the file the first time, with expired requests and those with people the person blocks
+    /// ended, and handled messages past their time forgotten.
     func state() throws -> ContactStoreState {
-        let now = self.now()
         if var state = cachedState {
-            if state.prune(at: now, limits: limits) {
-                log.debug("Ended expired requests, and forgot messages past their time")
+            if tidy(&state) {
                 cachedState = state
                 publish()
             }
             return state
         }
         var state = try loadState()
-        if state.prune(at: now, limits: limits) {
-            log.debug("Ended expired requests, and forgot messages past their time")
-        }
+        tidy(&state)
         cachedState = state
         return state
+    }
+
+    /// Ends the requests in `state` that expired by now, and those with people the person blocks, and forgets the
+    /// messages past their time.
+    ///
+    /// - Returns: Whether anything changed.
+    @discardableResult
+    private func tidy(_ state: inout ContactStoreState) -> Bool {
+        let pruned = state.prune(at: now(), limits: limits)
+        if pruned {
+            log.debug("Ended expired requests, and forgot messages past their time")
+        }
+        let ended = state.endRequests(withBlocked: isBlocked)
+        if ended {
+            log.debug("Ended the requests with people you block")
+        }
+        return pruned || ended
     }
 
     /// The state in the store's file, or an empty one when there's no file yet.

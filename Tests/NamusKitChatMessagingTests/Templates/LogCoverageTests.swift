@@ -5,6 +5,7 @@ import NamusKitContacts
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitMessaging
+import NamusKitModeration
 import NamusKitNotifications
 import NamusKitSearch
 import Testing
@@ -66,6 +67,7 @@ struct LogCoverageTests {
             groups: membership,
             you: Cast.you.fingerprint,
             mutes: MuteList(store: InMemoryFileStore(), now: chats.now.closure),
+            blocks: BlockList(store: InMemoryBlockListStore(), clock: ManualClock(), now: chats.now.closure),
             files: InMemoryFileStore(),
             clock: ManualClock(),
             now: chats.now.closure,
@@ -78,6 +80,8 @@ struct LogCoverageTests {
 
         let entries = kitEntries.filter { $0.category == "chat-messaging.inbox" }
         #expect(entries.contains { $0.level == .debug && $0.message.hasPrefix("Named the rows") })
+        let stopped = "Stopped following the contacts, the blocks and the groups"
+        #expect(entries.contains { $0.level == .debug && $0.message == stopped })
         #expect(noEntryHolds("Zed"))
         #expect(noEntryHolds(Cast.zebra.fingerprint.hexEncodedString()))
         #expect(noEntryHolds("team"))

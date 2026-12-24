@@ -44,21 +44,19 @@ extension ContactListModel {
 // MARK: People
 
 extension ContactListModel {
-    /// Blocks `id`'s person: their requests and acceptances are ignored from now on, and pending requests with them
-    /// end. A contact the person blocks stays a contact; ``remove(_:)`` them too to have them gone.
+    /// Blocks `id`'s person in the app's block list: their requests and acceptances are ignored from now on, and
+    /// pending requests with them end. A contact the person blocks stays a contact; ``remove(_:)`` them too to have
+    /// them gone.
     ///
-    /// - Throws: ``ContactsUIError/blockListFull`` if the store blocks as many as it can;
-    ///   ``ContactsUIError/ownIdentity`` for the person themselves; ``ContactsUIError/storageFailed`` if the store
-    ///   couldn't save.
+    /// - Throws: ``ContactsUIError/ownIdentity`` for the person themselves; ``ContactsUIError/blockListFull`` if the
+    ///   block list holds as many as the app allows.
     public func block(_ id: Fingerprint) async throws(ContactsUIError) {
-        try await actions.block(id) { await refresh() }
+        try await actions.block(id) { await showBlocks() }
     }
 
-    /// Unblocks `id`'s person. Unblocking someone who isn't blocked does nothing.
-    ///
-    /// - Throws: ``ContactsUIError/storageFailed`` if the store couldn't save.
-    public func unblock(_ id: Fingerprint) async throws(ContactsUIError) {
-        try await actions.unblock(id) { await refresh() }
+    /// Unblocks `id`'s person in the app's block list. Unblocking someone who isn't blocked does nothing.
+    public func unblock(_ id: Fingerprint) async {
+        await actions.unblock(id) { await showBlocks() }
     }
 
     /// Removes the contact `id`, and takes back a request the person sent them. They aren't told.

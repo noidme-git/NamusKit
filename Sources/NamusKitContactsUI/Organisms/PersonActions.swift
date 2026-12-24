@@ -1,22 +1,25 @@
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitModeration
 
-/// What the people screens do to one person in the store, with one rule for each whichever screen asks: answering and
-/// taking back requests, asking again, blocking, unblocking and removing.
+/// What the people screens do to one person, with one rule for each whichever screen asks: answering and taking back
+/// requests, asking again, and removing in the store, and blocking and unblocking in the app's block list.
 ///
-/// Each action changes the store and writes what it did under the category of the model that owns it. Then it lets
+/// Each action makes its change and writes what it did under the category of the model that owns it. Then it lets
 /// the model `show` the change, and only then hands any request or acceptance it made to the app's delivery, so the
 /// screen is current as the action returns, even when the delivery fails.
 @MainActor
 struct PersonActions {
     let contacts: ContactStore
+    let blocks: BlockList
     let handoff: MessageHandoff
     let log: Log
 
     /// Creates the actions of a model whose log is `log`, already under the model's category.
-    init(contacts: ContactStore, delivery: any ContactMessageDelivery, log: Log) {
+    init(contacts: ContactStore, blocks: BlockList, delivery: any ContactMessageDelivery, log: Log) {
         self.contacts = contacts
+        self.blocks = blocks
         handoff = MessageHandoff(delivery: delivery, log: log)
         self.log = log
     }
@@ -97,14 +100,19 @@ struct PersonActions {
 
     // MARK: People
 
-    /// Blocks `id`'s person, and shows it.
+    /// Blocks `id`'s person in the app's block list, by their fingerprint's `PersonID`, and shows it.
     ///
-    /// - Throws: ``ContactsUIError/blockListFull`` if the store blocks as many as it can;
-    ///   ``ContactsUIError/ownIdentity`` for the person themselves; ``ContactsUIError/storageFailed`` if the store
-    ///   couldn't save.
+    /// - Throws: ``ContactsUIError/ownIdentity`` for the person themselves; ``ContactsUIError/blockListFull`` if the
+    ///   list holds as many as the app allows.
     func block(_ id: Fingerprint, then show: () async -> Void) async throws(ContactsUIError) {
+        guard id != contacts.ownIdentity.fingerprint else {
+            log.warning("""
+                Couldn't \(public: PersonAction.block.rawValue) \(redacted: id): it's the person's own identity
+                """)
+            throw .ownIdentity
+        }
         do {
-            try await contacts.block(id)
+            try await blocks.block(.person(PersonID(id)))
         } catch {
             throw log.failure(of: .block, on: id, error)
         }
@@ -112,15 +120,10 @@ struct PersonActions {
         await show()
     }
 
-    /// Unblocks `id`'s person, and shows it. Unblocking someone who isn't blocked does nothing.
-    ///
-    /// - Throws: ``ContactsUIError/storageFailed`` if the store couldn't save.
-    func unblock(_ id: Fingerprint, then show: () async -> Void) async throws(ContactsUIError) {
-        do {
-            try await contacts.unblock(id)
-        } catch {
-            throw log.failure(of: .unblock, on: id, error)
-        }
+    /// Unblocks `id`'s person in the app's block list, and shows it. Unblocking someone who isn't blocked does
+    /// nothing.
+    func unblock(_ id: Fingerprint, then show: () async -> Void) async {
+        await blocks.unblock(.person(PersonID(id)))
         log.info("Unblocked \(redacted: id)")
         await show()
     }

@@ -103,8 +103,9 @@ an acceptance of a request you never sent.
 A request that expires goes at the store's next call. Each snapshot's `nextExpirationDate` says when to call it, for
 example to refresh the list, so an expired request isn't shown.
 
-Answer a request with ``ContactStore/acceptRequest(from:)``, ``ContactStore/declineRequest(from:)``, which the sender
-isn't told about, or ``ContactStore/block(_:)``, after which their messages are ignored.
+Answer a request with ``ContactStore/acceptRequest(from:)``, or ``ContactStore/declineRequest(from:)``, which the
+sender isn't told about. To hear from someone no more, block them in the app's block list, the one the store's
+`isBlocked` asks: their messages are ignored from then on, and a request waiting with them ends.
 
 ## Check each other's keys
 
