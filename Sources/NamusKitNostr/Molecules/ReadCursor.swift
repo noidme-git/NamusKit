@@ -19,9 +19,10 @@ import Synchronization
 ///   event when there's none. A filter's own `since`, when it's later, stands.
 /// - **Moving on.** Only at a relay's end of stored events, to the newest event the relay sent, never past the
 ///   device's date and never back. A socket that drops before the end leaves it where it was, and so does an end that
-///   may leave older events unsent: one after a filter got as many stored events as its `limit`, or, for a filter
-///   without one, as many as relays commonly send for a request (``RelayLimits/conservative``'s
-///   ``RelayLimits/maxLimit``). On every new socket, a subscription asks again from where the cursor got to.
+///   may leave older events unsent: one after a filter got as many stored events as its `limit`, or as the relay
+///   sends for one filter: what its information publishes, as a ``RelayPool`` reads it, or else as many as relays
+///   commonly send (``RelayLimits/conservative``'s ``RelayLimits/maxLimit``). On every new socket, a subscription
+///   asks again from where the cursor got to.
 /// - **Keeping.** One value in the store, under the key, holding for each relay's URL the second it was read to: no
 ///   events, keys or words. Remove the key from the store to forget where reading got to, as when the app wipes its
 ///   data.
@@ -133,7 +134,7 @@ struct CursorReading {
     let relay: URL
     /// The request's filters, as the relay was sent them.
     let filters: [Filter]
-    /// The most stored events a relay sends for one filter, whatever its `limit`, as relays commonly do.
+    /// The most stored events the relay sends for one filter, whatever its `limit`.
     let storedLimit: Int
     /// The date of the newest event the relay sent the subscription.
     private var newest: Date?
@@ -145,7 +146,7 @@ struct CursorReading {
         _ cursor: ReadCursor,
         relay: URL,
         filters: [Filter],
-        storedLimit: Int = RelayLimits.conservative.maxLimit
+        storedLimit: Int
     ) {
         self.cursor = cursor
         self.relay = relay

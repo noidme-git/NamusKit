@@ -264,7 +264,8 @@ public actor RelayPool: RelayService {
     ///
     /// With a cursor, each relay is asked only for the events since where the cursor has read it to, and the cursor
     /// moves on at each relay's own end of stored events, as ``ReadCursor`` says: a relay slow to send them, or gone,
-    /// keeps its own place.
+    /// keeps its own place. A relay whose information publishes a `max_limit` is taken to send that many stored events
+    /// for a filter at most.
     ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
@@ -297,7 +298,10 @@ public actor RelayPool: RelayService {
         let chosen = members.filter { urls?.contains($0.url) ?? true }
         var sources: [(URL, Subscription)] = []
         for relay in chosen {
-            sources.append((relay.url, try await relay.subscribe(to: filters, id: id, resume: cursor)))
+            let storedLimit = publishedLimits(of: relay.url).limits.maxLimit
+            sources.append((relay.url, try await relay.subscribe(
+                to: filters, id: id, resume: cursor, storedLimit: storedLimit
+            )))
         }
         let (updates, continuation) = AsyncStream.makeStream(
             of: SubscriptionUpdate.self,

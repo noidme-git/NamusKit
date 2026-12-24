@@ -24,6 +24,18 @@ extension Relay {
         id: String? = nil,
         resume cursor: ReadCursor? = nil
     ) throws(NostrError) -> Subscription {
+        try subscribe(to: filters, id: id, resume: cursor, storedLimit: RelayLimits.conservative.maxLimit)
+    }
+
+    /// Subscribes as ``subscribe(to:id:resume:)`` does, taking `storedLimit` as the most stored events the relay
+    /// sends for one filter, as its information publishes, so that the cursor stays where it was after an end that
+    /// may leave older events unsent.
+    func subscribe(
+        to filters: [Filter],
+        id: String?,
+        resume cursor: ReadCursor?,
+        storedLimit: Int
+    ) throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
         do throws(NostrError) {
             try SubscriptionID.validate(id)
@@ -51,7 +63,7 @@ extension Relay {
             filters: filters,
             continuation: continuation,
             seen: RecentEventIDs(capacity: configuration.deduplicationCapacity),
-            reading: cursor.map { CursorReading($0, relay: url, filters: filters) }
+            reading: cursor.map { CursorReading($0, relay: url, filters: filters, storedLimit: storedLimit) }
         )
         session.addRequest(id, filters: filters)
         log.info("Subscribing \(redacted: id) on \(redacted: url.absoluteString), with \(filters.count) filter(s)")

@@ -224,6 +224,27 @@ struct ReadCursorTests {
         #expect(cursor.since(for: relayURL, now: fixedNow) == Self.afterNewer)
     }
 
+    @Test func anEndAfterAFilterGotAllThePoolsRelayPublishesLeavesTheCursorWhereItWas() async throws {
+        let cursor = ReadCursor(store: InMemoryKeyValueStore(), key: "inbox")
+        let harness = try InformedPool([#"{"limitation":{"max_limit":2}}"#])
+        let url = harness.urls[0]
+        let socket = try await harness.open()[0]
+        #expect(await harness.pool.information(for: url)?.limits.maxLimit == 2)
+        let subscription = try await harness.pool.subscribe(to: [Self.notes(since: nil)], id: "inbox", resume: cursor)
+        _ = try await socket.nextClientMessage()
+        let (older, newer) = try (Self.older(), Self.newer())
+
+        socket.deliver(.event(subscriptionID: "inbox", newer))
+        socket.deliver(.event(subscriptionID: "inbox", older))
+        socket.deliver(.endOfStoredEvents(subscriptionID: "inbox"))
+        var updates = subscription.makeAsyncIterator()
+        #expect(await updates.next() == .event(newer, relay: url))
+        #expect(await updates.next() == .event(older, relay: url))
+        #expect(await updates.next() == .endOfStoredEvents)
+
+        #expect(cursor.since(for: url, now: fixedNow) == Self.dayBack)
+    }
+
     // MARK: Pools and the seam
 
     @Test func eachRelayOfAPoolReadsOnFromItsOwnPlace() async throws {
