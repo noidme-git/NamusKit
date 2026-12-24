@@ -42,16 +42,16 @@ func (r *Rights) Vanish(ctx context.Context, request nostr.Event) (cases.TicketN
 	if _, err := (plans.Vanish{Case: asked, Request: request}).Plan(r.instance); err != nil {
 		return cases.TicketNumber{}, err
 	}
-	c, err := r.open(ctx, asked, time.Unix(request.CreatedAt, 0).UTC())
+	held, err := r.cases.About(ctx, key)
+	if err != nil {
+		return cases.TicketNumber{}, err
+	}
+	c, err := r.open(ctx, asked, held, time.Unix(request.CreatedAt, 0).UTC())
 	if err != nil {
 		return cases.TicketNumber{}, err
 	}
 	if state := c.State(); state == cases.Decided || state == cases.Closed {
 		return cases.TicketNumberOf(c.ID), nil
-	}
-	held, err := r.cases.About(ctx, key)
-	if err != nil {
-		return cases.TicketNumber{}, err
 	}
 	plan, err := plans.Vanish{Case: c, Request: request, Keep: kept(held, key)}.Plan(r.instance)
 	if err != nil {
@@ -63,10 +63,11 @@ func (r *Rights) Vanish(ctx context.Context, request nostr.Event) (cases.TicketN
 	return cases.TicketNumberOf(c.ID), nil
 }
 
-// open finds the case asked for, or opens it, keeping the registration record of the key it's about first, as of
-// vanished, as its evidence; and acknowledges it while it's received. It refuses (ErrTaken) a case under the ticket
-// number that isn't the one asked for.
-func (r *Rights) open(ctx context.Context, asked cases.Case, vanished time.Time) (cases.Case, error) {
+// open finds the case asked for, or opens it, keeping the registration record of the key it's about first, with the
+// cases held about it, as of vanished, as its evidence; and acknowledges it while it's received. It refuses
+// (ErrTaken) a case under the ticket number that isn't the one asked for.
+func (r *Rights) open(ctx context.Context, asked cases.Case, held []cases.Case, vanished time.Time) (cases.Case,
+	error) {
 	r.lock.Lock()
 	defer r.lock.Unlock()
 	number := cases.TicketNumberOf(asked.ID)
@@ -77,7 +78,7 @@ func (r *Rights) open(ctx context.Context, asked cases.Case, vanished time.Time)
 	case found && (c.ID != asked.ID || c.Kind != asked.Kind || c.Subject != asked.Subject || c.Reason != asked.Reason):
 		return cases.Case{}, ErrTaken
 	case !found:
-		ref, err := r.keepRecord(ctx, asked.Subject.Value, vanished)
+		ref, err := r.keepRecord(ctx, asked.Subject.Value, held, vanished)
 		if err != nil {
 			return cases.Case{}, err
 		}
@@ -102,13 +103,11 @@ type record struct {
 	Vanished int64    `json:"vanished"`
 }
 
-// keepRecord keeps key's registration record, as of when it vanished, in the sealed store, and returns its reference.
-func (r *Rights) keepRecord(ctx context.Context, key string, vanished time.Time) (cases.SealedRef, error) {
+// keepRecord keeps key's registration record, with the cases held about it, as of when it vanished, in the sealed
+// store, and returns its reference.
+func (r *Rights) keepRecord(ctx context.Context, key string, held []cases.Case, vanished time.Time) (cases.SealedRef,
+	error) {
 	registration, err := r.registrations.About(ctx, key)
-	if err != nil {
-		return "", err
-	}
-	held, err := r.cases.About(ctx, key)
 	if err != nil {
 		return "", err
 	}
