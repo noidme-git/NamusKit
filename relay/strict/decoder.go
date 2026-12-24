@@ -125,16 +125,20 @@ func (d *decoder) value(t reflect.Type) bool {
 }
 
 // object reads an object's keys and values, after its opening brace, for a struct, a map with keys encoding/json
-// reads, or any value.
+// reads, or any value. A key is given twice when its text is, or, in a map, when the map holds a key equal to it
+// already, as encoding/json makes them: so 1 and 01 are one integer, and two cases a key type's decoder reads alike
+// are one key.
 func (d *decoder) object(base reflect.Type) bool {
 	var keys map[string]reflect.Type
 	var element, keyType reflect.Type
+	var mapKeys reflect.Value // a map's keys so far, as encoding/json makes them
 	switch {
 	case base == nil:
 	case base.Kind() == reflect.Struct:
 		keys = d.keysOf(base)
 	case base.Kind() == reflect.Map && isMapKey(base.Key()):
 		element, keyType = base.Elem(), base.Key()
+		mapKeys = reflect.MakeMap(reflect.MapOf(keyType, reflect.TypeFor[struct{}]()))
 	default:
 		d.refuse(WrongType)
 	}
@@ -152,14 +156,17 @@ func (d *decoder) object(base reflect.Type) bool {
 		refused := d.matching(key)
 		d.path = append(d.path, step{key: key, isKey: true, isWithheld: len(refused) > 0})
 		d.refuseEach(refused)
-		name := key
+		isGivenTwice := seen[key]
+		seen[key] = true
 		if keyType != nil && len(refused) == 0 {
-			name = d.mapKey(key, keyType)
+			if made, isRead := d.mapKey(key, keyType); isRead {
+				isGivenTwice = isGivenTwice || mapKeys.MapIndex(made).IsValid()
+				mapKeys.SetMapIndex(made, reflect.ValueOf(struct{}{}))
+			}
 		}
-		if seen[name] {
+		if isGivenTwice {
 			d.refuse(DuplicateKey)
 		}
-		seen[name] = true
 		field := element
 		if keys != nil {
 			var known bool
@@ -185,39 +192,44 @@ func isMapKey(t reflect.Type) bool {
 	return t.Kind() == reflect.String || isSigned(t) || isUnsigned(t) || decodesFromText(t)
 }
 
-// mapKey checks a key at the current place for a map whose keys are of type t, as encoding/json reads it: given to
-// t's own decoder when t decodes itself from text, and else as an integer of t's size, or as text. It returns the key
-// as the map holds it: an integer in decimal, so that 1 and 01 are one key, as encoding/json reads them, and any
-// other key as it is.
-func (d *decoder) mapKey(key string, t reflect.Type) string {
+// mapKey reads a key at the current place for a map whose keys are of type t, as encoding/json reads it: given to t's
+// own decoder when t decodes itself from text, and else as an integer of t's size, or as text. It returns the key as
+// encoding/json makes it, a value of type t, which the map holds as one with every key equal to it; or false when it
+// refuses the key.
+func (d *decoder) mapKey(key string, t reflect.Type) (reflect.Value, bool) {
+	made := reflect.New(t)
 	switch {
 	case decodesFromText(t):
-		trial := reflect.New(t).Interface()
 		var err error
-		if self, isJSON := trial.(json.Unmarshaler); isJSON {
+		if self, isJSON := made.Interface().(json.Unmarshaler); isJSON {
 			// encoding/json gives a key type that reads JSON the key as JSON text, quoted.
 			quoted, _ := json.Marshal(key)
 			err = self.UnmarshalJSON(quoted)
 		} else {
-			err = trial.(encoding.TextUnmarshaler).UnmarshalText([]byte(key))
+			err = made.Interface().(encoding.TextUnmarshaler).UnmarshalText([]byte(key))
 		}
 		if err != nil {
 			d.refuseFrom(err)
+			return reflect.Value{}, false
 		}
 	case isSigned(t):
 		n, err := strconv.ParseInt(key, 10, t.Bits())
-		if err == nil {
-			return strconv.FormatInt(n, 10)
+		if err != nil {
+			d.refuse(keyProblem(key, err))
+			return reflect.Value{}, false
 		}
-		d.refuse(keyProblem(key, err))
+		made.Elem().SetInt(n)
 	case isUnsigned(t):
 		n, err := strconv.ParseUint(key, 10, t.Bits())
-		if err == nil {
-			return strconv.FormatUint(n, 10)
+		if err != nil {
+			d.refuse(keyProblem(key, err))
+			return reflect.Value{}, false
 		}
-		d.refuse(keyProblem(key, err))
+		made.Elem().SetUint(n)
+	default:
+		made.Elem().SetString(key)
 	}
-	return key
+	return made.Elem(), true
 }
 
 // keyProblem says why a key isn't an integer its map holds, as a number value's problem would: BadNumber for a number

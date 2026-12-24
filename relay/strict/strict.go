@@ -20,8 +20,9 @@
 //
 // It reads a map's keys as encoding/json does too, each refused at its own path: an integer of the key type's size, as
 // a number value is; text the key type's own decoder takes, as a value that decodes itself is; or any text for a
-// string. A map whose keys are of another type is WrongType, even with no keys, and an integer given twice, however
-// it's written (1 and 01), is DuplicateKey.
+// string. A map whose keys are of another type is WrongType, even with no keys, and a key the map would hold as one it
+// holds already is DuplicateKey: an integer given twice, however it's written (1 and 01), or two texts the key type's
+// own decoder reads as one key.
 //
 // It reads a document nested 128 arrays and objects deep, as NamusKitWire's JSON reader does, and refuses one nested
 // deeper with TooDeep, reading nothing past that place, so however deeply a document nests, the walk goes no deeper.

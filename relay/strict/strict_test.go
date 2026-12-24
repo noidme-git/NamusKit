@@ -516,13 +516,13 @@ func TestJoinedRefusalPathsStayShort(t *testing.T) {
 	}
 }
 
-// weekday is a day a map's key names by its first three letters, read from text by its own decoder.
+// weekday is a day a map's key names by its first three letters, in any case, read from text by its own decoder.
 type weekday int
 
 const notADay strict.Problem = "not a day"
 
 func (w *weekday) UnmarshalText(text []byte) error {
-	index := slices.Index([]string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}, string(text))
+	index := slices.Index([]string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}, strings.ToLower(string(text)))
 	if index < 0 {
 		return notADay
 	}
@@ -563,6 +563,8 @@ func TestDecodeReadsMapKeysAsEncodingJSONDoes(t *testing.T) {
 			strict.Errors{{Path: "$.days.funday", Problem: notADay}}},
 		{"one integer given twice, written two ways", `{"ints":{"1":"a","01":"b"}}`,
 			strict.Errors{{Path: `$.ints["01"]`, Problem: strict.DuplicateKey}}},
+		{"one day given twice, in two cases its own decoder reads as one", `{"days":{"Mon":"a","mon":"b"}}`,
+			strict.Errors{{Path: "$.days.mon", Problem: strict.DuplicateKey}}},
 		{"keys of a type encoding/json can't read, even none", `{"ratios":{}}`,
 			strict.Errors{{Path: "$.ratios", Problem: strict.WrongType}}},
 	}
