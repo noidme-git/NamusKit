@@ -7,9 +7,15 @@
 //	decision := rules.Decide(in, store)
 //	rules.Commit(in, decision, store)
 //
-// The store answers from memory, and keeps each write in a journal (package journal) in its folder: one line for each
-// write, synced to the disk before the write returns, so the facts outlast the relay restarting its plugin, and a
-// crash. Open replays the journal, so a store opened again gives the answers it gave before.
+// The store answers from memory, and keeps each write in a journal (package journal) in its folder, the file
+// JournalName: one line for each write, synced to the disk before the write returns, so the facts outlast the relay
+// restarting its plugin, and a crash. Open replays the journal, so a store opened again gives the answers it gave
+// before; a crash in the middle of a write leaves the line cut short, and Open drops it, so the store answers as of
+// the write before.
+//
+// A write the disk refuses is still answered from memory, as the chain decided, and the journal is behind until the
+// next write puts a snapshot of every fact in its place. A journal that holds Options.Bound lines, and twice the lines
+// a snapshot of the facts takes, is compacted to that snapshot, so it grows with the facts, not with the writes.
 //
 // It logs nothing but what it recovers from, through Options.Log, and never a key, an ID, an address or what an event
 // holds.
@@ -18,7 +24,6 @@
 package facts
 
 import (
-	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -29,8 +34,11 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy"
 )
 
-// journalName is the journal's file name in the store's folder.
-const journalName = "facts"
+// JournalName is the name of the store's journal in its folder.
+const JournalName = "facts"
+
+// DefaultBound is the bound of a store's journal when its options give none.
+const DefaultBound = 10_000
 
 // Options say where a store keeps its journal, and what it takes from the relay.
 type Options struct {
@@ -38,6 +46,11 @@ type Options struct {
 	Dir string
 	// Now is the store's clock, which its answers about what has lapsed are as of; nil means the system's.
 	Now func() time.Time
+	// Bound is how many lines the journal holds before it's compacted: once it holds Bound lines, and twice the
+	// lines a snapshot of the facts takes, the snapshot replaces them. Zero means DefaultBound.
+	Bound int
+	// Files are where the journal is kept; nil means the system's (journal.SystemFiles).
+	Files journal.Files
 	// Log takes a line for each thing the store recovers from; nil means none. A line gives counts and errors, never
 	// a fact.
 	Log func(line string)
@@ -46,27 +59,17 @@ type Options struct {
 // Store is a relay's facts, in memory, with a journal behind them. It satisfies policy.FactsWriter. Several goroutines
 // may use it at once. Make one with Open.
 type Store struct {
-	now  func() time.Time
-	log  func(line string)
-	bans *bans.List
+	now   func() time.Time
+	log   func(line string)
+	bans  *bans.List
+	bound int
 
 	lock    sync.Mutex
 	journal *journal.Journal[line]
 	state   state
-}
-
-// state is what the store keeps, as its journal's lines build it.
-type state struct {
-	seen      map[string]time.Time                             // when each key was first seen
-	addresses map[string]map[nostr.Address]policy.AddressFacts // what's kept of each address, by its key
-	holds     map[string]hold                                  // the events held for review, by ID
-}
-
-// hold is an event held for review: when the relay took it, its exact bytes, and every hold's reason.
-type hold struct {
-	at      time.Time
-	raw     []byte
-	reasons []nostr.Reason
+	lines   int  // the lines the journal holds after its header
+	behind  bool // a write the journal couldn't take is in memory alone, until a snapshot replaces the journal
+	retryAt int  // after a compaction failed, the lines the journal holds before it's tried again
 }
 
 // Open opens the store o describes, replaying its journal, or making one when there's none. It returns the journal's
@@ -75,16 +78,20 @@ func Open(o Options) (*Store, error) {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	j, err := journal.Open[line](journal.Options{Dir: o.Dir, Name: journalName, Log: o.Log})
+	if o.Bound <= 0 {
+		o.Bound = DefaultBound
+	}
+	j, err := journal.Open[line](journal.Options{Dir: o.Dir, Name: JournalName, Files: o.Files, Log: o.Log})
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{now: o.Now, log: o.Log, bans: bans.Parse(nil), journal: j, state: state{
-		seen:      map[string]time.Time{},
-		addresses: map[string]map[nostr.Address]policy.AddressFacts{},
-		holds:     map[string]hold{},
-	}}
-	if err := j.Replay(func(l line) error { s.state.apply(l); return nil }); err != nil {
+	s := &Store{now: o.Now, log: o.Log, bans: bans.Parse(nil), bound: o.Bound, journal: j, state: newState()}
+	err = j.Replay(func(l line) error {
+		s.state.apply(l)
+		s.lines++
+		return nil
+	})
+	if err != nil {
 		j.Close()
 		return nil, err
 	}
@@ -147,7 +154,7 @@ func (s *Store) Bans() *bans.List {
 func (s *Store) Accept(in policy.Input) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	s.write(line{Seen: s.state.newlySeen(in)})
+	s.commit(line{Seen: s.state.newlySeen(in)})
 }
 
 // Hold keeps an event the chain holds for review, with every hold's reason, in the chain's order, unless it holds an
@@ -160,56 +167,12 @@ func (s *Store) Hold(in policy.Input, reasons []nostr.Reason) {
 		l.Held = &heldPart{ID: in.Event.ID, At: instantOf(in.Now), Raw: slices.Clone(in.Raw),
 			Reasons: reasonParts(reasons)}
 	}
-	s.write(l)
+	s.commit(l)
 }
 
 // SetAddress records what the relay keeps of a, in place of what it kept.
 func (s *Store) SetAddress(a nostr.Address, kept policy.AddressFacts) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	s.write(line{Address: addressPartOf(a, kept)})
-}
-
-// write records l, unless it holds no part, in the journal, then in memory. A line the journal couldn't take is
-// logged, and kept in memory still, so the store answers as the chain decided. The caller holds the lock.
-func (s *Store) write(l line) {
-	if l == (line{}) {
-		return
-	}
-	if err := s.journal.Append(l); err != nil {
-		s.logf("facts: a write couldn't be recorded: %v", err)
-	}
-	s.state.apply(l)
-}
-
-// logf writes a line to the store's log, when it has one.
-func (s *Store) logf(format string, values ...any) {
-	if s.log != nil {
-		s.log(fmt.Sprintf(format, values...))
-	}
-}
-
-// newlySeen is the part that records in's author as first seen at in.Now; nil when the author was seen before.
-func (st *state) newlySeen(in policy.Input) *seenPart {
-	if _, seen := st.seen[in.Event.PubKey]; seen {
-		return nil
-	}
-	return &seenPart{Key: in.Event.PubKey, At: instantOf(in.Now)}
-}
-
-// apply puts what l records in place, as the store does when it writes l and when it replays it.
-func (st *state) apply(l line) {
-	if p := l.Seen; p != nil {
-		st.seen[p.Key] = p.At.time()
-	}
-	if p := l.Address; p != nil {
-		a := p.address()
-		if st.addresses[a.PubKey] == nil {
-			st.addresses[a.PubKey] = map[nostr.Address]policy.AddressFacts{}
-		}
-		st.addresses[a.PubKey][a] = p.facts()
-	}
-	if p := l.Held; p != nil {
-		st.holds[p.ID] = hold{at: p.At.time(), raw: p.Raw, reasons: p.reasons()}
-	}
+	s.commit(line{Address: addressPartOf(a, kept)})
 }

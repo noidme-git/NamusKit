@@ -37,6 +37,9 @@ func listing(d string, minutes int) nostr.Event {
 		Content: "for sale"}
 }
 
+// desk is carol's listing, which a write the tests tear holds.
+var desk = listing("desk", 200)
+
 // addressOf is the address of sender's listing at d.
 func addressOf(sender policytest.Sender, d string) nostr.Address {
 	return nostr.Address{Kind: 30402, PubKey: sender.Signer.PublicKey(), Identifier: d}
@@ -101,7 +104,8 @@ func answers(f policy.Facts) []string {
 	for _, event := range []struct {
 		name string
 		id   string
-	}{{"bob's bike", idOf(bob, listing("bike", 1))}, {"alice's note", idOf(alice, note(0))}} {
+	}{{"bob's bike", idOf(bob, listing("bike", 1))}, {"alice's note", idOf(alice, note(0))},
+		{"carol's desk", idOf(carol, desk)}} {
 		if reason, held := f.Held(event.id); held {
 			lines = append(lines, fmt.Sprintf("%s held: %q", event.name, reason.String()))
 		} else {
