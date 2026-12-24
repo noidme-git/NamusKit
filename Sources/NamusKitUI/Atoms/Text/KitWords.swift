@@ -31,14 +31,15 @@ enum KitWords {
     }
 
     /// "Close": the X button that closes something shown over the screen, such as a banner, a photo shown full screen,
-    /// or the screen after a call.
+    /// or the screen after a call, and the button in a sheet's bar that closes the sheet.
     static var close: LocalizedStringResource {
         LocalizedStringResource(
             "Close",
             bundle: #bundle,
             comment: """
                 The name of an X button that closes what it's on: spoken, on a banner or a product's photos shown \
-                full screen; and the word under it on the screen after a call ended.
+                full screen; the word under it on the screen after a call ended; and the button in a sheet's bar that \
+                closes the sheet, such as one of filters or one where a person enters an amount to offer.
                 """
         )
     }
