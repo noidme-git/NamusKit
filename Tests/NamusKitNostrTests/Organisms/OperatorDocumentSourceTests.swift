@@ -38,19 +38,23 @@ struct DocumentHarness {
     let pool: RelayPool
     let source: OperatorDocumentSource<TestCatalogue>
 
-    /// A harness whose source takes documents from `operators`, keeping its copy in `store`.
+    /// A harness whose source takes documents from `operators`, keeping its copy in `store`, and asks the pool's
+    /// `relays`, every one by default; `silentRelays` join the pool, and never open or answer.
     init(
         operators: Set<PublicKey> = [alice.publicKey],
+        relays: Set<URL>? = nil,
+        silentRelays: [RelayHarness] = [],
         store: any FileStore = InMemoryFileStore(),
         log: Log = .disabled
     ) {
         self.store = store
-        pool = RelayPool(relays: [relay.relay], clock: ManualClock())
+        pool = RelayPool(relays: [relay.relay] + silentRelays.map(\.relay), clock: ManualClock())
         let clock = clock
         source = OperatorDocumentSource(
             identifier: Self.identifier,
             operators: operators,
             pool: pool,
+            relays: relays,
             store: store,
             path: Self.path,
             timeLimit: Self.timeLimit,
@@ -132,6 +136,16 @@ struct OperatorDocumentSourceTests {
             Filter(authors: [alice.publicKey, bob.publicKey], kinds: [.applicationData], tags: ["d": ["catalogue"]])
         ])
         #expect(Event.Kind.applicationData.rawValue == 30078)
+    }
+
+    @Test func itAsksOnlyTheRelaysItsTold() async throws {
+        // Were the silent relay asked too, the load would wait for it, on clocks no one moves, past the time limit.
+        let harness = DocumentHarness(relays: [relayURL], silentRelays: [RelayHarness(url: otherRelayURL)])
+        let socket = try await harness.open()
+
+        let (document, _) = try await harness.load(answering: [try DocumentHarness.document(1, age: 60)], on: socket)
+
+        #expect(document == TestCatalogue(version: 1))
     }
 
     @Test func aDocumentFromAKeyThatIsntAnOperatorsIsIgnored() async throws {
