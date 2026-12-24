@@ -41,6 +41,9 @@ BREAKS = {"CR": 1, "LF": 2, "Control": 3, "Extend": 4, "ZWJ": 5, "Regional_Indic
 EMOJI_BIT = 1 << 8
 PICTOGRAPHIC_BIT = 1 << 9
 VARIATION_SELECTOR_BIT = 1 << 10
+# The Indic_Conjunct_Break values, from bit 11.
+CONJUNCTS = {"Consonant": 1, "Extend": 2, "Linker": 3}
+CONJUNCT_SHIFT = 11
 
 # The variation selectors, which the names below must give exactly.
 VARIATION_SELECTORS = set(range(0x180B, 0x180E)) | {0x180F} | set(range(0xFE00, 0xFE10)) | set(range(0xE0100, 0xE01F0))
@@ -78,6 +81,7 @@ def properties(point, emoji):
     char = chr(point)
     value = CLASSES.get(unicodedata.category(char), 0)
     value |= BREAKS.get(unicodedata.grapheme_cluster_break(char), 0) << 4
+    value |= CONJUNCTS.get(unicodedata.indic_conjunct_break(char), 0) << CONJUNCT_SHIFT
     if point in emoji:
         value |= EMOJI_BIT
     if unicodedata.extended_pictographic(char):

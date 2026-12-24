@@ -43,6 +43,21 @@ const (
 	breakSpacingMark
 )
 
+// conjunctClass is a code point's Indic_Conjunct_Break: what the rule that keeps an Indic conjunct one character
+// reads.
+type conjunctClass uint8
+
+// The conjunct classes, as the tables give them.
+const (
+	conjunctNone conjunctClass = iota
+	// conjunctConsonant is a consonant a conjunct joins.
+	conjunctConsonant
+	// conjunctExtend is a mark or joiner that a conjunct can hold between its consonants.
+	conjunctExtend
+	// conjunctLinker is a virama that links one consonant to the next.
+	conjunctLinker
+)
+
 // The properties' bits in a run's record.
 const (
 	classBits             = 0xF
@@ -51,6 +66,8 @@ const (
 	emojiBit              = 1 << 8
 	pictographicBit       = 1 << 9
 	variationSelectorBit  = 1 << 10
+	conjunctShift         = 11
+	conjunctBits          = 0x3
 	propertyRecord        = 10 // hex digits: the run's first code point (6) and its properties (4)
 	caseRangeRecord       = 19 // the first and last code point (6 each), the distance (6) and the step (1)
 	caseExpansionRecord   = 24 // the code point and the three it folds to (6 each)
@@ -62,6 +79,8 @@ const (
 type properties struct {
 	class  class
 	breaks breakClass
+	// conjunct is Unicode's Indic_Conjunct_Break.
+	conjunct conjunctClass
 	// digit is a decimal digit's value, 0 to 9; zero for every other class.
 	digit int8
 	// emoji is Unicode's Emoji property, pictographic its Extended_Pictographic.
@@ -91,6 +110,7 @@ func propertiesOf(r rune) properties {
 	p := properties{
 		class:             class(bits & classBits),
 		breaks:            breakClass(bits >> breakShift & breakBits),
+		conjunct:          conjunctClass(bits >> conjunctShift & conjunctBits),
 		emoji:             bits&emojiBit != 0,
 		pictographic:      bits&pictographicBit != 0,
 		variationSelector: bits&variationSelectorBit != 0,
