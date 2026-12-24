@@ -309,6 +309,7 @@ enum LogCoverage {
     static let silentTypes: [String: String] = [
         "InMemoryListingService": "A stand-in for tests and previews: the centre logs what it asks of it.",
         "ListingService": "A protocol: the seam the centre logs its calls through; an adapter logs its transport.",
+        "SavedListingsSync": "A protocol: the area service logs its calls through it; an adapter logs its transport.",
         "ListingsSnapshot": "A value: what the centre holds, which it logs by its counts.",
         "ListingsError": "A value: the error this kit throws, which the centre logs by its case alone.",
         "ListingWrite": "A value: a change, which the centre logs by its kind and redacted identifier.",

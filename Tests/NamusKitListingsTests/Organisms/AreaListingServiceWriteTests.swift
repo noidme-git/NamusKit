@@ -5,7 +5,8 @@ import NamusKitListings
 import NamusKitPlaces
 import Testing
 
-/// Posting and editing a listing as a replaceable area post, at an address made from the change that created it.
+/// Posting and editing a listing as a replaceable area post, at an address made from the change that created it, and
+/// saving listings through the sync the app gives.
 @Suite(.timeLimit(.minutes(1)))
 struct AreaListingServiceWriteTests {
     /// The drafts the area was asked to publish, in order, with their write keys.
@@ -170,5 +171,31 @@ struct AreaListingServiceWriteTests {
             try await fixture.service.create(in: AreaListingFixture.bicycles.id, placeless, key: .sample("write-2"))
         }
         #expect(await Self.publications(of: fixture.area).isEmpty)
+    }
+
+    // MARK: Saved listings
+
+    @Test("Saved listings go through the sync it's given, and with none they're the device's to keep")
+    func savedListingsThroughSync() async throws {
+        let sync = SavedListingsInMemory { Samples.now }
+        let service = AreaListingFixture(savedListings: sync).service
+
+        try await service.setSaved(true, for: .sample("address-1"), key: .sample("write-1"))
+        try await service.setSaved(true, for: .sample("address-2"), key: .sample("write-2"))
+        try await service.setSaved(false, for: .sample("address-1"), key: .sample("write-3"))
+
+        #expect(try await service.savedListings() == [
+            SavedListing(listingID: .sample("address-2"), savedDate: Samples.now)
+        ])
+        await sync.setError(.limitReached)
+        await #expect(throws: ListingsError.limitReached) {
+            try await service.setSaved(true, for: .sample("address-3"), key: .sample("write-4"))
+        }
+
+        let unsynced = AreaListingFixture().service
+        await #expect(throws: ListingsError.unsupported) { try await unsynced.savedListings() }
+        await #expect(throws: ListingsError.unsupported) {
+            try await unsynced.setSaved(true, for: .sample("address-1"), key: .sample("write-1"))
+        }
     }
 }

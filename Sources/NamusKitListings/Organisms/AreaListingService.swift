@@ -40,9 +40,13 @@ import NamusKitPlaces
 /// - **Moderation and hiding.** `hiding` keeps listings out of every search and every read, such as those an
 ///   operator's deny list names; `moderation` gives the marketplace's decisions on the listings read one by one and
 ///   on the person's own.
+/// - **Saved listings** go through the ``SavedListingsSync`` it's given, such as a private list on relays, so they
+///   follow the person to their other devices; with none they're ``ListingsError/unsupported``, and the centre keeps
+///   them on the device.
 ///
-/// Offers travel in the conversation about a listing, not here; options load from the schema; and there are no
-/// packages, allowances or reports: those parts are ``ListingsError/unsupported``.
+/// Offers travel in the conversation about a listing, not here; options load from the schema; saved searches stay on
+/// the device, with the centre; photos need a host to keep them; and there are no packages, allowances or reports:
+/// those parts are ``ListingsError/unsupported``.
 ///
 /// It logs under "listings.area" by counts, cases and redacted identifiers: never a listing's words, price, place or
 /// owner.
@@ -108,6 +112,8 @@ public actor AreaListingService: ListingService {
     let hiding: @Sendable (Listing) -> Bool
     /// The marketplace's decisions on listings.
     let moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])?
+    /// Where the person's saved listings are kept; nil when the device keeps them.
+    let savedListingsSync: (any SavedListingsSync)?
     let policy: Policy
     let now: @Sendable () -> Date
     let log: Log
@@ -125,6 +131,8 @@ public actor AreaListingService: ListingService {
     ///     listing's region on the device; by default a geohash's text is its one cell.
     ///   - hiding: Whether a listing is kept out of every search and read; none is by default.
     ///   - moderation: The marketplace's decisions on the listings with these identifiers; nil for none.
+    ///   - savedListings: Where the person's saved listings are kept, across their devices; nil, the default, leaves
+    ///     them to the device.
     ///   - policy: How listings are read and kept; ``Policy/standard`` by default.
     ///   - now: The date its changes and reads go by.
     ///   - log: Where to write what happens, under "listings.area".
@@ -140,6 +148,7 @@ public actor AreaListingService: ListingService {
         },
         hiding: @escaping @Sendable (Listing) -> Bool = { _ in false },
         moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? = nil,
+        savedListings: (any SavedListingsSync)? = nil,
         policy: Policy = .standard,
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
@@ -154,6 +163,7 @@ public actor AreaListingService: ListingService {
         self.regions = regions
         self.hiding = hiding
         self.moderation = moderation
+        self.savedListingsSync = savedListings
         self.policy = policy
         self.now = now
         self.log = log
@@ -164,6 +174,38 @@ public actor AreaListingService: ListingService {
     /// The categories it was given, parents before their children.
     public func categories() async throws(ListingsError) -> [ListingCategory] {
         tree.categories
+    }
+
+    // MARK: Saved listings
+
+    /// The listings the person saved, as the sync it was given keeps them.
+    ///
+    /// - Throws: ``ListingsError/unsupported`` when it was given none, and as the sync answers.
+    public func savedListings() async throws(ListingsError) -> [SavedListing] {
+        guard let savedListingsSync else { throw .unsupported }
+        do {
+            let saved = try await savedListingsSync.savedListings()
+            log.debug("Read \(saved.count) saved listings")
+            return saved
+        } catch {
+            log.warning("Couldn't read the saved listings: \(error)")
+            throw error
+        }
+    }
+
+    /// Saves the listing, or unsaves it, through the sync it was given.
+    ///
+    /// - Throws: ``ListingsError/unsupported`` when it was given none, and as the sync answers.
+    public func setSaved(_ isSaved: Bool, for id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
+        guard let savedListingsSync else { throw .unsupported }
+        let change = isSaved ? "save" : "unsave"
+        do {
+            try await savedListingsSync.setSaved(isSaved, for: id, key: key)
+            log.info("Made the \(public: change) of \(redacted: id)")
+        } catch {
+            log.warning("Couldn't make the \(public: change) of \(redacted: id): \(error)")
+            throw error
+        }
     }
 }
 

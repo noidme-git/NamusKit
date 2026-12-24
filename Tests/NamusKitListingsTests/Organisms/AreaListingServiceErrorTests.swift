@@ -5,7 +5,7 @@ import NamusKitListings
 import NamusKitPlaces
 import Testing
 
-/// What the area refuses, said as a marketplace would.
+/// What the area refuses, said as a marketplace would, and the parts of a marketplace that area posts don't have.
 @Suite(.timeLimit(.minutes(1)))
 struct AreaListingServiceErrorTests {
     /// Each failure of the area, and the marketplace's error for it.
@@ -65,5 +65,42 @@ struct AreaListingServiceErrorTests {
             key: .sample("write-1")
         )
         #expect(try await fixture.service.ownListings(page: nil).listings.map(\.id) == [created.id])
+    }
+
+    @Test("Options, packages, allowances, offers, reports, saved searches and photos aren't the area's")
+    func unsupportedParts() async throws {
+        let service = AreaListingFixture().service
+        let key = ListingWrite.ID.sample("write-1")
+        let photo = Listing.Photo(id: .sample("photo-1"), url: URL(string: "https://photos.example/1.jpg"))
+        let search = SavedSearch(
+            id: .sample("search-1"),
+            name: "Bicycles",
+            query: ListingQuery(),
+            creationDate: Samples.now
+        )
+        let order = PackageOrder(packageID: .sample("pack-1"), paymentProof: "proof", key: key)
+
+        await #expect(throws: ListingsError.unsupported) {
+            try await service.options(for: Samples.frameSize, in: Samples.bicycles, given: [:])
+        }
+        await #expect(throws: ListingsError.unsupported) { try await service.packages() }
+        await #expect(throws: ListingsError.unsupported) { try await service.allowances() }
+        await #expect(throws: ListingsError.unsupported) { try await service.redeem(order) }
+        await #expect(throws: ListingsError.unsupported) { try await service.offers(page: nil) }
+        await #expect(throws: ListingsError.unsupported) {
+            try await service.send(.respond(.sample("offer-1"), .accept), key: key)
+        }
+        await #expect(throws: ListingsError.unsupported) {
+            try await service.report(ListingReport(listingID: .sample("address-1"), reasonID: "spam"), key: key)
+        }
+        await #expect(throws: ListingsError.unsupported) { try await service.savedSearches() }
+        await #expect(throws: ListingsError.unsupported) { try await service.save(search, key: key) }
+        await #expect(throws: ListingsError.unsupported) { try await service.deleteSearch(search.id, key: key) }
+        await #expect(throws: ListingsError.unsupported) {
+            try await service.markViewed(search.id, at: Samples.now, key: key)
+        }
+        let upload = Listing.Photo.Upload(id: photo.id, data: Data([1]), contentType: "image/jpeg")
+        await #expect(throws: ListingsError.unsupported) { try await service.upload(upload, key: key) }
+        await #expect(throws: ListingsError.unsupported) { try await service.deletePhoto(photo, key: key) }
     }
 }

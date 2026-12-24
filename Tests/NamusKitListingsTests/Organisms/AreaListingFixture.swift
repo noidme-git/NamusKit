@@ -41,6 +41,7 @@ struct AreaListingFixture {
         policy: AreaListingService.Policy = .standard,
         hiding: @escaping @Sendable (Listing) -> Bool = { _ in false },
         moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? = nil,
+        savedListings: (any SavedListingsSync)? = nil,
         log: Log = .disabled
     ) {
         let clock = clock
@@ -53,6 +54,7 @@ struct AreaListingFixture {
             store: store,
             hiding: hiding,
             moderation: moderation,
+            savedListings: savedListings,
             policy: policy,
             now: { clock.date },
             log: log
@@ -119,6 +121,45 @@ struct AreaListingFixture {
             expirationDate: Samples.day(30),
             body: listing
         )
+    }
+}
+
+/// A person's saved listings kept in memory, as a sync across their devices keeps them: each change applied once for
+/// its key, a save dated by the clock it's given, the latest saved first.
+actor SavedListingsInMemory: SavedListingsSync {
+    /// The saved listings, the latest saved first.
+    private(set) var saved: [SavedListing] = []
+    /// The keys of the changes applied.
+    private var appliedKeys: Set<ListingWrite.ID> = []
+    /// What every call fails with from now on; nil when they work.
+    private var error: ListingsError?
+    /// The date a save is dated by.
+    private let now: @Sendable () -> Date
+
+    /// Saved listings dated by `now`.
+    init(now: @escaping @Sendable () -> Date) {
+        self.now = now
+    }
+
+    /// Makes every call fail with `error` from now on, or work again when it's nil.
+    func setError(_ error: ListingsError?) {
+        self.error = error
+    }
+
+    func savedListings() throws(ListingsError) -> [SavedListing] {
+        if let error { throw error }
+        return saved
+    }
+
+    func setSaved(_ isSaved: Bool, for id: Listing.ID, key: ListingWrite.ID) throws(ListingsError) {
+        if let error { throw error }
+        guard appliedKeys.insert(key).inserted else { return }
+        let isSavedNow = saved.contains { $0.listingID == id }
+        if isSaved, !isSavedNow {
+            saved.insert(SavedListing(listingID: id, savedDate: now()), at: 0)
+        } else if !isSaved {
+            saved.removeAll { $0.listingID == id }
+        }
     }
 }
 
