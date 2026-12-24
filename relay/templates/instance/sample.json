@@ -57,11 +57,15 @@
   ],
   "backup": {
     "target": "https://backups.example.org/sample",
-    "credentials": "#secret:backup-credentials"
+    "credentials": "#secret:backup-credentials",
+    "key": "#secret:backup-key",
+    "kinds": [0, 1985, 30402],
+    "files": ["/var/lib/relay/bans", "/var/lib/relay/cases"]
   },
   "canaries": { "every": "5m", "accepted": 1, "refused": 4 },
   "secrets": {
     "backup-credentials": "/etc/relay/secrets/backup-credentials",
+    "backup-key": "/etc/relay/secrets/backup-key.pub",
     "push-signing-key": "/etc/relay/secrets/push-signing.key"
   }
 }

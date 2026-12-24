@@ -7,6 +7,10 @@ type Kind int
 // largestKind is the largest kind there is: NIP-01's kinds run from 0 to 65,535.
 const largestKind Kind = 65535
 
+// GiftWrap is NIP-59's gift wrap: a sealed event for the one recipient its p tag names, signed by a key made for it
+// alone.
+const GiftWrap Kind = 1059
+
 // KindClass is how a relay keeps a kind's events (NIP-01).
 type KindClass int
 

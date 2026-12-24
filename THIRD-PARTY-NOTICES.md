@@ -93,6 +93,14 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+### Signature Version 4 signing examples
+
+[`relay/backup/sigv4_test.go`](relay/backup/sigv4_test.go), which only the relay parts' tests read, holds two of the
+signing examples in Amazon Simple Storage Service's API Reference, "Examples: Signature Calculations"
+([docs.aws.amazon.com](https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-header-based-auth.html)): the GET Object
+and PUT Object requests, their headers and the signature the reference gives for each. The access key ID and secret in
+them are the documentation's placeholders, and no one's.
+
 ## Packages fetched to build or check NamusKit
 
 They aren't held in the repository, and each comes with its own notices.

@@ -187,3 +187,47 @@ func TestAKeyNeverPrints(t *testing.T) {
 		t.Errorf("a struct holding the key, as JSON, is %s, which holds its bytes", encoded)
 	}
 }
+
+func TestHexBytesDecodesAKeyWrittenInHex(t *testing.T) {
+	raw := []byte("0123456789abcdef0123456789ABCDEF") // 32 bytes, which hex writes as 64 digits
+	digits := hex.EncodeToString(raw)
+	for _, test := range []struct {
+		name     string
+		contents string
+		want     []byte
+	}{
+		{"64 digits and a newline", digits + "\n", raw},
+		{"64 digits", digits, raw},
+		{"64 digits in upper case", strings.ToUpper(digits) + "\n", raw},
+		{"63 digits", digits[:63] + "\n", nil},
+		{"66 digits", digits + "ab\n", nil},
+		{"a byte that isn't a hex digit", "zz" + digits[2:] + "\n", nil},
+		{"two newlines", digits + "\n\n", nil},
+		{"a line ended as on Windows", digits + "\r\n", nil},
+		{"a space before", " " + digits + "\n", nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			secrets, _ := keyFile(t, []byte(test.contents), 0o600)
+			loaded, err := keyfile.Load(secrets, named(t, "key"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := loaded.HexBytes(len(raw))
+			if test.want == nil {
+				if !errors.Is(err, keyfile.ErrHex) || got != nil {
+					t.Errorf("gave %d bytes, %v; want none, ErrHex", len(got), err)
+				}
+				if err != nil && strings.Contains(err.Error(), digits[2:18]) {
+					t.Errorf("the error quotes the file: %v", err)
+				}
+				return
+			}
+			if err != nil || string(got) != string(test.want) {
+				t.Errorf("gave %d bytes, %v; want the key's %d", len(got), err, len(test.want))
+			}
+		})
+	}
+	if got, err := (keyfile.Key{}).HexBytes(32); !errors.Is(err, keyfile.ErrHex) || got != nil {
+		t.Errorf("the zero Key gave %d bytes, %v; want none, ErrHex", len(got), err)
+	}
+}

@@ -68,17 +68,24 @@ type Reader struct {
 func OpenReader(path string, o reload.Options) (*Reader, error) {
 	name, log := filepath.Base(path), o.Log
 	load := func(data []byte) (*bans.List, error) {
-		list, err := parse(data)
-		if err == nil {
-			report(log, name, list.Problems())
-		}
-		return list, err
+		return ParseFile(name, data, log)
 	}
 	file, err := reload.Open(path, load, o)
 	if err != nil {
 		return nil, err
 	}
 	return &Reader{file: file}, nil
+}
+
+// ParseFile reads a ban file's bytes, data, as a Reader loads the file, for a list kept somewhere other than at its
+// path, such as in a backup. It refuses a file whose lines hold no entry with ErrUnreadable, and counts on log the
+// lines it skipped and those out of the chain, naming the file name, never their text; nil log means none.
+func ParseFile(name string, data []byte, log func(line string)) (*bans.List, error) {
+	list, err := parse(data)
+	if err == nil {
+		report(log, name, list.Problems())
+	}
+	return list, err
 }
 
 // List is the ban list as the file last gave it. It looks at the file first, when a look is due.

@@ -88,10 +88,13 @@ func TestTheSampleInstance(t *testing.T) {
 			{Module: instance.Moderation, Profile: "profiles/moderation.json",
 				Retention: instance.Retention{Cases: duration(t, "30d"), Evidence: duration(t, "180d")}},
 		},
-		Backup:   &instance.Backup{Target: "https://backups.example.org/sample", Credentials: secret(t, "#secret:backup-credentials")},
+		Backup: &instance.Backup{Target: "https://backups.example.org/sample",
+			Credentials: secret(t, "#secret:backup-credentials"), Key: secret(t, "#secret:backup-key"),
+			Kinds: []int{0, 1985, 30402}, Files: []string{"/var/lib/relay/bans", "/var/lib/relay/cases"}},
 		Canaries: &instance.Canaries{Every: *duration(t, "5m"), Accepted: kind(1), Refused: kind(4)},
 		Secrets: map[string]instance.SecretPath{
 			"backup-credentials": "/etc/relay/secrets/backup-credentials",
+			"backup-key":         "/etc/relay/secrets/backup-key.pub",
 			"push-signing-key":   "/etc/relay/secrets/push-signing.key",
 		},
 	}

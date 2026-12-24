@@ -22,10 +22,15 @@ const (
 	BadSecretPath strict.Problem = `not a secret's path: an absolute, clean path to the file that holds it`
 	// BadProfilePath is a profile's path that isn't a relative path inside the instance's folder.
 	BadProfilePath strict.Problem = `not a profile's path: a relative path, with slashes, inside the instance's folder`
+	// BadStatePath is a state file's path, in a backup's files, that isn't absolute and clean.
+	BadStatePath strict.Problem = "not a state file's path: an absolute, clean path"
 	// BadTarget is a backup target that isn't an https link without credentials, or an absolute, clean folder.
 	BadTarget strict.Problem = "not a backup target: an https link with no credentials in it, or an absolute, clean folder"
 	// BadKind is a number that isn't an event kind: 0 to 65535.
 	BadKind strict.Problem = "not an event kind: 0 to 65535"
+	// BadBackupKind is a backup's kind that no backup keeps: gift wraps (kind 1059), whose p tags name who each was
+	// for.
+	BadBackupKind strict.Problem = "not a kind a backup keeps: any kind but gift wraps (1059)"
 	// NotTaken is a field the module it's given for doesn't take, such as a port for a module that doesn't
 	// listen.
 	NotTaken strict.Problem = "a field this module doesn't take"
