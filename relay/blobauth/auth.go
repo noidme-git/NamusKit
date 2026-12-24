@@ -47,7 +47,7 @@ func storesBlob(verb Verb) (stores, known bool) {
 
 // The problems Check and Accept find, beside the header's (httpauth's NoCredential, NotBase64 and NotAnEvent) and the
 // event's own (nostr's BadExpiration, WrongID and BadSignature). A server answers each with 401 Unauthorized, but
-// NotAnUploader, which says otherwise, and may log which it was: none holds a value from the request.
+// NotAnUploader with 403 Forbidden, and may log which it was: none holds a value from the request.
 const (
 	// WrongKind is an event of another kind than 24242.
 	WrongKind strict.Problem = "authorization isn't kind 24242"
@@ -93,8 +93,8 @@ type Config struct {
 	// one of them. It needs at least one.
 	Servers []string
 	// MaxLife is the most an authorization's expiration may be after the time of the check, beside ClockAhead, so
-	// none a client signs lasts long, and none Accept remembers stays longer: above zero. It's at least the life the
-	// server's clients give their authorizations, from their created_at, or one checked as soon as it's signed is
+	// none a client signs lasts long, and none Accept remembers stays longer: above zero. Give it at least the life
+	// the server's clients give their authorizations, from their created_at, or one checked as soon as it's signed is
 	// refused.
 	MaxLife time.Duration
 	// ClockAhead is how far a client's clock may run ahead of the server's: an authorization's created_at may be that
