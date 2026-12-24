@@ -320,18 +320,15 @@ extension ReportDeskTests {
 // MARK: - Appeals
 
 extension ReportDeskTests {
-    /// A desk holding a decided ticket for `report`, whose appeal is open for a week from the decision.
+    /// A desk holding a ticket for `report` the operator decided, whose appeal is open for a week from the decision.
     func decided(_ report: Report) async throws -> DeskFixture {
         let fixture = try DeskFixture()
         try await fixture.desk.start()
-        _ = try await fixture.fileAndSend(report)
+        let number = try await fixture.fileAndSend(report).number
         let clock = fixture.clock
-        let decision = Self.removal(
-            at: clock.startDate.addingTimeInterval(120),
-            appealUntil: clock.startDate.addingTimeInterval(7 * 86_400)
-        )
-        await fixture.desk.receive(Self.update(report, .acknowledged, at: 60, clock: clock))
-        await fixture.desk.receive(Self.update(report, .decided, at: 120, clock: clock, decision: decision))
+        let decision = Self.removal(at: clock.date, appealUntil: clock.date.addingTimeInterval(7 * 86_400))
+        try await fixture.operatorMoves(number, to: .acknowledged)
+        try await fixture.operatorMoves(number, to: .decided, decision: decision)
         #expect(await fixture.ticket(report.id)?.state == .decided)
         return fixture
     }
@@ -348,8 +345,9 @@ extension ReportDeskTests {
         #expect(ticket.state == .appealed)
         #expect(ticket.decision?.appeal?.state == .pending)
 
-        let upheld = Self.removal(at: fixture.clock.startDate.addingTimeInterval(86_400), appealUntil: nil)
-        await fixture.desk.receive(Self.update(report, .decided, at: 86_400, clock: fixture.clock, decision: upheld))
+        fixture.clock.advance(by: .seconds(86_400))
+        let upheld = Self.removal(at: fixture.clock.date, appealUntil: nil)
+        try await fixture.operatorMoves(number, to: .decided, decision: upheld)
         #expect(await fixture.ticket(report.id)?.decision == upheld)
     }
 

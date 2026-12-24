@@ -108,6 +108,20 @@ struct DeskFixture {
         await eventually { await ticket(id)?.state == state }
     }
 
+    /// Has the operator move the ticket `number` to `state`, and hands its update to the desk, as an app hands it
+    /// what it hears from the operator.
+    @discardableResult
+    func operatorMoves(
+        _ number: ReportTicket.Number,
+        to state: ReportTicket.State,
+        dueDate: Date? = nil,
+        decision: ModerationDecision? = nil
+    ) async throws -> ReportTicket.Update {
+        let update = try await service.move(number, to: state, dueDate: dueDate, decision: decision)
+        await desk.receive(update)
+        return update
+    }
+
     /// Files `report`, and waits until the operator has taken it.
     @discardableResult
     func fileAndSend(_ report: Report) async throws -> ReportTicket {
