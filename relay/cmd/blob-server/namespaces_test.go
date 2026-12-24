@@ -1,0 +1,126 @@
+package main
+
+import (
+	"errors"
+	"net/http"
+	"path/filepath"
+	"testing"
+
+	"github.com/noidme-git/NamusKit/relay/blob"
+	"github.com/noidme-git/NamusKit/relay/blobauth"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
+
+// TestNamespacesByHost: one server for two apps, each on hosts of its own. A request's host alone picks the
+// namespace: its store, its rules and its descriptors' URLs; another host's blobs are none of its own; and a host
+// no namespace answers on is refused, whatever a header claims.
+func TestNamespacesByHost(t *testing.T) {
+	const thirdHost = "files-2.example.org"
+	f := newFixtureOf(t, spec{"photos", []string{host}, publicImages()},
+		spec{"sealed", []string{otherHost, thirdHost}, sealedTransit()})
+	photos, sealed := f.spaces[0], f.spaces[1]
+	jpeg := photo(t, 1)
+	jpegHash := photos.hold(t, jpeg, "image/jpeg", alice.PublicKey(), nil)
+	at := func(r *http.Request, name string) *http.Request {
+		r.Host = name
+		return r
+	}
+	if answer := f.do(at(request(http.MethodGet, "/"+jpegHash+".jpg", nil), host)); answer.StatusCode != http.StatusOK {
+		t.Fatalf("its own host answered %d, want 200", answer.StatusCode)
+	}
+	if answer := f.do(at(request(http.MethodGet, "/"+jpegHash+".jpg", nil), otherHost)); answer.StatusCode !=
+		http.StatusNotFound {
+		t.Errorf("another namespace's host answered %d for the blob, want 404", answer.StatusCode)
+	}
+
+	sealedBytes := []byte("sealed for its readers")
+	hash := hashOf(sealedBytes)
+	upload := func(name string, edit func(*nostr.Event)) *http.Response {
+		return f.do(at(request(http.MethodPut, "/upload", sealedBytes, "X-SHA-256", hash, "Authorization",
+			authorization(t, alice, blobauth.VerbUpload, f.clock.Now(), edit, hash)), name))
+	}
+	wantRefusal(t, upload(host, nil), http.StatusUnsupportedMediaType, nostr.CodeInvalid, "blob.type")
+	serverTag := func(name string) func(*nostr.Event) {
+		return func(e *nostr.Event) { e.Tags = append(e.Tags, []string{"server", name}) }
+	}
+	wantRefusal(t, upload(thirdHost, serverTag(host)), http.StatusUnauthorized, nostr.CodeCredentialRequired, "")
+	answer := upload(thirdHost, serverTag(otherHost))
+	if answer.StatusCode != http.StatusCreated {
+		t.Fatalf("an upload at the sealed namespace's host answered %d (%q), want 201", answer.StatusCode,
+			answer.Header.Get("X-Reason"))
+	}
+	if got, want := descriptorOf(t, answer).URL, "https://"+otherHost+"/"+hash; got != want {
+		t.Errorf("descriptor URL %q, want %q: the namespace's first host", got, want)
+	}
+	if !sealed.holds(hash) || photos.holds(hash) {
+		t.Errorf("sealed holds it: %t, photos holds it: %t; want only the sealed namespace's store",
+			sealed.holds(hash), photos.holds(hash))
+	}
+	for _, name := range []string{"MEDIA.example.com", host + ".", host + ":443"} {
+		if answer := f.do(at(request(http.MethodGet, "/"+jpegHash+".jpg", nil), name)); answer.StatusCode !=
+			http.StatusOK || answer.Header.Get("Cache-Control") != "no-store" {
+			t.Errorf("host %q answered %d under %q, want the blob under no-store", name, answer.StatusCode,
+				answer.Header.Get("Cache-Control"))
+		}
+	}
+	unknown := at(request(http.MethodGet, "/"+jpegHash+".jpg", nil, "X-Forwarded-Host", host), "other.example.net")
+	wantRefusal(t, f.do(unknown), http.StatusMisdirectedRequest, nostr.CodeRestricted, "blob.host")
+}
+
+// TestReadConfigChecksTheNamespaces: a configuration's namespaces are checked as package blob checks them, so two
+// apps never share a host or a store, and each file a namespace shares with the relay is named.
+func TestReadConfigChecksTheNamespaces(t *testing.T) {
+	dir := t.TempDir()
+	write := func(namespaces string) string {
+		path := filepath.Join(dir, "blob-server.json")
+		writeFile(t, path, `{"v": 1, "listen": ":8080", "namespaces": [`+namespaces+`]}`)
+		return path
+	}
+	space := func(name, host, store string) string {
+		return `{"name": "` + name + `", "hosts": ["` + host + `"], "store": "` + store +
+			`", "profile": "profiles/` + name + `.json", "bans": "/srv/relay/bans", "drafts": "/srv/relay/drafts"}`
+	}
+	c, err := readConfig(write(space("photos", host, "/srv/blobs/photos") + "," +
+		space("sealed", otherHost, "/srv/blobs/sealed")))
+	if err != nil {
+		t.Fatalf("two namespaces apart: %v", err)
+	}
+	if got, want := c.Namespaces[0].Profile, filepath.Join(dir, "profiles", "photos.json"); got != want {
+		t.Errorf("profile path %q, want %q, beside the configuration", got, want)
+	}
+	tests := []struct {
+		name       string
+		namespaces string
+		want       strict.Problem
+	}{
+		{"a host given twice", space("photos", host, "/srv/blobs/photos") + "," +
+			space("sealed", host, "/srv/blobs/sealed"), blob.HostTwice},
+		{"a store inside another's", space("photos", host, "/srv/blobs") + "," +
+			space("sealed", otherHost, "/srv/blobs/sealed"), blob.StoreShared},
+		{"a name given twice", space("photos", host, "/srv/blobs/photos") + "," +
+			space("photos", otherHost, "/srv/blobs/sealed"), blob.NameTwice},
+		{"no namespaces", "", blob.NoNamespaces},
+		{"no ban list", `{"name": "photos", "hosts": ["` + host + `"], "store": "/srv/blobs/photos",
+			"profile": "p.json", "drafts": "/srv/relay/drafts"}`, noFile},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := readConfig(write(tc.namespaces))
+			var refusals strict.Errors
+			if !errors.As(err, &refusals) || !hasProblem(refusals, tc.want) {
+				t.Fatalf("readConfig = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// hasProblem reports whether refusals hold problem.
+func hasProblem(refusals strict.Errors, problem strict.Problem) bool {
+	for _, refusal := range refusals {
+		if refusal.Problem == problem {
+			return true
+		}
+	}
+	return false
+}
