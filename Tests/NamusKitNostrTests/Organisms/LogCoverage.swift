@@ -66,6 +66,7 @@ enum LogCoverage {
         "OtherFrame": "A value: a relay's message of a type this kit doesn't read, which the relay passes on.",
         "NostrError": "A value: the error this kit throws, which the relay and the pool log as they throw it.",
         "PrivateKey": "A value: a secret key, which signs and never shows itself.",
+        "KeySecurity": "A value: what a key backup says of how its key was handled (NIP-49).",
         "PublicKey": "A value: a public key.",
         "SchnorrSignature": "A value.",
         "ConversationKey": "A value: an encryption key between two people, which seals and opens.",
