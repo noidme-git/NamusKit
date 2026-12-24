@@ -90,6 +90,8 @@ public actor OperatorFeed {
     var hasUnkeptDenial = false
     /// The newest removal read while the relays send what they stored.
     var newestRemoval: Date?
+    /// How the relays are answering the request asked last.
+    var pages = RemovalPages()
 
     var targets = LabelTargets([], keys: .npub)
     var labelsByID: [ContentID: [ContentLabel]] = [:]
@@ -264,13 +266,18 @@ public actor OperatorFeed {
         let log = log
         reading = Task { [weak self] in
             var subscription = subscription
+            // Requests in a row the relays closed before answering whole: only a clean answer starts the count again.
             var failures = 0
             while !Task.isCancelled {
                 for await update in subscription {
-                    if case .endOfStoredEvents = update {
+                    switch await self?.receive(update, for: asked) {
+                    case .caughtUp?:
                         failures = 0
+                    case .read?:
+                        break
+                    case nil:
+                        return
                     }
-                    await self?.receive(update, for: asked)
                 }
                 // The sequence also ends when the feed asks again or stops: then the newer request stands.
                 guard await self?.isFollowing(asked) == true else { return }
@@ -310,6 +317,7 @@ public actor OperatorFeed {
         current = subscription
         isCatchingUp = true
         newestRemoval = nil
+        pages.asked()
         log.debug("Following the operator's labels with \(filters.count) filters")
         return subscription
     }
@@ -319,16 +327,29 @@ public actor OperatorFeed {
         isStarted && asked == generation
     }
 
-    /// Takes an update of the subscription `asked`, unless the feed has asked again since.
-    private func receive(_ update: SubscriptionUpdate, for asked: Int) {
-        guard asked == generation else { return }
+    /// What the reading loop does after an update.
+    private enum ReadingStep {
+        /// Reads on.
+        case read
+        /// Reads on: the relays answered the request whole, so the count of requests they closed starts again.
+        case caughtUp
+    }
+
+    /// Takes an update of the subscription `asked`, unless the feed has asked again since, and gives what the reading
+    /// loop does next.
+    private func receive(_ update: SubscriptionUpdate, for asked: Int) -> ReadingStep {
+        guard asked == generation else { return .read }
         switch update {
         case .event(let event, _):
             take(event)
+            return .read
         case .endOfStoredEvents:
             caughtUp()
+            return pages.ended() == .caughtUp ? .caughtUp : .read
         case .closed(let reason, _):
+            pages.closed()
             log.warning("A relay closed the subscription: \(public: reason.code?.rawValue ?? "no code")")
+            return .read
         }
     }
 

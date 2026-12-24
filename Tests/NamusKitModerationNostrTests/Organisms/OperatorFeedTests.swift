@@ -251,4 +251,25 @@ struct OperatorFeedTests {
         #expect(againID == id)
         #expect(again == filters)
     }
+
+    @Test("While the relays keep closing the subscription, the wait before asking again grows")
+    func waitGrowsWhileTheRelaysKeepClosing() async throws {
+        let harness = FeedHarness()
+        let started = try await harness.started()
+        let socket = started.socket
+        let clock = harness.relay.clock
+        var waits: [Duration] = []
+
+        for _ in 1...3 {
+            socket.deliver(.closed(subscriptionID: started.id, reason: RelayReason("error: shutting down")))
+            #expect(await eventually { !clock.pendingWaits.isEmpty })
+            let wait = clock.pendingWaits.max() ?? .zero
+            waits.append(wait)
+            clock.advance(by: wait)
+            _ = try await harness.relay.nextRequest(on: socket)
+        }
+
+        // The third wait is 20 seconds, less up to half of it for jitter: at least 10, whatever the jitter.
+        #expect(waits.last.map { $0 >= .seconds(10) } == true, "\(waits)")
+    }
 }

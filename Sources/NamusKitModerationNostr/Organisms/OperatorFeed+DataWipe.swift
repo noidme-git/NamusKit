@@ -50,6 +50,7 @@ extension OperatorFeed {
         targets = LabelTargets([], keys: keys)
         isCatchingUp = false
         newestRemoval = nil
+        pages.reset()
         hasUnkeptCursor = false
         hasUnkeptDenial = false
         takenCount = 0
