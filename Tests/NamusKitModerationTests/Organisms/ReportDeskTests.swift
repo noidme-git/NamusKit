@@ -150,3 +150,246 @@ struct ReportDeskTests {
         #expect(await fixture.desk.tickets().isEmpty)
     }
 }
+
+// MARK: - The operator's word
+
+extension ReportDeskTests {
+    /// The operator's update moving the ticket of `report` to `state`, dated `seconds` after the clock's start.
+    static func update(
+        _ report: Report,
+        _ state: ReportTicket.State,
+        at seconds: TimeInterval,
+        clock: ManualClock,
+        dueDate: Date? = nil,
+        decision: ModerationDecision? = nil,
+        digest: String? = nil
+    ) -> ReportTicket.Update {
+        ReportTicket.Update(
+            number: ReportTicket.Number(report.id),
+            state: state,
+            date: clock.startDate.addingTimeInterval(seconds),
+            dueDate: dueDate,
+            decision: decision,
+            recordDigest: digest
+        )
+    }
+
+    /// A decision to remove the subject, open to appeal until `deadline`.
+    static func removal(at date: Date, appealUntil deadline: Date?) -> ModerationDecision {
+        ModerationDecision(
+            outcome: .removed,
+            reasons: [ModerationDecision.Reason(id: "spam", title: "Spam")],
+            decisionDate: date,
+            appeal: ModerationDecision.Appeal(deadlineDate: deadline, state: .open)
+        )
+    }
+
+    @Test("A report the operator takes is sent, its digest matched; one it refuses fails")
+    func acceptedAndRefused() async throws {
+        let fixture = try DeskFixture()
+        try await fixture.desk.start()
+        let taken = try DeskSamples.report(id: "report-1")
+        let sent = try await fixture.fileAndSend(taken)
+        #expect(sent.state == .sent)
+        #expect(await fixture.desk.recordMatches(sent.number) == true)
+        #expect(await fixture.service.reports == [taken])
+
+        await fixture.service.setError(.duplicate, for: .file)
+        let copy = try await fixture.desk.file(DeskSamples.report(id: "report-2", for: "urgent"))
+        #expect(await fixture.waitFor(.failed, of: copy.id))
+        #expect(await fixture.desk.recordMatches(copy.number) == nil)
+    }
+
+    @Test("A report the operator asks to wait waits out the time it asks, then is sent")
+    func rateLimited() async throws {
+        let fixture = try DeskFixture()
+        await fixture.service.setError(.rateLimited(retryAfter: .seconds(30)), for: .file)
+        try await fixture.desk.start()
+        let ticket = try await fixture.desk.file(DeskSamples.report())
+        #expect(await eventually { fixture.clock.pendingWaits.contains(.seconds(30)) })
+        #expect(await fixture.ticket(ticket.id)?.state == .waiting)
+
+        await fixture.service.setError(nil, for: .file)
+        fixture.clock.advance(by: .seconds(30))
+        #expect(await fixture.waitFor(.sent, of: ticket.id))
+        #expect(await fixture.service.callCount(of: .file) == 2)
+    }
+
+    @Test("An update for a ticket the desk doesn't hold changes nothing")
+    func unknownNumber() async throws {
+        let fixture = try DeskFixture()
+        try await fixture.desk.start()
+        let sent = try await fixture.fileAndSend(DeskSamples.report(id: "report-1"))
+        let stranger = try DeskSamples.report(id: "report-9")
+        await fixture.desk.receive(Self.update(stranger, .acknowledged, at: 60, clock: fixture.clock))
+        #expect(await fixture.desk.tickets() == [sent])
+    }
+
+    @Test("The acknowledgement and the decision keep their dates, the promised due date and the decision")
+    func acknowledgedThenDecided() async throws {
+        let fixture = try DeskFixture()
+        try await fixture.desk.start()
+        let report = try DeskSamples.report()
+        _ = try await fixture.fileAndSend(report)
+        let start = fixture.clock.startDate
+        let due = start.addingTimeInterval(86_400)
+        let decision = Self.removal(at: start.addingTimeInterval(3_600), appealUntil: nil)
+
+        await fixture.desk.receive(Self.update(
+            report, .acknowledged, at: 60, clock: fixture.clock, dueDate: due, digest: report.recordDigest
+        ))
+        var ticket = try #require(await fixture.ticket(report.id))
+        #expect(ticket.state == .acknowledged)
+        #expect(ticket.acknowledgedDate == start.addingTimeInterval(60))
+        #expect(ticket.dueDate == due)
+        #expect(await fixture.desk.recordMatches(ticket.number) == true)
+
+        await fixture.desk.receive(Self.update(report, .decided, at: 3_600, clock: fixture.clock, decision: decision))
+        ticket = try #require(await fixture.ticket(report.id))
+        #expect(ticket.state == .decided)
+        #expect(ticket.decision == decision)
+        #expect(ticket.acknowledgedDate == start.addingTimeInterval(60))
+        #expect(ticket.dueDate == due)
+    }
+
+    @Test("A decision that comes before its acknowledgement waits for it, and both apply in their dates' order")
+    func decisionBeforeAcknowledgement() async throws {
+        let fixture = try DeskFixture()
+        try await fixture.desk.start()
+        let report = try DeskSamples.report()
+        _ = try await fixture.fileAndSend(report)
+        let decision = Self.removal(at: fixture.clock.startDate.addingTimeInterval(60), appealUntil: nil)
+
+        await fixture.desk.receive(Self.update(report, .decided, at: 60, clock: fixture.clock, decision: decision))
+        #expect(await fixture.ticket(report.id)?.state == .sent)
+        await fixture.desk.receive(Self.update(report, .acknowledged, at: 60, clock: fixture.clock))
+        let ticket = try #require(await fixture.ticket(report.id))
+        #expect(ticket.state == .decided)
+        #expect(ticket.decision == decision)
+        #expect(ticket.acknowledgedDate == fixture.clock.startDate.addingTimeInterval(60))
+    }
+
+    @Test("A copy of an update, or one older than the last applied, changes nothing")
+    func copiesAndOlderUpdates() async throws {
+        let fixture = try DeskFixture()
+        try await fixture.desk.start()
+        let report = try DeskSamples.report()
+        _ = try await fixture.fileAndSend(report)
+        let clock = fixture.clock
+        let decision = Self.removal(at: clock.startDate.addingTimeInterval(120), appealUntil: nil)
+        await fixture.desk.receive(Self.update(report, .acknowledged, at: 60, clock: clock))
+        await fixture.desk.receive(Self.update(report, .decided, at: 120, clock: clock, decision: decision))
+        let decided = try #require(await fixture.ticket(report.id))
+
+        await fixture.desk.receive(Self.update(report, .acknowledged, at: 60, clock: clock))
+        await fixture.desk.receive(Self.update(report, .decided, at: 120, clock: clock, decision: decision))
+        await fixture.desk.receive(Self.update(report, .appealed, at: 90, clock: clock))
+        #expect(await fixture.ticket(report.id) == decided)
+    }
+
+    @Test("A digest that isn't the report's as filed is recorded as no match")
+    func digestMismatch() async throws {
+        let fixture = try DeskFixture()
+        try await fixture.desk.start()
+        let report = try DeskSamples.report()
+        let ticket = try await fixture.fileAndSend(report)
+        let other = String(repeating: "0", count: 64)
+        await fixture.desk.receive(Self.update(report, .acknowledged, at: 60, clock: fixture.clock, digest: other))
+        #expect(await fixture.desk.recordMatches(ticket.number) == false)
+        #expect(await fixture.ticket(report.id)?.state == .acknowledged)
+    }
+
+    @Test("Each change of a ticket comes through the desk's updates, in order")
+    func updatesStream() async throws {
+        let fixture = try DeskFixture()
+        try await fixture.desk.start()
+        let report = try DeskSamples.report()
+        let stream = await fixture.desk.updates()
+        _ = try await fixture.fileAndSend(report)
+        await fixture.desk.receive(Self.update(report, .acknowledged, at: 60, clock: fixture.clock))
+
+        var states: [ReportTicket.State] = []
+        for await ticket in stream where ticket.id == report.id {
+            states.append(ticket.state)
+            if states.count == 3 { break }
+        }
+        #expect(states == [.waiting, .sent, .acknowledged])
+    }
+}
+
+// MARK: - Appeals
+
+extension ReportDeskTests {
+    /// A desk holding a decided ticket for `report`, whose appeal is open for a week from the decision.
+    func decided(_ report: Report) async throws -> DeskFixture {
+        let fixture = try DeskFixture()
+        try await fixture.desk.start()
+        _ = try await fixture.fileAndSend(report)
+        let clock = fixture.clock
+        let decision = Self.removal(
+            at: clock.startDate.addingTimeInterval(120),
+            appealUntil: clock.startDate.addingTimeInterval(7 * 86_400)
+        )
+        await fixture.desk.receive(Self.update(report, .acknowledged, at: 60, clock: clock))
+        await fixture.desk.receive(Self.update(report, .decided, at: 120, clock: clock, decision: decision))
+        #expect(await fixture.ticket(report.id)?.state == .decided)
+        return fixture
+    }
+
+    @Test("An appeal while the decision's appeal is open goes to the operator, and the ticket is appealed")
+    func appealWhileOpen() async throws {
+        let report = try DeskSamples.report()
+        let fixture = try await decided(report)
+        let number = ReportTicket.Number(report.id)
+        let statement = "It was a joke between friends"
+        try await fixture.desk.appeal(number, statement: statement)
+        #expect(await fixture.service.appeals == [InMemoryReportService.Appeal(number: number, statement: statement)])
+        let ticket = try #require(await fixture.ticket(report.id))
+        #expect(ticket.state == .appealed)
+        #expect(ticket.decision?.appeal?.state == .pending)
+
+        let upheld = Self.removal(at: fixture.clock.startDate.addingTimeInterval(86_400), appealUntil: nil)
+        await fixture.desk.receive(Self.update(report, .decided, at: 86_400, clock: fixture.clock, decision: upheld))
+        #expect(await fixture.ticket(report.id)?.decision == upheld)
+    }
+
+    @Test("An appeal after the decision's deadline is refused, and nothing is sent")
+    func appealAfterTheDeadline() async throws {
+        let report = try DeskSamples.report()
+        let fixture = try await decided(report)
+        fixture.clock.advance(by: .seconds(7 * 86_400))
+        await #expect(throws: ModerationError.refused) {
+            try await fixture.desk.appeal(ReportTicket.Number(report.id), statement: "Too late")
+        }
+        #expect(await fixture.service.callCount(of: .appeal) == 0)
+        #expect(await fixture.ticket(report.id)?.state == .decided)
+    }
+
+    @Test("An appeal of a ticket not decided, or not held, is refused, and nothing is sent")
+    func appealNotDecided() async throws {
+        let fixture = try DeskFixture()
+        try await fixture.desk.start()
+        let report = try DeskSamples.report()
+        let ticket = try await fixture.fileAndSend(report)
+        await #expect(throws: ModerationError.refused) {
+            try await fixture.desk.appeal(ticket.number, statement: "Please look again")
+        }
+        let stranger = ReportTicket.Number(try DeskSamples.report(id: "report-9").id)
+        await #expect(throws: ModerationError.refused) {
+            try await fixture.desk.appeal(stranger, statement: "Please look again")
+        }
+        #expect(await fixture.service.callCount(of: .appeal) == 0)
+    }
+
+    @Test("An appeal the operator can't take now leaves the ticket decided, to appeal again")
+    func appealUnavailable() async throws {
+        let report = try DeskSamples.report()
+        let fixture = try await decided(report)
+        await fixture.service.setError(.unavailable, for: .appeal)
+        await #expect(throws: ModerationError.unavailable) {
+            try await fixture.desk.appeal(ReportTicket.Number(report.id), statement: "Please look again")
+        }
+        #expect(await fixture.ticket(report.id)?.state == .decided)
+        #expect(await fixture.ticket(report.id)?.decision?.appeal?.state == .open)
+    }
+}

@@ -200,6 +200,7 @@ public actor ReportDesk {
             log.error("Couldn't start: the files can't be read now: \(error)")
             throw .storeFailed
         }
+        applyEarlyUpdates()
         log.info("Started with \(records.count) tickets, \(openCount) open")
     }
 
@@ -314,6 +315,15 @@ public actor ReportDesk {
         records.values.map(\.ticket).sorted {
             ($0.filedDate, $0.id.rawValue) > ($1.filedDate, $1.id.rawValue)
         }
+    }
+
+    /// Whether the operator recorded the report of the ticket `number` as it was filed: the match of the digest the
+    /// operator gave last against the ticket's ``ReportTicket/recordDigest``; nil while no update has given one, or for
+    /// a ticket the desk doesn't hold.
+    ///
+    /// - Parameter number: The ticket's number.
+    public func recordMatches(_ number: ReportTicket.Number) -> Bool? {
+        record(numbered: number)?.recordMatch
     }
 
     /// A stream of each ticket as it changes from now on, in the order the changes happen, until the reader stops.

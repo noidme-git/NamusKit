@@ -130,3 +130,23 @@ struct ReportTransportTests {
         ])
     }
 }
+
+// MARK: - Through the desk
+
+extension ReportTransportTests {
+    @Test("A report the operator took is never sent again, nor fails when the outbox's week runs out")
+    func acceptedIsNeverSentAgain() async throws {
+        let fixture = try DeskFixture(clock: clock)
+        try await fixture.desk.start()
+        let ticket = try await fixture.fileAndSend(DeskSamples.report())
+        // Once the report leaves the outbox, nothing waits on the clock any more.
+        #expect(await eventually { fixture.clock.pendingWaits.isEmpty })
+
+        fixture.clock.advance(by: .seconds(8 * 86_400))
+        await fixture.desk.receive(ReportDeskTests.update(
+            try DeskSamples.report(id: ticket.id.rawValue), .acknowledged, at: 60, clock: fixture.clock
+        ))
+        #expect(await fixture.ticket(ticket.id)?.state == .acknowledged)
+        #expect(await fixture.service.callCount(of: .file) == 1)
+    }
+}
