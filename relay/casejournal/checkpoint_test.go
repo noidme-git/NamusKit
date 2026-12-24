@@ -98,6 +98,10 @@ func TestVerifyReportsTheLastGoodCheckpoint(t *testing.T) {
 			lines[4] = rehash(strings.Replace(lines[4], "staff:bob", "staff:bom", 1))
 			return rechain(lines, 6)
 		}, 6, casejournal.ErrSignature, 3},
+		{"the line after the last checkpoint changed, and hashed again", func(lines []string) []string {
+			lines[6] = rehash(strings.Replace(lines[6], "staff:carol", "staff:carom", 1))
+			return lines
+		}, 7, casejournal.ErrShort, 5},
 		{"a checkpoint's signature changed, and every line from it hashed again", func(lines []string) []string {
 			lines[3] = sigKey.ReplaceAllStringFunc(lines[3], flipLastDigit)
 			return rechain(lines, 4)

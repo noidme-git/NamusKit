@@ -9,7 +9,9 @@ import (
 	"github.com/noidme-git/NamusKit/relay/journal"
 )
 
-// Report says how much of a journal checks, from its first line.
+// Report says how much of a journal checks, from its first line: how many of its lines the store vouches for as its
+// own, each following the line before it with its own hash, up to the store's last line, or when the journal doesn't
+// end with that line, up to its last checkpoint, after which the store can't tell its lines from others'.
 type Report struct {
 	// Lines is how many lines check, from the first.
 	Lines int
@@ -50,7 +52,10 @@ func (b *Break) Unwrap() error {
 }
 
 // Verify checks the journal's file as Open does, while the store runs, and that it ends with the last line the store
-// wrote. It gives how much of it checks, and a *Break where it stops checking, or the error reading the file.
+// wrote. It gives how much of it checks, and a *Break where it stops checking, or the error reading the file. A file
+// whose lines check but that doesn't end with the store's last line, as when lines were removed from its end, or
+// changed after its last checkpoint and hashed and chained again, checks up to that checkpoint, and breaks with
+// ErrShort at the line after it.
 func (s *Store) Verify() (Report, error) {
 	s.lock.RLock()
 	defer s.lock.RUnlock()
@@ -58,14 +63,8 @@ func (s *Store) Verify() (Report, error) {
 	if err := walk.replay(s.journal); err != nil {
 		return walk.report, err
 	}
-	switch last := walk.report.Last; {
-	case last.Seq < s.head.Seq:
-		return walk.report, &Break{Line: walk.line + 1, Problem: ErrShort}
-	case last.Hash != s.head.Hash:
-		edited := walk.line
-		walk.report.Lines--
-		walk.report.Last = walk.before
-		return walk.report, &Break{Line: edited, Problem: ErrEdited}
+	if !walk.endsWith(s.head) {
+		return walk.vouched, walk.unvouched()
 	}
 	return walk.report, nil
 }
@@ -75,17 +74,18 @@ type walker struct {
 	keys        keyring
 	index       *index
 	report      Report
-	line        int   // the number in the file of the last line read, the header line 1
-	first       Point // the first line that checks
-	before      Point // the line before the last that checks
-	checkpoint  line  // the last checkpoint that checks
-	snapshotted bool  // the walk is in a compacted journal's snapshot, between its first checkpoint and its second
-	audited     bool  // the walk has passed a checkpoint the audit key signed, after which no retired key's checks
+	line        int    // the number in the file of the last line read, the header line 1
+	first       Point  // the first line that checks
+	checkpoint  line   // the last checkpoint that checks
+	vouched     Report // the report at the last checkpoint that checks, which vouches for the lines up to it
+	vouchedLine int    // the number in the file of that checkpoint, the header's 1 when none checks
+	snapshotted bool   // the walk is in a compacted journal's snapshot, between its first checkpoint and its second
+	audited     bool   // the walk has passed a checkpoint the audit key signed, after which no retired key's checks
 }
 
 // newWalker is a walker at a journal's start, checking checkpoints against keys.
 func newWalker(keys keyring) *walker {
-	return &walker{keys: keys, index: newIndex(), line: 1}
+	return &walker{keys: keys, index: newIndex(), line: 1, vouchedLine: 1}
 }
 
 // replay walks every line of j, and returns a *Break at the first that doesn't check, or the error reading it.
@@ -143,9 +143,23 @@ func (w *walker) step(l line) error {
 	if w.report.Lines == 0 {
 		w.first = l.point()
 	}
-	w.before, w.report.Last = w.report.Last, l.point()
+	w.report.Last = l.point()
 	w.report.Lines++
+	if l.Op == opCheckpoint {
+		w.vouched, w.vouchedLine = w.report, w.line
+	}
 	return nil
+}
+
+// endsWith reports whether the journal walked ends with the line at: the zero Point for a journal of no lines.
+func (w *walker) endsWith(at Point) bool {
+	return w.report.Last.Seq == at.Seq && w.report.Last.Hash == at.Hash
+}
+
+// unvouched is the break of a journal walked that doesn't end with the line it must: ErrShort, at the line after
+// its last checkpoint, the first that nothing vouches for.
+func (w *walker) unvouched() *Break {
+	return &Break{Line: w.vouchedLine + 1, Problem: ErrShort}
 }
 
 // follows reports whether l follows the last line that checks: the next number, after its hash; or, at the journal's

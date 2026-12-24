@@ -99,7 +99,13 @@ func sameLength() []tampering {
 }
 
 func TestVerifyFindsAChangedLine(t *testing.T) {
-	for _, test := range sameLength() {
+	// Every hash in a journal whose changed lines were hashed and chained again is its own, so only the store's last
+	// line shows the change, and with no checkpoint before them the store vouches for none of its lines.
+	rewritten := tampering{"two lines changed, and hashed and chained again", func(lines []string) []string {
+		lines[2] = rehash(strings.Replace(lines[2], "staff:alice", "staff:alicf", 1))
+		return rechain(lines, 4)
+	}, 2, casejournal.ErrShort}
+	for _, test := range append(sameLength(), rewritten) {
 		t.Run(test.name, func(t *testing.T) {
 			h := newHarness(t)
 			store := threeLines(t, h)

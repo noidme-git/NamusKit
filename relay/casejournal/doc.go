@@ -48,7 +48,10 @@
 // number and its prev, is ErrUnlinked; and a checkpoint the audit key didn't sign is ErrSignature. Each comes as a
 // *Break, which names the line by its number in the file, the header line 1, and never its text, so the operator
 // finds it without the error repeating it. Verify checks the file the same way while the store runs, and also that it
-// still ends with the last line the store wrote; its Report names the last checkpoint that checks.
+// still ends with the last line the store wrote; its Report names the last checkpoint that checks. A file that
+// doesn't end with that line is ErrShort, at the line after its last checkpoint: lines changed after it, then hashed
+// and chained again, check line by line, so the store vouches only for the lines a checkpoint, or its last line,
+// does.
 //
 // # Checkpoints
 //

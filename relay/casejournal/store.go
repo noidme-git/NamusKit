@@ -28,8 +28,10 @@ const (
 	// ErrUnlinked is a line that doesn't follow the line before it, by its number and its prev: a line was removed,
 	// moved or added, or the journal's first lines are missing.
 	ErrUnlinked Error = "casejournal: a line that doesn't follow the one before it"
-	// ErrShort is a journal that ends before the last line the store wrote: lines were removed from its end.
-	ErrShort Error = "casejournal: a journal that ends before the last line written"
+	// ErrShort is a journal that falls short of the last line the store wrote, so the store vouches for it only up to
+	// its last checkpoint: lines were removed from its end, or changed after that checkpoint and hashed and chained
+	// again; or a compacted journal that ends before its snapshot's checkpoint.
+	ErrShort Error = "casejournal: a journal that doesn't end with the last line written"
 	// ErrNoCase is a ticket number no case in the store has.
 	ErrNoCase Error = "casejournal: no case has the ticket number"
 	// ErrDuplicate is a case whose ticket number a case in the store has already.
