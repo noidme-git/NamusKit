@@ -102,6 +102,8 @@ struct StringCatalogTests {
         // A delivery check.
         "Postal code", "Enter a valid postal code", "Couldn't check delivery. Try again.", "Delivery available",
         "Delivery not available here", "Arrives", "Delivery fee", "Pay on delivery", "Available", "Deliver to %@",
+        // A form of an address's parts; its postal code and phone number are the words above and the phone field's.
+        "Full name", "Address line %@", "Locality", "Landmark", "City", "Region", "Delivery instructions",
         // A product's gallery.
         "Photos",
         // A review's row.
@@ -292,6 +294,9 @@ struct StringCatalogTests {
         "location-card.updated %@": "Updated %@",
         // A camera's flash modes, read after "Flash": "On" and "Off" alone say nothing of what they're about.
         "flash-mode.off": "Off", "flash-mode.on": "On", "flash-mode.automatic": "Auto",
+        // A camera's modes under its shutter, nouns a content kind's Photo and Video may say otherwise, and the
+        // choice's name.
+        "capture-mode.photo": "Photo", "capture-mode.video": "Video", "capture-mode.name": "Camera mode",
         "story-viewer.next": "Next", "story-viewer.previous": "Previous", // VoiceOver's, on an update full screen
         // VoiceOver's, after a comparison's attribute whose values differ among the things compared.
         "comparison-table.differs": "Values differ"

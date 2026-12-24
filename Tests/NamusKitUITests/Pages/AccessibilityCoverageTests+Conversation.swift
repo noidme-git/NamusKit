@@ -46,9 +46,12 @@ extension AccessibilityCoverageTests {
             .hidden(IconTile(Icon(systemImage: "wifi"), fill: .accent).accessibility)
         case .badgeSymbol:
             .element(Badge(Text(verbatim: "Mentioned"), systemImage: "at").accessibility)
-        case .bubbleDeleted, .bubbleEmoji, .bubbleMedia, .bubbleTranslated:
-            // Each bubble one element, its parts read in order; the translated one offers Reply by name.
+        case .bubbleDeleted, .bubbleEmoji, .bubbleMedia:
+            // Each bubble one element, its parts read in order.
             .element(BubbleLook.accessibility(offersRetry: false))
+        case .bubbleTranslated:
+            // One element, its parts read in order, which offers Reply by name.
+            .element(BubbleLook.accessibility(offersRetry: false, offersReply: true))
         }
     }
     // swiftlint:enable cyclomatic_complexity

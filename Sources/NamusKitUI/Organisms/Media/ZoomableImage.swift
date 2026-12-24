@@ -15,15 +15,15 @@ import SwiftUI
 /// .ignoresSafeArea()
 /// ```
 ///
-/// In a viewer that pages through photos, such as a ``Carousel``, stop the paging while a photo is zoomed, so a drag
-/// moves the photo: `onZoomChange(_:)` tells the viewer.
+/// In a ``Carousel``'s pages, a photo zoomed in stops the paging while its page is in view, so a drag moves the photo.
+/// Once it has gone from view in the scroll view it's in, as a page does when the carousel moves to another, it's back
+/// at fitting, without motion, as it's off screen, so a person who comes back to it finds it whole; while any of it
+/// still shows, it keeps its zoom.
 ///
 /// ```swift
 /// Carousel("Photos", photos, selection: $shown) { photo in
 ///     ZoomableImage(photo.reference)
 /// }
-/// .onZoomChange { isZoomed = $0 }
-/// .scrollDisabled(isZoomed)
 /// ```
 ///
 /// - States: fitting its frame; zoomed, up to four times its size unless ``ZoomableImageTokens`` say otherwise; and
@@ -48,13 +48,14 @@ import SwiftUI
 /// It writes to the log under "ui.zoomable-image": at notice, that it showed and how a person closed it, a swipe,
 /// VoiceOver's escape or the Escape key; at info, a zoom a person made that changed its band (fitting, up to twice, up
 /// to four times, or more), and how, a pinch, a double tap, VoiceOver or a key; at debug, the band each pinch settled
-/// in. Its image writes its own loads, and a person asking to try again. Never the picture or its exact magnification.
+/// in, and a zoom put back to fitting once it had gone from view. Its image writes its own loads, and a person asking
+/// to try again. Never the picture or its exact magnification.
 ///
 /// Don't use it for a thumbnail in a list or a conversation: that's ``MediaThumbnail``, which opens the viewer this
 /// sits in.
 ///
 /// - Made of: a ``LoadedImage``, with a pinch, a double tap, a drag, its keys and the theme's focus ring.
-/// - Used by: ``MediaViewer``'s photos, and an app's photo viewers.
+/// - Used by: ``MediaViewer``'s photos, and an app's photo viewers, such as a ``Carousel`` of them.
 public struct ZoomableImage: View {
     private let reference: ImageReference?
     private let preview: ImageReference?
@@ -160,6 +161,13 @@ public struct ZoomableImage: View {
         .onChange(of: isDragging) { _, isDragging in
             if !isDragging { endDrag(predicted: .zero, height: 0) }
         }
+        // Measured by the picture itself as it goes, while it's still laid out: a page a lazy stack lets go off
+        // screen hears no change pushed to it after, so a pager couldn't tell it.
+        .onGeometryChange(for: Bool.self) { proxy in
+            ZoomableImageLook.isInView(proxy.size, within: proxy.bounds(of: .scrollView))
+        } action: { isInView in
+            if !isInView { fitOutOfView() }
+        }
         .onPreferenceChange(LoadedPictureSizeKey.self) { pictureSize = $0 }
     }
 
@@ -236,6 +244,17 @@ public struct ZoomableImage: View {
         }
     }
 
+    /// Puts the picture back to fitting once it has gone from view, without motion, as it's off screen: so a person
+    /// who comes back to it finds it whole. Written where it was zoomed or pulled; a fitting one has nothing to put
+    /// back.
+    private func fitOutOfView() {
+        guard zoom != .fit else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { zoom = .fit }
+        ZoomableImageEvents(log: log).fittedOutOfView()
+    }
+
     /// Zooms to twice the size around `anchor`, or back to fitting, in the theme's motion.
     private func doubleTap(at anchor: CGPoint, in size: CGSize, maximum: CGFloat) {
         let before = zoom.band
@@ -272,31 +291,13 @@ public struct ZoomableImage: View {
     }
 }
 
-/// Whether a zoomable image is zoomed, as it tells the views around it: true while any one below is.
+/// Whether a zoomable image is zoomed, as it tells the views around it: true while any one below is. A ``Carousel``
+/// passes on only its page in view's, and stops its paging while that one is zoomed.
 struct ZoomedKey: PreferenceKey {
     static let defaultValue = false
 
     static func reduce(value: inout Bool, nextValue: () -> Bool) {
         value = value || nextValue()
-    }
-}
-
-extension View {
-    /// Runs `action` with whether a ``ZoomableImage`` in this view is zoomed, each time that changes: so a viewer that
-    /// pages through photos stops paging while one is zoomed, and a drag moves the photo instead.
-    ///
-    /// ```swift
-    /// Carousel("Photos", photos, selection: $shown) { photo in
-    ///     ZoomableImage(photo.reference)
-    /// }
-    /// .onZoomChange { isZoomed = $0 }
-    /// .scrollDisabled(isZoomed)
-    /// ```
-    ///
-    /// - Made of: the zoom each ``ZoomableImage`` below tells the views around it, as a preference.
-    /// - Used by: an app's photo viewers that page.
-    public func onZoomChange(_ action: @escaping (_ isZoomed: Bool) -> Void) -> some View {
-        onPreferenceChange(ZoomedKey.self, perform: action)
     }
 }
 

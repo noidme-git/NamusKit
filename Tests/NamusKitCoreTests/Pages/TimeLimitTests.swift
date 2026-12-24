@@ -59,7 +59,8 @@ struct TimeLimitTests {
         "NamusKitUITests": [
             "ActionTileImageTests", "AutoplayDeviceChangeTests", "AutoplayDeviceSettingsTests", "AutoplayTests",
             "AvatarPhotoTests", "AwaitedWorkTests", "BidPanelTests", "BubbleTests", "BundlePickerTests",
-            "CallControlsTests", "CallTemplateTests", "CardStackTests", "CarouselAutoAdvanceTests", "CartRowTests",
+            "CallControlsTests", "CallOrganismTests", "CallTemplateTests", "CardStackTests", "CarouselAutoAdvanceTests",
+            "CartRowTests",
             "ChatComposerTests", "CheckedFieldTests", "ChoiceGroupExpansionTests", "CollectionCardTests",
             "ContentMoleculeTests", "ContrastRequirementTests", "ConversationTemplateTests", "CooldownButtonTests",
             "CopyableTextTests", "CouponFieldTests", "DeleteAccountPageTests", "DeliveryCheckTests",
@@ -71,12 +72,14 @@ struct TimeLimitTests {
             "PermissionPromptTests", "PhotoSlotGridTests", "PollOptionRowTests", "PreferenceFormTests",
             "ProductCardTests", "ProfilePhotoGalleryTests", "ProfileTileTests", "PromotionListTests",
             "QRCodeImageTests", "QuantityStepperHapticTests", "QuoteBarTests", "QuoteBlockTests", "ReportFormTests",
-            "ReportSheetTests", "RequestActionBarTests", "RequestRowTests", "RequestsPageTests", "ReturnsPageTests",
-            "ReviewsPageTests", "SRGBColorTests", "SafetyMenuTests", "ScanOverlayTests", "SendButtonTests",
-            "ShareCodeTemplateTests", "SheetTemplateTests", "ShelfTests", "ShipmentTimelineTests", "ShopBannerArtTests",
-            "ShutterButtonGestureTests", "SignInTemplateTests", "SwatchPickerTests", "SymbolToggleHapticTests",
-            "TemplateFrameTests", "TemplatePagerTests", "ThreadRowTests", "ThumbnailStripTests", "ToastTests",
-            "TurntableTests", "ZoomableImageLetterboxTests", "ZoomableImageTests"
+            "ReportSheetTests",
+            "RequestActionBarTests", "RequestRowTests", "RequestsPageTests", "ReturnsPageTests", "ReviewsPageTests",
+            "SRGBColorTests", "SafetyMenuTests", "ScanOverlayTests", "SendButtonTests", "ShareCodeTemplateTests",
+            "SheetTemplateTests", "ShelfTests", "ShipmentTimelineTests", "ShopBannerArtTests",
+            "ShutterButtonGestureTests", "SignInTemplateTests", "StoryViewerTests", "SwatchPickerTests",
+            "SymbolToggleHapticTests", "TemplateFrameTests", "TemplatePagerTests", "ThreadRowTests",
+            "ThumbnailStripTests", "ToastTests", "TurntableTests", "UpdatesPageTests", "VoiceClipPlayerTests",
+            "ZoomableImageLetterboxTests", "ZoomableImageTests"
         ],
         "NamusKitWireTests": ["JSONParsingTests"]
     ]

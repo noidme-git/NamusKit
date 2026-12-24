@@ -203,6 +203,7 @@ they change.
 - ``TransferState``
 - ``RecordingPhase``
 - ``FlashMode``
+- ``CaptureMode``
 - ``GalleryItem``
 - ``MediaViewerItem``
 - ``Story``

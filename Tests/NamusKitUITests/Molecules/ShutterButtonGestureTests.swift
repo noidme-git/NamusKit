@@ -34,6 +34,26 @@ struct ShutterButtonGestureTests {
         #expect(gesture.released(isRecording: false).isEmpty, "no photo after a video")
     }
 
+    @Test("In video mode a tap starts a video and the next stops it; a hold records only as the finger lifts")
+    func videoModeTaps() {
+        let gesture = ShutterButtonGesture()
+        _ = gesture.pressed()
+        #expect(gesture.holdReached(isRecording: false, mode: .video).isEmpty, "a hold is a slow tap")
+        #expect(gesture.released(isRecording: false, mode: .video) == [.videoStarted])
+        _ = gesture.pressed()
+        #expect(gesture.released(isRecording: true, mode: .video) == [.videoStopped])
+        #expect(gesture.touchEnded(isRecording: true).isEmpty, "no finger holds a video a tap started")
+    }
+
+    @Test("In video mode activating it starts a video and stops it, and Record video isn't offered beside it")
+    func videoModeActivation() {
+        #expect(ShutterButtonGesture.activation(isRecording: false, mode: .video) == [.videoStarted])
+        #expect(ShutterButtonGesture.activation(isRecording: true, mode: .video) == [.videoStopped])
+        #expect(ShutterButtonGesture.recordAction(isRecording: false, mode: .video).isEmpty)
+        #expect(ShutterButtonGesture.activation(isRecording: false, mode: .photo) == [.photo])
+        #expect(ShutterButtonGesture.recordAction(isRecording: false, mode: .photo) == [.videoStarted])
+    }
+
     @Test("A tap while a video records stops it; a hold while one records starts none")
     func tapStops() {
         let gesture = ShutterButtonGesture()

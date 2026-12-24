@@ -1,0 +1,261 @@
+import Foundation
+import NamusKitAPI
+import NamusKitNostr
+import NamusKitTesting
+import Synchronization
+import Testing
+
+/// A Blossom client against a fake host: what each call sends, the kind-24242 authorization it signs for it (BUD-01),
+/// and the answers it refuses. "hello" hashes to 2cf24dba… (SHA-256, as `shasum -a 256` gives it).
+@Suite(.timeLimit(.minutes(1)))
+struct BlossomClientTests {
+    static let bytes = Data("hello".utf8)
+    static let hash = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    /// The SHA-256 of "other".
+    static let otherHash = "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa"
+
+    let server: StubServer
+    let client: BlossomClient
+
+    init() {
+        server = StubServer { request in
+            switch (request.method, request.url.path) {
+            case (.head, "/upload"): .status(200)
+            case (.put, "/upload"): Self.descriptor(hash: Self.hash, size: 5)
+            default: .status(404)
+            }
+        }
+        client = Self.client(for: server)
+    }
+
+    static func client(for server: StubServer, now: @escaping @Sendable () -> Date = { fixedNow }) -> BlossomClient {
+        BlossomClient(
+            servers: [server.baseURL], route: server.makeRoute(), timeout: nil, clock: ImmediateClock(), now: now
+        )
+    }
+
+    static func descriptor(hash: String, size: Int) -> StubResponse {
+        .text(
+            #"{"url":"https://cdn.example.com/\#(hash).jpg","sha256":"\#(hash)","size":\#(size),"#
+                + #""type":"image/jpeg","uploaded":1700000000}"#,
+            headers: ["Content-Type": "application/json"]
+        )
+    }
+
+    /// The authorization event a request carried, read back from its `Nostr <base64>` header.
+    static func authorization(of request: RecordedRequest) throws -> Event {
+        let header = try #require(request.value(forHTTPHeaderField: "Authorization"))
+        #expect(header.hasPrefix("Nostr "))
+        let json = try #require(Data(base64Encoded: String(header.dropFirst("Nostr ".count))))
+        return try Event(parsing: json)
+    }
+
+    // MARK: Uploading
+
+    @Test func anUploadAsksFirstThenSendsTheBytesSignedForThem() async throws {
+        let url = try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: alice)
+
+        #expect(url == server.baseURL.appending(path: Self.hash))
+        let requests = server.requests
+        #expect(requests.map(\.method) == [.head, .put])
+        #expect(requests.map(\.url.path) == ["/upload", "/upload"])
+        let preflight = requests[0]
+        #expect(preflight.value(forHTTPHeaderField: "X-SHA-256") == Self.hash)
+        #expect(preflight.value(forHTTPHeaderField: "X-Content-Length") == "5")
+        #expect(preflight.value(forHTTPHeaderField: "X-Content-Type") == "image/jpeg")
+        let upload = requests[1]
+        #expect(upload.body == Self.bytes)
+        #expect(upload.value(forHTTPHeaderField: "Content-Type") == "image/jpeg")
+        #expect(upload.value(forHTTPHeaderField: "X-SHA-256") == Self.hash)
+        for request in requests {
+            let authorization = try Self.authorization(of: request)
+            #expect(authorization.kind.rawValue == 24242)
+            #expect(authorization.author == alice.publicKey)
+            #expect(authorization.createdAt == fixedNow)
+            #expect(authorization.tags.map(\.fields) == [
+                ["t", "upload"],
+                ["x", Self.hash],
+                ["expiration", "1700000600"],
+                ["server", server.host]
+            ])
+        }
+    }
+
+    @Test func aRefusedPreflightSendsNoBytes() async throws {
+        let server = StubServer(responses: [.status(413, headers: ["X-Reason": "too large"])])
+        let client = Self.client(for: server)
+
+        let error = await #expect(throws: APIError.self) {
+            try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: alice)
+        }
+        #expect(error?.statusCode == 413)
+        #expect(server.requests.map(\.method) == [.head])
+    }
+
+    @Test(arguments: [404, 405, 501])
+    func aHostWithoutAPreflightStillTakesTheUpload(status: Int) async throws {
+        let server = StubServer(responses: [.status(status), Self.descriptor(hash: Self.hash, size: 5)])
+        let client = Self.client(for: server)
+
+        let url = try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: alice)
+
+        #expect(url == server.baseURL.appending(path: Self.hash))
+        #expect(server.requests.map(\.method) == [.head, .put])
+    }
+
+    @Test(arguments: [(otherHash, 5), (hash, 6)])
+    func anAnswerThatDescribesOtherBytesFailsTheUpload(hash: String, size: Int) async throws {
+        let server = StubServer(responses: [.status(200), Self.descriptor(hash: hash, size: size)])
+        let client = Self.client(for: server)
+
+        let error = await #expect(throws: APIError.self) {
+            try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: alice)
+        }
+        guard case .decodingFailed = error else {
+            Issue.record("Expected a decoding failure, got \(String(describing: error))")
+            return
+        }
+    }
+
+    @Test func eachAttemptCarriesAnAuthorizationOfItsOwn() async throws {
+        let server = StubServer(responses: [.status(200), .status(503), Self.descriptor(hash: Self.hash, size: 5)])
+        let seconds = Atomic(0)
+        let client = Self.client(for: server) {
+            fixedNow.addingTimeInterval(TimeInterval(seconds.add(1, ordering: .relaxed).newValue))
+        }
+
+        _ = try await client.upload(Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: alice)
+
+        let uploads = server.requests.filter { $0.method == .put }
+        #expect(uploads.count == 2)
+        let dates = try uploads.map { try Self.authorization(of: $0).createdAt }
+        #expect(dates[0] < dates[1])
+    }
+
+    @Test func anUploadToAHostOffTheListIsNeverSent() async throws {
+        let elsewhere = StubServer()
+        await #expect(throws: APIError.self) {
+            try await client.upload(Self.bytes, contentType: "image/jpeg", to: elsewhere.baseURL, signedBy: alice)
+        }
+        #expect(server.requests.isEmpty)
+        #expect(elsewhere.requests.isEmpty)
+    }
+
+    @Test func aSignerThatSignsSomethingElseStopsTheRequest() async throws {
+        let error = await #expect(throws: APIError.self) {
+            try await client.upload(
+                Self.bytes, contentType: "image/jpeg", to: server.baseURL, signedBy: SwappingSigner()
+            )
+        }
+        guard case .signingFailed = error else {
+            Issue.record("Expected a signing failure, got \(String(describing: error))")
+            return
+        }
+        #expect(server.requests.isEmpty)
+    }
+
+    // MARK: Fetching
+
+    @Test func aFetchedBlobIsTheBytesItsAddressNames() async throws {
+        let server = StubServer(responses: [.status(200, body: Self.bytes)])
+        let client = Self.client(for: server)
+
+        let url = server.baseURL.appending(path: "\(Self.hash).jpg")
+        #expect(try await client.blob(at: url) == Self.bytes)
+        #expect(server.requests.map(\.url.path) == ["/\(Self.hash).jpg"])
+        #expect(server.requests[0].value(forHTTPHeaderField: "Authorization") == nil)
+    }
+
+    @Test func aBlobWhoseBytesHashToAnotherAddressIsRefused() async throws {
+        let server = StubServer(responses: [.status(200, body: Data("other".utf8))])
+        let client = Self.client(for: server)
+
+        let error = await #expect(throws: APIError.self) {
+            try await client.blob(at: server.baseURL.appending(path: Self.hash))
+        }
+        guard case .decodingFailed = error else {
+            Issue.record("Expected a decoding failure, got \(String(describing: error))")
+            return
+        }
+    }
+
+    @Test func aURLThatIsntABlobOnTheClientsServersIsNeverRequested() async throws {
+        let elsewhere = StubServer(responses: [.status(200, body: Self.bytes)])
+        let urls = [
+            elsewhere.baseURL.appending(path: Self.hash),
+            server.baseURL.appending(path: "photo.jpg"),
+            server.baseURL.appending(path: Self.hash.uppercased()),
+            server.baseURL.appending(path: "folder").appending(path: Self.hash),
+            URL(string: "http://\(server.host)/\(Self.hash)")!
+        ]
+        for url in urls {
+            await #expect(throws: APIError.self) { try await client.blob(at: url) }
+        }
+        #expect(server.requests.isEmpty)
+        #expect(elsewhere.requests.isEmpty)
+    }
+
+    // MARK: Addresses
+
+    @Test func aBlobsCanonicalURLIsItsServerAndHashWhateverItsExtension() {
+        let canonical = server.baseURL.appending(path: Self.hash)
+        let elsewhere = StubServer(responses: [])
+
+        #expect(client.canonicalURL(of: server.baseURL.appending(path: "\(Self.hash).jpg")) == canonical)
+        #expect(client.canonicalURL(of: canonical) == canonical)
+        #expect(client.canonicalURL(of: server.baseURL.appending(path: "photo.jpg")) == nil)
+        #expect(client.canonicalURL(of: elsewhere.baseURL.appending(path: Self.hash)) == nil)
+    }
+
+    // MARK: Deleting
+
+    @Test func aDeleteIsSignedForThatBlob() async throws {
+        let server = StubServer(responses: [.status(200)])
+        let client = Self.client(for: server)
+
+        try await client.delete(server.baseURL.appending(path: "\(Self.hash).jpg"), signedBy: alice)
+
+        let request = try #require(server.requests.first)
+        #expect(request.method == .delete)
+        #expect(request.url.path == "/\(Self.hash)")
+        #expect(try Self.authorization(of: request).tags.map(\.fields) == [
+            ["t", "delete"],
+            ["x", Self.hash],
+            ["expiration", "1700000600"],
+            ["server", server.host]
+        ])
+    }
+
+    @Test func deletingABlobThatsGoneSucceeds() async throws {
+        let server = StubServer(responses: [.status(404)])
+        try await Self.client(for: server).delete(server.baseURL.appending(path: Self.hash), signedBy: alice)
+        #expect(server.requests.count == 1)
+    }
+
+    @Test func aRefusedDeleteFails() async throws {
+        let server = StubServer(responses: [.status(403)])
+        let error = await #expect(throws: APIError.self) {
+            try await Self.client(for: server).delete(server.baseURL.appending(path: Self.hash), signedBy: alice)
+        }
+        #expect(error?.statusCode == 403)
+    }
+}
+
+/// A signer that signs another event than the one it's asked to sign, as a misbehaving signer app might.
+private struct SwappingSigner: EventSigner {
+    var publicKey: PublicKey { alice.publicKey }
+
+    func sign(_ event: UnsignedEvent) async throws -> Event {
+        var other = event
+        other.content = "something else"
+        return try other.signed(with: alice)
+    }
+
+    func seal(_ text: String, for publicKey: PublicKey) async throws -> String {
+        try await alice.seal(text, for: publicKey)
+    }
+
+    func open(_ payload: String, from publicKey: PublicKey) async throws -> String {
+        try await alice.open(payload, from: publicKey)
+    }
+}

@@ -62,6 +62,9 @@ extension AccessibilityCoverageTests {
             .element(GaugeLook.accessibility(value: 0.25))
         case .disabledReason:
             disabledReason("Return window closed on 2 Dec")
+        case .overflowMenu:
+            // One button named More actions, whose items read by their titles.
+            .control(name: OverflowMenuLook.accessibility(), target: ButtonChromeLook.labelAccessibility)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

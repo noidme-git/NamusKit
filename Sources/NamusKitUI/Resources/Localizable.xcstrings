@@ -582,7 +582,7 @@
       }
     },
     "%@, %@" : {
-      "comment" : "Two parts of one element, with a pause between them, as VoiceOver reads it or as the screen shows it: a row's count, then its share, such as 812 ratings, 67 percent; one line of an address, then the next; a country, then its calling code, such as India, +91; or a person's name, then their age, such as Asha, 29, on their row or card.",
+      "comment" : "Two parts of one element, with a pause between them, as VoiceOver reads it or as the screen shows it: a row's count, then its share, such as 812 ratings, 67 percent; one line of an address, then the next; a country, then its calling code, such as India, +91; a person's name, then their age, such as Asha, 29, on their row or card; or a field's label, then the unit it takes, such as Asking price, Indian rupees.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4015,6 +4015,35 @@
         }
       }
     },
+    "Address line %@" : {
+      "comment" : "The name of a street line in a form of an address's parts, with its place among the lines: Address line 1, such as the house or building, Address line 2, such as the street. The number is a place, not a count.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Address line %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पता पंक्ति %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முகவரி வரி %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చిరునామా లైన్ %@"
+          }
+        }
+      }
+    },
     "All done" : {
       "comment" : "What a card that shows how complete something is, such as a profile, says once it's complete, in place of the next step to take; VoiceOver announces it too as it becomes complete.",
       "localizations" : {
@@ -4914,6 +4943,35 @@
         }
       }
     },
+    "City" : {
+      "comment" : "The name of a field in a form of an address's parts: the city, town or village.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "City"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शहर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நகரம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నగరం"
+          }
+        }
+      }
+    },
     "Clear" : {
       "comment" : "The name of a button that clears one thing: beside a filter's title in a list of filters, it clears what's chosen in that filter alone. Also another name Voice Control answers to for the X in a search field, which empties it.",
       "localizations" : {
@@ -5524,7 +5582,7 @@
       }
     },
     "Coupon code" : {
-      "comment" : "The prompt in a field for a coupon or promo code at checkout, and VoiceOver's name for the field.",
+      "comment" : "The label over a field for a coupon or promo code at checkout, and VoiceOver's name for it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5925,6 +5983,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "డెలివరీ ఛార్జీ"
+          }
+        }
+      }
+    },
+    "Delivery instructions" : {
+      "comment" : "The name of a field in a form of an address's parts, where the person writes what they ask of whoever delivers there, such as which gate to use.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivery instructions"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "डिलीवरी के निर्देश"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "டெலிவரி அறிவுறுத்தல்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "డెలివరీ సూచనలు"
           }
         }
       }
@@ -6712,6 +6799,35 @@
         }
       }
     },
+    "Full name" : {
+      "comment" : "The name of a field in a form of an address's parts: the full name of who receives deliveries there.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full name"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पूरा नाम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முழுப் பெயர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పూర్తి పేరు"
+          }
+        }
+      }
+    },
     "Helpful" : {
       "comment" : "A chip under a review, or under an answer to a question about a product, that the person turns on when it helped them, which counts them among the people it helped, and turns off again.",
       "localizations" : {
@@ -7167,7 +7283,7 @@
       }
     },
     "In progress" : {
-      "comment" : "VoiceOver's value for a progress ring whose task can't say how far it has gone yet.",
+      "comment" : "VoiceOver's value for a control waiting on the app, such as a button whose action is running, announced once as the wait starts, and for a progress ring whose task can't say how far it has gone yet.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7456,6 +7572,35 @@
         }
       }
     },
+    "Landmark" : {
+      "comment" : "The name of a field in a form of an address's parts: a well-known place nearby that helps find the address, such as a temple, a school or a shop.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Landmark"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लैंडमार्क"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அருகிலுள்ள அடையாளம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ల్యాండ్‌మార్క్"
+          }
+        }
+      }
+    },
     "Learn more" : {
       "comment" : "A button after a short note under a setting or a form; it opens a sheet with the full explanation.",
       "localizations" : {
@@ -7684,6 +7829,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "లోడ్ అవుతోంది"
+          }
+        }
+      }
+    },
+    "Locality" : {
+      "comment" : "The name of a field in a form of an address's parts: the area or neighbourhood within the city.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locality"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इलाका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பகுதி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రాంతం"
           }
         }
       }
@@ -7921,7 +8095,7 @@
       }
     },
     "More actions" : {
-      "comment" : "What VoiceOver calls the button with an ellipsis at the start of a bar along the bottom of a screen, which opens a menu of the actions the bar has no room to show, such as Store and Chat.",
+      "comment" : "What VoiceOver and Voice Control call a button with an ellipsis that opens a menu of more actions, such as Edit and Delete on a row, or the actions a bar along the bottom of a screen has no room to show.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9554,7 +9728,7 @@
       }
     },
     "Postal code" : {
-      "comment" : "The name of a field on a product's page where the person types the postal code, such as a PIN code, of where they want it delivered, to check whether and when it can be.",
+      "comment" : "The name of a field where the person types a postal code, such as a PIN code: above a field on a product's page that checks whether and when it can be delivered there, and above the postal code in a form of an address's parts.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10105,7 +10279,7 @@
       }
     },
     "Record video" : {
-      "comment" : "An action on a camera's shutter button, offered by VoiceOver and Voice Control in place of holding the button: it starts recording a video, which goes on until the button is activated again.",
+      "comment" : "An action on a camera's shutter button, offered by VoiceOver and Voice Control in place of holding the button, and the button's name when the camera is set to video: it starts recording a video, which goes on until the button is activated again.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10274,6 +10448,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "వీడియో రికార్డ్ అవుతోంది"
+          }
+        }
+      }
+    },
+    "Region" : {
+      "comment" : "The name of a field in a form of an address's parts, where the person chooses the state, province or region from a list.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Region"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "राज्य"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மாநிலம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రాష్ట్రం"
           }
         }
       }
@@ -14230,6 +14433,93 @@
         }
       }
     },
+    "capture-mode.name" : {
+      "comment" : "VoiceOver's name for the choice under a camera's shutter between taking photos and recording videos.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera mode"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कैमरा मोड"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கேமரா பயன்முறை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కెమెరా మోడ్"
+          }
+        }
+      }
+    },
+    "capture-mode.photo" : {
+      "comment" : "A camera's mode, under its shutter, beside Video: a tap on the shutter takes a photo. A noun, short enough for half of a narrow control.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகைப்படம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటో"
+          }
+        }
+      }
+    },
+    "capture-mode.video" : {
+      "comment" : "A camera's mode, under its shutter, beside Photo: a tap on the shutter starts a video and the next tap stops it. A noun, short enough for half of a narrow control.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో"
+          }
+        }
+      }
+    },
     "cart-line.remove" : {
       "comment" : "The name of a button and an action that take a line out of a cart, or out of the list saved for later: a quantity stepper's trash button at the lowest quantity, and a cart row's Remove button, which VoiceOver also offers as an action.",
       "localizations" : {
@@ -15217,7 +15507,7 @@
       }
     },
     "form-template.problem %@ %@" : {
-      "comment" : "A line of the list at the top of a form people tried to save, of what they still need to fix: the field's name, then what's wrong with it, such as Email: Enter an email address like name@example.com.",
+      "comment" : "A line of the list at the top of a form people tried to save, or of a step of a task they tried to go on from, of what they still need to fix: the field's name, then what's wrong with it, such as Email: Enter an email address like name@example.com.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15246,7 +15536,7 @@
       }
     },
     "form-template.problems %lld" : {
-      "comment" : "The heading of a list at the top of a form people tried to save, of the fields they still need to fix: how many there are, such as 2 fields to fix.",
+      "comment" : "The heading of a list at the top of a form people tried to save, or of a step of a task they tried to go on from, of the fields they still need to fix: how many there are, such as 2 fields to fix.",
       "localizations" : {
         "en" : {
           "variations" : {

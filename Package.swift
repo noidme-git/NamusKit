@@ -47,6 +47,7 @@ let package = Package(
         .library(name: "NamusKitMediaUI", targets: ["NamusKitMediaUI"]),
         .library(name: "NamusKitPlaces", targets: ["NamusKitPlaces"]),
         .library(name: "NamusKitListings", targets: ["NamusKitListings"]),
+        .library(name: "NamusKitListingsNostr", targets: ["NamusKitListingsNostr"]),
         .library(name: "NamusKitSafety", targets: ["NamusKitSafety"]),
     ],
     dependencies: [
@@ -74,7 +75,8 @@ let package = Package(
         .target(name: "NamusKitCalls", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitNotifications", "NamusKitContacts"]),
         .target(name: "NamusKitPurchases", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitPlaces", dependencies: ["NamusKitCore"]),
-        .target(name: "NamusKitListings", dependencies: ["NamusKitCore", "NamusKitPlaces", "NamusKitWire"]),
+        .target(name: "NamusKitListings", dependencies: ["NamusKitCore", "NamusKitPlaces", "NamusKitSync", "NamusKitWire"]),
+        .target(name: "NamusKitListingsNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitAPI", "NamusKitNostr", "NamusKitPlaces", "NamusKitListings"]),
         .target(name: "NamusKitSafety", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitPlaces", "NamusKitNotifications"]),
         .target(name: "NamusKitChatUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitMedia"]),
         .target(name: "NamusKitChatsUI", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitUI", "NamusKitChatUI", "NamusKitSearch", "NamusKitNotifications"], resources: [.process("Resources")]),
@@ -92,7 +94,7 @@ let package = Package(
         .target(name: "NamusKitRenderer", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitLanguage", "NamusKitUI", "NamusKitApp", "NamusKitRealtime", "NamusKitAPI"], resources: [.process("Resources")]),
         .target(name: "NamusKitRendererTesting", dependencies: ["NamusKitRenderer", "NamusKitLanguage", "NamusKitUI", "NamusKitCore"]),
         .target(name: "NamusKitApp", dependencies: ["NamusKitCore", "NamusKitUI"], resources: [.process("Resources")]),
-        .target(name: "NamusKitNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitRealtime", .product(name: "P256K", package: "swift-secp256k1")]),
+        .target(name: "NamusKitNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitAPI", "NamusKitRealtime", .product(name: "P256K", package: "swift-secp256k1")]),
         .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
         .testTarget(name: "NamusKitIdentityTests", dependencies: ["NamusKitIdentity", "NamusKitCore"]),
@@ -123,6 +125,7 @@ let package = Package(
         .testTarget(name: "NamusKitMediaUITests", dependencies: ["NamusKitMediaUI", "NamusKitCore", "NamusKitUI", "NamusKitMedia", "NamusKitRealtime", "NamusKitTesting"]),
         .testTarget(name: "NamusKitPlacesTests", dependencies: ["NamusKitPlaces", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitListingsTests", dependencies: ["NamusKitListings", "NamusKitCore", "NamusKitCoreTesting", "NamusKitPlaces"]),
+        .testTarget(name: "NamusKitListingsNostrTests", dependencies: ["NamusKitListingsNostr", "NamusKitListings", "NamusKitNostr", "NamusKitPlaces", "NamusKitRealtime", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitSafetyTests", dependencies: ["NamusKitSafety", "NamusKitPlaces", "NamusKitNotifications", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitTorTests", dependencies: ["NamusKitTor", "NamusKitCore", "NamusKitAPI", "NamusKitTesting"]),
         .testTarget(name: "NamusKitRTCTests", dependencies: ["NamusKitRTC", "NamusKitCore", "NamusKitTesting"]),
@@ -140,7 +143,7 @@ let package = Package(
             exclude: ["Organisms/Goldens", "Organisms/WorkBaseline.json"]
         ),
         .testTarget(name: "NamusKitAppTests", dependencies: ["NamusKitApp", "NamusKitCore", "NamusKitUI", "NamusKitTesting"]),
-        .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitCore", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitAPI", "NamusKitCore", "NamusKitTesting"]),
     ],
     swiftLanguageModes: [.v6]
 )

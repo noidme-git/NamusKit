@@ -1,7 +1,8 @@
 /// What went wrong with a key, an event, a message or an encrypted payload.
 ///
-/// Every error this kit throws is a `NostrError`, so a `catch` can match its cases directly. The cases carry no keys,
-/// content or relay text, so logging one shows only what went wrong.
+/// Every error this kit throws is a `NostrError`, so a `catch` can match its cases directly, but for a
+/// ``BlossomClient``'s, which is an HTTP client's and throws NamusKitAPI's `APIError`. The cases carry no keys, content
+/// or relay text, so logging one shows only what went wrong.
 ///
 /// A relay's answers aren't errors: a refused event or a closed subscription comes back as a ``PublishOutcome`` or a
 /// ``SubscriptionUpdate`` with the relay's ``RelayReason``.
@@ -66,4 +67,8 @@ public enum NostrError: Error, Sendable, Hashable {
 
     /// A gift-wrapped event names an author other than the key that sealed it, so its author can't be trusted.
     case senderMismatch
+
+    /// A deletion request (NIP-09) names nothing to delete, names a deletion, or names an address of another author,
+    /// whose events no deletion of this author's can take down.
+    case invalidDeletion
 }

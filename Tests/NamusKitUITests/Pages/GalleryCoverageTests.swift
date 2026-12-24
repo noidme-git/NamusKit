@@ -15,7 +15,11 @@ struct GalleryCoverageTests {
         "theme": "It hands the views under it a theme; ComponentRenderingTests draws every sample under each family",
         "bannerAnnounces": "It sets when the banners under it announce themselves; BannerTests check each setting",
         "toast": "It shows a Toast over a view for a time; the toast samples draw that Toast, and ToastTests and "
-            + "LogCoverageTests drive the modifier"
+            + "LogCoverageTests drive the modifier",
+        "reportSheet": "It presents the report form in a sheet; the report form's sample draws that form, and "
+            + "ReportSheetTests and LogCoverageTests drive the modifier",
+        "previewMenu": "It lays its menu over the screen in a cover of its own, which a drawing off screen never "
+            + "shows; PreviewMenuTests and LogCoverageTests draw its layer"
     ]
 
     /// The code the gallery's samples run: each case of the samples' views, with the helpers it calls in the view's

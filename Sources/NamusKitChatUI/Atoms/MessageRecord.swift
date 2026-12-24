@@ -106,7 +106,8 @@ public struct MessageRecord: Sendable, Hashable {
     /// Its reactions: at most one from each person.
     public var reactions: [Reaction]
     /// For a message the person viewing wrote, how far it has got, as a whole: in a group, as far as its least
-    /// advanced member, and failed once it failed to reach anyone. Nil for someone else's.
+    /// advanced member, and failed once it failed to reach any one member, though others may have it. Nil for someone
+    /// else's.
     public var status: DeliveryStatus?
     /// For someone else's message, whether the person viewing has read it.
     public var isRead: Bool
@@ -149,5 +150,16 @@ public struct MessageRecord: Sendable, Hashable {
         self.reactions = reactions
         self.status = status
         self.isRead = isRead
+    }
+}
+
+extension MessageRecord {
+    /// Whether the person's own message is known to have reached nobody in a conversation of `kind`: it failed to send
+    /// in a direct conversation, whose one other person never got it.
+    ///
+    /// A group's message that failed may have reached some members, as its ``status`` is its least advanced member's,
+    /// so it isn't known to have reached nobody; sending it again goes only to those it missed.
+    func reachedNobody(in kind: ConversationRecord.Kind) -> Bool {
+        status == .failed && kind == .direct
     }
 }

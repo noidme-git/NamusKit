@@ -1,3 +1,4 @@
+// swiftlint:disable file_length - one drive a component that logs, so its dispatch grows with the kit
 import NamusKitCore
 import SwiftUI
 import Testing
@@ -39,6 +40,8 @@ struct LogCoverageTests {
         writers.formUnion([.theme, .gallery])
         // The pages' shell draws a page in the gallery's previews, around the samples, and isn't one either.
         writers.insert(.page)
+        // The preview menu has no gallery sample yet: the samples batch adds one, with its duty, and drops this line.
+        writers.insert(.previewMenu)
         #expect(writers == Set(LoggedComponent.allCases))
         #expect(silent == Set(SilentComponent.allCases))
         for component in SilentComponent.allCases {
@@ -271,6 +274,7 @@ extension LogCoverageTests {
         case .typingIndicator: driveTypingIndicator(log)
         case .reactionStrip: driveReactionStrip(log)
         case .reactionPicker: driveReactionPicker(log)
+        case .previewMenu: drivePreviewMenu(log)
         case .voiceClipPlayer: driveVoiceClipPlayer(log)
         case .transferOverlay: driveTransferOverlay(log)
         case .sendButton: driveSendButton(log)
@@ -320,6 +324,7 @@ extension LogCoverageTests {
         case .requestRow: driveRequestRow(log)
         case .profileTile: driveProfileTile(log)
         case .safetyMenu: driveSafetyMenu(log)
+        case .overflowMenu: driveOverflowMenu(log)
         case .filterSheet: driveFilterSheet(log)
         case .preferenceForm: drivePreferenceForm(log)
         case .profilePhotoGallery: driveProfilePhotoGallery(log)

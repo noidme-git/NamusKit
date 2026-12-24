@@ -176,6 +176,21 @@ enum ZoomableImageLook {
         case retry
     }
 
+    /// How much of the picture must show in the scroll view it's in to count as in view: a hundredth, so it goes back
+    /// to fitting only once it has all but gone, a few points at most at the edge of a page sliding away.
+    static let inViewShare: CGFloat = 0.01
+
+    /// Whether a picture `size` large shows at least ``inViewShare`` of itself in the scroll view it's in, whose
+    /// bounds are `scrollBounds` in the picture's own space: always outside any scroll view (nil), and while it has no
+    /// size yet.
+    static func isInView(_ size: CGSize, within scrollBounds: CGRect?) -> Bool {
+        let area = size.width * size.height
+        guard let scrollBounds, area > 0 else { return true }
+        let shown = CGRect(origin: .zero, size: size).intersection(scrollBounds)
+        guard !shown.isNull else { return false }
+        return shown.width * shown.height >= area * inViewShare
+    }
+
     /// The magnification a double tap zooms to, where the most allows it: twice.
     static let doubleTapScale: CGFloat = 2
 
@@ -266,8 +281,9 @@ enum ZoomableImageLook {
     private static let percent = FloatingPointFormatStyle<Double>.Percent.percent.precision(.fractionLength(0))
 }
 
-/// What a zoomable image writes to the log, under "ui.zoomable-image": that it showed and how it closed, and the zooms
-/// people make, by band. Never the picture or its exact magnification.
+/// What a zoomable image writes to the log, under "ui.zoomable-image": that it showed and how it closed, the zooms
+/// people make, by band, and a zoom put back to fitting once it had gone from view. Never the picture or its exact
+/// magnification.
 struct ZoomableImageEvents {
     private let log: Log
 
@@ -282,6 +298,11 @@ struct ZoomableImageEvents {
     /// The picture showed.
     func shown() {
         log.notice("shown")
+    }
+
+    /// The picture went back to fitting from a zoom, or from a pull down, once it had gone from view.
+    func fittedOutOfView() {
+        log.debug("fitted reason=leftView")
     }
 
     /// A person closed it, by `source`.

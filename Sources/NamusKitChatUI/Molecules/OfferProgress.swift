@@ -17,16 +17,17 @@ import NamusKitUI
 ///   accepting another amount than the latest, changes nothing. It's in ``ignored``, so the code that folds can log it
 ///   by its kind.
 ///
-/// The person's own step that failed to send counts for nothing until it's sent again, as the other side never got
-/// it; a deleted step counts for nothing either. Only the messages given are folded: ``ConversationModel`` folds those
-/// it shows, the pages read so far, so a step whose make is on an older page is an unknown offer until that page is
-/// read.
+/// In a direct conversation, the person's own step that failed to send counts for nothing, as the other side never got
+/// it. In a group it counts: a failed message there may have reached the offer's other side and missed someone else,
+/// and sending it again goes only to those it missed. A deleted step counts for nothing either. Only the messages
+/// given are folded: ``ConversationModel`` folds those it shows, the pages read so far, so a step whose make is on an
+/// older page is an unknown offer until that page is read.
 ///
 /// An app's own rules, such as a marketplace's last round, narrow the answers further: ``ConversationModel`` takes
 /// them as its offer policy. Pure value code: it writes nothing to the log, and the model logs what it ignores.
 ///
 /// ```swift
-/// let progress = OfferProgress(messages, at: now)
+/// let progress = OfferProgress(messages, in: conversation.kind, at: now)
 /// if let offer = progress.negotiation(step.id), offer.isOpen {
 ///     offer.responses(for: me)   // [.accept, .counter, .decline] on their turn, [.withdraw] on the person's own
 /// }
@@ -137,14 +138,16 @@ public struct OfferProgress: Sendable, Hashable {
 
     /// Folds the offer steps among `messages`, which are in history order, as they stand at `date`.
     ///
-    /// Messages without an offer, deleted ones, and the person's own that failed to send are passed over.
+    /// Messages without an offer, deleted ones, and, in a direct conversation, the person's own that failed to send
+    /// are passed over.
     ///
     /// - Parameters:
     ///   - messages: A conversation's messages, in history order.
+    ///   - kind: Whether the conversation is direct or a group's, which decides whether a failed step reached nobody.
     ///   - date: The time now, by the app's injected clock, for the offers that lapse.
-    public init(_ messages: [MessageRecord], at date: Date) {
+    public init(_ messages: [MessageRecord], in kind: ConversationRecord.Kind, at date: Date) {
         var positions: [MessageRecord.Offer.ID: Int] = [:]
-        for message in messages where !message.isDeleted && message.status != .failed {
+        for message in messages where !message.isDeleted && !message.reachedNobody(in: kind) {
             guard let step = message.body.offer else { continue }
             if step.step == .make {
                 open(step, by: message, positions: &positions)
@@ -161,6 +164,9 @@ public struct OfferProgress: Sendable, Hashable {
         }
     }
 
+    /// No offers: where things stand while no messages are shown.
+    init() {}
+
     /// The offer with `id`, or nil when none of the messages opened it.
     public func negotiation(_ id: MessageRecord.Offer.ID) -> Negotiation? {
         negotiations.first { $0.id == id }
@@ -173,7 +179,8 @@ public struct OfferProgress: Sendable, Hashable {
     /// latest amount, countered on an earlier one, and as the offer ended on the latest once it ended. The answers are
     /// those turn-taking gives `person` on the latest amount of an open offer, narrowed to those `policy` allows, in
     /// turn-taking's order: a policy hides an answer, never adds one. An answer step, a step that changed nothing, a
-    /// deleted message and the person's own that failed to send have none, and show as their words.
+    /// deleted message and, in a direct conversation, the person's own that failed to send have none, and show as
+    /// their words.
     ///
     /// - Parameters:
     ///   - message: A message among those folded.
