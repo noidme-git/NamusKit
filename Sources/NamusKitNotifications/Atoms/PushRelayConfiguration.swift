@@ -1,9 +1,10 @@
 import Foundation
 
-/// Where an app's push relay is, the keys it seals to, and the labels its format is bound to.
+/// Where an app's push relay is, the keys it seals to, the labels its format is bound to, and the app's name there.
 ///
-/// Nothing here has a default: each app names its own relay, pins its keys and uses the labels its relay expects, so
-/// no app's choices sit in the kit.
+/// Nothing here has a default but the time limit, and the app's ID, which only an app that publishes a public pass
+/// needs: each app names its own relay, pins its keys and uses the labels its relay expects, so no app's choices sit in
+/// the kit.
 ///
 /// ```swift
 /// let configuration = PushRelayConfiguration(
@@ -17,7 +18,8 @@ import Foundation
 ///         answer: Data("example-push/v1/resp".utf8),
 ///         pass: Data("example-push/v1/pass".utf8),
 ///         lines: Data("example-push/v1/set".utf8)
-///     )
+///     ),
+///     appID: "example"
 /// )
 /// ```
 public struct PushRelayConfiguration: Sendable {
@@ -61,6 +63,9 @@ public struct PushRelayConfiguration: Sendable {
     public let serverKeys: [PushServerKey]
     /// The labels the relay's format is bound to.
     public let labels: Labels
+    /// The name the relay knows the app by, which a public pass carries so a relay that serves several apps knows whose
+    /// it is; nil for an app that publishes no public pass.
+    public let appID: String?
     /// How long a request waits for its answer before it counts as having none.
     public let requestTimeout: Duration
 
@@ -70,18 +75,44 @@ public struct PushRelayConfiguration: Sendable {
     ///   - endpoint: The URL every request is posted to, an absolute `https` URL.
     ///   - serverKeys: The relay's keys, in order: the one in use first.
     ///   - labels: The labels the relay's format is bound to.
+    ///   - appID: The name the relay knows the app by, as its relay names apps: a lowercase ASCII letter, then
+    ///     lowercase letters, digits, ".", "_" and "-", 64 bytes at most. Nil, the default, for an app that publishes
+    ///     no public pass.
     ///   - requestTimeout: How long a request waits for its answer; 15 seconds by default.
-    /// - Precondition: `serverKeys` isn't empty.
+    /// - Precondition: `serverKeys` isn't empty, and `appID`, when given, is a name as above.
     public init(
         endpoint: URL,
         serverKeys: [PushServerKey],
         labels: Labels,
+        appID: String? = nil,
         requestTimeout: Duration = .seconds(15)
     ) {
         precondition(!serverKeys.isEmpty, "A push relay needs at least one key to seal to.")
+        precondition(
+            appID.map(Self.isAppID) ?? true,
+            "An app's ID on its push relay is a lowercase letter, then lowercase letters, digits, '.', '_' and '-', "
+                + "64 bytes at most."
+        )
         self.endpoint = endpoint
         self.serverKeys = serverKeys
         self.labels = labels
+        self.appID = appID
         self.requestTimeout = requestTimeout
+    }
+
+    /// The longest app ID a relay names an app by, and a public pass has room for, in bytes.
+    private static let longestAppID = 64
+
+    /// Whether `name` is an app's ID as a relay names apps.
+    private static func isAppID(_ name: String) -> Bool {
+        let bytes = Array(name.utf8)
+        guard let first = bytes.first, (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(first),
+              bytes.count <= longestAppID else { return false }
+        let others: Set<UInt8> = [UInt8(ascii: "."), UInt8(ascii: "_"), UInt8(ascii: "-")]
+        return bytes.allSatisfy { byte in
+            (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte)
+                || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
+                || others.contains(byte)
+        }
     }
 }

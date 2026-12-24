@@ -140,11 +140,12 @@ struct PushPassBookFixture {
         return installKey.isValidSignature(try Signature(base64URLEncoded: text), for: signed)
     }
 
-    /// An audience whose eight bytes, big-endian, are `value`: its renewal jitter is that many seconds, up to the
-    /// policy's.
+    /// An audience whose eight bytes, big-endian, are `value`: its renewal jitter is `value` seconds modulo the
+    /// policy's jitter and a second. The value 0 is ``PassAudience/everyone``'s, never a person's.
     static func audience(_ value: UInt64) -> PassAudience {
+        precondition(value != 0, "The audience whose bytes are all zero is everyone's.")
         // swiftlint:disable:next force_unwrapping
-        PassAudience(bytes: withUnsafeBytes(of: value.bigEndian) { Data($0) })!
+        return PassAudience(bytes: withUnsafeBytes(of: value.bigEndian) { Data($0) })!
     }
 
     /// The time on the book's clock, in whole seconds since 1970.

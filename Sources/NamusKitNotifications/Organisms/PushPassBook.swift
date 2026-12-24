@@ -27,9 +27,15 @@ import NamusKitWire
 /// // One who no longer may:
 /// await passes.revoke(person.audience)
 ///
+/// // People this device doesn't know, through the public pass, bound to the key they write to its person at:
+/// let publicPass = try await passes.pass(for: .everyone, classes: [.message], boundTo: inboxKey)
+///
 /// // When the app opens, and each time `relay.sealingKeyUpdates()` gives a key:
 /// send(await passes.renewDue())
 /// ```
+///
+/// The public pass, the one for ``PassAudience/everyone``, carries the alert token alone, and a push through it must
+/// prove a write to the key it's bound to, as ``pass(for:classes:boundTo:)`` says. A device has one at most.
 ///
 /// A pass is made again, and given back to be sent to its holder, when it's older than the policy's
 /// ``PassPolicy/renewAfter`` and the part of ``PassPolicy/renewJitter`` its audience waits, when it's past its soft
@@ -135,35 +141,60 @@ public actor PushPassBook {
     /// The pass for `audience` allowing `classes`: the one made before while it isn't due to be made again, or a new
     /// one, kept for next time.
     ///
+    /// The pass for ``PassAudience/everyone`` is the public pass, the one this device publishes for people it doesn't
+    /// know. It carries the alert token alone, so its holders never ring the device, the app's
+    /// ``PushRelayConfiguration/appID``, and `boundKey`: a push through it must prove a write to that key, such as a
+    /// message sealed to the person, which the relay saw lately. A push through it shows the relay the key beside the
+    /// device's token, though it keeps neither.
+    ///
     /// - Parameters:
     ///   - audience: Whom the pass is for.
     ///   - classes: The classes of push it allows. A pass made before for other classes is made again.
-    /// - Returns: The pass, to give to the audience's holder.
-    /// - Throws: ``NotificationError/noPushToken`` before the device has a token a pass can carry,
-    ///   ``NotificationError/installKeyUnavailable`` when the install key can't be read or made now,
+    ///   - boundKey: For ``PassAudience/everyone`` alone, and needed for it: the 32 bytes of the key people write to
+    ///     the person at. A public pass bound to another key is made again.
+    /// - Returns: The pass, to give to the audience's holder, or to publish for everyone.
+    /// - Throws: ``NotificationError/noPushToken`` before the device has a token a pass can carry, or an alert token
+    ///   for a public pass, ``NotificationError/installKeyUnavailable`` when the install key can't be read or made now,
     ///   ``NotificationError/audienceRevoked`` for an audience revoked before, ``NotificationError/withdrawn`` once the
     ///   book has begun leaving the relay in a data wipe, in this launch or in one before whose wipe hasn't erased the
     ///   book yet, and ``NotificationError/sealingFailed`` if the pass can't be sealed.
-    public func pass(for audience: PassAudience, classes: PushClasses) async throws(NotificationError) -> PushPass {
+    /// - Precondition: `boundKey` is given for ``PassAudience/everyone`` alone, and is 32 bytes; the client's
+    ///   configuration names the app's ``PushRelayConfiguration/appID`` for it.
+    public func pass(
+        for audience: PassAudience,
+        classes: PushClasses,
+        boundTo boundKey: Data? = nil
+    ) async throws(NotificationError) -> PushPass {
+        precondition((audience == .everyone) == (boundKey != nil), "The public pass, and it alone, is bound to a key.")
+        precondition(
+            boundKey.map { $0.count == PushPassLayout.boundKeyByteCount } ?? true,
+            "A public pass is bound to a key of 32 bytes."
+        )
+        precondition(
+            boundKey == nil || client.configuration.appID != nil,
+            "A public pass carries the app's ID: name it in the push relay's configuration."
+        )
         // Checked before the key is read, so leaving the relay makes no key, and again after, so a call that waited for
         // the key while a withdrawal began makes nothing either.
         try refuseWhileWithdrawing()
         let key = try await loadOrCreateInstallKey()
         try refuseWhileWithdrawing()
         var state = currentState()
-        guard state.lines[audience]?.isRevoked != true else {
+        // The audience the pass carries: the person's own, or the public pass's, a fresh one after a revoke.
+        let carried = audience == .everyone ? state.publicAudience ?? PassAudience() : audience
+        guard state.lines[carried]?.isRevoked != true else {
             log.warning("Refused a pass for a revoked audience")
             throw .audienceRevoked
         }
         let time = relayNow
-        if let given = state.given[audience], given.pass.classes == classes,
-           !isDue(given, of: audience, in: state, at: time) {
+        if let given = state.given[carried], given.pass.classes == classes, given.boundKey == boundKey,
+           !isDue(given, of: carried, in: state, at: time) {
             log.debug("Gave the pass made before")
             return given.pass
         }
         let pass: PushPass
         do {
-            pass = try make(for: audience, classes: classes, with: key, in: &state, at: time)
+            pass = try make(for: carried, classes: classes, boundTo: boundKey, with: key, in: &state, at: time)
         } catch {
             log.warning("Couldn't make a pass: \(error)")
             throw error
@@ -224,28 +255,39 @@ public actor PushPassBook {
     /// Revokes every pass made for `audience`, the ones its holder already has included, and sends the line that
     /// denies them.
     ///
-    /// The audience is never given a pass again: make a new one for whoever is. A line the relay didn't take waits for
-    /// the next request.
+    /// The audience is never given a pass again: make a new one for whoever is. Revoking ``PassAudience/everyone``
+    /// revokes the public pass every holder has, and the next public pass is a new one, which the revoke doesn't reach.
+    /// A line the relay didn't take waits for the next request.
     ///
     /// - Parameter audience: Whom the passes were made for.
     public func revoke(_ audience: PassAudience) async {
         var state = currentState()
+        let carried: PassAudience
+        if audience == .everyone {
+            guard let publicAudience = state.publicAudience else {
+                log.debug("There's no public pass to revoke")
+                return
+            }
+            carried = publicAudience
+        } else {
+            carried = audience
+        }
         // A pass dated ahead of the relay's clock lapses that much later, though one has been made again since.
-        let time = max(relayNow, state.given[audience]?.latestDate ?? .min)
-        state.given[audience] = nil
-        if let line = state.lines[audience], line.isRevoked {
+        let time = max(relayNow, state.given[carried]?.latestDate ?? .min)
+        state.given[carried] = nil
+        if let line = state.lines[carried], line.isRevoked {
             log.debug("The audience was revoked before")
         } else {
             // A block's line already denies, but its life now runs from the revoke.
-            let until = state.lines[audience]?.until
-            state.lines[audience] = Line(kind: .revoked(since: time), until: until, isPending: true)
+            let until = state.lines[carried]?.until
+            state.lines[carried] = Line(kind: .revoked(since: time), until: until, isPending: true)
             log.info("Revoked an audience's passes")
         }
         save(state)
         await sendLines()
     }
 
-    // MARK: Making
+    // MARK: Withdrawing and tokens
 
     /// Whether the book makes no pass and keeps no token: a data wipe has begun withdrawing it from the relay, in this
     /// launch or in an earlier one, as the withdrawal it saved says until the wipe erases that, or has erased it.
@@ -258,92 +300,6 @@ public actor PushPassBook {
         guard isWithdrawing else { return }
         log.warning("Refused a pass: the book is leaving the push relay")
         throw .withdrawn
-    }
-
-    /// Makes again every pass that's due, and gives them by audience.
-    private func renewPasses() async -> [PassAudience: PushPass] {
-        let before = currentState()
-        let isAnyDue = before.given.contains { isDue($0.value, of: $0.key, in: before, at: relayNow) }
-        guard isAnyDue else {
-            log.debug("No pass is due")
-            return [:]
-        }
-        guard let key = try? await loadOrCreateInstallKey() else { return [:] }
-        guard !isWithdrawing else {
-            log.debug("Made no pass again: the book is leaving the push relay")
-            return [:]
-        }
-        // Read again: another call may have changed the book while the key was read.
-        var state = currentState()
-        let time = relayNow
-        let due = state.given.filter { isDue($0.value, of: $0.key, in: state, at: time) }
-        var renewed: [PassAudience: PushPass] = [:]
-        for (audience, given) in due {
-            do {
-                let classes = given.pass.classes
-                renewed[audience] = try make(for: audience, classes: classes, with: key, in: &state, at: time)
-            } catch {
-                log.warning("Couldn't make \(due.count - renewed.count) due passes again: \(error)")
-                break
-            }
-        }
-        if !renewed.isEmpty {
-            save(state)
-            log.info("Made \(renewed.count) passes again")
-        }
-        return renewed
-    }
-
-    /// Whether `given`, made for `audience`, is due to be made again at `time`.
-    private func isDue(_ given: Given, of audience: PassAudience, in state: State, at time: Int64) -> Bool {
-        given.tokenEpoch != state.tokenEpoch
-            || given.pass.sealed.first != client.sealingKey.id
-            || time - given.madeAt >= policy.renewAfter.components.seconds + jitter(of: audience)
-            || given.madeAt - time > Self.madeAheadLimit
-            || time >= Self.seconds(given.pass.softEndDate)
-    }
-
-    /// The part of the renewal jitter `audience` waits, in seconds: the same for it every time.
-    private func jitter(of audience: PassAudience) -> Int64 {
-        let value = audience.bytes.reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
-        return Int64(value % UInt64(policy.renewJitter.components.seconds + 1))
-    }
-
-    /// Makes a pass for `audience` allowing `classes` at `time`, and keeps it in `state`.
-    private func make(
-        for audience: PassAudience,
-        classes: PushClasses,
-        with key: SigningKey,
-        in state: inout State,
-        at time: Int64
-    ) throws(NotificationError) -> PushPass {
-        let softEnd = time + policy.softLife.components.seconds
-        let contents = PushPassLayout.Contents(
-            classes: classes,
-            madeAt: time,
-            softEnd: softEnd,
-            audience: audience,
-            installKey: key.verifyingKey,
-            holder: .person(voipToken: state.voipToken ?? Data()),
-            alertToken: state.alertToken ?? Data()
-        )
-        let sealed: Data
-        do {
-            sealed = try layout.seal(contents, to: client.sealingKey)
-        } catch {
-            switch error {
-            case .noToken, .tokenTooLong: throw .noPushToken
-            case .sealingFailed: throw .sealingFailed
-            }
-        }
-        let pass = PushPass(
-            sealed: sealed,
-            classes: classes,
-            softEndDate: Date(timeIntervalSince1970: TimeInterval(softEnd))
-        )
-        let latestDate = max(state.given[audience]?.latestDate ?? time, time)
-        state.given[audience] = Given(pass: pass, madeAt: time, latestDate: latestDate, tokenEpoch: state.tokenEpoch)
-        return pass
     }
 
     /// A token's bytes from its hex, or nil for none, one that isn't hex, or one longer than a pass carries.
@@ -359,7 +315,7 @@ public actor PushPassBook {
     // MARK: The install key
 
     /// The install key, made the first time.
-    private func loadOrCreateInstallKey() async throws(NotificationError) -> SigningKey {
+    func loadOrCreateInstallKey() async throws(NotificationError) -> SigningKey {
         if let installKey { return installKey }
         do {
             let key = try await installKeys.loadOrCreate(named: Self.installKeyName)

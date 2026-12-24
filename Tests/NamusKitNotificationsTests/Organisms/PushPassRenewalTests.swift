@@ -12,8 +12,9 @@ import Testing
 struct PushPassRenewalTests {
     static let calls = PushClasses(rawValue: 1)
     static let day = PushPassBookFixture.day
-    /// Audiences that wait no jitter, five days of it, and all ten days of it.
-    static let noJitter = PushPassBookFixture.audience(0)
+    /// Audiences that wait no jitter, five days of it, and all ten days of it. The first's value is the policy's
+    /// jitter and a second, as the value 0 is everyone's audience.
+    static let noJitter = PushPassBookFixture.audience(10 * 86_400 + 1)
     static let fiveDays = PushPassBookFixture.audience(5 * 86_400)
     static let tenDays = PushPassBookFixture.audience(10 * 86_400)
 

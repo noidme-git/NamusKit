@@ -56,6 +56,13 @@ extension PushPassBook {
             if case .taken(let notBefore)? = withdrawal { notBefore } else { nil }
         }
 
+        /// The audience the public pass carries, while there is one: a random one of its own, never
+        /// ``PassAudience/everyone``'s, and a new one for each public pass made after a revoke, which the revoke's line
+        /// doesn't name. Passes and lines are kept under the audiences their passes carry.
+        var publicAudience: PassAudience? {
+            given.first { $0.value.boundKey != nil }?.key
+        }
+
         private static let format = EnvelopeFormat<StateVersion>()
 
         init() {}
@@ -87,6 +94,8 @@ extension PushPassBook {
         var latestDate: Int64
         /// The tokens' epoch it was made in.
         var tokenEpoch: Int
+        /// The key a public pass is bound to; nil for a pass made for one person.
+        var boundKey: Data?
     }
 
     /// An audience's line on the relay.

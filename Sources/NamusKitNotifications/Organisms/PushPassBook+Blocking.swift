@@ -15,8 +15,9 @@ extension PushPassBook {
     /// and a block further down the list, or no longer in it, is lifted, so an empty list lifts every block. The relay
     /// answers a push it drops for a block as it answers one it sends, so the blocked never learn of it.
     ///
-    /// A block covers the passes made for one person. People who wake the device on a pass shared among strangers
-    /// can't be told apart by the relay: block them on the device, in the app's notification service extension.
+    /// A block covers the passes made for one person. People who wake the device on the public pass can't be told
+    /// apart by the relay, so ``PassAudience/everyone`` is left out: block them on the device, in the app's
+    /// notification service extension.
     ///
     /// Blocking leaves revoked audiences as they are: they stay denied, blocked or not, and lifting their block gives
     /// them nothing back. A blocked audience may still be given a pass, which the relay denies while the block lasts.
@@ -26,9 +27,12 @@ extension PushPassBook {
     /// - Parameter audiences: The audiences of the people the app blocks, most recently blocked first.
     public func setBlocked(_ audiences: [PassAudience]) async {
         var kept: [PassAudience] = []
-        var seen: Set<PassAudience> = []
+        var seen: Set<PassAudience> = [.everyone]
         for audience in audiences where seen.insert(audience).inserted {
             kept.append(audience)
+        }
+        if audiences.contains(.everyone) {
+            log.notice("Left the public pass out of the blocks: its holders are blocked on the device")
         }
         if kept.count > Self.blockLimit {
             log.notice("Left \(kept.count - Self.blockLimit) blocks past the first \(Self.blockLimit) to the device")

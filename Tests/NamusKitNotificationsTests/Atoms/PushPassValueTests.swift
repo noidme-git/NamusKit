@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitIdentity
 import Testing
 @testable import NamusKitNotifications
 
@@ -53,6 +54,14 @@ struct PushPassValueTests {
         #expect(PassAudience(bytes: Data(0..<9)) == nil)
     }
 
+    @Test func everyoneIsAnAudienceOfItsOwnThatNoNewAudienceIs() throws {
+        let json = try JSONEncoder().encode(PassAudience.everyone)
+
+        #expect(String(data: json, encoding: .utf8) == #""AAAAAAAAAAA""#)
+        #expect(try JSONDecoder().decode(PassAudience.self, from: json) == .everyone)
+        #expect((0..<64).allSatisfy { _ in PassAudience() != .everyone })
+    }
+
     // MARK: Passes
 
     @Test func aPassRoundTripsThroughCodable() throws {
@@ -85,6 +94,51 @@ struct PushPassValueTests {
         #expect(policy.linesPerRequest == 64)
         #expect(policy.freshStartCheckInterval == .seconds(day))
     }
+
+    // MARK: The app's ID on its relay
+
+    @Test func aRelayConfigurationNamesTheAppByAPlainNameOrNotAtAll() throws {
+        let key = PushServerKey(id: 1, key: PrivateAgreementKey().publicKey)
+        let longest = "a" + String(repeating: "b.c_d-9", count: 9)
+
+        let named = PushRelayConfiguration(
+            endpoint: URL(filePath: "/push"),
+            serverKeys: [key],
+            labels: .example,
+            appID: longest
+        )
+        let unnamed = PushRelayConfiguration(endpoint: URL(filePath: "/push"), serverKeys: [key], labels: .example)
+
+        #expect(longest.utf8.count == 64)
+        #expect(named.appID == longest)
+        #expect(unnamed.appID == nil)
+    }
+
+    #if os(macOS)
+    @Test("An app ID that isn't a plain name stops the process", arguments: ["", "Example", "9lives", "a b", "é"])
+    func anAppIDThatIsntAPlainNameStopsTheProcess(appID: String) async {
+        await #expect(processExitsWith: .failure) { [appID] in
+            _ = PushRelayConfiguration(
+                endpoint: URL(filePath: "/push"),
+                serverKeys: [PushServerKey(id: 1, key: PrivateAgreementKey().publicKey)],
+                labels: .example,
+                appID: appID
+            )
+        }
+    }
+
+    @Test("An app ID longer than 64 bytes stops the process")
+    func anAppIDLongerThan64BytesStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            _ = PushRelayConfiguration(
+                endpoint: URL(filePath: "/push"),
+                serverKeys: [PushServerKey(id: 1, key: PrivateAgreementKey().publicKey)],
+                labels: .example,
+                appID: String(repeating: "a", count: 65)
+            )
+        }
+    }
+    #endif
 
     @Test func aPolicyTakesAnAppsOwnTimings() {
         var policy = PassPolicy(softLife: .seconds(30 * 86_400), linesPerRequest: 16)
