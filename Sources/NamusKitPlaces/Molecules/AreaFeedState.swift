@@ -33,6 +33,16 @@ public struct AreaFeedState<Body: Sendable & Hashable>: Sendable {
         }
     }
 
+    /// Removes the posts expired by `date`, keeps them out, and returns whether ``posts`` changed.
+    public mutating func advance(to date: Date) -> Bool {
+        !latest.advance(to: date).isEmpty
+    }
+
+    /// When the first of the posts there expires, if any does: the date to advance to next.
+    public var nextExpirationDate: Date? {
+        latest.nextExpirationDate
+    }
+
     /// A deletion as Core's reducer sees it: its targets by ID, and its addresses as its author's.
     private static func deletion(_ deletion: AreaPost<Body>.Deletion) -> LatestVersions<Version>.Deletion {
         var ids: Set<String> = []

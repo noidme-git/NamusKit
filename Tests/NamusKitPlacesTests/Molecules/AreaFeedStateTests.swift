@@ -155,6 +155,43 @@ struct AreaFeedStateTests {
         #expect(changed == false)
         #expect(state.posts == [listing])
     }
+
+    // MARK: Expiry
+
+    @Test("Advancing time removes the posts that expired by then, and only those")
+    func advanceRemovesAtExpiry() {
+        var state = AreaFeedState<String>()
+        let expiring = post("1", at: -20, expiringAt: 60)
+        let lasting = post("2", at: -10)
+        _ = state.apply(.post(expiring), at: Self.now)
+        _ = state.apply(.post(lasting), at: Self.now)
+        let early = state.advance(to: Self.now.addingTimeInterval(59))
+        let atExpiry = state.advance(to: Self.now.addingTimeInterval(60))
+        #expect([early, atExpiry] == [false, true])
+        #expect(state.posts == [lasting])
+    }
+
+    @Test("A replay of a post that expired stays out, even when it arrives before its expiry")
+    func replayOfExpiredIgnored() {
+        var state = AreaFeedState<String>()
+        let notice = post("1", at: -20, expiringAt: 60)
+        _ = state.apply(.post(notice), at: Self.now)
+        _ = state.advance(to: Self.now.addingTimeInterval(60))
+        let replayed = state.apply(.post(notice), at: Self.now)
+        #expect(replayed == false)
+        #expect(state.posts.isEmpty)
+    }
+
+    @Test("The next expiry is the earliest of the posts there, and there's none while no post expires")
+    func nextExpirationIsEarliest() {
+        var state = AreaFeedState<String>()
+        _ = state.apply(.post(post("1", at: -30)), at: Self.now)
+        #expect(state.nextExpirationDate == nil)
+        for post in [post("2", at: -20, expiringAt: 120), post("3", at: -10, expiringAt: 60)] {
+            _ = state.apply(.post(post), at: Self.now)
+        }
+        #expect(state.nextExpirationDate == Self.now.addingTimeInterval(60))
+    }
 }
 
 // MARK: Posts made in one line
