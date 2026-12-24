@@ -65,6 +65,9 @@ func TestVerifyChecksAJournalAsWritten(t *testing.T) {
 	if got := hashKey.FindStringSubmatch(h.lines()[3]); got == nil || got[1] != report.Last.Hash {
 		t.Errorf("the last line's hash is %v, want the report's %s", got, report.Last.Hash)
 	}
+	if first, zeros := h.lines()[1], `"prev":"`+strings.Repeat("0", 64)+`"`; !strings.Contains(first, zeros) {
+		t.Errorf("the first line doesn't follow 64 zeros, as the documentation says it does")
+	}
 }
 
 // tampering is an edit to a journal's lines, header first, and the break it makes.

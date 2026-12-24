@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"strings"
 	"time"
 )
 
@@ -31,7 +30,7 @@ const (
 )
 
 // genesis is the hash a journal's first line follows: 64 zeros.
-var genesis = strings.Repeat("0", 64)
+const genesis = "0000000000000000000000000000000000000000000000000000000000000000"
 
 // canonical is l's canonical form: l as the store writes it, without its hash. It fails only for data that isn't
 // JSON, which no line read strictly or made by the store holds.
