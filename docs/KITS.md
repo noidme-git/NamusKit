@@ -1,7 +1,8 @@
 # The NamusKit map
 
-NamusKit is a family of 39 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
-Every kit is one library product in one package, with one version for all of them.
+NamusKit is a family of 41 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+Every kit is one library product in one package, with one version for all of them, but for two made only for the
+package itself: NamusKitUI's gallery and the harness its tests share, which no app links.
 
 ## Layers
 
@@ -11,7 +12,8 @@ kit has one row in [The kits](#the-kits), in the layer this table gives it.
 
 | Layer | Kits |
 |---|---|
-| Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting |
+| Gallery | UIGallery |
+| Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting, UITesting |
 | Screens | ChatUI, ChatsUI, ChatMessaging, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI, ListingsUI |
 | Design | UI |
 | Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings, ListingsNostr |
@@ -25,6 +27,13 @@ links Testing builds those kits too: today they include Nostr, and with it Realt
 `PrivateKey(testSeed:)`. RendererTesting sits beside the renderer and imports it, to describe what it draws as text:
 test targets and tools import it, never an app. It isn't part of Testing, which only test targets may import and whose
 every user would then build the renderer.
+
+UIGallery is NamusKitUI's Pages level, as a kit of its own (see [Folder structure](#folder-structure)): every
+component's samples, the runnable pages and their sample data, which the previews, the website gallery and the UI
+kit's tests draw. It sits above every layer, so no kit imports it, and it has no product, so an app that links
+NamusKitUI builds none of it. UITesting is the harness both UI test targets share, as CoreTesting is Core's: it draws
+the kit's views off screen and reads what they draw, apply and write, through `package` API only the package's own
+targets see.
 
 Renderer sits with App because it runs a whole app described in Language, as one of App's modules. Language sits with
 Identity because it verifies signed remote settings with Identity's keys.
@@ -74,6 +83,8 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 39 | NamusKitListingsNostr | Domain | wiring: NamusKitListings' service seam over Nostr relays and Blossom photo hosts: a listing as an addressable event (NIP-99 by default) checked before it's signed, with its price, status, expiry (NIP-40) and geohash tags at several lengths; the relays' answers mapped onto the kit's errors, deletions (NIP-09) to every relay a listing reached, moderators' labels (NIP-32) as decisions, and saved listings as a private list (NIP-51) | 8 |
 | 40 | NamusKitChatMessaging | Screens | wiring: NamusKitMessaging behind NamusKitChatUI's conversation service and NamusKitChatsUI's inbox, with names from NamusKitContacts, a group's members from its `GroupMembership`, mutes in NamusKitNotifications' `MuteList`, and the search index kept in step; so the screen kits import no backend | 8 |
 | 41 | NamusKitListingsUI | Screens | wiring: listings onto NamusKitUI's values (cards, facets, filters, facts, quotas, requests, chat subjects, form problems), the posting form's model, the saved hearts' model, and the listings' default words, which an app replaces; no views of its own | 8 |
+| 42 | NamusKitUIGallery | Gallery | no product, for the package itself: NamusKitUI's Pages level, every component's samples in the states worth seeing, the runnable pages that wire templates to state and logs, and their sample data, for the previews, the website gallery and the UI kit's tests | 1 |
+| 43 | NamusKitUITesting | Scaffold | no product, for the package's tests: draws NamusKitUI's views off screen and reads what they draw, what they apply for VoiceOver and touch, the haptics they play and the entries they write, with a phone's screen to draw a screen in | 1 |
 
 ## Naming and API design
 
@@ -155,10 +166,13 @@ Open theme work, each with the step that owns it:
 ## Folder structure
 
 Each kit keeps the same five folders, in `Sources/<Kit>/` and again in its tests, `Tests/<Kit>Tests/`: `Atoms`,
-`Molecules`, `Organisms`, `Templates` and `Pages`. Beside them sit only the kit's DocC catalogue and its `Resources`;
-inside a level, files may be grouped in folders of their own (`Atoms/Theme`). A level with no code yet holds an empty
-`.gitkeep` (SwiftPM ignores hidden files), and only while it's empty. NamusKitCore's `PackageLayoutTests` checks
-all of this on every test run; a kit whose move into the levels hasn't merged yet is listed there until it has.
+`Molecules`, `Organisms`, `Templates` and `Pages`. NamusKitUI is the one kit that splits them: its Pages level is a kit
+of its own, NamusKitUIGallery, which holds only that level, so NamusKitUI and NamusKitUITests keep the four below it,
+and NamusKitUIGalleryTests holds the pages' tests and those that read the whole UI kit. Beside them sit only the kit's
+DocC catalogue and its `Resources`; inside a level, files may be grouped in folders of their own (`Atoms/Theme`). A
+level with no code yet holds an empty `.gitkeep` (SwiftPM ignores hidden files), and only while it's empty.
+NamusKitCore's `PackageLayoutTests` checks all of this on every test run; a kit whose move into the levels hasn't merged
+yet is listed there until it has.
 
 | Level | In NamusKitUI | In every other kit |
 |---|---|---|
@@ -166,7 +180,7 @@ all of this on every test run; a kit whose move into the levels hasn't merged ye
 | Molecules | two or more atoms as one unit | small compositions of atoms: codecs, policies, small helpers |
 | Organisms | views built from molecules, with or without atoms | the services an app uses |
 | Templates | screen layouts | ready-made wirings of organisms |
-| Pages | templates wired to state and logs | runnable examples |
+| Pages | in NamusKitUIGallery: templates wired to state and logs, and every component's samples | runnable examples |
 
 - **New code goes in at its level.** One file sits at one level; a file that holds more than one level sits at the
   highest it holds.

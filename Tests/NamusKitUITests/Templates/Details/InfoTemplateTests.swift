@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -11,44 +12,44 @@ struct InfoTemplateTests {
     func sectionsOnce() {
         let sink = InMemoryLogSink()
         func info(subtitle: String) -> some View {
-            InfoTemplate(LogCoverageTests.appText, subtitle: Text(verbatim: subtitle)) {
+            InfoTemplate(Written.appText, subtitle: Text(verbatim: subtitle)) {
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } header: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
             } destructive: {
-                Button(LogCoverageTests.appText, role: .destructive) {}
+                Button(Written.appText, role: .destructive) {}
             }
             .frame(width: 390, height: 900)
             .log(Log(category: "app", sink: sink, minimumLevel: .debug))
         }
-        let stage = Stage(info(subtitle: LogCoverageTests.appText))
-        stage.show(info(subtitle: "\(LogCoverageTests.appText) again"))
+        let stage = Stage(info(subtitle: Written.appText))
+        stage.show(info(subtitle: "\(Written.appText) again"))
         let written = sink.entries.filter { $0.category == InfoTemplateEvents.category }
-        let first = written.first.map(LogCoverageTests.Written.init)
-        #expect(first == LogCoverageTests.Written(.notice, "appeared phase=loaded"))
+        let first = written.first.map(Written.init)
+        #expect(first == Written(.notice, "appeared phase=loaded"))
         // Once each, in the order SwiftUI reports them; the destructive actions aren't one of the app's sections.
         #expect(written.map(\.message).filter { $0.hasPrefix("sectionVisible") }.sorted() == [
             "sectionVisible index=0", "sectionVisible index=1"
         ])
         #expect(written.allSatisfy { $0.level == .notice })
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("A section taller than four screens is written once its top comes into view")
     func tallSectionSeen() {
         let sink = InMemoryLogSink()
         _ = Stage(
-            InfoTemplate(LogCoverageTests.appText) {
+            InfoTemplate(Written.appText) {
                 Section {
                     Color.clear
                         .frame(height: 2_800)
                 } header: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
             }
             .frame(width: 390, height: 640)
@@ -62,8 +63,8 @@ struct InfoTemplateTests {
     func sectionEntry() {
         let sink = InMemoryLogSink()
         InfoTemplateEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug)).sectionVisible(index: 2)
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "sectionVisible index=2")
+        #expect(sink.entries.map(Written.init) == [
+            Written(.notice, "sectionVisible index=2")
         ])
         #expect(sink.entries.map(\.category) == [InfoTemplateEvents.category])
     }

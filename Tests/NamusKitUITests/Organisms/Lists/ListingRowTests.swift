@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 /// and what it writes.
 @MainActor
 struct ListingRowTests {
-    typealias Written = LogCoverageTests.Written
-
     static let addWords = Text(verbatim: "Add to cart")
 
     static func row(

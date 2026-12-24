@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,7 +9,6 @@ import Testing
 /// or VoiceOver runs, so nothing moves on then.
 @MainActor
 struct StoryViewerTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = StoryViewerLook
 
     /// 4 Dec 2026, in the morning.

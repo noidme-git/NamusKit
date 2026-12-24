@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -29,7 +30,7 @@ extension ConversationTemplateTests {
         defer { window.close() }
         let scrollView = try #require(host.firstScrollView)
         let newest = scrollView.contentView.bounds.origin.y
-        let left = LogCoverageTests.Written(.debug, "keptToNewest isOn=false")
+        let left = Written(.debug, "keptToNewest isOn=false")
         let tolerance = ResolvedTheme(theme: Theme.Family.solid.theme, settings: .standard).spacing.large
         // Within the tolerance: still at the newest.
         Self.scroll(scrollView, to: newest - tolerance / 2)

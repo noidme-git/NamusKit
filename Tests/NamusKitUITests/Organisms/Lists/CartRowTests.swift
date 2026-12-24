@@ -1,12 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct CartRowTests {
-    typealias Written = LogCoverageTests.Written
-
     /// A shirt in the cart, on sale, three left, cheaper than when it was added.
     static let shirt = CartLine(
         id: "line-1",

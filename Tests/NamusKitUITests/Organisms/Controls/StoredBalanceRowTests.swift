@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,8 +8,6 @@ import Testing
 /// it can't be used, the app updating it, what VoiceOver reads, and what it writes.
 @MainActor
 struct StoredBalanceRowTests {
-    typealias Written = LogCoverageTests.Written
-
     static let reason = Text(verbatim: "Can't be used with pay on delivery")
 
     static func row(

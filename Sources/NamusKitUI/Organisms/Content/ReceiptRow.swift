@@ -160,7 +160,7 @@ enum ReceiptRowLook {
         VStack(spacing: 0) {
             ReceiptRow(.read, date: .now)
             ReceiptRow(.delivered, date: .now.addingTimeInterval(-180))
-            ReceiptRow(member: "Ada Lovelace", date: .now)
+            ReceiptRow(member: "Anya Lal", date: .now)
         }
         .frame(width: 280)
     }

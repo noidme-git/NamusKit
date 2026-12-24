@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -26,24 +27,24 @@ extension SearchTemplateTests {
         func search(_ query: String, _ results: ContentPhase) -> some View {
             SearchTemplate(text: .constant(query), phase: results) {
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
             }
             .frame(width: 390, height: 640)
             .log(log)
         }
         let stage = Stage(search("", .loaded))
-        stage.show(search(LogCoverageTests.appText, .loading))
-        stage.show(search(LogCoverageTests.appText, .loaded))
-        stage.show(search(LogCoverageTests.appText, .empty))
-        stage.show(search(LogCoverageTests.appText, .failed))
-        stage.show(search(LogCoverageTests.appText, .loaded))
+        stage.show(search(Written.appText, .loading))
+        stage.show(search(Written.appText, .loaded))
+        stage.show(search(Written.appText, .empty))
+        stage.show(search(Written.appText, .failed))
+        stage.show(search(Written.appText, .loaded))
         let written = sink.entries.filter { $0.category == SearchTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=failed"),
-            LogCoverageTests.Written(.warning, "failedShown"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=loaded")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "phaseChanged phase=failed"),
+            Written(.warning, "failedShown"),
+            Written(.notice, "phaseChanged phase=loaded")
         ])
     }
 
@@ -51,11 +52,11 @@ extension SearchTemplateTests {
     func drawnNoticeOffline() {
         let sink = InMemoryLogSink()
         let log = Log(category: "app", sink: sink, minimumLevel: .notice)
-        let typed = LogCoverageTests.appText
+        let typed = Written.appText
         func search(_ query: String, _ results: ContentPhase) -> some View {
             SearchTemplate(text: .constant(query), phase: results) {
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
             }
             .frame(width: 390, height: 640)
@@ -75,11 +76,11 @@ extension SearchTemplateTests {
         stage.show(search("\(typed) more", .loading))
         stage.show(search("\(typed) more", .failed))
         let written = sink.entries.filter { $0.category == SearchTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=offline"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=failed"),
-            LogCoverageTests.Written(.warning, "failedShown")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "phaseChanged phase=offline"),
+            Written(.notice, "phaseChanged phase=failed"),
+            Written(.warning, "failedShown")
         ])
     }
 
@@ -87,11 +88,11 @@ extension SearchTemplateTests {
     func offlineBarStays() {
         let sink = InMemoryLogSink()
         let log = Log(category: "app", sink: sink, minimumLevel: .notice)
-        let typed = LogCoverageTests.appText
+        let typed = Written.appText
         func search(_ query: String, _ results: ContentPhase) -> some View {
             SearchTemplate(text: .constant(query), phase: results) {
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
             }
             .frame(width: 390, height: 640)

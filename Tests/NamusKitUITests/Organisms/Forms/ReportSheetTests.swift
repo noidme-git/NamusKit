@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -6,8 +7,6 @@ import Testing
 /// The kit's one report presenter, `reportSheet(isPresented:)` and `reportSheet(item:)`.
 @MainActor
 struct ReportSheetTests {
-    typealias Written = LogCoverageTests.Written
-
     static let reasons = [
         ReportForm.Reason(id: "spam", title: Text(verbatim: "Spam")),
         ReportForm.Reason(id: "other", title: Text(verbatim: "Something else"), requiresDetails: true)
@@ -126,7 +125,7 @@ struct ReportSheetTests {
     func content() throws {
         let applied = AppliedAccessibilityReading.values(in: Self.content(title: nil))
         #expect(applied.contains(SheetChromeLook.accessibility))
-        try PageChecks.expectDraws(Self.content(title: Text(verbatim: "Report review")))
-        try PageChecks.expectDraws(Self.content(title: nil, canClose: false))
+        try PhoneScreen.expectDraws(Self.content(title: Text(verbatim: "Report review")))
+        try PhoneScreen.expectDraws(Self.content(title: nil, canClose: false))
     }
 }

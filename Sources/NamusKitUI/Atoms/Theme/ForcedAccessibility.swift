@@ -10,24 +10,29 @@ import SwiftUI
 /// SegmentedRing(seen: [true, false])
 ///     .forcingAccessibility(.differentiatesWithoutColor)
 /// ```
-struct ForcedAccessibility: OptionSet, Hashable, Sendable {
-    let rawValue: Int
+package struct ForcedAccessibility: OptionSet, Hashable, Sendable {
+    package let rawValue: Int
+
+    /// The settings `rawValue`'s bits stand for.
+    package init(rawValue: Int) {
+        self.rawValue = rawValue
+    }
 
     /// Reduce Transparency.
-    static let reducesTransparency = ForcedAccessibility(rawValue: 1 << 0)
+    package static let reducesTransparency = ForcedAccessibility(rawValue: 1 << 0)
     /// Reduce Motion.
-    static let reducesMotion = ForcedAccessibility(rawValue: 1 << 1)
+    package static let reducesMotion = ForcedAccessibility(rawValue: 1 << 1)
     /// Differentiate Without Color.
-    static let differentiatesWithoutColor = ForcedAccessibility(rawValue: 1 << 2)
+    package static let differentiatesWithoutColor = ForcedAccessibility(rawValue: 1 << 2)
     /// A hardware keyboard's or Full Keyboard Access's focus on every enabled kit control below, so the theme's focus
     /// ring (`focusRing(isFocused:in:)`) shows on each as it does with the system's focus.
-    static let keyboardFocus = ForcedAccessibility(rawValue: 1 << 3)
+    package static let keyboardFocus = ForcedAccessibility(rawValue: 1 << 3)
     /// Increase Contrast: the theme's colours and borders at increased contrast, as ``Appearance`` and
     /// ``AccessibilityPreferences`` read the system's setting.
-    static let increasesContrast = ForcedAccessibility(rawValue: 1 << 4)
+    package static let increasesContrast = ForcedAccessibility(rawValue: 1 << 4)
     /// Button Shapes (Show Borders): the theme's edge on everything people act on, and a mark on the controls drawn
     /// without a shape, as ``AccessibilityPreferences`` reads the system's setting.
-    static let showsButtonShapes = ForcedAccessibility(rawValue: 1 << 5)
+    package static let showsButtonShapes = ForcedAccessibility(rawValue: 1 << 5)
 }
 
 extension EnvironmentValues {
@@ -38,7 +43,7 @@ extension EnvironmentValues {
 extension View {
     /// Forces `settings` on for the views below, besides any forced further up, as the kit's previews and samples
     /// show what a setting changes.
-    func forcingAccessibility(_ settings: ForcedAccessibility) -> some View {
+    package func forcingAccessibility(_ settings: ForcedAccessibility) -> some View {
         transformEnvironment(\.forcedAccessibility) { forced in
             forced.formUnion(settings)
         }

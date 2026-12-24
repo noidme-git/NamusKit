@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -230,19 +231,5 @@ struct TemplateSectionsTests {
             }
             .frame(width: 390, height: 640)
         )
-    }
-}
-
-/// Where a test keeps the taps the buttons in a drawn view's rows handed up, the last time it was drawn: what each
-/// button calls as it runs, before its own action.
-@MainActor
-final class KeptRowTaps {
-    /// The buttons' taps, in the order they're drawn.
-    private(set) var handles: [TemplateRowTaps.Handle] = []
-
-    /// Keeps `handles`, and returns nothing to draw.
-    func keep(_ handles: [TemplateRowTaps.Handle]) -> Color {
-        self.handles = handles
-        return .clear
     }
 }

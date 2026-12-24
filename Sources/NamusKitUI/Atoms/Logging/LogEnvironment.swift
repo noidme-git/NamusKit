@@ -81,14 +81,14 @@ extension EnvironmentValues {
 /// Button { IconButtonEvents(log: log).tapped(style: style, role: role) } label: { … }
 /// ```
 @propertyWrapper
-struct EnvironmentLog: DynamicProperty {
+package struct EnvironmentLog: DynamicProperty {
     @Environment(\.logReference) private var reference
 
     /// Reads the log from the environment.
-    init() {}
+    package init() {}
 
     /// The log handed down, or `Log.disabled`.
-    @MainActor var wrappedValue: Log {
+    @MainActor package var wrappedValue: Log {
         Self.log(from: reference)
     }
 
@@ -105,7 +105,7 @@ extension Log {
     /// Each component's events declare their category beside the component, as `static let category`, so this file
     /// names no component, and a new one adds no line here. The log-coverage tests collect the categories, draw each
     /// component under a log, and fail a component that stops writing an event.
-    func component(_ category: String) -> Log {
+    package func component(_ category: String) -> Log {
         var log = self
         log.category = category
         return log
@@ -115,7 +115,7 @@ extension Log {
 extension LogMessage.StringInterpolation {
     /// Appends the name of a case of one of the kit's own enumerations, such as a tone or a density: a word the kit
     /// defines, never one the app passed in.
-    mutating func appendInterpolation(name value: some CaseIterable) {
+    package mutating func appendInterpolation(name value: some CaseIterable) {
         appendInterpolation(public: String(describing: value))
     }
 }

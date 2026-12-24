@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -55,7 +56,7 @@ extension ConversationTemplateTests {
         sink: InMemoryLogSink
     ) -> some View {
         ConversationTemplate(items: items, loadOlder: loadOlder) { item, _ in
-            Text(verbatim: "\(LogCoverageTests.appText) \(item)")
+            Text(verbatim: "\(Written.appText) \(item)")
         }
         .frame(width: 390, height: 844)
         .log(Log(category: "app", sink: sink, minimumLevel: .debug))

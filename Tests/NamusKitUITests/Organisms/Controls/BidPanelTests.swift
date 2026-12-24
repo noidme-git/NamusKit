@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,7 +8,6 @@ import Testing
 /// time left, then the app's suggested bids, the most the person will pay, and the place button that asks first.
 @MainActor
 struct BidPanelTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = BidPanelLook
 
     struct Failure: Error {}
@@ -196,11 +196,11 @@ struct BidPanelTests {
     @Test("A bid the app refuses is written as refused, with the kind of problem, and never as placed")
     func refused() async {
         let log = ComponentLog()
-        let reason = ValidationMessage(String(LogCoverageTests.appText), reason: .tooShort)
+        let reason = ValidationMessage(String(Written.appText), reason: .tooShort)
         let refused = await Look.place(Self.rupees(13_000), events: BidPanelEvents(log: log.log)) { _ in reason }
         #expect(refused.problem?.reason == .tooShort, "the app's reason shows under the field")
         #expect(log.written == [Written(.warning, "refused reason=tooShort")])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) }, "never the app's words")
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) }, "never the app's words")
         let again = await Look.place(Self.rupees(13_000), events: BidPanelEvents(log: log.log)) { _ in reason }
         #expect(again.problem != nil)
         #expect(log.written.count == 2, "each refusal is written, the same reason again too")

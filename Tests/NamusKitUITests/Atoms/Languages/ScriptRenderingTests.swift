@@ -1,4 +1,5 @@
 import CoreText
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI

@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -15,8 +16,6 @@ struct RequestRowTests {
         verifications: [.photo]
     )
     private typealias Look = RequestRowLook
-    private typealias Written = LogCoverageTests.Written
-
     @Test("A name reads with the age after it, where there is one")
     func nameAndAge() {
         #expect(Self.asha.nameAndAge.spokenWords == "Asha, 29")

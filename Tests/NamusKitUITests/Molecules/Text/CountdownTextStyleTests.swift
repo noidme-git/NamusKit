@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -190,9 +191,9 @@ struct CountdownTextStyleTests {
         stage.show(countdown(until: now.addingTimeInterval(30 * 60)))
         stage.show(countdown(until: now.addingTimeInterval(-60 * 60)))
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "appeared phase=running"),
-            LogCoverageTests.Written(.debug, "phaseChanged phase=endingSoon"),
-            LogCoverageTests.Written(.debug, "phaseChanged phase=ended")
+            Written(.debug, "appeared phase=running"),
+            Written(.debug, "phaseChanged phase=endingSoon"),
+            Written(.debug, "phaseChanged phase=ended")
         ])
     }
 }

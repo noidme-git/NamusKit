@@ -2,9 +2,10 @@
 """Writes the website's own pages around the DocC documentation: the landing page and the component gallery's page.
 
 Run by build-site.sh, with python3 -I. It reads the kit map (docs/KITS.md), the README's first paragraph and its list
-of kits, the package's manifest as `swift package dump-package` writes it (for the platforms), the folders the DocC
-documentation was written to, and the gallery's manifest (gallery/gallery.json, written by NamusKitUI's
-WebsiteGalleryTests). It writes plain HTML and CSS: no scripts, no trackers, no fonts or files from anywhere else.
+of kits, the package's manifest as `swift package dump-package` writes it (for the platforms, and for the library
+products, which are the kits the landing page lists), the folders the DocC documentation was written to, and the
+gallery's manifest (gallery/gallery.json, written by NamusKitUIGallery's tests, WebsiteGalleryTests in
+NamusKitUIGalleryTests). It writes plain HTML and CSS: no scripts, no trackers, no fonts or files from anywhere else.
 """
 
 import argparse
@@ -86,6 +87,17 @@ def platforms(manifest: dict) -> str:
     return named[0] if len(named) == 1 else f'{", ".join(named[:-1])} and {named[-1]}'
 
 
+def library_products(manifest: dict) -> set[str]:
+    """The library products the package's manifest declares: the kits an app can link, and so the ones the landing
+    page lists. Package.swift owns what ships; the map also has rows for kits made only for the package itself."""
+    products = {
+        product["name"] for product in manifest.get("products") or [] if "library" in (product.get("type") or {})
+    }
+    if not products:
+        sys.exit("pages.py: Package.swift declares no library product, so the landing page would list no kit")
+    return products
+
+
 def readme_kits(readme: str) -> list[str]:
     """The kits the README's "## The kits" section lists: each item that starts with a name in bold."""
     section = readme.split("\n## The kits\n", 1)
@@ -115,8 +127,10 @@ def page(title: str, description: str, stylesheet: str, body: str) -> str:
 
 
 def landing(root: Path, site: Path, repo: str, commit: str, manifest: dict) -> None:
-    """Writes index.html: every kit by layer with its purpose, linked to its documentation where it's built, the
-    platforms `manifest` declares, and the commit the site documents."""
+    """Writes index.html: every kit that `manifest` declares as a library product, by layer with its purpose, linked
+    to its documentation where it's built, the platforms `manifest` declares, and the commit the site documents. A
+    row of the map with no library product, such as the gallery the UI kit's tests draw, is left out, as is a layer
+    with no kit left."""
     kits_md = (root / "docs/KITS.md").read_text(encoding="utf-8")
     readme = (root / "README.md").read_text(encoding="utf-8")
     lede = next(
@@ -124,7 +138,8 @@ def landing(root: Path, site: Path, repo: str, commit: str, manifest: dict) -> N
         "",
     ).replace("\n", " ")
     layers = [row[0] for row in table_rows(kits_md, "Layers")]
-    kits = table_rows(kits_md, "The kits")
+    shipped = library_products(manifest)
+    kits = [row for row in table_rows(kits_md, "The kits") if row[1] in shipped]
     missing = unlisted(built_kits(site), [row[1] for row in kits])
     if missing:
         sys.exit(
@@ -155,6 +170,8 @@ def landing(root: Path, site: Path, repo: str, commit: str, manifest: dict) -> N
             )
             sentence = purpose[:1].upper() + purpose[1:]
             items.append(f'<li><h3>{name}</h3><p>{inline(sentence)}.</p></li>')
+        if not items:
+            continue
         anchor = layer.lower()
         sections.append(
             f'<section aria-labelledby="{anchor}"><h2 id="{anchor}">{html.escape(layer)}</h2>'

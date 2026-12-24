@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -82,8 +83,8 @@ struct DisabledReasonTests {
         stage.show(view(nil))
         _ = Stage(view(Self.reason))
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "shown"),
-            LogCoverageTests.Written(.debug, "shown")
+            Written(.debug, "shown"),
+            Written(.debug, "shown")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == DisabledReasonEvents.category })
         #expect(!log.sink.entries.contains { $0.message.contains("Return") })

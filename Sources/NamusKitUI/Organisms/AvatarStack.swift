@@ -16,7 +16,7 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads it as one element: the app's label, such as "You and Asha" or "Liked by 5", or else the names of
-/// the faces shown and how many more, "Ada Lovelace, Grace Hopper, 3 more people". It isn't a control; put it in a
+/// the faces shown and how many more, "Anya Lal, Gita Hegde, 3 more people". It isn't a control; put it in a
 /// button for one that opens the list of people.
 ///
 /// It only draws what it's given, and writes nothing to the log.
@@ -173,13 +173,13 @@ enum AvatarStackLook {
 
 #Preview("Avatar stack") {
     ThemesPreview {
-        AvatarStack([Avatar("Ada Lovelace", size: .small), Avatar("Grace Hopper", size: .small)])
+        AvatarStack([Avatar("Anya Lal", size: .small), Avatar("Gita Hegde", size: .small)])
         AvatarStack(
-            ["Ada Lovelace", "Grace Hopper", "Alan Turing", "Katherine Johnson", "Edsger Dijkstra"].map {
+            ["Anya Lal", "Gita Hegde", "Arun Thomas", "Kavya Joshi", "Esha Dutta"].map {
                 Avatar($0, size: .small)
             },
             maximum: 3
         )
-        AvatarStack([Avatar("Ada Lovelace"), Avatar("Grace Hopper")], total: 120, label: String("Liked by 120"))
+        AvatarStack([Avatar("Anya Lal"), Avatar("Gita Hegde")], total: 120, label: String("Liked by 120"))
     }
 }

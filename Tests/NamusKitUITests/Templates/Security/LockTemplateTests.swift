@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 /// VoiceOver from reaching it, its unlock button, and its layout in both directions and at the largest text size.
 @MainActor
 struct LockTemplateTests {
-    typealias Written = LogCoverageTests.Written
-
     @Test("An accepted unlock writes how; a refused or cancelled one writes nothing here; a failed one its error")
     func runs() async {
         let log = ComponentLog()
@@ -92,7 +91,7 @@ struct LockTemplateTests {
             Written(.error, "unlockFailed method=passcode error=LockTestFailure.unavailable")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == LockTemplateEvents.category })
-        #expect(log.sink.entries.allSatisfy { LogCoverageTests.hasEntryShape($0.message) })
+        #expect(log.sink.entries.allSatisfy { Written.hasEntryShape($0.message) })
     }
 
     @Test("Drawn under a log, it writes that it locked as it shows, never the app's words")
@@ -100,11 +99,11 @@ struct LockTemplateTests {
         let log = ComponentLog()
         _ = Stage(
             LockTemplate { _ in
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } brand: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } note: { _ in
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } unlock: { _ in false }
             .frame(width: 390, height: 640)
             .log(log.log)
@@ -114,7 +113,7 @@ struct LockTemplateTests {
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "locked")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("Its proxy starts no unlock until asked, counts no failure yet, and writes a passcode's unlock as a tap")

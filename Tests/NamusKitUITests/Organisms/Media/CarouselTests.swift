@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -50,9 +51,9 @@ struct CarouselTests {
         CarouselLook.arrive(CarouselArrival(page: 2, byPerson: false), selection: selection.binding, events: events)
         #expect(selection.value == 2)
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "settled page=1"),
-            LogCoverageTests.Written(.info, "swiped page=1"),
-            LogCoverageTests.Written(.debug, "settled page=2")
+            Written(.debug, "settled page=1"),
+            Written(.info, "swiped page=1"),
+            Written(.debug, "settled page=2")
         ])
     }
 

@@ -1,12 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct ReviewRowTests {
-    typealias Written = LogCoverageTests.Written
-
     /// Two photos: one the app labelled, one it didn't.
     static let photos = [
         GalleryItem(

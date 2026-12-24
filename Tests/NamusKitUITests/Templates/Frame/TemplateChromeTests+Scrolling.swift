@@ -1,5 +1,6 @@
 #if os(macOS)
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -26,11 +27,11 @@ extension TemplateChromeTests {
         .log(log.log)
         let window = WindowedView(grid, size: CGSize(width: 390, height: 844))
         defer { window.close() }
-        let folded = LogCoverageTests.Written(.debug, "chrome state=folded")
+        let folded = Written(.debug, "chrome state=folded")
         window.settle { log.written.contains(folded) }
         window.settle()
         #expect(log.written.filter { $0 == folded }.count == 1)
-        #expect(!log.written.contains(LogCoverageTests.Written(.debug, "chrome state=shown")), "it never came back")
+        #expect(!log.written.contains(Written(.debug, "chrome state=shown")), "it never came back")
     }
 
     @Test("A screen whose only folding part comes and goes keeps its content, with what the app keeps in it")

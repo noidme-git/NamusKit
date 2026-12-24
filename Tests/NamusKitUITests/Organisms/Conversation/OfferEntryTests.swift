@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 @MainActor
 struct OfferEntryTests {
     private typealias Look = OfferEntryLook
-    typealias Written = LogCoverageTests.Written
-
     static let english = Locale(identifier: "en")
 
     /// The sheet's content for a counter in rupees, opening with `suggested`, which records each time it closes.

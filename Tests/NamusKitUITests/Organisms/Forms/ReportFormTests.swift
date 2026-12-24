@@ -1,12 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct ReportFormTests {
-    typealias Written = LogCoverageTests.Written
-
     static let reasons = [
         ReportForm.Reason(id: "spam", title: Text(verbatim: "Spam")),
         ReportForm.Reason(id: "fake", title: Text(verbatim: "Fake profile"))

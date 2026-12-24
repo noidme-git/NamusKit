@@ -1,12 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct OptionSearchListTests {
-    typealias Written = LogCoverageTests.Written
-
     /// Mother tongues, as an app's preferences offer them: one that stands alone, then languages found by their names
     /// in two scripts, one of them unavailable.
     static let languages = [
@@ -190,7 +189,7 @@ struct OptionSearchListTests {
         #expect(own.contains(Written(.notice, "shown count=5")))
         #expect(own.contains(Written(.debug, "chosenCount count=2")))
         #expect(own.contains(Written(.debug, "nothingFound")))
-        #expect(log.written.allSatisfy { LogCoverageTests.hasEntryShape($0.message) })
+        #expect(log.written.allSatisfy { Written.hasEntryShape($0.message) })
         #expect(!log.written.contains { $0.message.contains("zz") || $0.message.contains("hindi") })
     }
 

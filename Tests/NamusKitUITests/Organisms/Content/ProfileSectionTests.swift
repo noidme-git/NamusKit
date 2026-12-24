@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ struct ProfileSectionTests {
     static let city = Fact(id: "city", label: Text(verbatim: "City"), value: .shown(Text(verbatim: "Pune")))
     static let income = Fact(id: "income", label: Text(verbatim: "Income"), value: .concealed)
     private typealias Look = ProfileSectionLook
-    private typealias Written = LogCoverageTests.Written
-
     @Test("A section with nothing to say doesn't show")
     func empty() {
         #expect(Look.isEmpty(about: nil, facts: []))

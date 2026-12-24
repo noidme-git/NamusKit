@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -72,7 +73,7 @@ struct ContentOrganismTests {
     func factConcealment() {
         let sink = InMemoryLogSink()
         let log = Log(category: "app", sink: sink, minimumLevel: .debug)
-        let words = LogCoverageTests.appText
+        let words = Written.appText
         func row(_ value: Fact.Value) -> some View {
             FactRow(Fact(id: words, label: Text(verbatim: words), value: value)).log(log)
         }

@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -38,9 +39,9 @@ struct ChipGroupTests {
         #expect(selection.toggleChip("Jazz", at: 1, isOn: false, options: options, events: events) == .changed)
         #expect(chosen.value == ["Hiking"])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "chipToggled index=0 isOn=true"),
-            LogCoverageTests.Written(.warning, "limitReached limit=2"),
-            LogCoverageTests.Written(.info, "chipToggled index=1 isOn=false")
+            Written(.info, "chipToggled index=0 isOn=true"),
+            Written(.warning, "limitReached limit=2"),
+            Written(.info, "chipToggled index=1 isOn=false")
         ])
     }
 

@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct PeoplePickerTests {
-    typealias Written = LogCoverageTests.Written
     typealias Person = PeoplePicker.Person
 
     /// People to forward to, as an app's contacts give them: found by their names, one by a nickname too, and one who
@@ -188,7 +188,7 @@ struct PeoplePickerTests {
             Written(.debug, "nothingFound"),
             Written(.debug, "chosenCount count=2")
         ])
-        #expect(log.written.allSatisfy { LogCoverageTests.hasEntryShape($0.message) })
+        #expect(log.written.allSatisfy { Written.hasEntryShape($0.message) })
         #expect(!log.written.contains { $0.message.contains("zz") || $0.message.contains("asha") })
     }
 

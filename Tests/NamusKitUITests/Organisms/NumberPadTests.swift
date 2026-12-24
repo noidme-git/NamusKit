@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -26,9 +27,9 @@ struct NumberPadTests {
         NumberPadLook.press(.biometrics, code: code.binding, length: 4, events: events) { unlocked += 1 }
         #expect(unlocked == 1)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "deleteTapped"),
-            LogCoverageTests.Written(.info, "deleteTapped"),
-            LogCoverageTests.Written(.info, "biometricsTapped")
+            Written(.info, "deleteTapped"),
+            Written(.info, "deleteTapped"),
+            Written(.info, "biometricsTapped")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("48") })
     }
@@ -41,10 +42,10 @@ struct NumberPadTests {
         NumberPadLook.countChanged(from: 6, to: 5, length: 6, events: events)
         NumberPadLook.countChanged(from: 5, to: 0, length: 6, events: events)
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "entered count=6"),
-            LogCoverageTests.Written(.info, "completed"),
-            LogCoverageTests.Written(.debug, "entered count=5"),
-            LogCoverageTests.Written(.debug, "entered count=0")
+            Written(.debug, "entered count=6"),
+            Written(.info, "completed"),
+            Written(.debug, "entered count=5"),
+            Written(.debug, "entered count=0")
         ])
     }
 
@@ -58,7 +59,7 @@ struct NumberPadTests {
             announcer: Announcer { heard.announce($0) }
         )
         #expect(heard.words == ["Passcode not accepted"])
-        #expect(log.written == [LogCoverageTests.Written(.warning, "rejected")])
+        #expect(log.written == [Written(.warning, "rejected")])
     }
 
     /// A pad under an announcer that `heard` hears.
@@ -147,9 +148,9 @@ struct NumberPadTests {
         change(from: false, to: true)
         #expect(heard.words == ["Too many attempts", "Try again now", "Too many attempts"])
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "lockChanged isLocked=true"),
-            LogCoverageTests.Written(.debug, "lockChanged isLocked=false"),
-            LogCoverageTests.Written(.debug, "lockChanged isLocked=true")
+            Written(.debug, "lockChanged isLocked=true"),
+            Written(.debug, "lockChanged isLocked=false"),
+            Written(.debug, "lockChanged isLocked=true")
         ])
     }
 

@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -12,11 +13,11 @@ struct ListRowAccessibilityTests {
     /// Every leading view was hidden, so a leading icon that meant something, or a control there, was lost.
     @Test("A row skips an avatar at its leading edge, whose name its title says, and reads a named icon there")
     func leadingContent() {
-        let withAvatar = AppliedAccessibilityReading.values(in: ListRow(Text(verbatim: "Ada Lovelace")) {
-            Avatar("Ada Lovelace")
+        let withAvatar = AppliedAccessibilityReading.values(in: ListRow(Text(verbatim: "Anya Lal")) {
+            Avatar("Anya Lal")
         })
-        #expect(withAvatar.contains(AvatarLook.accessibility(name: "Ada Lovelace", isNamedAround: true)))
-        #expect(!withAvatar.contains(AvatarLook.accessibility(name: "Ada Lovelace")))
+        #expect(withAvatar.contains(AvatarLook.accessibility(name: "Anya Lal", isNamedAround: true)))
+        #expect(!withAvatar.contains(AvatarLook.accessibility(name: "Anya Lal")))
         let muted = Text(verbatim: "Muted")
         let withIcon = AppliedAccessibilityReading.values(in: ListRow(Text(verbatim: "Family")) {
             Icon(muted, systemImage: "bell.slash")
@@ -50,7 +51,7 @@ struct ListRowAccessibilityTests {
         let utc = TimeZone(identifier: "UTC") ?? .gmt
         let locale = Locale(identifier: "en_IN")
         let applied = AppliedAccessibilityReading.values(
-            in: ListRow(Text(verbatim: "Ada Lovelace"), subtitle: TimestampText(date))
+            in: ListRow(Text(verbatim: "Anya Lal"), subtitle: TimestampText(date))
                 .environment(\.calendar, calendar)
                 .environment(\.timeZone, utc)
                 .environment(\.locale, locale)
@@ -62,8 +63,8 @@ struct ListRowAccessibilityTests {
 
     @Test("An avatar outside a row reads its name; inside one, or without a name, VoiceOver skips it")
     func avatarNamedAround() {
-        #expect(!AvatarLook.accessibility(name: "Ada Lovelace").isHidden)
-        #expect(AvatarLook.accessibility(name: "Ada Lovelace", isNamedAround: true).isHidden)
+        #expect(!AvatarLook.accessibility(name: "Anya Lal").isHidden)
+        #expect(AvatarLook.accessibility(name: "Anya Lal", isNamedAround: true).isHidden)
         #expect(AvatarLook.accessibility(name: "").isHidden)
     }
 }

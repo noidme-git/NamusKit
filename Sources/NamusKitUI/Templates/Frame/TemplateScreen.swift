@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 
 /// The screen every template is drawn on: the one owner of what a template's screen shares, whatever its content

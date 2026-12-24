@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -6,7 +7,7 @@ import Testing
 /// A filter sheet in two panes: the facets' names in a rail, each with how many of its choices are made, beside the
 /// chosen facet's options; stacked at accessibility sizes.
 extension FilterSheetTests {
-    private typealias Entry = LogCoverageTests.Written
+    private typealias Entry = Written
 
     static let brand = FilterFacet(
         id: "brand",

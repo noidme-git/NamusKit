@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -95,10 +96,10 @@ struct RecordingBarTests {
         RecordingBarLook.tap(.resume, phase: paused, now: Self.now, events: events, actions: actions)
         #expect(ran == ["pause", "delete", "send", "resume"])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "pauseTapped"),
-            LogCoverageTests.Written(.info, "deleteTapped"),
-            LogCoverageTests.Written(.info, "sendTapped length=underOneMinute"),
-            LogCoverageTests.Written(.info, "resumeTapped")
+            Written(.info, "pauseTapped"),
+            Written(.info, "deleteTapped"),
+            Written(.info, "sendTapped length=underOneMinute"),
+            Written(.info, "resumeTapped")
         ])
     }
 
@@ -118,11 +119,11 @@ struct RecordingBarTests {
         stage.show(bar(.locked(since: Self.now.addingTimeInterval(20)), isShown: true))
         stage.show(bar(.locked(since: Self.now), isShown: false))
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "appeared phase=held"),
-            LogCoverageTests.Written(.debug, "changed phase=locked"),
-            LogCoverageTests.Written(.debug, "changed phase=paused"),
-            LogCoverageTests.Written(.debug, "changed phase=locked"),
-            LogCoverageTests.Written(.debug, "disappeared")
+            Written(.debug, "appeared phase=held"),
+            Written(.debug, "changed phase=locked"),
+            Written(.debug, "changed phase=paused"),
+            Written(.debug, "changed phase=locked"),
+            Written(.debug, "disappeared")
         ])
     }
 

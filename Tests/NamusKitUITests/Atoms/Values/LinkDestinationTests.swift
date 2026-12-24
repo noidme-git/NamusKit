@@ -6,7 +6,7 @@ struct LinkDestinationTests {
     @Test("Only web links with a host make a destination", arguments: [
         "ftp://example.com/file",
         "mailto:someone@example.com",
-        "tel:+15555550100",
+        SamplePhoneNumber.link,
         "javascript:alert(1)",
         "file:///etc/hosts",
         "data:text/html,hello",

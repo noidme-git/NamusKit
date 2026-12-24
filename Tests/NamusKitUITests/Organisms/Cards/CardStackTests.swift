@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -43,8 +44,8 @@ struct CardStackTests {
     }
 
     /// The entries the deck wrote, leaving out its parts'.
-    private static func stackEntries(_ log: ComponentLog) -> [LogCoverageTests.Written] {
-        log.sink.entries.filter { $0.category == CardStackEvents.category }.map(LogCoverageTests.Written.init)
+    private static func stackEntries(_ log: ComponentLog) -> [Written] {
+        log.sink.entries.filter { $0.category == CardStackEvents.category }.map(Written.init)
     }
 
     @Test("The app's swipes take the top card each way, tell the app what they did, and undo brings back one step")
@@ -72,13 +73,13 @@ struct CardStackTests {
         stage.show(Self.stack(state: state, told: told, log: log.log))
         #expect(told.swiped.last == CardSwipe(id: "b", direction: .up, kind: .highlight), "the card undone is on top")
         #expect(Self.stackEntries(log) == [
-            LogCoverageTests.Written(.info, "swiped direction=right action=like source=app item=<redacted>"),
-            LogCoverageTests.Written(.info, "swiped direction=left action=pass source=app item=<redacted>"),
-            LogCoverageTests.Written(.debug, "prefetchRequested remaining=3"),
-            LogCoverageTests.Written(.info, "undone item=<redacted>"),
-            LogCoverageTests.Written(.warning, "undoUnavailable"),
-            LogCoverageTests.Written(.info, "swiped direction=up action=highlight source=app item=<redacted>"),
-            LogCoverageTests.Written(.debug, "prefetchRequested remaining=3")
+            Written(.info, "swiped direction=right action=like source=app item=<redacted>"),
+            Written(.info, "swiped direction=left action=pass source=app item=<redacted>"),
+            Written(.debug, "prefetchRequested remaining=3"),
+            Written(.info, "undone item=<redacted>"),
+            Written(.warning, "undoUnavailable"),
+            Written(.info, "swiped direction=up action=highlight source=app item=<redacted>"),
+            Written(.debug, "prefetchRequested remaining=3")
         ])
     }
 
@@ -134,9 +135,9 @@ struct CardStackTests {
         stage.show(Self.stack(two, state: state, told: told, log: log.log))
         #expect(told.needsMore == 2)
         #expect(Self.stackEntries(log).filter { $0.level != .info } == [
-            LogCoverageTests.Written(.debug, "prefetchRequested remaining=1"),
-            LogCoverageTests.Written(.debug, "prefetchRequested remaining=0"),
-            LogCoverageTests.Written(.notice, "emptied")
+            Written(.debug, "prefetchRequested remaining=1"),
+            Written(.debug, "prefetchRequested remaining=0"),
+            Written(.notice, "emptied")
         ])
     }
 
@@ -252,7 +253,7 @@ struct CardStackTests {
         try drawn.performAction(named: "Like")
         #expect(told.swiped == [CardSwipe(id: "a", direction: .right, kind: .like)])
         #expect(Self.stackEntries(log) == [
-            LogCoverageTests.Written(.info, "swiped direction=right action=like source=accessibility item=<redacted>")
+            Written(.info, "swiped direction=right action=like source=accessibility item=<redacted>")
         ])
     }
 
@@ -290,10 +291,10 @@ extension CardStackTests {
         #expect(CardStackLook.release(drag, predictedEnd: end, threshold: threshold, events: events) == nil)
         #expect(CardStackLook.release(CardDrag(), predictedEnd: .zero, threshold: threshold, events: events) == nil)
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "dragBegan"),
-            LogCoverageTests.Written(.debug, "thresholdCrossed direction=right"),
-            LogCoverageTests.Written(.debug, "thresholdCrossed direction=left"),
-            LogCoverageTests.Written(.debug, "returned")
+            Written(.debug, "dragBegan"),
+            Written(.debug, "thresholdCrossed direction=right"),
+            Written(.debug, "thresholdCrossed direction=left"),
+            Written(.debug, "returned")
         ], "a tap that never moved returns nothing")
     }
 

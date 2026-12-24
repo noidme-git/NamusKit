@@ -17,7 +17,7 @@ import SwiftUI
 ///         .padding(theme.spacing.xxSmall)
 ///     SegmentedRing(seen: person.updates.map(\.isSeen))
 /// }
-/// .accessibilityElement(children: .combine) // "Ada Lovelace, 3 new"
+/// .accessibilityElement(children: .combine) // "Anya Lal, 3 new"
 /// ```
 ///
 /// VoiceOver reads what it shows as its value, in the kit's words: how many items are new, such as "3 new", or "All

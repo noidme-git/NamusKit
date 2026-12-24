@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,7 +9,6 @@ import Testing
 /// buttons of their own.
 @MainActor
 struct OrderRowTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = OrderRowLook
 
     /// Records what ran: the order opening, or the app's actions by identifier.

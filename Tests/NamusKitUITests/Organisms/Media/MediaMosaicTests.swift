@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct MediaMosaicTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = MediaMosaicLook
 
     static func photos(_ count: Int) -> [GalleryItem] {

@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct VerificationListTests {
-    typealias Written = LogCoverageTests.Written
     typealias Look = VerificationListLook
 
     /// A check of the app's own, whose identifier the log must never write.

@@ -29,7 +29,7 @@ import SwiftUI
 ///
 /// Internal: ``ThumbnailStrip``, ``ProductGallery`` and ``ReviewRow`` draw it, so a strip of pictures looks, reads and
 /// opens one way wherever it is; its look is ``ThumbnailStripLook``'s.
-struct ThumbnailRow: View {
+package struct ThumbnailRow: View {
     /// The pictures, in order.
     let items: [GalleryItem]
     /// The index of the picture showing, ringed, read as selected and kept in view; nil where none is, as under a
@@ -47,7 +47,36 @@ struct ThumbnailRow: View {
 
     @Environment(\.resolvedTheme) private var theme
 
-    var body: some View {
+    /// A row of `items` at `side`, `spacing` apart, `selection` ringed, with no count of more past them; `open` opens
+    /// the picture at an index.
+    package init(
+        items: [GalleryItem],
+        selection: Int?,
+        side: CGFloat,
+        spacing: CGFloat,
+        open: @escaping (Int) -> Void
+    ) {
+        self.init(items: items, selection: selection, side: side, spacing: spacing, more: nil, open: open)
+    }
+
+    /// A row of `items`, with `more` over the last picture where there are more past it.
+    init(
+        items: [GalleryItem],
+        selection: Int?,
+        side: CGFloat,
+        spacing: CGFloat,
+        more: ThumbnailRowMore?,
+        open: @escaping (Int) -> Void
+    ) {
+        self.items = items
+        self.selection = selection
+        self.side = side
+        self.spacing = spacing
+        self.more = more
+        self.open = open
+    }
+
+    package var body: some View {
         let shown = ThumbnailStripLook.shownID(selection, in: items)
         let count = ThumbnailStripLook.pictureCount(items.count, hasMore: more != nil)
         ScrollViewReader { proxy in

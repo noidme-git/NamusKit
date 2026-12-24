@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct BubbleTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = BubbleLook
 
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the time draws the same each run.

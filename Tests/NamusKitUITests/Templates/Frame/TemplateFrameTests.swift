@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -38,14 +39,14 @@ struct TemplateFrameTests {
         events.refreshPulled()
         events.loadMoreRequested(request: 2)
         events.disappeared()
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loading"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=failed"),
-            LogCoverageTests.Written(.warning, "failedShown"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=offline"),
-            LogCoverageTests.Written(.info, "refreshPulled"),
-            LogCoverageTests.Written(.debug, "loadMoreRequested request=2"),
-            LogCoverageTests.Written(.notice, "disappeared")
+        #expect(sink.entries.map(Written.init) == [
+            Written(.notice, "appeared phase=loading"),
+            Written(.notice, "phaseChanged phase=failed"),
+            Written(.warning, "failedShown"),
+            Written(.notice, "phaseChanged phase=offline"),
+            Written(.info, "refreshPulled"),
+            Written(.debug, "loadMoreRequested request=2"),
+            Written(.notice, "disappeared")
         ])
         #expect(Set(sink.entries.map(\.category)) == [ListTemplateEvents.category])
     }
@@ -57,7 +58,7 @@ struct TemplateFrameTests {
         func list(_ phase: ContentPhase, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
                 ListTemplate(phase: phase) {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
                 .frame(width: 390, height: 640)
             }
@@ -70,14 +71,14 @@ struct TemplateFrameTests {
         stage.show(list(.offline(lastUpdated: Date(timeIntervalSince1970: 2_000))))
         stage.show(list(.loaded, isShown: false))
         let written = sink.entries.filter { $0.category == ListTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loading"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=failed"),
-            LogCoverageTests.Written(.warning, "failedShown"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=offline"),
-            LogCoverageTests.Written(.notice, "disappeared")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loading"),
+            Written(.notice, "phaseChanged phase=failed"),
+            Written(.warning, "failedShown"),
+            Written(.notice, "phaseChanged phase=offline"),
+            Written(.notice, "disappeared")
         ])
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("Offline, the template shows a bar in the warning tone saying so, with how long ago only given a date")
@@ -85,7 +86,7 @@ struct TemplateFrameTests {
         func banners(_ phase: ContentPhase) -> [String] {
             let sink = InMemoryLogSink()
             _ = Stage(
-                ListTemplate(phase: phase) { Text(verbatim: LogCoverageTests.appText) }
+                ListTemplate(phase: phase) { Text(verbatim: Written.appText) }
                     .frame(width: 390, height: 640)
                     .log(Log(category: "app", sink: sink, minimumLevel: .notice))
             )
@@ -181,25 +182,6 @@ struct TemplateFrameTests {
         #expect(TemplateFrameLook.column.element == .container)
         #expect(!TemplateFrameLook.frame.isHidden)
     }
-
-    /// Every template was drawn in the frame, so the skeleton's and the banners' lines named as their users the
-    /// templates that always draw their content, which never show a placeholder or the offline bar.
-    @Test("A template that always draws its content is drawn on the screen alone: it reaches no placeholder or banner")
-    func alwaysLoadedReachNoPhase() throws {
-        let components = Set(try DocumentationTests.components().map(\.name))
-        let uses = ComponentUses(files: try KitSources.files(withExtension: "swift"), components: components)
-        #expect(uses.users["skeleton"]?.contains("ListTemplate") == true, "a template whose content loads does")
-        for part in ["skeleton", "Banner", "bannerStyle", "bannerAnnounces"] {
-            let reaching = (uses.users[part] ?? []).intersection(Self.alwaysLoaded)
-            #expect(reaching.isEmpty, "\(part): \(reaching.sorted())")
-        }
-    }
-
-    /// The templates that always draw their content: none has a phase.
-    private static let alwaysLoaded: Set<String> = [
-        "CallTemplate", "LockTemplate", "MediaSendTemplate", "OnboardingTemplate", "OutcomeTemplate",
-        "PlacePickerTemplate", "ShareCodeTemplate", "SignInTemplate", "StepFlowTemplate"
-    ]
 
     /// A phone's screen, in pixels, where ``ComponentDirection/draw(_:in:direction:)`` draws a view of its size.
     private static let screen = PixelFrame(left: 8, top: 8, width: 390, height: 844).scaled(by: 2)

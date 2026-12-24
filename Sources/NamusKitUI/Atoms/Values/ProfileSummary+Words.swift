@@ -4,7 +4,7 @@ extension ProfileSummary {
     /// "Asha, 29": the name to show, as it is, then the age where the app gives one, in the locale's digits, with the
     /// language's comma between them, the kit's one way to put two parts together (``SpokenList``), so the screen and
     /// VoiceOver say the same.
-    var nameAndAge: Text {
+    package var nameAndAge: Text {
         let shownName = Text(verbatim: name)
         guard let age else {
             return shownName

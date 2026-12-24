@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -35,7 +36,7 @@ struct TipCardStyleTests {
         TipCardStyle.Card.perform(action, at: 1, events: TipCardEvents(log: log.log))
         #expect(ran.times == 1)
         #expect(ran.entriesBefore == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "actionTapped index=1")])
+        #expect(log.written == [Written(.info, "actionTapped index=1")])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.tip" })
     }
 
@@ -49,14 +50,14 @@ struct TipCardStyleTests {
         }, events: TipCardEvents(log: log.log))
         #expect(ran.times == 1)
         #expect(ran.entriesBefore == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "dismissed")])
+        #expect(log.written == [Written(.info, "dismissed")])
     }
 
     /// A tip's identifier is the app's, and can say what a person has been doing, so the log only redacts it.
     @Test("A tip writes that it showed, at debug, once a tip, with its identifier redacted and none of its words")
     func shown() {
         let log = ComponentLog()
-        let appText = LogCoverageTests.appText
+        let appText = Written.appText
         func card(id: String) -> some View {
             Self.card(
                 id: id,
@@ -70,10 +71,10 @@ struct TipCardStyleTests {
         let stage = Stage(card(id: appText))
         stage.show(card(id: appText))
         stage.show(card(id: "next " + appText))
-        let tip = log.sink.entries.filter { $0.category == TipCardEvents.category }.map(LogCoverageTests.Written.init)
+        let tip = log.sink.entries.filter { $0.category == TipCardEvents.category }.map(Written.init)
         #expect(tip == [
-            LogCoverageTests.Written(.debug, "shown id=<redacted>"),
-            LogCoverageTests.Written(.debug, "shown id=<redacted>")
+            Written(.debug, "shown id=<redacted>"),
+            Written(.debug, "shown id=<redacted>")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains(appText) })
     }

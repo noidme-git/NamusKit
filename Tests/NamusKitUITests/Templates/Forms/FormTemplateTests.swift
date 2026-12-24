@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -29,9 +30,9 @@ struct FormTemplateTests {
         #expect(start == .refused)
         #expect(state.value == FormSaveState(tries: TemplateProblemTries(hasTried: true, refusals: 1)))
         #expect(saves.value == 0)
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.info, "saveTapped"),
-            LogCoverageTests.Written(.warning, "validationFailed fieldCount=2")
+        #expect(sink.entries.map(Written.init) == [
+            Written(.info, "saveTapped"),
+            Written(.warning, "validationFailed fieldCount=2")
         ])
         #expect(sink.entries.map(\.category) == Array(repeating: FormTemplateEvents.category, count: 2))
     }
@@ -62,9 +63,9 @@ struct FormTemplateTests {
         #expect(gate.started == 1)
         #expect(gate.finished == 1)
         #expect(state.value == FormSaveState())
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.info, "saveTapped"),
-            LogCoverageTests.Written(.info, "saved")
+        #expect(sink.entries.map(Written.init) == [
+            Written(.info, "saveTapped"),
+            Written(.info, "saved")
         ])
     }
 
@@ -84,12 +85,12 @@ struct FormTemplateTests {
             throw CancellationError()
         })
         #expect(state.value == FormSaveState(tries: TemplateProblemTries(hasTried: true, refusals: 1)))
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.info, "saveTapped"),
-            LogCoverageTests.Written(.info, "saved"),
-            LogCoverageTests.Written(.info, "saveTapped"),
-            LogCoverageTests.Written(.error, "saveFailed error=FormSaveFailure.offline"),
-            LogCoverageTests.Written(.info, "saveTapped")
+        #expect(sink.entries.map(Written.init) == [
+            Written(.info, "saveTapped"),
+            Written(.info, "saved"),
+            Written(.info, "saveTapped"),
+            Written(.error, "saveFailed error=FormSaveFailure.offline"),
+            Written(.info, "saveTapped")
         ])
     }
 
@@ -119,11 +120,11 @@ struct FormTemplateTests {
         #expect(gate.finished == 1)
         #expect(gate.cancelled == 0)
         let written = sink.entries.filter { $0.category == FormTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.info, "saveTapped"),
-            LogCoverageTests.Written(.notice, "disappeared"),
-            LogCoverageTests.Written(.info, "saved")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.info, "saveTapped"),
+            Written(.notice, "disappeared"),
+            Written(.info, "saved")
         ])
     }
 
@@ -173,9 +174,9 @@ struct FormTemplateTests {
         #expect(left == 0)
         FormTemplateLook.answer(discards: true, events: events) { left += 1 }
         #expect(left == 1)
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.info, "discardCancelled"),
-            LogCoverageTests.Written(.info, "discardConfirmed")
+        #expect(sink.entries.map(Written.init) == [
+            Written(.info, "discardCancelled"),
+            Written(.info, "discardConfirmed")
         ])
     }
 
@@ -192,12 +193,12 @@ struct FormTemplateTests {
         #expect(!proxy.isSaving)
         proxy.save()
         let written = sink.entries.filter { $0.category == FormTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.info, "saveTapped"),
-            LogCoverageTests.Written(.warning, "validationFailed fieldCount=2")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.info, "saveTapped"),
+            Written(.warning, "validationFailed fieldCount=2")
         ])
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("The form's words are the kit's, keyed to the form")
@@ -218,63 +219,9 @@ struct FormTemplateTests {
     }
 }
 
-/// The fields of the test's form.
-enum FormHostField: Hashable, CaseIterable {
-    case name, email, phone, notes
-}
-
 /// Why the test's save fails: the log writes its type and case.
 enum FormSaveFailure: Error {
     case offline
-}
-
-/// Where a test keeps the proxy the form's bar was given, to save through it as the bar's button would.
-@MainActor
-final class KeptFormProxy {
-    var proxy: FormProxy?
-
-    /// Keeps `proxy`, and returns nothing to draw.
-    func keep(_ proxy: FormProxy) -> EmptyView {
-        self.proxy = proxy
-        return EmptyView()
-    }
-}
-
-/// A form of three fields, as an app's screen holds one, with the fields `problems` names in error, each named in the
-/// app's words, and the app's `save`.
-struct FormHost: View {
-    let problems: [FormHostField]
-    let kept: KeptFormProxy
-    var save: @MainActor () async throws -> Void = {}
-
-    @FocusState private var focus: FormHostField?
-    @State private var name = LogCoverageTests.appText
-
-    var body: some View {
-        FormTemplate(
-            focus: $focus,
-            fields: [.name, .email, .phone],
-            problems: problems.map { field in
-                FormProblem(
-                    field,
-                    name: Text(verbatim: LogCoverageTests.appText),
-                    ValidationMessage(LogCoverageTests.appText, reason: .missing)
-                )
-            },
-            hasChanges: true
-        ) {
-            Section {
-                TextField(text: $name) { Text(verbatim: LogCoverageTests.appText) }
-                    .formField(.name, focus: $focus)
-            } header: {
-                Text(verbatim: LogCoverageTests.appText)
-            }
-        } bar: { form in
-            kept.keep(form)
-        } save: {
-            try await save()
-        }
-    }
 }
 
 /// Where a test keeps what a drawn view applied through `viewAccessibility(_:)` the last time it was drawn, as the

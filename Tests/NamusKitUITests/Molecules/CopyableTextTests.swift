@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -32,7 +33,7 @@ struct CopyableTextTests {
         )
         #expect(copied.words == ["SAVE10"])
         #expect(heard.words == ["Copied"])
-        #expect(log.written == [LogCoverageTests.Written(.info, "copied")])
+        #expect(log.written == [Written(.info, "copied")])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("SAVE10") })
     }
 

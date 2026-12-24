@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -57,7 +58,7 @@ extension ZoomableImageTests {
             drawn.redraw()
         }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the picture again")
-        #expect(log.written.filter { $0.level == .info } == [LogCoverageTests.Written(.info, "retryTapped")])
+        #expect(log.written.filter { $0.level == .info } == [Written(.info, "retryTapped")])
     }
 
     @Test("A zoom asks for the top of the band it settled in, never past the most it zooms, nor under its frame")

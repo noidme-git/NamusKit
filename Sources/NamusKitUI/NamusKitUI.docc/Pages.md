@@ -6,13 +6,16 @@ sample data, in every state a person meets it in.
 ## Overview
 
 A page is the level above the templates. It fills one template with organisms and molecules, keeps what a person
-changes in one value, and draws the state it's given from sample data. Pages are internal: the kit's gallery and its
-tests use them to show and to check how the parts fit, and an app builds its own screens the same way, from its own
-data, words and actions.
+changes in one value, and draws the state it's given from sample data. Pages aren't part of this kit: they live in
+the package's NamusKitUIGallery target, which ships no product. It uses the kit as an app does, through its public
+API, and reaches only the few internal parts its samples show, such as a deal card's phases, at package access. The
+gallery and its tests use the pages to show and to check how the parts fit, and an app builds its own screens the
+same way, from its own data, words and actions.
 
 ### Where pages sit
 
-The pages' folder holds the shell and the pages, the pages by the template they fill, as the templates' folders are:
+The gallery's `Pages` folder holds the shell, the pages and every component's samples, the pages by the template they
+fill, as the templates' folders are; its tests are in NamusKitUIGalleryTests:
 
 | Folder | What's in it |
 |---|---|
@@ -102,9 +105,9 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   reason.
 - Checkout applies one offer at a time, only as a person applies it, and an offer the order is short of says how much
   more it needs. A gift card's balance pays part of the order only once a person turns it on, and says what's left to
-  pay another way. What a way to pay asks for opens under it once it's chosen. A UPI ID is the order's, so going on to
-  the review and back keeps it; a card's security code stays on the step, which the order never keeps, so it's asked
-  for each time the step shows.
+  pay another way. What a way to pay asks for opens under it once it's chosen. A payment ID is the order's, so going
+  on to the review and back keeps it; a card's security code stays on the step, which the order never keeps, so it's
+  asked for each time the step shows.
 - A payment is never shown as paid before the shop says so, and nothing on a pending payment asks people to pay
   twice.
 - An order's page follows it to the door: each stage, a delivery that failed and when it's tried again, and what

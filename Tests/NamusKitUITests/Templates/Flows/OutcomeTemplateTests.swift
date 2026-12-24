@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -64,8 +65,8 @@ struct OutcomeTemplateTests {
         events.outcome(.pending)
         events.refreshed(.success)
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "outcome status=pending"),
-            LogCoverageTests.Written(.debug, "refreshed status=success")
+            Written(.notice, "outcome status=pending"),
+            Written(.debug, "refreshed status=success")
         ])
         #expect(log.sink.entries.map(\.category) == Array(repeating: OutcomeTemplateEvents.category, count: 2))
     }
@@ -88,11 +89,11 @@ struct OutcomeTemplateTests {
         let log = ComponentLog()
         func outcome(_ status: OutcomeStatus) -> some View {
             OutcomeTemplate(
-                LogCoverageTests.appText,
+                Written.appText,
                 status: status,
-                detail: Text(verbatim: LogCoverageTests.appText)
+                detail: Text(verbatim: Written.appText)
             ) {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
             .frame(width: 390, height: 640)
             .log(log.log)
@@ -100,12 +101,12 @@ struct OutcomeTemplateTests {
         let stage = Stage(outcome(.pending))
         stage.show(outcome(.success))
         let written = log.sink.entries.filter { $0.category == OutcomeTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.notice, "outcome status=pending"),
-            LogCoverageTests.Written(.notice, "outcome status=success")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "outcome status=pending"),
+            Written(.notice, "outcome status=success")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("While pending it reads as pending, never as done: the symbol VoiceOver hears follows the app's status")

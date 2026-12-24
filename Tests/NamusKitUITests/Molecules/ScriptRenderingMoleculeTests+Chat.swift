@@ -26,7 +26,7 @@ extension ScriptRenderingMoleculeTests {
     func timestampLine(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let locale = try #require(BuiltStrings.languages[sample.language])
         let line = TimestampLine(
-            AccessibilityCoverageTests.moment,
+            Date(timeIntervalSince1970: 1_796_000_000),
             status: .read,
             flags: [.edited, .starred, .pinned, .disappearing, .protected]
         )

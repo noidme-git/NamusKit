@@ -57,7 +57,7 @@ struct PersonColorTests {
 
     /// FNV-1a 64-bit values, worked out independently: "" is the offset basis 0xCBF29CE484222325.
     @Test("A seed's hue is FNV-1a modulo 360, the same on every device", arguments: [
-        ("", 77), ("a", 196), ("Ada Lovelace", 166), ("user-42", 99)
+        ("", 77), ("a", 196), ("Anya Lal", 101), ("user-42", 99)
     ] as [(String, Int)])
     func knownHues(seed: String, hue: Int) {
         #expect(PersonColor.hue(for: seed) == hue)

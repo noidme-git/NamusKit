@@ -220,15 +220,11 @@ struct PhoneFieldEvents {
 #Preview("Phone field") {
     ThemesPreview {
         VStack {
-            PhoneField(code: CallingCode(region: Locale.Region("IN"), number: 91), number: .constant("")) {}
+            PhoneField(code: SamplePhoneNumber.callingCode, number: .constant("")) {}
+            PhoneField(code: SamplePhoneNumber.callingCode, number: .constant(""), onChooseCode: nil)
             PhoneField(
-                code: CallingCode(region: Locale.Region("IN"), number: 91),
-                number: .constant(""),
-                onChooseCode: nil
-            )
-            PhoneField(
-                code: CallingCode(region: Locale.Region("IN"), number: 91),
-                number: .constant("98765"),
+                code: SamplePhoneNumber.callingCode,
+                number: .constant(SamplePhoneNumber.partial),
                 isValid: false
             ) {}
         }

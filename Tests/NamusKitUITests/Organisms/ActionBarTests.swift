@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -18,8 +19,8 @@ struct ActionBarTests {
         #expect(bought == 1)
         #expect(added == 1)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "primaryTapped"),
-            LogCoverageTests.Written(.info, "secondaryTapped")
+            Written(.info, "primaryTapped"),
+            Written(.info, "secondaryTapped")
         ])
     }
 
@@ -39,8 +40,8 @@ struct ActionBarTests {
         stage.show(bar(isLoading: false))
         #expect(heard.words == ["In progress"])
         #expect(log.written.filter { $0.message.hasPrefix("loading") } == [
-            LogCoverageTests.Written(.debug, "loading isOn=true"),
-            LogCoverageTests.Written(.debug, "loading isOn=false")
+            Written(.debug, "loading isOn=true"),
+            Written(.debug, "loading isOn=false")
         ])
     }
 
@@ -152,14 +153,13 @@ struct ActionBarTests {
         #expect(ActionBarLook.isDisabled(waiting, isLoading: false))
         #expect(!ActionBarLook.isDisabled(live, isLoading: false))
         #expect(ActionBarLook.isDisabled(live, isLoading: true), "a loading action waits")
-        #expect(DisplaySample.allCases.contains(.actionBarPrimaryDisabled), "the gallery shows it")
     }
 
     /// Its surface stopped above the bottom inset, so content scrolled under it showed through a strip below it.
     @Test("In the screen's bottom safe area inset, its surface reaches the screen's bottom edge")
     func reachesBottomEdge() throws {
         let bar = ActionBar(primary: BarAction(String("Buy now")) {})
-        let screen = try SurfaceSafeAreaTests.screen(with: bar)
+        let screen = try BarScreen.pixels(with: bar)
         #expect(screen.colour(column: screen.width / 2, row: screen.height - 1).alpha == 255)
     }
 

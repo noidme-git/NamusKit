@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct PollCardTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = PollCardLook
 
     static let question = Text(verbatim: "Where shall we meet?")

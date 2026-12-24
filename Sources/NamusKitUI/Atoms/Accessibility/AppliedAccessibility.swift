@@ -6,10 +6,10 @@ import SwiftUI
 /// Nothing in an app reads it, and SwiftUI gathers a preference only for a view above that reads it, so it costs an
 /// app nothing. The tests draw a component as an app does and read this off it, so a component that stopped applying
 /// its label, traits or tap area fails there.
-struct AppliedAccessibility: PreferenceKey {
-    static let defaultValue: [ViewAccessibility] = []
+package struct AppliedAccessibility: PreferenceKey {
+    package static let defaultValue: [ViewAccessibility] = []
 
-    static func reduce(value: inout [ViewAccessibility], nextValue: () -> [ViewAccessibility]) {
+    package static func reduce(value: inout [ViewAccessibility], nextValue: () -> [ViewAccessibility]) {
         value += nextValue()
     }
 }
@@ -20,20 +20,20 @@ struct AppliedAccessibility: PreferenceKey {
 /// Like ``AppliedAccessibility``, nothing in an app reads it, so it costs an app nothing. The tests draw a component
 /// and run its actions through it, as VoiceOver would, so a component whose action stopped reaching its rules, or
 /// stopped writing to its log, fails there, not only one whose rules changed.
-struct AppliedAccessibilityActions: PreferenceKey {
+package struct AppliedAccessibilityActions: PreferenceKey {
     /// One applied value and what runs its actions.
-    struct Performer {
+    package struct Performer {
         /// The value the view applied.
-        let accessibility: ViewAccessibility
+        package let accessibility: ViewAccessibility
         /// Runs one of the value's actions, as the view does when VoiceOver asks for it.
-        let perform: (ViewAccessibility.ActionValue) -> Void
+        package let perform: (ViewAccessibility.ActionValue) -> Void
     }
 
-    static var defaultValue: [Performer] {
+    package static var defaultValue: [Performer] {
         []
     }
 
-    static func reduce(value: inout [Performer], nextValue: () -> [Performer]) {
+    package static func reduce(value: inout [Performer], nextValue: () -> [Performer]) {
         value += nextValue()
     }
 }

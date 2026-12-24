@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -69,7 +70,7 @@ struct SecurityCodeCardTests {
         )
         #expect(copies.strings == [Self.code])
         #expect(heard.words == ["Copied"])
-        #expect(log.written == [LogCoverageTests.Written(.info, "copied")])
+        #expect(log.written == [Written(.info, "copied")])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("37281") })
     }
 
@@ -122,10 +123,10 @@ struct SecurityCodeCardTests {
         SecurityCodeCardLook.markVerified(events: events) { marked += 1 }
         #expect(scanned == 1 && marked == 1)
         #expect(log.written == [
-            LogCoverageTests.Written(.warning, "changedShown"),
-            LogCoverageTests.Written(.warning, "changedShown"),
-            LogCoverageTests.Written(.info, "scanTapped"),
-            LogCoverageTests.Written(.info, "markedVerified")
+            Written(.warning, "changedShown"),
+            Written(.warning, "changedShown"),
+            Written(.info, "scanTapped"),
+            Written(.info, "markedVerified")
         ])
     }
 

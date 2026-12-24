@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -128,7 +129,7 @@ struct ZoomableImageTests {
     func edgeToEdge() {
         let log = ComponentLog()
         _ = Stage(ZoomableImage(Self.photo) {}.frame(width: 300, height: 400).log(log.log))
-        #expect(log.written.contains(LogCoverageTests.Written(.notice, "shown")))
+        #expect(log.written.contains(Written(.notice, "shown")))
         #expect(!log.sink.entries.contains { $0.category == ThemeEvents.category })
     }
 
@@ -182,10 +183,10 @@ struct ZoomableImageTests {
         try drawn.escape()
         #expect(dismissed == 1)
         let own = log.sink.entries.filter { $0.category == ZoomableImageEvents.category }
-        #expect(own.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "shown"),
-            LogCoverageTests.Written(.info, "zoomed band=upToTwice source=accessibility"),
-            LogCoverageTests.Written(.notice, "dismissed source=accessibility")
+        #expect(own.map(Written.init) == [
+            Written(.notice, "shown"),
+            Written(.info, "zoomed band=upToTwice source=accessibility"),
+            Written(.notice, "dismissed source=accessibility")
         ])
     }
 
@@ -197,10 +198,10 @@ struct ZoomableImageTests {
         events.ended(.pinch, from: .upToFourTimes, at: ZoomGeometry(scale: 3.5, offset: .zero))
         events.ended(.doubleTap, from: .upToFourTimes, at: .fit)
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "scale band=upToFourTimes"),
-            LogCoverageTests.Written(.info, "zoomed band=upToFourTimes source=pinch"),
-            LogCoverageTests.Written(.debug, "scale band=upToFourTimes"),
-            LogCoverageTests.Written(.info, "zoomed band=fit source=doubleTap")
+            Written(.debug, "scale band=upToFourTimes"),
+            Written(.info, "zoomed band=upToFourTimes source=pinch"),
+            Written(.debug, "scale band=upToFourTimes"),
+            Written(.info, "zoomed band=fit source=doubleTap")
         ])
     }
 

@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -82,9 +83,9 @@ extension RangeSliderTests {
         #expect(ended == cancelled)
         selection.end(cancelled, isCancelled: true, in: scale, events: RangeSliderEvents(log: log.log))
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "cancelled thumb=upper"),
-            LogCoverageTests.Written(.info, "adjusted thumb=upper source=drag"),
-            LogCoverageTests.Written(.debug, "settled lowerBand=1 upperBand=3")
+            Written(.debug, "cancelled thumb=upper"),
+            Written(.info, "adjusted thumb=upper source=drag"),
+            Written(.debug, "settled lowerBand=1 upperBand=3")
         ])
         // Forgotten once it ends, the next drag starts from where the thumb is now: kept, it would measure the next
         // one from where it began, and the thumb would jump there.
@@ -103,8 +104,8 @@ extension RangeSliderTests {
         selection.set(drag.thumb, to: scale.value(atShare: drag.startShare + 0.05), in: scale)
         selection.end(drag, isCancelled: false, in: scale, events: RangeSliderEvents(log: log.log))
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "adjusted thumb=value source=drag"),
-            LogCoverageTests.Written(.debug, "settled band=2")
+            Written(.info, "adjusted thumb=value source=drag"),
+            Written(.debug, "settled band=2")
         ])
     }
 }

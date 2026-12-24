@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -18,8 +19,8 @@ extension MediaThumbnailTests {
         )
         try drawn.activate { $0.activation?.value(as: TransferOverlayLook.Action.self) == .start }
         #expect(message.transfer == .waiting, "Download ran the app's start")
-        func written() -> [LogCoverageTests.Written] {
-            log.sink.entries.filter { $0.category == TransferOverlayEvents.category }.map(LogCoverageTests.Written.init)
+        func written() -> [Written] {
+            log.sink.entries.filter { $0.category == TransferOverlayEvents.category }.map(Written.init)
         }
         await Self.settle(drawn) { written().count == 2 }
         message.transfer = .transferring(progress: 0.9)
@@ -28,10 +29,10 @@ extension MediaThumbnailTests {
         await Self.settle(drawn) { written().count == 4 }
         #expect(heard.words == ["Download complete"])
         #expect(written() == [
-            LogCoverageTests.Written(.info, "downloadTapped"),
-            LogCoverageTests.Written(.debug, "stateChanged state=waiting"),
-            LogCoverageTests.Written(.debug, "stateChanged state=transferring quarter=3"),
-            LogCoverageTests.Written(.debug, "stateChanged state=complete")
+            Written(.info, "downloadTapped"),
+            Written(.debug, "stateChanged state=waiting"),
+            Written(.debug, "stateChanged state=transferring quarter=3"),
+            Written(.debug, "stateChanged state=complete")
         ])
     }
 
@@ -53,9 +54,9 @@ extension MediaThumbnailTests {
         stage.show(thumbnail(.complete))
         #expect(heard.words.isEmpty)
         let overlay = log.sink.entries.filter { $0.category == TransferOverlayEvents.category }
-        #expect(overlay.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.debug, "stateChanged state=transferring quarter=2"),
-            LogCoverageTests.Written(.debug, "stateChanged state=complete")
+        #expect(overlay.map(Written.init) == [
+            Written(.debug, "stateChanged state=transferring quarter=2"),
+            Written(.debug, "stateChanged state=complete")
         ])
     }
 

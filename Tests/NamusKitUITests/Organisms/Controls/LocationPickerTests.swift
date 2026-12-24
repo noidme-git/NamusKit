@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -6,7 +7,6 @@ import Testing
 /// Where something goes: a saved address, the current location, or a postal code, each in a section under its heading.
 @MainActor
 struct LocationPickerTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = LocationPickerLook
 
     static let home = PostalAddress(

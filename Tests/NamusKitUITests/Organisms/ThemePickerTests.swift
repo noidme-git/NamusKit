@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -75,8 +76,8 @@ struct ThemePickerTests {
         ThemePickerLook.appearanceBinding(appearance.binding, events: events).wrappedValue = .light
         #expect(appearance.value == .light)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "chosen family=immersive"),
-            LogCoverageTests.Written(.info, "appearanceChosen mode=light")
+            Written(.info, "chosen family=immersive"),
+            Written(.info, "appearanceChosen mode=light")
         ])
     }
 

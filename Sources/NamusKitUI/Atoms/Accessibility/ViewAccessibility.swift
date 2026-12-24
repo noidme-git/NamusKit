@@ -34,7 +34,7 @@ import SwiftUI
 /// Open to the package's other kits with ``hidden``, so their decoration, such as a start-up mark, is skipped here too.
 package struct ViewAccessibility: Equatable, Sendable {
     /// Words VoiceOver reads, kept as what they're made of, so a test can read them in any language.
-    enum Words: Equatable, Sendable {
+    package enum Words: Equatable, Sendable {
         /// The kit's own words, from its String Catalog, with any values in them written in the reader's locale.
         case kit(LocalizedStringResource)
         /// Words as a `Text`, read as they are: the app's own, or the kit's around the app's, such as a count and
@@ -48,14 +48,16 @@ package struct ViewAccessibility: Equatable, Sendable {
 
         /// `value` written by `style` in the reader's locale, such as "4 minutes, 32 seconds", "67%", "499.50 Indian
         /// rupees" or "Friday, 4 December 2026 at 2:05 PM".
-        static func formatted<Style: FormatStyle & Sendable>(_ value: Style.FormatInput, format style: Style) -> Words
-        where Style.FormatInput: Hashable & Sendable, Style.FormatOutput == String {
+        package static func formatted<Style: FormatStyle & Sendable>(
+            _ value: Style.FormatInput,
+            format style: Style
+        ) -> Words where Style.FormatInput: Hashable & Sendable, Style.FormatOutput == String {
             .formatted(FormattedValue(value, format: style))
         }
 
         /// The words as a `Text`, in `locale`: the kit's words looked up in its String Catalog for that locale, and a
         /// value written as that locale writes it.
-        func text(in locale: Locale) -> Text {
+        package func text(in locale: Locale) -> Text {
             switch self {
             case .kit(var resource):
                 resource.locale = locale
@@ -71,13 +73,13 @@ package struct ViewAccessibility: Equatable, Sendable {
     }
 
     /// A value and the format style that writes it, compared by both.
-    struct FormattedValue: Equatable, Sendable {
+    package struct FormattedValue: Equatable, Sendable {
         private let value: any Hashable & Sendable
         private let style: any Hashable & Sendable
         private let write: @Sendable (Locale) -> String
 
         /// `value`, written by `style`.
-        init<Style: FormatStyle & Sendable>(_ value: Style.FormatInput, format style: Style)
+        package init<Style: FormatStyle & Sendable>(_ value: Style.FormatInput, format style: Style)
         where Style.FormatInput: Hashable & Sendable, Style.FormatOutput == String {
             self.value = value
             self.style = style
@@ -85,12 +87,12 @@ package struct ViewAccessibility: Equatable, Sendable {
         }
 
         /// The value as `locale` writes it.
-        func string(in locale: Locale) -> String {
+        package func string(in locale: Locale) -> String {
             write(locale)
         }
 
         /// Whether two are the same value written by the same style.
-        static func == (lhs: FormattedValue, rhs: FormattedValue) -> Bool {
+        package static func == (lhs: FormattedValue, rhs: FormattedValue) -> Bool {
             AnyHashable(lhs.value) == AnyHashable(rhs.value) && AnyHashable(lhs.style) == AnyHashable(rhs.style)
         }
     }
@@ -100,26 +102,26 @@ package struct ViewAccessibility: Equatable, Sendable {
     ///
     /// It's kept as that value, so the value stays `Equatable` and `Sendable` whatever a view's actions are, and
     /// `viewAccessibility(_:perform:)` hands it back to the view as its own type.
-    struct ActionValue: Hashable, Sendable {
+    package struct ActionValue: Hashable, Sendable {
         private let base: any Hashable & Sendable
 
         /// The action `value` names.
-        init(_ value: some Hashable & Sendable) {
+        package init(_ value: some Hashable & Sendable) {
             base = value
         }
 
         /// The value as `type`; nil where it's a value of another type.
-        func value<Value>(as type: Value.Type) -> Value? {
+        package func value<Value>(as type: Value.Type) -> Value? {
             base as? Value
         }
 
         /// Whether two name the same action: equal values of one type.
-        static func == (lhs: ActionValue, rhs: ActionValue) -> Bool {
+        package static func == (lhs: ActionValue, rhs: ActionValue) -> Bool {
             lhs.hashable == rhs.hashable
         }
 
         /// Hashes the value, as equal values hash alike.
-        func hash(into hasher: inout Hasher) {
+        package func hash(into hasher: inout Hasher) {
             hasher.combine(hashable)
         }
 
@@ -131,14 +133,14 @@ package struct ViewAccessibility: Equatable, Sendable {
 
     /// An action offered under a name in place of a gesture: VoiceOver lists it in its Actions rotor, and Voice Control
     /// and Full Keyboard Access offer it too.
-    struct NamedAction: Equatable, Sendable {
+    package struct NamedAction: Equatable, Sendable {
         /// What the action does, never how it's done with a gesture: "Reply", not "Swipe to reply".
-        let name: Words
+        package let name: Words
         /// Which of the view's actions it runs.
-        let action: ActionValue
+        package let action: ActionValue
 
         /// The action that runs `action`, offered under `name`.
-        init(_ name: Words, runs action: some Hashable & Sendable) {
+        package init(_ name: Words, runs action: some Hashable & Sendable) {
             self.name = name
             self.action = ActionValue(action)
         }
@@ -147,21 +149,21 @@ package struct ViewAccessibility: Equatable, Sendable {
     /// What moves an adjustable view's value a step, as VoiceOver's swipe up and down do on a rating or a page
     /// indicator: a value of the view's own action type for each way, which `viewAccessibility(_:perform:)` hands
     /// back to the view.
-    struct Adjustment: Equatable, Sendable {
+    package struct Adjustment: Equatable, Sendable {
         /// The action a swipe up runs: one more star, the next page.
-        let increment: ActionValue
+        package let increment: ActionValue
         /// The action a swipe down runs: one star fewer, the page before.
-        let decrement: ActionValue
+        package let decrement: ActionValue
 
         /// Runs `increment` for a swipe up and `decrement` for a swipe down.
-        init(increment: some Hashable & Sendable, decrement: some Hashable & Sendable) {
+        package init(increment: some Hashable & Sendable, decrement: some Hashable & Sendable) {
             self.increment = ActionValue(increment)
             self.decrement = ActionValue(decrement)
         }
     }
 
     /// Where the label VoiceOver reads comes from.
-    enum Label: Equatable, Sendable {
+    package enum Label: Equatable, Sendable {
         /// The view's own words, as SwiftUI reads them: a text's characters, a button's title, an element's parts.
         case own
         /// These words, in place of the view's own.
@@ -174,13 +176,13 @@ package struct ViewAccessibility: Equatable, Sendable {
         case configuration
 
         /// The words given in place of the view's own; nil for any other label.
-        var words: Words? {
+        package var words: Words? {
             if case .words(let words) = self { words } else { nil }
         }
     }
 
     /// How the view's parts make up what VoiceOver reads.
-    enum Element: Equatable, Sendable {
+    package enum Element: Equatable, Sendable {
         /// As SwiftUI makes them: the view's parts, each read on its own.
         case asDrawn
         /// One element, whose label joins its parts' labels.
@@ -191,7 +193,7 @@ package struct ViewAccessibility: Equatable, Sendable {
         case container
 
         /// How SwiftUI makes the element from the view's parts; nil where it leaves them as they're drawn.
-        var children: AccessibilityChildBehavior? {
+        package var children: AccessibilityChildBehavior? {
             switch self {
             case .asDrawn: nil
             case .combined: .combine
@@ -202,41 +204,75 @@ package struct ViewAccessibility: Equatable, Sendable {
     }
 
     /// Whether VoiceOver skips the view: decoration, or a part that the view around it reads.
-    var isHidden = false
+    package var isHidden = false
     /// How the view's parts make up what VoiceOver reads.
-    var element = Element.asDrawn
+    package var element = Element.asDrawn
     /// What VoiceOver reads first: what the view is.
-    var label = Label.own
+    package var label = Label.own
     /// What VoiceOver reads after the label: the view's value, such as a percentage or the time left; nil for none.
-    var value: Words?
+    package var value: Words?
     /// What VoiceOver says the view does when it's activated; nil for none.
-    var hint: Words?
+    package var hint: Words?
     /// The traits VoiceOver hears besides the view's own, such as selected, or a toggle.
-    var traits: AccessibilityTraits = []
+    package var traits: AccessibilityTraits = []
     /// Which of the view's actions activating it runs, as a double tap in VoiceOver does: a gesture of the kit's own,
     /// or a button's action through the seam that writes it; nil leaves a button's activation as the system's.
-    var activation: ActionValue?
+    package var activation: ActionValue?
     /// The actions offered under a name in place of the view's gestures, in the order they're listed.
-    var actions: [NamedAction] = []
+    package var actions: [NamedAction] = []
     /// What moves the view's value a step, for a view that's adjustable, as a slider is: VoiceOver says so, and a
     /// swipe up or down runs the ``Adjustment``'s action; nil for a view that isn't. Only a view applied with
     /// `viewAccessibility(_:perform:)` can be.
-    var adjustment: Adjustment?
+    package var adjustment: Adjustment?
     /// Which of the view's actions VoiceOver's escape runs, its two-finger scrub, as it does on a sheet or a
     /// full-screen view that closes; nil for a view that doesn't close, where escape goes on to the view around it.
-    var escape: ActionValue?
+    package var escape: ActionValue?
     /// The names Voice Control answers to, the first the one it shows over the view; empty to answer to the label
     /// alone. A control that shows only a symbol lists its label first, then any other name people might say for it.
-    var inputLabels: [Words] = []
+    package var inputLabels: [Words] = []
     /// For a control, the least it takes taps over in each direction, ``HitArea/minimumSize``; nil for a view people
     /// don't act on, which takes taps only where it draws.
-    var minimumHitSide: CGFloat?
+    package var minimumHitSide: CGFloat?
     /// Whether a long press at the largest text sizes shows the view large, for a view that doesn't grow with the
     /// text, as a tab bar's items don't.
-    var showsLargeContentViewer = false
+    package var showsLargeContentViewer = false
     /// Where VoiceOver reads the view among the views beside it: those with a higher priority first, and those with
     /// the same in the order they're drawn, as they are at 0.
-    var sortPriority: Double = 0
+    package var sortPriority: Double = 0
+
+    /// What VoiceOver, Voice Control and touch get from a view, each part as its parameter says; by default, all as
+    /// drawn.
+    package init(
+        isHidden: Bool = false,
+        element: Element = .asDrawn,
+        label: Label = .own,
+        value: Words? = nil,
+        hint: Words? = nil,
+        traits: AccessibilityTraits = [],
+        activation: ActionValue? = nil,
+        actions: [NamedAction] = [],
+        adjustment: Adjustment? = nil,
+        escape: ActionValue? = nil,
+        inputLabels: [Words] = [],
+        minimumHitSide: CGFloat? = nil,
+        showsLargeContentViewer: Bool = false,
+        sortPriority: Double = 0
+    ) {
+        self.isHidden = isHidden
+        self.element = element
+        self.label = label
+        self.value = value
+        self.hint = hint
+        self.traits = traits
+        self.activation = activation
+        self.actions = actions
+        self.adjustment = adjustment
+        self.escape = escape
+        self.inputLabels = inputLabels
+        self.minimumHitSide = minimumHitSide
+        self.showsLargeContentViewer = showsLargeContentViewer
+        self.sortPriority = sortPriority
+    }
 
     /// Decoration, or a part the view around it reads: VoiceOver skips it.
     package static let hidden = ViewAccessibility(isHidden: true)
@@ -244,17 +280,17 @@ package struct ViewAccessibility: Equatable, Sendable {
     /// The label of a control whose label and traits are the system control's own, such as a button in one of the
     /// kit's styles: VoiceOver reads it as the system does, and it takes taps over at least ``HitArea/minimumSize``.
     /// Give it to what a `Button` shows, its label, which is where SwiftUI looks for the area it takes taps over.
-    static let control = ViewAccessibility(minimumHitSide: HitArea.minimumSize)
+    package static let control = ViewAccessibility(minimumHitSide: HitArea.minimumSize)
 
     /// A part people act on through a control around it, such as a swatch in a picker's button or a slider's thumb:
     /// VoiceOver skips it, since the control names it, and it takes taps over at least ``HitArea/minimumSize``.
-    static let controlPart = ViewAccessibility(isHidden: true, minimumHitSide: HitArea.minimumSize)
+    package static let controlPart = ViewAccessibility(isHidden: true, minimumHitSide: HitArea.minimumSize)
 
     /// A `Button` drawn as a toggle by one of the kit's toggle styles: read by `label`, as a toggle, and as selected
     /// while it's on; while it's mixed (`isMixed`), standing for several values some of which are on, as "Select all"
     /// over a list, it's read with "Mixed" as its value, and not as selected. Its label takes taps as a ``control``
     /// does.
-    static func toggle(isOn: Bool, isMixed: Bool = false, label: Label = .own) -> ViewAccessibility {
+    package static func toggle(isOn: Bool, isMixed: Bool = false, label: Label = .own) -> ViewAccessibility {
         guard !isMixed else {
             return ViewAccessibility(label: label, value: .kit(KitWords.mixed), traits: .isToggle)
         }
@@ -263,12 +299,16 @@ package struct ViewAccessibility: Equatable, Sendable {
 
     /// One element read only by `words`, its parts left out, with `traits`: a mark, a symbol or a formatted text that
     /// says one thing.
-    static func reading(_ words: Words, value: Words? = nil, traits: AccessibilityTraits = []) -> ViewAccessibility {
+    package static func reading(
+        _ words: Words,
+        value: Words? = nil,
+        traits: AccessibilityTraits = []
+    ) -> ViewAccessibility {
         ViewAccessibility(element: .ignoringParts, label: .words(words), value: value, traits: traits)
     }
 
     /// Whether people act on the view: it takes taps over a minimum area.
-    var isControl: Bool {
+    package var isControl: Bool {
         minimumHitSide != nil
     }
 }
@@ -283,7 +323,7 @@ extension View {
 
     /// Gives VoiceOver, Voice Control and touch what `accessibility` says, reading `configurationLabel`, a style's
     /// label, where its label is ``ViewAccessibility/Label/configuration``.
-    func viewAccessibility(_ accessibility: ViewAccessibility, configurationLabel: some View) -> some View {
+    package func viewAccessibility(_ accessibility: ViewAccessibility, configurationLabel: some View) -> some View {
         modifier(
             ViewAccessibilityModifier(
                 accessibility: accessibility,
@@ -297,7 +337,7 @@ extension View {
     /// when activating the view, or one of its named actions, asks for one: the view's own action type, such as the
     /// ``ActionSource`` a gesture modifier tells its action. A style's view, such as a toggle's, gives its label as
     /// `configurationLabel`, read where its label is ``ViewAccessibility/Label/configuration``.
-    func viewAccessibility<Action: Hashable & Sendable>(
+    package func viewAccessibility<Action: Hashable & Sendable>(
         _ accessibility: ViewAccessibility,
         configurationLabel: some View = EmptyView(),
         perform: @escaping (Action) -> Void

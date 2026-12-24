@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 @MainActor
 struct OfferCardTests {
     private typealias Look = OfferCardLook
-    typealias Written = LogCoverageTests.Written
-
     /// A step of ₹4,500 at `state`, from the person or the other side, with the answers the app allows.
     static func offer(
         _ step: OfferSummary.Step = .make,

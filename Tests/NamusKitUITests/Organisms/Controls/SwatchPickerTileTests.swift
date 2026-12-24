@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -73,7 +74,7 @@ struct SwatchPickerTileTests {
         )
         try drawn.activate { $0.activation == ViewAccessibility.ActionValue(2) }
         #expect(chosen.value == "colour2")
-        #expect(log.written.contains(LogCoverageTests.Written(.info, "chosen index=2")))
+        #expect(log.written.contains(Written(.info, "chosen index=2")))
     }
 
     @Test("A tile is larger than a swatch: its photo is the tile side of the picker's tokens")

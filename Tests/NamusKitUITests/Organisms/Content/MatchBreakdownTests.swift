@@ -1,10 +1,10 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct MatchBreakdownTests {
-    typealias Written = LogCoverageTests.Written
     typealias Look = MatchBreakdownLook
 
     static let criteria: [MatchBreakdown.Criterion] = [

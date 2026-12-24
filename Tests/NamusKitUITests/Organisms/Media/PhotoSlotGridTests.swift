@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 import UniformTypeIdentifiers
@@ -6,7 +7,6 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct PhotoSlotGridTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = PhotoSlotGridLook
     private typealias Photo = PhotoSlotGrid.Photo
 

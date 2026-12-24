@@ -1,10 +1,11 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct AvatarStackTests {
-    static let names = ["Ada Lovelace", "Grace Hopper", "Alan Turing", "Katherine Johnson", "Edsger Dijkstra"]
+    static let names = ["Anya Lal", "Gita Hegde", "Arun Thomas", "Kavya Joshi", "Esha Dutta"]
 
     /// How many faces show, and how many people are counted past them.
     private static func layout(_ count: Int, maximum: Int, total: Int?) -> [Int] {
@@ -43,7 +44,7 @@ struct AvatarStackTests {
     func spokenWords() {
         let named = AvatarStackLook.accessibility(names: Array(Self.names.prefix(3)), overflow: 2, label: nil)
         #expect(named.element == .ignoringParts)
-        #expect(named.spokenGivenLabel == "Ada Lovelace, Grace Hopper, Alan Turing, 2 more people")
+        #expect(named.spokenGivenLabel == "Anya Lal, Gita Hegde, Arun Thomas, 2 more people")
         let labelled = AvatarStackLook.accessibility(names: ["Ada"], overflow: 4, label: Text(verbatim: "Liked by 5"))
         #expect(labelled.spokenGivenLabel == "Liked by 5")
         #expect(AvatarStackLook.accessibility(names: [], overflow: 0, label: nil).isHidden)
@@ -94,8 +95,8 @@ struct AvatarStackTests {
     )
     func firstFaceLeads(family: Theme.Family, direction: LayoutDirection) throws {
         let stack = AvatarStack([
-            Avatar("Ada Lovelace", image: try ComponentDirection.probeImage(ComponentDirection.red), size: .small),
-            Avatar("Grace Hopper", image: try ComponentDirection.probeImage(ComponentDirection.blue), size: .small)
+            Avatar("Anya Lal", image: try ComponentDirection.probeImage(ComponentDirection.red), size: .small),
+            Avatar("Gita Hegde", image: try ComponentDirection.probeImage(ComponentDirection.blue), size: .small)
         ])
         try ComponentDirection.expect(
             ComponentDirection.red,

@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -111,8 +112,6 @@ extension CouponFieldTests {
         #expect(drawn.applied.contains(.reading(.given(Text(CouponFieldLook.words(for: .expired))))))
         #expect(heard.words.isEmpty)
     }
-
-    typealias Written = LogCoverageTests.Written
 
     /// What `log` holds under `category`.
     private static func written(in log: ComponentLog, under category: String) -> [Written] {

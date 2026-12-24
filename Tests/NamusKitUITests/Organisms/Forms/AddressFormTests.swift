@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -31,7 +32,7 @@ struct AddressFormTests {
         id: "home",
         label: "Home",
         recipientName: "Recipient",
-        phoneNumber: "98765 43210",
+        phoneNumber: SamplePhoneNumber.national,
         lines: ["Flat 4B", "Second Cross Road"],
         locality: "Indiranagar",
         landmark: "Near the park",
@@ -68,7 +69,7 @@ struct AddressFormTests {
     @Test("Each part people type in reads and writes its own part of the address, and no other")
     func typedParts() {
         let expected: [(PostalAddress.Part, String)] = [
-            (.recipientName, "Recipient"), (.phoneNumber, "98765 43210"), (.line(0), "Flat 4B"),
+            (.recipientName, "Recipient"), (.phoneNumber, SamplePhoneNumber.national), (.line(0), "Flat 4B"),
             (.line(1), "Second Cross Road"), (.line(2), ""), (.locality, "Indiranagar"), (.landmark, "Near the park"),
             (.city, "Bengaluru"), (.postalCode, "560038"), (.instructions, "Ring twice")
         ]
@@ -86,8 +87,9 @@ struct AddressFormTests {
         name.recipientName = "Asha"
         #expect(AddressFormLook.setting(.recipientName, to: "Asha", in: Self.address) == name)
         var phone = Self.address
-        phone.phoneNumber = "90000"
-        #expect(AddressFormLook.setting(.phoneNumber, to: "90000", in: Self.address) == phone)
+        let short = String(SamplePhoneNumber.national.prefix(4))
+        phone.phoneNumber = short
+        #expect(AddressFormLook.setting(.phoneNumber, to: short, in: Self.address) == phone)
         var code = Self.address
         code.postalCode = "570001"
         #expect(AddressFormLook.setting(.postalCode, to: "570001", in: Self.address) == code)
@@ -167,9 +169,9 @@ struct AddressFormTests {
         events.validationFailed(part: AddressFormLook.logName(of: .line(0)), reason: .missing)
         events.edited(part: AddressFormLook.logName(of: .postalCode))
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "shown parts=12"),
-            LogCoverageTests.Written(.warning, "validationFailed part=line1 reason=missing"),
-            LogCoverageTests.Written(.debug, "edited part=postalCode")
+            Written(.notice, "shown parts=12"),
+            Written(.warning, "validationFailed part=line1 reason=missing"),
+            Written(.debug, "edited part=postalCode")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.address-form" })
     }
@@ -177,7 +179,7 @@ struct AddressFormTests {
     @Test("Drawn, it writes that it shows and each part in error, under its own category, never what was typed")
     func drawnLogs() {
         let log = ComponentLog()
-        let appText = LogCoverageTests.appText
+        let appText = Written.appText
         let address = PostalAddress(
             id: appText,
             label: appText,
@@ -191,9 +193,9 @@ struct AddressFormTests {
         )
         _ = Stage(Host(address, fields: Self.everyKind(error: Self.missing)).frame(width: 360).log(log.log))
         let own = log.sink.entries.filter { $0.category == AddressFormEvents.category }
-        #expect(own.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "shown parts=12"),
-            LogCoverageTests.Written(.warning, "validationFailed part=city reason=missing")
+        #expect(own.map(Written.init) == [
+            Written(.notice, "shown parts=12"),
+            Written(.warning, "validationFailed part=city reason=missing")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains(appText) })
     }

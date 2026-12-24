@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -34,7 +35,7 @@ struct RatingBreakdownTests {
         var wrote = false
         RatingBreakdownLook.write(events: RatingBreakdownEvents(log: log.log)) { wrote = true }
         #expect(wrote)
-        #expect(log.written == [LogCoverageTests.Written(.info, "writeTapped")])
+        #expect(log.written == [Written(.info, "writeTapped")])
     }
 
     @Test("VoiceOver reads the average and count, then each bar as a button, selected while it filters")

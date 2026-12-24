@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -40,9 +41,9 @@ struct SearchFieldTests {
         #expect(submitted == 1)
         #expect(words.text.isEmpty)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "submitted length=9"),
-            LogCoverageTests.Written(.info, "cleared"),
-            LogCoverageTests.Written(.debug, "focusChanged isFocused=false")
+            Written(.info, "submitted length=9"),
+            Written(.info, "cleared"),
+            Written(.debug, "focusChanged isFocused=false")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("Red") })
     }
@@ -63,8 +64,8 @@ struct SearchFieldTests {
         stage.show(field(isSubmitting: false))
         #expect(heard.words == ["In progress"])
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "submitting isSubmitting=true"),
-            LogCoverageTests.Written(.debug, "submitting isSubmitting=false")
+            Written(.debug, "submitting isSubmitting=true"),
+            Written(.debug, "submitting isSubmitting=false")
         ])
     }
 
@@ -85,15 +86,5 @@ struct SearchFieldTests {
             textSize: .accessibility5,
             width: ComponentScripts.narrowWidth
         )
-    }
-}
-
-/// The words a test's field holds, as an app's state holds them.
-@MainActor
-final class TypedWords {
-    var text: String
-
-    init(text: String) {
-        self.text = text
     }
 }

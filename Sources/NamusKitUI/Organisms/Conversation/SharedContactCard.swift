@@ -304,13 +304,13 @@ struct SharedContactCardEvents {
 
 #Preview("Shared contact card") {
     ThemesPreview {
-        SharedContactCard("Asha Rao", subtitle: Text(verbatim: "+91 98765 43210"), relation: .unknown) {
+        SharedContactCard("Asha Rao", subtitle: Text(verbatim: SamplePhoneNumber.full), relation: .unknown) {
         } onAction: { _ in
         }
         .frame(width: 280)
         SharedContactCard("Ravi Kumar", relation: .known) {} onAction: { _ in }
             .frame(width: 280)
-        SharedContactCard("Ada Lovelace", relation: .you) {} onAction: { _ in }
+        SharedContactCard("Anya Lal", relation: .you) {} onAction: { _ in }
             .frame(width: 280)
         SharedContactCard("Sara Cohen", relation: .unknown, actions: [.add]) {} onAction: { _ in }
             .frame(width: 280)

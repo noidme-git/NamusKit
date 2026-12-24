@@ -321,11 +321,11 @@ struct ParticipantTileMetrics: Hashable {
 #Preview("Participant tile") {
     ThemesPreview {
         HStack {
-            ParticipantTile("Ada Lovelace", video: .on, isSpeaking: true) {
+            ParticipantTile("Anya Lal", video: .on, isSpeaking: true) {
                 MediaBackdrop { Color.clear }
             }
-            ParticipantTile("Grace Hopper", isMuted: true, isPinned: true)
-            ParticipantTile("Alan Turing", video: .paused) {
+            ParticipantTile("Gita Hegde", isMuted: true, isPinned: true)
+            ParticipantTile("Arun Thomas", video: .paused) {
                 MediaBackdrop { Color.clear }
             }
         }

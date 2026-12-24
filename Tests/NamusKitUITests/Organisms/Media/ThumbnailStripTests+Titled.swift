@@ -1,11 +1,10 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 /// The public strip: a section's heading with its count and See all, over the row of pictures.
 extension ThumbnailStripTests {
-    typealias Written = LogCoverageTests.Written
-
     /// Two photos and a video, as a conversation's info shows its latest media.
     static let latest = [photos[0], photos[1], clip]
 

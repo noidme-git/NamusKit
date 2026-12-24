@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -105,16 +106,5 @@ struct CelebrationSparkleTests {
         let hidden = Look.sparkleAccessibility
         #expect(sparkling.filter { $0 != hidden } == plain.filter { $0 != hidden }, "the rest reads as it did")
         #expect(sparkling.filter { $0 == Look.titleAccessibility(CelebrationOverlayTests.title) }.count == 1)
-    }
-
-    @Test("Its sample sparkles over a stand-in for the other person's photo")
-    func sample() throws {
-        let pixels = try ComponentDirection.draw(
-            ProfileSampleView(sample: .celebrationOverlaySparkle),
-            in: .solid,
-            direction: .leftToRight
-        )
-        #expect(pixels.hasVisiblePixels)
-        #expect(ProfileSample.allCases.contains(.celebrationOverlaySparkle))
     }
 }

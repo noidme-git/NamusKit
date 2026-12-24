@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -33,7 +34,6 @@ final class GeneratedAnswerActions {
 
 @MainActor
 struct GeneratedAnswerCardTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = GeneratedAnswerCardLook
 
     /// The app's disclosure, which comes first.

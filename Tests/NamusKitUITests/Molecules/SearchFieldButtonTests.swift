@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -33,7 +34,7 @@ struct SearchFieldButtonTests {
         let button = SearchField(String("Search for milk, bread")) { opened += 1 }.log(log.log)
         try DrawnAccessibility(button).activate(named: "Search")
         #expect(opened == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "opened")])
+        #expect(log.written == [Written(.info, "opened")])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("milk") })
     }
 
@@ -49,8 +50,8 @@ struct SearchFieldButtonTests {
         try DrawnAccessibility(button.log(log.log)).activate(named: "Scan")
         #expect(scanned == 1)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "tapped style=borderless role=none"),
-            LogCoverageTests.Written(.info, "accessoryTapped index=0")
+            Written(.info, "tapped style=borderless role=none"),
+            Written(.info, "accessoryTapped index=0")
         ])
     }
 

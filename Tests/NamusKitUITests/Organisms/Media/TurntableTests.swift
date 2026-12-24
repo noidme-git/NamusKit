@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -18,7 +19,6 @@ final class TurntableProgress {
 
 @MainActor
 struct TurntableTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = TurntableLook
 
     /// The app's frames, one photo every few degrees round the item.

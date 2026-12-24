@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -142,14 +143,14 @@ struct RatingPickerWordTests {
     @Test("A picker with words writes what it always did, and never the words", arguments: [false, true])
     func logs(hasWords: Bool) {
         let log = ComponentLog()
-        let appText = LogCoverageTests.appText
+        let appText = Written.appText
         let labels = hasWords ? Array(repeating: Text(verbatim: appText), count: 5) : []
         func picker(_ rating: Int) -> some View {
             RatingPicker(selection: .constant(rating), labels: labels).log(log.log)
         }
         let stage = Stage(picker(0))
         stage.show(picker(3))
-        #expect(log.written == [LogCoverageTests.Written(.debug, "valueChanged value=3")])
+        #expect(log.written == [Written(.debug, "valueChanged value=3")])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains(appText) })
     }
 

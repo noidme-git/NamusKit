@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -17,7 +18,6 @@ final class VoiceSearchActions {
 
 @MainActor
 struct VoiceSearchOverlayTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = VoiceSearchOverlayLook
 
     /// Every phase, each with the app's words.
@@ -163,16 +163,6 @@ struct VoiceSearchOverlayTests {
                 direction: direction
             )
         }
-    }
-
-    /// The overlay drew on the system's sheet background in every theme, while the kit's other sheets take the
-    /// theme's. A sheet's background shows only once it's presented, so this reads the kit's code, as its "Used by"
-    /// checks do.
-    @Test("Shown in a sheet, it's drawn on the theme's sheet surface, as the kit's other sheets are")
-    func sheetSurface() throws {
-        let components = Set(try DocumentationTests.components().map(\.name))
-        let uses = ComponentUses(files: try KitSources.files(withExtension: "swift"), components: components)
-        #expect(uses.users(ofInternal: "sheetSurface").contains("VoiceSearchOverlay"))
     }
 
     /// The words sat in the title role with nothing to scroll them: words longer than the sheet, as a long transcript

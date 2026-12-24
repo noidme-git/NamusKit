@@ -18,7 +18,7 @@ import SwiftUI
 /// It's a part of a slider, not a control, kept inside the kit until an app needs to build its own slider: the slider
 /// places it, handles the drag and is the one element VoiceOver reads and adjusts, so VoiceOver skips the thumb. It
 /// writes nothing to the log; the slider writes what people do.
-struct SliderThumb: View {
+package struct SliderThumb: View {
     private let isDragging: Bool
     private let draggingScale: CGFloat
 
@@ -28,7 +28,7 @@ struct SliderThumb: View {
     ///   - isDragging: Whether a person is dragging it.
     ///   - draggingScale: How large it grows while dragged, as a scale of its size: the slider's, which keeps it at 1
     ///     or more; ``SliderMetrics/draggingScale`` by default.
-    init(isDragging: Bool = false, draggingScale: CGFloat = SliderMetrics.draggingScale) {
+    package init(isDragging: Bool = false, draggingScale: CGFloat = SliderMetrics.draggingScale) {
         self.isDragging = isDragging
         self.draggingScale = draggingScale
     }
@@ -38,7 +38,7 @@ struct SliderThumb: View {
     @Environment(\.controlSize) private var controlSize
     @TextScale(relativeTo: .body) private var textScale
 
-    var body: some View {
+    package var body: some View {
         let side = SliderMetrics.growth.scaled(theme.sizes.controlSide(controlSize), textScale: textScale)
         let shape = theme.corners.squareControl
         let request = SliderThumbLook.request(isDragging: isDragging, isEnabled: isEnabled)

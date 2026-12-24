@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 /// and its layout in both directions and at the largest text size.
 @MainActor
 struct PlacePickerTemplateTests {
-    typealias Written = LogCoverageTests.Written
-
     @Test("The events write each place chosen, by list and position, each live length and each recentre, at info")
     func entries() {
         let log = ComponentLog()
@@ -23,7 +22,7 @@ struct PlacePickerTemplateTests {
             Written(.info, "recentred")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == PlacePickerTemplateEvents.category })
-        #expect(log.sink.entries.allSatisfy { LogCoverageTests.hasEntryShape($0.message) })
+        #expect(log.sink.entries.allSatisfy { Written.hasEntryShape($0.message) })
     }
 
     @Test("Through its proxy, a place is written and passed to the app with its list, so each list counts from 0")
@@ -147,11 +146,11 @@ struct PlacePickerTemplateTests {
         func picker(isShown: Bool) -> some View {
             Shown(isShown: isShown) {
                 PlacePickerTemplate {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } search: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } places: { _ in
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } recentre: {}
                 .frame(width: 390, height: 640)
             }
@@ -164,7 +163,7 @@ struct PlacePickerTemplateTests {
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "disappeared")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test(

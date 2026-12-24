@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -49,8 +50,6 @@ struct ProfileCardTests {
         presence: .online
     )
     private typealias Look = ProfileCardLook
-    private typealias Written = LogCoverageTests.Written
-
     @Test("Presence is said in a conversation's words: online while composing too, nothing where it's hidden")
     func presence() {
         let moment = Date(timeIntervalSince1970: 1_796_000_000)

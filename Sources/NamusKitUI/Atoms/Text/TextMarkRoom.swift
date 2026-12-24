@@ -66,7 +66,7 @@ struct TextMarkRoom: ViewModifier {
 extension View {
     /// Keeps room between the view's `edges` and the words that meet them, for the marks Devanagari, Tamil and Telugu
     /// draw past a line's box. See ``TextMarkRoom``.
-    func textMarkRoom(_ edges: Edge.Set = .all) -> some View {
+    package func textMarkRoom(_ edges: Edge.Set = .all) -> some View {
         modifier(TextMarkRoom(edges: edges))
     }
 }

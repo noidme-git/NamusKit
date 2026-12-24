@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import Observation
 import SwiftUI
 import Testing
@@ -36,8 +37,8 @@ struct SignInTemplateTests {
         )
         #expect(start == .refused)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "submitted step=identifier"),
-            LogCoverageTests.Written(.warning, "rejected step=identifier reason=consentMissing")
+            Written(.info, "submitted step=identifier"),
+            Written(.warning, "rejected step=identifier reason=consentMissing")
         ])
     }
 
@@ -50,7 +51,7 @@ struct SignInTemplateTests {
         let events = SignInTemplateEvents(log: log.log)
         let start = SignInTemplateLook.start(step, hasConsent: hasConsent, isSubmitting: false, events: events)
         #expect(start == .started)
-        #expect(log.written == [LogCoverageTests.Written(.info, "submitted step=\(step)")])
+        #expect(log.written == [Written(.info, "submitted step=\(step)")])
     }
 
     @Test("A submit while one runs is ignored and written nowhere")
@@ -74,8 +75,8 @@ struct SignInTemplateTests {
         #expect(failed == .failed)
         #expect(cancelled == .cancelled)
         #expect(log.written == [
-            LogCoverageTests.Written(.warning, "rejected step=code reason=wrongCode"),
-            LogCoverageTests.Written(.error, "failed step=code error=SignInTestFailure.offline")
+            Written(.warning, "rejected step=code reason=wrongCode"),
+            Written(.error, "failed step=code error=SignInTestFailure.offline")
         ])
     }
 
@@ -122,10 +123,10 @@ struct SignInTemplateTests {
         events.rejected(.code, reason: .expiredCode)
         events.failed(.identifier, SignInTestFailure.offline)
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "step step=code"),
-            LogCoverageTests.Written(.info, "submitted step=code"),
-            LogCoverageTests.Written(.warning, "rejected step=code reason=expiredCode"),
-            LogCoverageTests.Written(.error, "failed step=identifier error=SignInTestFailure.offline")
+            Written(.notice, "step step=code"),
+            Written(.info, "submitted step=code"),
+            Written(.warning, "rejected step=code reason=expiredCode"),
+            Written(.error, "failed step=identifier error=SignInTestFailure.offline")
         ])
         #expect(log.sink.entries.map(\.category) == Array(repeating: SignInTemplateEvents.category, count: 4))
     }
@@ -135,9 +136,9 @@ struct SignInTemplateTests {
         let log = ComponentLog()
         func signIn(_ step: SignInStep) -> some View {
             SignInTemplate(step: .constant(step)) { _ in
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } code: { _ in
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } submit: { _ in }
             .frame(width: 390, height: 640)
             .log(log.log)
@@ -145,12 +146,12 @@ struct SignInTemplateTests {
         let stage = Stage(signIn(.identifier))
         stage.show(signIn(.code))
         let written = log.sink.entries.filter { $0.category == SignInTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.notice, "step step=identifier"),
-            LogCoverageTests.Written(.notice, "step step=code")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "step step=identifier"),
+            Written(.notice, "step step=code")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("Its one word of its own says why it refused a submit for want of consent, keyed to the template")
@@ -295,7 +296,7 @@ extension SignInTemplateTests {
         #expect(proxy.step == .identifier)
         #expect(proxy.rejection == nil)
         #expect(!proxy.isSubmitting)
-        #expect(log.written.contains(LogCoverageTests.Written(.warning, "rejected step=code reason=wrongCode")))
+        #expect(log.written.contains(Written(.warning, "rejected step=code reason=wrongCode")))
     }
 
     @Test("While people haven't agreed, Apple's buttons, which take no taps, tell VoiceOver why: Agree to continue.")
@@ -384,11 +385,11 @@ private struct SignInHost: View {
 
     var body: some View {
         SignInTemplate(step: step.binding, consent: consent.map { Binding.constant($0) }) { _ in
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
         } code: { _ in
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
         } consentLabel: {
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
         } bar: { proxy in
             kept.keep(proxy)
         } submit: { submitted in

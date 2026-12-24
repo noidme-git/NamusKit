@@ -7,7 +7,7 @@ extension View {
     /// room it's given has next to none.
     ///
     /// The one place the kit's views present something full screen, such as a gallery's photos to zoom into.
-    func presentsFullScreen<Content: View>(
+    package func presentsFullScreen<Content: View>(
         isPresented: Binding<Bool>,
         onDismiss: @escaping () -> Void,
         @ViewBuilder content: @escaping () -> Content
@@ -99,7 +99,7 @@ private struct OverScreenPresentation<Cover: View>: ViewModifier {
 
 /// Where the kit lays what it puts over the screen with `presentsOverScreen(isPresented:onDismiss:content:)`: the
 /// system's cover, or in place.
-enum OverScreenPlacement: Hashable, Sendable {
+package enum OverScreenPlacement: Hashable, Sendable {
     /// The system's: a full-screen cover on iOS, a sheet on macOS.
     case system
     /// Over the view that puts it there, with no presentation of the system's: what a drawing off screen shows, such as
@@ -114,5 +114,5 @@ enum OverScreenPlacement: Hashable, Sendable {
 extension EnvironmentValues {
     /// Where the views below lay what they put over the screen: the system's cover, unless a drawing off screen lays it
     /// in place.
-    @Entry var overScreenPlacement = OverScreenPlacement.system
+    @Entry package var overScreenPlacement = OverScreenPlacement.system
 }

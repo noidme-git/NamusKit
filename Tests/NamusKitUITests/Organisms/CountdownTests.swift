@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -6,7 +7,7 @@ import Testing
 @MainActor
 struct CountdownTests {
     /// The moment the countdowns are drawn at.
-    static let now = AccessibilityCoverageTests.moment
+    static let now = Date(timeIntervalSince1970: 1_796_000_000)
 
     @Test("VoiceOver hears \"Ending soon\" as it starts warning and \"Ended\" as it ends, and nothing while it runs")
     func announcements() {
@@ -34,7 +35,7 @@ struct CountdownTests {
                 now: Self.now,
                 end: Self.now.addingTimeInterval(secondsLeft),
                 warning: 3_600,
-                endedText: Text(verbatim: LogCoverageTests.appText)
+                endedText: Text(verbatim: Written.appText)
             )
             .environment(\.announcer, Announcer { heard.announce($0) })
             .environment(\.locale, Locale(identifier: "en"))
@@ -48,7 +49,7 @@ struct CountdownTests {
         #expect(heard.words == ["Ending soon", "Ended"], "announced through the environment's announcer")
         #expect(announced.allSatisfy { $0.level == .debug && $0.category == CountdownEvents.category })
         #expect(sink.entries.contains { $0.message == "appeared phase=running" })
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("It reads as its time does, \"Time left\" and the time in words, and its symbol says nothing")

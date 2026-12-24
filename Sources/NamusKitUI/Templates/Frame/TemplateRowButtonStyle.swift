@@ -32,28 +32,28 @@ private struct TemplateRowButton: View {
 /// button. The template can hand the app's views nothing down, as SwiftUI draws them in the environment where the
 /// sections were read; so each button hands one of these up, as ``TemplateRowTaps``, and its row fills it in.
 @MainActor
-final class TemplateRowTap {
+package final class TemplateRowTap {
     /// What the button calls before its own action: the row's report of its place, or nil, which reports nothing,
     /// until the row sets it, in a header or a footer, and where the template reports no taps.
-    var tapped: (@MainActor () -> Void)?
+    package var tapped: (@MainActor () -> Void)?
 }
 
 /// The taps the buttons in a part of the view hand up, inner views first: how a row finds its buttons.
-struct TemplateRowTaps: PreferenceKey {
+package struct TemplateRowTaps: PreferenceKey {
     /// A button's tap, the same while the button is shown.
-    struct Handle: Equatable {
-        let tap: TemplateRowTap
+    package struct Handle: Equatable {
+        package let tap: TemplateRowTap
 
-        static func == (lhs: Handle, rhs: Handle) -> Bool {
+        package static func == (lhs: Handle, rhs: Handle) -> Bool {
             lhs.tap === rhs.tap
         }
     }
 
-    static var defaultValue: [Handle] {
+    package static var defaultValue: [Handle] {
         []
     }
 
-    static func reduce(value: inout [Handle], nextValue: () -> [Handle]) {
+    package static func reduce(value: inout [Handle], nextValue: () -> [Handle]) {
         value += nextValue()
     }
 }

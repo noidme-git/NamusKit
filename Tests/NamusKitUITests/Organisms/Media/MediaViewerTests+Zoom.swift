@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI

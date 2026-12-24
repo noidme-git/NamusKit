@@ -1,12 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct NotificationRowTests {
-    typealias Written = LogCoverageTests.Written
-
     static let date = Date(timeIntervalSince1970: 1_796_000_000)
 
     static func row(

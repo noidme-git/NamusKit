@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,7 +8,6 @@ import Testing
 /// when; with none, the app's words for that.
 @MainActor
 struct BidHistoryListTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = BidHistoryListLook
 
     /// 4 Dec 2026, in the morning.
