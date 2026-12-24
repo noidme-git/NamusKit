@@ -59,9 +59,12 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/ID``
 - ``Event/Kind``
 - ``Event/Tag``
+- ``Event/expirationDate``
+- ``Event/isExpired(at:)``
 - ``EventAddress``
 - ``EventSigner``
 - ``ListEvent``
+- ``ProofOfWork``
 - ``SchnorrSignature``
 
 ### Relays
