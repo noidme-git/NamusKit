@@ -11,15 +11,20 @@
 // rather than holding the program up. It refuses an empty file, and one larger than 64 KiB, which holds no key.
 //
 // Load gives the file's bytes as they are, a last newline included: how they're written (raw, hex, base64) is for
-// the caller to decode. A Key never prints them: fmt gives "keyfile.Key(redacted)" for it with every verb, also inside
-// a struct that holds it, and encoding/json an empty object, so a key held in settings that are logged stays out of
-// the log. No error of Load's holds the file's bytes: it names the file by its path, and says what's wrong.
+// the caller to decode. A key written in hex, as most key files are, decodes with HexBytes:
+//
+//	raw, err := key.HexBytes(32) // a key file of 64 hex digits and a newline
+//
+// A Key never prints them: fmt gives "keyfile.Key(redacted)" for it with every verb, also inside a struct that holds
+// it, and encoding/json an empty object, so a key held in settings that are logged stays out of the log. No error of
+// Load's or HexBytes' holds the file's bytes: Load's names the file by its path, and says what's wrong.
 //
 // Level: organism.
 package keyfile
 
 import (
 	"bytes"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"io/fs"
@@ -47,6 +52,9 @@ const (
 	ErrEmpty Error = "keyfile: an empty file"
 	// ErrSize is a key file larger than 64 KiB.
 	ErrSize Error = "keyfile: a file larger than 64 KiB, which holds no key"
+	// ErrHex is a key file that doesn't hold a key of the size asked for written in hex: twice as many hex digits as
+	// the key has bytes, and a newline or none.
+	ErrHex Error = "keyfile: not a key of the size asked for, written as hex digits and a newline"
 )
 
 // largest is the most bytes a key file holds.
@@ -69,6 +77,24 @@ func (k Key) Bytes() []byte {
 		return nil
 	}
 	return bytes.Clone(k.held())
+}
+
+// HexBytes decodes a key written in hex: size bytes, as twice as many hex digits, in either case, and a newline or
+// none. It returns ErrHex for anything else, the zero Key included, and never quotes the file. Clear what it gives
+// once done with it.
+func (k Key) HexBytes(size int) ([]byte, error) {
+	held := k.Bytes()
+	defer clear(held)
+	digits := bytes.TrimSuffix(held, []byte("\n"))
+	if size <= 0 || len(digits) != hex.EncodedLen(size) {
+		return nil, ErrHex
+	}
+	raw := make([]byte, size)
+	if _, err := hex.Decode(raw, digits); err != nil {
+		clear(raw)
+		return nil, ErrHex
+	}
+	return raw, nil
 }
 
 // Format writes "keyfile.Key(redacted)" whatever the verb, so the key's bytes never print through fmt.

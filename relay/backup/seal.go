@@ -5,7 +5,6 @@ import (
 	"crypto/ecdh"
 	"crypto/hpke"
 	"encoding/binary"
-	"encoding/hex"
 	"errors"
 	"io"
 
@@ -35,6 +34,7 @@ const (
 // The sealed form's constants, as the package's documentation gives them.
 const (
 	sealedLine = "relay-backup 1\n"
+	keySize    = 32 // a backup key's half, written in its key file as 64 hex digits
 	chunkSize  = 64 << 10
 	encSize    = 32
 	tagSize    = 16
@@ -56,9 +56,9 @@ func info(name string) []byte {
 // publicKey reads the backup key's public half from its key file, and seals to it once, throwing that away, to know
 // a backup can be.
 func publicKey(key keyfile.Key) (hpke.PublicKey, error) {
-	raw, err := keyBytes(key)
+	raw, err := key.HexBytes(keySize)
 	if err != nil {
-		return nil, err
+		return nil, ErrKey
 	}
 	public, err := suiteKEM().NewPublicKey(raw)
 	if err != nil {
@@ -68,22 +68,6 @@ func publicKey(key keyfile.Key) (hpke.PublicKey, error) {
 		return nil, ErrKey
 	}
 	return public, nil
-}
-
-// keyBytes reads a key file's 32 bytes, written as 64 hex digits and a newline.
-func keyBytes(key keyfile.Key) ([]byte, error) {
-	held := key.Bytes()
-	defer clear(held)
-	digits := bytes.TrimSuffix(held, []byte("\n"))
-	if len(digits) != hex.EncodedLen(32) {
-		return nil, ErrKey
-	}
-	raw := make([]byte, 32)
-	if _, err := hex.Decode(raw, digits); err != nil {
-		clear(raw)
-		return nil, ErrKey
-	}
-	return raw, nil
 }
 
 // sealer seals what's written to it, in parts, to a backup key, writing the sealed form as it goes. Close seals the
@@ -153,10 +137,10 @@ func (s *sealer) seal(flag byte) error {
 // ErrKey for a key file that doesn't hold a key; ErrNotBackup for bytes that don't start as a backup; ErrDamaged for
 // a backup sealed to another key, under another name, or changed; and ErrCut for one that ends before its last part.
 func Open(key keyfile.Key, name string, sealed io.Reader, plain io.Writer) error {
-	raw, err := keyBytes(key)
+	raw, err := key.HexBytes(keySize)
 	defer clear(raw)
 	if err != nil {
-		return err
+		return ErrKey
 	}
 	private, err := suiteKEM().NewPrivateKey(raw)
 	if err != nil {
