@@ -64,11 +64,31 @@ struct PushPassLayout: Sendable {
     ///
     /// - Throws: ``LayoutError`` saying why it can't be made.
     func seal(_ contents: Contents, to serverKey: PushServerKey) throws(LayoutError) -> Data {
+        let recipient: Curve25519.KeyAgreement.PublicKey
+        do {
+            recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: serverKey.key.rawRepresentation)
+        } catch {
+            throw .sealingFailed
+        }
+        return try seal(contents, keyID: serverKey.id, to: recipient)
+    }
+
+    /// Makes `contents` into a pass sealed to `recipient`, the relay's key named `keyID`, as CryptoKit takes it.
+    ///
+    /// CryptoKit makes the pass's encapsulated key from the recipient key's type: X25519's own, which every pass uses,
+    /// makes a fresh one each time. The relay vectors pass a type that pins it, so their bytes are the same on every
+    /// run; nothing else does.
+    ///
+    /// - Throws: ``LayoutError`` saying why it can't be made.
+    func seal<Recipient: HPKEDiffieHellmanPublicKey>(
+        _ contents: Contents,
+        keyID: UInt8,
+        to recipient: Recipient
+    ) throws(LayoutError) -> Data {
         let plaintext = try Self.plaintext(of: contents)
         do {
-            let recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: serverKey.key.rawRepresentation)
             var sender = try HPKE.Sender(recipientKey: recipient, ciphersuite: Self.ciphersuite, info: label)
-            var sealed = Data([serverKey.id])
+            var sealed = Data([keyID])
             sealed.reserveCapacity(Self.sealedByteCount)
             sealed.append(sender.encapsulatedKey)
             sealed.append(try sender.seal(plaintext))

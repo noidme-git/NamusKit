@@ -25,6 +25,7 @@ Bytes are written in lowercase hex.
 |---|---|---|---|
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
 | `push-envelope` | NamusKitNotifications' push relay format (`PushEnvelopeVectorTests`) | `serverKeyID`, `serverPrivateKey`, `requestLabel`, `answerLabel`, `ephemeralPrivateKey`, `requestID`, `request` (JSON text), `answer` (JSON text), `answerNonce` | `envelope`: the request sealed; `answerKey`: its context's export; `sealedAnswer`: the answer sealed under that key and the nonce, the request ID its associated data |
+| `push-passes` | NamusKitNotifications' push passes and the requests that set an install's lines (`PushPassVectorTests`) | `kind` `pass`: `serverKeyID`, `serverPrivateKey`, `passLabel`, `ephemeralPrivateKey`, `classes`, `madeAt`, `softEnd`, `audience`, `installKey`, `voipToken`, `alertToken`; `kind` `set`: `installPrivateKey`, `installKey`, `linesLabel`, `requestID`, `time`, `lineLife`, `notBefore` (left out for none), `entries` (each `audience` and `deny`) | a pass: `sealed`, the pass; `plaintext`, what's inside it; `entryKey`, its audience's line key. A set: `request`, as a relay gets it without its `sig`, which CryptoKit makes afresh each time; `message`, what the signature covers, for the relay to sign with the install key and check |
 
 ## The manifest
 
