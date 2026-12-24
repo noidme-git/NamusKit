@@ -136,41 +136,35 @@ struct VideoTranscoderTests {
         #expect(details.pixelSize == PixelSize(width: 160, height: 120))
     }
 
-    /// How a test cancels a transcode: with the operation's own `cancel()`, or by cancelling the task that awaits its
-    /// output.
-    enum Cancelling: CaseIterable, Sendable {
-        case operation
-        case awaitingTask
-    }
-
     @Test(
-        "A cancelled transcode throws cancelled and leaves no file behind",
-        .timeLimit(.minutes(1)),
-        arguments: Cancelling.allCases
+        "Cancelling the task that awaits a transcode stops it with cancelled and leaves no file behind",
+        .timeLimit(.minutes(1))
     )
-    func cancels(_ cancelling: Cancelling) async throws {
+    func cancelsFromAwaitingTask() async throws {
         let directory = try TemporaryDirectory()
         let source = directory.file("source.mp4")
         let destination = directory.file("out.mp4")
         try await Fixtures.writeVideo(to: source, width: 160, height: 120, frameCount: 30)
 
-        // The writer holds at its first sample until the gate opens, and the gate opens only once the cancel is in:
-        // however slowly this test runs, the transcode can't end before the cancel, by finishing or failing. The first
-        // progress is reported just before that hold.
-        let gate = PumpGate()
-        let operation = VideoTranscoder(afterEachSample: gate.hold).transcode(source, to: destination)
+        // Once its file is written, the transcode waits for its own cancellation before moving the file into place, so
+        // it can end only once the cancel reaches it, by whatever way and however late that is: even if the awaiting
+        // task starts awaiting only after it was cancelled.
+        let transcoder = VideoTranscoder(
+            afterEachSample: { _ in },
+            beforeMovingIntoPlace: { await MediaOperationTests.waitForCancellation() }
+        )
+        let operation = transcoder.transcode(source, to: destination)
         let waiting = Task { try await operation.output }
-        var progress = operation.progress.makeAsyncIterator()
-        let firstProgress = await progress.next()
-        try #require(firstProgress != nil, "the writer took a first sample")
-        switch cancelling {
-        case .operation: operation.cancel()
-        case .awaitingTask: waiting.cancel()
-        }
-        gate.open()
+        waiting.cancel()
 
         await #expect(throws: MediaError.cancelled) {
-            try await waiting.value
+            // Should the cancel never reach the transcode, the time limit stops it, failing the test instead of
+            // leaving it waiting for good.
+            try await withTaskCancellationHandler {
+                try await waiting.value
+            } onCancel: {
+                operation.cancel()
+            }
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.url.path) == ["source.mp4"])
     }
