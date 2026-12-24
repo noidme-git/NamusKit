@@ -21,7 +21,7 @@ copy written by hand:
 | moderators' labels | the shape ``ListingEventCodec/decision(from:)`` reads |
 | saved listings | NamusKitNostr's `ListEvent`, kind 10003, with private items |
 | photo authorizations | NamusKitNostr's `BlossomClient`, kind 24242 |
-| geohash cells | NamusKitPlaces' `Geohash.cells(containing:lengths:)` and `Geohash.cells(covering:length:limit:)` |
+| geohash cells | NamusKitPlaces' `Geohash.chain(lengths:)` and `Geohash.cells(covering:length:limit:)` |
 | saved searches' queries | NamusKitListings' `ListingQuery.normalized(locale:)`, with no locale, as JSON |
 
 ### Write policy
