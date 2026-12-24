@@ -25,7 +25,7 @@ type ResumePoint struct {
 	// saved for another filter, whose events it never read.
 	Filter string `json:"filter"`
 	// CreatedAt is the latest created_at of the events the follower handed on, in seconds since 1970 began, never
-	// later than the follower's clock showed when it handed the event on.
+	// later than the follower's clock showed when the event arrived, or, for a stored one, when the backfill began.
 	CreatedAt int64 `json:"created_at"`
 }
 
@@ -88,9 +88,10 @@ func (f *Follower) floor() *int64 {
 	return &from
 }
 
-// advance moves the resume point on to createdAt, an event's or a backfill's, held to the clock's time now.
-func (f *Follower) advance(createdAt int64, now time.Time) {
-	createdAt = min(createdAt, now.Unix())
+// advance moves the resume point on to createdAt, an event's or a backfill's, held to the clock's time by, when the
+// event arrived or the backfill began.
+func (f *Follower) advance(createdAt int64, by time.Time) {
+	createdAt = min(createdAt, by.Unix())
 	if !f.hasPoint || createdAt > f.point {
 		f.point, f.hasPoint, f.moved = createdAt, true, true
 	}

@@ -16,11 +16,11 @@
 //
 // An event's created_at isn't the order events arrive in: NIP-59 backdates gift wraps by up to two days, and an
 // author dates an event as they like within the relay's date window. So a follower keeps a resume point in a journal
-// (package journal): the latest created_at of the events it handed on, never later than its own clock showed then,
-// so an event dated ahead can't move the point past events not yet read. A follower that starts again, or reads again
-// after a failure, reads from the resume point less a margin, which must be at least how far behind its arrival the
-// relay lets an event's created_at be: two days by default, for gift wraps. It saves the point when a backfill ends,
-// at most once a minute while live, and as Run returns, and ignores a point saved for another filter.
+// (package journal): the latest created_at of the events it handed on, never later than its own clock showed when the
+// event arrived, so an event dated ahead can't move the point past events not yet read. A follower that starts again,
+// or reads again after a failure, reads from the resume point less a margin, which must be at least how far behind
+// its arrival the relay lets an event's created_at be: two days by default, for gift wraps. It saves the point when a
+// backfill ends, at most once a minute while live, and as Run returns, and ignores a point saved for another filter.
 //
 // It drops an event it handed on already while it remembers the event's ID, among a bounded count of the last IDs,
 // and an event the read's filter doesn't match. It doesn't verify events: a Source gives them as its relay verified

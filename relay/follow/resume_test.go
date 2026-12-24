@@ -128,6 +128,24 @@ func TestADateAheadOfTheClockDoesntMoveThePointPastIt(t *testing.T) {
 	r.expect(t, 1, 2)
 }
 
+func TestAnEventDatedAheadMovesThePointOnlyToWhenItArrived(t *testing.T) {
+	clock, dir := newWatchedClock(), testkit.TempDir(t, nil)
+	source := fake()
+	resume := points(t, dir)
+	r := runGated(t, source, kinds(giftWrap), follow.Options{Resume: resume, Clock: clock})
+	r.waitFor(t, follow.Live)
+	// While handle holds the first event, one dated a day ahead arrives, and waits in the queue for an hour.
+	source.Publish(event(1, giftWrap, at(-10)), event(2, giftWrap, at(day)))
+	source.Flush()
+	clock.Advance(time.Hour)
+	r.open()
+	r.expect(t, 1, 2)
+	r.stop(t)
+	if got := saved(t, resume); got != at(0) {
+		t.Errorf("saved %d, want %d: when the event arrived, not when it was handed on", got, at(0))
+	}
+}
+
 func TestAPointAnotherFilterSavedIsIgnored(t *testing.T) {
 	dir := testkit.TempDir(t, nil)
 	source := fake(event(1, note, at(-day)), event(2, giftWrap, at(-2*day)))

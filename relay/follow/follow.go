@@ -314,7 +314,7 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (w
 		if err != nil {
 			return false, err
 		}
-		arrivals = hold(events, f.queue)
+		arrivals = hold(events, f.queue, f.clock)
 		defer arrivals.let(cancel)
 	}
 	if f.mode != LiveOnly {
@@ -327,16 +327,15 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (w
 		return false, nil
 	}
 	f.enter(Live)
-	for e := range arrivals.items {
-		if !f.filter.Matches(e) {
+	for a := range arrivals.items {
+		if !f.filter.Matches(a.event) {
 			continue
 		}
-		if _, err := f.handOn(e, handle); err != nil {
+		if _, err := f.handOn(a.event, handle); err != nil {
 			return true, err
 		}
-		now := f.clock.Now()
-		f.advance(e.CreatedAt, now)
-		f.checkpoint(now)
+		f.advance(a.event.CreatedAt, a.arrived)
+		f.checkpoint(f.clock.Now())
 	}
 	return true, arrivals.end
 }
@@ -474,13 +473,20 @@ const (
 
 // queue holds the events a live read gives, up to a count, until the follower takes them.
 type queue struct {
-	items chan nostr.Event
+	items chan arrival
 	end   error // why the read ended, set before items closes
 }
 
-// hold starts taking the events a live read gives into a queue of size.
-func hold(events iter.Seq2[nostr.Event, error], size int) *queue {
-	q := &queue{items: make(chan nostr.Event, size)}
+// arrival is an event a live read gave, and the clock's time when the queue took it, which the resume point is held
+// to, as the events that arrived before it the queue took before it.
+type arrival struct {
+	event   nostr.Event
+	arrived time.Time
+}
+
+// hold starts taking the events a live read gives into a queue of size, dating each by clock as it takes it.
+func hold(events iter.Seq2[nostr.Event, error], size int, clock Clock) *queue {
+	q := &queue{items: make(chan arrival, size)}
 	go func() {
 		defer close(q.items)
 		for e, err := range events {
@@ -489,7 +495,7 @@ func hold(events iter.Seq2[nostr.Event, error], size int) *queue {
 				return
 			}
 			select {
-			case q.items <- e:
+			case q.items <- arrival{e, clock.Now()}:
 			default:
 				q.end = errBehind
 				return
