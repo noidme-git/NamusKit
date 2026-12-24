@@ -82,12 +82,13 @@ struct DocumentationTests {
     }
 
     /// The name the first line of an internal declaration gives it: a type's, declared at the top level of a file
-    /// with no access level, or a method's, declared in an extension; nil for anything else.
+    /// with no access level or at package access, which the gallery reaches and no app sees, or a method's, declared
+    /// in an extension; nil for anything else.
     static func internalPartName(declaredBy line: String) -> String? {
-        if let match = line.firstMatch(of: /^(?:final )?(?:struct|enum|class|actor) (\w+)/) {
+        if let match = line.firstMatch(of: /^(?:package )?(?:final )?(?:struct|enum|class|actor) (\w+)/) {
             return String(match.output.1)
         }
-        if let match = line.firstMatch(of: /^    func (\w+)/) {
+        if let match = line.firstMatch(of: /^    (?:package )?func (\w+)/) {
             return String(match.output.1)
         }
         return nil
