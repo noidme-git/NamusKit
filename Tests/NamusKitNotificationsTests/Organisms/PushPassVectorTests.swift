@@ -20,7 +20,10 @@ import Testing
 /// audience, install key and tokens; the line that names the pass's audience has the key `expect.entryKey`. It reads a
 /// set case (`input.kind` "set") as: the request `expect.request`, as the relay gets it but without its `"sig"`, is
 /// signed over `expect.message` under `input.linesLabel` by `input.installPrivateKey`; its entries are those of
-/// `input.entries`, in that order. Bytes are lowercase hex; times are whole seconds since 1970.
+/// `input.entries`, in that order. A public pass case (`input.kind` "public-pass") opens as a pass case does, and holds
+/// `input.boundKey` and `input.appID` where a pass for one person holds its VoIP token. The push case (`input.kind`
+/// "push") is the request `expect.request`, as the relay gets it, of a wake through the "public-pass" case's pass with
+/// `input.proof`. Bytes are lowercase hex; times are whole seconds since 1970.
 struct PushPassVectorTests {
     /// The time of every case's request, and of most passes: 1 January 2026, as the test clocks start.
     static let time: Int64 = 1_767_225_600
@@ -41,7 +44,8 @@ struct PushPassVectorTests {
 
     // MARK: The passes
 
-    /// One pass case: the relay's key and label, what the pass allows and when, and the size of each token.
+    /// One pass case: the relay's key and label, what the pass allows and when, the size of each token, and for the
+    /// public pass the app's ID.
     struct PassSample: Sendable, CustomTestStringConvertible {
         let name: String
         let keyID: UInt8
@@ -51,6 +55,8 @@ struct PushPassVectorTests {
         let softEnd: Int64
         let voipTokenByteCount: Int
         let alertTokenByteCount: Int
+        /// The app's ID the public pass carries, with its bound key, for the VoIP token; nil for a pass for one person.
+        let appID: String?
 
         var testDescription: String { name }
 
@@ -61,7 +67,8 @@ struct PushPassVectorTests {
             classes: UInt8,
             madeAt: Int64 = PushPassVectorTests.time,
             voip: Int = 32,
-            alert: Int = 32
+            alert: Int = 32,
+            appID: String? = nil
         ) {
             self.name = name
             self.keyID = keyID
@@ -69,8 +76,9 @@ struct PushPassVectorTests {
             self.classes = PushClasses(rawValue: classes)
             self.madeAt = madeAt
             softEnd = madeAt + 90 * 86_400
-            voipTokenByteCount = voip
+            voipTokenByteCount = appID == nil ? voip : 0
             alertTokenByteCount = alert
+            self.appID = appID
         }
 
         /// The case's server key, which no relay holds.
@@ -88,6 +96,11 @@ struct PushPassVectorTests {
             PushPassVectorTests.bytes(name, "voip-token", count: voipTokenByteCount)
         }
 
+        /// The key the case's public pass is bound to.
+        var boundKey: Data {
+            PushPassVectorTests.bytes(name, "bound-key", count: 32)
+        }
+
         /// What the case's pass carries.
         func contents() throws -> PushPassLayout.Contents {
             PushPassLayout.Contents(
@@ -96,13 +109,15 @@ struct PushPassVectorTests {
                 softEnd: softEnd,
                 audience: try #require(PassAudience(bytes: PushPassVectorTests.bytes(name, "audience", count: 8))),
                 installKey: try installKey().verifyingKey,
-                holder: .person(voipToken: voipToken),
+                holder: appID.map { .anyone(boundKey: boundKey, appID: Data($0.utf8)) }
+                    ?? .person(voipToken: voipToken),
                 alertToken: PushPassVectorTests.bytes(name, "alert-token", count: alertTokenByteCount)
             )
         }
     }
 
-    /// The pass cases: a token of each kind and both, the longest tokens, other keys, another label, later times.
+    /// The pass cases: a token of each kind and both, the longest tokens, other keys, another label, later times, and
+    /// the public pass, as an app names itself and with the longest app's ID and alert token.
     static let passSamples = [
         PassSample("pass-both-tokens", classes: 0b0001_0001),
         PassSample("pass-voip-only", classes: 0b0000_0001, alert: 0),
@@ -111,7 +126,14 @@ struct PushPassVectorTests {
         PassSample("pass-second-key", keyID: 2, classes: 0b0000_0011),
         PassSample("pass-highest-key-id", keyID: 255, classes: 0b0000_0001),
         PassSample("pass-other-label", label: Data("example-push/v2/pass".utf8), classes: 0b0001_0001),
-        PassSample("pass-times-past-32-bits", classes: 0b0001_0001, madeAt: 5_000_000_000)
+        PassSample("pass-times-past-32-bits", classes: 0b0001_0001, madeAt: 5_000_000_000),
+        PassSample("public-pass", classes: 0b0001_0000, appID: "example"),
+        PassSample(
+            "public-pass-longest",
+            classes: 0b0001_0000,
+            alert: 96,
+            appID: "example." + String(repeating: "x", count: 56)
+        )
     ]
 
     /// Seals `sample`'s pass with the kit's own code, to the case's key with the pinned ephemeral key.
@@ -136,6 +158,8 @@ struct PushPassVectorTests {
         #expect(opened.audience == contents.audience.bytes)
         #expect(opened.installKey == contents.installKey.rawRepresentation)
         #expect(opened.voipToken == sample.voipToken)
+        #expect(opened.boundKey == sample.appID.map { _ in sample.boundKey })
+        #expect(opened.appID == sample.appID.map { Data($0.utf8) })
         #expect(opened.alertToken == contents.alertToken)
         #expect(opened.plaintext == (try PushPassLayout.plaintext(of: contents)))
     }
@@ -299,94 +323,14 @@ struct PushPassVectorTests {
                 expect: SetExpect(message: Hex.encode(made.message), request: request)
             )
         }
-        try RelayVectors.check(area: "push-passes", passes + sets)
-    }
-}
-
-// MARK: The cases as the area writes them
-
-extension PushPassVectorTests {
-    /// What a pass case starts from: the relay's key and label, the pinned ephemeral key, and what the pass carries.
-    struct PassInput: Encodable, Sendable {
-        let alertToken: String
-        let audience: String
-        let classes: UInt8
-        let ephemeralPrivateKey: String
-        let installKey: String
-        let kind = "pass"
-        let madeAt: Int64
-        let passLabel: String
-        let serverKeyID: UInt8
-        let serverPrivateKey: String
-        let softEnd: Int64
-        let voipToken: String
-
-        init(sample: PassSample) throws {
-            let contents = try sample.contents()
-            alertToken = Hex.encode(contents.alertToken)
-            audience = Hex.encode(contents.audience.bytes)
-            classes = contents.classes.rawValue
-            ephemeralPrivateKey = Hex.encode(PinnedEphemeralKey.rawRepresentation)
-            installKey = Hex.encode(contents.installKey.rawRepresentation)
-            madeAt = contents.madeAt
-            passLabel = Hex.encode(sample.label)
-            serverKeyID = sample.keyID
-            serverPrivateKey = Hex.encode(try sample.serverKey().rawRepresentation)
-            softEnd = contents.softEnd
-            voipToken = Hex.encode(sample.voipToken)
-        }
-    }
-
-    /// What the format makes of a pass case: the bytes inside, the sealed pass, and its audience's entry key.
-    struct PassExpect: Encodable, Sendable {
-        let entryKey: String
-        let plaintext: String
-        let sealed: String
-
-        init(sample: PassSample, sealed: Data) throws {
-            let contents = try sample.contents()
-            let key = PushLineRequest.entryKey(installKey: contents.installKey, audience: contents.audience)
-            entryKey = Hex.encode(key)
-            plaintext = Hex.encode(try PushPassLayout.plaintext(of: contents))
-            self.sealed = Hex.encode(sealed)
-        }
-    }
-
-    /// What a set case starts from: the install key, the label, the request's ID and time, how long a line that
-    /// denies lasts, the not-before time if any, and each line's audience and whether it denies.
-    struct SetInput: Encodable, Sendable {
-        let entries: [SetEntryInput]
-        let installKey: String
-        let installPrivateKey: String
-        let kind = "set"
-        let lineLife: Int64
-        let linesLabel: String
-        let notBefore: Int64?
-        let requestID: String
-        let time: Int64
-
-        init(sample: SetSample) throws {
-            let key = try sample.installKey()
-            entries = sample.entries.map { SetEntryInput(audience: Hex.encode($0.audience.bytes), deny: $0.denies) }
-            installKey = Hex.encode(key.verifyingKey.rawRepresentation)
-            installPrivateKey = Hex.encode(key.rawRepresentation)
-            lineLife = PushPassVectorTests.lineLife
-            linesLabel = Hex.encode(sample.label)
-            notBefore = sample.notBefore
-            requestID = Hex.encode(sample.requestID)
-            time = PushPassVectorTests.time
-        }
-    }
-
-    /// One line of a set case: its audience, and whether it denies or is taken away.
-    struct SetEntryInput: Encodable, Sendable {
-        let audience: String
-        let deny: Bool
-    }
-
-    /// What the format makes of a set case: what the signature covers, and the request without its signature.
-    struct SetExpect: Encodable, Sendable {
-        let message: String
-        let request: [String: JSONValue]
+        let push = PushSample()
+        let pushes = [
+            RelayVectors.Case(
+                push.name,
+                input: try PushInput(sample: push),
+                expect: PushExpect(request: try push.request())
+            )
+        ]
+        try RelayVectors.check(area: "push-passes", passes + sets + pushes)
     }
 }

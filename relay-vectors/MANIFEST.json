@@ -11,9 +11,9 @@
       "sha256": "9bf9d48533c3b74a4c27c44ef5a24978a4e1a9c496572570997c8327e22a0c3a"
     },
     "push-passes": {
-      "cases": 16,
+      "cases": 19,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "5cabecfdcfdf05c6f46baba9e2aa254d1e81ca1a3668963a21bbe2fb125a5be6"
+      "sha256": "1dcf0210d7ee02b73adb6b77c9f5b87d1f7fa6e1f995712c4bd05593e5dd9d2d"
     }
   },
   "v": 1
