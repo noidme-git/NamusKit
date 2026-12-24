@@ -58,10 +58,12 @@ import NamusKitPlaces
 ///   older version that shows it, as when the area takes the edit that drops it; and once its listing is deleted.
 ///   While the area holds such an edit for review, or still serves a listing the marketplace rejected, the version it
 ///   serves still shows the photo, which stays until a later change leaves the area serving no older version. A copy
-///   the host doesn't take down waits in the journal and goes with a later upload, photo deletion or change to a
-///   listing. Only the copies uploaded on this device can come off the host from it, and neither one that another of
-///   the owner's listings kept here still shows, nor a file another copy kept here shares. With no host, uploads and
-///   photo deletions are ``ListingsError/unsupported``.
+///   the host doesn't take down waits in the journal, and is tried again with a later upload, photo deletion or change
+///   to a listing once its wait is over: a minute after the first failure, twice as long after each one after, up to
+///   a day. One the host refuses five times is given up, and stays on the host. Only the copies uploaded on this
+///   device can come off the host from it, and neither one that another of the owner's listings kept here still
+///   shows, nor a file another copy kept here shares. With no host, uploads and photo deletions are
+///   ``ListingsError/unsupported``.
 /// - **Saved listings** go through the ``SavedListingsSync`` it's given, such as a private list on relays, so they
 ///   follow the person to their other devices; with none they're ``ListingsError/unsupported``, and the centre keeps
 ///   them on the device.

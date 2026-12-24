@@ -95,7 +95,7 @@ struct AreaListingServicePhotoTests {
         #expect(await fixture.published().count == 1)
     }
 
-    @Test("Deleting a listing takes its photos off the host; one the host doesn't take down goes with the next call")
+    @Test("Deleting a listing takes its photos off the host; one the host doesn't take down goes once its wait is over")
     func deleteRemovesBlobsAndRetriesFailures() async throws {
         let fixture = AreaPhotoFixture()
         let listing = try await fixture.posted(photos: [1, 2])
@@ -108,6 +108,7 @@ struct AreaListingServicePhotoTests {
         #expect(await fixture.host.files.count == 4)
 
         await fixture.host.setError(nil)
+        fixture.clock.advance(by: .seconds(60))
         try await fixture.relaunched().delete(listing.id, key: .sample("write-3"))
 
         #expect(await fixture.host.files.isEmpty)
@@ -117,7 +118,7 @@ struct AreaListingServicePhotoTests {
         #expect(await fixture.removals().count == removals)
     }
 
-    @Test("Deleting a photo takes it off the host and out of the journal; one the host keeps goes with the next call")
+    @Test("Deleting a photo takes it off the host and the journal; one the host keeps goes once its wait is over")
     func deletePhotoRemovesBlobAndEntry() async throws {
         let fixture = AreaPhotoFixture()
         let photo = try await fixture.uploaded(1)
@@ -130,6 +131,7 @@ struct AreaListingServicePhotoTests {
         #expect(await fixture.host.files.count == 2)
 
         await fixture.host.setError(nil)
+        fixture.clock.advance(by: .seconds(60))
         _ = try await fixture.uploaded(2)
 
         #expect(await fixture.host.removed.map(\.url) == [url])

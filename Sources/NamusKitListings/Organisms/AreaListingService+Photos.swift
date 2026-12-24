@@ -9,8 +9,8 @@ extension AreaListingService {
     /// Prepares the photo with ``Policy/photoSettings``, publishes it and its thumbnail to the photo host, and keeps
     /// the copy in the journal. The host gets only what the service prepared: whatever the bytes held, it publishes
     /// them upright, downscaled, re-encoded and stripped of all metadata, location included. The same upload sent
-    /// again, even after a relaunch, gets its first answer and publishes nothing more. Copies waiting to be taken down
-    /// go after it.
+    /// again, even after a relaunch, gets its first answer and publishes nothing more. The copies waiting to be taken
+    /// down whose next try is due go after it.
     ///
     /// - Returns: The photo with where the host keeps it and its thumbnail.
     /// - Throws: ``ListingsError/unsupported`` with no photo host; ``ListingsError/invalid(_:)`` on the photos for
@@ -23,7 +23,7 @@ extension AreaListingService {
         key: ListingWrite.ID
     ) async throws(ListingsError) -> Listing.Photo {
         guard let photos else { throw .unsupported }
-        if let kept = keptPhoto(photo.id, uploadedBy: key), !kept.isWaitingForRemoval {
+        if let kept = keptPhoto(photo.id, uploadedBy: key), kept.takedown == nil {
             return kept.answer
         }
         let change = Change(key: key, wipes: wipeCount)
@@ -31,19 +31,19 @@ extension AreaListingService {
             let prepared = try await processor.prepare(.data(photo.data), settings: policy.photoSettings)
             return try await photos.publish(prepared)
         }
-        let entry = PhotoEntry(write: key, photo: photo.id, hosted: hosted, isWaitingForRemoval: false)
+        let entry = PhotoEntry(write: key, photo: photo.id, hosted: hosted)
         keep(entry, for: change)
         log.info("Uploaded the photo \(redacted: photo.id): \(hosted.byteCount) bytes, \(public: hosted.pixelSize)")
         await takeDown()
         return entry.answer
     }
 
-    /// Takes the copies of the photo uploaded here off the photo host, and forgets them, with every copy waiting to
-    /// be taken down. Deleting a photo with no copy here changes nothing.
+    /// Takes the copies of the photo uploaded here off the photo host at once, and forgets them, with the copies
+    /// waiting to be taken down whose next try is due. Deleting a photo with no copy here changes nothing.
     ///
     /// - Throws: ``ListingsError/unsupported`` with no photo host; ``ListingsError/notAllowed`` for a photo one of
-    ///   the owner's listings kept here shows; and as the host answers, when the copy waits in the journal for the
-    ///   next call.
+    ///   the owner's listings kept here shows; and as the host answers, when the copy waits in the journal for its
+    ///   next try, or, refused for the fifth time, is given up and stays on the host.
     public func deletePhoto(_ photo: Listing.Photo, key: ListingWrite.ID) async throws(ListingsError) {
         guard photos != nil else { throw .unsupported }
         guard !shownPhotos().contains(photo.id) else {
@@ -58,52 +58,82 @@ extension AreaListingService {
 
     // MARK: Taking photos down
 
-    /// Takes the copies of the photos `ids` uploaded here off the host, unless one of the owner's listings kept here
-    /// still shows them, and with them every copy waiting to be taken down. A copy the host doesn't take down waits in
-    /// the journal for the next call; a file another copy kept here shares stays on the host.
+    /// Takes the copies of the photos `ids` uploaded here off the host at once, unless one of the owner's listings
+    /// kept here still shows them, and with them every copy waiting to be taken down whose next try is due. A copy the
+    /// host doesn't take down waits in the journal for its next try; a file another copy kept here shares stays on the
+    /// host.
     ///
     /// - Returns: What the host answered for each photo whose copy it didn't take down.
     @discardableResult
     func takeDown(_ ids: Set<Listing.Photo.ID> = []) async -> [Listing.Photo.ID: MediaError] {
         guard let photos else { return [:] }
         let shown = shownPhotos()
-        for var entry in keptPhotos()
-        where ids.contains(entry.photo) && !shown.contains(entry.photo) && !entry.isWaitingForRemoval {
-            entry.isWaitingForRemoval = true
-            save(entry)
+        var copies = keptPhotos()
+        for index in copies.indices {
+            var copy = copies[index]
+            guard ids.contains(copy.photo), !shown.contains(copy.photo) else { continue }
+            copy.takedown = copy.takedown ?? Takedown()
+            copy.takedown?.nextTry = nil
+            guard copy != copies[index] else { continue }
+            save(copy)
+            copies[index] = copy
         }
-        return await removeWaitingPhotos(from: photos)
+        return await removeDueCopies(of: copies, from: photos)
     }
 
-    /// Takes every copy waiting in the journal off `host`, and forgets each it took down. The journal is read again
-    /// before each, since another call may have kept a copy that shares its file meanwhile.
+    /// Takes the copies among `copies` whose takedown is due off `host`, and forgets each it took down, or whose file a
+    /// copy kept here shares, which stays on the host. `copies` is the journal as read once: only the copy about to
+    /// go is read again, since another call may have changed or forgotten it meanwhile.
     ///
     /// - Returns: What the host answered for each photo whose copy it didn't take down.
-    private func removeWaitingPhotos(from host: any PhotoHost) async -> [Listing.Photo.ID: MediaError] {
+    private func removeDueCopies(
+        of copies: [PhotoEntry],
+        from host: any PhotoHost
+    ) async -> [Listing.Photo.ID: MediaError] {
+        let date = now()
+        let keptFiles = Set(copies.lazy.filter { $0.takedown == nil }.map(\.hosted.contentHash))
         var failures: [Listing.Photo.ID: MediaError] = [:]
         var removedCount = 0
-        for entry in keptPhotos() where entry.isWaitingForRemoval {
-            let kept = keptPhotos()
-            guard kept.contains(entry) else { continue }
-            let isShared = kept.contains { other in
-                !other.isWaitingForRemoval && other.hosted.contentHash == entry.hosted.contentHash
-            }
-            if !isShared {
+        var waitingCount = 0
+        for copy in copies where copy.takedown?.isDue(at: date) == true {
+            guard keptPhoto(copy.photo, uploadedBy: copy.write) == copy else { continue }
+            if !keptFiles.contains(copy.hosted.contentHash) {
                 do {
-                    try await host.remove(entry.hosted)
+                    try await host.remove(copy.hosted)
                 } catch {
-                    log.warning("Couldn't take down the photo \(redacted: entry.photo), which waits: \(error)")
-                    failures[entry.photo] = error
+                    failures[copy.photo] = error
+                    if record(error, against: copy) {
+                        waitingCount += 1
+                    }
                     continue
                 }
             }
-            forgetPhoto(entry)
+            forgetPhoto(copy)
             removedCount += 1
         }
         if removedCount > 0 || !failures.isEmpty {
-            log.debug("Took down \(removedCount) photos; \(failures.count) wait in the journal")
+            log.debug("Took down \(removedCount) photos; \(waitingCount) wait in the journal")
         }
         return failures
+    }
+
+    /// Records that the host failed `copy`'s takedown with `error`: the copy waits for its next try or, refused too
+    /// often, is given up and forgotten, its file left on the host. Nothing changes once the journal no longer holds
+    /// `copy` as it was.
+    ///
+    /// - Returns: Whether the copy waits for its next try.
+    private func record(_ error: MediaError, against copy: PhotoEntry) -> Bool {
+        guard let next = copy.takedown?.failed(with: error, at: now()) else {
+            let limit = Takedown.refusalLimit
+            log.error("Gave up taking down the photo \(redacted: copy.photo), which the host refused \(limit) times")
+            forgetPhoto(copy)
+            return false
+        }
+        log.warning("Couldn't take down the photo \(redacted: copy.photo), which waits: \(error)")
+        var waiting = copy
+        waiting.takedown = next
+        replace(copy, with: waiting)
+        return true
     }
 
     /// The photos the owner's listings kept here show, in whatever state, and those the older versions of them that
@@ -158,8 +188,8 @@ extension AreaListingService {
         var photo: Listing.Photo.ID
         /// Where the host keeps it, and what it needs to take it down.
         var hosted: HostedPhoto
-        /// Whether nothing shows it any more, so it waits for the host to take it down.
-        var isWaitingForRemoval: Bool
+        /// How its takedown goes, once nothing shows it any more; nil while something may.
+        var takedown: Takedown?
 
         /// The photo as its upload answered: its identifier and where the host keeps it and its thumbnail.
         var answer: Listing.Photo {
@@ -177,6 +207,43 @@ extension AreaListingService {
         static func name(write: ListingWrite.ID, photo: Listing.Photo.ID) -> String {
             let pair = "\(ListingFiles.name(for: write))-\(ListingFiles.name(for: photo))"
             return Hex.encode(SHA256.hash(data: Data(pair.utf8)))
+        }
+    }
+
+    /// How the takedown of a copy goes, from when nothing shows it any more until the host takes it down: the copy is
+    /// tried at once, and again after each failure once a wait is over, a minute after the first and twice as long
+    /// after each one after, up to a day. The host refusing it ``refusalLimit`` times gives it up, and the copy is
+    /// forgotten, left on the host; a host out of reach, asking for a wait or not taking the credential never does.
+    struct Takedown: Codable, Sendable, Hashable {
+        /// How long it waits after a failure, by how many failures came in a row.
+        static let backoff = Backoff(initialDelay: .seconds(60), maximumDelay: .seconds(86_400), jitter: 0)
+        /// How many times the host refuses it before it's given up.
+        static let refusalLimit = 5
+
+        /// How many tries in a row the host failed.
+        var failures = 0
+        /// How many of those tries the host refused it.
+        var refusals = 0
+        /// When it's tried next; nil to try it at once.
+        var nextTry: Date?
+
+        /// Whether it's tried at `date`.
+        func isDue(at date: Date) -> Bool {
+            nextTry.map { $0 <= date } ?? true
+        }
+
+        /// The takedown after the host failed it with `error` at `date`: tried again once its wait is over; nil once
+        /// the host has refused it ``refusalLimit`` times, when it's given up.
+        func failed(with error: MediaError, at date: Date) -> Takedown? {
+            var next = self
+            next.failures += 1
+            if error == .hostRefused {
+                next.refusals += 1
+                guard next.refusals < Self.refusalLimit else { return nil }
+            }
+            let wait = Self.backoff.delay(afterFailures: next.failures, randomUnit: 0)
+            next.nextTry = date.addingTimeInterval(wait.timeInterval)
+            return next
         }
     }
 
@@ -217,6 +284,17 @@ extension AreaListingService {
             try journal.save(entry)
         } catch {
             log.error("Couldn't keep the photo \(redacted: entry.photo) in the journal: \(error)")
+        }
+    }
+
+    /// Keeps `new` in the journal in place of `old`, unless the copy's file changed since `old` was read, logging a
+    /// failure.
+    private func replace(_ old: PhotoEntry, with new: PhotoEntry) {
+        do {
+            guard try journal.photoEntry(named: old.name) == old else { return }
+            try journal.save(new)
+        } catch {
+            log.error("Couldn't keep the photo \(redacted: old.photo) in the journal: \(error)")
         }
     }
 
@@ -280,7 +358,7 @@ extension AreaListingService.Journal {
 extension AreaListingService.PhotoEntry: Codable {
     private enum CodingKeys: String, CodingKey {
         case write, photo, url, thumbnailURL, contentHash, thumbnailHash, width, height, mimeType, byteCount
-        case isWaitingForRemoval
+        case takedown
     }
 
     init(from decoder: any Decoder) throws {
@@ -301,7 +379,7 @@ extension AreaListingService.PhotoEntry: Codable {
             mimeType: container.decode(String.self, forKey: .mimeType),
             byteCount: container.decode(Int.self, forKey: .byteCount)
         )
-        isWaitingForRemoval = try container.decode(Bool.self, forKey: .isWaitingForRemoval)
+        takedown = try container.decodeIfPresent(AreaListingService.Takedown.self, forKey: .takedown)
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -316,6 +394,6 @@ extension AreaListingService.PhotoEntry: Codable {
         try container.encode(hosted.pixelSize.height, forKey: .height)
         try container.encode(hosted.mimeType, forKey: .mimeType)
         try container.encode(hosted.byteCount, forKey: .byteCount)
-        try container.encode(isWaitingForRemoval, forKey: .isWaitingForRemoval)
+        try container.encodeIfPresent(takedown, forKey: .takedown)
     }
 }

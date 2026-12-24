@@ -37,6 +37,7 @@ extension LogCoverageTests {
         _ = try await service.update(
             listing.id, in: Samples.bicycles, to: content, baseRevision: listing.revision, key: .sample("write-5")
         )
+        fixture.clock.advance(by: .seconds(60))
         try await service.delete(listing.id, key: .sample("write-6"))
         let notAPhoto = Listing.Photo.Upload(id: .sample("photo-4"), data: Data([1, 2, 3]), contentType: "image/jpeg")
         await #expect(throws: ListingsError.self) { try await service.upload(notAPhoto, key: .sample("upload-4")) }
@@ -60,5 +61,27 @@ extension LogCoverageTests {
                 #expect(entry.message.contains(hash) == false, "\(entry.message)")
             }
         }
+    }
+
+    @Test("A takedown the host refuses logs each wait, and an error once it's given up, by redacted identifier")
+    func areaPhotoTakedowns() async throws {
+        let host = InMemoryPhotoHost()
+        let scripted = ScriptedTakedownHost(base: host)
+        await scripted.refuseTakedowns(with: .hostRefused)
+        let fixture = AreaPhotoFixture(host: host, photos: scripted, log: log)
+        let photo = try await fixture.uploaded(1)
+        for number in 1...5 {
+            await #expect(throws: ListingsError.notAllowed) {
+                try await fixture.service.deletePhoto(photo, key: .sample("write-\(number)"))
+            }
+        }
+
+        let category = "listings.area"
+        let refused = "Couldn't take down the photo \(token(photo.id)), which waits: MediaError.hostRefused"
+        expectEntry(.warning, category, refused)
+        let givenUp = "Gave up taking down the photo \(token(photo.id)), which the host refused 5 times"
+        expectEntry(.error, category, givenUp)
+        expectEntry(.debug, category, "Took down 0 photos; 0 wait in the journal")
+        expectNothingPersonal()
     }
 }

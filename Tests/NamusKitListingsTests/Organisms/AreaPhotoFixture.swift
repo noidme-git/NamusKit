@@ -221,3 +221,58 @@ final class ShortNameFileStore: FileStore {
         }
     }
 }
+
+// MARK: - A host whose takedowns a test scripts
+
+/// A photo host in front of an ``InMemoryPhotoHost``, which publishes as the host underneath does, and whose
+/// takedowns a test refuses, or holds open until it lets them go.
+actor ScriptedTakedownHost: PhotoHost {
+    /// Where the photos are kept.
+    let base: InMemoryPhotoHost
+    /// How many takedowns reached it, refused and held ones included.
+    private(set) var takedownCount = 0
+
+    private var refusal: MediaError?
+    private var isHolding = false
+    private var held: [CheckedContinuation<Void, Never>] = []
+
+    /// A host in front of `base`, which takes down every photo it's asked to.
+    init(base: InMemoryPhotoHost) {
+        self.base = base
+    }
+
+    /// Makes every takedown fail with `error` from now on, or reach the host underneath again when it's nil.
+    func refuseTakedowns(with error: MediaError?) {
+        refusal = error
+    }
+
+    /// Holds every takedown that arrives from now on, until ``releaseTakedowns()``.
+    func holdTakedowns() {
+        isHolding = true
+    }
+
+    /// Lets the held takedowns go on, in the order they arrived, and holds no more.
+    func releaseTakedowns() {
+        isHolding = false
+        let waiting = held
+        held = []
+        for takedown in waiting {
+            takedown.resume()
+        }
+    }
+
+    func publish(_ photo: PreparedPhoto) async throws(MediaError) -> HostedPhoto {
+        try await base.publish(photo)
+    }
+
+    func remove(_ photo: HostedPhoto) async throws(MediaError) {
+        takedownCount += 1
+        if isHolding {
+            await withCheckedContinuation { held.append($0) }
+        }
+        if let refusal {
+            throw refusal
+        }
+        try await base.remove(photo)
+    }
+}
