@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"path/filepath"
 )
@@ -85,4 +86,35 @@ func (s Strfry) scan(ctx context.Context, kinds []int, each func(line []byte) er
 		return fmt.Errorf("%w: %v", ErrExport, err)
 	}
 	return nil
+}
+
+// ErrImport is an import into the event store that failed: its program exited with an error. Its error gives the
+// exit status, never what the program printed.
+const ErrImport Error = "backup: the event store's import failed"
+
+// importEvents runs strfry's import, and gives it the lines write writes, one event a line.
+func (s Strfry) importEvents(ctx context.Context, write func(to io.Writer) error) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	cmd := s.command(ctx, "import")
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("%w: %v", ErrImport, err)
+	}
+	buffered := bufio.NewWriter(in)
+	err = write(buffered)
+	if err == nil {
+		err = buffered.Flush()
+	}
+	if closeErr := in.Close(); err == nil {
+		err = closeErr
+	}
+	waited := cmd.Wait()
+	if waited != nil {
+		return fmt.Errorf("%w: %v", ErrImport, waited)
+	}
+	return err
 }
