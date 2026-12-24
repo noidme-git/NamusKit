@@ -35,15 +35,20 @@ never a name looked up.
 A ``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who
 sends what to whom, and when (NIP-59), as private messages need (NIP-17).
 
-An addressable event, such as a listing its author replaces, is known by its ``EventAddress``, `<kind>:<author>:<d>`,
-which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away. An ``EventSigner`` signs
-for a person, and seals and opens text with their key: their ``PrivateKey``, or a signer kept elsewhere. A
+An addressable event, such as a listing its author replaces, is known by its ``Event/Address``, `<kind>:<author>:<d>`,
+which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away, and a request to vanish
+(NIP-62) asks the relays it names, or every relay, to forget its author. Both are built as an ``UnsignedEvent``, which
+refuses a request no relay should take, such as a deletion of a deletion, and signed like any other. An
+``EventSigner`` signs for a person, and seals and opens text with their key: their ``PrivateKey``, or a signer kept
+elsewhere. A
 ``ListEvent`` is a list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key
 through the signer. A ``BlossomClient`` keeps blobs such as photos on
 Blossom servers under their SHA-256, with a kind-24242 authorization the signer signs for each upload and deletion.
 
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
-(NIP-19). A ``PrivateKey`` never shows itself in a description or a log.
+(NIP-19). A ``PrivateKey`` never shows itself in a description or a log. A ``NostrEntity`` is a link people share to a
+person, an event or an address: an `nprofile`, `nevent` or `naddr`, with relays it may be found on. ``PersonKeys`` maps
+an app's people to their keys, so every kit names a key's owner the way the app does.
 
 ### Checked against another implementation
 
@@ -77,7 +82,13 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/Tag``
 - ``Event/expirationDate``
 - ``Event/isExpired(at:)``
-- ``EventAddress``
+- ``Event/Address``
+- ``UnsignedEvent/deletion(of:kinds:addresses:by:reason:createdAt:)``
+- ``Event/deletionTargets``
+- ``UnsignedEvent/requestToVanish(from:by:reason:createdAt:)``
+- ``VanishScope``
+- ``NostrEntity``
+- ``PersonKeys``
 - ``EventSigner``
 - ``ListEvent``
 - ``ProofOfWork``
