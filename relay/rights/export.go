@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/cases"
@@ -76,7 +78,8 @@ func (l Link) Path() string {
 //
 // Every time in an export but when it was made is the day it falls on, as the second its midnight (UTC) is since
 // 1970, so no time in it points to who made a report. The document is sealed in parts of at most 65535 bytes, the
-// most a NIP-44 payload seals, which its holder opens in order and joins.
+// most a NIP-44 payload seals, each ending where a character does, so each is text, as NIP-44 seals; its holder opens
+// them in order and joins them.
 //
 // A request is a data-rights case of the key's, for ReasonExport, which the export is the evidence of, decided once
 // it's made. While a key's export lasts, Export answers each request for another with its link, and makes none.
@@ -241,11 +244,11 @@ type sealedExport struct {
 	Parts   []string `json:"parts"`
 }
 
-// seal seals document from the operator's key to key, in parts of at most partBytes, and returns the export as it's
-// kept, expiring at expires.
+// seal seals document from the operator's key to key, in parts of at most partBytes that are each text, and returns
+// the export as it's kept, expiring at expires.
 func (r *Rights) seal(ctx context.Context, document []byte, key string, expires time.Time) ([]byte, error) {
 	export := sealedExport{V: 1, From: r.mailbox.PublicKey(), Expires: expires.Unix()}
-	for part := range slices.Chunk(document, partBytes) {
+	for part := range chunkText(document, partBytes) {
 		payload, err := r.mailbox.Seal(ctx, part, key)
 		if err != nil {
 			return nil, err
@@ -253,6 +256,24 @@ func (r *Rights) seal(ctx context.Context, document []byte, key string, expires 
 		export.Parts = append(export.Parts, payload)
 	}
 	return json.Marshal(export)
+}
+
+// chunkText is slices.Chunk for text, UTF-8: its parts, in order, of at most most bytes, each ending where a character
+// does, so each is text on its own, as NIP-44 seals text. A part is cut short only by a character that would cross
+// its end, so by 3 bytes at most. most is more than 3.
+func chunkText(text []byte, most int) iter.Seq[[]byte] {
+	return func(yield func([]byte) bool) {
+		for rest := text; len(rest) > 0; {
+			cut := min(len(rest), most)
+			for back := 0; back < utf8.UTFMax-1 && cut < len(rest) && !utf8.RuneStart(rest[cut]); back++ {
+				cut--
+			}
+			if !yield(rest[:cut:cut]) {
+				return
+			}
+			rest = rest[cut:]
+		}
+	}
 }
 
 // document is what an export holds, before it's sealed.

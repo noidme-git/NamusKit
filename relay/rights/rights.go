@@ -78,7 +78,7 @@ type Registration struct {
 // Labels gives the public labels (NIP-32) an operator published about a key.
 type Labels interface {
 	// About returns the operator's label events, kind 1985, about key: on the key itself, its events and its
-	// addresses, as the relay holds them.
+	// addresses, as the relay holds them, each as nostr.ParseEvent reads one, so its text is UTF-8, as an export's is.
 	About(ctx context.Context, key string) ([]nostr.Event, error)
 }
 

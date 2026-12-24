@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/cases"
@@ -157,41 +158,73 @@ func TestAnExportIsSealedFromTheOperatorToTheKeyAlone(t *testing.T) {
 	}
 }
 
-func TestALargeExportIsSealedInPartsAMailboxSeals(t *testing.T) {
-	w := newExportWorld(t)
-	alice := keyOf("alice")
-	var labels []nostr.Event
-	for n := range 400 {
-		labels = append(labels, nostr.Event{ID: fmt.Sprintf("%064x", n), PubKey: w.operator.PublicKey(),
-			CreatedAt: vanishedAt().Unix(), Kind: 1985, Tags: [][]string{{"p", alice}},
-			Content: strings.Repeat("a long label's words ", 15), Sig: strings.Repeat("0", 128)})
+func TestALargeExportIsSealedInPartsOfWholeCharacters(t *testing.T) {
+	// A long label puts the end of every part inside its words, whatever comes before them. Parts of 65535 bytes, a
+	// multiple of 3, all end at one place in a three-byte character, which the Devanagari rows move a byte at a time,
+	// so the parts end inside a character in two of the three; and they end at each place in a four-byte one in turn.
+	// 210,000 bytes of three-byte characters, and 264,000 of a four-byte one, a Brahmi letter.
+	devanagari, brahmi := strings.Repeat("लेबल", 17_500), strings.Repeat("\U00011013", 66_000)
+	tests := []struct {
+		name   string
+		labels []string // the words of each label about alice
+	}{
+		{"400 labels in ASCII", slices.Repeat([]string{strings.Repeat("a long label's words ", 15)}, 400)},
+		{"a long label in Devanagari", []string{devanagari}},
+		{"a long label in Devanagari, a byte later", []string{"a" + devanagari}},
+		{"a long label in Devanagari, two bytes later", []string{"ab" + devanagari}},
+		{"a long label of four-byte characters", []string{brahmi}},
 	}
-	w.labels[alice] = labels
-	link, err := w.ask(t, "alice")
-	if err != nil {
-		t.Fatalf("Export: %v", err)
-	}
-	served, err := w.rights.Download(context.Background(), link.Path())
-	if err != nil {
-		t.Fatalf("Download: %v", err)
-	}
-	_, parts := partsOf(t, served)
-	var document []byte
-	for _, part := range parts {
-		data, _, err := contracttest.NewMailbox("alice", nil).OpenSealed(part)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(data) > 65535 {
-			t.Errorf("a part holds %d bytes; want 65535 at most, the most a NIP-44 payload seals", len(data))
-		}
-		document = append(document, data...)
-	}
-	if len(parts) < 2 {
-		t.Errorf("an export of %d bytes is in %d part; want it split", len(document), len(parts))
-	}
-	if shown := decodeExport(t, document); len(shown.Labels) != len(labels) {
-		t.Errorf("the parts joined hold %d labels; want %d", len(shown.Labels), len(labels))
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			w := newExportWorld(t)
+			alice := keyOf("alice")
+			var labels []nostr.Event
+			for n, words := range test.labels {
+				labels = append(labels, nostr.Event{ID: fmt.Sprintf("%064x", n), PubKey: w.operator.PublicKey(),
+					CreatedAt: vanishedAt().Unix(), Kind: 1985, Tags: [][]string{{"p", alice}}, Content: words,
+					Sig: strings.Repeat("0", 128)})
+			}
+			w.labels[alice] = labels
+			link, err := w.ask(t, "alice")
+			if err != nil {
+				t.Fatalf("Export: %v", err)
+			}
+			served, err := w.rights.Download(context.Background(), link.Path())
+			if err != nil {
+				t.Fatalf("Download: %v", err)
+			}
+			_, parts := partsOf(t, served)
+			if len(parts) < 2 {
+				t.Fatalf("the export is in %d part; want it split", len(parts))
+			}
+			var document []byte
+			for n, part := range parts {
+				data, _, err := contracttest.NewMailbox("alice", nil).OpenSealed(part)
+				if err != nil {
+					t.Fatal(err)
+				}
+				switch {
+				case len(data) > 65535:
+					t.Errorf("part %d holds %d bytes; want 65535 at most, the most a NIP-44 payload seals", n,
+						len(data))
+				case !utf8.Valid(data):
+					t.Errorf("part %d isn't UTF-8 on its own; want each part text, as NIP-44 seals text", n)
+				case n < len(parts)-1 && len(data) < 65535-3:
+					t.Errorf("part %d holds %d bytes; want it cut short only by a character that would cross "+
+						"its end, 3 bytes at most", n, len(data))
+				}
+				document = append(document, data...)
+			}
+			shown := decodeExport(t, document)
+			if len(shown.Labels) != len(labels) {
+				t.Fatalf("the parts joined hold %d labels; want %d", len(shown.Labels), len(labels))
+			}
+			for n, raw := range shown.Labels {
+				if event, err := nostr.ParseEvent(raw); err != nil || event.Content != labels[n].Content {
+					t.Errorf("label %d joined again doesn't hold its words as they were (%v)", n, err)
+				}
+			}
+		})
 	}
 }
 
