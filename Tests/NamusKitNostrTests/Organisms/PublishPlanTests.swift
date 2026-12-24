@@ -51,7 +51,8 @@ struct InformedRelay {
         if let ahead {
             headers["Date"] = fixedNow.addingTimeInterval(ahead).formatted(Date.HTTPFormatStyle())
         }
-        server = StubServer { _ in .text(document, headers: headers) }
+        let answerHeaders = headers
+        server = StubServer { _ in .text(document, headers: answerHeaders) }
         fetcher = RelayInformationFetcher(route: server.makeRoute(), clock: ManualClock(), now: { fixedNow })
         url = try #require(URL(string: "wss://\(server.host)/"))
     }
