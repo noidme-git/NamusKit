@@ -190,6 +190,29 @@ func TestReadKeepsTheFieldsThatReadWell(t *testing.T) {
 	}
 }
 
+func TestReadLeavesOutOnlyTheMalformedTagsPhotos(t *testing.T) {
+	tests := []struct {
+		name string
+		bad  [][]string // added to the listing's own image and imeta, both of the same photo
+		want []nip99.Image
+	}{
+		{"a malformed imeta", [][]string{{"imeta", "m image/jpeg"}}, []nip99.Image{{URL: photo, Tag: "image"}}},
+		{"a malformed image", [][]string{{"image", "not a url"}}, []nip99.Image{{URL: photo, Tag: "imeta"}}},
+		{"both malformed", [][]string{{"image", "not a url"}, {"imeta", "m image/jpeg"}}, nil},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := nip99.Read(listing(test.bad...))
+			if faults, _ := errors.AsType[nip99.Errors](err); len(faults) != len(test.bad) {
+				t.Fatalf("got %v, want one fault for each malformed tag", err)
+			}
+			if !reflect.DeepEqual(got.Images, test.want) {
+				t.Errorf("got %+v, want %+v", got.Images, test.want)
+			}
+		})
+	}
+}
+
 func TestErrorsNameFieldsNotValues(t *testing.T) {
 	event := listing([]string{"price", "a secret price", "XYZ"})
 	event.Tags = append(event.Tags, []string{"title", "a secret title"})

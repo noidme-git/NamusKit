@@ -15,6 +15,7 @@ package nip99
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -51,7 +52,7 @@ type Listing struct {
 	// Labels are the l tags' labels, in the event's order.
 	Labels []Label
 	// Images are the photos' addresses, from image tags and from imeta's url fields, in the event's order: a photo
-	// given by both comes twice.
+	// given by both comes twice. image and imeta are two fields: when one is malformed, only its photos are left out.
 	Images []Image
 }
 
@@ -310,10 +311,19 @@ func (r *reader) result() (Listing, error) {
 		case "l":
 			l.Labels = nil
 		case "image", "imeta":
-			l.Images = nil
+			l.Images = withoutTag(l.Images, f.Field)
 		}
 	}
 	return l, r.faults
+}
+
+// withoutTag is images without those tag gave, and nil when none is left, as for a listing with no photo.
+func withoutTag(images []Image, tag string) []Image {
+	kept := slices.DeleteFunc(images, func(image Image) bool { return image.Tag == tag })
+	if len(kept) == 0 {
+		return nil
+	}
+	return kept
 }
 
 // isWord reports whether text is a word: 1 to 32 lowercase ASCII letters, digits and hyphens.
