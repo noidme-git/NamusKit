@@ -169,7 +169,7 @@ type Quota struct {
 }
 
 // plan is what a Quota works out about one event: its verdict, if it has one, and what it records once its chain
-// accepts the event.
+// accepts the event, its writes and its tallies, or holds it for review, its tallies alone.
 type plan struct {
 	id      string // the event's ID
 	verdict policy.Verdict
@@ -281,8 +281,8 @@ func (q *Quota) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 }
 
 // Commit records what Check worked out for in, once its chain accepts it: the slot its version takes, and its counts.
-// Its chain calls it right after deciding in, as the facts it decided on have changed since: it records nothing for
-// an event Check didn't decide last.
+// It records nothing for an event Check didn't decide last: its chain commits an event right after deciding it, and
+// by then the facts have changed, so working its plan out again would count wrong.
 func (q *Quota) Commit(in policy.Input, w policy.FactsWriter) {
 	if q.pending.id != in.Event.ID {
 		return

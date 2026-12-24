@@ -96,6 +96,9 @@ const (
 //
 // As its chain accepts an event of its kinds, and only then, it counts it for its key, in a tally named
 // "<id>:first:<key>", up to the first its new key's hold gives.
+//
+// A hold bounds nothing it holds: a Quota of the same kinds in its chain does, as it counts held events toward its
+// caps, so a key and a network send no more for review a day than they could have had taken.
 type Hold struct {
 	id       string
 	kinds    []nostr.Kind
