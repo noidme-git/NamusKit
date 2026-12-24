@@ -101,6 +101,35 @@ extension LogCoverageTests {
         ], category: "moderation.blocks")
     }
 
+    @Test("The list logs a start that meets a wipe under way, and one a wipe overtakes")
+    func blockListStartsMeetingAWipe() async throws {
+        let sink = InMemoryLogSink()
+        let clock = ManualClock()
+        let store = HeldBlockListStore()
+        let list = BlockList(store: store, clock: clock, now: { clock.date }, log: Self.log(sink))
+        var registry = Registry()
+        list.register(into: &registry)
+        let wipe = DataWipe(steps: registry.entries(), journal: InMemoryKeyValueStore())
+
+        await store.hold(.load)
+        let starting = Task { try await list.start() }
+        #expect(await eventually { await store.waitingCount(of: .load) == 1 })
+        await store.hold(.remove)
+        let wiping = Task { await wipe.run() }
+        #expect(await eventually { await store.waitingCount(of: .remove) == 1 })
+        try await list.start()
+        await store.release(.load)
+        try await starting.value
+        await store.release(.remove)
+        #expect(await wiping.value.isComplete)
+
+        Self.expect(sink, [
+            (.notice, "Didn't start: a wipe is under way"),
+            (.notice, "Didn't start: a wipe ran while the store was read, so what it read is dropped"),
+            (.info, "Removed every block")
+        ], category: "moderation.blocks")
+    }
+
     @Test("The file store logs what fails by the error's kind, never an item, and a newer file it leaves untouched")
     func fileStoreEntries() async throws {
         let sink = InMemoryLogSink()

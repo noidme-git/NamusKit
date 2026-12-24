@@ -217,4 +217,54 @@ struct BlockListTests {
         #expect(clock.sleeperCount == 0)
         #expect(try files.load("blocks.json") == nil)
     }
+
+    @Test("A wipe during a start wins: what the read brought is dropped, and the list stays cleared")
+    func wipeDuringStart() async throws {
+        let old = BlockList.Item.person(try Self.person("old"))
+        let store = HeldBlockListStore(BlockList.Snapshot(items: [old: clock.date], updatedDate: clock.date))
+        let list = makeList(store: store)
+        await store.hold(.load)
+        let starting = Task { try await list.start() }
+        #expect(await eventually { await store.waitingCount(of: .load) == 1 })
+
+        #expect(await Self.wipe(list).isComplete)
+        await store.release(.load)
+        try await starting.value
+        #expect(list.snapshot.items.isEmpty)
+
+        // The next start reads the wiped store, and saves the block made before it without what the wipe removed.
+        try await list.block(.word("spoiler"))
+        try await list.start()
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(5))
+        #expect(await eventually { store.snapshot != nil })
+        #expect(store.snapshot?.items.keys.contains(old) == false)
+        #expect(list.contains(old) == false)
+    }
+
+    @Test("A start while a wipe is under way does nothing, so what the store still holds isn't brought back")
+    func startDuringWipe() async throws {
+        let old = BlockList.Item.person(try Self.person("old"))
+        let store = HeldBlockListStore(BlockList.Snapshot(items: [old: clock.date], updatedDate: clock.date))
+        let list = makeList(store: store)
+        try await list.start()
+        #expect(list.contains(old))
+        await store.hold(.remove)
+        let wiping = Task { await Self.wipe(list) }
+        #expect(await eventually { await store.waitingCount(of: .remove) == 1 })
+
+        try await list.start()
+        #expect(list.contains(old) == false)
+        await store.release(.remove)
+        #expect(await wiping.value.isComplete)
+        #expect(list.snapshot.items.isEmpty)
+        #expect(store.snapshot == nil)
+    }
+
+    /// Runs the data wipe of `list` alone.
+    static func wipe(_ list: BlockList) async -> DataWipe.Report {
+        var registry = Registry()
+        list.register(into: &registry)
+        return await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
+    }
 }

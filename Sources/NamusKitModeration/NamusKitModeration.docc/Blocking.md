@@ -117,9 +117,9 @@ both, joins them.
 
 The list writes under "moderation.blocks": each block and unblock by the item's kind only (a person, a word, a topic or
 a subject) with the list's size, a block refused for a full list, its saves and the merges of other devices' copies by
-count, and what fails, by the error's case. ``FileBlockListStore`` writes under "moderation.block-file": a file it
-can't read, parse, encode, save or remove, and a file in a newer format that it leaves untouched. Neither ever writes a
-word, a topic or an identifier.
+count, a start a wipe overtook, and what fails, by the error's case. ``FileBlockListStore`` writes under
+"moderation.block-file": a file it can't read, parse, encode, save or remove, and a file in a newer format that it
+leaves untouched. Neither ever writes a word, a topic or an identifier.
 
 ``BlockList/Reader``, ``VisibilityPolicy`` and ``ContentVisibility`` are pure value code and log nothing: the code that
 reads them logs what it does with the answer.
