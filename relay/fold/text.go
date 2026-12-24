@@ -10,6 +10,11 @@ type Range struct {
 	End int
 }
 
+// joined gives the least range that holds both r and other.
+func (r Range) joined(other Range) Range {
+	return Range{Start: min(r.Start, other.Start), End: max(r.End, other.End)}
+}
+
 // Text is a text as the fold makes it, which knows where each of its runes came from in the text it was folded from,
 // so a finding in the folded text can point at what was written.
 type Text struct {
@@ -52,8 +57,7 @@ func (t Text) Source(folded Range) Range {
 	}
 	source := t.runes[first].from
 	for index := first + 1; index < len(t.runes) && t.runes[index].at < end; index++ {
-		from := t.runes[index].from
-		source = Range{Start: min(source.Start, from.Start), End: max(source.End, from.End)}
+		source = source.joined(t.runes[index].from)
 	}
 	return source
 }

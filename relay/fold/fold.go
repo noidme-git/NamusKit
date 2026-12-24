@@ -13,13 +13,15 @@ import (
 // Fold folds a text as the kit's fold does with no locale: it ignores case, accents and width ("Café" is "cafe",
 // "ＨＥＬＬＯ" is "hello", "Straße" is "strasse"), and what keyboards type differently for one word: compatibility
 // forms are plain letters ("ﬁ" is "fi"), a vowel sign typed in two parts is the one sign, and invisible formatting,
-// variation selectors, skin tones, keycaps and nuktas are left out. Spaces, line breaks and punctuation stay, so the
-// folded text splits into words as the text did. A byte that isn't UTF-8 reads as U+FFFD, so the folded text always
-// is.
+// variation selectors, skin tones, keycaps and nuktas are left out; digits in any script are 0-9 ("२०२४" is "2024"),
+// and in Devanagari a chandrabindu is an anusvara, as is a nasal with a virama before another consonant ("हिन्दी" is
+// "हिंदी"). Spaces, line breaks and punctuation stay, so the folded text splits into words as the text did. A byte that
+// isn't UTF-8 reads as U+FFFD, so the folded text always is.
 //
 // It takes the kit's steps in order. ASCII text is only lowercased. Other text is normalized to Normalization Form
-// KC; folded for case and accents; normalized again, as the folding can split a vowel sign in two; and then each
-// format character, enclosing mark, variation selector, skin tone and nukta is left out.
+// KC; folded for case and accents; normalized again, as the folding can split a vowel sign in two; then each format
+// character, enclosing mark, variation selector, skin tone and nukta is left out, and each digit and chandrabindu
+// takes its form; and last the nasals with a virama before a consonant are joined.
 //
 // The folding for accents is the kit's, which is not Unicode's: a letter keeps its base and loses its marks when the
 // base is Latin, Greek or Cyrillic (below U+0510); after a letter of another script only a first mark from those
@@ -33,7 +35,8 @@ func Fold(text string) Text {
 	pieces = normalize(pieces)
 	pieces = foldCaseAndAccents(pieces)
 	pieces = normalize(pieces)
-	pieces = dropInvisible(pieces)
+	pieces = finalForms(pieces)
+	pieces = joinNasals(pieces)
 	return textOf(pieces, len(text))
 }
 
@@ -47,6 +50,12 @@ const (
 	combiningGraphemeJoiner = 0x034F
 	skinTonesFirst          = 0x1F3FB
 	skinTonesLast           = 0x1F3FF
+	chandrabindu            = 0x0901
+	anusvara                = 0x0902
+	virama                  = 0x094D
+	// The Devanagari consonants, from ka to ha.
+	consonantsFirst = 0x0915
+	consonantsLast  = 0x0939
 )
 
 // piece is a rune on its way through the fold, with the part of the original it came from.
@@ -114,7 +123,7 @@ func normalize(pieces []piece) []piece {
 		}
 		joiners := 0
 		for _, p := range read {
-			from = Range{Start: min(from.Start, p.from.Start), End: max(from.End, p.from.End)}
+			from = from.joined(p.from)
 			if p.r == combiningGraphemeJoiner {
 				joiners++
 			}
@@ -219,23 +228,63 @@ func foldCluster(folded []piece, base piece, extenders []piece) []piece {
 	return folded
 }
 
-// dropInvisible leaves out what the fold doesn't keep of a normalized, folded text: format characters, enclosing
-// marks, variation selectors, skin tones and nuktas; and lowercases an ASCII capital a compatibility form brought
-// back.
-func dropInvisible(pieces []piece) []piece {
+// finalForms gives each rune of a normalized, folded text the form the fold ends with, leaving out the runes it
+// doesn't keep.
+func finalForms(pieces []piece) []piece {
 	kept := pieces[:0]
 	for _, p := range pieces {
-		props := propertiesOf(p.r)
-		switch {
-		case props.class == classFormat, props.class == classEnclosingMark, props.variationSelector,
-			skinTonesFirst <= p.r && p.r <= skinTonesLast, isNukta(p.r):
-			continue
-		case 'A' <= p.r && p.r <= 'Z':
-			p.r += 'a' - 'A'
+		if r, ok := finalForm(p.r); ok {
+			kept = append(kept, piece{r: r, from: p.from})
 		}
-		kept = append(kept, p)
 	}
 	return kept
+}
+
+// finalForm gives the form a rune of a normalized, folded text ends with, or false when the fold leaves it out:
+// format characters (joiners, direction marks, a soft hyphen), enclosing marks (keycaps), variation selectors, skin
+// tones and nuktas go; an ASCII capital, which a compatibility form can bring back, is lowercased; a digit of any
+// script is its ASCII digit; and a Devanagari chandrabindu is an anusvara.
+func finalForm(r rune) (rune, bool) {
+	props := propertiesOf(r)
+	switch {
+	case props.class == classFormat, props.class == classEnclosingMark, props.variationSelector,
+		skinTonesFirst <= r && r <= skinTonesLast, isNukta(r):
+		return 0, false
+	case 'A' <= r && r <= 'Z':
+		return r + 'a' - 'A', true
+	case r < utf8.RuneSelf:
+		return r, true
+	case props.class == classDigit:
+		return '0' + rune(props.digit), true
+	case r == chandrabindu:
+		return anusvara, true
+	}
+	return r, true
+}
+
+// joinNasals writes each Devanagari nasal that has a virama before another consonant as an anusvara, as Hindi writes
+// either way ("हिन्दी" and "हिंदी", "सम्बन्ध" and "संबंध"); the anusvara came from the nasal and its virama.
+func joinNasals(pieces []piece) []piece {
+	joined := pieces[:0]
+	for index := 0; index < len(pieces); index++ {
+		p := pieces[index]
+		if isNasal(p.r) && index+2 < len(pieces) && pieces[index+1].r == virama &&
+			consonantsFirst <= pieces[index+2].r && pieces[index+2].r <= consonantsLast {
+			p = piece{r: anusvara, from: p.from.joined(pieces[index+1].from)}
+			index++
+		}
+		joined = append(joined, p)
+	}
+	return joined
+}
+
+// isNasal reports whether r is one of the Devanagari nasals the fold joins: nga, nya, nna, na and ma.
+func isNasal(r rune) bool {
+	switch r {
+	case 0x0919, 0x091E, 0x0923, 0x0928, 0x092E:
+		return true
+	}
+	return false
 }
 
 // isNukta reports whether r is the nukta of an Indian script: Devanagari, Bengali, Gurmukhi, Gujarati, Oriya,

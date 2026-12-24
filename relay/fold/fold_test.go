@@ -1,7 +1,6 @@
 package fold_test
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -18,20 +17,9 @@ type foldExpect struct {
 	Folded string `json:"folded"`
 }
 
-// scriptStepCases are the fold vectors' cases the script steps make: digits in an Indian or Arabic script read as
-// 0-9, and in Devanagari a chandrabindu, or a nasal with a virama before a consonant, read as an anusvara.
-func scriptStepCases() []string {
-	return []string{"digits-devanagari", "digits-tamil", "digits-telugu", "digits-bengali", "digits-gurmukhi",
-		"digits-arabic-indic", "devanagari-chandrabindu", "devanagari-nasal-with-virama-before-a-consonant",
-		"devanagari-two-nasals-with-viramas"}
-}
-
-// Fold makes what the kit's fold makes of every case of the kit's fold vectors but the script steps' cases.
+// Fold makes what the kit's fold makes of every case of the kit's fold vectors.
 func TestFoldVectors(t *testing.T) {
 	vectors.Load(t, "fold").Run(t, func(t *testing.T, c vectors.Case) {
-		if slices.Contains(scriptStepCases(), c.Name) {
-			t.Skip("a script step's case")
-		}
 		var input foldInput
 		var expect foldExpect
 		c.Decode(t, &input, &expect)
@@ -39,6 +27,55 @@ func TestFoldVectors(t *testing.T) {
 			t.Errorf("Fold(%+q) = %+q, want %+q", input.Text, got, expect.Folded)
 		}
 	})
+}
+
+// The script steps, after the drops: digits in any script read as 0-9, and in Devanagari a chandrabindu reads as an
+// anusvara, as does a nasal with a virama before a consonant, with the kit's fold's own results.
+func TestScriptSteps(t *testing.T) {
+	tests := []struct {
+		name, text, want string
+	}{
+		{"Gujarati digits", "૧૨", "12"},
+		{"Oriya digits", "୩୪", "34"},
+		{"Kannada digits", "೫೬", "56"},
+		{"Malayalam digits", "൭൮", "78"},
+		{"Thai digits", "๑๙", "19"},
+		{"a Lao digit", "໒", "2"},
+		{"a Tibetan digit", "༣", "3"},
+		{"a Myanmar digit", "၄", "4"},
+		{"a Khmer digit", "១", "1"},
+		{"extended Arabic-Indic digits", "۴۵", "45"},
+		{"an N'Ko digit", "߃", "3"},
+		{"an Adlam digit", "\U0001e953", "3"},
+		{"a Mongolian digit", "᠕", "5"},
+		{"digits inside a word", "कोल१२", "कोल12"},
+		{"a digit loses an accent", "१\u0301", "1"},
+		{"a chandrabindu", "हँसी", "हंसी"},
+		{"nga with a virama", "ङ्क", "ंक"},
+		{"nya with a virama", "ञ्च", "ंच"},
+		{"nna with a virama", "ण्ड", "ंड"},
+		{"na with a virama", "हिन्दी", "हिंदी"},
+		{"ma with a virama", "म्ब", "ंब"},
+		{"two in a word", "सम्बन्ध", "संबंध"},
+		{"two in a row", "न्न्द", "ंंद"},
+		{"across a joiner the fold leaves out", "न्\u200dद", "ंद"},
+		{"across a non-joiner the fold leaves out", "न्\u200cद", "ंद"},
+		{"before a consonant with a nukta", "न्ज़", "ंज"},
+		{"at the end of a word", "अहम्", "अहम्"},
+		{"before a space", "न् द", "न् द"},
+		{"before a vowel", "न्अ", "न्अ"},
+		{"a consonant that isn't a nasal", "क्क", "क्क"},
+		{"nnna, which has its nukta built in", "न\u093c्द", "ऩ्द"},
+		{"Bengali keeps its nasal", "ন্দ", "ন্দ"},
+		{"Bengali keeps its chandrabindu", "ঁ", "ঁ"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := fold.Fold(test.text).String(); got != test.want {
+				t.Errorf("Fold(%+q) = %+q, want %+q", test.text, got, test.want)
+			}
+		})
+	}
 }
 
 // Each step of the fold, in order, on cases the vectors don't hold, with the kit's fold's own results.
@@ -116,6 +153,10 @@ func TestSource(t *testing.T) {
 		{"a range before the start is clipped", "Café", fold.Range{Start: -3, End: 1}, fold.Range{Start: 0, End: 1}},
 		{"a range ending before it starts is empty", "Café", fold.Range{Start: 3, End: 1},
 			fold.Range{Start: 3, End: 3}},
+		{"an anusvara is the nasal and its virama", "हिन्दी", fold.Range{Start: 6, End: 9},
+			fold.Range{Start: 6, End: 12}},
+		{"what follows an anusvara", "हिन्दी", fold.Range{Start: 9, End: 12}, fold.Range{Start: 12, End: 15}},
+		{"a digit is its digit", "२०२४", fold.Range{Start: 1, End: 3}, fold.Range{Start: 3, End: 9}},
 		{"the whole text", "Ｎé", fold.Range{Start: 0, End: 3}, fold.Range{Start: 0, End: 5}},
 	}
 	for _, test := range tests {
