@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -56,14 +57,25 @@ func TestARightsRequestIsDueWhenItsPeriodEnds(t *testing.T) {
 
 func TestClocksKeepTheOperatorsOtherClocksAndPoints(t *testing.T) {
 	orders := cases.Clock{ResolveWithin: 3 * time.Hour, PageBefore: time.Hour}
-	own := cases.Clock{AcknowledgeWithin: 2 * day, ResolveWithin: 45 * day, WarnBefore: 7 * day, PageBefore: day}
-	table, err := rights.Clocks(cases.Table{"orders": orders, rights.Class: own})
-	if err != nil {
-		t.Fatalf("Clocks: %v", err)
+	tests := []struct {
+		name string
+		own  cases.Clock
+	}{
+		{"a rights clock with points of its own",
+			cases.Clock{AcknowledgeWithin: 2 * day, ResolveWithin: 45 * day, WarnBefore: 3 * day, PageBefore: 2 * day}},
+		{"a rights clock with none: the default's aren't added", cases.Clock{ResolveWithin: 45 * day}},
 	}
-	want := cases.Table{"orders": orders, rights.Class: own}
-	if !maps.Equal(table, want) {
-		t.Errorf("Clocks = %v; want %v, unchanged", table, want)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			table, err := rights.Clocks(cases.Table{"orders": orders, rights.Class: test.own})
+			if err != nil {
+				t.Fatalf("Clocks: %v", err)
+			}
+			want := cases.Table{"orders": orders, rights.Class: test.own}
+			if !maps.Equal(table, want) {
+				t.Errorf("Clocks = %v; want %v, unchanged", table, want)
+			}
+		})
 	}
 }
 
@@ -132,7 +144,7 @@ func TestARequestWhoseCaseOpensOffItsPeriodFailsOnce(t *testing.T) {
 	}
 }
 
-func TestARequestNotDecidedWithinItsPeriodIsMissed(t *testing.T) {
+func TestARequestNotDecidedWithinItsPeriodIsWarnedPagedThenMissed(t *testing.T) {
 	table, err := rights.Clocks(nil)
 	if err != nil {
 		t.Fatalf("Clocks: %v", err)
@@ -151,15 +163,30 @@ func TestARequestNotDecidedWithinItsPeriodIsMissed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deciding the second request: %v", err)
 	}
-	open := []cases.Case{waiting, decided}
-	if alerts := cases.Scan(openedAt().Add(30*day-time.Second), open, table, nil); alerts != nil {
-		t.Errorf("a second before the period ends, alerts %+v; want none", alerts)
+	open, due := []cases.Case{waiting, decided}, openedAt().Add(30*day)
+	steps := []struct {
+		name string
+		at   time.Time
+		want cases.Level // none for no alert
+	}{
+		{"a second before the warning", due.Add(-7*day - time.Second), ""},
+		{"a week before the period ends", due.Add(-7 * day), cases.Warn},
+		{"a second before the page", due.Add(-day - time.Second), ""},
+		{"a day before the period ends", due.Add(-day), cases.Page},
+		{"a second before the period ends", due.Add(-time.Second), ""},
+		{"as the period ends", due, cases.Missed},
 	}
-	alerts := cases.Scan(openedAt().Add(30*day), open, table, nil)
-	want := cases.Alert{Number: cases.TicketNumberOf("request-1"), Class: rights.Class, Promise: cases.Resolution,
-		Due: openedAt().Add(30 * day), Level: cases.Missed}
-	if len(alerts) != 1 || alerts[0] != want {
-		t.Errorf("as the period ends, alerts %+v; want the undecided request's missed resolution alone, %+v",
-			alerts, want)
+	var sent []cases.Alert
+	for _, step := range steps {
+		alerts := cases.Scan(step.at, open, table, sent)
+		var want []cases.Alert
+		if step.want != "" {
+			want = []cases.Alert{{Number: cases.TicketNumberOf("request-1"), Class: rights.Class,
+				Promise: cases.Resolution, Due: due, Level: step.want}}
+		}
+		if !slices.Equal(alerts, want) {
+			t.Errorf("%s, alerts %+v; want %+v, for the undecided request alone", step.name, alerts, want)
+		}
+		sent = append(sent, alerts...)
 	}
 }

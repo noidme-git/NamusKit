@@ -12,7 +12,8 @@
 //     about the key, with no reporter in them, its labels, its bans and its registration, sealed from the operator's
 //     key to the key alone.
 //   - Clocks adds to the table the case store opens cases on the clock for data-rights requests: each resolved
-//     within 30 days, unless the operator publishes another period, and 90 at most.
+//     within 30 days, the operator warned a week before and paged a day before, unless the operator publishes a
+//     clock of its own, whose period is 90 days at most.
 //   - Erasures checks the erasure orders an outside rights system sends, so a program takes those its Ed25519 key
 //     signed for this relay, and nothing else. A relay needs no such system.
 //
