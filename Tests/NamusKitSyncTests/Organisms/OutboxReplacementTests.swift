@@ -246,6 +246,30 @@ struct OutboxReplacementTests {
         #expect(await outbox.state(of: "v1", to: "ana") == nil)
     }
 
+    /// Each run that ends before its outbox loads counts its items from the first place, so across those runs only the
+    /// dates the items were added tell which version is the newer: an edit a later run made replaces the version an
+    /// earlier run added after something else, which its place alone would rank above the edit.
+    @Test func versionsAddedInRunsThatNeverLoadedRankByWhenTheyWereAdded() async throws {
+        let store = InMemoryFileStore()
+        let offline = FakeTransport()
+        offline.setReachable(false)
+        let earlierRun = makeOutbox([offline], store: store)
+        await earlierRun.add(item("x"))
+        await earlierRun.add(version("v1"))
+        let laterClock = ManualClock()
+        laterClock.advance(by: .seconds(60))
+        let laterRun = makeOutbox([offline], store: store, clock: laterClock)
+        await laterRun.add(version("v2"))
+        let server = FakeTransport()
+        let outbox = makeOutbox([server], store: store)
+
+        try await outbox.start()
+        await outbox.settle()
+
+        #expect(server.sentIDs == ["x", "v2"])
+        #expect(await outbox.state(of: "v1", to: "ana") == nil)
+    }
+
     /// At load, the saved version an earlier add replaces leaves before the outbox makes room, as it does when an item
     /// is added: it never pushes out the newer version, even a less urgent one, at a destination's limit.
     @Test func aSavedVersionTheLoadReplacesTakesNoRoomFromTheNewerOne() async throws {
