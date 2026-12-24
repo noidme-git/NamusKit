@@ -398,6 +398,49 @@ func TestARestoreLeavesAStateFileThatsThereAndDiffersAlone(t *testing.T) {
 	}
 }
 
+func TestADryRunChecksAndCountsAndWritesNothing(t *testing.T) {
+	kept, takenDown := event(30402, 1, `[["d","bench"]]`), event(30402, 2, `[["d","lamp"]]`)
+	backedUpBans := filepath.Join(t.TempDir(), "bans")
+	if err := os.WriteFile(backedUpBans, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := banfile.NewWriter(backedUpBans, nil).Append(bans.Entry{Subject: bans.Event,
+		Value: fmt.Sprintf("%064x", 2), Why: "takedown", Ticket: "T-1", At: madeAt.Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	banList, err := os.ReadFile(backedUpBans)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The machine is new: the ban list isn't at its path, and the backup's copy is the one the import is checked
+	// against.
+	bansPath := filepath.Join(t.TempDir(), "bans")
+	fake := newFake(t)
+	var logged []string
+	restored, err := backup.Restore(context.Background(), backup.RestoreOptions{
+		Archive: tarOf(t, handMadeArchive{"events.jsonl", tar.TypeReg, lines(kept, takenDown)},
+			handMadeArchive{"files" + bansPath, tar.TypeReg, string(banList)}),
+		Events: backup.Strfry{Binary: fake.binary}, Files: []string{bansPath}, Bans: bansPath,
+		Now: func() time.Time { return madeAt }, Log: func(line string) { logged = append(logged, line) },
+		DryRun: true,
+	})
+	if err != nil {
+		t.Fatalf("a dry run: %v", err)
+	}
+	if want := (backup.Restored{Events: 1, LeftOut: 1, Files: 1}); restored != want {
+		t.Errorf("a dry run counted %+v, want %+v", restored, want)
+	}
+	if _, err := os.Lstat(bansPath); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a dry run put a state file back")
+	}
+	if calls := fake.calls(t); len(calls) != 0 {
+		t.Errorf("a dry run ran strfry: %q", calls)
+	}
+	if len(logged) != 1 || !strings.Contains(logged[0], "dry run") || strings.Contains(logged[0], "plinth") {
+		t.Errorf("a dry run logged %q, want one line that says it's a dry run, with no event in it", logged)
+	}
+}
+
 // names are the names of what's in the folder at path.
 func names(t *testing.T, path string) []string {
 	t.Helper()

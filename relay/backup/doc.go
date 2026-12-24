@@ -32,7 +32,8 @@
 // removed listing, whatever the backup's age, and a ban list newer than the backup, kept elsewhere, covers what was
 // removed since. A restore never replaces a state file that's there and differs from the backup's copy, since that
 // would lose what was written to it since, such as a ban: an operator moves such a file aside to replace it, and
-// moves a newer ban list to its path once the restore is done.
+// moves a newer ban list to its path once the restore is done. A dry run checks and counts as a restore does, and
+// writes nothing.
 //
 // # Sealing
 //

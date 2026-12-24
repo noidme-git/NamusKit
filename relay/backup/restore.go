@@ -46,9 +46,12 @@ type RestoreOptions struct {
 	// Log takes a line for the restore, with its counts, and banfile's for the ban list, never an event or a file's
 	// contents; nil means none.
 	Log func(line string)
+	// DryRun checks and counts all a restore does, and writes nothing: no state file goes back, and nothing is
+	// imported.
+	DryRun bool
 }
 
-// Restored is what a restore put back.
+// Restored is what a restore put back, or, for a dry run, would.
 type Restored struct {
 	// Events counts the events given to the event store's import.
 	Events int
@@ -103,6 +106,14 @@ func Restore(ctx context.Context, o RestoreOptions) (Restored, error) {
 				return fn(line)
 			})
 		})
+	}
+	if o.DryRun {
+		if err := kept(func([]byte) error { return nil }); err != nil {
+			return Restored{}, err
+		}
+		o.logf("restore, a dry run: %d events to import, %d to leave out that the ban list bans, %d state files to "+
+			"put back; nothing written", restored.Events, restored.LeftOut, restored.Files)
+		return restored, nil
 	}
 	if err := putBackAll(o.Archive); err != nil {
 		return Restored{}, err

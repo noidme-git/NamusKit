@@ -4,6 +4,7 @@
 //	relay-backup make -instance <file> -strfry <program> [-strfry-config <file>] -work <folder>
 //	relay-backup open -key <private half> -in <sealed backup> -out <archive>
 //	relay-backup restore -instance <file> -strfry <program> [-strfry-config <file>] -archive <archive> -bans <ban list>
+//		(-approved <reference> | -dry-run)
 //
 // make runs on the server, nightly: it exports the instance's backup kinds through strfry, copies its state files,
 // seals them to the public half of the backup key the instance names, and puts the backup at the instance's target,
@@ -11,7 +12,19 @@
 // half is kept, off the server: it opens a backup, fetched from the target, into its archive, a tar, and writes the
 // archive only when the whole backup opens. restore runs on the server with its programs stopped: it puts the
 // archive's state files back and imports its events, but none the ban list at -bans bans, so no removed listing
-// comes back; -bans may be the backup's own ban list, one of the instance's files, or a newer one.
+// comes back. -bans is the instance's ban list, whose copy in the backup the import is then checked against, or a
+// newer one kept elsewhere.
+//
+// restore never replaces a state file that's there and differs from the backup's copy: it stops before it writes
+// anything, naming the file, since what was written to it since the backup, such as a ban, would be lost. To replace
+// one on purpose, move it aside first. When the state files outlived the event store, move them aside, give the ban
+// list among them as -bans, and move them back once the restore is done; a newer ban list kept elsewhere goes to the
+// instance's path the same way, or the relay starts again enforcing the backup's older one.
+//
+// restore changes the server, so it runs only with -approved, where the OK for it is written (a note's path and line,
+// or a date and the words), which it logs, or as a dry run, -dry-run, which checks the archive, the state files and
+// the ban list, and logs what a restore would import, leave out and put back, writing nothing. make and open take no
+// approval: make is the scheduled job the instance's backup asks for, and open writes only a new file of its own.
 //
 // It writes counts to standard error, never an event, a file's contents or a key. It exits 0 when it's done, 1 when
 // it fails, and 2 for a command it can't run as given.
@@ -42,7 +55,8 @@ import (
 const usage = `usage:
   relay-backup make -instance <file> -strfry <program> [-strfry-config <file>] -work <folder>
   relay-backup open -key <private half> -in <sealed backup> -out <archive>
-  relay-backup restore -instance <file> -strfry <program> [-strfry-config <file>] -archive <archive> -bans <ban list>`
+  relay-backup restore -instance <file> -strfry <program> [-strfry-config <file>] -archive <archive> -bans <ban list>
+    (-approved <reference> | -dry-run)`
 
 // errUsage is a command run with what it can't take: its message says what.
 type errUsage string
@@ -237,13 +251,16 @@ func openBackup(args []string) error {
 
 // restoreBackup is the restore command.
 func restoreBackup(ctx context.Context, args []string, now func() time.Time, log func(string)) error {
-	var instanceFile, strfry, strfryConfig, archivePath, bans string
+	var instanceFile, strfry, strfryConfig, archivePath, bans, approved string
+	var dryRun bool
 	err := flags("restore", args, func(set *flag.FlagSet) {
 		set.StringVar(&instanceFile, "instance", "", "the instance file")
 		set.StringVar(&strfry, "strfry", "", "strfry's program, by its full path")
 		set.StringVar(&strfryConfig, "strfry-config", "", "strfry's configuration file")
 		set.StringVar(&archivePath, "archive", "", "the archive open wrote")
 		set.StringVar(&bans, "bans", "", "the ban list the import is checked against, by its full path")
+		set.StringVar(&approved, "approved", "", "where the OK for the restore is written")
+		set.BoolVar(&dryRun, "dry-run", false, "check and count, and write nothing")
 	})
 	if err == nil {
 		err = required("restore", map[string]string{"-instance": instanceFile, "-strfry": strfry,
@@ -251,6 +268,10 @@ func restoreBackup(ctx context.Context, args []string, now func() time.Time, log
 	}
 	if err != nil {
 		return err
+	}
+	approval, err := instance.Authorize(approved, dryRun)
+	if err != nil {
+		return errUsage("restore: " + err.Error())
 	}
 	_, settings, err := readBackup("restore", instanceFile)
 	if err != nil {
@@ -261,6 +282,9 @@ func restoreBackup(ctx context.Context, args []string, now func() time.Time, log
 		return err
 	}
 	defer archive.Close()
+	if !dryRun {
+		log("restore approved " + approval.String())
+	}
 	_, err = backup.Restore(ctx, backup.RestoreOptions{
 		Archive: archive,
 		Events:  backup.Strfry{Binary: strfry, Config: strfryConfig},
@@ -268,6 +292,7 @@ func restoreBackup(ctx context.Context, args []string, now func() time.Time, log
 		Bans:    bans,
 		Now:     now,
 		Log:     log,
+		DryRun:  dryRun,
 	})
 	return err
 }

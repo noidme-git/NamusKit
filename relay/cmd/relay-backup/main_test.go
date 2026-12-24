@@ -129,9 +129,23 @@ func TestABackupMadeOpenedAndRestoredBringsBackNoRemovedListing(t *testing.T) {
 		t.Fatal(err)
 	}
 	status, _, stderr = command(at, "restore", "-instance", instanceFile, "-strfry", strfry, "-archive", archive,
-		"-bans", bansPath)
+		"-bans", bansPath, "-dry-run")
+	if status != 0 || !strings.Contains(stderr, "dry run") {
+		t.Fatalf("restore's dry run: status %d, %s", status, stderr)
+	}
+	if _, err := os.Stat(imported); err == nil {
+		t.Errorf("restore's dry run imported events")
+	}
+	if _, err := os.Stat(bansPath); err == nil {
+		t.Errorf("restore's dry run put the ban list back")
+	}
+	status, _, stderr = command(at, "restore", "-instance", instanceFile, "-strfry", strfry, "-archive", archive,
+		"-bans", bansPath, "-approved", "notes/restores.md:3")
 	if status != 0 {
 		t.Fatalf("restore: status %d, %s", status, stderr)
+	}
+	if !strings.Contains(stderr, "approved notes/restores.md:3") {
+		t.Errorf("restore didn't log its approval: %s", stderr)
 	}
 	got, err := os.ReadFile(imported)
 	if err != nil {
@@ -165,7 +179,12 @@ func TestTheCommandRefusesWhatItCantRun(t *testing.T) {
 			"-work", dir}, "no backup"},
 		{"open with no key", []string{"open", "-in", "a", "-out", "b"}, "-key"},
 		{"restore with no ban list", []string{"restore", "-instance", noBackup, "-strfry", "/usr/bin/strfry",
-			"-archive", "a"}, "-bans"},
+			"-archive", "a", "-dry-run"}, "-bans"},
+		{"restore with no approval", []string{"restore", "-instance", noBackup, "-strfry", "/usr/bin/strfry",
+			"-archive", "a", "-bans", "/var/lib/relay/bans"}, "--approved"},
+		{"restore with a reference that isn't one", []string{"restore", "-instance", noBackup, "-strfry",
+			"/usr/bin/strfry", "-archive", "a", "-bans", "/var/lib/relay/bans", "-approved", "soon"},
+			"not an approval reference"},
 	} {
 		status, _, stderr := command(at, test.args...)
 		if status != 2 || !strings.Contains(stderr, test.says) {
