@@ -1,0 +1,13 @@
+// Package contract holds the seams a relay's services meet each other and the outside world at, and the values that
+// cross them, so each service builds and is tested on its own, with fakes, before the parts behind its seams exist:
+//
+//   - Classifier, which checks a blob for content no server may serve (BlobRef in, SafetyVerdict out);
+//   - CachePurger, which drops copies of URLs a cache in front of a server keeps;
+//   - PushProvider, which delivers one push to one device (Notification in, PushResult out);
+//   - Step, one idempotent step of a plan, which a plan's executor records as it runs it.
+//
+// A seam's implementations are organisms, and only a command wires the real ones in; contracttest holds a fake of
+// each. This package holds values and interfaces only: no I/O, no clock and no logging.
+//
+// Level: atom.
+package contract
