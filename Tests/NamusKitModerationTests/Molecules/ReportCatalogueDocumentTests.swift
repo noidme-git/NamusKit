@@ -15,32 +15,6 @@ struct ReportCatalogueDocumentTests {
         #expect(try ReportCatalogue(document: Self.golden, languages: ["hi"]) == Self.hindi())
     }
 
-    @Test("The first of the person's languages the document offers is the one picked")
-    func firstOfferedPreference() throws {
-        #expect(try ReportCatalogue(document: Self.golden, languages: ["ta", "hi", "en"]) == Self.hindi())
-        #expect(try ReportCatalogue(document: Self.golden, languages: ["en-IN", "hi"]) == Self.english())
-    }
-
-    @Test(
-        "A language matches by its tag or its first part, whatever its case, and with an underscore for a hyphen",
-        arguments: ["hi-IN", "HI", "hi_IN", "Hi-Deva-IN"]
-    )
-    func languageMatches(_ preferred: String) throws {
-        #expect(try ReportCatalogue(document: Self.golden, languages: [preferred]) == Self.hindi())
-    }
-
-    @Test("With none of the person's languages offered, the document's first is picked", arguments: [[], ["ta"], [""]])
-    func fallsBackToTheFirst(_ languages: [String]) throws {
-        #expect(try ReportCatalogue(document: Self.golden, languages: languages) == Self.english())
-    }
-
-    @Test("A tag the document offers exactly is picked before one that shares only its first part")
-    func exactBeforeNear() throws {
-        let document = Self.document(languages: #"["pt-PT", "pt-BR"]"#, title: #"{"pt-PT": "PT", "pt-BR": "BR"}"#)
-        #expect(try Self.firstTitle(ReportCatalogue(document: document, languages: ["pt-BR"])) == "BR")
-        #expect(try Self.firstTitle(ReportCatalogue(document: document, languages: ["pt"])) == "PT")
-    }
-
     @Test("Words missing in the picked language are given in the document's first")
     func missingWordsFallBack() throws {
         let catalogue = try ReportCatalogue(document: Self.golden, languages: ["hi"])
@@ -128,10 +102,14 @@ struct ReportCatalogueDocumentTests {
         #expect(try ReportCatalogue(document: written, languages: [language]) == catalogue)
     }
 
-    @Test("A catalogue the format can't carry, or an empty language, isn't written")
+    @Test("A catalogue the format can't carry, or a language that isn't a tag, isn't written")
     func unwritable() throws {
         var catalogue = try Self.english()
-        #expect(throws: ModerationError.invalidCatalogue) { try catalogue.document(language: "") }
+        for language in ["", "pt_BR", "h\u{EF}", "en-"] {
+            #expect(throws: ModerationError.invalidCatalogue, "\(language)") {
+                try catalogue.document(language: language)
+            }
+        }
         catalogue.version = 1 << 53
         #expect(throws: ModerationError.invalidCatalogue) { try catalogue.document(language: "en") }
     }
@@ -163,14 +141,17 @@ extension ReportCatalogueDocumentTests {
         case noFormat, formatAsText, fractionalFormat, olderFormat, noVersion, fractionalVersion, dateAsText,
              noLanguages, emptyLanguages, repeatedLanguage, titleAsText, titleWithoutTheFirstLanguage,
              titleWordAsNumber, unknownSubjectKind, unknownAsk, flagAsText, nullSummary, extrasWithNumber,
-             relativeLink, longIdentifier, emptyIdentifier, clockAsText, clockFraction
+             relativeLink, longIdentifier, emptyIdentifier, clockAsText, clockFraction, languageWithUnderscore,
+             languageWithAccent, languageWithEmptyPart, languagePartTooLong
 
         var original: String {
             switch self {
             case .noFormat, .formatAsText, .fractionalFormat, .olderFormat: #""v": 1,"#
             case .noVersion, .fractionalVersion: #""version": 3,"#
             case .dateAsText: #""issuedDate": 1800000000"#
-            case .noLanguages, .emptyLanguages, .repeatedLanguage: #""languages": ["en", "hi"],"#
+            case .noLanguages, .emptyLanguages, .repeatedLanguage, .languageWithUnderscore, .languageWithAccent,
+                 .languageWithEmptyPart, .languagePartTooLong:
+                #""languages": ["en", "hi"],"#
             case .titleAsText, .titleWithoutTheFirstLanguage, .titleWordAsNumber:
                 #""title": {"en": "Scam or fraud", "hi": "धोखाधड़ी"}"#
             case .unknownSubjectKind: #""subjects": ["item", "message"]"#
@@ -209,6 +190,10 @@ extension ReportCatalogueDocumentTests {
             case .emptyIdentifier: #""id": """#
             case .clockAsText: #""acknowledgeWithin": "3600""#
             case .clockFraction: #""acknowledgeWithin": 3600.5"#
+            case .languageWithUnderscore: #""languages": ["en", "hi_IN"],"#
+            case .languageWithAccent: #""languages": ["en", "h\#u{EF}"],"#
+            case .languageWithEmptyPart: #""languages": ["en", "hi--IN"],"#
+            case .languagePartTooLong: #""languages": ["en", "hi-abcdefghi"],"#
             }
         }
     }

@@ -122,9 +122,19 @@ then checked with ``ReportCatalogue/validated(requiring:limits:)``, so a documen
 catalogue's rules or its limits, or lacks a reason the app requires, throws ``ModerationError/invalidCatalogue``.
 
 Each title, summary and group is an object of words by language. `languages` lists the languages the document gives,
-each once, the first of them the one every word has. The language picked is the first of the person's that the
-document offers, matched by its whole tag or else by its first part, ignoring case and reading an underscore as a
-hyphen; when it offers none of them, its first. A word missing in the language picked is given in the first.
+each once, the first of them the one every word has; each is a tag of parts of 1 to 8 ASCII letters or digits,
+joined by hyphens, such as `zh-Hans`, and a document with any other is refused. The language picked is the one the
+document offers for the first of the person's it has one for:
+
+1. Their whole tag, then the tag with its last part dropped, one part at a time, as RFC 4647 looks tags up, so
+   zh-Hans-CN finds zh-Hans before zh, and a person reading Simplified Chinese never gets Traditional when both are
+   offered.
+2. Failing that, the tag offered that shares the most of its first parts, at least the first, the earliest offered on
+   a tie: zh-Hans-CN finds zh-Hans-SG before zh-Hant-TW.
+
+Tags are compared ignoring the case of ASCII letters only, as code in any language can, and a person's underscore
+reads as a hyphen. When the document offers none of the person's languages, its first is picked. A word missing in
+the language picked is given in the first.
 
 ``ReportCatalogue/document(language:)`` writes a catalogue as this format, its words under one language, as canonical
 JSON, so the same catalogue always gives the same bytes. Its dates are written in whole seconds, rounded down, and it

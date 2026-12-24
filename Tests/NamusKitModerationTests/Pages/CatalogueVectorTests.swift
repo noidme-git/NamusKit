@@ -67,7 +67,22 @@ struct CatalogueVectorTests {
             isValid: true
         ),
         Sample(name: "language-exact-tag-before-near", document: portuguese, languages: ["pt-BR"], isValid: true),
-        Sample(name: "language-near-by-first-part", document: portuguese, languages: ["pt"], isValid: true)
+        Sample(name: "language-near-by-first-part", document: portuguese, languages: ["pt"], isValid: true),
+        Sample(name: "language-script-kept", document: chinese, languages: ["zh-Hans-CN"], isValid: true),
+        Sample(name: "language-script-kept-other", document: chinese, languages: ["zh-Hant-TW"], isValid: true),
+        Sample(
+            name: "language-private-use-dropped",
+            document: chinese,
+            languages: ["zh-Hans-CN-x-home"],
+            isValid: true
+        ),
+        Sample(
+            name: "language-most-shared-parts",
+            document: chineseWithRegions,
+            languages: ["zh-Hans-CN"],
+            isValid: true
+        ),
+        Sample(name: "language-ascii-case-only", document: korean, languages: ["\u{212A}O"], isValid: true)
     ]
 
     static let broken = ReportCatalogueDocumentTests.Broken.allCases.map { broken in
@@ -198,6 +213,23 @@ struct CatalogueVectorTests {
     static let portuguese = """
     {"v": 1, "version": 1, "issuedDate": 1800000000, "languages": ["pt-PT", "pt-BR"],
      "reasons": [{"id": "spam", "title": {"pt-PT": "PT", "pt-BR": "BR"}, "subjects": ["item"]}]}
+    """
+
+    static let chinese = """
+    {"v": 1, "version": 1, "issuedDate": 1800000000, "languages": ["en", "zh-Hant", "zh-Hans"],
+     "reasons": [{"id": "spam", "title": {"en": "EN", "zh-Hant": "Hant", "zh-Hans": "Hans"}, "subjects": ["item"]}]}
+    """
+
+    /// A Kelvin sign lowercases to an ASCII k in Unicode, but it isn't the letter K.
+    static let korean = """
+    {"v": 1, "version": 1, "issuedDate": 1800000000, "languages": ["en", "ko"],
+     "reasons": [{"id": "spam", "title": {"en": "EN", "ko": "KO"}, "subjects": ["item"]}]}
+    """
+
+    static let chineseWithRegions = """
+    {"v": 1, "version": 1, "issuedDate": 1800000000, "languages": ["en", "zh-Hant-TW", "zh-Hans-SG"],
+     "reasons": [{"id": "spam", "title": {"en": "EN", "zh-Hant-TW": "Hant", "zh-Hans-SG": "Hans"},
+                  "subjects": ["item"]}]}
     """
 
     /// A document in English holding `reason`, twice when `twice`, and `clocks`.

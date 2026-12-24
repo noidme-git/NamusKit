@@ -19,11 +19,14 @@ extension ReportCatalogue {
     /// ```
     ///
     /// - `v` is the format, 1; `version` is the catalogue's, as the operator counts them.
-    /// - `languages` lists the languages the words are given in, the first of them the one every word has.
-    /// - Each title, summary and group is an object of words by language. The language picked is the first of
-    ///   `languages` the document offers, matched by its whole tag or else by its first part, ignoring case and
-    ///   reading an underscore as a hyphen; when it offers none of them, the document's first. A word the document
-    ///   doesn't give in the language picked is given in its first.
+    /// - `languages` lists the languages the words are given in, each once, the first of them the one every word
+    ///   has. Each is a tag of parts of 1 to 8 ASCII letters or digits, joined by hyphens, such as `zh-Hans`.
+    /// - Each title, summary and group is an object of words by language. The language picked is the one offered for
+    ///   the first of the person's it has one for: their whole tag, then the tag with its last part dropped, one part
+    ///   at a time, as RFC 4647 looks tags up, and failing that the tag offered that shares the most of its first
+    ///   parts. Tags are compared ignoring the case of ASCII letters only, and a person's underscore reads as a
+    ///   hyphen; when the document offers none of them, its first is picked. A word the document doesn't give in the
+    ///   language picked is given in its first.
     /// - A reason's `id`, `title` and `subjects` are required. The rest may be left out: `summary`, `clockID` and
     ///   `group` then hold nothing, its flags `requiresDetails`, `isAnonymous` and `isPinned` read as false, and
     ///   `asks` and `extras` as empty. A known field is never `null`.
@@ -54,11 +57,11 @@ extension ReportCatalogue {
     /// Fields that hold nothing, or what they hold when left out, are left out. Dates are written in whole seconds,
     /// rounded down. The document reads back as this catalogue with ``init(document:languages:requiring:limits:)``.
     ///
-    /// - Parameter language: The language its words are in, such as `en`.
-    /// - Throws: ``ModerationError/invalidCatalogue`` when `language` is empty, or the version or a clock's time is
-    ///   past what a JSON number carries exactly.
+    /// - Parameter language: The language its words are in, a tag such as `en` or `zh-Hans`.
+    /// - Throws: ``ModerationError/invalidCatalogue`` when `language` isn't a tag the document may offer, or the
+    ///   version or a clock's time is past what a JSON number carries exactly.
     public func document(language: String) throws(ModerationError) -> Data {
-        guard language.isEmpty == false else { throw .invalidCatalogue }
+        guard CatalogueDocument.isWellFormed(language) else { throw .invalidCatalogue }
         let text = { (words: String) in JSONValue.object([language: .string(words)]) }
         var object: [String: JSONValue] = [
             "v": .number(Double(CatalogueDocument.format)),
@@ -99,29 +102,55 @@ struct CatalogueDocument {
         let fields = try CatalogueDocumentFields(value)
         guard try fields.required("v", \.wholeNumber) == Self.format else { throw .invalidCatalogue }
         let offered = try fields.required("languages") { $0.elements(\.stringValue) }
-        let lowercased = offered.map { $0.lowercased() }
-        guard offered.isEmpty == false, offered.allSatisfy({ $0.isEmpty == false }),
-              Set(lowercased).count == offered.count
+        guard offered.isEmpty == false, offered.allSatisfy(Self.isWellFormed),
+              Set(offered.map(Self.lowercased)).count == offered.count
         else { throw .invalidCatalogue }
         self.fields = fields
         self.offered = offered
         language = Self.language(offered: offered, preferred: preferred)
     }
 
-    /// The first of `preferred` that `offered` holds, matched by its whole tag and then by its first part, ignoring
-    /// case and reading an underscore as a hyphen; `offered`'s first when it holds none of them.
+    /// The tag `offered` holds for the first of `preferred` it has one for; `offered`'s first when it has none.
+    ///
+    /// A person's tag is read with an underscore as a hyphen, and tags are compared ignoring the case of ASCII letters
+    /// only. Each of `preferred` is looked up as RFC 4647 does: its whole tag, then with its last part dropped, one
+    /// part at a time, so zh-Hans-CN finds zh-Hans before zh. Failing that, the tag offered that shares the most of
+    /// its first parts is picked, at least the first, the earliest offered on a tie.
     static func language(offered: [String], preferred: [String]) -> String {
-        let primary = { (tag: String) in tag.prefix { $0 != "-" } }
-        for wanted in preferred where wanted.isEmpty == false {
-            let tag = wanted.replacing("_", with: "-").lowercased()
-            if let exact = offered.first(where: { $0.lowercased() == tag }) {
-                return exact
+        let tags = offered.map(parts(of:))
+        for wanted in preferred {
+            let wantedParts = parts(of: wanted.replacing("_", with: "-"))
+            var lookup = wantedParts[...]
+            while lookup.isEmpty == false {
+                if let exact = tags.firstIndex(where: { $0[...] == lookup }) {
+                    return offered[exact]
+                }
+                lookup.removeLast()
             }
-            if let near = offered.first(where: { primary($0.lowercased()) == primary(tag) }) {
-                return near
+            let shared = tags.map { tag in zip(tag, wantedParts).prefix { pair in pair.0 == pair.1 }.count }
+            if let most = shared.max(), most > 0, let near = shared.firstIndex(of: most) {
+                return offered[near]
             }
         }
         return offered[0]
+    }
+
+    /// Whether `tag` is parts of 1 to 8 ASCII letters or digits, joined by hyphens, as every language tag is.
+    static func isWellFormed(_ tag: String) -> Bool {
+        tag.split(separator: "-", omittingEmptySubsequences: false).allSatisfy { part in
+            (1...8).contains(part.count) && part.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        }
+    }
+
+    /// `tag` with its ASCII capitals made small and every other character left as it is, as every language's code
+    /// does it.
+    static func lowercased(_ tag: String) -> String {
+        String(tag.map { $0.isASCII ? Character($0.lowercased()) : $0 })
+    }
+
+    /// `tag`'s parts, split at its hyphens, with its ASCII capitals made small.
+    private static func parts(of tag: String) -> [Substring] {
+        lowercased(tag).split(separator: "-", omittingEmptySubsequences: false)
     }
 
     /// The catalogue the document holds, in the language picked, not yet checked against its rules.
