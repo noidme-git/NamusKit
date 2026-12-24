@@ -66,8 +66,8 @@ public struct GiftWrapping: Sendable {
     /// Wraps `rumor` for `recipient`: has the sender's signer seal it and sign the seal, then wraps the seal under a
     /// new one-time key.
     ///
-    /// The signer is asked only once the rumor is known to fit the ``limits``. A wrap is made only when both of its
-    /// answers come, and its signature is checked to be the seal's.
+    /// The signer is asked only once the rumor and the seal that will hold it are known to fit the ``limits``. A wrap
+    /// is made only when both of its answers come, and its signature is checked to be the seal's.
     ///
     /// - Parameters:
     ///   - rumor: The event to send, unsigned. Its author must be the sender's public key.
@@ -88,7 +88,7 @@ public struct GiftWrapping: Sendable {
         at now: Date
     ) async throws(SignerError) -> Event {
         let text = try SignerError.malformedIfThrows { () throws(NostrError) in
-            try rumorText(rumor, sealedBy: sender.publicKey)
+            try rumorText(rumor, sealedBy: sender.publicKey, before: now)
         }
         let content = try await sender.seal(text, for: recipient)
         let seal = try await unsignedSeal(holding: content, by: sender.publicKey, before: now).signed(by: sender)
@@ -132,7 +132,7 @@ public struct GiftWrapping: Sendable {
         at now: Date
     ) throws(NostrError) -> Event {
         let signer = LocalSigner(sender, limits: limits)
-        let content = try signer.sealed(rumorText(rumor, sealedBy: signer.publicKey), for: recipient)
+        let content = try signer.sealed(rumorText(rumor, sealedBy: signer.publicKey, before: now), for: recipient)
         let seal = try signer.signed(unsignedSeal(holding: content, by: signer.publicKey, before: now))
         return try wrapped(seal, for: recipient, tags: tags, before: now)
     }
@@ -152,12 +152,32 @@ public struct GiftWrapping: Sendable {
         return try parsedRumor(signer.opened(seal.content, from: seal.author), in: seal)
     }
 
-    /// The text of `rumor` to seal: its JSON, once its author is known to be `author` and it fits ``limits``.
-    private func rumorText(_ rumor: UnsignedEvent, sealedBy author: PublicKey) throws(NostrError) -> String {
+    /// The text of `rumor` to seal: its JSON, once its author is known to be `author` and the seal that will hold it,
+    /// dated at most `now`, fits ``limits``. The seal holds the rumor's payload, which is longer than the rumor, so a
+    /// seal that fits means the rumor does too.
+    private func rumorText(
+        _ rumor: UnsignedEvent,
+        sealedBy author: PublicKey,
+        before now: Date
+    ) throws(NostrError) -> String {
         guard rumor.author == author else { throw .authorMismatch }
         let text = rumor.jsonText
-        guard text.utf8.count <= limits.maximumSealedLength else { throw .invalidPlaintextLength }
+        let payloadLength = ConversationKey.payloadLength(sealing: text.utf8.count)
+        guard Self.sealLength(holding: payloadLength, before: now) <= limits.maximumSealedLength else {
+            throw .invalidPlaintextLength
+        }
         return text
+    }
+
+    /// The length of the JSON of a seal whose content is `payloadLength` characters of base64, dated at most `now`.
+    ///
+    /// Its other fields have fixed lengths: 64 hexadecimal digits each for the ID and the author's key, 128 for the
+    /// signature, kind 13 and no tags. A date before `now` never has more digits than `now`.
+    private static func sealLength(holding payloadLength: Int, before now: Date) -> Int {
+        let fixedFields = #"{"content":"","created_at":,"id":"","kind":13,"pubkey":"","sig":"","tags":[]}"#
+        let hexDigits = 64 + 64 + 128
+        let dateDigits = String(UnsignedEvent.timestamp(of: now)).utf8.count
+        return fixedFields.utf8.count + hexDigits + dateDigits + payloadLength
     }
 
     /// The seal holding `content`, for `author` to sign, dated at random before `now`.
