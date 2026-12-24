@@ -20,6 +20,7 @@ extension LogCoverageTests {
         await #expect(throws: ModerationError.storeFailed) { try await fixture.desk.file(DeskPersonal.report()) }
         try await fixture.desk.start()
         try await fixture.desk.start()
+        await fixture.desk.retry()
         let reader = Task { [desk = fixture.desk] in
             for await _ in await desk.updates() {}
         }
@@ -47,6 +48,7 @@ extension LogCoverageTests {
             (.warning, "Asked to file a report before the tickets were read: refused"),
             (.info, "Started with 0 tickets, 0 open"),
             (.debug, "Asked to start while started: nothing to do"),
+            (.info, "Trying the reports on their way at once"),
             (.debug, "A reader follows the tickets: 1 in all"),
             (.debug, "Read the catalogue: 3 reasons"),
             (.info, "Filed a report on an item: 1 open"),

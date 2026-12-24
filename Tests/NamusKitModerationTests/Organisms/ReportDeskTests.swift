@@ -215,6 +215,21 @@ extension ReportDeskTests {
         #expect(await fixture.service.callCount(of: .file) == 2)
     }
 
+    @Test("A report waiting out its backoff after an outage is sent at once when the app asks the desk to retry")
+    func retryAfterAnOutage() async throws {
+        let fixture = try DeskFixture()
+        await fixture.service.setError(.unavailable, for: .file)
+        try await fixture.desk.start()
+        let ticket = try await fixture.desk.file(DeskSamples.report())
+        #expect(await eventually { fixture.clock.pendingWaits.contains { $0 <= .seconds(1) } })
+
+        // The network returns: the app knows before the backoff ends, and the clock doesn't move.
+        await fixture.service.setError(nil, for: .file)
+        await fixture.desk.retry()
+        #expect(await fixture.waitFor(.sent, of: ticket.id))
+        #expect(await fixture.service.callCount(of: .file) == 2)
+    }
+
     @Test("An update for a ticket the desk doesn't hold changes nothing")
     func unknownNumber() async throws {
         let fixture = try DeskFixture()

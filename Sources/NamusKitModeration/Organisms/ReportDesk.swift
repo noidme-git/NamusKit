@@ -211,6 +211,15 @@ public actor ReportDesk {
         log.info("Started with \(records.count) tickets, \(openCount) open")
     }
 
+    /// Sends at once the reports waiting for the operator to be reached, without waiting out their backoff.
+    ///
+    /// Call it when the operator may be reachable again, as when the network returns. A report the operator asked to
+    /// wait still waits as long as it asked.
+    public func retry() async {
+        log.info("Trying the reports on their way at once")
+        await outbox.retry()
+    }
+
     // MARK: The catalogue
 
     /// The operator's catalogue: the one read last, or a fresh one from the catalogue source when `refresh` is true or

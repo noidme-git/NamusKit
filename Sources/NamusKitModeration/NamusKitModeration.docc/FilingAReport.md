@@ -82,6 +82,10 @@ relaunches. The outbox's transport hands the report to the service, and the oper
 - **Asked to wait.** A rate limit waits as long as the operator asks, and an outage is tried again after a backoff,
   for up to the outbox's week; a report still unsent then fails.
 
+When the app knows the operator may be reachable again, as when the network returns, it calls
+``ReportDesk/retry()``: the reports waiting out an outage's backoff go at once, and one the operator asked to wait
+still waits as long as it asked.
+
 ### The operator's word
 
 What the operator says of a ticket later, such as its acknowledgement, a due date and its decision, comes to the app
