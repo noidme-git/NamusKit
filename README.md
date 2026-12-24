@@ -210,6 +210,11 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   with its outcome, reasons and the appeal it offers; the operator's catalogue of reasons, checked as untrusted input
   and listed for each kind of subject, with its response clocks; content labels and warnings; and a deny list that
   hides a subject by itself, its owner or where it sits. A person's words and identifiers never reach the log.
+- **NamusKitModerationNostr** (Domain): the Moderation kit over Nostr relays: the operator's report catalogue, read
+  from the document its pinned keys sign (NIP-78) in the person's language, checked as untrusted input, kept for when
+  no relay answers, with the app's own as the fallback, and the report key it announces; and the operator's labels
+  (NIP-32) on what's on screen, taken only from its pinned keys, in its namespace and its coarse words, with every
+  removal kept in a deny list that hides cached copies and survives a relaunch.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,

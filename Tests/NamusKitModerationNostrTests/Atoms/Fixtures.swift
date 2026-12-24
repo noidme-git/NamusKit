@@ -1,0 +1,127 @@
+import Foundation
+import NamusKitCore
+import NamusKitCoreTesting
+import NamusKitModeration
+import NamusKitNostr
+import NamusKitRealtime
+import NamusKitTesting
+
+/// Invented, neutral sample data around one fixed moment: an operator, a person who isn't one, and the things they
+/// label.
+enum Samples {
+    /// The operator's key, which the app pins.
+    static let operatorKey = PrivateKey(testSeed: "operator")
+    /// A key no app pins: a stranger's.
+    static let stranger = PrivateKey(testSeed: "stranger")
+    /// A person whose things are labelled.
+    static let seller = PrivateKey(testSeed: "seller")
+
+    /// The moment the samples are set around: 15 January 2027, 08:00 UTC.
+    static let now = Date(timeIntervalSince1970: 1_800_000_000)
+    /// The relay every sample pool holds.
+    static let relayURL = URL(string: "wss://relay.example.com")!
+    /// The namespace the operator's labels are in.
+    static let namespace = "example.moderation"
+
+    /// The seller's bicycle, as an address: an item.
+    static let bicycle = address("bicycle")
+
+    /// The seller's lamp, as another address: an item.
+    static let lamp = address("lamp")
+
+    /// The address of the seller's listing `identifier`.
+    static func address(_ identifier: String) -> Event.Address {
+        guard let address = Event.Address(kind: 30402, author: seller.publicKey, identifier: identifier) else {
+            preconditionFailure("A listing's address takes the identifier \(identifier)")
+        }
+        return address
+    }
+
+    /// The text identifier of `address`, as its `a` tag writes it.
+    static func contentID(_ address: Event.Address) -> ContentID {
+        ContentID.sample(address.tagValue)
+    }
+
+    /// The text identifier of the event `id`, in lowercase hex.
+    static func contentID(_ id: Event.ID) -> ContentID {
+        ContentID.sample(id.hexEncodedString())
+    }
+}
+
+extension RawRepresentable where RawValue == String {
+    /// The value whose text is `text`, for samples whose text is known to pass the type's check.
+    static func sample(_ text: String) -> Self {
+        guard let value = Self(rawValue: text) else {
+            preconditionFailure("\(Self.self) refuses the sample text \(text)")
+        }
+        return value
+    }
+}
+
+/// A pool of one relay that a scripted server plays, on a clock the test moves: the test plays the relay.
+struct RelayHarness {
+    let server = ScriptedServer()
+    let clock = ManualClock(startDate: Samples.now)
+    let relay: Relay
+    let pool: RelayPool
+
+    init() {
+        let relay = Relay(
+            url: Samples.relayURL,
+            connector: server,
+            networkMonitor: nil,
+            configuration: Relay.Configuration(connection: WebSocketConnection.Configuration(pingInterval: nil)),
+            clock: ManualClock(),
+            now: { Samples.now }
+        )
+        self.relay = relay
+        pool = RelayPool(relays: [relay], clock: ManualClock())
+    }
+
+    /// Starts the pool, and gives the relay's socket once the relay is open.
+    func open() async throws -> ScriptedSocket {
+        await pool.start()
+        let socket = try await server.nextSocket()
+        socket.accept()
+        for await state in relay.stateUpdates() where state == .open {
+            break
+        }
+        return socket
+    }
+
+    /// The next subscription the relay is asked for, past any other message.
+    func nextRequest(on socket: ScriptedSocket) async throws -> (id: String, filters: [Filter]) {
+        while true {
+            guard case .text(let text) = try await socket.nextSentMessage() else { continue }
+            if case .request(let id, let filters) = try ClientMessage(parsing: text) {
+                return (id, filters)
+            }
+        }
+    }
+}
+
+extension ScriptedSocket {
+    /// Sends a message to the client, as the relay.
+    func deliver(_ message: RelayMessage) {
+        deliver(.text(message.encoded()))
+    }
+
+    /// Sends `events` for the subscription `id`, then the end of its stored events, as the relay.
+    func answer(_ id: String, with events: [Event]) {
+        for event in events {
+            deliver(.event(subscriptionID: id, event))
+        }
+        deliver(.endOfStoredEvents(subscriptionID: id))
+    }
+
+    /// Sends `event` for the subscription `id` with its signature broken, as a relay that forged or damaged it.
+    func deliverForged(_ event: Event, for id: String) {
+        var text = RelayMessage.event(subscriptionID: id, event).encoded()
+        guard let range = text.range(of: #""sig":""#) else {
+            preconditionFailure("An encoded event has a signature")
+        }
+        let first = text.index(range.upperBound, offsetBy: 0)
+        text.replaceSubrange(first...first, with: text[first] == "0" ? "1" : "0")
+        deliver(.text(text))
+    }
+}
