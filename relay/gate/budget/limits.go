@@ -29,6 +29,17 @@ type Limits struct {
 	MaxLimit int
 	// ReadsPerNetwork is how often one network reads: REQs and COUNTs, from all its connections together.
 	ReadsPerNetwork Rate
+	// Wraps paces gift wraps (NIP-59): their kinds, such as 1059, and how often each writes them.
+	Wraps WriteLimit
+}
+
+// WriteLimit paces the writes of some kinds by who writes them, as the gate knows them, rather than by their author.
+type WriteLimit struct {
+	// Kinds are the kinds of the events it paces. A rate that's on needs them.
+	Kinds []nostr.Kind
+	// PerLogin is how often each key writes them, on every connection that logged in as it: so a gift wrap, whose
+	// author is a one-time key, is paced by the key its writer logged in as.
+	PerLogin Rate
 }
 
 // Error is a refusal of this package's.
@@ -65,6 +76,7 @@ func (l Limits) check() error {
 		rate Rate
 	}{
 		{"ReadsPerNetwork", l.ReadsPerNetwork},
+		{"Wraps.PerLogin", l.Wraps.PerLogin},
 	}
 	for _, rate := range rates {
 		switch {
@@ -73,6 +85,9 @@ func (l Limits) check() error {
 		case rate.rate.Count > 0 && rate.rate.Per <= 0:
 			return fmt.Errorf("%w: %s: a count with no time to refill it over", ErrLimits, rate.name)
 		}
+	}
+	if l.Wraps.paces() && len(l.Wraps.Kinds) == 0 {
+		return fmt.Errorf("%w: Wraps.Kinds: none, for a rate that's on", ErrLimits)
 	}
 	return nil
 }
@@ -104,6 +119,8 @@ type Rate struct {
 const (
 	// classRead paces a network's reads.
 	classRead ratelimit.Class = "read"
+	// classWrap paces gift wraps.
+	classWrap ratelimit.Class = "wrap"
 )
 
 // on reports whether the rate is a budget: whether its Count isn't zero.
@@ -122,5 +139,13 @@ func (l Limits) buckets() []ratelimit.Limit {
 	if l.ReadsPerNetwork.on() {
 		buckets = append(buckets, l.ReadsPerNetwork.limit(classRead, ratelimit.ScopeNetwork64))
 	}
+	if l.Wraps.PerLogin.on() {
+		buckets = append(buckets, l.Wraps.PerLogin.limit(classWrap, ratelimit.ScopePublicKey))
+	}
 	return buckets
+}
+
+// paces reports whether the limit paces anything: whether one of its rates is on.
+func (w WriteLimit) paces() bool {
+	return w.PerLogin.on()
 }

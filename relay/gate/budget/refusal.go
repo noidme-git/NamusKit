@@ -30,6 +30,12 @@ const (
 	ReadsTooFast Refusal = "budget.reads"
 )
 
+// The budget's refusals of writes.
+const (
+	// TooManyWraps is a gift wrap from a login that has spent its Limits.Wraps.
+	TooManyWraps Refusal = "budget.wraps"
+)
+
 // Decision is what the budget decides of one ask.
 type Decision struct {
 	// Refusal is why the ask is refused; "" when it may go on.
@@ -71,6 +77,8 @@ func (r Refusal) wording() (nostr.Code, string, bool) {
 		return nostr.CodeRestricted, "too many subscriptions open on this connection", true
 	case ReadsTooFast:
 		return nostr.CodeRateLimited, "reading too fast from this network", true
+	case TooManyWraps:
+		return nostr.CodeRateLimited, "sending gift wraps too fast", true
 	}
 	return "", "", false
 }

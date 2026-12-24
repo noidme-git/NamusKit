@@ -1,7 +1,7 @@
 package budget_test
 
 import (
-	"strings"
+	"fmt"
 	"testing"
 	"time"
 
@@ -22,13 +22,16 @@ func cells(count int) []string {
 	return found
 }
 
-// keys gives count distinct public keys, as 64 lowercase hex digits.
+// key gives the public key at index, as 64 lowercase hex digits: each index below 4,096 has its own.
+func key(index int) string {
+	return fmt.Sprintf("%063x", index) + "a"
+}
+
+// keys gives count distinct public keys.
 func keys(count int) []string {
 	found := make([]string, 0, count)
 	for index := range count {
-		digits := strings.Repeat("0", 60) + string("0123456789abcdef"[index/256%16]) +
-			string("0123456789abcdef"[index/16%16]) + string("0123456789abcdef"[index%16]) + "a"
-		found = append(found, digits)
+		found = append(found, key(index))
 	}
 	return found
 }

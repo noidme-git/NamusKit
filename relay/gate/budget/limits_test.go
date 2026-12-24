@@ -64,6 +64,10 @@ func TestNewRefusesLimits(t *testing.T) {
 		{"a rate over no time", budget.Limits{ReadsPerNetwork: budget.Rate{Count: 4}}, "ReadsPerNetwork"},
 		{"a rate over less than no time", budget.Limits{ReadsPerNetwork: budget.Rate{Count: 4, Per: -time.Second}},
 			"ReadsPerNetwork"},
+		{"wraps paced over no time", budget.Limits{Wraps: budget.WriteLimit{Kinds: []nostr.Kind{1059},
+			PerLogin: budget.Rate{Count: 4}}}, "Wraps.PerLogin"},
+		{"wraps paced with no kinds", budget.Limits{Wraps: budget.WriteLimit{
+			PerLogin: budget.Rate{Count: 4, Per: time.Minute}}}, "Wraps.Kinds"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

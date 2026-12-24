@@ -72,6 +72,25 @@ func (c *Connection) payRead() Decision {
 	return Decision{}
 }
 
+// Write decides a write of event, as package nostr's ParseEvent reads it, from a connection logged in as logins, each
+// a public key as 64 lowercase hex digits. A gift wrap, an event of one of Wraps' kinds, is paced by each key the
+// connection logged in as, under Wraps.PerLogin, so it writes only while each can pay, and a refused wrap spends none
+// of them. A connection logged in as no key pays nothing here: the write policy decides whether it may write at all.
+func (c *Connection) Write(event nostr.Event, logins []string) Decision {
+	wraps := c.budget.limits.Wraps
+	if !wraps.PerLogin.on() || len(logins) == 0 || !slices.Contains(wraps.Kinds, event.Kind) {
+		return Decision{}
+	}
+	keys := make([]ratelimit.Key, 0, len(logins))
+	for _, login := range logins {
+		keys = append(keys, c.budget.keyer.Key(classWrap, ratelimit.ScopePublicKey, login))
+	}
+	if wait, paid := c.budget.table.Take(1, keys...); !paid {
+		return Decision{Refusal: TooManyWraps, Retry: wait}
+	}
+	return Decision{}
+}
+
 // Close ends the subscription id: on a CLOSE, or when the gate refuses a read of it before it asks the budget. Closing
 // an id that isn't open does nothing.
 func (c *Connection) Close(id string) {

@@ -28,6 +28,8 @@ func TestDecisionReason(t *testing.T) {
 			"rate-limited: reading too fast from this network [budget.reads retry=1]"},
 		{budget.Decision{Refusal: budget.ReadsTooFast, Retry: 90 * time.Second},
 			"rate-limited: reading too fast from this network [budget.reads retry=90]"},
+		{budget.Decision{Refusal: budget.TooManyWraps, Retry: 30 * time.Second},
+			"rate-limited: sending gift wraps too fast [budget.wraps retry=30]"},
 	}
 	for _, test := range tests {
 		t.Run(string(test.decision.Refusal), func(t *testing.T) {
