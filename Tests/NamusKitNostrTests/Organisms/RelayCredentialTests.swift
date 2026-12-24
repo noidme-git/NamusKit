@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 @testable import NamusKitNostr
 import NamusKitRealtime
 import NamusKitTesting
@@ -213,6 +214,36 @@ struct RelayCredentialTests {
         socket.deliver(.challenge("challenge-2"))
         socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "challenge-2", key: bob))
         #expect(await eventually { await harness.relay.acceptedKeys == [bob.publicKey] })
+    }
+
+    @Test func aLoginNoLongerWantedAsItStartsMakesNoTagsAndAsksNoSigner() async throws {
+        let (tagRequests, tagsAsked) = AsyncStream.makeStream(of: LoginContext.self)
+        let (logins, answered) = AsyncStream.makeStream(of: RelayCredential.Login.self)
+        let signer = FakeSigner(alice)
+        let credential = RelayCredential(signer: signer) { context in
+            tagsAsked.yield(context)
+            return []
+        }
+
+        // The relay gives the login up as it starts, as when a second challenge comes at once.
+        await withDiscardingTaskGroup { group in
+            group.addTask {
+                withUnsafeCurrentTask { $0?.cancel() }
+                await RelayCredential.logIn(
+                    [credential], to: relayURL, challenge: "challenge-1", at: fixedNow, on: Stopwatch(ManualClock())
+                ) { answered.yield($0) }
+            }
+        }
+        // Work started for the login would run on a task of its own: the settle window gives it time to show.
+        await settle()
+        tagsAsked.finish()
+        answered.finish()
+
+        #expect(await tagRequests.reduce(into: []) { $0.append($1) }.isEmpty)
+        #expect(signer.requests.isEmpty)
+        let ended = await logins.reduce(into: []) { $0.append($1) }
+        #expect(ended.map(\.publicKey) == [alice.publicKey])
+        #expect(try #require(ended.first).response == .failure(.cancelled))
     }
 }
 
