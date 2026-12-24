@@ -377,7 +377,8 @@ func checkDue(refusals *strict.Collector, path string, due *int64, opened int64,
 }
 
 // checkTrail refuses a trail with no steps, a step with no state or time or with one it doesn't know, a trail that
-// doesn't open received, and a step earlier than the one before. A step it refuses isn't compared with the next.
+// doesn't open received, a step CanMove refuses from the one before, and a step earlier than the one before. A step
+// it refuses isn't compared with the next.
 func (w wireCase) checkTrail(refusals *strict.Collector) {
 	if w.Trail == nil || len(*w.Trail) == 0 {
 		refusals.Refuse("$.trail", NoValue)
@@ -395,7 +396,7 @@ func (w wireCase) checkTrail(refusals *strict.Collector) {
 			refusals.Refuse(path+".state", NoValue)
 		case !isState:
 			refusals.Refuse(path+".state", BadState)
-		case index == 0 && *step.State != Received:
+		case index == 0 && *step.State != Received, before != nil && !CanMove(before.State, *step.State):
 			refusals.Refuse(path+".state", NotAMove)
 		}
 		switch {
