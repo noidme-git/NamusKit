@@ -1,6 +1,8 @@
 package follow_test
 
 import (
+	"context"
+	"iter"
 	"slices"
 	"strings"
 	"sync"
@@ -92,18 +94,67 @@ func TestEqualDatesAtAPageEdgeLoseNoEvent(t *testing.T) {
 	}
 }
 
-func TestASecondThatHoldsAWholePageIsLogged(t *testing.T) {
-	source := fake(event(1, note, at(-100)), event(2, note, at(-100)), event(3, note, at(-100)),
-		event(4, note, at(-200)))
-	var log lines
-	r := run(t, source, kinds(note), follow.Options{Mode: follow.BackfillOnly, Page: 2, Log: log.log})
-	if err := r.wait(); err != nil {
-		t.Fatal(err)
+// capped is a relay that gives at most cap events in a stored read, whatever the read's limit, as a relay caps its
+// reads.
+type capped struct {
+	*followtest.Source
+	cap int64
+}
+
+func (c capped) Events(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[nostr.Event, error], error) {
+	if !live && (f.Limit == nil || *f.Limit > c.cap) {
+		f.Limit = &c.cap
 	}
-	if got, want := r.distinct(), []int{1, 2, 4}; !slices.Equal(got, want) {
-		t.Errorf("handed on %v, want %v", got, want)
+	return c.Source.Events(ctx, f, live)
+}
+
+// wholeSeconds gives the second of each stored read source was asked for that read one second whole: its since and
+// until that second, and no limit.
+func wholeSeconds(requests []followtest.Request) []int64 {
+	var got []int64
+	for _, request := range requests {
+		since, until := request.Filter.Since, request.Filter.Until
+		if !request.Live && since != nil && until != nil && *since == *until && request.Filter.Limit == nil {
+			got = append(got, *until)
+		}
 	}
-	if !log.holds("a second held a whole page") {
-		t.Errorf("logged %q, want a line saying a second held a whole page", log.got)
+	return got
+}
+
+func TestASecondThatHoldsAWholePageIsReadWhole(t *testing.T) {
+	crowded := []nostr.Event{event(1, note, at(-100)), event(2, note, at(-100)), event(3, note, at(-100)),
+		event(4, note, at(-200))}
+	uncapped := fake(crowded...)
+	scan, _ := scanSource(t, fakeScanScript{"events.json": storedFile(crowded...)}, []string{"scan"},
+		follow.ScanOptions{})
+	tests := []struct {
+		name   string
+		stored follow.Source
+		want   []int
+		cut    bool
+	}{
+		{"from a source with no cap", uncapped, []int{1, 2, 3, 4}, false},
+		{"from a scan", scan, []int{1, 2, 3, 4}, false},
+		{"from a relay that caps a read at the page, which is logged", capped{fake(crowded...), 2}, []int{1, 2, 4},
+			true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var log lines
+			r := run(t, fake(), kinds(note), follow.Options{Mode: follow.BackfillOnly, Stored: test.stored, Page: 2,
+				Log: log.log})
+			if err := r.wait(); err != nil {
+				t.Fatal(err)
+			}
+			if got := r.distinct(); !slices.Equal(got, test.want) {
+				t.Errorf("handed on %v, want %v", got, test.want)
+			}
+			if cut := log.holds("a second held a whole page"); cut != test.cut {
+				t.Errorf("logged %q, want a line saying a second was cut short: %v", log.got, test.cut)
+			}
+		})
+	}
+	if got, want := wholeSeconds(uncapped.Requests()), []int64{at(-100)}; !slices.Equal(got, want) {
+		t.Errorf("read whole the seconds %v, want %v", got, want)
 	}
 }

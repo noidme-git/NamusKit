@@ -8,9 +8,11 @@
 //
 // Run backfills first: it reads the stored events the filter matches, newest first, by pages. Each page asks for the
 // events made at or before the oldest second of the page before it (an until), so the events of a second a page's
-// edge cuts through come again in the next page rather than being missed. Then it follows the events that arrive,
-// live. It opens the live read before the backfill's first page, and holds what arrives meanwhile, up to a count,
-// until the backfill ends, so no event falls between the two, and the stored events come before the live ones.
+// edge cuts through come again in the next page rather than being missed. A second that fills a whole page it reads
+// again whole, with no limit, which a source with no cap of its own, such as a ScanSource, gives in full. Then it
+// follows the events that arrive, live. It opens the live read before the backfill's first page, and holds what
+// arrives meanwhile, up to a count, until the backfill ends, so no event falls between the two, and the stored events
+// come before the live ones.
 //
 // An event's created_at isn't the order events arrive in: NIP-59 backdates gift wraps by up to two days, and an
 // author dates an event as they like within the relay's date window. So a follower keeps a resume point in a journal

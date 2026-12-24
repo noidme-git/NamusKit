@@ -141,9 +141,11 @@ type Options struct {
 	// arrival the relay lets an event's created_at be, its date window's past for the kinds followed, or an event that
 	// arrived while the follower was stopped can be missed. Zero means DefaultMargin.
 	Margin time.Duration
-	// Page is how many events the follower asks for in each read of a backfill; zero means DefaultPage. Keep it at
-	// most the relay's limit on a read, so a second that holds a whole page is noticed and logged: the follower reads
-	// such a second only as far as one page.
+	// Page is how many events the follower asks for in each read of a backfill; zero means DefaultPage. A second that
+	// holds a whole page the follower reads again whole, with no limit: a source with no cap of its own, such as a
+	// ScanSource, gives all of it, and a relay as many as it gives in a read. Keep it at the relay's limit on a read,
+	// so a second the relay cuts short is logged, as reading it whole gives no more than the page did; a second that
+	// holds just a page is logged too, as the follower can't tell it from one cut short.
 	Page int
 	// Queue is how many arriving events the follower holds while it backfills; zero means DefaultQueue. When more
 	// arrive, the follower has fallen behind, and reads again from its resume point, as after a failure.
@@ -342,43 +344,20 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (w
 // backfill hands on the stored events the filter matches, from the newest back, by pages. Each page asks for the
 // events made at or before the oldest second of the page before it, so the events of a second a page's edge cuts
 // through come again in the next page, which drops those handed on already. A page all of whose events are of the
-// second it starts from has read that second as far as the relay gives it, and the next starts a second before. The
+// second it starts from has read that second as far as a page reaches: when it's a whole page, the second may hold
+// more, so the backfill reads that second again, whole, with no limit, and the next page starts a second before. The
 // pages end with one that gives no event, or at the floor: the filter's since, or the resume point less the margin.
 // A backfill that ends moves the resume point on to the newest event it read, held to when it began, as every event
 // that arrived before then has been handed on, and saves it.
 func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error) error {
 	began := f.clock.Now()
 	until, floor := f.filter.Until, f.floor()
-	reads, count, newest := 0, 0, int64(-1)
+	var read backfillRead
 	for {
-		page := f.filter
 		limit := int64(f.page)
-		page.Since, page.Until, page.Limit = floor, until, &limit
-		events, err := f.stored.Events(ctx, page, false)
+		given, oldest, err := f.read(ctx, floor, until, &limit, handle, &read)
 		if err != nil {
 			return err
-		}
-		reads++
-		given, oldest := 0, int64(0)
-		for e, err := range events {
-			if err != nil {
-				return err
-			}
-			if !page.Matches(e) {
-				continue
-			}
-			if given == 0 || e.CreatedAt < oldest {
-				oldest = e.CreatedAt
-			}
-			newest = max(newest, e.CreatedAt)
-			given++
-			handed, err := f.handOn(e, handle)
-			if err != nil {
-				return err
-			}
-			if handed {
-				count++
-			}
 		}
 		if given == 0 {
 			break
@@ -386,8 +365,15 @@ func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error)
 		next := oldest
 		if until != nil && oldest >= *until {
 			if given >= f.page {
-				f.logf("follow: a second held a whole page of %d events, and was read only that far: raise the page",
-					given)
+				second := *until
+				whole, _, err := f.read(ctx, &second, &second, nil, handle, &read)
+				if err != nil {
+					return err
+				}
+				if whole <= given {
+					f.logf("follow: a second held a whole page of %d events, and reading it whole gave no more: "+
+						"a source that caps its reads at the page may have cut it short", given)
+				}
 			}
 			next = *until - 1
 		}
@@ -396,12 +382,57 @@ func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error)
 		}
 		until = &next
 	}
-	f.logf("follow: backfilled %d events in %d reads", count, reads)
-	if newest >= 0 {
-		f.advance(newest, began)
+	f.logf("follow: backfilled %d events in %d reads", read.handed, read.reads)
+	if read.given {
+		f.advance(read.newest, began)
 	}
 	f.save(f.clock.Now())
 	return nil
+}
+
+// backfillRead is what a backfill's reads have done so far.
+type backfillRead struct {
+	reads  int   // the reads asked for
+	handed int   // the events handed on
+	given  bool  // whether a read gave an event the filter matches
+	newest int64 // the latest created_at of those, once given
+}
+
+// read hands on the stored events the filter matches from since to until, as many as limit keeps, nil meaning all
+// the source gives, and adds what it did to done. It gives how many events it read that the filter matches, those
+// dropped as handed on already too, and the oldest created_at among them.
+func (f *Follower) read(ctx context.Context, since, until, limit *int64, handle func(nostr.Event) error,
+	done *backfillRead) (given int, oldest int64, err error) {
+	page := f.filter
+	page.Since, page.Until, page.Limit = since, until, limit
+	events, err := f.stored.Events(ctx, page, false)
+	if err != nil {
+		return 0, 0, err
+	}
+	done.reads++
+	for e, err := range events {
+		if err != nil {
+			return 0, 0, err
+		}
+		if !page.Matches(e) {
+			continue
+		}
+		if given == 0 || e.CreatedAt < oldest {
+			oldest = e.CreatedAt
+		}
+		if !done.given || e.CreatedAt > done.newest {
+			done.given, done.newest = true, e.CreatedAt
+		}
+		given++
+		handed, err := f.handOn(e, handle)
+		if err != nil {
+			return 0, 0, err
+		}
+		if handed {
+			done.handed++
+		}
+	}
+	return given, oldest, nil
 }
 
 // handOn hands e on to handle, unless it handed it on already while the window remembers its ID, and reports
