@@ -25,7 +25,8 @@ const compactAfter = 1024
 // Decision decides on one blob, as a bloblife.Lifecycle does: it takes the blob's record as the index holds it, the
 // zero Record for a blob it holds none of, and returns the record to keep and the Effects the server carries out. It
 // runs while the index holds the blob, so it must not call the index; it may write to the store, as a new blob's
-// upload is committed in the decision that keeps its first record.
+// upload is committed in the decision that keeps its first record, and nowhere else, as Update removes the bytes of a
+// blob it ends with no record of.
 type Decision func(bloblife.Record) (bloblife.Record, bloblife.Effects, error)
 
 // Index keeps the record of each blob a store holds (bloblife.Record), and the purges the server still owes the
@@ -124,6 +125,10 @@ func (x *Index) Records() iter.Seq[bloblife.Record] {
 // It refuses a hash that isn't 64 lowercase hex digits with nostr.NotLowercaseHex, before decide runs, and a decision
 // that returns a record of another blob, or none for a blob it holds without a Removal, with NotItsRecord. On decide's
 // error, or a store or a journal that fails, it returns the error and the index keeps what it had.
+//
+// For a blob it held no record of, an Update that keeps none, because decide failed or gave none, the decision was
+// refused, or the journal couldn't keep the record, removes from the store any bytes held under hash, such as those a
+// new blob's decision committed: no record names them, so no sweep would ever find them.
 func (x *Index) Update(hash string, decide Decision) (bloblife.Record, bloblife.Effects, error) {
 	if err := checkHash(hash); err != nil {
 		return bloblife.Record{}, bloblife.Effects{}, err
@@ -137,6 +142,9 @@ func (x *Index) Update(hash string, decide Decision) (bloblife.Record, bloblife.
 	record, effects, err := decide(clone(before))
 	if err == nil {
 		record, err = x.carryOut(hash, before, record, effects, x.append)
+	}
+	if before.Blob.Hash == "" && (err != nil || record.Blob.Hash == "") {
+		err = errors.Join(err, x.store.Remove(hash))
 	}
 	if err != nil {
 		return before, bloblife.Effects{}, err
@@ -188,7 +196,7 @@ func (x *Index) carryOut(hash string, before, record bloblife.Record, effects bl
 	owed, owes := x.owed[hash]
 	switch {
 	case effects.Removal != "" && before.Blob.Hash == "":
-		return bloblife.Record{}, nil // nothing to delete
+		return bloblife.Record{}, nil // no record to delete; Update removes any bytes
 	case effects.Removal != "":
 		if effects.Purge && !owes {
 			owed = before.Blob

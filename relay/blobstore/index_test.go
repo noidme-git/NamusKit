@@ -256,6 +256,105 @@ func TestUpdateRefusesWhatIsntOneBlobsDecision(t *testing.T) {
 	}
 }
 
+// fullVolume is the system's files, whose writes fail while *full is set, as on a state volume with no space left.
+type fullVolume struct {
+	journal.Files
+	full *bool
+}
+
+func (v fullVolume) OpenFile(path string, flag int, mode fs.FileMode) (journal.File, error) {
+	file, err := v.Files.OpenFile(path, flag, mode)
+	if err != nil {
+		return nil, err
+	}
+	return fullFile{File: file, full: v.full}, nil
+}
+
+// fullFile is a file on a fullVolume.
+type fullFile struct {
+	journal.File
+	full *bool
+}
+
+func (f fullFile) Write(data []byte) (int, error) {
+	if *f.full {
+		return 0, errors.New("no space left on the volume")
+	}
+	return f.File.Write(data)
+}
+
+// TestAnUpdateThatKeepsNoRecordOfANewBlobLeavesNoBytes: when a decision on a blob the index holds no record of has
+// committed its upload, as a new blob's decision does, and the update then keeps no record of it, because the
+// decision failed, gave another blob's record, gave none or deleted it, or the journal couldn't keep the record, its
+// bytes go too, so the store never holds bytes no record names, which no sweep would ever find.
+func TestAnUpdateThatKeepsNoRecordOfANewBlobLeavesNoBytes(t *testing.T) {
+	refused := errors.New("the uploader is banned")
+	tests := []struct {
+		name    string
+		full    bool // whether the journal's volume is full
+		decide  func(hash string) (bloblife.Record, bloblife.Effects, error)
+		wantErr error
+	}{
+		{"the decision fails", false, func(string) (bloblife.Record, bloblife.Effects, error) {
+			return bloblife.Record{}, bloblife.Effects{}, refused
+		}, refused},
+		{"another blob's record", false, func(string) (bloblife.Record, bloblife.Effects, error) {
+			return plain(first), bloblife.Effects{}, nil
+		}, blobstore.NotItsRecord},
+		{"a journal that can't keep the record", true, func(hash string) (bloblife.Record, bloblife.Effects, error) {
+			return plain(hash), bloblife.Effects{}, nil
+		}, nil},
+		{"no record", false, func(string) (bloblife.Record, bloblife.Effects, error) {
+			return bloblife.Record{}, bloblife.Effects{}, nil
+		}, nil},
+		{"a deletion", false, func(hash string) (bloblife.Record, bloblife.Effects, error) {
+			return plain(hash), bloblife.Effects{Removal: bloblife.TakenDown, Purge: true}, nil
+		}, nil},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			store := &blobstoretest.Store{}
+			full := false
+			options := indexOptions(t.TempDir())
+			options.Files = fullVolume{Files: journal.SystemFiles(), full: &full}
+			index := openIndex(t, store, options)
+			data := []byte("a photo whose update ends with " + test.name)
+			hash := hashOf(data)
+			upload, err := store.Create()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer upload.Discard()
+			if _, err := upload.Write(data); err != nil {
+				t.Fatal(err)
+			}
+			full = test.full
+			_, _, err = index.Update(hash, func(bloblife.Record) (bloblife.Record, bloblife.Effects, error) {
+				if err := upload.Commit(hash); err != nil {
+					return bloblife.Record{}, bloblife.Effects{}, err
+				}
+				return test.decide(hash)
+			})
+			full = false
+			switch {
+			case test.full && err == nil:
+				t.Fatal("Update with a full journal: nil error")
+			case !test.full && !errors.Is(err, test.wantErr):
+				t.Fatalf("Update: %v, want %v", err, test.wantErr)
+			}
+			if got := index.Record(hash); !reflect.DeepEqual(got, bloblife.Record{}) {
+				t.Fatalf("the index keeps %+v, want no record", got)
+			}
+			if blob, err := store.Open(hash); !errors.Is(err, fs.ErrNotExist) {
+				if blob != nil {
+					_ = blob.Close()
+				}
+				t.Fatalf("Open of bytes no record names: %v, want fs.ErrNotExist", err)
+			}
+		})
+	}
+}
+
 // TestAPurgeOwedOutlastsARestartUntilItsDone: a decision that asks for a purge leaves the blob owed one, by its
 // hash, type and size, which the server purges and then marks done; an index opened again still owes what wasn't.
 func TestAPurgeOwedOutlastsARestartUntilItsDone(t *testing.T) {
