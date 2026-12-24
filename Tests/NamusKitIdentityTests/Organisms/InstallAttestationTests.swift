@@ -321,18 +321,18 @@ private final class HeldAppAttest: AppAttestService {
         }
     }
 
-    func generateKey() async -> String {
+    func generateKey() async throws(AppAttestError) -> String {
         await withCheckedContinuation { continuation in
             state.withLock { $0.heldKeys.append(continuation) }
         }
-        return service.generateKey()
+        return try service.generateKey()
     }
 
-    func attestKey(_ keyID: String, clientDataHash: Data) -> Data {
-        service.attestKey(keyID, clientDataHash: clientDataHash)
+    func attestKey(_ keyID: String, clientDataHash: Data) throws(AppAttestError) -> Data {
+        try service.attestKey(keyID, clientDataHash: clientDataHash)
     }
 
-    func generateAssertion(_ keyID: String, clientDataHash: Data) -> Data {
-        service.generateAssertion(keyID, clientDataHash: clientDataHash)
+    func generateAssertion(_ keyID: String, clientDataHash: Data) throws(AppAttestError) -> Data {
+        try service.generateAssertion(keyID, clientDataHash: clientDataHash)
     }
 }

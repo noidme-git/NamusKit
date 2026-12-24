@@ -3,7 +3,8 @@ import Foundation
 
 /// The device's own App Attest service, DeviceCheck's `DCAppAttestService`.
 ///
-/// It passes each call to the system's service as it is, and throws the `DCError` the service throws. Its keys stay
+/// It passes each call to the system's service as it is, and throws what failed as an ``AppAttestError``: DeviceCheck's
+/// `invalidKey` and `serverUnavailable` as the cases of the same names, and any other error by its code. Its keys stay
 /// with the install: they don't move to another device, even one restored from a backup, and an app that's deleted
 /// and installed again makes keys of its own.
 ///
@@ -19,24 +20,41 @@ public struct SystemAppAttest: AppAttestService {
     }
 
     /// Makes a key in the device's secure hardware and returns its ID.
-    ///
-    /// - Throws: The service's `DCError`.
-    public func generateKey() async throws -> String {
-        try await DCAppAttestService.shared.generateKey()
+    public func generateKey() async throws(AppAttestError) -> String {
+        do {
+            return try await DCAppAttestService.shared.generateKey()
+        } catch {
+            throw AppAttestError(error)
+        }
     }
 
     /// Asks Apple to attest the key named `keyID` over `clientDataHash`, and returns the attestation object.
-    ///
-    /// - Throws: The service's `DCError`, such as `serverUnavailable`, when trying again later with the same key may
-    ///   work, or `invalidKey`.
-    public func attestKey(_ keyID: String, clientDataHash: Data) async throws -> Data {
-        try await DCAppAttestService.shared.attestKey(keyID, clientDataHash: clientDataHash)
+    public func attestKey(_ keyID: String, clientDataHash: Data) async throws(AppAttestError) -> Data {
+        do {
+            return try await DCAppAttestService.shared.attestKey(keyID, clientDataHash: clientDataHash)
+        } catch {
+            throw AppAttestError(error)
+        }
     }
 
     /// Signs `clientDataHash` with the attested key named `keyID`, and returns the assertion object.
-    ///
-    /// - Throws: The service's `DCError`, such as `invalidKey` for a key this install doesn't hold.
-    public func generateAssertion(_ keyID: String, clientDataHash: Data) async throws -> Data {
-        try await DCAppAttestService.shared.generateAssertion(keyID, clientDataHash: clientDataHash)
+    public func generateAssertion(_ keyID: String, clientDataHash: Data) async throws(AppAttestError) -> Data {
+        do {
+            return try await DCAppAttestService.shared.generateAssertion(keyID, clientDataHash: clientDataHash)
+        } catch {
+            throw AppAttestError(error)
+        }
+    }
+}
+
+extension AppAttestError {
+    /// What DeviceCheck threw, in this kit's terms: `invalidKey` and `serverUnavailable` as the cases of the same
+    /// names, and any other error by its code.
+    init(_ error: any Error) {
+        switch (error as? DCError)?.code {
+        case .invalidKey?: self = .invalidKey
+        case .serverUnavailable?: self = .serverUnavailable
+        default: self = .failed(code: (error as NSError).code)
+        }
     }
 }

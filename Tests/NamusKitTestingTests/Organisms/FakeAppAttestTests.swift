@@ -54,6 +54,46 @@ import Testing
         ])
     }
 
+    @Test func scriptedFailuresComeOneACallInOrderThenItAnswersAgain() async throws {
+        let fake = FakeAppAttest()
+        let service: any AppAttestService = fake
+        fake.fail(.attestKey, with: .serverUnavailable, .invalidKey)
+
+        await #expect(throws: AppAttestError.serverUnavailable) {
+            try await service.attestKey("key-1", clientDataHash: Data([1]))
+        }
+        await #expect(throws: AppAttestError.invalidKey) {
+            try await service.attestKey("key-1", clientDataHash: Data([2]))
+        }
+        let attested = try await service.attestKey("key-1", clientDataHash: Data([3]))
+
+        #expect(attested == Data("attestation-1".utf8))
+        #expect(fake.calls == [
+            .attestKey(keyID: "key-1", clientDataHash: Data([1])),
+            .attestKey(keyID: "key-1", clientDataHash: Data([2])),
+            .attestKey(keyID: "key-1", clientDataHash: Data([3]))
+        ])
+    }
+
+    @Test func aScriptedFailureIsOnlyForTheCallsItNames() async throws {
+        let fake = FakeAppAttest(keyIDs: ["first"])
+        let service: any AppAttestService = fake
+        fake.fail(.generateAssertion, with: .invalidKey)
+        fake.fail(.generateKey, with: .failed(code: 0))
+
+        await #expect(throws: AppAttestError.failed(code: 0)) { try await service.generateKey() }
+        let keyID = try await service.generateKey()
+        let attested = try await service.attestKey(keyID, clientDataHash: Data([1]))
+        await #expect(throws: AppAttestError.invalidKey) {
+            try await service.generateAssertion(keyID, clientDataHash: Data([2]))
+        }
+        let asserted = try await service.generateAssertion(keyID, clientDataHash: Data([3]))
+
+        #expect(keyID == "first")
+        #expect(attested == Data("attestation-1".utf8))
+        #expect(asserted == Data("assertion-1".utf8))
+    }
+
     @Test func whetherTheDeviceCanAttestIsTheTestsToSet() {
         let fake = FakeAppAttest(isSupported: false)
         #expect(fake.isSupported == false)

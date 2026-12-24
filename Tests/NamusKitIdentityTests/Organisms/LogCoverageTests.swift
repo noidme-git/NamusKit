@@ -141,7 +141,8 @@ enum LogCoverage {
         "IdentityError": "A value: the error this kit throws, which the ring logs as it throws it.",
         "StoredKey": "A protocol: a key's stored form, pure value code the ring calls and logs around.",
         "AppAttestService": "A protocol: the device's App Attest service, which the attestation calls and logs around.",
-        "SystemAppAttest": "An adapter: it passes each call to the system's App Attest service and throws what failed.",
+        "AppAttestError": "A value: the App Attest service's error, which the attestation logs as it handles it.",
+        "SystemAppAttest": "An adapter: it passes each call to the system's App Attest service and maps what failed.",
         "AttestationClientData": "A value: the client data a proof is over, and its hash; pure value code."
     ]
 }
