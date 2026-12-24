@@ -92,10 +92,13 @@ struct LogCoverageTests {
         let hanging = ScriptedSource(.hang)
         let book = makeBook([hanging])
 
-        let question = Task { await book.assessment(of: Samples.friend) }
-        #expect(await eventually { await hanging.asked.count == 1 })
-        question.cancel()
-        _ = await question.value
+        // A child task, so the suite's time limit cancels the question with the test if the book stops honouring
+        // cancellation, rather than the run hanging on it.
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { _ = await book.assessment(of: Samples.friend) }
+            #expect(await eventually { await hanging.asked.count == 1 })
+            group.cancelAll()
+        }
 
         #expect(sink.entries.map(Written.init) == [
             Written(.info, "Asking 1 of 1 source(s) about 1 of 1; 0 found in the book"),
