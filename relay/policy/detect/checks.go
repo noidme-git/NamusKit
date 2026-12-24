@@ -1,5 +1,7 @@
 package detect
 
+import "strings"
+
 // What the format allows of names, numbers and strings.
 const (
 	defaultMaxLength   = 20_000
@@ -98,9 +100,10 @@ func (c *checker) detector(d detectorSettings) (matcher, *DocumentError) {
 			reader: digitRunReader{maxGap: d.maxGap}, length: d.length, checksum: d.checksum, class: d.class,
 		}, nil
 	case typeLinks:
-		return nil, c.links(d)
+		return c.links(d)
 	case typeEmail:
-		return nil, c.phrases(d.spelledForms, d.path+"/spelledForms")
+		_, refusal := c.phrases(d.spelledForms, d.class, d.path+"/spelledForms")
+		return nil, refusal
 	case typeWords:
 		entries, refusal := c.entries(d.lists, d.path+"/lists")
 		if refusal != nil {
@@ -118,7 +121,11 @@ func (c *checker) detector(d detectorSettings) (matcher, *DocumentError) {
 		}
 		return nil, nil
 	case typeReservedNames:
-		return nil, c.phrases(d.lists, d.path+"/lists")
+		names, refusal := c.phrases(d.lists, d.class, d.path+"/lists")
+		if refusal != nil {
+			return nil, refusal
+		}
+		return names, nil
 	}
 	return nil, nil
 }
@@ -156,27 +163,32 @@ func (c *checker) digits(d detectorSettings) (matcher, *DocumentError) {
 	}, nil
 }
 
-func (c *checker) links(d detectorSettings) *DocumentError {
+func (c *checker) links(d detectorSettings) (matcher, *DocumentError) {
+	m := linksMatcher{schemes: map[string]bool{}, allowedHosts: newHostSet(), class: d.class}
 	for index, scheme := range d.schemes {
 		if !isScheme(scheme) {
-			return refuse(appendIndex(d.path+"/schemes", index), InvalidValue)
+			return nil, refuse(appendIndex(d.path+"/schemes", index), InvalidValue)
 		}
+		m.schemes[strings.ToLower(scheme)] = true
 	}
-	if refusal := c.hosts(d.tlds, d.path+"/tlds"); refusal != nil {
-		return refusal
+	var refusal *DocumentError
+	if m.tlds, refusal = c.hosts(d.tlds, d.path+"/tlds"); refusal != nil {
+		return nil, refusal
 	}
-	if refusal := c.phrases(d.spelledForms, d.path+"/spelledForms"); refusal != nil {
-		return refusal
+	if m.spelledForms, refusal = c.phrases(d.spelledForms, d.class, d.path+"/spelledForms"); refusal != nil {
+		return nil, refusal
 	}
-	if refusal := c.hosts(d.hosts, d.path+"/hosts"); refusal != nil {
-		return refusal
+	if m.hosts, refusal = c.hosts(d.hosts, d.path+"/hosts"); refusal != nil {
+		return nil, refusal
 	}
 	for index, host := range d.allowedHosts {
-		if _, ok := hostLabels(host); !ok {
-			return refuse(appendIndex(d.path+"/allowedHosts", index), InvalidValue)
+		labels, ok := hostLabels(host)
+		if !ok {
+			return nil, refuse(appendIndex(d.path+"/allowedHosts", index), InvalidValue)
 		}
+		m.allowedHosts.insert(labels)
 	}
-	return nil
+	return m, nil
 }
 
 // values gives the number words or multipliers of the lists names, each one word with a value from low to high; a
@@ -202,35 +214,40 @@ func (c *checker) values(names []string, low, high int, path string) (map[string
 	return values, nil
 }
 
-// hosts checks the entries of the lists names as hosts, each its text alone.
-func (c *checker) hosts(names []string, path string) *DocumentError {
+// hosts gives the hosts of the lists names, each entry its text alone and a host.
+func (c *checker) hosts(names []string, path string) (hostSet, *DocumentError) {
+	hosts := newHostSet()
 	entries, refusal := c.entries(names, path)
 	if refusal != nil {
-		return refusal
+		return hostSet{}, refusal
 	}
 	for _, e := range entries {
 		if refusal := e.checkAlone(); refusal != nil {
-			return refusal
+			return hostSet{}, refusal
 		}
-		if _, ok := hostLabels(e.text); !ok {
-			return refuse(e.textPath(), InvalidValue)
+		labels, ok := hostLabels(e.text)
+		if !ok {
+			return hostSet{}, refuse(e.textPath(), InvalidValue)
 		}
+		hosts.insert(labels)
 	}
-	return nil
+	return hosts, nil
 }
 
-// phrases checks the entries of the lists names as phrases, each its text alone.
-func (c *checker) phrases(names []string, path string) *DocumentError {
+// phrases gives the entries of the lists names as phrases found as class, each entry its text alone.
+func (c *checker) phrases(names []string, class, path string) (phrases, *DocumentError) {
+	p := phrases{}
 	entries, refusal := c.entries(names, path)
 	if refusal != nil {
-		return refusal
+		return nil, refusal
 	}
 	for _, e := range entries {
 		if refusal := e.checkAlone(); refusal != nil {
-			return refusal
+			return nil, refusal
 		}
+		p.add(e.words, class)
 	}
-	return nil
+	return p, nil
 }
 
 // entries gives the entries of the lists names, refusing a name no list has before any entry is checked.
