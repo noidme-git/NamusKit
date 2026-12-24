@@ -6,17 +6,30 @@ extension DataWipe.Step {
     /// `posted` names through `signer`, and sends it to every relay `posted` names for it.
     ///
     /// Each relay is sent one deletion that names only what it took, so no relay learns of a post it never had; relays
-    /// that took the same posts are sent the same deletion.
+    /// that took the same posts are sent the same deletion. The step succeeds once every relay has its deletion. One
+    /// that refuses it, can't be reached or doesn't answer in time fails the step with
+    /// ``NostrError/requestNotTaken(refusals:retries:)`` or the wipe's time limit, so the wipe erases nothing and stays
+    /// pending, as ``DataWipe/WithdrawRule/mustSucceed`` says. The deletions are kept in `journal` until every relay
+    /// has its own: a resumed wipe, after a relaunch too, sends the same deletion, with the same ID, to the relays that
+    /// haven't taken it, and makes it again with the date now only for a relay that finds it too old.
+    ///
+    /// ```swift
+    /// registry.add(DataWipe.Step.nostrDeletion(
+    ///     of: { await posts.relaysEachWasPostedTo() },
+    ///     relays: pool, signer: signer, journal: settings, log: log
+    /// ))
+    /// ```
     ///
     /// - Parameters:
     ///   - id: The step's ID; "nostr.deletion" by default.
-    ///   - posted: What the person posted, each with every relay it was posted to.
+    ///   - posted: What the person posted, each with every relay it was posted to. It's asked each time the step runs.
     ///   - relays: Where the deletions are published, such as the app's ``RelayPool``.
     ///   - signer: The person's signer, the author of what `posted` names.
-    ///   - journal: Where the step keeps the deletions it made until the relays have them.
+    ///   - journal: Where the step keeps the deletions it made until the relays have them, under "<id>.requests". It
+    ///     must outlive the app's process, as the wipe's own journal does.
     ///   - timeLimit: How long the wipe waits for the step; 30 seconds by default.
     ///   - now: The date a deletion is made at.
-    ///   - log: Where the step writes what it sends, under "nostr.data-wipe".
+    ///   - log: Where the step writes what it sends, under "nostr.data-wipe": counts, and relays' hosts redacted.
     /// - Returns: A step in the ``DataWipe/Phase/withdraw`` phase.
     public static func nostrDeletion(
         _ id: String = "nostr.deletion",
@@ -28,22 +41,45 @@ extension DataWipe.Step {
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
     ) -> Self {
-        let withdrawal = RelayWithdrawal(relays: relays, signer: signer, now: now, log: log)
+        let withdrawal = RelayWithdrawal(
+            relays: relays, signer: signer, journal: journal, journalKey: "\(id).requests", now: now, log: log
+        )
         return Self(id, phase: .withdraw, timeLimit: timeLimit) {
-            let author = signer.publicKey
-            try await withdrawal.send(RelayWithdrawal.Request.deletions(of: try await posted(), by: author))
+            try await withdrawal.send(RelayWithdrawal.Request.deletions(of: try await posted(), by: signer.publicKey))
         }
     }
 }
 
-/// What a withdraw step sends: requests signed through the person's signer, each published to its relays.
+/// What a withdraw step sends: requests signed through the person's signer, each published to the relays it's for,
+/// and kept in a journal until they all have it, so a resumed wipe sends the same request to those that don't.
 struct RelayWithdrawal: Sendable {
-    /// A request to send: the event, made for a date, and the relays it goes to.
+    /// Where a request is published: to one relay, or to every relay of the service at once.
+    enum Destination: Sendable, Hashable, Codable {
+        /// The relay at this URL, which must take it.
+        case relay(URL)
+        /// Every relay of the service, which must all take it.
+        case everyRelay
+
+        /// The plan a request is published to the destination under: urgent, as the person asked for it.
+        var plan: PublishPlan {
+            switch self {
+            case .relay(let url): PublishPlan(relays: [url], acceptance: .these([url]), priority: .high)
+            case .everyRelay: PublishPlan(acceptance: .all, priority: .high)
+            }
+        }
+    }
+
+    /// A request to send: the event, made for a date, and where it goes.
     struct Request: Sendable {
-        /// The relays to send it to.
-        let relays: Set<URL>
+        /// Where it goes.
+        let destinations: Set<Destination>
         /// The request, unsigned, made at a date.
         let make: @Sendable (Date) throws(NostrError) -> UnsignedEvent
+
+        /// Whether `event` is this request, made at its date.
+        func made(_ event: Event) -> Bool {
+            (try? make(event.createdAt).id) == event.id
+        }
 
         /// One deletion for each set of targets some relays took, naming them in a fixed order, so the same targets
         /// make the same deletion at a date, for the relays that took them.
@@ -54,11 +90,11 @@ struct RelayWithdrawal: Sendable {
                     held[url, default: []].insert(target)
                 }
             }
-            var relaysHolding: [Set<DeletionTarget>: Set<URL>] = [:]
+            var relaysHolding: [Set<DeletionTarget>: Set<Destination>] = [:]
             for (url, targets) in held {
-                relaysHolding[targets, default: []].insert(url)
+                relaysHolding[targets, default: []].insert(.relay(url))
             }
-            return relaysHolding.map { targets, urls in
+            return relaysHolding.map { targets, destinations in
                 var events: [Event.ID: Event.Kind] = [:]
                 var addresses: [Event.Address] = []
                 for target in targets {
@@ -70,7 +106,7 @@ struct RelayWithdrawal: Sendable {
                 let ids = events.keys.sorted { $0.hexEncodedString() < $1.hexEncodedString() }
                 let kinds = Set(events.values)
                 let sortedAddresses = addresses.sorted { $0.tagValue < $1.tagValue }
-                return Self(relays: urls) { date throws(NostrError) in
+                return Self(destinations: destinations) { date throws(NostrError) in
                     try UnsignedEvent.deletion(
                         of: ids, kinds: kinds, addresses: sortedAddresses, by: author, createdAt: date
                     )
@@ -79,32 +115,145 @@ struct RelayWithdrawal: Sendable {
         }
     }
 
+    /// A request signed for a wipe, kept until every destination has it.
+    struct Kept: Sendable, Codable {
+        /// The request, signed.
+        var event: Event
+        /// The destinations that have it.
+        var taken: Set<Destination>
+    }
+
     let relays: any RelayService
     let signer: any NostrSigner
+    let journal: any KeyValueStore
+    let journalKey: String
     let now: @Sendable () -> Date
     let log: Log
 
-    init(relays: any RelayService, signer: any NostrSigner, now: @escaping @Sendable () -> Date, log: Log) {
+    init(
+        relays: any RelayService,
+        signer: any NostrSigner,
+        journal: any KeyValueStore,
+        journalKey: String,
+        now: @escaping @Sendable () -> Date,
+        log: Log
+    ) {
         self.relays = relays
         self.signer = signer
+        self.journal = journal
+        self.journalKey = journalKey
         self.now = now
         var log = log
         log.category = "nostr.data-wipe"
         self.log = log
     }
 
-    /// Signs each of `requests` and publishes it to each of its relays.
+    /// Sends each of `requests` to its destinations that haven't taken it: as it was signed before, when the journal
+    /// keeps it, or signed now. The journal keeps them, and forgets those no longer asked for, until every destination
+    /// has its request.
+    ///
+    /// - Throws: ``NostrError/requestNotTaken(refusals:retries:)`` when a destination hasn't taken its request, and
+    ///   what signing throws.
     func send(_ requests: [Request]) async throws {
+        let earlier = keptRequests()
+        var sendings: [(request: Request, kept: Kept)] = []
+        var reusedCount = 0
         for request in requests {
-            let event = try await request.make(now()).signed(by: signer)
-            await withTaskGroup(of: Void.self) { group in
-                for url in request.relays {
-                    group.addTask { [relays] in
-                        let plan = PublishPlan(relays: [url], acceptance: .these([url]), priority: .high)
-                        _ = await relays.publish(event, plan: plan)
-                    }
+            if let kept = earlier.first(where: { request.made($0.event) }) {
+                sendings.append((request, kept))
+                reusedCount += 1
+            } else {
+                sendings.append((request, Kept(event: try await sign(request), taken: [])))
+            }
+        }
+        log.info("Sending \(sendings.count) request(s), \(reusedCount) kept from an earlier try")
+        keep(sendings.map(\.kept))
+        var refusals = 0
+        var retries = 0
+        for index in sendings.indices {
+            let (kept, notTaken) = try await deliver(sendings[index].kept, of: sendings[index].request)
+            sendings[index].kept = kept
+            keep(sendings.map(\.kept))
+            for verdict in notTaken.values {
+                switch verdict {
+                case .retry, .remake: retries += 1
+                case .accepted, .held, .refused, .refusedLocally: refusals += 1
                 }
             }
+        }
+        guard refusals + retries == 0 else {
+            log.warning("""
+                \(refusals) destination(s) refused a request and \(retries) may take it later: the wipe stays pending
+                """)
+            throw NostrError.requestNotTaken(refusals: refusals, retries: retries)
+        }
+        journal.remove(journalKey)
+        log.info("Every destination took its request: \(sendings.count) request(s)")
+    }
+
+    /// Sends `kept`'s event to the destinations of `request` that haven't taken it, and to those that find it too old
+    /// the request made again with the date now, which is kept from then on.
+    ///
+    /// - Returns: The request as it's kept now, and the verdict of each destination that hasn't taken it.
+    private func deliver(_ kept: Kept, of request: Request) async throws -> (Kept, [Destination: PublishVerdict]) {
+        var kept = kept
+        var verdicts = await publish(kept.event, to: request.destinations.subtracting(kept.taken))
+        let tooOld = Set(verdicts.filter { $0.value == .remake(.tooOld) }.keys)
+        if !tooOld.isEmpty {
+            log.notice("\(tooOld.count) destination(s) found a request too old: making it again with the date now")
+            kept.event = try await sign(request)
+            verdicts.merge(await publish(kept.event, to: tooOld)) { _, again in again }
+        }
+        kept.taken.formUnion(verdicts.filter { $0.value == .accepted }.keys)
+        let notTaken = verdicts.filter { $0.value != .accepted }
+        for (destination, verdict) in notTaken {
+            switch destination {
+            case .relay(let url):
+                log.warning("\(redacted: url.host() ?? "?") hasn't taken a request: \(public: verdict)")
+            case .everyRelay:
+                log.warning("Not every relay has taken a request: \(public: verdict)")
+            }
+        }
+        return (kept, notTaken)
+    }
+
+    /// `request` made with the date now, signed by the person's signer.
+    private func sign(_ request: Request) async throws -> Event {
+        try await request.make(now()).signed(by: signer)
+    }
+
+    /// Publishes `event` to each of `destinations` at once, and gives each one's verdict.
+    private func publish(_ event: Event, to destinations: Set<Destination>) async -> [Destination: PublishVerdict] {
+        await withTaskGroup(of: (Destination, PublishVerdict).self) { group in
+            for destination in destinations {
+                group.addTask { [relays] in
+                    (destination, await relays.publish(event, plan: destination.plan).verdict)
+                }
+            }
+            var verdicts: [Destination: PublishVerdict] = [:]
+            for await (destination, verdict) in group {
+                verdicts[destination] = verdict
+            }
+            return verdicts
+        }
+    }
+
+    /// The requests the journal keeps from an earlier try, or none when it keeps none it can read.
+    private func keptRequests() -> [Kept] {
+        guard let data = journal.load(journalKey) else { return [] }
+        guard let kept = try? JSONDecoder().decode([Kept].self, from: data) else {
+            log.notice("The journal's requests can't be read: making them again")
+            return []
+        }
+        return kept
+    }
+
+    /// Keeps `requests` in the journal, in place of what it kept.
+    private func keep(_ requests: [Kept]) {
+        do {
+            journal.save(try JSONEncoder().encode(requests), to: journalKey)
+        } catch {
+            log.error("Couldn't keep the requests in the journal: \(error)")
         }
     }
 }

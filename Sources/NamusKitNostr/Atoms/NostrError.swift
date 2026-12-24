@@ -83,4 +83,9 @@ public enum NostrError: Error, Sendable, Hashable {
 
     /// A request to vanish (NIP-62) names no relay: it names at least one, or every relay.
     case invalidRequestToVanish
+
+    /// Relays haven't taken a request a data wipe's withdraw step sent them, such as a deletion: `refusals` of them
+    /// won't take it as it is, and `retries` didn't answer, couldn't be reached, or asked for it again later. The wipe
+    /// stays pending, and resuming it sends the same request again to those relays.
+    case requestNotTaken(refusals: Int, retries: Int)
 }

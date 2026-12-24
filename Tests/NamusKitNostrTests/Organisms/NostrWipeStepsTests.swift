@@ -6,8 +6,8 @@ import Synchronization
 import Testing
 
 /// The withdraw steps a Nostr app gives its data wipe: a deletion (NIP-09) of what the person posted, sent to every
-/// relay each post went to, and a request to vanish (NIP-62), sent only to the relays it names. Nothing on the device is
-/// erased until the relays have them, and a wipe they held back sends the same requests when it resumes.
+/// relay each post went to, and a request to vanish (NIP-62), sent only to the relays it names. Nothing on the device
+/// is erased until the relays have them, and a wipe they held back sends the same requests when it resumes.
 ///
 /// The relays are in memory, on the test's clock, and the person's signer is a fake that signs as their key does.
 @Suite(.timeLimit(.minutes(1)))
@@ -79,6 +79,139 @@ struct NostrWipeStepsTests {
         #expect(second.deletionTargets?.ids == [])
         #expect(second.deletionTargets?.addresses == [bike])
         #expect(second.tags.contains(.kind(.textNote)) == false)
+    }
+
+    // MARK: Relays that don't take it
+
+    @Test func aRelayThatRefusesTheDeletionHoldsTheWipeBack() async throws {
+        let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date }, policy: { event in
+            event.kind == .deletion ? RelayReason("blocked: alice may not delete") : nil
+        })
+
+        let report = await wipe(deletion(of: [.address(bike): [relayURL]], relays: relay)).run()
+
+        let failure = try #require(report.failures.first)
+        #expect(report.failures.count == 1)
+        #expect(failure.stepID == "nostr.deletion")
+        #expect(failure.phase == .withdraw)
+        #expect(failure.error as? NostrError == .requestNotTaken(refusals: 1, retries: 0))
+        #expect(report.succeeded.isEmpty)
+        #expect(erased.steps.isEmpty)
+        #expect(wipe().isPending)
+    }
+
+    @Test func anUnreachableRelayHoldsTheWipeBackAndTheRelaunchedAppSendsItTheSameDeletion() async throws {
+        let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date })
+        await relay.setReachable(false)
+        let signer = FakeSigner(alice)
+
+        let first = await wipe(deletion(of: [.address(bike): [relayURL]], relays: relay, signer: signer)).run()
+        #expect(first.failures.map(\.stepID) == ["nostr.deletion"])
+        #expect(first.failures.first?.error as? NostrError == .requestNotTaken(refusals: 0, retries: 1))
+        #expect(erased.steps.isEmpty)
+
+        // An hour later the app is opened again, with the relay back, and builds its wipe afresh.
+        clock.advance(by: .seconds(60 * 60))
+        await relay.setReachable(true)
+        let relaunched = wipe(deletion(of: [.address(bike): [relayURL]], relays: relay, signer: signer))
+        #expect(relaunched.isPending)
+        let resumed = await relaunched.resume()
+
+        #expect(resumed.succeeded == ["nostr.deletion", "messages"])
+        #expect(erased.steps == ["messages"])
+        let made = try #require(signedEvents(by: signer).first)
+        #expect(signer.requests.count == 1)
+        #expect(await relay.receivedEvents.map(\.id) == [made.id])
+        #expect(made.createdAt == fixedNow)
+    }
+
+    @Test func aResumedWipeSendsTheSameDeletionOnlyToTheRelaysThatHaventTakenIt() async throws {
+        let relays = InMemoryRelays([relayURL, otherRelayURL], now: { [clock] in clock.date })
+        await relays[otherRelayURL].setPolicy { _ in RelayReason("restricted: alice isn't a member") }
+        let wipe = wipe(deletion(of: [.address(bike): [relayURL, otherRelayURL]], relays: relays))
+
+        #expect(await wipe.run().isComplete == false)
+        clock.advance(by: .seconds(60))
+        await relays[otherRelayURL].setPolicy { _ in nil }
+        let resumed = await wipe.resume()
+
+        #expect(resumed.isComplete)
+        let first = await relays[relayURL].receivedEvents
+        let second = await relays[otherRelayURL].receivedEvents
+        #expect(first.count == 1)
+        #expect(second.count == 2)
+        #expect(Set(second.map(\.id)) == Set(first.map(\.id)))
+        #expect(journal.load("nostr.deletion.requests") == nil)
+    }
+
+    @Test func aDeletionPastItsTimeLimitHoldsTheWipeBackAndTheSameOneIsSentWhenItResumes() async throws {
+        let unanswering = UnansweringRelays(clock: clock)
+        let wipe = wipe(deletion(of: [.address(bike): [relayURL]], relays: unanswering))
+
+        let running = Task { await wipe.run() }
+        await clock.waitForSleepers(count: 2)        // the step's time limit, and the relay's wait for an answer
+        clock.advance(by: .seconds(30))
+        let report = await running.value
+
+        #expect(report.failures.first?.error as? CoreError == .timedOut)
+        #expect(erased.steps.isEmpty)
+        let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date })
+        let resumed = await self.wipe(deletion(of: [.address(bike): [relayURL]], relays: relay)).resume()
+        #expect(resumed.isComplete)
+        let sent = try #require(unanswering.published.first)
+        #expect(await relay.receivedEvents.map(\.id) == [sent.id])
+    }
+
+    @Test func aDeletionTooOldForTheRelayIsMadeAgainWithTheDateNow() async throws {
+        let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date })
+        await relay.setReachable(false)
+        let signer = FakeSigner(alice)
+        let wipe = wipe(deletion(of: [.address(bike): [relayURL]], relays: relay, signer: signer))
+        #expect(await wipe.run().isComplete == false)
+
+        // Four days later the relay is back, and takes nothing dated more than three days before its present.
+        clock.advance(by: .seconds(4 * 24 * 60 * 60))
+        await relay.setReachable(true)
+        await relay.setPolicy { [clock] event in
+            event.createdAt < clock.date.addingTimeInterval(-3 * 24 * 60 * 60)
+                ? RelayReason("invalid: created_at too old [dates.past]") : nil
+        }
+        let resumed = await wipe.resume()
+
+        #expect(resumed.succeeded == ["nostr.deletion", "messages"])
+        let made = signedEvents(by: signer)
+        #expect(made.map(\.createdAt) == [fixedNow, clock.date])
+        #expect(await relay.receivedEvents.map(\.id) == made.map(\.id))
+        let taken = try #require(await relay.storedEvents.first)
+        #expect(taken.deletionTargets?.addresses == [bike])
+    }
+
+    @Test func aDeletionKeptFromAWipeThatErasedAnywayIsNeverSentForTheNextOne() async throws {
+        let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date })
+        await relay.setReachable(false)
+        let skipped = await wipe(deletion(of: [.address(bike): [relayURL]], relays: relay))
+            .run(withdrawing: .skipFailed)
+        #expect(skipped.skippedWithdrawals == ["nostr.deletion"])
+
+        // Later, with the relay back, the person posts again under a new key and wipes again.
+        clock.advance(by: .seconds(60 * 60))
+        await relay.setReachable(true)
+        let car = try #require(Event.Address(kind: .classifiedListing, author: bob.publicKey, identifier: "car"))
+        let report = await wipe(deletion(of: [.address(car): [relayURL]], relays: relay, signer: FakeSigner(bob))).run()
+
+        #expect(report.isComplete)
+        let sent = try #require(await relay.receivedEvents.first)
+        #expect(await relay.receivedEvents.count == 1)
+        #expect(sent.author == bob.publicKey)
+        #expect(sent.deletionTargets?.addresses == [car])
+    }
+
+    /// The events `signer` was asked to sign, in order.
+    func signedEvents(by signer: FakeSigner) -> [UnsignedEvent] {
+        signer.requests.compactMap { request in
+            guard case .sign(let event) = request else { return nil }
+            return event
+        }
     }
 }
 
@@ -152,5 +285,36 @@ struct InMemoryRelays: RelayService {
             connected.formUnion(await relay.connectedRelays())
         }
         return connected
+    }
+}
+
+/// Relays that never answer a publish: each waits on the test's clock until the step that sent it is cancelled.
+final class UnansweringRelays: RelayService {
+    private let clock: ManualClock
+    private let sent = Mutex<[Event]>([])
+
+    init(clock: ManualClock) {
+        self.clock = clock
+    }
+
+    /// The events sent, in order.
+    var published: [Event] {
+        sent.withLock { $0 }
+    }
+
+    func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
+        sent.withLock { $0.append(event) }
+        try? await clock.sleep(for: .seconds(60 * 60))
+        return PublishResult(eventID: event.id, outcomes: [:], verdict: .retry(after: nil))
+    }
+
+    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
+        try await InMemoryRelay(url: relayURL).subscribe(to: filters, on: urls, id: id)
+    }
+
+    func unsubscribe(_ subscription: Subscription) async {}
+
+    func connectedRelays() async -> Set<URL> {
+        []
     }
 }
