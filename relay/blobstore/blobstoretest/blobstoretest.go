@@ -3,6 +3,7 @@
 // later kind of store each pass. Only tests and other test support import it, which the layout tests check.
 //
 // Level: organism.
+// Test support.
 package blobstoretest
 
 import (

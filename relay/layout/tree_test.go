@@ -72,6 +72,28 @@ func (p goPackage) importPath(module string) string {
 	return module + "/" + p.dir
 }
 
+// docLine is one line of a package's doc comment, without its comment marker and the spaces around it, and where it
+// is.
+type docLine struct {
+	text string
+	at   token.Pos
+}
+
+// docLines lists the lines of the doc comments of a package's non-test files, which say what the package is: its
+// level, and whether it is test support. A test file's comment doesn't count.
+func (p goPackage) docLines() []docLine {
+	var lines []docLine
+	for _, f := range p.files {
+		if f.test || f.syntax.Doc == nil {
+			continue
+		}
+		for _, line := range f.syntax.Doc.List {
+			lines = append(lines, docLine{strings.TrimSpace(strings.TrimPrefix(line.Text, "//")), line.Slash})
+		}
+	}
+	return lines
+}
+
 // tree is every Go package under a root, parsed, with the positions of what's in them.
 type tree struct {
 	positions *token.FileSet
