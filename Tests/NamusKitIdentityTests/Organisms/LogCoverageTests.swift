@@ -7,7 +7,8 @@ import Testing
 /// given: at the level docs/KITS.md sets, under its type's category, with names and fingerprints redacted and no keys.
 ///
 /// Each test names keys with names that start with "alice", and checks that no message shows them, the fingerprints
-/// or the keys. The tests drive ``KeyRing``, so they sit with the organisms; they're in LogCoverageTests+KeyRing.swift.
+/// or the keys. The tests drive ``KeyRing`` and ``InstallAttestation``, so they sit with the organisms; they're in
+/// LogCoverageTests+KeyRing.swift and LogCoverageTests+Attestation.swift.
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: Data(0..<32))
@@ -104,12 +105,15 @@ extension LogCoverageTests {
     }
 
     /// The forms a log could show a key's stored bytes in: as a ring keeps them, with the format byte, and without it;
-    /// each as hex, base64 and base64url, without padding.
+    /// each in every ``encodedForms(of:)``.
     static func storedForms<Key: StoredKey>(of key: Key) -> [String] {
-        [Data([Key.storedFormat]) + key.storedBytes, key.storedBytes].flatMap { bytes in
-            let base64 = bytes.base64EncodedString().trimmingCharacters(in: CharacterSet(charactersIn: "="))
-            return [hex(bytes), base64, base64.replacing("+", with: "-").replacing("/", with: "_")]
-        }
+        [Data([Key.storedFormat]) + key.storedBytes, key.storedBytes].flatMap(encodedForms(of:))
+    }
+
+    /// The forms a log could show bytes in as text: hex, base64 and base64url, without padding.
+    static func encodedForms(of bytes: Data) -> [String] {
+        let base64 = bytes.base64EncodedString().trimmingCharacters(in: CharacterSet(charactersIn: "="))
+        return [hex(bytes), base64, base64.replacing("+", with: "-").replacing("/", with: "_")]
     }
 }
 
