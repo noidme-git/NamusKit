@@ -10,11 +10,16 @@ import NamusKitCore
 /// version that arrives later. An event or a deletion dated more than 15 minutes ahead of its arrival is ignored.
 ///
 /// A deletion (NIP-09, kind 5) is never one of the events: it takes down its author's own, through its
-/// ``Event/deletionTargets``, and a deletion by anyone else changes nothing. By ID, it takes that event down; by
+/// ``Event/deletionTargets``, and a deletion by anyone else takes nothing down. By ID, it takes that event down; by
 /// address, the versions there dated up to the deletion's date, while a newer version comes back. What it took down
 /// stays out when it arrives again, from another relay, say, and so does an event it names that arrives after it. A
 /// thing whose latest version was deleted by ID has no version until a newer one arrives: an older copy stays out, as
 /// a relay that replaced it would have it.
+///
+/// What it keeps out, it remembers up to a bound of each kind, the oldest forgotten first: 4,096 IDs deleted, 4,096
+/// deletions by address, and 4,096 things whose latest version was deleted by ID or expired. Every ID a deletion names
+/// counts, whoever sent it, as an ID doesn't say whose event it is until the event arrives. Past the bound, what was
+/// forgotten may come in when it arrives again.
 ///
 /// An event leaves at its ``Event/expirationDate`` (NIP-40): ``advance(to:)`` takes out those that have expired by
 /// the moment it's given, so call it at ``nextExpirationDate``. An event that has expired when it arrives is ignored,

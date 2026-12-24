@@ -255,6 +255,23 @@ extension CurrentEventsTests {
         #expect(current.apply(try Self.deletion(of: [note.id], kinds: [.textNote], at: 20), at: Self.now) == [])
         #expect(current.events == [])
     }
+
+    @Test(
+        "A deletion is remembered among the last 4,096 IDs deleted, a stranger's too; past that, its event comes in",
+        arguments: zip([4_095, 4_096], [false, true])
+    )
+    func deletedIDsRememberedUpToTheBound(laterIDs: Int, comesIn: Bool) throws {
+        var current = CurrentEvents()
+        let note = try Self.event("hello", at: 10)
+        _ = current.apply(try Self.deletion(of: [note.id], kinds: [.textNote], at: 20), at: Self.now)
+        // An ID doesn't say whose event it names until that event arrives, so a stranger's IDs count as well.
+        let ids = try (0..<laterIDs).map { index in
+            let bytes = [UInt8(index >> 8), UInt8(index & 0xFF)] + [UInt8](repeating: 0xEE, count: 30)
+            return try Event.ID(rawRepresentation: bytes)
+        }
+        _ = current.apply(try Self.deletion(of: ids, kinds: [.textNote], by: Self.other, at: 30), at: Self.now)
+        #expect(current.apply(note, at: Self.now) == (comesIn ? [.added(note)] : []))
+    }
 }
 
 // MARK: Expiry
