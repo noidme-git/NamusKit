@@ -44,7 +44,9 @@ public enum RelayVectors {
         /// The area has no file yet.
         case missing(area: String)
         /// The area's file differs from what its suite makes. `cases` names first the cases whose line differs or is
-        /// new, in the suite's order, then those the suite no longer makes; it's empty when only their order differs.
+        /// new, in the suite's order, then those the suite no longer makes; it's empty when every case's line matches
+        /// and only the file's layout differs: the order of its cases, or a line that isn't a case, such as a blank
+        /// line or a merge's leftovers.
         case changed(area: String, cases: [String])
         /// Two of the suite's cases share `name`.
         case repeatedName(area: String, name: String)
@@ -62,7 +64,9 @@ public enum RelayVectors {
                 "\(folderName)/\(area).json is missing: run \(tool) to write it, then commit it"
             case let .changed(area, cases):
                 "\(folderName)/\(area).json differs from what the kit makes, "
-                    + (cases.isEmpty ? "in the order of its cases" : "in \(cases.joined(separator: ", "))")
+                    + (cases.isEmpty
+                        ? "in its layout (the order of its cases, or a line that isn't a case)"
+                        : "in \(cases.joined(separator: ", "))")
                     + ": if the change is meant, run \(tool) and commit the files it writes"
             case let .repeatedName(area, name):
                 "two cases of \(area) are named \(name): give each case a name of its own"
