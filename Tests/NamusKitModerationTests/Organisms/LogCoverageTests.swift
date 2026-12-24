@@ -1,18 +1,28 @@
 import Testing
 
-/// NamusKitModeration writes no logs: it's pure value code, the values of reporting and moderation and the checks on
-/// them, which docs/KITS.md keeps silent. The code that files reports, keeps lists or reads catalogues logs what it
-/// does with them, and what a check throws.
+/// NamusKitModeration's values and the checks on them are pure value code, which docs/KITS.md keeps silent; the report
+/// desk and the services that keep its lists log what they do, under "moderation.<part>", and the desk's outbox under
+/// "sync".
 ///
-/// So the kit's coverage is this list: every public type, each with the reason it doesn't log, checked against the
-/// sources, so a new type can't arrive without a decision. A type that logs moves from this list to the categories
-/// it writes under, with tests of what it writes.
+/// So the kit's coverage is two lists: every public type that logs, with its categories and tests of what it writes,
+/// and every one that doesn't, with the reason, checked against the sources, so a new type can't arrive without a
+/// decision.
+@Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
-    @Test("Every public type is listed as silent, with its reason")
+    @Test("Every public type either logs under its categories, or is listed as silent with its reason")
     func everyPublicTypeIsAccountedFor() throws {
-        #expect(try PublicTypes.declared(inKit: "NamusKitModeration") == Set(LogCoverage.silentTypes.keys))
+        let logging = Set(LogCoverage.loggingTypes.keys)
+        let silent = Set(LogCoverage.silentTypes.keys)
+        #expect(logging.isDisjoint(with: silent))
+        #expect(try PublicTypes.declared(inKit: "NamusKitModeration") == logging.union(silent))
         for (type, reason) in LogCoverage.silentTypes {
             #expect(reason.isEmpty == false, "\(type) has no reason")
+        }
+        for (type, categories) in LogCoverage.loggingTypes {
+            #expect(categories.isEmpty == false, "\(type) names no category")
+            for category in categories where category != "sync" {
+                #expect(category.wholeMatch(of: /moderation(\.[a-z]+(-[a-z]+)*)?/) != nil, "\(type): \(category)")
+            }
         }
     }
 }
