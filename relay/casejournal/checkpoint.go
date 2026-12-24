@@ -86,45 +86,52 @@ func (s signer) signed(l line) (line, error) {
 	return l, err
 }
 
-// keyring is the public keys a checkpoint may be signed with, by their hex.
-type keyring map[string]ed25519.PublicKey
+// keyring is the public keys a checkpoint may be signed with: the audit key's, and those of the keys it replaced.
+type keyring struct {
+	audit string                       // the audit key's public half, as hex
+	keys  map[string]ed25519.PublicKey // every key's public half, by its hex
+}
 
 // keyringOf is the keys checkpoints are checked against: the audit key's public half, and the retired keys'. It
 // returns ErrAuditKey for a retired key that isn't an Ed25519 public key.
 func keyringOf(audit signer, retired []ed25519.PublicKey) (keyring, error) {
 	public, err := hex.DecodeString(audit.public)
 	if err != nil {
-		return nil, ErrAuditKey
+		return keyring{}, ErrAuditKey
 	}
-	keys := keyring{audit.public: public}
+	ring := keyring{audit: audit.public, keys: map[string]ed25519.PublicKey{audit.public: public}}
 	for _, key := range retired {
 		if len(key) != ed25519.PublicKeySize {
-			return nil, ErrAuditKey
+			return keyring{}, ErrAuditKey
 		}
-		keys[hex.EncodeToString(key)] = key
+		ring.keys[hex.EncodeToString(key)] = key
 	}
-	return keys, nil
+	return ring, nil
 }
 
-// verifies reports whether l is a checkpoint signed by one of the keys: about no case, its data a key the ring has
-// and a signature by it over the signing context and l's canonical form without the signature.
-func (k keyring) verifies(l line) bool {
+// signedBy is the key that signed l, as hex, when l is a checkpoint signed by one of the ring's keys: about no case,
+// its data a key the ring has and a signature by it over the signing context and l's canonical form without the
+// signature; false when it isn't.
+func (k keyring) signedBy(l line) (string, bool) {
 	var data checkpointData
 	if l.Case != "" || strict.Decode(l.Data, &data) != nil || !isLowercaseHex(data.Sig, 2*ed25519.SignatureSize) {
-		return false
+		return "", false
 	}
-	public, found := k[data.Key]
+	public, found := k.keys[data.Key]
 	if !found {
-		return false
+		return "", false
 	}
 	sig, err := hex.DecodeString(data.Sig)
 	if err != nil {
-		return false
+		return "", false
 	}
 	unsigned := l
 	if unsigned.Data, err = encode(checkpointData{Key: data.Key}); err != nil {
-		return false
+		return "", false
 	}
 	message, err := unsigned.canonical()
-	return err == nil && ed25519.Verify(public, append([]byte(signingContext), message...), sig)
+	if err != nil || !ed25519.Verify(public, append([]byte(signingContext), message...), sig) {
+		return "", false
+	}
+	return data.Key, true
 }

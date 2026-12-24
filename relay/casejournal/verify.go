@@ -80,6 +80,7 @@ type walker struct {
 	before      Point // the line before the last that checks
 	checkpoint  line  // the last checkpoint that checks
 	snapshotted bool  // the walk is in a compacted journal's snapshot, between its first checkpoint and its second
+	audited     bool  // the walk has passed a checkpoint the audit key signed, after which no retired key's checks
 }
 
 // newWalker is a walker at a journal's start, checking checkpoints against keys.
@@ -118,9 +119,11 @@ func (w *walker) step(l line) error {
 	}
 	switch {
 	case l.Op == opCheckpoint:
-		if !w.keys.verifies(l) {
+		key, signed := w.keys.signedBy(l)
+		if !signed || w.audited && key != w.keys.audit {
 			return w.broken(ErrSignature)
 		}
+		w.audited = w.audited || key == w.keys.audit
 		w.snapshotted = w.report.Lines == 0
 		w.checkpoint, w.report.Checkpoint = l, l.point()
 	case w.snapshotted != (l.Op == opSnapshot):

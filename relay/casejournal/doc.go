@@ -56,7 +56,7 @@
 // line's canonical form without its "sig": so it covers the line's number, its time and its prev, and through prev
 // every line before it. The audit key is the operator's: an Ed25519 private key as PKCS #8 in PEM, in a key file
 // package keyfile reads, which the store won't open without. When it's replaced, the old key's public half goes in
-// Options.Retired, so the checkpoints it signed still check.
+// Options.Retired, so the checkpoints it signed still check; one it signs after the new key's first is ErrSignature.
 //
 // The store makes a checkpoint after every thousandth line since the last, and after the first line written an hour
 // or more after the last checkpoint, or after the journal's first line when it has none; Checkpoint makes one at once,

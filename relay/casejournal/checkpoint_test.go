@@ -291,3 +291,61 @@ func TestOpenRefusesAnAuditKeyThatIsntOne(t *testing.T) {
 		})
 	}
 }
+
+// forgedCheckpoint is a checkpoint to follow lines, the journal's lines with its header first, signed with key as
+// the package's documentation says a checkpoint is signed, at the time at.
+func forgedCheckpoint(t *testing.T, lines []string, key ed25519.PrivateKey, at time.Time) string {
+	t.Helper()
+	last := lines[len(lines)-1]
+	_, rest, _ := strings.Cut(last, `{"seq":`)
+	seqText, _, _ := strings.Cut(rest, ",")
+	var seq int
+	if _, err := fmt.Sscan(seqText, &seq); err != nil {
+		t.Fatal(err)
+	}
+	public := hex.EncodeToString(key.Public().(ed25519.PublicKey))
+	unsigned := fmt.Sprintf(`{"seq":%d,"prev":"%s","at":%d,"actor":"system:journal","op":"checkpoint",`+
+		`"data":{"key":"%s"}}`, seq+1, hashKey.FindStringSubmatch(last)[1], at.Unix(), public)
+	sig := ed25519.Sign(key, []byte("casejournal checkpoint v1\n"+unsigned))
+	signed := strings.TrimSuffix(unsigned, "}}") + `,"sig":"` + hex.EncodeToString(sig) + `"}}`
+	return rehash(strings.TrimSuffix(signed, "}") + `,"hash":"` + strings.Repeat("0", 64) + `"}`)
+}
+
+func TestARetiredKeysCheckpointAfterTheAuditKeysIsRefused(t *testing.T) {
+	h := newHarness(t)
+	closeStore(t, checkpointed(t, h))
+	h.key = auditKey(t, "the next audit key")
+	o := h.options()
+	o.Retired = []ed25519.PublicKey{signingKey("audit").Public().(ed25519.PublicKey)}
+	store, err := casejournal.Open(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.clock.Advance(time.Minute)
+	apply(t, store, cases.TicketNumberOf("report-1"), casejournal.Move(cases.Closed), "staff:alice")
+	closeStore(t, store)
+	// Someone who kept the retired key signs a checkpoint after the new key's.
+	lines := h.lines()
+	if opOf(lines[len(lines)-1]) != "checkpoint" {
+		t.Fatal("the journal doesn't end with the new key's checkpoint")
+	}
+	h.write(append(lines, forgedCheckpoint(t, lines, signingKey("audit"), h.clock.Now())))
+	_, err = casejournal.Open(o)
+	if found := breakOf(t, err); found.Line != len(lines)+1 || !errors.Is(err, casejournal.ErrSignature) {
+		t.Errorf("Open found line %d: %v; want line %d: %v", found.Line, found.Problem, len(lines)+1,
+			casejournal.ErrSignature)
+	}
+}
+
+func TestAForgedCheckpointOfTheAuditKeyChecks(t *testing.T) {
+	// The control for the test above: the same forgery, with the audit key itself, follows the documentation.
+	h := newHarness(t)
+	closeStore(t, checkpointed(t, h))
+	lines := h.lines()
+	h.write(append(lines, forgedCheckpoint(t, lines, signingKey("audit"), h.clock.Now())))
+	store := h.open()
+	defer store.Close()
+	if got := verified(t, store); got.Checkpoint.Seq != uint64(len(lines)) {
+		t.Errorf("the last checkpoint is numbered %d, want %d", got.Checkpoint.Seq, len(lines))
+	}
+}

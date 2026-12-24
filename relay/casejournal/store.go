@@ -57,7 +57,8 @@ type Options struct {
 	// it.
 	AuditKey keyfile.Key
 	// Retired are the public halves of audit keys that signed the journal's checkpoints before AuditKey replaced
-	// them, so a journal still checks after its key is changed; nil when the key never has been.
+	// them, so a journal still checks after its key is changed; nil when the key never has been. A retired key's
+	// checkpoint after one of AuditKey's is ErrSignature: once replaced, a key signs nothing more.
 	Retired []ed25519.PublicKey
 	// Files are where the journal is kept, as package journal takes them; nil means the system's own.
 	Files journal.Files
