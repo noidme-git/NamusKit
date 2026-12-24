@@ -21,14 +21,15 @@ import (
 type DeletionOptions struct {
 	// ID names the rule in its chain; "deletion" when it's empty.
 	ID string `json:"id"`
-	// Targets are the kinds a deletion may name in its k tags; any kind but 5 when it's left out. They never list 5,
-	// a deletion's own kind: NIP-09 gives a deletion of a deletion no effect.
+	// Targets are the kinds a deletion may name in its k tags, never 5, a deletion's own kind: NIP-09 gives a deletion
+	// of a deletion no effect. The rule reads k tags only when its options give Targets or RequireK, and then takes
+	// only a kind among the Targets, or any kind but 5 when they're left out.
 	Targets []nostr.Kind `json:"targets"`
 	// RequireK asks every deletion to name the kinds it deletes, in at least one k tag.
 	RequireK bool `json:"requireK"`
 	// OwnOnly asks that each address a deletion names in an a tag is its author's own, as only those are deleted
-	// (NIP-09), so the relay keeps no request that does nothing. An e tag names an event by its ID alone, which says
-	// nothing of its author, so the rule doesn't read it so.
+	// (NIP-09), so the relay keeps no request that does nothing. An e tag names an event only by its ID, which doesn't
+	// say whose it is, so OwnOnly reads a tags alone.
 	OwnOnly bool `json:"ownOnly"`
 	// Words are its refusals' words; each left empty is the rule's own.
 	Words DeletionWords `json:"words"`
@@ -59,8 +60,8 @@ const (
 // deletionKind is the kind of a deletion, a request to delete events (NIP-09).
 const deletionKind nostr.Kind = 5
 
-// The tags a deletion names what it deletes in: an event by its ID, an address, and the kinds it deletes. A refusal
-// about one names it as its field.
+// The tags in which a deletion names what it deletes: an event by its ID, an address, and the kinds it deletes. A
+// refusal about one of them names it as its field.
 const (
 	eventField   = "e"
 	addressField = "a"
@@ -69,10 +70,10 @@ const (
 
 // deletion is the rule that takes a deletion only when it names what it deletes, as its options ask. It reads tags as
 // nostr.Event.TagValues does, so a tag with only its name names nothing, and refuses as invalid, the first fault
-// first: with "<id>.empty" a deletion with no e or a tag with a value; with "<id>.foreign", about the field "a", an a
-// tag that isn't an address of its author's (another key's, or no address at all), when its options ask for its own
-// only; with "<id>.kind", about "k", a k tag that names no kind it may delete; and with "<id>.missing", about "k", one
-// without the k tag its options require. It has no opinion on an event of any other kind.
+// first: with "<id>.empty" a deletion with no e or a tag with a value; with ownOnly, with "<id>.foreign", about the
+// field "a", an a tag that isn't an address of its author's (another key's, or no address at all); with targets or
+// requireK, with "<id>.kind", about "k", a k tag that names no kind it may delete; and with requireK, with
+// "<id>.missing", about "k", a deletion with no k tag. It has no opinion on an event of any other kind.
 //
 // It reads no facts: whether the relay ever had what a deletion names doesn't matter, as a client sends its
 // deletions to every relay it posted to, those it no longer uses too.
