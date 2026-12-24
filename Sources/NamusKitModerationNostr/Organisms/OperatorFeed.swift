@@ -34,7 +34,10 @@ import NamusKitNostr
 /// ```
 ///
 /// When the relays close its subscription, or one of them closes it before they answered a request whole, the feed
-/// asks again after a wait that grows with each try, until they answer a request whole. Its log, under
+/// asks again after a wait that grows with each try, until they answer a request whole. A relay that closes every
+/// request, such as one that wants an authentication the app doesn't give or refuses the feed's filters, so keeps it
+/// asking: it takes the other relays' new labels only as it asks, up to 5 minutes apart, and removals stay read up to
+/// the same date. Keep such a relay out of the feed's pool. Its log, under
 /// "moderation-nostr.feed", holds counts, the fallbacks taken and error cases, never an identifier, a key or a label.
 /// ``issuers`` names the operators as its labels do, for a `VisibilityPolicy`, and ``register(into:)`` adds the step
 /// that erases what it keeps to the app's data wipe.
