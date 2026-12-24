@@ -48,7 +48,7 @@ cd "$root"
 echo "== NamusKitNostr writes its fixtures"
 # $swift is left unquoted on purpose, so SWIFT can hold a command and its arguments.
 $swift test "$@" --filter ConformanceOutputTests
-for name in events nip44 gift-wraps filters client-messages relay-messages; do
+for name in events nip44 gift-wraps filters client-messages relay-messages count-messages; do
     if [ ! -f "$folder/namuskit-nostr/$name.json" ]; then
         echo "run.sh: the Swift tests wrote no $name.json; did the test filter match them?" >&2
         exit 1

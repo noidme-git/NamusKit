@@ -46,8 +46,40 @@ struct MessageTests {
     }
 
     @Test func aTypeItDoesntReadIsUnsupported() {
-        #expect(throws: NostrError.unsupportedMessage(type: "COUNT")) {
-            try RelayMessage(parsing: #"["COUNT","sub",{"count":5}]"#)
+        #expect(throws: NostrError.unsupportedMessage(type: "NEG-MSG")) {
+            try RelayMessage(parsing: #"["NEG-MSG","sub","6100"]"#)
+        }
+        #expect(throws: NostrError.unsupportedMessage(type: "NEG-OPEN")) {
+            try ClientMessage(parsing: #"["NEG-OPEN","sub",{},"6100"]"#)
+        }
+    }
+
+    @Test func readsACountAsNIP45Writes() throws {
+        #expect(try RelayMessage(parsing: #"["COUNT","sub",{"count":5}]"#)
+            == .count(subscriptionID: "sub", CountResult(count: 5, isApproximate: false)))
+        #expect(try RelayMessage(parsing: #"["COUNT","sub",{"count":93412452,"approximate":true}]"#)
+            == .count(subscriptionID: "sub", CountResult(count: 93_412_452, isApproximate: true)))
+        #expect(try RelayMessage(parsing: #"["COUNT","sub",{"count":0,"approximate":false}]"#)
+            == .count(subscriptionID: "sub", CountResult(count: 0, isApproximate: false)))
+        // A relay may add fields of its own, such as NIP-45's `hll`, which a count doesn't need.
+        #expect(try RelayMessage(parsing: #"["COUNT","sub",{"count":7,"hll":"0a1b"}]"#)
+            == .count(subscriptionID: "sub", CountResult(count: 7, isApproximate: false)))
+    }
+
+    @Test(arguments: [
+        #"["COUNT","sub"]"#,
+        #"["COUNT","sub",{}]"#,
+        #"["COUNT","sub",{"count":-1}]"#,
+        #"["COUNT","sub",{"count":1.5}]"#,
+        #"["COUNT","sub",{"count":"5"}]"#,
+        #"["COUNT","sub",{"count":1,"approximate":"yes"}]"#,
+        #"["COUNT","sub",5]"#,
+        #"["COUNT",1,{"count":1}]"#,
+        #"["COUNT","sub",{"count":1},{"count":2}]"#
+    ])
+    func refusesWhatIsntACount(text: String) {
+        #expect(throws: NostrError.malformedMessage) {
+            try RelayMessage(parsing: text)
         }
     }
 
@@ -81,7 +113,9 @@ struct MessageTests {
             .endOfStoredEvents(subscriptionID: "sub"),
             .closed(subscriptionID: "sub", reason: RelayReason("auth-required: log in")),
             .notice("hello \"there\""),
-            .challenge("challenge")
+            .challenge("challenge"),
+            .count(subscriptionID: "sub", CountResult(count: 12, isApproximate: false)),
+            .count(subscriptionID: "sub", CountResult(count: 1_000_000, isApproximate: true))
         ]
         for message in messages {
             #expect(try RelayMessage(parsing: message.encoded()) == message)
@@ -97,6 +131,15 @@ struct MessageTests {
         let event = try makeEvent()
         #expect(ClientMessage.event(event).encoded() == #"["EVENT",\#(event.jsonText)]"#)
         #expect(ClientMessage.challengeResponse(event).encoded() == #"["AUTH",\#(event.jsonText)]"#)
+        #expect(ClientMessage.count(subscriptionID: "sub", filters: [Filter(kinds: [.textNote])]).encoded()
+            == #"["COUNT","sub",{"kinds":[1]}]"#)
+    }
+
+    @Test func writesACountsAnswerAsNIP45Describes() {
+        #expect(RelayMessage.count(subscriptionID: "sub", CountResult(count: 5, isApproximate: false)).encoded()
+            == #"["COUNT","sub",{"count":5}]"#)
+        #expect(RelayMessage.count(subscriptionID: "sub", CountResult(count: 5, isApproximate: true)).encoded()
+            == #"["COUNT","sub",{"approximate":true,"count":5}]"#)
     }
 
     @Test func clientMessagesReadBackWhatTheyWrite() throws {
@@ -105,7 +148,8 @@ struct MessageTests {
             .event(event),
             .request(subscriptionID: "sub", filters: [Filter(kinds: [.textNote]), Filter(authors: [bob.publicKey])]),
             .close(subscriptionID: "sub"),
-            .challengeResponse(event)
+            .challengeResponse(event),
+            .count(subscriptionID: "sub", filters: [Filter(kinds: [.reaction]), Filter(authors: [alice.publicKey])])
         ]
         for message in messages {
             #expect(try ClientMessage(parsing: message.encoded()) == message)
@@ -124,6 +168,18 @@ struct MessageTests {
         }
         #expect(throws: NostrError.malformedFilter) {
             try ClientMessage(parsing: #"["REQ","sub",{"kinds":"all"}]"#)
+        }
+    }
+
+    @Test func aCountNeedsAFilterAndAValidID() {
+        #expect(throws: NostrError.malformedMessage) {
+            try ClientMessage(parsing: #"["COUNT","sub"]"#)
+        }
+        #expect(throws: NostrError.invalidSubscriptionID) {
+            try ClientMessage(parsing: #"["COUNT","",{}]"#)
+        }
+        #expect(throws: NostrError.malformedFilter) {
+            try ClientMessage(parsing: #"["COUNT","sub",{"since":"yesterday"}]"#)
         }
     }
 

@@ -47,6 +47,20 @@ place. A
 most a `limit` asks, or to conservative limits for a relay that publishes none. The pool logs a fetch by its counts
 only.
 
+A subscription can read on from where it stopped, with a ``ReadCursor`` kept in the app's `KeyValueStore`
+(``RelayPool/subscribe(to:on:id:resume:)``): each relay is asked only for the events since the newest it sent before the
+end of its stored events, less an overlap of half an hour by default, and never from further back than a day by default.
+The cursor moves on only at a relay's end of stored events, each relay at its own, and never on an end that may leave
+older events unsent; every new socket, and the next launch, asks from there. An inbox of gift wraps, dated up to two
+days back, reads on with that overlap, ``GiftWrapping/dateSpread``, and no longest look-back. A relay drops an event
+that has expired by the time it comes (NIP-40), unless its ``Relay/Configuration/dropsExpiredEvents`` is off, as for an
+archive; a fetch pages by every event the relays send and leaves such events out of its pages after, so they never end
+it early. A filter's ``Filter/search`` (NIP-50) goes only to the relays that list NIP-50 in their information, while the
+request's other filters go to every relay; a fetch of a search reads one page, the best matches as the relays rank them.
+``RelayPool/count(_:on:)`` asks the relays that list NIP-45 how many stored events match, each answering with a
+``CountResult``, exact or estimated. The pool logs searches and counts by how many relays they reached, never the words
+searched for or a relay's number.
+
 A relay paces the events it sends, as its ``Relay/Pacing`` says: each first takes a write from a NamusKitAPI
 `WriteBudget`, by default 30 at once and then 1.5 a second, half of what a common relay allows one network address, as
 the devices behind one address spend the same allowance. A plan's ``PublishPlan/priority`` says how urgent an event is:
@@ -148,10 +162,6 @@ checks; nothing from nostr-tools ships in the kit.
 - ``SubscriptionUpdate``
 - ``PublishOutcome``
 - ``RelayReason``
-- ``RelayCredential``
-- ``LoginTags``
-- ``LoginContext``
-- ``OtherFrame``
 - ``PublishPlan``
 - ``PublishVerdict``
 - ``PublishResult``
@@ -160,6 +170,14 @@ checks; nothing from nostr-tools ships in the kit.
 - ``FetchPage``
 - ``FetchCursor``
 - ``FilterPlan``
+- ``ReadCursor``
+- ``Filter/search``
+- ``RelayPool/count(_:on:)``
+- ``CountResult``
+- ``RelayCredential``
+- ``LoginTags``
+- ``LoginContext``
+- ``OtherFrame``
 
 ### Relay information
 

@@ -5,14 +5,15 @@
 //
 // <folder>/namuskit-nostr/ holds the fixtures NamusKitNostr's conformance tests wrote. This script verifies each with
 // nostr-tools: event IDs and Schnorr signatures, NIP-19 forms, NIP-44 conversation keys and payloads in both length
-// forms, NIP-59 gift wraps and their seals, the NIP-42 response to a challenge, filters, and the messages a client and
-// a relay send; and that each fixture holds the cases the check is about, so one cut short by mistake fails. Then it
-// makes the same fixtures with nostr-tools, from the same parts and the same test keys, whose public keys and NIP-19
-// forms it derives itself, into <folder>/nostr-tools/, for the Swift tests to verify the other way. It exits with 1
-// if any check fails.
+// forms, NIP-59 gift wraps and their seals, the NIP-42 response to a challenge, filters, the messages a client and a
+// relay send, and a count (NIP-45) both ways; and that each fixture holds the cases the check is about, so one cut
+// short by mistake fails. Then it makes the same fixtures with nostr-tools, from the same parts and the same test
+// keys, whose public keys and NIP-19 forms it derives itself, into <folder>/nostr-tools/, for the Swift tests to
+// verify the other way. It exits with 1 if any check fails.
 //
-// The fixtures' shapes are described in Tests/NamusKitNostrTests/Atoms/Conformance.swift. Every protocol value in
-// them is the exact JSON text its implementation wrote, kept as a string.
+// The fixtures' shapes are described in Tests/NamusKitNostrTests/Atoms/Conformance.swift, and the count's in
+// Conformance+Count.swift beside it. Every protocol value in them is the exact JSON text its implementation wrote, kept
+// as a string.
 
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -126,7 +127,7 @@ function verifyRumor(json, author) {
   return rumor
 }
 
-/** Checks a filter object's fields against NIP-01. */
+/** Checks a filter object's fields against NIP-01, and NIP-50's search. */
 function verifyFilterShape(filter) {
   const hex64 = (value) => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
   const count = (value) => Number.isSafeInteger(value) && value >= 0
@@ -135,6 +136,7 @@ function verifyFilterShape(filter) {
     else if (key === 'kinds') assert.ok(Array.isArray(value) && value.every(count), key)
     else if (/^#[a-zA-Z]$/.test(key)) assert.ok(Array.isArray(value) && value.every((v) => typeof v === 'string'), key)
     else if (key === 'since' || key === 'until' || key === 'limit') assert.ok(count(value), key)
+    else if (key === 'search') assert.equal(typeof value, 'string', key)
     else assert.fail(`unexpected field ${key}`)
   }
 }
@@ -424,6 +426,49 @@ async function verifyRelayMessages(source, fixture) {
   relay.close()
 }
 
+/** Checks a count (NIP-45): the `COUNT` a client sends, with the fixture's filters. */
+async function verifyCountMessages(source, fixture) {
+  await verifyKeys(source, fixture.keys)
+  await check(`${source} count messages: COUNT`, () => {
+    const [type, id, ...sent] = JSON.parse(fixture.request)
+    assert.equal(type, 'COUNT')
+    assert.equal(id, fixture.subscriptionID)
+    assert.deepEqual(sent, fixture.filters.map((json) => JSON.parse(json)))
+    sent.forEach(verifyFilterShape)
+  })
+}
+
+/**
+ * Plays NamusKitNostr's answers to a count to nostr-tools' client, which asks with the fixture's filters: its `COUNT`
+ * must be the one NamusKitNostr wrote, and it must read each answer's count, and whether that's an estimate.
+ */
+async function verifyCountAnswers(source, fixture) {
+  await checkCases(`${source} count answers`, fixture.answers.map(({ name }) => name))
+  await check(`${source} count answers: an exact count and an estimate`, () => {
+    assert.ok(fixture.answers.some(({ approximate }) => approximate), 'no estimate')
+    assert.ok(fixture.answers.some(({ approximate }) => !approximate), 'no exact count')
+  })
+  const { relay, socket } = await connectedRelay('wss://relay.example.com')
+  const filters = fixture.filters.map((json) => JSON.parse(json))
+  for (const answer of fixture.answers) {
+    await check(`${source} count answers: ${answer.name}`, async () => {
+      let payload
+      const counting = relay.countWithHLL(filters, { id: fixture.subscriptionID }).then((read) => (payload = read))
+      // Handled here too, so a count no answer ends fails its check, and closing the relay doesn't end the run.
+      counting.catch(() => {})
+      await settle()
+      const request = socket.sent.at(-1)
+      socket.deliver(answer.text)
+      await settle()
+      assert.deepEqual(JSON.parse(request), JSON.parse(fixture.request), 'COUNT')
+      assert.ok(payload, 'nostr-tools read no count')
+      assert.equal(payload.count, answer.count, 'count')
+      assert.equal(payload.approximate === true, answer.approximate, 'approximate')
+    })
+  }
+  relay.close()
+}
+
 // MARK: Making nostr-tools' fixtures, from the same parts
 
 /** The fixtures' keys as nostr-tools derives them from each secret: the public key, and both NIP-19 forms. */
@@ -571,6 +616,26 @@ async function makeClientMessages(source) {
   }
 }
 
+/** nostr-tools' `COUNT` for the same filters. A client, it writes no answers. */
+async function makeCountMessages(source) {
+  const { relay, socket } = await connectedRelay('wss://relay.example.com')
+  const filters = source.filters.map((json) => JSON.parse(json))
+  const counting = relay.count(filters, { id: source.subscriptionID })
+  await settle()
+  const request = socket.sent.at(-1)
+  socket.deliver(JSON.stringify(['COUNT', source.subscriptionID, { count: 0 }]))
+  await counting
+  relay.close()
+  return {
+    implementation,
+    keys: keysFrom(source),
+    subscriptionID: source.subscriptionID,
+    filters: filters.map((filter) => JSON.stringify(filter)),
+    request,
+    answers: [],
+  }
+}
+
 // MARK: Changed values the verifiers must refuse
 
 const changedContent = (json) => JSON.stringify({ ...JSON.parse(json), content: JSON.parse(json).content + '!' })
@@ -605,6 +670,7 @@ const swift = {
   filters: read('filters.json'),
   clientMessages: read('client-messages.json'),
   relayMessages: read('relay-messages.json'),
+  countMessages: read('count-messages.json'),
 }
 const source = 'NamusKitNostr'
 await verifyEvents(source, swift.events)
@@ -613,6 +679,8 @@ await verifyGiftWraps(source, swift.giftWraps)
 await verifyFilters(source, swift.filters)
 await verifyClientMessages(source, swift.clientMessages)
 await verifyRelayMessages(source, swift.relayMessages)
+await verifyCountMessages(source, swift.countMessages)
+await verifyCountAnswers(source, swift.countMessages)
 await checkTheCheckerRefusesChanges(swift.events, swift.nip44, swift.giftWraps)
 
 const made = {
@@ -621,6 +689,7 @@ const made = {
   giftWraps: makeGiftWraps(swift.giftWraps),
   filters: makeFilters(swift.filters),
   clientMessages: await makeClientMessages(swift.clientMessages),
+  countMessages: await makeCountMessages(swift.countMessages),
 }
 // nostr-tools' own output passes the same checks, or the checks themselves are wrong.
 const self = implementation
@@ -629,6 +698,7 @@ await verifyNIP44(self, made.nip44)
 await verifyGiftWraps(self, made.giftWraps)
 await verifyFilters(self, made.filters)
 await verifyClientMessages(self, made.clientMessages)
+await verifyCountMessages(self, made.countMessages)
 
 mkdirSync(theirs, { recursive: true })
 write('events.json', made.events)
@@ -636,6 +706,7 @@ write('nip44.json', made.nip44)
 write('gift-wraps.json', made.giftWraps)
 write('filters.json', made.filters)
 write('client-messages.json', made.clientMessages)
+write('count-messages.json', made.countMessages)
 
 if (failures.length > 0) {
   console.error(`${failures.length} of ${checked} checks failed:`)

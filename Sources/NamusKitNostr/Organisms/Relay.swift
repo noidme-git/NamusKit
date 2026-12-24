@@ -83,6 +83,8 @@ public actor Relay {
     var channels: [String: SubscriptionChannel] = [:]
     /// Events waiting for the relay's answer, by ID.
     var publications: [Event.ID: PendingPublication] = [:]
+    /// Counts waiting for the relay's answer, by subscription ID.
+    var counts: [String: PendingCount] = [:]
     /// The last token given to a subscription, a publish or a credential deadline; tokens are never reused.
     var lastToken: UInt64 = 0
     /// For each subscription ID, how many CLOSEs went into the control queue and aren't written yet.
@@ -110,7 +112,8 @@ public actor Relay {
     ///   - pacing: How fast the relay sends events, from a write budget on `clock`; by default 30 at once, then 1.5 a
     ///     second, with writes left for the more urgent. `nil` sends each event at once.
     ///   - clock: The clock every wait and timeout goes through.
-    ///   - now: The current date, for the logins the relay's credentials sign.
+    ///   - now: The current date, for the logins the relay's credentials sign, the expiry of the events it delivers
+    ///     and where a subscription's ``ReadCursor`` reads on from.
     ///   - log: Where the relay logs what happens to it, under the category "nostr.relay": outcomes and codes, with
     ///     URLs, keys and IDs redacted, never content or the relay's text. Its connection logs under "realtime", and
     ///     its write budget under "api.write-budget", with counts only. Silent by default. The default connector and

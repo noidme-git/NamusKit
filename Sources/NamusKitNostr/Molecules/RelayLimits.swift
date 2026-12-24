@@ -14,7 +14,7 @@ import Foundation
 ///
 /// ```json
 /// "limitation": {
-///   "max_message_length": 131072, "max_subscriptions": 20, "max_limit": 500, "max_filters": 50,
+///   "max_message_length": 131072, "max_subscriptions": 20, "max_limit": 500, "default_limit": 100, "max_filters": 50,
 ///   "max_filter_values": 64, "max_event_tags": 100, "max_content_length": 32768,
 ///   "created_at_lower_limit": 259200, "created_at_upper_limit": 900,
 ///   "write_buckets": {
@@ -78,6 +78,10 @@ public struct RelayLimits: Sendable, Equatable, Codable {
     /// The most events one filter may ask for with its `limit` (`max_limit`): 500 when it isn't published.
     public var maxLimit: Int
 
+    /// The most stored events the relay sends for a filter without a `limit` (`default_limit`), or `nil` when it isn't
+    /// published.
+    public var defaultLimit: Int?
+
     /// The most filters one request may hold (`max_filters`): 10 when it isn't published.
     public var maxFiltersPerRequest: Int
 
@@ -135,12 +139,20 @@ public struct RelayLimits: Sendable, Equatable, Codable {
         restrictedWrites = false
     }
 
+    /// The most stored events a relay keeping to these limits sends for `filter`: its `limit`, within ``maxLimit``;
+    /// for a filter without one, ``defaultLimit`` within it, or as many as ``conservative`` asks for at most when the
+    /// relay doesn't publish one.
+    func mostStoredEvents(for filter: Filter) -> Int {
+        min(filter.limit ?? defaultLimit ?? Self.conservative.maxLimit, maxLimit)
+    }
+
     // MARK: Coding
 
     private enum CodingKeys: String, CodingKey {
         case maxMessageLength = "max_message_length"
         case maxSubscriptions = "max_subscriptions"
         case maxLimit = "max_limit"
+        case defaultLimit = "default_limit"
         case maxFiltersPerRequest = "max_filters"
         case maxValuesPerFilter = "max_filter_values"
         case maxEventTags = "max_event_tags"
@@ -168,6 +180,7 @@ public struct RelayLimits: Sendable, Equatable, Codable {
         maxMessageLength = Self.count(container, .maxMessageLength)
         maxSubscriptions = Self.count(container, .maxSubscriptions) ?? fallback.maxSubscriptions
         maxLimit = Self.count(container, .maxLimit) ?? fallback.maxLimit
+        defaultLimit = Self.count(container, .defaultLimit)
         maxFiltersPerRequest = Self.count(container, .maxFiltersPerRequest) ?? fallback.maxFiltersPerRequest
         maxValuesPerFilter = Self.count(container, .maxValuesPerFilter) ?? fallback.maxValuesPerFilter
         maxEventTags = Self.count(container, .maxEventTags)
@@ -188,6 +201,7 @@ public struct RelayLimits: Sendable, Equatable, Codable {
         try container.encodeIfPresent(maxMessageLength, forKey: .maxMessageLength)
         try container.encode(maxSubscriptions, forKey: .maxSubscriptions)
         try container.encode(maxLimit, forKey: .maxLimit)
+        try container.encodeIfPresent(defaultLimit, forKey: .defaultLimit)
         try container.encode(maxFiltersPerRequest, forKey: .maxFiltersPerRequest)
         try container.encode(maxValuesPerFilter, forKey: .maxValuesPerFilter)
         try container.encodeIfPresent(maxEventTags, forKey: .maxEventTags)

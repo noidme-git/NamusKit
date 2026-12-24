@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 extension RelayPool {
     /// What the relay with `url` publishes about itself (NIP-11), read through the pool's fetcher, which keeps each
@@ -12,6 +13,34 @@ extension RelayPool {
     public func information(for url: URL) async -> RelayInformation? {
         guard relay(for: url) != nil, let read = readInformation(of: url) else { return nil }
         return await read.value
+    }
+
+    /// Waits for what the pool's relays among `urls`, or all of them for `nil`, publish about themselves, those the
+    /// pool doesn't know yet: for the reads under way, or new ones, at most ``Configuration/storedEventsTimeout`` in
+    /// all, and no longer once the task is cancelled. Then the pool decides from what it knows: a relay whose
+    /// information didn't come counts as one that publishes nothing, while its read goes on for the decisions after.
+    func settleInformation(among urls: Set<URL>?) async {
+        let urls = members.map(\.url).filter { urls?.contains($0) ?? true }
+        let reads = urls.filter { knownInformation[$0] == nil }.compactMap { readInformation(of: $0) }
+        guard !reads.isEmpty else { return }
+        do throws(Deadline.Ending) {
+            try await Deadline.run(
+                within: configuration.storedEventsTimeout,
+                on: stopwatch,
+                orThrow: { $0 },
+                { () async throws(Deadline.Ending) in
+                    for read in reads {
+                        _ = await read.value
+                    }
+                }
+            )
+        } catch {
+            guard error == .timedOut else { return }
+            let unknown = urls.count(where: { knownInformation[$0] == nil })
+            log.notice("""
+                Went on without the information of \(unknown) of \(urls.count) relay(s): it didn't come in time
+                """)
+        }
     }
 
     /// The limits the relay with `url` publishes, as the pool has read them, or ``RelayLimits/conservative`` when it

@@ -65,6 +65,8 @@ enum LogCoverage {
         "FilterPlan": "A value: filters split to a relay's limits; the pool logs the fetches it plans.",
         "FetchPage": "A value: one page of a fetch, which the pool logs by its counts.",
         "FetchCursor": "A value: where a fetch stopped, read from text; the pool logs a cursor it refuses.",
+        "ReadCursor": "A store of where reading got to; the relay logs when it moves on, never the dates it keeps.",
+        "CountResult": "A value: a relay's count, which the pool logs by how many relays answered, never the number.",
         "Subscription": "A stream of updates; the relay and the pool log what they put in it.",
         "SubscriptionUpdate": "A value: one update on a subscription.",
         "PublishOutcome": "A value: what came of a publish, which the relay and the pool log by its code.",

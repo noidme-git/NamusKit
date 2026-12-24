@@ -101,8 +101,8 @@ public struct FetchCursor: Sendable, Hashable {
         Data(event.id.rawRepresentation.prefix(prefixLength))
     }
 
-    /// The digest of `filters` a cursor holds: of the events they select, by IDs, authors, kinds and tags, in any
-    /// order. Their window and `limit` aren't in it: the cursor's second bounds the window, and a fetch sets the
+    /// The digest of `filters` a cursor holds: of the events they select, by IDs, authors, kinds, tags and search, in
+    /// any order. Their window and `limit` aren't in it: the cursor's second bounds the window, and a fetch sets the
     /// limit, so a reader that moves its filters' `until` on each launch keeps its place.
     static func digest(of filters: [Filter]) -> Data {
         let encoded = filters.map { filter in
