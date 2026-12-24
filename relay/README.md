@@ -28,7 +28,10 @@ below. The layout tests check this on every run.
 ## Rules every package follows
 
 - **The standard library only.** A module from outside it comes with the maintainers' decision, which the layout
-  tests' allowlist names, and goes to the one package that needs it.
+  tests' allowlist names, and goes to the one package that needs it. Add or change one in this folder with the
+  workspace off (`GOWORK=off go get <module>@<version>`, then `GOWORK=off go mod tidy`), not with `GOFLAGS=-mod=mod`
+  from the root, and before committing go.mod check from the root that the module loads alone:
+  `GOWORK=off go -C relay list -deps -test ./...`.
 - **Nothing global.** No package-level state and no side effects at start: clocks, randomness, stores and the network
   come in through constructors.
 - **No app inside.** No host, word list, key or product rule. An app's values are parameters.
