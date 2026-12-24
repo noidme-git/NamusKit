@@ -55,9 +55,10 @@ func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
 //   - Hold keeps the event with its reasons, unless it holds it already, and Held gives back the first reason;
 //   - SetAddress replaces what is kept of an address, and Live counts a key's addresses in a category that no
 //     deletion, sale or takedown freed and that haven't lapsed at the time Now gives, an address lapsing at its
-//     Expires.
+//     Expires;
+//   - SetTally replaces what is kept of a tally, and Tally gives it back, lapsed or not, as a relay may.
 //
-// Its zero value knows nothing: no key seen, no address, no hold, and an empty ban list. Use a *Facts, from one
+// Its zero value knows nothing: no key seen, no address, no hold, no tally, and an empty ban list. Use a *Facts, from one
 // goroutine at a time, as a relay's plugin does.
 type Facts struct {
 	// Now is the store's clock, which Live reads; nil for one that shows the zero Time, at which nothing has lapsed.
@@ -72,6 +73,8 @@ type Facts struct {
 	BanList *bans.List
 	// Accepted are the events the relay accepted, in order.
 	Accepted []policy.Input
+	// Tallies are the tallies rules keep, by their names.
+	Tallies map[string]policy.Tally
 }
 
 // Held is an event a Facts holds for review: as it came, and every hold's reason, in the chain's order.
@@ -163,4 +166,17 @@ func (f *Facts) see(in policy.Input) {
 		f.Seen = map[string]time.Time{}
 	}
 	f.Seen[in.Event.PubKey] = in.Now
+}
+
+// Tally is the tally kept by name; the zero Tally when there's none.
+func (f *Facts) Tally(name string) policy.Tally {
+	return f.Tallies[name]
+}
+
+// SetTally records t by name, in place of what was kept.
+func (f *Facts) SetTally(name string, t policy.Tally) {
+	if f.Tallies == nil {
+		f.Tallies = map[string]policy.Tally{}
+	}
+	f.Tallies[name] = t
 }
