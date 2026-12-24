@@ -134,8 +134,8 @@ extension RelayPool {
             return .retry(after: combinedWait(of: verdicts, everyOneNeeded: everyOneNeeded))
         case .remake(.moreWork(let bits))?:
             let asked = verdicts.compactMap { verdict -> Int? in
-                guard case .remake(.moreWork(let bits)) = verdict else { return nil }
-                return bits
+                guard case .remake(.moreWork(let askedBits)) = verdict else { return nil }
+                return askedBits
             }
             return .remake(.moreWork(bits: (everyOneNeeded ? asked.max() : asked.min()) ?? bits))
         case let pick?:
