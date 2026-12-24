@@ -22,7 +22,7 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
-| `tokens` | NamusKitSearch's tokenizer (`TokenVectorTests`) | `text` | `tokens`: the words and emoji in `text`, in order, each with its `key` (folded as `fold` folds) and where it is: `start` and `end`, offsets in UTF-8 bytes, the end left out |
+| `tokens` | NamusKitSearch's tokenizer (`TokenVectorTests`) | `text` | `tokens`: the words and emoji in `text`, in order, each with its `key`, the token folded as `fold` folds, without the spaces, controls and ASCII other than a-z and 0-9 that a compatibility form can bring (`⑴` folds to `(1)`, and its key is `1`), and where it is: `start` and `end`, offsets in UTF-8 bytes, the end left out |
 
 Offsets in UTF-8 bytes slice the text as a relay holds it, as bytes, with no conversion: in `"Fenré 🌧"`, `🌧` is
 `{"end":11,"key":"🌧","start":7}`.

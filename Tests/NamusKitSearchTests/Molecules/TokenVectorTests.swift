@@ -199,6 +199,11 @@ extension TokenVectorTests {
             [VectorToken("12", 0..<6), VectorToken("12", 7..<13)]
         ),
         Sample(
+            "a-key-drops-what-a-compatibility-form-brings",
+            "\u{2474} \u{2488}",
+            [VectorToken("1", 0..<3), VectorToken("1", 4..<7)]
+        ),
+        Sample(
             "digits-inside-a-word",
             "\u{0915}\u{094B}\u{0932}\u{0967}\u{0968}",
             [VectorToken("\u{0915}\u{094B}\u{0932}12", 0..<15)]
