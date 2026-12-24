@@ -194,7 +194,7 @@ func TestReplayStopsAtADamagedLine(t *testing.T) {
 	tests := []struct {
 		name   string
 		damage func(t *testing.T, path string) // spoils the journal at path, which holds record 1
-		line   string                          // what the error names; "" for no line
+		line   string                          // what the error names
 	}{
 		{"a line of another type", func(t *testing.T, path string) {
 			appendRaw(t, path, `{"n":"secret words"}`+"\n")
@@ -205,11 +205,6 @@ func TestReplayStopsAtADamagedLine(t *testing.T) {
 		{"a line with a key the record doesn't have", func(t *testing.T, path string) {
 			appendRaw(t, path, `{"n":3,"secret":"words"}`+"\n")
 		}, "line 3"},
-		{"a file cut shorter than what was written", func(t *testing.T, path string) {
-			if err := os.Truncate(path, 10); err != nil {
-				t.Fatal(err)
-			}
-		}, ""},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -223,29 +218,126 @@ func TestReplayStopsAtADamagedLine(t *testing.T) {
 				}
 			}
 			test.damage(t, path)
-			if test.line != "" {
-				// The damage is in the middle: the journal goes on after it.
-				j.Close()
-				j = open(t, options(dir))
-				if err := j.Append(record{N: 5}); err != nil {
-					t.Fatal(err)
-				}
+			// The damage is in the middle: the journal goes on after it.
+			j.Close()
+			j = open(t, options(dir))
+			if err := j.Append(record{N: 5}); err != nil {
+				t.Fatal(err)
 			}
 			var got []record
 			err := j.Replay(func(r record) error {
 				got = append(got, r)
 				return nil
 			})
-			if !errors.Is(err, journal.ErrDamaged) {
-				t.Fatalf("Replay: %v, want %v", err, journal.ErrDamaged)
+			if !errors.Is(err, journal.ErrDamaged) || errors.Is(err, journal.ErrShort) {
+				t.Fatalf("Replay: %v, want %v alone", err, journal.ErrDamaged)
 			}
 			if !strings.Contains(err.Error(), test.line) || strings.Contains(err.Error(), "secret") {
 				t.Errorf("Replay's error %q, want one naming %q and quoting nothing of the line", err, test.line)
 			}
-			if test.line != "" && !slices.Equal(got, numbered(1)) {
+			if !slices.Equal(got, numbered(1)) {
 				t.Errorf("Replay gave %v before the damaged line, want the record before it, %v", got, numbered(1))
 			}
 		})
+	}
+}
+
+func TestReplayOfAFileCutShortGivesTheWholeLinesItStillHolds(t *testing.T) {
+	// The journal holds its header, line 1, and records 1 to 3, lines 2 to 4, each {"n":…} and a newline: 8 bytes.
+	tests := []struct {
+		name string
+		cut  int64 // how many bytes are cut off the file's end
+		want []record
+		line string // the first line the file no longer holds whole, as the error names it
+	}{
+		{"the last line removed", 8, numbered(2), "line 4"},
+		{"the last line cut in the middle", 3, numbered(2), "line 4"},
+		{"only the last newline removed", 1, numbered(2), "line 4"},
+		{"every record removed", 3 * 8, nil, "line 2"},
+		{"the header cut too", 3*8 + 10, nil, "line 1"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "state")
+			j := open(t, options(dir))
+			defer j.Close()
+			for _, r := range numbered(3) {
+				if err := j.Append(r); err != nil {
+					t.Fatal(err)
+				}
+			}
+			info, err := os.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Truncate(path, info.Size()-test.cut); err != nil {
+				t.Fatal(err)
+			}
+			var got []record
+			err = j.Replay(func(r record) error {
+				got = append(got, r)
+				return nil
+			})
+			if !errors.Is(err, journal.ErrShort) || !errors.Is(err, journal.ErrDamaged) {
+				t.Fatalf("Replay: %v, want %v, which is %v too", err, journal.ErrShort, journal.ErrDamaged)
+			}
+			if !strings.Contains(err.Error(), test.line) {
+				t.Errorf("Replay's error %q, want one naming %q", err, test.line)
+			}
+			if !slices.Equal(got, test.want) {
+				t.Errorf("Replay gave %v before the cut, want the whole records the file still holds, %v", got,
+					test.want)
+			}
+		})
+	}
+}
+
+func TestReplayOfAFileALineWasPutInWhileOpenEndsAtTheLastWholeLineWritten(t *testing.T) {
+	// Another writer puts a line of 9 bytes in after record 1, then the journal appends record 3, of 8, after it. The
+	// file's first bytes, as many as the journal wrote, end inside record 3: the line put in is cut short there.
+	dir := t.TempDir()
+	path := filepath.Join(dir, "state")
+	j := open(t, options(dir))
+	defer j.Close()
+	if err := j.Append(record{N: 1}); err != nil {
+		t.Fatal(err)
+	}
+	appendRaw(t, path, `{"n":22}`+"\n")
+	if err := j.Append(record{N: 3}); err != nil {
+		t.Fatal(err)
+	}
+	var got []record
+	err := j.Replay(func(r record) error {
+		got = append(got, r)
+		return nil
+	})
+	if !errors.Is(err, journal.ErrShort) || !strings.Contains(err.Error(), "line 3") {
+		t.Errorf("Replay: %v, want %v naming line 3", err, journal.ErrShort)
+	}
+	if !slices.Equal(got, numbered(1)) {
+		t.Errorf("Replay gave %v, want only the record before the line put in, %v", got, numbered(1))
+	}
+}
+
+func TestErrShortIsAKindOfErrDamagedAndNoOther(t *testing.T) {
+	tests := []struct {
+		target error
+		want   bool
+	}{
+		{journal.ErrShort, true},
+		{journal.ErrDamaged, true},
+		{journal.ErrHeader, false},
+		{journal.ErrName, false},
+		{journal.ErrClosed, false},
+	}
+	for _, test := range tests {
+		if got := errors.Is(journal.ErrShort, test.target); got != test.want {
+			t.Errorf("errors.Is(ErrShort, %v) is %v, want %v", test.target, got, test.want)
+		}
+	}
+	if errors.Is(journal.ErrDamaged, journal.ErrShort) {
+		t.Errorf("ErrDamaged is taken for ErrShort: a damaged line isn't a file cut short")
 	}
 }
 
