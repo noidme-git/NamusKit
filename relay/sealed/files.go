@@ -2,6 +2,7 @@ package sealed
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -64,11 +65,31 @@ func syncDir(dir string) error {
 	return err
 }
 
-// makeFolder makes the folder name in dir, readable by its owner alone, unless it's there already.
+// makeFolder makes the folder name in dir, readable by its owner alone, unless it's there already, and refuses one
+// its group or others may write, or a path in its place that isn't a folder (ErrFolder).
 func makeFolder(dir, name string) (string, error) {
 	path := filepath.Join(dir, name)
 	if err := os.Mkdir(path, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", err
 	}
+	if err := checkFolder(path); err != nil {
+		return "", err
+	}
 	return path, nil
+}
+
+// othersWrite are the permission bits that let a folder's group or others write in it.
+const othersWrite fs.FileMode = 0o022
+
+// checkFolder refuses a path that isn't a folder, or a folder its group or others may write (ErrFolder), naming the
+// path. It follows a link, and checks the folder it leads to.
+func checkFolder(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || info.Mode().Perm()&othersWrite != 0 {
+		return fmt.Errorf("%s: %w", path, ErrFolder)
+	}
+	return nil
 }

@@ -48,7 +48,9 @@
 // each object's sealed bytes, named by its reference; and "keys", a file for each Online object's wrapped data key,
 // named the same way. A copy of "objects" taken without "keys" stays shreddable. Each file is written beside its
 // name, synced and renamed into place, so a crash leaves it whole or not there at all, and Open removes every file
-// the index doesn't name. One program opens a store at a time; several goroutines may use it at once.
+// the index doesn't name. Open refuses the folder, "objects" or "keys" when its group or others may write in it
+// (ErrFolder), so no one else can delete a data key, which shreds an object before its date or its hold, or rewrite
+// the index. One program opens a store at a time; several goroutines may use it at once.
 //
 // # The index
 //

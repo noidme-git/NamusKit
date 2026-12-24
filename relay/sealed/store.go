@@ -58,6 +58,10 @@ const (
 	ErrDamaged Error = "sealed: the index is damaged"
 	// ErrClosed is a store used after Close.
 	ErrClosed Error = "sealed: closed"
+	// ErrFolder is a folder of the store's that its group or others may write, or a path in its place that isn't a
+	// folder: the store's own folder, or "objects" or "keys" inside it. Only their owner writes in them, so no one
+	// else can delete a data key, shredding an object before its date or a hold, or rewrite the index.
+	ErrFolder Error = "sealed: a folder of the store's that others may write, or that isn't a folder"
 )
 
 // Class is how the store seals the objects of a kind, and so who can open them.
@@ -167,7 +171,7 @@ func (o *object) hold(until time.Time) {
 // doesn't name, such as one a crash in the middle of Put left. The first time it's given a master key, the index
 // records the key's check, and from then on Open refuses any other master key (ErrMasterKey). It refuses a schedule
 // without a retention (ErrRetention) or with a kind that isn't one (ErrKind), a key a schedule needs and doesn't have
-// (ErrKey), and an index that's damaged (ErrDamaged).
+// (ErrKey), a folder its group or others may write (ErrFolder), and an index that's damaged (ErrDamaged).
 func Open(o Options) (*Store, error) {
 	if len(o.Kinds) == 0 {
 		return nil, ErrRetention
@@ -197,6 +201,9 @@ func Open(o Options) (*Store, error) {
 	}
 	if classes[Online] && s.master == nil || classes[Offline] && s.evidence == nil {
 		return nil, ErrKey
+	}
+	if err = checkFolder(o.Dir); err != nil {
+		return nil, err
 	}
 	if s.objects, err = makeFolder(o.Dir, objectsFolder); err != nil {
 		return nil, err
