@@ -16,6 +16,13 @@ between networks. It publishes events and returns each answer as a ``PublishOutc
 and restores them on every new socket. It presents credentials when the relay asks (NIP-42). A ``RelayPool`` uses several
 relays together: it publishes to the ones you choose and merges subscriptions across them.
 
+A pool publishes under a ``PublishPlan``, which says which relays must accept an event and which answer means a relay
+holds it back, and gives a ``PublishResult`` with each relay's answer and a ``PublishVerdict``: accepted, held, send
+it again, make it again, or refused. What each answer means comes from one table, ``RelayReason/meaning(held:)``, which
+also reads the rule a relay names in brackets and the wait it asks for (``RelayReason/ruleRef``,
+``RelayReason/retryAfter``). The pool doesn't send an event a relay would refuse for its expiry, its size or its date,
+as the relay publishes its limits.
+
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
 conservative fallback, and how far its clock is from the device's, so events can be dated as the relay will judge them.
@@ -85,6 +92,9 @@ checks; nothing from nostr-tools ships in the kit.
 - ``SubscriptionUpdate``
 - ``PublishOutcome``
 - ``RelayReason``
+- ``PublishPlan``
+- ``PublishVerdict``
+- ``PublishResult``
 
 ### Relay information
 
