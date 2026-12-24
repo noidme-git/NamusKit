@@ -145,24 +145,26 @@ extension ReportDesk {
             // Taken by the operator, which stores it: the report leaves the outbox, and its payload with it.
             await outbox.acknowledge(id.rawValue, from: ReportTransport.destination(for: id), as: .delivered)
         case .refused(let id, let error):
-            if fail(id) {
+            if move(id, to: .failed) {
                 log.warning("The operator refused a report, \(error): it failed")
             }
         }
     }
 
-    /// Fails the report of a ticket the outbox gave up on by itself: it expired, or the outbox refused it.
+    /// Fails the waiting report of a ticket the outbox gave up on by itself: it expired, or the outbox refused it. A
+    /// report the operator took never fails by the outbox, even when a copy stayed in it, as across a relaunch.
     private func handle(_ update: Outbox.Update) {
         guard case .failed(let reason) = update.state,
               update.destination.hasPrefix(ReportTransport.destinationPrefix),
-              let id = Report.ID(rawValue: update.id)
+              let id = Report.ID(rawValue: update.id),
+              records[id]?.ticket.state == .waiting
         else { return }
         let why = switch reason {
         case .expired: "it expired"
         case .refused: "it was refused"
         case .evicted: "it was pushed out"
         }
-        if fail(id) {
+        if move(id, to: .failed) {
             log.warning("The outbox gave up on a report, as \(public: why): it failed")
         }
     }
@@ -201,18 +203,20 @@ extension ReportDesk {
         store(record)
     }
 
-    /// Fails the ticket of the report `id`, while the state map lets it fail.
+    /// Moves the ticket of the report `id` to `state` by the desk's own word, dated now, while the state map allows
+    /// it: sent when the outbox says the operator took it, failed when it won't go.
     ///
-    /// - Returns: Whether the ticket failed now.
-    private func fail(_ id: Report.ID) -> Bool {
+    /// - Returns: Whether the ticket moved.
+    @discardableResult
+    func move(_ id: Report.ID, to state: ReportTicket.State) -> Bool {
         guard var record = records[id],
-              let failed = record.ticket.applying(ReportTicket.Update(
+              let moved = record.ticket.applying(ReportTicket.Update(
                 number: record.ticket.number,
-                state: .failed,
+                state: state,
                 date: now()
               ))
         else { return false }
-        record.ticket = failed
+        record.ticket = moved
         store(record)
         return true
     }

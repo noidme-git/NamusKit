@@ -23,25 +23,83 @@ extension ReportDesk {
 
     // MARK: Reading and keeping
 
-    /// Reads the tickets the desk keeps.
+    /// Reads the tickets the desk keeps. A file in a newer version is left as it is, and nothing is written over it
+    /// in this run; one that can't be read is removed.
     ///
-    /// - Throws: The store's error when the file can't be read now.
+    /// - Throws: The store's error when the file can't be read now, or one that can't be read can't be removed.
     func load() throws {
         switch try files.load() {
         case .records(let kept)?:
             records = Dictionary(kept.map { ($0.ticket.id, $0) }) { _, later in later }
-        case .newer?, .malformed?, nil:
+        case .newer(let version)?:
+            records = [:]
+            isHeldBack = true
+            log.notice("""
+                The tickets are in version \(version), newer than the kit reads: they're left as they are, and the \
+                tickets of this run aren't kept
+                """)
+        case .malformed?:
+            records = [:]
+            log.warning("Couldn't read the tickets: removed")
+            try files.remove()
+        case nil:
             records = [:]
         }
         isLoaded = true
     }
 
-    /// Keeps the tickets for the next launch.
+    /// Keeps the tickets for the next launch, unless the file is in a newer version, which stays as it is.
     func save() {
+        guard !isHeldBack else {
+            log.debug("Left the tickets file in its newer version as it is")
+            return
+        }
         do {
             try files.save(records.values)
         } catch {
             log.error("Couldn't keep the tickets for the next launch: \(error)")
+        }
+    }
+}
+
+extension ReportDesk {
+    /// Forgets the tickets that closed or failed ``Limits/keepClosedTickets`` ago or more.
+    func prune() {
+        let date = now()
+        let keep = limits.keepClosedTickets.timeInterval
+        let ended = records.values.filter { record in
+            record.endDate.map { date.timeIntervalSince($0) >= keep } ?? false
+        }
+        guard !ended.isEmpty else { return }
+        for record in ended {
+            records[record.ticket.id] = nil
+        }
+        save()
+        log.info("Forgot \(ended.count) tickets that ended long enough ago: \(records.count) kept")
+    }
+
+    /// Brings the tickets in line with the outbox after a relaunch, for what happened between keeping a ticket and
+    /// hearing of its report: a waiting ticket whose report the outbox took is sent, one whose report it gave up on
+    /// or no longer holds fails, and a report still in the outbox whose ticket moved on leaves it.
+    func reconcileTickets() async {
+        for id in Array(records.keys) {
+            let destination = ReportTransport.destination(for: id)
+            let state = await outbox.state(of: id.rawValue, to: destination)
+            guard let record = records[id] else { continue }
+            switch (record.ticket.state, state) {
+            case (.waiting, .accepted?), (.waiting, .delivered?), (.waiting, .read?):
+                move(id, to: .sent)
+                await outbox.acknowledge(id.rawValue, from: destination, as: .delivered)
+                log.notice("A report the operator took before the relaunch is sent")
+            case (.waiting, .failed?), (.waiting, nil):
+                move(id, to: .failed)
+                log.warning("A report the outbox no longer holds failed")
+            case (.waiting, _), (_, nil), (_, .failed?), (_, .delivered?), (_, .read?):
+                break
+            case (_, .queued?), (_, .sending?), (_, .accepted?):
+                await outbox.acknowledge(id.rawValue, from: destination, as: .delivered)
+                log.notice("A report whose ticket moved on left the outbox")
+            }
         }
     }
 }

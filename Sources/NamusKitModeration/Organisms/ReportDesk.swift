@@ -200,7 +200,9 @@ public actor ReportDesk {
             log.error("Couldn't start: the files can't be read now: \(error)")
             throw .storeFailed
         }
+        await reconcileTickets()
         applyEarlyUpdates()
+        prune()
         log.info("Started with \(records.count) tickets, \(openCount) open")
     }
 
@@ -248,6 +250,7 @@ public actor ReportDesk {
             log.warning("A report on a \(public: kind) is past the limits of a report: refused")
             throw error
         }
+        prune()
         let date = now()
         if let ticket = repeatTicket(of: report, at: date) {
             log.info("A report on a \(public: kind) repeats one filed before: its ticket stands")
@@ -312,7 +315,8 @@ public actor ReportDesk {
 
     /// The tickets the desk holds, the latest filed first.
     public func tickets() -> [ReportTicket] {
-        records.values.map(\.ticket).sorted {
+        prune()
+        return records.values.map(\.ticket).sorted {
             ($0.filedDate, $0.id.rawValue) > ($1.filedDate, $1.id.rawValue)
         }
     }
