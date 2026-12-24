@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import NamusKitCore
+import NamusKitMedia
 import NamusKitPlaces
 
 /// A marketplace whose listings are posts filed in areas: a ``ListingService`` over any `AreaPostService` of listings,
@@ -12,6 +13,7 @@ import NamusKitPlaces
 ///     area: areaPosts,                         // an AreaPostService<Listing> that signs as `me`
 ///     categories: catalogue,
 ///     indexing: ListingIndexing(currencyCode: "EUR"),
+///     photos: photoHost,                       // a PhotoHost, such as one over Blossom servers
 ///     store: files
 /// )
 /// let center = ListingCenter(service: service, account: me, store: files)
@@ -47,16 +49,27 @@ import NamusKitPlaces
 ///   post too large is a problem with the photos; a refusal by the area's rules is ``ListingsError/notAllowed``; its
 ///   limits, waits and sign-ins are the kit's; an area that can't be reached is
 ///   ``ListingsError/networkUnavailable``, which the centre's outbox waits on.
+/// - **Photos** go to the `PhotoHost` it's given, where anyone with their address can fetch them, so the service
+///   prepares each itself first, with NamusKitMedia's `PhotoProcessor` and ``Policy/photoSettings``: upright,
+///   downscaled, re-encoded and stripped of all metadata, location included, with a thumbnail beside it. The host
+///   gets only what the service prepared, whatever bytes the app passed in. The journal keeps each copy uploaded here,
+///   under its upload's key and its photo's identifier, so an upload sent again gets its first answer. A photo comes
+///   off the host when nothing shows it any more: once deleted, once an edit that drops it is taken, and once its
+///   listing is deleted. A copy the host doesn't take down waits in the journal and goes with the next upload, photo
+///   deletion, edit or listing deletion. Only the copies uploaded on this device can come off the host from it, and
+///   neither one that another of the owner's listings kept here still shows, nor a file another copy kept here shares.
+///   With no host, uploads and photo deletions are ``ListingsError/unsupported``.
 /// - **Saved listings** go through the ``SavedListingsSync`` it's given, such as a private list on relays, so they
 ///   follow the person to their other devices; with none they're ``ListingsError/unsupported``, and the centre keeps
 ///   them on the device.
 ///
 /// Offers travel in the conversation about a listing, not here; options load from the schema; saved searches stay on
-/// the device, with the centre; photos need a host to keep them; and there are no packages, allowances or reports:
-/// those parts are ``ListingsError/unsupported``.
+/// the device, with the centre; and there are no packages, allowances or reports: those parts are
+/// ``ListingsError/unsupported``.
 ///
-/// It logs under "listings.area" by counts, cases and redacted identifiers: never a listing's words, price, place or
-/// owner.
+/// It logs under "listings.area" by counts, sizes, cases and redacted identifiers: never a listing's words, price,
+/// place or owner, nor a photo's address or hash. The `PhotoProcessor` it prepares photos with writes under
+/// "media.photos" to the same log.
 public actor AreaListingService: ListingService {
     /// How a marketplace of area posts reads and keeps its listings.
     public struct Policy: Sendable, Hashable {
@@ -72,6 +85,9 @@ public actor AreaListingService: ListingService {
         public var soldLifetime: Duration
         /// How far beyond a search's radius a listing may be, since a post's place is only as fine as its cell.
         public var areaTolerance: Distance
+        /// How each photo is prepared before it goes to the photo host. A host publishes only a photo prepared with
+        /// `MetadataPolicy.removeAll`, so settings that keep any metadata have every upload refused.
+        public var photoSettings: PhotoSettings
 
         /// Creates a policy.
         ///
@@ -83,13 +99,23 @@ public actor AreaListingService: ListingService {
         ///   - soldLifetime: How long a sold listing stays up; 7 days by default.
         ///   - areaTolerance: How far beyond a radius a listing may be; 700 m by default, a length-6 cell's
         ///     half-diagonal.
+        ///   - photoSettings: How each photo is prepared; by default 1,600 pixels on the longer side as JPEG at 0.8,
+        ///     500,000 bytes at most, no metadata, and a 400-pixel thumbnail.
         public init(
             pageSize: Int = 20,
             scanLimit: Int = 300,
             cellBudget: Int = AreaCover.defaultBudget,
             lifetime: Duration = .seconds(30 * 86_400),
             soldLifetime: Duration = .seconds(7 * 86_400),
-            areaTolerance: Distance = .meters(700)
+            areaTolerance: Distance = .meters(700),
+            photoSettings: PhotoSettings = PhotoSettings(
+                maximumDimension: 1_600,
+                encoding: .jpeg(quality: 0.8),
+                maximumByteCount: 500_000,
+                metadata: .removeAll,
+                thumbnailDimension: 400,
+                includesPlaceholder: false
+            )
         ) {
             self.pageSize = pageSize
             self.scanLimit = scanLimit
@@ -97,6 +123,7 @@ public actor AreaListingService: ListingService {
             self.lifetime = lifetime
             self.soldLifetime = soldLifetime
             self.areaTolerance = areaTolerance
+            self.photoSettings = photoSettings
         }
 
         /// The policy a marketplace uses unless it chooses its own: the defaults above.
@@ -121,6 +148,10 @@ public actor AreaListingService: ListingService {
     let moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])?
     /// Where the person's saved listings are kept; nil when the device keeps them.
     let savedListingsSync: (any SavedListingsSync)?
+    /// Where photos are published; nil when the service keeps none.
+    let photos: (any PhotoHost)?
+    /// What prepares each photo before it's published.
+    let processor: PhotoProcessor
     let policy: Policy
     let now: @Sendable () -> Date
     let log: Log
@@ -134,6 +165,8 @@ public actor AreaListingService: ListingService {
     ///   - area: Where listings are posted and read, signing as `owner`.
     ///   - categories: The marketplace's catalogue, every category's identifier a slug so it can be a topic.
     ///   - indexing: How listings are filed as topics and labels, in the marketplace's currency.
+    ///   - photos: Where listings' photos are published once the service has prepared them; nil, the default, for a
+    ///     marketplace with no photo host, whose uploads are ``ListingsError/unsupported``.
     ///   - store: Where the journal is kept.
     ///   - directory: The journal's directory in `store`; "area-listings" by default.
     ///   - regions: The cells of a region a search names by its code, or nil to search everywhere and check each
@@ -150,6 +183,7 @@ public actor AreaListingService: ListingService {
         area: some AreaPostService<Listing>,
         categories: CategoryTree,
         indexing: ListingIndexing,
+        photos: (any PhotoHost)? = nil,
         store: some FileStore,
         directory: String = "area-listings",
         regions: @escaping @Sendable (String) -> AreaCover? = { code in
@@ -162,6 +196,7 @@ public actor AreaListingService: ListingService {
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
     ) {
+        self.processor = PhotoProcessor(log: log)
         var log = log
         log.category = "listings.area"
         self.owner = owner
@@ -173,6 +208,7 @@ public actor AreaListingService: ListingService {
         self.hiding = hiding
         self.moderation = moderation
         self.savedListingsSync = savedListings
+        self.photos = photos
         self.policy = policy
         self.now = now
         self.log = log

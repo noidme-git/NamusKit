@@ -4,14 +4,6 @@ import NamusKitPlaces
 
 // Changing: posting, editing, the owner's moves and deleting.
 extension AreaListingService {
-    /// Throws ``ListingsError/unsupported``: the service has no photo host to keep photos on.
-    public func upload(
-        _ photo: Listing.Photo.Upload,
-        key: ListingWrite.ID
-    ) async throws(ListingsError) -> Listing.Photo {
-        throw .unsupported
-    }
-
     /// Publishes a new live listing at the address its change's key makes, filed at its place, until
     /// ``Policy/lifetime`` from now; in review when the area holds it for review. The same change sent again,
     /// even after a relaunch, publishes at the same address.
