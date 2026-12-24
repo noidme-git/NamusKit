@@ -117,6 +117,37 @@ struct ListingCenterOffersTests {
         #expect(accepted.state == .accepted)
     }
 
+    @Test("""
+        A withdraw queued offline behind its make counts once the make lands dated later by the backend, so the \
+        listing takes another offer
+        """)
+    func withdrawQueuedBehindLateMake() async throws {
+        let fixture = CenterFixture(account: Samples.buyer, listings: [Samples.bicycle()])
+        try await fixture.start()
+        // Offline: the make is on its way with no answer, and the withdraw waits behind it.
+        await fixture.service.hold(.send)
+        let make = try await fixture.center.makeOffer(400, on: Samples.bicycle().id)
+        #expect(await eventually { await fixture.service.requests.contains { $0.kind == .send } })
+        let request = await fixture.center.snapshot.writes.first { $0.id == make }?.request
+        guard case .offer(let step) = request else {
+            Issue.record("The make isn't on its way")
+            return
+        }
+        _ = try await fixture.center.respond(to: step.offerID, with: .withdraw)
+
+        // Online 20 minutes later: the backend dates the make by its clock. Only the date moves, so the send under
+        // way isn't timed out; and the centre stops first, so the withdraw stays on its way once the make lands.
+        fixture.clock.adjustDate(by: .seconds(20 * 60))
+        await fixture.center.stop()
+        await fixture.service.release(.send)
+        #expect(await fixture.center.outcome(of: make) == .applied)
+        let landed = try #require(await fixture.center.snapshot.offers.first)
+        #expect(landed.modificationDate == Samples.now.addingTimeInterval(20 * 60))
+        #expect(await fixture.center.snapshot.writes.map(\.state) == [.waiting])
+
+        _ = try await fixture.center.makeOffer(410, on: Samples.bicycle().id)
+    }
+
     @Test("An offer the person has no part in is refused")
     func notTheirs() async throws {
         let fixture = CenterFixture(account: Samples.stranger, listings: [Samples.bicycle()])
