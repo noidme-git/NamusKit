@@ -4,6 +4,12 @@ import Testing
 @testable import NamusKitSync
 
 struct EntryFormatTests {
+    /// The record of ``stableEntry()``, as this code writes it.
+    static let golden = "02026d3103616e6102cafe02000104706f73740741dad2748000000002030141dad2748f0000000001"
+
+    /// The record of ``stableEntry()`` without its replacement key, as version 1 wrote it before items had them.
+    static let firstVersionGolden = "01026d3103616e6102cafe02000741dad2748000000002030141dad2748f0000000001"
+
     /// An entry with every field set to something other than its default.
     private func sampleEntry() -> Entry {
         var entry = Entry(
@@ -12,7 +18,8 @@ struct EntryFormatTests {
                 destination: "ana",
                 payload: Data([0xCA, 0xFE]),
                 priority: .high,
-                expirationDate: Date(timeIntervalSince1970: 1_800_086_400.5)
+                expirationDate: Date(timeIntervalSince1970: 1_800_086_400.5),
+                replacementKey: "post"
             ),
             sequence: 300,
             addedAt: Date(timeIntervalSince1970: 1_800_000_000.25)
@@ -23,6 +30,7 @@ struct EntryFormatTests {
         entry.handedOverAt = Date(timeIntervalSince1970: 1_800_000_030)
         entry.isRedelivered = true
         entry.isResendRequested = true
+        entry.isAddedBeforeLoading = true
         return entry
     }
 
@@ -48,6 +56,7 @@ struct EntryFormatTests {
         #expect(decoded.handedOverAt == entry.handedOverAt)
         #expect(decoded.isRedelivered == entry.isRedelivered)
         #expect(decoded.isResendRequested == entry.isResendRequested)
+        #expect(decoded.isAddedBeforeLoading == entry.isAddedBeforeLoading)
     }
 
     @Test func whatsKeptOnlyInMemoryIsntSaved() throws {
@@ -75,9 +84,16 @@ struct EntryFormatTests {
         #expect(try decodedEntry(EntryFormat.encode(entry)).state == state)
     }
 
-    @Test func theFormatIsStable() throws {
+    /// The entry the golden records hold.
+    private func stableEntry(replacementKey: String? = "post") -> Entry {
         var entry = Entry(
-            item: Outbox.Item(id: "m1", destination: "ana", payload: Data([0xCA, 0xFE]), priority: .high),
+            item: Outbox.Item(
+                id: "m1",
+                destination: "ana",
+                payload: Data([0xCA, 0xFE]),
+                priority: .high,
+                replacementKey: replacementKey
+            ),
             sequence: 7,
             addedAt: Date(timeIntervalSince1970: 1_800_000_000)
         )
@@ -85,11 +101,34 @@ struct EntryFormatTests {
         entry.attempts = 3
         entry.heldSince = Date(timeIntervalSince1970: 1_800_000_060)
         entry.isRedelivered = true
+        return entry
+    }
 
-        let golden = "01026d3103616e6102cafe02000741dad2748000000002030141dad2748f0000000001"
+    @Test func theFormatIsStable() throws {
+        let entry = stableEntry()
 
-        #expect(try Hex.encode(EntryFormat.encode(entry)) == golden)
-        #expect(try decodedEntry(Hex.decode(golden)).item == entry.item)
+        #expect(try Hex.encode(EntryFormat.encode(entry)) == Self.golden)
+        #expect(try decodedEntry(Hex.decode(Self.golden)).item == entry.item)
+    }
+
+    @Test func anEntryWrittenBeforeItemsHadReplacementKeysComesBackWithout() throws {
+        let entry = stableEntry(replacementKey: nil)
+
+        let decoded = try decodedEntry(Hex.decode(Self.firstVersionGolden))
+
+        #expect(decoded.item == entry.item)
+        #expect(decoded.sequence == entry.sequence)
+        #expect(decoded.addedAt == entry.addedAt)
+        #expect(decoded.state == entry.state)
+        #expect(decoded.attempts == entry.attempts)
+        #expect(decoded.heldSince == entry.heldSince)
+        #expect(decoded.isRedelivered == entry.isRedelivered)
+    }
+
+    @Test func anEntryWithoutAReplacementKeyComesBackWithout() throws {
+        let entry = stableEntry(replacementKey: nil)
+
+        #expect(try decodedEntry(EntryFormat.encode(entry)).item.replacementKey == nil)
     }
 
     @Test(arguments: [DeliveryState.failed(.expired), .delivered, .read])
@@ -103,11 +142,11 @@ struct EntryFormatTests {
     }
 
     @Test func aRecordANewerVersionWroteIsReportedNotRead() throws {
-        guard case .newerVersion(let version) = try EntryFormat.decode(Data([0x02, 0x01, 0x02])) else {
+        guard case .newerVersion(let version) = try EntryFormat.decode(Data([0x03, 0x01, 0x02])) else {
             Issue.record("Expected a newer version")
             return
         }
-        #expect(version == 2)
+        #expect(version == 3)
     }
 
     @Test func aRecordCutShortIsRefused() throws {
@@ -128,10 +167,16 @@ struct EntryFormatTests {
         }
     }
 
-    @Test func valuesNoEncoderWritesAreRefused() throws {
-        let golden = try Hex.decode("01026d3103616e6102cafe02000741dad2748000000002030141dad2748f0000000001")
-        // Offsets of the priority, the expiration date's marker, the state, and the flags.
-        for (offset, value) in [(11, UInt8(3)), (12, 2), (22, 3), (34, 4)] {
+    @Test(arguments: [
+        // Offsets of the priority, the expiration date's marker, the state, and the flags, with the first flag the
+        // version doesn't know: version 1 has no mark for an entry added before the load.
+        (EntryFormatTests.firstVersionGolden, [(11, 3), (12, 2), (22, 3), (34, 4)]),
+        // And of the replacement key's marker, in the version that has one.
+        (EntryFormatTests.golden, [(11, 3), (12, 2), (13, 2), (28, 3), (40, 8)])
+    ] as [(String, [(Int, UInt8)])])
+    func valuesNoEncoderWritesAreRefused(record: String, changes: [(Int, UInt8)]) throws {
+        let golden = try Hex.decode(record)
+        for (offset, value) in changes {
             var bytes = golden
             bytes[offset] = value
             #expect(throws: WireError.valueOutOfRange) {

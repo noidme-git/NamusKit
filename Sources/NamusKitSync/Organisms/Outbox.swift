@@ -209,6 +209,9 @@ public actor Outbox {
     /// first is reported delivered or read at once and never sent. One that failed is sent afresh: it starts over at
     /// ``DeliveryState/queued``.
     ///
+    /// An item with a ``Item/replacementKey`` takes the place of the items for its destination with that key that no
+    /// transport has accepted yet; before ``start()``, of the saved ones too once they're loaded.
+    ///
     /// When the outbox already holds the policy's most items waiting for the destination, the least urgent of them
     /// and this one, the oldest first, is pushed out and fails as evicted.
     public func add(_ item: Item) {
@@ -235,12 +238,13 @@ public actor Outbox {
             publish(update(key, saved.state))
             return
         }
-        let entry = Entry(item: item, sequence: nextSequence, addedAt: now())
+        var entry = Entry(item: item, sequence: nextSequence, addedAt: now())
         nextSequence &+= 1
-        entries[key] = entry
         if !isLoaded {
+            entry.isAddedBeforeLoading = true
             requestsBeforeLoading.addedKeys.insert(key)
         }
+        entries[key] = entry
         if isLoaded || !requestsBeforeLoading.unreadKeys.contains(key) {
             save(entry)
         }
@@ -248,6 +252,9 @@ public actor Outbox {
             Added \(redacted: item.id) for \(redacted: item.destination), \(public: item.priority.logName) priority
             """)
         publish(update(key, .queued))
+        if isLoaded {
+            takeOutReplacedItems(to: item.destination)
+        }
         makeRoom(for: item.destination)
         step()
     }

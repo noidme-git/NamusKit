@@ -111,6 +111,29 @@ struct OutboxBeforeStartTests {
         #expect(server.sentIDs == ["1", "2", "3", "4"])
     }
 
+    /// Items added in a run that never loads keep the order they were added in: after what earlier runs saved, before
+    /// what later runs add, and in every run after the one that loads them.
+    @Test func itemsAddedInARunThatNeverLoadsKeepTheirPlaceInEveryLaterRun() async throws {
+        let unreachable = FakeTransport()
+        unreachable.setReachable(false)
+        let store = try await storeAfterARun(with: unreachable, items: [item("1"), item("2")])
+        let neverLoaded = makeOutbox([unreachable], store: store)
+        await neverLoaded.add(item("3"))
+        let loading = makeOutbox([unreachable], store: store)
+        await loading.add(item("4"))
+        try await loading.start()
+        await loading.add(item("5"))
+        await loading.settle()
+        await loading.stop()
+        let server = FakeTransport()
+        let relaunched = makeOutbox([server], store: store)
+
+        try await relaunched.start()
+        await relaunched.settle()
+
+        #expect(server.sentIDs == ["1", "2", "3", "4", "5"])
+    }
+
     // MARK: Cancelling, erasing and resending
 
     @Test func aCancellationWhileTheStoreIsLockedIsHonouredOnceItLoads() async throws {
