@@ -11,7 +11,8 @@ import (
 // Report is one report as the holds weigh it: the case the intake opened for it, who made it, and where its subject
 // is.
 type Report struct {
-	// Case is the report's case: its subject, reason and class, and when it opened, its trail's first step.
+	// Case is the report's case: its subject, reason and class, and when it opened, its trail's first step, by the
+	// operator's clock, never by the date the reporter's own event gives, which they choose.
 	Case cases.Case
 	// Reporter is who made the report, as the intake knew them when it came in; the zero Reporter for one who
 	// stayed unknown.
@@ -37,7 +38,8 @@ type Reporter struct {
 	Standing bool
 }
 
-// Rule says which reports hold their subject at once. A report it applies to is one for a reason in Reasons, on a
+// Rule says which reports hold their subject at once. A rule that asks for no reporters lets any one person hold
+// what they report, so a page names the reasons or classes it holds on; Rules refuses one that names neither. A report it applies to is one for a reason in Reasons, on a
 // class in Classes, about a subject in one of Areas, each when the rule gives it; a rule that gives none of them
 // applies to every report. Such a report holds its subject once Reporters distinct reporters who count have made one
 // about it within the Window before it, or one with standing has; a rule that asks for no reporters holds on the
