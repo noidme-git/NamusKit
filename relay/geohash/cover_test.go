@@ -15,7 +15,7 @@ var (
 	near29North = geohash.Point{Latitude: 28.6139, Longitude: 77.2090}
 )
 
-// The values per filter a read budget allows at most (atoms-CHECK AR4).
+// The most values a relay's read budget takes in one filter.
 const filterBudget = 64
 
 // Cover gives as many cells as come within the radius. The counts are an independent brute force's, which samples

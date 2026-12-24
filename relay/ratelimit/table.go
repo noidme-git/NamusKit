@@ -73,7 +73,8 @@ func (e Error) Error() string {
 	return string(e)
 }
 
-// ErrConfig is a config NewTable refuses. The error it wraps names the limit and what's wrong with it.
+// ErrConfig is a config, or a missing clock, that NewTable refuses. The error that wraps it says what's wrong, and
+// names the limit when the problem is in one.
 const ErrConfig Error = "ratelimit: config refused"
 
 // kind is the class and scope a limit is for.
@@ -99,10 +100,13 @@ type Table struct {
 	buckets    map[Key]*bucket
 }
 
-// NewTable makes a table that paces by the config's limits on the clock now. It refuses a limit without a class or
-// a scope, with a burst below 1, a rate a second that isn't a number above zero or a MaxWait below zero, a class
-// and scope given twice, and a MaxEntries below zero.
+// NewTable makes a table that paces by the config's limits on the clock now. It refuses no clock, a limit without a
+// class or a scope, with a burst below 1, a rate a second that isn't a number above zero or a MaxWait below zero, a
+// class and scope given twice, and a MaxEntries below zero.
 func NewTable(config Config, now func() time.Time) (*Table, error) {
+	if now == nil {
+		return nil, fmt.Errorf("%w: no clock", ErrConfig)
+	}
 	if config.MaxEntries < 0 {
 		return nil, fmt.Errorf("%w: a MaxEntries below zero", ErrConfig)
 	}

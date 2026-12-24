@@ -9,12 +9,17 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
 	"strings"
 )
+
+// maxAnswer is the most a server's answer to the opening handshake, its status line and headers, may take: nothing in
+// http.ReadResponse bounds them.
+const maxAnswer = 64 << 10
 
 // DialOptions are what Dial needs beyond a connection's Options.
 type DialOptions struct {
@@ -34,7 +39,7 @@ type DialOptions struct {
 // with user info or a fragment, is refused with ErrBadURL. Both refusals come before anything is dialed, and never
 // repeat the URL. The context bounds the dialing and the opening handshake, and has no part in the connection once
 // Dial returns. Dial offers no subprotocol or extension, and refuses an answer that names one with ErrBadHandshake,
-// as it refuses any answer RFC 6455 doesn't allow.
+// as it refuses any answer RFC 6455 doesn't allow, and one whose status line and headers run over 64 KiB.
 func Dial(ctx context.Context, rawURL string, opts DialOptions) (*Conn, error) {
 	connOpts, err := opts.Options.withDefaults()
 	if err != nil {
@@ -138,14 +143,20 @@ func open(ctx context.Context, netConn net.Conn, to target, tlsConfig *tls.Confi
 	if _, err := io.WriteString(netConn, request); err != nil {
 		return nil, fmt.Errorf("ws: sending the handshake: %w", err)
 	}
-	reader := bufio.NewReader(netConn)
+	// The answer is read under a cap, lifted once it is checked: the same reader then carries the frames after it.
+	answerBytes := &io.LimitedReader{R: netConn, N: maxAnswer}
+	reader := bufio.NewReader(answerBytes)
 	answer, err := http.ReadResponse(reader, &http.Request{Method: http.MethodGet})
-	if err != nil {
+	switch {
+	case err != nil && answerBytes.N <= 0:
+		return nil, fmt.Errorf("%w: an answer over %d bytes", ErrBadHandshake, maxAnswer)
+	case err != nil:
 		return nil, fmt.Errorf("%w: the answer doesn't read: %w", ErrBadHandshake, err)
 	}
 	if err := checkAnswer(answer, key); err != nil {
 		return nil, err
 	}
+	answerBytes.N = math.MaxInt64
 	return newConn(netConn, reader, roleClient, opts, random), nil
 }
 

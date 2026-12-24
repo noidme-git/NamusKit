@@ -32,7 +32,9 @@ const (
 )
 
 // Conn is one WebSocket connection, from Accept or Dial. One goroutine at a time reads; any number may write, ping
-// and close at once with it. Every wait it makes is timed on the Options' clock.
+// and close at once with it. Ping and Close wait until a deadline their caller passes, and a close the connection
+// starts itself waits at most the Options' CloseWait, all on the Options' clock. Read and Write wait on the network
+// with no deadline of their own: a peer that stops reading is dropped only by a Ping or a Close.
 type Conn struct {
 	netConn net.Conn
 	reader  *bufio.Reader
@@ -63,16 +65,18 @@ func newConn(netConn net.Conn, reader *bufio.Reader, role role, opts Options, ra
 // close, which ends the connection. A frame RFC 6455 doesn't allow fails the connection: Read sends a close with the
 // code that says why (ProtocolError; InvalidData for text that isn't UTF-8; MessageTooBig for a message over the
 // Options' MaxMessage, refused on its frame's header before any of its payload is read), drops the connection and
-// returns a CloseError with that code. Once the connection has ended, Read returns why: a CloseError with the peer's code and
-// reason, or one with the code this end failed it with, or another error. One goroutine at a time may read.
+// returns a CloseError with that code. Once the connection has ended, Read returns why: a CloseError with the peer's
+// code and reason, or one with the code this end failed it with, or another error. One goroutine at a time may read.
 func (c *Conn) Read() (Kind, []byte, error) {
 	c.reading.Lock()
 	defer c.reading.Unlock()
 	return c.next()
 }
 
-// Write sends a data message as one frame. Text must be UTF-8. Once a close is on its way, Write refuses with
-// ErrClosing.
+// Write sends a data message as one frame. Text must be UTF-8. It waits for the frames before it to be written, and
+// for the network to take its own, with no deadline: a peer that stops reading holds it until a Ping or a Close
+// drops the connection at its deadline, and Write returns why the connection ended. Once a close is on its way,
+// Write refuses with ErrClosing.
 func (c *Conn) Write(kind Kind, data []byte) error {
 	if kind != Text && kind != Binary || kind == Text && !utf8.Valid(data) {
 		return ErrBadMessage
@@ -83,9 +87,13 @@ func (c *Conn) Write(kind Kind, data []byte) error {
 // Ping sends a ping and waits for its pong until the deadline, on the Options' clock. A pong comes to the goroutine
 // that is reading, so Ping needs a Read running: with none, no pong is seen. A pong answers its own ping and every
 // ping sent before it. When the deadline comes first, Ping drops the connection, which ends a running Read with the
-// same error, and returns ErrNoPong.
+// same error, and returns ErrNoPong. The zero time names no deadline: Ping refuses it with ErrNoDeadline and sends
+// nothing.
 func (c *Conn) Ping(deadline time.Time) error {
-	stop := c.until(deadline)
+	stop, err := c.until(deadline)
+	if err != nil {
+		return err
+	}
 	number, payload, ponged := c.expectPong()
 	defer c.forgetPong(number)
 	if err := c.within(stop, ErrNoPong, func() error { return c.send(opPing, payload) }); err != nil {
@@ -105,13 +113,17 @@ func (c *Conn) Ping(deadline time.Time) error {
 // deadline, on the Options' clock, for the peer's close, then drops the connection. Data that comes before the
 // peer's close goes to a Read that is running; with none running, Close reads it and drops it. Close returns
 // ErrNoCloseAnswer when the deadline came first; ErrBadClose, sending nothing, for a code no close frame may carry
-// (any but 1000 to 1003, 1007 to 1014 and 3000 to 4999) or a reason over 123 bytes or not UTF-8; and nil otherwise,
-// as when the connection had ended already.
+// (any but 1000 to 1003, 1007 to 1014 and 3000 to 4999) or a reason over 123 bytes or not UTF-8; ErrNoDeadline,
+// sending nothing, for the zero time, which names no deadline; and nil otherwise, as when the connection had ended
+// already.
 func (c *Conn) Close(code Code, reason string, deadline time.Time) error {
 	if !code.sendable() || len(reason) > maxControlPayload-2 || !utf8.ValidString(reason) {
 		return ErrBadClose
 	}
-	stop := c.until(deadline)
+	stop, err := c.until(deadline)
+	if err != nil {
+		return err
+	}
 	if c.markCloseSent() {
 		payload := closePayload(code, reason)
 		_ = c.within(stop, ErrNoCloseAnswer, func() error { return c.send(opClose, payload) })
@@ -140,9 +152,13 @@ func (c *Conn) discard() {
 	}
 }
 
-// until is a channel that fires at the deadline, on the Options' clock.
-func (c *Conn) until(deadline time.Time) <-chan time.Time {
-	return c.opts.Clock.After(deadline.Sub(c.opts.Clock.Now()))
+// until is a channel that fires at the deadline, on the Options' clock, or ErrNoDeadline for the zero time, which
+// names no deadline.
+func (c *Conn) until(deadline time.Time) (<-chan time.Time, error) {
+	if deadline.IsZero() {
+		return nil, ErrNoDeadline
+	}
+	return c.opts.Clock.After(deadline.Sub(c.opts.Clock.Now())), nil
 }
 
 // expectPong numbers a new ping, and returns its number, its payload and a channel that closes when its pong comes.
@@ -205,9 +221,9 @@ func (c *Conn) markCloseSent() bool {
 }
 
 // lost drops a connection whose network connection failed, and returns why the connection ended: the network's
-// error, unless the connection had ended already.
+// error, its text without addresses, unless the connection had ended already.
 func (c *Conn) lost(err error) error {
-	return c.drop(fmt.Errorf("%w: %w", ErrLost, err))
+	return c.drop(fmt.Errorf("%w: %w", ErrLost, addressFree{err}))
 }
 
 // drop ends the connection, closing its network connection, and returns why it ended: the cause given, or the

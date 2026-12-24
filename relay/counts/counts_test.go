@@ -97,6 +97,28 @@ func TestCountsWriteOneLineAnHour(t *testing.T) {
 	}
 }
 
+// After a stall of more than an hour, such as a process stopped for three, the counts write one line for the whole
+// hours they missed, which gives their length, and then wait an hour: a line for the moments between catching up
+// could tell when one person acted.
+func TestCountsFoldMissedHoursIntoOneLine(t *testing.T) {
+	c, clock, lines := run(t, "policy", []string{"accepted", "held"})
+	c.Add("accepted", 5)
+	clock.Advance(3 * time.Hour)
+	if got, want := <-lines, "policy seconds=10800 accepted=5 held=0"; got != want {
+		t.Errorf("the line after the stall is %q, want %q", got, want)
+	}
+	if wait := <-clock.waits; wait != time.Hour {
+		t.Fatalf("after the stall the counts wait %v for the next line, want an hour", wait)
+	}
+	noLine(t, lines, "after the line for the missed hours")
+
+	c.Add("held", 1)
+	clock.Advance(time.Hour)
+	if got, want := <-lines, "policy seconds=3600 accepted=0 held=1"; got != want {
+		t.Errorf("the next hour's line is %q, want %q", got, want)
+	}
+}
+
 // The hour the counts stop in isn't written: a line for less than an hour could tell when one person acted.
 func TestCountsDropThePartHourTheyStopIn(t *testing.T) {
 	clock := newWatchedClock()

@@ -165,6 +165,30 @@ func TestCloseRefusesWhatNoCloseFrameMayCarry(t *testing.T) {
 	}
 }
 
+func TestPingAndCloseRefuseTheZeroTime(t *testing.T) {
+	// The zero time.Time names no deadline: Ping and Close refuse it and send nothing, and the connection lasts.
+	tests := []struct {
+		name string
+		call func(conn *ws.Conn) error
+	}{
+		{"Ping", func(conn *ws.Conn) error { return conn.Ping(time.Time{}) }},
+		{"Close", func(conn *ws.Conn) error { return conn.Close(ws.NormalClosure, "", time.Time{}) }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			conn, client := accepted(t, options())
+			if err := test.call(conn); !errors.Is(err, ws.ErrNoDeadline) {
+				t.Fatalf("%s: %v, want ErrNoDeadline", test.name, err)
+			}
+			written := errorAsync(func() error { return conn.Write(ws.Text, []byte("still open")) })
+			client.run([]step{expectFrame(opText, []byte("still open"))})
+			if err := <-written; err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestTheConnectionAnswersThePeersClose(t *testing.T) {
 	tests := []struct {
 		name string

@@ -1,6 +1,10 @@
 package ws
 
-import "strconv"
+import (
+	"errors"
+	"net"
+	"strconv"
+)
 
 // Error is a reason a handshake or a connection fails, as a constant: errors.Is finds it through any wrapping.
 type Error string
@@ -22,10 +26,13 @@ const (
 	// ErrClosing is a frame to send once a close is on its way, after which RFC 6455 lets nothing but the close go.
 	ErrClosing Error = "ws: the connection is closing"
 	// ErrLost is a network connection that failed, or that the peer closed without a close frame. The error that
-	// wraps it carries the network's own error.
+	// wraps it carries the network's own error, whose text names no network address.
 	ErrLost Error = "ws: the connection was lost"
 	// ErrNoPong is a ping whose pong didn't come by the deadline.
 	ErrNoPong Error = "ws: no pong by the deadline"
+	// ErrNoDeadline is a Ping or a Close given the zero time as its deadline, which names no time to wait until: it
+	// sends nothing.
+	ErrNoDeadline Error = "ws: no deadline given"
 	// ErrNoCloseAnswer is a close the peer didn't answer with its own by the deadline.
 	ErrNoCloseAnswer Error = "ws: the close wasn't answered by the deadline"
 	// ErrBadClose is a close Close can't send: a code no close frame may carry, or a reason over 123 bytes or not
@@ -73,4 +80,25 @@ type CloseError struct {
 // Error renders the code alone: a reason is the peer's own text, so it stays out of anything that logs the error.
 func (e CloseError) Error() string {
 	return "ws: closed with " + strconv.Itoa(int(e.Code))
+}
+
+// addressFree is a network error whose text leaves out the addresses a net.OpError names, giving only what went wrong,
+// so a server that logs it never writes a client's IP address or port. errors.Is and errors.As find the network's
+// error through it.
+type addressFree struct {
+	err error
+}
+
+// Error renders what went wrong: a net.OpError's own error, without the operation and the addresses around it.
+func (e addressFree) Error() string {
+	var op *net.OpError
+	if errors.As(e.err, &op) && op.Err != nil {
+		return op.Err.Error()
+	}
+	return e.err.Error()
+}
+
+// Unwrap gives the network's error.
+func (e addressFree) Unwrap() error {
+	return e.err
 }

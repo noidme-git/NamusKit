@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"slices"
 	"unicode/utf8"
 )
 
@@ -51,8 +50,8 @@ func (c *Conn) next() (Kind, []byte, error) {
 			return 0, nil, c.fail(refused)
 		}
 		if h.opcode >= opClose {
-			payload := make([]byte, h.length)
-			if err := c.readPayload(h, payload); err != nil {
+			payload, err := c.appendPayload(h, nil)
+			if err != nil {
 				return 0, nil, c.lost(err)
 			}
 			if end := c.control(h.opcode, payload); end != nil {
@@ -63,14 +62,12 @@ func (c *Conn) next() (Kind, []byte, error) {
 		if h.opcode != opContinuation {
 			kind = Kind(h.opcode)
 		}
-		have := len(message)
 		// The limit is checked on the header, so a message over it is refused before a byte of its payload is
 		// read, and nothing read grows past the limit.
-		if h.length > uint64(c.opts.MaxMessage-int64(have)) {
+		if h.length > uint64(c.opts.MaxMessage-int64(len(message))) {
 			return 0, nil, c.fail(MessageTooBig)
 		}
-		message = slices.Grow(message, int(h.length))[:have+int(h.length)]
-		if err := c.readPayload(h, message[have:]); err != nil {
+		if message, err = c.appendPayload(h, message); err != nil {
 			return 0, nil, c.lost(err)
 		}
 		if h.fin {
@@ -131,17 +128,33 @@ func (c *Conn) readHeader() (frameHeader, error) {
 	return h, nil
 }
 
-// readPayload reads a frame's payload into the slice, which is its length, and unmasks it.
-func (c *Conn) readPayload(h frameHeader, into []byte) error {
-	if _, err := io.ReadFull(c.reader, into); err != nil {
-		return err
+// payloadChunk is the most of a frame's payload read at a time. The memory a frame takes grows with what arrives, a
+// chunk at a time, never with what its header claims: a peer that claims a long frame and sends little of it costs
+// the reader little.
+const payloadChunk = 16 << 10
+
+// appendPayload reads a frame's payload a chunk at a time, unmasks it, and appends it to message. The room it takes
+// grows as the bytes arrive, at most doubling each time, and never past the end of the frame its header gives.
+func (c *Conn) appendPayload(h frameHeader, message []byte) ([]byte, error) {
+	start := len(message)
+	for remaining := int(h.length); remaining > 0; {
+		chunk, have := min(remaining, payloadChunk), len(message)
+		if cap(message)-have < chunk {
+			grown := make([]byte, have, min(have+remaining, max(2*cap(message), have+chunk)))
+			message = grown[:copy(grown, message)]
+		}
+		message = message[:have+chunk]
+		if _, err := io.ReadFull(c.reader, message[have:]); err != nil {
+			return nil, err
+		}
+		remaining -= chunk
 	}
 	if h.masked {
-		for index := range into {
-			into[index] ^= h.mask[index%4]
+		for index := range message[start:] {
+			message[start+index] ^= h.mask[index%4]
 		}
 	}
-	return nil
+	return message, nil
 }
 
 // control acts on a control frame, and returns why the connection ended if the frame ended it.
