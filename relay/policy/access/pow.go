@@ -43,7 +43,8 @@ type PowFloor struct {
 	Committed bool `json:"committed"`
 	// YoungerThan, when it's given, applies the floor only to an event whose author the relay first saw less than
 	// this long before it decides, or never, as package policy's Facts.FirstSeen says. Without it the floor applies
-	// to every author.
+	// to every author. A gift wrap's author is a key made for it, which the relay never saw, so a floor with an age
+	// asks its work of every gift wrap of its kinds.
 	YoungerThan *config.Duration `json:"youngerThan"`
 }
 
