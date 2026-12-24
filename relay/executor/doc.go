@@ -37,8 +37,7 @@
 // A target answers a failure that trying again can't mend with an error that wraps ErrFinal: an approval's event the
 // hold store no longer holds, as one that lapsed at its expiry or that a newer version replaced; a move the case's
 // states don't allow, as for a case closed meanwhile, or of a case the case journal doesn't have; an event strfry
-// can't take as one line, and a filter that doesn't write as NIP-01's JSON; and an eviction of one value too long
-// for a control line.
+// can't take as one line, and a filter it won't delete by; and an eviction of one value too long for a control line.
 // An import whose events the relay's store still doesn't hold after Options.ImportTries tries fails so too, as when
 // the store holds an event's deletion. Such a failure ends the run there: the executor logs it, journals the step
 // failed, with its time, runs none of the steps after it, and Run, or Resume, returns the failure. The case may then
@@ -50,7 +49,8 @@
 //
 //   - delete-events and import act on the relay's own store: Strfry runs strfry's own commands beside the relay,
 //     each a subprocess with fixed arguments and never a shell, a filter one argument of NIP-01's JSON and an
-//     event's bytes its input, unchanged.
+//     event's bytes its input, unchanged. It never deletes by a filter that names no event, author or tag value,
+//     which would take every author's events.
 //   - hold, import and release act on the write policy's hold store. A hold copies events from the relay's store,
 //     as a Reader gives them, into the hold store. An import, an approval's, gives the relay each event byte for
 //     byte as the hold store keeps it, once the hold store has approved it, so the policy lets it through, and reads

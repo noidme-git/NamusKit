@@ -196,6 +196,30 @@ func TestStrfryRefusesToImportWhatIsntOneLine(t *testing.T) {
 	}
 }
 
+func TestStrfryRefusesADeleteThatNamesNoEventAuthorOrTagValue(t *testing.T) {
+	since, until, limit, search := int64(1764579600), int64(1764579600), int64(10), "bike"
+	for name, filter := range map[string]nostr.Filter{
+		"no conditions":                   {},
+		"kinds alone":                     {Kinds: []nostr.Kind{1}},
+		"an until alone":                  {Until: &until},
+		"kinds and dates":                 {Kinds: []nostr.Kind{1}, Since: &since, Until: &until},
+		"a limit alone":                   {Limit: &limit},
+		"a search alone":                  {Search: &search},
+		"a gift wraps' tag with no value": {Kinds: []nostr.Kind{1059}, Tags: map[string][]string{"p": {}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			strfry, folder := newFakeStrfry(t, executor.StrfryOptions{})
+			err := strfry.Delete(context.Background(), filter)
+			if !errors.Is(err, executor.ErrUnbounded) || !errors.Is(err, executor.ErrFinal) {
+				t.Errorf("Delete: %v, want ErrUnbounded, which trying again can't mend", err)
+			}
+			if calls := strfryCalls(t, folder); len(calls) > 0 {
+				t.Errorf("strfry ran %d times, want none", len(calls))
+			}
+		})
+	}
+}
+
 func TestStrfryRefusesForGoodADeleteWhoseFilterDoesntWrite(t *testing.T) {
 	strfry, folder := newFakeStrfry(t, executor.StrfryOptions{})
 	err := strfry.Delete(context.Background(), nostr.Filter{IDs: []string{"not an ID"}})

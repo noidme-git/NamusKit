@@ -19,6 +19,9 @@ const (
 	// ErrNotOneLine is an event to import that isn't one line, as strfry import reads one event a line: no bytes at
 	// all, or JSON with a line break between its parts.
 	ErrNotOneLine Error = "executor: an event to import that isn't one line"
+	// ErrUnbounded is a filter to delete by that names no event, no author and no tag's value, so it would take every
+	// author's events of its kinds or its dates, or the whole store.
+	ErrUnbounded Error = "executor: a filter to delete by that names no event, author or tag value"
 )
 
 // strfryWaitDelay is how long a strfry command's input may stay open after the command has exited or been killed,
@@ -57,14 +60,30 @@ func NewStrfry(command []string, opts StrfryOptions) (*Strfry, error) {
 
 // Delete deletes every event filter takes from the store, as Relay says, by running strfry delete: the command,
 // then "delete" and "--filter=" followed by the filter as NIP-01's JSON, as nostr.Filter writes it, in one argument.
-// It refuses for good (ErrFinal), running nothing, with the filter's own strict.Errors, a filter that doesn't write as
-// NIP-01's JSON.
+// It refuses for good (ErrFinal), running nothing, a filter that names no event, no author and no tag's value
+// (ErrUnbounded), and with the filter's own strict.Errors, one that doesn't write as NIP-01's JSON.
 func (s *Strfry) Delete(ctx context.Context, filter nostr.Filter) error {
+	if !isBounded(filter) {
+		return final(ErrUnbounded)
+	}
 	written, err := filter.MarshalJSON()
 	if err != nil {
 		return final(err)
 	}
 	return s.run(ctx, nil, "delete", "--filter="+string(written))
+}
+
+// isBounded reports whether filter names an event, an author or a tag's value, which bound what it takes.
+func isBounded(filter nostr.Filter) bool {
+	if len(filter.IDs) > 0 || len(filter.Authors) > 0 {
+		return true
+	}
+	for _, values := range filter.Tags {
+		if len(values) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // Import adds the event raw holds to the store, as Relay says, by running strfry import with raw, as it is, and a

@@ -53,8 +53,10 @@ type Targets struct {
 // Relay is the relay's own store, as the executor changes it beside the relay, where its operator alone may.
 type Relay interface {
 	// Delete deletes every event filter takes from the store. It's idempotent: deleting what the store doesn't hold,
-	// or deleted before, is no error. It returns an error when it can't, as when ctx ends first; then the executor
-	// runs its step again later. Its errors name what failed, never a value the filter names.
+	// or deleted before, is no error. It refuses, deleting nothing, a filter that names no event, no author and no
+	// tag's value, which would take every author's events of its kinds or dates (ErrUnbounded, wrapped in ErrFinal).
+	// It returns an error when it can't, as when ctx ends first; then the executor runs its step again later. Its
+	// errors name what failed, never a value the filter names.
 	Delete(ctx context.Context, filter nostr.Filter) error
 	// Import adds to the store the event raw holds, the JSON of one event as its author signed it, byte for byte as
 	// it's given. Importing an event the store holds already is no error. Its errors name what failed, never a value
