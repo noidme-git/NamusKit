@@ -40,6 +40,10 @@ public struct ListingsSnapshot: Sendable, Hashable {
     public var refreshDates: [Part: Date]
     /// The saved listings the backend said it no longer has, the last time each was read.
     var missingListings: Set<Listing.ID> = []
+    /// When the centre last woke for a moment time changes what the snapshot shows
+    /// (``nextChange(after:lifecycle:negotiation:)``), so the snapshot is new then even where nothing it holds
+    /// changes, as when a placement starts or an offer's answers are first allowed; nil before it first wakes.
+    var timeChangeDate: Date?
 
     /// Creates a snapshot.
     ///

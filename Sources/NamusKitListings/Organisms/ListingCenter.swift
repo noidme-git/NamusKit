@@ -61,7 +61,8 @@ import NamusKitSync
 /// - **Data wipe.** ``register(into:)`` adds the step that erases everything it holds, ``removeAll()``: the changes on
 ///   their way are never sent, and nothing that comes back from before the wipe is kept.
 /// - **Changes as they happen.** ``snapshots()`` streams the snapshot now and each change after it, never the same
-///   snapshot twice in a row.
+///   snapshot twice in a row. A new one comes, too, at each moment time changes what a screen shows, though nothing
+///   the snapshot holds changes, as when an offer dated ahead of the device's clock may first be answered.
 ///
 /// Start never calls the backend: call ``refresh(_:)`` when the person signs in, when the app comes to the
 /// foreground, and on a push.
@@ -306,7 +307,9 @@ public actor ListingCenter {
         current
     }
 
-    /// A stream of the snapshot now and each change after it, until the reader stops.
+    /// A stream of the snapshot now and each change after it, until the reader stops. While the centre is started, a
+    /// new snapshot also comes at each moment ``ListingsSnapshot/nextChange(after:lifecycle:negotiation:)`` gives, so
+    /// a screen works out again what depends on time, such as an offer's answers or a listing's sponsored mark.
     public nonisolated func snapshots() -> AsyncStream<ListingsSnapshot> {
         broadcast.makeStream()
     }

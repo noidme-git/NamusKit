@@ -8,7 +8,8 @@ extension ListingCenter {
     func watchTime() {
         guard isStarted else { return }
         let date = now()
-        guard let next = current.nextChange(after: date, lifecycle: policy.lifecycle) else {
+        let next = current.nextChange(after: date, lifecycle: policy.lifecycle, negotiation: policy.negotiation)
+        guard let next else {
             tasks.cancel(.expiry)
             return
         }
@@ -24,12 +25,13 @@ extension ListingCenter {
         })
     }
 
-    /// Applies the moves time has made by now, keeps the parts they changed, and reads the allowances again once one
-    /// has renewed.
+    /// Applies the moves time has made by now, keeps the parts they changed, publishes the snapshot as new, and reads
+    /// the allowances again once one has renewed.
     func advanceTime() {
         let date = now()
         let before = current
         current = current.advanced(to: date, lifecycle: policy.lifecycle)
+        current.timeChangeDate = date
         let listingsBefore = before.ownListings + before.viewedListings
         let listingsNow = current.ownListings + current.viewedListings
         let changedListings = zip(listingsBefore, listingsNow).filter { $0 != $1 }.count
