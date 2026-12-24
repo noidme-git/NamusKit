@@ -30,7 +30,7 @@ struct KeychainSecretStoreTests {
         #expect(try makeStore().load("session") == Data("secret".utf8))
     }
 
-    @Test func readingAsksForOneItemsDataInTheDataProtectionKeychain() throws {
+    @Test func readingAsksForOneItemsDataInTheDataProtectionKeychainWhetherItSyncsOrNot() throws {
         _ = try makeStore().load("session")
         let expected = FakeKeychain.Request(
             call: .copyMatching,
@@ -39,7 +39,8 @@ struct KeychainSecretStoreTests {
             account: "session",
             usesDataProtectionKeychain: true,
             returnsData: true,
-            matchLimit: kSecMatchLimitOne as String
+            matchLimit: kSecMatchLimitOne as String,
+            synchronizable: .either
         )
         #expect(keychain.requests == [expected])
     }
@@ -222,21 +223,143 @@ struct KeychainSecretStoreTests {
     }
 
     @Test(arguments: KeychainSecretStore.Protection.allCases)
-    func eachProtectionIsSavedAsItsKeychainValue(protection: KeychainSecretStore.Protection) throws {
-        let expected: CFString = switch protection {
-        case .whenUnlocked: kSecAttrAccessibleWhenUnlocked
-        case .whenUnlockedThisDeviceOnly: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        case .afterFirstUnlock: kSecAttrAccessibleAfterFirstUnlock
-        case .afterFirstUnlockThisDeviceOnly: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        case .whenPasscodeSetThisDeviceOnly: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+    func eachProtectionIsSavedAsItsKeychainValues(protection: KeychainSecretStore.Protection) throws {
+        let (accessible, synchronizable): (CFString, Bool) = switch protection {
+        case .whenUnlocked: (kSecAttrAccessibleWhenUnlocked, false)
+        case .whenUnlockedThisDeviceOnly: (kSecAttrAccessibleWhenUnlockedThisDeviceOnly, false)
+        case .afterFirstUnlock: (kSecAttrAccessibleAfterFirstUnlock, false)
+        case .afterFirstUnlockThisDeviceOnly: (kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, false)
+        case .whenPasscodeSetThisDeviceOnly: (kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, false)
+        case .whenUnlockedSynced: (kSecAttrAccessibleWhenUnlocked, true)
+        case .afterFirstUnlockSynced: (kSecAttrAccessibleAfterFirstUnlock, true)
         }
         try makeStore(protection: protection).save(Data("secret".utf8), to: "session")
-        #expect(keychain.item(service: service, account: "session")?.accessible == expected as String)
+        let item = keychain.item(service: service, account: "session", synchronizable: synchronizable)
+        #expect(item?.accessible == accessible as String)
+        // The update and the add both say whether the item syncs, rather than leave it to the keychain's default.
+        #expect(keychain.calls == [.update, .add])
+        let syncing: FakeKeychain.Syncing = synchronizable ? .synced : .notSynced
+        #expect(keychain.requests.map(\.synchronizable) == [syncing, syncing])
     }
 
     @Test func theDefaultsKeepItemsOnThisDeviceReadableAfterTheFirstUnlock() {
         let store = KeychainSecretStore(service: service)
         #expect(store.protection == .afterFirstUnlockThisDeviceOnly)
         #expect(store.accessGroup == nil)
+    }
+}
+
+// MARK: - Items that sync and items that don't
+
+extension KeychainSecretStoreTests {
+    @Test func aSyncedProtectionNeverAsksToSyncAnItemThatMustStayOnThisDevice() throws {
+        let thisDeviceOnly: Set<String> = [
+            kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String,
+            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String,
+            kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly as String
+        ]
+        var requests: [FakeKeychain.Request] = []
+        for protection in KeychainSecretStore.Protection.allCases {
+            // A new item, and one an earlier save kept on this device.
+            let keychain = FakeKeychain()
+            keychain.insert(Data("old".utf8), service: service, account: "kept")
+            let store = KeychainSecretStore(
+                service: service,
+                accessGroup: nil,
+                protection: protection,
+                keychain: keychain
+            )
+            try store.save(Data("new".utf8), to: "new")
+            try store.save(Data("new".utf8), to: "kept")
+            requests += keychain.requests
+        }
+        let synced = requests.filter { $0.synchronizable == .synced }
+        #expect(synced.count > 0)
+        for request in synced {
+            #expect(thisDeviceOnly.contains(request.accessible ?? "") == false, "\(request)")
+        }
+    }
+
+    @Test(arguments: [false, true], [
+        KeychainSecretStore.Protection.afterFirstUnlockThisDeviceOnly,
+        .afterFirstUnlockSynced
+    ])
+    func readingFindsAnItemWhetherItSyncsOrNot(
+        synchronizable: Bool,
+        protection: KeychainSecretStore.Protection
+    ) throws {
+        keychain.insert(Data("secret".utf8), service: service, account: "session", synchronizable: synchronizable)
+        #expect(try makeStore(protection: protection).load("session") == Data("secret".utf8))
+    }
+
+    @Test(arguments: [
+        (false, KeychainSecretStore.Protection.afterFirstUnlockSynced, kSecAttrAccessibleAfterFirstUnlock as String),
+        (true, .afterFirstUnlockThisDeviceOnly, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+    ])
+    func changingWhetherTheStoreSyncsMovesTheItemWithNoTwin(
+        wasSynced: Bool,
+        protection: KeychainSecretStore.Protection,
+        accessible: String
+    ) throws {
+        keychain.insert(Data("old".utf8), service: service, account: "session", synchronizable: wasSynced)
+        try makeStore(protection: protection).save(Data("new".utf8), to: "session")
+        #expect(keychain.calls == [.update])
+        #expect(keychain.item(service: service, account: "session", synchronizable: wasSynced) == nil)
+        let moved = keychain.item(service: service, account: "session", synchronizable: !wasSynced)
+        #expect(moved == FakeKeychain.Item(data: Data("new".utf8), accessible: accessible))
+    }
+
+    /// Two items under one key, one that syncs and one that doesn't, as another writer could leave them: a save keeps
+    /// only the one the store's protection asks for.
+    @Test(arguments: [false, true])
+    func savingOverAnItemAndItsTwinLeavesOneItem(storeSyncs: Bool) throws {
+        keychain.insert(Data("old".utf8), service: service, account: "session", synchronizable: false)
+        keychain.insert(Data("old synced".utf8), service: service, account: "session", synchronizable: true)
+        let protection: KeychainSecretStore.Protection = storeSyncs ? .afterFirstUnlockSynced : .afterFirstUnlock
+        try makeStore(protection: protection).save(Data("new".utf8), to: "session")
+        #expect(keychain.item(service: service, account: "session", synchronizable: !storeSyncs) == nil)
+        let kept = keychain.item(service: service, account: "session", synchronizable: storeSyncs)
+        #expect(kept == FakeKeychain.Item(
+            data: Data("new".utf8),
+            accessible: kSecAttrAccessibleAfterFirstUnlock as String
+        ))
+    }
+
+    @Test(arguments: [false, true])
+    func removingAKeyDeletesItsItemWhetherItSyncsOrNot(synchronizable: Bool) throws {
+        keychain.insert(Data("secret".utf8), service: service, account: "session", synchronizable: synchronizable)
+        try makeStore().remove("session")
+        #expect(keychain.item(service: service, account: "session", synchronizable: synchronizable) == nil)
+    }
+
+    @Test func removeAllRemovesItemsThatSyncAndItemsThatDont() throws {
+        keychain.insert(Data("1".utf8), service: service, account: "kept", synchronizable: false)
+        keychain.insert(Data("2".utf8), service: service, account: "synced", synchronizable: true)
+        try makeStore().removeAll()
+        #expect(keychain.item(service: service, account: "kept") == nil)
+        #expect(keychain.item(service: service, account: "synced", synchronizable: true) == nil)
+    }
+}
+
+// MARK: - The log
+
+extension LogCoverageTests {
+    @Test func aKeychainStoreLogsRemovingATwinThatSyncsTheOtherWay() throws {
+        let keychain = FakeKeychain()
+        let key = "alice-session"
+        keychain.insert(Data("alice-old".utf8), service: "com.example.alice", account: key)
+        keychain.insert(
+            Data("alice-old-synced".utf8),
+            service: "com.example.alice",
+            account: key,
+            synchronizable: true
+        )
+        try makeKeychainStore(keychain).save(Data("alice-secret".utf8), to: key)
+        expectEntry(
+            .warning,
+            "core.keychain",
+            "Two items under \(token(key)), one synced and one not: removing the one the protection doesn't ask for"
+        )
+        expectNothingPersonal()
     }
 }

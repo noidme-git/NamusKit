@@ -19,6 +19,13 @@ public enum NotificationError: Error, Equatable, Sendable {
     case audienceRevoked
     /// A push pass couldn't be sealed, which isn't expected.
     case sealingFailed
+    /// The push relay hasn't taken everything leaving it asks: it couldn't be reached, asked for a wait, or refused
+    /// it. Try again later, as a pending data wipe's resume does.
+    case withdrawalUnfinished
+    /// The pass book has begun leaving the push relay in a data wipe, in this launch or in one before whose wipe hasn't
+    /// finished, so it makes no pass again: a pass made now would count on the relay, and nothing could revoke it once
+    /// the wipe erases the install key. After the wipe, the app's next book makes passes again.
+    case withdrawn
     /// The system failed in a way this kit doesn't recognise. The domain and code say how, as an `NSError` would.
     case unexpected(domain: String, code: Int)
 }
@@ -34,6 +41,8 @@ extension NotificationError: LoggableError {
         case .installKeyUnavailable: "NotificationError.installKeyUnavailable"
         case .audienceRevoked: "NotificationError.audienceRevoked"
         case .sealingFailed: "NotificationError.sealingFailed"
+        case .withdrawalUnfinished: "NotificationError.withdrawalUnfinished"
+        case .withdrawn: "NotificationError.withdrawn"
         case .unexpected(let domain, let code): "NotificationError.unexpected \(domain) \(code)"
         }
     }

@@ -5,12 +5,15 @@ import NamusKitWire
 import Testing
 @testable import NamusKitNotifications
 
-// The log coverage of the push pass book: the passes it made, gave and refused, and the lines it sent, as counts and
-// outcomes. Never the device's tokens, an audience, a pass, the install key, a line's entry key or a label.
+// The log coverage of the push pass book and the push sender: the passes the book made, gave and refused, the lines it
+// sent, and what came of each push, as counts and outcomes. Never the device's tokens, an audience, a pass, the
+// install key, a line's entry key, a label, or a push's template, hint or collapse ID.
 
 extension LogCoverageTests {
     /// The category the pass book writes under.
     static let passBookCategory = "notifications.push-passes"
+    /// The category the push sender writes under.
+    static let senderCategory = "notifications.push-sender"
 
     /// A pass book whose relay gives `replies`, writing with its client to the test's log.
     func passBookFixture(
@@ -25,25 +28,28 @@ extension LogCoverageTests {
         sink.entries.filter { $0.category == Self.passBookCategory }.map(Written.init)
     }
 
-    /// Expects the test to have logged, every entry to be the book's, its client's or the client's API client's, and
-    /// no message to spell the device's tokens, the audiences, their passes, the install key, the lines' entry keys,
-    /// the labels or the install key's ring.
+    /// Expects the test to have logged, every entry to be the book's, the sender's, their client's or the client's API
+    /// client's, and no message to spell the device's tokens, the audiences, their passes, the install key, the lines'
+    /// entry keys, the labels, the install key's ring, or any of `words` and `data`.
     func expectNothingSecret(
         fromBook fixture: PushPassBookFixture,
         audiences: [PassAudience],
         passes: [PushPass],
         tokens: [String] = [PushPassBookFixture.alertToken, PushPassBookFixture.voipToken],
+        words: [String] = [],
+        data: [Data] = [],
         sourceLocation: SourceLocation = #_sourceLocation
     ) async throws {
         let installKey = try await fixture.installKey()
         let entryKeys = audiences.map { PushPassBookFixture.entryKey(installKey: installKey, audience: $0) }
         let bytes = tokens.compactMap { try? Hex.decode($0) } + audiences.map(\.bytes) + passes.map(\.sealed)
-            + [installKey.rawRepresentation]
-        let secrets = tokens + entryKeys + bytes.flatMap(Self.spellings) + ["example-push", "push-install"]
+            + [installKey.rawRepresentation] + data
+        let secrets = tokens + entryKeys + bytes.flatMap(Self.spellings) + ["example-push", "push-install"] + words
+        let categories = [Self.passBookCategory, Self.senderCategory, "notifications.push-relay", "api"]
         #expect(sink.entries.isEmpty == false, sourceLocation: sourceLocation)
         for entry in sink.entries {
             #expect(
-                [Self.passBookCategory, "notifications.push-relay", "api"].contains(entry.category),
+                categories.contains(entry.category),
                 "\(entry.category)",
                 sourceLocation: sourceLocation
             )
