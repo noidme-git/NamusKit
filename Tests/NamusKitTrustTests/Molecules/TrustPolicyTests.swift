@@ -105,6 +105,28 @@ struct TrustPolicyTests {
         #expect(Self.assess(Samples.stranger, signals, by: policy).marks == [byIssuer])
     }
 
+    @Test("Two held copies of one issuer's mark count once: the one that holds longest, in the first's place")
+    func oneCopyOfEachMarkCounts() {
+        let sooner = Samples.phoneMark(expirationDate: Samples.day(10))
+        let later = Samples.phoneMark(expirationDate: Samples.day(365))
+        let endless = Samples.phoneMark()
+        let other = Samples.phoneMark("mark-2")
+        #expect(Self.assess(Samples.stranger, TrustSignals(marks: [sooner, later])).marks == [later])
+        #expect(Self.assess(Samples.stranger, TrustSignals(marks: [later, sooner])).marks == [later])
+        #expect(Self.assess(Samples.stranger, TrustSignals(marks: [sooner, other, endless, later])).marks == [
+            endless, other
+        ])
+    }
+
+    @Test("Two issuers' marks that share an identifier are two marks")
+    func oneIdentifierFromTwoIssuers() {
+        let byOperator = Samples.phoneMark("mark-1", by: Samples.support)
+        let byIssuer = Samples.phoneMark("mark-1", by: Samples.issuer)
+        #expect(Self.assess(Samples.stranger, TrustSignals(marks: [byOperator, byIssuer])).marks == [
+            byOperator, byIssuer
+        ])
+    }
+
     @Test("The marks that count are kept for the person themself and an operator too")
     func marksKeptAtEveryStanding() {
         let mine = Samples.phoneMark(about: Samples.myself)

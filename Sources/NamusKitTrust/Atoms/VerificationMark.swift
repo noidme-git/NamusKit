@@ -13,7 +13,7 @@ import NamusKitCore
 /// they are. They're about a person, so a log never writes them, nor the people's identifiers but redacted. Pure value
 /// code: it doesn't log.
 public struct VerificationMark: Sendable, Hashable, Codable, Identifiable {
-    /// The issuer's identifier for the mark.
+    /// The issuer's identifier for the mark, unique only among that issuer's marks.
     public var id: ID
     /// What kind of detail was checked.
     public var kind: Kind
@@ -68,7 +68,9 @@ public struct VerificationMark: Sendable, Hashable, Codable, Identifiable {
 extension VerificationMark {
     /// A mark's identifier, as its issuer names it: 1 to 128 bytes of UTF-8, compared as it is and never shown.
     ///
-    /// Marks travel from their issuers, so an identifier is never made on this device.
+    /// Marks travel from their issuers, so an identifier is never made on this device, and it's unique only among its
+    /// issuer's marks: two issuers may name theirs alike, so a mark is told apart by its issuer and identifier
+    /// together.
     public struct ID: TextIdentifier, RawRepresentable, Sendable, Hashable, Codable, CodingKeyRepresentable,
         CustomStringConvertible {
         /// The issuer's text for the mark.
