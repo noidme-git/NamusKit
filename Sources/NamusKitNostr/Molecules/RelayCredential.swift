@@ -101,7 +101,7 @@ extension RelayCredential {
     /// signers and login tags are cancelled, or never asked. Those are code an app passes in, such as a bridge to a
     /// person who never answers, so one that ignores its cancellation is left to end on its own, on `stopwatch`'s
     /// clock, and what it makes then is dropped.
-    static func logIn(
+    static func logIn( // swiftlint:disable:this function_parameter_count - a challenge, its clock, and where logins go
         _ credentials: [RelayCredential],
         to relay: URL,
         challenge: String,
@@ -123,9 +123,12 @@ extension RelayCredential {
     /// do then.
     private func login(to relay: URL, challenge: String, at date: Date, on stopwatch: Stopwatch) async -> Login {
         do throws(SignerError) {
-            return try await Deadline.run(within: nil, on: stopwatch, orThrow: { _ in .cancelled }) {
-                () async throws(SignerError) -> Login in await makeLogin(to: relay, challenge: challenge, at: date)
-            }
+            return try await Deadline.run(
+                within: nil,
+                on: stopwatch,
+                orThrow: { _ in .cancelled },
+                { () async throws(SignerError) -> Login in await makeLogin(to: relay, challenge: challenge, at: date) }
+            )
         } catch {
             return Login(publicKey: publicKey, response: .failure(error), tagsFailure: nil)
         }
