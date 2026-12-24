@@ -11,25 +11,29 @@ import (
 )
 
 // The dependency rules. The module is written for one Go version and uses the standard library only, so go.mod
-// declares the module, its Go version and nothing else but a require line for a module the allowlist names; go.work,
-// at the repository's root, uses ./relay alone, so go test ./relay/... runs from there and SwiftPM never reads relay/.
-// A package imports only the standard library, the module's own packages, and a module the allowlist gives it; and
-// test support (fakes, a manual clock, fixtures) is imported only by tests and by other test support.
+// declares the module, its Go version and nothing else but a require line for each module the allowlist names, at
+// the version it pins; go.work, at the repository's root, uses ./relay alone, so go test ./relay/... runs from there
+// and SwiftPM never reads relay/. A package imports only the standard library, the module's own packages, and the
+// packages of a module the allowlist gives it; and test support (fakes, a manual clock, fixtures) is imported only by
+// tests and by other test support. An entry may come before the package it names: go.mod's require line, which
+// go mod tidy drops once nothing imports the module, is what shows an entry still in use.
 
 // The rules an import or the allowlist can break, as their problems name them.
 const (
 	ruleOutside       = "an import from outside the standard library and the module"
 	ruleTestSupport   = "test support outside a test"
-	ruleIncomplete    = "an allowlist entry without its module, importer or decision"
+	ruleIncomplete    = "an allowlist entry without its module, version, packages, importer or decision"
 	ruleTwoImporters  = "a module the allowlist gives more than one package"
-	ruleGoneImporter  = "an allowlist entry for a package the tree doesn't have"
+	ruleForeign       = "an allowlist package outside its module"
 	allowlistLocation = "allowlist"
 )
 
-// allowedModule is a module from outside the standard library the module may use: the one package that may import
-// it, as a folder under relay/ with slashes, and the owner's decision behind it.
+// allowedModule is a module from outside the standard library the module may use: its version, which go.mod
+// requires and go.sum pins; the packages of it that may be imported; the one package that may import them, as a
+// folder under relay/ with slashes; and the owner's decision behind it, with the option he chose.
 type allowedModule struct {
-	module, importer, decision string
+	module, version, importer, decision string
+	packages                            []string
 }
 
 // allowedModules lists every module from outside the standard library the module may use. It is empty: an entry
@@ -79,12 +83,28 @@ func firstArgument(d directive) string {
 	return strings.Trim(d.args[0], "\"`")
 }
 
-// moduleProblems checks go.mod's text: the module's path, its Go version, and a require line only for a module the
-// allowlist names. Any other directive is a problem: a toolchain line names another Go version, and a replace,
-// exclude, tool or godebug line changes what the module builds with.
+// requirement is a module go.mod requires: its path, its version and its line.
+type requirement struct {
+	module, version string
+	line            int
+}
+
+// requirementOf reads a require directive's module and version; a version left out reads as "".
+func requirementOf(d directive) requirement {
+	r := requirement{module: firstArgument(d), line: d.line}
+	if len(d.args) > 1 {
+		r.version = d.args[1]
+	}
+	return r
+}
+
+// moduleProblems checks go.mod's text: the module's path, its Go version, and a require line for each module the
+// allowlist names, at the version it pins, and for no other. Any other directive is a problem: a toolchain line names
+// another Go version, and a replace, exclude, tool or godebug line changes what the module builds with.
 func moduleProblems(goMod string, allowed []allowedModule) []problem {
 	var problems []problem
 	hasModule, hasVersion := false, false
+	var required []string
 	for _, d := range parseDirectives(goMod) {
 		at := fmt.Sprintf("go.mod:%d", d.line)
 		switch d.verb {
@@ -99,9 +119,14 @@ func moduleProblems(goMod string, allowed []allowedModule) []problem {
 				problems = append(problems, problem{at, "another Go version", version})
 			}
 		case "require":
-			module := firstArgument(d)
-			if !slices.ContainsFunc(allowed, func(a allowedModule) bool { return a.module == module }) {
-				problems = append(problems, problem{at, "a module the allowlist doesn't name", module})
+			r := requirementOf(d)
+			required = append(required, r.module)
+			index := slices.IndexFunc(allowed, func(a allowedModule) bool { return a.module == r.module })
+			switch {
+			case index < 0:
+				problems = append(problems, problem{at, "a module the allowlist doesn't name", r.module})
+			case r.version != allowed[index].version:
+				problems = append(problems, problem{at, "a version the allowlist doesn't pin", r.module + " " + r.version})
 			}
 		default:
 			problems = append(problems, problem{at, "a directive the module doesn't use", d.verb})
@@ -112,6 +137,11 @@ func moduleProblems(goMod string, allowed []allowedModule) []problem {
 	}
 	if !hasVersion {
 		problems = append(problems, problem{"go.mod", "no go line", ""})
+	}
+	for _, a := range allowed {
+		if !slices.Contains(required, a.module) {
+			problems = append(problems, problem{"go.mod", "a module the allowlist names and go.mod doesn't require", a.module})
+		}
 	}
 	return problems
 }
@@ -158,26 +188,42 @@ func inModule(importPath, module string) bool {
 	return importPath == module || strings.HasPrefix(importPath, module+"/")
 }
 
-// allowlistProblems checks that every allowlist entry is whole, gives its module to one package, and names a
-// package the tree has.
-func allowlistProblems(read tree, allowed []allowedModule) []problem {
+// allowlistProblems checks that every allowlist entry is whole, gives its module to one package, and names only
+// packages of its own module.
+func allowlistProblems(allowed []allowedModule) []problem {
 	var problems []problem
 	for index, entry := range allowed {
 		switch {
-		case entry.module == "" || entry.importer == "" || entry.decision == "":
+		case entry.module == "" || entry.version == "" || len(entry.packages) == 0 || entry.importer == "" ||
+			entry.decision == "":
 			problems = append(problems, problem{allowlistLocation, ruleIncomplete, entry.module})
 		case slices.ContainsFunc(allowed[:index], func(a allowedModule) bool { return a.module == entry.module }):
 			problems = append(problems, problem{allowlistLocation, ruleTwoImporters, entry.module})
-		case !slices.ContainsFunc(read.packages, func(p goPackage) bool { return p.dir == entry.importer }):
-			problems = append(problems, problem{allowlistLocation, ruleGoneImporter, entry.importer})
+		}
+		for _, p := range entry.packages {
+			if !inModule(p, entry.module) {
+				problems = append(problems, problem{allowlistLocation, ruleForeign, p})
+			}
 		}
 	}
 	return problems
 }
 
+// grantFor finds the allowlist entry that lets a package, by its folder under relay/, import a package from outside
+// the standard library and the module: the entry gives it to that folder and names that package.
+func grantFor(allowed []allowedModule, importer, importPath string) (allowedModule, bool) {
+	index := slices.IndexFunc(allowed, func(a allowedModule) bool {
+		return a.importer == importer && slices.Contains(a.packages, importPath)
+	})
+	if index < 0 {
+		return allowedModule{}, false
+	}
+	return allowed[index], true
+}
+
 // dependencyProblems checks every import in the tree, and the allowlist, against the dependency rules.
 func dependencyProblems(read tree, module string, allowed []allowedModule) []problem {
-	problems := allowlistProblems(read, allowed)
+	problems := allowlistProblems(allowed)
 	for _, p := range read.packages {
 		for _, f := range p.files {
 			for _, spec := range f.syntax.Imports {
@@ -192,10 +238,10 @@ func dependencyProblems(read tree, module string, allowed []allowedModule) []pro
 					if isTestSupport(importPath) && !f.test && !isTestSupport(p.dir) {
 						problems = append(problems, problem{at, ruleTestSupport, importPath})
 					}
-				case !slices.ContainsFunc(allowed, func(a allowedModule) bool {
-					return inModule(importPath, a.module) && a.importer == p.dir
-				}):
-					problems = append(problems, problem{at, ruleOutside, importPath})
+				default:
+					if _, granted := grantFor(allowed, p.dir, importPath); !granted {
+						problems = append(problems, problem{at, ruleOutside, importPath})
+					}
 				}
 			}
 		}
@@ -203,37 +249,50 @@ func dependencyProblems(read tree, module string, allowed []allowedModule) []pro
 	return problems
 }
 
+// grantTo is an allowlist entry for the tests: a module at v1.0.0, given to one importer, with the packages named.
+func grantTo(module, importer string, packages ...string) allowedModule {
+	return allowedModule{module: module, version: "v1.0.0", importer: importer, decision: "a decision",
+		packages: packages}
+}
+
 func TestModuleRules(t *testing.T) {
 	const header = "module " + modulePath + "\n\ngo " + goVersion + "\n"
-	allowed := []allowedModule{{module: "example.com/allowed", importer: "atom", decision: "a decision"}}
+	allowed := []allowedModule{grantTo("example.com/allowed", "atom", "example.com/allowed")}
 	tests := []struct {
-		name  string
-		goMod string
-		want  []problem
+		name    string
+		goMod   string
+		allowed []allowedModule
+		want    []problem
 	}{
-		{"clean", header, nil},
-		{"a comment", "// the module\n" + header, nil},
-		{"Go 1.26 as the go command writes it", "module " + modulePath + "\n\ngo 1.26.0\n", nil},
-		{"a patch version", "module " + modulePath + "\n\ngo 1.26.3\n",
+		{"clean", header, nil, nil},
+		{"a comment", "// the module\n" + header, nil, nil},
+		{"Go 1.26 as the go command writes it", "module " + modulePath + "\n\ngo 1.26.0\n", nil, nil},
+		{"a patch version", "module " + modulePath + "\n\ngo 1.26.3\n", nil,
 			[]problem{{"go.mod:3", "another Go version", "1.26.3"}}},
-		{"another Go version", "module " + modulePath + "\n\ngo 1.27\n",
+		{"another Go version", "module " + modulePath + "\n\ngo 1.27\n", nil,
 			[]problem{{"go.mod:3", "another Go version", "1.27"}}},
-		{"another module path", "module example.com/other\n\ngo 1.26\n",
+		{"another module path", "module example.com/other\n\ngo 1.26\n", nil,
 			[]problem{{"go.mod:1", "another module path", "example.com/other"}}},
-		{"a require line", header + "\nrequire example.com/other v1.0.0\n",
+		{"a require line", header + "\nrequire example.com/other v1.0.0\n", nil,
 			[]problem{{"go.mod:5", "a module the allowlist doesn't name", "example.com/other"}}},
-		{"a require block", header + "\nrequire (\n\texample.com/other v1.0.0 // indirect\n)\n",
+		{"a require block", header + "\nrequire (\n\texample.com/other v1.0.0 // indirect\n)\n", nil,
 			[]problem{{"go.mod:6", "a module the allowlist doesn't name", "example.com/other"}}},
-		{"an allowed module", header + "\nrequire example.com/allowed v1.0.0\n", nil},
-		{"a toolchain line", header + "\ntoolchain go1.26.3\n",
+		{"an allowed module", header + "\nrequire example.com/allowed v1.0.0\n", allowed, nil},
+		{"an allowed module that nothing imports yet, as go get writes it",
+			header + "\nrequire example.com/allowed v1.0.0 // indirect\n", allowed, nil},
+		{"an allowed module at another version", header + "\nrequire example.com/allowed v1.0.1\n", allowed,
+			[]problem{{"go.mod:5", "a version the allowlist doesn't pin", "example.com/allowed v1.0.1"}}},
+		{"an allowed module go.mod doesn't require", header, allowed,
+			[]problem{{"go.mod", "a module the allowlist names and go.mod doesn't require", "example.com/allowed"}}},
+		{"a toolchain line", header + "\ntoolchain go1.26.3\n", nil,
 			[]problem{{"go.mod:5", "a directive the module doesn't use", "toolchain"}}},
-		{"a replace line", header + "\nreplace example.com/allowed => ../fork\n",
+		{"a replace line", header + "\nreplace example.com/other => ../fork\n", nil,
 			[]problem{{"go.mod:5", "a directive the module doesn't use", "replace"}}},
-		{"empty", "", []problem{{"go.mod", "no module line", ""}, {"go.mod", "no go line", ""}}},
+		{"empty", "", nil, []problem{{"go.mod", "no module line", ""}, {"go.mod", "no go line", ""}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := moduleProblems(test.goMod, allowed); !slices.Equal(got, test.want) {
+			if got := moduleProblems(test.goMod, test.allowed); !slices.Equal(got, test.want) {
 				t.Errorf("got %v, want %v", got, test.want)
 			}
 		})
@@ -282,7 +341,6 @@ func TestModuleFiles(t *testing.T) {
 }
 
 func TestDependencyRules(t *testing.T) {
-	const decision = "a decision"
 	tests := []struct {
 		name    string
 		fixture string
@@ -298,32 +356,56 @@ func TestDependencyRules(t *testing.T) {
 			{"cgo/cgo.go:4", ruleOutside, "C"},
 			{"molecule/molecule.go:4", ruleOutside, "example.com/other/thing"},
 		}},
-		{"one allowed, to its tests too", "outside", []allowedModule{{"example.com/other", "atom", decision}}, []problem{
+		{"one allowed, to its tests too", "outside", []allowedModule{
+			grantTo("example.com/other", "atom", "example.com/other/thing"),
+		}, []problem{
 			{"atom/atom.go:5", ruleOutside, "example.com/fixtures/lookalike"},
 			{"atom/atom.go:7", ruleOutside, "golang.org/x/text/unicode/norm"},
 			{"cgo/cgo.go:4", ruleOutside, "C"},
 			{"molecule/molecule.go:4", ruleOutside, "example.com/other/thing"},
 		}},
 		{"each allowed to one package", "outside", []allowedModule{
-			{"golang.org/x/text", "atom", decision}, {"example.com/other", "molecule", decision},
+			grantTo("golang.org/x/text", "atom", "golang.org/x/text/unicode/norm"),
+			grantTo("example.com/other", "molecule", "example.com/other/thing"),
 		}, []problem{
 			{"atom/atom.go:5", ruleOutside, "example.com/fixtures/lookalike"},
 			{"atom/atom.go:6", ruleOutside, "example.com/other/thing"},
 			{"atom/atom_test.go:3", ruleOutside, "example.com/other/thing"},
 			{"cgo/cgo.go:4", ruleOutside, "C"},
 		}},
-		{"an entry without its decision", "clean", []allowedModule{{"example.com/other", "atom", ""}}, []problem{
+		{"an entry without its decision", "clean", []allowedModule{
+			{module: "example.com/other", version: "v1.0.0", importer: "atom", packages: []string{"example.com/other"}},
+		}, []problem{
 			{allowlistLocation, ruleIncomplete, "example.com/other"},
 		}},
 		{"a module given to two packages", "clean", []allowedModule{
-			{"example.com/other", "atom", decision}, {"example.com/other", "molecule", decision},
+			grantTo("example.com/other", "atom", "example.com/other/thing"),
+			grantTo("example.com/other", "molecule", "example.com/other/thing"),
 		}, []problem{
 			{allowlistLocation, ruleTwoImporters, "example.com/other"},
 		}},
-		{"an entry for a package the tree doesn't have", "clean", []allowedModule{
-			{"example.com/other", "gone", decision},
+		{"an entry made before its package lands", "clean", []allowedModule{
+			grantTo("example.com/other", "coming", "example.com/other/thing"),
+		}, nil},
+		{"an entry without its version or packages", "clean", []allowedModule{
+			{module: "example.com/other", importer: "atom", decision: "a decision"},
 		}, []problem{
-			{allowlistLocation, ruleGoneImporter, "gone"},
+			{allowlistLocation, ruleIncomplete, "example.com/other"},
+		}},
+		{"an entry with a package of another module", "clean", []allowedModule{
+			grantTo("example.com/other", "atom", "example.com/other/thing", "example.com/otherwise/thing"),
+		}, []problem{
+			{allowlistLocation, ruleForeign, "example.com/otherwise/thing"},
+		}},
+		{"a package of an allowed module its entry doesn't give", "outside", []allowedModule{
+			grantTo("example.com/other", "atom", "example.com/other/else"),
+		}, []problem{
+			{"atom/atom.go:5", ruleOutside, "example.com/fixtures/lookalike"},
+			{"atom/atom.go:6", ruleOutside, "example.com/other/thing"},
+			{"atom/atom.go:7", ruleOutside, "golang.org/x/text/unicode/norm"},
+			{"atom/atom_test.go:3", ruleOutside, "example.com/other/thing"},
+			{"cgo/cgo.go:4", ruleOutside, "C"},
+			{"molecule/molecule.go:4", ruleOutside, "example.com/other/thing"},
 		}},
 		{"test support outside a test", "testsupport", nil, []problem{
 			{"atom/atom.go:5", ruleTestSupport, "example.com/fixture/contract/contracttest"},
