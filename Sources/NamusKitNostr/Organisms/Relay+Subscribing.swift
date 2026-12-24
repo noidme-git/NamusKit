@@ -6,7 +6,8 @@ extension Relay {
     /// Subscribes to the events that match any of `filters`: those the relay has stored, then new ones as they come.
     ///
     /// The subscription lasts while it's iterated, and across reconnects: each new socket subscribes again.
-    /// Subscribing again with the same ID replaces the subscription, and ends the old sequence.
+    /// Subscribing again with the same ID replaces the subscription, and ends the old sequence. Unless
+    /// ``Configuration/dropsExpiredEvents`` is off, an event that has expired when it comes isn't delivered.
     ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
@@ -187,6 +188,10 @@ extension Relay {
             return
         }
         channels[id] = channel
+        if configuration.dropsExpiredEvents, event.isExpired(at: now()) {
+            log.debug("Dropped \(redacted: event.id.hexEncodedString()) on \(redacted: id): it had expired as it came")
+            return
+        }
         if event.expiration == .unreadable {
             log.debug("""
                 Kept \(redacted: event.id.hexEncodedString()) as an event that doesn't expire: its expiration isn't a \

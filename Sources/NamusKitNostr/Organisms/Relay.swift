@@ -95,7 +95,8 @@ public actor Relay {
     ///     ``setCredentials(_:)-([RelayCredential])`` takes them; none by default.
     ///   - configuration: How the relay connects, waits and presents credentials.
     ///   - clock: The clock every wait and timeout goes through.
-    ///   - now: The current date, for the logins the relay's credentials sign.
+    ///   - now: The current date, for the logins the relay's credentials sign, and the expiry of the events it
+    ///     delivers.
     ///   - log: Where the relay logs what happens to it, under the category "nostr.relay": outcomes and codes, with
     ///     URLs, keys and IDs redacted, never content or the relay's text. Its connection logs under "realtime".
     ///     Silent by default. The default connector and network monitor are made without it, so they log nothing: to
