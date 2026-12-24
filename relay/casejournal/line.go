@@ -25,6 +25,7 @@ type line struct {
 const (
 	opOpen     = "open"
 	opMove     = "move"
+	opShred    = "shred"
 	opSnapshot = "snapshot"
 )
 

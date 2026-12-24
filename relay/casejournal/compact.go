@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -11,7 +12,17 @@ import (
 
 // snapshotData is a snapshot's data: a case file as it stands.
 type snapshotData struct {
-	Case *cases.Case `json:"case"`
+	Case     *cases.Case `json:"case"`
+	Shredded int64       `json:"shredded,omitempty"`
+}
+
+// snapshotOf is the snapshot's data that holds file.
+func snapshotOf(file CaseFile) snapshotData {
+	data := snapshotData{Case: &file.Case}
+	if !file.Shredded.IsZero() {
+		data.Shredded = file.Shredded.Unix()
+	}
+	return data
 }
 
 // Compact replaces the journal's lines with a snapshot of the cases as they stand, so the journal opens without
@@ -41,7 +52,7 @@ func (s *Store) Compact() error {
 	})
 	at := s.time().Unix()
 	for _, file := range files {
-		data, err := encode(snapshotData{Case: &file.Case})
+		data, err := encode(snapshotOf(file))
 		if err != nil {
 			return err
 		}
@@ -74,12 +85,16 @@ func (x *index) snapshotted(l line) (CaseFile, error) {
 	if data.Case == nil {
 		return CaseFile{}, ErrDamaged
 	}
-	number := cases.TicketNumberOf(data.Case.ID)
+	file := CaseFile{Number: cases.TicketNumberOf(data.Case.ID), Case: *data.Case}
+	if data.Shredded != 0 {
+		file.Shredded = time.Unix(data.Shredded, 0).UTC()
+	}
+	isKept := file.Case.Reporter != "" || len(file.Case.Evidence) > 0
 	switch {
-	case number.String() != l.Case:
+	case file.Number.String() != l.Case, !isTime(data.Shredded), data.Shredded != 0 && isKept:
 		return CaseFile{}, ErrDamaged
-	case x.has(number):
+	case x.has(file.Number):
 		return CaseFile{}, ErrDuplicate
 	}
-	return CaseFile{Number: number, Case: *data.Case}, nil
+	return file, nil
 }

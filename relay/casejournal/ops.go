@@ -23,7 +23,7 @@ func (a Actor) isValid() bool {
 	return true
 }
 
-// Op is a change Apply makes to a case: Move. The zero Op is none, which Apply refuses.
+// Op is a change Apply makes to a case: Move or Shred. The zero Op is none, which Apply refuses.
 type Op struct {
 	name string
 	to   cases.State
@@ -32,6 +32,15 @@ type Op struct {
 // Move is the op that moves a case to the state to, as cases.Case.Move allows, at the time Apply writes it.
 func Move(to cases.State) Op {
 	return Op{name: opMove, to: to}
+}
+
+// Shred is the op that records that the case's material in the sealed store, its reporter's contact and its
+// evidence, has been shredded: the case keeps no reference to them from then on, and the store refuses to shred it
+// again (ErrShredded). The sealed store shreds the material, by deleting the case's data key; the program applies
+// Shred once it has, so the journal never says material is gone that isn't. The lines written before keep the
+// references they hold, which name nothing once the key is gone, so the journal still checks.
+func Shred() Op {
+	return Op{name: opShred}
 }
 
 // moveData is a move's data.
@@ -44,6 +53,8 @@ func (o Op) data() ([]byte, error) {
 	switch o.name {
 	case opMove:
 		return encode(moveData{To: o.to})
+	case opShred:
+		return nil, nil
 	}
 	return nil, ErrNoOp
 }

@@ -2,6 +2,7 @@ package casejournal
 
 import (
 	"slices"
+	"time"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -11,8 +12,10 @@ import (
 type CaseFile struct {
 	// Number is the case's ticket number, which the store knows it by.
 	Number cases.TicketNumber
-	// Case is the case as it stands.
+	// Case is the case as it stands. Once shredded, it names no reporter and no evidence.
 	Case cases.Case
+	// Shredded is when the case's material in the sealed store was shredded; the zero time while it's kept.
+	Shredded time.Time
 }
 
 // clone is a copy of f that shares nothing with it, so what a caller does to it never reaches the index.
@@ -49,6 +52,18 @@ func (x *index) next(l line) (CaseFile, error) {
 		}
 		file.Case, err = file.Case.Move(data.To, l.time())
 		return file, err
+	case opShred:
+		file, err := x.named(l)
+		switch {
+		case err != nil:
+			return CaseFile{}, err
+		case len(l.Data) > 0:
+			return CaseFile{}, ErrDamaged
+		case !file.Shredded.IsZero():
+			return CaseFile{}, ErrShredded
+		}
+		file.Case.Reporter, file.Case.Evidence, file.Shredded = "", nil, l.time()
+		return file, nil
 	case opSnapshot:
 		return x.snapshotted(l)
 	}

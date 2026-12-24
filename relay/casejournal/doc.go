@@ -32,9 +32,10 @@
 //   - "open" opens a case: its data is the case, as cases.Open opened it at the line's time.
 //   - "move" moves a case to the state its data names, {"to":"reviewing"}, at the line's time, as cases.Case.Move
 //     allows.
+//   - "shred" records that the case's material in the sealed store has been shredded, and takes no data.
 //   - "checkpoint", by the actor "system:journal" and about no case, vouches for every line before it.
 //   - "snapshot", by "system:journal", holds a case as it stood when the journal was compacted: its data is
-//     {"case": …}.
+//     {"case": …}, with "shredded", the time, once its material is.
 //
 // Opening a journal checks every line. A line that doesn't read as one the store writes, or whose op doesn't apply,
 // is ErrDamaged; a line whose hash isn't its own is ErrEdited; one that doesn't follow the line before it, by its
@@ -73,6 +74,15 @@
 // that ends before its snapshot's checkpoint is ErrShort. The old journal's history isn't kept, only vouched for by
 // that first checkpoint: an operator who keeps the history copies the file before compacting, and the copy's last
 // checkpoint is the compacted journal's first line.
+//
+// # What the journal never holds
+//
+// A case holds no personal data (package cases): its reporter's contact and its evidence are references into the
+// operator's sealed store, plain names that can't carry an address or a message, and an Actor names an identity the
+// same way. So details, contacts and evidence never enter the journal. Shredding a case's data key in the sealed store
+// removes its material; Shred then records that it has, and the case keeps no reference from then on. The lines
+// written before keep theirs, which name nothing once the key is gone, so every line still checks; and a compaction
+// after it leaves no reference to the material in the file.
 //
 // It logs nothing but what package journal recovers from, through Options.Log, and never a line.
 //

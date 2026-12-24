@@ -36,6 +36,8 @@ const (
 	ErrDuplicate Error = "casejournal: a case whose ticket number another case has"
 	// ErrActor is an actor that isn't 1 to 128 ASCII letters, digits, and - _ . or :.
 	ErrActor Error = "casejournal: not an actor: 1 to 128 ASCII letters, digits, and - _ . or :"
+	// ErrShredded is a case whose material has been shredded already.
+	ErrShredded Error = "casejournal: a case shredded already"
 	// ErrNoOp is the zero Op, which changes nothing.
 	ErrNoOp Error = "casejournal: no op"
 )
