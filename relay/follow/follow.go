@@ -3,6 +3,7 @@ package follow
 import (
 	"context"
 	"errors"
+	"fmt"
 	"iter"
 	"time"
 
@@ -95,20 +96,36 @@ const (
 	ErrOptions Error = "follow: options out of range"
 )
 
-// DefaultQueue is how many arriving events a follower holds while it backfills, when Options don't say.
-const DefaultQueue = 1000
+// The counts a follower keeps to when Options don't say.
+const (
+	// DefaultPage is how many events a follower asks for in each read of a backfill: 500, strfry's own default limit
+	// on a read.
+	DefaultPage = 500
+	// DefaultQueue is how many arriving events a follower holds while it backfills.
+	DefaultQueue = 1000
+	// DefaultWindow is how many IDs of the events it handed on a follower remembers, to drop an event that comes
+	// again.
+	DefaultWindow = 100_000
+)
 
 // Options say how a follower reads, and what it takes from the program. The zero value backfills, then follows
 // live, with the defaults each option names.
 type Options struct {
 	// Mode is which events the follower reads; the zero value backfills, then follows live.
 	Mode Mode
+	// Page is how many events the follower asks for in each read of a backfill; zero means DefaultPage. Keep it at
+	// most the relay's limit on a read, so a second that holds a whole page is noticed and logged: the follower reads
+	// such a second only as far as one page.
+	Page int
 	// Queue is how many arriving events the follower holds while it backfills; zero means DefaultQueue.
 	Queue int
 	// Clock is the time the follower dates and waits by; nil means the system's.
 	Clock Clock
 	// OnState, when set, is told each state the follower enters, on Run's goroutine, so it must return at once.
 	OnState func(State)
+	// Log takes a line for each thing the follower does that its operator may want to know: its states, its
+	// backfills' counts and its failures; nil means none. A line never holds an event, or its ID.
+	Log func(line string)
 }
 
 // Follower reads one filter's events from a source. Make one with New.
@@ -116,9 +133,13 @@ type Follower struct {
 	source  Source
 	filter  nostr.Filter
 	mode    Mode
+	page    int
 	queue   int
 	clock   Clock
 	onState func(State)
+	log     func(line string)
+
+	seen *window // the IDs of the last events handed on; Run's goroutine alone uses it
 }
 
 // New makes a follower of the events filter matches on source. It returns ErrNoSource without a source, ErrFilter
@@ -129,8 +150,11 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 		return nil, ErrNoSource
 	case filter.Limit != nil || filter.Search != nil || filter.Until != nil && opts.Mode != BackfillOnly:
 		return nil, ErrFilter
-	case opts.Mode < BackfillThenLive || opts.Mode > LiveOnly || opts.Queue < 0:
+	case opts.Mode < BackfillThenLive || opts.Mode > LiveOnly || opts.Page < 0 || opts.Queue < 0:
 		return nil, ErrOptions
+	}
+	if opts.Page == 0 {
+		opts.Page = DefaultPage
 	}
 	if opts.Queue == 0 {
 		opts.Queue = DefaultQueue
@@ -138,8 +162,8 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 	if opts.Clock == nil {
 		opts.Clock = systemClock{}
 	}
-	return &Follower{source: source, filter: filter, mode: opts.Mode, queue: opts.Queue, clock: opts.Clock,
-		onState: opts.OnState}, nil
+	return &Follower{source: source, filter: filter, mode: opts.Mode, page: opts.Page, queue: opts.Queue,
+		clock: opts.Clock, onState: opts.OnState, log: opts.Log, seen: newWindow(DefaultWindow)}, nil
 }
 
 // Run reads the source and hands each event the filter matches on to handle, until ctx ends, when it returns ctx's
@@ -188,39 +212,87 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) er
 	}
 	f.enter(Live)
 	for e := range arrivals.items {
-		if err := f.handOn(e, f.filter, handle); err != nil {
+		if !f.filter.Matches(e) {
+			continue
+		}
+		if err := f.handOn(e, handle); err != nil {
 			return err
 		}
 	}
 	return arrivals.end
 }
 
-// backfill hands on the stored events the filter matches.
+// backfill hands on the stored events the filter matches, from the newest back, by pages. Each page asks for the
+// events made at or before the oldest second of the page before it, so the events of a second a page's edge cuts
+// through come again in the next page, which drops those handed on already. A page all of whose events are of the
+// second it starts from has read that second as far as the relay gives it, and the next starts a second before. The
+// pages end with one that gives no event, or at the filter's since.
 func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error) error {
-	events, err := f.source.Events(ctx, f.filter, false)
-	if err != nil {
-		return err
-	}
-	for e, err := range events {
+	until, floor := f.filter.Until, f.filter.Since
+	reads, count := 0, 0
+	for {
+		page := f.filter
+		limit := int64(f.page)
+		page.Until, page.Limit = until, &limit
+		events, err := f.source.Events(ctx, page, false)
 		if err != nil {
 			return err
 		}
-		if err := f.handOn(e, f.filter, handle); err != nil {
-			return err
+		reads++
+		given, oldest := 0, int64(0)
+		for e, err := range events {
+			if err != nil {
+				return err
+			}
+			if !page.Matches(e) {
+				continue
+			}
+			if given == 0 || e.CreatedAt < oldest {
+				oldest = e.CreatedAt
+			}
+			given++
+			if err := f.handOn(e, handle); err != nil {
+				return err
+			}
 		}
+		count += given
+		if given == 0 {
+			break
+		}
+		next := oldest
+		if until != nil && oldest >= *until {
+			if given >= f.page {
+				f.logf("follow: a second held a whole page of %d events, and was read only that far: raise the page", given)
+			}
+			next = *until - 1
+		}
+		if next < 0 || floor != nil && next < *floor {
+			break
+		}
+		until = &next
 	}
+	f.logf("follow: backfilled %d events in %d reads", count, reads)
 	return nil
 }
 
-// handOn hands e on to handle when read, the filter of the read that gave it, matches it, and drops it otherwise.
-func (f *Follower) handOn(e nostr.Event, read nostr.Filter, handle func(nostr.Event) error) error {
-	if !read.Matches(e) {
+// handOn hands e on to handle, unless it handed it on already while the window remembers its ID. It remembers the
+// ID once handle has returned without an error.
+func (f *Follower) handOn(e nostr.Event, handle func(nostr.Event) error) error {
+	if f.seen.holds(e.ID) {
 		return nil
 	}
 	if err := handle(e); err != nil {
 		return handleError{err}
 	}
+	f.seen.remember(e.ID)
 	return nil
+}
+
+// logf writes a line to the log, when there is one.
+func (f *Follower) logf(format string, values ...any) {
+	if f.log != nil {
+		f.log(fmt.Sprintf(format, values...))
+	}
 }
 
 // enter tells OnState of the state the follower enters.

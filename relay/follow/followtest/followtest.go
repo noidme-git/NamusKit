@@ -25,9 +25,18 @@ import (
 
 // Source is a relay as a test scripts it. It satisfies follow.Source. Several goroutines may use it at once.
 type Source struct {
-	lock   sync.Mutex
-	stored []nostr.Event
-	reads  []*liveRead // the live reads open, in the order they were opened
+	lock     sync.Mutex
+	stored   []nostr.Event
+	reads    []*liveRead // the live reads open, in the order they were opened
+	requests []Request
+}
+
+// Request is a read a Source was asked for: its filter, as the reader gave it, and whether it was live.
+type Request struct {
+	// Filter is the read's filter.
+	Filter nostr.Filter
+	// Live is whether the read was live.
+	Live bool
 }
 
 // liveRead is a live read that's open: the events that arrived for it and haven't been given yet.
@@ -104,6 +113,7 @@ func (s *Source) Events(ctx context.Context, f nostr.Filter, live bool) (iter.Se
 	}
 	s.lock.Lock()
 	defer s.lock.Unlock()
+	s.requests = append(s.requests, Request{Filter: copied(f), Live: live})
 	if !live {
 		return storedRead(s.matching(f)), nil
 	}
@@ -111,6 +121,38 @@ func (s *Source) Events(ctx context.Context, f nostr.Filter, live bool) (iter.Se
 	s.reads = append(s.reads, read)
 	context.AfterFunc(ctx, func() { s.close(read) })
 	return s.liveEvents(ctx, read), nil
+}
+
+// Requests gives the reads the source was asked for, in the order they were asked, those that failed too.
+func (s *Source) Requests() []Request {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	return slices.Clone(s.requests)
+}
+
+// copied is a copy of f that shares nothing with it, so a reader that changes its filter later changes no request.
+func copied(f nostr.Filter) nostr.Filter {
+	number := func(n *int64) *int64 {
+		if n == nil {
+			return nil
+		}
+		value := *n
+		return &value
+	}
+	f.IDs, f.Authors, f.Kinds = slices.Clone(f.IDs), slices.Clone(f.Authors), slices.Clone(f.Kinds)
+	if f.Tags != nil {
+		tags := map[string][]string{}
+		for name, values := range f.Tags {
+			tags[name] = slices.Clone(values)
+		}
+		f.Tags = tags
+	}
+	f.Since, f.Until, f.Limit = number(f.Since), number(f.Until), number(f.Limit)
+	if f.Search != nil {
+		search := *f.Search
+		f.Search = &search
+	}
+	return f
 }
 
 // matching gives the stored events f matches, newest first, of one second the lowest ID first, as many as f's limit
