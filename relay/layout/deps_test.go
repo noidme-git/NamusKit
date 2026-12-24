@@ -149,7 +149,7 @@ func isStandard(importPath string) bool {
 // isTestSupport reports whether a package, by its import path or folder, is test support: fakes, a manual clock or
 // fixtures that only tests use. A new test-support package joins this list.
 func isTestSupport(importPath string) bool {
-	return slices.Contains([]string{"testkit", "nostrtest", "policytest", "contracttest", "followtest"},
+	return slices.Contains([]string{"testkit", "nostrtest", "policytest", "contracttest", "followtest", "pushenvtest"},
 		path.Base(importPath))
 }
 
