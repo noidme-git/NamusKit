@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "reasons": {"ruleRefs": true, "failed": "try again later"},
+  "rules": [
+    {"rule": "note", "options": {"id": "broken", "answer": "panic"}}
+  ]
+}
