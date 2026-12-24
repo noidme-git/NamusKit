@@ -112,6 +112,9 @@ func TestFoldSteps(t *testing.T) {
 		{"a byte that isn't UTF-8 reads as the replacement character", "caf\xe9", "caf\ufffd"},
 		{"no joiner added to a long run of marks", "\u05d0" + strings.Repeat("\u0591", 40),
 			"\u05d0" + strings.Repeat("\u0591", 40)},
+		{"marks of one class keep their order as another class moves before them",
+			"\u05d0" + strings.Repeat("\u0591\u05b8\u05a5", 11),
+			"\u05d0" + strings.Repeat("\u05b8", 11) + strings.Repeat("\u0591\u05a5", 11)},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

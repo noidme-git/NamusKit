@@ -33,6 +33,7 @@ func stepShapes() []stepShape {
 		{name: "bytes that aren't UTF-8", part: "caf\xe9 \xff\xfe "},
 		{name: "a long word", part: "abcé"},
 		{name: "a Latin letter's marks", before: "a", part: "\u0301\u0323"},
+		{name: "another script's letter with marks of two classes", before: "\u05d0", part: "\u0591\u05b8"},
 		{name: "a conjunct of many consonants", part: "क्"},
 		{name: "an emoji sequence of many emoji", part: "\U0001f469\u200d"},
 		{name: "a run of joiners", before: "a", part: "\u200d"},

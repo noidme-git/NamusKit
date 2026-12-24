@@ -2,7 +2,6 @@ package fold
 
 import (
 	"bytes"
-	"cmp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -248,11 +247,44 @@ func (w *work) foldCluster(folded []piece, base piece, extenders []piece) []piec
 		}
 		folded = append(folded, e)
 	}
-	slices.SortStableFunc(folded[start:], func(a, b piece) int {
-		w.steps++
-		return cmp.Compare(combiningClass(a.r), combiningClass(b.r))
-	})
+	w.sortByClass(folded[start:])
 	return folded
+}
+
+// sortByClass sorts a cluster's runes by their canonical combining class, keeping the order of runes of one class, as
+// the kit's fold does. Its work is linear in the cluster, however many marks it holds: a cluster already in order, as
+// nearly every one is, is only read, and any other is placed by counting its runes of each class, as the classes are
+// the 256 values of a byte.
+func (w *work) sortByClass(cluster []piece) {
+	classes := make([]uint8, len(cluster))
+	inOrder := true
+	for index, p := range cluster {
+		w.steps++
+		classes[index] = combiningClass(p.r)
+		inOrder = inOrder && (index == 0 || classes[index-1] <= classes[index])
+	}
+	if inOrder {
+		return
+	}
+	// starts holds the count of each class, then where the next rune of that class goes.
+	var starts [256]int
+	for _, c := range classes {
+		w.steps++
+		starts[c]++
+	}
+	at := 0
+	for c, count := range starts {
+		w.steps++
+		starts[c] = at
+		at += count
+	}
+	sorted := make([]piece, len(cluster))
+	for index, p := range cluster {
+		w.steps++
+		sorted[starts[classes[index]]] = p
+		starts[classes[index]]++
+	}
+	copy(cluster, sorted)
 }
 
 // finalForms gives each rune of a normalized, folded text the form the fold ends with, leaving out the runes it
