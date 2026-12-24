@@ -41,7 +41,8 @@ thumbnail, each as a file of its own:
   once.
 
 A server never changes a file, so a photo is resized and stripped on the device first. Taking a photo down deletes
-it and its thumbnail, by their hashes, from every server the host publishes to.
+it and its thumbnail, by their hashes, from every one of the host's servers, those past its copies too, so a copy
+kept while the host kept more goes as well.
 
 ### Servers and signers are the app's
 

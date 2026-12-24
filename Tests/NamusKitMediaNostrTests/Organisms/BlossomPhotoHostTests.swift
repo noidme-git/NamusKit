@@ -175,10 +175,11 @@ struct BlossomPhotoHostTests {
 
     // MARK: Taking down
 
+    /// A host that keeps one copy now still takes down the copy the second server kept while it kept two.
     @Test func deleteSignsDeleteAuth() async throws {
         let first = FakeBlossomServer(keeping: [Self.imageHash, Self.thumbnailHash])
         let second = FakeBlossomServer(keeping: [Self.imageHash])
-        let photoHost = host([first, second], copies: 2)
+        let photoHost = host([first, second], copies: 1)
         let hosted = HostedPhoto(
             url: first.url(of: Self.imageHash),
             thumbnailURL: first.url(of: Self.thumbnailHash),

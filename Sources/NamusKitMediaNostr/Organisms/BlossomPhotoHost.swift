@@ -21,9 +21,10 @@ import NamusKitNostr
 ///    to copy it from the first (BUD-04).
 ///
 /// The photo's address is its file's on the first server. Taking it down deletes the photo and its thumbnail, by their
-/// hashes, from every server the host publishes to (`DELETE /<sha256>`, `t delete`), so copies go too; one a server no
-/// longer keeps counts as gone, so a takedown can be tried again. A server's file is never changed, so a photo is
-/// resized and stripped of metadata on the device first, as `PhotoProcessor` does.
+/// hashes, from every one of the host's servers, those past its copies too (`DELETE /<sha256>`, `t delete`), so a copy
+/// kept while the host kept more goes as well; one a server doesn't keep counts as gone, so a takedown can be tried
+/// again. A server's file is never changed, so a photo is resized and stripped of metadata on the device first, as
+/// `PhotoProcessor` does.
 ///
 /// Which servers it publishes to, how many copies it keeps and which signer signs are the app's, and the kit names
 /// none: a marketplace's host signs with the seller's own key, so the photos are theirs to take down; another app may
@@ -60,7 +61,7 @@ public struct BlossomPhotoHost: PhotoHost {
     /// - Parameters:
     ///   - client: The Blossom client requests go through, on the network route and with the retries it was given.
     ///   - servers: The servers photos are published to, the first one's address theirs, then those that keep the
-    ///     copies, in order: each one of `client`'s servers.
+    ///     copies, in order: each one of `client`'s servers. A takedown reaches all of them, past `copies` too.
     ///   - signer: Signs each file's authorizations: the key a server keeps the files as, which takes them down.
     ///   - copies: How many servers keep each file, the first included: 1 by default.
     ///   - log: Where the host logs, under "media-nostr", what it publishes and takes down and what fails: sizes,
@@ -120,7 +121,8 @@ public struct BlossomPhotoHost: PhotoHost {
         }
     }
 
-    /// Takes down `photo` and its thumbnail from every server the host publishes to, by their hashes.
+    /// Takes down `photo` and its thumbnail from every one of the host's servers, by their hashes, those past its
+    /// copies too.
     ///
     /// - Throws: A host case when a server doesn't delete a file, as the type's documentation lists, and
     ///   `MediaError.cancelled`. Files deleted before it are gone; trying again deletes the rest.
