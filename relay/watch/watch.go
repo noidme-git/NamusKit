@@ -5,7 +5,8 @@
 // when the watch ends. A search's words, its price ranges and the rest stay on the device: an alert says how many new
 // listings matched, and the device applies its whole search to them.
 //
-// Parse reads a watch's body, as a device sends it, strictly and within the operator's Limits.
+// Parse reads a watch's body, as a device sends it, strictly and within the operator's Limits. Match tells
+// whether a listing is one a watch asks for, and Place where a listing is.
 //
 // No I/O, no clock and no logging: the time comes in as a value, and a refusal names a field, never what it holds.
 //
