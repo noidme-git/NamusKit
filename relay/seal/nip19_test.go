@@ -267,6 +267,36 @@ func TestEncodePointersRefuses(t *testing.T) {
 	}
 }
 
+// A pointer is written only when it fits the 5,000 characters its form's decoder reads: with relays of an entry's
+// 255 bytes each, a pointer either reads back as itself or isn't written, for any number of them. Eleven such relays
+// fit in either form, beside an ID, an author and a kind or an address; twelve don't.
+func TestPointersWriteOnlyWhatTheyRead(t *testing.T) {
+	relay := "wss://" + strings.Repeat("r", 249)
+	var relays []string
+	for count := range 21 {
+		if count > 0 {
+			relays = append(relays, relay)
+		}
+		event := seal.EventPointer{ID: pointedEventID, Relays: relays, Author: alicePublicKey, Kind: kind(1)}
+		if text, err := seal.EncodeNEvent(event); err == nil {
+			if got, err := seal.DecodeNEvent(text); err != nil || !reflect.DeepEqual(got, event) {
+				t.Errorf("nevent with %d relays (%d characters) reads back as %+v, %v", count, len(text), got, err)
+			}
+		} else if !errors.Is(err, seal.BadPointer) || count < 12 {
+			t.Errorf("nevent with %d relays: %v", count, err)
+		}
+		address := seal.AddressPointer{Address: nostr.Address{Kind: 30402, PubKey: alicePublicKey,
+			Identifier: "item-1"}, Relays: relays}
+		if text, err := seal.EncodeNAddr(address); err == nil {
+			if got, err := seal.DecodeNAddr(text); err != nil || !reflect.DeepEqual(got, address) {
+				t.Errorf("naddr with %d relays (%d characters) reads back as %+v, %v", count, len(text), got, err)
+			}
+		} else if !errors.Is(err, seal.BadPointer) || count < 12 {
+			t.Errorf("naddr with %d relays: %v", count, err)
+		}
+	}
+}
+
 // A holder prints no key with any verb, alone, as a KeyHolder, or inside a struct, in an exported field or not: not
 // in hex, as bytes, or as an nsec, which this package never writes.
 func TestHoldersPrintNoKey(t *testing.T) {

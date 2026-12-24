@@ -24,7 +24,8 @@ const (
 	WrongForm strict.Problem = "another NIP-19 form"
 	// BadPointer is an nevent or naddr whose entries don't make one: an entry cut short; no ID, author or kind where
 	// the form needs one, or one given twice; an ID or author that isn't 32 bytes, a kind that isn't 4 or names none
-	// of NIP-01's; a relay or d that isn't UTF-8 or is longer than an entry's 255 bytes; or an address no event has.
+	// of NIP-01's; a relay or d that isn't UTF-8 or is longer than an entry's 255 bytes; an address no event has; or,
+	// to write, more entries than fit in the 5,000 characters NIP-19 allows.
 	BadPointer strict.Problem = "not a NIP-19 pointer"
 )
 
@@ -102,10 +103,7 @@ func EncodeNEvent(pointer EventPointer) (string, error) {
 	if pointer.Kind != nil {
 		entries.kind(*pointer.Kind)
 	}
-	if entries.refused {
-		return "", BadPointer
-	}
-	return bech32Encode("nevent", entries.data), nil
+	return entries.written("nevent")
 }
 
 // EncodeNAddr is pointer in its naddr form, its entries in the order of their types. It returns BadPointer for a
@@ -119,10 +117,7 @@ func EncodeNAddr(pointer AddressPointer) (string, error) {
 	entries.relays(pointer.Relays)
 	entries.hex(entryAuthor, pointer.Address.PubKey)
 	entries.kind(pointer.Address.Kind)
-	if entries.refused {
-		return "", BadPointer
-	}
-	return bech32Encode("naddr", entries.data), nil
+	return entries.written("naddr")
 }
 
 // DecodeNEvent is the pointer an nevent gives, in either case. It reads past entries of a type NIP-19 doesn't name,
@@ -226,6 +221,19 @@ func (w *entryWriter) text(kind byte, text string) {
 		return
 	}
 	w.add(kind, []byte(text))
+}
+
+// written is the entries in the form prefix names, or BadPointer for entries refused or too many for the 5,000
+// characters bech32Decode reads, so a pointer is written only when it reads back.
+func (w *entryWriter) written(prefix string) (string, error) {
+	if w.refused {
+		return "", BadPointer
+	}
+	text := bech32Encode(prefix, w.data)
+	if len(text) > longestBech32 {
+		return "", BadPointer
+	}
+	return text, nil
 }
 
 // relays writes an entry for each relay.
