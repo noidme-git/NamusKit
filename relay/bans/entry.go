@@ -96,9 +96,9 @@ func (e Entry) check() error {
 			return ErrSubject
 		}
 		return ErrValue
-	case !isReasonID(e.Why):
+	case !IsReasonID(e.Why):
 		return ErrWhy
-	case !isTicket(e.Ticket):
+	case !IsTicket(e.Ticket):
 		return ErrTicket
 	case e.At.Unix() < 1 || e.At.Unix() > latestSecond:
 		return ErrAt
@@ -145,15 +145,17 @@ func isLowercaseHex64(text string) bool {
 	return len(text) == 64 && strings.Trim(text, "0123456789abcdef") == ""
 }
 
-// isReasonID reports whether text is a reason id: a rule a refusal names, as package nostr reads one, from 1 to
-// longestWhy bytes.
-func isReasonID(text string) bool {
+// IsReasonID reports whether text is a reason id, as an entry's Why is: a rule a refusal names, as package nostr reads
+// one (lowercase letters, digits, "." and "-"), from 1 to 64 bytes. A part that names a reason beside the list, such as
+// a ticket's, names it so.
+func IsReasonID(text string) bool {
 	reason := nostr.Reason{Code: nostr.CodeBlocked, Words: "banned", Rule: text}
 	return text != "" && len(text) <= longestWhy && reason.Validate() == nil
 }
 
-// isTicket reports whether text names a ticket: letters, digits, ".", "_" and "-", from 1 to longestTicket bytes.
-func isTicket(text string) bool {
+// IsTicket reports whether text names a ticket, as an entry's Ticket does: letters, digits, ".", "_" and "-", from 1 to
+// 64 bytes. A part that names a ticket beside the list, such as a hold on what a case needs, names it so.
+func IsTicket(text string) bool {
 	const characters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
 	return text != "" && len(text) <= longestTicket && strings.Trim(text, characters) == ""
 }

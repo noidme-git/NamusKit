@@ -7,7 +7,6 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/contract"
-	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
 // Options are what a Lifecycle is made with: its namespace's policy, and what it reads.
@@ -31,10 +30,10 @@ type Policy struct {
 	ServePending bool
 	// Classes names the clock class of a ticket about a blob by its label, as the instance's moderation clocks name
 	// them, such as "intimate-images" for "nudity": the label a classifier gives a flagged or blocked blob, or the
-	// type a report gives a reported one, one of NIP-56's. Each label and class is a name: one to 64 lowercase
-	// letters, digits, "." and "-", as a reason's rule is (package nostr).
+	// type a report gives a reported one, one of NIP-56's. Each label and class is a reason id, as the ban list's
+	// why is (bans.IsReasonID).
 	Classes map[string]string
-	// DefaultClass names the clock class of a ticket whose label Classes doesn't name, as Classes does. A namespace
+	// DefaultClass names the clock class of a ticket whose label Classes doesn't name, as Classes names one. A namespace
 	// with a classifier, or that takes reports, gives one.
 	DefaultClass string
 	// Reports lets the server take reports of its blobs (BUD-09), each of which drafts a ticket about every blob it
@@ -73,9 +72,6 @@ const DefaultMaxOwners = 64
 // MostOwners is the most owners a policy may give a blob: as many as one ticket draft names (contract.MaxDraftBytes).
 const MostOwners = 128
 
-// longestName is the longest label or class, in bytes, as a ban's why is (package bans).
-const longestName = 64
-
 // Lifecycle decides what becomes of a namespace's blobs, by its policy. It doesn't change once made, so several
 // goroutines may use it at once.
 type Lifecycle struct {
@@ -87,7 +83,7 @@ type Lifecycle struct {
 
 // New makes a Lifecycle, or refuses options that break their rules with an error that wraps ErrOptions and says
 // which: a Bans or Now not given; no Classifier where pending blobs aren't served, so no blob would ever be; a
-// Classifier, or Reports, with no DefaultClass; a label or class that isn't a name; a wait below zero, or a first
+// Classifier, or Reports, with no DefaultClass; a label or class that isn't a reason id; a wait below zero, or a first
 // wait longer than the longest; a retention clock below zero; or a MaxOwners below zero or above MostOwners.
 func New(options Options) (*Lifecycle, error) {
 	switch {
@@ -108,13 +104,13 @@ func New(options Options) (*Lifecycle, error) {
 // resolve checks the policy, for a namespace that drafts tickets when drafts, and returns a copy with each zero value
 // it gives a default for replaced by the default, and Classes copied, so a change to the caller's map changes nothing.
 func (p Policy) resolve(drafts bool) (Policy, error) {
-	if (drafts || p.DefaultClass != "") && !isName(p.DefaultClass) {
-		return Policy{}, fmt.Errorf("%w: a DefaultClass that isn't a name, or none where tickets are drafted",
+	if (drafts || p.DefaultClass != "") && !bans.IsReasonID(p.DefaultClass) {
+		return Policy{}, fmt.Errorf("%w: a DefaultClass that isn't a reason id, or none where tickets are drafted",
 			ErrOptions)
 	}
 	for label, class := range p.Classes {
-		if !isName(label) || !isName(class) {
-			return Policy{}, fmt.Errorf("%w: a label or a class that isn't a name", ErrOptions)
+		if !bans.IsReasonID(label) || !bans.IsReasonID(class) {
+			return Policy{}, fmt.Errorf("%w: a label or a class that isn't a reason id", ErrOptions)
 		}
 	}
 	p.Classes = maps.Clone(p.Classes)
@@ -142,10 +138,4 @@ func or[T comparable](value, fallback T) T {
 		return fallback
 	}
 	return value
-}
-
-// isName reports whether text is a name: one to longestName bytes, written as a reason's rule is.
-func isName(text string) bool {
-	reason := nostr.Reason{Code: nostr.CodeBlocked, Words: "held", Rule: text}
-	return text != "" && len(text) <= longestName && reason.Validate() == nil
 }

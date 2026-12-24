@@ -3,8 +3,9 @@ package bloblife
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"time"
+
+	"github.com/noidme-git/NamusKit/relay/bans"
 )
 
 // Removal is why a server deletes a blob, as its log counts deletions.
@@ -24,9 +25,6 @@ const (
 	TakenDown Removal = "taken-down"
 )
 
-// longestTicket is the longest ticket's name, in bytes, as package bans names a ticket.
-const longestTicket = 64
-
 // Reference returns record named by a live event now, as the server's sweeper finds it among the hashes the relay's
 // live events name, which starts its unused clock again. The time never moves back.
 func (l *Lifecycle) Reference(record Record) Record {
@@ -38,10 +36,10 @@ func (l *Lifecycle) Reference(record Record) Record {
 
 // Hold returns record held by ticket, which keeps the blob past every retention clock until the ticket releases
 // it: a moderator's tools hold what a case needs. A ticket holds a blob once, however often it asks. It refuses a
-// ticket that isn't a ticket's name, as the ban list names one (one to 64 letters, digits, ".", "_" and "-"), with an
-// error that wraps ErrInput, and record comes back as it was.
+// ticket that isn't a ticket's name, as the ban list names one (bans.IsTicket), with an error that wraps ErrInput,
+// and record comes back as it was.
 func (l *Lifecycle) Hold(record Record, ticket string) (Record, error) {
-	if !isTicket(ticket) {
+	if !bans.IsTicket(ticket) {
 		return record, fmt.Errorf("%w: a ticket that isn't a ticket's name", ErrInput)
 	}
 	if at, holds := slices.BinarySearch(record.Holds, ticket); !holds {
@@ -83,10 +81,4 @@ func (l *Lifecycle) Retain(record Record) Effects {
 		return removing(Unused)
 	}
 	return Effects{}
-}
-
-// isTicket reports whether text names a ticket, as package bans names one.
-func isTicket(text string) bool {
-	const characters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
-	return text != "" && len(text) <= longestTicket && strings.Trim(text, characters) == ""
 }

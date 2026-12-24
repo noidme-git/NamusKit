@@ -62,9 +62,9 @@ func (l *Lifecycle) Check(ctx context.Context, blob contract.BlobRef) Finding {
 //
 //   - clean, which the server serves;
 //   - flagged or blocked, which are quarantined, served to no one and kept for a moderator, labelled with the
-//     classifier's label, or "blob.flagged" or "blob.blocked" when that is no name. Its Effects hold a ticket draft
-//     about the blob from SafetySource, for that reason, of the clock class the policy gives the label, naming the
-//     owners' keys, and purge the blob's copies, which a namespace that serves pending blobs may have served;
+//     classifier's label, or "blob.flagged" or "blob.blocked" when that is no reason id. Its Effects hold a ticket
+//     draft about the blob from SafetySource, for that reason, of the clock class the policy gives the label, naming
+//     the owners' keys, and purge the blob's copies, which a namespace that serves pending blobs may have served;
 //   - pending still, when the check reached no verdict: the classifier returned an error or an answer with no state,
 //     which finding's Err gives, or an undecided verdict. The blob is due again after a wait that doubles with each
 //     try in a row, from the policy's RetryFirst up to its RetryLongest; the server checks it again once its clock
@@ -107,11 +107,11 @@ func (l *Lifecycle) retry(record Record, now time.Time) Record {
 	return record
 }
 
-// reasonOf is the reason a ticket about a blob of verdict's gives: its label, when that is a name, or else its
+// reasonOf is the reason a ticket about a blob of verdict's gives: its label, when that is a reason id, or else its
 // state's own.
 func reasonOf(verdict contract.SafetyVerdict) string {
 	switch {
-	case isName(verdict.Label):
+	case bans.IsReasonID(verdict.Label):
 		return verdict.Label
 	case verdict.State == contract.SafetyBlocked:
 		return "blob.blocked"
