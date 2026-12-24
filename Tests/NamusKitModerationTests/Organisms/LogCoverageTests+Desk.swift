@@ -35,6 +35,11 @@ extension LogCoverageTests {
         await #expect(throws: ModerationError.invalidReport) {
             try await fixture.desk.file(DeskPersonal.report(id: "zebra-report-3", details: DeskPersonal.longDetails))
         }
+        let asking = try check.fixture(catalogue: DeskSamples.catalogueAskingForDetails())
+        try await asking.desk.start()
+        await #expect(throws: ModerationError.invalidReport) {
+            try await asking.desk.file(DeskPersonal.report(id: "zebra-report-3", for: "other", details: " "))
+        }
         reader.cancel()
         _ = await check.sink.waitForEntry { $0.message.hasPrefix("A reader stopped") }
         let full = try check.fixture(limits: ReportDesk.Limits(maximumOpenTickets: 1))
@@ -55,6 +60,7 @@ extension LogCoverageTests {
             (.info, "A report on an item repeats one filed before: its ticket stands"),
             (.warning, "A report on a message named a reason the catalogue doesn't list for it: refused"),
             (.warning, "A report on an item is past the limits of a report: refused"),
+            (.warning, "A report on an item has no details for a reason that requires them: refused"),
             (.debug, "A reader stopped following the tickets: 0 left"),
             (.warning, "A report would pass the most open tickets, 1: refused")
         ], under: "moderation.desk")

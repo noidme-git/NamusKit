@@ -10,7 +10,8 @@ extension ReportDesk {
     ///
     /// - Parameter report: What the person reports.
     /// - Throws: ``ModerationError/unknownReason`` for a reason the catalogue doesn't list for the subject's kind;
-    ///   ``ModerationError/invalidReport`` for a report past ``Limits/report``; ``ModerationError/listFull`` at
+    ///   ``ModerationError/invalidReport`` for a report past ``Limits/report``, or with no details, blank ones counted
+    ///   as none, for a reason that ``ReportCatalogue/Reason/requiresDetails``; ``ModerationError/listFull`` at
     ///   ``Limits/maximumOpenTickets``; ``ModerationError/rateLimited(retryAfter:)`` at
     ///   ``Limits/maximumReportsPerHour``; and ``ModerationError/storeFailed`` before the desk has started, or while a
     ///   data wipe erases what it holds.
@@ -52,13 +53,17 @@ extension ReportDesk {
         return ticket
     }
 
-    /// Throws for a report whose reason the catalogue doesn't list for its subject's kind, or that's past
-    /// ``Limits/report``.
+    /// Throws for a report whose reason the catalogue doesn't list for its subject's kind, that has no details for a
+    /// reason that requires them, or that's past ``Limits/report``.
     private func check(_ report: Report, against catalogue: ReportCatalogue) throws(ModerationError) {
         let kind = report.subject.kind.logPhrase
-        guard catalogue.lists(report.reasonID, for: report.subject.kind) else {
+        guard let reason = catalogue.reason(report.reasonID, for: report.subject.kind) else {
             log.warning("A report on \(public: kind) named a reason the catalogue doesn't list for it: refused")
             throw .unknownReason
+        }
+        guard !reason.requiresDetails || !report.details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            log.warning("A report on \(public: kind) has no details for a reason that requires them: refused")
+            throw .invalidReport
         }
         do {
             _ = try report.validated(limits: limits.report)
