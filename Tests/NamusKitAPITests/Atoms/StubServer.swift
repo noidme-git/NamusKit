@@ -19,7 +19,8 @@ enum StubReply: Sendable {
     case unfinished(Int, body: Data)
 
     /// A 302 (Found) to `location`: the session asks the client's redirect guard how to follow it, then sends the
-    /// request it gives to `location`, whose own stub server answers.
+    /// request it gives to `location`, whose own stub server answers; when the guard refuses it, the 302 is the
+    /// answer.
     case redirect(location: URL)
 }
 
@@ -196,6 +197,11 @@ final class StubURLProtocol: URLProtocol {
             var redirected = request
             redirected.url = location
             client?.urlProtocol(self, wasRedirectedTo: redirected, redirectResponse: response)
+            // A session that follows the redirect stops this load and starts another; one that refuses it takes the
+            // redirect's own answer as the request's answer, as with a real server.
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data())
+            client?.urlProtocolDidFinishLoading(self)
         }
     }
 

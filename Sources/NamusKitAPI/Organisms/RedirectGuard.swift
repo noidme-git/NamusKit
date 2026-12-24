@@ -12,6 +12,9 @@ import NamusKitCore
 ///
 /// The session follows a redirect itself, without the middleware, so a credential or a signature can't be made
 /// again for the new origin: it's dropped instead.
+///
+/// A guard for endpoints that follow no redirects (see ``Endpoint/followsRedirects``) refuses every one, so the
+/// redirect's own answer becomes the request's answer.
 final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
     /// The header fields a redirect to another origin keeps, in lowercase: they say what content is asked for and in
     /// what form, never who asks for it.
@@ -43,12 +46,19 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
     }
 
     private let log: Log
+    /// Whether the guard follows redirects at all, as its endpoints' ``Endpoint/followsRedirects`` says.
+    private let followsRedirects: Bool
 
     /// Creates a guard that logs what it decides under "api.redirects": never a URL or a header's value.
-    init(log: Log = .disabled) {
+    ///
+    /// - Parameters:
+    ///   - log: Where the guard logs.
+    ///   - followsRedirects: Whether it follows redirects as the type describes; when `false`, it follows none.
+    init(log: Log = .disabled, followsRedirects: Bool = true) {
         var log = log
         log.category = "api.redirects"
         self.log = log
+        self.followsRedirects = followsRedirects
     }
 
     func urlSession(
@@ -57,6 +67,10 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest
     ) async -> URLRequest? {
+        guard followsRedirects else {
+            log.warning("Didn't follow a \(response.statusCode) redirect: the endpoint follows none")
+            return nil
+        }
         let decision = Self.decide(request, from: response.url)
         switch decision {
         case .refusedDowngrade:
