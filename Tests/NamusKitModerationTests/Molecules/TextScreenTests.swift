@@ -153,10 +153,12 @@ struct TextScreenTests {
         #expect(screen.found(in: "co.uk and a.b and example..com").isEmpty)
     }
 
-    @Test("A spelled-out ending from the lists is found with the word before it")
+    @Test("A spelled-out ending from the lists is found with the word before it, whatever the allowed hosts")
     func spelledOutLinks() throws {
         let screen = try TextScreen(
-            detectors: [.links(id: "links", class: "contact", spelledForms: ["dots.en"])],
+            detectors: [
+                .links(id: "links", class: "contact", spelledForms: ["dots.en"], allowedHosts: ["example.org"])
+            ],
             lists: ["dots.en": ["dot com", "(dot) org"]]
         )
         #expect(screen.found(in: "visit example dot com or example [DOT] org") == [
@@ -179,7 +181,7 @@ struct TextScreenTests {
         #expect(screen.found(in: "ago.example.zz").isEmpty, "a host only ending in the same letters")
     }
 
-    @Test("A host on the allowed list isn't found, nor a host under it, in any form", arguments: [
+    @Test("A host on the allowed list isn't found, nor a host under it, with or without a scheme", arguments: [
         "example.org", "www.example.org", "https://example.org/page", "HTTPS://Shop.Example.Org"
     ])
     func allowedHosts(_ text: String) throws {

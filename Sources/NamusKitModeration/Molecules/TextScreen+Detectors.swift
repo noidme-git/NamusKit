@@ -67,7 +67,8 @@ extension TextScreen {
         ///   - tlds: Lists of the endings, such as `com`, a bare domain is found by.
         ///   - spelledForms: Lists of endings spelled out, such as "dot com", found with the word before them.
         ///   - hosts: Lists of hosts found whatever their ending, such as messaging and short-link hosts.
-        ///   - allowedHosts: Hosts that are never found, nor the hosts under them, such as the app's own.
+        ///   - allowedHosts: Hosts not found with or without a scheme, nor the hosts under them, such as the app's
+        ///     own; a spelled-out ending isn't checked against them.
         public static func links(
             id: String,
             class: String,

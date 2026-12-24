@@ -97,7 +97,7 @@ those naming lists hold arrays of list names.
 | `tlds` | list names | The endings, of one label or more, a bare domain is found by. |
 | `spelledForms` | list names | Endings spelled out, such as "dot com", found with the word before them. |
 | `hosts` | list names | Hosts found whatever their ending, such as messaging and short-link hosts. |
-| `allowedHosts` | hosts | Hosts never found, nor the hosts under them, such as the app's own. |
+| `allowedHosts` | hosts | Hosts not found with or without a scheme, nor the hosts under them, such as the app's own. |
 
 **`email`**: email addresses. `spelledForms` (list names, optional) names the ways the at sign is spelled out, such as
 "at" or "(at)".
@@ -181,9 +181,10 @@ A finding covers the run from its first unit to its last.
 - **Spelled out**: the words of a `spelledForms` entry, in order, after another word: "example dot com".
 
 A host is labels of letters, digits and hyphens, joined by single dots, read as far as it goes. A host on
-`allowedHosts`, or under one (`www.example.org` under `example.org`), isn't found, with or without a scheme. A bare domain
-inside a link with a scheme is part of that link, not a finding of its own. A finding covers the scheme, when there is
-one, to the end of the host; a spelled-out link covers the word before the ending to the ending's last word.
+`allowedHosts`, or under one (`www.example.org` under `example.org`), isn't found, with or without a scheme. Spelled-out
+forms aren't checked against `allowedHosts`: "example dot org" is found whatever the list holds. A bare domain inside a
+link with a scheme is part of that link, not a finding of its own. A finding covers the scheme, when there is one, to
+the end of the host; a spelled-out link covers the word before the ending to the ending's last word.
 
 ### Email addresses
 
