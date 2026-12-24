@@ -27,7 +27,7 @@ extension NostrListingServiceTests {
         #expect(event.author == Samples.seller.publicKey)
         #expect(event.tags.isEmpty)
         #expect(!event.content.contains("bike"))
-        #expect(list.privateItems.map(\.fields) == [["a", Self.bicycle.rawValue, "", "1800000000"]])
+        #expect(list.privateItems.map(\.tag.fields) == [["a", Self.bicycle.rawValue, "", "1800000000"]])
         #expect(await relays.sentEvents(to: FakeRelays.mirror).isEmpty)
         #expect(try await service.savedListings() == [SavedListing(listingID: Self.bicycle, savedDate: Samples.now)])
     }
@@ -67,11 +67,9 @@ extension NostrListingServiceTests {
     }
 
     @Test func whatTheListHoldsBesideTheKitsListingsIsKept() async throws {
-        let note = Event.Tag("e", [String(repeating: "ab", count: 32)])
-        let article = Event.Tag("a", ["30023:\(Samples.buyer.publicKey.hexEncodedString()):essay"])
-        let earlier = ListEvent(
-            kind: .bookmarks, publicItems: [note], privateItems: [article, Event.Tag("t", ["bikes"])]
-        )
+        let note = ListEvent.Item(Event.Tag("e", [String(repeating: "ab", count: 32)]))
+        let article = ListEvent.Item(Event.Tag("a", ["30023:\(Samples.buyer.publicKey.hexEncodedString()):essay"]))
+        let earlier = ListEvent(kind: .bookmarks, publicItems: [note], privateItems: [article, .topic("bikes")])
         let seller = LocalSigner(Samples.seller)
         let earlierEvent = try await earlier.event(sealedBy: seller, createdAt: Samples.now.addingTimeInterval(-60))
             .signed(by: seller)
@@ -83,7 +81,7 @@ extension NostrListingServiceTests {
 
         let (list, _) = try await sentList()
         #expect(list.publicItems == [note])
-        #expect(list.privateItems.map(\.name) == ["a", "t", "a"])
+        #expect(list.privateItems.map(\.tag.name) == ["a", "t", "a"])
         #expect(list.privateItems.first == article)
         #expect(try await service.savedListings().map(\.listingID) == [Self.bicycle])
     }
