@@ -267,7 +267,8 @@ struct RelayWithdrawal: Sendable {
         for (destination, verdict) in notTaken {
             switch destination {
             case .relay(let url):
-                log.warning("\(redacted: url.host() ?? "?") hasn't taken a request: \(public: verdict)")
+                let host = url.host() ?? url.absoluteString
+                log.warning("\(redacted: host) hasn't taken a request: \(public: verdict)")
             case .everyRelay:
                 log.warning("Not every relay has taken a request: \(public: verdict)")
             }

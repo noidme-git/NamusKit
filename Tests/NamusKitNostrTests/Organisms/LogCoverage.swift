@@ -92,6 +92,7 @@ enum LogCoverage {
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
     /// holds the longest piece of literal text of its line's message, which is how ``LogCall`` knows the line.
     static let undriven: [String: String] = [
-        #"'s challenge with any credential"#: "Signing a challenge's response fails only with a broken key."
+        #"'s challenge with any credential"#: "Signing a challenge's response fails only with a broken key.",
+        "Couldn't keep the requests in the journal": "Signed events and relays' URLs always encode as JSON."
     ]
 }
