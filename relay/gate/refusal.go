@@ -18,3 +18,13 @@ const (
 	// ReadNotServed is a read of events the relay serves to no one.
 	ReadNotServed Refusal = "read.none"
 )
+
+// The gate's refusals of writes.
+const (
+	// WriteNeedsLogin is a write that only a logged-in connection may make, from one that hasn't logged in.
+	WriteNeedsLogin Refusal = "write.login"
+	// WriteNeedsAuthor is a write that only its author may make, from a connection that didn't log in as its author.
+	WriteNeedsAuthor Refusal = "write.author"
+	// WriteNotTaken is a write of events the relay takes from no one.
+	WriteNotTaken Refusal = "write.none"
+)
