@@ -51,8 +51,10 @@ it keeps, and <doc:DataFormats> gives the files.
 
 What a search finds has one rule, ``ListingQuery/matches(_:in:currencyCode:locale:areaTolerance:)``: each word of the
 query starts a word of the listing's title or details, folded so that case, accents and how a keyboard wrote a word
-don't count; the listing is in the query's category or one under it; its attributes meet the constraints; its price,
-or some part of its range, is within the span, in the marketplace's currency; and it's in the area. A backend that
+don't count, and where every letter of a script written without spaces between words, such as Chinese or Thai, starts
+a word, as an emoji does; the listing is in the query's category or one under it; its attributes meet the
+constraints; its price, or some part of its range, is within the span, in the marketplace's currency; and it's in the
+area. A backend that
 searches on the device, such as ``InMemoryListingService``, decides with it, as does one that checks on the device what
 a coarser search found. A server that searches for itself decides for itself, and the centre shows, and alerts, what
 the backend finds.

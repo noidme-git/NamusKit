@@ -9,7 +9,9 @@ extension ListingQuery {
     ///
     /// - **Words:** each word of the query, folded as ``normalized(locale:)`` folds it, starts a word of the
     ///   listing's title or details, folded the same way: "bike" finds "e-bike", but "cycle" doesn't find "bicycle".
-    ///   A word typed part-way up to a Devanagari nasal finds the word it starts, as "हिन्" finds "हिन्दी".
+    ///   In a script written without spaces between words, such as Chinese, Japanese or Thai, every letter starts a
+    ///   word, so "自行车" finds "二手自行车"; so does an emoji, even right after a word. A word typed part-way up to a
+    ///   Devanagari nasal finds the word it starts, as "हिन्" finds "हिन्दी".
     /// - **Category:** the listing is in the query's category, or in one under it in `categories`.
     /// - **Constraints:** each attribute's value is one of the options asked for, a number or an amount within the
     ///   span, or a flag that's on. A listing with no value for an attribute meets no constraint on it, and a
@@ -68,40 +70,14 @@ extension ListingQuery {
     /// Whether every word of the normalized query starts a word of `content`'s folded title or details.
     private func wordsMatch(_ content: ListingContent, locale: Locale?) -> Bool {
         guard !text.isEmpty else { return true }
-        let folded = Array(TextFolding.fold(content.title + "\n" + content.details, locale: locale).unicodeScalars)
-        return text.split(separator: " ").allSatisfy { word in Self.startsAWord(String(word), in: folded) }
+        let folded = TextFolding.fold(content.title + "\n" + content.details, locale: locale)
+        return text.split(separator: " ").allSatisfy { TextFolding.findsAtWordStart(String($0), in: folded) }
     }
 
     /// Whether the listing is in the query's category or, by `categories`, in one under it.
     private func categoryHolds(_ listing: Listing, in categories: CategoryTree?) -> Bool {
         guard let categoryID else { return true }
         return listing.categoryID == categoryID || categories?.isWithin(listing.categoryID, categoryID) == true
-    }
-
-    /// Whether a folded word starts a word of folded text: it's found at the text's start, or after a character
-    /// that's no part of a word, such as a space, a hyphen or a stop. A word that ends in a Devanagari nasal, as one
-    /// typed part-way does, is also looked for with the nasal written as an anusvara, as the fold writes it.
-    private static func startsAWord(_ word: String, in text: [Unicode.Scalar]) -> Bool {
-        let forms = [word] + [TextFolding.anusvaraForm(ofPrefix: word)].compactMap { $0 }
-        var isAtStartOfWord = true
-        for index in text.indices {
-            if isAtStartOfWord, forms.contains(where: { text[index...].starts(with: $0.unicodeScalars) }) {
-                return true
-            }
-            isAtStartOfWord = !isPartOfWord(text[index])
-        }
-        return false
-    }
-
-    /// Whether a character code is part of a word: a letter, a mark written with one, or a digit.
-    private static func isPartOfWord(_ scalar: Unicode.Scalar) -> Bool {
-        let properties = scalar.properties
-        switch properties.generalCategory {
-        case .nonspacingMark, .spacingMark, .enclosingMark:
-            return true
-        default:
-            return properties.isAlphabetic || properties.numericType != nil
-        }
     }
 }
 

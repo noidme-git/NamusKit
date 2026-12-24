@@ -99,7 +99,15 @@ struct ListingQueryMatchingTests {
         Row("The start of a Hindi word matches", ListingQuery(text: "किताब"), listing(title: "हिन्दी किताबें"),
             matches: true),
         Row("The middle of a Hindi word doesn't match", ListingQuery(text: "ताबें"),
-            listing(title: "हिन्दी किताबें"), matches: false)
+            listing(title: "हिन्दी किताबें"), matches: false),
+        Row("A Chinese word inside a title matches", ListingQuery(text: "自行车"), listing(title: "二手自行车"),
+            matches: true),
+        Row("A Japanese word inside a title matches", ListingQuery(text: "自転車"), listing(title: "中古の自転車"),
+            matches: true),
+        Row("A Thai word inside a title matches", ListingQuery(text: "จักรยาน"), listing(title: "ขายจักรยานมือสอง"),
+            matches: true),
+        Row("An emoji right after a word matches", ListingQuery(text: "🎉"), listing(title: "Bicycle party🎉"),
+            matches: true)
     ]
 
     static let categoryRows: [Row] = [
