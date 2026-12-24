@@ -254,14 +254,20 @@ extension LogCoverageTests {
             .makeAsyncIterator()
         #expect(await nobody.next() == .endOfStoredPosts(isComplete: true))
         _ = try await service.page(in: ServiceSample.cover, matching: AreaPostQuery(), after: nil)
+        #expect(try await service.page(in: ServiceSample.cover, matching: AreaPostQuery(authors: []), after: nil)
+            .posts.isEmpty)
         #expect(try await service.posts([.post(notice.id)]) == [notice])
+        let notAnEvent = try #require(AreaPost<Notice>.ID(rawValue: "alice's notice"))
+        #expect(try await service.posts([.post(notAnEvent)]).isEmpty)
 
         expectEntry(.info, Self.posts, "Reading an area with 1 filter(s)")
         expectEntry(.debug, Self.posts, "The stored posts end (complete: true); 2 event(s) skipped")
         expectEntry(.debug, Self.posts, "A read ended; 2 event(s) skipped")
         expectEntry(.debug, Self.posts, "A read that asks for no one or no kind")
         expectEntry(.debug, Self.posts, "Read a page of 1 of 3 event(s)")
+        expectEntry(.debug, Self.posts, "A page that asks for no one or no kind")
         expectEntry(.debug, Self.posts, "Read 1 post(s) of 1 asked for")
+        expectEntry(.debug, Self.posts, "Read 0 post(s) of 1 asked for")
         expectNothingPersonal(hiding: await personal(sentTo: [harness.relay]))
     }
 

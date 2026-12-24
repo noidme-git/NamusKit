@@ -79,6 +79,7 @@ extension NostrAreaPostService {
             in: cover, matching: query, maximumValuesPerFilter: configuration.maximumValuesPerFilter
         )
         guard !filters.isEmpty else {
+            log.debug("A page that asks for no one or no kind")
             return AreaPost<Body>.Page(posts: [], next: nil, isComplete: true)
         }
         var start: FetchCursor?
@@ -121,11 +122,11 @@ extension NostrAreaPostService {
         filters += addresses.map { address in
             Filter(authors: [address.author], kinds: [address.kind], tags: ["d": [address.identifier]])
         }
-        guard !filters.isEmpty else { return [] }
+        let events = filters.isEmpty ? [] : try await storedEvents(filters)
         let reading = ReadEvents(mapping: mapping, filters: filters, cover: .everywhere, now: now)
         var newest: [AreaPost<Body>.Address: AreaPost<Body>] = [:]
         var posts: [AreaPost<Body>] = []
-        for post in try await storedEvents(filters).compactMap({ reading.post(from: $0) }) {
+        for post in events.compactMap({ reading.post(from: $0) }) {
             guard let address = post.address else {
                 posts.append(post)
                 continue
