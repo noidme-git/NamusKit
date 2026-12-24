@@ -48,7 +48,10 @@ type NewKeyHold struct {
 	// (policy.Facts.FirstSeen), such as "7d".
 	YoungerThan *config.Duration `json:"youngerThan"`
 	// First holds a key's events until its chain has accepted this many of them, as it accepts one a moderator
-	// approved.
+	// approved. It counts only what its chain accepts while it's configured: turned on for a relay that took a key's
+	// events before, it holds that key's next ones as well, until this many pass. And it counts an approved event as
+	// the relay imports it, through its write policy: a relay whose import skips the write policy never counts one,
+	// and holds the key's events for good.
 	First *int `json:"first"`
 }
 
