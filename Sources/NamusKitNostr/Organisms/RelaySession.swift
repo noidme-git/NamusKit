@@ -20,47 +20,76 @@ final class RelaySession: Sendable {
     enum CredentialPhase: Equatable {
         /// The relay hasn't sent a challenge on the socket.
         case notAsked
-        /// Responses to the challenge are out, waiting for the relay's verdicts: the keys not answered yet, by the
-        /// ID of their response, and those accepted so far.
-        case answering(pending: [Event.ID: PublicKey], accepted: Set<PublicKey>)
-        /// The relay has given its verdict on every response: the keys it accepted, perhaps none.
+        /// Logins to the challenge are under way: the keys whose login is still being signed, the keys whose login is
+        /// out waiting for the relay's verdict, by the login's ID, and those accepted so far.
+        case answering(signing: Set<PublicKey>, pending: [Event.ID: PublicKey], accepted: Set<PublicKey>)
+        /// The relay has given its verdict on every login, or none is to come: the keys it accepted, perhaps none.
         case settled(accepted: Set<PublicKey>)
 
-        /// Answering a challenge with responses for `pending`, no verdict in yet; settled, with no key accepted, when
+        /// Answering a challenge with a login for each of `keys`, none signed yet; settled, with no key accepted, when
         /// there are none.
-        init(answering pending: [Event.ID: PublicKey]) {
-            self = pending.isEmpty ? .settled(accepted: []) : .answering(pending: pending, accepted: [])
+        init(signing keys: some Sequence<PublicKey>) {
+            self = Self.answering(signing: Set(keys), pending: [:], accepted: []).settledOnceDone
         }
 
         /// The keys the relay has accepted so far.
         var acceptedKeys: Set<PublicKey> {
             switch self {
             case .notAsked: []
-            case .answering(_, let accepted), .settled(let accepted): accepted
+            case .answering(_, _, let accepted), .settled(let accepted): accepted
             }
         }
 
-        /// Ends the wait for the relay on the socket, and returns the phase it ended: keys still waiting for a
-        /// verdict count as refused, and a socket never challenged has none accepted. Either way, a refusal for want
-        /// of credentials is final from now on, until a new challenge starts answering again.
+        /// The phase, settled when it's answering with no login left to sign or to have a verdict on.
+        private var settledOnceDone: CredentialPhase {
+            guard case .answering(let signing, let pending, let accepted) = self, signing.isEmpty, pending.isEmpty
+            else { return self }
+            return .settled(accepted: accepted)
+        }
+
+        /// Ends the wait for the relay on the socket, and returns the phase it ended: keys whose login isn't signed or
+        /// has no verdict yet count as refused, and a socket never challenged has none accepted. Either way, a refusal
+        /// for want of credentials is final from now on, until a new challenge starts answering again.
         mutating func settle() -> CredentialPhase {
             let ended = self
             self = .settled(accepted: ended.acceptedKeys)
             return ended
         }
 
-        /// Takes the relay's verdict on the response with `id`, and returns the key it was for, or `nil` when it
-        /// answered no response waiting on the socket.
+        /// Takes what came of the login of `key`, which was being signed: out as the login with ID `id`, waiting for
+        /// the relay's verdict, or, with no ID, unsigned, so the key counts as refused. Returns whether the key's login
+        /// was being signed on the socket.
+        mutating func takeLogin(of key: PublicKey, id: Event.ID?) -> Bool {
+            guard case .answering(var signing, var pending, let accepted) = self, signing.remove(key) != nil else {
+                return false
+            }
+            if let id {
+                pending[id] = key
+            }
+            self = Self.answering(signing: signing, pending: pending, accepted: accepted).settledOnceDone
+            return true
+        }
+
+        /// Takes the relay's verdict on the login with `id`, and returns the key it was for, or `nil` when it answered
+        /// no login waiting on the socket.
         mutating func takeVerdict(on id: Event.ID, isAccepted: Bool) -> PublicKey? {
-            guard case .answering(var pending, var accepted) = self, let key = pending.removeValue(forKey: id) else {
+            guard case .answering(let signing, var pending, var accepted) = self,
+                  let key = pending.removeValue(forKey: id) else {
                 return nil
             }
             if isAccepted {
                 accepted.insert(key)
             }
-            self = pending.isEmpty ? .settled(accepted: accepted) : .answering(pending: pending, accepted: accepted)
+            self = Self.answering(signing: signing, pending: pending, accepted: accepted).settledOnceDone
             return key
         }
+    }
+
+    /// The open socket's login to its relay's last challenge: the task signing it, told apart from the logins before
+    /// it by its token.
+    struct Login {
+        let token: UInt64
+        let task: Task<Void, Never>
     }
 
     struct State {
@@ -73,12 +102,14 @@ final class RelaySession: Sendable {
         var sentRequests: [String: [Filter]] = [:]
         /// Events written and not answered yet, sent again on a new socket.
         var unanswered: [Event.ID: Event] = [:]
-        /// The keys to present when the relay asks.
-        var credentials: [PrivateKey] = []
+        /// The keys to present when the relay asks, at most as many as one socket takes, each once.
+        var credentials: [RelayCredential] = []
         /// Counts the sockets that have taken the traffic over, so what belongs to an old one is told apart.
         var socket: UInt64 = 0
         /// How far the socket carrying the traffic has got with the relay's challenge.
         var credentialPhase = CredentialPhase.notAsked
+        /// The login the socket carrying the traffic is signing, for its last challenge.
+        var login: Login?
 
         /// The keys the relay accepted on the socket carrying the traffic.
         var acceptedKeys: Set<PublicKey> {
@@ -115,6 +146,18 @@ final class RelaySession: Sendable {
             }
             return Restoration(requests: requests, unanswered: Array(state.unanswered.values))
         }
+    }
+
+    /// Starts `login` as the one the socket carrying the traffic signs, in place of any before it, which ends, and
+    /// returns the socket it's for. Its phase is answering, with each of `keys` signing.
+    func startLogin(_ login: Login, signing keys: some Sequence<PublicKey>) -> UInt64 {
+        let (socket, replaced) = state.withLock { state in
+            state.credentialPhase = CredentialPhase(signing: keys)
+            defer { state.login = login }
+            return (state.socket, state.login)
+        }
+        replaced?.task.cancel()
+        return socket
     }
 
     /// Adds a subscription to restore.
@@ -167,8 +210,8 @@ struct RelaySocketSetup: SocketAuthenticator {
     let relayURL: URL
     /// How long to wait for a challenge before going on without one; zero to not wait.
     let challengeTimeout: Duration
-    /// How long to wait, in all, for the relay's verdicts on the credentials.
-    let verdictTimeout: Duration
+    /// How long the logins may take in all, from the challenge: their signing, then the relay's verdicts.
+    let credentialTimeout: Duration
     /// The relay's stopwatch: the waits go through it, and their deadlines are its readings.
     let stopwatch: Stopwatch
     let now: @Sendable () -> Date
@@ -183,7 +226,7 @@ struct RelaySocketSetup: SocketAuthenticator {
         session: RelaySession,
         relayURL: URL,
         challengeTimeout: Duration,
-        verdictTimeout: Duration,
+        credentialTimeout: Duration,
         stopwatch: Stopwatch,
         now: @escaping @Sendable () -> Date,
         log: Log = .disabled
@@ -191,7 +234,7 @@ struct RelaySocketSetup: SocketAuthenticator {
         self.session = session
         self.relayURL = relayURL
         self.challengeTimeout = challengeTimeout
-        self.verdictTimeout = verdictTimeout
+        self.credentialTimeout = credentialTimeout
         self.stopwatch = stopwatch
         self.now = now
         var log = log
@@ -205,7 +248,7 @@ struct RelaySocketSetup: SocketAuthenticator {
         if !credentials.isEmpty, challengeTimeout > .zero {
             if let first = try await receive(on: socket, until: stopwatch.elapsed + challengeTimeout) {
                 if case .challenge(let challenge)? = try? RelayMessage(parsing: first.text ?? "") {
-                    credentialPhase = try await respond(to: challenge, with: credentials, on: socket)
+                    credentialPhase = try await logIn(to: challenge, with: credentials, on: socket)
                 } else {
                     log.debug("A new socket's first message wasn't a challenge: passing it on")
                     socket.forward(first)
@@ -231,53 +274,9 @@ struct RelaySocketSetup: SocketAuthenticator {
         }
     }
 
-    /// Sends one response for each key, and waits at most ``verdictTimeout`` in all for the relay's verdicts,
-    /// passing on whatever else it sends meanwhile, and returns the phase they leave the socket in: keys it gives no
-    /// verdict on in time count as refused, so it's always settled.
-    private func respond(
-        to challenge: String,
-        with credentials: [PrivateKey],
-        on socket: PendingSocket
-    ) async throws -> RelaySession.CredentialPhase {
-        var pending: [Event.ID: PublicKey] = [:]
-        var responses: [Event] = []
-        for key in credentials {
-            let response = try Relay.challengeResponse(to: challenge, relayURL: relayURL, key: key, at: now())
-            pending[response.id] = key.publicKey
-            responses.append(response)
-        }
-        var phase = RelaySession.CredentialPhase(answering: pending)
-        log.info("Presenting \(responses.count) credentials to \(redacted: relayURL.absoluteString) on a new socket")
-        for response in responses {
-            try await socket.send(.text(ClientMessage.challengeResponse(response).encoded()))
-        }
-        let deadline = stopwatch.elapsed + verdictTimeout
-        while case .answering = phase {
-            guard stopwatch.elapsed < deadline, let message = try await receive(on: socket, until: deadline) else {
-                break
-            }
-            if case .eventResult(let id, let isAccepted, let reason)? = try? RelayMessage(parsing: message.text ?? ""),
-               let key = phase.takeVerdict(on: id, isAccepted: isAccepted) {
-                let relay = relayURL.absoluteString
-                if isAccepted {
-                    log.info("\(redacted: relay) accepted \(redacted: key.hexEncodedString())")
-                } else {
-                    log.error("\(redacted: relay) refused a credential: \(public: reason)")
-                }
-            } else {
-                socket.forward(message)
-            }
-        }
-        if case .answering(let unanswered, _) = phase {
-            log.warning("\(redacted: relayURL.absoluteString) gave no verdict on \(unanswered.count) credentials")
-        }
-        _ = phase.settle()
-        return phase
-    }
-
     /// The next message on `socket`, or `nil` when none comes before the stopwatch reads `deadline`. A message that
     /// comes just as the time runs out is still returned, never lost.
-    private func receive(
+    func receive(
         on socket: PendingSocket,
         until deadline: Duration
     ) async throws(RealtimeError) -> SocketMessage? {

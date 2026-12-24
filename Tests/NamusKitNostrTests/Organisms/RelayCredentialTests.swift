@@ -4,6 +4,9 @@ import NamusKitRealtime
 import Testing
 
 /// NIP-42: the relay challenges the client for credentials; the client answers with a kind 22242 response per key.
+///
+/// The keys are given as `PrivateKey`s, through the relay's deprecated forms, which present each through a
+/// ``LocalSigner``: so these tests prove the forwarders still do what those forms did.
 @Suite(.timeLimit(.minutes(1)))
 struct RelayCredentialTests {
     @Test func aSubscriptionRefusedForWantOfCredentialsGoesAgainOnceAKeyIsAccepted() async throws {
@@ -127,10 +130,10 @@ struct RelayCredentialTests {
         let socket = try await harness.open()
 
         socket.deliver(.challenge("challenge-1"))
-        let first = try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice)
-        let second = try await readChallengeResponse(on: socket, challenge: "challenge-1", key: bob)
-        socket.acknowledge(first)
-        socket.deliver(.eventResult(eventID: second.id, isAccepted: false, reason: RelayReason("blocked: no")))
+        let logins = try await readChallengeResponses(on: socket, challenge: "challenge-1", keys: [alice, bob])
+        socket.acknowledge(try #require(logins[alice.publicKey]))
+        let refused = try #require(logins[bob.publicKey])
+        socket.deliver(.eventResult(eventID: refused.id, isAccepted: false, reason: RelayReason("blocked: no")))
 
         await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
     }
@@ -219,12 +222,40 @@ func readChallengeResponse(
     key: PrivateKey,
     sourceLocation: SourceLocation = #_sourceLocation
 ) async throws -> Event {
+    let event = try await readLogin(on: socket, challenge: challenge, sourceLocation: sourceLocation)
+    #expect(event.author == key.publicKey, sourceLocation: sourceLocation)
+    return event
+}
+
+/// Reads the client's challenge responses for `keys`, in the order their signers finished, which may be any, checks
+/// each answers `challenge` on the test relay, and returns them by key.
+func readChallengeResponses(
+    on socket: ScriptedSocket,
+    challenge: String,
+    keys: [PrivateKey],
+    sourceLocation: SourceLocation = #_sourceLocation
+) async throws -> [PublicKey: Event] {
+    var responses: [PublicKey: Event] = [:]
+    for _ in keys {
+        let event = try await readLogin(on: socket, challenge: challenge, sourceLocation: sourceLocation)
+        responses[event.author] = event
+    }
+    #expect(Set(responses.keys) == Set(keys.map(\.publicKey)), sourceLocation: sourceLocation)
+    return responses
+}
+
+/// Reads the client's next message, and checks it's a login that answers `challenge` on the test relay, with
+/// NIP-42's tags alone.
+private func readLogin(
+    on socket: ScriptedSocket,
+    challenge: String,
+    sourceLocation: SourceLocation
+) async throws -> Event {
     guard case .challengeResponse(let event) = try await socket.nextClientMessage() else {
         Issue.record("Expected a challenge response", sourceLocation: sourceLocation)
         throw CancellationError()
     }
     #expect(event.kind == .challengeResponse, sourceLocation: sourceLocation)
-    #expect(event.author == key.publicKey, sourceLocation: sourceLocation)
     #expect(event.tags == [Event.Tag("relay", [relayURL.absoluteString]), Event.Tag("challenge", [challenge])],
             sourceLocation: sourceLocation)
     #expect(event.createdAt == fixedNow, sourceLocation: sourceLocation)

@@ -61,6 +61,8 @@ enum LogCoverage {
         "SubscriptionUpdate": "A value: one update on a subscription.",
         "PublishOutcome": "A value: what came of a publish, which the relay and the pool log by its code.",
         "RelayReason": "A value: a relay's code and text; logs carry only the code.",
+        "RelayCredential": "A value: a key to present, and its proof tags; the relay logs what comes of its logins.",
+        "LoginContext": "A value: what one login answers, given to a credential's proof tags.",
         "NostrError": "A value: the error this kit throws, which the relay and the pool log as they throw it.",
         "PrivateKey": "A value: a secret key, which signs and never shows itself.",
         "PublicKey": "A value: a public key.",
@@ -76,7 +78,5 @@ enum LogCoverage {
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
     /// holds the longest piece of literal text of its line's message, which is how ``LogCall`` knows the line.
-    static let undriven: [String: String] = [
-        #"'s challenge with any credential"#: "Signing a challenge's response fails only with a broken key."
-    ]
+    static let undriven: [String: String] = [:]
 }

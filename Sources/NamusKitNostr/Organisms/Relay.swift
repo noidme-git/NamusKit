@@ -23,9 +23,11 @@ import NamusKitRealtime
 /// Relays aren't trusted: every event they send is checked to be authentic and to match the subscription's filters,
 /// and is delivered once.
 ///
-/// When the relay challenges the client for credentials (NIP-42), a relay given keys answers with a signed response
-/// for each, then sends again the subscriptions and events the relay refused for want of them. To present them
-/// before the first subscription goes out, set ``Configuration/challengeTimeout``.
+/// When the relay challenges the client for credentials (NIP-42), a relay given ``RelayCredential``s answers with a
+/// login for each, signed by its signer, then sends again the subscriptions and events the relay refused for want of
+/// them. A signer may take a while, as one that asks a person does: what the relay refused waits for it, and for the
+/// relay's verdicts, at most ``Configuration/credentialTimeout`` from the challenge. To present them before the first
+/// subscription goes out, set ``Configuration/challengeTimeout``.
 public actor Relay {
     /// The relay's URL.
     public nonisolated let url: URL
@@ -78,10 +80,11 @@ public actor Relay {
     ///   - url: The relay's `wss` URL.
     ///   - connector: Opens the sockets; by default a `URLSessionWebSocketConnector` on a direct route.
     ///   - networkMonitor: Tells the connection which network the device is on; by default the system's.
-    ///   - credentials: The keys to present when the relay challenges the client (NIP-42); none by default.
+    ///   - credentials: The keys to present when the relay challenges the client (NIP-42), as
+    ///     ``setCredentials(_:)-([RelayCredential])`` takes them; none by default.
     ///   - configuration: How the relay connects, waits and presents credentials.
     ///   - clock: The clock every wait and timeout goes through.
-    ///   - now: The current date, for the challenge responses the relay signs.
+    ///   - now: The current date, for the logins the relay's credentials sign.
     ///   - log: Where the relay logs what happens to it, under the category "nostr.relay": outcomes and codes, with
     ///     URLs, keys and IDs redacted, never content or the relay's text. Its connection logs under "realtime".
     ///     Silent by default. The default connector and network monitor are made without it, so they log nothing: to
@@ -91,7 +94,7 @@ public actor Relay {
         url: URL,
         connector: some WebSocketConnector = URLSessionWebSocketConnector(),
         networkMonitor: (any NetworkMonitor)? = SystemNetworkMonitor(),
-        credentials: [PrivateKey] = [],
+        credentials: [RelayCredential] = [],
         configuration: Configuration = Configuration(),
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
@@ -106,7 +109,6 @@ public actor Relay {
         log.category = "nostr.relay"
         self.log = log
         let session = RelaySession()
-        session.withState { $0.credentials = credentials }
         self.session = session
         var connectionConfiguration = configuration.connection
         if configuration.challengeTimeout > .zero {
@@ -121,7 +123,7 @@ public actor Relay {
                 session: session,
                 relayURL: url,
                 challengeTimeout: configuration.challengeTimeout,
-                verdictTimeout: configuration.credentialTimeout,
+                credentialTimeout: configuration.credentialTimeout,
                 stopwatch: stopwatch,
                 now: now,
                 log: log
@@ -136,9 +138,40 @@ public actor Relay {
             bufferingPolicy: .bufferingNewest(Self.noticeQueueCapacity)
         )
         (controlStream, controlContinuation) = AsyncStream.makeStream(of: ClientMessage.self)
+        keep(credentials)
+    }
+
+    /// Creates a relay that presents `credentials`, each key signing in the app's memory, as the initialiser that takes
+    /// a ``RelayCredential`` for each key does with a ``LocalSigner``.
+    @available(
+        *, deprecated,
+        message: "Pass RelayCredential(signer: LocalSigner(key)) for each key; this form goes before 0.1.0."
+    )
+    @_disfavoredOverload
+    public init(
+        url: URL,
+        connector: some WebSocketConnector = URLSessionWebSocketConnector(),
+        networkMonitor: (any NetworkMonitor)? = SystemNetworkMonitor(),
+        credentials: [PrivateKey],
+        configuration: Configuration = Configuration(),
+        clock: some Clock<Duration> = ContinuousClock(),
+        now: @escaping @Sendable () -> Date = { Date() },
+        log: Log = .disabled
+    ) {
+        self.init(
+            url: url,
+            connector: connector,
+            networkMonitor: networkMonitor,
+            credentials: credentials.map { RelayCredential(signer: LocalSigner($0)) },
+            configuration: configuration,
+            clock: clock,
+            now: now,
+            log: log
+        )
     }
 
     deinit {
+        session.withState { $0.login }?.task.cancel()
         reading?.cancel()
         sending?.cancel()
         following?.cancel()
@@ -217,9 +250,28 @@ public actor Relay {
     /// Sets the keys to present when the relay next challenges the client (NIP-42), replacing any given before.
     ///
     /// The relay learns every key presented to it, so give only the keys whose events this relay should serve, such
-    /// as those private messages are addressed to.
+    /// as those private messages are addressed to. A key given twice is presented once, with its first credential.
+    public func setCredentials(_ credentials: [RelayCredential]) {
+        let count = keep(credentials)
+        log.notice("Credentials for \(redacted: url.absoluteString) changed: \(count) key(s)")
+    }
+
+    /// Sets the keys to present, each signing in the app's memory, as ``setCredentials(_:)-([RelayCredential])``
+    /// does with a ``LocalSigner`` for each.
+    @available(
+        *, deprecated,
+        message: "Pass RelayCredential(signer: LocalSigner(key)) for each key; this form goes before 0.1.0."
+    )
+    @_disfavoredOverload
     public func setCredentials(_ keys: [PrivateKey]) {
-        session.withState { $0.credentials = keys }
-        log.notice("Credentials for \(redacted: url.absoluteString) changed: \(keys.count) key(s)")
+        setCredentials(keys.map { RelayCredential(signer: LocalSigner($0)) })
+    }
+
+    /// Keeps `credentials` for the challenges to come, the first for each key, and returns how many it keeps.
+    @discardableResult
+    private nonisolated func keep(_ credentials: [RelayCredential]) -> Int {
+        let presentable = RelayCredential.presentable(credentials, limit: .max)
+        session.withState { $0.credentials = presentable }
+        return presentable.count
     }
 }

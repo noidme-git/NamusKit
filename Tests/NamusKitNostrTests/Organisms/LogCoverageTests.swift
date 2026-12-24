@@ -140,6 +140,8 @@ struct LogCoverageTests {
             if case .waitingToRetry = state { true } else { false }
         }
         await harness.relay.respond(toChallenge: "alice-challenge")
+        // The login is signed asynchronously, then held back.
+        await waitUntil { !entries(saying: "Held back AUTH").isEmpty }
         expectEntry(
             .debug,
             "nostr.relay",
@@ -178,8 +180,9 @@ struct LogCoverageTests {
         let harness = RelayHarness(credentials: [alice, bob], log: log)
         let socket = try await harness.open()
         socket.deliver(.challenge("alice-challenge"))
-        let first = try await readChallengeResponse(on: socket, challenge: "alice-challenge", key: alice)
-        let second = try await readChallengeResponse(on: socket, challenge: "alice-challenge", key: bob)
+        let logins = try await readChallengeResponses(on: socket, challenge: "alice-challenge", keys: [alice, bob])
+        let first = try #require(logins[alice.publicKey])
+        let second = try #require(logins[bob.publicKey])
         socket.acknowledge(first)
         socket.deliver(.eventResult(eventID: second.id, isAccepted: false, reason: RelayReason("restricted: alice")))
         await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
