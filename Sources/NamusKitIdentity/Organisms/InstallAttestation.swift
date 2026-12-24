@@ -160,7 +160,9 @@ public actor InstallAttestation {
     ///
     /// The step's ID is `install-attestation:` followed by the secret key the key ID is kept under, so two
     /// attestations make two steps. It runs in the wipe's `finish` phase, after the steps that may still need a proof,
-    /// such as one that logs in to ask a server to delete its copies.
+    /// such as one that logs in to ask a server to delete its copies. Work the wipe leaves running, such as code that
+    /// keeps retrying that deletion, mustn't ask for a proof once this step has run: the proof would attest the new key
+    /// for the old login, and so tie the two together.
     public nonisolated func wipeStep() -> DataWipe.Step {
         DataWipe.Step("install-attestation:\(key)", phase: .finish) { try await self.reset() }
     }
