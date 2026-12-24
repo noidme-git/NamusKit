@@ -39,11 +39,11 @@ type Reporter struct {
 }
 
 // Rule says which reports hold their subject at once. A rule that asks for no reporters lets any one person hold
-// what they report, so a page names the reasons or classes it holds on; Rules refuses one that names neither. A report it applies to is one for a reason in Reasons, on a
-// class in Classes, about a subject in one of Areas, each when the rule gives it; a rule that gives none of them
-// applies to every report. Such a report holds its subject once Reporters distinct reporters who count have made one
-// about it within the Window before it, or one with standing has; a rule that asks for no reporters holds on the
-// report alone, whoever made it.
+// what they report, so a page names the reasons or classes it holds on; Rules refuses one that names neither. A
+// report it applies to is one for a reason in Reasons, on a class in Classes, about a subject in one of Areas, each
+// when the rule gives it; a rule that gives none of them applies to every report. Such a report holds its subject
+// once Reporters distinct reporters who count have made one about it within the Window before it, or one with
+// standing has; a rule that asks for no reporters holds on the report alone, whoever made it.
 //
 // A reporter counts when they gave an ID, were logged in and attested, and made no more than ReporterLimit reports,
 // about anything, within the Window; and, unless they have standing, when the operator first saw their key at least
