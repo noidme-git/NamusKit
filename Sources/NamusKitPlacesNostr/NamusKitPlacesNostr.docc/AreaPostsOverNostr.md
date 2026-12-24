@@ -66,7 +66,8 @@ address, with its kind and the cell its signer was chosen for: no content. A wit
 with an `e` tag for each ID, an `a` tag for each address and a `k` tag for each kind, never a deletion's, to every
 relay recorded for the posts and every configured one, so it reaches a mirror the app no longer names. It's done once
 each configured relay has the deletion; a relay that didn't answer stays recorded, and the next withdrawal of the post
-tries it again.
+tries it again. The app's data wipe erases the record, and the events being sent, through
+``NostrAreaPostService/register(into:)``.
 
 ### Reading
 
