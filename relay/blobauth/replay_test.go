@@ -128,7 +128,8 @@ func TestAcceptPassesOneOfConcurrentReplays(t *testing.T) {
 }
 
 func TestNewRefusesMemoryBelowZero(t *testing.T) {
-	config := blobauth.Config{Servers: []string{server}, MaxLife: maxLife, MaxRemembered: -1}
+	config := blobauth.Config{Servers: []string{server}, MaxLife: maxLife, MaxRemembered: -1,
+		Uploaders: blobauth.Anyone()}
 	if _, err := blobauth.New(config, func() time.Time { return time.Unix(checkedAt, 0) }); !errors.Is(err,
 		blobauth.ErrConfig) {
 		t.Errorf("New: got %v, want ErrConfig", err)

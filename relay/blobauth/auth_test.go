@@ -82,7 +82,8 @@ func withTag(name string, values ...string) func(*nostr.Event) {
 	}
 }
 
-// newAuth is the server's check, on clock, by config, with the server and the longest life where config gives none.
+// newAuth is the server's check, on clock, by config, with the server, the longest life and uploads from anyone where
+// config gives none.
 func newAuth(t *testing.T, clock *testkit.ManualClock, config blobauth.Config) *blobauth.Auth {
 	t.Helper()
 	if config.Servers == nil {
@@ -90,6 +91,9 @@ func newAuth(t *testing.T, clock *testkit.ManualClock, config blobauth.Config) *
 	}
 	if config.MaxLife == 0 {
 		config.MaxLife = maxLife
+	}
+	if config.Uploaders == nil {
+		config.Uploaders = blobauth.Anyone()
 	}
 	auth, err := blobauth.New(config, clock.Now)
 	if err != nil {
@@ -255,6 +259,7 @@ func TestNewRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			test.config.Uploaders = blobauth.Anyone()
 			if _, err := blobauth.New(test.config, now); !errors.Is(err, blobauth.ErrConfig) {
 				t.Errorf("New: got %v, want ErrConfig", err)
 			}

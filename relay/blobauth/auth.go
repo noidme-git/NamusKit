@@ -52,6 +52,9 @@ const (
 	ExpiresTooLate strict.Problem = "authorization expires too late"
 	// CreatedAhead is an event whose created_at is after the time of the check.
 	CreatedAhead strict.Problem = "authorization's created_at is ahead"
+	// NotAnUploader is an upload whose key the server's Uploaders don't let upload. A server answers it with 403
+	// Forbidden.
+	NotAnUploader strict.Problem = "key may not upload"
 	// Replayed is an authorization the server has accepted before, and that hasn't expired.
 	Replayed strict.Problem = "authorization was used before"
 	// TooManyRemembered is an authorization Accept can't take because it remembers MaxRemembered others that
@@ -82,6 +85,8 @@ type Config struct {
 	// MaxRemembered is the most authorizations Accept remembers at once, each until it expires. Zero keeps
 	// DefaultMaxRemembered.
 	MaxRemembered int
+	// Uploaders decides which keys may upload: Anyone, an Allowlist or RelayKnown. It's needed.
+	Uploaders Uploaders
 }
 
 // DefaultMaxRemembered is the most authorizations Accept remembers at once when the config doesn't say: some
@@ -100,14 +105,16 @@ type Request struct {
 // Auth checks the authorizations a server takes, by its config, on its clock, and remembers those it accepts until
 // they expire. Several goroutines may use it at once.
 type Auth struct {
-	servers  []string
-	maxLife  time.Duration
-	now      func() time.Time
-	accepted *memory
+	servers   []string
+	maxLife   time.Duration
+	uploaders Uploaders
+	now       func() time.Time
+	accepted  *memory
 }
 
 // New makes the check for config on the clock now. It refuses a config with no servers, a server name that isn't a
-// domain (letters, digits, hyphens and dots alone), a MaxLife that isn't above zero, or a MaxRemembered below zero.
+// domain (letters, digits, hyphens and dots alone), a MaxLife that isn't above zero, a MaxRemembered below zero, or
+// no Uploaders.
 func New(config Config, now func() time.Time) (*Auth, error) {
 	if len(config.Servers) == 0 {
 		return nil, fmt.Errorf("%w: no servers", ErrConfig)
@@ -130,7 +137,16 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 	case remembered == 0:
 		remembered = DefaultMaxRemembered
 	}
-	return &Auth{servers: servers, maxLife: config.MaxLife, now: now, accepted: newMemory(remembered)}, nil
+	if config.Uploaders == nil {
+		return nil, fmt.Errorf("%w: no Uploaders", ErrConfig)
+	}
+	return &Auth{
+		servers:   servers,
+		maxLife:   config.MaxLife,
+		uploaders: config.Uploaders,
+		now:       now,
+		accepted:  newMemory(remembered),
+	}, nil
 }
 
 // Check reads header, the value of a request's Authorization header, as an authorization for request, checked now, and
@@ -139,9 +155,10 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 // do: in either alphabet, with or without its padding. Then it checks that the event is kind 24242; that it has one t
 // tag, exactly request.Verb; an x tag that is exactly request.Hash, when the request names a blob; a server tag that
 // names this server, when it has any, compared in ASCII without case; one expiration tag, after now and no more than
-// MaxLife after it; a created_at that isn't after now; that its ID and signature verify; and that Accept hasn't
-// accepted it before. It returns the first problem it finds. The signature comes after every check of the event's
-// values, since checking it costs far more than they do.
+// MaxLife after it; a created_at that isn't after now; that its ID and signature verify; for an upload, that the
+// Uploaders let its key upload; and that Accept hasn't accepted it before. It returns the first problem it finds. The
+// signature comes after every check of the event's values, since checking it costs far more than they do, and the
+// Uploaders are asked only of a key it proves.
 //
 // It remembers nothing, so it suits a request that only asks whether the server would take another, such as an upload's
 // preflight (BUD-06).
@@ -175,7 +192,7 @@ func (a *Auth) Accept(header string, request Request) (nostr.Event, error) {
 }
 
 // verify reads header and runs every check Check runs but the memory's, at now, and returns the event and when it
-// expires.
+// expires. It asks the Uploaders last, once the signature proves the key is the asker's.
 func (a *Auth) verify(header string, request Request, now time.Time) (nostr.Event, time.Time, error) {
 	event, err := httpauth.ReadEvent(header,
 		base64.RawURLEncoding, base64.URLEncoding, base64.StdEncoding, base64.RawStdEncoding)
@@ -188,6 +205,9 @@ func (a *Auth) verify(header string, request Request, now time.Time) (nostr.Even
 	}
 	if err := event.Verify(); err != nil {
 		return nostr.Event{}, time.Time{}, err
+	}
+	if request.Verb == VerbUpload && !a.uploaders.MayUpload(event.PubKey, now) {
+		return nostr.Event{}, time.Time{}, NotAnUploader
 	}
 	return event, expires, nil
 }
