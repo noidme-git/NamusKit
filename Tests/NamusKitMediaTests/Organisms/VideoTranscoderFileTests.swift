@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import NamusKitCoreTesting
 import Synchronization
 import Testing
 @testable import NamusKitMedia
@@ -25,7 +26,7 @@ struct VideoTranscoderFileTests {
 
         let gate = PumpGate()
         let operation = VideoTranscoder(afterEachSample: gate.hold).transcode(source, to: destination)
-        await waitUntil { gate.isHolding }
+        #expect(await eventually { gate.isHolding })
         operation.cancel()
         gate.open()
 
@@ -61,7 +62,7 @@ struct VideoTranscoderFileTests {
         // hang to the time limit or crash.
         let gate = PumpGate()
         let operation = VideoTranscoder(afterEachSample: gate.hold).transcode(source, to: destination)
-        await waitUntil { gate.isHolding }
+        #expect(await eventually { gate.isHolding })
         operation.cancel()
         gate.open()
 

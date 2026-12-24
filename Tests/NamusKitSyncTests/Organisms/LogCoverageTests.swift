@@ -42,7 +42,7 @@ struct LogCoverageTests {
     @Test func anOutboxLogsWhatItIsAskedToDoAndWhatComesOfIt() async throws {
         let outbox = makeOutbox([FakeTransport()])
         let reading = Task { for await _ in await outbox.updates() {} }
-        await waitUntil { sink.entries.contains { $0.message.hasPrefix("A reader follows") } }
+        #expect(await eventually { sink.entries.contains { $0.message.hasPrefix("A reader follows") } })
         try await outbox.start()
         try await outbox.start()
         await outbox.add(Self.message)
@@ -52,7 +52,7 @@ struct LogCoverageTests {
         await outbox.acknowledge("message-alice", from: "alice", as: .delivered)
         await outbox.add(Self.message)
         reading.cancel()
-        await waitUntil { sink.entries.contains { $0.message.hasPrefix("A reader stopped") } }
+        #expect(await eventually { sink.entries.contains { $0.message.hasPrefix("A reader stopped") } })
         await outbox.stop()
         var registry = Registry()
         outbox.register(into: &registry)
@@ -142,9 +142,9 @@ struct LogCoverageTests {
         let outbox = makeOutbox([stuck, FakeTransport()], policy: policy)
         try await outbox.start()
         await outbox.add(Self.message)
-        await waitUntil { stuck.heldCount == 1 }
+        #expect(await eventually { stuck.heldCount == 1 })
         clock.advance(by: .seconds(10))
-        await waitUntil { sink.entries.contains { $0.message.contains("accepted") } }
+        #expect(await eventually { sink.entries.contains { $0.message.contains("accepted") } })
 
         expectEntry(.warning, "FakeTransport didn't answer within 10.0 seconds")
         expectNothingPersonal()

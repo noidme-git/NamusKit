@@ -31,7 +31,7 @@ struct OutboxRedeliveryTests {
         #expect(server.sentIDs == ["1"])
 
         clock.advance(by: .seconds(1))
-        await waitUntil { server.sentIDs.count == 2 }
+        #expect(await eventually { server.sentIDs.count == 2 })
         await outbox.finishSends()
         #expect(server.sentIDs == ["1", "1"])
         #expect(await outbox.nextWake == .seconds(5 * 86_400))
@@ -42,7 +42,7 @@ struct OutboxRedeliveryTests {
         #expect(await outbox.state(of: "1", to: "ana") == .accepted)
 
         clock.advance(by: day)
-        await waitUntil { await outbox.state(of: "1", to: "ana") == .failed(.expired) }
+        #expect(await eventually { await outbox.state(of: "1", to: "ana") == .failed(.expired) })
         // The extra copy changed nothing a screen shows.
         #expect(await updates.next(4) == [
             update("1", .queued),
@@ -149,7 +149,7 @@ struct OutboxRedeliveryTests {
         #expect(server.sentIDs.isEmpty)
 
         clock.advance(by: .seconds(1))
-        await waitUntil { server.sentIDs == ["1"] }
+        #expect(await eventually { server.sentIDs == ["1"] })
         await outbox.finishSends()
         #expect(link.sentIDs == ["1"])
 
