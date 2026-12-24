@@ -15,8 +15,10 @@ import NamusKitWire
 ///
 /// The file is its format's version, as Wire's `EnvelopeFormat` writes it, then the ``BlockList/Snapshot`` as JSON. A
 /// file a newer version wrote loads as nothing and is never saved over, so going back to an older version of the app
-/// loses nothing; saving throws ``ModerationError/storeFailed`` until a wipe removes it. Every failure of the file
-/// store throws ``ModerationError/storeFailed`` too, and is logged as it was.
+/// loses nothing; saving throws ``ModerationError/storeFailed`` until a wipe removes it. A file that has no version,
+/// or whose snapshot doesn't parse, loads as nothing too, and is logged: the list starts with what's blocked since,
+/// and its first save replaces the file. Every failure of the file store throws ``ModerationError/storeFailed``, and
+/// is logged as it was, so a file that can't be read yet, such as while the device is locked, is never saved over.
 public struct FileBlockListStore: BlockListStore {
     /// The versions of the file's format.
     private enum Version: UInt8, Sendable {
@@ -44,25 +46,25 @@ public struct FileBlockListStore: BlockListStore {
         self.log = log
     }
 
-    /// The snapshot in the file; nil when there's no file, or the file is in a newer format.
+    /// The snapshot in the file; nil when there's no file, the file is in a newer format, or it doesn't parse.
     ///
-    /// - Throws: ``ModerationError/storeFailed`` when the file can't be read, or doesn't parse.
+    /// - Throws: ``ModerationError/storeFailed`` when the file can't be read, such as while the device is locked.
     public func load() async throws(ModerationError) -> BlockList.Snapshot? {
         guard let data = try read() else { return nil }
         let envelope: VersionedEnvelope<Version>
         do {
             envelope = try Self.format.decode(data)
         } catch {
-            log.error("The file has no version: \(error)")
-            throw .storeFailed
+            log.error("The file has no version: \(error); it reads as empty, and the next save replaces it")
+            return nil
         }
         switch envelope {
         case .known(.first, let json):
             do {
                 return try JSONDecoder().decode(BlockList.Snapshot.self, from: json)
             } catch {
-                log.error("The file doesn't parse: \(error)")
-                throw .storeFailed
+                log.error("The file doesn't parse: \(error); it reads as empty, and the next save replaces it")
+                return nil
             }
         case .unknown(let version, _):
             log.notice("The file is in a newer format, version \(version): it reads as empty, and is left untouched")
