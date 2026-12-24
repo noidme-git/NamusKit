@@ -14,7 +14,7 @@ extension NostrListingServiceTests {
     /// The newest bookmark list the app's relay was sent, opened with the seller's key.
     func sentList() async throws -> (list: ListEvent, event: Event) {
         let event = try #require(await relays.sentEvents(to: FakeRelays.app).last { $0.kind == .bookmarks })
-        return (try await ListEvent(opening: event, with: Samples.seller), event)
+        return (try await ListEvent(opening: event, with: LocalSigner(Samples.seller)), event)
     }
 
     @Test func aSavedListingIsAPrivateItemOfTheBookmarkListOnTheAppsRelay() async throws {
@@ -72,9 +72,9 @@ extension NostrListingServiceTests {
         let earlier = ListEvent(
             kind: .bookmarks, publicItems: [note], privateItems: [article, Event.Tag("t", ["bikes"])]
         )
-        let earlierEvent = try await Samples.seller.sign(
-            try await earlier.event(sealedBy: Samples.seller, createdAt: Samples.now.addingTimeInterval(-60))
-        )
+        let seller = LocalSigner(Samples.seller)
+        let earlierEvent = try await earlier.event(sealedBy: seller, createdAt: Samples.now.addingTimeInterval(-60))
+            .signed(by: seller)
         await relays.store(earlierEvent)
         let service = service()
 
@@ -90,9 +90,10 @@ extension NostrListingServiceTests {
 
     @Test func anItemWithoutADateIsDatedByItsList() async throws {
         let listDate = Samples.now.addingTimeInterval(-60)
-        let lamp = try #require(EventAddress(tagValue: Self.lamp.rawValue))
+        let lamp = try #require(Event.Address(tagValue: Self.lamp.rawValue))
         let earlier = ListEvent(kind: .bookmarks, privateItems: [.address(lamp)])
-        await relays.store(try await Samples.seller.sign(earlier.event(sealedBy: Samples.seller, createdAt: listDate)))
+        let seller = LocalSigner(Samples.seller)
+        await relays.store(try await earlier.event(sealedBy: seller, createdAt: listDate).signed(by: seller))
 
         #expect(try await service().savedListings() == [SavedListing(listingID: Self.lamp, savedDate: listDate)])
     }
