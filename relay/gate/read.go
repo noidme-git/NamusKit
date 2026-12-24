@@ -19,7 +19,8 @@ type ReadPolicy struct {
 	// Rules decide in their order: a kind's rule is the first that names it, or names no kinds. A kind no rule
 	// decides is read by no one.
 	Rules []ReadRule
-	// Moderators are the keys AnyModerator lets read, each a public key as 64 lowercase hex digits.
+	// Moderators are the keys AnyModerator lets read, and ServeFilter sends events held for review, each a public key
+	// as 64 lowercase hex digits.
 	Moderators []string
 }
 
@@ -92,12 +93,17 @@ func (p ReadPolicy) refusal(who Who, s Session, filter nostr.Filter) (Refusal, b
 		if !s.hasLogin() {
 			return ReadNeedsLogin, true
 		}
-		if !s.loggedInAsAny(p.Moderators) {
+		if !p.moderates(s) {
 			return ReadNeedsModerator, true
 		}
 		return "", false
 	}
 	return ReadNotServed, true
+}
+
+// moderates reports whether s logged in as one of the policy's moderators.
+func (p ReadPolicy) moderates(s Session) bool {
+	return s.loggedInAsAny(p.Moderators)
 }
 
 // decidedKinds are the kinds the rule decides; nil for every kind.

@@ -74,7 +74,7 @@ const (
 // says whether a refusal names its rule, as it does when left out; and "words" word the refusals, by their ids.
 type Profile struct {
 	// Read is who reads which kinds. Its Moderators are left empty: they're the keys of the Moderators list, which
-	// the gate reads beside the profile and sets here.
+	// the gate reads beside the profile and sets here: the one place, since ServeFilter takes them from Read.
 	Read ReadPolicy
 	// Write is who writes which kinds, and with what attestation. Its Operators are left empty: they're the keys of
 	// the Operators list, which the gate reads beside the profile and sets here.

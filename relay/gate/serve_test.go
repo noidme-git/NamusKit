@@ -24,6 +24,12 @@ func TestServeFilter(t *testing.T) {
 	moderator := strings.Repeat("e", 64)
 	banned, vanished, seller := strings.Repeat("3", 64), strings.Repeat("4", 64), strings.Repeat("5", 64)
 	held, denied := strings.Repeat("1", 64), strings.Repeat("2", 64)
+	// reads is the relay's read policy: reports (1984) to its moderators, and the rest to anyone. The serve filter
+	// sends held events to the same moderators, given once.
+	reads := gate.ReadPolicy{
+		Rules:      []gate.ReadRule{{Kinds: kinds(1984), Who: gate.AnyModerator}, {Who: gate.Anyone}},
+		Moderators: []string{moderator},
+	}
 	filter := gate.ServeFilter{
 		List: banList(t,
 			ban(bans.Key, banned, 0),
@@ -32,7 +38,7 @@ func TestServeFilter(t *testing.T) {
 			ban(bans.Event, denied, 0),
 			ban(bans.Held, held, 0),
 		),
-		Moderators: []string{moderator},
+		Read: reads,
 	}
 	asModerator := gate.Session{Logins: []string{own, moderator}, Claims: relayClaims}
 	later := banDay.Add(2 * time.Hour)
@@ -67,6 +73,17 @@ func TestServeFilter(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("a held event goes to the connections that read reports, and to no other", func(t *testing.T) {
+		event := framed(held, other, 30402, "lamp", banDay)
+		for _, to := range []gate.Session{guest, loggedIn, asModerator} {
+			_, readsReports := reads.Check(to, filters(t, `{"kinds":[1984]}`)...)
+			if _, dropped := filter.Drops(to, event, later); dropped != readsReports {
+				t.Errorf("logged in as %d keys: Drops = %v, while Check of reports refuses: %v", len(to.Logins),
+					dropped, readsReports)
+			}
+		}
+	})
 
 	t.Run("a held listing is hidden until its hold is lifted, and so is a copy sent again", func(t *testing.T) {
 		listing := framed(held, seller, 30402, "lamp", banDay)
