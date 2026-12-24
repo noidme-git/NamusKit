@@ -76,6 +76,72 @@ struct RelayPoolTransportTests {
         #expect(await relay.storedEvents.map(\.createdAt) == [clock.date])
     }
 
+    // MARK: What the relays' answers mean for the outbox
+
+    @Test(arguments: [
+        (PublishVerdict.accepted, Outbox.SendOutcome.accepted),
+        (.held(RelayReason("restricted: held for review")), .accepted),
+        (.retry(after: .seconds(30)), .rateLimited(retryAfter: .seconds(30))),
+        (.retry(after: nil), .unavailable),
+        (.refused(RelayReason("blocked: not here")), .refused),
+        (.refusedLocally(.expired), .refused),
+        (.refusedLocally(.tooLarge), .refused)
+    ])
+    func eachVerdictTellsTheOutboxWhatToDo(verdict: PublishVerdict, outcome: Outbox.SendOutcome) async {
+        let transport = transport(over: ScriptedRelays([verdict]))
+
+        #expect(await transport.send(Self.item) == outcome)
+    }
+
+    @Test func anEventTheRelayHoldsBackIsAccepted() async {
+        await relay.setPolicy { _ in RelayReason("restricted: held for review") }
+        let held = RelayReason.Pattern(code: .restricted, wordsStartingWith: "held")
+        let transport = transport(over: relay, plan: PublishPlan(heldAnswer: held))
+
+        #expect(await transport.send(Self.item) == .accepted)
+        let result = try? await transport.publish(Self.item)
+        #expect(result?.verdict == .held(RelayReason("restricted: held for review")))
+    }
+
+    @Test func aRelayThatAsksToWaitIsLeftAloneForThatLong() async {
+        await relay.setPolicy { _ in RelayReason("rate-limited: slow down [writes retry=30]") }
+        let transport = transport(over: relay)
+
+        #expect(await transport.send(Self.item) == .rateLimited(retryAfter: .seconds(30)))
+
+        await relay.setPolicy { _ in RelayReason("rate-limited: slow down") }
+        #expect(await transport.send(Self.item) == .unavailable)
+        let sent = await relay.receivedEvents
+        #expect(sent.count == 2)
+        #expect(sent.first?.id == sent.last?.id)
+    }
+
+    @Test func aRelayThatCantBeReachedLeavesTheItemForLater() async {
+        await relay.setReachable(false)
+        let transport = transport(over: relay)
+
+        #expect(await transport.send(Self.item) == .unavailable)
+    }
+
+    @Test func aRefusalRefusesTheTry() async {
+        await relay.setPolicy { _ in RelayReason("blocked: not here") }
+        let transport = transport(over: relay)
+
+        #expect(await transport.send(Self.item) == .refused)
+    }
+
+    @Test func eachItemGoesAtThePriorityTheOutboxSendsItAt() async {
+        let relays = ScriptedRelays([.accepted, .accepted])
+        let transport = transport(over: relays, plan: PublishPlan(priority: .high))
+        var bulk = Self.item
+        bulk.priority = .low
+
+        _ = await transport.send(bulk)
+        _ = await transport.send(Self.item)
+
+        #expect(relays.plans.map(\.priority) == [.low, .normal])
+    }
+
     // MARK: In an outbox
 
     @Test func anItemALinkTookWithNoReceiptFallsBackToTheRelays() async throws {
@@ -99,5 +165,44 @@ struct RelayPoolTransportTests {
 
         #expect(await eventually { await relay.storedEvents.count == 1 })
         await outbox.stop()
+    }
+
+    // MARK: Making the event again
+
+    @Test func aKeptEventTooOldForTheRelaysIsMadeAgainInTheSameSend() async throws {
+        let relays = ScriptedRelays([.retry(after: nil), .remake(.tooOld), .accepted])
+        let transport = transport(over: relays)
+        #expect(await transport.send(Self.item) == .unavailable)
+        clock.advance(by: .seconds(3 * 86_400))
+
+        #expect(await transport.send(Self.item) == .accepted)
+
+        let sent = relays.events
+        #expect(sent.count == 3)
+        #expect(sent[0] == sent[1])
+        #expect(sent[2].createdAt == clock.date)
+        #expect(signer.requests.count == 2)
+    }
+
+    @Test func aRelayAskingForMoreWorkGetsTheEventMinedToTheBitsItAsks() async throws {
+        let budget = ProofOfWork(targetBits: 8, timeLimit: .seconds(5), fallbackTimeLimit: .seconds(1))
+        let relays = ScriptedRelays([.remake(.moreWork(bits: 4)), .accepted])
+        let transport = transport(over: relays, plan: PublishPlan(proofOfWork: budget))
+
+        #expect(await transport.send(Self.item) == .accepted)
+
+        let sent = relays.events
+        #expect(sent.count == 2)
+        #expect(ProofOfWork.credit(of: sent[0]) == 0)
+        #expect(ProofOfWork.credit(of: sent[1]) == 4)
+    }
+
+    @Test func anEventAlreadyMinedThatStillFallsShortEndsTheTryRefused() async {
+        let budget = ProofOfWork(targetBits: 8)
+        let relays = ScriptedRelays([.remake(.moreWork(bits: 4)), .remake(.moreWork(bits: 6))])
+        let transport = transport(over: relays, plan: PublishPlan(proofOfWork: budget))
+
+        #expect(await transport.send(Self.item) == .refused)
+        #expect(relays.events.count == 2)
     }
 }
