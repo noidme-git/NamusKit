@@ -90,7 +90,7 @@ struct RelayVectorsTests {
             """,
         "a line that isn't a case": """
             {"expect":{"folded":"cafe"},"input":{"text":"Café"},"name":"one","v":1}
-            <<<<<<< HEAD
+            not a case
             {"expect":{"folded":"b/2"},"input":{"text":"B/2"},"name":"two","v":1}
 
             """,
