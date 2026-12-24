@@ -40,12 +40,23 @@ type addressPart struct {
 	Freed     bool     `json:"freed,omitempty"`
 }
 
-// heldPart is an event held for review: its ID, when the relay took it, its exact bytes, and every hold's reason.
+// heldPart is an event held for review: its ID, when the relay took it, its exact bytes, every hold's reason and,
+// for an event that has an address, which version of it the event is.
 type heldPart struct {
 	ID      string       `json:"id"`
 	At      *instant     `json:"at,omitempty"`
 	Raw     []byte       `json:"raw,omitempty"`
 	Reasons []reasonPart `json:"reasons,omitempty"`
+	Version *versionPart `json:"version,omitempty"`
+}
+
+// versionPart is which version of an address a held event is: the address of Kind, Key and D, and when the event
+// was made, which with its ID orders it among the address's versions.
+type versionPart struct {
+	Kind    int    `json:"kind"`
+	Key     string `json:"key"`
+	D       string `json:"d,omitempty"`
+	Created int64  `json:"created"`
 }
 
 // reasonPart is a hold's reason, field by field, so it comes back as it went in.
@@ -106,11 +117,25 @@ func reasonParts(reasons []nostr.Reason) []reasonPart {
 	return parts
 }
 
-// reasons are the reasons p records.
-func (p *heldPart) reasons() []nostr.Reason {
-	reasons := make([]nostr.Reason, len(p.Reasons))
-	for index, r := range p.Reasons {
-		reasons[index] = nostr.Reason{Code: r.Code, Words: r.Words, Rule: r.Rule, Field: r.Field, Retry: r.Retry}
+// heldPartOf is the hold of the event by id, as a line records it.
+func heldPartOf(id string, held hold) *heldPart {
+	part := &heldPart{ID: id, At: instantOf(held.at), Raw: held.raw, Reasons: reasonParts(held.reasons)}
+	if v := held.version; v != nil {
+		part.Version = &versionPart{Kind: int(v.address.Kind), Key: v.address.PubKey, D: v.address.Identifier,
+			Created: v.created}
 	}
-	return reasons
+	return part
+}
+
+// hold is the hold p records, approved when approved says so.
+func (p *heldPart) hold(approved bool) hold {
+	held := hold{at: p.At.time(), raw: p.Raw, reasons: make([]nostr.Reason, len(p.Reasons)), approved: approved}
+	for index, r := range p.Reasons {
+		held.reasons[index] = nostr.Reason{Code: r.Code, Words: r.Words, Rule: r.Rule, Field: r.Field, Retry: r.Retry}
+	}
+	if v := p.Version; v != nil {
+		held.version = &version{address: nostr.Address{Kind: nostr.Kind(v.Kind), PubKey: v.Key, Identifier: v.D},
+			created: v.Created}
+	}
+	return held
 }

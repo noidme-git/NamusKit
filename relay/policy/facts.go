@@ -20,7 +20,7 @@ type Facts interface {
 	// Address is what the relay keeps of an address; false when it keeps nothing.
 	Address(a nostr.Address) (AddressFacts, bool)
 	// Held is the reason the relay answered an event it holds for review with, by the event's ID, so a resent held
-	// event gets the same answer; false when it doesn't hold it.
+	// event gets the same answer; false when it doesn't hold it, as once a newer version of its address replaced it.
 	Held(id string) (nostr.Reason, bool)
 	// Bans is the ban list in force, never nil.
 	Bans() *bans.List
@@ -33,7 +33,8 @@ type FactsWriter interface {
 	// whatever every accepted event teaches it, such as its author's FirstSeen, whichever rules a profile lists.
 	Accept(in Input)
 	// Hold keeps an event the chain holds for review: its exact bytes (in.Raw), and every hold's reason, in the
-	// chain's order. The first is the answer its sender got, which Held gives back.
+	// chain's order. The first is the answer its sender got, which Held gives back. Of the versions of an address it
+	// holds, it keeps the newest alone, as NIP-01 orders them: made later, or in the same second with the lower ID.
 	Hold(in Input, reasons []nostr.Reason)
 	// SetAddress records what the relay keeps of an address, in place of what it kept. A committer calls it as its
 	// chain accepts a version of an address, or an event that frees one's slot.

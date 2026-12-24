@@ -24,7 +24,6 @@
 package facts
 
 import (
-	"slices"
 	"sync"
 	"time"
 
@@ -170,16 +169,18 @@ func (s *Store) Accept(in policy.Input) {
 	s.commit(l)
 }
 
-// Hold keeps an event the chain holds for review, with every hold's reason, in the chain's order, unless it holds an
-// event by its ID already, or one a moderator approved; and records its author as first seen at in.Now, unless it was
-// seen before.
+// Hold keeps an event the chain holds for review, its exact bytes (in.Raw) with every hold's reason, in the chain's
+// order, unless it holds an event by its ID already, or one a moderator approved; and records its author as first seen
+// at in.Now, unless it was seen before. Of the versions of an address awaiting a decision, it keeps the newest alone,
+// as NIP-01 orders them: a newer version replaces the one it holds, and an older one isn't kept.
 func (s *Store) Hold(in policy.Input, reasons []nostr.Reason) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	l := line{Seen: s.state.newlySeen(in)}
 	if _, found := s.state.holds[in.Event.ID]; !found {
-		l.Held = &heldPart{ID: in.Event.ID, At: instantOf(in.Now), Raw: slices.Clone(in.Raw),
-			Reasons: reasonParts(reasons)}
+		if replaced, kept := s.state.replaced(in); kept {
+			l.Held, l.Forget = heldPartOf(in.Event.ID, holdOf(in, reasons)), replaced
+		}
 	}
 	s.commit(l)
 }

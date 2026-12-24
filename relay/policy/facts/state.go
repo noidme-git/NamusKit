@@ -2,6 +2,7 @@ package facts
 
 import (
 	"iter"
+	"slices"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -14,15 +15,38 @@ type state struct {
 	addresses map[string]map[nostr.Address]policy.AddressFacts // what's kept of each address, by its key
 	counted   int                                              // the addresses kept, every key's
 	holds     map[string]hold                                  // the events held for review, by ID
+	heldAt    map[nostr.Address]string                         // the ID of the version of each address held
 }
 
-// hold is an event held for review: when the relay took it, its exact bytes, every hold's reason, and whether a
-// moderator approved it.
+// hold is an event held for review: when the relay took it, its exact bytes, every hold's reason, which version of
+// its address it is, if it has one, and whether a moderator approved it.
 type hold struct {
 	at       time.Time
 	raw      []byte
 	reasons  []nostr.Reason
+	version  *version
 	approved bool
+}
+
+// version is which version of an address an event is: the address, and when the event was made.
+type version struct {
+	address nostr.Address
+	created int64
+}
+
+// holdOf is in held for reasons: a copy of its bytes and its reasons, held at in.Now.
+func holdOf(in policy.Input, reasons []nostr.Reason) hold {
+	held := hold{at: in.Now, raw: slices.Clone(in.Raw), reasons: slices.Clone(reasons)}
+	if a, has := in.Event.Address(); has {
+		held.version = &version{address: a, created: in.Event.CreatedAt}
+	}
+	return held
+}
+
+// newer reports whether the event by id, made at created, is a newer version of its address than other's, the event
+// by otherID: made later, or in the same second with the lower ID, as NIP-01 orders versions.
+func newer(id string, created int64, otherID string, other *version) bool {
+	return created > other.created || created == other.created && id < otherID
 }
 
 // newState is a state that keeps nothing.
@@ -31,7 +55,26 @@ func newState() state {
 		seen:      map[string]time.Time{},
 		addresses: map[string]map[nostr.Address]policy.AddressFacts{},
 		holds:     map[string]hold{},
+		heldAt:    map[nostr.Address]string{},
 	}
+}
+
+// replaced is the ID of the version of in's address the state holds, awaiting a decision, which in is newer than,
+// and so replaces; empty when there's none. kept reports whether in is kept: it isn't when it's older than that
+// version.
+func (st *state) replaced(in policy.Input) (id string, kept bool) {
+	a, has := in.Event.Address()
+	if !has {
+		return "", true
+	}
+	held, found := st.heldAt[a]
+	if !found {
+		return "", true
+	}
+	if !newer(in.Event.ID, in.Event.CreatedAt, held, st.holds[held].version) {
+		return "", false
+	}
+	return held, true
 }
 
 // newlySeen is the part that records in's author as first seen at in.Now; nil when the author was seen before.
@@ -58,14 +101,28 @@ func (st *state) apply(l line) {
 		st.addresses[a.PubKey][a] = p.facts()
 	}
 	if p := l.Held; p != nil {
-		st.holds[p.ID] = hold{at: p.At.time(), raw: p.Raw, reasons: p.reasons()}
+		// A snapshot's line holds an approved event with its approval: it never awaits a decision.
+		held := p.hold(l.Approved == p.ID)
+		st.holds[p.ID] = held
+		if held.version != nil && !held.approved {
+			st.heldAt[held.version.address] = p.ID
+		}
 	}
-	if held, found := st.holds[l.Approved]; found && l.Approved != "" {
+	if held, found := st.holds[l.Approved]; found && l.Approved != "" && !held.approved {
 		held.approved = true
 		st.holds[l.Approved] = held
+		st.unindex(l.Approved, held)
 	}
-	if l.Forget != "" {
+	if held, found := st.holds[l.Forget]; found && l.Forget != "" {
 		delete(st.holds, l.Forget)
+		st.unindex(l.Forget, held)
+	}
+}
+
+// unindex takes the held event by id out of the index of the versions awaiting a decision, if it's there.
+func (st *state) unindex(id string, held hold) {
+	if held.version != nil && st.heldAt[held.version.address] == id {
+		delete(st.heldAt, held.version.address)
 	}
 }
 
@@ -90,7 +147,7 @@ func (st *state) snapshot() iter.Seq[line] {
 			}
 		}
 		for id, held := range st.holds {
-			l := line{Held: &heldPart{ID: id, At: instantOf(held.at), Raw: held.raw, Reasons: reasonParts(held.reasons)}}
+			l := line{Held: heldPartOf(id, held)}
 			if held.approved {
 				l.Approved = id
 			}

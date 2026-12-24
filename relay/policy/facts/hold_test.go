@@ -11,6 +11,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/facts"
+	"github.com/noidme-git/NamusKit/relay/policy/policytest"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
@@ -160,5 +161,79 @@ func TestADecisionTheDiskRefusedChangesNothing(t *testing.T) {
 	disk.failing = false
 	if _, err := store.Approve(bike.Event.ID); err != nil {
 		t.Errorf("Approve once the disk takes writes: %v", err)
+	}
+}
+
+// bikeAt is bob's bike listing as he made it minutes after start, saying text: one version of its address.
+func bikeAt(minutes int, text string) policy.Input {
+	event := listing("bike", minutes)
+	event.Content = text
+	return bob.Input(event, start.Add(time.Duration(minutes)*time.Minute))
+}
+
+func TestANewerVersionOfAHeldAddressReplacesTheOlder(t *testing.T) {
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock)
+	store := open(t, o)
+	fake := &policytest.Facts{Now: clock.Now}
+	first, second, older := bikeAt(1, "first"), bikeAt(5, "second"), bikeAt(3, "older")
+	// Two versions made in one second: NIP-01 keeps the one with the lower ID.
+	tie := bikeAt(5, "the same second")
+	lower, higher := second, tie
+	if tie.Event.ID < second.Event.ID {
+		lower, higher = tie, second
+	}
+	helmet := bob.Input(listing("helmet", 2), start.Add(2*time.Minute))
+	alicesBike := alice.Input(listing("bike", 1), start.Add(time.Minute))
+	versions := []struct {
+		name string
+		in   policy.Input
+		want bool
+	}{
+		{"the first version, which a newer one replaced", first, false},
+		{"the newest version, of the two in its second the one with the lower ID", lower, true},
+		{"the version of the same second with the higher ID", higher, false},
+		{"a version older than the one held, held after it", older, false},
+		{"another address of the same key's", helmet, true},
+		{"another key's address with the same d", alicesBike, true},
+	}
+	for _, w := range []policy.FactsWriter{store, fake} {
+		for _, in := range []policy.Input{first, helmet, alicesBike, second, older, tie} {
+			w.Hold(in, heldReasons)
+		}
+	}
+	held := func(f policy.Facts) []bool {
+		var got []bool
+		for _, version := range versions {
+			_, isHeld := f.Held(version.in.Event.ID)
+			got = append(got, isHeld)
+		}
+		return got
+	}
+	for index, isHeld := range held(store) {
+		if version := versions[index]; isHeld != version.want {
+			t.Errorf("%s: held %v, want %v", version.name, isHeld, version.want)
+		}
+	}
+	if got, want := held(fake), held(store); !slices.Equal(got, want) {
+		t.Errorf("the contract's fake holds %v, the store %v", got, want)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	store = open(t, o)
+	if got, want := held(store), held(fake); !slices.Equal(got, want) {
+		t.Errorf("after a restart the store holds %v, want %v", got, want)
+	}
+
+	// An approved version waits for its import: a newer version held after it is held beside it, not in its place.
+	if _, err := store.Approve(lower.Event.ID); err != nil {
+		t.Fatalf("Approve: %v", err)
+	}
+	newest := bikeAt(9, "newest")
+	store.Hold(newest, heldReasons)
+	if _, isHeld := store.Held(newest.Event.ID); !isHeld || !store.Approved(lower.Event.ID) {
+		t.Errorf("held %v and approved %v, want the newest held beside the approved one", isHeld,
+			store.Approved(lower.Event.ID))
 	}
 }

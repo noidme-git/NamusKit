@@ -180,3 +180,33 @@ func TestFactsThroughAChain(t *testing.T) {
 		t.Errorf("%d held and %d accepted, want one each", len(f.Holds), len(f.Accepted))
 	}
 }
+
+func TestFactsHoldTheNewestVersionOfAnAddress(t *testing.T) {
+	bob := policytest.NewSender("bob")
+	version := func(minutes int, text string) policy.Input {
+		event := nostr.Event{CreatedAt: now.Unix() + int64(minutes)*60, Kind: 30402, Tags: [][]string{{"d", "bike"}},
+			Content: text}
+		return bob.Input(event, now.Add(time.Duration(minutes)*time.Minute))
+	}
+	first, second, older := version(1, "first"), version(5, "second"), version(3, "older")
+	f := &policytest.Facts{}
+	for _, in := range []policy.Input{first, second, older} {
+		f.Hold(in, []nostr.Reason{policy.HoldFor("new-key").Reason})
+	}
+	for _, test := range []struct {
+		name string
+		in   policy.Input
+		want bool
+	}{
+		{"the first version, which a newer one replaced", first, false},
+		{"the newest version", second, true},
+		{"an older version held after it", older, false},
+	} {
+		if _, held := f.Held(test.in.Event.ID); held != test.want {
+			t.Errorf("%s: held %v, want %v", test.name, held, test.want)
+		}
+	}
+	if len(f.Holds) != 1 {
+		t.Errorf("%d held, want the newest version alone", len(f.Holds))
+	}
+}

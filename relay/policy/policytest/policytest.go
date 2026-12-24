@@ -52,7 +52,8 @@ func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
 // It does what those interfaces say a relay's store does:
 //
 //   - Accept and Hold record the event's author as first seen at the input's Now, unless it was seen before;
-//   - Hold keeps the event with its reasons, unless it holds it already, and Held gives back the first reason;
+//   - Hold keeps the event with its reasons, unless it holds it already, and Held gives back the first reason; of the
+//     versions of an address, it keeps the newest alone, as NIP-01 orders them;
 //   - SetAddress replaces what is kept of an address, and Live counts a key's addresses in a category that no
 //     deletion, sale or takedown freed and that haven't lapsed at the time Now gives, an address lapsing at its
 //     Expires.
@@ -135,15 +136,33 @@ func (f *Facts) Accept(in policy.Input) {
 }
 
 // Hold keeps in with reasons, unless it holds an event by its ID already, and records its author as first seen at
-// in.Now unless it was seen before.
+// in.Now unless it was seen before. Of the versions of an address, it keeps the newest alone: a newer version
+// replaces the one it holds, and an older one isn't kept.
 func (f *Facts) Hold(in policy.Input, reasons []nostr.Reason) {
-	if _, found := f.Holds[in.Event.ID]; !found {
-		if f.Holds == nil {
-			f.Holds = map[string]Held{}
-		}
-		f.Holds[in.Event.ID] = Held{Input: in, Reasons: slices.Clone(reasons)}
-	}
 	f.see(in)
+	if _, found := f.Holds[in.Event.ID]; found {
+		return
+	}
+	if address, has := in.Event.Address(); has {
+		for id, held := range f.Holds {
+			if other, hasOther := held.Input.Event.Address(); hasOther && other == address {
+				if !isNewer(in.Event, held.Input.Event) {
+					return
+				}
+				delete(f.Holds, id)
+			}
+		}
+	}
+	if f.Holds == nil {
+		f.Holds = map[string]Held{}
+	}
+	f.Holds[in.Event.ID] = Held{Input: in, Reasons: slices.Clone(reasons)}
+}
+
+// isNewer reports whether event is a newer version of its address than other, as NIP-01 orders versions: made later,
+// or in the same second with the lower ID.
+func isNewer(event, other nostr.Event) bool {
+	return event.CreatedAt > other.CreatedAt || event.CreatedAt == other.CreatedAt && event.ID < other.ID
 }
 
 // SetAddress records facts for a, in place of what was kept.
