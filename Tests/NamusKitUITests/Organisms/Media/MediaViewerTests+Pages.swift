@@ -54,7 +54,7 @@ extension MediaViewerTests {
         #expect(protected.map(\.id) == Array(open.map(\.id).dropFirst()), "each kept action keeps its key")
     }
 
-    /// The caption's "Read more" kept its own state, so a caption shown whole stayed whole on the next item.
+    /// The caption's "Read More" kept its own state, so a caption shown whole stayed whole on the next item.
     @Test("A caption shown whole stays whole on its own item, and the next item's caption starts cut")
     func captionFollowsItsItem() {
         var captions = MediaViewerCaptionExpansion()

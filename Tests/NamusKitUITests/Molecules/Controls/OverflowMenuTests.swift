@@ -44,9 +44,9 @@ struct OverflowMenuTests {
     }
 
     /// The kit's ellipsis button was internal, so an app with a menu of its own drew its own button, named its own way.
-    @Test("The kit's menu of more actions is named More actions, unless the app names it")
+    @Test("The kit's menu of more actions is named More Actions, unless the app names it")
     func name() {
-        #expect(AccessibilityWords(OverflowMenuLook.accessibility()).label == "More actions")
+        #expect(AccessibilityWords(OverflowMenuLook.accessibility()).label == "More Actions")
         let named = OverflowMenuLook.accessibility(name: .given(Text(verbatim: "Photo actions")))
         #expect(AccessibilityWords(named).label == "Photo actions")
         #expect(AppliedAccessibilityReading.values(in: OverflowMenu(items: Self.items()))

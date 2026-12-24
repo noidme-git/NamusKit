@@ -221,7 +221,7 @@ struct NumberPadTests {
         #expect(key.englishLabel == "7")
         #expect(key.inputLabels.map(\.english) == ["7"])
         #expect(key.showsLargeContentViewer)
-        #expect(BuiltStrings.string(NumberPadLook.deleteWords, in: Self.english) == "Delete digit")
+        #expect(BuiltStrings.string(NumberPadLook.deleteWords, in: Self.english) == "Delete Digit")
         #expect(BuiltStrings.string(NumberPadLook.biometricsWords(.touchID), in: Self.english) == "Use Touch ID")
         #expect(NumberPadLook.biometricsSymbol(.faceID) == "faceid")
     }

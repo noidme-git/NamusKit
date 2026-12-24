@@ -8,7 +8,7 @@ extension ActionBar {
     /// for the app's own action, give a ``BarAction``, which the bar draws in its style.
     ///
     /// ```swift
-    /// ActionBar(secondary: BarAction("Add to cart") { add() }) {
+    /// ActionBar(secondary: BarAction("Add to Cart") { add() }) {
     ///     PaySystemButton { pay() }
     /// } summary: {
     ///     PriceLabel(cart.total)

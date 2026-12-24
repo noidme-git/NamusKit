@@ -14,7 +14,7 @@ import SwiftUI
 /// Where the chrome can hide, the template gives the stage what it asks the chrome for, and the stage is the one owner
 /// of what asks: a tap anywhere on the stage, to show or hide it: on the content, on a part of it with no tap of its
 /// own, such as a participant's video, on nothing at all, and where the hidden chrome was; a part with a tap of its
-/// own, such as a button, keeps it. While the chrome is hidden, one button over the media, "Show controls", which
+/// own, such as a button, keeps it. While the chrome is hidden, one button over the media, "Show Controls", which
 /// Voice Control and Full Keyboard Access reach, as they reach nothing in the hidden chrome, asks for it back without
 /// a touch, so the template can keep it until the next touch.
 struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View {
@@ -109,7 +109,7 @@ private struct TemplateStageTaps: ViewModifier {
 }
 
 /// The stage's whole area, over its media and under its content and chrome: a tap where the hidden chrome was, or
-/// where the bars leave room, shows or hides the chrome; and while it's hidden, it's "Show controls" to Voice Control
+/// where the bars leave room, shows or hides the chrome; and while it's hidden, it's "Show Controls" to Voice Control
 /// and Full Keyboard Access, which asks for it back.
 private struct TemplateStageShowChrome: View {
     let isChromeShown: Bool
@@ -163,7 +163,7 @@ enum TemplateStageLook {
     enum ChromeRequest: Hashable, Sendable {
         /// A tap on the stage: show the chrome where it's hidden, and hide it where it shows.
         case tap
-        /// "Show controls", activated without a touch, as Voice Control and Full Keyboard Access do: bring the hidden
+        /// "Show Controls", activated without a touch, as Voice Control and Full Keyboard Access do: bring the hidden
         /// chrome back. Their people then move through it with no touch to start its wait again.
         case showControls
     }
@@ -175,7 +175,7 @@ enum TemplateStageLook {
     }
 
     /// The stage's whole area, under its content and chrome, where the chrome can hide: while it's hidden, one button,
-    /// "Show controls", that Voice Control and Full Keyboard Access reach, as they reach nothing in the hidden chrome,
+    /// "Show Controls", that Voice Control and Full Keyboard Access reach, as they reach nothing in the hidden chrome,
     /// and that brings it back; skipped while the chrome shows.
     static func showChrome(isChromeShown: Bool) -> ViewAccessibility {
         ViewAccessibility(
@@ -187,12 +187,12 @@ enum TemplateStageLook {
         )
     }
 
-    /// "Show controls": the name of what brings a stage's hidden chrome back, such as a video call's controls, which
+    /// "Show Controls": the name of what brings a stage's hidden chrome back, such as a video call's controls, which
     /// Voice Control answers to and Full Keyboard Access moves to.
     static var showControlsWords: LocalizedStringResource {
         LocalizedStringResource(
             "template-stage.show-controls",
-            defaultValue: "Show controls",
+            defaultValue: "Show Controls",
             bundle: #bundle,
             comment: """
                 The name of a button covering a full-screen video, such as a video call's, while its controls are \

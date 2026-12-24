@@ -8,7 +8,7 @@ import Testing
 struct CommonMoleculeTests {
     // MARK: - Footnote
 
-    @Test("Learn more is written at info and shows the sheet; the sheet is written at notice as it shows and goes")
+    @Test("Learn More is written at info and shows the sheet; the sheet is written at notice as it shows and goes")
     func footnoteLearnMore() {
         let log = ComponentLog()
         let isShowingMore = HeldValue(false)
@@ -29,9 +29,9 @@ struct CommonMoleculeTests {
         ])
     }
 
-    @Test("It reads Learn more, its sheet Done: buttons with the focus ring that take taps over the minimum")
+    @Test("It reads Learn More, its sheet Done: buttons with the focus ring that take taps over the minimum")
     func footnoteWords() {
-        #expect(String(localized: FootnoteLook.learnMore) == "Learn more")
+        #expect(String(localized: FootnoteLook.learnMore) == "Learn More")
         #expect(String(localized: FootnoteLook.done) == "Done")
         let footnote = Footnote(String("Changes apply to new messages."), learnMore: Text(verbatim: "All of it"))
         #expect(AppliedAccessibilityReading.values(in: footnote).contains(ButtonChromeLook.labelAccessibility))
@@ -67,14 +67,14 @@ struct CommonMoleculeTests {
 
     // MARK: - Sponsored mark
 
-    @Test("The mark reads Sponsored; its button Why am I seeing this ad?, also Why this ad to Voice Control")
+    @Test("The mark reads Sponsored; its button Why am I seeing this ad?, also Why This Ad to Voice Control")
     func sponsoredWords() {
         #expect(String(localized: SponsoredMarkLook.sponsored) == "Sponsored")
         let mark = SponsoredMark {}
         let applied = AppliedAccessibilityReading.values(in: mark)
         let button = applied.first { !$0.inputLabels.isEmpty }
         #expect(button.map(AccessibilityWords.init)?.label == "Why am I seeing this ad?")
-        #expect(button?.inputLabels.compactMap(\.spokenEnglish) == ["Why am I seeing this ad?", "Why this ad"])
+        #expect(button?.inputLabels.compactMap(\.spokenEnglish) == ["Why am I seeing this ad?", "Why This Ad"])
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
         #expect(applied.contains(CaptionLabelStyle.accessibility))
     }

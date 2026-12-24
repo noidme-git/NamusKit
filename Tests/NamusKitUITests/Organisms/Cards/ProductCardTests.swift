@@ -93,7 +93,7 @@ struct ProductCardTests {
         let drawn = DrawnAccessibility(
             Self.card(isSaved: saved, onAdd: { added += 1 }, onExplain: { explained += 1 }).log(log.log)
         )
-        try drawn.activate(named: "Add to cart")
+        try drawn.activate(named: "Add to Cart")
         try drawn.performAction(named: "Save")
         try drawn.performAction(named: "Why am I seeing this ad?")
         #expect(added == 1)
@@ -111,8 +111,8 @@ struct ProductCardTests {
     @Test("A card that can't be bought offers no adding, as drawn")
     func soldOutOffersNoAdding() {
         let drawn = DrawnAccessibility(Self.card(Self.soldOut, isSaved: nil, onExplain: nil))
-        #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Add to cart") }
-        #expect(throws: DrawnAccessibility.Missing.self, "no plus") { try drawn.activate(named: "Add to cart") }
+        #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Add to Cart") }
+        #expect(throws: DrawnAccessibility.Missing.self, "no plus") { try drawn.activate(named: "Add to Cart") }
     }
 
     /// The plus was hidden from VoiceOver, its add offered only among the card's actions, so Voice Control's "Tap Add
@@ -126,9 +126,9 @@ struct ProductCardTests {
         let plus = IconButton(name, systemImage: ProductCardLook.addSymbol, style: .primary) {}
         #expect(hidden(Self.card()) - hidden(Self.card(onAdd: nil)) == hidden(plus), "nothing hides the plus")
         let drawn = DrawnAccessibility(Self.card())
-        #expect(drawn.applied.contains { $0.inputLabels.map(\.spokenEnglish) == ["Add to cart"] })
+        #expect(drawn.applied.contains { $0.inputLabels.map(\.spokenEnglish) == ["Add to Cart"] })
         #expect(throws: DrawnAccessibility.Missing.self, "no second add among the card's actions") {
-            try drawn.performAction(named: "Add to cart")
+            try drawn.performAction(named: "Add to Cart")
         }
     }
 

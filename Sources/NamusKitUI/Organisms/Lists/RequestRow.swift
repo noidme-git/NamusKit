@@ -80,7 +80,7 @@ public struct RequestRow: View {
     ///   - actions: The actions the app supports; each shows only where it applies to the request as it stands. All
     ///     of them by default.
     ///   - sendTitle: What sending is called, in the app's words, such as "Send interest", on its swipe and among
-    ///     VoiceOver's actions: the same words as its ``RequestActionBar``'s. The kit's "Send request" by default.
+    ///     VoiceOver's actions: the same words as its ``RequestActionBar``'s. The kit's "Send Request" by default.
     ///   - onOpen: What a tap on the row opens, such as the person's profile.
     ///   - perform: How the app performs the action the person chose, once a decline is confirmed; throw to say it
     ///     failed. The row waits on it, then shows the request where the app's `status` says it stands.

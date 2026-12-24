@@ -7,7 +7,7 @@ import SwiftUI
 /// The kit never asks a model, sends the answer anywhere or keeps it: the app passes its ``GeneratedAnswerPhase`` with
 /// the words as they come. The app's disclosure, such as "AI-generated", always comes first, so nobody takes the
 /// answer for a person's. While the app waits, placeholder lines stand for the words; while it streams, the words
-/// show as they grow; once done, they show cut to a few lines with Read more, then what the answer cites, in the
+/// show as they grow; once done, they show cut to a few lines with Read More, then what the answer cites, in the
 /// app's own views, such as ``ProductCard``s or ``LinkCard``s, then the app's ratings, such as Helpful and Not
 /// helpful, as ``IconButton``s of their symbols, or as their words where the app gives no symbol, the one chosen on
 /// its quiet surface. Where no answer came, the app's words show with Try Again, where the app can try again; or,
@@ -32,7 +32,7 @@ import SwiftUI
 /// ```
 ///
 /// - States: generating; streaming; done, rated or not; failed, with the app's words or showing nothing.
-/// - Interactions: a rating runs the app's action; Try Again runs `onRetry`; Read more shows the words whole; what
+/// - Interactions: a rating runs the app's action; Try Again runs `onRetry`; Read More shows the words whole; what
 ///   the answer cites acts as the app's views do.
 ///
 /// VoiceOver reads the disclosure first, then the answer. While the words stream they're read as they stand when
@@ -44,7 +44,7 @@ import SwiftUI
 /// leading edge, so the card mirrors in right-to-left languages.
 ///
 /// It writes to the log under "ui.generated-answer-card": at debug each phase it shows, by name; at info a rating
-/// chosen, by its place, and Try Again. Never the answer, its length, or the app's words. Its buttons and Read more
+/// chosen, by its place, and Try Again. Never the answer, its length, or the app's words. Its buttons and Read More
 /// write their own; what it cites writes as the app's views do.
 ///
 /// Don't use it for a person's answer, such as a seller's to a question: that's a ``QuestionAnswerRow``.
@@ -170,7 +170,7 @@ public struct GeneratedAnswerCard<Citations: View>: View {
         }
     }
 
-    /// The answer's words: as they grow while they stream, then cut with Read more once done.
+    /// The answer's words: as they grow while they stream, then cut with Read More once done.
     @ViewBuilder private var answer: some View {
         switch phase {
         case .streaming(let words):

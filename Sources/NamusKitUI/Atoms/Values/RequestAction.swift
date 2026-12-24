@@ -76,7 +76,7 @@ public enum RequestAction: Sendable, Hashable, CaseIterable {
         switch self {
         case .send:
             LocalizedStringResource(
-                "Send request",
+                "Send Request",
                 bundle: #bundle,
                 comment: """
                     The button that sends a request to another person, such as a request to connect, where the app \

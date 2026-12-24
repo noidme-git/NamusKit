@@ -34,13 +34,13 @@ enum SwatchPickerLook {
         Text(count, format: .number.sign(strategy: .always()))
     }
 
-    /// What VoiceOver hears of the "+3" chip: a button, "Show 3 more".
+    /// What VoiceOver hears of the "+3" chip: a button, "Show 3 More".
     static func overflowAccessibility(_ count: Int) -> ViewAccessibility {
         ViewAccessibility(
             label: .words(.kit(LocalizedStringResource(
-                "Show \(count) more",
+                "Show \(count) More",
                 bundle: #bundle,
-                comment: "The button after the colours or patterns shown that shows the rest: Show 3 more."
+                comment: "The button after the colours or patterns shown that shows the rest: Show 3 More."
             ))),
             minimumHitSide: HitArea.minimumSize
         )

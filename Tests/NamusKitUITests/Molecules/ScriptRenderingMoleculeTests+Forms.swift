@@ -58,7 +58,7 @@ extension ScriptRenderingMoleculeTests {
     }
 
     @Test(
-        "A footnote's words, above its Learn more, show whole",
+        "A footnote's words, above its Learn More, show whole",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func footnote(sample: ScriptSample, textSize: DynamicTypeSize) throws {

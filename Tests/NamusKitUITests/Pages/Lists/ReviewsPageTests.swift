@@ -113,11 +113,11 @@ struct ReviewsPageTests {
             PageChecks.written(log.sink.entries, in: ListTemplateEvents.category)
                 .contains(LogCoverageTests.Written(.notice, "phaseChanged phase=loaded"))
         }
-        try drawn.activate(named: "Remove filter 1 star")
+        try drawn.activate(named: "Remove Filter 1 star")
         await PageChecks.settle(drawn) { loaded() }
         #expect(loaded(), "the reviews of the topic still chosen show")
         #expect(throws: DrawnAccessibility.Missing.self, "the token goes with the level") {
-            try drawn.activate(named: "Remove filter 1 star")
+            try drawn.activate(named: "Remove Filter 1 star")
         }
     }
 

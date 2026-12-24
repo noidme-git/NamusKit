@@ -87,7 +87,7 @@ struct ProfileCardTests {
         #expect(Look.shown(Self.asha.facts, limit: 0).isEmpty)
     }
 
-    @Test("A tap on View profile writes it with the profile redacted, then runs the app's action")
+    @Test("A tap on View Profile writes it with the profile redacted, then runs the app's action")
     func expand() {
         let log = ComponentLog()
         var expanded = 0
@@ -107,11 +107,11 @@ struct ProfileCardTests {
         #expect(!log.sink.entries.contains { $0.message.contains("Asha") })
     }
 
-    @Test("VoiceOver reads the card as one element, with View profile as its action where the app gives one")
+    @Test("VoiceOver reads the card as one element, with View Profile as its action where the app gives one")
     func accessibility() {
         let card = Look.accessibility(canExpand: true)
         #expect(card.element == .combined)
-        #expect(card.actions.map(\.name.english) == ["View profile"])
+        #expect(card.actions.map(\.name.english) == ["View Profile"])
         #expect(card.actions.first?.action.value(as: ProfileCardAction.self) == .expand)
         #expect(Look.accessibility(canExpand: false).actions.isEmpty)
         #expect(Look.expandButtonAccessibility == .hidden, "the card's action says it once")

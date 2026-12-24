@@ -3,17 +3,17 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A shelf's See all and Try Again as it draws them: each shows only where it belongs, and running it, as VoiceOver's
+/// A shelf's See All and Try Again as it draws them: each shows only where it belongs, and running it, as VoiceOver's
 /// double tap, Voice Control's "Tap" and Full Keyboard Access do, runs the app's action and writes it.
 extension ShelfTests {
-    /// What See all applies: the heading's action, run as its tap.
+    /// What See All applies: the heading's action, run as its tap.
     static var seeAllReading: ViewAccessibility {
         SectionHeaderLook.actionAccessibility(title: Text(KitWords.seeAll), name: nil)
     }
 
-    /// See all and Try Again were tested only through the helpers they call, so a shelf that stopped passing either
+    /// See All and Try Again were tested only through the helpers they call, so a shelf that stopped passing either
     /// action to what it draws still passed every test.
-    @Test("See all shows over the cards, and only where the app gives it; running it runs the app's and writes it")
+    @Test("See All shows over the cards, and only where the app gives it; running it runs the app's and writes it")
     func seeAllDrawn() throws {
         let log = ComponentLog()
         let seen = HeldValue(0)
@@ -22,7 +22,7 @@ extension ShelfTests {
         try drawn.activate { $0 == Self.seeAllReading }
         #expect(seen.value == 1)
         #expect(log.written.contains(Written(.info, "seeAllTapped")))
-        // Without the app's action, or over anything but cards, there's no See all.
+        // Without the app's action, or over anything but cards, there's no See All.
         #expect(!AppliedAccessibilityReading.values(in: Self.shelf()).contains(Self.seeAllReading))
         for phase in [ContentPhase.loading, .failed, .empty] {
             let shelf = Self.shelf(

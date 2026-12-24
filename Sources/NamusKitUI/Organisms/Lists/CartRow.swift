@@ -20,8 +20,8 @@ import SwiftUI
 /// the line at one; a line that can't be bought shows no stepper. The app keeps its quantity within that range: one
 /// above it, as when the stock falls, shows as the app holds it, with the plus disabled, so the person can bring it
 /// down. Once the quantity is at the line's limit, or the app holds it above, the app's words about that limit, such as
-/// "Up to 4 per order", show under the controls, where the app gives them. Saved for later, "Move to cart" takes the
-/// stepper's place while it can be bought. "Save for later", where the app offers it, and "Remove" follow, then, in the
+/// "Up to 4 per order", show under the controls, where the app gives them. Saved for later, "Move to Cart" takes the
+/// stepper's place while it can be bought. "Save for Later", where the app offers it, and "Remove" follow, then, in the
 /// cart, the app's own actions, such as "Buy this now", in its order. Where the app removes extras in the cart, each
 /// extra is a row of its own under the words, with a "Remove" that waits, a spinner in its word's place, while the app
 /// removes it: a control, so it follows all the words, what stops the line being ordered among them, and the options'
@@ -55,7 +55,7 @@ import SwiftUI
 ///
 /// - States: on sale, few left, out of stock or not sold here, pre-order (bought as one in stock is, the day it ships
 ///   under its words where the app knows it), coming soon (not on sale yet, its day under its words where the app knows
-///   it: no stepper, and no "Move to cart" while saved for later), price changed, updating (the stepper waits), saved
+///   it: no stepper, and no "Move to Cart" while saved for later), price changed, updating (the stepper waits), saved
 ///   for later; with or without highlights, who provides it, a delivery, words before the original price and an offers
 ///   note; in the cart, chosen or not, where the app lets people choose, and with options people can change, where the
 ///   app lets them, and at the line's limit, with the app's words about it; with or without what stops the line being
@@ -72,7 +72,7 @@ import SwiftUI
 /// which says "In progress" while the app removes it, then the stepper, as its own adjustable element, whose value,
 /// once the limit note shows, says it after the number, such as "4, Up to 4 per order": VoiceOver says it with the
 /// change that reached the limit and never moves, and a change the app makes takes no one anywhere. Then "Save for
-/// later" or "Move to cart", "Remove" and the app's actions, each a button of its own, which Voice Control answers to
+/// later" or "Move to Cart", "Remove" and the app's actions, each a button of its own, which Voice Control answers to
 /// by name; the drawn note isn't read again. The photo is left out, since the name says what it is, unless it failed to
 /// load: then its "Couldn't load" button, which tries again, is read after the row's controls. A line of an order reads
 /// as its words, one element, such as "Cotton shirt, Indigo, M, Quantity, 2, ₹499", what stops it being ordered last,
@@ -123,7 +123,7 @@ public struct CartRow: View {
     ///   - onChangeVariant: What a tap on the line's options does: show the app's choices of its other options, such
     ///     as its colours and sizes. Given, the line's ``CartLine/details`` show as a chip after all its words; nil,
     ///     the default, shows them among the words.
-    ///   - onSaveForLater: What "Save for later" does: move the line to the list saved for later. Nil, the default,
+    ///   - onSaveForLater: What "Save for Later" does: move the line to the list saved for later. Nil, the default,
     ///     shows no such button.
     ///   - actions: The app's own actions on the line, such as buying it now, as buttons after "Remove", in the order
     ///     given; none by default.
@@ -160,7 +160,7 @@ public struct CartRow: View {
     ///
     /// - Parameters:
     ///   - line: What the row shows.
-    ///   - onMoveToCart: What "Move to cart" does, offered while the line can be bought.
+    ///   - onMoveToCart: What "Move to Cart" does, offered while the line can be bought.
     ///   - onRemove: What "Remove" does: take the line out of the list.
     public init(savedForLater line: CartLine, onMoveToCart: @escaping () -> Void, onRemove: @escaping () -> Void) {
         self.line = line
@@ -324,7 +324,7 @@ public struct CartRow: View {
             .viewAccessibility(CartRowLook.photoAccessibility(photoStage, isOrdered: isOrdered))
     }
 
-    /// The stepper, or "Move to cart", then "Save for later" and "Remove", then the app's actions in the cart, wrapping
+    /// The stepper, or "Move to Cart", then "Save for Later" and "Remove", then the app's actions in the cart, wrapping
     /// where they don't fit, each its own element for VoiceOver, in that order.
     private func controls(offers: [CartRowLook.Action], events: CartRowEvents) -> some View {
         FlowStack(spacing: \.small) {

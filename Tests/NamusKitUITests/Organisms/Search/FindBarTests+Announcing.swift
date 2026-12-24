@@ -116,8 +116,8 @@ extension FindBarTests {
             .frame(width: 360)
             .log(log.log)
         )
-        try drawn.activate(named: "Previous result")
-        try drawn.activate(named: "Next result")
+        try drawn.activate(named: "Previous Result")
+        try drawn.activate(named: "Next Result")
         #expect(steps == end.acting)
         let taps = log.sink.entries.filter { $0.category == IconButtonEvents.category }
         #expect(taps.count == end.acting.count, "a button that's off writes no tap")

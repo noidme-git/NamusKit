@@ -2,14 +2,14 @@ import NamusKitCore
 import SwiftUI
 
 /// A short note centred in a timeline, between its items: a day ("Today"), an event ("Ada joined"), a security note
-/// ("Messages are end-to-end encrypted. Learn more"), or the line above unread items ("3 unread messages"); and a pill
+/// ("Messages are end-to-end encrypted. Learn More"), or the line above unread items ("3 unread messages"); and a pill
 /// over a video ("Video paused", "Poor connection").
 ///
 /// ```swift
 /// InlineNotice(day: message.date)                                    // Today, Yesterday, Monday, 4 December 2026
 /// InlineNotice("Ada joined")
 /// InlineNotice("Messages are end-to-end encrypted.", systemImage: "lock.fill",
-///              action: InlineNotice.Action("Learn more") { showSecurity() })
+///              action: InlineNotice.Action("Learn More") { showSecurity() })
 /// InlineNotice(Text("\(unread) unread messages"), style: .band)
 /// InlineNotice("Video paused", systemImage: "video.slash.fill", onMedia: true)
 /// ```
@@ -38,7 +38,7 @@ public struct InlineNotice: View {
         case band
     }
 
-    /// A button after a notice's words, such as "Learn more".
+    /// A button after a notice's words, such as "Learn More".
     public struct Action {
         let title: Text
         let perform: () -> Void
@@ -286,7 +286,7 @@ struct InlineNoticeEvents {
         InlineNotice(
             String("Messages are end-to-end encrypted."),
             systemImage: "lock.fill",
-            action: InlineNotice.Action(String("Learn more")) {}
+            action: InlineNotice.Action(String("Learn More")) {}
         )
         InlineNotice(String("3 unread messages"), style: .band)
         MediaBackdrop {

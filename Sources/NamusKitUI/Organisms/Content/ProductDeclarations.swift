@@ -21,13 +21,13 @@ import SwiftUI
 /// )
 /// ```
 ///
-/// - States: every fact shown; folded, with Show all, after the four declarations.
-/// - Interactions: Show all, the list's, reveals the app's other facts.
+/// - States: every fact shown; folded, with Show All, after the four declarations.
+/// - Interactions: Show All, the list's, reveals the app's other facts.
 ///
 /// The four come first, in that order, then the app's other facts, in its order. Folded with a `collapsedCount`, it
-/// still shows all four: only the app's other facts wait for Show all. VoiceOver reads the title as a heading, then
+/// still shows all four: only the app's other facts wait for Show All. VoiceOver reads the title as a heading, then
 /// each declaration as one element, its label then its value, as any fact list's facts read. It writes nothing of its
-/// own: its fact list writes Show all, under "ui.fact-list".
+/// own: its fact list writes Show All, under "ui.fact-list".
 ///
 /// Don't use it for a product's specifications, which are a ``FactList`` of their own, or for the price.
 ///

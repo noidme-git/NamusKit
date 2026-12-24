@@ -5,9 +5,9 @@ import Testing
 @testable import NamusKitUI
 
 /// The call template's chrome: what shows it, hides it and keeps it, through the rules the template keeps and through
-/// the stage's "Show controls", activated as Voice Control does.
+/// the stage's "Show Controls", activated as Voice Control does.
 extension CallTemplateTests {
-    @Test("Show controls brings the chrome back and keeps it, with no wait, until a touch starts the wait again")
+    @Test("Show Controls brings the chrome back and keeps it, with no wait, until a touch starts the wait again")
     func chromeKeptUntilTouched() {
         var chrome = CallTemplateLook.Chrome()
         chrome.idled()
@@ -49,7 +49,7 @@ extension CallTemplateTests {
         #expect(chrome.isShown)
     }
 
-    @Test("Hidden chrome comes back from Show controls on a call with no stage and no corner, as from a tap anywhere")
+    @Test("Hidden chrome comes back from Show Controls on a call with no stage and no corner, as from a tap anywhere")
     func hiddenChromeComesBack() async throws {
         let clock = ManualClock()
         let drawn = DrawnAccessibility(
@@ -68,7 +68,7 @@ extension CallTemplateTests {
             drawn.applied.filter { $0 == TemplateStageLook.chrome(isShown: false) }.count
         }
         func showControls() -> ViewAccessibility? {
-            drawn.applied.first { AccessibilityWords($0).label == "Show controls" }
+            drawn.applied.first { AccessibilityWords($0).label == "Show Controls" }
         }
         #expect(hiddenBars() == 0)
         #expect(showControls()?.isHidden != false, "nothing to bring back while the chrome shows")
@@ -78,14 +78,14 @@ extension CallTemplateTests {
         drawn.draw()
         #expect(hiddenBars() == 2, "untouched, the header and the controls hide")
         #expect(showControls()?.isHidden == false)
-        try drawn.activate { AccessibilityWords($0).label == "Show controls" }
+        try drawn.activate { AccessibilityWords($0).label == "Show Controls" }
         await settle()
         drawn.draw()
-        #expect(hiddenBars() == 0, "Show controls brings both back")
+        #expect(hiddenBars() == 0, "Show Controls brings both back")
         #expect(showControls()?.isHidden == true)
     }
 
-    @Test("Show controls, activated without a touch as Voice Control and Full Keyboard Access do, keeps the chrome")
+    @Test("Show Controls, activated without a touch as Voice Control and Full Keyboard Access do, keeps the chrome")
     func showControlsKeepsTheChrome() async throws {
         let clock = ManualClock()
         let drawn = DrawnAccessibility(
@@ -107,7 +107,7 @@ extension CallTemplateTests {
         await settle()
         drawn.draw()
         #expect(hiddenBars() == 2, "untouched, the header and the controls hide")
-        try drawn.activate { AccessibilityWords($0).label == "Show controls" }
+        try drawn.activate { AccessibilityWords($0).label == "Show Controls" }
         await settle()
         drawn.draw()
         await settle()

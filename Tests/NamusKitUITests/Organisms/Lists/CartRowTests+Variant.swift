@@ -6,7 +6,7 @@ import Testing
 /// Changing a line's options from the cart, such as its colour or its size: where the app lets people, the options
 /// show as a chip after the row's words, which tells the app to show the choices.
 extension CartRowTests {
-    /// The shirt in the cart whose options people can change, with the app's Save for later and Remove.
+    /// The shirt in the cart whose options people can change, with the app's Save for Later and Remove.
     static func changeable(
         _ line: CartLine = shirt,
         isSelected: Binding<Bool>? = nil,

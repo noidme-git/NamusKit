@@ -15,7 +15,7 @@ struct TextButtonStyleTests {
         showsButtonShapes: Bool = false
     ) throws -> Pixels {
         let view = Button(role: role) {} label: {
-            Text(verbatim: "See all")
+            Text(verbatim: "See All")
         }
         .buttonStyle(TextButtonStyle(tone: tone))
         .disabled(!isEnabled)
@@ -48,7 +48,7 @@ struct TextButtonStyleTests {
 
     @Test("Its label is read as the system reads a button's, and takes taps over the minimum area")
     func label() {
-        let button = Button(String("See all")) {}.buttonStyle(TextButtonStyle())
+        let button = Button(String("See All")) {}.buttonStyle(TextButtonStyle())
         #expect(AppliedAccessibilityReading.values(in: button).contains(ButtonChromeLook.labelAccessibility))
     }
 

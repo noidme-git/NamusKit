@@ -176,9 +176,9 @@ struct VariantPickerTests {
         #expect(heard.words == ["Choose the missing options"])
     }
 
-    @Test("Its words are the kit's: Size chart, Choose one and the announcement")
+    @Test("Its words are the kit's: Size Chart, Choose one and the announcement")
     func words() {
-        #expect(String(localized: VariantPickerLook.sizeChart) == "Size chart")
+        #expect(String(localized: VariantPickerLook.sizeChart) == "Size Chart")
         #expect(String(localized: VariantPickerLook.chooseOne) == "Choose one")
         #expect(String(localized: VariantPickerLook.missingAnnouncement) == "Choose the missing options")
     }

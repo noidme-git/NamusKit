@@ -4,12 +4,12 @@ import SwiftUI
 /// What a filter sheet's main button says and allows, what applying, clearing and a new count do, and, in two panes,
 /// which facet is open and what its entry in the rail says.
 enum FilterSheetLook {
-    /// What the main button says: "Show 128 results", in the plural that fits the count; "Show results" while the app
+    /// What the main button says: "Show 128 Results", in the plural that fits the count; "Show Results" while the app
     /// counts.
     static func showTitle(resultCount: Int?) -> LocalizedStringResource {
         guard let resultCount else {
             return LocalizedStringResource(
-                "Show results",
+                "Show Results",
                 bundle: #bundle,
                 comment: """
                     The main button of a sheet of filters, while the app counts what the chosen filters find: it \
@@ -18,7 +18,7 @@ enum FilterSheetLook {
             )
         }
         return LocalizedStringResource(
-            "Show \(resultCount) results",
+            "Show \(resultCount) Results",
             bundle: #bundle,
             comment: """
                 The main button of a sheet of filters: how many results the chosen filters find, such as Show 128 \
@@ -39,7 +39,7 @@ enum FilterSheetLook {
         onApply()
     }
 
-    /// What Clear all does: clears each of the sheet's `facets` in `selection`, and writes it. A facet the sheet
+    /// What Clear All does: clears each of the sheet's `facets` in `selection`, and writes it. A facet the sheet
     /// doesn't show keeps its choice, as where a quick chip opens it with one facet of the list's.
     static func clearAll(_ selection: inout FilterSelection, facets: [FilterFacet], events: FilterSheetEvents) {
         for facet in facets {
@@ -48,7 +48,7 @@ enum FilterSheetLook {
         events.clearedAll()
     }
 
-    /// Whether Clear all can be tapped: while any of the sheet's `facets` has a choice in `selection`.
+    /// Whether Clear All can be tapped: while any of the sheet's `facets` has a choice in `selection`.
     static func canClear(_ selection: FilterSelection, facets: [FilterFacet]) -> Bool {
         facets.contains { selection.choice(for: $0) != nil }
     }

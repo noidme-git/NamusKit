@@ -91,7 +91,7 @@ struct GatedContentTests {
             state: state,
             reason: .acceptance,
             message: message,
-            actionTitle: Text(verbatim: "Send request"),
+            actionTitle: Text(verbatim: "Send Request"),
             action: {},
             content: { Text(verbatim: "+91 98765 43210") }
         )
@@ -138,7 +138,7 @@ struct GatedContentTests {
                 state: state,
                 reason: .acceptance,
                 message: Text(verbatim: "Shown once she accepts"),
-                actionTitle: Text(verbatim: "Send request"),
+                actionTitle: Text(verbatim: "Send Request"),
                 action: {},
                 content: { ComponentDirection.probe(ComponentDirection.red) }
             )

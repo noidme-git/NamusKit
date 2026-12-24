@@ -179,7 +179,7 @@ struct ParticipantGridTests {
         let log = ComponentLog()
         let drawn = DrawnAccessibility(Self.grid(1, corner: nil).frame(width: 360, height: 640).log(log.log))
         // A drag that settles writes the same corner as this action, which a test can run where it can't drag.
-        try drawn.performAction(named: "Move to top left")
+        try drawn.performAction(named: "Move to Top Left")
         let moved = CornerSnap.accessibility(resting: .topLeading, allowed: .all, layoutDirection: .leftToRight)
         // The move runs in the theme's motion, which the next updates apply.
         for _ in 0..<20 where !drawn.applied.contains(moved) {

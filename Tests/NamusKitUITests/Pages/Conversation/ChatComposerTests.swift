@@ -16,14 +16,14 @@ struct ChatComposerTests {
     func deleteFromBarThenSend() async throws {
         let model = HeldThread(ChatThread(.oneToOne, now: now), now: now)
         let drawn = DrawnAccessibility(ComposerHost(model: model).frame(width: PageChecks.width))
-        try drawn.activate(named: "Record voice message")
+        try drawn.activate(named: "Record Voice Message")
         #expect(model.thread.composing == .recording(since: now, isLocked: true))
-        await Self.settle(drawn, offering: "Delete recording")
-        try drawn.activate(named: "Delete recording")
+        await Self.settle(drawn, offering: "Delete Recording")
+        try drawn.activate(named: "Delete Recording")
         #expect(!model.thread.composing.isRecording)
         // The send button hears the recording end as the composer next updates: with nothing written, it's the
         // microphone again.
-        await Self.settle(drawn, offering: "Record voice message")
+        await Self.settle(drawn, offering: "Record Voice Message")
         model.thread.draft = "See you at the gate"
         await Self.settle(drawn, offering: "Send")
         try drawn.activate(named: "Send")
@@ -37,7 +37,7 @@ struct ChatComposerTests {
         let model = HeldThread(ChatThread(.recording, now: now), now: now)
         let recording = model.thread.composing
         let drawn = DrawnAccessibility(ComposerHost(model: model).frame(width: PageChecks.width))
-        try drawn.activate(named: "Record voice message")
+        try drawn.activate(named: "Record Voice Message")
         drawn.redraw()
         #expect(model.thread.composing == recording, "the send button started no recording over it")
         try drawn.activate(named: "Send")

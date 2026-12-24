@@ -31,8 +31,8 @@ import SwiftUI
 ///
 /// Its words are a `String`, since the matches are offsets in it. VoiceOver reads the row as a button: the words, then
 /// the scope, then the kind, "Red shoes, suggestion", or "Wireless earbuds, in Audio, suggestion"; a recent search
-/// people can delete offers "Delete" among its actions, so no one needs the swipe. The fill button is "Fill in Red
-/// shoes", which Voice Control also answers to as "Fill in". Both show the theme's focus ring under a keyboard.
+/// people can delete offers "Delete" among its actions, so no one needs the swipe. The fill button is "Fill In Red
+/// shoes", which Voice Control also answers to as "Fill In". Both show the theme's focus ring under a keyboard.
 ///
 /// It writes to the log under "ui.search-suggestion-row": at info when a person chooses the row, with its kind and its
 /// place in the list, fills the field with it, or deletes it, with whether a swipe or the named action did. Never its
@@ -289,22 +289,22 @@ enum SearchSuggestionRowLook {
         }
     }
 
-    /// "Fill in Red shoes": the fill button's name, with the suggestion's words.
+    /// "Fill In Red shoes": the fill button's name, with the suggestion's words.
     static func fillName(_ text: String) -> Text {
         Text(
-            "Fill in \(text)",
+            "Fill In \(text)",
             bundle: #bundle,
             comment: """
                 The spoken name of the arrow button on a search suggestion, then the suggestion's words: it puts them \
-                in the search field to keep editing, such as Fill in Red shoes.
+                in the search field to keep editing, such as Fill In Red shoes.
                 """
         )
     }
 
-    /// "Fill in": another name Voice Control answers to for the fill button.
+    /// "Fill In": another name Voice Control answers to for the fill button.
     static var otherFillName: Text {
         Text(
-            "Fill in",
+            "Fill In",
             bundle: #bundle,
             comment: """
                 Another name Voice Control answers to for the arrow button that puts a suggestion in a search field.

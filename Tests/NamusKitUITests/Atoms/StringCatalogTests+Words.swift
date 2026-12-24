@@ -20,60 +20,60 @@ extension StringCatalogTests {
         // Distances.
         "%@ away", "Less than %@ away",
         // Rings and gestures.
-        "In progress", "Move to top left", "Move to top right", "Move to bottom left", "Move to bottom right",
+        "In progress", "Move to Top Left", "Move to Top Right", "Move to Bottom Left", "Move to Bottom Right",
         "Choose it from the actions; a double tap does nothing", "%lld new", "All seen", "Copy", "Dismiss",
         // Ratings, pages, tags, countdowns, steps, timelines and long words.
         "Rating", "No rating", "%lld of %lld", "In common", "%lld in common", "Ending soon",
         "Step %lld of %lld, not started", "Step %lld of %lld, current", "Step %lld of %lld, done",
-        "Step %lld of %lld, failed", "Shows the details", "Hides the details", "Status updated", "Read more",
-        "Read less",
+        "Step %lld of %lld, failed", "Shows the details", "Hides the details", "Status updated", "Read More",
+        "Read Less",
         // Prices, ratings, choosing and adjusting, images, failures.
-        "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
-        "Increase quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
-        "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load",
+        "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease Quantity",
+        "Increase Quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
+        "Remove Filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load",
         // A bar's leading actions, in their menu.
-        "More actions",
+        "More Actions",
         // Forms and common, batch C2.
-        "Country code", "Phone number", "%@, required", "%lld/%lld", "%lld characters left",
-        "%lld characters over the limit", "Show password", "Hide password", "Available in %@", "%@ is available",
-        "Available now", "Learn more", "Sponsored", "Why am I seeing this ad?", "Why this ad", "Open this link?",
+        "Country Code", "Phone number", "%@, required", "%lld/%lld", "%lld characters left",
+        "%lld characters over the limit", "Show Password", "Hide Password", "Available in %@", "%@ is available",
+        "Available now", "Learn More", "Sponsored", "Why am I seeing this ad?", "Why This Ad", "Open this link?",
         "It goes to %@.", "This address is written in another alphabet, so it can look like a site you know.",
         "This address has a name before an @, which can hide the site it really goes to.",
         // A conversation's flags, reactions, voice messages, transfers, composer and calls.
         "Edited", "Starred", "Pinned", "Disappearing", "Protected", "Reactions", "%lld, including you", "+%lld",
-        "%lld more", "React with %@", "More reactions", "Voice message, %@", "%@ played", "%@×", "Voice message",
-        "Play", "Pause", "Change speed", "Couldn't play", "Not played", "Live voice message, %@", "Download",
-        "Cancel download",
-        "Cancel sending", "Waiting", "Download complete", "Download failed", "Sending complete", "Sending failed",
-        "Send", "Record voice message", "Send later", "Cancel", "Recording", "Recording cancelled",
-        "Scroll to newest", "Missed voice call", "Missed video call", "Declined voice call", "Declined video call",
+        "%lld more", "React with %@", "More Reactions", "Voice message, %@", "%@ played", "%@×", "Voice message",
+        "Play", "Pause", "Change Speed", "Couldn't play", "Not played", "Live voice message, %@", "Download",
+        "Cancel Download",
+        "Cancel Sending", "Waiting", "Download complete", "Download failed", "Sending complete", "Sending failed",
+        "Send", "Record Voice Message", "Send Later", "Cancel", "Recording", "Recording cancelled",
+        "Scroll to Newest", "Missed voice call", "Missed video call", "Declined voice call", "Declined video call",
         "Unanswered voice call", "Unanswered video call", "Cancelled voice call", "Cancelled video call",
         "Incoming voice call", "Incoming video call", "Outgoing voice call", "Outgoing video call", "%lld times",
         "Info",
         // Spoken lists, swipe actions, search, codes, copying, addresses and avatars.
-        "%@, %@", "%lld left", "%@ left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear",
-        "Recent search", "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@",
-        "Code not accepted", "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
+        "%@, %@", "%lld left", "%@ left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear Text", "Clear",
+        "Recent search", "Suggestion", "Category", "Fill In %@", "Fill In", "Delete", "Code", "%lld of %@",
+        "Code not accepted", "Copied", "Default", "Edit", "Online", "Edit Photo", "Change Photo",
         // Stacks of faces, allowances, polls, suggestions, holding to confirm, coupons and passcodes.
         "%lld more people", "%lld of %lld left", "Unlimited", "None left", "Renews in", "Renewing", "%lld votes",
         "Suggestions", "Asks you to confirm", "Coupon code", "Apply", "Applied", "Code applied",
         "Couldn't apply the code", "This code isn't valid", "This code has expired",
         "This code doesn't apply to this order", "This code has already been used", "Passcode",
-        "%lld of %lld digits entered", "Delete digit", "Use Face ID", "Use Touch ID", "Use Optic ID",
+        "%lld of %lld digits entered", "Delete Digit", "Use Face ID", "Use Touch ID", "Use Optic ID",
         "Passcode not accepted", "Too many attempts", "Try again in", "Try again now",
         // An allowance's renewal: the day, then the days left in its last week.
         "Renews on %@", "Renews in %lld days",
         // Batch P2b: measures, sharing, the shutter, the theme picker and allowances.
-        "Reached", "All done", "Contact, %@", "Take photo", "Record video", "Stop recording",
+        "Reached", "All done", "Contact, %@", "Take Photo", "Record Video", "Stop Recording",
         "Recording video", "Video recording stopped", "Appearance", "Units", "%lld rows", "%@, highlighted",
-        "Security code", "QR code", "Scan code", "Mark as verified", "Marked as verified",
+        "Security code", "QR code", "Scan Code", "Mark as Verified", "Marked as verified",
         "This code has changed since you verified it. Compare it again.",
         // Choosing, facts, prices, ratings, swatches and filters.
-        "%@ fee", "Show all", "Price details", "Total", "You save %@", "Hides the price details",
-        "Shows the price details", "Write a review", "%lld stars", "Show %lld more", "Filters", "Clear all",
+        "%@ fee", "Show All", "Price Details", "Total", "You save %@", "Hides the price details",
+        "Shows the price details", "Write a Review", "%lld stars", "Show %lld More", "Filters", "Clear All",
         "%lld applied", "Clear %@",
         // Quotes, link previews and thumbnails.
-        "Replying to %@", "Quoting %@", "Original message not found", "Remove preview", "View once", "Opened",
+        "Replying to %@", "Quoting %@", "Original message not found", "Remove Preview", "View once", "Opened",
         // Media controls.
         "Playback position", "Unmute", "Picture in Picture",
         // Lists people search, and lists of what happened.
@@ -87,14 +87,14 @@ extension StringCatalogTests {
         "Only part of it is allowed. You can allow more in Settings.",
         "This device doesn't allow it, so it can't be turned on here.",
         // The report form.
-        "Details", "Send report", "Add details to send your report.", "Thanks for letting us know.",
+        "Details", "Send Report", "Add details to send your report.", "Thanks for letting us know.",
         "Couldn't send your report. Try again.",
         // A product's card.
-        "Unsave", "Saved", "Add to cart", "In cart", "%lld colours", "In cart, %lld", "Removed from cart",
+        "Unsave", "Saved", "Add to Cart", "In cart", "%lld colours", "In cart, %lld", "Removed from cart",
         // A cart's row.
-        "Save for later", "Move to cart", "Price dropped from %@", "Price went up from %@", "Changes the options",
+        "Save for Later", "Move to Cart", "Price dropped from %@", "Price went up from %@", "Changes the options",
         // A product's variants.
-        "Size chart", "Choose one", "Choose the missing options",
+        "Size Chart", "Choose one", "Choose the missing options",
         // A delivery check.
         "Postal code", "Enter a valid postal code", "Couldn't check delivery. Try again.", "Delivery available",
         "Delivery not available here", "Arrives", "Delivery fee", "Pay on delivery", "Available", "Deliver to %@",
@@ -107,13 +107,13 @@ extension StringCatalogTests {
         // A facet's section.
         "None", "%lld chosen", "%lld and up",
         // The bar above a composer.
-        "Editing", "Commenting on %@", "Cancel reply", "Cancel editing", "Cancel comment",
+        "Editing", "Commenting on %@", "Cancel Reply", "Cancel Editing", "Cancel Comment",
         // A person's title.
         "Active today",
         // A person's tile in a call.
         "Speaking", "Microphone off", "Video off", "Video paused", "Pinned to the screen",
         // A request's bar: where it stands, its actions, the question before declining, and a failure.
-        "Request sent", "Send request", "Accept", "Decline", "Withdraw", "Remind", "Decline this request?",
+        "Request sent", "Send Request", "Accept", "Decline", "Withdraw", "Remind", "Decline this request?",
         "Couldn't do that. Try again.",
         // What it announces once a request was withdrawn or a reminder sent, which change none of its words.
         "Request withdrawn", "Reminder sent",
@@ -125,19 +125,19 @@ extension StringCatalogTests {
         // A profile's tile kept hidden.
         "Hidden profile",
         // A person's safety menu.
-        "More options", "Report…", "Block", "Block %@?",
+        "Report…", "Block", "Block %@?",
         // A sheet of filters' main button.
-        "Show results", "Show %lld results",
+        "Show Results", "Show %lld Results",
         // A profile's section: the button that asks for its hidden details.
-        "Request details",
+        "Request Details",
         // A call's controls; Accept, Decline and Close are the kit's shared words, and Mute is keyed as theirs.
-        "End call", "Speaker", "Camera", "Flip", "Add people", "Call again",
+        "End Call", "Speaker", "Camera", "Flip", "Add People", "Call Again",
         // A call's grid of people: VoiceOver's hints on a tile.
         "Shows this person large", "Shows everyone again",
         // A person's card: the button that opens the whole profile.
-        "View profile",
+        "View Profile",
         // A voice recording's bar.
-        "Delete recording", "Pause recording", "Resume recording", "Recording paused", "Slide to cancel",
+        "Delete Recording", "Pause Recording", "Resume Recording", "Recording paused", "Slide to cancel",
         // A media viewer's pages.
         "Photos and videos",
         // A form of preferences.
@@ -151,13 +151,13 @@ extension StringCatalogTests {
         // An album's name.
         "%lld photos", "%lld videos", "%lld photos and videos",
         // A poll's card.
-        "Select one", "Select one or more", "Poll closed", "View votes",
+        "Select one", "Select one or more", "Poll closed", "View Votes",
         // A shared location's card.
-        "Live until %@", "Live location ended", "Stop sharing",
+        "Live until %@", "Live location ended", "Stop Sharing",
         // A person's own checks.
         "Verify",
         // The bar that finds words in a conversation or a page.
-        "Find", "Previous result", "Next result", "Result %lld of %lld",
+        "Find", "Previous Result", "Next Result", "Result %lld of %lld",
         // How well something matches what a person asked for.
         "%lld of %lld match", "Hides the criteria", "Shows the criteria",
         // A list of completions floating by a field.
@@ -165,21 +165,21 @@ extension StringCatalogTests {
         // A grid of a person's own photos.
         "Make Main Photo", "Move Earlier", "Move Later", "Hide from Others", "Show to Others", "Add Photo",
         "Hidden from others",
-        "Add video",
+        "Add Video",
         // A list of offers on an order.
-        "View terms",
+        "View Terms",
         "Valid till %@",
         // A choice of a delivery, pickup or appointment window.
         "Full",
         // A question about a product, with its top answer.
-        "No answers yet", "See all %lld answers",
+        "No answers yet", "See All %lld Answers",
         // A choice of plans to pay in installments.
         "%lld months", "%lld payments", "%@ a month", "%@ every %@", "%@ a year", "No interest", "Interest",
         "Not available for this purchase",
         // A price per period, as it shows, and the readings of a price per hour, day or week.
         "%@/hour", "%@/day", "%@/week", "%@/month", "%@/year", "%@ an hour", "%@ a day", "%@ a week",
         // A row of photos and videos under a heading.
-        "See all",
+        "See All",
         // A checkbox over several values while some of them are on and some off.
         "Mixed",
         // A camera's scan: how many things it found, which VoiceOver announces.
@@ -294,7 +294,7 @@ extension StringCatalogTests {
         "place-picker-template.recentre": "Show My Location",
         // A call made small, as the button that makes it full again is named, and what brings a full-screen stage's
         // hidden controls back, such as a video call's.
-        "call-template.return-to-call": "Return to call", "template-stage.show-controls": "Show controls",
+        "call-template.return-to-call": "Return to Call", "template-stage.show-controls": "Show Controls",
         // A live location's line saying when it last moved: the offline bar's "Updated" says when content was fetched.
         "location-card.updated %@": "Updated %@",
         // A camera's flash modes, read after "Flash": "On" and "Off" alone say nothing of what they're about.

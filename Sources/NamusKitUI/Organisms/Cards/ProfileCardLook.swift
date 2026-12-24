@@ -60,7 +60,7 @@ enum ProfileCardLook {
         Array(items.prefix(max(limit, 0)))
     }
 
-    /// What VoiceOver hears of the card: one element, its details' words in order, with "View profile" as its action
+    /// What VoiceOver hears of the card: one element, its details' words in order, with "View Profile" as its action
     /// where the card can open the whole profile.
     static func accessibility(canExpand: Bool) -> ViewAccessibility {
         let expand = ViewAccessibility.NamedAction(.kit(viewProfileWords), runs: ProfileCardAction.expand)
@@ -73,16 +73,16 @@ enum ProfileCardLook {
     /// What VoiceOver hears of the photos: nothing, since the name says who; the whole profile shows them one by one.
     static let photosAccessibility = ViewAccessibility.hidden
 
-    /// What a tap on "View profile" does: writes it, with the profile's `id` redacted, then runs `onExpand`.
+    /// What a tap on "View Profile" does: writes it, with the profile's `id` redacted, then runs `onExpand`.
     static func expand(_ id: String, events: ProfileCardEvents, onExpand: () -> Void) {
         events.expandTapped(id: id)
         onExpand()
     }
 
-    /// "View profile": the button on a person's card that opens their whole profile, and VoiceOver's action for it.
+    /// "View Profile": the button on a person's card that opens their whole profile, and VoiceOver's action for it.
     static var viewProfileWords: LocalizedStringResource {
         LocalizedStringResource(
-            "View profile",
+            "View Profile",
             bundle: #bundle,
             comment: """
                 A button on a person's card, in a deck people swipe through or a feed, that opens the person's whole \

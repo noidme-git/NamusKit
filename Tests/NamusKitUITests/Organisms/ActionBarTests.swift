@@ -13,8 +13,8 @@ struct ActionBarTests {
         let events = ActionBarEvents(log: log.log)
         var bought = 0
         var added = 0
-        ActionBarLook.tap(BarAction(String("Buy now")) { bought += 1 }, kind: .primary, events: events)
-        ActionBarLook.tap(BarAction(String("Add to cart")) { added += 1 }, kind: .secondary, events: events)
+        ActionBarLook.tap(BarAction(String("Buy Now")) { bought += 1 }, kind: .primary, events: events)
+        ActionBarLook.tap(BarAction(String("Add to Cart")) { added += 1 }, kind: .secondary, events: events)
         #expect(bought == 1)
         #expect(added == 1)
         #expect(log.written == [
@@ -28,7 +28,7 @@ struct ActionBarTests {
         let log = ComponentLog()
         let heard = HeardAnnouncements()
         func bar(isLoading: Bool) -> some View {
-            ActionBar(isLoading: isLoading, primary: BarAction(String("Send request")) {})
+            ActionBar(isLoading: isLoading, primary: BarAction(String("Send Request")) {})
                 .frame(width: 360)
                 .environment(\.announcer, Announcer { heard.announce($0) })
                 .environment(\.locale, Self.english)
@@ -72,8 +72,8 @@ struct ActionBarTests {
     @Test("As drawn, a group with the summary and each button, each with the chrome that draws the focus ring")
     func drawn() {
         let bar = ActionBar(
-            primary: BarAction(String("Buy now")) {},
-            secondary: BarAction(String("Add to cart"), systemImage: "cart") {}
+            primary: BarAction(String("Buy Now")) {},
+            secondary: BarAction(String("Add to Cart"), systemImage: "cart") {}
         ) {
             Text(verbatim: "₹499")
         }
@@ -91,7 +91,7 @@ struct ActionBarTests {
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let bar = ActionBar(primary: BarAction(String("Buy now")) {}) {
+        let bar = ActionBar(primary: BarAction(String("Buy Now")) {}) {
             ComponentDirection.probe(ComponentDirection.red)
         }
         .frame(width: 360)
@@ -124,8 +124,8 @@ struct ActionBarTests {
     @Test("A summary the app fills with nothing, as an `if` that's false, leaves the buttons the bar's width")
     func unfilledSummary() throws {
         let showsTotal = false
-        let primary = BarAction(String("Buy now")) {}
-        let secondary = BarAction(String("Add to cart")) {}
+        let primary = BarAction(String("Buy Now")) {}
+        let secondary = BarAction(String("Add to Cart")) {}
         let unfilled = ActionBar(primary: primary, secondary: secondary) {
             if showsTotal {
                 Text(verbatim: "₹499")
@@ -148,7 +148,7 @@ struct ActionBarTests {
     @Test("An action that can't be taken yet is disabled on its own, while the other stays live")
     func actionDisabled() {
         let waiting = BarAction(String("Place order"), isEnabled: false) {}
-        let live = BarAction(String("Save for later")) {}
+        let live = BarAction(String("Save for Later")) {}
         #expect(ActionBarLook.isDisabled(waiting, isLoading: false))
         #expect(!ActionBarLook.isDisabled(live, isLoading: false))
         #expect(ActionBarLook.isDisabled(live, isLoading: true), "a loading action waits")
@@ -158,7 +158,7 @@ struct ActionBarTests {
     /// Its surface stopped above the bottom inset, so content scrolled under it showed through a strip below it.
     @Test("In the screen's bottom safe area inset, its surface reaches the screen's bottom edge")
     func reachesBottomEdge() throws {
-        let bar = ActionBar(primary: BarAction(String("Buy now")) {})
+        let bar = ActionBar(primary: BarAction(String("Buy Now")) {})
         let screen = try SurfaceSafeAreaTests.screen(with: bar)
         #expect(screen.colour(column: screen.width / 2, row: screen.height - 1).alpha == 255)
     }

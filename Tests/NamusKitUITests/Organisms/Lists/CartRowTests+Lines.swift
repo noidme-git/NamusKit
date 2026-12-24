@@ -53,7 +53,7 @@ extension CartRowTests {
         ComponentDirection.probe(ComponentDirection.blue, squares: 4)
     }
 
-    /// `line` in the cart, with the app's Save for later and Remove, as wide as a phone's row.
+    /// `line` in the cart, with the app's Save for Later and Remove, as wide as a phone's row.
     static func inCart(_ line: CartLine) -> some View {
         CartRow(line, quantity: .constant(1), onSaveForLater: {}, onRemove: {}).frame(width: 360)
     }

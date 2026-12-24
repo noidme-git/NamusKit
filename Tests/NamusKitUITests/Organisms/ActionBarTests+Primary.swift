@@ -82,7 +82,7 @@ struct ActionBarPrimaryViewTests {
     func keepsItsWidth() throws {
         let bar = ActionBar(
             leading: [ActionBarLeadingTests.store(), ActionBarLeadingTests.chat()],
-            secondary: BarAction(String("Add to cart")) {}
+            secondary: BarAction(String("Add to Cart")) {}
         ) {
             Self.probe.frame(minWidth: Self.systemButtonWidth)
         } summary: {
@@ -96,7 +96,7 @@ struct ActionBarPrimaryViewTests {
         // Two pixels a point.
         #expect(columns.count >= Int(Self.systemButtonWidth) * 2, "the app's view keeps its least width")
         let names = ActionBarLeadingTests.names(in: bar)
-        #expect(names.contains("More actions"), "the leading actions make room in their menu")
+        #expect(names.contains("More Actions"), "the leading actions make room in their menu")
         #expect(!names.contains("Store") && !names.contains("Chat"))
     }
 

@@ -42,8 +42,8 @@ enum ShutterButtonLook {
         }
     }
 
-    /// What VoiceOver hears of the button in `mode`: "Take photo", with "Record video" among its actions while it's
-    /// enabled, or in video mode "Record video" alone, which its double tap does; "Stop recording" while a video
+    /// What VoiceOver hears of the button in `mode`: "Take Photo", with "Record Video" among its actions while it's
+    /// enabled, or in video mode "Record Video" alone, which its double tap does; "Stop Recording" while a video
     /// records. Voice Control answers to the same words. Disabled, it offers no action.
     static func accessibility(isRecording: Bool, isEnabled: Bool, mode: CaptureMode = .photo) -> ViewAccessibility {
         let name = if isRecording { stopRecording } else if mode == .video { recordVideo } else { takePhoto }
@@ -98,20 +98,20 @@ enum ShutterButtonLook {
         announcer.announce(String(localized: words))
     }
 
-    /// "Take photo": the button's name while it's idle.
+    /// "Take Photo": the button's name while it's idle.
     static var takePhoto: LocalizedStringResource {
         LocalizedStringResource(
-            "Take photo",
+            "Take Photo",
             bundle: #bundle,
             comment: "The name of a camera's shutter button: activating it takes a photo."
         )
     }
 
-    /// "Record video": the action that starts a video in place of holding the button, and the button's name in video
+    /// "Record Video": the action that starts a video in place of holding the button, and the button's name in video
     /// mode, whose activation starts one.
     static var recordVideo: LocalizedStringResource {
         LocalizedStringResource(
-            "Record video",
+            "Record Video",
             bundle: #bundle,
             comment: """
                 An action on a camera's shutter button, offered by VoiceOver and Voice Control in place of holding \
@@ -121,10 +121,10 @@ enum ShutterButtonLook {
         )
     }
 
-    /// "Stop recording": the button's name while a video records.
+    /// "Stop Recording": the button's name while a video records.
     static var stopRecording: LocalizedStringResource {
         LocalizedStringResource(
-            "Stop recording",
+            "Stop Recording",
             bundle: #bundle,
             comment: "The name of a camera's shutter button while it records a video: activating it stops the video."
         )

@@ -39,7 +39,7 @@ import SwiftUI
 /// is focused, under Reduce Motion and while VoiceOver runs, which reads only the first.
 ///
 /// VoiceOver reads the field as a search field, by its prompt, with the words typed as its value; the clear button is
-/// "Clear text", which Voice Control also answers to as "Clear". A turning ring reads "In progress", and VoiceOver
+/// "Clear Text", which Voice Control also answers to as "Clear". A turning ring reads "In progress", and VoiceOver
 /// announces "In progress" as the app starts searching, since the ring takes the clear button's place unasked.
 /// Each accessory reads by its name after the field, then the app's reason while it's dimmed. The button form reads
 /// "Search", as a button, with the prompt as its value, then its accessories.
@@ -290,9 +290,9 @@ enum SearchFieldLook {
         }
     }
 
-    /// "Clear text": the clear button's name.
+    /// "Clear Text": the clear button's name.
     static var clearName: Text {
-        Text("Clear text", bundle: #bundle, comment: "The spoken name of the X button that empties a search field.")
+        Text("Clear Text", bundle: #bundle, comment: "The spoken name of the X button that empties a search field.")
     }
 
     /// "Clear": another name Voice Control answers to for the clear button.

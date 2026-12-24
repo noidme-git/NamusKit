@@ -19,8 +19,8 @@ struct SecurityCodeCardTests {
     func words() {
         #expect(String(localized: SecurityCodeCardLook.codeName) == "Security code")
         #expect(String(localized: SecurityCodeCardLook.qrCodeName) == "QR code")
-        #expect(String(localized: SecurityCodeCardLook.scanName) == "Scan code")
-        #expect(String(localized: SecurityCodeCardLook.markName) == "Mark as verified")
+        #expect(String(localized: SecurityCodeCardLook.scanName) == "Scan Code")
+        #expect(String(localized: SecurityCodeCardLook.markName) == "Mark as Verified")
         #expect(String(localized: SecurityCodeCardLook.markedVerified) == "Marked as verified")
         #expect(
             String(localized: SecurityCodeCardLook.changedWords)
@@ -41,7 +41,7 @@ struct SecurityCodeCardTests {
         #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count >= 3, "scan, copy, mark")
     }
 
-    @Test("Without a way to scan, there's no Scan code; once verified, no Mark as verified")
+    @Test("Without a way to scan, there's no Scan Code; once verified, no Mark as Verified")
     func buttons() {
         func labels(_ card: SecurityCodeCard) -> Int {
             AppliedAccessibilityReading.values(in: card.frame(width: 340))
@@ -52,7 +52,7 @@ struct SecurityCodeCardTests {
         let noScan = labels(SecurityCodeCard(code: Self.code, payload: "pairing", onMarkVerified: {}))
         let verified = labels(SecurityCodeCard(code: Self.code, payload: "pairing", status: .verified) {})
         #expect(noScan == full - 1)
-        #expect(verified < full, "Mark as verified gives way to the verified mark")
+        #expect(verified < full, "Mark as Verified gives way to the verified mark")
     }
 
     @Test("Copy puts the written code on the pasteboard, announces Copied and is written at info, never the code")

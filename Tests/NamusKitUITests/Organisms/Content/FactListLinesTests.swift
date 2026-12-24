@@ -11,13 +11,13 @@ struct FactListLinesTests {
         (0..<count).map { Text(verbatim: "Line \($0)") }
     }
 
-    @Test("Collapsed, it shows the first lines and offers Show all; whole, it shows them all and offers nothing")
+    @Test("Collapsed, it shows the first lines and offers Show All; whole, it shows them all and offers nothing")
     func collapsed() {
         let collapsed = AppliedAccessibilityReading.values(
             in: FactList(String("Highlights"), lines: Self.lines(3), collapsedCount: 2)
         )
         #expect(collapsed.filter { $0 == FactListLook.lineAccessibility }.count == 2)
-        #expect(collapsed.contains(ButtonChromeLook.labelAccessibility), "the header's Show all button")
+        #expect(collapsed.contains(ButtonChromeLook.labelAccessibility), "the header's Show All button")
         let whole = AppliedAccessibilityReading.values(in: FactList(String("Highlights"), lines: Self.lines(3)))
         #expect(whole.filter { $0 == FactListLook.lineAccessibility }.count == 3)
         #expect(!whole.contains(ButtonChromeLook.labelAccessibility), "nothing to show")
@@ -39,7 +39,7 @@ struct FactListLinesTests {
         #expect(hidden(2) - hidden(0) == 2, "each line's bullet")
     }
 
-    @Test("Once Show all reveals the rest, VoiceOver moves to the first line it revealed, as the button goes")
+    @Test("Once Show All reveals the rest, VoiceOver moves to the first line it revealed, as the button goes")
     func focusAfterShowingAll() {
         let rows = FactListRow.lines(Self.lines(8))
         #expect(FactListLook.firstRevealed(rows, collapsedCount: 6) == .line(6))

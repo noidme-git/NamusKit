@@ -43,12 +43,12 @@ struct PhoneFieldTests {
         #expect(!CallingCodeSpokenStyle(locale: Self.english).format(Self.india).contains("\u{2066}"))
     }
 
-    @Test("The code button reads Country code, India, +91, and the number Phone number; Voice Control takes both")
+    @Test("The code button reads Country Code, India, +91, and the number Phone number; Voice Control takes both")
     func words() {
         let code = AccessibilityWords(PhoneFieldLook.codeAccessibility(Self.india))
-        #expect(code.label == "Country code")
+        #expect(code.label == "Country Code")
         #expect(code.value == "India, +91")
-        #expect(code.inputLabels == ["Country code"])
+        #expect(code.inputLabels == ["Country Code"])
         let number = AccessibilityWords(PhoneFieldLook.numberAccessibility)
         #expect(number.label == nil, "the system reads the field by its own label")
         #expect(number.inputLabels == ["Phone number"])
@@ -104,7 +104,7 @@ struct PhoneFieldTests {
         #expect(number.inputLabels == ["Phone number"], "Voice Control still answers to the field's name")
         let field = PhoneField(code: Self.india, number: .constant(""), onChooseCode: nil).frame(width: 340)
         let applied = AppliedAccessibilityReading.values(in: field)
-        #expect(!applied.contains(PhoneFieldLook.codeAccessibility(Self.india)), "no Country code button")
+        #expect(!applied.contains(PhoneFieldLook.codeAccessibility(Self.india)), "no Country Code button")
         #expect(!applied.contains(ButtonChromeLook.labelAccessibility), "nothing to tap")
         #expect(applied.contains(PhoneFieldLook.numberAccessibility(fixedCode: Self.india)))
         #expect(applied.contains(.hidden), "the drawn code is skipped: the number reads it")

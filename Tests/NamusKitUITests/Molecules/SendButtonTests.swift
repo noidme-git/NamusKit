@@ -157,14 +157,14 @@ struct SendButtonTests {
         #expect(gesture.phase == .locked)
     }
 
-    @Test("It's called Send, Record voice message or Save, never by its gesture; a held recording shows in danger")
+    @Test("It's called Send, Record Voice Message or Save, never by its gesture; a held recording shows in danger")
     func names() {
         let english = Locale(identifier: "en_IN")
         func name(_ mode: SendButton.Mode, _ phase: SendButtonGesture.Phase = .idle) -> String {
             BuiltStrings.string(SendButtonLook(mode: mode, phase: phase, tone: .accent).name, in: english)
         }
         #expect(name(.send) == "Send")
-        #expect(name(.record) == "Record voice message")
+        #expect(name(.record) == "Record Voice Message")
         #expect(name(.save) == "Save")
         #expect(name(.record, .locked) == "Send")
         let held = SendButtonLook(mode: .record, phase: .recording(since: Self.start), tone: .accent)
@@ -173,14 +173,14 @@ struct SendButtonTests {
         #expect(SendButtonLook(mode: .record, phase: .idle, tone: .accent).systemImage == "mic.fill")
     }
 
-    @Test("While recording, Send and Cancel are actions; on Send, Send later where the app schedules")
+    @Test("While recording, Send and Cancel are actions; on Send, Send Later where the app schedules")
     func actions() {
         let recording = SendButtonLook(mode: .record, phase: .locked, tone: .accent).accessibility(canSchedule: true)
         #expect(recording.actions.map(\.name.english) == ["Send", "Cancel"])
         #expect(recording.actions.map { $0.action.value(as: SendButtonGesture.Output.self) }
             == [.recordFinished, .recordCancelled(.dismissed)])
         let send = SendButtonLook(mode: .send, phase: .idle, tone: .accent)
-        #expect(send.accessibility(canSchedule: true).actions.map(\.name.english) == ["Send later"])
+        #expect(send.accessibility(canSchedule: true).actions.map(\.name.english) == ["Send Later"])
         #expect(send.accessibility(canSchedule: false).actions.isEmpty)
     }
 
@@ -243,7 +243,7 @@ struct SendButtonTests {
     func target() {
         let applied = AppliedAccessibilityReading.values(in: SendButton(mode: .record) {})
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
-        #expect(applied.contains { $0.inputLabels.first?.spokenEnglish == "Record voice message" })
+        #expect(applied.contains { $0.inputLabels.first?.spokenEnglish == "Record Voice Message" })
     }
 
     @Test("Its tokens change the theme's for it alone")

@@ -11,7 +11,7 @@ import SwiftUI
 /// shows a placeholder in their place. The photos keep at least three fifths of the card's height, or the share its
 /// ``ProfileCardTokens`` give, and the details show as much as fits the rest: the facts go first, then the tags and
 /// the line about the person, then the highlights, the presence and the distance, so the name and age always show,
-/// taking more of the height only where even they don't fit; the whole profile, which "View profile" opens where the
+/// taking more of the height only where even they don't fit; the whole profile, which "View Profile" opens where the
 /// app gives the action, shows the rest. The distance shows in whole units with a floor (see ``DistanceText``), and
 /// the presence in a conversation's words: "Online", "Active today" or when the person was last seen.
 ///
@@ -29,10 +29,10 @@ import SwiftUI
 ///
 /// - States: photos visible or concealed, loading, or none; with or without presence, distance, highlights, a
 ///   headline, tags and facts; as much detail as fits under the photos' share.
-/// - Interactions: a tap on a photo's half; "View profile".
+/// - Interactions: a tap on a photo's half; "View Profile".
 ///
 /// VoiceOver reads the card as one element: the name and age, what's been checked, the presence, the distance, the
-/// highlights, the line about the person, the tags and the facts, with "View profile" as its action; in a deck, the
+/// highlights, the line about the person, the tags and the facts, with "View Profile" as its action; in a deck, the
 /// deck's actions join it. The photos are decoration to it, since the name says who. The card mirrors in
 /// right-to-left languages. The photos' share, the padding and the space between the details come from
 /// ``ProfileCardTokens``.
@@ -61,7 +61,7 @@ public struct ProfileCard: View {
     /// - Parameters:
     ///   - profile: The person. Its identifier is the one the card's log entries redact.
     ///   - photoAccess: Where the profile's concealed photos stand: hidden by default.
-    ///   - onExpand: What "View profile" opens, such as the whole profile; no button without it. None by default.
+    ///   - onExpand: What "View Profile" opens, such as the whole profile; no button without it. None by default.
     public init(_ profile: ProfileSummary, photoAccess: GateState = .locked, onExpand: (() -> Void)? = nil) {
         self.profile = profile
         self.photoAccess = photoAccess

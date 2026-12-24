@@ -45,8 +45,8 @@ import SwiftUI
 ///
 /// VoiceOver reads each part as itself, in the order they're laid out: Close, the time recorded while a video records,
 /// read when VoiceOver reaches it and never each second, Flash with its mode as the value ("Off", "On", "Auto"), the
-/// captures, each as a photo or a video with its place among them, the shutter, "Take photo", with "Record video"
-/// among its actions, or in video mode "Record video", Flip, and the choice, "Camera mode", with Photo and Video.
+/// captures, each as a photo or a video with its place among them, the shutter, "Take Photo", with "Record Video"
+/// among its actions, or in video mode "Record Video", Flip, and the choice, "Camera mode", with Photo and Video.
 /// Voice Control answers to each by the same words.
 ///
 /// It writes to the log under "ui.capture-controls": at notice as it shows and as it goes; at info each tap on close,

@@ -1,7 +1,7 @@
 import NamusKitCore
 import SwiftUI
 
-/// The bar along the bottom of a screen with its main action, such as "Buy now", "Checkout" or "Send request": a
+/// The bar along the bottom of a screen with its main action, such as "Buy Now", "Checkout" or "Send Request": a
 /// summary at its leading edge, such as a price, and one or two buttons.
 ///
 /// It's drawn on the theme's ``SurfaceRole/bar`` surface, with the theme's edge for a bar, across the screen's width;
@@ -31,7 +31,7 @@ import SwiftUI
 ///     ActionBar(
 ///         isLoading: cart.isPlacingOrder,
 ///         primary: BarAction("Place order") { cart.placeOrder() },
-///         secondary: BarAction("Save for later") { cart.save() }
+///         secondary: BarAction("Save for Later") { cart.save() }
 ///     ) {
 ///         PriceLabel(cart.total, caption: Text("Incl. of all taxes"))
 ///     }
@@ -40,7 +40,7 @@ import SwiftUI
 ///
 /// VoiceOver reads the leading actions first, by name, then the summary, as one element, then the actions as buttons,
 /// the primary with "In progress" as its value while it loads, and an action disabled for a reason with the reason as
-/// its hint, so the words under the bar are skipped; the menu of leading actions is "More actions", where an action
+/// its hint, so the words under the bar are skipped; the menu of leading actions is "More Actions", where an action
 /// that can't be taken shows its reason as its item's subtitle, read after its title, and none shows under the bar;
 /// the app's own primary reads as it reads itself. Voice Control answers to each button's title, and each shows the
 /// theme's focus ring under a keyboard. The space inside it and between its parts come from ``ActionBarTokens``.
@@ -365,10 +365,10 @@ struct ActionBarEvents {
 #Preview("Action bar") {
     ThemesPreview {
         VStack(spacing: 12) {
-            ActionBar(primary: BarAction(String("Buy now")) {}, secondary: BarAction(String("Add to cart")) {}) {
+            ActionBar(primary: BarAction(String("Buy Now")) {}, secondary: BarAction(String("Add to Cart")) {}) {
                 Text(verbatim: "₹499").textRole(.price)
             }
-            ActionBar(isLoading: true, primary: BarAction(String("Send request")) {})
+            ActionBar(isLoading: true, primary: BarAction(String("Send Request")) {})
         }
         .frame(width: 320)
     }

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Accept", "Decline", "Withdraw",
 /// "Cancel", "Close", "Copy", "Delete", "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play",
-/// "Pause", "Like", "Mute", "Unmute", "Clear", "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice
+/// "Pause", "Like", "Mute", "Unmute", "Clear", "Clear All", "Remove", "Remove Red", "Search"), shared things ("Voice
 /// message"), shared states ("Unavailable", "Unlimited", "Unread", "Pinned", "Couldn't play", "Couldn't load",
 /// "Couldn't do that", "No results") and shared counts ("3 new", "3 left", "+2", "3 more people", "You can choose up
 /// to 5").
@@ -12,6 +12,13 @@ import SwiftUI
 ///
 /// A view names its button, its menu item, its accessibility action or its value with one of these, or with its own
 /// word where no other view says it.
+///
+/// The English name of a button, a menu item or an action is in title style, here and in every view's own words:
+/// each word starts with a capital except an article, a coordinating conjunction or a preposition of four letters or
+/// fewer that's neither first nor last ("Add to Cart", "Mark as Verified", "See All 4 Answers"). A name that asks a
+/// question, a hint, a state, an announcement or a thing keeps sentence style ("Why am I seeing this ad?", "Slide to
+/// cancel", "Try again now", "Voice message"). A word's key is its English, so renaming one moves its translations
+/// to the new key.
 ///
 /// Pure value code: it writes nothing to the log.
 enum KitWords {
@@ -141,11 +148,11 @@ enum KitWords {
         )
     }
 
-    /// "Clear all": the button that clears every choice, such as the filters applied to results or the options chosen
+    /// "Clear All": the button that clears every choice, such as the filters applied to results or the options chosen
     /// in a long list people search.
     static var clearAll: LocalizedStringResource {
         LocalizedStringResource(
-            "Clear all",
+            "Clear All",
             bundle: #bundle,
             comment: """
                 The button that clears every choice at once: after the filters applied to results, which removes \

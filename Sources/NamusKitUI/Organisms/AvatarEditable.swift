@@ -14,7 +14,7 @@ extension Avatar {
     ///     .editable { isChoosingPhoto = true }
     /// ```
     ///
-    /// VoiceOver reads the avatar, then the button, "Edit photo", which Voice Control also answers to as "Change
+    /// VoiceOver reads the avatar, then the button, "Edit Photo", which Voice Control also answers to as "Change
     /// photo"; the button shows the theme's focus ring under a keyboard. The icon button writes its taps to the log;
     /// this adds nothing.
     ///
@@ -49,8 +49,8 @@ enum AvatarEditableLook {
         }
     }
 
-    /// The button that changes the picture: the kit's icon button named "Edit photo", which Voice Control also
-    /// answers to as "Change photo", with the tokens' symbol on the fill of their tone.
+    /// The button that changes the picture: the kit's icon button named "Edit Photo", which Voice Control also
+    /// answers to as "Change Photo", with the tokens' symbol on the fill of their tone.
     @MainActor
     static func button(tokens: AvatarEditableTokens, action: @escaping () -> Void) -> IconButton {
         IconButton(
@@ -63,19 +63,19 @@ enum AvatarEditableLook {
         )
     }
 
-    /// "Edit photo": the button's name.
+    /// "Edit Photo": the button's name.
     static var editName: Text {
         Text(
-            "Edit photo",
+            "Edit Photo",
             bundle: #bundle,
             comment: "The name of the camera button on a person's or a group's picture that changes the picture."
         )
     }
 
-    /// "Change photo": another name Voice Control answers to for the button.
+    /// "Change Photo": another name Voice Control answers to for the button.
     static var otherEditName: Text {
         Text(
-            "Change photo",
+            "Change Photo",
             bundle: #bundle,
             comment: "Another name Voice Control answers to for the camera button on a picture that changes it."
         )

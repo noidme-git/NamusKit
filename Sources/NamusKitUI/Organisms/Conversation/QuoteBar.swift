@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// It draws the app's ``QuoteSummary`` as a ``QuoteBlock`` that only shows, on the bar's surface, named for what the
 /// bar is for: a reply, an edit of the person's own message, or a comment on a post. The close button names what it
-/// cancels, as "Cancel reply"; the app clears the quote in `onClose`, and the composer's text stays as it is.
+/// cancels, as "Cancel Reply"; the app clears the quote in `onClose`, and the composer's text stays as it is.
 ///
 /// ```swift
 /// if let quoted = draft.quote {
@@ -112,19 +112,19 @@ enum QuoteBarLook {
         switch kind {
         case .reply:
             LocalizedStringResource(
-                "Cancel reply",
+                "Cancel Reply",
                 bundle: #bundle,
                 comment: "The close button of the bar above the composer: the next message no longer answers the quote."
             )
         case .edit:
             LocalizedStringResource(
-                "Cancel editing",
+                "Cancel Editing",
                 bundle: #bundle,
                 comment: "The close button of the bar above the composer: the message being changed stays as it was."
             )
         case .comment:
             LocalizedStringResource(
-                "Cancel comment",
+                "Cancel Comment",
                 bundle: #bundle,
                 comment: "The close button of the bar above the composer: the next message won't comment on the post."
             )

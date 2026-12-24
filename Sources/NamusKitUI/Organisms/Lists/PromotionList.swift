@@ -6,9 +6,9 @@ import SwiftUI
 /// Apply and Remove.
 ///
 /// The app passes the offers as ``Promotion``s in its own words, in the order they show, and how many show at first;
-/// the header's Show all reveals the rest. Offers the app puts in a group show under the group's title, after those in
+/// the header's Show All reveals the rest. Offers the app puts in a group show under the group's title, after those in
 /// none, each group where its first offer comes. An offer with a code shows it as ``CopyableText``, which people copy
-/// to enter at checkout; one with terms shows View terms, which opens them under it; one with an end says "Valid till"
+/// to enter at checkout; one with terms shows View Terms, which opens them under it; one with an end says "Valid till"
 /// and its day, where the person is. An offer in use says "Applied" in a badge; one that can't be used yet shows the
 /// app's reason, such as "Add ₹200 more to use this coupon", over a bar filled with the app's progress where it gives
 /// one, as a ``ThresholdNote``. Offers used or expired come last, their words in the quieter text colour and their
@@ -31,22 +31,22 @@ import SwiftUI
 /// )
 /// ```
 ///
-/// - States: collapsed, with Show all, or every offer shown; each offer applicable, applied, not yet, with or without
+/// - States: collapsed, with Show All, or every offer shown; each offer applicable, applied, not yet, with or without
 ///   progress, used or expired; its Apply or Remove waiting, or failed; terms closed or open; the section of offers
 ///   that ended closed or open.
-/// - Interactions: Show all; copy a code; View terms; Apply; Remove; open the offers that ended.
+/// - Interactions: Show All; copy a code; View Terms; Apply; Remove; open the offers that ended.
 ///
-/// VoiceOver reads the title as a heading with Show all after it, and each group's title as a heading; then each offer
+/// VoiceOver reads the title as a heading with Show All after it, and each group's title as a heading; then each offer
 /// as one element, its title, detail, day, status and any failure in order, then its code as a button that copies, its
-/// Apply or its Remove, each named by its word and the offer, then View terms. Show all moves VoiceOver to the first
-/// offer it reveals, View terms to the terms, and an Apply or Remove that went through to its offer, since the button
+/// Apply or its Remove, each named by its word and the offer, then View Terms. Show All moves VoiceOver to the first
+/// offer it reveals, View Terms to the terms, and an Apply or Remove that went through to its offer, since the button
 /// went with it. Apply and Remove give "In progress" as their value while the app works, announced once as they start,
 /// and a failure is announced once. The app's work runs to its end even where the list goes first, as when the person
 /// goes back, and the list tells how it went only while it's there. Every part starts at the leading edge, so it
 /// mirrors in right-to-left languages, and wraps at every text size. The space around and between the offers comes from
 /// ``PromotionListTokens``.
 ///
-/// It writes to the log under "ui.promotion-list": at info, Show all, with how many offers it revealed, and View terms,
+/// It writes to the log under "ui.promotion-list": at info, Show All, with how many offers it revealed, and View Terms,
 /// Apply and Remove, with the offer's place; at error, an Apply that failed, with its place and the error. Never an
 /// offer's words, code or identifier: a code's copy writes its own, as ``CopyableText`` does, and so does the section
 /// of offers that ended, as a ``DisclosureRow``.
@@ -184,7 +184,7 @@ public struct PromotionList: View {
     @State private var work = PromotionListWork()
     /// The app's work on that offer, or ended and not yet told; nil while it works on none.
     @State private var running: Task<AwaitedWork.Ending, Never>?
-    /// The part VoiceOver is moved to: the first offer Show all revealed, the terms View terms opened, or an offer
+    /// The part VoiceOver is moved to: the first offer Show All revealed, the terms View Terms opened, or an offer
     /// whose Apply or Remove went through, whose button went with it.
     @AccessibilityFocusState private var focused: PromotionListFocus?
 
@@ -242,7 +242,7 @@ public struct PromotionList: View {
     }
 
     /// The offers used or expired, last, after a separator where offers that can still be used show before them
-    /// (`afterLive`): all of them, `ended`, in a closed section under the app's title; or, without one, those Show all
+    /// (`afterLive`): all of them, `ended`, in a closed section under the app's title; or, without one, those Show All
     /// lets show, `shown`, open.
     @ViewBuilder
     private func ended(
@@ -270,7 +270,7 @@ public struct PromotionList: View {
     }
 
     /// One offer: its symbol, then its words and status as one element, its code and its Apply or Remove, and its
-    /// terms or View terms. One that ended has its symbol faded, as a mark with no words, its words quieter, and no
+    /// terms or View Terms. One that ended has its symbol faded, as a mark with no words, its words quieter, and no
     /// code, terms or action.
     private func offer(_ promotion: Promotion, events: PromotionListEvents) -> some View {
         let isEnded = PromotionListLook.isEnded(promotion.status)
@@ -309,7 +309,7 @@ public struct PromotionList: View {
         }
     }
 
-    /// An offer's terms where they're open, else View terms where it has terms.
+    /// An offer's terms where they're open, else View Terms where it has terms.
     @ViewBuilder
     private func terms(of promotion: Promotion, events: PromotionListEvents) -> some View {
         if let terms = promotion.terms, openedTerms.contains(promotion.id) {
@@ -364,9 +364,9 @@ public struct PromotionList: View {
 
 /// The part of a list of offers VoiceOver is moved to.
 private enum PromotionListFocus: Hashable {
-    /// The offer with this identifier, first of those Show all revealed.
+    /// The offer with this identifier, first of those Show All revealed.
     case offer(Promotion.ID)
-    /// The terms of the offer with this identifier, which View terms opened.
+    /// The terms of the offer with this identifier, which View Terms opened.
     case terms(Promotion.ID)
 }
 

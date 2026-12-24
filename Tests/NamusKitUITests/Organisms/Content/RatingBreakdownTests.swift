@@ -28,7 +28,7 @@ struct RatingBreakdownTests {
         #expect(stars.value == nil)
     }
 
-    @Test("Write a review runs the app's action, written at info; the bars' taps are written by each bar")
+    @Test("Write a Review runs the app's action, written at info; the bars' taps are written by each bar")
     func write() {
         let log = ComponentLog()
         var wrote = false
@@ -39,7 +39,7 @@ struct RatingBreakdownTests {
 
     @Test("VoiceOver reads the average and count, then each bar as a button, selected while it filters")
     func words() {
-        #expect(String(localized: RatingBreakdownLook.writeWords) == "Write a review")
+        #expect(String(localized: RatingBreakdownLook.writeWords) == "Write a Review")
         #expect(String(localized: RatingBreakdownLook.starsWords(5)) == "5 stars")
         let view = RatingBreakdown(Self.summary, selection: .constant(4)) {}
         let applied = AppliedAccessibilityReading.values(in: view)

@@ -17,23 +17,23 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// The QR code fills the card's width; under it, the code in groups, then the actions: Scan code, where the app can
-/// scan, Copy, which puts the written code on this device's pasteboard for two minutes, and Mark as verified. Once
-/// verified, the card shows the identity-verified mark in place of Mark as verified. When the code has changed since
+/// The QR code fills the card's width; under it, the code in groups, then the actions: Scan Code, where the app can
+/// scan, Copy, which puts the written code on this device's pasteboard for two minutes, and Mark as Verified. Once
+/// verified, the card shows the identity-verified mark in place of Mark as Verified. When the code has changed since
 /// it was verified, as it does when the other person reinstalls or someone steps in between, a warning banner comes
-/// first, and Mark as verified comes back. The QR code's own Copy action is off: the written code
+/// first, and Mark as Verified comes back. The QR code's own Copy action is off: the written code
 /// is the one people copy.
 ///
 /// - States: ``Status/unverified``, ``Status/verified`` and ``Status/changed``, the warning.
-/// - Interactions: Scan code runs `onScan`; Copy copies the written code; Mark as verified runs `onMarkVerified`.
+/// - Interactions: Scan Code runs `onScan`; Copy copies the written code; Mark as Verified runs `onMarkVerified`.
 ///
 /// VoiceOver reads the card as a group named "Security code": the warning when there is one, the QR code by its name,
 /// "QR code", the code one group at a time with each character spelled out, the verified mark, then each action as a
 /// button. It announces "Copied" after a copy, "Marked as verified" when the code becomes verified while it shows, and
 /// the warning's words when the code changes while it shows; the banner itself stays quiet, so it's said once. Each
 /// button shows the theme's focus ring, takes taps over at least ``HitArea/minimumSize`` and answers to its words with
-/// Voice Control. It writes to the log under "ui.security-code-card": at info, a tap on Scan code, a copy and a tap on
-/// Mark as verified; at warning, the changed code as it shows; the banner writes its own under "ui.banner". Never the
+/// Voice Control. It writes to the log under "ui.security-code-card": at info, a tap on Scan Code, a copy and a tap on
+/// Mark as Verified; at warning, the changed code as it shows; the banner writes its own under "ui.banner". Never the
 /// code or what the QR code holds.
 ///
 /// Don't use it for a code people type in: that's a ``CodeField``. Don't show it where others can see it, and don't
@@ -66,8 +66,8 @@ public struct SecurityCodeCard: View {
     ///   - code: The code, as people read it out, such as a safety number's digits.
     ///   - payload: What the QR code holds, for the other person's camera.
     ///   - status: Whether the person has compared the code; not yet by default.
-    ///   - onScan: What Scan code does, such as opening the app's scanner; nil, the default, shows no Scan code.
-    ///   - onMarkVerified: What Mark as verified does.
+    ///   - onScan: What Scan Code does, such as opening the app's scanner; nil, the default, shows no Scan Code.
+    ///   - onMarkVerified: What Mark as Verified does.
     public init(
         code: String,
         payload: String,
@@ -122,7 +122,7 @@ public struct SecurityCodeCard: View {
         }
     }
 
-    /// Scan code and Copy side by side, or one under the other at the accessibility sizes, then Mark as verified
+    /// Scan Code and Copy side by side, or one under the other at the accessibility sizes, then Mark as Verified
     /// until the code is verified.
     private func actions(events: SecurityCodeCardEvents) -> some View {
         let layout = theme.sideBySideLayout(spacing: theme.spacing.small, stackedSpacing: theme.spacing.small)
@@ -172,13 +172,13 @@ enum SecurityCodeCardLook {
     /// The symbol before a changed code's warning.
     static let changedSymbol = "exclamationmark.triangle.fill"
 
-    /// What Scan code does: writes it, then runs `onScan`.
+    /// What Scan Code does: writes it, then runs `onScan`.
     static func scan(events: SecurityCodeCardEvents, onScan: () -> Void) {
         events.scanTapped()
         onScan()
     }
 
-    /// What Mark as verified does: writes it, then runs `onMarkVerified`.
+    /// What Mark as Verified does: writes it, then runs `onMarkVerified`.
     static func markVerified(events: SecurityCodeCardEvents, onMarkVerified: () -> Void) {
         events.markedVerified()
         onMarkVerified()
@@ -240,19 +240,19 @@ enum SecurityCodeCardLook {
         )
     }
 
-    /// "Scan code": the button that opens the app's scanner.
+    /// "Scan Code": the button that opens the app's scanner.
     static var scanName: LocalizedStringResource {
         LocalizedStringResource(
-            "Scan code",
+            "Scan Code",
             bundle: #bundle,
             comment: "The button under a security code that opens the camera to scan the other person's code."
         )
     }
 
-    /// "Mark as verified": the button people tap once they've compared the code.
+    /// "Mark as Verified": the button people tap once they've compared the code.
     static var markName: LocalizedStringResource {
         LocalizedStringResource(
-            "Mark as verified",
+            "Mark as Verified",
             bundle: #bundle,
             comment: """
                 The button under a security code that people tap once they've compared it with the other person's \
@@ -283,7 +283,7 @@ enum SecurityCodeCardLook {
     }
 }
 
-/// What a security code card writes to the log, under "ui.security-code-card": taps on Scan code, copies, taps on Mark
+/// What a security code card writes to the log, under "ui.security-code-card": taps on Scan Code, copies, taps on Mark
 /// as verified, and a changed code as it shows. Never the code or what the QR code holds.
 struct SecurityCodeCardEvents: ShowingEvents {
     private let log: Log
@@ -313,7 +313,7 @@ struct SecurityCodeCardEvents: ShowingEvents {
     /// The card went: nothing to write.
     func disappeared() {}
 
-    /// A person tapped Scan code.
+    /// A person tapped Scan Code.
     func scanTapped() {
         log.info("scanTapped")
     }
@@ -323,7 +323,7 @@ struct SecurityCodeCardEvents: ShowingEvents {
         log.info("copied")
     }
 
-    /// A person tapped Mark as verified.
+    /// A person tapped Mark as Verified.
     func markedVerified() {
         log.info("markedVerified")
     }

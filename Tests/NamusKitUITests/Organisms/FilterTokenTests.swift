@@ -5,16 +5,16 @@ import Testing
 
 @MainActor
 struct FilterTokenTests {
-    @Test("Its X is read as Remove filter, then the filter's words, and Voice Control answers to that and to Remove")
+    @Test("Its X is read as Remove Filter, then the filter's words, and Voice Control answers to that and to Remove")
     func words() {
         let applied = AppliedAccessibilityReading.values(in: FilterToken(String("Red")) {})
         let words = applied.map(AccessibilityWords.init)
-        let remove = words.first { $0.label == "Remove filter Red" }
-        #expect(remove?.inputLabels == ["Remove filter Red", "Remove Red"])
+        let remove = words.first { $0.label == "Remove Filter Red" }
+        #expect(remove?.inputLabels == ["Remove Filter Red", "Remove Red"])
         #expect(remove?.value == nil)
     }
 
-    /// A price range's token showed "Price", and its X said "Remove filter Price"; titled by its value, its X keeps
+    /// A price range's token showed "Price", and its X said "Remove Filter Price"; titled by its value, its X keeps
     /// the facet's name, which Voice Control can be told, and its words read with the facet first.
     @Test("Given a reading and a name, a token reads the words given and its X is named by the name")
     func readingAndName() {
@@ -27,7 +27,7 @@ struct FilterTokenTests {
             id: "price"
         ) {}
         let applied = AppliedAccessibilityReading.values(in: token)
-        #expect(applied.contains(FilterBarTests.removeButton(named: "Price")), "Remove filter Price, and Remove Price")
+        #expect(applied.contains(FilterBarTests.removeButton(named: "Price")), "Remove Filter Price, and Remove Price")
         #expect(!applied.contains(FilterBarTests.removeButton(named: "500 – 2,000")))
         #expect(applied.contains(ChipLook(isSelected: false).titleAccessibility(reading: reading)))
     }

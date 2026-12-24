@@ -124,7 +124,7 @@ struct OptionSearchListTests {
         #expect(heard.words == ["You can choose up to 2"], "only a refusal is announced")
     }
 
-    @Test("Clear all clears every choice, written at info with how many; it shows only while several are chosen")
+    @Test("Clear All clears every choice, written at info with how many; it shows only while several are chosen")
     func clearAll() {
         let log = ComponentLog()
         let chosen = HeldValue<Set<String>>(["hindi", "tamil"])
@@ -139,7 +139,7 @@ struct OptionSearchListTests {
         )
         SearchableChoiceListLook.clearAll(selection, events: OptionSearchListEvents(log: log.log))
         #expect(log.written == [Written(.info, "cleared count=2")], "clearing nothing writes nothing")
-        #expect(String(localized: KitWords.clearAll) == "Clear all")
+        #expect(String(localized: KitWords.clearAll) == "Clear All")
     }
 
     @Test("VoiceOver reads a container named by the title, with how many are chosen, and each row as one button")

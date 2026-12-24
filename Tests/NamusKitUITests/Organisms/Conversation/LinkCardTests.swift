@@ -28,7 +28,7 @@ struct LinkCardTests {
         let untitled = LinkCardLook.accessibility(try Self.link("https://bank.example@other.example/", title: nil))
         #expect(AccessibilityWords(untitled).label == "other.example")
         #expect(untitled.value == nil)
-        #expect(String(localized: LinkCardLook.removeWords) == "Remove preview")
+        #expect(String(localized: LinkCardLook.removeWords) == "Remove Preview")
         let applied = AppliedAccessibilityReading.values(in: LinkCard(try Self.link(), style: .compact) {})
         #expect(applied.contains(titled))
     }

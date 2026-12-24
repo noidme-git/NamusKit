@@ -15,7 +15,7 @@ import SwiftUI
 /// ``HitArea/minimumSize`` and shows the theme's focus ring under a keyboard.
 ///
 /// VoiceOver reads "Sponsored", then the button, "Why am I seeing this ad?", which Voice Control also answers to as
-/// "Why this ad".
+/// "Why This Ad".
 ///
 /// It writes to the log under "ui.sponsored-mark", at info, each tap on its button; never what the placement is.
 ///
@@ -81,10 +81,10 @@ enum SponsoredMarkLook {
         )
     }
 
-    /// "Why this ad": another name Voice Control answers to for the button.
+    /// "Why This Ad": another name Voice Control answers to for the button.
     static var explainShort: LocalizedStringResource {
         LocalizedStringResource(
-            "Why this ad",
+            "Why This Ad",
             bundle: #bundle,
             comment: "A shorter name Voice Control answers to for the information button beside a Sponsored label."
         )

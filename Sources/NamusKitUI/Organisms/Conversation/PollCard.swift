@@ -2,7 +2,7 @@ import NamusKitCore
 import SwiftUI
 
 /// A poll, as a conversation or a group shows it: its question, what may be chosen, a row for each option, and, once
-/// the results show, View votes.
+/// the results show, View Votes.
 ///
 /// The app passes the options with their votes once it shows the results, as many polls do only after the person has
 /// voted, and the total their shares are of; it records each vote. Each option is a ``PollOptionRow``: a tap votes for
@@ -24,7 +24,7 @@ import SwiftUI
 /// ```
 ///
 /// - States: open, with the results hidden or shown; one choice or several; closed, with its results.
-/// - Interactions: a tap on an option votes, or takes the vote back; View votes runs `onViewVotes`.
+/// - Interactions: a tap on an option votes, or takes the vote back; View Votes runs `onViewVotes`.
 ///
 /// VoiceOver reads the card as a group named by its question; in it, the instruction, then each option as its row's
 /// own button, "Tea, selected, 4 votes, 40 percent", followed by who voted for it where their faces show, then View
@@ -32,13 +32,13 @@ import SwiftUI
 /// mirrors in right-to-left languages. The space between its parts comes from ``PollCardTokens``.
 ///
 /// It writes to the log under "ui.poll-card": at info each vote and each vote taken back, with the option's place, and
-/// View votes; at debug whether the results show, as it appears and as that changes. Never the question, an option's
+/// View Votes; at debug whether the results show, as it appears and as that changes. Never the question, an option's
 /// words, the votes or who voted. Each row writes its own.
 ///
 /// Don't use it to make results up: pass no votes until the app shows them.
 ///
 /// - Made of: the question in a text role, a `Label` in the ``CaptionLabelStyle``, a ``PollOptionRow`` for each
-///   option with an ``AvatarStack`` of who voted for it, and View votes in the ``TextButtonStyle``.
+///   option with an ``AvatarStack`` of who voted for it, and View Votes in the ``TextButtonStyle``.
 /// - Used by: an app's polls in conversations, groups and communities.
 public struct PollCard: View {
     private let question: Text
@@ -65,7 +65,7 @@ public struct PollCard: View {
     ///   - surface: The surface the card sits on, such as ``SurfaceRole/outgoingBubble`` in the person's own bubble,
     ///     which the cut-outs between the faces of who voted are drawn in; the background by default.
     ///   - onVote: What a tap on an option does, given its identifier: vote for it, or take the vote back.
-    ///   - onViewVotes: What View votes does, such as showing who voted for what; nil, the default, for no button.
+    ///   - onViewVotes: What View Votes does, such as showing who voted for what; nil, the default, for no button.
     public init(
         _ question: Text,
         options: [PollOption],

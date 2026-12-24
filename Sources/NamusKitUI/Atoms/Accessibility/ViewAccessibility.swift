@@ -167,7 +167,7 @@ package struct ViewAccessibility: Equatable, Sendable {
         /// These words, in place of the view's own.
         case words(Words)
         /// These words, then the view's own: a control the kit names, which reads what the app drew in it after its
-        /// name, such as a call made small, "Return to call", then who's on it. SwiftUI reads a view's own words only
+        /// name, such as a call made small, "Return to Call", then who's on it. SwiftUI reads a view's own words only
         /// into its label, never into its value, so they follow the name there.
         case wordsThenOwn(Words)
         /// The label a style is given in its configuration, such as a toggle's or a gauge's, which the style reads in.

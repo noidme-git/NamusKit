@@ -147,14 +147,14 @@ enum LocationCardLook {
         }
     }
 
-    /// "Stop sharing": the button under one's own live location.
+    /// "Stop Sharing": the button under one's own live location.
     static let stopWords = LocalizedStringResource(
-        "Stop sharing",
+        "Stop Sharing",
         bundle: #bundle,
         comment: "The button under a person's own live location in a conversation: others no longer see where they are."
     )
 
-    /// Whether Stop sharing shows: while the location is live, where the app can stop it, as for the person's own.
+    /// Whether Stop Sharing shows: while the location is live, where the app can stop it, as for the person's own.
     static func showsStop(_ phase: Phase, canStop: Bool) -> Bool {
         canStop && phase == .live
     }
@@ -186,7 +186,7 @@ enum LocationCardLook {
         onOpen()
     }
 
-    /// What Stop sharing does: writes the tap, then runs the app's `onStop`.
+    /// What Stop Sharing does: writes the tap, then runs the app's `onStop`.
     static func stop(events: LocationCardEvents, onStop: () -> Void) {
         events.stopTapped()
         onStop()
@@ -194,7 +194,7 @@ enum LocationCardLook {
 }
 
 /// What a shared location's card writes to the log, under "ui.location-card": where its sharing stands as it appears
-/// and as that changes, each tap that opens it, and Stop sharing. Never the place's name or address, a distance, or
+/// and as that changes, each tap that opens it, and Stop Sharing. Never the place's name or address, a distance, or
 /// where anyone is.
 struct LocationCardEvents {
     private let log: Log
@@ -222,7 +222,7 @@ struct LocationCardEvents {
         log.info("opened")
     }
 
-    /// A person tapped Stop sharing.
+    /// A person tapped Stop Sharing.
     func stopTapped() {
         log.info("stopTapped")
     }
@@ -231,7 +231,7 @@ struct LocationCardEvents {
 /// The space between a location card's parts where it's drawn: the location card tokens over the theme's, at the
 /// density there.
 struct LocationCardSpacing: Hashable {
-    /// The space between the map, the place's words, where the sharing stands and Stop sharing.
+    /// The space between the map, the place's words, where the sharing stands and Stop Sharing.
     let spacing: CGFloat
 
     /// The spacing of a card with `tokens` in `theme`.

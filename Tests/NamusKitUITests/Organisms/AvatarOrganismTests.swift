@@ -84,11 +84,11 @@ struct AvatarOrganismTests {
         )
     }
 
-    @Test("The edit button the avatar draws is \"Edit photo\", which Voice Control also answers to as \"Change photo\"")
+    @Test("The edit button the avatar draws is \"Edit Photo\", which Voice Control also answers to as \"Change Photo\"")
     func editButton() {
         let button = AvatarEditableLook.button(tokens: AvatarEditableTokens()) {}
-        #expect(button.accessibility.spokenGivenLabel == "Edit photo")
-        #expect(button.accessibility.inputLabels.map(\.spokenEnglish) == ["Edit photo", "Change photo"])
+        #expect(button.accessibility.spokenGivenLabel == "Edit Photo")
+        #expect(button.accessibility.inputLabels.map(\.spokenEnglish) == ["Edit Photo", "Change Photo"])
         #expect(AvatarEditableLook.accessibility.element == .container, "the picture and the button each read")
     }
 

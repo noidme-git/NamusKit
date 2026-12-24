@@ -10,7 +10,7 @@ import SwiftUI
 /// which a drag turns; a model is its picture; a hidden item, one the person may not see yet, shows with its lock as a
 /// hidden photo does, never in the app's player and never turning. The background reaches under the status bar and
 /// the home indicator. Over them, a bar at the top holds the X button, the item's author and date, and "View once" on
-/// a view-once item; a bar at the bottom holds its caption, cut to a few lines with "Read more", and the app's
+/// a view-once item; a bar at the bottom holds its caption, cut to a few lines with "Read More", and the app's
 /// ``MediaViewerAction``s. A protected or a view-once item offers none of the actions that take it out of the app; a
 /// view-once item shows alone, with no other a swipe away, and is never a swipe away from another: it shows only where
 /// the app's selection opens it. A caption a person shows whole stays whole on its own item; the next item's starts
@@ -168,7 +168,7 @@ public struct MediaViewer<Video: View>: View {
         }
     }
 
-    /// Whether the caption of the item `id` shows whole, as its "Read more" and "Read less" turn it: its own, so the
+    /// Whether the caption of the item `id` shows whole, as its "Read More" and "Read Less" turn it: its own, so the
     /// next item's caption starts cut.
     private func captionBinding(for id: MediaViewerItem.ID) -> Binding<Bool> {
         Binding {

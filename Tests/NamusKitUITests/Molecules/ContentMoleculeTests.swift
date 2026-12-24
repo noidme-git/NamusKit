@@ -12,7 +12,7 @@ struct ContentMoleculeTests {
     func sectionHeaderWords() {
         #expect(SectionHeaderLook.titleAccessibility.element == .combined)
         #expect(SectionHeaderLook.titleAccessibility.traits == .isHeader)
-        let header = SectionHeader(String("Similar items"), count: 24, actionTitle: String("See all")) {}
+        let header = SectionHeader(String("Similar items"), count: 24, actionTitle: String("See All")) {}
         let applied = AppliedAccessibilityReading.values(in: header)
         #expect(applied.contains(SectionHeaderLook.titleAccessibility))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
@@ -21,13 +21,13 @@ struct ContentMoleculeTests {
     }
 
     /// The action had no activation in the kit's reading, so a drawn test of a view built on the header, such as a
-    /// strip's See all, couldn't activate it as VoiceOver, Voice Control and Full Keyboard Access do.
+    /// strip's See All, couldn't activate it as VoiceOver, Voice Control and Full Keyboard Access do.
     @Test("Activating a section header's drawn action writes it, then runs the action, as a tap does")
     func sectionHeaderActivation() throws {
         let log = ComponentLog()
         let runs = HeldValue(0)
         let drawn = DrawnAccessibility(
-            SectionHeader(String("Similar items"), count: 24, actionTitle: String("See all")) {
+            SectionHeader(String("Similar items"), count: 24, actionTitle: String("See All")) {
                 runs.value += 1
             }
             .log(log.log)
@@ -56,7 +56,7 @@ struct ContentMoleculeTests {
     )
     func sectionHeaderMirrors(family: Theme.Family) throws {
         let action = family.theme.palette(for: .light).accent.text
-        let header = SectionHeader(String("Recent"), actionTitle: String("See all")) {}.frame(width: 300)
+        let header = SectionHeader(String("Recent"), actionTitle: String("See All")) {}.frame(width: 300)
         let leftToRight = try #require(
             try ComponentDirection.centre(of: action, in: header, family: family, direction: .leftToRight)
         )
@@ -67,12 +67,12 @@ struct ContentMoleculeTests {
         #expect(rightToLeft < 0.4, "\(family)")
     }
 
-    /// The action drew its own words in the accent, so `.disabled(true)` left "See all" looking tappable.
+    /// The action drew its own words in the accent, so `.disabled(true)` left "See All" looking tappable.
     @Test("A disabled section header's action turns to the secondary text colour")
     func sectionHeaderDisabled() throws {
         let palette = Theme.solid.palette(for: .light)
         func pixels(isEnabled: Bool) throws -> Pixels {
-            let header = SectionHeader(String("Recent"), actionTitle: String("See all")) {}
+            let header = SectionHeader(String("Recent"), actionTitle: String("See All")) {}
                 .frame(width: 300)
                 .disabled(!isEnabled)
                 .theme(.solid)
@@ -94,7 +94,7 @@ struct ContentMoleculeTests {
         #expect(!ExpandableTextHeights(collapsed: 120, whole: 120).showsButton, "words that fit, however they show")
     }
 
-    /// While an app showed words that fit whole, a "Read less" showed that cut nothing.
+    /// While an app showed words that fit whole, a "Read Less" showed that cut nothing.
     @Test("As drawn, the button shows only where the cut words hide some, whether they show cut or whole")
     func expandableButtonDrawn() async {
         func showsButton(_ words: String, isExpanded: Bool) async -> Bool {
@@ -111,14 +111,14 @@ struct ContentMoleculeTests {
         let longCut = await showsButton(long, isExpanded: false)
         #expect(!shortWhole, "nothing to cut")
         #expect(!shortCut)
-        #expect(longWhole, "Read less")
-        #expect(longCut, "Read more")
+        #expect(longWhole, "Read Less")
+        #expect(longCut, "Read More")
     }
 
-    @Test("The button reads \"Read more\" while the words are cut and \"Read less\" while they show whole")
+    @Test("The button reads \"Read More\" while the words are cut and \"Read Less\" while they show whole")
     func expandableWords() {
-        #expect(ViewAccessibility.Words.kit(ExpandableTextLook.buttonTitle(isExpanded: false)).english == "Read more")
-        #expect(ViewAccessibility.Words.kit(ExpandableTextLook.buttonTitle(isExpanded: true)).english == "Read less")
+        #expect(ViewAccessibility.Words.kit(ExpandableTextLook.buttonTitle(isExpanded: false)).english == "Read More")
+        #expect(ViewAccessibility.Words.kit(ExpandableTextLook.buttonTitle(isExpanded: true)).english == "Read Less")
     }
 
     @Test("Showing the words whole and cutting them again turns the binding over and writes each")

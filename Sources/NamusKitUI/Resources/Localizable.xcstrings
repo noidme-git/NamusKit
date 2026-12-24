@@ -3870,6 +3870,35 @@
         }
       }
     },
+    "Add People" : {
+      "comment" : "The word under a call's button that asks someone else to join the call, and VoiceOver's name for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add People"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लोग जोड़ें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நபர்களைச் சேர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వ్యక్తులను జోడించండి"
+          }
+        }
+      }
+    },
     "Add Photo" : {
       "comment" : "The button in the first free place among a profile's or a listing's photos: adds a photo there.",
       "localizations" : {
@@ -3895,6 +3924,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఫోటో జోడించండి"
+          }
+        }
+      }
+    },
+    "Add Video" : {
+      "comment" : "The button beside Add Photo among the photos and videos of a profile, a listing or a report: adds a video there.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Video"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो जोड़ें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ சேர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో జోడించండి"
           }
         }
       }
@@ -3928,42 +3986,13 @@
         }
       }
     },
-    "Add people" : {
-      "comment" : "The word under a call's button that asks someone else to join the call, and VoiceOver's name for it.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add people"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "लोग जोड़ें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "நபர்களைச் சேர்"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "వ్యక్తులను జోడించండి"
-          }
-        }
-      }
-    },
-    "Add to cart" : {
+    "Add to Cart" : {
       "comment" : "The name of the plus button on a product's card, and of its menu item and VoiceOver action, which put the product in the person's shopping cart.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add to cart"
+            "value" : "Add to Cart"
           }
         },
         "hi" : {
@@ -3982,35 +4011,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కార్ట్‌కు జోడించండి"
-          }
-        }
-      }
-    },
-    "Add video" : {
-      "comment" : "The button beside Add Photo among the photos and videos of a profile, a listing or a report: adds a video there.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add video"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "वीडियो जोड़ें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "வீடியோ சேர்"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "వీడియో జోడించండి"
           }
         }
       }
@@ -4450,13 +4450,13 @@
         }
       }
     },
-    "Call again" : {
+    "Call Again" : {
       "comment" : "The word under the button that calls the same person again, on the screen after a call that didn't happen or dropped.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Call again"
+            "value" : "Call Again"
           }
         },
         "hi" : {
@@ -4537,13 +4537,13 @@
         }
       }
     },
-    "Cancel comment" : {
+    "Cancel Comment" : {
       "comment" : "The close button of the bar above the composer: the next message won't comment on the post.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancel comment"
+            "value" : "Cancel Comment"
           }
         },
         "hi" : {
@@ -4566,13 +4566,13 @@
         }
       }
     },
-    "Cancel download" : {
+    "Cancel Download" : {
       "comment" : "The name of the button over a photo, video or file that stops it downloading.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancel download"
+            "value" : "Cancel Download"
           }
         },
         "hi" : {
@@ -4595,13 +4595,13 @@
         }
       }
     },
-    "Cancel editing" : {
+    "Cancel Editing" : {
       "comment" : "The close button of the bar above the composer: the message being changed stays as it was.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancel editing"
+            "value" : "Cancel Editing"
           }
         },
         "hi" : {
@@ -4624,13 +4624,13 @@
         }
       }
     },
-    "Cancel reply" : {
+    "Cancel Reply" : {
       "comment" : "The close button of the bar above the composer: the next message no longer answers the quote.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancel reply"
+            "value" : "Cancel Reply"
           }
         },
         "hi" : {
@@ -4653,13 +4653,13 @@
         }
       }
     },
-    "Cancel sending" : {
+    "Cancel Sending" : {
       "comment" : "The name of the button over a photo, video or file the person sends that stops it sending.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancel sending"
+            "value" : "Cancel Sending"
           }
         },
         "hi" : {
@@ -4769,13 +4769,13 @@
         }
       }
     },
-    "Change photo" : {
+    "Change Photo" : {
       "comment" : "Another name Voice Control answers to for the camera button on a picture that changes it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change photo"
+            "value" : "Change Photo"
           }
         },
         "hi" : {
@@ -4798,13 +4798,13 @@
         }
       }
     },
-    "Change speed" : {
+    "Change Speed" : {
       "comment" : "VoiceOver's action on a voice message's player that steps its playback speed: 1×, 1.5×, 2×.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change speed"
+            "value" : "Change Speed"
           }
         },
         "hi" : {
@@ -5030,13 +5030,13 @@
         }
       }
     },
-    "Clear all" : {
+    "Clear All" : {
       "comment" : "The button that clears every choice at once: after the filters applied to results, which removes every one of them; or beside the title of a long list people search and choose from, such as languages, which clears every option chosen.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clear all"
+            "value" : "Clear All"
           }
         },
         "hi" : {
@@ -5059,13 +5059,13 @@
         }
       }
     },
-    "Clear text" : {
+    "Clear Text" : {
       "comment" : "The spoken name of the X button that empties a search field.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clear text"
+            "value" : "Clear Text"
           }
         },
         "hi" : {
@@ -5668,13 +5668,13 @@
         }
       }
     },
-    "Country code" : {
+    "Country Code" : {
       "comment" : "The spoken name of the button before a phone number that shows the country's calling code, such as +91.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Country code"
+            "value" : "Country Code"
           }
         },
         "hi" : {
@@ -5871,13 +5871,13 @@
         }
       }
     },
-    "Decrease quantity" : {
+    "Decrease Quantity" : {
       "comment" : "The spoken name of a stepper's minus button, which takes one item away.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Decrease quantity"
+            "value" : "Decrease Quantity"
           }
         },
         "hi" : {
@@ -5958,13 +5958,13 @@
         }
       }
     },
-    "Delete digit" : {
+    "Delete Digit" : {
       "comment" : "The name of the key on a passcode pad that deletes the last digit entered.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete digit"
+            "value" : "Delete Digit"
           }
         },
         "hi" : {
@@ -5987,13 +5987,13 @@
         }
       }
     },
-    "Delete recording" : {
+    "Delete Recording" : {
       "comment" : "The button beside a voice message being recorded that throws the recording away.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete recording"
+            "value" : "Delete Recording"
           }
         },
         "hi" : {
@@ -6393,13 +6393,13 @@
         }
       }
     },
-    "Edit photo" : {
+    "Edit Photo" : {
       "comment" : "The name of the camera button on a person's or a group's picture that changes the picture.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit photo"
+            "value" : "Edit Photo"
           }
         },
         "hi" : {
@@ -6509,13 +6509,13 @@
         }
       }
     },
-    "End call" : {
+    "End Call" : {
       "comment" : "The word under a call's button that hangs up, or stops a call still ringing at the other end, and VoiceOver's name for it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "End call"
+            "value" : "End Call"
           }
         },
         "hi" : {
@@ -6625,13 +6625,13 @@
         }
       }
     },
-    "Fill in" : {
+    "Fill In" : {
       "comment" : "Another name Voice Control answers to for the arrow button that puts a suggestion in a search field.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fill in"
+            "value" : "Fill In"
           }
         },
         "hi" : {
@@ -6654,13 +6654,13 @@
         }
       }
     },
-    "Fill in %@" : {
-      "comment" : "The spoken name of the arrow button on a search suggestion, then the suggestion's words: it puts them in the search field to keep editing, such as Fill in Red shoes.",
+    "Fill In %@" : {
+      "comment" : "The spoken name of the arrow button on a search suggestion, then the suggestion's words: it puts them in the search field to keep editing, such as Fill In Red shoes.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fill in %@"
+            "value" : "Fill In %@"
           }
         },
         "hi" : {
@@ -7089,6 +7089,35 @@
         }
       }
     },
+    "Hide Password" : {
+      "comment" : "The spoken name of the eye button in a password field that hides the password again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Password"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पासवर्ड छिपाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கடவுச்சொல்லை மறை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పాస్‌వర్డ్‌ను దాచండి"
+          }
+        }
+      }
+    },
     "Hide from Others" : {
       "comment" : "A menu item on a photo on a person's profile: other people no longer see it.",
       "localizations" : {
@@ -7114,35 +7143,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఇతరుల నుండి దాచండి"
-          }
-        }
-      }
-    },
-    "Hide password" : {
-      "comment" : "The spoken name of the eye button in a password field that hides the password again.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hide password"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "पासवर्ड छिपाएँ"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "கடவுச்சொல்லை மறை"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "పాస్‌వర్డ్‌ను దాచండి"
           }
         }
       }
@@ -7543,13 +7543,13 @@
         }
       }
     },
-    "Increase quantity" : {
+    "Increase Quantity" : {
       "comment" : "The spoken name of a stepper's plus button, which adds one item.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Increase quantity"
+            "value" : "Increase Quantity"
           }
         },
         "hi" : {
@@ -7746,13 +7746,13 @@
         }
       }
     },
-    "Learn more" : {
+    "Learn More" : {
       "comment" : "A button after a short note under a setting or a form; it opens a sheet with the full explanation.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Learn more"
+            "value" : "Learn More"
           }
         },
         "hi" : {
@@ -8036,13 +8036,13 @@
         }
       }
     },
-    "Mark as verified" : {
+    "Mark as Verified" : {
       "comment" : "The button under a security code that people tap once they've compared it with the other person's and it matched.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mark as verified"
+            "value" : "Mark as Verified"
           }
         },
         "hi" : {
@@ -8239,13 +8239,13 @@
         }
       }
     },
-    "More actions" : {
+    "More Actions" : {
       "comment" : "What VoiceOver and Voice Control call a button with an ellipsis that opens a menu of more actions, such as Edit and Delete on a row, or the actions a bar along the bottom of a screen has no room to show.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "More actions"
+            "value" : "More Actions"
           }
         },
         "hi" : {
@@ -8268,42 +8268,13 @@
         }
       }
     },
-    "More options" : {
-      "comment" : "What VoiceOver calls the button with an ellipsis on a person's profile or conversation that opens a menu of actions about them, such as reporting or blocking them.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More options"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "और विकल्प"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "மேலும் விருப்பங்கள்"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "మరిన్ని ఎంపికలు"
-          }
-        }
-      }
-    },
-    "More reactions" : {
+    "More Reactions" : {
       "comment" : "VoiceOver's name for the + button after the quick reactions, which shows every emoji.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "More reactions"
+            "value" : "More Reactions"
           }
         },
         "hi" : {
@@ -8461,13 +8432,13 @@
         }
       }
     },
-    "Move to bottom left" : {
+    "Move to Bottom Left" : {
       "comment" : "An action moving a floating view, such as your camera in a call, to the bottom left corner.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Move to bottom left"
+            "value" : "Move to Bottom Left"
           }
         },
         "hi" : {
@@ -8490,13 +8461,13 @@
         }
       }
     },
-    "Move to bottom right" : {
+    "Move to Bottom Right" : {
       "comment" : "An action moving a floating view, such as your camera in a call, to the bottom right corner.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Move to bottom right"
+            "value" : "Move to Bottom Right"
           }
         },
         "hi" : {
@@ -8519,13 +8490,13 @@
         }
       }
     },
-    "Move to cart" : {
+    "Move to Cart" : {
       "comment" : "The name of a button on a line the person saved for later that moves it back into their shopping cart.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Move to cart"
+            "value" : "Move to Cart"
           }
         },
         "hi" : {
@@ -8548,13 +8519,13 @@
         }
       }
     },
-    "Move to top left" : {
+    "Move to Top Left" : {
       "comment" : "An action moving a floating view, such as your camera in a call, to the top left corner.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Move to top left"
+            "value" : "Move to Top Left"
           }
         },
         "hi" : {
@@ -8577,13 +8548,13 @@
         }
       }
     },
-    "Move to top right" : {
+    "Move to Top Right" : {
       "comment" : "An action moving a floating view, such as your camera in a call, to the top right corner.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Move to top right"
+            "value" : "Move to Top Right"
           }
         },
         "hi" : {
@@ -8693,13 +8664,13 @@
         }
       }
     },
-    "Next result" : {
+    "Next Result" : {
       "comment" : "The name of a button on a bar that finds words in one conversation or one page: it shows the match after the one shown.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Next result"
+            "value" : "Next Result"
           }
         },
         "hi" : {
@@ -9553,13 +9524,13 @@
         }
       }
     },
-    "Pause recording" : {
+    "Pause Recording" : {
       "comment" : "The button beside a voice message being recorded that puts the recording on hold.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pause recording"
+            "value" : "Pause Recording"
           }
         },
         "hi" : {
@@ -9988,13 +9959,13 @@
         }
       }
     },
-    "Previous result" : {
+    "Previous Result" : {
       "comment" : "The name of a button on a bar that finds words in one conversation or one page: it shows the match before the one shown.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Previous result"
+            "value" : "Previous Result"
           }
         },
         "hi" : {
@@ -10017,13 +9988,13 @@
         }
       }
     },
-    "Price details" : {
+    "Price Details" : {
       "comment" : "The button above an order's price lines, such as its fees and taxes, that hides or shows them.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Price details"
+            "value" : "Price Details"
           }
         },
         "hi" : {
@@ -10394,13 +10365,13 @@
         }
       }
     },
-    "Read less" : {
+    "Read Less" : {
       "comment" : "The button under a description or review shown whole: it cuts it back to a few lines.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Read less"
+            "value" : "Read Less"
           }
         },
         "hi" : {
@@ -10423,13 +10394,13 @@
         }
       }
     },
-    "Read more" : {
+    "Read More" : {
       "comment" : "The button under a description or review cut to a few lines: it shows the words whole.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Read more"
+            "value" : "Read More"
           }
         },
         "hi" : {
@@ -10481,13 +10452,13 @@
         }
       }
     },
-    "Record video" : {
+    "Record Video" : {
       "comment" : "An action on a camera's shutter button, offered by VoiceOver and Voice Control in place of holding the button, and the button's name when the camera is set to video: it starts recording a video, which goes on until the button is activated again.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Record video"
+            "value" : "Record Video"
           }
         },
         "hi" : {
@@ -10510,13 +10481,13 @@
         }
       }
     },
-    "Record voice message" : {
+    "Record Voice Message" : {
       "comment" : "The name of the microphone button beside an empty message, which records a voice message.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Record voice message"
+            "value" : "Record Voice Message"
           }
         },
         "hi" : {
@@ -10771,13 +10742,13 @@
         }
       }
     },
-    "Remove filter %@" : {
-      "comment" : "The spoken name of the X button on an applied filter, then the filter's words: Remove filter Red.",
+    "Remove Filter %@" : {
+      "comment" : "The spoken name of the X button on an applied filter, then the filter's words: Remove Filter Red.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove filter %@"
+            "value" : "Remove Filter %@"
           }
         },
         "hi" : {
@@ -10800,13 +10771,13 @@
         }
       }
     },
-    "Remove preview" : {
+    "Remove Preview" : {
       "comment" : "The button on a link's preview above a message being written that takes the preview away.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove preview"
+            "value" : "Remove Preview"
           }
         },
         "hi" : {
@@ -11167,13 +11138,13 @@
         }
       }
     },
-    "Request details" : {
+    "Request Details" : {
       "comment" : "The button at the end of a part of a person's profile, such as Family, that asks them to let the person viewing see the details hidden there.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Request details"
+            "value" : "Request Details"
           }
         },
         "hi" : {
@@ -11283,13 +11254,13 @@
         }
       }
     },
-    "Resume recording" : {
+    "Resume Recording" : {
       "comment" : "The button beside a voice message on hold that goes on recording it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Resume recording"
+            "value" : "Resume Recording"
           }
         },
         "hi" : {
@@ -11312,13 +11283,13 @@
         }
       }
     },
-    "Save for later" : {
+    "Save for Later" : {
       "comment" : "The name of a button on a line of a shopping cart that moves the line out of the cart into a list the person keeps to buy later.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save for later"
+            "value" : "Save for Later"
           }
         },
         "hi" : {
@@ -11370,13 +11341,13 @@
         }
       }
     },
-    "Scan code" : {
+    "Scan Code" : {
       "comment" : "The button under a security code that opens the camera to scan the other person's code.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan code"
+            "value" : "Scan Code"
           }
         },
         "hi" : {
@@ -11399,13 +11370,13 @@
         }
       }
     },
-    "Scroll to newest" : {
+    "Scroll to Newest" : {
       "comment" : "The name of the floating button that scrolls a conversation or a feed back to its newest item.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scroll to newest"
+            "value" : "Scroll to Newest"
           }
         },
         "hi" : {
@@ -11486,13 +11457,13 @@
         }
       }
     },
-    "See all" : {
+    "See All" : {
       "comment" : "The button beside the heading of a row that shows some of its items, which opens all of them on a screen of their own: a row of photos and videos, such as a conversation's \"Media, links and docs\" or a profile's photos, or a row of cards that scrolls sideways, such as recommendations or deals.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See all"
+            "value" : "See All"
           }
         },
         "hi" : {
@@ -11515,8 +11486,8 @@
         }
       }
     },
-    "See all %lld answers" : {
-      "comment" : "A button under the top answer to a question about a product, which shows all its answers, such as See all 4 answers.",
+    "See All %lld Answers" : {
+      "comment" : "A button under the top answer to a question about a product, which shows all its answers, such as See All 4 Answers.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -11524,13 +11495,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "See %lld answer"
+                  "value" : "See %lld Answer"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "See all %lld answers"
+                  "value" : "See All %lld Answers"
                 }
               }
             }
@@ -11679,13 +11650,13 @@
         }
       }
     },
-    "Send later" : {
+    "Send Later" : {
       "comment" : "VoiceOver's action on the Send button that asks when to send the message.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send later"
+            "value" : "Send Later"
           }
         },
         "hi" : {
@@ -11708,13 +11679,13 @@
         }
       }
     },
-    "Send report" : {
+    "Send Report" : {
       "comment" : "The button at the end of a form that reports a person or a listing, which sends the report.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send report"
+            "value" : "Send Report"
           }
         },
         "hi" : {
@@ -11737,13 +11708,13 @@
         }
       }
     },
-    "Send request" : {
+    "Send Request" : {
       "comment" : "The button that sends a request to another person, such as a request to connect, where the app gives no words of its own.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send request"
+            "value" : "Send Request"
           }
         },
         "hi" : {
@@ -11940,8 +11911,8 @@
         }
       }
     },
-    "Show %lld more" : {
-      "comment" : "The button after the colours or patterns shown that shows the rest: Show 3 more.",
+    "Show %lld More" : {
+      "comment" : "The button after the colours or patterns shown that shows the rest: Show 3 More.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -11949,13 +11920,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Show %lld more"
+                  "value" : "Show %lld More"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Show %lld more"
+                  "value" : "Show %lld More"
                 }
               }
             }
@@ -12017,8 +11988,8 @@
         }
       }
     },
-    "Show %lld results" : {
-      "comment" : "The main button of a sheet of filters: how many results the chosen filters find, such as Show 128 results; it applies the filters and closes the sheet.",
+    "Show %lld Results" : {
+      "comment" : "The main button of a sheet of filters: how many results the chosen filters find, such as Show 128 Results; it applies the filters and closes the sheet.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -12026,13 +11997,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Show %lld result"
+                  "value" : "Show %lld Result"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Show %lld results"
+                  "value" : "Show %lld Results"
                 }
               }
             }
@@ -12094,13 +12065,13 @@
         }
       }
     },
-    "Show all" : {
+    "Show All" : {
       "comment" : "The button above a list that shows the items hidden at first: a product's specifications or a profile's facts, or the offers on an order, such as bank discounts and coupons.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show all"
+            "value" : "Show All"
           }
         },
         "hi" : {
@@ -12123,13 +12094,13 @@
         }
       }
     },
-    "Show password" : {
+    "Show Password" : {
       "comment" : "The spoken name of the eye button in a password field that shows the password as it's typed.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show password"
+            "value" : "Show Password"
           }
         },
         "hi" : {
@@ -12152,13 +12123,13 @@
         }
       }
     },
-    "Show results" : {
+    "Show Results" : {
       "comment" : "The main button of a sheet of filters, while the app counts what the chosen filters find: it applies the filters and closes the sheet.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show results"
+            "value" : "Show Results"
           }
         },
         "hi" : {
@@ -12413,13 +12384,13 @@
         }
       }
     },
-    "Size chart" : {
+    "Size Chart" : {
       "comment" : "The name of a button beside a product's sizes, or another way it varies, that opens a chart of the measurements of each size.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Size chart"
+            "value" : "Size Chart"
           }
         },
         "hi" : {
@@ -12790,13 +12761,13 @@
         }
       }
     },
-    "Stop recording" : {
+    "Stop Recording" : {
       "comment" : "The name of a camera's shutter button while it records a video: activating it stops the video.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop recording"
+            "value" : "Stop Recording"
           }
         },
         "hi" : {
@@ -12819,13 +12790,13 @@
         }
       }
     },
-    "Stop sharing" : {
+    "Stop Sharing" : {
       "comment" : "The button under a person's own live location in a conversation: others no longer see where they are.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop sharing"
+            "value" : "Stop Sharing"
           }
         },
         "hi" : {
@@ -12906,13 +12877,13 @@
         }
       }
     },
-    "Take photo" : {
+    "Take Photo" : {
       "comment" : "The name of a camera's shutter button: activating it takes a photo.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Take photo"
+            "value" : "Take Photo"
           }
         },
         "hi" : {
@@ -13979,6 +13950,93 @@
         }
       }
     },
+    "View Profile" : {
+      "comment" : "A button on a person's card, in a deck people swipe through or a feed, that opens the person's whole profile; also the name of VoiceOver's action for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Profile"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "प्रोफ़ाइल देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சுயவிவரத்தைக் காண்க"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రొఫైల్ చూడండి"
+          }
+        }
+      }
+    },
+    "View Terms" : {
+      "comment" : "The button under an offer, such as a bank discount or a coupon, that shows its terms.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Terms"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शर्तें देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விதிமுறைகளைக் காண்க"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిబంధనలు చూడండి"
+          }
+        }
+      }
+    },
+    "View Votes" : {
+      "comment" : "The button under a poll's results in a conversation or a group that shows who voted for each option.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Votes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वोट देखें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வாக்குகளைக் காண்க"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఓట్లను చూడండి"
+          }
+        }
+      }
+    },
     "View once" : {
       "comment" : "Said of a photo or a video in a conversation that can be opened only one time, until it is.",
       "localizations" : {
@@ -14004,93 +14062,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఒక్కసారే చూడవచ్చు"
-          }
-        }
-      }
-    },
-    "View profile" : {
-      "comment" : "A button on a person's card, in a deck people swipe through or a feed, that opens the person's whole profile; also the name of VoiceOver's action for it.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View profile"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "प्रोफ़ाइल देखें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "சுயவிவரத்தைக் காண்க"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ప్రొఫైల్ చూడండి"
-          }
-        }
-      }
-    },
-    "View terms" : {
-      "comment" : "The button under an offer, such as a bank discount or a coupon, that shows its terms.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View terms"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "शर्तें देखें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "விதிமுறைகளைக் காண்க"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "నిబంధనలు చూడండి"
-          }
-        }
-      }
-    },
-    "View votes" : {
-      "comment" : "The button under a poll's results in a conversation or a group that shows who voted for each option.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View votes"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "वोट देखें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "வாக்குகளைக் காண்க"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ఓట్లను చూడండి"
           }
         }
       }
@@ -14211,6 +14182,35 @@
         }
       }
     },
+    "Why This Ad" : {
+      "comment" : "A shorter name Voice Control answers to for the information button beside a Sponsored label.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why This Ad"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह विज्ञापन क्यों"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த விளம்பரம் ஏன்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ ప్రకటన ఎందుకు"
+          }
+        }
+      }
+    },
     "Why am I seeing this ad?" : {
       "comment" : "The spoken name of the information button beside a Sponsored label, and the name of the menu item and VoiceOver action on a sponsored product's card; each explains why the advert shows.",
       "localizations" : {
@@ -14236,35 +14236,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఈ ప్రకటన నాకు ఎందుకు కనిపిస్తోంది?"
-          }
-        }
-      }
-    },
-    "Why this ad" : {
-      "comment" : "A shorter name Voice Control answers to for the information button beside a Sponsored label.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Why this ad"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "यह विज्ञापन क्यों"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "இந்த விளம்பரம் ஏன்"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ఈ ప్రకటన ఎందుకు"
           }
         }
       }
@@ -14356,13 +14327,13 @@
         }
       }
     },
-    "Write a review" : {
+    "Write a Review" : {
       "comment" : "The button under how something was rated that starts writing a review of it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Write a review"
+            "value" : "Write a Review"
           }
         },
         "hi" : {
@@ -14700,7 +14671,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Return to call"
+            "value" : "Return to Call"
           }
         },
         "hi" : {
@@ -17503,7 +17474,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show controls"
+            "value" : "Show Controls"
           }
         },
         "hi" : {

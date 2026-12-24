@@ -154,7 +154,7 @@ struct CaptureControlsTests {
         let bare = AppliedAccessibilityReading.values(in: bareControls)
         #expect(!bare.contains { $0.value != nil && $0 == Look.flashAccessibility(.automatic) })
         let names = bare.compactMap { $0.label.words?.english ?? $0.spokenGivenLabel }
-        #expect(names.contains("Take photo"), "the names are read")
+        #expect(names.contains("Take Photo"), "the names are read")
         #expect(!names.contains("Close") && !names.contains("Flip"))
         let shutter = ShutterButtonLook.accessibility(isRecording: false, isEnabled: true)
         #expect(bare.contains(shutter), "the shutter stays")

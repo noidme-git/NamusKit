@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A bar's leading actions, such as a shop's Store and Chat: each an icon button named by its title, or, where the
 /// row has no room for them, too many of them show or one has no symbol, one menu holding them all, behind the kit's
-/// ellipsis button, which VoiceOver calls "More actions". VoiceOver reads them first, as a group of their own. In the
+/// ellipsis button, which VoiceOver calls "More Actions". VoiceOver reads them first, as a group of their own. In the
 /// menu, an action that can't be taken shows the app's reason as its item's subtitle.
 struct ActionBarLeading: View {
     /// How the leading actions show.

@@ -37,7 +37,7 @@ import SwiftUI
 /// VoiceOver reads it as one adjustable element: "Voice message, 42 seconds", or "Live voice message, 8 seconds" for
 /// one still arriving, then its state: "Not played", "12 seconds played", "In progress" while it loads, or "Couldn't
 /// play" once it failed, when a double tap tries again. A swipe up or down moves it 5 seconds, a double tap plays or
-/// pauses it, and "Change speed" is among its actions. Voice Control answers to "Voice message" and to "Play" or
+/// pauses it, and "Change Speed" is among its actions. Voice Control answers to "Voice message" and to "Play" or
 /// "Pause". A hardware keyboard moves through it with the arrow keys, with the theme's focus ring. When a clip can't
 /// be played it also announces "Couldn't play". The time never announces itself as it runs.
 ///

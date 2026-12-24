@@ -5,7 +5,7 @@ import Testing
 
 /// Someone bringing something to the person, such as a courier with an order, on its way as a location card: the app's
 /// words for where they are, such as "3 stops away", then when they're expected, hours today or the days otherwise;
-/// never Stop sharing, and never where anyone is in the log.
+/// never Stop Sharing, and never where anyone is in the log.
 @MainActor
 struct LocationCardCourierTests {
     typealias Written = LogCoverageTests.Written
@@ -90,7 +90,7 @@ struct LocationCardCourierTests {
         #expect(value.count > "3 stops away, ".count)
     }
 
-    @Test("A courier never shows Stop sharing, even where the app could stop one's own live location")
+    @Test("A courier never shows Stop Sharing, even where the app could stop one's own live location")
     func noStop() throws {
         #expect(!Look.showsStop(.courier, canStop: true))
         func height(_ card: some View) throws -> Int {

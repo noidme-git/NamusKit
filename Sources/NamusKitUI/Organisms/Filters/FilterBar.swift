@@ -2,14 +2,14 @@ import NamusKitCore
 import SwiftUI
 
 /// The bar above results that shows what they're filtered by: a button that opens the app's filters, with how many
-/// apply, a quick chip for each facet the app names, a token for each other filter that can be removed, "Clear all",
+/// apply, a quick chip for each facet the app names, a token for each other filter that can be removed, "Clear All",
 /// and the app's sort menu.
 ///
 /// It reads the app's ``FilterSelection`` against its ``FilterFacet``s, in the order of the facets: each option chosen
 /// is a ``FilterToken`` titled by the option, in the order of its facet's options; a range and a least rating are one
 /// token titled by what's chosen, "500 – 2,000", money in its compact form, "₹1L – 3L", or "4 and up" after a star,
 /// its remove button named by the facet; and a switch turned on, such as "Pay on delivery", is one token titled by the
-/// facet. Removing a token clears its option or its facet; "Clear all" clears every one. The filters button carries a
+/// facet. Removing a token clears its option or its facet; "Clear All" clears every one. The filters button carries a
 /// ``Badge`` with how many facets apply, as an ``IconButton`` carries a count; a tap on the badge is the button's. The
 /// tokens scroll sideways on one line from the leading edge, so they mirror in right-to-left languages, and the sort
 /// menu stays at the trailing end; at the accessibility text sizes it goes under the tokens, so they keep the bar's
@@ -34,7 +34,7 @@ import SwiftUI
 ///
 /// - States: no filters; filters applied, as tokens and a count; a quick facet open, or chosen in.
 /// - Interactions: the filters button runs `onShowFilters`; a quick chip runs `onShowFacet`; a token's remove button
-///   clears it; "Clear all" clears every filter.
+///   clears it; "Clear All" clears every filter.
 ///
 /// VoiceOver reads the filters button, "Filters, 3 applied", then each quick chip, as a button, by its facet and then
 /// its choice, "Price, From 500 to 2,000", selected while chosen, then each token: a range's or a rating's by its
@@ -305,7 +305,7 @@ enum FilterBarLook {
         }
     }
 
-    /// What "Clear all" does: writes it, with how many applied, then clears every filter.
+    /// What "Clear All" does: writes it, with how many applied, then clears every filter.
     static func clearAll(_ selection: Binding<FilterSelection>, events: FilterBarEvents) {
         events.clearedAll(count: selection.wrappedValue.appliedCount)
         selection.wrappedValue.removeAll()

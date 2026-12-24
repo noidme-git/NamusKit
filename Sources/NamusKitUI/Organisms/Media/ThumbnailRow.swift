@@ -132,7 +132,7 @@ private struct ThumbnailStripButton: View {
 struct ThumbnailRowMore {
     /// How many items there are past those shown.
     let count: Int
-    /// Opens every item, as the heading's See all does.
+    /// Opens every item, as the heading's See All does.
     let open: () -> Void
 }
 

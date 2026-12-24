@@ -84,7 +84,7 @@ struct ReactionTests {
         let other = ReactionPickerLook.accessibility(of: like, isChosen: false)
         #expect(other.spokenGivenLabel == "React with Like")
         #expect(other.traits == [])
-        #expect(BuiltStrings.string(ReactionPickerLook.more, in: Locale(identifier: "en_IN")) == "More reactions")
+        #expect(BuiltStrings.string(ReactionPickerLook.more, in: Locale(identifier: "en_IN")) == "More Reactions")
     }
 
     @Test("Choosing a reaction sets it; choosing it again takes it back; each written by its place, never the emoji")
@@ -130,7 +130,7 @@ struct ReactionTests {
         let applied = AppliedAccessibilityReading.values(in: picker)
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
         #expect(applied.contains(ReactionPickerLook.accessibility))
-        #expect(applied.contains { $0.inputLabels.first?.spokenEnglish == "More reactions" })
+        #expect(applied.contains { $0.inputLabels.first?.spokenEnglish == "More Reactions" })
     }
 
     /// The choices were known by their place in the row, so a choice the app moved took another's button, with the

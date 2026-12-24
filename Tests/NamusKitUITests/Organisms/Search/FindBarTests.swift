@@ -53,8 +53,8 @@ struct FindBarTests {
         #expect(Look.spokenWords(searching) == nil)
         #expect(AccessibilityWords(Look.positionAccessibility(shown)).label == "Result 2 of 12")
         #expect(String(localized: Look.promptWords) == "Find")
-        #expect(String(localized: Look.previousWords) == "Previous result")
-        #expect(String(localized: Look.nextWords) == "Next result")
+        #expect(String(localized: Look.previousWords) == "Previous Result")
+        #expect(String(localized: Look.nextWords) == "Next Result")
     }
 
     @Test("A step runs the app's action and is written at info, with how it was asked for; past either end, nothing")

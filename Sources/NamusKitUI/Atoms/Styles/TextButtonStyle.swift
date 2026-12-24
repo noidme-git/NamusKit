@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A button drawn as its words alone, in a tone: an action inside content, such as "See all" beside a section's title
-/// or "Read more" under a description.
+/// A button drawn as its words alone, in a tone: an action inside content, such as "See All" beside a section's title
+/// or "Read More" under a description.
 ///
 /// ```swift
 /// Button("See All") { showAll() }
@@ -24,24 +24,24 @@ import SwiftUI
 ///
 /// - Made of: the label in the control-label text look and the tone's text colour, the theme's focus ring and press.
 /// - Used by: ``Banner``'s actions, ``CartRow``'s buttons, ``CompletenessCard``'s next step, ``CooldownButton``,
-///   ``DeliveryCheck``'s Change, ``ExpandableText``, ``FilterBar``'s Clear all, ``Footnote``'s buttons,
+///   ``DeliveryCheck``'s Change, ``ExpandableText``, ``FilterBar``'s Clear All, ``Footnote``'s buttons,
 ///   ``FormTemplate``'s and ``StepFlowTemplate``'s summaries of what to fix, ``InlineNotice``'s action,
-///   ``LocationCard``'s Stop sharing,
-///   ``OptionSearchList``'s and ``PeoplePicker``'s Clear all, ``PhoneField``'s calling code,
-///   ``PollCard``'s View votes, ``ReviewRow``'s Report, ``SectionHeader``, ``ShareCodeTemplate``'s reset,
+///   ``LocationCard``'s Stop Sharing,
+///   ``OptionSearchList``'s and ``PeoplePicker``'s Clear All, ``PhoneField``'s calling code,
+///   ``PollCard``'s View Votes, ``ReviewRow``'s Report, ``SectionHeader``, ``ShareCodeTemplate``'s reset,
 ///   ``GeneratedAnswerCard``'s ratings in words,
 ///   ``SharedContactCard``'s actions,
 ///   ``OfferCard``'s answers,
 ///   ``Shelf``'s Try Again,
 ///   ``GridTemplate``'s and ``ListTemplate``'s Try Again for more, in the row ``ConversationTemplate`` shares,
 ///   ``RailSplit``'s Try Again,
-///   ``PromotionList``'s View terms,
+///   ``PromotionList``'s View Terms,
 ///   ``LocationPicker``'s Open Settings,
-///   ``QuestionAnswerRow``'s See all, Answer and Report,
+///   ``QuestionAnswerRow``'s See All, Answer and Report,
 ///   ``SheetTemplate``'s Close,
 ///   ``ShipmentTimeline``'s help,
 ///   ``OrderRow``'s actions,
-///   ``StatusTimeline``'s Show all,
+///   ``StatusTimeline``'s Show All,
 ///   ``TipCardStyle``'s actions,
 ///   ``VariantPicker``'s size chart, and an app's actions inside content.
 public struct TextButtonStyle: ButtonStyle {
@@ -61,9 +61,9 @@ public struct TextButtonStyle: ButtonStyle {
 #Preview("Text button style") {
     ThemesPreview {
         VStack(alignment: .leading) {
-            Button(String("See all")) {}
+            Button(String("See All")) {}
                 .buttonStyle(TextButtonStyle())
-            Button(String("See all")) {}
+            Button(String("See All")) {}
                 .buttonStyle(TextButtonStyle())
                 .disabled(true)
         }

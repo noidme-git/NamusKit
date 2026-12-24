@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 struct VoiceClipPlayerTests {
-    @Test("VoiceOver hears \"Voice message, 42 seconds\", then \"12 seconds played\", adjustable, with Change speed")
+    @Test("VoiceOver hears \"Voice message, 42 seconds\", then \"12 seconds played\", adjustable, with Change Speed")
     func words() throws {
         let accessibility = VoiceClipPlayerLook.accessibility(
             duration: .seconds(42),
@@ -16,7 +16,7 @@ struct VoiceClipPlayerTests {
         #expect(accessibility.spokenGivenLabel == "Voice message, 42 seconds")
         #expect(accessibility.value?.spokenEnglish == "12 seconds played")
         #expect(accessibility.activation?.value(as: VoiceClipPlayerLook.Action.self) == .togglePlayback)
-        #expect(accessibility.actions.map(\.name.english) == ["Change speed"])
+        #expect(accessibility.actions.map(\.name.english) == ["Change Speed"])
         let adjustment = try #require(accessibility.adjustment)
         #expect(adjustment.increment.value(as: VoiceClipPlayerLook.Action.self) == .step(.increment))
         #expect(adjustment.decrement.value(as: VoiceClipPlayerLook.Action.self) == .step(.decrement))
@@ -170,7 +170,7 @@ struct VoiceClipPlayerTests {
 
     /// The player played its haptic on every change of the speed, so a speed the app brought back as the clip loaded
     /// buzzed with no touch.
-    @Test("A speed the person chooses plays the haptic, as VoiceOver's Change speed does; one the app sets, none")
+    @Test("A speed the person chooses plays the haptic, as VoiceOver's Change Speed does; one the app sets, none")
     func speedHapticFollowsThePerson() async throws {
         let rate = HeldValue(1.0)
         func player() -> some View {
@@ -190,7 +190,7 @@ struct VoiceClipPlayerTests {
         rate.value = 1.5
         drawn.show(player())
         #expect(drawn.playedHaptics.isEmpty, "the app set the speed: nothing a person did")
-        try drawn.performAction(named: "Change speed")
+        try drawn.performAction(named: "Change Speed")
         await settle()
         drawn.draw()
         #expect(rate.value == 2)

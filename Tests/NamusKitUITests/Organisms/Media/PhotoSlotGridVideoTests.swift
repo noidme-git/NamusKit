@@ -71,9 +71,9 @@ struct PhotoSlotGridVideoTests {
         #expect(!drawn.contains(Look.addAccessibility([.video], isRequired: false, placesLeft: 2)))
     }
 
-    @Test("Its words: Add video, beside Add Photo; each slot that adds shows its own symbol")
+    @Test("Its words: Add Video, beside Add Photo; each slot that adds shows its own symbol")
     func words() {
-        #expect(String(localized: Look.addWords(.video)) == "Add video")
+        #expect(String(localized: Look.addWords(.video)) == "Add Video")
         #expect(String(localized: Look.addWords(.photo)) == "Add Photo")
         #expect(Look.addSymbol(.photo) == "plus", "a photos-only grid looks as it did")
         #expect(Look.addSymbol(.video) != Look.addSymbol(.photo))
@@ -88,7 +88,7 @@ struct PhotoSlotGridVideoTests {
         #expect(AccessibilityWords(photo).label == "Photo")
         #expect(AccessibilityWords(photo).value == "1 of 2, Main", "a photo reads as it did")
         #expect(AccessibilityWords(Look.addAccessibility([.video], isRequired: false, placesLeft: nil)).label
-            == "Add video")
+            == "Add Video")
         let drawn = AppliedAccessibilityReading.values(in: Self.grid())
         #expect(drawn.contains(Look.addAccessibility([.photo], isRequired: false, placesLeft: 3)))
         #expect(drawn.contains(Look.addAccessibility([.video], isRequired: false, placesLeft: 3)))
@@ -107,7 +107,7 @@ struct PhotoSlotGridVideoTests {
         let photo = Look.addAccessibility([.photo], isRequired: true, placesLeft: 3)
         let video = Look.addAccessibility([.video], isRequired: true, placesLeft: 3)
         #expect(AccessibilityWords(photo).label == "Add Photo, required")
-        #expect(AccessibilityWords(video).label == "Add video, required")
+        #expect(AccessibilityWords(video).label == "Add Video, required")
         let drawn = AppliedAccessibilityReading.values(in: Self.grid(isRequired: true))
         #expect(drawn.contains(photo))
         #expect(drawn.contains(video))

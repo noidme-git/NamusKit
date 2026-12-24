@@ -91,7 +91,7 @@ struct ShelfTests {
         #expect(AppliedAccessibilityReading.values(in: Self.shelf(.failed, items: [])).isEmpty)
     }
 
-    @Test("The heading counts only where the app gives a count, never fewer than the cards; See all only over cards")
+    @Test("The heading counts only where the app gives a count, never fewer than the cards; See All only over cards")
     func heading() {
         #expect(Look.heading(over: .cards, count: 24, itemCount: 10, hasSeeAll: true)
             == ShelfHeading(count: 24, showsSeeAll: true))
@@ -228,7 +228,7 @@ struct ShelfTests {
 
     // MARK: - Actions and the log
 
-    @Test("See all and Try Again run the app's actions and are written at info; never the title")
+    @Test("See All and Try Again run the app's actions and are written at info; never the title")
     func actions() {
         let log = ComponentLog()
         let events = ShelfEvents(log: log.log)

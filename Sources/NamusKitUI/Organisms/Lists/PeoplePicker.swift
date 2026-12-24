@@ -11,7 +11,7 @@ import SwiftUI
 /// list says so.
 ///
 /// Those chosen show above the search, in the app's order, each a face with a button that takes them out again, so a
-/// person sees who's chosen while they search for others. A tap on a row chooses or clears its person, and "Clear all"
+/// person sees who's chosen while they search for others. A tap on a row chooses or clears its person, and "Clear All"
 /// clears everyone. A `limit` caps how many: past it a tap is refused with the theme's warning haptic and an
 /// announcement, "You can choose up to 5", and "3 of 5" shows beside the title. Someone the app says can't be chosen,
 /// such as a person already in the group, is dimmed and says why in the app's words; once chosen, they can still be
@@ -29,10 +29,10 @@ import SwiftUI
 ///
 /// - States: no one, some or as many as the limit chosen; searching; no one found; people who can't be chosen.
 /// - Interactions: typing in the search; a tap on a row chooses or clears its person; the button on a chosen face
-///   takes them out; "Clear all".
+///   takes them out; "Clear All".
 ///
 /// VoiceOver reads the list as a container named by its title, with how many are chosen, such as "3 chosen", where
-/// there's no limit, then the count and "Clear all", a button for each person chosen, named "Remove" and their name,
+/// there's no limit, then the count and "Clear All", a button for each person chosen, named "Remove" and their name,
 /// the search, and each row as one button, the name, the line about them and why they can't be chosen, heard as
 /// selected while they're chosen. The chosen faces and their names aren't read, as their buttons name them. Each row
 /// shows the theme's focus ring under a keyboard and takes taps across its whole width, at least the theme's row
@@ -40,7 +40,7 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.people-picker": at notice how many people it has as it appears; at info each person
 /// chosen or cleared in the rows and each taken out with the button on their face, by their place among the app's
-/// people, and "Clear all", with how many it cleared; at warning a tap refused at the limit, and how many people no
+/// people, and "Clear All", with how many it cleared; at warning a tap refused at the limit, and how many people no
 /// search can find, those with an empty name and no other words, as it appears and as that changes, where any; at
 /// debug how many are chosen whenever that changes, and a search that finds no one. Never a name, an identifier, or
 /// what was typed. Its search field writes its own under "ui.search-field", and its faces' photos theirs under
@@ -52,7 +52,7 @@ import SwiftUI
 /// - Made of: the kit's one list people search, as ``OptionSearchList`` is: a ``SearchField``; a ``ChoiceRow`` for each
 ///   person shown, holding a ``ListRow`` with an ``Avatar`` and its `photo(_:)`, between ``Separator``s on the card
 ///   `surface(_:)`; an ``EmptyState`` where no one is found; above them the title and the count in text roles and
-///   "Clear all" in the ``TextButtonStyle``; and those chosen, each an ``Avatar`` with an ``IconButton`` on it.
+///   "Clear All" in the ``TextButtonStyle``; and those chosen, each an ``Avatar`` with an ``IconButton`` on it.
 /// - Used by: an app's sheets that choose people: forwarding, a new group, adding people to a call, who sees an update,
 ///   safety contacts, sharing a list.
 public struct PeoplePicker: View {

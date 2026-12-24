@@ -17,17 +17,17 @@ public struct CallControlsTokens: Sendable, Hashable {
     /// The space between the tiles, across and down; the tiles of one row draw closer, down to the theme's extra small
     /// space, before they wrap. Nil: the theme's large space.
     public var spacing: CGFloat?
-    /// The tone that fills Accept and Call again. Nil: success.
+    /// The tone that fills Accept and Call Again. Nil: success.
     public var answerTone: Tone?
-    /// The tone that fills Decline and End call. Nil: danger.
+    /// The tone that fills Decline and End Call. Nil: danger.
     public var endTone: Tone?
 
     /// Creates call controls tokens; each value left out keeps the theme's.
     ///
     /// - Parameters:
     ///   - spacing: The space between the tiles.
-    ///   - answerTone: The tone that fills Accept and Call again.
-    ///   - endTone: The tone that fills Decline and End call.
+    ///   - answerTone: The tone that fills Accept and Call Again.
+    ///   - endTone: The tone that fills Decline and End Call.
     public init(spacing: CGFloat? = nil, answerTone: Tone? = nil, endTone: Tone? = nil) {
         self.spacing = spacing
         self.answerTone = answerTone

@@ -197,8 +197,8 @@ struct FormFieldTests {
 
     @Test("Show and hide is named by what it does, written at info with the state it turns to, and turns it")
     func reveal() {
-        #expect(String(localized: FormFieldLook.revealName(isRevealed: false)) == "Show password")
-        #expect(String(localized: FormFieldLook.revealName(isRevealed: true)) == "Hide password")
+        #expect(String(localized: FormFieldLook.revealName(isRevealed: false)) == "Show Password")
+        #expect(String(localized: FormFieldLook.revealName(isRevealed: true)) == "Hide Password")
         #expect(FormFieldLook.revealSymbol(isRevealed: false) == "eye")
         let log = ComponentLog()
         let isRevealed = HeldValue(false)
@@ -245,7 +245,7 @@ struct FormFieldTests {
         #expect(applied.contains(FormFieldLook.counterAccessibility(count: 6, limit: 20)))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility), "show and hide")
         let names = applied.flatMap(\.inputLabels).compactMap(\.spokenEnglish)
-        #expect(names.contains("Show password"))
+        #expect(names.contains("Show Password"))
     }
 
     @Test(

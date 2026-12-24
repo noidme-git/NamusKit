@@ -7,7 +7,7 @@ import SwiftUI
 /// It draws the app's ``RatingSummary``: the average as a ``RatingIndicator``, then a ``HistogramRow`` for each level,
 /// the highest first, filled to its share of the ratings. A tap on a bar filters to its stars, and a tap on the bar
 /// filtered to clears the filter; the bar filtered to is selected. Before anyone has rated, it shows "No ratings yet"
-/// and no bars. With `onWrite`, a "Write a review" button follows the bars. Topics people mention are the app's own
+/// and no bars. With `onWrite`, a "Write a Review" button follows the bars. Topics people mention are the app's own
 /// ``ChipGroup`` beside it.
 ///
 /// ```swift
@@ -17,13 +17,13 @@ import SwiftUI
 /// ```
 ///
 /// - States: rated or not yet; filtered to a level or not.
-/// - Interactions: a tap on a bar filters to it or clears the filter; "Write a review" runs `onWrite`.
+/// - Interactions: a tap on a bar filters to it or clears the filter; "Write a Review" runs `onWrite`.
 ///
 /// VoiceOver reads the average and the count, "Rated 4.3 out of 5, 1,204 ratings", then each bar as a button, "5 stars,
-/// 812 ratings, 67 percent", selected while it filters, then "Write a review". The numbers are in the person's locale.
+/// 812 ratings, 67 percent", selected while it filters, then "Write a Review". The numbers are in the person's locale.
 /// Its padding and the space between its parts come from ``RatingBreakdownTokens``.
 ///
-/// It writes to the log under "ui.rating-breakdown": at info a person tapping "Write a review". Each bar writes its own
+/// It writes to the log under "ui.rating-breakdown": at info a person tapping "Write a Review". Each bar writes its own
 /// taps and selection under "ui.histogram-row", by its stars. Never a rating's words.
 ///
 /// Don't use it for one rating beside a product's name: that's a ``RatingIndicator``. Don't use it to take a rating:
@@ -42,7 +42,7 @@ public struct RatingBreakdown: View {
     /// - Parameters:
     ///   - summary: The ratings, as the app counts them.
     ///   - selection: The star level the ratings are filtered to; nil for none.
-    ///   - onWrite: What "Write a review" does; nil, the default, for no button.
+    ///   - onWrite: What "Write a Review" does; nil, the default, for no button.
     public init(_ summary: RatingSummary, selection: Binding<Int?>, onWrite: (() -> Void)? = nil) {
         self.summary = summary
         self.selection = selection
@@ -85,10 +85,10 @@ public struct RatingBreakdown: View {
 
 /// What a rating breakdown shows, and what its taps do.
 enum RatingBreakdownLook {
-    /// "Write a review": the button after the bars.
+    /// "Write a Review": the button after the bars.
     static var writeWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Write a review",
+            "Write a Review",
             bundle: #bundle,
             comment: "The button under how something was rated that starts writing a review of it."
         )
@@ -118,14 +118,14 @@ enum RatingBreakdownLook {
         selection.wrappedValue = selection.wrappedValue == stars ? nil : stars
     }
 
-    /// What "Write a review" does: writes the tap, then runs `onWrite`.
+    /// What "Write a Review" does: writes the tap, then runs `onWrite`.
     static func write(events: RatingBreakdownEvents, onWrite: () -> Void) {
         events.writeTapped()
         onWrite()
     }
 }
 
-/// What a rating breakdown writes to the log, under "ui.rating-breakdown": a person tapping "Write a review". Its bars
+/// What a rating breakdown writes to the log, under "ui.rating-breakdown": a person tapping "Write a Review". Its bars
 /// write their own taps.
 struct RatingBreakdownEvents {
     private let log: Log
@@ -138,7 +138,7 @@ struct RatingBreakdownEvents {
         self.log = log.component(Self.category)
     }
 
-    /// A person tapped "Write a review".
+    /// A person tapped "Write a Review".
     func writeTapped() {
         log.info("writeTapped")
     }

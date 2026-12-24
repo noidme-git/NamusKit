@@ -32,8 +32,8 @@ struct TransferOverlayTests {
             let accessibility = TransferOverlayLook(state: state, direction: direction).accessibility
             return (accessibility.englishLabel, accessibility.englishValue)
         }
-        #expect(read(.waiting, .download) == ("Cancel download", "Waiting"))
-        #expect(read(.transferring(progress: 0.42), .upload).0 == "Cancel sending")
+        #expect(read(.waiting, .download) == ("Cancel Download", "Waiting"))
+        #expect(read(.transferring(progress: 0.42), .upload).0 == "Cancel Sending")
         let moving = TransferOverlayLook(state: .transferring(progress: 0.42), direction: .upload).accessibility
         #expect(moving.value == PercentReading.spokenValue(0.42))
         #expect(read(.failed, .download).0 == "Try Again")

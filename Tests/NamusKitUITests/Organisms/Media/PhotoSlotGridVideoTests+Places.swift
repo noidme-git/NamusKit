@@ -21,10 +21,10 @@ extension PhotoSlotGridVideoTests {
     @Test("VoiceOver reads the slot that adds either as both kinds' words; Voice Control answers to either")
     func eitherReading() throws {
         let either = Look.addAccessibility([.photo, .video], isRequired: false, placesLeft: 1)
-        #expect(either.label.words?.spokenEnglish == "Add Photo, Add video")
-        #expect(either.inputLabels.map(\.spokenEnglish) == ["Add Photo", "Add video"])
+        #expect(either.label.words?.spokenEnglish == "Add Photo, Add Video")
+        #expect(either.inputLabels.map(\.spokenEnglish) == ["Add Photo", "Add Video"])
         let required = Look.addAccessibility([.photo, .video], isRequired: true, placesLeft: 1)
-        #expect(required.label.words?.spokenEnglish == "Add Photo, Add video, required")
+        #expect(required.label.words?.spokenEnglish == "Add Photo, Add Video, required")
         #expect(Look.addAccessibility([.photo], isRequired: false, placesLeft: 1).inputLabels.isEmpty, "one kind")
         let five = Array(repeating: Self.items[0], count: 4) + [Self.items[1]]
         let drawn = AppliedAccessibilityReading.values(
