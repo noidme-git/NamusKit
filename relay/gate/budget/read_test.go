@@ -1,0 +1,224 @@
+package budget_test
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/gate/budget"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+)
+
+// geohashAlphabet is geohash's base 32, which the tests' cells are written in.
+const geohashAlphabet = "0123456789bcdefghjkmnpqrstuvwxyz"
+
+// cells gives count distinct cells of length 5, each in the box "tdr" names: an area query's covering, as a client
+// writes it in #g.
+func cells(count int) []string {
+	found := make([]string, 0, count)
+	for index := range count {
+		found = append(found, "tdr"+string(geohashAlphabet[index/32%32])+string(geohashAlphabet[index%32]))
+	}
+	return found
+}
+
+// keys gives count distinct public keys, as 64 lowercase hex digits.
+func keys(count int) []string {
+	found := make([]string, 0, count)
+	for index := range count {
+		digits := strings.Repeat("0", 60) + string("0123456789abcdef"[index/256%16]) +
+			string("0123456789abcdef"[index/16%16]) + string("0123456789abcdef"[index%16]) + "a"
+		found = append(found, digits)
+	}
+	return found
+}
+
+// kinds gives count distinct kinds, from 1.
+func kinds(count int) []nostr.Kind {
+	found := make([]nostr.Kind, 0, count)
+	for index := range count {
+		found = append(found, nostr.Kind(index+1))
+	}
+	return found
+}
+
+// A filter holds at most ValuesPerFilter values in each of its lists: its IDs, its authors, its kinds and each tag's
+// values. A 121-cell covering is refused at 64, a 64-cell one passes, and so does a filter with 64 values in each of
+// two lists, which a client meets by splitting a list without changing what its filters match. Every filter of a
+// request is checked, and with no number, none is.
+func TestValuesPerFilter(t *testing.T) {
+	limits := budget.Limits{ValuesPerFilter: 64}
+	tests := []struct {
+		name    string
+		limits  budget.Limits
+		filters []nostr.Filter
+		want    budget.Decision
+	}{
+		{"a 121-cell covering", limits, []nostr.Filter{{Tags: map[string][]string{"g": cells(121)}}},
+			budget.Decision{Refusal: budget.TooManyValues}},
+		{"a 64-cell covering", limits, []nostr.Filter{{Tags: map[string][]string{"g": cells(64)}}}, budget.Decision{}},
+		{"65 cells", limits, []nostr.Filter{{Tags: map[string][]string{"g": cells(65)}}},
+			budget.Decision{Refusal: budget.TooManyValues}},
+		{"65 authors", limits, []nostr.Filter{{Authors: keys(65)}}, budget.Decision{Refusal: budget.TooManyValues}},
+		{"65 IDs", limits, []nostr.Filter{{IDs: keys(65)}}, budget.Decision{Refusal: budget.TooManyValues}},
+		{"65 kinds", limits, []nostr.Filter{{Kinds: kinds(65)}}, budget.Decision{Refusal: budget.TooManyValues}},
+		{"65 recipients", limits, []nostr.Filter{{Tags: map[string][]string{"p": keys(65)}}},
+			budget.Decision{Refusal: budget.TooManyValues}},
+		{"64 in each of three lists", limits,
+			[]nostr.Filter{{Authors: keys(64), Kinds: kinds(64), Tags: map[string][]string{"g": cells(64)}}},
+			budget.Decision{}},
+		{"the second filter over", limits,
+			[]nostr.Filter{{Kinds: kinds(1)}, {Tags: map[string][]string{"g": cells(121)}}},
+			budget.Decision{Refusal: budget.TooManyValues}},
+		{"no number", budget.Limits{}, []nostr.Filter{{Tags: map[string][]string{"g": cells(121)}}},
+			budget.Decision{}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			b, _ := newBudget(t, test.limits)
+			connection := open(t, b, home)
+			if got := connection.Read("feed", test.filters...); got != test.want {
+				t.Errorf("Read = %+v, want %+v", got, test.want)
+			}
+		})
+	}
+}
+
+// filters gives count filters, each of one kind.
+func filters(count int) []nostr.Filter {
+	found := make([]nostr.Filter, 0, count)
+	for index := range count {
+		found = append(found, nostr.Filter{Kinds: []nostr.Kind{nostr.Kind(index + 1)}})
+	}
+	return found
+}
+
+// A read holds at most FiltersPerRequest filters, and with no number, any.
+func TestFiltersPerRequest(t *testing.T) {
+	tests := []struct {
+		name    string
+		limits  budget.Limits
+		filters []nostr.Filter
+		want    budget.Decision
+	}{
+		{"50 filters", budget.Limits{FiltersPerRequest: 50}, filters(50), budget.Decision{}},
+		{"51 filters", budget.Limits{FiltersPerRequest: 50}, filters(51), budget.Decision{Refusal: budget.TooManyFilters}},
+		{"one filter of one", budget.Limits{FiltersPerRequest: 1}, filters(1), budget.Decision{}},
+		{"two filters of one", budget.Limits{FiltersPerRequest: 1}, filters(2),
+			budget.Decision{Refusal: budget.TooManyFilters}},
+		{"no number", budget.Limits{}, filters(200), budget.Decision{}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			b, _ := newBudget(t, test.limits)
+			if got := open(t, b, home).Read("feed", test.filters...); got != test.want {
+				t.Errorf("Read = %+v, want %+v", got, test.want)
+			}
+		})
+	}
+}
+
+// A connection holds at most SubscriptionsPerConnection open at once. A read of an open subscription's id replaces it
+// (NIP-01), and Close ends one; so does a refused read of its id, as the CLOSED a relay answers it with says. Another
+// connection, even from the same network, holds its own, and with no number, a connection holds any.
+func TestSubscriptionsPerConnection(t *testing.T) {
+	refused := budget.Decision{Refusal: budget.TooManySubscriptions}
+	feed := nostr.Filter{Kinds: kinds(1)}
+	tooWide := nostr.Filter{Tags: map[string][]string{"g": cells(121)}}
+	b, _ := newBudget(t, budget.Limits{SubscriptionsPerConnection: 2, ValuesPerFilter: 64})
+	connection := open(t, b, home)
+	steps := []struct {
+		name   string
+		id     string
+		filter nostr.Filter
+		close  bool
+		want   budget.Decision
+	}{
+		{"the first", "a", feed, false, budget.Decision{}},
+		{"the second", "b", feed, false, budget.Decision{}},
+		{"a third", "c", feed, false, refused},
+		{"the first again, replacing it", "a", feed, false, budget.Decision{}},
+		{"the first closed", "a", nostr.Filter{}, true, budget.Decision{}},
+		{"a third, once the first closed", "c", feed, false, budget.Decision{}},
+		{"a fourth", "d", feed, false, refused},
+		{"the second, refused for its values", "b", tooWide, false, budget.Decision{Refusal: budget.TooManyValues}},
+		{"a fourth, once the second was refused", "d", feed, false, budget.Decision{}},
+		{"an id that isn't open, closed", "e", nostr.Filter{}, true, budget.Decision{}},
+		{"a fifth", "e", feed, false, refused},
+	}
+	for _, step := range steps {
+		if step.close {
+			connection.Close(step.id)
+			continue
+		}
+		if got := connection.Read(step.id, step.filter); got != step.want {
+			t.Errorf("%s: Read(%q) = %+v, want %+v", step.name, step.id, got, step.want)
+		}
+	}
+	if got := open(t, b, sameHome).Read("a", feed); got != (budget.Decision{}) {
+		t.Errorf("another connection from the network: Read = %+v, want it to pass", got)
+	}
+
+	t.Run("no number", func(t *testing.T) {
+		b, _ := newBudget(t, budget.Limits{})
+		connection := open(t, b, home)
+		for index := range 100 {
+			if got := connection.Read(string(rune('a'+index%26))+string(rune('a'+index/26)), feed); got !=
+				(budget.Decision{}) {
+				t.Fatalf("read %d: Read = %+v, want it to pass", index, got)
+			}
+		}
+	})
+}
+
+// A network reads at most ReadsPerNetwork: a burst of reads at once, then more as time passes, shared by every
+// connection in it, a REQ or a COUNT alike. A read over the pace is refused with the wait until the network may read
+// again, to the nanosecond; another network reads on its own; a read the budget refuses for its filters or its
+// subscriptions spends nothing; and one refused for the pace ends its subscription.
+func TestReadsPerNetwork(t *testing.T) {
+	feed := nostr.Filter{Kinds: kinds(1)}
+	tooWide := nostr.Filter{Tags: map[string][]string{"g": cells(121)}}
+	tooFast := func(retry time.Duration) budget.Decision {
+		return budget.Decision{Refusal: budget.ReadsTooFast, Retry: retry}
+	}
+	// Four reads at once, then two a second.
+	b, clock := newBudget(t, budget.Limits{ReadsPerNetwork: budget.Rate{Count: 4, Per: 2 * time.Second},
+		ValuesPerFilter: 64, SubscriptionsPerConnection: 2})
+	first, second := open(t, b, home), open(t, b, sameHome)
+	steps := []struct {
+		name    string
+		advance time.Duration
+		read    func() budget.Decision
+		want    budget.Decision
+	}{
+		{"a first read", 0, func() budget.Decision { return first.Read("a", feed) }, budget.Decision{}},
+		{"a count", 0, func() budget.Decision { return first.Count(feed) }, budget.Decision{}},
+		{"a read refused for its values", 0, func() budget.Decision { return second.Read("a", tooWide) },
+			budget.Decision{Refusal: budget.TooManyValues}},
+		{"a count refused for its values", 0, func() budget.Decision { return second.Count(tooWide) },
+			budget.Decision{Refusal: budget.TooManyValues}},
+		{"a read from the other connection", 0, func() budget.Decision { return second.Read("a", feed) },
+			budget.Decision{}},
+		{"a second subscription", 0, func() budget.Decision { return first.Read("b", feed) }, budget.Decision{}},
+		{"a third, refused for the subscriptions", 0, func() budget.Decision { return first.Read("c", feed) },
+			budget.Decision{Refusal: budget.TooManySubscriptions}},
+		{"a fifth read", 0, func() budget.Decision { return second.Read("b", feed) }, tooFast(500 * time.Millisecond)},
+		{"a count over the pace", 0, func() budget.Decision { return first.Count(feed) },
+			tooFast(500 * time.Millisecond)},
+		{"a read from another network", 0, func() budget.Decision { return open(t, b, nextHome).Read("a", feed) },
+			budget.Decision{}},
+		{"a read a quarter-second on", 250 * time.Millisecond,
+			func() budget.Decision { return first.Read("a", feed) }, tooFast(250 * time.Millisecond)},
+		{"a read once a token is back", 250 * time.Millisecond,
+			func() budget.Decision { return second.Read("b", feed) }, budget.Decision{}},
+		{"another read", 0, func() budget.Decision { return first.Read("a", feed) }, tooFast(500 * time.Millisecond)},
+		{"a third subscription, once the pace ended the first", 500 * time.Millisecond,
+			func() budget.Decision { return first.Read("c", feed) }, budget.Decision{}},
+	}
+	for _, step := range steps {
+		clock.Advance(step.advance)
+		if got := step.read(); got != step.want {
+			t.Errorf("%s: got %+v, want %+v", step.name, got, step.want)
+		}
+	}
+}
