@@ -1,18 +1,6 @@
 import SwiftUI
 
 extension DeliveryCheckLook {
-    /// "Postal code": the field's name, and what it shows while empty, where the app gives no label.
-    static var postalCodeWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Postal code",
-            bundle: #bundle,
-            comment: """
-                The name of a field on a product's page where the person types the postal code, such as a PIN code, \
-                of where they want it delivered, to check whether and when it can be.
-                """
-        )
-    }
-
     /// "Check", keyed as the delivery check's: the English alone is also a noun elsewhere.
     static var checkWords: LocalizedStringResource {
         LocalizedStringResource(

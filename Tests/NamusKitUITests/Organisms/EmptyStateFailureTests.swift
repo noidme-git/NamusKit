@@ -91,9 +91,10 @@ struct EmptyStateFailureTests {
     @Test("A failure is an empty state with actions, which its log calls a failure")
     func summary() {
         let failure = EmptyState(failure: String("Couldn't load"), description: Text(verbatim: "Offline")) {}
-        #expect(failure.summary == EmptyStateSummary(isFailure: true, hasDescription: true, hasActions: true))
-        #expect(failure.summary.kind == "failure")
-        #expect(EmptyState(String("Nothing here"), systemImage: "tray").summary.kind == "empty")
+        let summary = failure.summary(holdsActions: false)
+        #expect(summary == EmptyStateSummary(isFailure: true, hasDescription: true, hasActions: true), "its retry")
+        #expect(summary.kind == "failure")
+        #expect(EmptyState(String("Nothing here"), systemImage: "tray").summary(holdsActions: false).kind == "empty")
     }
 
     @Test("While it retries, VoiceOver hears the button In progress; at rest, its title alone")

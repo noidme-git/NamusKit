@@ -150,12 +150,12 @@ struct OrderRowTests {
         #expect(Look.accessibility.element == .container)
         #expect(values.contains(Look.openAccessibility))
         for item in actions {
-            #expect(values.contains(MenuActionButtons.accessibility(item)), "\(item.id)")
+            #expect(values.contains(MenuActionButton.accessibility(item)), "\(item.id)")
         }
-        #expect(MenuActionButtons.accessibility(actions[1]).label.words?.spokenEnglish == "Buy again")
+        #expect(MenuActionButton.accessibility(actions[1]).label.words?.spokenEnglish == "Buy again")
         let plain = AppliedAccessibilityReading.values(in: Self.row())
         #expect(
-            !plain.contains { $0 == MenuActionButtons.accessibility(actions[0]) },
+            !plain.contains { $0 == MenuActionButton.accessibility(actions[0]) },
             "no buttons where the app gives none"
         )
     }

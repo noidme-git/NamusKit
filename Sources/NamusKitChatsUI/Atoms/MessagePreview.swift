@@ -1,17 +1,16 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
 import NamusKitUI
 
 /// What a row says about a message: what kind of item it is, for its icon and word, and a short part of its words.
 ///
-/// The standard preview reads a NamusKitMessaging message by itself (see ``init(_:)``). An app that knows more about
-/// its messages gives an ``InboxModel`` its own, such as one that takes the kind and length NamusKitMedia described
-/// from the app's `MediaDirectory`, as the conversation screens do, or reads polls encoded in an attachment:
+/// The standard preview reads a message by itself (see ``init(_:)``). An app that knows more about its messages gives
+/// an ``InboxModel`` its own, such as one that takes the kind and length NamusKitMedia described from the app's
+/// `MediaDirectory`, as the conversation screens do, or reads polls carried in a message's part:
 ///
 /// ```swift
 /// // media: the app's MediaDirectory, which the conversation screens read too.
-/// let inbox = InboxModel(store: store, files: files) { message in
+/// let inbox = InboxModel(service: service, directory: directory, files: files) { message in
 ///     var preview = MessagePreview(message)
 ///     preview.kind = ContentKind(message, media: media)
 ///     return preview
@@ -48,8 +47,8 @@ public struct MessagePreview: Sendable, Equatable {
     ///
     /// Words or a file name of nothing but white space count as none. A message doesn't say how long a clip is, so a
     /// video or a voice clip has no length here; an app whose media descriptions say so gives the model its own
-    /// preview.
-    public init(_ message: Message) {
+    /// preview. A message with a part shows its words, the part's fallback.
+    public init(_ message: MessageRecord) {
         let kind = ContentKind(message)
         let words = Self.nonBlank(message.body.text)
         switch kind {

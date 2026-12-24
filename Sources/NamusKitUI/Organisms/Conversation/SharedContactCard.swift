@@ -135,7 +135,7 @@ public struct SharedContactCard: View {
             }
         }
         .viewAccessibility(SharedContactCardLook.accessibility(name: name))
-        .holdsControls()
+        .holdsControls(!actions.isEmpty)
     }
 
     /// The picture, the name and the line under it.

@@ -109,9 +109,9 @@ public struct FacetSection: View {
                 options: options,
                 selection: FacetSectionLook.optionSelection($selection, facet: facet, allowsMultiple: allowsMultiple),
                 layout: .wrapping,
-                accessory: EmptyView(),
-                showsTitle: false
+                accessory: EmptyView()
             )
+            .labelsHidden()
         case let .range(bounds, step, format):
             RangeSlider(
                 title: facet.title,
@@ -122,9 +122,9 @@ public struct FacetSection: View {
                 step: FacetSectionLook.sliderStep(step, format: format),
                 format: NumberFormat.Style(format),
                 spokenFormat: NumberFormat.Style(format).spoken,
-                showsTitle: false,
                 onAdjusted: { FacetSectionEvents(log: log).changed(facetID: facet.id) }
             )
+            .labelsHidden()
         case .minimumRating(let maximum):
             ChoiceGroup(
                 title: facet.title,
@@ -137,9 +137,9 @@ public struct FacetSection: View {
                         words: Text(FacetSectionLook.andUpWords(rating.id))
                     )
                 },
-                disabledReason: { _ in nil },
-                showsTitle: false
+                disabledReason: { _ in nil }
             )
+            .labelsHidden()
         case .toggle:
             EmptyView()
         }

@@ -20,19 +20,9 @@ struct MenuActionButtons: View {
                 run(item.id)
             }
             .buttonStyle(TextButtonStyle())
-            .viewAccessibility(Self.accessibility(item)) { (id: MenuAction.ID) in
+            .viewAccessibility(MenuActionButton.accessibility(item)) { (id: MenuAction.ID) in
                 run(id)
             }
         }
-    }
-
-    /// What VoiceOver hears of the app's action `item`: its title, as a button, which Voice Control answers to.
-    /// Activating it runs the action through the row, as a tap does, so it's written alike.
-    nonisolated static func accessibility(_ item: MenuAction) -> ViewAccessibility {
-        ViewAccessibility(
-            label: .words(.given(item.title)),
-            activation: ViewAccessibility.ActionValue(item.id),
-            inputLabels: [.given(item.title)]
-        )
     }
 }

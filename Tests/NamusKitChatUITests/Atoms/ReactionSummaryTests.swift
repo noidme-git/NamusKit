@@ -1,5 +1,4 @@
 import NamusKitChatUI
-import NamusKitMessaging
 import NamusKitUI
 import Testing
 
@@ -10,14 +9,14 @@ struct ReactionSummaryTests {
 
     @Test("No reaction makes no tally")
     func none() {
-        #expect(ReactionSummary.summaries(of: [], you: you.fingerprint).isEmpty)
+        #expect(ReactionSummary.summaries(of: [], you: you.id).isEmpty)
     }
 
     @Test("Each emoji is counted once per person who gave it, and marks the person viewing's")
     func counts() {
         let tally = ReactionSummary.summaries(
             of: [reaction("👍", by: asha), reaction("👍", by: you), reaction("❤️", by: ravi)],
-            you: you.fingerprint
+            you: you.id
         )
         #expect(tally == [
             ReactionSummary(.emoji("👍"), count: 2, includesYou: true),
@@ -35,7 +34,7 @@ struct ReactionSummaryTests {
                 reaction("😂", by: you, at: 40),
                 reaction("🔥", by: TestPerson("lee"), at: 20)
             ],
-            you: you.fingerprint
+            you: you.id
         )
         #expect(tally.map(\.id) == ["😂", "😮", "🙏", "🔥"])
         #expect(tally.map(\.count) == [2, 1, 1, 1])
@@ -45,7 +44,7 @@ struct ReactionSummaryTests {
     func composedEmoji() {
         let tally = ReactionSummary.summaries(
             of: [reaction("👍🏽", by: asha), reaction("👍", by: ravi), reaction("👩‍👩‍👧‍👦", by: you)],
-            you: you.fingerprint
+            you: you.id
         )
         #expect(Set(tally.map(\.id)) == ["👍🏽", "👍", "👩‍👩‍👧‍👦"])
         #expect(tally.first { $0.id == "👩‍👩‍👧‍👦" }?.includesYou == true)

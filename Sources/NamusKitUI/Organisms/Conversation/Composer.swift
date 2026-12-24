@@ -163,7 +163,7 @@ public struct Composer<Accessory: View, Recording: View, Send: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             } else {
-                Group(subviews: accessory) { parts in
+                SlotReader(accessory) { parts in
                     if !parts.isEmpty {
                         VStack(alignment: .leading, spacing: metrics.spacing) {
                             parts
@@ -173,7 +173,7 @@ public struct Composer<Accessory: View, Recording: View, Send: View>: View {
                     }
                 }
                 HStack(alignment: .bottom, spacing: metrics.spacing) {
-                    Group(subviews: recording) { parts in
+                    SlotReader(recording) { parts in
                         if parts.isEmpty {
                             field(metrics: metrics, events: events)
                         } else {

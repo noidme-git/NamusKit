@@ -192,6 +192,35 @@ extension LogCoverageTests {
         ]
     }
 
+    /// Draws a preview menu's layer as it lies over the screen, under Reduce Motion so it shows at once, closes it by
+    /// VoiceOver's escape, then chooses its second action through the step its buttons take, and returns what it
+    /// writes. Its reactions are a ``ReactionPicker``, which writes its own.
+    static func drivePreviewMenu(_ log: Log) -> [Written] {
+        let actions = [
+            MenuAction(id: "copy", appText) {},
+            MenuAction(id: "delete", appText, role: .destructive) {}
+        ]
+        let item = CGRect(x: 16, y: 300, width: 240, height: 60)
+        let layer = PreviewMenuLayer(
+            held: PreviewMenuLook.Held(view: item, item: item),
+            placesOverItem: true,
+            actions: actions,
+            reactions: nil
+        ) { _ in
+        } preview: {
+            Text(verbatim: appText)
+        }
+        try? DrawnAccessibility(layer.environment(\.forcedAccessibility, .reducesMotion).log(log)).escape {
+            $0 == PreviewMenuLook.accessibility
+        }
+        PreviewMenuLook.choose("delete", in: actions, events: PreviewMenuEvents(log: log))()
+        return [
+            Written(.notice, "shown"),
+            Written(.notice, "dismissed reason=escape"),
+            Written(.info, "actionChosen index=1")
+        ]
+    }
+
     /// Draws a ``VoiceClipPlayer`` as its clip loads and fails, then plays, seeks and changes its speed through the
     /// seams its buttons and gestures call, and returns what it writes.
     static func driveVoiceClipPlayer(_ log: Log) -> [Written] {

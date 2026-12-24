@@ -40,14 +40,39 @@ extension MessageStoreTests {
     }
 
     @Test func aChangeThatLeavesAConversationIllFormedOrFindsNoneIsRefused() async throws {
-        let (store, chat) = try await storeWithChat()
+        let (store, _) = try await storeWithChat()
+        let group = Conversation(group: "team")
+        try await store.save(group)
 
         await #expect(throws: MessagingError.invalidConversation) {
-            try await store.updateConversation(chat.id) { $0.participants = [] }
+            try await store.updateConversation(group.id) { $0.isRequest = true }
         }
         await #expect(throws: MessagingError.conversationNotFound) {
-            try await store.updateConversation(.group("missing")) { $0.isMuted = true }
+            try await store.updateConversation(.group("missing")) { $0.isArchived = true }
         }
-        #expect(try await store.loadConversation(chat.id) == chat)
+        #expect(try await store.loadConversation(group.id) == group)
+    }
+}
+
+// MARK: A person's conversations
+
+extension MessageStoreTests {
+    @Test func loadConversationsWithPersonOnlyTheirs() async throws {
+        let store = try MessageStore(location: .inMemory, now: now.closure)
+        let other = Identity().publicIdentity
+        let order = Conversation.Subject("order:7")
+        // Their conversation, then those about a subject by its bytes: ";" sorts just past the subjects' separator.
+        let theirs = [
+            Conversation(with: ana),
+            Conversation(with: ana, about: Conversation.Subject(";")),
+            Conversation(with: ana, about: order)
+        ]
+        let others = [Conversation(with: other), Conversation(with: other, about: order), Conversation(group: "team")]
+        for conversation in (others + theirs).shuffled() {
+            try await store.save(conversation)
+        }
+
+        #expect(try await store.loadConversations(with: ana.fingerprint) == theirs)
+        #expect(try await store.loadConversations(with: Identity().fingerprint).isEmpty)
     }
 }

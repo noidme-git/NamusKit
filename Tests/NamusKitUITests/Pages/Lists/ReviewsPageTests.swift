@@ -176,7 +176,16 @@ struct ReviewsPageTests {
 
     @Test("The report form a review opens draws inside a phone's screen, in both directions")
     func reportForm() throws {
-        try PageChecks.expectDraws(ReviewReportSheet { _ in })
+        try PageChecks.expectDraws(
+            ReportSheetContent(
+                title: ReviewReport.title,
+                question: ReviewReport.question,
+                reasons: ReviewReport.reasons,
+                canClose: true,
+                close: { _ in },
+                send: { _, _ in }
+            )
+        )
     }
 
     @Test("VoiceOver reads the page as its template's container")

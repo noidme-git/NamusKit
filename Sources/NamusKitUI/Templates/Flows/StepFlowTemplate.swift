@@ -40,22 +40,50 @@ import SwiftUI
 ///
 /// From the second step on, the toolbar's back button goes to the step before, in place of the navigation's own,
 /// which comes back on the first step to leave the task. A step people can't go on from yet stays put when they try:
-/// the template plays the theme's warning haptic and writes that they tried. Say on the step why, near what's missing,
-/// and announce it, for people who don't see it. The step's content fades in as it changes, in the theme's motion.
+/// the template plays the theme's warning haptic and writes that they tried. Give it the step's fields in error, with
+/// `focus` and `problems`, and a try shows what to fix at the top of the step, as a ``FormTemplate`` does, and takes
+/// people to the first field in error, or with VoiceOver on, VoiceOver to the summary; mark each field with
+/// `formField(_:focus:)`. Without them, say on the step why, near what's missing, and announce it, for people who
+/// don't see it. The step's content fades in as it changes, in the theme's motion.
 ///
-/// VoiceOver reads the template as a container: the progress, the summary's disclosure, the step, then the bar; on a
-/// wide screen the step's column, then the summary's. The template writes to the log under "ui.step-flow-template":
-/// at notice when it appears and goes and each time it moves from one step to another, and at warning when people try
-/// to go on from a step that doesn't let them, each step numbered from 1. It never writes the steps' words.
+/// A step with fields to fix, whose last step ends with the app's own action through ``StepFlowProxy/finish(_:)``:
 ///
-/// - Made of: the template frame, a scroll view of the app's step, a `DisclosureGroup` for the summary on a narrow
-///   screen, a toolbar back button, the theme's warning haptic, and the theme's background and bar surfaces and
-///   standard motion.
+/// ```swift
+/// StepFlowTemplate(step: $signUp.step, count: 3, focus: $focus, problems: signUp.problems) {
+///     SignUpStep(signUp, focus: $focus)
+/// } bar: { flow in
+///     if flow.isLast {
+///         ActionBar(primary: BarAction("Create Account") { flow.finish { signUp.create() } })
+///     } else {
+///         ActionBar(primary: BarAction("Continue") { flow.next() })
+///     }
+/// }
+/// ```
+///
+/// VoiceOver reads the template as a container: the progress, what to fix, the summary's disclosure, the step, then
+/// the bar; on a wide screen the step's column, then the summary's. The template writes to the log under
+/// "ui.step-flow-template": at notice when it appears and goes and each time it moves from one step to another, and at
+/// warning when people try to go on from a step that doesn't let them, with how many fields are in error where there
+/// are any, each step numbered from 1. It never writes the steps' words or the fields' names.
+///
+/// - Made of: the template frame, a scroll view of the templates' summary of what to fix and the app's step, a
+///   `DisclosureGroup` for the summary on a narrow screen, a toolbar back button, the theme's warning haptic, and the
+///   theme's background and bar surfaces and standard motion.
 /// - Used by: an app's checkout, returns, sign-up and report flows.
-public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, SummaryLabel: View, Bar: View>: View {
+public struct StepFlowTemplate<
+    Field: Hashable,
+    Content: View,
+    Progress: View,
+    Summary: View,
+    SummaryLabel: View,
+    Bar: View
+>: View {
     @Binding private var step: Int
     private let count: Int
     private let canContinue: Bool
+    /// The keyboard's focus among the step's fields; nil for a flow whose steps have no fields in error.
+    private let focus: FocusState<Field?>.Binding?
+    private let problems: [FormProblem<Field>]
     private let content: Content
     private let progress: Progress
     private let summary: Summary
@@ -64,13 +92,19 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
 
     @State private var blockedAttempts = 0
     @State private var isSummaryExpanded = false
+    /// Whether people tried to go on from this step with fields in error, and how often.
+    @State private var tries = TemplateProblemTries()
+    @AccessibilityFocusState private var isProblemSummaryFocused: Bool
 
-    /// Creates a flow of steps.
+    /// Creates a flow of steps whose step has fields that can be in error.
     ///
     /// - Parameters:
     ///   - step: The step the task is on, from 0.
     ///   - count: How many steps the task has.
     ///   - canContinue: Whether the step lets people go on to the next: true by default.
+    ///   - focus: The keyboard's focus among the step's fields, each marked with `formField(_:focus:)`.
+    ///   - problems: The current step's fields in error, in the order the summary lists them: a field with two
+    ///     problems shows its first. None by default. While there are any, the step doesn't let people go on.
     ///   - content: The content of the step the task is on.
     ///   - progress: Where the task is, pinned above the step. None by default.
     ///   - summary: What the task comes to: a side column on a wide screen, a disclosure at the top of the step
@@ -83,33 +117,98 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
         step: Binding<Int>,
         count: Int,
         canContinue: Bool = true,
+        focus: FocusState<Field?>.Binding,
+        problems: [FormProblem<Field>] = [],
         @ViewBuilder content: () -> Content,
         @ViewBuilder progress: () -> Progress = { EmptyView() },
         @ViewBuilder summary: () -> Summary = { EmptyView() },
         @ViewBuilder summaryLabel: () -> SummaryLabel = { EmptyView() },
         @ViewBuilder bar: @escaping (StepFlowProxy) -> Bar = { _ in EmptyView() }
     ) {
+        self.init(
+            step: step,
+            count: count,
+            canContinue: canContinue,
+            fields: (focus, problems),
+            content: content(),
+            progress: progress(),
+            summary: summary(),
+            summaryLabel: summaryLabel(),
+            bar: bar
+        )
+    }
+
+    /// The flow, as the public initialisers make it: `fields` is the keyboard's focus and the step's fields in error,
+    /// or nil for a flow whose steps have none.
+    init(
+        step: Binding<Int>,
+        count: Int,
+        canContinue: Bool,
+        fields: (focus: FocusState<Field?>.Binding, problems: [FormProblem<Field>])?,
+        content: Content,
+        progress: Progress,
+        summary: Summary,
+        summaryLabel: SummaryLabel,
+        bar: @escaping (StepFlowProxy) -> Bar
+    ) {
         _step = step
         self.count = count
         self.canContinue = canContinue
-        self.content = content()
-        self.progress = progress()
-        self.summary = summary()
-        self.summaryLabel = summaryLabel()
+        self.focus = fields?.focus
+        self.problems = fields?.problems ?? []
+        self.content = content
+        self.progress = progress
+        self.summary = summary
+        self.summaryLabel = summaryLabel
         self.bar = bar
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @EnvironmentLog private var log
 
     /// The flow.
     public var body: some View {
-        let proxy = StepFlowProxy(step: $step, count: count, canContinue: canContinue, blocked: $blockedAttempts)
+        let proxy = StepFlowProxy(
+            step: $step,
+            count: count,
+            canContinue: canContinue && problems.isEmpty,
+            blocked: $blockedAttempts
+        )
+        ScrollViewReader { reader in
+            screen(proxy: proxy, reader: reader)
+                .onChange(of: blockedAttempts) {
+                    refuse(with: reader)
+                }
+        }
+        .modifier(TemplateStepBack(isShown: step > 0) { proxy.back() })
+        .haptic(.warning, trigger: blockedAttempts)
+        .focusesProblemSummary(after: tries.refusals, $isProblemSummaryFocused)
+        .onChange(of: step) { previous, current in
+            StepFlowTemplateEvents(log: log).navigated(from: previous, to: current)
+            tries.clear()
+        }
+    }
+
+    /// The step in its scroll view, with what to fix and the summary's disclosure above it, the side column, the
+    /// progress and the bar.
+    private func screen(proxy: StepFlowProxy, reader: ScrollViewProxy) -> some View {
         TemplateScreen(StepFlowTemplateEvents.self) { arrangement in
             TemplateColumns(arrangement, sideEdge: .trailing) { column in
                 TemplateStepContainer(step: step) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: theme.spacing.large) {
+                            if TemplateProblemsLook.shows(
+                                tries,
+                                fieldCount: TemplateProblemsLook.fieldCount(of: problems)
+                            ) {
+                                TemplateProblemSummary(
+                                    problems: problems,
+                                    isFocused: $isProblemSummaryFocused
+                                ) { field in
+                                    show(field, with: reader)
+                                }
+                            }
                             if !column.isBesideSideColumn {
                                 StepFlowSummaryDisclosure(summary: summary, isExpanded: $isSummaryExpanded) {
                                     TemplateSlot(summaryLabel) { parts in
@@ -134,14 +233,66 @@ public struct StepFlowTemplate<Content: View, Progress: View, Summary: View, Sum
         } bottom: {
             bar(proxy)
         }
-        .modifier(TemplateStepBack(isShown: step > 0) { proxy.back() })
-        .haptic(.warning, trigger: blockedAttempts)
-        .onChange(of: step) { previous, current in
-            StepFlowTemplateEvents(log: log).navigated(from: previous, to: current)
+    }
+
+    /// A try to go on that the step didn't let through: writes it and, with fields in error, shows what to fix and
+    /// takes people to the first field in error, or VoiceOver to the summary.
+    private func refuse(with reader: ScrollViewProxy) {
+        let field = StepFlowTemplateLook.refuse(
+            step: step,
+            problems: problems,
+            tries: &tries,
+            isVoiceOverOn: isVoiceOverOn,
+            events: StepFlowTemplateEvents(log: log)
+        )
+        if let field {
+            show(field, with: reader)
         }
-        .onChange(of: blockedAttempts) {
-            StepFlowTemplateEvents(log: log).stepBlocked(step)
-        }
+    }
+
+    /// Gives `field` the keyboard's focus and scrolls it into view, in the theme's motion.
+    private func show(_ field: Field, with reader: ScrollViewProxy) {
+        guard let focus else { return }
+        TemplateProblemsLook.show(field, focus: focus, in: reader, animation: theme.motion.animation(.standard))
+    }
+}
+
+extension StepFlowTemplate where Field == Never {
+    /// Creates a flow of steps whose steps have no fields in error.
+    ///
+    /// - Parameters:
+    ///   - step: The step the task is on, from 0.
+    ///   - count: How many steps the task has.
+    ///   - canContinue: Whether the step lets people go on to the next: true by default.
+    ///   - content: The content of the step the task is on.
+    ///   - progress: Where the task is, pinned above the step. None by default.
+    ///   - summary: What the task comes to: a side column on a wide screen, a disclosure at the top of the step
+    ///     otherwise. None by default.
+    ///   - summaryLabel: The summary's disclosure label on a narrow screen: "Summary" by default, and where it draws
+    ///     nothing.
+    ///   - bar: The actions, built with the proxy that moves the task on and back, which draw their own surface, as an
+    ///     ``ActionBar`` does. None by default.
+    public init(
+        step: Binding<Int>,
+        count: Int,
+        canContinue: Bool = true,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder progress: () -> Progress = { EmptyView() },
+        @ViewBuilder summary: () -> Summary = { EmptyView() },
+        @ViewBuilder summaryLabel: () -> SummaryLabel = { EmptyView() },
+        @ViewBuilder bar: @escaping (StepFlowProxy) -> Bar = { _ in EmptyView() }
+    ) {
+        self.init(
+            step: step,
+            count: count,
+            canContinue: canContinue,
+            fields: nil,
+            content: content(),
+            progress: progress(),
+            summary: summary(),
+            summaryLabel: summaryLabel(),
+            bar: bar
+        )
     }
 }
 
@@ -160,103 +311,6 @@ private struct StepFlowSummaryDisclosure<Summary: View, DisclosureLabel: View>: 
                 label
             }
         }
-    }
-}
-
-/// What a step flow's bar acts with: the step the task is on, whether it may go on, and moving on and back.
-///
-/// The template gives the bar one as it draws it. Going on from a step that doesn't let people go on stays on it,
-/// and the template writes that they tried.
-@MainActor
-public struct StepFlowProxy {
-    private let current: Binding<Int>
-    private let blocked: Binding<Int>
-
-    /// How many steps the task has.
-    public let count: Int
-
-    /// Whether the step lets people go on to the next.
-    public let canContinue: Bool
-
-    /// A proxy moving `step` through `count` steps, where the step lets people go on as `canContinue` says, counting
-    /// in `blocked` each try to go on that it doesn't let through.
-    init(step: Binding<Int>, count: Int, canContinue: Bool, blocked: Binding<Int>) {
-        current = step
-        self.count = count
-        self.canContinue = canContinue
-        self.blocked = blocked
-    }
-
-    /// The step the task is on, from 0.
-    public var step: Int {
-        current.wrappedValue
-    }
-
-    /// Whether the task is on its first step.
-    public var isFirst: Bool {
-        step <= 0
-    }
-
-    /// Whether the task is on its last step, where the bar shows the app's own last action.
-    public var isLast: Bool {
-        step >= count - 1
-    }
-
-    /// Goes on to the next step, where the step lets people go on; where it doesn't, stays and records that people
-    /// tried. On the last step, does nothing: the task's end is the app's action.
-    public func next() {
-        guard !isLast else { return }
-        guard canContinue else {
-            blocked.wrappedValue += 1
-            return
-        }
-        current.wrappedValue = max(step, 0) + 1
-    }
-
-    /// Goes back to the step before; on the first step, does nothing.
-    public func back() {
-        guard !isFirst else { return }
-        current.wrappedValue = min(step, count) - 1
-    }
-}
-
-/// A step flow's words: its Back is the shared steps' (`TemplateStepsLook`).
-enum StepFlowTemplateLook {
-    /// "Summary": the label of the summary's disclosure where the app gives none.
-    static var summaryWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "step-flow-template.summary",
-            defaultValue: "Summary",
-            bundle: #bundle,
-            comment: """
-                The label of a section people open to see what a task done in steps comes to, such as an order's \
-                lines and total during checkout.
-                """
-        )
-    }
-}
-
-/// What a step flow template writes to the log, under "ui.step-flow-template": the entries every template writes, each
-/// move from one step to another, and each try to go on from a step that doesn't let people, steps numbered from 1.
-struct StepFlowTemplateEvents: TemplateEvents {
-    /// The category its entries carry.
-    static let category = "ui.step-flow-template"
-
-    let log: Log
-
-    /// Events written to `log`, under the step flow template's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// The task moved from step `previous` to step `current`, both from 0.
-    func navigated(from previous: Int, to current: Int) {
-        log.notice("navigated from=\(max(previous, 0) + 1) to=\(max(current, 0) + 1)")
-    }
-
-    /// People tried to go on from `step`, from 0, which doesn't let them yet.
-    func stepBlocked(_ step: Int) {
-        log.warning("stepBlocked step=\(max(step, 0) + 1)")
     }
 }
 

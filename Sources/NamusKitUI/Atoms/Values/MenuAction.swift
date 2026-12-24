@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// One of the app's own items in a component's menu, after the component's own: such as "Set as default" or "Share"
-/// on a saved address. A component with no menu of its own may draw them as its buttons instead, as a
-/// ``ProviderCard`` draws "Contact".
+/// One of the app's own items in a component's menu, such as an ``OverflowMenu``'s, or after the component's own: such
+/// as "Set as default" or "Share" on a saved address. A component with no menu of its own may draw them as its buttons
+/// instead, as a ``ProviderCard`` draws "Contact".
 ///
 /// ```swift
 /// AddressCard(address, onEdit: edit, onDelete: delete, menuItems: [

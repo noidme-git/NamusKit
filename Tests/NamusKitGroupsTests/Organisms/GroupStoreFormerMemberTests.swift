@@ -95,4 +95,51 @@ struct GroupStoreFormerMemberTests {
         clock.advance(by: 2 * 60 * 60)
         await #expect(throws: GroupsError.senderNotAMember) { try await bob.store.open(late) }
     }
+
+    // MARK: Asking before a message opens
+
+    @Test("A member, and someone out of the group for less than the grace period, may send to it")
+    func admitsMemberAndRecentFormerMember() async throws {
+        let id = try await climbingGroup()
+        try await deliver(try await ada.store.apply(.remove(cat.id), to: id), to: [bob, cat])
+        clock.advance(by: 60)
+
+        #expect(try await bob.store.admitsMessage(from: ada.id, in: id))
+        #expect(try await bob.store.admitsMessage(from: cat.id, in: id))
+    }
+
+    @Test("Someone out of the group for longer than the grace period may no longer send to it")
+    func refusesAfterGrace() async throws {
+        let id = try await climbingGroup()
+        try await deliver(try await ada.store.apply(.remove(cat.id), to: id), to: [bob, cat])
+        clock.advance(by: 2 * 60 * 60)
+
+        #expect(try await !bob.store.admitsMessage(from: cat.id, in: id))
+        #expect(try await bob.store.admitsMessage(from: ada.id, in: id))
+    }
+
+    @Test("A member is admitted by the roster alone, so while the secret store is locked too")
+    func admitsAMemberWithoutKeys() async throws {
+        let id = try await climbingGroup()
+        try await deliver(try await ada.store.apply(.remove(cat.id), to: id), to: [bob, cat])
+        let locked = SwitchableSecretStore()
+        locked.isAvailable = false
+        let restarted = GroupStore(identity: bob.identity, files: bob.files, secrets: locked, now: clock.reading)
+
+        #expect(try await restarted.admitsMessage(from: ada.id, in: id))
+        #expect(try await !restarted.admitsMessage(from: Identity().fingerprint, in: id))
+        // Someone out of the group needs the date this store learned it, which its keys keep.
+        await #expect(throws: SwitchableSecretStore.Unavailable.self) {
+            try await restarted.admitsMessage(from: cat.id, in: id)
+        }
+    }
+
+    @Test("A group the store doesn't hold admits no one, and someone never in a group isn't admitted to it")
+    func unknownGroupAdmitsNoOne() async throws {
+        let id = try await climbingGroup()
+        let stranger = Device(clock: clock)
+
+        #expect(try await !stranger.store.admitsMessage(from: ada.id, in: id))
+        #expect(try await !bob.store.admitsMessage(from: stranger.id, in: id))
+    }
 }

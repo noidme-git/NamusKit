@@ -2,8 +2,7 @@ import SwiftUI
 
 /// A form field's label, with its required mark: skipped by VoiceOver, which reads both with the input.
 ///
-/// - Used by: ``FormField``, and, through ``LabelledInput``, ``AddressForm`` and ``ReviewComposer`` for their
-///   inputs that aren't typed in, and ``BidPanel`` for its amount.
+/// - Used by: ``LabelledInput``, for ``FormField`` and every input it frames.
 struct FormFieldLabel: View {
     let label: Text
     let isRequired: Bool
@@ -28,8 +27,7 @@ struct FormFieldLabel: View {
 
 /// What's under a form field's input: its error or help, and its counter.
 ///
-/// - Used by: ``FormField``, and, through ``LabelledInput``, ``AddressForm`` and ``ReviewComposer`` for their
-///   inputs that aren't typed in, and ``BidPanel`` for its amount.
+/// - Used by: ``LabelledInput``, for ``FormField`` and every input it frames.
 struct FormFieldFooter: View {
     let help: Text?
     let error: ValidationMessage?

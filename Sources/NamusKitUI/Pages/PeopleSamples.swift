@@ -152,7 +152,7 @@ struct PeopleSampleView: View {
             ProviderCard(
                 Self.name,
                 photo: ImageReference(id: "person-photo"),
-                verification: .identity,
+                verifications: [.identity],
                 rating: RatingSummary(average: 4.8, count: 212),
                 facts: Self.providerFacts,
                 actions: Self.providerActions

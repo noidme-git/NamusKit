@@ -192,7 +192,9 @@ struct EmptyStateIllustrationTests {
         _ = Stage(EmptyState(String("No orders yet"), image: "empty-orders-asset").log(log.log))
         #expect(log.sink.entries.filter { $0.category == EmptyStateEvents.category }.map(\.message) == [
             "appeared kind=empty description=false actions=false",
-            "appeared kind=empty description=false actions=false"
+            "disappeared",
+            "appeared kind=empty description=false actions=false",
+            "disappeared"
         ])
         #expect(!log.sink.entries.contains { $0.message.contains(Self.illustration.id) })
         #expect(!log.sink.entries.contains { $0.message.contains("empty-orders-asset") })

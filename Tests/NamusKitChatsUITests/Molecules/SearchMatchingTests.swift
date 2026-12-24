@@ -1,6 +1,6 @@
 import Foundation
-import NamusKitIdentity
-import NamusKitMessaging
+import NamusKitChatUI
+import NamusKitCore
 import NamusKitSearch
 import NamusKitUI
 import Testing
@@ -8,18 +8,22 @@ import Testing
 
 /// The documents messages are indexed as, and how search results become matches.
 struct SearchMatchingTests {
-    let chat = Conversation.ID.direct(Cast.ana.fingerprint)
+    let chat = ConversationRecord.ID.direct(Cast.ana)
 
-    func row(_ id: Conversation.ID, title: String, isRequest: Bool = false) -> InboxRow {
-        InboxRow(id: id, summary: ThreadSummary(id: id.description, title: title), isRequest: isRequest)
+    func row(_ id: ConversationRecord.ID, title: String, isRequest: Bool = false) -> InboxRow {
+        InboxRow(id: id, summary: ThreadSummary(id: id.rawValue, title: title), isRequest: isRequest)
     }
 
-    func message(_ text: String, id: String? = nil, files: [Message.Attachment] = []) -> Message {
+    func message(_ text: String, id: String? = nil, files: [MessageRecord.Attachment] = []) -> MessageRecord {
         Sample.incoming(text, in: chat, from: Cast.ana, at: 9, id: id, attachments: files)
     }
 
-    func file(_ contentType: String, name: String? = nil) -> Message.Attachment {
-        Message.Attachment(reference: "ref", contentType: contentType, name: name)
+    func file(_ contentType: String, name: String? = nil) -> MessageRecord.Attachment {
+        MessageRecord.Attachment(reference: "ref", contentType: contentType, name: name)
+    }
+
+    func key(_ messageID: String, in conversation: ConversationRecord.ID? = nil) -> MessageRecord.Key {
+        MessageRecord.Key(conversationID: conversation ?? chat, author: Cast.ana, id: Sample.messageID(messageID))
     }
 
     /// A result the index could give: a message's document by default.
@@ -34,8 +38,7 @@ struct SearchMatchingTests {
 
     /// A message match in `row`.
     func match(_ messageID: String, in row: InboxRow) -> MessageMatch {
-        let snippet = HighlightedText(text: "x")
-        return MessageMatch(messageID: Sample.messageID(messageID), row: row, snippet: snippet, date: testStart)
+        MessageMatch(id: key(messageID, in: row.id), row: row, snippet: HighlightedText(text: "x"), date: testStart)
     }
 
     // MARK: Documents
@@ -43,12 +46,13 @@ struct SearchMatchingTests {
     @Test func aMessageIsADocumentInItsConversation() {
         let document = MessageDocument.document(for: message("Meet at the north gate", id: "m1"))
         #expect(document == SearchDocument(
-            id: "message:\(chat):m1",
+            id: "message.2:10:direct:ana 3:ana 2:m1",
             kind: MessageDocument.kind,
-            container: chat.description,
+            container: chat.rawValue,
             body: "Meet at the north gate",
             date: testStart.addingTimeInterval(9)
         ))
+        #expect(MessageDocument.kind.rawValue == "message.2")
     }
 
     @Test func filesAreFoundByTheirNames() {
@@ -65,25 +69,77 @@ struct SearchMatchingTests {
         #expect(MessageDocument.document(for: deleted) == nil)
     }
 
-    @Test func aResultGivesBackItsConversationAndMessageEvenWithColonsInTheID() throws {
-        let document = try #require(MessageDocument.document(for: message("hi", id: "a:b:c")))
-        let ids = try #require(MessageDocument.ids(of: result(document.id, in: document.container)))
-        #expect(ids.conversation == chat)
-        #expect(ids.message.rawValue == "a:b:c")
+    /// A key's three parts: its conversation's ID, its author's and its own.
+    struct KeyParts: Sendable {
+        let conversation: String
+        let author: String
+        let message: String
+    }
+
+    /// Keys whose parts hold what a length or a separator could be mistaken for.
+    static let awkwardKeys = [
+        KeyParts(conversation: "direct:ana", author: "ana", message: "a:b:c"),
+        KeyParts(conversation: "order 42", author: "seller 7", message: "m 1"),
+        KeyParts(conversation: "12:x 3:y", author: "1:a", message: "0"),
+        KeyParts(conversation: "Ünïcødé 💬", author: "आना", message: "\u{301}accent first"),
+        KeyParts(conversation: String(repeating: "c", count: 2_000), author: "a", message: "m")
+    ]
+
+    @Test(arguments: awkwardKeys)
+    func aResultGivesBackTheWholeKeyWhateverItsPartsHold(parts: KeyParts) {
+        let key = MessageRecord.Key(
+            conversationID: Sample.conversationID(parts.conversation),
+            author: Cast.person(parts.author),
+            id: Sample.messageID(parts.message)
+        )
+        let found = MessageDocument.key(of: result(MessageDocument.id(of: key), in: parts.conversation))
+        #expect(found == key)
+    }
+
+    @Test func twoAuthorsWithOneMessageIDInAConversationKeepTheirOwnDocuments() throws {
+        let fromAna = Sample.incoming("hi", in: chat, from: Cast.ana, at: 1, id: "same")
+        let fromBen = Sample.incoming("hi", in: chat, from: Cast.ben, at: 1, id: "same")
+        let anas = try #require(MessageDocument.document(for: fromAna))
+        let bens = try #require(MessageDocument.document(for: fromBen))
+        #expect(anas.id != bens.id)
+        #expect(MessageDocument.key(of: result(bens.id, in: bens.container)) == fromBen.key)
     }
 
     @Test func aResultThatIsntAMessagesDocumentGivesNothing() {
-        let id = "message:\(chat):m"
-        #expect(MessageDocument.ids(of: result(id, kind: "note", in: chat.description)) == nil)
-        #expect(MessageDocument.ids(of: result(id, in: nil)) == nil)
-        #expect(MessageDocument.ids(of: result(id, in: "nonsense")) == nil)
-        #expect(MessageDocument.ids(of: result("message:group:x:m", in: chat.description)) == nil)
-        #expect(MessageDocument.ids(of: result("message:\(chat):", in: chat.description)) == nil)
+        let id = MessageDocument.id(of: key("m"))
+        let container = chat.rawValue
+        #expect(MessageDocument.key(of: result(id, in: container)) == key("m"))
+        #expect(MessageDocument.key(of: result(id, kind: "note", in: container)) == nil)
+        #expect(MessageDocument.key(of: result(id, kind: "message", in: container)) == nil, "An earlier form")
+        #expect(MessageDocument.key(of: result(id, in: nil)) == nil)
+        #expect(MessageDocument.key(of: result(id, in: "group:other")) == nil)
+        #expect(MessageDocument.key(of: result(id + " ", in: container)) == nil)
+        #expect(MessageDocument.key(of: result(String(id.dropLast()), in: container)) == nil)
+        let malformed = [
+            "message:\(chat):m",
+            "message.2:",
+            "message.2:10:direct:ana 3:ana",
+            "message.2:010:direct:ana 3:ana 1:m",
+            "message.2:10:direct:ana3:ana 1:m",
+            "message.2:10:direct:ana 3:ana 9:m",
+            "message.2:10:direct:ana 0: 1:m",
+            "message.2:10:direct:ana 3:ana 1:m 1:x",
+            "message.2:-1:direct:ana 3:ana 1:m",
+            "message.2:9999999:direct:ana 3:ana 1:m"
+        ]
+        for text in malformed {
+            #expect(MessageDocument.key(of: result(text, in: container)) == nil, "\(text)")
+        }
+    }
+
+    @Test func aLengthThatSplitsACharacterGivesNothing() {
+        let id = "message.2:10:direct:ana 3:ana 1:\u{E9}x"
+        #expect(MessageDocument.key(of: result(id, in: chat.rawValue)) == nil)
     }
 
     @Test func theFilterCoversMessagesInTheConversationsGiven() {
         #expect(MessageDocument.filter() == SearchFilter(kinds: [MessageDocument.kind]))
-        let inChat = SearchFilter(kinds: [MessageDocument.kind], containers: [chat.description])
+        let inChat = SearchFilter(kinds: [MessageDocument.kind], containers: [chat.rawValue])
         #expect(MessageDocument.filter(in: [chat]) == inChat)
     }
 
@@ -107,15 +163,13 @@ struct SearchMatchingTests {
         let request = row(.group("req"), title: "Stranger", isRequest: true)
         let snippet = HighlightedText(text: "north gate", highlights: [6..<10])
         let results = [
-            result("message:\(chat):m1", in: chat.description, snippet: snippet),
-            result("message:group:req:m2", in: "group:req"),
-            result("message:group:gone:m3", in: "group:gone"),
-            result("note:1", kind: "note", in: nil)
+            MessageSearchResult(key: key("m1"), snippet: snippet, date: testStart),
+            MessageSearchResult(key: key("m2", in: .group("req")), snippet: snippet, date: testStart),
+            MessageSearchResult(key: key("m3", in: .group("gone")), snippet: snippet, date: testStart)
         ]
         let matches = SearchMatching.messages(in: results, rows: [chat: known, .group("req"): request])
-        let expected = MessageMatch(messageID: Sample.messageID("m1"), row: known, snippet: snippet, date: testStart)
-        #expect(matches == [expected])
-        #expect(matches[0].id == MessageMatch.ID(conversationID: chat, messageID: Sample.messageID("m1")))
+        #expect(matches == [MessageMatch(id: key("m1"), row: known, snippet: snippet, date: testStart)])
+        #expect(matches[0].id == key("m1"))
     }
 
     @Test func refreshedMatchesTakeTheRowsAsTheyAreNow() {

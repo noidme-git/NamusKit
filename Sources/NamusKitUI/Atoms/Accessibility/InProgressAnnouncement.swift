@@ -24,7 +24,11 @@ enum InProgressAnnouncement {
         LocalizedStringResource(
             "In progress",
             bundle: #bundle,
-            comment: "VoiceOver's value for a progress ring whose task can't say how far it has gone yet."
+            comment: """
+                VoiceOver's value for a control waiting on the app, such as a button whose action is running, \
+                announced once as the wait starts, and for a progress ring whose task can't say how far it has gone \
+                yet.
+                """
         )
     }
 }

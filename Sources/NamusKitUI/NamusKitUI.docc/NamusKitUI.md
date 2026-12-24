@@ -413,6 +413,7 @@ it's made of and what uses it.
 - ``FloatingButtonStyle``
 - ``SwiftUI/View/buttonLoading(_:)``
 - ``IconButton``
+- ``OverflowMenu``
 - ``SwiftUI/View/fieldSurface(isFocused:isInvalid:)``
 
 ### Molecules: people, labels and symbols
@@ -558,11 +559,15 @@ it's made of and what uses it.
 ### Organisms: forms, features and held-back content
 
 - ``FormField``
+- ``LabelledInput``
+- ``LabelledInput/Naming``
 - ``CheckedField``
 - ``FeatureRow``
 - ``PermissionPrompt``
 - ``ReportForm``
 - ``ReportForm/Reason``
+- ``SwiftUI/View/reportSheet(isPresented:title:question:reasons:report:)``
+- ``SwiftUI/View/reportSheet(item:title:question:reasons:report:)``
 - ``AddressForm``
 - ``PostalAddress/Part``
 - ``AddressFormField``
@@ -607,6 +612,8 @@ it's made of and what uses it.
 - ``TypingIndicator``
 - ``ReactionStrip``
 - ``ReactionPicker``
+- ``SwiftUI/View/previewMenu(isPresented:actions:)``
+- ``SwiftUI/View/previewMenu(isPresented:actions:reactions:reaction:onMoreReactions:)``
 - ``VoiceClipPlayer``
 - ``TransferOverlay``
 - ``JumpButton``
@@ -631,7 +638,6 @@ it's made of and what uses it.
 - ``MediaThumbnail``
 - ``MediaControls``
 - ``ZoomableImage``
-- ``SwiftUI/View/onZoomChange(_:)``
 - ``ProductGallery``
 - ``Turntable``
 - ``MediaViewer``

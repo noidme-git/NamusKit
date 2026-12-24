@@ -31,7 +31,7 @@ extension ScriptRenderingOrganismTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func formFieldMenu(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        let options = [FormField.Option(id: "chosen", title: Text(verbatim: sample.title))]
+        let options = [FilterFacet.Option(id: "chosen", title: Text(verbatim: sample.title))]
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
             FormField(label, selection: .constant(nil), options: options, placeholder: Text(verbatim: sample.label))
         }
@@ -42,6 +42,32 @@ extension ScriptRenderingOrganismTests {
                 options: options,
                 placeholder: Text(verbatim: sample.label),
                 error: ValidationMessage(sample.name, reason: .missing),
+                isRequired: true
+            ),
+            textSize: textSize,
+            width: ComponentScripts.narrowWidth
+        )
+    }
+
+    @Test(
+        "A value field's label, and its digits beside the currency's symbol, show whole, with its error, inside it",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func formFieldValue(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
+            FormField(
+                label,
+                value: .constant(2_225_000),
+                format: .currency(code: "INR"),
+                help: Text(verbatim: sample.label)
+            )
+        }
+        try ComponentScripts.expectInside(
+            FormField(
+                Text(verbatim: sample.label),
+                value: .constant(2_225_000),
+                format: .currency(code: "INR"),
+                error: ValidationMessage(sample.name, reason: .tooShort),
                 isRequired: true
             ),
             textSize: textSize,

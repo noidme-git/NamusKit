@@ -85,7 +85,7 @@ struct PermissionPromptTests {
     func bar() async throws {
         let ready = AppliedAccessibilityReading.values(in: Self.prompt(.notDetermined))
         #expect(ready.contains(ActionBarLook.accessibility))
-        #expect(!ready.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
+        #expect(!ready.contains(ButtonLoadingLook.accessibility(isLoading: true)))
         let question = LoadGate()
         let drawn = DrawnAccessibility(
             PermissionPrompt(Text(verbatim: "Take photos"), systemImage: "camera.fill", status: .notDetermined) {
@@ -101,13 +101,13 @@ struct PermissionPromptTests {
         await settle()
         try #require(question.started == 1, "the system's question is up")
         drawn.redraw()
-        #expect(drawn.applied.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
-        #expect(AccessibilityWords(ActionBarLook.buttonAccessibility(isLoading: true)).value == "In progress")
+        #expect(drawn.applied.contains(ButtonLoadingLook.accessibility(isLoading: true)))
+        #expect(AccessibilityWords(ButtonLoadingLook.accessibility(isLoading: true)).value == "In progress")
         question.open()
         await settle()
         drawn.redraw()
         #expect(question.finished == 1)
-        #expect(!drawn.applied.contains(ActionBarLook.buttonAccessibility(isLoading: true)), "the system answered")
+        #expect(!drawn.applied.contains(ButtonLoadingLook.accessibility(isLoading: true)), "the system answered")
         let settings = AppliedAccessibilityReading.values(in: Self.prompt(.denied))
         #expect(settings.contains(ActionBarLook.accessibility), "Open Settings on the same bar")
         let allowed = AppliedAccessibilityReading.values(in: Self.prompt(.authorized))

@@ -1,21 +1,19 @@
 import SwiftUI
 
 /// The states people's updates are shown in: some not seen yet; all seen; the person's own open, with how many people
-/// viewed each; and someone's open, held part-way through.
+/// viewed each; and someone's open, playing on by themselves.
 enum UpdatesState: PageState {
     case unseen
     case seen
     case yours
-    case paused
+    case playing
 
     static let gallery = UpdatesState.unseen
 }
 
 /// People's updates as the page keeps them: the person's own and everyone else's, which updates the person has seen,
-/// and the viewer's place while it's open. A value the page keeps; every open, move and close goes through it.
-///
-/// The sample plays nothing on its own: an update's progress stays where the state or a move left it, and a person
-/// moves on with a tap. Moving on by itself waits for the owner's word on new motion.
+/// and the viewer's place while it's open. A value the page keeps; every open, move and close goes through it, the
+/// viewer's own as each update plays out included.
 struct UpdatesFeed: Equatable {
     /// The identifier of the person's own updates.
     static let ownID = "me"
@@ -32,8 +30,6 @@ struct UpdatesFeed: Equatable {
     private(set) var viewing: [Story] = []
     /// The update the viewer shows; nil while it's closed.
     private(set) var position: Story.Position?
-    /// How far the update showing has played, from 0 to 1.
-    private(set) var progress = 0.0
 
     /// The updates in `state`, posted in the hours before `now`.
     init(_ state: UpdatesState, now: Date) {
@@ -72,9 +68,8 @@ struct UpdatesFeed: Equatable {
             seen.formUnion(stories.flatMap(\.items).map(\.id))
         case .yours:
             open(Self.ownID)
-        case .paused:
+        case .playing:
             open("c101")
-            progress = 0.4
         }
     }
 
@@ -127,11 +122,10 @@ struct UpdatesFeed: Equatable {
         show(Story.Position(story: id, item: unseen))
     }
 
-    /// Shows the update at `position`, marking it seen, from its beginning, as a tap, a swipe or VoiceOver moves the
-    /// viewer.
+    /// Shows the update at `position`, marking it seen, as a tap, a swipe, VoiceOver or the update before playing out
+    /// moves the viewer.
     mutating func show(_ position: Story.Position) {
         self.position = position
-        progress = 0
         if let story = viewing.first(where: { $0.id == position.story }), story.items.indices.contains(position.item) {
             seen.insert(story.items[position.item].id)
         }
@@ -141,7 +135,6 @@ struct UpdatesFeed: Equatable {
     mutating func close() {
         position = nil
         viewing = []
-        progress = 0
     }
 
     /// Everyone's updates but the person's own, the latest posted first.
@@ -155,8 +148,8 @@ struct UpdatesFeed: Equatable {
 /// seen yet.
 ///
 /// It fills the list template with a section for each, each person an ``UpdatesRow``. Opening one presents a
-/// ``StoryViewer`` full screen, which marks each update seen as it shows; the person's own updates show how many people
-/// viewed each, under them. Nothing moves on by itself: the sample keeps no clock.
+/// ``StoryViewer`` full screen, which plays each update on and marks each seen as it shows; the person's own updates
+/// show how many people viewed each, under them.
 struct UpdatesPage: View {
     @State private var feed: UpdatesFeed
 
@@ -236,8 +229,7 @@ struct UpdatesViewer: View {
     var body: some View {
         StoryViewer(
             feed.viewing,
-            position: Binding { feed.position ?? Story.Position(story: UpdatesFeed.ownID) } set: { feed.show($0) },
-            progress: feed.progress
+            position: Binding { feed.position ?? Story.Position(story: UpdatesFeed.ownID) } set: { feed.show($0) }
         ) { _, item in
             let caption = feed.captions[item.id] ?? ""
             MediaBackdrop {
@@ -250,7 +242,7 @@ struct UpdatesViewer: View {
         } footer: { _ in
             UpdatesViewerFooter(viewers: feed.shownViewers)
         } onPauseChange: { _ in
-            // The sample plays nothing on its own, so a hold leaves nothing to stop.
+            // The sample's updates are words on a colour: the viewer holds their time itself, and nothing else plays.
         } onDismiss: {
             feed.close()
         }

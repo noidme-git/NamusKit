@@ -1,12 +1,13 @@
 import Foundation
 import NamusKitCore
+import NamusKitTesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 /// People's updates: the person's own first, then the recent and the viewed; when each person last posted, as the kit's
 /// timestamps write it; opening a person's updates where they left off; each update marked seen as it shows; the
-/// person's own with how many viewed them; an update held part-way through; what it writes, and its drawing in both
+/// person's own with how many viewed them; the viewer moving on by itself; what it writes, and its drawing in both
 /// directions.
 @MainActor
 struct UpdatesPageTests {
@@ -99,16 +100,31 @@ struct UpdatesPageTests {
         #expect(feed.viewers(of: "c101-0") == nil, "only the person's own updates show who viewed them")
     }
 
-    @Test("An update held part-way through stays there; a move starts the next from the beginning")
-    func held() throws {
-        var feed = UpdatesFeed(.paused, now: Self.now)
-        #expect(feed.position == Story.Position(story: "c101", item: 1))
-        #expect(feed.progress == 0.4)
-        let next = try #require(feed.position?.next(in: feed.viewing))
-        feed.show(next)
-        #expect(feed.progress == 0)
-        // The sample plays nothing on its own: the progress stays where a move left it.
-        #expect(UpdatesFeed(.unseen, now: Self.now).progress == 0)
+    // No time limit, as with the kit's other drawn tests on the view's clock: in the whole suite this test waits its
+    // turn on the main actor behind every other test's drawing, so its time measures the suite, not the page.
+    @Test("Open, the viewer moves on by itself as an update plays its time, and the update it moves to is seen")
+    func playsOn() async {
+        let clock = ManualClock()
+        var opened = UpdatesFeed(.unseen, now: Self.now)
+        opened.open("c101")
+        // At the first of the person's two, so the move stays with them: the page's part is to follow it and mark it
+        // seen; the step from one person to the next is the viewer's own, checked in its suite.
+        opened.show(Story.Position(story: "c101", item: 0))
+        let feed = HeldValue(opened)
+        let stage = Stage(
+            UpdatesViewer(feed: feed.binding)
+                .environment(\.viewClock, ViewClock(clock))
+                .environment(\.assistiveTechnologyOverride, false)
+                .environment(\.scenePhase, .active)
+                .frame(width: 390, height: 700)
+        )
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(5))
+        await settle()
+        withExtendedLifetime(stage) {
+            #expect(feed.value.position == Story.Position(story: "c101", item: 1))
+            #expect(feed.value.ring(of: "c101") == .segments(seen: [true, true]), "the update it moved to is seen")
+        }
     }
 
     @Test("The viewer's footer shows how many viewed the person's own update, and nothing under anyone else's")
@@ -136,7 +152,7 @@ struct UpdatesPageTests {
 
     @Test("Each opened state's viewer draws inside a phone's screen, in both directions")
     func viewerDraws() throws {
-        for state in [UpdatesState.yours, .paused] {
+        for state in [UpdatesState.yours, .playing] {
             try PageChecks.expectDraws(UpdatesViewer(feed: .constant(UpdatesFeed(state, now: Self.now))))
         }
     }

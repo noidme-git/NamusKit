@@ -1,7 +1,7 @@
 import Foundation
-import NamusKitIdentity
-import NamusKitMessaging
+import NamusKitChatUI
 import NamusKitUI
+import SwiftUI
 import Testing
 @testable import NamusKitChatsUI
 
@@ -9,7 +9,8 @@ import Testing
 struct InboxFilterTests {
     /// A row with only what the filters read.
     func row(
-        _ id: Conversation.ID,
+        _ id: ConversationRecord.ID,
+        isGroup: Bool = false,
         unread: Int = 0,
         isMarkedUnread: Bool = false,
         mentionsYou: Bool = false,
@@ -22,8 +23,9 @@ struct InboxFilterTests {
         InboxRow(
             id: id,
             summary: ThreadSummary(
-                id: id.description,
+                id: id.rawValue,
                 title: "Row",
+                isGroup: isGroup,
                 unreadCount: unread,
                 isMarkedUnread: isMarkedUnread,
                 mentionsYou: mentionsYou,
@@ -36,13 +38,13 @@ struct InboxFilterTests {
         )
     }
 
-    let ana = Conversation.ID.direct(Cast.ana.fingerprint)
-    let ben = Conversation.ID.direct(Cast.ben.fingerprint)
-    let team = Conversation.ID.group("team")
+    let ana = ConversationRecord.ID.direct(Cast.ana)
+    let ben = ConversationRecord.ID.direct(Cast.ben)
+    let team = ConversationRecord.ID.group("team")
 
     @Test func allShowsEverythingButArchivedRowsAndRequests() {
         #expect(InboxFilter.all.includes(row(ana)))
-        #expect(InboxFilter.all.includes(row(team)))
+        #expect(InboxFilter.all.includes(row(team, isGroup: true)))
         #expect(!InboxFilter.all.includes(row(ana, isArchived: true)))
         #expect(!InboxFilter.all.includes(row(ana, isRequest: true)))
     }
@@ -56,7 +58,7 @@ struct InboxFilterTests {
     }
 
     @Test func groupsAndContactsShowTheirKind() {
-        #expect(InboxFilter.groups.includes(row(team)))
+        #expect(InboxFilter.groups.includes(row(team, isGroup: true)))
         #expect(!InboxFilter.groups.includes(row(ana, isContact: true)))
         #expect(InboxFilter.contacts.includes(row(ana, isContact: true)))
         #expect(!InboxFilter.contacts.includes(row(ben)))
@@ -83,6 +85,45 @@ struct InboxFilterTests {
     @Test func filtersHaveNamesForLogsThatNeverHoldAFoldersName() {
         let names = [InboxFilter.all, .unread, .groups, .contacts, .archived, .requests, .folder(UUID())].map(\.logName)
         #expect(names == ["all", "unread", "groups", "contacts", "archived", "requests", "folder"])
+    }
+
+    // MARK: The app's own filters
+
+    /// A filter of the app's that shows conversations about something, as one of the things the person sells.
+    func selling(_ title: String = "Selling", matching matches: @escaping @Sendable (InboxRow) -> Bool) -> InboxFilter {
+        .custom(id: "selling", title: Text(verbatim: title), matches: matches)
+    }
+
+    @Test func customFilterShowsOnlyMatchingMainListRows() {
+        let bike = Sample.subject("bike")
+        let filter = selling { $0.subject == bike }
+        var about = row(ana)
+        about.subject = bike
+        #expect(filter.includes(about))
+        #expect(!filter.includes(row(ben)))
+        var archived = row(ana, isArchived: true)
+        archived.subject = bike
+        #expect(!filter.includes(archived))
+        var request = row(ana, isRequest: true)
+        request.subject = bike
+        #expect(!filter.includes(request))
+        #expect(!filter.isStandard)
+    }
+
+    @Test func customFiltersEqualByIDAlone() {
+        let first = selling { _ in true }
+        let renamed = selling("On sale") { _ in false }
+        let other = InboxFilter.custom(id: "buying", title: Text(verbatim: "Selling"), matches: { _ in true })
+        #expect(first == renamed)
+        #expect(first.hashValue == renamed.hashValue)
+        #expect(Set([first, renamed, other]).count == 2)
+        #expect(first != other)
+        #expect(first != .all)
+        #expect(InboxFilter.folder(UUID()) != .custom(id: "folder", title: Text(verbatim: ""), matches: { _ in true }))
+    }
+
+    @Test func customFilterLogsNoIDOrTitle() {
+        #expect(selling { _ in true }.logName == "custom")
     }
 
     // MARK: Counts

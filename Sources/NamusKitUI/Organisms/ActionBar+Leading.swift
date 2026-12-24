@@ -57,12 +57,11 @@ struct ActionBarLeading: View {
     /// The menu holding every leading action, behind the kit's ellipsis button.
     private var menu: some View {
         let log = log
-        return OverflowMenu {
+        return OverflowMenuButton {
             ActionBarLeadingItems(actions) { place in
                 ActionBarLook.chooseLeading(place.action, at: place.id, events: ActionBarEvents(log: log))
             }
         }
-        .viewAccessibility(ActionBarLook.overflowAccessibility)
     }
 }
 
@@ -114,9 +113,6 @@ extension ActionBarLook {
     /// What VoiceOver hears of the leading actions: a group of their own, read before the summary and the buttons.
     static let leadingAccessibility = ViewAccessibility(element: .container, sortPriority: 2)
 
-    /// What VoiceOver hears of the menu holding the leading actions: "More actions", as a button.
-    static let overflowAccessibility = ViewAccessibility(label: .words(.kit(overflowWords)))
-
     /// Whether `actions` can show as icon buttons, where the row has room: up to ``inlineLeadingLimit``, each with a
     /// symbol, since an icon button shows its symbol alone.
     static func showsLeadingInline(_ actions: [BarAction]) -> Bool {
@@ -128,17 +124,5 @@ extension ActionBarLook {
     static func chooseLeading(_ action: BarAction, at place: Int, events: ActionBarEvents) {
         events.overflowChosen(index: place)
         action.perform()
-    }
-
-    /// "More actions": what VoiceOver calls the button of the menu holding a bar's leading actions.
-    static var overflowWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "More actions",
-            bundle: #bundle,
-            comment: """
-                What VoiceOver calls the button with an ellipsis at the start of a bar along the bottom of a screen, \
-                which opens a menu of the actions the bar has no room to show, such as Store and Chat.
-                """
-        )
     }
 }

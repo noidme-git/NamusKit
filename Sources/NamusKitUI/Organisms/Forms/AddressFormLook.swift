@@ -78,8 +78,8 @@ enum AddressFormLook {
 
     /// The region's menu: the app's `regions`, each once, after the region the address holds where they lack it, each
     /// identified and titled by the region as given.
-    static func regionOptions(_ regions: [String], current: String) -> [FormField.Option] {
-        choices(regions, keeping: current).map { FormField.Option(id: $0, title: Text(verbatim: $0)) }
+    static func regionOptions(_ regions: [String], current: String) -> [FilterFacet.Option] {
+        choices(regions, keeping: current).map { FilterFacet.Option(id: $0, title: Text(verbatim: $0)) }
     }
 
     /// What's chosen in `part`, a part of the address chosen from a list, such as its region or label: nil while it's

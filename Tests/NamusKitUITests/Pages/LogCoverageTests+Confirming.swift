@@ -14,39 +14,12 @@ extension LogCoverageTests {
         let stage = Stage(field(.unapplied))
         stage.show(field(.rejected(.notEligible, message: Text(verbatim: appText))))
         stage.show(field(.applied(message: Text(verbatim: appText))))
-        let events = CouponFieldEvents(log: log)
-        _ = CouponFieldLook.tapApply(
-            code: appText,
-            isChecking: false,
-            events: events,
-            locale: Locale(identifier: "en"),
-            announcer: Announcer { _ in }
-        )
-        // A tap while a check runs, or with nothing typed, writes nothing.
-        _ = CouponFieldLook.tapApply(
-            code: appText,
-            isChecking: true,
-            events: events,
-            locale: Locale(identifier: "en"),
-            announcer: Announcer { _ in }
-        )
-        _ = CouponFieldLook.tapApply(
-            code: "  ",
-            isChecking: false,
-            events: events,
-            locale: Locale(identifier: "en"),
-            announcer: Announcer { _ in }
-        )
-        CouponFieldLook.remove(events: events) {}
-        // The check that throws runs asynchronously: CouponFieldTests drives it through the same seam.
-        events.applyFailed(CouponCheckFailure.offline)
+        CouponFieldLook.remove(events: CouponFieldEvents(log: log)) {}
+        // Apply, a refusal by its check and an apply that threw are its checked field's, under "ui.checked-field".
         return [
             Written(.warning, "rejected reason=notEligible"),
-            Written(.debug, "status value=applied"),
-            Written(.info, "applyTapped"),
-            Written(.debug, "status value=checking"),
-            Written(.info, "removeTapped"),
-            Written(.error, "applyFailed error=CouponCheckFailure.offline")
+            Written(.debug, "applied"),
+            Written(.info, "removeTapped")
         ]
     }
 

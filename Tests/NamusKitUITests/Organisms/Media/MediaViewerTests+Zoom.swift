@@ -9,14 +9,15 @@ import Testing
 extension MediaViewerTests {
     /// The viewer stopped paging while any page it kept was zoomed, so the photo after one left zoomed couldn't be
     /// swiped from until the person went back and zoomed out.
-    @Test("Each page tells the viewer its photo's zoom by its item; one left zoomed beside the one showing stops none")
+    @Test("The viewer's pages stop for the photo showing, zoomed in; one left zoomed beside it stops none")
     func zoomBesideTheOneShowing() throws {
         let selection = ViewerSelection()
-        let zoomed = HeldValue<Set<MediaViewerItem.ID>>([])
+        let zoomed = HeldValue(false)
         let performers = HeldValue<[AppliedAccessibilityActions.Performer]>([])
         let viewer = TwoPhotos(selection: selection)
             .frame(width: 390, height: 700)
-            .onPreferenceChange(ZoomedItemsKey.self) { zoomed.value = $0 }
+            // What the viewer's carousel stops its paging by: the zoom of its page in view alone.
+            .onPreferenceChange(ZoomedKey.self) { zoomed.value = $0 }
             .theme(.solid)
             .overlayPreferenceValue(AppliedAccessibilityActions.self) { found -> Color in
                 performers.value = found
@@ -29,23 +30,12 @@ extension MediaViewerTests {
             $0.accessibility.adjustment != nil && $0.accessibility.escape != nil
         })
         photo.perform(try #require(photo.accessibility.adjustment).increment)
-        window.settle { zoomed.value == ["one"] }
-        #expect(zoomed.value == ["one"], "the first photo, zoomed in, by its item")
-        #expect(MediaViewerLook.isZoomed("one", among: zoomed.value))
+        // Each wait is for what must happen, so it may take far longer than it needs under load: it ends once it holds.
+        window.settle(turns: WindowedView.turnsUntilDone) { zoomed.value }
+        #expect(zoomed.value, "the first photo, showing, zoomed in")
         selection.index = 1
-        // The settle window: as long as a scroll view takes to scroll where it's asked, and more.
-        window.settle()
-        #expect(!MediaViewerLook.isZoomed(TwoPhotos.items[selection.index].id, among: zoomed.value))
-    }
-
-    @Test("Only the photo showing, zoomed in, stops the paging; one left zoomed beside it stops nothing")
-    func zoomShowing() {
-        #expect(MediaViewerLook.isZoomed("one", among: ["one"]))
-        #expect(!MediaViewerLook.isZoomed("two", among: ["one"]), "the photo left zoomed beside it")
-        #expect(!MediaViewerLook.isZoomed(nil, among: ["one"]), "none left to show")
-        let zoomed: Set<MediaViewerItem.ID> = ["one"]
-        #expect(!MediaViewerLook.pagesMove(isZoomed: MediaViewerLook.isZoomed("one", among: zoomed), showing: .picture))
-        #expect(MediaViewerLook.pagesMove(isZoomed: MediaViewerLook.isZoomed("two", among: zoomed), showing: .picture))
+        window.settle(turns: WindowedView.turnsUntilDone) { !zoomed.value }
+        #expect(!zoomed.value, "the second photo shows; the first, zoomed beside it, stops nothing")
     }
 }
 

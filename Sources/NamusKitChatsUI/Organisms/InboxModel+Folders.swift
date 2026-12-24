@@ -1,5 +1,5 @@
 import Foundation
-import NamusKitMessaging
+import NamusKitChatUI
 
 extension InboxModel {
     /// Makes a folder of conversations, shown as a filter after the standard ones.
@@ -13,7 +13,7 @@ extension InboxModel {
     @discardableResult
     public func createFolder(
         named name: String,
-        with conversations: [Conversation.ID] = []
+        with conversations: [ConversationRecord.ID] = []
     ) async throws(InboxError) -> InboxFolder {
         guard let cleaned = InboxFolder.cleanedName(name) else {
             log.warning("Didn't make a folder: its name is empty")
@@ -54,7 +54,10 @@ extension InboxModel {
     /// Adds conversations to the end of a folder. Those in it already keep their places.
     ///
     /// - Throws: ``InboxError/folderNotFound`` when there's no such folder.
-    public func addConversations(_ ids: [Conversation.ID], to folder: InboxFolder.ID) async throws(InboxError) {
+    public func addConversations(
+        _ ids: [ConversationRecord.ID],
+        to folder: InboxFolder.ID
+    ) async throws(InboxError) {
         try requireFolder(folder, doing: "add to")
         changePreferences { preferences in
             _ = preferences.changeFolder(folder) { folder in
@@ -68,7 +71,10 @@ extension InboxModel {
     /// Takes conversations out of a folder. The conversations themselves stay as they are.
     ///
     /// - Throws: ``InboxError/folderNotFound`` when there's no such folder.
-    public func removeConversations(_ ids: [Conversation.ID], from folder: InboxFolder.ID) async throws(InboxError) {
+    public func removeConversations(
+        _ ids: [ConversationRecord.ID],
+        from folder: InboxFolder.ID
+    ) async throws(InboxError) {
         try requireFolder(folder, doing: "take out of")
         let removed = Set(ids)
         changePreferences { preferences in
@@ -87,8 +93,8 @@ extension InboxModel {
     }
 
     /// `ids` in order, each once.
-    nonisolated private static func unique(_ ids: [Conversation.ID]) -> [Conversation.ID] {
-        var seen: Set<Conversation.ID> = []
+    nonisolated private static func unique(_ ids: [ConversationRecord.ID]) -> [ConversationRecord.ID] {
+        var seen: Set<ConversationRecord.ID> = []
         return ids.filter { seen.insert($0).inserted }
     }
 }

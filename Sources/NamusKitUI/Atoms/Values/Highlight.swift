@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A short highlight on a card, with an optional symbol, in a tone: "Bestseller" on a product, "Liked you" or
-/// "Profile created by her father" on a profile.
+/// A short highlight on a card, or a status after a person's name, with an optional symbol, in a tone: "Bestseller" on
+/// a product, "Liked you" or "Profile created by her father" on a profile, "Top rated" after a name.
 ///
 /// The app decides the highlights and their words; the kit only shows them, in the order given. A highlight says
 /// what's true of the item: the kit adds none of its own, so a card never claims more than the app passed in.

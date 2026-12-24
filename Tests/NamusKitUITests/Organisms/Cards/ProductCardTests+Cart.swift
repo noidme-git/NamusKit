@@ -98,10 +98,10 @@ extension ProductCardTests {
     @Test("The plus shows while none is in the cart, and the stepper once there is, in place of \"In cart\"")
     func plusBecomesStepper() throws {
         let none = DrawnAccessibility(Self.cartCard(.constant(0)))
-        #expect(throws: Never.self) { try none.performAction(named: "Add to cart") }
+        #expect(throws: Never.self) { try none.activate(named: "Add to cart") }
         #expect(!none.applied.contains(QuantityStepperLook.accessibility), "no stepper")
         let two = DrawnAccessibility(Self.cartCard(.constant(2)))
-        #expect(throws: DrawnAccessibility.Missing.self) { try two.performAction(named: "Add to cart") }
+        #expect(throws: DrawnAccessibility.Missing.self) { try two.activate(named: "Add to cart") }
         #expect(two.applied.contains(QuantityStepperLook.valueAccessibility(value: 2, canRemove: true)))
         let updating = AppliedAccessibilityReading.values(in: Self.cartCard(.constant(2), isUpdating: true))
         #expect(updating.contains(QuantityStepperLook.valueAccessibility(value: 2, canRemove: true, isUpdating: true)))

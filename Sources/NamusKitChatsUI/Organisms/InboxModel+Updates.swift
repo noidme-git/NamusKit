@@ -1,13 +1,11 @@
 import Foundation
-import NamusKitContacts
+import NamusKitChatUI
 import NamusKitCore
-import NamusKitGroups
-import NamusKitMessaging
 
 extension InboxModel {
-    // MARK: Reading the stores
+    // MARK: Reading the service
 
-    /// Reads the conversations, the contacts and the groups once, and makes the first rows.
+    /// Reads the conversations once, and makes the first rows.
     func loadFirstLists() async {
         do {
             content.summaries = try await service.loadSummaries()
@@ -15,111 +13,38 @@ extension InboxModel {
         } catch {
             log.error("Couldn't list the conversations: \(error)")
         }
-        if let contacts {
-            do {
-                content.people = People(try await contacts.snapshot())
-            } catch {
-                log.warning("Couldn't read the contacts, people show by their fingerprints for now: \(error)")
-            }
-        }
-        if let groups {
-            do {
-                content.groups = InboxContent.groupsByID(try await groups.groups())
-            } catch {
-                log.warning("Couldn't read the groups, they show by their titles for now: \(error)")
-            }
-        }
         await checkReplies()
         await settle()
         log.info("Listed \(allRows.count) conversations")
     }
 
-    /// Follows the message store's list of conversations, unless the start that asked was overtaken.
+    /// Follows the service's list of conversations, unless the start that asked was overtaken.
     func followSummaries(_ run: Int) async {
         let updates = await service.summaryUpdates()
         guard runID == run else { return }
         followTasks.append(Task { [weak self] in
             for await summaries in updates {
                 guard let self else { return }
-                await self.receive(summaries, run: run)
+                await self.receive(summaries)
             }
         })
         log.debug("Following the list of conversations")
     }
 
-    /// Follows the person's contacts, if the model has them and isn't following them already.
-    func followContacts(_ run: Int) async {
-        guard let contacts, !isFollowingContacts, runID == run else { return }
-        isFollowingContacts = true
-        let updates: AsyncStream<ContactStore.Snapshot>
-        do {
-            updates = try await contacts.updates()
-        } catch {
-            if runID == run {
-                isFollowingContacts = false
-            }
-            log.warning("Couldn't follow the contacts, trying again with the next change: \(error)")
-            return
-        }
-        guard runID == run else { return }
-        followTasks.append(Task { [weak self] in
-            for await snapshot in updates {
-                guard let self else { return }
-                await self.receive(snapshot)
-            }
-        })
-        log.debug("Following the contacts")
-    }
-
-    /// Follows the person's groups, if the model has them and isn't following them already.
-    func followGroups(_ run: Int) async {
-        guard let groups, !isFollowingGroups, runID == run else { return }
-        isFollowingGroups = true
-        let updates: AsyncStream<[GroupState]>
-        do {
-            updates = try await groups.updates()
-        } catch {
-            if runID == run {
-                isFollowingGroups = false
-            }
-            log.warning("Couldn't follow the groups, trying again with the next change: \(error)")
-            return
-        }
-        guard runID == run else { return }
-        followTasks.append(Task { [weak self] in
-            for await states in updates {
-                guard let self else { return }
-                self.content.groups = InboxContent.groupsByID(states)
-                self.log.debug("The groups changed: \(states.count) groups")
-                self.rebuild()
-            }
-        })
-        log.debug("Following the groups")
-    }
-
-    /// Takes in a new list of conversations from the message store, and follows what couldn't be followed before.
-    func receive(_ summaries: [ConversationSummary], run: Int) async {
+    /// Takes in a new list of conversations from the service.
+    func receive(_ summaries: [ConversationRecord.Summary]) async {
         content.summaries = summaries
         hasSummaries = true
         log.debug("The list of conversations changed: \(summaries.count) conversations")
         await checkReplies()
         await loadPreferencesIfNeeded()
         await settle()
-        await followContacts(run)
-        await followGroups(run)
-    }
-
-    /// Takes in the contacts as they are now: who is named, a contact, or blocked.
-    func receive(_ snapshot: ContactStore.Snapshot) async {
-        content.people = People(snapshot)
-        log.debug("The contacts changed: \(snapshot.contacts.count) contacts")
-        await settle()
     }
 
     /// Finds which unread group conversations have a reply to one of the person's messages, for those that changed.
     /// In a conversation with one person every message is to them, so none is marked there.
     func checkReplies() async {
-        let changed = replies.conversationsToCheck(in: content.summaries.filter { $0.id.kind == .group })
+        let changed = replies.conversationsToCheck(in: content.summaries.filter { $0.conversation.kind == .group })
         guard !changed.isEmpty else {
             content.replies = replies.conversationsWithReplies
             return
@@ -131,8 +56,8 @@ extension InboxModel {
                     limit: ReplyTracker.window(for: summary.unreadCount)
                 )
                 let unread = ReplyTracker.unread(in: recent)
-                let quoted = Set(unread.compactMap(\.inReplyTo))
-                let quotedMessages = quoted.isEmpty ? [] : try await service.loadMessages(quoted)
+                let quoted = Array(Set(unread.compactMap(\.inReplyTo)))
+                let quotedMessages = quoted.isEmpty ? [] : try await service.loadMessages(quoted, in: summary.id)
                 replies.record(
                     ReplyTracker.repliesToYou(unread: unread, quoted: quotedMessages, in: summary.id),
                     for: summary
@@ -149,7 +74,7 @@ extension InboxModel {
 
     // MARK: Making the rows
 
-    /// Matches the preferences with what the stores hold now, saves them when that changed them, and makes the rows
+    /// Matches the preferences with what the service lists now, saves them when that changed them, and makes the rows
     /// again: saved before it's shown, so what the person sees is what's kept.
     func settle() async {
         reconcilePreferences()
@@ -161,7 +86,8 @@ extension InboxModel {
 
     /// Makes the rows again from the content, and everything shown from them.
     func rebuild() {
-        let made = content.rows(policy: policy, making: making)
+        content.date = now()
+        let made = content.rows(policy: policy, preview: preview)
         if made != allRows {
             allRows = made
         }
@@ -180,15 +106,16 @@ extension InboxModel {
         }
         refreshSearchResults()
         noteGroupsWithoutGroups()
+        waitForMuteEnd()
     }
 
     /// Makes one conversation's row again, as after something only it shows changed, such as its presence or its
     /// draft: its place, the badge and what a search matches stay as they are.
-    func rebuildRow(_ id: Conversation.ID) {
+    func rebuildRow(_ id: ConversationRecord.ID) {
         guard let summary = content.summaries.first(where: { $0.id == id }),
               let position = allRows.firstIndex(where: { $0.id == id })
         else { return }
-        let row = content.row(for: summary, making: making)
+        let row = content.row(for: summary, preview: preview)
         guard row != allRows[position] else { return }
         allRows[position] = row
         if let shown = rows.firstIndex(where: { $0.id == id }) {
@@ -209,20 +136,20 @@ extension InboxModel {
         }
     }
 
-    /// Patches one conversation's summary, as after an action the store will confirm. The caller makes the rows again.
-    func patchSummary(_ id: Conversation.ID, _ change: (inout ConversationSummary) -> Void) {
+    /// Patches one conversation's summary, as after an action the service will confirm. The caller makes the rows
+    /// again.
+    func patchSummary(_ id: ConversationRecord.ID, _ change: (inout ConversationRecord.Summary) -> Void) {
         guard let index = content.summaries.firstIndex(where: { $0.id == id }) else { return }
         change(&content.summaries[index])
     }
 
-    /// Notes, when it changes, how many group conversations match no group of the person's, and so show by their
-    /// titles or members: a sign the app keys its groups' conversations other than `groupID` reads them.
+    /// Notes, when it changes, how many group conversations have no group in the directory, and so show by their
+    /// titles: a sign the app's directory doesn't know its groups' conversations by the IDs its service gives them.
     private func noteGroupsWithoutGroups() {
-        guard groups != nil else { return }
-        let count = content.groupConversationsWithoutGroups(making)
+        let count = content.groupConversationsWithoutGroups()
         guard count != unmatchedGroupCount else { return }
         unmatchedGroupCount = count
-        log.debug("\(count) group conversations match no group, so they show by their titles or members")
+        log.debug("\(count) group conversations have no group in the directory, so they show by their titles")
     }
 
     // MARK: Preferences
@@ -310,7 +237,7 @@ extension InboxModel {
         }
     }
 
-    /// Applies the preferences' rules to what the stores hold now, once the store's list and the file are both read,
+    /// Applies the preferences' rules to what the service lists now, once its list and the file are both read,
     /// so a list that couldn't be read never clears the person's pins:
     ///
     /// - What's kept about conversations that are gone is forgotten.

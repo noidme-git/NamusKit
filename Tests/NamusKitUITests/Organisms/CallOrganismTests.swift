@@ -52,6 +52,28 @@ struct CallOrganismTests {
         #expect(disabledTaps == 0)
     }
 
+    /// The tile played its haptic on every change of `isOn`, so a call muted from the system's call screen, or from
+    /// another device, buzzed with no touch.
+    @Test("A toggle tile's haptic plays on the person's tap, as VoiceOver's activation makes it; an app's change, none")
+    func tileHapticFollowsThePerson() async throws {
+        let isOn = HeldValue(false)
+        func tile() -> some View {
+            ActionTile(Text(verbatim: "Mute"), systemImage: "mic.slash.fill", isOn: isOn.binding)
+        }
+        let drawn = DrawnAccessibility(tile())
+        #expect(drawn.appliedHaptics == [.selection])
+        isOn.value = true
+        drawn.show(tile())
+        isOn.value = false
+        drawn.show(tile())
+        #expect(drawn.playedHaptics.isEmpty, "the app muted, then unmuted: nothing a person did")
+        try drawn.activate()
+        await settle()
+        drawn.draw()
+        #expect(isOn.value)
+        #expect(drawn.playedHaptics == [.selection], "the person's own tap")
+    }
+
     @Test("A tile's symbol shape grows with the text, up to twice its size, and keeps to the 2-point grid")
     func tileSize() throws {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)

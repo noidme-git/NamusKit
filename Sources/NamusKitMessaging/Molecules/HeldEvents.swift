@@ -2,7 +2,7 @@ import Foundation
 import NamusKitIdentity
 
 /// Events a messenger keeps until what they need arrives: changes to a message that hasn't come yet, and events for
-/// a group the store doesn't hold yet, or doesn't list their sender in yet.
+/// a group its membership doesn't hold yet, or doesn't admit their sender to yet.
 ///
 /// Anyone who can seal to this device can send such events, so what's kept is bounded twice. Changes to one message
 /// are merged: from each sender, only the latest edit, the latest reaction and one deletion are kept, since only the
@@ -15,7 +15,7 @@ struct HeldEvents {
     enum Wait: Hashable {
         /// The message with this ID in this conversation.
         case message(Conversation.ID, Message.ID)
-        /// The group's conversation, with the sender among its participants.
+        /// The group, held by the membership and admitting the sender.
         case group(String)
     }
 
@@ -93,12 +93,25 @@ struct HeldEvents {
         return forgotten
     }
 
+    /// The groups events are kept for.
+    var groups: Set<String> {
+        Set(entries.keys.compactMap { wait in
+            guard case .group(let group) = wait else { return nil }
+            return group
+        })
+    }
+
     /// The events kept for `wait`, oldest first, which are forgotten.
     mutating func take(_ wait: Wait) -> [Entry] {
         guard let slots = entries.removeValue(forKey: wait) else { return [] }
         count -= slots.count
         byteCount -= slots.values.reduce(0) { $0 + $1.byteCount }
         return slots.values.sorted { $0.sequence < $1.sequence }
+    }
+
+    /// The events kept for any of `waits`, oldest first, which are forgotten.
+    mutating func take(_ waits: [Wait]) -> [Entry] {
+        waits.flatMap { take($0) }.sorted { $0.sequence < $1.sequence }
     }
 
     /// Forgets the changes kept for messages of `conversationID`, as when it's removed.

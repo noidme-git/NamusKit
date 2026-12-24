@@ -41,6 +41,8 @@ extension LogCoverageTests {
             .silent(.ringGauge)
         case .disabledReason:
             .writes(.disabledReason)
+        case .overflowMenu:
+            .writes(.overflowMenu)
         }
     }
 }
@@ -74,6 +76,18 @@ extension LogCoverageTests {
         stage.show(button(reason: nil))
         stage.show(button(reason: appText))
         return [Written(.debug, "shown"), Written(.debug, "shown")]
+    }
+
+    /// Draws an ``OverflowMenu`` whose items carry the app's text, then chooses the first through the seam its items
+    /// call, and returns what it writes: the item's place, never its words or identifier.
+    static func driveOverflowMenu(_ log: Log) -> [Written] {
+        let items = [
+            MenuAction(id: appText, appText, systemImage: appText) {},
+            MenuAction(id: "second", appText, role: .destructive) {}
+        ]
+        _ = Stage(OverflowMenu(appText, items: items).log(log))
+        OverflowMenuLook.choose(appText, in: items, events: OverflowMenuEvents(log: log))
+        return [Written(.info, "menuItemChosen index=0")]
     }
 
     static func driveSymbolToggle(_ log: Log) -> [Written] {

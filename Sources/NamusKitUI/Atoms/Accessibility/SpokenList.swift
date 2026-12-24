@@ -14,8 +14,9 @@ enum SpokenList {
                 comment: """
                     Two parts of one element, with a pause between them, as VoiceOver reads it or as the screen \
                     shows it: a row's count, then its share, such as 812 ratings, 67 percent; one line of an address, \
-                    then the next; a country, then its calling code, such as India, +91; or a person's name, then \
-                    their age, such as Asha, 29, on their row or card.
+                    then the next; a country, then its calling code, such as India, +91; a person's name, then \
+                    their age, such as Asha, 29, on their row or card; or a field's label, then the unit it takes, \
+                    such as Asking price, Indian rupees.
                     """
             )
         }
@@ -31,8 +32,9 @@ enum SpokenList {
             comment: """
                 Two parts of one element, with a pause between them, as VoiceOver reads it or as the screen \
                 shows it: a row's count, then its share, such as 812 ratings, 67 percent; one line of an address, \
-                then the next; a country, then its calling code, such as India, +91; or a person's name, then \
-                their age, such as Asha, 29, on their row or card.
+                then the next; a country, then its calling code, such as India, +91; a person's name, then \
+                their age, such as Asha, 29, on their row or card; or a field's label, then the unit it takes, \
+                such as Asking price, Indian rupees.
                 """
         )
         words.locale = locale

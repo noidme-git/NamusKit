@@ -130,6 +130,7 @@ struct EdgeSwipeActionTests {
         #expect(!accessibility.isHidden)
         #expect(!accessibility.isControl, "the item takes taps as it did")
         #expect(EdgeSwipeLook.accessibility(label: reply, isEnabled: false).actions.isEmpty)
+        #expect(EdgeSwipeLook.accessibility(label: nil, isEnabled: true) == ViewAccessibility(), "named by the view")
     }
 
     @Test("The named action tells the action it came from assistive technologies, so the app can log its source")

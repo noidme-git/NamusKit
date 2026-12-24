@@ -61,9 +61,11 @@ struct ProductCardSaveToggle: View {
     }
 }
 
-/// The plus button on a product's card that puts the product in the cart, in the card's corner or its foot. While the
-/// app updates the cart it waits where it is, disabled, so the card keeps its shape. VoiceOver skips it, as the card
-/// offers adding among its actions.
+/// The plus button on a product's card that puts the product in the cart, in the card's corner or its foot: a button
+/// of its own, which VoiceOver reads, Voice Control answers to and Full Keyboard Access reaches by its name, "Add to
+/// cart", so the card offers no second add among its actions. While the app updates the cart it waits where it is,
+/// disabled, so the card keeps its shape, with "In progress" as its value, which VoiceOver hears once as the wait
+/// starts.
 ///
 /// - Used by: ``ProductCard``.
 struct ProductCardAddButton: View {
@@ -72,12 +74,19 @@ struct ProductCardAddButton: View {
     /// What a tap does: the card's add, which writes it and plays the theme's success haptic.
     let action: () -> Void
 
+    @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
+
     var body: some View {
         IconButton(Text(ProductCardLook.addToCart), systemImage: ProductCardLook.addSymbol, style: .primary) {
             action()
         }
         .controlSize(ProductCardLook.addButtonSize)
         .disabled(isWaiting)
-        .viewAccessibility(.hidden)
+        .viewAccessibility(ButtonLoadingLook.accessibility(isLoading: isWaiting))
+        .onChange(of: isWaiting) { _, isWaiting in
+            guard isWaiting else { return }
+            InProgressAnnouncement.announce(in: locale, through: announcer)
+        }
     }
 }

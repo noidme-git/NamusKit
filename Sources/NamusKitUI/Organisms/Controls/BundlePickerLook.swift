@@ -52,9 +52,10 @@ enum BundlePickerLook {
         }
     }
 
-    /// Whether Add starts, as the app adds nothing yet: written to `events` with the `count` of items it adds.
-    static func add(work: inout BundlePickerWork, count: Int, events: BundlePickerEvents) -> Bool {
-        guard work.start() else { return false }
+    /// Whether Add starts: only while the app adds nothing (`isAdding` false), so one add runs at a time; written to
+    /// `events` with the `count` of items it adds.
+    static func add(count: Int, isAdding: Bool, events: BundlePickerEvents) -> Bool {
+        guard !isAdding else { return false }
         events.addTapped(count: count)
         return true
     }
@@ -83,33 +84,6 @@ enum BundlePickerLook {
 enum BundlePickerAction: Hashable, Sendable {
     /// Add the bundle.
     case add
-}
-
-/// Whether the app is adding a bundle: one add at a time, each a new start, so adding again runs the app again.
-struct BundlePickerWork: Hashable {
-    /// Which start the app is working on, counted from 1; nil while it adds nothing. The picker awaits it in a task of
-    /// its own, which a new start starts, so leaving the picker cancels the wait.
-    private(set) var pending: Int?
-    /// How many adds have started.
-    private var starts = 0
-
-    /// Whether the app is adding.
-    var isAdding: Bool {
-        pending != nil
-    }
-
-    /// Starts an add where none runs, and whether it did.
-    mutating func start() -> Bool {
-        guard pending == nil else { return false }
-        starts += 1
-        pending = starts
-        return true
-    }
-
-    /// The add ended, gone through or cancelled.
-    mutating func end() {
-        pending = nil
-    }
 }
 
 /// What a bundle picker writes to the log, under "ui.bundle-picker": a row put in the bundle or taken out, by its

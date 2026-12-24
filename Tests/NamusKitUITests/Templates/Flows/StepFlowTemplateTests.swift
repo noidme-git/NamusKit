@@ -247,7 +247,7 @@ struct StepFlowTemplateTests {
 
 /// Keeps the proxy a flow hands its bar, as an app's bar holds it to act on.
 @MainActor
-private final class KeptStepFlowProxy {
+final class KeptStepFlowProxy {
     var proxy: StepFlowProxy?
 
     /// Keeps `proxy`, and returns nothing to draw.
@@ -259,7 +259,7 @@ private final class KeptStepFlowProxy {
 
 /// Where a test keeps a flow's step and its blocked tries, as an app's state would.
 @MainActor
-private final class FlowState {
+final class FlowState {
     var step: Int
     var blocked = 0
 

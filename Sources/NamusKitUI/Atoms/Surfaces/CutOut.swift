@@ -15,7 +15,8 @@ import SwiftUI
 /// It only draws, and writes nothing to the log; what VoiceOver reads of the view doesn't change.
 ///
 /// - Made of: padding of the emphasized edge (``Theme/Borders/emphasized``), over `surface(_:in:)` in `shape`.
-/// - Used by: ``AvatarStack``'s faces and count, and ``DecoratedAvatar``'s presence dot.
+/// - Used by: ``AvatarStack``'s faces and count, ``DecoratedAvatar``'s presence dot, and ``ThreadRow``'s avatar on a
+///   subject's photo.
 struct CutOut: ViewModifier {
     /// The surface the part is drawn over, whose colour the ring takes.
     let role: SurfaceRole

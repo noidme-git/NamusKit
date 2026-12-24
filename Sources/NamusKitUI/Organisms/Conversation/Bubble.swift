@@ -12,7 +12,9 @@ import SwiftUI
 /// or a voice message's transcript, then the ``TimestampLine``: the time, its marks and, on the person's own items,
 /// how far it got. Where sending failed and the app can try again, a button beside the bubble does, and VoiceOver
 /// offers it as an action. Where the app replies, people swipe the bubble away from its leading edge to reply, and
-/// VoiceOver, Voice Control and Full Keyboard Access offer Reply by name.
+/// VoiceOver, Voice Control and Full Keyboard Access offer Reply by name. A menu the app puts on it with
+/// `previewMenu(isPresented:actions:)` is placed by the message, not the row it fills: its bubble, Try Again beside it
+/// where sending failed, and its reactions; and it lines up with the message's edge.
 ///
 /// Its ``BubbleStyle`` says how it holds the content: words and most content on its surface; a photo or a video alone
 /// edge to edge in the bubble's corners, with the time over it, or in a thin frame of the bubble's surface where words
@@ -60,8 +62,8 @@ import SwiftUI
 ///
 /// - Made of: a ``BubbleShape`` on the outgoing or incoming bubble `surface(_:in:)`, around a column of the sender's
 ///   name in a text role and their person colour, a `Label` in the ``CaptionLabelStyle``, a ``QuoteBlock``, the app's
-///   content and footer and a ``TimestampLine``; a ``ReactionStrip``; an ``IconButton`` for Try Again; and
-///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)` for Reply.
+///   content and footer and a ``TimestampLine``; a ``ReactionStrip``; an ``IconButton`` for Try Again; and the swipe
+///   of `edgeSwipeAction(edge:systemImage:label:threshold:perform:)` for Reply, which it offers by name itself.
 /// - Used by: an app's conversation screens, and an answer to an update or a profile's prompt.
 public struct Bubble<Content: View>: View {
     private let side: HorizontalEdge
@@ -142,6 +144,7 @@ public struct Bubble<Content: View>: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
     /// Whether the content holds controls VoiceOver reaches one at a time, as its parts say, such as a poll's options.
     @State private var contentHoldsControls = false
@@ -164,7 +167,11 @@ public struct Bubble<Content: View>: View {
                 bubble(shape: shape, events: events)
                     .hearsHeldControls($contentHoldsControls)
                     .viewAccessibility(
-                        BubbleLook.accessibility(offersRetry: offersRetry, holdsControls: contentHoldsControls)
+                        BubbleLook.accessibility(
+                            offersRetry: offersRetry,
+                            offersReply: offersReply,
+                            holdsControls: contentHoldsControls
+                        )
                     ) { (action: BubbleLook.Action) in
                         BubbleLook.perform(action, events: events, onRetry: onRetry, onReply: onReply)
                     }
@@ -175,6 +182,10 @@ public struct Bubble<Content: View>: View {
                     .padding(side == .trailing ? .trailing : .leading, shape.tailWidth)
             }
         }
+        // A menu held on the row is placed by the message, not by the row it fills: its bubble, Try Again beside it
+        // where sending failed, and its reactions. The column keeps to the bubble's side, so the menu lines up with the
+        // message's edge, and its actions go under the reactions, not over them.
+        .previewMenuItem()
         .frame(maxWidth: .infinity, alignment: side == .trailing ? .trailing : .leading)
         .viewAccessibility(BubbleLook.rowAccessibility)
         .onAppear {
@@ -185,6 +196,11 @@ public struct Bubble<Content: View>: View {
     /// Whether Try Again is offered: where sending failed and the app can try again.
     private var offersRetry: Bool {
         BubbleLook.offersRetry(status: status, canRetry: onRetry != nil)
+    }
+
+    /// Whether Reply is offered by name: where the app replies and the bubble is enabled, as the swipe is.
+    private var offersReply: Bool {
+        onReply != nil && isEnabled
     }
 
     /// Whether the app gave a footer: as it runs, so one it hasn't got leaves the content framed as without one.
@@ -314,7 +330,7 @@ public struct Bubble<Content: View>: View {
             .viewAccessibility(
                 BubbleLook.timeAccessibility(
                     offersRetry: offersRetry,
-                    offersReply: onReply != nil,
+                    offersReply: offersReply,
                     holdsControls: contentHoldsControls
                 )
             ) { (action: BubbleLook.Action) in

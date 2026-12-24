@@ -82,7 +82,7 @@ struct CheckedFieldTests {
             value: Self.value,
             events: events
         )
-        #expect(cancelled.answer == nil, "a check cancelled as the view goes answers nothing")
+        #expect(cancelled.answer == nil, "a check the app cancelled answers nothing")
         #expect(checked.value == [Self.value])
         #expect(log.written.map(\.level) == [.info, .warning, .error])
         #expect(Array(log.written.prefix(2)) == [
@@ -144,7 +144,9 @@ struct CheckedFieldTests {
         progress.begin(.checking(Self.value))
         #expect(progress.checking == Self.value)
         progress.end(.cancelled)
-        #expect(progress.checking == Self.value, "a check cancelled as the view goes changes nothing")
+        #expect(progress.checking == nil, "a check the app cancelled ends, with no answer")
+        #expect(progress.answers == 0)
+        progress.begin(.checking(Self.value))
         progress.end(.answered(CheckedFieldAnswer(value: Self.value, kind: .accepted(Self.holder))))
         #expect(progress.checking == nil)
         #expect(progress.answers == 1)
@@ -224,9 +226,19 @@ extension CheckedFieldLook.Start {
 }
 
 extension CheckedFieldLook.Ending {
-    /// The answer a check that ended gave; nil for one cancelled.
+    /// The answer a check that ended gave; nil for one cancelled, or whose answer the app holds.
     var answer: CheckedFieldAnswer? {
         if case .answered(let answer) = self { answer } else { nil }
+    }
+
+    /// The value whose work went through, for the answer the app holds; nil for any other ending.
+    var heldValue: String? {
+        if case .held(let value) = self { value } else { nil }
+    }
+
+    /// Whether the app cancelled its check.
+    var isCancelled: Bool {
+        if case .cancelled = self { true } else { false }
     }
 }
 

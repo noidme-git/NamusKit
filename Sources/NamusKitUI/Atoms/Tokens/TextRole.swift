@@ -38,8 +38,8 @@ public enum TextRole: Sendable, Hashable, CaseIterable {
     /// A control's or a mark's words, such as a button's title or a badge's count, semibold: the body style, which a
     /// control sizes to its own control size.
     case label
-    /// A short tag, such as a chip's title or the words beside a verification seal, medium weight: the subheadline
-    /// style.
+    /// A short tag, such as a chip's title, the words beside a verification seal, or the subject a conversation's
+    /// row names, medium weight: the subheadline style.
     case tag
     /// A few large words that stand over a picture, such as the word a swiped card shows, heavy: the title style.
     case display

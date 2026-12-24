@@ -23,14 +23,36 @@ enum FormFieldLook {
         limit.map { count > $0 } ?? false
     }
 
-    /// What VoiceOver hears of the input: its label, with "required" after it where it is, and the error as its hint;
-    /// Voice Control answers to the label.
-    static func inputAccessibility(label: Text, isRequired: Bool, error: ValidationMessage?) -> ViewAccessibility {
-        ViewAccessibility(
-            label: .words(.given(isRequired ? required(label) : label)),
+    /// What VoiceOver hears of the input: its label, then the `unit` it takes where it has one, with "required" after
+    /// them where it is, "Asking price, Indian rupees, required", and the error as its hint; Voice Control answers to
+    /// the label alone.
+    static func inputAccessibility(
+        label: Text,
+        isRequired: Bool,
+        error: ValidationMessage?,
+        unit: Text? = nil
+    ) -> ViewAccessibility {
+        let name = unit.flatMap { SpokenList.joined([label, $0]) } ?? label
+        return ViewAccessibility(
+            label: .words(.given(isRequired ? required(name) : name)),
             hint: error.map { .given($0.text) },
             inputLabels: [.given(label)]
         )
+    }
+
+    /// What a change of a value field's typed `text` leaves, by `entry`'s rules in `locale`: written to `events` as
+    /// trimmed where it dropped what the field can't take, never what or how much.
+    static func typed(
+        _ text: String,
+        entry: NumberEntry,
+        locale: Locale,
+        events: FormFieldEvents
+    ) -> NumberEntry.Taken {
+        let taken = entry.take(text, in: locale)
+        if taken.wasTrimmed {
+            events.trimmed()
+        }
+        return taken
     }
 
     /// "Name, required": a required field's label as VoiceOver reads it.
@@ -164,9 +186,9 @@ enum FormFieldLook {
     }
 }
 
-/// What a form field writes to the log, under "ui.form-field": its limit, show and hide, and each option chosen; its
-/// focus and validity go through ``FieldEvents`` under the same category. Never what's typed, its length, the label or
-/// the error's words.
+/// What a form field writes to the log, under "ui.form-field": its limit, show and hide, each option chosen, and what
+/// a value field drops; its focus and validity go through ``FieldEvents`` under the same category. Never what's typed,
+/// its length, what's dropped, the value, the label or the error's words.
 struct FormFieldEvents {
     private let log: Log
 
@@ -197,5 +219,10 @@ struct FormFieldEvents {
     /// A person chose the option at `index`, from 0, from a menu field.
     func chosen(index: Int) {
         log.info("chosen index=\(index)")
+    }
+
+    /// A value field dropped what it can't take from what was typed, such as letters or a third digit after the point.
+    func trimmed() {
+        log.debug("trimmed")
     }
 }

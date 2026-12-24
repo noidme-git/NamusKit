@@ -1,117 +1,83 @@
 import Foundation
-import NamusKitContacts
-import NamusKitGroups
-import NamusKitIdentity
-import NamusKitMessaging
+import NamusKitChatUI
+import NamusKitCore
 import NamusKitUI
 import SwiftUI
 import Testing
 @testable import NamusKitChatsUI
 
-/// The small adapters from Messaging, Contacts and Groups to what a row shows.
+/// The small values a row is made of: its title, its last item, and the inbox's own values.
 struct AdapterTests {
-    let chat = Conversation(with: Cast.ana)
+    let chat = Sample.direct(with: Cast.ana)
 
-    // MARK: People
-
-    func snapshot(
-        contacts: [Contact] = [],
-        requests: [ContactRequest] = [],
-        blocked: [PublicIdentity] = []
-    ) -> ContactStore.Snapshot {
-        ContactStore.Snapshot(contacts: contacts, requests: requests, blockedIDs: blocked.map(\.fingerprint))
-    }
-
-    func request(from person: PublicIdentity, named name: String?) -> ContactRequest {
-        ContactRequest(direction: .incoming, publicIdentity: person, profile: Profile(name: name), date: testStart)
-    }
-
-    @Test func peopleKnowContactsByTheirNicknameOrName() {
-        let people = People(snapshot(contacts: [
-            Contact(publicIdentity: Cast.ana, profile: Profile(name: "Ana"), nickname: "Mum", dateAdded: testStart),
-            Contact(publicIdentity: Cast.ben, profile: Profile(name: "Ben"), dateAdded: testStart)
-        ]))
-        #expect(people.name(of: .direct(Cast.ana.fingerprint)) == "Mum")
-        #expect(people.name(of: .direct(Cast.ben.fingerprint)) == "Ben")
-        #expect(people.contacts == [.direct(Cast.ana.fingerprint), .direct(Cast.ben.fingerprint)])
-        #expect(people.name(of: .direct(Cast.cleo.fingerprint)) == nil)
-    }
-
-    @Test func aNameInARequestIsOnlyClaimedAndNamesNoOne() {
-        let people = People(snapshot(
-            requests: [
-                request(from: Cast.cleo, named: "Mum"),
-                request(from: Cast.dev, named: nil)
-            ],
-            blocked: [Cast.eve]
-        ))
-        #expect(people.name(of: .direct(Cast.cleo.fingerprint)) == nil)
-        #expect(people.claimedName(of: .direct(Cast.cleo.fingerprint)) == "Mum")
-        #expect(people.claimedName(of: .direct(Cast.dev.fingerprint)) == nil)
-        #expect(people.isBlocked(.direct(Cast.eve.fingerprint)))
-        #expect(!people.isBlocked(.direct(Cast.cleo.fingerprint)))
-        #expect(people.contacts.isEmpty)
-    }
-
-    @Test func aContactsNameWinsAndTheirRequestClaimsNothing() {
-        let people = People(snapshot(
-            contacts: [Contact(publicIdentity: Cast.ana, profile: Profile(name: "Ana"), dateAdded: testStart)],
-            requests: [request(from: Cast.ana, named: "Old")]
-        ))
-        #expect(people.name(of: .direct(Cast.ana.fingerprint)) == "Ana")
-        #expect(people.claimedName(of: .direct(Cast.ana.fingerprint)) == nil)
-    }
-
-    @Test func someoneWhoCallsThemselvesAContactsNameIsTitledByTheirFingerprint() {
-        let people = People(snapshot(
-            contacts: [Contact(publicIdentity: Cast.ana, profile: Profile(name: "Mum"), dateAdded: testStart)],
-            requests: [request(from: Cast.cleo, named: "Mum")]
-        ))
-        let title = ConversationTitle.title(of: Conversation(with: Cast.cleo), people: people, group: nil)
-        #expect(title == Cast.cleo.fingerprint.formatted(.short))
+    var directory: TestDirectory {
+        var directory = TestDirectory()
+        directory.addContact(Cast.ana, named: "Ana")
+        directory.addContact(Cast.ben, named: "Ben")
+        return directory
     }
 
     // MARK: Titles
 
-    var people: People {
-        People(snapshot(contacts: [
-            Contact(publicIdentity: Cast.ana, profile: Profile(name: "Ana"), dateAdded: testStart),
-            Contact(publicIdentity: Cast.ben, profile: Profile(name: "Ben"), dateAdded: testStart)
-        ]))
+    @Test func aConversationWithOnePersonIsCalledByItsTitleElseTheNameTheAppVouchesFor() {
+        #expect(ConversationTitle.title(of: chat, directory: directory) == "Ana")
+        let titled = Sample.direct(with: Cast.ana, title: "Mum's phone")
+        #expect(ConversationTitle.title(of: titled, directory: directory) == "Mum's phone")
+        let blankTitle = Sample.direct(with: Cast.ana, title: "  ")
+        #expect(ConversationTitle.title(of: blankTitle, directory: directory) == "Ana")
     }
 
-    @Test func aConversationWithOnePersonIsCalledByItsTitleElseTheirName() {
-        #expect(ConversationTitle.title(of: Conversation(with: Cast.ana), people: people, group: nil) == "Ana")
-        let titled = Conversation(with: Cast.ana, title: "Mum's phone")
-        #expect(ConversationTitle.title(of: titled, people: people, group: nil) == "Mum's phone")
-        let blankTitle = Conversation(with: Cast.ana, title: "  ")
-        #expect(ConversationTitle.title(of: blankTitle, people: people, group: nil) == "Ana")
+    @Test func someoneUnknownIsCalledWhatTheAppCallsThemAndNeverWhatTheyClaim() {
+        var directory = directory
+        directory.people[Cast.cleo] = InboxPerson(name: "5f3a 91c2", claimedName: "Mum")
+        let title = ConversationTitle.title(of: Sample.direct(with: Cast.cleo), directory: directory)
+        #expect(title == "5f3a 91c2")
     }
 
-    @Test func someoneUnknownIsCalledByTheStartOfTheirFingerprint() {
-        let stranger = Conversation(with: Cast.cleo)
-        let title = ConversationTitle.title(of: stranger, people: people, group: nil)
-        #expect(title == Cast.cleo.fingerprint.formatted(.short))
+    @Test func aConversationAboutASubjectIsCalledByItsPerson() {
+        let about = Sample.direct(with: Cast.ana, about: Sample.subject("listing-42"))
+        #expect(ConversationTitle.title(of: about, directory: directory) == "Ana")
     }
 
-    @Test func aGroupIsCalledByItsGroupNameThenItsTitleThenItsMembers() throws {
-        let id = try GroupID(rawRepresentation: Data(repeating: 7, count: 32))
-        let named = GroupState(id: id, name: "Climbing", members: [], creator: Cast.user.publicIdentity.fingerprint)
-        let unnamed = GroupState(id: id, name: "", members: [], creator: Cast.user.publicIdentity.fingerprint)
-        let titled = Conversation(group: id.description, participants: [Cast.ana, Cast.ben], title: "Old title")
-        let untitled = Conversation(group: id.description, participants: [Cast.ana, Cast.ben])
-        #expect(ConversationTitle.title(of: titled, people: people, group: named) == "Climbing")
-        #expect(ConversationTitle.title(of: titled, people: people, group: unnamed) == "Old title")
-        #expect(ConversationTitle.title(of: titled, people: people, group: nil) == "Old title")
-        let members = ConversationTitle.title(of: untitled, people: people, group: nil)
+    @Test func aGroupIsCalledByItsGroupNameThenItsTitleThenItsMembers() {
+        var directory = directory
+        let titled = Sample.group("team", title: "Old title")
+        let untitled = Sample.group("crew")
+        directory.groups[titled.id] = InboxGroup(name: "Climbing", members: [Cast.ana, Cast.ben])
+        #expect(ConversationTitle.title(of: titled, directory: directory) == "Climbing")
+        directory.groups[titled.id] = InboxGroup(name: " ", members: [Cast.ana, Cast.ben])
+        #expect(ConversationTitle.title(of: titled, directory: directory) == "Old title")
+        directory.groups[titled.id] = nil
+        #expect(ConversationTitle.title(of: titled, directory: directory) == "Old title")
+        directory.groups[untitled.id] = InboxGroup(members: [Cast.ana, Cast.ben])
+        let members = ConversationTitle.title(of: untitled, directory: directory)
         #expect(members == ["Ana", "Ben"].formatted(.list(type: .and)))
     }
 
-    @Test func aGroupWithoutANameNamesOnlyItsFirstMembers() {
-        let crowd = Conversation(group: "crowd", participants: [Cast.ana, Cast.ben, Cast.cleo, Cast.dev, Cast.eve])
-        let title = ConversationTitle.title(of: crowd, people: people, group: nil)
-        #expect(title.contains("Ana"))
-        #expect(!title.contains(Cast.eve.fingerprint.formatted(.short)))
+    @Test func aGroupOfUpToFourIsCalledByEveryMember() {
+        var directory = directory
+        directory.addContact(Cast.cleo, named: "Cleo")
+        directory.addContact(Cast.dev, named: "Dev")
+        let crew = Sample.group("crew")
+        directory.groups[crew.id] = InboxGroup(members: [Cast.ana, Cast.ben, Cast.cleo, Cast.dev])
+        let title = ConversationTitle.title(of: crew, directory: directory, locale: Locale(identifier: "en_US"))
+        #expect(title == "Ana, Ben, Cleo, and Dev")
+    }
+
+    @Test func pastFourNamesAGroupsTitleEndsWithHowManyOthers() {
+        var directory = directory
+        directory.addContact(Cast.cleo, named: "Cleo")
+        directory.addContact(Cast.dev, named: "Dev")
+        let crew = Sample.group("crew")
+        let everyone = [Cast.ana, Cast.ben, Cast.cleo, Cast.dev, Cast.eve, Cast.fay]
+        directory.groups[crew.id] = InboxGroup(members: everyone)
+        let title = ConversationTitle.title(of: crew, directory: directory, locale: Locale(identifier: "en_US"))
+        #expect(title == "Ana, Ben, Cleo, Dev, and 2 others")
+        #expect(!title.contains(TestDirectory.strangerName(Cast.eve)))
+    }
+
+    @Test func aGroupNobodyNamedOrDescribedIsUntitled() {
+        #expect(ConversationTitle.title(of: Sample.group("lost"), directory: directory) == "")
     }
 
     // MARK: Excerpts
@@ -136,15 +102,22 @@ struct AdapterTests {
         #expect(line?.allSatisfy { String($0) == family } == true)
     }
 
-    @Test func aLastItemShowsItsPreviewOnOneLine() {
-        let message = Sample.outgoing("Hi\nthere", in: chat.id, to: [Cast.ana], state: .read, at: 30)
+    @Test func aLastItemShowsItsPreviewOnOneLineAtItsPlaceInHistory() {
+        var message = Sample.outgoing("Hi\nthere", in: chat.id, status: .read, at: 30)
+        message.historyDate = testStart.addingTimeInterval(45)
         let item = ThreadSummary.LastItem(message, preview: MessagePreview(message), author: nil)
         #expect(item == ThreadSummary.LastItem(
             kind: .text,
             excerpt: Text(verbatim: "Hi there"),
-            date: testStart.addingTimeInterval(30),
+            date: testStart.addingTimeInterval(45),
             status: .read
         ))
+    }
+
+    @Test func someoneElsesMessageShowsNoTicks() {
+        var message = Sample.incoming("Hi", in: chat.id, from: Cast.ana, at: 1)
+        message.status = .delivered
+        #expect(ThreadSummary.LastItem(message, preview: MessagePreview(message), author: nil).status == nil)
     }
 
     // MARK: Small values
@@ -160,26 +133,32 @@ struct AdapterTests {
         #expect(policy.maximumPinnedCount == 0)
         #expect(policy.searchDelay == .zero)
         #expect(policy.maximumMessageResults == 0)
-        #expect(InboxPolicy() == InboxPolicy(maximumPinnedCount: 3, hidesBlockedPeople: true))
+        #expect(InboxPolicy() == InboxPolicy(
+            standardFilters: [.all, .unread, .contacts, .groups],
+            maximumPinnedCount: 3,
+            hidesBlockedPeople: true
+        ))
     }
 
-    @Test func aPolicyKeepsItsNumbersSensibleWhenTheyreSetLater() {
+    @Test func aPolicyKeepsItsNumbersAndFiltersSensibleWhenTheyreSetLater() {
         var policy = InboxPolicy()
         policy.maximumPinnedCount = -1
         policy.searchDelay = .seconds(-2)
         policy.maximumMessageResults = -5
+        policy.standardFilters = [.groups, .requests, .groups, .folder(UUID()), .all]
         #expect(policy.maximumPinnedCount == 0)
         #expect(policy.searchDelay == .zero)
         #expect(policy.maximumMessageResults == 0)
+        #expect(policy.standardFilters == [.groups, .all])
         policy.maximumPinnedCount = 5
         #expect(policy.maximumPinnedCount == 5)
     }
 
     @Test func aRowIsUnreadWithMessagesOrAMark() {
         let id = chat.id
-        #expect(!InboxRow(id: id, summary: ThreadSummary(id: id.description, title: "A")).isUnread)
-        #expect(InboxRow(id: id, summary: ThreadSummary(id: id.description, title: "A", unreadCount: 2)).isUnread)
-        #expect(InboxRow(id: id, summary: ThreadSummary(id: id.description, title: "A", isMarkedUnread: true)).isUnread)
-        #expect(InboxRow(id: .group("g"), summary: ThreadSummary(id: "group:g", title: "G")).isGroup)
+        #expect(!InboxRow(id: id, summary: ThreadSummary(id: id.rawValue, title: "A")).isUnread)
+        #expect(InboxRow(id: id, summary: ThreadSummary(id: id.rawValue, title: "A", unreadCount: 2)).isUnread)
+        #expect(InboxRow(id: id, summary: ThreadSummary(id: id.rawValue, title: "A", isMarkedUnread: true)).isUnread)
+        #expect(InboxRow(id: .group("g"), summary: ThreadSummary(id: "group:g", title: "G", isGroup: true)).isGroup)
     }
 }

@@ -1,30 +1,24 @@
 import Foundation
+import NamusKitChatUI
 import NamusKitChatsUI
-import NamusKitIdentity
-import NamusKitMessaging
 import NamusKitSearch
 import Testing
 
-/// Searching: names at once, messages once the person stops typing, from the index a message indexer keeps.
+/// Searching: names at once, messages once the person stops typing, from the index the app's indexer keeps.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct InboxModelSearchTests {
-    let world: World
+    let world = World()
 
-    init() throws {
-        world = try World()
-    }
-
-    /// Ana and Ben's conversations with a message each, indexed, and an inbox started on them.
+    /// Ana and Ben's conversations with their messages, indexed as they arrive, and an inbox started on them.
     func started(policy: InboxPolicy = InboxPolicy()) async throws -> StartedInbox {
-        try await world.addContact(Cast.ana, named: "Ana Gatewood")
-        try await world.addContact(Cast.ben, named: "Ben")
-        let ana = try await world.direct(with: Cast.ana)
-        let ben = try await world.direct(with: Cast.ben)
+        world.addContact(Cast.ana, named: "Ana Gatewood")
+        world.addContact(Cast.ben, named: "Ben")
+        let ana = world.direct(with: Cast.ana)
+        let ben = world.direct(with: Cast.ben)
         try await world.receive("Meet at the north gate", in: ana, from: Cast.ana, at: 1, id: "a1")
         try await world.receive("The gate is shut", in: ben, from: Cast.ben, at: 2, id: "b1")
         try await world.receive("Lunch?", in: ben, from: Cast.ben, at: 3, id: "b2")
-        try await MessageIndexer(store: world.store, index: world.index).rebuild()
         let inbox = world.inbox(policy: policy)
         await inbox.start()
         return StartedInbox(inbox: inbox, first: ana, second: ben)
@@ -44,7 +38,7 @@ struct InboxModelSearchTests {
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
         await waitUntil { !inbox.isSearchingMessages }
-        #expect(inbox.searchResults.messages.map(\.id.messageID.rawValue) == ["b1", "a1"])
+        #expect(inbox.searchResults.messages.map(\.id.id.rawValue) == ["b1", "a1"])
         #expect(inbox.searchResults.messages.map(\.row.id) == [ben.id, ana.id])
         #expect(inbox.searchResults.messages.first?.snippet.text == "The gate is shut")
     }
@@ -63,7 +57,7 @@ struct InboxModelSearchTests {
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
         await waitUntil { !inbox.isSearchingMessages }
-        #expect(inbox.searchResults.messages.map(\.id.messageID.rawValue) == ["b2"])
+        #expect(inbox.searchResults.messages.map(\.id.id.rawValue) == ["b2"])
         #expect(inbox.searchResults.messages.first?.row.id == ben.id)
     }
 
@@ -81,9 +75,8 @@ struct InboxModelSearchTests {
     @Test func requestsAreNeverFound() async throws {
         let scene = try await started()
         let inbox = scene.inbox
-        let stranger = try await world.direct(with: Cast.cleo, isRequest: true)
+        let stranger = world.direct(with: Cast.cleo, isRequest: true)
         try await world.receive("Open the gate", in: stranger, from: Cast.cleo, at: 9, id: "c1")
-        try await MessageIndexer(store: world.store, index: world.index).rebuild()
         await waitUntil { inbox.rows(matching: .requests).count == 1 }
 
         inbox.searchText = "gate"
@@ -114,8 +107,8 @@ struct InboxModelSearchTests {
     }
 
     @Test func withoutAnIndexOnlyNamesAreFound() async throws {
-        try await world.addContact(Cast.ana, named: "Ana Gatewood")
-        try await world.direct(with: Cast.ana)
+        world.addContact(Cast.ana, named: "Ana Gatewood")
+        world.direct(with: Cast.ana)
         let inbox = world.inbox(withIndex: false)
         await inbox.start()
         inbox.searchText = "gate"
@@ -138,6 +131,6 @@ struct InboxModelSearchTests {
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
         await waitUntil { !inbox.isSearchingMessages }
-        #expect(inbox.searchResults.messages.map(\.id.messageID.rawValue) == ["b1"])
+        #expect(inbox.searchResults.messages.map(\.id.id.rawValue) == ["b1"])
     }
 }

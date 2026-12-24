@@ -8,9 +8,13 @@ import Testing
 @MainActor
 struct FormFieldMenuTests {
     private static let reasons = [
-        FormField.Option(id: "late", title: Text(verbatim: "Arrived late")),
-        FormField.Option(id: "damaged", title: Text(verbatim: "Arrived damaged")),
-        FormField.Option(id: "wrong", title: Text(verbatim: "Wrong item"))
+        FilterFacet.Option(id: "late", title: Text(verbatim: "Arrived late")),
+        FilterFacet.Option(id: "damaged", title: Text(verbatim: "Arrived damaged")),
+        FilterFacet.Option(id: "wrong", title: Text(verbatim: "Wrong item"))
+    ]
+    private static let withDisabled = [
+        FilterFacet.Option(id: "late", title: Text(verbatim: "Arrived late")),
+        FilterFacet.Option(id: "gone", title: Text(verbatim: "No longer sold"), isEnabled: false)
     ]
 
     @Test("VoiceOver reads the label, required where it is, then the choice or the placeholder, and the error after")
@@ -60,6 +64,49 @@ struct FormFieldMenuTests {
             LogCoverageTests.Written(.info, "chosen index=2")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == FormFieldEvents.category })
+    }
+
+    @Test("A disabled option can't be chosen from a menu, and nothing is written")
+    func disabledRefused() {
+        let log = ComponentLog()
+        let selection = HeldValue<String?>(nil)
+        FormFieldLook.choose(
+            "gone",
+            selection: selection.binding,
+            options: Self.withDisabled,
+            events: FormFieldEvents(log: log.log)
+        )
+        #expect(selection.value == nil)
+        #expect(log.written.isEmpty)
+    }
+
+    @Test("A chosen option the app has since disabled still shows, and can be changed for another")
+    func disabledChosenStays() {
+        #expect(FormFieldLook.chosen("gone", in: Self.withDisabled) == Text(verbatim: "No longer sold"))
+        let log = ComponentLog()
+        let selection = HeldValue<String?>("gone")
+        FormFieldLook.choose(
+            "late",
+            selection: selection.binding,
+            options: Self.withDisabled,
+            events: FormFieldEvents(log: log.log)
+        )
+        #expect(selection.value == "late")
+        #expect(log.written == [LogCoverageTests.Written(.info, "chosen index=0")])
+    }
+
+    @Test("Choosing nothing clears the choice, and writes nothing")
+    func clear() {
+        let log = ComponentLog()
+        let selection = HeldValue<String?>("late")
+        FormFieldLook.choose(
+            nil,
+            selection: selection.binding,
+            options: Self.reasons,
+            events: FormFieldEvents(log: log.log)
+        )
+        #expect(selection.value == nil)
+        #expect(log.written.isEmpty)
     }
 
     @Test("As drawn, the button carries the field's words and the label is skipped, read with it")

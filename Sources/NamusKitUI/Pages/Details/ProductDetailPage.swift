@@ -328,10 +328,13 @@ struct ProductDetailPage: View {
             ProductSizeChart(highlightedRow: choices.sizeChartRow)
                 .presentationDetents([.medium, .large])
         }
-        .sheet(item: $reporting) { report in
-            ReviewReportSheet { _ in
-                choices.report(report.id)
-            }
+        .reportSheet(
+            item: $reporting,
+            title: ReviewReport.title,
+            question: ReviewReport.question,
+            reasons: ReviewReport.reasons
+        ) { review, _, _ in
+            choices.report(review.id)
         }
         .sheet(isPresented: $isWriting) {
             ReviewsPage.writing

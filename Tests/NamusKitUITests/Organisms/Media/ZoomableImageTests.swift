@@ -152,7 +152,7 @@ struct ZoomableImageTests {
         let drawn = DrawnAccessibility(
             ZoomableImage(Self.photo)
                 .frame(width: 300, height: 400)
-                .onZoomChange { heard.value.append($0) }
+                .onPreferenceChange(ZoomedKey.self) { heard.value.append($0) }
         )
         // The views around it hear a change once the drawing after it settles, as a screen's next update does.
         try drawn.adjust(.increment)

@@ -85,12 +85,12 @@ extension SamplePeople {
     /// How many contacts the person using the app may view each month.
     static let contactViewsPerMonth = 30
 
-    /// The reasons a report offers.
+    /// The reasons a report offers; "Something else" asks for details.
     static let reportReasons = [
         ReportForm.Reason(id: "fake", title: Text(verbatim: "Fake profile")),
         ReportForm.Reason(id: "photos", title: Text(verbatim: "Inappropriate photos")),
         ReportForm.Reason(id: "money", title: Text(verbatim: "Asking for money")),
         ReportForm.Reason(id: "harassment", title: Text(verbatim: "Harassment")),
-        ReportForm.Reason(id: "other", title: Text(verbatim: "Something else"))
+        ReportForm.Reason(id: "other", title: Text(verbatim: "Something else"), requiresDetails: true)
     ]
 }

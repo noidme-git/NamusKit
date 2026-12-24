@@ -1,27 +1,24 @@
 import Foundation
 import NamusKitChatUI
 import NamusKitCore
-import NamusKitMessaging
-import NamusKitSync
-import NamusKitTesting
 
-/// A conversation service that keeps one conversation's history in memory and behaves as NamusKitMessaging's does
-/// where the model depends on it: pages oldest first, changes reported on the stream, read marks through a message.
-/// A test can fail the next call of any operation, hold calls until it releases them, and read every call made.
+/// A conversation service that keeps one conversation's history in memory and behaves as a store would where the model
+/// depends on it: pages oldest first, changes reported on the stream, read marks through a message. A test can fail
+/// the next call of any operation, hold calls until it releases them, and read every call made.
 actor ScriptedConversationService: ConversationService {
     /// A call the model made.
     enum Call: Hashable, Sendable {
         case loadConversation
-        case loadPage(before: Message.ID?, limit: Int)
-        case loadMessages(Set<Message.ID>)
+        case loadPage(before: MessageRecord.Key?, limit: Int)
+        case loadMessages(Set<MessageRecord.ID>)
         case unreadCount
-        case send(text: String, attachmentCount: Int, inReplyTo: Message.ID?)
-        case resend(Message.ID)
-        case edit(Message.ID, text: String)
-        case delete(Message.ID)
-        case removeMessage(Message.ID)
-        case react(Message.ID, emoji: String?)
-        case markRead(through: Message.ID)
+        case send(text: String, attachmentCount: Int, inReplyTo: MessageRecord.ID?, part: MessageRecord.Part? = nil)
+        case resend(MessageRecord.Key)
+        case edit(MessageRecord.Key, text: String)
+        case delete(MessageRecord.Key)
+        case removeMessage(MessageRecord.Key)
+        case react(MessageRecord.Key, emoji: String?)
+        case markRead(through: MessageRecord.Key)
     }
 
     /// What a call does, for failing or holding it.
@@ -30,20 +27,20 @@ actor ScriptedConversationService: ConversationService {
         case send, resend, edit, delete, removeMessage, react, markRead
     }
 
-    private(set) var conversation: Conversation?
+    private(set) var conversation: ConversationRecord?
     /// Every message in every conversation, in history order.
-    private(set) var history: [Message]
+    private(set) var history: [MessageRecord]
     private(set) var calls: [Call] = []
     private var failures: [Operation: any Error] = [:]
     private var held: Set<Operation> = []
     private var waiting: [Operation: [CheckedContinuation<Void, Never>]] = [:]
-    private var subscribers: [Int: AsyncStream<MessageStore.Change>.Continuation] = [:]
+    private var subscribers: [Int: AsyncStream<ConversationRecord.Change>.Continuation] = [:]
     private var subscriberCount = 0
     private let now: @Sendable () -> Date
 
     init(
-        conversation: Conversation? = chat,
-        messages: [Message] = [],
+        conversation: ConversationRecord? = chat,
+        messages: [MessageRecord] = [],
         now: @escaping @Sendable () -> Date = { at(1_000) }
     ) {
         self.conversation = conversation
@@ -82,24 +79,24 @@ actor ScriptedConversationService: ConversationService {
     }
 
     /// Adds a message, or saves a change to one held, and reports it.
-    func deliver(_ message: Message) {
-        if let index = history.firstIndex(where: { $0.id == message.id && $0.author == message.author }) {
+    func deliver(_ message: MessageRecord) {
+        if let index = history.firstIndex(where: { $0.key == message.key }) {
             history[index] = message
         } else {
             history.append(message)
-            history.sort { $0.sentDate < $1.sentDate }
+            history.sort { $0.historyDate < $1.historyDate }
         }
-        publish(.messagesSaved([message], in: message.conversationID))
+        publish(.messagesSaved([message]))
     }
 
     /// Saves the conversation and reports it.
-    func save(_ conversation: Conversation) {
+    func save(_ conversation: ConversationRecord) {
         self.conversation = conversation
         publish(.conversationSaved(conversation))
     }
 
     /// Reports `change` as it is, without changing the history.
-    func publish(_ change: MessageStore.Change) {
+    func publish(_ change: ConversationRecord.Change) {
         for subscriber in subscribers.values {
             subscriber.yield(change)
         }
@@ -112,39 +109,40 @@ actor ScriptedConversationService: ConversationService {
 
     // MARK: ConversationService
 
-    func loadConversation(_ id: Conversation.ID) async throws -> Conversation? {
+    func loadConversation(_ id: ConversationRecord.ID) async throws -> ConversationRecord? {
         try await enter(.loadConversation, .loadConversation)
         return conversation?.id == id ? conversation : nil
     }
 
-    func loadMessages(in conversationID: Conversation.ID, before message: Message.ID?, limit: Int) async throws
-        -> [Message] {
+    func loadMessages(in conversationID: ConversationRecord.ID, before message: MessageRecord.Key?, limit: Int)
+        async throws -> [MessageRecord] {
         try await enter(.loadPage, .loadPage(before: message, limit: limit))
-        var messages = history.filter { $0.conversationID == conversationID }
+        var messages = history.filter { $0.key.conversationID == conversationID }
         if let message {
-            guard let index = messages.firstIndex(where: { $0.id == message }) else {
-                throw MessagingError.messageNotFound
+            guard let index = messages.firstIndex(where: { $0.key == message }) else {
+                throw ScriptedServiceError.messageNotFound
             }
             messages = Array(messages[..<index])
         }
         return Array(messages.suffix(limit))
     }
 
-    func loadMessages(_ ids: [Message.ID]) async throws -> [Message] {
+    func loadMessages(_ ids: [MessageRecord.ID], in conversationID: ConversationRecord.ID) async throws
+        -> [MessageRecord] {
         try await enter(.loadMessages, .loadMessages(Set(ids)))
-        return history.filter { ids.contains($0.id) }
+        return history.filter { $0.key.conversationID == conversationID && ids.contains($0.key.id) }
     }
 
-    func unreadCount(in conversationID: Conversation.ID) async throws -> Int {
+    func unreadCount(in conversationID: ConversationRecord.ID) async throws -> Int {
         try await enter(.unreadCount, .unreadCount)
         return history.count { message in
-            message.conversationID == conversationID && message.direction == .incoming && !message.isRead
+            message.key.conversationID == conversationID && message.direction == .incoming && !message.isRead
                 && !message.isDeleted
         }
     }
 
-    func updates(in conversationID: Conversation.ID) async -> AsyncStream<MessageStore.Change> {
-        let (stream, continuation) = AsyncStream.makeStream(of: MessageStore.Change.self)
+    func updates(in conversationID: ConversationRecord.ID) async -> AsyncStream<ConversationRecord.Change> {
+        let (stream, continuation) = AsyncStream.makeStream(of: ConversationRecord.Change.self)
         subscriberCount += 1
         let subscriber = subscriberCount
         subscribers[subscriber] = continuation
@@ -154,82 +152,87 @@ actor ScriptedConversationService: ConversationService {
         return stream
     }
 
-    func send(_ body: Message.Body, in conversationID: Conversation.ID, inReplyTo: Message.ID?) async throws
-        -> Message {
-        try await enter(.send, .send(text: body.text, attachmentCount: body.attachments.count, inReplyTo: inReplyTo))
-        guard let conversation, conversation.id == conversationID else { throw MessagingError.conversationNotFound }
-        let message = Message(
-            conversationID: conversationID,
-            author: you.fingerprint,
+    func send(_ body: MessageRecord.Body, in conversationID: ConversationRecord.ID, inReplyTo: MessageRecord.ID?)
+        async throws -> MessageRecord {
+        let call = Call.send(
+            text: body.text,
+            attachmentCount: body.attachments.count,
+            inReplyTo: inReplyTo,
+            part: body.part
+        )
+        try await enter(.send, call)
+        guard let conversation, conversation.id == conversationID else {
+            throw ScriptedServiceError.conversationNotFound
+        }
+        let message = MessageRecord(
+            key: MessageRecord.Key(conversationID: conversationID, author: you.id, id: MessageRecord.ID()),
             direction: .outgoing,
             sentDate: now(),
             body: body,
             inReplyTo: inReplyTo,
-            deliveryStates: Dictionary(
-                uniqueKeysWithValues: conversation.participants.map { ($0.fingerprint, DeliveryState.queued) }
-            )
+            status: .pending
         )
         deliver(message)
         return message
     }
 
-    func resend(_ id: Message.ID) async throws {
-        try await enter(.resend, .resend(id))
-        var message = try own(id)
-        for (participant, state) in message.deliveryStates {
-            if case .failed = state {
-                message.deliveryStates[participant] = .queued
-            }
+    func resend(_ message: MessageRecord.Key) async throws {
+        try await enter(.resend, .resend(message))
+        var message = try own(message)
+        if message.status == .failed {
+            message.status = .pending
         }
         deliver(message)
     }
 
-    func edit(_ id: Message.ID, text: String) async throws -> Message {
-        try await enter(.edit, .edit(id, text: text))
-        var message = try own(id)
+    func edit(_ message: MessageRecord.Key, text: String) async throws -> MessageRecord {
+        try await enter(.edit, .edit(message, text: text))
+        var message = try own(message)
         message.body.text = text
-        message.editDate = now()
+        message.isEdited = true
         deliver(message)
         return message
     }
 
-    func delete(_ id: Message.ID) async throws -> Message {
-        try await enter(.delete, .delete(id))
-        var message = try own(id)
+    func delete(_ message: MessageRecord.Key) async throws -> MessageRecord {
+        try await enter(.delete, .delete(message))
+        var message = try own(message)
         message.isDeleted = true
-        message.body = Message.Body(text: "")
+        message.body = MessageRecord.Body(text: "")
         message.reactions = []
         deliver(message)
         return message
     }
 
-    func removeMessage(_ id: Message.ID) async throws {
-        try await enter(.removeMessage, .removeMessage(id))
-        guard let index = history.firstIndex(where: { $0.id == id }) else { return }
-        let removed = history.remove(at: index)
-        publish(.messagesRemoved([id], from: removed.conversationID))
+    func removeMessage(_ message: MessageRecord.Key) async throws {
+        try await enter(.removeMessage, .removeMessage(message))
+        guard let index = history.firstIndex(where: { $0.key == message }) else { return }
+        history.remove(at: index)
+        publish(.messagesRemoved([message]))
     }
 
-    func react(to id: Message.ID, with emoji: String?) async throws -> Message {
-        try await enter(.react, .react(id, emoji: emoji))
-        guard var message = history.first(where: { $0.id == id }) else { throw MessagingError.messageNotFound }
-        guard !message.isDeleted else { throw MessagingError.notEditable }
-        message.reactions.removeAll { $0.author == you.fingerprint }
+    func react(to message: MessageRecord.Key, with emoji: String?) async throws -> MessageRecord {
+        try await enter(.react, .react(message, emoji: emoji))
+        guard var message = history.first(where: { $0.key == message }) else {
+            throw ScriptedServiceError.messageNotFound
+        }
+        guard !message.isDeleted else { throw ScriptedServiceError.notEditable }
+        message.reactions.removeAll { $0.author == you.id }
         if let emoji {
-            message.reactions.append(Reaction(author: you.fingerprint, emoji: emoji, date: now()))
+            message.reactions.append(MessageRecord.Reaction(author: you.id, emoji: emoji, date: now()))
         }
         deliver(message)
         return message
     }
 
-    func markRead(in conversationID: Conversation.ID, through message: Message.ID) async throws -> [Message] {
+    func markRead(through message: MessageRecord.Key) async throws -> [MessageRecord] {
         try await enter(.markRead, .markRead(through: message))
-        guard let last = history.firstIndex(where: { $0.id == message && $0.conversationID == conversationID }) else {
-            throw MessagingError.messageNotFound
+        guard let last = history.firstIndex(where: { $0.key == message }) else {
+            throw ScriptedServiceError.messageNotFound
         }
-        var read: [Message] = []
+        var read: [MessageRecord] = []
         for index in history.indices where index <= last {
-            guard history[index].conversationID == conversationID,
+            guard history[index].key.conversationID == message.conversationID,
                   history[index].direction == .incoming,
                   !history[index].isRead
             else { continue }
@@ -237,7 +240,7 @@ actor ScriptedConversationService: ConversationService {
             read.append(history[index])
         }
         if !read.isEmpty {
-            publish(.messagesSaved(read, in: conversationID))
+            publish(.messagesSaved(read))
         }
         return read
     }
@@ -255,13 +258,25 @@ actor ScriptedConversationService: ConversationService {
         }
     }
 
-    /// The message with `id` the person sent and didn't delete.
-    private func own(_ id: Message.ID) throws -> Message {
-        guard let message = history.first(where: { $0.id == id }) else { throw MessagingError.messageNotFound }
-        guard message.direction == .outgoing, !message.isDeleted else { throw MessagingError.notEditable }
+    /// The message with `key` the person sent and didn't delete.
+    private func own(_ key: MessageRecord.Key) throws -> MessageRecord {
+        guard let message = history.first(where: { $0.key == key }) else {
+            throw ScriptedServiceError.messageNotFound
+        }
+        guard message.direction == .outgoing, !message.isDeleted else { throw ScriptedServiceError.notEditable }
         return message
     }
 }
 
 /// An error a test makes a call fail with.
 struct ScriptedError: Error, Equatable {}
+
+/// What the scripted service throws when a call names something it doesn't hold, or can't change, as a store would.
+enum ScriptedServiceError: Error, Equatable {
+    /// No such conversation.
+    case conversationNotFound
+    /// No such message.
+    case messageNotFound
+    /// The message isn't the person's own, or is deleted.
+    case notEditable
+}

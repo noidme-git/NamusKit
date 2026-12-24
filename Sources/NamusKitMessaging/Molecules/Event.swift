@@ -22,16 +22,18 @@ import NamusKitWire
 /// | 8 | emoji | UTF-8: a reaction; absent when a reaction is taken back |
 /// | 9 | receipt | varint: 1 delivered, 2 read |
 /// | 10 | acknowledged | UTF-8, repeated: the IDs of the events a receipt is for |
+/// | 11 | subject | UTF-8: what a conversation with one person is about; absent otherwise, and unread beside a group |
+/// | 12 | part | records: kind (1), version (2), payload (3); a message's or an edit's part, the text its fallback |
 ///
 /// Readers skip tags they don't know, and report a kind they don't know as ``Content/unknown``, so later versions
-/// can add both.
+/// can add both. A reader that skips a part reads the text alone, which is why a part needs text that isn't blank.
 struct Event: Sendable, Equatable {
     /// What the event says.
     enum Content: Sendable, Equatable {
         /// A new message.
         case message(Message.Body, inReplyTo: Message.ID?)
-        /// New text for a message the sender wrote.
-        case edit(Message.ID, text: String)
+        /// New text and part for a message the sender wrote; a nil part removes the one it had.
+        case edit(Message.ID, text: String, part: Message.Part? = nil)
         /// The sender deleted a message they wrote, for everyone.
         case deletion(Message.ID)
         /// The sender reacted to a message, or took their reaction back (nil).
@@ -46,6 +48,9 @@ struct Event: Sendable, Equatable {
     var id: String
     /// The group's ID, or nil in a conversation with one person.
     var group: String?
+    /// What its conversation with one person is about, or nil: for one about nothing in particular, a group's, and
+    /// receipts, which count wherever their messages are.
+    var subject: Conversation.Subject?
     /// When the sender sent it, by their clock.
     var date: Date
     /// What it says.
@@ -54,7 +59,7 @@ struct Event: Sendable, Equatable {
     /// The message an edit, a deletion or a reaction changes; nil for other events.
     var target: Message.ID? {
         switch content {
-        case .edit(let id, _), .deletion(let id), .reaction(let id, _): id
+        case .edit(let id, _, _), .deletion(let id), .reaction(let id, _): id
         case .message, .receipt, .unknown: nil
         }
     }
@@ -129,6 +134,8 @@ extension Event {
         static let emoji: UInt64 = 8
         static let receipt: UInt64 = 9
         static let acknowledged: UInt64 = 10
+        static let subject: UInt64 = 11
+        static let part: UInt64 = 12
     }
 
     private enum Kind {
@@ -159,6 +166,9 @@ extension Event {
         if let group {
             writer.append(Tag.group, group)
         }
+        if let subject {
+            writer.append(Tag.subject, subject.rawValue)
+        }
         writer.append(Tag.date, date)
         Self.write(content, to: &writer)
         let bytes: Data
@@ -183,10 +193,12 @@ extension Event {
             if let inReplyTo {
                 writer.append(Tag.target, inReplyTo.rawValue)
             }
-        case .edit(let target, let text):
+            write(body.part, to: &writer)
+        case .edit(let target, let text, let part):
             writer.append(Tag.kind, Kind.edit)
             writer.append(Tag.target, target.rawValue)
             writer.append(Tag.text, text)
+            write(part, to: &writer)
         case .deletion(let target):
             writer.append(Tag.kind, Kind.deletion)
             writer.append(Tag.target, target.rawValue)
@@ -204,6 +216,13 @@ extension Event {
             }
         case .unknown(let kind):
             writer.append(Tag.kind, kind)
+        }
+    }
+
+    /// Writes a message's or an edit's part, if it has one: nothing for none, as before parts.
+    private static func write(_ part: Message.Part?, to writer: inout RecordWriter) {
+        if let part {
+            writer.append(Tag.part, part.encoded)
         }
     }
 
@@ -226,13 +245,17 @@ extension Event {
         }
         let reader = try RecordReader(payload)
         guard let kind = try reader.number(Tag.kind),
-              let id = try reader.string(Tag.id), Message.ID.isValid(id),
+              let id = try reader.string(Tag.id), Message.ID(rawValue: id) != nil,
               let date = try reader.date(Tag.date)
         else { throw .malformedPayload }
         let group = try reader.string(Tag.group)
         if let group, !Conversation.ID.isValidGroupID(group) { throw .malformedPayload }
+        // Not even read beside a group, so a later version can give groups subjects of their own.
+        let subject = try group == nil ? Self.subject(in: reader) : nil
 
-        self.init(id: id, group: group, date: date, content: try Self.content(of: kind, in: reader))
+        self.init(
+            id: id, group: group, subject: subject, date: date, content: try Self.content(of: kind, in: reader)
+        )
     }
 
     /// What an event of `kind` says, read from its records.
@@ -246,7 +269,7 @@ extension Event {
             guard let text = try reader.string(Tag.text), !text.allSatisfy(\.isWhitespace) else {
                 throw .malformedPayload
             }
-            return .edit(try target(in: reader), text: text)
+            return .edit(try target(in: reader), text: text, part: try part(in: reader))
         case Kind.deletion:
             return .deletion(try target(in: reader))
         case Kind.reaction:
@@ -268,7 +291,9 @@ extension Event {
         for encoded in encodedAttachments {
             attachments.append(try Message.Attachment(encoded: encoded))
         }
-        let body = Message.Body(text: try reader.string(Tag.text) ?? "", attachments: attachments)
+        let body = Message.Body(
+            text: try reader.string(Tag.text) ?? "", attachments: attachments, part: try part(in: reader)
+        )
         guard !body.isEmpty else { throw .malformedPayload }
         let inReplyTo = try reader.string(Tag.target).map { text throws(MessagingError) in
             guard let id = Message.ID(rawValue: text) else { throw .malformedPayload }
@@ -290,10 +315,27 @@ extension Event {
         var ids: [String] = []
         for encoded in encodedIDs {
             let acknowledged = try RecordReader.string(encoded)
-            guard Message.ID.isValid(acknowledged) else { throw .malformedPayload }
+            guard Message.ID(rawValue: acknowledged) != nil else { throw .malformedPayload }
             ids.append(acknowledged)
         }
         return .receipt(receipt, ids: ids)
+    }
+
+    /// What an event's conversation with one person is about, or nil when it names nothing.
+    ///
+    /// - Throws: ``MessagingError/malformedPayload`` when it isn't a subject's 1 to 128 bytes of UTF-8.
+    private static func subject(in reader: RecordReader) throws(MessagingError) -> Conversation.Subject? {
+        try reader.string(Tag.subject).map { text throws(MessagingError) in
+            guard let subject = Conversation.Subject(rawValue: text) else { throw .malformedPayload }
+            return subject
+        }
+    }
+
+    /// The part a message or an edit carries, or nil when it carries none.
+    ///
+    /// - Throws: ``MessagingError/malformedPayload`` when it doesn't read as a part, or breaks a part's limits.
+    private static func part(in reader: RecordReader) throws(MessagingError) -> Message.Part? {
+        try reader.data(Tag.part).map { bytes throws(MessagingError) in try Message.Part(encoded: bytes) }
     }
 
     /// The message an edit, deletion or reaction changes.

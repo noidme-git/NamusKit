@@ -1,5 +1,5 @@
 import Foundation
-import NamusKitMessaging
+import NamusKitChatUI
 import NamusKitSearch
 
 extension InboxModel {
@@ -38,22 +38,21 @@ extension InboxModel {
         }
     }
 
-    /// Searches the index for messages in the conversations the inbox lists, but requests.
+    /// Searches for messages in the conversations the inbox lists, but requests.
     private func searchMessages(for query: SearchQuery, in search: any MessageSearch) async {
-        let rowsByID = Dictionary(allRows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let conversations = Set(rowsByID.values.filter { !$0.isRequest }.map(\.id))
-        let indexQuery = SearchQuery(
-            query.text,
-            filter: MessageDocument.filter(in: conversations),
-            order: .newestFirst
-        )
-        let results: [SearchResult]
-        do throws(SearchError) {
-            results = try await search.results(for: indexQuery, limit: policy.maximumMessageResults)
-        } catch .cancelled {
-            searchLog.debug("A search for messages was cancelled")
-            return
+        let conversations = Set(allRows.filter { !$0.isRequest }.map(\.id))
+        let results: [MessageSearchResult]
+        do {
+            results = try await search.messages(
+                matching: query,
+                in: conversations,
+                limit: policy.maximumMessageResults
+            )
         } catch {
+            guard !Self.isCancellation(error) else {
+                searchLog.debug("A search for messages was cancelled")
+                return
+            }
             guard !Task.isCancelled else { return }
             searchLog.error("Couldn't search the messages: \(error)")
             searchResults.messages = []
@@ -65,9 +64,15 @@ extension InboxModel {
             return
         }
         let current = Dictionary(allRows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        searchResults.messages = SearchMatching.messages(in: results, rows: current)
+        let shown = Array(results.prefix(policy.maximumMessageResults))
+        searchResults.messages = SearchMatching.messages(in: shown, rows: current)
         isSearchingMessages = false
         searchLog.info("Searched the messages: \(searchResults.messages.count) found")
+    }
+
+    /// Whether `error` says the search stopped because the task that asked was cancelled.
+    nonisolated private static func isCancellation(_ error: any Error) -> Bool {
+        error is CancellationError || (error as? SearchError) == .cancelled
     }
 
     /// Keeps the search results' rows as the rows are now, and matches names again.

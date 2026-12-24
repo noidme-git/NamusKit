@@ -286,7 +286,7 @@ struct TemplateColumns<Main: View, Side: View>: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        Group(subviews: side) { parts in
+        SlotReader(side) { parts in
             let showsSide = arrangement.fitsSideColumn && !parts.isEmpty
             HStack(alignment: .top, spacing: 0) {
                 if showsSide, sideEdge == .leading {
@@ -323,9 +323,10 @@ struct TemplateColumns<Main: View, Side: View>: View {
 /// where the slot is empty, as a slot the app left out or filled with an `if` that's false, what the template draws
 /// in its place, such as the kit's own label: nothing by default.
 ///
-/// The one owner of how a template tells an empty slot: by what the slot holds, not by its type. Where a slot only
-/// turns a value, such as a toolbar's item (``TemplateToolbarSlot``) or a stage's scrim over its media
-/// (``TemplateStage``), it's read the same way, with no branch, so the views around it keep their state.
+/// The slot is read by ``SlotReader``, the kit's one owner of telling an empty slot by what it holds, not by its type;
+/// this adds the template's choice between the slot and what stands in for it. Where a slot only turns a value, such
+/// as a toolbar's item (``TemplateToolbarSlot``) or a stage's scrim over its media (``TemplateStage``), it's read with
+/// no branch, so the views around it keep their state.
 struct TemplateSlot<Slot: View, Content: View, Otherwise: View>: View {
     private let slot: Slot
     private let content: (SubviewsCollection) -> Content
@@ -343,16 +344,11 @@ struct TemplateSlot<Slot: View, Content: View, Otherwise: View>: View {
     }
 
     var body: some View {
-        // A slot left out is an `EmptyView`: nothing to look into.
-        if Slot.self == EmptyView.self {
-            otherwise
-        } else {
-            Group(subviews: slot) { parts in
-                if parts.isEmpty {
-                    otherwise
-                } else {
-                    content(parts)
-                }
+        SlotReader(slot) { parts in
+            if parts.isEmpty {
+                otherwise
+            } else {
+                content(parts)
             }
         }
     }
