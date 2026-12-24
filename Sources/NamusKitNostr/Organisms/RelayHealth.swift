@@ -21,7 +21,8 @@ import NamusKitCore
 /// ```
 ///
 /// It keeps what it learns in memory only, so a relaunch starts every relay healthy. It writes under the category
-/// "nostr.health": each rest and pause, and each relay healthy again, with URLs redacted.
+/// "nostr.health" only each rest and pause with its length, each relay that answers again after resting, and how many
+/// relays are exempt, with URLs redacted.
 public actor RelayHealth {
     /// A relay's health now.
     public struct State: Sendable, Equatable {
