@@ -4,8 +4,10 @@ import Synchronization
 
 extension InMemoryAreaPostService {
     /// Stores a post someone else published, as the backend would, and hands it to the open streams that read it: one
-    /// it keeps by the rules of an ``AreaFeedState``, so not a copy, an older version or one that has expired.
+    /// it keeps by the rules of an ``AreaFeedState``, so not a copy, an older version or one that has expired. Its own
+    /// posts never take this one's ID or address.
     public func receive(_ post: AreaPost<Body>) {
+        names.take(post)
         apply(post)
     }
 

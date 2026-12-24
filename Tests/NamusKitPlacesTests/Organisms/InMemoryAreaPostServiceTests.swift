@@ -138,6 +138,24 @@ struct InMemoryAreaPostServiceTests {
         #expect(try await service.posts([.address(address)]) == [republished])
     }
 
+    @Test("Its own posts never take the ID or the address of a post it was given or received")
+    func madeNamesAreFresh() async throws {
+        let given = AreaSample.post("post-1", at: clock.date.addingTimeInterval(-60), address: "address-1")
+        let service = makeService(posts: [given])
+        let received = AreaSample.post("post-2", at: clock.date.addingTimeInterval(-30))
+        await service.receive(received)
+
+        let found = AreaSample.draft("Found: a blue umbrella")
+        let notice = try #require(try await service.publish(found, key: AreaSample.writeKey("found")).posted)
+        let bicycle = try #require(try await service.publish(
+            AreaSample.draft("Bicycle", persistence: .replaceable(AreaSample.key("bicycle"))),
+            key: AreaSample.writeKey("bicycle")
+        ).posted)
+        #expect(Set(await service.posts) == [given, received, notice, bicycle])
+        let address = try #require(bicycle.address)
+        #expect(try await service.posts([.address(address)]) == [bicycle])
+    }
+
     // MARK: Helpers
 
     /// `count` posts by ``AreaSample/author``, named "1" up, the later the higher, each ten seconds after the one

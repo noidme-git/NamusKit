@@ -25,8 +25,9 @@ import Synchronization
 ///   on between two writes at one address: of two versions dated alike, the one with the lower ID stays, and a
 ///   withdrawal covers what's dated at its moment, as on relays.
 /// - **Publishing** makes a post by its author, named `post-1`, `post-2` and so on, dated now. A replaceable post's
-///   address is made once for its key, `address-1`, `address-2` and so on. An ephemeral post goes only to the
-///   streams open then, and withdrawing it is ``AreaPostError/unsupported``.
+///   address is made once for its key, `address-1`, `address-2` and so on. A name a post it was given or received
+///   has is skipped, so its own posts never stand for another's. An ephemeral post goes only to the streams open
+///   then, and withdrawing it is ``AreaPostError/unsupported``.
 /// - **Pages** run newest first, `pageSize` posts at most, and a page's cursor holds the place of its last post: the
 ///   next page starts after that place, so a post that comes or goes in between neither repeats one nor skips one.
 ///   A cursor it didn't give is ``AreaPostError/malformed``.
@@ -73,8 +74,8 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
     private var withdrawals: Set<AreaPost<Body>.WriteKey> = []
     /// The address made for each replaceable post's key.
     private var addresses: [AreaPost<Body>.Key: AreaPost<Body>.Address] = [:]
-    /// How many posts it has made.
-    private var madeCount = 0
+    /// The names it gives its own posts and addresses.
+    var names: Names
     /// The IDs of the ephemeral posts it published, which were never stored.
     private var ephemeralIDs: Set<AreaPost<Body>.ID> = []
     /// The error each kind of call fails with, while one is set.
@@ -102,11 +103,14 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
         self.pageSize = max(1, pageSize)
         self.now = now
         var state = AreaFeedState<Body>(policy: AreaFeedState.Policy(capacity: nil))
+        var names = Names()
         let date = now()
         for post in posts {
             _ = state.apply(.post(post), at: date)
+            names.take(post)
         }
         self.state = state
+        self.names = names
     }
 
     // MARK: AreaPostService
@@ -288,13 +292,12 @@ extension InMemoryAreaPostService {
     /// The post `draft` makes: its author's, dated now, with the next ID and, for a replaceable one, its key's
     /// address.
     private func make(_ draft: AreaPost<Body>.Draft) -> AreaPost<Body> {
-        madeCount += 1
         var address: AreaPost<Body>.Address?
         if case .replaceable(let key) = draft.persistence {
             address = self.address(for: key)
         }
         return AreaPost(
-            id: Self.identifier("post-\(madeCount)"),
+            id: names.nextID(),
             author: author,
             address: address,
             scope: draft.scope,
@@ -311,18 +314,9 @@ extension InMemoryAreaPostService {
         if let address = addresses[key] {
             return address
         }
-        let address: AreaPost<Body>.Address = Self.identifier("address-\(addresses.count + 1)")
+        let address = names.nextAddress()
         addresses[key] = address
         return address
-    }
-
-    /// The identifier of text it makes itself, which is always short enough.
-    private static func identifier<Identifier: RawRepresentable>(_ text: String) -> Identifier
-    where Identifier.RawValue == String {
-        guard let identifier = Identifier(rawValue: text) else {
-            preconditionFailure("The service made an identifier its type refuses: \(text)")
-        }
-        return identifier
     }
 }
 
