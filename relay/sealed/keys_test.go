@@ -64,36 +64,44 @@ func randomBytes(n int) []byte {
 
 func TestAKeyFileThatHoldsNoKeyIsRefusedWithoutQuotingIt(t *testing.T) {
 	short, long, whole := randomBytes(31), randomBytes(33), randomBytes(32)
+	// Two X25519 public keys of small order, 32 bytes as any key is, but nothing can be sealed to them: every
+	// shared secret with one is zero.
+	zero := make([]byte, 32)
+	orderEight := mustDecodeHex(t, "e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800")
 	files := []struct {
-		name string
-		text []byte // the file's text; nil for no key at all
-		raw  []byte // the key the text was made from, if any
+		name       string
+		text       []byte // the file's text; nil for no key at all
+		raw        []byte // the key the text was made from, if any
+		publicOnly bool   // a key only for a public half, which another key's 32 bytes may be
 	}{
-		{"no key", nil, nil},
-		{"a key of 31 bytes", []byte(hex.EncodeToString(short) + "\n"), short},
-		{"a key of 33 bytes", []byte(hex.EncodeToString(long) + "\n"), long},
-		{"a key twice", []byte(hex.EncodeToString(whole) + hex.EncodeToString(whole) + "\n"), whole},
-		{"64 letters that aren't hex digits", []byte(strings.Repeat("z", 64) + "\n"), nil},
-		{"a key and a Windows line end", []byte(hex.EncodeToString(whole) + "\r\n"), whole},
-		{"a key after 0x", []byte("0x" + hex.EncodeToString(whole) + "\n"), whole},
-		{"a key's 32 bytes, not in hex", whole, whole},
+		{"no key", nil, nil, false},
+		{"a key of 31 bytes", []byte(hex.EncodeToString(short) + "\n"), short, false},
+		{"a key of 33 bytes", []byte(hex.EncodeToString(long) + "\n"), long, false},
+		{"a key twice", []byte(hex.EncodeToString(whole) + hex.EncodeToString(whole) + "\n"), whole, false},
+		{"64 letters that aren't hex digits", []byte(strings.Repeat("z", 64) + "\n"), nil, false},
+		{"a key and a Windows line end", []byte(hex.EncodeToString(whole) + "\r\n"), whole, false},
+		{"a key after 0x", []byte("0x" + hex.EncodeToString(whole) + "\n"), whole, false},
+		{"a key's 32 bytes, not in hex", whole, whole, false},
+		{"a low-order public key: zero", []byte(hex.EncodeToString(zero) + "\n"), zero, true},
+		{"a low-order public key: a point of order 8", []byte(hex.EncodeToString(orderEight) + "\n"), orderEight, true},
 	}
 	record := aRecord(t)
 	uses := []struct {
-		name string
-		use  func(t *testing.T, key keyfile.Key) error
+		name   string
+		public bool // the key is a public half
+		use    func(t *testing.T, key keyfile.Key) error
 	}{
-		{"the master key", func(t *testing.T, key keyfile.Key) error {
+		{"the master key", false, func(t *testing.T, key keyfile.Key) error {
 			o := newFixture(t).options()
 			o.MasterKey = key
 			_, err := sealed.Open(o)
 			return err
 		}},
-		{"the evidence key", func(t *testing.T, key keyfile.Key) error {
+		{"the evidence key", true, func(t *testing.T, key keyfile.Key) error {
 			_, err := sealed.Open(withRecords(newFixture(t).options(), key))
 			return err
 		}},
-		{"the evidence key's private half", func(t *testing.T, key keyfile.Key) error {
+		{"the evidence key's private half", false, func(t *testing.T, key keyfile.Key) error {
 			got, err := sealed.OpenRecord(key, record)
 			if got != nil {
 				t.Errorf("OpenRecord gave %d bytes with its refusal; want none", len(got))
@@ -103,6 +111,9 @@ func TestAKeyFileThatHoldsNoKeyIsRefusedWithoutQuotingIt(t *testing.T) {
 	}
 	for _, use := range uses {
 		for _, file := range files {
+			if file.publicOnly && !use.public {
+				continue
+			}
 			t.Run(use.name+", "+file.name, func(t *testing.T) {
 				var key keyfile.Key
 				if file.text != nil {
@@ -116,6 +127,16 @@ func TestAKeyFileThatHoldsNoKeyIsRefusedWithoutQuotingIt(t *testing.T) {
 			})
 		}
 	}
+}
+
+// mustDecodeHex is the bytes text gives in hex, failing the test when it doesn't.
+func mustDecodeHex(t *testing.T, text string) []byte {
+	t.Helper()
+	raw, err := hex.DecodeString(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }
 
 // aRecord is a record a store gave out, sealed to a new evidence key.

@@ -55,7 +55,8 @@ func recordInfo(r Record) []byte {
 }
 
 // evidencePublicKey reads an evidence key's public half from its key file: nil for the zero Key, and ErrKey for a
-// file that doesn't hold an X25519 public key's 32 bytes as 64 hex digits and a newline.
+// file that doesn't hold an X25519 public key's 32 bytes as 64 hex digits and a newline, or holds one nothing can be
+// sealed to, a point of small order such as zero. It seals to the key once, and throws that away, to know Put can.
 func evidencePublicKey(key keyfile.Key) (hpke.PublicKey, error) {
 	if isNone(key) {
 		return nil, nil
@@ -66,6 +67,9 @@ func evidencePublicKey(key keyfile.Key) (hpke.PublicKey, error) {
 	}
 	public, err := recordKEM().NewPublicKey(raw)
 	if err != nil {
+		return nil, ErrKey
+	}
+	if _, _, err := hpke.NewSender(public, recordKDF(), recordAEAD(), nil); err != nil {
 		return nil, ErrKey
 	}
 	return public, nil

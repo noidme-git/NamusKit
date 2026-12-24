@@ -31,9 +31,9 @@ const (
 	// 64 ASCII letters, digits, and - _ . or :, a class that isn't Online or Offline, or a name given twice.
 	ErrKind Error = "sealed: a kind the schedule doesn't name"
 	// ErrKey is a key the store needs and doesn't have, or a key file that doesn't hold one: the master key, for a
-	// schedule with an Online kind; the evidence key's public half, for a schedule with an Offline kind; or its
-	// private half, for OpenRecord. Each is 32 bytes, its file holding them as 64 hex digits and a newline. It never
-	// quotes the file.
+	// schedule with an Online kind; the evidence key's public half, for a schedule with an Offline kind, which must
+	// be a key something can be sealed to, not a point of small order such as zero; or its private half, for
+	// OpenRecord. Each is 32 bytes, its file holding them as 64 hex digits and a newline. It never quotes the file.
 	ErrKey Error = "sealed: a key the store needs is missing or isn't a key"
 	// ErrMasterKey is a master key other than the one the store's data keys are wrapped by. Open refuses it, so no
 	// object is opened, or put, under the wrong key.
