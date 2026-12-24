@@ -1,6 +1,6 @@
 # The NamusKit map
 
-NamusKit is a family of 43 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+NamusKit is a family of 44 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
 Every kit is one library product in one package, with one version for all of them, but for two made only for the
 package itself: NamusKitUI's gallery and the harness its tests share, which no app links.
 
@@ -16,7 +16,7 @@ kit has one row in [The kits](#the-kits), in the layer this table gives it.
 | Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting, UITesting |
 | Screens | ChatUI, ChatsUI, ChatMessaging, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI, ListingsUI |
 | Design | UI |
-| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings, ListingsNostr |
+| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings, ListingsNostr, Trust |
 | Network | API, Realtime, Nostr, Mesh, Tor, RTC, Sync |
 | Identity | Identity, Language |
 | Base | Core, Wire |
@@ -85,6 +85,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 41 | NamusKitListingsUI | Screens | wiring: listings onto NamusKitUI's values (cards, facets, filters, facts, quotas, requests, chat subjects, form problems) and NamusKitChatUI's (a conversation's subject, an offer's steps), the posting form's model, the saved hearts' model, the owner's moves and the listing's offer rules in a conversation about it, and the listings' default words, which an app replaces; no views of its own | 8 |
 | 42 | NamusKitUIGallery | Gallery | no product, for the package itself: NamusKitUI's Pages level, every component's samples in the states worth seeing, the runnable pages that wire templates to state and logs, and their sample data, for the previews, the website gallery and the UI kit's tests | 1 |
 | 43 | NamusKitUITesting | Scaffold | no product, for the package's tests: draws NamusKitUI's views off screen and reads what they draw, what they apply for VoiceOver and touch, the haptics they play and the entries they write, with a phone's screen to draw a screen in | 1 |
+| 44 | NamusKitTrust | Domain | verification marks, trust signals and a policy that weighs them; no backend and no screens | 8 |
 
 ## Naming and API design
 
