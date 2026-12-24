@@ -37,7 +37,7 @@ struct RelayRecords {
     /// The record of the listing at `address`; an empty one when there's none.
     ///
     /// - Throws: What the store throws when it can't read the file now, and ``NewerForm``.
-    func load(_ address: EventAddress) throws -> Record {
+    func load(_ address: Event.Address) throws -> Record {
         guard let data = try store.load(path(of: address)) else { return Record() }
         do {
             switch try Self.format.decode(data) {
@@ -59,7 +59,7 @@ struct RelayRecords {
     /// photo of it is left to delete.
     ///
     /// - Throws: What the store throws when it can't write or remove the file.
-    func save(_ record: Record, for address: EventAddress) throws {
+    func save(_ record: Record, for address: Event.Address) throws {
         guard !record.relays.isEmpty || !record.photos.isEmpty else {
             try store.remove(path(of: address))
             return
@@ -68,7 +68,7 @@ struct RelayRecords {
     }
 
     /// The file of the listing at `address`.
-    private func path(of address: EventAddress) -> String {
+    private func path(of address: Event.Address) -> String {
         "\(directory)/\(Hex.encode(SHA256.hash(data: Data(address.tagValue.utf8)))).json"
     }
 

@@ -6,13 +6,44 @@ extension Relay {
     /// Subscribes to the events that match any of `filters`: those the relay has stored, then new ones as they come.
     ///
     /// The subscription lasts while it's iterated, and across reconnects: each new socket subscribes again.
-    /// Subscribing again with the same ID replaces the subscription, and ends the old sequence.
+    /// Subscribing again with the same ID replaces the subscription, and ends the old sequence. Unless
+    /// ``Configuration/dropsExpiredEvents`` is off, an event that has expired when it comes isn't delivered.
+    ///
+    /// With a cursor, the relay is asked only for the events since where the cursor has read it to, and at each end
+    /// of its stored events the cursor moves on to the newest event it sent, so every new socket, and the next launch,
+    /// asks from there.
     ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
     ///   - id: The subscription's ID, at most 64 characters; a random one by default.
+    ///   - cursor: Where to read on from, and to keep how far reading gets; none by default, for the events the
+    ///     filters ask for whenever they were read.
     /// - Throws: ``NostrError/invalidSubscriptionID`` for an empty or overlong ID.
-    public func subscribe(to filters: [Filter], id: String? = nil) throws(NostrError) -> Subscription {
+    public func subscribe(
+        to filters: [Filter],
+        id: String? = nil,
+        resume cursor: ReadCursor? = nil
+    ) throws(NostrError) -> Subscription {
+        try subscribe(
+            to: filters,
+            id: id,
+            resume: cursor,
+            limits: .conservative,
+            dropsExpiredEvents: configuration.dropsExpiredEvents
+        )
+    }
+
+    /// Subscribes as ``subscribe(to:id:resume:)`` does, taking the relay to send as many stored events as `limits`
+    /// say, as its information publishes them, so that the cursor stays where it was after an end that may leave older
+    /// events unsent, and dropping an event that has expired as it comes only when `dropsExpiredEvents`: a fetch reads
+    /// every event the relay sends, to judge whether its answer is whole.
+    func subscribe(
+        to filters: [Filter],
+        id: String?,
+        resume cursor: ReadCursor?,
+        limits: RelayLimits,
+        dropsExpiredEvents: Bool
+    ) throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
         do throws(NostrError) {
             try SubscriptionID.validate(id)
@@ -34,14 +65,20 @@ extension Relay {
             guard case .cancelled = termination else { return }
             Task { await self?.endSubscription(id, token: token) }
         }
+        let filters = cursor?.resumed(filters, on: url, now: now()) ?? filters
         channels[id] = SubscriptionChannel(
             token: token,
             filters: filters,
+            dropsExpiredEvents: dropsExpiredEvents,
             continuation: continuation,
-            seen: RecentEventIDs(capacity: configuration.deduplicationCapacity)
+            seen: RecentEventIDs(capacity: configuration.deduplicationCapacity),
+            reading: cursor.map { CursorReading($0, relay: url, filters: filters, limits: limits) }
         )
         session.addRequest(id, filters: filters)
         log.info("Subscribing \(redacted: id) on \(redacted: url.absoluteString), with \(filters.count) filter(s)")
+        if cursor != nil {
+            log.debug("\(redacted: id) reads on from its cursor")
+        }
         if queuedCloses[id] != nil {
             // A CLOSE for this ID waits for the next socket, after the session restores it there: the REQ must
             // follow the CLOSE, or the relay would end the new subscription.
@@ -120,6 +157,7 @@ extension Relay {
     func connectionMoved(to state: WebSocketConnection.State) {
         guard state == .open else {
             reportRejectedMessages()
+            restartReadings()
             return
         }
         // Read late, the state may have moved on: then the next socket's setup restores them.
@@ -133,16 +171,18 @@ extension Relay {
     }
 
     func receive(_ message: SocketMessage) {
-        // A handover moves to a new socket without the connection leaving its open state: the old socket's count is
-        // reported once the new socket's first message comes.
+        // A handover moves the traffic to a new socket without the connection leaving its open state: the old
+        // socket's count is reported with the first message once the new socket has taken over.
         if rejectedMessages.unreported > 0, session.withState({ $0.socket }) != rejectedMessages.socket {
             reportRejectedMessages()
         }
+        let text = message.text ?? ""
         let parsed: RelayMessage
         do throws(NostrError) {
-            parsed = try RelayMessage(parsing: message.text ?? "")
-        } catch .unsupportedMessage {
-            log.debug("Ignored a message from \(redacted: url.absoluteString) of a kind this kit doesn't read")
+            parsed = try RelayMessage(parsing: text)
+        } catch .unsupportedMessage(let type) {
+            log.debug("Passed on a message from \(redacted: url.absoluteString) of a kind this kit doesn't read")
+            otherFrameContinuation.yield(OtherFrame(type: type, json: Data(text.utf8)))
             return
         } catch {
             reject("Dropped a message from \(redacted: url.absoluteString): \(error)")
@@ -154,18 +194,15 @@ extension Relay {
         case .eventResult(let eventID, let isAccepted, let reason):
             answer(eventID, isAccepted: isAccepted, reason: reason)
         case .endOfStoredEvents(let id):
-            guard channels[id]?.hasReachedEnd == false else {
-                log.debug("Ignored an end of stored events for \(redacted: id): it's closed, or had its end already")
-                return
-            }
-            channels[id]?.hasReachedEnd = true
-            log.debug("\(redacted: id) reached the end of stored events")
-            yield(.endOfStoredEvents, to: id)
+            endStoredEvents(of: id)
+        case .count(let id, let result):
+            takeCount(id, result)
         case .closed(let id, let reason):
             close(id, reason: reason)
         case .notice(let text):
             log.debug("\(redacted: url.absoluteString) sent a notice")
             noticeContinuation.yield(text)
+            endCountsAtNotice()
         case .challenge(let challenge):
             respond(toChallenge: challenge)
         }
@@ -180,18 +217,73 @@ extension Relay {
             reject("Dropped an event from \(redacted: url.absoluteString) that its filters don't match")
             return
         }
-        guard channel.seen.insert(event.id) else {
+        channel.reading?.note(event)
+        let isNew = channel.seen.insert(event.id)
+        channels[id] = channel
+        guard isNew else {
             log.debug("Dropped a copy of \(redacted: event.id.hexEncodedString()) on \(redacted: id)")
             return
         }
-        channels[id] = channel
+        if channel.dropsExpiredEvents, event.isExpired(at: now()) {
+            log.debug("Dropped \(redacted: event.id.hexEncodedString()) on \(redacted: id): it had expired as it came")
+            return
+        }
+        if event.expiration == .unreadable {
+            log.debug("""
+                Kept \(redacted: event.id.hexEncodedString()) as an event that doesn't expire: its expiration isn't a \
+                time
+                """)
+        }
         log.debug("Delivered \(redacted: event.id.hexEncodedString()) on \(redacted: id)")
         yield(.event(event, relay: url), to: id)
     }
 
+    /// Takes the relay's end of the stored events for the subscription `id`: hands it to the reader the first time,
+    /// and, for a subscription that reads on with a cursor, moves the cursor on when the end leaves nothing older
+    /// unsent, so the sockets to come ask from there.
+    func endStoredEvents(of id: String) {
+        guard var channel = channels[id] else {
+            log.debug("Ignored an end of stored events for \(redacted: id): it's closed, or had its end already")
+            return
+        }
+        if var reading = channel.reading {
+            let date = now()
+            switch reading.end(at: date) {
+            case .readOn:
+                session.restore(id, with: reading.cursor.resumed(channel.filters, on: url, now: date))
+                log.debug("Moved \(redacted: id)'s cursor on to the newest event \(redacted: url.absoluteString) sent")
+            case .nothingSent:
+                log.debug("Kept \(redacted: id)'s cursor where it was: \(redacted: url.absoluteString) sent no event")
+            case .mayHaveMore:
+                log.notice("""
+                    Kept \(redacted: id)'s cursor where it was: a filter got as many stored events as \
+                    \(redacted: url.absoluteString) sends, so older ones may be unsent
+                    """)
+            }
+            channel.reading = reading
+        }
+        let isFirst = !channel.hasReachedEnd
+        channel.hasReachedEnd = true
+        channels[id] = channel
+        guard isFirst else {
+            log.debug("Ignored an end of stored events for \(redacted: id): it's closed, or had its end already")
+            return
+        }
+        log.debug("\(redacted: id) reached the end of stored events")
+        yield(.endOfStoredEvents, to: id)
+    }
+
+    /// The socket is gone: what the next one sends of each subscription that reads on with a cursor is counted afresh.
+    func restartReadings() {
+        for (id, channel) in channels where channel.reading != nil {
+            channels[id]?.reading?.restart()
+        }
+    }
+
     /// Logs a message from the relay that failed its checks, without letting the relay fill the log: the first on a
     /// socket is a warning, and the rest are debug lines, counted for a report once the socket ends: when the
-    /// connection leaves it, when the relay stops, or, after a handover, when the next socket's first message comes.
+    /// connection leaves it, when the relay stops, or, after a handover, with the first message once the next socket
+    /// has taken over.
     func reject(_ message: @autoclosure () -> LogMessage) {
         let socket = session.withState { $0.socket }
         if rejectedMessages.socket != socket {
@@ -238,6 +330,9 @@ extension Relay {
     }
 
     func close(_ id: String, reason: RelayReason) {
+        if closeCount(id, reason: reason) {
+            return
+        }
         guard var channel = channels[id] else {
             log.debug("Ignored the relay closing \(redacted: id), which is closed already")
             return

@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitRealtime
 
 /// A refusal for want of credentials (`auth-required`), held while a verdict that could lift it may still come.
@@ -89,60 +90,104 @@ extension Relay {
         credentialDeadline = nil
     }
 
-    /// Settles the socket's credentials when the relay hasn't finished with them in time: keys it gave no verdict
-    /// on count as refused, and a socket it never challenged has none accepted. Then no refusal held on the socket
-    /// waits any longer: what a key accepted since lifts goes again, and the rest is refused.
+    /// Settles the socket's credentials when the logins and the relay haven't finished with them in time: keys whose
+    /// login isn't signed yet, or that it gave no verdict on, count as refused, their signers are asked no longer,
+    /// and a socket it never challenged has none accepted. Then no refusal held on the socket waits any longer: what a
+    /// key accepted since lifts goes again, and the rest is refused. A socket the traffic has moved off meanwhile has
+    /// nothing left to settle: its refusals are forgotten.
     private func credentialDeadlinePassed(token: UInt64) {
         guard let deadline = credentialDeadline, deadline.token == token else { return }
         credentialDeadline = nil
-        let ended = session.withState { state -> RelaySession.CredentialPhase? in
-            state.socket == deadline.socket ? state.settle() : nil
-        }
-        switch ended {
-        case nil:
-            return
-        case .notAsked:
+        switch session.settleCredentials(on: deadline.socket) {
+        case .notAsked?:
             log.warning("\(redacted: url.absoluteString) asked for credentials but sent no challenge")
-        case .answering(let pending, _):
-            log.warning("\(redacted: url.absoluteString) gave no verdict on \(pending.count) credentials")
-        case .settled:
-            // Settled by a new socket's setup, whose verdicts this actor doesn't see: a refusal from the socket before
-            // it, read once the setup had begun, counts as the new socket's and still waits.
+        case .answering(let signing, let pending, _)?:
+            if !signing.isEmpty {
+                log.warning("""
+                    \(signing.count) credentials' logins to \(redacted: url.absoluteString) weren't signed in time
+                    """)
+            }
+            if !pending.isEmpty {
+                log.warning("\(redacted: url.absoluteString) gave no verdict on \(pending.count) credentials")
+            }
+        case .settled?, nil:
+            // A verdict that settles the socket stops its wait first. Without a phase, a new socket has taken the
+            // traffic over since, and was sent what this one refused: those refusals are only forgotten.
             break
         }
         releaseHeldRefusals(isFinal: true)
     }
 
-    /// Answers the relay's challenge with one response for each key (NIP-42), and waits at most
-    /// ``Configuration/credentialTimeout`` for its verdicts.
+    /// Answers the relay's challenge with a login for each key (NIP-42), each sent once its signer signs it, and waits
+    /// at most ``Configuration/credentialTimeout`` from now for the logins and the relay's verdicts on them.
     func respond(toChallenge challenge: String) {
         let credentials = session.withState { $0.credentials }
         guard !credentials.isEmpty else {
             log.debug("\(redacted: url.absoluteString) sent a challenge, and there are no credentials to present")
             return
         }
-        var pending: [Event.ID: PublicKey] = [:]
-        var responses: [Event] = []
-        for key in credentials {
-            guard let response = try? Self.challengeResponse(to: challenge, relayURL: url, key: key, at: now())
-            else { continue }
-            pending[response.id] = key.publicKey
-            responses.append(response)
+        lastToken += 1
+        let token = lastToken
+        let answered: @Sendable (RelayCredential.Login) async -> Void = { [weak self] login in
+            await self?.take(login, token: token)
         }
-        let socket = session.withState { state in
-            state.beginAnswering(pending)
-            return state.socket
+        let date = now()
+        let task = Task { [url, stopwatch] in
+            await RelayCredential.logIn(
+                credentials,
+                to: url,
+                challenge: challenge,
+                at: date,
+                on: stopwatch,
+                answered: answered
+            )
         }
-        guard !responses.isEmpty else {
-            log.error("Couldn't sign a response to \(redacted: url.absoluteString)'s challenge with any credential")
-            stopCredentialDeadline()
-            releaseHeldRefusals(isFinal: true)
+        let socket = session.startLogin(
+            RelaySession.Login(token: token, task: task),
+            signing: credentials.map(\.publicKey)
+        )
+        startCredentialDeadline(on: socket)
+        log.info("Presenting \(credentials.count) credentials to \(redacted: url.absoluteString)")
+    }
+
+    /// Takes what came of a credential's login for the open socket's login `token`: sends it when it's signed, and
+    /// once no login or verdict is left to come, ends what waited for them. A login that comes after its socket's
+    /// login has ended, or for an older challenge, is dropped.
+    func take(_ login: RelayCredential.Login, token: UInt64) {
+        let response = try? login.response.get()
+        let isSettled = session.withState { state -> Bool? in
+            guard state.login?.token == token, state.credentialPhase.takeLogin(of: login.publicKey, id: response?.id)
+            else { return nil }
+            if case .settled = state.credentialPhase {
+                return true
+            }
+            return false
+        }
+        guard let isSettled else {
+            log.debug("Dropped a login to \(redacted: url.absoluteString) that came after its socket's login ended")
             return
         }
-        startCredentialDeadline(on: socket)
-        log.info("Presenting \(responses.count) credentials to \(redacted: url.absoluteString)")
-        for response in responses {
+        Self.report(login, to: url, in: log)
+        if let response {
             sendControl(.challengeResponse(response))
+        }
+        if isSettled {
+            // Every login failed: none is to have a verdict.
+            stopCredentialDeadline()
+            releaseHeldRefusals(isFinal: true)
+        }
+    }
+
+    /// Logs what came of `login` to `relay`, on any socket: tags that failed, and a signer that didn't sign.
+    static func report(_ login: RelayCredential.Login, to relay: URL, in log: Log) {
+        if let failure = login.tagsFailure {
+            log.warning("""
+                A credential's login tags for \(redacted: relay.absoluteString) failed: \(failure); its login goes \
+                without them
+                """)
+        }
+        if case .failure(let error) = login.response {
+            log.error("A signer didn't sign a login to \(redacted: relay.absoluteString): \(error)")
         }
     }
 
@@ -153,7 +198,7 @@ extension Relay {
     /// refused.
     func takeCredentialVerdict(on id: Event.ID, isAccepted: Bool, reason: RelayReason) -> Bool {
         let verdict = session.withState { state -> (key: PublicKey, isSettled: Bool)? in
-            guard let key = state.takeVerdict(on: id, isAccepted: isAccepted) else { return nil }
+            guard let key = state.credentialPhase.takeVerdict(on: id, isAccepted: isAccepted) else { return nil }
             if case .settled = state.credentialPhase {
                 return (key, true)
             }
@@ -231,21 +276,5 @@ extension Relay {
     func heldRefusal(of id: Event.ID) -> RelayReason? {
         guard let held = publications[id]?.heldRefusal else { return nil }
         return held.socket == session.withState({ $0.socket }) ? held.reason : nil
-    }
-
-    /// The response that presents `key` to the relay at `relayURL` for `challenge` (NIP-42): kind 22242, with the
-    /// relay's URL and the challenge as tags.
-    static func challengeResponse(
-        to challenge: String,
-        relayURL: URL,
-        key: PrivateKey,
-        at date: Date
-    ) throws(NostrError) -> Event {
-        try UnsignedEvent(
-            author: key.publicKey,
-            kind: .challengeResponse,
-            tags: [Event.Tag("relay", [relayURL.absoluteString]), Event.Tag("challenge", [challenge])],
-            createdAt: date
-        ).signed(with: key)
     }
 }

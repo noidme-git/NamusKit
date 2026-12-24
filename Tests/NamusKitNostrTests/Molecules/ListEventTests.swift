@@ -6,21 +6,23 @@ import Testing
 /// own list, and refused when another key wrote them or their sealed part was changed.
 @Suite(.timeLimit(.minutes(1)))
 struct ListEventTests {
-    let listing = EventAddress(kind: 30402, author: bob.publicKey, identifier: "bike")!
-    let other = EventAddress(kind: 30402, author: bob.publicKey, identifier: "lamp")!
+    let listing = Event.Address(kind: 30402, author: bob.publicKey, identifier: "bike")!
+    let other = Event.Address(kind: 30402, author: bob.publicKey, identifier: "lamp")!
+    let owner = LocalSigner(alice)
+    let stranger = LocalSigner(bob)
 
     @Test func privateItemsAreSealedToTheOwnerAndOpenOnlyForThem() async throws {
         let list = ListEvent(kind: .bookmarks, privateItems: [.address(listing), .address(other)])
 
-        let unsigned = try await list.event(sealedBy: alice, createdAt: fixedNow)
-        let event = try await alice.sign(unsigned)
+        let unsigned = try await list.event(sealedBy: owner, createdAt: fixedNow)
+        let event = try await owner.sign(unsigned)
 
         #expect(event.kind.rawValue == 10003)
         #expect(event.author == alice.publicKey)
         #expect(event.tags.isEmpty)
         #expect(!event.content.contains(listing.tagValue))
         #expect(!event.content.contains("bike"))
-        let opened = try await ListEvent(opening: event, with: alice)
+        let opened = try await ListEvent(opening: event, with: owner)
         #expect(opened == list)
         #expect(opened.privateItems.map(\.fields) == [["a", listing.tagValue], ["a", other.tagValue]])
     }
@@ -32,26 +34,26 @@ struct ListEventTests {
             privateItems: [.address(listing)]
         )
 
-        let event = try await alice.sign(try await list.event(sealedBy: alice, createdAt: fixedNow))
+        let event = try await owner.sign(try await list.event(sealedBy: owner, createdAt: fixedNow))
 
         #expect(event.tags.map(\.fields) == [["t", "bicycles"], ["a", other.tagValue, relayURL.absoluteString]])
-        #expect(try await ListEvent(opening: event, with: alice) == list)
+        #expect(try await ListEvent(opening: event, with: owner) == list)
     }
 
     @Test func aListWithNoPrivateItemsHasNoContent() async throws {
         let list = ListEvent(kind: .bookmarks, publicItems: [.address(listing)])
 
-        let unsigned = try await list.event(sealedBy: alice, createdAt: fixedNow)
+        let unsigned = try await list.event(sealedBy: owner, createdAt: fixedNow)
 
         #expect(unsigned.content.isEmpty)
-        #expect(try await ListEvent(opening: try alice.sign(unsigned), with: alice) == list)
+        #expect(try await ListEvent(opening: try owner.sign(unsigned), with: owner) == list)
     }
 
     @Test func anotherKeysListIsRefused() async throws {
         let list = ListEvent(kind: .bookmarks, privateItems: [.address(listing)])
-        let theirs = try await bob.sign(try await list.event(sealedBy: bob, createdAt: fixedNow))
+        let theirs = try await stranger.sign(try await list.event(sealedBy: stranger, createdAt: fixedNow))
         await #expect(throws: NostrError.authorMismatch) {
-            try await ListEvent(opening: theirs, with: alice)
+            try await ListEvent(opening: theirs, with: owner)
         }
 
         // Even one whose private part another key sealed for this one isn't this key's list.
@@ -59,19 +61,19 @@ struct ListEventTests {
             .seal(#"[["a","\#(listing.tagValue)"]]"#)
         let planted = try makeEvent(sealedForAlice, by: bob, kind: .bookmarks)
         await #expect(throws: NostrError.authorMismatch) {
-            try await ListEvent(opening: planted, with: alice)
+            try await ListEvent(opening: planted, with: owner)
         }
     }
 
     @Test func aListWhoseSealedPartWasChangedIsRefused() async throws {
         let sealed = try await ListEvent(kind: .bookmarks, privateItems: [.address(listing)])
-            .event(sealedBy: alice, createdAt: fixedNow).content
+            .event(sealedBy: owner, createdAt: fixedNow).content
         var bytes = try #require(Data(base64Encoded: sealed))
         bytes[bytes.count / 2] ^= 0x01
         let tampered = try makeEvent(bytes.base64EncodedString(), kind: .bookmarks)
 
         await #expect(throws: NostrError.authenticationFailed) {
-            try await ListEvent(opening: tampered, with: alice)
+            try await ListEvent(opening: tampered, with: owner)
         }
     }
 
@@ -80,17 +82,8 @@ struct ListEventTests {
         for text in [#"{"a":"b"}"#, "[[]]", #"[["a",1]]"#, "not JSON"] {
             let event = try makeEvent(try toSelf.seal(text), kind: .bookmarks)
             await #expect(throws: NostrError.malformedEvent, "\(text)") {
-                try await ListEvent(opening: event, with: alice)
+                try await ListEvent(opening: event, with: owner)
             }
-        }
-    }
-
-    @Test func aSignerSealsAndOpensForItsOwnKey() async throws {
-        let sealed = try await alice.seal("hello", for: bob.publicKey)
-
-        #expect(try await bob.open(sealed, from: alice.publicKey) == "hello")
-        await #expect(throws: NostrError.authenticationFailed) {
-            try await alice.open(sealed, from: alice.publicKey)
         }
     }
 }

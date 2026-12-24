@@ -17,8 +17,8 @@ actor FakeRelays: ListingRelays {
     static let secondMirror = URL(string: "wss://second.example.net/listings")!
 
     private var stored: [URL: [Event]] = [:]
-    /// The relays nothing reaches: they're left out of a publish's answers, as a pool leaves out a relay it has none
-    /// for.
+    /// The relays a publish isn't sent to: they're left out of its answers, as a pool leaves out a relay it has none
+    /// for, or one that would refuse the event, as its published limits say.
     private var unreachable: Set<URL> = []
     private var sent: [(relay: URL, event: Event)] = []
     private var answers: [URL: [PublishOutcome]] = [:]
@@ -37,7 +37,7 @@ actor FakeRelays: ListingRelays {
         readRefusal = (error, refusing)
     }
 
-    /// Makes the relay one nothing reaches.
+    /// Makes the relay one a publish isn't sent to.
     func makeUnreachable(_ relay: URL) {
         unreachable.insert(relay)
     }
@@ -111,7 +111,7 @@ extension NostrListingService {
         mirrors: Set<URL> = [FakeRelays.mirror],
         pageSize: Int = 50,
         photos: BlossomClient? = nil,
-        signer: any EventSigner = Samples.seller,
+        signer: any NostrSigner = LocalSigner(Samples.seller),
         now: @escaping @Sendable () -> Date,
         log: Log = .disabled
     ) -> NostrListingService {
