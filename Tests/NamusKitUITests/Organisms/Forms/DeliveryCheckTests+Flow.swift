@@ -24,16 +24,16 @@ extension DeliveryCheckTests {
         let check = CheckedFieldLook.actionAccessibility(isChecking: false)
         let checked = DeliveryCheckLook.deliverToAccessibility(Self.code)
         try drawn.activate { $0 == check }
-        await Self.settle(drawn) { drawn.applied.contains(checked) }
+        await settle(drawn) { drawn.applied.contains(checked) }
         try #require(drawn.applied.contains(checked), "the first check ended")
         try drawn.activate { $0 == DeliveryCheckLook.changeAccessibility }
-        await Self.settle(drawn) { !drawn.applied.contains(checked) }
+        await settle(drawn) { !drawn.applied.contains(checked) }
         try #require(!drawn.applied.contains(checked), "Change brings the field back")
         try drawn.activate { $0 == check }
-        await Self.settle(drawn) { drawn.applied.contains(checked) }
+        await settle(drawn) { drawn.applied.contains(checked) }
         try #require(drawn.applied.contains(checked), "the second check ended")
         page.answer = DeliveryCheck.Answer(postalCode: Self.code, estimate: Self.notDeliverable)
-        await Self.settle(drawn) { !drawn.applied.contains(FactRowLook.accessibility) }
+        await settle(drawn) { !drawn.applied.contains(FactRowLook.accessibility) }
         #expect(!drawn.applied.contains(FactRowLook.accessibility), "the app's own answer shows, with no facts")
         #expect(page.checked == [Self.code, Self.code])
         #expect(heard.words == ["In progress", "Delivery available", "In progress", "Delivery available"])
@@ -66,7 +66,7 @@ extension DeliveryCheckTests {
         page.postalCode = "110001"
         page.answer = DeliveryCheck.Answer(postalCode: Self.code, estimate: paid)
         let check = CheckedFieldLook.actionAccessibility(isChecking: false)
-        await Self.settle(drawn) { drawn.applied.contains(check) }
+        await settle(drawn) { drawn.applied.contains(check) }
         #expect(drawn.applied.contains(check), "the field is back")
         #expect(!drawn.applied.contains(DeliveryCheckLook.deliverToAccessibility("110001")))
         #expect(!drawn.applied.contains(FactRowLook.accessibility), "the answer is for another code")
@@ -97,7 +97,7 @@ extension DeliveryCheckTests {
         page.postalCode = work
         page.answer = DeliveryCheck.Answer(postalCode: work, estimate: Self.deliverable)
         let other = DeliveryCheckLook.deliverToAccessibility(work)
-        await Self.settle(drawn) { drawn.applied.contains(other) }
+        await settle(drawn) { drawn.applied.contains(other) }
         #expect(drawn.applied.contains(other), "the code the answer is for")
         #expect(drawn.applied.contains(FactRowLook.accessibility), "the estimate kept for it")
         #expect(!drawn.applied.contains(CheckedFieldLook.actionAccessibility(isChecking: false)), "no field and Check")
@@ -126,7 +126,7 @@ extension DeliveryCheckTests {
         )
         let check = CheckedFieldLook.actionAccessibility(isChecking: false)
         try drawn.activate { $0 == DeliveryCheckLook.changeAccessibility }
-        await Self.settle(drawn) { drawn.applied.contains(check) }
+        await settle(drawn) { drawn.applied.contains(check) }
         try #require(drawn.applied.contains(check), "Change brings the field back")
         #expect(!drawn.applied.contains(FactRowLook.accessibility), "and hides the estimate it changes")
         page.answer = DeliveryCheck.Answer(postalCode: home, estimate: Self.deliverable)
@@ -135,7 +135,7 @@ extension DeliveryCheckTests {
         page.postalCode = work
         page.answer = DeliveryCheck.Answer(postalCode: work, estimate: Self.deliverable)
         let other = DeliveryCheckLook.deliverToAccessibility(work)
-        await Self.settle(drawn) { drawn.applied.contains(other) }
+        await settle(drawn) { drawn.applied.contains(other) }
         #expect(drawn.applied.contains(other), "the saved address's code")
         #expect(drawn.applied.contains(FactRowLook.accessibility), "the answer kept for it")
         #expect(!drawn.applied.contains(check), "no field and Check")
@@ -143,7 +143,7 @@ extension DeliveryCheckTests {
         page.postalCode = home
         page.answer = DeliveryCheck.Answer(postalCode: home, estimate: Self.deliverable)
         let back = DeliveryCheckLook.deliverToAccessibility(home)
-        await Self.settle(drawn) { drawn.applied.contains(back) }
+        await settle(drawn) { drawn.applied.contains(back) }
         #expect(drawn.applied.contains(back), "the first code again, with its kept answer")
         #expect(drawn.applied.contains(FactRowLook.accessibility), "and its estimate")
         #expect(!drawn.applied.contains(check), "no field and Check")
@@ -167,15 +167,15 @@ extension DeliveryCheckTests {
         let check = CheckedFieldLook.actionAccessibility(isChecking: false)
         let invalid = ViewAccessibility.reading(.given(Text(DeliveryCheckLook.invalidWords)))
         try drawn.activate { $0 == check }
-        await Self.settle(drawn) { drawn.applied.contains(invalid) }
+        await settle(drawn) { drawn.applied.contains(invalid) }
         #expect(drawn.applied.contains(invalid), "the rule's words, under the field")
         #expect(page.checked.isEmpty, "no check for a code the rule refuses")
         page.postalCode = Self.code
         page.fails = true
-        await Self.settle(drawn) { !drawn.applied.contains(invalid) }
+        await settle(drawn) { !drawn.applied.contains(invalid) }
         let failed = ViewAccessibility.reading(.kit(DeliveryCheckLook.failedWords))
         try drawn.activate { $0 == check }
-        await Self.settle(drawn) { drawn.applied.contains(failed) }
+        await settle(drawn) { drawn.applied.contains(failed) }
         #expect(drawn.applied.contains(failed), "its own words for a check that threw")
         #expect(page.checked == [Self.code])
         #expect(heard.words == ["Enter a valid postal code", "In progress", "Couldn't check delivery. Try again."])
@@ -224,16 +224,6 @@ extension DeliveryCheckTests {
         progress.finished()
         #expect(!progress.showsEntry(for: Self.code, isAnswered: true))
         #expect(progress.showsEstimate(for: Self.code))
-    }
-
-    /// Draws `drawn` again until `isDone`, each time after letting the main actor run what the last change scheduled,
-    /// such as the view's task or the update a change of state asks for, as a screen's next updates would: at most 20
-    /// turns, so a change that never shows fails the test rather than holding it.
-    private static func settle(_ drawn: DrawnAccessibility, until isDone: () -> Bool) async {
-        for _ in 0..<20 where !isDone() {
-            await Task.yield()
-            drawn.redraw()
-        }
     }
 }
 

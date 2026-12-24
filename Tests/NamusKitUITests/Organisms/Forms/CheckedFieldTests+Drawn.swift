@@ -21,11 +21,11 @@ extension CheckedFieldTests {
         )
         let line = ViewAccessibility.reading(.given(Self.holder))
         try drawn.activate { $0 == CheckedFieldLook.actionAccessibility(isChecking: false) }
-        await Self.settle(drawn) { drawn.applied.contains(line) }
+        await settle(drawn) { drawn.applied.contains(line) }
         #expect(model.checked == [Self.value])
         #expect(drawn.applied.contains(line), "the app's line shows")
         model.text = "asha@bank2"
-        await Self.settle(drawn) { !drawn.applied.contains(line) }
+        await settle(drawn) { !drawn.applied.contains(line) }
         #expect(!drawn.applied.contains(line), "edited: the line goes")
         #expect(heard.words == ["In progress"])
         let own = log.sink.entries.filter { $0.category == CheckedFieldEvents.category }.map(Written.init)
@@ -44,15 +44,15 @@ extension CheckedFieldTests {
         let action = CheckedFieldLook.actionAccessibility(isChecking: false)
         let refusal = try ViewAccessibility.reading(.given(#require(Self.rule("asha")).text))
         try drawn.activate { $0 == action }
-        await Self.settle(drawn) { drawn.applied.contains(refusal) }
+        await settle(drawn) { drawn.applied.contains(refusal) }
         #expect(drawn.applied.contains(refusal), "the rule's reason")
         #expect(model.checked.isEmpty, "no check for a value the rule refuses")
         model.text = Self.value
         model.fails = true
         let failure = ViewAccessibility.reading(.kit(KitWords.couldNotDoThat))
-        await Self.settle(drawn) { !drawn.applied.contains(refusal) }
+        await settle(drawn) { !drawn.applied.contains(refusal) }
         try drawn.activate { $0 == action }
-        await Self.settle(drawn) { drawn.applied.contains(failure) }
+        await settle(drawn) { drawn.applied.contains(failure) }
         #expect(drawn.applied.contains(failure), "the kit's words for a check that threw")
         #expect(model.checked == [Self.value])
     }
@@ -75,7 +75,7 @@ extension CheckedFieldTests {
         )
         try drawn.activate { $0 == CheckedFieldLook.actionAccessibility(isChecking: false) }
         let answer = ViewAccessibility.reading(.given(probe))
-        await Self.settle(drawn) { drawn.applied.contains(answer) }
+        await settle(drawn) { drawn.applied.contains(answer) }
         #expect(model.checked.count == 1)
         let image = try #require(drawn.draw())
         let pixels = try #require(Pixels(image))
@@ -153,11 +153,11 @@ extension CheckedFieldTests {
         }
         let drawn = DrawnAccessibility(field(isShown: true))
         try drawn.activate { $0 == CheckedFieldLook.actionAccessibility(isChecking: false) }
-        await Self.settle(drawn) { gate.started == 1 }
+        await settle(drawn) { gate.started == 1 }
         try #require(gate.started == 1, "the app is checking")
         drawn.show(field(isShown: false))
         gate.open()
-        await Self.settle(drawn) { gate.finished == 1 }
+        await settle(drawn) { gate.finished == 1 }
         #expect(gate.finished == 1, "the check went on")
         #expect(gate.cancelled == 0, "never cut off as the field went")
         #expect(heard.words == ["In progress"], "nothing more: the field that would say so has gone")

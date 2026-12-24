@@ -98,12 +98,12 @@ struct PreferenceFormTests {
         let isSave: (ViewAccessibility) -> Bool = { $0.activation?.value(as: ActionBarLook.Action.self) == .tap }
         // The person moves the age range, then saves; the save fails once the bar waits on it.
         try drawn.adjust(.increment)
-        await Self.settle(drawn)
+        await settle(drawn)
         try drawn.activate(where: isSave)
-        await Self.settle(drawn)
+        await settle(drawn)
         #expect(heard.words.last == "In progress", "the bar waits")
         answer.open()
-        await Self.settle(drawn)
+        await settle(drawn)
         #expect(heard.words.last == "Couldn't do that. Try again.")
         #expect(heard.words.filter { $0 == "Couldn't do that. Try again." }.count == 1, "once")
     }
@@ -179,24 +179,15 @@ struct PreferenceFormTests {
         let isSave: (ViewAccessibility) -> Bool = { $0.activation?.value(as: ActionBarLook.Action.self) == .tap }
         #expect(throws: DrawnAccessibility.Missing.self, "nothing changed yet") { try drawn.activate(where: isSave) }
         page.mustMatch = ["age"]
-        await Self.settle(drawn)
+        await settle(drawn)
         #expect(throws: DrawnAccessibility.Missing.self, "the app's change is nothing to save") {
             try drawn.activate(where: isSave)
         }
         // The person moves the age range.
         try drawn.adjust(.increment)
-        await Self.settle(drawn)
+        await settle(drawn)
         try drawn.activate(where: isSave)
         #expect(log.written.contains(Written(.info, "primaryTapped")))
-    }
-
-    /// Draws `drawn` again after letting the main actor run what the last change scheduled, as a screen's next updates
-    /// would.
-    private static func settle(_ drawn: DrawnAccessibility) async {
-        for _ in 0..<5 {
-            await Task.yield()
-            drawn.redraw()
-        }
     }
 
     @Test(

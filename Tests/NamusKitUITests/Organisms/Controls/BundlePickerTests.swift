@@ -169,12 +169,12 @@ struct BundlePickerTests {
         )
         let add = { drawn.applied.first { $0.activation == ViewAccessibility.ActionValue(BundlePickerAction.add) } }
         try drawn.activate(named: "Add 2 to cart")
-        await Self.settle(drawn) { add()?.value != nil }
+        await settle(drawn) { add()?.value != nil }
         #expect(gate.started == 1 && heard.words == ["In progress"])
         #expect(add().map { AccessibilityWords($0).value } == "In progress")
         try drawn.activate(named: "Add 2 to cart")
         gate.open()
-        await Self.settle(drawn) { add()?.value == nil }
+        await settle(drawn) { add()?.value == nil }
         #expect(add()?.value == nil, "added: the button is the app's words again")
         #expect(gate.started == 1, "a second tap while it added did nothing")
         let own = log.sink.entries.filter { $0.category == BundlePickerEvents.category }.map(Written.init)
@@ -197,13 +197,13 @@ struct BundlePickerTests {
         }
         let drawn = DrawnAccessibility(picker(isShown: true))
         try drawn.activate(named: "Add 2 to cart")
-        await Self.settle(drawn) { gate.started == 1 }
+        await settle(drawn) { gate.started == 1 }
         try #require(gate.started == 1, "the app is adding")
         drawn.show(picker(isShown: false))
         gate.open()
-        await Self.settle(drawn) { gate.finished == 1 }
+        await settle(drawn) { gate.finished == 1 }
         drawn.show(picker(isShown: true))
-        await Self.settle(drawn) { false }
+        await settle(drawn)
         #expect(gate.finished == 1, "the add went on")
         #expect(gate.cancelled == 0, "never cut off as the picker went")
         #expect(gate.started == 1, "and never asked for again")
@@ -244,15 +244,5 @@ struct BundlePickerTests {
             textSize: textSize,
             width: ComponentScripts.narrowWidth
         )
-    }
-
-    /// Draws `drawn` again until `isDone`, each time after letting the main actor run what the last change scheduled,
-    /// such as the app's add or the update a change of state asks for: at most 20 turns, so a change that never shows
-    /// fails the test rather than holding it.
-    private static func settle(_ drawn: DrawnAccessibility, until isDone: () -> Bool) async {
-        for _ in 0..<20 where !isDone() {
-            await Task.yield()
-            drawn.redraw()
-        }
     }
 }

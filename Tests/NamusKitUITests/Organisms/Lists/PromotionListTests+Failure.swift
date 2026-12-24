@@ -81,31 +81,21 @@ extension PromotionListTests {
         func failureShown() -> Bool {
             drawn.applied.contains(PromotionListLook.failureAccessibility)
         }
-        // Other tests draw on the main actor meanwhile, so each wait is for its own sign, not a count of turns.
-        func settle(until isDone: () -> Bool) async {
-            for _ in 0..<200 where !isDone() {
-                await Task.yield()
-                drawn.redraw()
-            }
-        }
         #expect(AccessibilityWords(PromotionListLook.failureAccessibility).label == "Couldn't do that. Try again.")
         #expect(!failureShown(), "nothing failed yet")
         try drawn.activate(named: Self.applyFirst)
-        await settle { !gate.applied.isEmpty }
+        await settle(drawn) { !gate.applied.isEmpty }
         try #require(gate.applied == ["save-100"], "the app was asked")
         gate.finish(failing: PromotionApplyFailure.declined)
-        await settle { failureShown() }
+        await settle(drawn) { failureShown() }
         #expect(failureShown(), "the failure, under the offer")
         #expect(heard.words == ["In progress", "Couldn't do that. Try again."])
         held.promotions[0].detail = Text(verbatim: "Up to ₹2,000 on orders over ₹5,000")
-        // The change is drawn on the next update; a few let any work it started end.
-        for _ in 0..<5 {
-            await Task.yield()
-            drawn.redraw()
-        }
+        // The change is drawn on the next update; the drawn settle window lets any work it started end.
+        await settle(drawn)
         #expect(failureShown(), "another offer's change leaves it")
         held.promotions[1].terms = Text(verbatim: "Valid twice for each account, until 31 December.")
-        await settle { !failureShown() }
+        await settle(drawn) { !failureShown() }
         #expect(!failureShown(), "the app changed the offer, so it no longer stands")
     }
 
@@ -123,21 +113,12 @@ extension PromotionListTests {
                 .environment(\.announcer, Announcer { heard.announce($0) })
         )
         try drawn.activate(named: Self.applyFirst)
-        for _ in 0..<20 where gate.applied.isEmpty {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { !gate.applied.isEmpty }
         #expect(gate.applied == ["save-100"])
         held.isShown = false
-        for _ in 0..<5 {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn)
         gate.finish(failing: PromotionApplyFailure.declined)
-        for _ in 0..<20 {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn)
         #expect(gate.cutShort.isEmpty, "the app's work ran to its end")
         #expect(heard.words == ["In progress"], "no failure announced over the screen the person went back to")
         let own = log.sink.entries.filter { $0.category == PromotionListEvents.category }.map(Written.init)

@@ -30,30 +30,22 @@ extension ShelfTests {
         // Try Again, as VoiceOver's double tap runs it: the app loads again, then fails again.
         try drawn.activate { $0 == ContentLineLook.retryAccessibility }
         #expect(place.phase.kind == .loading)
-        await Self.settle(drawn)
+        await settle(drawn)
         place.phase = .failed
-        await Self.settle(drawn)
+        await settle(drawn)
         #expect(heard.words == ["Still couldn't load"])
         // The tap is settled: a later failure, after the cards came back, isn't announced.
         place.phase = .loaded
-        await Self.settle(drawn)
+        await settle(drawn)
         place.phase = .failed
-        await Self.settle(drawn)
+        await settle(drawn)
         #expect(heard.words == ["Still couldn't load"])
         // Try Again that brings the cards back says nothing.
         try drawn.activate { $0 == ContentLineLook.retryAccessibility }
-        await Self.settle(drawn)
+        await settle(drawn)
         place.phase = .loaded
-        await Self.settle(drawn)
+        await settle(drawn)
         #expect(heard.words == ["Still couldn't load"])
-    }
-
-    /// Draws `drawn` again a few times, letting the change to the app's state reach it, as a screen's next updates do.
-    static func settle(_ drawn: DrawnAccessibility) async {
-        for _ in 0..<5 {
-            await Task.yield()
-            drawn.redraw()
-        }
     }
 }
 

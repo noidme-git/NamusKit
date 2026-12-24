@@ -92,18 +92,18 @@ extension CheckedFieldTests {
         )
         let unknown = ViewAccessibility.reading(.given(Text(Self.unknownWords)))
         try drawn.activate { $0 == CheckedFieldLook.actionAccessibility(isChecking: false) }
-        await Self.settle(drawn) { drawn.applied.contains(unknown) }
+        await settle(drawn) { drawn.applied.contains(unknown) }
         #expect(drawn.applied.contains(unknown), "the app's refusal shows")
         #expect(model.worked == [Self.value])
         #expect(heard.words == ["In progress", Self.unknownWords])
         #expect(drawn.playedHaptics == [.warning])
         model.refusal = nil
-        await Self.settle(drawn) { !drawn.applied.contains(unknown) }
+        await settle(drawn) { !drawn.applied.contains(unknown) }
         #expect(!drawn.applied.contains(unknown), "the app holds none: it goes")
         let expired = "This code has expired"
         model.refusal = ValidationMessage(expired, reason: .unavailable)
         let shown = ViewAccessibility.reading(.given(Text(expired)))
-        await Self.settle(drawn) { drawn.applied.contains(shown) }
+        await settle(drawn) { drawn.applied.contains(shown) }
         #expect(drawn.applied.contains(shown))
         #expect(heard.words == ["In progress", Self.unknownWords, expired])
         #expect(drawn.playedHaptics == [.warning], "no person submitted it: no haptic")

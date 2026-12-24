@@ -22,11 +22,11 @@ extension MediaThumbnailTests {
         func written() -> [Written] {
             log.sink.entries.filter { $0.category == TransferOverlayEvents.category }.map(Written.init)
         }
-        await Self.settle(drawn) { written().count == 2 }
+        await settle(drawn) { written().count == 2 }
         message.transfer = .transferring(progress: 0.9)
-        await Self.settle(drawn) { written().count == 3 }
+        await settle(drawn) { written().count == 3 }
         message.transfer = .complete
-        await Self.settle(drawn) { written().count == 4 }
+        await settle(drawn) { written().count == 4 }
         #expect(heard.words == ["Download complete"])
         #expect(written() == [
             Written(.info, "downloadTapped"),
@@ -58,16 +58,6 @@ extension MediaThumbnailTests {
             Written(.debug, "stateChanged state=transferring quarter=2"),
             Written(.debug, "stateChanged state=complete")
         ])
-    }
-
-    /// Draws `drawn` again until `isDone`, each time after letting the main actor run what the last change scheduled,
-    /// as a screen's next updates would: at most 20 turns, so a change that never shows fails the test rather than
-    /// holding it.
-    private static func settle(_ drawn: DrawnAccessibility, until isDone: () -> Bool) async {
-        for _ in 0..<20 where !isDone() {
-            await Task.yield()
-            drawn.redraw()
-        }
     }
 }
 

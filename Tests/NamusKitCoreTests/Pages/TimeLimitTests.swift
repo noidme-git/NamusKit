@@ -55,6 +55,7 @@ struct TimeLimitTests {
             "ChatComposerTests", "DeleteAccountPageTests", "InboxPageTests", "LockPageTests", "PageConsoleTests",
             "RequestsPageTests", "ReturnsPageTests", "ReviewsPageTests", "ShopBannerArtTests", "UpdatesPageTests"
         ],
+        "NamusKitUITestingTests": ["SettleTests"],
         "NamusKitUITests": [
             "ActionTileImageTests", "AutoplayDeviceChangeTests", "AutoplayDeviceSettingsTests", "AutoplayTests",
             "AvatarPhotoTests", "AwaitedWorkTests", "BidPanelTests", "BubbleTests", "BundlePickerTests",
