@@ -158,6 +158,7 @@ An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's,
 ### The backend
 
 - ``ListingService``
+- ``AreaListingService``
 - ``InMemoryListingService``
 
 ### Errors

@@ -297,11 +297,13 @@ extension LogCoverageTests {
 enum LogCoverage {
     /// The public types that log, and the category each writes under.
     static let categories: [String: String] = [
-        "ListingCenter": "listings"
+        "ListingCenter": "listings",
+        "AreaListingService": "listings.area"
     ]
 
-    /// Every category a centre's log holds: its own, its sends', and its outbox's, which Sync names.
-    static let allCategories: Set<String> = ["listings", "listings.writes", "sync"]
+    /// Every category the kit's logs hold: a centre's own, its sends', its outbox's, which Sync names, and an area
+    /// service's.
+    static let allCategories: Set<String> = ["listings", "listings.writes", "listings.area", "sync"]
 
     /// The public types that don't log, and why.
     static let silentTypes: [String: String] = [
