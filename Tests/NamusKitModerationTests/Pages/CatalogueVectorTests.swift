@@ -133,6 +133,11 @@ struct CatalogueVectorTests {
             isValid: false
         ),
         Sample(
+            name: "rule-blank-contact-title",
+            document: one("{\(spam)}", contact: #"{"title": {"en": "  "}}"#),
+            isValid: false
+        ),
+        Sample(
             name: "rule-reason-for-no-kind",
             document: one(#"{"id": "spam", "title": {"en": "Spam"}, "subjects": []}"#),
             isValid: true
@@ -143,7 +148,25 @@ struct CatalogueVectorTests {
         Sample(name: "limit-64-reasons", document: many(64), isValid: true),
         Sample(name: "limit-65-reasons", document: many(65), isValid: false),
         Sample(name: "limit-title-of-120-joined-emoji", document: titled(SampleText.joinedEmoji, 120), isValid: true),
-        Sample(name: "limit-title-of-121-letters", document: titled("a", 121), isValid: false)
+        Sample(name: "limit-title-of-121-letters", document: titled("a", 121), isValid: false),
+        Sample(name: "limit-16-clocks", document: clocked(16), isValid: true),
+        Sample(name: "limit-17-clocks", document: clocked(17), isValid: false),
+        Sample(
+            name: "limit-summary-of-400-joined-emoji",
+            document: summarised(SampleText.joinedEmoji, 400),
+            isValid: true
+        ),
+        Sample(name: "limit-summary-of-401-letters", document: summarised("a", 401), isValid: false),
+        Sample(
+            name: "limit-contact-field-of-254-joined-emoji",
+            document: one("{\(spam)}", contact: contact(SampleText.joinedEmoji, 254)),
+            isValid: true
+        ),
+        Sample(
+            name: "limit-contact-field-of-255-letters",
+            document: one("{\(spam)}", contact: contact("a", 255)),
+            isValid: false
+        )
     ]
 
     @Test("Each document is taken or refused as the format and the catalogue's rules say", arguments: samples)
@@ -232,17 +255,33 @@ struct CatalogueVectorTests {
                   "subjects": ["item"]}]}
     """
 
-    /// A document in English holding `reason`, twice when `twice`, and `clocks`.
-    static func one(_ reason: String, twice: Bool = false, clocks: String = "[]") -> String {
-        """
+    /// A document in English holding `reason`, twice when `twice`, `clocks`, and `contact` when there's one.
+    static func one(_ reason: String, twice: Bool = false, clocks: String = "[]", contact: String? = nil) -> String {
+        let contactField = contact.map { #", "contact": \#($0)"# } ?? ""
+        return """
         {"v": 1, "version": 1, "issuedDate": 1800000000, "languages": ["en"],
-         "reasons": [\(twice ? reason + ", " + reason : reason)], "clocks": \(clocks)}
+         "reasons": [\(twice ? reason + ", " + reason : reason)], "clocks": \(clocks)\(contactField)}
         """
     }
 
     /// A document in English with one reason, its title `count` of `piece`.
     static func titled(_ piece: String, _ count: Int) -> String {
         one(#"{"id": "spam", "title": {"en": "\#(String(repeating: piece, count: count))"}, "subjects": ["item"]}"#)
+    }
+
+    /// A document in English with one reason, its summary `count` of `piece`.
+    static func summarised(_ piece: String, _ count: Int) -> String {
+        one(#"{\#(spam), "summary": {"en": "\#(String(repeating: piece, count: count))"}}"#)
+    }
+
+    /// A document in English with one reason and `count` clocks, which it doesn't name.
+    static func clocked(_ count: Int) -> String {
+        one("{\(spam)}", clocks: "[" + (1...count).map { #"{"id": "clock-\#($0)"}"# }.joined(separator: ", ") + "]")
+    }
+
+    /// A contact whose email field is `count` of `piece`.
+    static func contact(_ piece: String, _ count: Int) -> String {
+        #"{"title": {"en": "Help"}, "email": "\#(String(repeating: piece, count: count))"}"#
     }
 
     /// A document in English holding `count` reasons, for every kind.

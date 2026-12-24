@@ -1,9 +1,9 @@
 {
   "areas": {
     "catalogue": {
-      "cases": 65,
+      "cases": 72,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "00f834029de2053081e6d1e46e046ec1e1e1d2ffbb1b70cc555920c5bf0783e9"
+      "sha256": "02d51f959f3f68c600d3b7171b4d7944380c159603fa70a8d927a50f3e0e857f"
     },
     "fold": {
       "cases": 41,

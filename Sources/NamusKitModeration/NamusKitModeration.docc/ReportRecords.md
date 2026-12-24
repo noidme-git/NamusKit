@@ -121,6 +121,20 @@ seconds, at most 2⁵³ − 1, no date comes before 1970, and links are absolute
 then checked with ``ReportCatalogue/validated(requiring:limits:)``, so a document that breaks the format, the
 catalogue's rules or its limits, or lacks a reason the app requires, throws ``ModerationError/invalidCatalogue``.
 
+An app may set limits of its own; the kit's defaults, which the vectors use, are:
+
+| Limit | Default |
+|---|---|
+| reasons | at most 64 |
+| clocks | at most 16 |
+| a reason's, a group's or the contact's title | at most 120 characters |
+| a reason's summary | at most 400 characters |
+| the contact's name, email address, phone number and postal address, each | at most 254 characters |
+
+Characters are counted as a person sees them, as Unicode's extended grapheme clusters, so a flag or a family of
+joined emoji is one. A title, summary or contact field that holds nothing but Unicode's spaces and line breaks is
+refused, whatever its length.
+
 Each title, summary and group is an object of words by language. `languages` lists the languages the document gives,
 each once, the first of them the one every word has; each is a tag of parts of 1 to 8 ASCII letters or digits,
 joined by hyphens, such as `zh-Hans`, and a document with any other is refused. The language picked is the one the
