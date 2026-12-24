@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -236,15 +237,17 @@ type sent struct {
 	waits    []time.Duration
 }
 
-// drive has client send a request while it moves the clock as each try needs, the relay answering each with
-// replies, in turn: on past the time limit of a try the relay holds, and on past each wait before a try again.
-func drive(t *testing.T, relay *fakeRelay, c clock, client *pushclient.Client, replies []reply) sent {
+// drive has client send a request of fields while it moves the clock as each try needs: on past the time limit of a
+// try the relay holds, and on past each wait before a try again. replies are the relay's script for this request's
+// tries, in turn, which drive reads to know how many tries there are and which the relay holds.
+func drive(t *testing.T, relay *fakeRelay, c clock, client *pushclient.Client, fields map[string]any,
+	replies []reply) sent {
 	t.Helper()
 	var out sent
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		out.answer, out.err = client.Send(context.Background(), "push", map[string]any{"t": "message"})
+		out.answer, out.err = client.Send(context.Background(), "push", fields)
 	}()
 	var requests []received
 	var waits []time.Duration
@@ -302,7 +305,7 @@ func TestSendTriesAgainOnTheClock(t *testing.T) {
 			c := newClock()
 			client := newClient(t, relay, c, pushclient.Options{Timeout: testTimeout, Tries: 3, Wait: testWait})
 
-			out := drive(t, relay, c, client, test.replies)
+			out := drive(t, relay, c, client, map[string]any{"t": "message"}, test.replies)
 			if !errors.Is(out.err, test.wantErr) {
 				t.Fatalf("got %v, want %v", out.err, test.wantErr)
 			}
@@ -346,7 +349,7 @@ func TestSendDoesNotTryAgainWhatAgainWouldNotChange(t *testing.T) {
 			c := newClock()
 			client := newClient(t, relay, c, pushclient.Options{Timeout: testTimeout, Tries: 3, Wait: testWait})
 
-			out := drive(t, relay, c, client, []reply{test.reply})
+			out := drive(t, relay, c, client, map[string]any{"t": "message"}, []reply{test.reply})
 			if !errors.Is(out.err, test.wantErr) {
 				t.Errorf("got %v, want %v", out.err, test.wantErr)
 			}
@@ -380,6 +383,66 @@ func TestSendStopsWhenItsContextEnds(t *testing.T) {
 	case <-relay.requests:
 		t.Error("the client tried again after its context ended")
 	default:
+	}
+}
+
+func TestNewRefusesOptionsNoClientTakes(t *testing.T) {
+	valid := func() pushclient.Options {
+		return pushclient.Options{URL: "https://push.example.com/v1", Key: relayKey().ServerKey(), Labels: labels()}
+	}
+	tests := []struct {
+		name   string
+		change func(*pushclient.Options)
+		want   error
+	}{
+		{"no URL", func(o *pushclient.Options) { o.URL = "" }, pushclient.ErrOptions},
+		{"a relative URL", func(o *pushclient.Options) { o.URL = "/push/v1" }, pushclient.ErrOptions},
+		{"a URL with no host", func(o *pushclient.Options) { o.URL = "https:///push/v1" }, pushclient.ErrOptions},
+		{"a URL of another scheme", func(o *pushclient.Options) { o.URL = "ftp://push.example.com/v1" },
+			pushclient.ErrOptions},
+		{"a time limit below zero", func(o *pushclient.Options) { o.Timeout = -time.Second }, pushclient.ErrOptions},
+		{"tries below zero", func(o *pushclient.Options) { o.Tries = -1 }, pushclient.ErrOptions},
+		{"a wait below zero", func(o *pushclient.Options) { o.Wait = -time.Second }, pushclient.ErrOptions},
+		{"no request label", func(o *pushclient.Options) { o.Labels.Request = nil }, pushenv.ErrLabels},
+		{"no answer label", func(o *pushclient.Options) { o.Labels.Answer = nil }, pushenv.ErrLabels},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			opts := valid()
+			test.change(&opts)
+			if _, err := pushclient.New(opts); !errors.Is(err, test.want) {
+				t.Errorf("got %v, want %v", err, test.want)
+			}
+		})
+	}
+	if _, err := pushclient.New(valid()); err != nil {
+		t.Errorf("valid options: got %v, want a client", err)
+	}
+}
+
+func TestSendSendsNothingTheFormatCannotCarry(t *testing.T) {
+	tests := []struct {
+		name   string
+		fields map[string]any
+		want   error
+	}{
+		{"fields that make no JSON", map[string]any{"t": make(chan int)}, pushclient.ErrFields},
+		{"fields longer than the format holds", map[string]any{"t": strings.Repeat("a", pushenv.MaxRequestJSON)},
+			pushenv.ErrTooLarge},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			relay := newFakeRelay(t)
+			client := newClient(t, relay, newClock(), pushclient.Options{})
+			if _, err := client.Send(context.Background(), "push", test.fields); !errors.Is(err, test.want) {
+				t.Errorf("got %v, want %v", err, test.want)
+			}
+			select {
+			case <-relay.requests:
+				t.Error("the relay took a request")
+			default:
+			}
+		})
 	}
 }
 
