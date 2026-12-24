@@ -78,16 +78,16 @@ checks; nothing from nostr-tools ships in the kit.
 Keep a person's ``PrivateKey`` in NamusKitIdentity's `KeyRing`, in a namespace of its own: the ring never makes a new
 key over one it couldn't read, and reads each save back. To carry the key to another device or another Nostr app,
 ``PrivateKey/ncryptsec(passphrase:strength:security:)`` backs it up with a passphrase as an `ncryptsec` (NIP-49), text
-a person can keep anywhere, and ``PrivateKey/init(ncryptsec:passphrase:)`` opens it. A backup is only as safe as its
-passphrase: whoever holds it can guess at the passphrase, each guess taking the strength's work. Backing up and opening
-run off the caller's actor and take 64 MiB at the standard strength, so they never run in a notification service
-extension. A backup carries a ``KeySecurity`` byte in the clear, which says only what the app knows of how the key has
+a person can keep anywhere, and ``PrivateKey/init(ncryptsec:passphrase:maximumStrength:)`` opens it. A backup is only
+as safe as its passphrase: whoever holds it can guess at the passphrase, each guess taking the strength's work.
+Backing up and opening run off the caller's actor and take 64 MiB at the standard strength, so they never run in a
+notification service extension; opening takes on up to 2^18, 256 MiB, unless the app allows more. A backup carries a ``KeySecurity`` byte in the clear, which says only what the app knows of how the key has
 been handled. Whether to offer a backup, and the words that ask for the passphrase and say what losing it means, are
 the app's choice: the kit has no words of its own. The kit never logs the key, the passphrase or the backup; show the
 bare ``PrivateKey/nsec`` only when the person asks for their key.
 
 - ``PrivateKey/ncryptsec(passphrase:strength:security:)``
-- ``PrivateKey/init(ncryptsec:passphrase:)``
+- ``PrivateKey/init(ncryptsec:passphrase:maximumStrength:)``
 - ``KeySecurity``
 
 ### Relays

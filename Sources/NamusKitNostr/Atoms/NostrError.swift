@@ -75,8 +75,8 @@ public enum NostrError: Error, Sendable, Hashable {
     /// whose events no deletion of this author's can take down.
     case invalidDeletion
 
-    /// A key backup (NIP-49) was sealed at a higher passphrase strength than the kit opens, 2^18, so it wasn't opened:
-    /// it would take more memory and time than is safe to give it.
+    /// A key backup (NIP-49) was sealed at a higher passphrase strength than opening allows, 2^18 unless the app
+    /// allows more, so it wasn't opened: it would take more memory and time than is safe to give it.
     case strengthAboveLimit
 
     /// The task was cancelled before the work finished, such as backing a key up with a passphrase, so it stopped and

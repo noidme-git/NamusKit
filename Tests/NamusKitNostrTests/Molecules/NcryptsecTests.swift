@@ -130,6 +130,18 @@ struct NcryptsecTests {
         }
     }
 
+    @Test func theMostWorkOpeningTakesOnIsTheAppsToSet() async throws {
+        let backup = try await Self.key.ncryptsec(passphrase: "passphrase", strength: Self.quick)
+
+        await #expect(throws: NostrError.strengthAboveLimit) {
+            try await PrivateKey(
+                ncryptsec: backup, passphrase: "passphrase", maximumStrength: PassphraseStrength(uncheckedLogN: 3)
+            )
+        }
+        let opened = try await PrivateKey(ncryptsec: backup, passphrase: "passphrase", maximumStrength: Self.quick)
+        #expect(opened.publicKey == Self.key.publicKey)
+    }
+
     // MARK: Cancellation
 
     @Test func aCancelledTaskStopsBackingUpAndOpeningWithTheCancelledError() async throws {

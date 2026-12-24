@@ -21,8 +21,8 @@ extension PrivateKey {
     /// - Parameters:
     ///   - passphrase: The passphrase the person chose, in any Unicode form.
     ///   - strength: How much work opening the backup takes, and so each guess at the passphrase: `.standard`, 2^16,
-    ///     by default. ``init(ncryptsec:passphrase:)`` opens up to `.strong`, 2^18, so a backup sealed above that opens
-    ///     only in an app that allows more work.
+    ///     by default. ``init(ncryptsec:passphrase:maximumStrength:)`` opens up to `.strong`, 2^18, by default, so a
+    ///     backup sealed above that opens only where the app allows more work.
     ///   - security: What the app knows of how the key has been handled, which the backup carries in the clear:
     ///     ``KeySecurity/untracked`` by default.
     /// - Returns: The backup: `ncryptsec1`, then 152 more characters.
@@ -52,7 +52,7 @@ extension PrivateKey {
     /// Opens a key backed up with `passphrase`, from its `ncryptsec` form (NIP-49), as this kit or another Nostr app
     /// made it.
     ///
-    /// It refuses a backup sealed at more than `.strong`, 2^18, before doing any work, so a backup from elsewhere
+    /// It refuses a backup sealed at more than `maximumStrength` before doing any work, so a backup from elsewhere
     /// can't make it take gigabytes. Like backing up, it runs off the caller's actor, takes the backup's strength in
     /// memory and time, never belongs in a notification service extension, and logs nothing. The backup's key
     /// security byte isn't checked beyond its binding: a backup sealed with any value opens.
@@ -60,18 +60,24 @@ extension PrivateKey {
     /// - Parameters:
     ///   - ncryptsec: The backup, `ncryptsec1…`, in lower or upper case.
     ///   - passphrase: The passphrase it was made with, in any Unicode form.
+    ///   - maximumStrength: The most work to take on: `.strong`, 2^18, which takes 256 MiB, by default. Pass more only
+    ///     where the device has the memory, to open a backup sealed at that strength.
     /// - Throws: ``NostrError/invalidBech32`` for text that isn't bech32,
     ///   ``NostrError/bech32PrefixMismatch(expected:found:)`` for another kind of bech32 text, such as an `nsec`,
     ///   ``NostrError/unsupportedVersion`` for a backup of a version other than NIP-49's 2,
     ///   ``NostrError/malformedPayload`` for one that isn't 91 bytes or has a strength of 0,
-    ///   ``NostrError/strengthAboveLimit`` for one sealed above 2^18, all before any work;
+    ///   ``NostrError/strengthAboveLimit`` for one sealed above `maximumStrength`, all before any work;
     ///   ``NostrError/cancelled`` if the task is cancelled first; ``NostrError/authenticationFailed`` if the
     ///   passphrase is wrong or the backup was changed; and ``NostrError/invalidKey`` if what opens isn't a key.
-    public init(ncryptsec: String, passphrase: String) async throws(NostrError) {
+    public init(
+        ncryptsec: String,
+        passphrase: String,
+        maximumStrength: PassphraseStrength = .strong
+    ) async throws(NostrError) {
         let sealed = try Ncryptsec.sealedSecret(in: ncryptsec)
         let opened: Data
         do throws(IdentityError) {
-            opened = try await PassphraseSealing.open(sealed, passphrase: passphrase)
+            opened = try await PassphraseSealing.open(sealed, passphrase: passphrase, maximumStrength: maximumStrength)
         } catch {
             throw Ncryptsec.error(openingWith: error)
         }
