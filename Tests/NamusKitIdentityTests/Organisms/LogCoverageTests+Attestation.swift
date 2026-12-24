@@ -64,11 +64,11 @@ extension LogCoverageTests {
         let attestation = InstallAttestation(service: makeAttestationService(), secrets: secrets, log: log)
         _ = try await proof(from: attestation)
         _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey()
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("alice-key-1")
+        try await attestation.serverKnowsKey("alice-key-1")
         _ = try await proof(from: attestation)
         try await attestation.reset()
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("alice-key-1")
         _ = try await proof(from: attestation)
 
         let category = Self.attestationCategory
@@ -80,7 +80,7 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "The server already knew the key")
         expectEntry(.info, category, "Signed an assertion with the key the server knows")
         expectEntry(.info, category, "Forgot the key: the next proof attests a new one")
-        expectEntry(.warning, category, "No key yet for the server to know: the next proof attests a new one")
+        expectEntry(.debug, category, "The server knows a key this attestation no longer keeps: nothing changes")
         expectNoAttestationSecrets()
     }
 
@@ -129,7 +129,7 @@ extension LogCoverageTests {
         let service = makeAttestationService()
         let attestation = InstallAttestation(service: service, secrets: secrets, log: log)
         _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("alice-key-1")
         service.fail(.generateAssertion, with: .invalidKey)
 
         _ = try await proof(from: attestation)
@@ -166,7 +166,7 @@ extension LogCoverageTests {
         _ = try await proof(from: attestation)
         secrets.isLocked = true
         await #expect(throws: TestSecretStore.Unavailable()) { try await proof(from: attestation) }
-        await #expect(throws: TestSecretStore.Unavailable()) { try await attestation.serverKnowsKey() }
+        await #expect(throws: TestSecretStore.Unavailable()) { try await attestation.serverKnowsKey("alice-key-1") }
         await #expect(throws: TestSecretStore.Unavailable()) { try await attestation.reset() }
         secrets.isLocked = false
         try secrets.save(Data([1, 2]) + Data("alice-key-1".utf8), to: "install-attestation.key-id")

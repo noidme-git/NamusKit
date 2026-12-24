@@ -9,14 +9,14 @@ import NamusKitCore
 ///     attestationData: { keyID in .attestation(label: "example-attest-v1", server: server, keyID: keyID) },
 ///     assertionData: .assertion(label: "example-attest-v1", server: server, challenge: challenge, loginKey: key)
 /// )
-/// // Send the proof with the login. Once the server says it accepted an attestation:
-/// try await attestation.serverKnowsKey()
+/// // Send the proof, if there is one, with the login. Once the server says it accepted the proof's attestation:
+/// if let proof { try await attestation.serverKnowsKey(proof.keyID) }
 /// ```
 ///
 /// The first ``proof(attestationData:assertionData:)`` makes a key in the device's secure hardware, has Apple attest
 /// it, keeps the key's ID and the attestation in the secret store, and gives an ``Proof/attestation(keyID:data:)``:
 /// Apple's statement that the key belongs to this app on a real device. Apple attests a key once, so until the app
-/// calls ``serverKnowsKey()``, once the server has accepted the attestation, each proof gives the kept one again,
+/// calls ``serverKnowsKey(_:)``, once the server has accepted the attestation, each proof gives the kept one again,
 /// with no trip to Apple. From then on each proof is an ``Proof/assertion(keyID:data:)``, the key's signature, which
 /// is quick too. When the server answers that it doesn't know the key, call ``reset()``, and the next proof attests a
 /// new one. The key, its attestation and whether the server knows it are kept in the secret store, so they last from
@@ -62,6 +62,14 @@ public actor InstallAttestation {
         case attestation(keyID: String, data: Data)
         /// An assertion by the key named `keyID`, which the server knows: the key's signature over the client data.
         case assertion(keyID: String, data: Data)
+
+        /// The ID of the key the proof is by, for ``InstallAttestation/serverKnowsKey(_:)`` once the server accepts
+        /// the proof's attestation.
+        public var keyID: String {
+            switch self {
+            case .attestation(let keyID, _), .assertion(let keyID, _): keyID
+            }
+        }
     }
 
     private let service: any AppAttestService
@@ -123,21 +131,25 @@ public actor InstallAttestation {
         }
     }
 
-    /// Records that the server accepted an attestation of the key, so each proof from now on is an assertion. It does
-    /// nothing before a key is made.
+    /// Records that the server accepted the attestation of the key named `keyID`, so each proof from now on is an
+    /// assertion by it.
     ///
+    /// Take the ID from the proof the server accepted. A key that has given way to another since, as after a reset
+    /// while the login was out, changes nothing, so the next proof is still the new key's attestation.
+    ///
+    /// - Parameter keyID: The ID of the key whose attestation the server accepted.
     /// - Throws: The secret store's error, or ``IdentityError/malformedStoredData`` or
-    ///   ``IdentityError/unsupportedVersion`` if the stored key ID can't be read.
-    public func serverKnowsKey() throws {
+    ///   ``IdentityError/unsupportedVersion`` if the stored record can't be read.
+    public func serverKnowsKey(_ keyID: String) throws {
         do {
             switch try storedRecord() {
-            case .attested(let keyID, _, _)?, .made(let keyID)?:
+            case .attested(keyID, _, _)?:
                 try save(.known(keyID: keyID))
                 log.info("The server knows the key: proofs are assertions from now on")
-            case .known?:
+            case .known(keyID)?:
                 log.debug("The server already knew the key")
-            case nil:
-                log.warning("No key yet for the server to know: the next proof attests a new one")
+            default:
+                log.debug("The server knows a key this attestation no longer keeps: nothing changes")
             }
         } catch {
             log.error("Couldn't record that the server knows the key: \(error)")

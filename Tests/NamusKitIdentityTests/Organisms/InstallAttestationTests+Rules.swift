@@ -11,7 +11,7 @@ extension InstallAttestationTests {
     @Test func invalidKeyResetsAndAttestsAgain() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("key-1")
         // As after the app was deleted and installed again, with the secret store kept: the device holds no key-1.
         service.fail(.generateAssertion, with: .invalidKey)
 
@@ -23,7 +23,7 @@ extension InstallAttestationTests {
             .generateKey,
             .attestKey(keyID: "key-2", clientDataHash: Self.attestationData("key-2").hash)
         ])
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey(try #require(proof).keyID)
         let next = try await self.proof(from: makeAttestation())
         #expect(next == .assertion(keyID: "key-2", data: Data("assertion-1".utf8)))
     }
@@ -63,7 +63,7 @@ extension InstallAttestationTests {
     @Test func aNewKeyTheServiceCallsInvalidTooIsForgottenAndTheProofThrows() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("key-1")
         service.fail(.generateAssertion, with: .invalidKey)
         service.fail(.attestKey, with: .invalidKey)
 
@@ -89,7 +89,7 @@ extension InstallAttestationTests {
     @Test func anAssertionThatFailsOtherwiseKeepsTheKey() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("key-1")
         service.fail(.generateAssertion, with: .failed(code: 0))
 
         await #expect(throws: AppAttestError.failed(code: 0)) { try await proof(from: attestation) }

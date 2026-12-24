@@ -118,7 +118,7 @@ extension InstallAttestationTests {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
 
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("key-1")
         let first = try await proof(from: attestation)
         let second = try await proof(from: attestation)
 
@@ -134,7 +134,7 @@ extension InstallAttestationTests {
     @Test func thatTheServerKnowsTheKeyIsKeptForTheNextLaunch() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("key-1")
 
         let proof = try await proof(from: makeAttestation())
 
@@ -144,10 +144,25 @@ extension InstallAttestationTests {
     @Test func theServerKnowingAKeyBeforeAnyIsMadeChangesNothing() async throws {
         let attestation = makeAttestation()
 
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("key-1")
         let proof = try await proof(from: attestation)
 
         #expect(proof == .attestation(keyID: "key-1", data: Data("attestation-1".utf8)))
+    }
+
+    @Test func theServerKnowingAKeyThatGaveWayToAnotherChangesNothing() async throws {
+        let attestation = makeAttestation()
+        let first = try #require(try await proof(from: attestation))
+        // While the login with the first proof is out, a reset makes the next proof attest another key.
+        try await attestation.reset()
+        let second = try await proof(from: attestation)
+
+        try await attestation.serverKnowsKey(first.keyID)
+        let next = try await proof(from: attestation)
+
+        #expect(first.keyID == "key-1")
+        #expect(second == .attestation(keyID: "key-2", data: Data("attestation-2".utf8)))
+        #expect(next == second)
     }
 
     @Test func proofsAskedForAtOnceShareOneNewKeyAndOneAttestation() async throws {
@@ -174,7 +189,7 @@ extension InstallAttestationTests {
     @Test func afterAResetTheNextProofAttestsANewKey() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("key-1")
 
         try await attestation.reset()
         let proof = try await proof(from: attestation)
@@ -202,7 +217,7 @@ extension InstallAttestationTests {
             Issue.record("The proof after the reset isn't an attestation")
             return
         }
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey(keyID)
         let relaunched = try await proof(from: makeAttestation())
         #expect(relaunched == .assertion(keyID: keyID, data: Data("assertion-1".utf8)))
         #expect(keysMade == 2)
@@ -212,7 +227,7 @@ extension InstallAttestationTests {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
         let attested = secrets.load("install-attestation.key-id")
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("key-1")
         let known = secrets.load("install-attestation.key-id")
 
         let hash = [UInt8](Self.attestationData("key-1").hash)
@@ -224,7 +239,7 @@ extension InstallAttestationTests {
     @Test func aResetIsKeptForTheNextLaunch() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("key-1")
         try await attestation.reset()
 
         let proof = try await proof(from: makeAttestation())
@@ -247,7 +262,7 @@ extension InstallAttestationTests {
         let secrets = FaultInjectingSecretStore()
         let attestation = makeAttestation(secrets: secrets)
         _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("key-1")
 
         secrets.fail([.load], with: CoreError.deviceLocked)
         await #expect(throws: CoreError.deviceLocked) { try await proof(from: attestation) }
@@ -307,7 +322,7 @@ extension InstallAttestationTests {
     @Test func aWipeForgetsTheKeySoTheNextLaunchAttestsANewOne() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey()
+        try await attestation.serverKnowsKey("key-1")
         let wipe = DataWipe(steps: [attestation.wipeStep()], journal: InMemoryKeyValueStore())
 
         let first = await wipe.run()
