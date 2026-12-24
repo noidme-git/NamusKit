@@ -2,6 +2,7 @@ package backup
 
 import (
 	"bytes"
+	"time"
 
 	"github.com/noidme-git/NamusKit/relay/keyfile"
 )
@@ -31,3 +32,12 @@ func Seal(key keyfile.Key, name string, plain []byte) ([]byte, error) {
 
 // ChunkSize is how many bytes of the archive each sealed part holds, but the last.
 const ChunkSize = chunkSize
+
+// Authorization is the SigV4 Authorization header the S3 target signs a request with: its method, its path as it
+// stands before escaping, its headers by their lower-case names, and the hex SHA-256 of its payload, for a key ID and
+// secret, in a region, at a time.
+func Authorization(method, path string, headers [][2]string, payload, keyID, secret, region string,
+	at time.Time) string {
+	return authorization(signedRequest{method: method, path: escapePath(path), headers: headers, payload: payload},
+		s3Access{region: region, keyID: keyID, secret: func() []byte { return []byte(secret) }}, at)
+}
