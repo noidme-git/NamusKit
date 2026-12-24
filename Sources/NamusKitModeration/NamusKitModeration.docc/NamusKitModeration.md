@@ -38,6 +38,10 @@ writes an identifier only redacted, never a report's words.
 
 ## Topics
 
+### Essentials
+
+- <doc:ReportRecords>
+
 ### Subjects and reports
 
 - ``ReportSubject``
