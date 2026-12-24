@@ -17,6 +17,8 @@ const (
 	RepeatedRuleID Fault = "a rule ID an earlier rule has"
 	// BadFailedWords are failure words that aren't one line a client reads as a reason's words.
 	BadFailedWords Fault = "failure words that aren't one line a client reads"
+	// BadHeldWords are held words that aren't one line a client reads as a reason's words.
+	BadHeldWords Fault = "held words that aren't one line a client reads"
 )
 
 // Error renders the fault.

@@ -194,6 +194,37 @@ func TestDecideRuleRefs(t *testing.T) {
 	}
 }
 
+func TestDecideHeldWords(t *testing.T) {
+	inOtherWords := policy.Verdict{Action: policy.Hold, Reason: nostr.Reason{Code: nostr.CodeRestricted,
+		Words: "a rule's own words", Rule: "hold.price"}}
+	tests := []struct {
+		name    string
+		options chain.Options
+		want    chain.Decision
+	}{
+		{"every hold is in the chain's words", chain.Options{Held: "waiting for a moderator"},
+			chain.Decision{By: "a",
+				Verdict: policy.Verdict{Action: policy.Hold, Reason: nostr.Reason{Code: nostr.CodeRestricted,
+					Words: "waiting for a moderator", Rule: "hold.new-key"}},
+				Holds: []nostr.Reason{
+					{Code: nostr.CodeRestricted, Words: "waiting for a moderator", Rule: "hold.new-key"},
+					{Code: nostr.CodeRestricted, Words: "waiting for a moderator", Rule: "hold.price"}}}},
+		{"every hold is in the default words when the chain gives none", chain.Options{},
+			chain.Decision{By: "a", Verdict: policy.HoldFor("new-key"),
+				Holds: []nostr.Reason{policy.HoldFor("new-key").Reason, policy.HoldFor("price").Reason}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var calls trace
+			c := newChain(t, rules(&calls, []answer{says(policy.HoldFor("new-key")), says(inOtherWords)}),
+				test.options)
+			if got := c.Decide(policy.Input{}, &writer{trace: &calls}); !equal(got, test.want) {
+				t.Errorf("got %+v, want %+v", got, test.want)
+			}
+		})
+	}
+}
+
 func TestCommit(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -387,9 +418,13 @@ func TestNewRefuses(t *testing.T) {
 			chain.Errors{{Rule: -1, Fault: chain.BadFailedWords}}},
 		{"failure words that end as a rule does", named("kinds"), chain.Options{Failed: "it failed [kinds]"},
 			chain.Errors{{Rule: -1, Fault: chain.BadFailedWords}}},
-		{"every fault at once, in order", named("A", "b", "b"), chain.Options{Failed: "\t"},
+		{"held words on two lines", named("kinds"), chain.Options{Held: "held\nfor review"},
+			chain.Errors{{Rule: -1, Fault: chain.BadHeldWords}}},
+		{"held words that end as a rule does", named("kinds"), chain.Options{Held: "held [hold.new-key]"},
+			chain.Errors{{Rule: -1, Fault: chain.BadHeldWords}}},
+		{"every fault at once, in order", named("A", "b", "b"), chain.Options{Failed: "\t", Held: "\n"},
 			chain.Errors{{Rule: 0, Fault: chain.BadRuleID}, {Rule: 2, Fault: chain.RepeatedRuleID},
-				{Rule: -1, Fault: chain.BadFailedWords}}},
+				{Rule: -1, Fault: chain.BadFailedWords}, {Rule: -1, Fault: chain.BadHeldWords}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
