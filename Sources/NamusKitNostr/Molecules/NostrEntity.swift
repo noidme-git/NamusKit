@@ -74,7 +74,7 @@ public enum NostrEntity: Sendable, Hashable {
     ///
     /// Relay hints that aren't `ws` or `wss` URLs, or are longer than a record's 255 bytes, are left out, and so are
     /// the hints from the first that would take the text past 5,000 characters, so ``init(bech32:)`` reads every link
-    /// written. An event's kind past 65,535, which no relay takes, is left out too.
+    /// written. An event's kind outside 0 to 65,535, which no relay takes, is left out too.
     ///
     /// - Throws: ``NostrError/identifierTooLong`` when an address's identifier is longer than an `naddr` holds.
     public var bech32: String {
