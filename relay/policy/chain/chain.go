@@ -4,7 +4,8 @@
 // no rule refuses: an event some rule holds and none refuses is held, with every hold's reason, each in the chain's
 // words for holds. An event no rule objects to is accepted, and only then do the rules that record commit. An event
 // the relay holds for review already, sent again, gets the answer its sender got first, byte for byte: no rule runs,
-// and nothing is recorded.
+// and nothing is recorded. An event a moderator approved passes every hold as the relay imports it, whichever rule
+// held it first: the rules still run, so a rule that refuses it, such as a ban made since, still refuses it.
 //
 // A rule that fails, by panicking or by giving a verdict its sender would misread, refuses that one event with an
 // error, as "error: the relay's write policy failed", and the chain goes on to the next event as before. A failure's
@@ -115,7 +116,8 @@ type Decision struct {
 }
 
 // Decide runs the chain's rules on in, reading f, and decides. Each rule reads the time from in.Now. An event the
-// relay holds for review already gets the answer it got first, and no rule runs.
+// relay holds for review already gets the answer it got first, and no rule runs. An event a moderator approved
+// (policy.Facts.Approved) passes every rule's hold, and is refused only by a rule that refuses it.
 func (c *Chain) Decide(in policy.Input, f policy.Facts) Decision {
 	if first, isHeld := f.Held(in.Event.ID); isHeld {
 		return Decision{Verdict: policy.Verdict{Action: policy.Hold, Reason: first}, Resent: true}
@@ -133,6 +135,9 @@ func (c *Chain) Decide(in policy.Input, f policy.Facts) Decision {
 		case policy.Reject, policy.ShadowReject:
 			return Decision{Verdict: c.shown(v), By: r.ID()}
 		case policy.Hold:
+			if f.Approved(in.Event.ID) {
+				continue // a moderator approved this very event, so no hold holds it again
+			}
 			v.Reason.Words = c.heldWords()
 			if len(held.Holds) == 0 {
 				held = Decision{Verdict: v, By: r.ID()}

@@ -9,7 +9,6 @@ import (
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
-	"github.com/noidme-git/NamusKit/relay/policy/chain"
 	"github.com/noidme-git/NamusKit/relay/policy/policytest"
 	"github.com/noidme-git/NamusKit/relay/policy/quota"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -36,10 +35,25 @@ func in(cell string) []string {
 	return []string{"g", cell}
 }
 
-// approve passes in as a moderator's approval does: its chain accepts it, and commits what it teaches.
-func (r *relay) approve(in policy.Input) {
-	r.now = in.Now
-	r.chain.Commit(in, chain.Decision{Verdict: policy.Verdict{Action: policy.Accept}}, r.facts)
+// approve approves in, an event the relay holds, as a moderator does: the facts keep it approved, and the relay
+// imports its bytes through the chain, which must accept it.
+func (r *relay) approve(t *testing.T, in policy.Input) {
+	t.Helper()
+	held, isHeld := r.facts.Holds[in.Event.ID]
+	if !isHeld {
+		t.Fatal("approving an event the relay doesn't hold")
+	}
+	held.Approved = true
+	r.facts.Holds[in.Event.ID] = held
+	if got := r.send(imported(in, in.Now)); got != "" {
+		t.Errorf("the approved event, imported: got %q, want it accepted", got)
+	}
+}
+
+// imported is in as the relay's import brings it back at now: the same bytes, from no client's network.
+func imported(in policy.Input, now time.Time) policy.Input {
+	in.Source, in.Received, in.Now = policy.Source{Type: policy.SourceImport}, now, now
+	return in
 }
 
 func TestHoldHoldsANewKeysEvents(t *testing.T) {
@@ -67,9 +81,9 @@ func TestHoldHoldsAKeysFirstEvents(t *testing.T) {
 		{"a key's first event", one, heldNew},
 		{"an old key's first, as every key's are", bob.Input(item("one", "bikes", noon), noon), heldNew},
 	})
-	r.approve(one)
+	r.approve(t, one)
 	r.play(t, []step{{"its second, once its first passed", two, heldNew}})
-	r.approve(two)
+	r.approve(t, two)
 	r.play(t, []step{
 		{"its third, once two passed", alice.Input(item("three", "bikes", noon), noon), ""},
 		{"and every one after", alice.Input(item("four", "bikes", noon), noon), ""},
@@ -81,7 +95,7 @@ func TestHoldHoldsAKeysFirstEvents(t *testing.T) {
 			When: quota.HoldWhen{NewKey: &quota.NewKeyHold{YoungerThan: days(7), First: atMost(1)}}}))
 		first := alice.Input(item("one", "bikes", noon), noon)
 		r.play(t, []step{{"a new key's first event", first, heldNew}})
-		r.approve(first)
+		r.approve(t, first)
 		later := noon.Add(7 * 24 * time.Hour)
 		r.play(t, []step{
 			{"its second, while it's new", alice.Input(item("two", "bikes", noon), noon), heldNew},

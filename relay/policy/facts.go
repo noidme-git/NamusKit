@@ -22,8 +22,11 @@ type Facts interface {
 	// Address is what the relay keeps of an address; false when it keeps nothing.
 	Address(a nostr.Address) (AddressFacts, bool)
 	// Held is the reason the relay answered an event it holds for review with, by the event's ID, so a resent held
-	// event gets the same answer; false when it doesn't hold it.
+	// event gets the same answer; false when it doesn't hold it, and once a moderator approved it (Approved).
 	Held(id string) (nostr.Reason, bool)
+	// Approved reports whether a moderator approved the event the relay held for review by id, which the relay hasn't
+	// accepted since: its chain lets it pass every hold, as it's imported byte for byte.
+	Approved(id string) bool
 	// Bans is the ban list in force, never nil.
 	Bans() *bans.List
 }
