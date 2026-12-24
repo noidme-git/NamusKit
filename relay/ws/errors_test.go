@@ -38,7 +38,11 @@ func lostToAReset(t *testing.T) (error, []string) {
 	if _, err := ws.Dial(t.Context(), "ws://"+server.Listener.Addr().String()+"/", opts); err != nil {
 		t.Fatalf("Dial: %v", err)
 	}
-	addresses := []string{server.Listener.Addr().String(), client.LocalAddr().String(), "127.0.0.1"}
+	host, _, err := net.SplitHostPort(server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	addresses := []string{server.Listener.Addr().String(), client.LocalAddr().String(), host}
 	// Closing with no linger resets the connection: no close frame, no FIN.
 	if err := client.SetLinger(0); err != nil {
 		t.Fatal(err)
