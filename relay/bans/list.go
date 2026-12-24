@@ -2,14 +2,12 @@ package bans
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"net/netip"
 	"slices"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
-	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // List is a ban list as a file of its lines gives it: every entry Parse could read, and for each value the entry in
@@ -18,7 +16,8 @@ type List struct {
 	entries  []Entry         // every entry read, in the file's order
 	latest   map[valueOf]int // for each subject's value, the index in entries of its latest entry
 	networks []netip.Prefix  // every network an entry names, once each, in the file's order
-	problems []Problem       // the lines left out
+	problems []Problem       // the lines left out, and those that don't follow the line before them
+	head     string          // the hash the next line follows: the last line's, or genesis
 }
 
 // valueOf is one value of one subject.
@@ -27,17 +26,23 @@ type valueOf struct {
 	value   string
 }
 
-// Fault is what's wrong with a line Parse leaves out.
+// Fault is what's wrong with a line of a ban file.
 type Fault string
 
 const (
 	// Unreadable is a line that isn't an entry: not JSON, not this format's version, a key in another case or given
-	// twice, a field missing, or a value its rule refuses.
+	// twice, a field missing, a value its rule refuses, or no hash at its end. Parse leaves it out.
 	Unreadable Fault = "a line that isn't an entry"
+	// Edited is a line its hash doesn't cover: changed after it was written. Parse leaves it out, since what it
+	// says can't be trusted.
+	Edited Fault = "a line its hash doesn't cover"
+	// Unlinked is a line that doesn't follow the line before it: a line before it was removed, moved or added, or
+	// the line itself was. Its own hash covers it, so Parse keeps it.
+	Unlinked Fault = "a line that doesn't follow the line before it"
 )
 
-// Problem is one line of a ban file that Parse leaves out: its number, counting the file's lines from 1, and what's
-// wrong with it. It never holds the line's text.
+// Problem is one line of a ban file that breaks the format or its chain: its number, counting the file's lines from
+// 1, and what's wrong with it. It never holds the line's text.
 type Problem struct {
 	// Line is the line's number, from 1.
 	Line int
@@ -50,54 +55,35 @@ func (p Problem) String() string {
 	return fmt.Sprintf("line %d: %s", p.Line, p.Fault)
 }
 
-// line is one line of a ban file, as JSON. Its keys are written in this order.
-type line struct {
-	V      int     `json:"v"`
-	Type   Subject `json:"type"`
-	Value  string  `json:"value"`
-	Lift   bool    `json:"lift,omitempty"`
-	Why    string  `json:"why"`
-	Ticket string  `json:"ticket"`
-	At     int64   `json:"at"`
-	Until  int64   `json:"until,omitempty"`
-}
-
-// version is the format's version, which every line gives as "v".
-const version = 1
-
-// Parse reads a ban file: JSON lines, each ended by a newline. A line it can't read is left out, and Problems lists
-// it; the others are kept, so one bad line never loses the rest. A last line with no newline is still being written,
-// or was cut short, so it's left out too, and isn't a problem. Parse(nil) is the empty list, which a new file starts
-// from.
+// Parse reads a ban file: JSON lines, each ended by a newline, chained by their hashes (see line.go's format). A
+// line it can't read, or that its hash doesn't cover, is left out; a line that doesn't follow the line before it is
+// kept. Problems lists each, so one bad line never loses the rest, and an edit by hand shows up where it is. The first
+// line may follow any hash: 64 zeros for a new list, or a compacted list's last. A last line with no newline is still
+// being written, or was cut short, so it's left out too, and isn't a problem. Parse(nil) is the empty list, which a
+// new file starts from.
 func Parse(data []byte) *List {
-	l := &List{latest: map[valueOf]int{}}
+	l := &List{latest: map[valueOf]int{}, head: genesis}
+	follows := "" // the hash the next line must follow; "" for any, as the first may
 	for number := 1; ; number++ {
 		text, rest, whole := bytes.Cut(data, []byte("\n"))
 		if !whole {
 			return l
 		}
 		data = rest
-		e, readable := parseLine(text)
-		if !readable {
-			l.problems = append(l.problems, Problem{Line: number, Fault: Unreadable})
-			continue
+		e, prev, hash, fault := decodeLine(text)
+		if fault == "" && follows != "" && prev != follows {
+			fault = Unlinked
 		}
-		l.add(e)
+		if fault != "" {
+			l.problems = append(l.problems, Problem{Line: number, Fault: fault})
+		}
+		if fault == "" || fault == Unlinked {
+			l.add(e)
+		}
+		if follows = hash; hash != "" {
+			l.head = hash
+		}
 	}
-}
-
-// parseLine reads one line, without its newline, as an entry.
-func parseLine(text []byte) (Entry, bool) {
-	var w line
-	if strict.Decode(text, &w) != nil || w.V != version {
-		return Entry{}, false
-	}
-	e := Entry{Subject: w.Type, Value: w.Value, Lift: w.Lift, Why: w.Why, Ticket: w.Ticket,
-		At: time.Unix(w.At, 0).UTC()}
-	if w.Until != 0 {
-		e.Until = time.Unix(w.Until, 0).UTC()
-	}
-	return e, e.check() == nil
 }
 
 // add puts e, which check takes, at the list's end: the latest entry for its value.
@@ -181,25 +167,37 @@ func (l *List) MatchEvent(ev nostr.Event, now time.Time) (Entry, bool) {
 	return l.Match(Held, ev.ID, now)
 }
 
-// Append builds the lines that add entries at the file's end, in their order, each ended by a newline, for its writer
-// to append; the list doesn't change. It refuses an entry a rule refuses, naming it by its place among entries and
-// never by its value, and then builds nothing.
+// Append builds the lines that add entries at the file's end, in their order, each ended by a newline and following
+// the line before it, the first following the list's last line, for its writer to append; the list doesn't change.
+// So a writer appends to the file it last parsed, holding it to itself while it writes. Append refuses an entry a rule
+// refuses, naming it by its place among entries and never by its value, and then builds nothing.
 func (l *List) Append(entries ...Entry) ([]byte, error) {
-	var lines bytes.Buffer
-	encoder := json.NewEncoder(&lines)
-	encoder.SetEscapeHTML(false)
+	var lines []byte
+	prev := l.head
 	for index, e := range entries {
 		if err := e.check(); err != nil {
 			return nil, fmt.Errorf("bans: entry %d: %w", index+1, err)
 		}
-		w := line{V: version, Type: e.Subject, Value: e.Value, Lift: e.Lift, Why: e.Why, Ticket: e.Ticket,
-			At: e.At.Unix()}
-		if !e.Until.IsZero() {
-			w.Until = e.Until.Unix()
-		}
-		if err := encoder.Encode(w); err != nil {
+		text, hash, err := encodeLine(prev, e)
+		if err != nil {
 			return nil, err
 		}
+		lines, prev = append(lines, text...), hash
 	}
-	return lines.Bytes(), nil
+	return lines, nil
+}
+
+// Snapshot builds a new file for the list as it is at now: its entries in force, the latest for each value, in the
+// file's order, leaving out those a later entry lifted or overtook and those that lapsed. Its first line follows the
+// list's last, so the snapshot carries the chain on, and whoever kept the old file's last hash can tell the snapshot
+// came from it. Its writer puts it in the old file's place whole (written beside it, then renamed over it), and
+// appends after it.
+func (l *List) Snapshot(now time.Time) ([]byte, error) {
+	var live []Entry
+	for index, e := range l.entries {
+		if l.latest[valueOf{e.Subject, e.Value}] == index && e.inForce(now) {
+			live = append(live, e)
+		}
+	}
+	return l.Append(live...)
 }

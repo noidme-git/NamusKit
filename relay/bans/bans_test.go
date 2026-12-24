@@ -185,14 +185,13 @@ func sameEntry(a, b bans.Entry) bool {
 }
 
 func TestParseLeavesOutWhatItCantRead(t *testing.T) {
-	good, err := bans.Parse(nil).Append(entry(bans.Key, keyA, "spam.repeat", 0))
+	data, err := bans.Parse(nil).Append(entry(bans.Key, keyA, "spam.repeat", 0), entry(bans.Key, keyB,
+		"spam.repeat", 0))
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := bans.Parse(nil).Append(entry(bans.Key, keyB, "spam.repeat", 0))
-	if err != nil {
-		t.Fatal(err)
-	}
+	lines := strings.SplitAfter(string(data), "\n")
+	first, second := lines[0], lines[1]
 	tests := []struct {
 		name string
 		data string
@@ -200,18 +199,17 @@ func TestParseLeavesOutWhatItCantRead(t *testing.T) {
 		want []bans.Problem
 	}{
 		{"an empty file", "", nil, nil},
-		{"a line that isn't JSON", string(good) + "not json\n" + string(other), []string{keyA, keyB},
+		{"a line that isn't JSON", first + "not json\n" + second, []string{keyA, keyB},
 			[]bans.Problem{{Line: 2, Fault: bans.Unreadable}}},
-		{"a blank line", string(good) + "\n" + string(other), []string{keyA, keyB},
+		{"a blank line", first + "\n" + second, []string{keyA, keyB},
 			[]bans.Problem{{Line: 2, Fault: bans.Unreadable}}},
-		{"a key in another case", strings.Replace(string(good), `"why"`, `"Why"`, 1) + string(other),
+		{"a key in another case", strings.Replace(first, `"why"`, `"Why"`, 1) + second,
 			[]string{keyB}, []bans.Problem{{Line: 1, Fault: bans.Unreadable}}},
-		{"a subject this reader doesn't know", strings.Replace(string(good), `"key"`, `"colour"`, 1), nil,
+		{"a subject this reader doesn't know", strings.Replace(first, `"key"`, `"colour"`, 1), nil,
 			[]bans.Problem{{Line: 1, Fault: bans.Unreadable}}},
-		{"another version", strings.Replace(string(good), `"v":1`, `"v":2`, 1), nil,
+		{"another version", strings.Replace(first, `"v":1`, `"v":2`, 1), nil,
 			[]bans.Problem{{Line: 1, Fault: bans.Unreadable}}},
-		{"a last line still being written", string(good) + strings.TrimSuffix(string(other), "\n"),
-			[]string{keyA}, nil},
+		{"a last line still being written", first + strings.TrimSuffix(second, "\n"), []string{keyA}, nil},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
