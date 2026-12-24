@@ -16,12 +16,18 @@ import (
 	"github.com/noidme-git/NamusKit/relay/plans"
 )
 
-// Targets are what a plan's steps act on, one for each kind of step. A step whose target isn't given makes its plan
-// refused (ErrNoTarget), so an instance gives the targets of the steps its plans hold: a plan leaves out the steps
-// for a module the instance doesn't run.
+// Targets are the services a plan's steps act on, each step on those its kind needs. A step whose targets aren't
+// given makes its plan refused (ErrNoTarget), so an instance gives the targets of the steps its plans hold: a plan
+// leaves out the steps for a module the instance doesn't run.
 type Targets struct {
-	// Relay is the relay's own store, which delete-events deletes from: Strfry, for a relay that runs strfry.
+	// Relay is the relay's own store, which delete-events deletes from and import imports into: Strfry, for a relay
+	// that runs strfry.
 	Relay Relay
+	// Reader reads the relay's own store: hold copies events from it, and import reads back what it imported.
+	Reader Reader
+	// Holds is the write policy's hold store, which hold copies events into, import takes them from and release
+	// drops them from.
+	Holds HoldStore
 	// Bans is the relay's ban list, which deny appends bans to and undeny lifts of them: a writer of its file, which
 	// the policy, the gate, the blob server and search read.
 	Bans *banfile.Writer
@@ -50,6 +56,30 @@ type Relay interface {
 	// it's given. Importing an event the store holds already is no error. Its errors name what failed, never a value
 	// the event holds.
 	Import(ctx context.Context, raw []byte) error
+}
+
+// Reader reads the relay's own store, as the hold and import steps read it.
+type Reader interface {
+	// Read returns the events the store holds of ids, each by its ID, with its JSON as the store gives it; an ID it
+	// doesn't hold has none. It returns an error when it can't read, as when ctx ends first; then the executor runs
+	// its step again later. Its errors name what failed, never a value.
+	Read(ctx context.Context, ids []string) (map[string][]byte, error)
+}
+
+// HoldStore is the write policy's hold store, where events held for review wait, byte for byte, for a decision, as
+// the hold, import and release steps change it. Each method returns an error when it can't do what it says, as when
+// ctx ends first; then the executor runs its step again later. Its errors name what failed, never a value.
+type HoldStore interface {
+	// Hold keeps raw, the JSON of the event id as the relay's store gives it, held for review for why, the plan's
+	// reason, unless it holds an event by id already.
+	Hold(ctx context.Context, id string, raw []byte, why string) error
+	// Approve records that a moderator approved the event held by id, so the write policy lets it through as it's
+	// imported (P-17), and returns its JSON exactly as the store keeps it. Asked again, it gives it again, until the
+	// relay has taken it. It returns an error for an ID the store holds no event by.
+	Approve(ctx context.Context, id string) ([]byte, error)
+	// Release drops the event held by id from the store. It's idempotent: releasing an event the store doesn't hold,
+	// or released before, is no error.
+	Release(ctx context.Context, id string) error
 }
 
 // BlobOwners is the blob server's record of which keys own each blob, as a delete-blobs step that names keys changes
@@ -99,6 +129,12 @@ func (t Targets) has(step plans.Step) bool {
 	switch step.Kind {
 	case plans.KindDeny, plans.KindUndeny:
 		return t.Bans != nil
+	case plans.KindHold:
+		return t.Reader != nil && t.Holds != nil
+	case plans.KindImport:
+		return t.Reader != nil && t.Holds != nil && t.Relay != nil
+	case plans.KindRelease:
+		return t.Holds != nil
 	case plans.KindDeleteEvents:
 		return t.Relay != nil
 	case plans.KindDeleteBlobs:
@@ -118,6 +154,12 @@ func (t Targets) run(ctx context.Context, at time.Time, plan plans.Plan, step pl
 	switch step.Kind {
 	case plans.KindDeny, plans.KindUndeny:
 		return t.Bans.Append(entries(at, plan, step)...)
+	case plans.KindHold:
+		return t.hold(ctx, plan, step)
+	case plans.KindImport:
+		return t.importHeld(ctx, step)
+	case plans.KindRelease:
+		return t.release(ctx, step)
 	case plans.KindDeleteEvents:
 		return t.deleteEvents(ctx, step)
 	case plans.KindDeleteBlobs:
@@ -146,6 +188,68 @@ func entries(at time.Time, plan plans.Plan, step plans.Step) []bans.Entry {
 		made = append(made, entry)
 	}
 	return made
+}
+
+// hold copies the events a hold step names from the relay's store into the hold store, each its JSON as the store
+// gives it, held for the plan's reason. An event the store doesn't hold, as one its author deleted, has nothing to
+// hold.
+func (t Targets) hold(ctx context.Context, plan plans.Plan, step plans.Step) error {
+	found, err := t.Reader.Read(ctx, step.Events)
+	if err != nil {
+		return err
+	}
+	for _, id := range step.Events {
+		raw, stored := found[id]
+		if !stored {
+			continue
+		}
+		if err := t.Holds.Hold(ctx, id, raw, plan.Why); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// importHeld imports into the relay's store each event an import step names that the store doesn't hold, as the
+// hold store gives it once it has approved it, then reads them back. It returns ErrNotImported while the store
+// doesn't hold every one, so the step runs again and the release after it waits: the hold store keeps an event until
+// the relay has it.
+func (t Targets) importHeld(ctx context.Context, step plans.Step) error {
+	found, err := t.Reader.Read(ctx, step.Events)
+	if err != nil {
+		return err
+	}
+	for _, id := range step.Events {
+		if _, stored := found[id]; stored {
+			continue
+		}
+		raw, err := t.Holds.Approve(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := t.Relay.Import(ctx, raw); err != nil {
+			return err
+		}
+	}
+	if found, err = t.Reader.Read(ctx, step.Events); err != nil {
+		return err
+	}
+	for _, id := range step.Events {
+		if _, stored := found[id]; !stored {
+			return ErrNotImported
+		}
+	}
+	return nil
+}
+
+// release drops each event a release step names from the hold store.
+func (t Targets) release(ctx context.Context, step plans.Step) error {
+	for _, id := range step.Events {
+		if err := t.Holds.Release(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // deleteEvents deletes from the relay what a delete-events step names, a filter at a time: its events by ID; each

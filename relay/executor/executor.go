@@ -33,6 +33,10 @@ const (
 	// it, a step done out of order, or a record that's neither a plan nor a step done. The error that wraps it names
 	// the line, the header line 1, never its text.
 	ErrDamaged Error = "executor: a journal record that isn't one the executor writes"
+	// ErrNotImported is an import step's event that the relay's store doesn't hold once it's imported, as when the
+	// relay refused it without saying so: the step runs again, and the release after it waits until the store has
+	// every one.
+	ErrNotImported Error = "executor: an imported event the relay's store doesn't hold"
 )
 
 // Actor is who the case journal records the executor's moves as made by: the module that carried out the
