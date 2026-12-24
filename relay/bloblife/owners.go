@@ -24,8 +24,12 @@ func (l *Lifecycle) Delete(record Record, owner string) (Record, Effects, error)
 
 // Takedown decides on a moderator's takedown of the blob, as the relay's moderation orders one through the server's
 // control socket (contract.BlobRemover): its Effects delete it at once, as TakenDown, and purge its copies, whoever
-// owns it and whatever holds it, since the takedown's plan has kept what its case needs.
+// owns it and whatever holds it, since the takedown's plan has kept what its case needs. A takedown of no blob, as
+// one run again after the blob went, has no effects.
 func (l *Lifecycle) Takedown(record Record) Effects {
+	if record.none() {
+		return Effects{}
+	}
 	return removing(TakenDown)
 }
 

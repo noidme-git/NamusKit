@@ -9,13 +9,14 @@ import (
 	"github.com/noidme-git/NamusKit/relay/contract"
 )
 
-// Due reports whether the classifier is to be asked about record now: the namespace has one, the blob is pending,
-// and its next check has come, as it has at once for a new blob, and for one taken before the namespace had a
-// classifier. The server asks, with Check, when a blob is uploaded and whenever its clock passes a pending blob's
-// NextCheck, and only of a blob it isn't asking about already: Due reads the record alone, so it stays true while a
-// check is in flight.
+// Due reports whether the classifier is to be asked about record now: the namespace has one, the record is of a blob,
+// which is pending, and its next check has come, as it has at once for a new blob, and for one taken before the
+// namespace had a classifier. The server asks, with Check, when a blob is uploaded and whenever its clock passes a
+// pending blob's NextCheck, and only of a blob it isn't asking about already: Due reads the record alone, so it stays
+// true while a check is in flight.
 func (l *Lifecycle) Due(record Record) bool {
-	return l.classifier != nil && record.Safety == contract.SafetyPending && !l.now().Before(record.NextCheck)
+	return l.classifier != nil && !record.none() && record.Safety == contract.SafetyPending &&
+		!l.now().Before(record.NextCheck)
 }
 
 // SafetySource is the source of the drafts a safety check writes, as a ticket names the part of the relay that wrote
@@ -55,11 +56,11 @@ func (f Finding) Err() error {
 // Check asks the classifier about the blob of record, a record that is Due, and returns what it found, for Apply. It
 // changes no record, so the server holds nothing while the classifier, often a service outside it, takes its time;
 // once Check returns, the server holds the blob, reads its record again and applies the finding to that. A namespace
-// with no classifier asks nothing and returns no finding. The server asks one check at a time about a blob: a second
-// asked while the first is in flight costs the classifier another call, and its finding moves the blob no further
-// than the first's does (Apply).
+// with no classifier asks nothing and returns no finding, as for a record of no blob. The server asks one check at a
+// time about a blob: a second asked while the first is in flight costs the classifier another call, and its finding
+// moves the blob no further than the first's does (Apply).
 func (l *Lifecycle) Check(ctx context.Context, record Record) Finding {
-	if l.classifier == nil {
+	if l.classifier == nil || record.none() {
 		return Finding{}
 	}
 	blob := record.Blob
@@ -190,8 +191,12 @@ func (l *Lifecycle) Decide(record Record, to contract.SafetyState) (Record, erro
 // server's control socket (contract.BlobRemover): it returns record quarantined, served to no one and kept past every
 // retention clock, and flagged, so no classifier is asked about it again and a moderator Decides it clean or blocked;
 // a blocked blob stays blocked. Its Effects purge the blob's copies and draft nothing, since the order comes from a
-// case already open.
+// case already open. A quarantine of no blob, as one run again after the blob went, comes back with it as it is and
+// no effects.
 func (l *Lifecycle) Quarantine(record Record) (Record, Effects) {
+	if record.none() {
+		return record, Effects{}
+	}
 	if record.Safety != contract.SafetyBlocked {
 		record.Safety = contract.SafetyFlagged
 	}

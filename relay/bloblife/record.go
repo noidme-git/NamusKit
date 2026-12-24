@@ -9,7 +9,10 @@ import (
 )
 
 // Record is what a server keeps about one blob beside its bytes. A Lifecycle makes it and changes it; the server
-// stores it as it is given. The zero Record is no blob.
+// stores it as it is given. The zero Record is no blob, as the server has for a hash it holds nothing of: Upload
+// takes it for a new blob's, and every other decision on it, as a step of moderation's run again after the blob
+// went, comes back with it as it is and no effects, or refuses it as it would any record it doesn't take (Delete,
+// Decide).
 type Record struct {
 	// Blob names the blob: its hash, its type and its size.
 	Blob contract.BlobRef
@@ -55,6 +58,11 @@ func removed(list []string, value string) []string {
 	return slices.Sorted(slices.Values(slices.DeleteFunc(slices.Clone(list), func(item string) bool {
 		return item == value
 	})))
+}
+
+// none reports whether the record is of no blob, as the zero Record is: it names no hash.
+func (r Record) none() bool {
+	return r.Blob.Hash == ""
 }
 
 // later is the later of a and b.
@@ -139,8 +147,12 @@ func (r Record) Descriptor(server string) Descriptor {
 // descriptor's. They're what a purge drops, and so every copy only while the server lets a cache keep one nowhere
 // else. BUD-01 has a server answer with a blob at any extension a client gives, so the server marks an answer
 // cacheable only at one of these URLs, as it finds the request's among them: at another extension, with a query, or
-// with the hash in capitals, it answers, with the blob or none, under Cache-Control: no-store.
+// with the hash in capitals, it answers, with the blob or none, under Cache-Control: no-store. A record of no blob
+// has none.
 func (r Record) URLs(origins ...string) []string {
+	if r.none() {
+		return nil
+	}
 	var urls []string
 	for _, origin := range origins {
 		urls = append(urls, r.address(origin))

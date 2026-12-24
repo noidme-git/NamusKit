@@ -32,7 +32,7 @@ func (l *Lifecycle) Upload(uploader string, blob contract.BlobRef, known Record)
 	if _, banned := list.Match(bans.Hash, blob.Hash, now); banned || known.Safety == contract.SafetyBlocked {
 		return Record{}, Banned
 	}
-	if known.Blob.Hash == "" {
+	if known.none() {
 		return Record{Blob: blob, Owners: []string{uploader}, Stored: now, LastUploaded: now}, nil
 	}
 	record := known
@@ -57,7 +57,7 @@ func checkUpload(uploader string, blob contract.BlobRef, known Record) error {
 		return fmt.Errorf("%w: a size below zero", ErrInput)
 	case blob.Type == "":
 		return fmt.Errorf("%w: no type", ErrInput)
-	case known.Blob.Hash != "" && known.Blob.Hash != blob.Hash:
+	case !known.none() && known.Blob.Hash != blob.Hash:
 		return fmt.Errorf("%w: a known record of another blob", ErrInput)
 	}
 	return nil

@@ -27,8 +27,12 @@ const (
 )
 
 // Reference returns record named by a live event now, as the server's sweeper finds it among the hashes the relay's
-// live events name, which starts its unused clock again. The time never moves back.
+// live events name, which starts its unused clock again. The time never moves back. A record of no blob comes back
+// as it is.
 func (l *Lifecycle) Reference(record Record) Record {
+	if record.none() {
+		return record
+	}
 	record.Referenced = later(record.Referenced, l.now())
 	return record
 }
@@ -36,12 +40,12 @@ func (l *Lifecycle) Reference(record Record) Record {
 // Hold returns record held by ticket, which keeps the blob past every retention clock until the ticket releases
 // it: a moderator's tools hold what a case needs. A ticket holds a blob once, however often it asks. It refuses a
 // ticket that isn't a ticket's name, as the ban list names one (bans.IsTicket), with an error that wraps ErrInput,
-// and record comes back as it was.
+// and record comes back as it was. A record of no blob comes back as it is, as there's nothing to keep.
 func (l *Lifecycle) Hold(record Record, ticket string) (Record, error) {
 	if !bans.IsTicket(ticket) {
 		return record, fmt.Errorf("%w: a ticket that isn't a ticket's name", ErrInput)
 	}
-	if !slices.Contains(record.Holds, ticket) {
+	if !record.none() && !slices.Contains(record.Holds, ticket) {
 		record.Holds = added(record.Holds, ticket)
 	}
 	return record, nil
@@ -60,10 +64,10 @@ func (l *Lifecycle) Release(record Record, ticket string) Record {
 // passed since its first upload (Stored); as orphaned once OrphanAfter has passed since its last upload
 // (LastUploaded) with no live event naming it since; and, once one has named it, as unused once UnusedAfter has
 // passed since one last did, or since its last upload, when that came later. Its Effects' Removal says why, and
-// Purge drops the blob's copies, or both are empty to keep it. The server's sweeper asks of each blob, now and then,
-// after it has recorded the references it found.
+// Purge drops the blob's copies, or both are empty to keep it, as they are for a record of no blob. The server's
+// sweeper asks of each blob, now and then, after it has recorded the references it found.
 func (l *Lifecycle) Retain(record Record) Effects {
-	if record.IsHeld() {
+	if record.none() || record.IsHeld() {
 		return Effects{}
 	}
 	now := l.now()
