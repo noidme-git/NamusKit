@@ -113,12 +113,15 @@ for await snapshot in feed.snapshots() { show(snapshot) }
 Its ``AreaFeed/Snapshot/Phase`` is loading until the stored posts have all come, then live. When no source answers, or
 the stream ends, it's connecting, and when a read fails, it's unavailable with the error; either way the feed reads
 again after a wait that grows with each failure in a row, by its `backoff` on the clock it's given, and at least as long
-as a backend asked, up to the backoff's longest wait. The posts stay as they are through every phase, so nothing shows
-empty while it connects again.
+as a backend asked, up to the backoff's longest wait. A read that ends before it has held live for that longest wait
+is one more failure in a row, so a backend that ends every read soon after its stored posts is read again at the
+backoff's pace. The posts stay as they are through every phase, so nothing shows empty while it connects again.
 Only ``AreaPostError/unsupported`` and ``AreaPostError/malformed`` are final, since reading again would fail the same
-way.
+way; a page of older posts that fails with either ends the older posts, until a move.
 
-Posts leave the feed as they expire, on its clock, and a post the app excludes never shows.
+Posts leave the feed as they expire, on its clock, and a post the app excludes doesn't show. The feed asks `excluding`
+as each post comes, so when the app changes what it leaves out, such as a person it now hides, it calls
+``AreaFeed/move(to:query:)`` with the same cover, and the feed reads the area again without their posts.
 ``AreaFeed/loadOlder()`` adds older posts a page at a time, after those shown. ``AreaFeed/move(to:query:)`` reads
 another cover from the start, and ``AreaFeed/stop()`` ends the read and its timers until ``AreaFeed/start()``.
 

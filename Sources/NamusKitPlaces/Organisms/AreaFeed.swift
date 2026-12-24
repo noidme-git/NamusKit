@@ -80,12 +80,13 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     ///   - query: Which posts to read; every post in the cover by default.
     ///   - policy: How far ahead a post may be dated, and how many posts to keep; by default the newest 1,000, dated
     ///     up to 15 minutes ahead.
-    ///   - excluding: Whether to leave a post out, such as one by a person the app hides; none by default.
+    ///   - excluding: Whether to leave a post out, such as one by a person the app hides; none by default. The feed
+    ///     asks it as each post comes, so when what it leaves out changes, the app calls ``move(to:query:)`` with the
+    ///     same cover to read the area again without those posts.
     ///   - backoff: The waits before reading again after a read ends or fails: by default from 1 second up to 30, each
     ///     up to half shorter at random. They grow with each read in a row that ends before it has held live for the
-    ///     backoff's longest wait, so a backend that ends every read soon after its stored posts isn't read again
-    ///     more often than that. A backend's own wait, when it asks for a longer one, is kept up to the backoff's
-    ///     longest.
+    ///     backoff's longest wait, so a backend that ends every read soon after its stored posts is read again at the
+    ///     backoff's pace. A backend's own wait, when it asks for a longer one, is kept up to the backoff's longest.
     ///   - clock: The clock the feed waits on, to read again and to remove posts as they expire.
     ///   - now: The date posts arrive at, and expire by.
     ///   - log: Where to write what the feed does, under "places.area-feed": its phases and counts, never a post's
