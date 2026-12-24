@@ -82,6 +82,7 @@ struct ContactsInboxDirectoryTests {
         let team = try #require(ConversationRecord.ID(rawValue: "group:team"))
         let directory = ContactsInboxDirectory(groups: [team: [Cast.person(Cast.zebra), Cast.person(Cast.yak)]])
         #expect(directory.group(team) == InboxGroup(members: [Cast.person(Cast.zebra), Cast.person(Cast.yak)]))
-        #expect(directory.group(try #require(ConversationRecord.ID(rawValue: "group:other"))) == nil)
+        let other = try #require(ConversationRecord.ID(rawValue: "group:other"))
+        #expect(directory.group(other) == nil)
     }
 }

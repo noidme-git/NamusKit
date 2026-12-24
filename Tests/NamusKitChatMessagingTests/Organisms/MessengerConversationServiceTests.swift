@@ -109,8 +109,9 @@ struct MessengerConversationServiceTests {
     @Test("A part of the offer kind reads as the record's offer, and another kind's stays as it is")
     func offerPartMapsToRecordOffer() async throws {
         let chat = try await chats.conversation(with: Cast.zebra)
+        let offerID = try #require(Message.Offer.ID(rawValue: "o-1"))
         let offer = try #require(Message.Offer(
-            id: try #require(Message.Offer.ID(rawValue: "o-1")),
+            id: offerID,
             step: .counter,
             amount: 4_000,
             currencyCode: "INR",
