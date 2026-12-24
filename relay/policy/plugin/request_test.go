@@ -111,9 +111,11 @@ func TestParseRequestRefuses(t *testing.T) {
 		want strict.Errors
 	}{
 		{"an unknown sourceType", `{"type":"new","event":EVENT,"receivedAt":1700000005,"sourceType":"IP5",` +
-			`"sourceInfo":"192.0.2.9","authed":""}`, strict.Errors{{Path: "$.sourceType", Problem: plugin.UnknownSource}}},
+			`"sourceInfo":"192.0.2.9","authed":""}`,
+			strict.Errors{{Path: "$.sourceType", Problem: plugin.UnknownSource}}},
 		{"a sourceType in another case", `{"type":"new","event":EVENT,"receivedAt":1700000005,"sourceType":"ip4",` +
-			`"sourceInfo":"192.0.2.9","authed":""}`, strict.Errors{{Path: "$.sourceType", Problem: plugin.UnknownSource}}},
+			`"sourceInfo":"192.0.2.9","authed":""}`,
+			strict.Errors{{Path: "$.sourceType", Problem: plugin.UnknownSource}}},
 		{"a type other than new", `{"type":"old","event":EVENT,` + rest,
 			strict.Errors{{Path: "$.type", Problem: plugin.UnknownType}}},
 		{"no type", `{"event":EVENT,` + rest, strict.Errors{{Path: "$.type", Problem: nostr.NoValue}}},
@@ -145,7 +147,8 @@ func TestParseRequestRefuses(t *testing.T) {
 		{"a client with no address", `{"type":"new","event":EVENT,"receivedAt":1700000005,"sourceType":"IP4",` +
 			`"sourceInfo":""}`, strict.Errors{{Path: "$.sourceInfo", Problem: plugin.NotClientAddress}}},
 		{"an authed that isn't a key", `{"type":"new","event":EVENT,"receivedAt":1700000005,"sourceType":"IP4",` +
-			`"sourceInfo":"192.0.2.9","authed":"ABC"}`, strict.Errors{{Path: "$.authed", Problem: nostr.NotLowercaseHex}}},
+			`"sourceInfo":"192.0.2.9","authed":"ABC"}`,
+			strict.Errors{{Path: "$.authed", Problem: nostr.NotLowercaseHex}}},
 		{"a null authed", `{"type":"new","event":EVENT,` + strings.Replace(rest, `"authed":""`, `"authed":null`, 1),
 			strict.Errors{{Path: "$.authed", Problem: strict.WrongType}}},
 		{"an unknown key", `{"type":"new","event":EVENT,"extra":1,` + rest,
