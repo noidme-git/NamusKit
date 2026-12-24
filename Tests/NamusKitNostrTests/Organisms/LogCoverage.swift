@@ -43,7 +43,9 @@ enum LogCoverage {
     static let categories: [String: String] = [
         "Relay": "nostr.relay",
         "RelayPool": "nostr.pool",
-        "BlossomClient": "nostr.blossom"
+        "BlossomClient": "nostr.blossom",
+        "RelayInformationFetcher": "nostr.relay-information",
+        "NostrAddressResolver": "nostr.addresses"
     ]
 
     /// The categories a relay's connection writes under, NamusKitRealtime's own.
@@ -60,6 +62,9 @@ enum LogCoverage {
         "Subscription": "A stream of updates; the relay and the pool log what they put in it.",
         "SubscriptionUpdate": "A value: one update on a subscription.",
         "PublishOutcome": "A value: what came of a publish, which the relay and the pool log by its code.",
+        "PublishPlan": "A value: how to publish an event; the pool logs the verdict it reaches under it.",
+        "PublishVerdict": "A value: what a plan's answers mean, which the pool logs by its case and code.",
+        "PublishResult": "A value: the answers and the verdict, which the pool logs as it gives them.",
         "RelayReason": "A value: a relay's code and text; logs carry only the code.",
         "NostrError": "A value: the error this kit throws, which the relay and the pool log as they throw it.",
         "PrivateKey": "A value: a secret key, which signs and never shows itself.",
@@ -69,7 +74,12 @@ enum LogCoverage {
         "EventAddress": "A value: an addressable event's address, which reads and writes its tag value.",
         "EventSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
-        "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
+        "GiftWrapping":
+            "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log.",
+        "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
+        "RelayLimits": "A value: a relay's limits, read and written as its information document says them.",
+        "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups.",
+        "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it."
     ]
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each

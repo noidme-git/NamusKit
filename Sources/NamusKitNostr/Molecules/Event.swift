@@ -12,7 +12,7 @@ import NamusKitWire
 /// ```swift
 /// let event = try UnsignedEvent(author: key.publicKey, kind: .textNote, content: "Hello", createdAt: .now)
 ///     .signed(with: key)
-/// let outcomes = await pool.publish(event)
+/// let result = await pool.publish(event, plan: PublishPlan())
 /// ```
 public struct Event: Sendable, Hashable, Identifiable {
     /// The SHA-256 of the event's serialization.

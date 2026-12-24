@@ -5,10 +5,12 @@ import NamusKitListings
 import NamusKitNostr
 import NamusKitRealtime
 import NamusKitTesting
+import Synchronization
 import Testing
 
-/// A relay pool as the service reads through it, against a relay a scripted server plays: the relay's closing of a
-/// read as the kit's error, no more events than the filters ask for, and nothing when the relay has nothing.
+/// A relay pool as the service reads and publishes through it, against a relay a scripted server plays: the relay's
+/// closing of a read as the kit's error, no more events than the filters ask for, nothing when the relay has nothing,
+/// and no relay of the app's making for one the pool has but didn't send an event to.
 @Suite(.timeLimit(.minutes(1)))
 struct PoolRelaysTests {
     static let url = URL(string: "wss://relay.example.com")!
@@ -24,7 +26,7 @@ struct PoolRelaysTests {
             configuration: Relay.Configuration(connection: WebSocketConnection.Configuration(pingInterval: nil)),
             clock: clock, now: { Samples.now }
         )
-        pool = RelayPool(relays: [relay], clock: clock)
+        pool = RelayPool(relays: [relay], clock: clock, now: { Samples.now })
     }
 
     /// Starts the pool, and gives the relay's socket once the relay is open.
@@ -100,6 +102,28 @@ struct PoolRelaysTests {
 
         #expect(try await reading.value.isEmpty)
         await pool.stop()
+    }
+
+    // MARK: Publishing
+
+    /// The pool doesn't send its relay an event the relay would refuse, here one larger than the message the pool
+    /// assumes a relay takes. That relay is the pool's, so no relay of the app's making sends it either.
+    @Test func anEventThePoolDidntSendToItsRelayGoesThroughNoRelayTheAppMakes() async throws {
+        let made = Mutex<[URL]>([])
+        let relays = PoolRelays(pool: pool) { url in
+            made.withLock { $0.append(url) }
+            return Relay(url: url, connector: ScriptedServer(), networkMonitor: nil, clock: ImmediateClock())
+        }
+        let content = String(repeating: "a", count: RelayPool.Configuration().assumedMessageLength)
+        let tooLarge = try UnsignedEvent(
+            author: Samples.seller.publicKey, kind: 30402, tags: [Event.Tag("d", ["write-1"])], content: content,
+            createdAt: Samples.now
+        ).signed(with: Samples.seller)
+
+        let outcomes = await relays.publish(tooLarge, to: [Self.url])
+
+        #expect(outcomes.isEmpty)
+        #expect(made.withLock { $0 }.isEmpty)
     }
 }
 
