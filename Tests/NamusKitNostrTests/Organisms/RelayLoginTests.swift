@@ -159,6 +159,54 @@ struct RelayLoginTests {
         withExtendedLifetime(subscription) {}
     }
 
+    // MARK: Each socket's logins
+
+    @Test func aChallengeOnANewSocketEndsTheOldSocketsLoginWhoseAnswerIsNeverSent() async throws {
+        let handover = HandoverHarness(credentials: [])
+        let signer = FakeSigner(alice, delay: .seconds(3), clock: handover.clock)
+        await handover.relay.setCredentials([RelayCredential(signer: signer)])
+        let first = try await handover.openFirstSocket()
+        let second = try await handover.openSecondSocket()
+
+        // The first socket's relay challenges; a second later, while that login is still signed, the second's does.
+        first.deliver(.challenge("challenge-1"))
+        await waitUntil { handover.clock.pendingWaits.contains(.seconds(3)) }
+        handover.clock.advance(by: .seconds(1))
+        second.deliver(.challenge("challenge-2"))
+        await waitUntil { handover.clock.pendingWaits.contains(.seconds(3)) }
+
+        // The first socket's login has ended: its signer is asked no longer, and only the second's login goes.
+        #expect(!handover.clock.pendingWaits.contains(.seconds(2)))
+        handover.clock.advance(by: .seconds(3))
+        second.acknowledge(try await readChallengeResponse(on: second, challenge: "challenge-2", key: alice))
+        await handover.waitForTakeOver()
+        #expect(await handover.relay.acceptedKeys == [alice.publicKey])
+        #expect(try first.sentClientMessages().allSatisfy { !$0.isLogin })
+        #expect(signer.requests.count == 2)
+    }
+
+    @Test func aNewSocketTakingOverEndsTheOldSocketsLogin() async throws {
+        let handover = HandoverHarness(credentials: [])
+        let signer = FakeSigner(alice, delay: .seconds(30), clock: handover.clock)
+        await handover.relay.setCredentials([RelayCredential(signer: signer)])
+        let first = try await handover.openFirstSocket()
+        let second = try await handover.openSecondSocket()
+
+        // The first socket's relay challenges; its login is still signed when the second socket takes over, with no
+        // challenge of its own.
+        first.deliver(.challenge("challenge-1"))
+        await waitUntil { handover.clock.pendingWaits.contains(.seconds(30)) }
+        handover.clock.advance(by: HandoverHarness.challengeWait)
+        await handover.waitForTakeOver()
+
+        // That login has ended: its signer is asked no longer, and it never goes, on either socket.
+        #expect(!handover.clock.pendingWaits.contains(.seconds(25)))
+        handover.clock.advance(by: .seconds(30))
+        #expect(try first.sentClientMessages().allSatisfy { !$0.isLogin })
+        #expect(try second.sentClientMessages().allSatisfy { !$0.isLogin })
+        #expect(await handover.relay.acceptedKeys.isEmpty)
+    }
+
     // MARK: Support
 
     /// A relay whose new sockets wait 2 seconds for a challenge, with no pings.
@@ -171,3 +219,9 @@ struct RelayLoginTests {
 /// What a credential's proof tags throw when they can't make the proof.
 struct ProofUnavailable: Error {}
 
+extension ClientMessage {
+    /// Whether the message is a login: a response to a relay's challenge.
+    var isLogin: Bool {
+        if case .challengeResponse = self { true } else { false }
+    }
+}

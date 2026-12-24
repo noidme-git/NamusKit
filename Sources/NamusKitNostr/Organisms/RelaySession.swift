@@ -135,17 +135,20 @@ final class RelaySession: Sendable {
     /// Hands the relay's traffic to a new socket whose setup has ended, with `credentialPhase` as the setup left it,
     /// and returns what the socket must be told: the subscriptions and the unanswered events as they stand now, so
     /// nothing made while it was set up is missed. Its subscriptions then count as sent on it, and what belonged to
-    /// the socket before it is told apart.
+    /// the socket before it is told apart: the login that socket was signing ends, and what it signs late is dropped.
     func takeOver(credentialPhase: CredentialPhase) -> Restoration {
-        state.withLock { state in
+        let (restoration, login) = state.withLock { state in
             state.socket += 1
             state.credentialPhase = credentialPhase
             state.sentRequests = state.requests
             let requests = state.requestOrder.compactMap { id in
                 state.requests[id].map { ClientMessage.request(subscriptionID: id, filters: $0) }
             }
-            return Restoration(requests: requests, unanswered: Array(state.unanswered.values))
+            defer { state.login = nil }
+            return (Restoration(requests: requests, unanswered: Array(state.unanswered.values)), state.login)
         }
+        login?.task.cancel()
+        return restoration
     }
 
     /// Starts `login` as the one the socket carrying the traffic signs, in place of any before it, which ends, and
@@ -158,6 +161,17 @@ final class RelaySession: Sendable {
         }
         replaced?.task.cancel()
         return socket
+    }
+
+    /// Ends the login the socket carrying the traffic is signing, if any, as when a new socket is challenged: the
+    /// login's signers are cancelled, and what they sign late is dropped. The socket's phase stays as it was, so what
+    /// it holds for its verdicts waits on, for the new socket or the credential timeout.
+    func endLogin() {
+        let login = state.withLock { state in
+            defer { state.login = nil }
+            return state.login
+        }
+        login?.task.cancel()
     }
 
     /// Settles the credentials of `socket` while it carries the traffic, ending the login it signs, and returns the
@@ -260,6 +274,8 @@ struct RelaySocketSetup: SocketAuthenticator {
         if !credentials.isEmpty, challengeTimeout > .zero {
             if let first = try await receive(on: socket, until: stopwatch.elapsed + challengeTimeout) {
                 if case .challenge(let challenge)? = try? RelayMessage(parsing: first.text ?? "") {
+                    // The signing belongs to its socket: this one's login ends the one the old socket signs.
+                    session.endLogin()
                     credentialPhase = try await logIn(to: challenge, with: credentials, on: socket)
                 } else {
                     log.debug("A new socket's first message wasn't a challenge: passing it on")
