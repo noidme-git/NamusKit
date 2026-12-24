@@ -39,7 +39,8 @@ The operator's word on a ticket comes back as a private chat message (NIP-17, ki
 chat client shows as a direct message. ``TicketUpdateCoding`` reads the ticket's tags in it as a
 `ReportTicket.Update`. The app feeds those updates to the desk's `receive(_:)` from wherever it receives direct
 messages: this kit doesn't follow the person's messages itself, nor the messages to the one-time keys of anonymous
-reports, which wait for the app's chat over Nostr.
+reports, which wait for the app's chat over Nostr. <doc:ReportsOverNostr> says what each delivery shows to whom, how
+anonymous reports and the report key's rotation work, and the tags of the operator's word.
 
 ```swift
 let tickets = TicketUpdateCoding(operators: [operatorKey])
@@ -76,7 +77,8 @@ their other devices, and other Nostr apps, block what they block. People go by t
 the device. Items go sealed to the person's own key by default (``NostrBlockListStore/Privacy``), and the store changes
 only the items it names, so what another app keeps in the list stays. The newest version on the relays wins, and comes
 to the `BlockList` with what it added and what it removed; a list whose private items the kit can't open is never
-written over until the person agrees, through ``NostrBlockListStore/discardUnreadableItems()``.
+written over until the person agrees, through ``NostrBlockListStore/discardUnreadableItems()``. <doc:ReportsOverNostr>
+says what the relays learn from the list.
 
 ```swift
 let store = NostrBlockListStore(pool: pool, signer: signer, keys: keys, store: files)
@@ -99,6 +101,7 @@ relays, which is theirs, shared with their other devices and apps.
 ### Essentials
 
 - <doc:GettingStarted>
+- <doc:ReportsOverNostr>
 
 ### The catalogue
 
