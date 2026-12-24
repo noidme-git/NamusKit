@@ -5,7 +5,7 @@ import SwiftUI
 
 // The draft's photos: added through the centre, which uploads each at once and is the one source of each photo the
 // draft takes; each upload shown as the centre reports it, for a `PhotoSlotGrid`'s upload control and its Try Again;
-// and each photo removed kept with the centre until its Undo has gone.
+// and each photo removed kept with the centre until its Undo has gone, its toast or the form gone and its turn come.
 extension ListingDraftModel {
     /// Photos the person removed from the draft whose Undo hasn't gone: a toast's item, as ``photoRemoval`` gives it.
     public struct PhotoRemoval: Identifiable, Equatable, Sendable {
@@ -76,13 +76,15 @@ extension ListingDraftModel {
         })
     }
 
-    /// The photos removed whose Undo hasn't gone, as a toast's item: nil while there are none. Setting it to nil, as a
-    /// toast does when it goes, lets them go: the centre then drops them, deletes their uploaded copies and their
-    /// bytes, and Undo can no longer put them back.
+    /// The photos removed whose Undo shows, as a toast's item: nil while there are none. Setting it to nil, as a toast
+    /// does when it goes, lets them go in their turn among the model's writes to the centre: until then an Undo still
+    /// puts them back, as a toast's does, which runs just after the toast goes. Once their turn comes the centre drops
+    /// them, deletes their uploaded copies and their bytes, and Undo can no longer put them back.
     public var photoRemoval: Binding<PhotoRemoval?> {
         Binding(
             get: {
-                self.removedPhotos.isEmpty ? nil : PhotoRemoval(id: self.removalCount, count: self.removedPhotos.count)
+                let count = self.removedPhotos.count { $0.letGo == nil }
+                return count == 0 ? nil : PhotoRemoval(id: self.removalCount, count: count)
             },
             set: { removal in
                 if removal == nil {
@@ -92,23 +94,37 @@ extension ListingDraftModel {
         )
     }
 
-    /// Puts back every photo removed since the last Undo went, each where it was, as a removal toast's Undo does.
+    /// Puts back every photo removed since the last Undo went, each where it was, as a removal toast's Undo does. A
+    /// toast goes before its Undo runs, so with no Undo showing it puts back the removal let go last, while that waits
+    /// for its turn to go; one whose turn has come is gone for good.
     public func undoPhotoRemoval() {
-        guard !removedPhotos.isEmpty else { return }
-        let removed = removedPhotos
-        removedPhotos = []
+        let undone = removedPhotos.contains { $0.letGo == nil } ? nil : removedPhotos.compactMap(\.letGo).max()
+        let removed = removedPhotos.filter { $0.letGo == undone }
+        guard !removed.isEmpty else { return }
+        removedPhotos.removeAll { $0.letGo == undone }
         edit { $0.content.photos = Self.puttingBack(removed, into: $0.content.photos) }
         log.info("Put back \(removed.count) photos removed from the draft \(redacted: draft.id)")
     }
 
+    /// Keeps the draft at once as the form goes, as ``flush()`` does, after letting go the photos removed whose Undo
+    /// still shows, whose toast goes with the form: the centre drops them, and deletes their uploaded copies and their
+    /// bytes. Call it as the form disappears.
+    public func leave() async {
+        letPhotoRemovalGo()
+        await flush()
+    }
+
     // MARK: Helpers
 
-    /// A photo removed from the draft, and where it was.
+    /// A photo removed from the draft, where it was, and whether its removal was let go.
     struct RemovedPhoto: Equatable, Sendable {
         /// The photo, its upload's address recorded as the centre reports it.
         var photo: Listing.Photo
         /// Its place in the draft's photos when it went.
         var index: Int
+        /// The removal, by its ``PhotoRemoval/id``, that was let go as its toast went, which drops the photo in its
+        /// turn among the model's writes; nil while its Undo shows.
+        var letGo: Int?
     }
 
     /// Shows the photos as `shown` has them, in its order: a photo that's gone from it is removed, kept until its Undo
@@ -131,14 +147,23 @@ extension ListingDraftModel {
         edit { $0.content.photos = arranged }
     }
 
-    /// Lets the photos removed go, their Undo gone: the centre drops them as the draft is kept, before any photo added
-    /// after.
+    /// Lets go the photos removed whose Undo shows, as their toast goes: it goes at once, and in its turn among the
+    /// model's writes, before any photo added after, the centre drops every photo let go and not put back meanwhile,
+    /// as the draft is kept.
     func letPhotoRemovalGo() {
-        guard !removedPhotos.isEmpty else { return }
-        log.info("Let \(removedPhotos.count) photos removed from the draft \(redacted: draft.id) go")
-        removedPhotos = []
-        hasUnsavedChanges = true
-        queueSave()
+        guard removedPhotos.contains(where: { $0.letGo == nil }) else { return }
+        for index in removedPhotos.indices where removedPhotos[index].letGo == nil {
+            removedPhotos[index].letGo = removalCount
+        }
+        queueWrite { [weak self] in
+            guard let self else { return }
+            let going = removedPhotos.count { $0.letGo != nil }
+            guard going > 0 else { return }
+            removedPhotos.removeAll { $0.letGo != nil }
+            hasUnsavedChanges = true
+            log.info("Let \(going) photos removed from the draft \(redacted: draft.id) go")
+            await keepDraft()
+        }
     }
 
     /// `photos` with each of `removed` back where it was, the last removed first.

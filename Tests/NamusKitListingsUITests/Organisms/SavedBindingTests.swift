@@ -14,6 +14,13 @@ struct SavedBindingTests {
     static let bicycle = Listing.ID.sample("bike-1")
     static let tandem = Listing.ID.sample("bike-2")
 
+    /// The listings the backend holds, which a heart saves: the sample bicycle, under each of the two identifiers.
+    static let listings = [bicycle, tandem].map { id in
+        var listing = Samples.bicycle()
+        listing.id = id
+        return listing
+    }
+
     let service: InMemoryListingService
     let center: ListingCenter
     let model: SavedListingsModel
@@ -22,14 +29,7 @@ struct SavedBindingTests {
         try await self.init(policy: .standard)
     }
 
-    /// The listings whose hearts the tests change, as the backend holds them: the bicycle and a tandem like it.
-    static let listings: [Listing] = {
-        var tandem = Samples.bicycle()
-        tandem.id = Self.tandem
-        return [Samples.bicycle(), tandem]
-    }()
-
-    /// A model over a started centre with `policy`, whose backend holds ``listings``, and `saved` saved already.
+    /// A model over a started centre with `policy`, whose backend holds ``listings``, and `saved` already.
     init(policy: ListingCenter.Policy, saved: [SavedListing] = [], log: Log = .disabled) async throws {
         let clock = ManualClock(startDate: Samples.now)
         service = InMemoryListingService(
