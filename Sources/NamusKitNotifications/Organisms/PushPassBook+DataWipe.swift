@@ -99,7 +99,7 @@ extension PushPassBook {
 
     /// Releases in `state` every line the relay may hold at `time`, as no pass dated before `notBefore`, the time the
     /// relay took the withdrawal at, counts, and keeps denying, or starts denying, the passes of every audience given
-    /// one dated at or after it.
+    /// one dated at or after it, the last pass or one made before it.
     ///
     /// - Returns: How many lines are released, and how many more deny.
     private func planReleases(
@@ -111,7 +111,7 @@ extension PushPassBook {
         var denied = 0
         for audience in Set(state.lines.keys).union(state.given.keys) {
             let line = state.lines[audience]
-            var latest = state.given[audience]?.madeAt ?? .min
+            var latest = state.given[audience]?.latestDate ?? .min
             if case .revoked(let since)? = line?.kind {
                 latest = max(latest, since)
             }
