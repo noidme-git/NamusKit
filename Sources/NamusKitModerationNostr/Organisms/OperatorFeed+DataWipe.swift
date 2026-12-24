@@ -48,8 +48,6 @@ extension OperatorFeed {
         kept = OperatorFeedArchive.Contents()
         labelsByID = [:]
         targets = LabelTargets([], keys: keys)
-        isCatchingUp = false
-        newestRemoval = nil
         pages.reset()
         hasUnkeptCursor = false
         hasUnkeptDenial = false

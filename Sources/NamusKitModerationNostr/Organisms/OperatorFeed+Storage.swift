@@ -55,25 +55,31 @@ extension OperatorFeed {
         }
     }
 
-    /// Notes a removal dated `date`: while the relays send what they stored, until their end; after it, at once.
+    /// Notes a removal dated `date`: it moves the date removals were read up to at once when the feed has caught up,
+    /// and what changed is kept at once once the relays have sent what they stored, and at their end until then.
     func noteRemoval(at date: Date) {
-        if isCatchingUp {
-            newestRemoval = max(newestRemoval ?? .distantPast, date)
-        } else {
+        if let date = pages.took(removalAt: date) {
             advanceCursor(to: date)
+        }
+        if !pages.isReadingStored {
             keepChanges()
         }
     }
 
-    /// The relays sent what they stored: the newest removal they sent moves the date removals were read up to, and
-    /// what changed is kept.
-    func caughtUp() {
-        isCatchingUp = false
-        if let newestRemoval {
-            advanceCursor(to: newestRemoval)
+    /// The relays sent the stored events of the feed's request, ending as `end`: once every removal since the date
+    /// removals were read up to is read, the newest moves that date; either way, what changed is kept.
+    func storedEventsEnded(_ end: RemovalPages.End) {
+        switch end {
+        case .cutShort:
+            log.debug("Cut short by a relay's closing: removals stay read up to the same date")
+        case .fullPage:
+            log.debug("Read a full page of removals: asking for the page before it")
+        case .caughtUp(let newest, _):
+            if let newest {
+                advanceCursor(to: newest)
+            }
+            log.debug("Caught up: \(takenCount) label events taken, \(ignoredCount) labels ignored")
         }
-        newestRemoval = nil
-        log.debug("Caught up: \(takenCount) label events taken, \(ignoredCount) labels ignored")
         keepChanges()
     }
 

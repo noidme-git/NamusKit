@@ -95,7 +95,7 @@ struct LogCoverageTests {
             Written(.info, "Starting with 0 denied"),
             Written(.debug, "Following the operator's labels with 1 filters"),
             Written(.warning, "A relay closed the subscription: error"),
-            Written(.debug, "Caught up: 0 label events taken, 0 labels ignored"),
+            Written(.debug, "Cut short by a relay's closing: removals stay read up to the same date"),
             Written(.warning, "The relays closed the subscription: asking again in \(wait)"),
             Written(.debug, "Following the operator's labels with 1 filters")
         ])

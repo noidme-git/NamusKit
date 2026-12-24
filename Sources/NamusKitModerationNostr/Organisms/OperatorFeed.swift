@@ -13,6 +13,8 @@ import NamusKitNostr
 /// - **Removals, always.** Every "removed" label joins ``denyList``, which hides copies the phone cached of what the
 ///   operator took down, whatever's on screen. The list and the date removals were read up to are kept in the file
 ///   `deny-list` in the feed's directory, a versioned file, so a relaunch keeps them and asks only for removals since.
+///   Relays send at most a page of stored removals for a request, so the feed reads them in pages, newest first, and
+///   that date moves only once a page comes back short, with no relay closing the subscription before its end.
 /// - **What's on screen.** ``follow(_:)`` names the subjects the app shows, and the feed asks for their labels by
 ///   address, event ID and person, in the same subscription. ``labels(for:)`` gives a subject's labels, and those on
 ///   where it sits, until the app follows other subjects.
@@ -30,7 +32,8 @@ import NamusKitNostr
 /// for await change in await feed.updates() { refresh(change) }
 /// ```
 ///
-/// When the relays close its subscription, the feed asks again after a wait that grows with each try. Its log, under
+/// When the relays close its subscription, the feed asks again after a wait that grows with each try, until they
+/// answer a request whole. Its log, under
 /// "moderation-nostr.feed", holds counts, the fallbacks taken and error cases, never an identifier, a key or a label.
 /// ``issuers`` names the operators as its labels do, for a `VisibilityPolicy`, and ``register(into:)`` adds the step
 /// that erases what it keeps to the app's data wipe.
@@ -88,15 +91,12 @@ public actor OperatorFeed {
     var hasUnkeptCursor = false
     /// Whether the deny list changed since the feed last kept and announced it.
     var hasUnkeptDenial = false
-    /// The newest removal read while the relays send what they stored.
-    var newestRemoval: Date?
-    /// How the relays are answering the request asked last.
-    var pages = RemovalPages()
+    /// How far the feed has read the operator's removals, page by page, and how the relays are answering its request.
+    var pages: RemovalPages
 
     var targets = LabelTargets([], keys: .npub)
     var labelsByID: [ContentID: [ContentLabel]] = [:]
     var isStarted = false
-    var isCatchingUp = false
     /// Counts each subscription the feed asks for, so an answer to an older one is ignored.
     private var generation = 0
     private var current: Subscription?
@@ -115,6 +115,9 @@ public actor OperatorFeed {
     ///   - keys: How people map to keys: the people labels name, and the operators as labels' issuers. A key it knows
     ///     no one by is named by its `npub`.
     ///   - vocabulary: The values the feed takes, and the one that denies; the coarse three by default.
+    ///   - pageSize: How many removals a request asks for, at least 1; 250 by default. Keep it well under the smallest
+    ///     limit any of the relays puts on a filter, as a relay that sends fewer than the feed asked for has sent all
+    ///     it has; a later page asks for a few more, those of the second the page before ended in.
     ///   - store: Where the deny list and the date removals were read up to are kept.
     ///   - directory: The directory in `store` of the feed's file, `deny-list`; "operator-feed" by default.
     ///   - clock: The clock the waits before asking again run on.
@@ -126,6 +129,7 @@ public actor OperatorFeed {
         namespace: String,
         keys: PersonKeys,
         vocabulary: Vocabulary = Vocabulary(),
+        pageSize: Int = 250,
         store: some FileStore,
         directory: String = "operator-feed",
         clock: some Clock<Duration> = ContinuousClock(),
@@ -138,6 +142,7 @@ public actor OperatorFeed {
         self.keys = keys
         values = vocabulary.values.union([vocabulary.removal])
         removal = vocabulary.removal
+        pages = RemovalPages(pageSize: pageSize)
         self.store = store
         self.directory = directory
         let path = "\(directory)/deny-list"
@@ -244,18 +249,6 @@ public actor OperatorFeed {
 
     // MARK: Internals
 
-    /// The filters the feed asks for: the operator's removals since the date they were read up to, then the labels
-    /// on what's followed.
-    private func filters() -> [Filter] {
-        let removals = Filter(
-            authors: operators,
-            kinds: [.label],
-            tags: ["L": [namespace], "l": [removal]],
-            since: kept.since
-        )
-        return [removals] + targets.filters(authors: operators, namespace: namespace)
-    }
-
     /// Asks the relays for the feed's filters, in place of what it asked before, and reads their answers.
     private func subscribe() async {
         generation += 1
@@ -269,10 +262,15 @@ public actor OperatorFeed {
             // Requests in a row the relays closed before answering whole: only a clean answer starts the count again.
             var failures = 0
             while !Task.isCancelled {
-                for await update in subscription {
+                var asksAtOnce = false
+                updates: for await update in subscription {
                     switch await self?.receive(update, for: asked) {
                     case .caughtUp?:
                         failures = 0
+                    case .askAgain?:
+                        failures = 0
+                        asksAtOnce = true
+                        break updates
                     case .read?:
                         break
                     case nil:
@@ -281,13 +279,15 @@ public actor OperatorFeed {
                 }
                 // The sequence also ends when the feed asks again or stops: then the newer request stands.
                 guard await self?.isFollowing(asked) == true else { return }
-                failures += 1
-                let wait = Self.retry.delay(afterFailures: failures, randomUnit: Double.random(in: 0..<1))
-                log.warning("The relays closed the subscription: asking again in \(wait)")
-                do {
-                    try await stopwatch.sleep(for: wait)
-                } catch {
-                    return
+                if !asksAtOnce {
+                    failures += 1
+                    let wait = Self.retry.delay(afterFailures: failures, randomUnit: Double.random(in: 0..<1))
+                    log.warning("The relays closed the subscription: asking again in \(wait)")
+                    do {
+                        try await stopwatch.sleep(for: wait)
+                    } catch {
+                        return
+                    }
                 }
                 guard let next = await self?.ask(for: asked) else { return }
                 subscription = next
@@ -295,11 +295,18 @@ public actor OperatorFeed {
         }
     }
 
-    /// The subscription to the feed's filters, for the subscription `asked`; nil when the feed has stopped or asked
+    /// The subscription to the feed's filters, for the subscription `asked`: the next page of the operator's removals
+    /// since the date they were read up to, then the labels on what's followed. Nil when the feed has stopped or asked
     /// again since.
     private func ask(for asked: Int) async -> Subscription? {
         guard isFollowing(asked) else { return nil }
-        let filters = filters()
+        let removals = pages.page(of: Filter(
+            authors: operators,
+            kinds: [.label],
+            tags: ["L": [namespace], "l": [removal]],
+            since: kept.since
+        ))
+        let filters = [removals] + targets.filters(authors: operators, namespace: namespace)
         let subscription: Subscription
         do {
             subscription = try await pool.subscribe(to: filters, id: subscriptionID)
@@ -315,9 +322,7 @@ public actor OperatorFeed {
             return nil
         }
         current = subscription
-        isCatchingUp = true
-        newestRemoval = nil
-        pages.asked()
+        pages.asked(removals)
         log.debug("Following the operator's labels with \(filters.count) filters")
         return subscription
     }
@@ -333,6 +338,9 @@ public actor OperatorFeed {
         case read
         /// Reads on: the relays answered the request whole, so the count of requests they closed starts again.
         case caughtUp
+        /// Asks again at once: the relays answered the request whole, and the feed asks for the next page, or for
+        /// what's new once the pages are read.
+        case askAgain
     }
 
     /// Takes an update of the subscription `asked`, unless the feed has asked again since, and gives what the reading
@@ -341,11 +349,20 @@ public actor OperatorFeed {
         guard asked == generation else { return .read }
         switch update {
         case .event(let event, _):
+            pages.received(event)
             take(event)
             return .read
         case .endOfStoredEvents:
-            caughtUp()
-            return pages.ended() == .caughtUp ? .caughtUp : .read
+            guard let end = pages.ended() else { return .read }
+            storedEventsEnded(end)
+            switch end {
+            case .cutShort:
+                return .read
+            case .fullPage, .caughtUp(_, asksAgain: true):
+                return .askAgain
+            case .caughtUp(_, asksAgain: false):
+                return .caughtUp
+            }
         case .closed(let reason, _):
             pages.closed()
             log.warning("A relay closed the subscription: \(public: reason.code?.rawValue ?? "no code")")

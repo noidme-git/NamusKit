@@ -14,33 +14,44 @@ struct FeedHarness {
     let feed: OperatorFeed
 
     /// A feed of the sample operator's labels in the sample namespace, with people named by `keys`, taking the
-    /// values of `vocabulary`, keeping what it keeps in `store`, and logging to `log`.
+    /// values of `vocabulary`, reading removals in pages of `pageSize`, the feed's own by default, keeping what it
+    /// keeps in `store`, and logging to `log`.
     init(
         keys: PersonKeys = .npub,
         vocabulary: OperatorFeed.Vocabulary = OperatorFeed.Vocabulary(),
+        pageSize: Int? = nil,
         store: any FileStore = InMemoryFileStore(),
         log: Log = .disabled
     ) {
-        let clock = relay.clock
-        feed = OperatorFeed(
-            pool: relay.pool,
-            operators: [Samples.operatorKey.publicKey],
-            namespace: Samples.namespace,
-            keys: keys,
-            vocabulary: vocabulary,
-            store: store,
-            clock: clock,
-            now: { Samples.now },
-            log: log
-        )
+        let (pool, clock) = (relay.pool, relay.clock)
+        let operators: Set<PublicKey> = [Samples.operatorKey.publicKey]
+        feed = if let pageSize {
+            OperatorFeed(
+                pool: pool, operators: operators, namespace: Samples.namespace, keys: keys, vocabulary: vocabulary,
+                pageSize: pageSize, store: store, clock: clock, now: { Samples.now }, log: log
+            )
+        } else {
+            OperatorFeed(
+                pool: pool, operators: operators, namespace: Samples.namespace, keys: keys, vocabulary: vocabulary,
+                store: store, clock: clock, now: { Samples.now }, log: log
+            )
+        }
     }
 
-    /// The filter of the operator's removals, which the feed always follows.
+    /// The filter of the operator's removals, which the feed always follows: a page of 250, the feed's default.
     static var removals: Filter {
+        removals(limit: 250)
+    }
+
+    /// The filter of a page of the operator's removals: at most `limit`, from `since` up to `until`.
+    static func removals(since: Date? = nil, until: Date? = nil, limit: Int) -> Filter {
         Filter(
             authors: [Samples.operatorKey.publicKey],
             kinds: [.label],
-            tags: ["L": [Samples.namespace], "l": ["removed"]]
+            tags: ["L": [Samples.namespace], "l": ["removed"]],
+            since: since,
+            until: until,
+            limit: limit
         )
     }
 
