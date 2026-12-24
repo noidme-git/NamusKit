@@ -15,8 +15,8 @@ type Hold struct {
 	// Events are the events held, by ID.
 	Events []string
 	// Photos are the photos the held events name, quarantined with them: each banned by hash, whatever else names
-	// it, so the blob server serves it to no one and keeps its bytes for the case, and its links purged from the
-	// cache in front of the blob server. None for a hold that quarantines nothing.
+	// it, so the blob server serves it to no one, and its links purged from the cache in front of the blob server.
+	// A ban keeps no bytes: keeping them for the case is the blob server's. None for a hold that quarantines nothing.
 	Photos []Photo
 }
 
