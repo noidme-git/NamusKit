@@ -270,5 +270,30 @@ class PublishGuardTests(unittest.TestCase):
         self.assertIn("== The publish guard reads every fixture", run.output)
 
 
+class ReadmeTests(unittest.TestCase):
+    """README.md says how to run the check as run.sh does, and asks for the Go the relay module's go.mod asks for."""
+
+    def run_it(self) -> str:
+        readme = (HERE / "README.md").read_text()
+        return readme.split("\n## Run it\n", 1)[1].split("\n## ", 1)[0]
+
+    def test_its_command_is_the_scripts_usage_line(self):
+        usage = [line.removeprefix("#").strip() for line in SCRIPT.read_text().splitlines()
+                 if line.startswith("#   Tools/nostr-conformance/run.sh")]
+        commands = [block.split("```", 1)[0].strip() for block in self.run_it().split("```sh")[1:]]
+        self.assertEqual(len(usage), 1)
+        self.assertEqual(commands, usage)
+
+    def test_it_and_the_script_ask_for_the_go_the_relay_module_needs(self):
+        directive = [line.split() for line in (ROOT / "relay" / "go.mod").read_text().splitlines()
+                     if line.startswith("go ")]
+        major, minor = directive[0][1].split(".")[:2]
+        needed = f"Go {major}.{minor} or later"
+        self.assertIn(needed, self.run_it())
+        script = SCRIPT.read_text()
+        self.assertIn(needed, script)
+        self.assertIn(f'[ "$go_minor" -lt {minor} ]', script)
+
+
 if __name__ == "__main__":
     unittest.main()
