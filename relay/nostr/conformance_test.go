@@ -4,33 +4,25 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
-	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // The conformance fixture this module writes for the Swift kits to verify, beside the ones Tools/nostr-conformance
-// trades with another implementation. With RELAY_CONFORMANCE_WRITE=1 and NOSTR_CONFORMANCE_DIR set,
-// TestWriteConformanceEvents writes relay-go/events.json in that folder; otherwise it skips, and
-// TestConformanceEventsRoundTrip still builds the fixture and reads it back, writing nothing.
+// trades with another implementation. With RELAY_CONFORMANCE_WRITE=1 and NOSTR_CONFORMANCE_DIR set (testkit's
+// ConformanceWrite and ConformanceFolder), TestWriteConformanceEvents writes relay-go/events.json in that folder;
+// otherwise it skips, and TestConformanceEventsRoundTrip still builds the fixture and reads it back, writing nothing.
 //
 // Each event's JSON is the exact text this module writes, kept as a string, so the kit reads the bytes that would go
 // over the wire. The file's shape is its own, conformanceEvents: it isn't the events.json Tools/nostr-conformance
 // trades, whose entries also give each event's ID as a NIP-19 note, and which also lists rumors. A reader decodes it
-// with a type of its own. The keys come from nostrtest's seeds, which the kit's test support works out the same way: they're
-// public, and protect nothing.
-
-// The environment variables that turn the writing on and name the folder.
-const (
-	conformanceWriteVariable     = "RELAY_CONFORMANCE_WRITE"
-	conformanceDirectoryVariable = "NOSTR_CONFORMANCE_DIR"
-)
+// with a type of its own. The keys come from nostrtest's seeds, which the kit's test support works out the same
+// way: they're public, and protect nothing.
 
 // conformanceEvents is relay-go/events.json: signed events of every kind class, with tags of every shape, both ends
 // of the date range, and text that needs every escape JSON has and some it mustn't use.
@@ -192,33 +184,6 @@ func TestConformanceEventsRoundTrip(t *testing.T) {
 }
 
 func TestWriteConformanceEvents(t *testing.T) {
-	folder := os.Getenv(conformanceDirectoryVariable)
-	if os.Getenv(conformanceWriteVariable) != "1" || folder == "" {
-		t.Skipf("set %s=1 and %s to write relay-go/events.json", conformanceWriteVariable,
-			conformanceDirectoryVariable)
-	}
 	samples := signConformanceSamples(t)
-	var written bytes.Buffer
-	encoder := json.NewEncoder(&written)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(conformanceFixture(samples)); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(folder, "relay-go", "events.json")
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(file, written.Bytes(), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var read conformanceEvents
-	if err := strict.Decode(data, &read); err != nil {
-		t.Fatalf("the file written: %v", err)
-	}
-	checkConformanceFixture(t, read, samples)
+	checkConformanceFixture(t, testkit.WriteConformance(t, "events.json", conformanceFixture(samples)), samples)
 }

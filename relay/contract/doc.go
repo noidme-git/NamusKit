@@ -14,8 +14,9 @@
 //   - TicketDraft, what a service writes down for a moderator to look at, with the Refs it names, read and written
 //     as strict JSON.
 //
-// A seam's implementations are organisms, and only a command wires the real ones in; contracttest holds a fake of
-// each. This package holds values and interfaces only: no I/O, no clock and no logging.
+// A seam's implementations that do I/O are organisms, and a pure one may be a molecule, as wrap.Mailbox is; only a
+// command wires the real ones in, and contracttest holds one of each for tests. This package holds values and
+// interfaces only: no I/O, no clock and no logging.
 //
 // Level: atom.
 package contract
