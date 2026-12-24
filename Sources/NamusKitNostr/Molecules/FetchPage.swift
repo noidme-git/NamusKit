@@ -1,0 +1,23 @@
+/// One page of a paged fetch: stored events newest first, and the cursor that reads on from where they stop.
+///
+/// Its events come once across every page of one fetch, however many share a second or however many relays hold
+/// them. It holds at most the page size asked for: fewer on the last page, and on others when a relay sends fewer
+/// events for one request than a page holds, or the rest of a crowded second is skipped. So only a ``next`` of `nil`
+/// means the fetch has read to the end.
+public struct FetchPage: Sendable, Hashable {
+    /// The events, newest first, and of one second the lower ID first, as relays send stored events (NIP-01).
+    public var events: [Event]
+
+    /// Where the next page starts, to pass to the next fetch with the same filters; `nil` when there are no more.
+    public var next: FetchCursor?
+
+    /// Creates a page, as a stand-in for a relay service gives one.
+    ///
+    /// - Parameters:
+    ///   - events: The events, newest first.
+    ///   - next: Where the next page starts, or `nil` for the last page.
+    public init(events: [Event], next: FetchCursor?) {
+        self.events = events
+        self.next = next
+    }
+}

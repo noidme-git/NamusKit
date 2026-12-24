@@ -37,9 +37,10 @@ import NamusKitRealtime
 ///
 /// A subscription gets the stored events that match, newest first and of one date the lower ID first, each filter's
 /// ``Filter/limit`` taking its newest, up to the relay's cap on a limit; then ``SubscriptionUpdate/endOfStoredEvents``;
-/// then each new event that matches, as it's taken. While the relay is unreachable (``setReachable(_:)``) it takes
-/// nothing, a subscription gets no stored events, only their end, and ``connectedRelays()`` is empty, so a reader can
-/// tell that nobody answered.
+/// then each new event that matches, as it's taken. A fetch reads the stored events in pages, as a ``RelayPool`` reads
+/// them from a relay with that cap. While the relay is unreachable (``setReachable(_:)``) it takes nothing, a
+/// subscription gets no stored events, only their end, a fetch throws ``NostrError/noRelayAnswered``, and
+/// ``connectedRelays()`` is empty, so a reader can tell that nobody answered.
 ///
 /// It logs nothing: it stands in for a relay, whose answers the code under test logs.
 public actor InMemoryRelay: RelayService {
@@ -173,6 +174,37 @@ public actor InMemoryRelay: RelayService {
         isReachable ? [url] : []
     }
 
+    /// Reads one page of the stored events that match any of `filters`, newest first, from where the page `cursor`
+    /// came with stopped, as a ``RelayPool`` reads them from a relay with this one's cap on a limit.
+    ///
+    /// - Parameters:
+    ///   - filters: Which events to read: those matching any of them, within their `since` and `until`. Their own
+    ///     `limit` gives way to the page's.
+    ///   - urls: The relays to read; every relay, this one, by default.
+    ///   - pageSize: The most events a page holds, from 1 to 380, others taken to the nearer; 200 by default.
+    ///   - cursor: Where the page starts: the ``FetchPage/next`` of the page before, or `nil` for the newest.
+    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave, and
+    ///   ``NostrError/noRelayAnswered`` while the relay is unreachable, or when `urls` doesn't include it.
+    public func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>? = nil,
+        pageSize: Int = 200,
+        after cursor: FetchCursor? = nil
+    ) throws(NostrError) -> FetchPage {
+        var pager = try FetchPager(filters, pageSize: pageSize, after: cursor)
+        guard isReachable, urls?.contains(url) ?? true else { throw .noRelayAnswered }
+        var limits = RelayLimits.conservative
+        limits.maxLimit = maximumLimit
+        while true {
+            let answers = FilterPlan(pager.window, limits: limits).requests.map { request in
+                FetchAnswer(filters: request, events: storedMatches(of: request))
+            }
+            if case .page(let page) = pager.read(answers) {
+                return page
+            }
+        }
+    }
+
     // MARK: Taking events
 
     /// The relay's answer to `event`, which it takes when it's authentic, new, unexpired, allowed and not deleted.
@@ -214,7 +246,7 @@ public actor InMemoryRelay: RelayService {
     /// down what it deletes when it's a deletion, and sends it to the subscriptions it matches.
     private func keep(_ event: Event) -> PublishOutcome {
         if let address = event.address, let current = kept.values.first(where: { $0.address == address }) {
-            guard Self.comesFirst(event, current) else { return .refused(Answer.replaced) }
+            guard Event.comesFirst(event, current) else { return .refused(Answer.replaced) }
             kept[current.id] = nil
         }
         if let targets = event.deletionTargets {
@@ -311,15 +343,7 @@ public actor InMemoryRelay: RelayService {
 
     /// `events` newest first, and of one date the lower ID first (NIP-01).
     private static func ordered(_ events: some Sequence<Event>) -> [Event] {
-        events.sorted(by: comesFirst)
-    }
-
-    /// Whether `lhs` comes before `rhs` in NIP-01's order: it's newer, or of the same date with the lower ID, the
-    /// first in the lexical order of its hex. Of two versions of a thing, the one that comes first is kept.
-    private static func comesFirst(_ lhs: Event, _ rhs: Event) -> Bool {
-        lhs.createdAt != rhs.createdAt
-            ? lhs.createdAt > rhs.createdAt
-            : lhs.id.rawRepresentation.lexicographicallyPrecedes(rhs.id.rawRepresentation)
+        events.sorted(by: Event.comesFirst)
     }
 
     /// An event's ID with the author a deletion names it for: only that author's event of the ID goes.
