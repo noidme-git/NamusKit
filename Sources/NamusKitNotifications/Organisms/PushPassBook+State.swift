@@ -21,8 +21,9 @@ extension PushPassBook {
         return read
     }
 
-    /// Keeps `state` as the book's, and saves it.
+    /// Keeps `state` as the book's, and saves it; once a data wipe has erased the book, it keeps nothing.
     func save(_ state: State) {
+        guard !isErased else { return }
         saved = state
         store.save(state.data, to: storeKey)
     }

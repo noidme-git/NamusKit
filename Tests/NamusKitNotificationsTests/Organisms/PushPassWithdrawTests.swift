@@ -14,8 +14,8 @@ struct PushPassWithdrawTests {
     /// How long the relay is asked to keep a line, by default.
     static let lineLife: Int64 = 399 * 86_400
 
-    /// A wipe of a book's withdraw step and an erase step after it, which notes each time it runs. Its clock is its
-    /// own and never moves, so the step's time limit never ends a test that doesn't move it.
+    /// A wipe of a book's steps and an erase step after them, which notes each time it runs. Its clock is its own and
+    /// never moves, so the withdraw step's time limit never ends a test that doesn't move it.
     struct Wipe {
         let wipe: DataWipe
         let clock = ManualClock()
@@ -24,26 +24,31 @@ struct PushPassWithdrawTests {
         /// - Parameters:
         ///   - book: The book whose steps run; the fixture's by default, or the book of a later launch.
         ///   - journal: Where the wipe notes what hasn't finished: one an earlier launch's wipe noted in, to resume it.
+        ///   - others: More steps, run before the book's in their phase.
         init(
             _ fixture: PushPassBookFixture,
             book: PushPassBook? = nil,
-            journal: InMemoryKeyValueStore = InMemoryKeyValueStore()
+            journal: InMemoryKeyValueStore = InMemoryKeyValueStore(),
+            alongside others: [DataWipe.Step] = []
         ) {
             let erased = erased
-            wipe = DataWipe(
-                steps: [
-                    (book ?? fixture.book).withdrawStep(),
-                    DataWipe.Step("erase") { erased.value.withLock { $0 += 1 } }
-                ],
-                journal: journal,
-                clock: clock
-            )
+            var steps = others
+            steps += PushPassWithdrawTests.steps(of: book ?? fixture.book)
+            steps.append(DataWipe.Step("erase") { erased.value.withLock { $0 += 1 } })
+            wipe = DataWipe(steps: steps, journal: journal, clock: clock)
         }
 
         /// How many times the erase step ran.
         var erasedCount: Int {
             erased.value.withLock { $0 }
         }
+    }
+
+    /// The steps `book` adds to a data wipe.
+    static func steps(of book: PushPassBook) -> [DataWipe.Step] {
+        var registry = Registry()
+        book.register(into: &registry)
+        return registry.entries(of: DataWipe.Step.self)
     }
 
     /// Runs `work` while moving the book's clock on by the request spacing each time a request waits for it, `count`
@@ -99,14 +104,17 @@ struct PushPassWithdrawTests {
             && (failure?.error as? NotificationError) == error
     }
 
-    // MARK: The step
+    // MARK: The steps
 
-    @Test func theStepWithdrawsWithinATimeLimit() {
-        let step = PushPassBookFixture().book.withdrawStep()
+    @Test func theBookWithdrawsWithinATimeLimitThenErasesWhatItSaved() {
+        let steps = Self.steps(of: PushPassBookFixture().book)
 
-        #expect(step.phase == .withdraw)
-        #expect(step.timeLimit == .seconds(30))
-        #expect(step.id == "push-passes:notifications.push-passes")
+        #expect(steps.map(\.id) == [
+            "push-passes:notifications.push-passes",
+            "push-passes.erase:notifications.push-passes"
+        ])
+        #expect(steps.map(\.phase) == [.withdraw, .erase])
+        #expect(steps.map(\.timeLimit) == [.seconds(30), nil])
     }
 
     @Test func aWipeAsksTheRelayToTakeNoPassMadeBeforeIt() async throws {
@@ -289,7 +297,7 @@ struct PushPassWithdrawTests {
         _ = try await audiences(1, on: fixture)
         let book = fixture.nextLaunch()
         secrets.fail(with: CoreError.deviceLocked)
-        let wipe = DataWipe(steps: [book.withdrawStep()], journal: InMemoryKeyValueStore(), clock: ManualClock())
+        let wipe = DataWipe(steps: Self.steps(of: book), journal: InMemoryKeyValueStore(), clock: ManualClock())
 
         let report = await wipe.run()
 

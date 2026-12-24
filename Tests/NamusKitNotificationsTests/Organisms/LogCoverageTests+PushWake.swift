@@ -43,10 +43,9 @@ extension LogCoverageTests {
 
     // MARK: Withdrawal
 
-    /// A wipe of `book`'s withdraw step alone, on a clock of its own that never moves, writing nothing to the test's
-    /// log.
+    /// A wipe of `book`'s steps alone, on a clock of its own that never moves, writing nothing to the test's log.
     func withdrawal(of book: PushPassBook) -> DataWipe {
-        DataWipe(steps: [book.withdrawStep()], journal: InMemoryKeyValueStore(), clock: ManualClock())
+        DataWipe(steps: PushPassWithdrawTests.steps(of: book), journal: InMemoryKeyValueStore(), clock: ManualClock())
     }
 
     @Test func aPushPassBookLogsItsWithdrawalAndTheLinesItReleasesAsCounts() async throws {
@@ -96,7 +95,8 @@ extension LogCoverageTests {
             Written(.warning, category, "The push relay hasn't taken every line released: the wipe waits for them"),
             Written(.debug, category, "Sending 2 lines"),
             Written(.info, category, "The push relay took 2 lines"),
-            Written(.info, category, "Withdrew from the push relay")
+            Written(.info, category, "Withdrew from the push relay"),
+            Written(.info, category, "Erased the push tokens, passes and lines the book kept")
         ])
         try await expectNothingSecret(fromBook: fixture, audiences: [earlier, recent], passes: [first, second])
     }
@@ -145,7 +145,8 @@ extension LogCoverageTests {
         _ = await withdrawal(of: fixture.book).run()
 
         #expect(passBookEntries == [
-            Written(.debug, Self.passBookCategory, "No pass was made under this install: nothing to withdraw")
+            Written(.debug, Self.passBookCategory, "No pass was made under this install: nothing to withdraw"),
+            Written(.info, Self.passBookCategory, "Erased the push tokens, passes and lines the book kept")
         ])
     }
 

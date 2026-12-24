@@ -2,53 +2,69 @@ import Foundation
 import NamusKitCore
 import NamusKitIdentity
 
-// Leaving the push relay in a data wipe: no pass the install made before now counts, then its lines are released.
+// The book in a data wipe: leaving the push relay, as no pass the install made before now counts and its lines are
+// released, then erasing what the book saved.
 
 extension PushPassBook {
-    /// The data wipe's step that withdraws the install from the push relay, in the wipe's
-    /// ``DataWipe/Phase/withdraw`` phase, while the install key and the network still work.
+    /// Adds the book's two steps to a data wipe: one that withdraws the install from the push relay, in the wipe's
+    /// ``DataWipe/Phase/withdraw`` phase, while the install key and the network still work, and one that erases what
+    /// the book saved, in its ``DataWipe/Phase/erase`` phase.
     ///
-    /// The step asks the relay to take no pass the install made before it, whoever holds one, and once the relay has
-    /// taken that, to release every line the book keeps there, so the relay forgets the install's blocks and revokes.
-    /// A pass dated at or after the time the relay took, as one made while the device's clock was fast, still counts,
-    /// so the line of its audience goes on denying instead, whenever the step resumes. Then the book starts afresh,
-    /// with no pass, line or token.
+    /// The withdraw step asks the relay to take no pass the install made before it, whoever holds one, and once the
+    /// relay has taken that, to release every line the book keeps there, so the relay forgets the install's blocks and
+    /// revokes. A pass dated at or after the time the relay took, as one made while the device's clock was fast, still
+    /// counts, so the line of its audience goes on denying instead, whenever the step resumes.
     ///
-    /// The step fails with ``NotificationError/withdrawalUnfinished`` while the relay hasn't taken all of it: it
-    /// couldn't be reached, asked for a wait, or refused the withdrawal. Under ``DataWipe/WithdrawRule/mustSucceed``
-    /// the wipe then erases nothing and stays pending, and ``DataWipe/resume()`` runs the step again, which goes on
-    /// from where it stopped; under ``DataWipe/WithdrawRule/skipFailed`` the wipe goes on without it, and the passes
-    /// lapse as they would. It fails with ``NotificationError/installKeyUnavailable`` while the install key can't be
-    /// read, and succeeds at once when no pass was ever made. Once the step begins, the book makes no pass and keeps
-    /// no token, as ``pass(for:classes:)`` fails with ``NotificationError/withdrawn``, and so does the book of a later
-    /// launch while the wipe is pending; after the wipe, the app's next book makes them again. The install key's ring
+    /// The withdraw step fails with ``NotificationError/withdrawalUnfinished`` while the relay hasn't taken all of it:
+    /// it couldn't be reached, asked for a wait, or refused the withdrawal. Under
+    /// ``DataWipe/WithdrawRule/mustSucceed`` the wipe then erases nothing and stays pending, and ``DataWipe/resume()``
+    /// runs the step again, which goes on from where it stopped; under ``DataWipe/WithdrawRule/skipFailed`` the wipe
+    /// goes on without it, and the passes lapse as they would. It fails with
+    /// ``NotificationError/installKeyUnavailable`` while the install key can't be read, and succeeds at once when no
+    /// pass was ever made.
+    ///
+    /// Once the withdraw step begins, the book makes no pass and keeps no token, as ``pass(for:classes:)`` fails with
+    /// ``NotificationError/withdrawn``, and so does the book of a later launch until the wipe has erased what the book
+    /// saved. The erase step removes it, the device's tokens, the passes and the lines, however the withdrawal ended,
+    /// and the book saves and sends nothing from then on; the app's next book starts afresh. The install key's ring
     /// erases the key later, in the finish phase:
     ///
     /// ```swift
-    /// registry.add(passes.withdrawStep())
+    /// passes.register(into: &registry)
     /// registry.add(installKeys.wipeStep())
     /// ```
     ///
-    /// - Parameter timeLimit: How long the wipe waits for the step before leaving it behind, as failed.
-    /// - Returns: The step, named "push-passes:" and the book's store key.
-    public nonisolated func withdrawStep(timeLimit: Duration = .seconds(30)) -> DataWipe.Step {
-        DataWipe.Step("push-passes:\(storeKey)", phase: .withdraw, timeLimit: timeLimit) { [self] in
+    /// - Parameters:
+    ///   - registry: The registry to add the steps to.
+    ///   - timeLimit: How long the wipe waits for the withdraw step before leaving it behind, as failed.
+    public nonisolated func register(into registry: inout Registry, timeLimit: Duration = .seconds(30)) {
+        registry.add(DataWipe.Step("push-passes:\(storeKey)", phase: .withdraw, timeLimit: timeLimit) { [self] in
             try await withdraw()
-        }
+        })
+        registry.add(DataWipe.Step("push-passes.erase:\(storeKey)") { [self] in
+            await erase()
+        })
     }
 
     /// Withdraws the install from the relay: the withdrawal first, then the lines released.
     private func withdraw() async throws(NotificationError) {
-        // Before anything waits, so no pass is made from here on: the withdrawal couldn't reach one made after it.
-        hasBegunWithdrawing = true
+        guard !isErased else {
+            log.debug("The book was erased: nothing to withdraw")
+            return
+        }
+        // Saved before anything waits, so no pass is made from here on, in this launch or a later one: the withdrawal
+        // couldn't reach one made after it.
+        var state = currentState()
+        let isAsking = state.notBefore == nil
+        if isAsking {
+            state.withdrawal = .pending
+            save(state)
+        }
         guard try await installKeyToWithdraw() != nil else {
             log.debug("No pass was made under this install: nothing to withdraw")
             return
         }
-        var state = currentState()
-        if state.notBefore == nil {
-            state.withdrawal = .pending
-            save(state)
+        if isAsking {
             log.info("Withdrawing from the push relay")
         }
         await sendLines()
@@ -68,9 +84,17 @@ extension PushPassBook {
             log.warning("The push relay hasn't taken every line released: the wipe waits for them")
             throw .withdrawalUnfinished
         }
-        save(State())
-        installKey = nil
         log.info("Withdrew from the push relay")
+    }
+
+    /// Erases what the book saved, and keeps it from saving or sending anything again: a request still under way,
+    /// such as one of a withdraw step the wipe left behind, can't bring any of it back.
+    private func erase() {
+        isErased = true
+        saved = State()
+        installKey = nil
+        store.remove(storeKey)
+        log.info("Erased the push tokens, passes and lines the book kept")
     }
 
     /// Releases in `state` every line the relay may hold at `time`, as no pass dated before `notBefore`, the time the

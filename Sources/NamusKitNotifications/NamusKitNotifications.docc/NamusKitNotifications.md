@@ -275,13 +275,15 @@ case .noAnswer(let mayHaveArrived):
 notifier.register(into: &registry)   // first: takes everything off the lock screen, and holds back new ones
 mutes.register(into: &registry)
 push.register(into: &registry)       // asks the server to forget the token, waiting up to 10 seconds
-registry.add(passes.withdrawStep())  // no pass made before the wipe counts on the relay, then the lines go
+passes.register(into: &registry)     // no pass made before the wipe counts on the relay, then the lines go
 registry.add(installKeys.wipeStep()) // the install key, once the relay no longer needs it
 ```
 
-The passes' step runs in the wipe's withdraw phase, before anything is erased, while the network and the install key
-still work; the key ring's runs in the finish phase. Under the wipe's `DataWipe.WithdrawRule.mustSucceed`, a relay
-that can't be reached leaves the wipe pending, erasing nothing, until a resume finishes it.
+The passes' first step runs in the wipe's withdraw phase, before anything is erased, while the network and the install
+key still work, and their second erases the tokens, passes and lines the book saved, however the withdrawal ended; the
+key ring's runs in the finish phase. Under the wipe's `DataWipe.WithdrawRule.mustSucceed`, a relay that can't be
+reached leaves the wipe pending, erasing nothing, until a resume finishes it, and until then the book makes no pass,
+in that launch or a later one.
 
 ### Test without the system
 
