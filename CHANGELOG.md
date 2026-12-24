@@ -227,10 +227,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   coded as an object. Text they refuse doesn't decode (7cb311454, b1f302ca7, 72362e856).
 - **NamusKitMessaging:** `Conversation.ID` has a new case, `.about`, so a `switch` over it that lists every case needs
   it too (b1f302ca7).
-- **NamusKitNotifications:** a muted person's notifications and pushes are held back or arrive quietly in every thread,
-  as a muted conversation's are (`Notifier`, `PushContentRewriter`; 4c520f77b).
 - **NamusKitCallsRTC:** `PeerCallMedia.signals()` documents that a loop waiting for signals keeps the media in memory,
   so cancel the loop's task to release it (c57143364).
+- **NamusKitNotifications:** a muted person's notifications and pushes are held back or arrive quietly in every thread,
+  as a muted conversation's are (`Notifier`, `PushContentRewriter`; 4c520f77b).
 - **NamusKitUI:** clear glass over photos and video dims the picture under it to 54%, so white words on it read at 4.5:1
   even on the brightest picture (30de38cd2).
 - **NamusKitUI:** with Button Shapes on, everything a person acts on has at least a thin edge: text buttons are
