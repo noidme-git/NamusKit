@@ -38,18 +38,19 @@ the key its domain lists for the name, and the relays for that key. It looks up 
 app shows or checks these addresses at all is the app's own choice. Both log a relay or a domain only redacted, and
 never a name looked up.
 
-A ``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who
-sends what to whom, and when (NIP-59), as private messages need (NIP-17).
+A ``NostrSigner`` signs for a person, and seals and opens text with their key: a ``LocalSigner`` for a ``PrivateKey``
+the app keeps, or a signer that keeps the key elsewhere, such as a signer app that asks the person first and fails
+with a ``SignerError`` when they say no. Code that signs or seals for a person takes a signer, never the key. A
+``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who sends
+what to whom, and when (NIP-59), as private messages need (NIP-17), through the sender's and the recipient's signers.
 
 An addressable event, such as a listing its author replaces, is known by its ``Event/Address``, `<kind>:<author>:<d>`,
 which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away, and a request to vanish
 (NIP-62) asks the relays it names, or every relay, to forget its author. Both are built as an ``UnsignedEvent``, which
-refuses a request no relay should take, such as a deletion of a deletion, and signed like any other. An
-``EventSigner`` signs for a person, and seals and opens text with their key: their ``PrivateKey``, or a signer kept
-elsewhere. A
-``ListEvent`` is a list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key
-through the signer. A ``BlossomClient`` keeps blobs such as photos on
-Blossom servers under their SHA-256, with a kind-24242 authorization the signer signs for each upload and deletion.
+refuses a request no relay should take, such as a deletion of a deletion, and signed like any other. A ``ListEvent``
+is a list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key through the
+signer. A ``BlossomClient`` keeps blobs such as photos on Blossom servers under their SHA-256, with a kind-24242
+authorization the signer signs for each upload and deletion.
 
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
 (NIP-19). A ``PrivateKey`` never shows itself in a description or a log. A ``NostrEntity`` is a link people share to a
@@ -95,10 +96,15 @@ checks; nothing from nostr-tools ships in the kit.
 - ``VanishScope``
 - ``NostrEntity``
 - ``PersonKeys``
-- ``EventSigner``
 - ``ListEvent``
 - ``ProofOfWork``
 - ``SchnorrSignature``
+
+### Signing
+
+- ``NostrSigner``
+- ``LocalSigner``
+- ``SignerError``
 
 ### Relays
 
