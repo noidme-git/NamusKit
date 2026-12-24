@@ -103,9 +103,9 @@ a service that keeps its own posts in it.
 Area posts are public to whoever reads the area, and a post's finest cell says where it is, to that cell's size:
 coarsen the location before making its scope, as <doc:NamusKitPlaces> says. A query says what a person looks for.
 
-The values and a feed's state are pure and log nothing. A service's adapter logs counts and codes, never a post's body, its author, its
-topics and labels, or its cells, and an ``AreaPostError`` is logged by its case alone, never the field a backend named
-or the wait it asked for.
+The values and a feed's state are pure and log nothing. A service's adapter logs counts and codes, never a post's
+body, its author, its topics and labels, or its cells, and an ``AreaPostError`` is logged by its case alone, never the
+field a backend named or the wait it asked for.
 
 ## Topics
 
