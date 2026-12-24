@@ -2,24 +2,25 @@ import Foundation
 
 /// The ChaCha20 stream cipher (RFC 8439, section 2.4) with a 32-byte key and a 12-byte nonce.
 ///
-/// CryptoKit offers ChaCha20 only inside ChaCha20-Poly1305; NIP-44 uses the bare cipher, counting blocks from 0, and
-/// authenticates with HMAC-SHA256 instead.
-struct ChaCha20 {
+/// CryptoKit offers ChaCha20 only inside ChaCha20-Poly1305. This is the bare cipher, for protocols that authenticate
+/// in another way, such as with HMAC-SHA256, and its rounds are also ``HChaCha20``'s. It's the package's one copy of
+/// the cipher's core.
+package struct ChaCha20 {
     /// "expand 32-byte k", the first four words of every block's state.
-    private static let constants: [UInt32] = [0x6170_7865, 0x3320_646e, 0x7962_2d32, 0x6b20_6574]
+    static let constants: [UInt32] = [0x6170_7865, 0x3320_646e, 0x7962_2d32, 0x6b20_6574]
 
     private let key: [UInt32]
     private let nonce: [UInt32]
 
     /// A cipher for `key` (32 bytes) and `nonce` (12 bytes).
-    init(key: some DataProtocol, nonce: some DataProtocol) {
+    package init(key: some DataProtocol, nonce: some DataProtocol) {
         precondition(key.count == 32 && nonce.count == 12, "ChaCha20 takes a 32-byte key and a 12-byte nonce")
         self.key = Self.words(Array(key))
         self.nonce = Self.words(Array(nonce))
     }
 
     /// `data` combined with the key stream from block `counter` on. Encrypting and decrypting are the same.
-    func apply(to data: some DataProtocol, counter: UInt32 = 0) -> Data {
+    package func apply(to data: some DataProtocol, counter: UInt32 = 0) -> Data {
         var bytes = Array(data)
         var counter = counter
         var offset = 0
@@ -38,20 +39,25 @@ struct ChaCha20 {
     private func block(_ counter: UInt32) -> [UInt32] {
         let input = Self.constants + key + [counter] + nonce
         var state = input
-        for _ in 0..<10 {
-            Self.quarterRound(&state, 0, 4, 8, 12)
-            Self.quarterRound(&state, 1, 5, 9, 13)
-            Self.quarterRound(&state, 2, 6, 10, 14)
-            Self.quarterRound(&state, 3, 7, 11, 15)
-            Self.quarterRound(&state, 0, 5, 10, 15)
-            Self.quarterRound(&state, 1, 6, 11, 12)
-            Self.quarterRound(&state, 2, 7, 8, 13)
-            Self.quarterRound(&state, 3, 4, 9, 14)
-        }
+        Self.permute(&state)
         for index in 0..<16 {
             state[index] &+= input[index]
         }
         return state
+    }
+
+    /// The cipher's 20 rounds, as 10 pairs of a column round and a diagonal round, on a state of 16 words.
+    static func permute(_ state: inout [UInt32]) {
+        for _ in 0..<10 {
+            quarterRound(&state, 0, 4, 8, 12)
+            quarterRound(&state, 1, 5, 9, 13)
+            quarterRound(&state, 2, 6, 10, 14)
+            quarterRound(&state, 3, 7, 11, 15)
+            quarterRound(&state, 0, 5, 10, 15)
+            quarterRound(&state, 1, 6, 11, 12)
+            quarterRound(&state, 2, 7, 8, 13)
+            quarterRound(&state, 3, 4, 9, 14)
+        }
     }
 
     /// RFC 8439's quarter round on four words of the state, named as the RFC names them: a, b, c and d.
@@ -73,10 +79,15 @@ struct ChaCha20 {
     }
 
     /// `bytes`, whose count is a multiple of four, as little-endian words.
-    private static func words(_ bytes: [UInt8]) -> [UInt32] {
+    static func words(_ bytes: [UInt8]) -> [UInt32] {
         stride(from: 0, to: bytes.count, by: 4).map { start in
             (0..<4).reduce(UInt32(0)) { word, index in word | UInt32(bytes[start + index]) << (8 * UInt32(index)) }
         }
+    }
+
+    /// `words` as little-endian bytes.
+    static func bytes(_ words: some Sequence<UInt32>) -> Data {
+        Data(words.flatMap { word in (0..<4).map { UInt8(truncatingIfNeeded: word >> (8 * UInt32($0))) } })
     }
 }
 
