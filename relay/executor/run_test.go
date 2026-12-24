@@ -3,6 +3,7 @@ package executor_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -49,24 +50,25 @@ func TestARunDoesEachStepOnceInOrder(t *testing.T) {
 	}
 }
 
-func TestARunResumesAfterACrashAfterEachStep(t *testing.T) {
+func TestARunResumesAfterACrashAfterEachRecord(t *testing.T) {
 	steps := len(decision("report-1").Steps)
-	// recorded is how many steps the journal held when the process stopped: none, after the plan alone, to all.
-	for recorded := 0; recorded <= steps; recorded++ {
-		t.Run(stepsName(recorded), func(t *testing.T) {
+	// recorded is how many of the steps' records the journal held when the process stopped, each step's start, then
+	// its end: none, after the plan alone, to all.
+	for recorded := 0; recorded <= 2*steps; recorded++ {
+		t.Run(fmt.Sprintf("%d records", recorded), func(t *testing.T) {
 			clock := testkit.NewManualClock(start)
 			store := caseStore(t, clock)
 			number := acknowledged(t, store, report("report-1"))
 			dir := t.TempDir()
 			ctx, crash := context.WithCancel(context.Background())
 			defer crash()
-			// The journal's writes: its header, the plan, then each step's record.
+			// The journal's writes: its header, the plan, then each step's start and end.
 			files := &crashingFiles{Files: journal.SystemFiles(), at: 2 + recorded, crash: crash}
 			before := &runner{}
 			first := open(t, dir, clock, executor.Options{Files: files,
 				Targets: executor.Targets{Cases: store, Runners: runners(before)}})
 			err := first.Run(ctx, decision("report-1"))
-			if recorded < steps && !errors.Is(err, context.Canceled) || recorded == steps && err != nil {
+			if recorded < 2*steps && !errors.Is(err, context.Canceled) || recorded == 2*steps && err != nil {
 				t.Fatalf("Run stopped by the crash: %v", err)
 			}
 			first.Close()
@@ -77,7 +79,9 @@ func TestARunResumesAfterACrashAfterEachStep(t *testing.T) {
 			if err := second.Resume(context.Background()); err != nil {
 				t.Fatalf("Resume: %v", err)
 			}
-			ranBefore := min(recorded, len(decisionKinds))
+			// The steps done ran before the crash; one whose start was the last record didn't, the crash coming
+			// before its first try.
+			ranBefore := min(recorded/2, len(decisionKinds))
 			if got, want := before.kinds(), decisionKinds[:ranBefore]; !equalKinds(got, want) {
 				t.Errorf("before the crash the runners ran %v, want %v", got, want)
 			}
@@ -97,15 +101,17 @@ func TestARunResumesAfterACrashAfterEachStep(t *testing.T) {
 	}
 }
 
-func TestAStepWhoseRecordWasLostRunsAgainOnResume(t *testing.T) {
-	for lost := range len(decision("report-1").Steps) {
-		t.Run(stepsName(lost), func(t *testing.T) {
+func TestAStepWhoseRecordWasLostRunsOnResume(t *testing.T) {
+	// lost is the place, from 0, of the step record whose write the disk refused: each step's start, then its end.
+	for lost := range 2 * len(decision("report-1").Steps) {
+		t.Run(fmt.Sprintf("record %d", lost), func(t *testing.T) {
 			clock := testkit.NewManualClock(start)
 			store := caseStore(t, clock)
 			number := acknowledged(t, store, report("report-1"))
 			dir := t.TempDir()
 			ctx, crash := context.WithCancel(context.Background())
 			defer crash()
+			// The journal's writes: its header, the plan, then each step's start and end.
 			files := &crashingFiles{Files: journal.SystemFiles(), at: 3 + lost, fail: true, crash: crash}
 			before := &runner{}
 			first := open(t, dir, clock, executor.Options{Files: files,
@@ -121,12 +127,13 @@ func TestAStepWhoseRecordWasLostRunsAgainOnResume(t *testing.T) {
 			if err := second.Resume(context.Background()); err != nil {
 				t.Fatalf("Resume: %v", err)
 			}
-			// The step whose record was lost ran, so it runs again; every other step runs once.
-			ranBefore := min(lost+1, len(decisionKinds))
+			// A step whose start was lost never ran, so it runs once; one whose end was lost ran, so it runs again;
+			// every other step runs once.
+			ranBefore := min((lost+1)/2, len(decisionKinds))
 			if got, want := before.kinds(), decisionKinds[:ranBefore]; !equalKinds(got, want) {
 				t.Errorf("before the crash the runners ran %v, want %v", got, want)
 			}
-			if got, want := after.kinds(), decisionKinds[min(lost, len(decisionKinds)):]; !equalKinds(got, want) {
+			if got, want := after.kinds(), decisionKinds[min(lost/2, len(decisionKinds)):]; !equalKinds(got, want) {
 				t.Errorf("the resume ran %v, want %v", got, want)
 			}
 			if got := states(t, store, number); !slices.Equal(got, decidedTrail) {
@@ -233,9 +240,4 @@ func TestOpenRefusesAnUnfinishedRunWhoseStepsHaveNoTarget(t *testing.T) {
 	if !errors.Is(err, executor.ErrNoTarget) {
 		t.Errorf("Open with no target for an unfinished run's step: %v, want ErrNoTarget", err)
 	}
-}
-
-// stepsName names a subtest by a count of steps.
-func stepsName(count int) string {
-	return "step " + string(rune('0'+count))
 }

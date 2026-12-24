@@ -1,22 +1,29 @@
 // Package executor carries out a relay's moderators' decisions: it runs the plans package plans makes, step by
-// step, on the services each step acts on, and records each step once it's done, so a plan a crash stopped goes on
-// from where it was:
+// step, on the services each step acts on, and records when each step starts and when it's done, so a plan a crash
+// stopped goes on from where it was, and the times stay on record:
 //
 //	e, err := executor.Open(executor.Options{Dir: stateDir, Name: "runs", Targets: targets})
-//	err = e.Resume(ctx)          // as the program starts: finish what a stop left part way
-//	err = e.Run(ctx, plan)       // a decision's plan, to its last step
+//	err = e.Resume(ctx)           // as the program starts: finish what a stop left part way
+//	err = e.Run(ctx, plan)        // a decision's plan, to its last step
+//	times, err := e.Times(ticket) // when each step of the case's runs started and was done
 //
 // # Runs
 //
 // Run journals the plan, as Plan.MarshalJSON writes it, then runs its steps in order, each once the one before it has
-// succeeded, and journals each step as it's done. A step that fails runs again after a wait that grows, by Options'
-// Backoff on Options' clock, until it succeeds or the run's context ends, so a service that's down holds up only the
-// runs that need it. The journal is one of package journal's files, in a folder the program owns: a run's first record
-// holds its plan, and each record after names the step done, so the journal says which step each run goes on from.
-// Every step is idempotent: run again, it leaves what it left once. So when a program stops between a step and its
-// record, the step runs again when the run goes on, and changes nothing more. Open reads the journal back, its plans
+// succeeded, and journals when each step starts, before its first try, and when it's done. A step that fails runs
+// again after a wait that grows, by Options' Backoff on Options' clock, until it succeeds or the run's context ends, so
+// a service that's down holds up only the runs that need it. The journal is one of package journal's files, in a
+// folder the program owns: a run's first record holds its plan, and each record after names a step started or done,
+// with the time it was, so the journal says which step each run goes on from. Every step is idempotent: run again, it
+// leaves what it left once. So when a program stops between a step and its record, the step runs again when the run
+// goes on, and changes nothing more; it keeps the time it first started at. Open reads the journal back, its plans
 // through plans.ParsePlan, and Resume runs every run the journal holds that hasn't finished; one stopped by its
-// context, or by a record the disk refused, waits in the journal for it too.
+// context, by a record the disk refused, or by a clock that gave a time a record can't hold, waits in the journal for
+// it too.
+//
+// Times reads back a case's runs, each step with when it started and when it was done, by Options.Now in whole
+// seconds, as the case journal keeps its times: the proof, step by step, of when a decision was carried out, which the
+// case's clocks are held to, beside the case journal's time of the move that ends it.
 //
 // A run is a case's: its plan names the case's ticket. A case has one run at a time, so its plans never interleave:
 // Run refuses a plan for a case whose last plan hasn't finished (ErrBusy), until Resume finishes that one. Runs of

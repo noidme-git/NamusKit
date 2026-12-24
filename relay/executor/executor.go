@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/casejournal"
+	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/plans"
 )
@@ -30,8 +31,9 @@ const (
 	// ErrBusy is a plan for a case whose last plan hasn't finished: Resume finishes that one first.
 	ErrBusy Error = "executor: a plan for a case whose last plan hasn't finished"
 	// ErrDamaged is a journal record that isn't one the executor writes: a run that doesn't follow the one before
-	// it, a step done out of order, or a record that's neither a plan nor a step done. The error that wraps it names
-	// the line, the header line 1, never its text.
+	// it; a step started out of order or twice, or done out of order or before it started; a step's record without a
+	// time a record holds, or a plan's with one; or a record that isn't exactly one of a plan, a step's start and a
+	// step's end. The error that wraps it names the line, the header line 1, never its text.
 	ErrDamaged Error = "executor: a journal record that isn't one the executor writes"
 	// ErrNotImported is an import step's event that the relay's store doesn't hold once it's imported, as when the
 	// relay refused it without saying so: the step runs again, and the release after it waits until the store has
@@ -55,7 +57,8 @@ type Options struct {
 	// Backoff is how long the executor waits before it runs a failed step again; the zero value means
 	// DefaultBackoff.
 	Backoff Backoff
-	// Now is the time a step is run at; nil means time.Now.
+	// Now is the time: each step's start and end are journaled at it, to the second, and a step is run at it; nil
+	// means time.Now.
 	Now func() time.Time
 	// After times the executor's waits: it returns a channel that receives once d has passed, as time.After does,
 	// which nil means.
@@ -81,16 +84,22 @@ type Executor struct {
 	log     func(line string)
 
 	lock sync.Mutex
-	runs map[int]*run // the runs that haven't finished, by number
-	last int          // the last run's number, 0 before the first
+	book book // the runs the journal's records make, each record journaled while the lock is held
 }
 
-// run is a run that hasn't finished.
+// book is what a journal's records say of its runs: the last run's number, and the runs that haven't finished.
+type book struct {
+	last int          // the last run's number, 0 before the first
+	runs map[int]*run // the runs that haven't finished, by number
+}
+
+// run is a run, as the journal's records make it.
 type run struct {
 	number  int
 	plan    plans.Plan
-	next    int  // the first step not yet done
-	claimed bool // a Run or a Resume is running it
+	times   []StepTimes // when each step started and was done, one for each step
+	next    int         // the first step not yet done
+	claimed bool        // a Run or a Resume is running it
 }
 
 // Open opens the executor whose journal o names, making the journal when it isn't there, and reads back the runs it
@@ -118,12 +127,12 @@ func Open(o Options) (*Executor, error) {
 		return nil, err
 	}
 	e := &Executor{journal: j, name: o.Name, targets: o.Targets, now: o.Now, after: o.After, backoff: backoff,
-		log: o.Log, runs: map[int]*run{}}
-	if err := e.replay(); err != nil {
+		log: o.Log}
+	if e.book, err = e.read(nil); err != nil {
 		j.Close()
 		return nil, err
 	}
-	for _, r := range e.runs {
+	for _, r := range e.book.runs {
 		if err := e.targets.check(r.plan.Steps[r.next:]); err != nil {
 			j.Close()
 			return nil, err
@@ -133,12 +142,13 @@ func Open(o Options) (*Executor, error) {
 }
 
 // Run journals plan as a run of its case, then runs its steps in order, each once the one before it has succeeded,
-// and journals each as it's done. A step that fails is run again after a wait, by the executor's Backoff, until it
-// succeeds, and each failure is logged. It returns once the last step is done. It refuses, writing nothing, a plan
-// plans.ParsePlan would refuse (strict.Errors), one with a step whose target the executor wasn't given (a wrapped
-// ErrNoTarget), and one for a case whose last plan hasn't finished (ErrBusy). It returns ctx's error when ctx ends
-// before the run finishes, as while it waits to run a step again, and the journal's when a record can't be written:
-// then the run stays in the journal, unfinished, and Resume goes on with it.
+// and journals when each starts, before its first try, and when it's done. A step that fails is run again after a
+// wait, by the executor's Backoff, until it succeeds, and each failure is logged. It returns once the last step is
+// done. It refuses, writing nothing, a plan plans.ParsePlan would refuse (strict.Errors), one with a step whose target
+// the executor wasn't given (a wrapped ErrNoTarget), and one for a case whose last plan hasn't finished (ErrBusy). It
+// returns ctx's error when ctx ends before the run finishes, as while it waits to run a step again; the journal's when
+// a record can't be written; and cases.BadTime when the clock gives a time a record can't hold, as one before 1970,
+// before the step it would date runs: then the run stays in the journal, unfinished, and Resume goes on with it.
 func (e *Executor) Run(ctx context.Context, plan plans.Plan) error {
 	written, err := plan.MarshalJSON()
 	if err != nil {
@@ -164,8 +174,8 @@ func (e *Executor) Run(ctx context.Context, plan plans.Plan) error {
 func (e *Executor) Resume(ctx context.Context) error {
 	e.lock.Lock()
 	var waiting []*run
-	for _, number := range slices.Sorted(mapKeys(e.runs)) {
-		if r := e.runs[number]; !r.claimed {
+	for _, number := range slices.Sorted(mapKeys(e.book.runs)) {
+		if r := e.book.runs[number]; !r.claimed {
 			r.claimed = true
 			waiting = append(waiting, r)
 		}
@@ -191,33 +201,39 @@ func (e *Executor) Close() error {
 func (e *Executor) start(plan plans.Plan) (*run, error) {
 	e.lock.Lock()
 	defer e.lock.Unlock()
-	for _, r := range e.runs {
+	for _, r := range e.book.runs {
 		if r.plan.Ticket == plan.Ticket {
 			return nil, ErrBusy
 		}
 	}
-	r := &run{number: e.last + 1, plan: plan, claimed: true}
-	if err := e.journal.Append(record{Run: r.number, Plan: &plan}); err != nil {
+	r, err := e.write(record{Run: e.book.last + 1, Plan: &plan})
+	if err != nil {
 		return nil, err
 	}
-	e.last = r.number
-	e.runs[r.number] = r
+	r.claimed = true
 	return r, nil
 }
 
-// finish runs r's steps from the first not done, journaling each as it's done, until the last is done, a record
-// can't be written or ctx ends; then it lets r go.
+// finish runs r's steps from the first not done, journaling each one's start before its first try, unless it started
+// before a stop, and its end once it's done, until the last is done, a record can't be written or ctx ends; then it
+// lets r go.
 func (e *Executor) finish(ctx context.Context, r *run) error {
 	defer e.release(r)
 	for index := r.next; index < len(r.plan.Steps); index++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if r.times[index].Started.IsZero() {
+			if err := e.journalStep(record{Run: r.number, Started: &index}); err != nil {
+				return err
+			}
+		}
 		if err := e.try(ctx, r, index); err != nil {
 			return err
 		}
-		done := index
-		if err := e.journal.Append(record{Run: r.number, Done: &done}); err != nil {
+		if err := e.journalStep(record{Run: r.number, Done: &index}); err != nil {
 			return err
 		}
-		e.done(r)
 	}
 	return nil
 }
@@ -248,15 +264,29 @@ func (e *Executor) try(ctx context.Context, r *run, index int) error {
 	}
 }
 
-// done records in memory that r's next step is done, and lets r go from the runs that haven't finished once it was
-// the last.
-func (e *Executor) done(r *run) {
+// journalStep journals rec, a step's start or end, of a run the caller is running, as write does.
+func (e *Executor) journalStep(rec record) error {
 	e.lock.Lock()
 	defer e.lock.Unlock()
-	r.next++
-	if r.next == len(r.plan.Steps) {
-		delete(e.runs, r.number)
+	_, err := e.write(rec)
+	return err
+}
+
+// write journals rec, dated by the executor's clock when it's a step's, and applies it to the book, as Open applies it
+// reading it back, so the book is always what the journal says; it returns the run rec is of. It refuses, journaling
+// nothing, a time a record can't hold (cases.BadTime), as a clock before 1970 gives. The caller holds the lock.
+func (e *Executor) write(rec record) (*run, error) {
+	if rec.Plan == nil {
+		at := e.now().Unix()
+		if !isTime(at) {
+			return nil, cases.BadTime
+		}
+		rec.At = &at
 	}
+	if err := e.journal.Append(rec); err != nil {
+		return nil, err
+	}
+	return e.book.apply(rec)
 }
 
 // release lets r go, so a Resume may run it.
@@ -266,38 +296,57 @@ func (e *Executor) release(r *run) {
 	r.claimed = false
 }
 
-// replay reads the journal's records into the executor's runs.
-func (e *Executor) replay() error {
+// read reads the journal's records into a new book, giving seen each run as the record of its plan is read, when seen
+// isn't nil. A record that isn't one the executor writes stops it with ErrDamaged, naming its line.
+func (e *Executor) read(seen func(r *run)) (book, error) {
+	b := book{runs: map[int]*run{}}
 	line := 1 // the header
-	return e.journal.Replay(func(rec record) error {
+	err := e.journal.Replay(func(rec record) error {
 		line++
-		if err := e.apply(rec); err != nil {
+		r, err := b.apply(rec)
+		if err != nil {
 			return fmt.Errorf("executor %s: line %d: %w", e.name, line, err)
+		}
+		if rec.Plan != nil && seen != nil {
+			seen(r)
 		}
 		return nil
 	})
+	return b, err
 }
 
-// apply applies a record read back to the executor's runs: a plan starts the run after the last, and a step done
-// is the next of a run that hasn't finished.
-func (e *Executor) apply(rec record) error {
-	switch {
-	case rec.Plan != nil && rec.Done == nil && rec.Run == e.last+1:
-		e.last = rec.Run
-		e.runs[rec.Run] = &run{number: rec.Run, plan: *rec.Plan}
-		return nil
-	case rec.Plan == nil && rec.Done != nil:
-		r, found := e.runs[rec.Run]
-		if !found || *rec.Done != r.next {
-			return ErrDamaged
+// apply applies rec, the journal's next record, to the book, and returns the run it's of: a plan starts the run
+// after the last; a step's start is its run's next step's, once; and a step's end is that step's once it has started,
+// and finishes the run when it's the last. A step's record holds the time it was, and a plan's holds none. It refuses
+// any other record with ErrDamaged.
+func (b *book) apply(rec record) (*run, error) {
+	if rec.Plan != nil {
+		if rec.Started != nil || rec.Done != nil || rec.At != nil || rec.Run != b.last+1 {
+			return nil, ErrDamaged
 		}
+		r := &run{number: rec.Run, plan: *rec.Plan, times: make([]StepTimes, len(rec.Plan.Steps))}
+		b.last = rec.Run
+		b.runs[rec.Run] = r
+		return r, nil
+	}
+	r, found := b.runs[rec.Run]
+	if !found || (rec.Started == nil) == (rec.Done == nil) || rec.At == nil || !isTime(*rec.At) {
+		return nil, ErrDamaged
+	}
+	at, step := time.Unix(*rec.At, 0).UTC(), &r.times[r.next]
+	switch {
+	case rec.Started != nil && *rec.Started == r.next && step.Started.IsZero():
+		step.Started = at
+	case rec.Done != nil && *rec.Done == r.next && !step.Started.IsZero():
+		step.Done = at
 		r.next++
 		if r.next == len(r.plan.Steps) {
-			delete(e.runs, r.number)
+			delete(b.runs, r.number)
 		}
-		return nil
+	default:
+		return nil, ErrDamaged
 	}
-	return ErrDamaged
+	return r, nil
 }
 
 // logf writes a line to the executor's log, when it has one.
@@ -307,14 +356,19 @@ func (e *Executor) logf(format string, values ...any) {
 	}
 }
 
-// record is one record of the journal: a run's plan, which starts it, or a step of it done.
+// record is one record of the journal: a run's plan, which starts it, or a step of it started or done, with the time
+// it was.
 type record struct {
 	// Run is the run's number, from 1, each run's one more than the run before it.
 	Run int `json:"run"`
 	// Plan is the run's plan, on the record that starts it.
 	Plan *plans.Plan `json:"plan,omitempty"`
-	// Done is the place of the step done, from 0, on a record of a step.
+	// Started is the place of the step started, from 0, on a record of a step's start.
+	Started *int `json:"started,omitempty"`
+	// Done is the place of the step done, from 0, on a record of a step's end.
 	Done *int `json:"done,omitempty"`
+	// At is when the step started or was done, on a record of either, in whole seconds since 1970.
+	At *int64 `json:"at,omitempty"`
 }
 
 // mapKeys is a sequence of m's keys.
