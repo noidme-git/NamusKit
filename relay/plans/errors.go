@@ -44,4 +44,6 @@ const (
 	ErrNoEvents Error = "plans: a hold or an approval of no events"
 	// ErrNoHoldStore is a hold or an approval on an instance that runs no write policy, which keeps the hold store.
 	ErrNoHoldStore Error = "plans: a hold or an approval on an instance with no hold store"
+	// ErrNoLink is a photo a takedown removes, given with no link, on an instance whose cache would go on serving it.
+	ErrNoLink Error = "plans: a photo that goes with no link, behind a cache that would go on serving it"
 )

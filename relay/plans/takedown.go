@@ -34,7 +34,8 @@ type Takedown struct {
 type Photo struct {
 	// Hash is its SHA-256, as 64 lowercase hex digits.
 	Hash string
-	// URLs are the links it's served at, which a purge removes from the cache.
+	// URLs are the links it's served at, which a purge removes from the cache: one or more for a photo that goes, on
+	// an instance with a cache.
 	URLs []string
 	// NamedElsewhere says a live event the takedown doesn't remove names it too, so it stays: it isn't sealed,
 	// banned, deleted, purged or evicted. A blob subject's own photo goes whatever names it.
@@ -65,7 +66,8 @@ type targets struct {
 //
 // It refuses, with an Error, a case with no ID, no subject or a reason the ban list can't write; an author or an
 // address that isn't the subject's; a ban of an author who isn't known; a photo given twice, or a blob's takedown
-// naming another blob; and a value of the wrong shape.
+// naming another blob; a photo that goes with no link, on an instance with a cache, which would go on serving it
+// (ErrNoLink); and a value of the wrong shape.
 func (t Takedown) Plan(in Instance) (Plan, error) {
 	plan, err := planFor(t.Case, in)
 	if err != nil {
@@ -81,6 +83,9 @@ func (t Takedown) Plan(in Instance) (Plan, error) {
 	}
 	if t.BanAuthor && author == "" {
 		return Plan{}, ErrNoAuthor
+	}
+	if in.runs(ModuleCache) && slices.ContainsFunc(removed, func(photo Photo) bool { return len(photo.URLs) == 0 }) {
+		return Plan{}, ErrNoLink
 	}
 	if slices.ContainsFunc(t.Held, func(id string) bool { return !isHex64(id) }) {
 		return Plan{}, ErrValue

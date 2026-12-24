@@ -258,3 +258,23 @@ func TestATakedownStepForAModuleTheInstanceDoesntRunIsSkipped(t *testing.T) {
 		})
 	}
 }
+
+func TestATakedownBehindACacheNeedsTheLinksOfEveryPhotoThatGoes(t *testing.T) {
+	unlinked := []plans.Photo{{Hash: sampleBlob}, {Hash: otherBlob, NamedElsewhere: true}}
+	takedown := plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectEvent, Value: sampleEventID}, true),
+		Photos: unlinked}
+	if plan, err := takedown.Plan(fullInstance()); !errors.Is(err, plans.ErrNoLink) {
+		t.Errorf("Plan = %+v, %v; want %v: the cache would go on serving the photo", plan, err, plans.ErrNoLink)
+	}
+	blob := plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}, true)}
+	if plan, err := blob.Plan(fullInstance()); !errors.Is(err, plans.ErrNoLink) {
+		t.Errorf("Plan = %+v, %v; want %v for a blob's takedown with no links", plan, err, plans.ErrNoLink)
+	}
+	in := fullInstance()
+	in.Modules = slices.DeleteFunc(in.Modules, func(m plans.Module) bool { return m == plans.ModuleCache })
+	for _, takedown := range []plans.Takedown{takedown, blob} {
+		if _, err := takedown.Plan(in); err != nil {
+			t.Errorf("Plan: %v; want a plan, since nothing caches the photo", err)
+		}
+	}
+}
