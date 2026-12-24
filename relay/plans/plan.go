@@ -148,6 +148,18 @@ func planFor(c cases.Case, in Instance) (Plan, error) {
 	return Plan{Ticket: cases.TicketNumberOf(c.ID).String(), Why: c.Reason}, nil
 }
 
+// finished is plan with its steps: those the instance runs, in their order, each with lists of its own, so changing
+// what a planner was given, or one step, changes no step of the plan; and refused as ParsePlan would refuse it.
+func finished(plan Plan, in Instance, steps []Step) (Plan, error) {
+	for _, step := range in.only(steps) {
+		plan.Steps = append(plan.Steps, step.clone())
+	}
+	if err := plan.validate(); err != nil {
+		return Plan{}, err
+	}
+	return plan, nil
+}
+
 // notices are the steps that tell a decision's outcome: to the author, when their key is known, and to the case's
 // reporter, when they left a way to reach them.
 func notices(c cases.Case, author string, outcome Outcome) []Step {

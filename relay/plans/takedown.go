@@ -122,8 +122,7 @@ func (t Takedown) Plan(in Instance) (Plan, error) {
 			Namespace: in.Labels.Namespace}))
 	}
 	steps = append(steps, notices(t.Case, author, OutcomeRemoved)...)
-	plan.Steps = in.only(append(steps, Step{Kind: KindMove, To: cases.Decided}))
-	return plan, plan.validate()
+	return finished(plan, in, append(steps, Step{Kind: KindMove, To: cases.Decided}))
 }
 
 // resolve is what the subject's events are, as the steps that remove them name them, and its author's key, or ""

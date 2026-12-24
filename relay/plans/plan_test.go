@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -80,5 +81,67 @@ func TestAPlanParsePlanRefusesIsNotWritten(t *testing.T) {
 	want := strict.Errors{{Path: "$.steps[0].events", Problem: plans.NoValue}}
 	if !errors.As(err, &got) || !reflect.DeepEqual(got, want) {
 		t.Errorf("Marshal = %s, %v; want %v", data, err, want)
+	}
+}
+
+// planners are a plan of each kind over held, approved and the photos, which a test may change once they're planned.
+func planners(held, approved []string, photos []plans.Photo) map[string]interface {
+	Plan(plans.Instance) (plans.Plan, error)
+} {
+	return map[string]interface {
+		Plan(plans.Instance) (plans.Plan, error)
+	}{
+		"takedown": plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectAddress, Value: sampleAddress},
+			true), Photos: photos, Held: held},
+		"hold":     plans.Hold{Case: heldCase(false), Events: held},
+		"approval": plans.Approval{Case: heldCase(false), Events: approved},
+	}
+}
+
+func TestAPlanSharesNoListWithWhatItWasGiven(t *testing.T) {
+	held, approved, given := []string{sampleEventID}, []string{sampleEventID}, photos()
+	for name, planner := range planners(held, approved, given) {
+		t.Run(name, func(t *testing.T) {
+			plan, err := planner.Plan(fullInstance())
+			if err != nil {
+				t.Fatalf("Plan: %v", err)
+			}
+			before, _ := json.Marshal(plan)
+			held[0], approved[0], given[0].URLs[0] = otherBlob, otherBlob, otherURL
+			defer func() { held[0], approved[0], given[0].URLs[0] = sampleEventID, sampleEventID, sampleURL }()
+			if after, _ := json.Marshal(plan); string(after) != string(before) {
+				t.Errorf("changing what it was given changed the plan:\n got %s\nwant %s", after, before)
+			}
+		})
+	}
+}
+
+func TestAStepSharesNoListWithAnotherStep(t *testing.T) {
+	for name, planner := range planners([]string{sampleEventID}, []string{sampleEventID}, photos()) {
+		t.Run(name, func(t *testing.T) {
+			plan, err := planner.Plan(fullInstance())
+			if err != nil {
+				t.Fatalf("Plan: %v", err)
+			}
+			for index, step := range plan.Steps {
+				for _, values := range [][]string{step.Events, step.Addresses, step.Keys, step.Blobs, step.URLs} {
+					if len(values) == 0 {
+						continue
+					}
+					others := func() string {
+						rest := slices.Delete(slices.Clone(plan.Steps), index, index+1)
+						written, _ := json.Marshal(rest)
+						return string(written)
+					}
+					before, kept := others(), values[0]
+					values[0] = otherBlob
+					if after := others(); after != before {
+						t.Errorf("changing step %d's list changed another step's:\n got %s\nwant %s", index, after,
+							before)
+					}
+					values[0] = kept
+				}
+			}
+		})
 	}
 }

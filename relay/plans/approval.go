@@ -50,8 +50,7 @@ func (h Hold) Plan(in Instance) (Plan, error) {
 		steps = append(steps, Step{Kind: KindLabel, Label: LabelHeld, Namespace: in.Labels.Namespace,
 			Events: h.Events})
 	}
-	plan.Steps = in.only(append(steps, Step{Kind: KindMove, To: cases.Held}))
-	return plan, plan.validate()
+	return finished(plan, in, append(steps, Step{Kind: KindMove, To: cases.Held}))
 }
 
 // Plan is the approval's plan on the instance in, which undoes a Hold's, step for step:
@@ -83,8 +82,7 @@ func (a Approval) Plan(in Instance) (Plan, error) {
 			Events: a.Events})
 	}
 	steps = append(steps, notices(a.Case, a.Author, OutcomeApproved)...)
-	plan.Steps = in.only(append(steps, Step{Kind: KindMove, To: cases.Decided}))
-	return plan, plan.validate()
+	return finished(plan, in, append(steps, Step{Kind: KindMove, To: cases.Decided}))
 }
 
 // heldPlanFor is the plan for a hold or an approval of events on c, with no steps yet. It refuses what planFor

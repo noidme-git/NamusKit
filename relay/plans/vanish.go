@@ -86,8 +86,7 @@ func (v Vanish) Plan(in Instance) (Plan, error) {
 		Step{Kind: KindEvict, Keys: []string{key}},
 		Step{Kind: KindForget, Module: ModulePush, Keys: []string{key}},
 		Step{Kind: KindMove, To: cases.Decided})
-	plan.Steps = in.only(steps)
-	return plan, plan.validate()
+	return finished(plan, in, steps)
 }
 
 // keptSeal is the seal of what a kept case is about, for that case. It refuses, with ErrKeep, a case with no ID,

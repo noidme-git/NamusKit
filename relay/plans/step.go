@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 	"unicode/utf8"
@@ -196,6 +197,14 @@ func (s Step) module() Module {
 		return ModuleSearch
 	}
 	return ""
+}
+
+// clone is the step with lists of its own.
+func (s Step) clone() Step {
+	s.Events, s.Addresses, s.Keys = slices.Clone(s.Events), slices.Clone(s.Addresses), slices.Clone(s.Keys)
+	s.WrapsTo, s.Blobs, s.URLs = slices.Clone(s.WrapsTo), slices.Clone(s.Blobs), slices.Clone(s.URLs)
+	s.Bans = slices.Clone(s.Bans)
+	return s
 }
 
 // ParseStep reads raw, one JSON object, as a step, strictly: its kind, and only the fields its kind takes (see
