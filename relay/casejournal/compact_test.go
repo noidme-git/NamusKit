@@ -289,3 +289,63 @@ func TestACompactionThatFailsLeavesAJournalThatChecks(t *testing.T) {
 		})
 	}
 }
+
+func TestAfterACompactionThatFailsAJournalEndingWithAnotherLineIsWrittenToByNothing(t *testing.T) {
+	// threeCases writes 9 lines, the 7th a checkpoint, on line 8 of the file; Compact signs them with the 10th, and
+	// its rename fails, so the old journal stays, and reading it back fails, so the store can't tell which journal is
+	// in place. Then the 10th line is taken off, and spaces, which change no line's meaning, keep the file's length:
+	// the journal ends with the 9th, neither the store's last line nor the compaction's closing checkpoint.
+	tests := []struct {
+		name  string
+		write func(store *casejournal.Store, numbers []cases.TicketNumber) error
+	}{
+		{"OpenCase", func(store *casejournal.Store, _ []cases.TicketNumber) error {
+			_, err := store.OpenCase(report("report-4"), "system:intake")
+			return err
+		}},
+		{"Apply", func(store *casejournal.Store, numbers []cases.TicketNumber) error {
+			_, err := store.Apply(numbers[2], casejournal.Move(cases.Acknowledged), "staff:bob")
+			return err
+		}},
+		{"Checkpoint", func(store *casejournal.Store, _ []cases.TicketNumber) error { return store.Checkpoint() }},
+		{"Compact", func(store *casejournal.Store, _ []cases.TicketNumber) error { return store.Compact() }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			left := &faults{}
+			h.files = faultyFiles{journal.SystemFiles(), left}
+			store, numbers := threeCases(t, h)
+			defer store.Close()
+			*left = faults{renames: 1, reads: 1}
+			if err := store.Compact(); !errors.Is(err, errFault) {
+				t.Fatalf("Compact gave %v, want the failed rename's error", err)
+			}
+			written := h.lines()
+			cut := slices.Clone(written[:len(written)-1])
+			last := len(cut) - 1
+			cut[last] = strings.Replace(cut[last], `{"seq"`,
+				"{"+strings.Repeat(" ", len(written[len(written)-1])+1)+`"seq"`, 1)
+			h.write(cut)
+			before := h.lines()
+			err := test.write(store, numbers)
+			if found := breakOf(t, err); found.Line != 9 || !errors.Is(err, casejournal.ErrShort) {
+				t.Errorf("%s gave line %d: %v; want line 9, the first after the last checkpoint: %v", test.name,
+					found.Line, found.Problem, casejournal.ErrShort)
+			}
+			if after := h.lines(); !slices.Equal(after, before) {
+				t.Errorf("%s wrote after a line the store didn't write: %d lines, want %d", test.name, len(after),
+					len(before))
+			}
+			if got, _ := store.Get(numbers[2]); got.Case.State() != cases.Received {
+				t.Errorf("a refused change left the case %s, want it received", got.Case.State())
+			}
+			// With the journal the store wrote in place again, it tells which it is, and writes after its last line.
+			h.write(written)
+			apply(t, store, numbers[2], casejournal.Move(cases.Acknowledged), "staff:bob")
+			if got := verified(t, store); got.Last.Seq != 11 {
+				t.Errorf("the change after the journal is put back is line %d, want 11", got.Last.Seq)
+			}
+		})
+	}
+}
