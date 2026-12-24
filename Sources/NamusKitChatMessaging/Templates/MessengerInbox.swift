@@ -123,19 +123,28 @@ public final class MessengerInbox {
 
     /// Names the rows from the contacts and the groups, lists the conversations again with the mutes as they are now,
     /// starts the model if it isn't running, and keeps the names in step with the contacts and the groups until the
-    /// task that called it is cancelled. The model keeps following the conversations after that, as its `start()`
+    /// task that called it is cancelled: every change to the contacts, the groups' members or the group conversations
+    /// made once it starts reaches the rows. The model keeps following the conversations after that, as its `start()`
     /// says.
     public func run() async {
+        // The streams open before the first read, so a change made once the rows show is never missed.
+        let contactUpdates = await contactUpdates()
+        let groupUpdates = await groupUpdates()
+        let conversationUpdates = groups == nil ? nil : await store.updates()
         await readContacts()
         await readGroups(in: groupConversations())
         directoryChanged()
         service.reportAgain()
         await model.start()
         await withDiscardingTaskGroup { group in
-            group.addTask { await self.followContacts() }
-            if let groups = self.groups {
-                group.addTask { await self.followGroups(groups) }
-                group.addTask { await self.followNewGroups() }
+            if let contactUpdates {
+                group.addTask { await self.followContacts(contactUpdates) }
+            }
+            if let groupUpdates {
+                group.addTask { await self.followGroups(groupUpdates) }
+            }
+            if let conversationUpdates {
+                group.addTask { await self.followNewGroups(conversationUpdates) }
             }
         }
         log.debug("Stopped following the contacts and the groups")
@@ -143,33 +152,46 @@ public final class MessengerInbox {
 
     // MARK: Following
 
-    /// Follows the contacts until the task is cancelled, naming the rows again as they change.
-    private func followContacts() async {
+    /// The contacts' changes from now on; nil when they can't be followed.
+    private func contactUpdates() async -> AsyncStream<ContactStore.Snapshot>? {
         do {
-            for await snapshot in try await contacts.updates() {
-                self.snapshot = snapshot
-                directoryChanged()
-            }
+            return try await contacts.updates()
         } catch {
             log.error("Couldn't follow the contacts: \(error)")
+            return nil
+        }
+    }
+
+    /// The groups whose members change from now on; nil when the app has no groups, or they can't be followed.
+    private func groupUpdates() async -> AsyncStream<Set<String>>? {
+        guard let groups else { return nil }
+        do {
+            return try await groups.updates()
+        } catch {
+            log.error("Couldn't follow the groups' members: \(error)")
+            return nil
+        }
+    }
+
+    /// Follows the contacts until the task is cancelled, naming the rows again as they change.
+    private func followContacts(_ updates: AsyncStream<ContactStore.Snapshot>) async {
+        for await snapshot in updates {
+            self.snapshot = snapshot
+            directoryChanged()
         }
     }
 
     /// Follows the groups' members until the task is cancelled, titling their rows again as they change.
-    private func followGroups(_ groups: any GroupMembership) async {
-        do {
-            for await changed in try await groups.updates() {
-                await readGroups(in: changed.map { ConversationRecord.ID(Conversation.ID.group($0)) })
-                directoryChanged()
-            }
-        } catch {
-            log.error("Couldn't follow the groups' members: \(error)")
+    private func followGroups(_ updates: AsyncStream<Set<String>>) async {
+        for await changed in updates {
+            await readGroups(in: changed.map { ConversationRecord.ID(Conversation.ID.group($0)) })
+            directoryChanged()
         }
     }
 
     /// Follows the store until the task is cancelled, reading the members of each group whose conversation it adds.
-    private func followNewGroups() async {
-        for await change in await store.updates() {
+    private func followNewGroups(_ updates: AsyncStream<MessageStore.Change>) async {
+        for await change in updates {
             guard case .conversationSaved(let conversation) = change, conversation.kind == .group else { continue }
             let id = ConversationRecord.ID(conversation.id)
             guard groupMembers[id] == nil else { continue }
