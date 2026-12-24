@@ -22,4 +22,31 @@ const (
 	OneUnit strict.Problem = "a length in one unit: bytes or codepoints"
 	// BadCount is a count below 0.
 	BadCount strict.Problem = "a count below 0"
+	// NoShapes is a tags rule with no shapes, which would read no event.
+	NoShapes strict.Problem = "no shapes"
+	// NoTagRules is a shape with no rule for any tag that takes tags of any name, which would ask nothing.
+	NoTagRules strict.Problem = "a shape that asks nothing of its tags"
+	// BadOthers is a shape's others that aren't "allow" or "refuse".
+	BadOthers strict.Problem = "others that aren't allow or refuse"
+	// BadTag is a tag rule with no name, which no tag it means has.
+	BadTag strict.Problem = "a tag with no name"
+	// RepeatedTag is a tag rule for a name an earlier rule of its shape gives, so the shape would be unclear about
+	// what it asks of that name's tags.
+	RepeatedTag strict.Problem = "a tag an earlier rule of the shape names"
+	// BadMax is a tag rule's max below 1.
+	BadMax strict.Problem = "a max below 1"
+	// NoCheck is a value rule that gives no check, which would take any value.
+	NoCheck strict.Problem = "a value rule with no check"
+	// BadHex is a value rule's count of hex digits below 1.
+	BadHex strict.Problem = "a count of digits below 1"
+	// BadRange is a value rule's range whose least is above its most, which no value is in.
+	BadRange strict.Problem = "a range whose least is above its most"
+	// NoValues is a value rule's list with no value in it, or a set or list file that gives none, which no value is
+	// one of.
+	NoValues strict.Problem = "no values"
+	// BadPattern is a value rule's pattern RE2 doesn't read on its own.
+	BadPattern strict.Problem = "not an RE2 pattern"
+	// BadPrefix is a value rule's folder that isn't a URL with a scheme and a host, no user, no query and no
+	// fragment, ending in a slash.
+	BadPrefix strict.Problem = "a prefix that isn't a server's folder, ending in a slash"
 )

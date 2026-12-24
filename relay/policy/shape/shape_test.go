@@ -26,6 +26,11 @@ var now = time.Unix(1_700_000_000, 0).UTC()
 func build(refs bool, files fstest.MapFS, rules ...string) (*chain.Chain, error) {
 	text := `{"v": 1, "reasons": {"ruleRefs": ` + strconv.FormatBool(refs) + `}, "rules": [` +
 		strings.Join(rules, ", ") + `]}`
+	return buildProfile(text, files)
+}
+
+// buildProfile builds the profile text, whole, with the package's rules, beside files.
+func buildProfile(text string, files fstest.MapFS) (*chain.Chain, error) {
 	fsys := fstest.MapFS{"profile.json": {Data: []byte(text)}}
 	maps.Copy(fsys, files)
 	loaded, err := profile.Load(fsys, "profile.json")

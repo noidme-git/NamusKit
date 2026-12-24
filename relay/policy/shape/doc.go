@@ -6,7 +6,10 @@
 //   - "dates" takes an event only when its date is within its kind's window around the time the relay decides, so
 //     a refusal of one dated too long ago, "[dates.past]", tells a client to make the event again;
 //   - "size" takes an event only within its kind's limits: its size as JSON, its content's length in bytes or in code
-//     points, and its tags' count, values and length, which a relay publishes so a client checks before it signs.
+//     points, and its tags' count, values and length, which a relay publishes so a client checks before it signs;
+//   - "tags" takes an event only when its tags have its kind's shape: the names it requires, as many of each as it
+//     allows, values its rules take (hex digits, an integer in a range, one of a list or a set, a whole match of an
+//     RE2 pattern, a URL in a folder, a length), and other names only when the shape takes them.
 //
 // Each rule refuses in its options' words, or its own neutral ones, with the rule "<id>" or "<id>.<why>", so a client
 // words the refusal in its user's language; a chain gives the rule to the sender only when its profile's reasons ask
