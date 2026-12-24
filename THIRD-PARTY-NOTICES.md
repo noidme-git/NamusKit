@@ -101,6 +101,44 @@ signing examples in Amazon Simple Storage Service's API Reference, "Examples: Si
 and PUT Object requests, their headers and the signature the reference gives for each. The access key ID and secret in
 them are the documentation's placeholders, and no one's.
 
+### Go's ChaCha8 test vector
+
+[`relay/testkit/testkit_test.go`](relay/testkit/testkit_test.go), which only the relay parts' tests build, holds a
+seed and the first two outputs of the ChaCha8 test vector in Go's `src/internal/chacha8rand/rand_test.go`
+([github.com/golang/go](https://github.com/golang/go/blob/go1.26.3/src/internal/chacha8rand/rand_test.go), as of Go
+1.26.3), to check that `testkit.Random` reads math/rand/v2's ChaCha8. Go, by the Go Authors, is under the 3-clause BSD
+licence:
+
+```text
+Copyright 2009 The Go Authors.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
 ## Packages fetched to build or check NamusKit
 
 They aren't held in the repository, and each comes with its own notices.
@@ -112,3 +150,16 @@ They aren't held in the repository, and each comes with its own notices.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools), released into the public domain under the Unlicense, which
   only the conformance check in `Tools/nostr-conformance` installs, with the packages its README lists.
   `Tests/NamusKitNostrTests/Molecules/NIP44ExtendedLengthVectors.swift` holds payloads it sealed.
+
+### Go modules of the relay parts
+
+[`relay/go.mod`](relay/go.mod) requires these modules at these versions, and [`relay/go.sum`](relay/go.sum) pins
+their hashes. Each is given to one package of the relay parts, by the maintainers' decision that the allowlist in
+[`relay/layout/deps_test.go`](relay/layout/deps_test.go) names. A server built from that package includes the
+module's code, so whoever ships one carries its notices, which come with the module's source.
+
+- [golang.org/x/text](https://pkg.go.dev/golang.org/x/text) v0.45.0, under the 3-clause BSD licence (the Go
+  Authors): its `unicode/norm` package, given to `relay/fold` for Normalization Form KC.
+- [github.com/decred/dcrd/dcrec/secp256k1/v4](https://pkg.go.dev/github.com/decred/dcrd/dcrec/secp256k1/v4)
+  v4.4.1, under the ISC licence (the btcsuite, Decred and Lightning Network developers): its root package, the
+  secp256k1 curve, given to `relay/seal` for keys that sign and open messages.

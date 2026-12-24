@@ -15,20 +15,24 @@ below. The layout tests check this on every run.
 
 | Level | Declared as | What it holds | Its rule |
 |---|---|---|---|
-| Atom | `Level: atom.` | a value, a rule, a parser or a seam (an interface) | no I/O, no logging, and no clock: the time comes in as a value |
+| Atom | `Level: atom.` | a value, a rule, a parser or a seam (an interface) | no I/O, no logging, no clock and no shared randomness: the time and random bytes come in as values |
 | Molecule | `Level: molecule.` | a composition of atoms that gives the same result for the same input | takes the time as a `func() time.Time` and randomness as an `io.Reader`; no I/O |
 | Organism | `Level: organism.` | I/O and state: files, sockets, processes, the clock; every command and every seam's implementation | takes its clock, stores and network through its constructor |
 | Template | `Level: template.` | a ready-made wiring of organisms for one kind of use, with neutral values | uses any level below it |
 
-- **Test support** (fakes, a manual clock, fixtures) declares its level like any package, and only tests and other
-  test support import it.
+- **Test support** (fakes, a manual clock, fixtures) declares its level like any package, says so on the line beside
+  it, `Test support.`, and only tests and other test support import it. A package in a folder named for its parent's
+  tests (`nostr/nostrtest`), or one that imports `testing` outside its tests, is test support and carries the line.
 - **A deployment is not a level here.** An instance file, with its profiles, lists and secret paths, belongs to the
   operator who runs it, and stays out of this tree.
 
 ## Rules every package follows
 
 - **The standard library only.** A module from outside it comes with the maintainers' decision, which the layout
-  tests' allowlist names, and goes to the one package that needs it.
+  tests' allowlist names, and goes to the one package that needs it. Add or change one in this folder with the
+  workspace off (`GOWORK=off go get <module>@<version>`, then `GOWORK=off go mod tidy`), not with `GOFLAGS=-mod=mod`
+  from the root, and before committing go.mod check from the root that the module loads alone:
+  `GOWORK=off go -C relay list -deps -test ./...`.
 - **Nothing global.** No package-level state and no side effects at start: clocks, randomness, stores and the network
   come in through constructors.
 - **No app inside.** No host, word list, key or product rule. An app's values are parameters.

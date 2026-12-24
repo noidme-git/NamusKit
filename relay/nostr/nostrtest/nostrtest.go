@@ -7,6 +7,7 @@
 // signs for tests only, and only tests and other test support import it, which the layout tests check.
 //
 // Level: molecule.
+// Test support.
 package nostrtest
 
 import (
