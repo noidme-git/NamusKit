@@ -165,11 +165,23 @@ struct VisibilityPolicyTests {
             ("हिन्दी", "हिंदी फ़िल्म"),
             ("ज़िंदगी", "मेरी जिंदगी"),
             ("2024", "the २०२४ final"),
-            ("big deal", "It's a BIG  deal? No: a big deal."),
             ("猫", "我喜欢猫")
         ]
     )
     func wordsMatchFolded(word: String, text: String) {
+        #expect(visibility(text: text, blocks: blocks(.word(word))) == .hide(.blockedWord))
+    }
+
+    @Test(
+        "A blocked phrase matches across any run of spaces and line breaks, in the text or the phrase",
+        arguments: [
+            ("big deal", "a BIG\ndeal"),
+            ("big deal", "It's a big  deal?"),
+            ("big deal", "a big\u{3000}\tdeal"),
+            ("big \n deal", "a big deal")
+        ]
+    )
+    func phrasesMatchAcrossSpaces(word: String, text: String) {
         #expect(visibility(text: text, blocks: blocks(.word(word))) == .hide(.blockedWord))
     }
 
