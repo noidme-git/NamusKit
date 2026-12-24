@@ -111,4 +111,21 @@ struct NostrAreaPostServiceMirrorTests {
         try await service.withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw again"))
         #expect(await mirror.storedEvents.map(\.kind) == [.deletion])
     }
+
+    @Test("A data wipe erases the events being sent and where each post went")
+    func dataWipeErasesWhereEachPostWent() async throws {
+        let service = service()
+        _ = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella"))
+        #expect(try harness.store.contentsOfDirectory(at: "area-posts/relays").count == 1)
+        var registry = Registry()
+
+        service.register(into: &registry)
+        let steps = registry.entries(of: DataWipe.Step.self)
+        let report = await DataWipe(steps: steps, journal: InMemoryKeyValueStore()).run()
+
+        let ids: Set = ["relay-pool-transport:area-posts/sending", "area-post-service:area-posts/relays"]
+        #expect(Set(steps.map(\.id)) == ids)
+        #expect(report.isComplete)
+        #expect(try harness.store.contentsOfDirectory(at: "area-posts").isEmpty)
+    }
 }

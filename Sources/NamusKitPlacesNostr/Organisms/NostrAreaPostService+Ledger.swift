@@ -57,6 +57,13 @@ struct RelayLedger: Sendable {
         try store.save(Self.format.encode(JSONEncoder().encode(record), version: .first), to: path(of: name))
     }
 
+    /// Removes every record.
+    ///
+    /// - Throws: What the store throws when it can't remove them.
+    func removeAll() throws {
+        try store.remove(directory)
+    }
+
     /// The file of the record under `name`.
     private func path(of name: String) -> String {
         "\(directory)/\(Hex.encode(SHA256.hash(data: Data(name.utf8)))).json"
@@ -74,6 +81,32 @@ struct RelayLedger: Sendable {
 }
 
 extension NostrAreaPostService {
+    // MARK: Data wipe
+
+    /// Adds the service's steps to a data wipe: in its erase phase, the events being sent are erased, as the
+    /// transport's own step does, and the record of where each post went, and the answers kept for write keys are
+    /// forgotten.
+    ///
+    /// - Parameter registry: The registry the app builds its data wipe from.
+    public nonisolated func register(into registry: inout Registry) {
+        transport.register(into: &registry)
+        registry.add(DataWipe.Step("area-post-service:\(ledger.directory)") { try await self.eraseRecords() })
+    }
+
+    /// Erases the record of where each post went, and forgets the answers kept for write keys.
+    func eraseRecords() throws {
+        do {
+            try ledger.removeAll()
+        } catch {
+            log.error("Couldn't erase where each post went: \(error)")
+            throw error
+        }
+        publications = [:]
+        withdrawals = []
+        ephemeralIDs = []
+        log.notice("Erased where each post went")
+    }
+
     // MARK: Withdrawing
 
     /// Withdraws `targets`, once for `key`: a deletion (NIP-09) of each, by the key that signed it, to every relay it
