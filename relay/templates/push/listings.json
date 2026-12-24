@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "templates": [
+    {"name": "chat.message", "class": "message", "flag": "message", "push": "alert", "locKey": "push.chat.message", "thread": {"rule": "asked"}, "collapse": {"rule": "asked"}, "lifetime": "7d", "priority": 10, "sound": true},
+    {"name": "chat.offer", "class": "offer", "flag": "offer", "push": "alert", "locKey": "push.chat.offer", "thread": {"rule": "asked"}, "collapse": {"rule": "asked"}, "lifetime": "7d", "priority": 10, "sound": true},
+    {"name": "listing.decision", "class": "listing", "flag": "listing", "push": "alert", "locKey": "push.listing.decision", "thread": {"rule": "server", "id": "listings"}, "collapse": {"rule": "asked"}, "lifetime": "7d", "priority": 10, "sound": true},
+    {"name": "listing.expiring", "class": "listing", "flag": "listing", "push": "alert", "locKey": "push.listing.expiring", "thread": {"rule": "server", "id": "listings"}, "collapse": {"rule": "asked"}, "lifetime": "1d", "priority": 10, "sound": true, "off": true},
+    {"name": "area.match", "class": "alert", "flag": "alert", "push": "alert", "locKey": "push.area.match", "thread": {"rule": "server", "id": "alerts"}, "collapse": {"rule": "asked"}, "lifetime": "1d", "priority": 5, "sound": true, "values": [{"key": "watch", "kind": "id"}, {"key": "count", "kind": "count"}]}
+  ],
+  "limits": {
+    "buckets": [
+      {"name": "pass.message", "scope": "pass", "burst": 5, "refill": 1, "per": "1m"},
+      {"name": "pass.offer", "scope": "pass", "burst": 10, "refill": 10, "per": "1h"},
+      {"name": "pass.listing", "scope": "pass", "burst": 10, "refill": 10, "per": "1d"},
+      {"name": "pass.alert", "scope": "pass", "burst": 12, "refill": 12, "per": "1h"},
+      {"name": "device.alerts", "scope": "device", "burst": 90, "refill": 90, "per": "1h"}
+    ],
+    "classes": [
+      {"class": "message", "buckets": ["pass.message", "device.alerts"]},
+      {"class": "offer", "buckets": ["pass.offer", "device.alerts"]},
+      {"class": "listing", "buckets": ["pass.listing", "device.alerts"]},
+      {"class": "alert", "buckets": ["pass.alert", "device.alerts"]}
+    ]
+  }
+}

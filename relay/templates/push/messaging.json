@@ -1,0 +1,51 @@
+{
+  "v": 1,
+  "templates": [
+    {"name": "ring", "class": "ring", "flag": "ring", "push": "voip", "collapse": {"rule": "none"}, "lifetime": "30s", "priority": 10},
+    {"name": "media.photo", "class": "media", "flag": "media", "push": "alert", "locKey": "push.media_waiting.photo", "thread": {"rule": "server", "id": "media"}, "collapse": {"rule": "asked"}, "lifetime": "2d", "priority": 10, "sound": true},
+    {"name": "media.video", "class": "media", "flag": "media", "push": "alert", "locKey": "push.media_waiting.video", "thread": {"rule": "server", "id": "media"}, "collapse": {"rule": "asked"}, "lifetime": "2d", "priority": 10, "sound": true},
+    {"name": "media.voice", "class": "media", "flag": "media", "push": "alert", "locKey": "push.media_waiting.voice", "thread": {"rule": "server", "id": "media"}, "collapse": {"rule": "asked"}, "lifetime": "2d", "priority": 10, "sound": true},
+    {"name": "media.pending", "class": "media", "flag": "media", "push": "alert", "locKey": "push.media_send_pending", "thread": {"rule": "server", "id": "media"}, "collapse": {"rule": "asked"}, "lifetime": "2d", "priority": 10, "sound": true},
+    {"name": "ringback", "class": "ringback", "flag": "ringback", "push": "alert", "locKey": "push.ring_back", "thread": {"rule": "server", "id": "media"}, "collapse": {"rule": "asked"}, "lifetime": "6h", "priority": 10, "sound": true},
+    {"name": "message", "class": "message", "flag": "message", "push": "alert", "locKey": "push.message", "thread": {"rule": "server", "id": "message"}, "collapse": {"rule": "server", "id": "message.latest"}, "lifetime": "7d", "priority": 10, "sound": true},
+    {"name": "safety.arrived", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.arrived", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "contentAvailable": true, "mutableContent": true},
+    {"name": "safety.left", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.left", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "contentAvailable": true, "mutableContent": true},
+    {"name": "safety.ride_start", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.ride_start", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "contentAvailable": true},
+    {"name": "safety.ride_late", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.ride_late", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "contentAvailable": true},
+    {"name": "safety.ride_arrived", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.ride_arrived", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "contentAvailable": true},
+    {"name": "safety.ride_ended", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.ride_ended", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "contentAvailable": true},
+    {"name": "safety.plan_stopped", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.plan_stopped", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "contentAvailable": true},
+    {"name": "safety.plan_medicine", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.plan_medicine", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "contentAvailable": true},
+    {"name": "safety.plan_checkin", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.plan_checkin", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "contentAvailable": true},
+    {"name": "safety.taken", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.taken", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "interruption": "passive", "contentAvailable": true},
+    {"name": "safety.checked_in", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.checked_in", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "interruption": "passive", "contentAvailable": true},
+    {"name": "safety.sos", "class": "sos", "flag": "safety", "push": "alert", "locKey": "push.safety.sos", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "interruption": "time-sensitive", "contentAvailable": true},
+    {"name": "safety.sos_safe", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.sos_safe", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "contentAvailable": true},
+    {"name": "safety.sos_coming", "class": "safety", "flag": "safety", "push": "alert", "locKey": "push.safety.sos_coming", "thread": {"rule": "server", "id": "safety"}, "collapse": {"rule": "asked", "prefix": "safety-"}, "lifetime": "2d", "priority": 10, "sound": true, "contentAvailable": true}
+  ],
+  "limits": {
+    "buckets": [
+      {"name": "pass.ring.minute", "scope": "pass", "burst": 5, "refill": 5, "per": "1m"},
+      {"name": "pass.ring.hour", "scope": "pass", "burst": 30, "refill": 30, "per": "1h"},
+      {"name": "device.ring.ceiling", "scope": "device", "burst": 30, "refill": 30, "per": "1m"},
+      {"name": "device.ring.minute", "scope": "device", "burst": 12, "refill": 12, "per": "1m"},
+      {"name": "device.ring.hour", "scope": "device", "burst": 80, "refill": 80, "per": "1h"},
+      {"name": "pass.message", "scope": "pass", "burst": 5, "refill": 1, "per": "1m"},
+      {"name": "pass.media", "scope": "pass", "burst": 20, "refill": 20, "per": "1h"},
+      {"name": "pass.ringback.short", "scope": "pass", "burst": 1, "refill": 1, "per": "10m"},
+      {"name": "pass.ringback.day", "scope": "pass", "burst": 6, "refill": 6, "per": "1d"},
+      {"name": "pass.safety", "scope": "pass", "burst": 30, "refill": 30, "per": "1h"},
+      {"name": "pass.sos", "scope": "pass", "burst": 6, "refill": 6, "per": "1h"},
+      {"name": "device.alerts", "scope": "device", "burst": 90, "refill": 90, "per": "1h"},
+      {"name": "device.safety", "scope": "device", "burst": 60, "refill": 60, "per": "1h"}
+    ],
+    "classes": [
+      {"class": "ring", "buckets": ["pass.ring.minute", "pass.ring.hour", "device.ring.ceiling", "device.ring.minute", "device.ring.hour"]},
+      {"class": "message", "buckets": ["pass.message", "device.alerts"]},
+      {"class": "media", "buckets": ["pass.media", "device.alerts"]},
+      {"class": "ringback", "buckets": ["pass.ringback.short", "pass.ringback.day", "device.alerts"]},
+      {"class": "safety", "buckets": ["pass.safety", "device.safety"]},
+      {"class": "sos", "buckets": ["pass.sos"]}
+    ]
+  }
+}
