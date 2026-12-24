@@ -22,6 +22,8 @@ a passphrase the person chooses (NIP-49), and restore it from that backup, or fr
 
 ```swift
 let backup = try await key.ncryptsec(passphrase: passphrase)
+
+// On a new device, before the app makes a key there: saving replaces the key stored under the name.
 let restored = try await PrivateKey(ncryptsec: backup, passphrase: passphrase)
 try await keys.save(restored, named: "main")
 ```
