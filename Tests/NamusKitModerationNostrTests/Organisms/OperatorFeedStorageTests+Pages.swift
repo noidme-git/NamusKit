@@ -45,6 +45,44 @@ extension OperatorFeedStorageTests {
         ))
     }
 
+    @Test("A full page of removals made in the second the request reads from asks for no page before it")
+    func fullPageAtTheDateEndsTheCatchUp() async throws {
+        let harness = FeedHarness(pageSize: 2)
+        var changes = await harness.feed.updates().makeAsyncIterator()
+        let started = try await harness.started()
+        let socket = started.socket
+        let id = started.id
+        let (bicycle, lamp) = (
+            try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], age: 60),
+            try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 60)
+        )
+        let chair = try FeedHarness.label(["removed"], on: [.address(Samples.address("chair"))], age: 60)
+        let desk = try FeedHarness.label(["removed"], on: [.address(Samples.address("desk"))], age: 60)
+
+        socket.answer(id, with: [bicycle, lamp])
+        #expect(try await harness.relay.nextRequest(on: socket).filters == [
+            FeedHarness.removals(until: Samples.now.addingTimeInterval(-60), limit: 4)
+        ])
+        #expect(await changes.next() == .denyList)
+        socket.answer(id, with: [bicycle, lamp, chair])
+        #expect(try await harness.relay.nextRequest(on: socket).filters == [
+            FeedHarness.removals(since: Samples.now.addingTimeInterval(-60), limit: 2)
+        ])
+        #expect(await changes.next() == .denyList)
+
+        // A full page again, all of the second the date sits in: that second was read whole to move the date there.
+        socket.answer(id, with: [chair, desk])
+        #expect(await changes.next() == .denyList)
+        let bicycleSubject = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
+        await harness.feed.follow([bicycleSubject])
+
+        // The next request is the one following asks for, from the same date, not the page before.
+        #expect(try await harness.relay.nextRequest(on: socket).filters == [
+            FeedHarness.removals(since: Samples.now.addingTimeInterval(-60), limit: 2),
+            FeedHarness.labels("a", [Samples.bicycle.tagValue])
+        ])
+    }
+
     @Test("A removal read before a relay closed the subscription is kept, and asking again reads from the same date")
     func cutShortRequestKeepsTheDate() async throws {
         let harness = FeedHarness()

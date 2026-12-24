@@ -7,8 +7,9 @@ import NamusKitNostr
 /// Relays send at most a filter's limit of stored events, newest first, and cap the limit, so the feed asks for a page
 /// of removals at a time and, while a page comes back full, for the page before it: up to the second its oldest
 /// removal was made, with room for the removals of that second it held (``PageMark``). A catch-up runs from a request
-/// for the removals since the date, until a page comes back short; only then does the date move, to the newest removal
-/// the catch-up read. After it, a removal moves the date at once.
+/// for the removals since the date, until a page comes back short, or full down to the date's own second, which the
+/// catch-up that moved the date there read whole; only then does the date move, to the newest removal the catch-up
+/// read. After it, a removal moves the date at once.
 ///
 /// An end of stored events after a relay closed the subscription isn't a page's end: a relay pool sends it once every
 /// relay has answered, and a relay that closed counts as one that answered. What came stands, the date stays, and the
@@ -95,13 +96,18 @@ struct RemovalPages: Sendable {
     }
 
     /// Notes the end of the request's stored events, and how it ended; nil when no request was waiting for one.
+    ///
+    /// A page that filled its limit has a page before it, unless its oldest removal was made in the second the
+    /// request reads from: every removal the page before could hold was made in that second too, and the catch-up
+    /// that moved the date there read them all.
     mutating func ended() -> End? {
         guard let round else { return nil }
         self.round = nil
         guard !round.wasClosed else { return .cutShort }
         let limit = round.removals.limit ?? pageSize
         if round.events.count >= limit,
-           let mark = PageMark.after(round.events, limit: limit, continuing: catchUp?.mark) {
+           let mark = PageMark.after(round.events, limit: limit, continuing: catchUp?.mark),
+           mark.until > round.removals.since ?? .distantPast {
             catchUp?.mark = mark
             return .fullPage
         }
