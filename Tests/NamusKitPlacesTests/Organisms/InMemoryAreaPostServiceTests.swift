@@ -150,113 +150,188 @@ struct InMemoryAreaPostServiceTests {
 
     /// A service for ``AreaSample/author``, dated by the test's clock.
     func makeService(posts: [AreaPost<String>] = [], pageSize: Int = 100) -> InMemoryAreaPostService<String> {
-        InMemoryAreaPostService(
-            author: AreaSample.author, posts: posts, pageSize: pageSize, now: { [clock] in clock.date }
+        AreaSample.service(on: clock, posts: posts, pageSize: pageSize)
+    }
+}
+
+extension InMemoryAreaPostServiceTests {
+    // MARK: Controls
+
+    @Test("Every call is recorded as it arrives, in order, a failing one too")
+    func requestsInOrder() async throws {
+        let service = makeService()
+        let query = AreaPostQuery(topics: ["found"])
+        let draft = AreaSample.draft("Found: a blue umbrella")
+        let target = AreaPost<String>.Target.post(AreaSample.id("post-1"))
+        _ = try await service.updates(in: AreaSample.cover, matching: query)
+        _ = try await service.page(in: AreaSample.cover, matching: query, after: nil)
+        _ = try await service.posts([target])
+        await service.setError(.refused, for: .publish)
+        _ = try? await service.publish(draft, key: AreaSample.writeKey("refused"))
+        try await service.withdraw([target], key: AreaSample.writeKey("withdraw"))
+
+        #expect(await service.requests == [
+            .updates(in: AreaSample.cover, matching: query),
+            .page(in: AreaSample.cover, matching: query, after: nil),
+            .posts([target]),
+            .publish(draft, key: AreaSample.writeKey("refused")),
+            .withdraw([target], key: AreaSample.writeKey("withdraw"))
+        ])
+        #expect(await service.requests.map(\.kind) == [.updates, .page, .posts, .publish, .withdraw])
+    }
+
+    @Test("An error set for a kind of call fails each call of it before it does anything, until it's cleared")
+    func errorForItsKind() async throws {
+        let service = makeService()
+        let draft = AreaSample.draft("Found: a blue umbrella")
+        let key = AreaSample.writeKey("umbrella")
+        await service.setError(.rateLimited(retryAfter: .seconds(30)), for: .publish)
+        await #expect(throws: AreaPostError.rateLimited(retryAfter: .seconds(30))) {
+            try await service.publish(draft, key: key)
+        }
+        #expect(await service.posts.isEmpty)
+        let page = try await service.page(in: AreaSample.cover, matching: AreaPostQuery(), after: nil)
+        #expect(page.posts.isEmpty, "Another kind of call goes on")
+
+        await service.setError(nil, for: .publish)
+        let posted = try #require(try await service.publish(draft, key: key).posted)
+        #expect(await service.posts == [posted])
+    }
+
+    @Test("A held kind of call waits until it's released, while other kinds go on")
+    func holdAndRelease() async throws {
+        let service = makeService()
+        await service.hold(.publish)
+        async let publication = service.publish(
+            AreaSample.draft("Found: a blue umbrella"), key: AreaSample.writeKey("blue")
         )
-    }
-}
+        #expect(await eventually { await service.requests.count == 1 })
+        #expect(await service.posts.isEmpty)
+        let page = try await service.page(in: AreaSample.cover, matching: AreaPostQuery(), after: nil)
+        #expect(page.posts.isEmpty)
 
-/// The next `count` updates of a read, or fewer if it ends first.
-func take(
-    _ count: Int,
-    from updates: inout AsyncStream<AreaPost<String>.Update>.Iterator
-) async -> [AreaPost<String>.Update] {
-    var taken: [AreaPost<String>.Update] = []
-    while taken.count < count, let update = await updates.next() {
-        taken.append(update)
-    }
-    return taken
-}
-
-/// The people, places, posts and drafts the in-memory service's tests share: a feed of text posts in Jutland, and a
-/// place far from it.
-enum AreaSample {
-    /// The person the service publishes as.
-    static let author = person("me")
-    /// Someone else, who posts in the same area.
-    static let neighbour = person("neighbour")
-    /// Where the posts are filed, unless a test says otherwise.
-    static let here = AreaScope(Places.jutland, lengths: 3...6)
-    /// A place on the other side of the world.
-    static let farAway = AreaScope(Places.square, lengths: 3...6)
-    /// The cover of the cell ``here`` is filed in.
-    static let cover = AreaCover(cells: [here.cell])
-
-    /// A person from text the test knows is admitted.
-    static func person(_ text: String) -> PersonID {
-        guard let person = PersonID(rawValue: text) else { preconditionFailure("A test person is refused: \(text)") }
-        return person
-    }
-
-    /// A post's ID from text the test knows is admitted.
-    static func id(_ text: String) -> AreaPost<String>.ID {
-        guard let id = AreaPost<String>.ID(rawValue: text) else { preconditionFailure("A test ID is refused: \(text)") }
-        return id
-    }
-
-    /// An address from text the test knows is admitted.
-    static func address(_ text: String) -> AreaPost<String>.Address {
-        guard let address = AreaPost<String>.Address(rawValue: text) else {
-            preconditionFailure("A test address is refused: \(text)")
-        }
-        return address
-    }
-
-    /// A replaceable post's key from text the test knows is admitted.
-    static func key(_ text: String) -> AreaPost<String>.Key {
-        guard let key = AreaPost<String>.Key(rawValue: text) else {
-            preconditionFailure("A test key is refused: \(text)")
-        }
-        return key
-    }
-
-    /// A write key from text the test knows is admitted.
-    static func writeKey(_ text: String) -> AreaPost<String>.WriteKey {
-        guard let key = AreaPost<String>.WriteKey(rawValue: text) else {
-            preconditionFailure("A test write key is refused: \(text)")
-        }
-        return key
-    }
-
-    /// A post as a backend has it, by ``neighbour`` unless a test says otherwise, filed ``here``.
-    static func post(
-        _ id: String,
-        by author: PersonID = neighbour,
-        at date: Date,
-        in scope: AreaScope = here,
-        address: String? = nil,
-        topics: Set<String> = [],
-        labels: Set<String> = [],
-        expiringAt expiration: Date? = nil
-    ) -> AreaPost<String> {
-        AreaPost(
-            id: self.id(id),
-            author: author,
-            address: address.map(self.address),
-            scope: scope,
-            topics: topics,
-            labels: labels,
-            creationDate: date,
-            expirationDate: expiration,
-            body: "Post \(id)"
+        await service.release(.publish)
+        let blue = try #require(try await publication.posted)
+        let red = try #require(
+            try await service.publish(AreaSample.draft("Found: a red umbrella"), key: AreaSample.writeKey("red")).posted
         )
+        #expect(Set(await service.posts) == [blue, red], "Released, later calls don't wait")
     }
 
-    /// A draft filed ``here``, stored unless a test says otherwise.
-    static func draft(
-        _ text: String,
-        persistence: AreaPost<String>.Persistence = .stored,
-        in scope: AreaScope = here,
-        topics: Set<String> = [],
-        expiringAt expiration: Date? = nil
-    ) -> AreaPost<String>.Draft {
-        AreaPost.Draft(body: text, scope: scope, persistence: persistence, topics: topics, expirationDate: expiration)
+    @Test("A held call whose task is cancelled fails as unavailable")
+    func cancelledWhileHeld() async throws {
+        let service = makeService()
+        await service.hold(.updates)
+        let reading = Task { try await service.updates(in: AreaSample.cover, matching: AreaPostQuery()) }
+        #expect(await eventually { await service.requests.count == 1 })
+        reading.cancel()
+        await #expect(throws: AreaPostError.unavailable) {
+            _ = try await reading.value
+        }
     }
-}
 
-extension AreaPost.Publication {
-    /// The post, when it was posted rather than held for review.
-    var posted: AreaPost? {
-        if case .posted(let post) = self { post } else { nil }
+    @Test("Unreachable, a read's stored posts end incomplete with none, and every other call is unavailable")
+    func unreachableEndsIncomplete() async throws {
+        let stored = AreaSample.post("stored", at: clock.date.addingTimeInterval(-60))
+        let service = makeService(posts: [stored])
+        await service.setReachable(false)
+
+        var updates = try await service.updates(in: AreaSample.cover, matching: AreaPostQuery()).makeAsyncIterator()
+        #expect(await updates.next() == .endOfStoredPosts(isComplete: false))
+        await #expect(throws: AreaPostError.unavailable) {
+            try await service.page(in: AreaSample.cover, matching: AreaPostQuery(), after: nil)
+        }
+        await #expect(throws: AreaPostError.unavailable) {
+            try await service.posts([.post(stored.id)])
+        }
+        await #expect(throws: AreaPostError.unavailable) {
+            try await service.publish(AreaSample.draft("Found: a blue umbrella"), key: AreaSample.writeKey("found"))
+        }
+        await #expect(throws: AreaPostError.unavailable) {
+            try await service.withdraw([.post(stored.id)], key: AreaSample.writeKey("withdraw"))
+        }
+
+        await service.setReachable(true)
+        var again = try await service.updates(in: AreaSample.cover, matching: AreaPostQuery()).makeAsyncIterator()
+        let reachable = await take(2, from: &again)
+        #expect(reachable == [.post(stored), .endOfStoredPosts(isComplete: true)])
+    }
+
+    @Test("Unreachable, an open stream gets nothing; reachable again, it gets what comes from then on")
+    func unreachableHandsOnNothing() async throws {
+        let service = makeService()
+        var updates = try await service.updates(in: AreaSample.cover, matching: AreaPostQuery()).makeAsyncIterator()
+        #expect(await updates.next() == .endOfStoredPosts(isComplete: true))
+
+        await service.setReachable(false)
+        let meanwhile = AreaSample.post("meanwhile", at: clock.date)
+        await service.receive(meanwhile)
+        await service.setReachable(true)
+        let later = AreaSample.post("later", at: clock.date)
+        await service.receive(later)
+
+        #expect(await updates.next() == .post(later))
+        #expect(Set(await service.posts) == [meanwhile, later], "What came meanwhile is stored")
+    }
+
+    @Test("Holding for review, a publish is answered held, and the post is served to no one")
+    func heldWhenHolding() async throws {
+        let service = makeService()
+        var updates = try await service.updates(in: AreaSample.cover, matching: AreaPostQuery()).makeAsyncIterator()
+        #expect(await updates.next() == .endOfStoredPosts(isComplete: true))
+
+        await service.setHoldsForReview(true)
+        let key = AreaSample.writeKey("sofa")
+        let publication = try await service.publish(AreaSample.draft("Free: a sofa"), key: key)
+        guard case .held(let held) = publication else {
+            Issue.record("The post was published: \(publication)")
+            return
+        }
+        #expect(held.author == AreaSample.author)
+        #expect(await service.posts.isEmpty)
+        #expect(try await service.posts([.post(held.id)]).isEmpty)
+
+        await service.setHoldsForReview(false)
+        #expect(try await service.publish(AreaSample.draft("Free: a sofa"), key: key) == publication)
+        let chair = try #require(
+            try await service.publish(AreaSample.draft("Free: a chair"), key: AreaSample.writeKey("chair")).posted
+        )
+        #expect(await updates.next() == .post(chair), "The held post never reached the stream")
+    }
+
+    @Test("A post someone else publishes is stored, and goes to the streams that read it, once")
+    func receivedPostGoesToReaders() async throws {
+        let service = makeService()
+        let query = AreaPostQuery(topics: ["found"])
+        var updates = try await service.updates(in: AreaSample.cover, matching: query).makeAsyncIterator()
+        #expect(await updates.next() == .endOfStoredPosts(isComplete: true))
+
+        let farAway = AreaSample.post("far", at: clock.date, in: AreaSample.farAway, topics: ["found"])
+        let lost = AreaSample.post("lost", at: clock.date, topics: ["lost"])
+        let found = AreaSample.post("found", at: clock.date, topics: ["found"])
+        let more = AreaSample.post("more", at: clock.date, topics: ["found"])
+        for post in [farAway, lost, found, found, more] {
+            await service.receive(post)
+        }
+
+        let live = await take(2, from: &updates)
+        #expect(live == [.post(found), .post(more)])
+        #expect(Set(await service.posts) == [farAway, lost, found, more])
+    }
+
+    @Test("A withdrawal someone else makes removes their posts, and goes to the open streams")
+    func receivedDeletionGoesToReaders() async throws {
+        let theirs = AreaSample.post("theirs", at: clock.date.addingTimeInterval(-60))
+        let service = makeService(posts: [theirs])
+        var updates = try await service.updates(in: AreaSample.cover, matching: AreaPostQuery()).makeAsyncIterator()
+        let stored = await take(2, from: &updates)
+        #expect(stored == [.post(theirs), .endOfStoredPosts(isComplete: true)])
+
+        let deletion = AreaPost<String>.Deletion(
+            author: AreaSample.neighbour, targets: [.post(theirs.id)], date: clock.date
+        )
+        await service.receive(deletion)
+        #expect(await updates.next() == .deletion(deletion))
+        #expect(await service.posts.isEmpty)
     }
 }
