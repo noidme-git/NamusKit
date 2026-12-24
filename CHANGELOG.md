@@ -157,10 +157,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   (`MessageRecord.Offer`, `OfferProgress`, `ConversationModel.makeOffer` and `respond`, and an offer policy the app can
   narrow). An offer that runs out shows as expired while the chat is open and can't be accepted any more. A card takes
   one answer at a time, and `makeOffer` and `respond` hand back the failure they leave, so a counter sheet stays open on
-  a refused or failed counter. A step that failed to send doesn't count: with one person, its card comes back and it's
-  answered again from there, never resent; in a group, a step that reached someone counts, and Try Again sends it to the
-  members it missed. An offer step offers no Delete for everyone, since withdrawing ends an offer (ca7d695e3, a0faab49c,
-  9cad89cdd, 08fcb1609, d24dcbeb3, 015339a7e).
+  a refused or failed counter. A counter can lapse at its own time (`respond`'s `expirationDate:`), and an answer never
+  goes as a reply, leaving a reply the person started in the composer. A step that failed to send doesn't count: with
+  one person, its card comes back and it's answered again from there, never resent; in a group, a step that reached
+  someone counts, and Try Again sends it to the members it missed. An offer step offers no Delete for everyone, since
+  withdrawing ends an offer (ca7d695e3, a0faab49c, 9cad89cdd, 08fcb1609, d24dcbeb3, 015339a7e).
 - **NamusKitChatUI:** `ConversationError.notOpen`, left by a send while the conversation isn't open (ca7d695e3).
 - **NamusKitChatUI:** its documentation's "Your own backend" section, a conversation service over an app's own server in
   the app's own identifiers, and the article "A conversation about a thing".
@@ -173,23 +174,24 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   muted group still counts.
 - **NamusKitChatMessaging,** a new kit that puts NamusKitMessaging behind the two chat screen kits, so neither imports a
   backend: `MessengerConversationService`, a conversation screen's service over the messenger and its store;
-  `MessengerInbox`, an inbox over the same store, named from the contacts and the groups' members, and renamed as
-  members join or leave while it's open, with mutes in NamusKitNotifications' `MuteList`, where a person's mute covers
-  their chats about a subject but never a group they're in; and `MessageIndexer`, which keeps NamusKitSearch's index in
-  step with the store. A step of an offer, in the messenger's offer kind or the app's own, shows as an offer in the
-  conversation and the inbox, and one in a newer format shows as its text.
+  `MessengerInbox`, an inbox over the same store, named from the contacts and the groups' members, renamed as members
+  join or leave while it's open, and naming a group that starts while it's open by its members at once, with mutes in
+  NamusKitNotifications' `MuteList`, where a person's mute covers their chats about a subject but never a group they're
+  in; and `MessageIndexer`, which keeps NamusKitSearch's index in step with the store. A step of an offer, in the
+  messenger's offer kind or the app's own, which the app names once on the messenger, shows as an offer in the
+  conversation and the inbox, and one in a newer format shows as its text (a9a7cdfcb, e03a1c760).
 - **NamusKitListingsUI,** a new kit that shows listings with NamusKitUI's parts and draws no views of its own: listings
   as cards, filter facets, facts, quotas, request bars and chat rows; the posting form's model, which saves drafts by
-  itself, shows each photo's upload with Try Again on one that failed, puts a removed photo back when Undo is tapped,
-  and shows a field's error only after the person leaves the field or tries to post; `SavedListingsModel`, behind the
-  cards' hearts, which fill at once and go back with a short note when a save fails or the saved list is full;
-  `ListingWords`, default words for listing states, the owner's moves, field names and problems, report reasons,
-  saved-search alert frequencies and price periods, in English, Hindi, Tamil and Telugu, which an app replaces group by
-  group; and a chat about a listing: one thread for each person and listing (`ListingSubjectForm`), the listing on top
-  with Sold or its other state, Mark as Sold from the card's menu even offline (`ListingConversationActions`), and
-  offers that follow the listing's rules for rounds, prices that take no offers and the answer window
-  (`ListingOfferPolicy`). Recipes cover the posting form in steps, a field for each kind of attribute, saved hearts and
-  chats about listings.
+  itself, shows each photo's upload with Try Again on one that failed, puts a removed photo back when Undo is tapped and
+  lets the removal go when the person leaves the form while Undo still shows (3c10a3912), and shows a field's error only
+  after the person leaves the field or tries to post; `SavedListingsModel`, behind the cards' hearts, which fill at once
+  and go back with a short note when a save fails or the saved list is full; `ListingWords`, default words for listing
+  states, the owner's moves, field names and problems, report reasons, saved-search alert frequencies and price periods,
+  in English, Hindi, Tamil and Telugu, which an app replaces group by group; and a chat about a listing: one thread for
+  each person and listing (`ListingSubjectForm`), the listing on top with Sold or its other state, Mark as Sold from the
+  card's menu even offline (`ListingConversationActions`), and offers that follow the listing's rules for rounds, prices
+  that take no offers and the answer window (`ListingOfferPolicy`). Recipes cover the posting form in steps, a field for
+  each kind of attribute, saved hearts and chats about listings.
 - **NamusKitUIGallery:** samples of offer cards in every state and in a bubble, the offer entry sheet, thread rows about
   a subject, the marks after a person's name, the preview menu, provider verifications, capture modes, an address form's
   labels, money, area and year fields, labelled inputs, products and deals priced by a range or per period, a ring on a
@@ -199,7 +201,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **The repository:** CI on GitHub's free runners for every pull request and push to `main`, weekly and on demand: the
   tools' tests, the publish guard over every tracked file and the String Catalog check on Linux; the whole suite on
   macOS, and on an iPhone simulator, which a pull request only builds for; and, once `relay/` holds its Go module,
-  `go vet` and `go test` there with Go 1.26.
+  `go vet` and `go test` there with Go 1.26. CONTRIBUTING.md says what each job runs and how to run the same checks
+  before you push (9e16a35be, fb5cc90ed, a69a47af2, 33a879112, 838107d17).
 
 ### Changed
 
