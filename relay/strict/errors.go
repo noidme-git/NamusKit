@@ -27,10 +27,15 @@ const (
 	TrailingData Problem = "data after the value"
 	// Syntax is a document that stops being JSON. Nothing after that place is read.
 	Syntax Problem = "not JSON"
+	// TooDeep is an array or an object inside 128 others, counted from the document's top, which is as deep as
+	// strict reads. Nothing after that place is read, so a document can't make reading it cost more by nesting
+	// deeper. A value that decodes itself is first read whole by encoding/json, which refuses one nested past its own
+	// limit of 10,000 levels as Syntax.
+	TooDeep Problem = "nested too deep"
 )
 
 // Error renders the problem. A type that decodes itself may return one, or wrap one, to name what's wrong with its
-// value.
+// value; or return an Errors, as one that reads its value with Decode does.
 func (p Problem) Error() string {
 	return string(p)
 }
