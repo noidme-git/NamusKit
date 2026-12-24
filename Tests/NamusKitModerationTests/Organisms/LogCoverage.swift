@@ -13,6 +13,7 @@ enum LogCoverage {
         "ContentLabel": "A value: a label on a subject, in its issuer's words.",
         "ContentWarning": "A value: a warning, in the words of whoever set it.",
         "DenyList": "A value: what an operator denies, checked by a pure function.",
-        "ReportCatalogue": "A value: the operator's reasons, checked and listed by pure functions; its check throws."
+        "ReportCatalogue": "A value: the operator's reasons, checked and listed by pure functions; its check throws.",
+        "TextScreen": "A value: detectors and lists, read and written as a document and matched by pure functions."
     ]
 }
