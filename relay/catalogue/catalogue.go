@@ -130,6 +130,9 @@ func (c *Catalogue) Category(id string) (Category, bool) {
 // order, each once, and no other topic. It's false for any other topics: a topic the catalogue doesn't have, one
 // given twice, a chain with a gap, two leaves, or none.
 func (c *Catalogue) Leaf(topics []string) (Category, bool) {
+	if len(topics) > maxDepth {
+		return Category{}, false // longer than any chain, so no topic list costs more than a chain's
+	}
 	var leaf *resolved
 	for index, topic := range topics {
 		found, has := c.categories[topic]

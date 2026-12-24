@@ -283,3 +283,16 @@ func equalErrors(err error, want strict.Errors) bool {
 	got, isErrors := errors.AsType[strict.Errors](err)
 	return isErrors && slices.Equal(got, want)
 }
+
+func TestParseRefusesACycleLongerThanTheDepthBound(t *testing.T) {
+	var categories []string
+	for index := range 20 {
+		parent := string(rune('a' + (index+1)%20))
+		categories = append(categories, `{"id": "c`+string(rune('a'+index))+`", "parent": "c`+parent+`"}`)
+	}
+	document := `{"v": 1, "version": 1, "namespace": "shop", "categories": [` + strings.Join(categories, ",") + `]}`
+	if c, err := catalogue.Parse([]byte(document), 0); err == nil {
+		_, found := c.Category("ca")
+		t.Errorf("got a catalogue (ca found: %v), want a refusal: every category is its own ancestor", found)
+	}
+}

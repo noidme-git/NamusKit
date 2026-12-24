@@ -33,7 +33,7 @@ const (
 	UnknownParent strict.Problem = "a parent the catalogue doesn't have"
 	// Cycle is a category that is its own ancestor.
 	Cycle strict.Problem = "a category that is its own ancestor"
-	// TooDeep is a category more than 16 levels from the top.
+	// TooDeep is a category more than 16 levels from the top, or in a cycle longer than that.
 	TooDeep strict.Problem = "a category more than 16 levels deep"
 	// UnknownAttribute is a category's attribute no attribute is.
 	UnknownAttribute strict.Problem = "an attribute the catalogue doesn't have"
@@ -129,7 +129,7 @@ type bandEntry struct {
 //     take or lacks (WrongSettings): an enum takes values, one or more; an int a min and a max, the lower first; a
 //     year the same, from 1000 to 9999; a bucket buckets, one or more, their froms rising; and a flag nothing;
 //   - a parent the catalogue doesn't have (UnknownParent), a cycle of parents (Cycle), and a category more than 16
-//     levels from the top (TooDeep);
+//     levels from the top, or in a cycle longer than that (TooDeep);
 //   - a category's attribute the catalogue doesn't have (UnknownAttribute), or one an ancestor gives (Repeated);
 //   - a price need other than required, optional and none (BadPrice), and a band that isn't two amounts (as
 //     nip99.ParseAmount reads them), the lower first, in a currency as NIP-99 writes one, for a category with a price
@@ -323,8 +323,8 @@ func (p *parser) readCategories() {
 	p.resolved = make(map[string]*resolved, len(p.index))
 	inCycle := map[int]bool{}
 	for index, entry := range p.d.Categories {
-		if p.index[entry.ID] != index || !isText(entry.ID, false) {
-			continue
+		if at, indexed := p.index[entry.ID]; !indexed || at != index {
+			continue // refused as its ID
 		}
 		own := p.checkOwn(index, entry)
 		chain, ok := p.chain(index, inCycle)
@@ -387,8 +387,9 @@ func (p *parser) checkOwn(index int, entry categoryEntry) bool {
 
 // chain gives the entries of the category at index and its ancestors, from the top, and reports whether they make a
 // chain: each parent known, no cycle, and at most 16 levels. It refuses a cycle once, at the parent of the first
-// category of the cycle the catalogue gives, noting its categories in inCycle, and a chain too deep at the category
-// too deep; a category below one refused is left out, and refused no more.
+// category of the cycle the catalogue gives, noting its categories in inCycle, and each category more than 16 levels
+// down, as each category of a cycle longer than that is; a category below an unknown parent or a cycle is left out,
+// and refused no more. So every category it leaves out, a refusal names.
 func (p *parser) chain(index int, inCycle map[int]bool) ([]int, bool) {
 	chain := []int{index}
 	for at := index; p.d.Categories[at].Parent != ""; {
@@ -413,25 +414,14 @@ func (p *parser) chain(index int, inCycle map[int]bool) ([]int, bool) {
 		}
 		chain = append(chain, parent)
 		if len(chain) > maxDepth {
-			if len(chain) == maxDepth+1 && p.depthOK(parent) {
-				p.refusals.Refuse(categoryPath(index)+".parent", TooDeep)
-			}
+			// Too deep, or in a cycle longer than the bound: refused either way, and no walk goes further.
+			p.refusals.Refuse(categoryPath(index)+".parent", TooDeep)
 			return nil, false
 		}
 		at = parent
 	}
 	slices.Reverse(chain)
 	return chain, true
-}
-
-// depthOK reports whether the category at index is itself within 16 levels of the top, so the category below it is
-// the first too deep.
-func (p *parser) depthOK(index int) bool {
-	depth := 1
-	for at := index; p.d.Categories[at].Parent != "" && depth <= maxDepth; depth++ {
-		at = p.index[p.d.Categories[at].Parent]
-	}
-	return depth <= maxDepth
 }
 
 // resolve keeps the category whose entries chain gives, from the top, with what it takes from its ancestors. An
