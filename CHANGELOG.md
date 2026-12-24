@@ -306,10 +306,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   made-up areas, and the read-receipts setting is found by "ticks". `SampleChatSubject` is now `SampleChatParty`, so
   "subject" means only what a conversation is about (bddce2e7c).
 - **Hindi, Tamil and Telugu:** the kits' words in these languages are marked reviewed ("translated") in their String
-  Catalogs, so the release gate's word check passes them, but for NamusKitRenderer's, which wait while that kit is on
-  hold. Each language was reviewed by an AI reviewer for meaning, naturalness, register, consistency and plural forms,
-  and a second AI reviewer checked each change the first proposed before it was applied; no native speaker has
-  reviewed them yet (d6851d376).
+  Catalogs, so the release gate's word check passes them. Each language was reviewed by an AI reviewer for meaning,
+  naturalness, register, consistency and plural forms, and a second AI reviewer checked each change the first proposed
+  before it was applied; no native speaker has reviewed them yet (d6851d376, fa17fcc58).
 - **The repository:** the kits have versions from 0.1.0: install with `from: "0.1.0"`, or
   `.upToNextMinor(from: "0.1.0")` while the version is 0.x, instead of the `main` branch. From 0.1.0, public API is
   deprecated before it's removed, except in the three kits still marked as a draft (NamusKitLanguage,
