@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // The tables say what Unicode 17.0.0 says of a few code points of each class the fold and the tokens tell apart.
@@ -117,6 +119,21 @@ func TestTablesNameTheirUnicodeVersion(t *testing.T) {
 	}
 	if want := "Unicode Character Database " + unicodeVersion; !strings.Contains(data[0], want) {
 		t.Errorf("tables.go's first line %q doesn't name the %s", data[0], want)
+	}
+}
+
+// The package's doc names both versions of its character data: the normalizer's, which follows Go's version, and the
+// tables'. A new Go that moves the normalizer fails this until the doc says so.
+func TestDocNamesItsUnicodeVersions(t *testing.T) {
+	lines, err := readFileLines("doc.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := strings.Join(lines, " ")
+	for _, want := range []string{"its Unicode " + norm.Version + " tables", "Database " + unicodeVersion} {
+		if !strings.Contains(strings.ReplaceAll(doc, "// ", ""), want) {
+			t.Errorf("doc.go doesn't say %q", want)
+		}
 	}
 }
 

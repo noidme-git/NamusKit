@@ -1,0 +1,128 @@
+package fold_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/noidme-git/NamusKit/relay/fold"
+	"github.com/noidme-git/NamusKit/relay/vectors"
+)
+
+// foldInput and foldExpect are a case of the kit's fold vectors: a text, and the kit's fold of it.
+type foldInput struct {
+	Text string `json:"text"`
+}
+
+type foldExpect struct {
+	Folded string `json:"folded"`
+}
+
+// scriptStepCases are the fold vectors' cases the script steps make: digits in an Indian or Arabic script read as
+// 0-9, and in Devanagari a chandrabindu, or a nasal with a virama before a consonant, read as an anusvara.
+func scriptStepCases() []string {
+	return []string{"digits-devanagari", "digits-tamil", "digits-telugu", "digits-bengali", "digits-gurmukhi",
+		"digits-arabic-indic", "devanagari-chandrabindu", "devanagari-nasal-with-virama-before-a-consonant",
+		"devanagari-two-nasals-with-viramas"}
+}
+
+// Fold makes what the kit's fold makes of every case of the kit's fold vectors but the script steps' cases.
+func TestFoldVectors(t *testing.T) {
+	vectors.Load(t, "fold").Run(t, func(t *testing.T, c vectors.Case) {
+		if slices.Contains(scriptStepCases(), c.Name) {
+			t.Skip("a script step's case")
+		}
+		var input foldInput
+		var expect foldExpect
+		c.Decode(t, &input, &expect)
+		if got := fold.Fold(input.Text).String(); got != expect.Folded {
+			t.Errorf("Fold(%+q) = %+q, want %+q", input.Text, got, expect.Folded)
+		}
+	})
+}
+
+// Each step of the fold, in order, on cases the vectors don't hold, with the kit's fold's own results.
+func TestFoldSteps(t *testing.T) {
+	tests := []struct {
+		name, text, want string
+	}{
+		{"ASCII is only lowercased", "Gate 42, North!", "gate 42, north!"},
+		{"ASCII controls stay", "A\tB\x00", "a\tb\x00"},
+		{"empty", "", ""},
+		{"an accent on a letter Unicode doesn't compose", "q\u0301", "q"},
+		{"every mark on a Latin letter", "a\u0903\u0301\u0302", "a\u0903\u0302"},
+		{"a mark at the start stays", "\u0301\u0302", "\u0301"},
+		{"after another script's letter, only its first accent goes", "\u0561\u0301\u0302", "\u0561\u0302"},
+		{"after a capital that folds out of Latin, the marks stay", "\u0531\u0301", "\u0561\u0301"},
+		{"a Cherokee capital folds to its small letter", "\u13a0", "\uab70"},
+		{"a Cyrillic letter form stays", "\u1c80", "\u1c80"},
+		{"Cyrillic loses its breve", "\u0439", "\u0438"},
+		{"Greek with three marks", "\u0390", "\u03b9"},
+		{"a Greek capital with a subscript iota", "\u1fbc", "\u03b1"},
+		{"a letter that case folds to two", "\u01f0", "j"},
+		{"a compatibility form brings back a capital", "\u216b", "xii"},
+		{"marks kept after a letter sort by their class", "\u0c15\u0c56\u0c46", "\u0c15\u0c48"},
+		{"a vowel sign split by the folding joins again", "\u0c15\u0c48", "\u0c15\u0c48"},
+		{"kana keep their voicing mark", "\u30ac", "\u30ac"},
+		{"halfwidth kana are full width", "\uff76\uff9e", "\u30ac"},
+		{"Hangul jamo join", "\u1112\u1161\u11ab", "\ud55c"},
+		{"a skin tone and a joiner leave an emoji sequence", "\U0001f469\U0001f3fd\u200d\U0001f4bb",
+			"\U0001f469\U0001f4bb"},
+		{"a subdivision flag's tags go", "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f",
+			"\U0001f3f4"},
+		{"a keycap leaves its digit", "#\ufe0f\u20e3", "#"},
+		{"a word joiner and a byte order mark go", "\ufeffword\u2060s", "words"},
+		{"a byte that isn't UTF-8 reads as the replacement character", "caf\xe9", "caf\ufffd"},
+		{"no joiner added to a long run of marks", "\u05d0" + strings.Repeat("\u0591", 40),
+			"\u05d0" + strings.Repeat("\u0591", 40)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := fold.Fold(test.text).String(); got != test.want {
+				t.Errorf("Fold(%+q) = %+q, want %+q", test.text, got, test.want)
+			}
+		})
+	}
+}
+
+// A folded text says where each part of it came from in the original, in UTF-8 bytes, so a finding in the folded
+// text can point at what the person wrote.
+func TestSource(t *testing.T) {
+	tests := []struct {
+		name   string
+		text   string
+		folded fold.Range
+		want   fold.Range
+	}{
+		{"ASCII maps byte for byte", "North Gate", fold.Range{Start: 6, End: 10}, fold.Range{Start: 6, End: 10}},
+		{"an accented letter is its two bytes", "Café au lait", fold.Range{Start: 3, End: 4},
+			fold.Range{Start: 3, End: 5}},
+		{"what follows an accented letter", "Café au lait", fold.Range{Start: 5, End: 7},
+			fold.Range{Start: 6, End: 8}},
+		{"a letter typed in two parts is both", "Café!", fold.Range{Start: 3, End: 4},
+			fold.Range{Start: 3, End: 6}},
+		{"each half of sharp s is the whole letter", "Straße", fold.Range{Start: 4, End: 5},
+			fold.Range{Start: 4, End: 6}},
+		{"both halves of sharp s", "Straße", fold.Range{Start: 4, End: 6}, fold.Range{Start: 4, End: 6}},
+		{"a ligature's letter is the ligature", "ﬁeld", fold.Range{Start: 1, End: 2}, fold.Range{Start: 0, End: 3}},
+		{"fullwidth letters", "ＷＩＤＥ", fold.Range{Start: 1, End: 3}, fold.Range{Start: 3, End: 9}},
+		{"a dropped skin tone stays with its emoji", "a 👍🏽 b", fold.Range{Start: 2, End: 6},
+			fold.Range{Start: 2, End: 6}},
+		{"after a dropped skin tone", "a 👍🏽 b", fold.Range{Start: 7, End: 8}, fold.Range{Start: 11, End: 12}},
+		{"after a dropped joiner", "rain​fall", fold.Range{Start: 4, End: 8}, fold.Range{Start: 7, End: 11}},
+		{"an empty range at the start", "Café", fold.Range{Start: 0, End: 0}, fold.Range{Start: 0, End: 0}},
+		{"an empty range at the end", "Café", fold.Range{Start: 4, End: 4}, fold.Range{Start: 5, End: 5}},
+		{"a range past the end is clipped", "Café", fold.Range{Start: 2, End: 99}, fold.Range{Start: 2, End: 5}},
+		{"a range before the start is clipped", "Café", fold.Range{Start: -3, End: 1}, fold.Range{Start: 0, End: 1}},
+		{"a range ending before it starts is empty", "Café", fold.Range{Start: 3, End: 1},
+			fold.Range{Start: 3, End: 3}},
+		{"the whole text", "Ｎé", fold.Range{Start: 0, End: 3}, fold.Range{Start: 0, End: 5}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := fold.Fold(test.text).Source(test.folded); got != test.want {
+				t.Errorf("Fold(%+q).Source(%v) = %v, want %v", test.text, test.folded, got, test.want)
+			}
+		})
+	}
+}
