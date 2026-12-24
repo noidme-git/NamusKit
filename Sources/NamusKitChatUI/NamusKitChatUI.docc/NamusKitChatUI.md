@@ -10,17 +10,20 @@ views take, and carries out what they ask.
 
 - **Values.** A ``TimelineItem`` for each message, each day's start and the unread line. A message's
   ``MessageItem`` holds what its bubble draws: its run position, its author where a group names them, its words, its
-  ``AttachmentItem``s, a part the app defines with its words as the fallback, the quote of the message it replies to,
-  its `DeliveryStatus`, its reactions as `ReactionSummary` tallies, and whether it was edited or deleted. The adapters
-  behind them are pure: `ContentKind(message, media:)`, `QuoteSummary(message, author:)` and
-  `ReactionSummary.summaries(of:you:)`.
+  ``AttachmentItem``s, the card of an offer's step for NamusKitUI's `OfferCard`, a part the app defines with its words
+  as the fallback, the quote of the message it replies to, its `DeliveryStatus`, its reactions as `ReactionSummary`
+  tallies, and whether it was edited or deleted. The adapters behind them are pure: `ContentKind(message, media:)`,
+  `QuoteSummary(message, author:)`, `ReactionSummary.summaries(of:you:)`, and ``OfferProgress``, which folds a
+  conversation's offer steps into whose turn it is and how each offer ended.
 - **Policies.** A ``RunPolicy`` says when messages from one author run together, and a ``MessageActionPolicy`` which
-  ``MessageAction``s a message allows: edits for 15 minutes once a message has left the device, unless it has a part,
-  deletion for everyone of the person's own, and nothing that would answer a stranger in a request, unless the app
-  allows it.
+  ``MessageAction``s a message allows: edits for 15 minutes once a message has left the device, unless it has a part
+  or an offer's step, deletion for everyone of the person's own, and nothing that would answer a stranger in a
+  request, unless the app allows it. An offer policy, a closure the app gives the model, narrows the answers an offer
+  allows to the app's own rules.
 - **The model.** A ``ConversationModel`` reads the conversation through a ``ConversationService``, pages older
   messages, follows changes, keeps the composer's draft, reply and edit, sends, resends, reacts, deletes, marks read,
-  and shows who's typing, timing them out on an injected clock.
+  makes and answers offers, and shows who's typing, timing them out on an injected clock, as it does offers that
+  lapse.
 
 The app's service hands over each conversation as a ``ConversationRecord`` and each message as a ``MessageRecord``,
 named by the app's own identifiers: people by NamusKitCore's `PersonID`, and files by reference. The app knows names,
@@ -81,9 +84,10 @@ struct ConversationScreen: View {
 
 As messages come into view, call ``ConversationModel/markRead(through:)``; as the person scrolls to the top,
 ``ConversationModel/loadOlderMessages()``. Bind the composer to ``ConversationModel/draft``, enable its send button
-by ``ConversationModel/canSend``, and send with ``ConversationModel/send()``; send a part the app defines, such as an
-offer, with ``ConversationModel/send(_:text:)``. When the app's transport hears someone typing, pass it to
-``ConversationModel/updateComposing(_:by:)`` with the `PersonID` their messages name.
+by ``ConversationModel/canSend``, and send with ``ConversationModel/send()``; send a part the app defines, such as a
+shared item, with ``ConversationModel/send(_:text:)``. When the app's transport hears someone typing, pass it to
+``ConversationModel/updateComposing(_:by:)`` with the `PersonID` their messages name. For offers, quick replies and
+the thing a conversation is about, see <doc:AConversationAboutAThing>.
 
 ## Your own backend
 
@@ -162,6 +166,10 @@ messenger behind this one.
 
 ## Topics
 
+### Essentials
+
+- <doc:AConversationAboutAThing>
+
 ### The model
 
 - ``ConversationModel``
@@ -196,3 +204,7 @@ messenger behind this one.
 - ``RunPolicy``
 - ``MessageActionPolicy``
 - ``MessageAction``
+
+### Offers
+
+- ``OfferProgress``
