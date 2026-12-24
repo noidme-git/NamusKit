@@ -22,8 +22,8 @@ const (
 	ErrAddress Error = "plans: an address that isn't one, or one given for a subject that isn't an event"
 	// ErrNoAuthor is a ban of an author whose key isn't known.
 	ErrNoAuthor Error = "plans: a ban of an author whose key isn't known"
-	// ErrPhoto is a photo given twice, or a blob's takedown naming another blob.
-	ErrPhoto Error = "plans: a photo given twice, or a blob's takedown naming another blob"
+	// ErrPhoto is a photo given twice, or a blob's takedown naming another blob its hold didn't quarantine.
+	ErrPhoto Error = "plans: a photo given twice, or a blob's takedown naming another blob it didn't quarantine"
 	// ErrValue is an ID, a key or a hash that isn't 64 lowercase hex digits, or a link that isn't one.
 	ErrValue Error = "plans: an ID, key or hash that isn't 64 lowercase hex digits, or a link that isn't one"
 	// ErrModule is an instance's module this package doesn't know.

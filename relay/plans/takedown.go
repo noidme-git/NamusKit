@@ -21,7 +21,10 @@ type Takedown struct {
 	// and is banned, with the event. Only an event subject takes one.
 	Address string
 	// Photos are the blobs the subject's events name, with their links; for a blob subject, the blob itself, which
-	// goes whatever else names it.
+	// goes whatever else names it, and the photos its hold quarantined. A photo goes when no live event the takedown
+	// leaves names it; one the case's hold quarantined goes whatever else names it, as material the case judged, so
+	// the hold's ban of its hash ends in its removal, never in a lift: a takedown lifts no ban, so it ends no other
+	// case's.
 	Photos []Photo
 	// Held are the subject's events, by ID, that the hold store holds, held while the case was looked at: they're
 	// released, and their held label withdrawn.
@@ -30,7 +33,8 @@ type Takedown struct {
 	BanAuthor bool
 }
 
-// Photo is a blob a subject's events name.
+// Photo is a blob a subject's events name. A hold and an approval read only its hash and links; its flags are what
+// the operator's tools found of it for a takedown.
 type Photo struct {
 	// Hash is its SHA-256, as 64 lowercase hex digits.
 	Hash string
@@ -38,8 +42,11 @@ type Photo struct {
 	// an instance with a cache.
 	URLs []string
 	// NamedElsewhere says a live event the takedown doesn't remove names it too, so it stays: it isn't sealed,
-	// banned, deleted, purged or evicted. A blob subject's own photo goes whatever names it.
+	// banned, deleted, purged or evicted. A blob subject's own photo goes whatever names it, and so does a
+	// quarantined one.
 	NamedElsewhere bool
+	// Quarantined says the case's hold quarantined the photo (Hold.Photos), so its hash is banned for the case.
+	Quarantined bool
 }
 
 // targets are what a step acts on, by the fields that name them.
@@ -55,7 +62,7 @@ type targets struct {
 //  2. seal: copy what goes into the evidence store, for the case;
 //  3. delete-events: delete the event and every version at its address, or the address's, or every event by the key;
 //  4. release: drop the subject's held events from the hold store;
-//  5. delete-blobs: delete the photos no other live event names, or the blob;
+//  5. delete-blobs: delete the photos that go (see Photos), or the blob;
 //  6. purge-cache: purge their links;
 //  7. evict: evict from search what goes;
 //  8. unlabel: withdraw the held label from the held events, when the instance labels holds;
@@ -66,8 +73,8 @@ type targets struct {
 //
 // It refuses, with an Error, a case with no ID, no subject or a reason the ban list can't write; an author or an
 // address that isn't the subject's; a ban of an author who isn't known; a photo given twice, or a blob's takedown
-// naming another blob; a photo that goes with no link, on an instance with a cache, which would go on serving it
-// (ErrNoLink); and a value of the wrong shape.
+// naming another blob its hold didn't quarantine; a photo that goes with no link, on an instance with a cache, which
+// would go on serving it (ErrNoLink); and a value of the wrong shape.
 func (t Takedown) Plan(in Instance) (Plan, error) {
 	plan, err := planFor(t.Case, in)
 	if err != nil {
@@ -77,7 +84,7 @@ func (t Takedown) Plan(in Instance) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	removed, err := t.removedPhotos()
+	removed, err := t.RemovedPhotos()
 	if err != nil {
 		return Plan{}, err
 	}
@@ -178,36 +185,51 @@ func (t Takedown) resolve() (targets, string, error) {
 	return targets{}, "", ErrSubject
 }
 
-// removedPhotos are the photos that go: those no other live event names, or a blob subject's own, whatever names
-// it.
-func (t Takedown) removedPhotos() ([]Photo, error) {
-	var seen []string
-	for _, photo := range t.Photos {
-		if !isHex64(photo.Hash) || slices.ContainsFunc(photo.URLs, func(link string) bool { return !isLink(link) }) {
-			return nil, ErrValue
-		}
-		if slices.Contains(seen, photo.Hash) {
-			return nil, ErrPhoto
-		}
-		seen = append(seen, photo.Hash)
+// RemovedPhotos are the photos the takedown removes, in the order Photos gives them, after a blob subject's own:
+// those no other live event names, those the case's hold quarantined, and a blob subject's own, whatever names them.
+// It refuses a photo whose hash or one of whose links isn't one (ErrValue), a photo given twice, and a blob's
+// takedown naming another blob its hold didn't quarantine (ErrPhoto), as Plan does.
+func (t Takedown) RemovedPhotos() ([]Photo, error) {
+	if err := checkPhotos(t.Photos); err != nil {
+		return nil, err
 	}
 	if blob := t.Case.Subject; blob.Type == cases.SubjectBlob {
-		own := Photo{Hash: blob.Value}
+		removed := []Photo{{Hash: blob.Value}}
 		for _, photo := range t.Photos {
-			if photo.Hash != blob.Value {
+			switch {
+			case photo.Hash == blob.Value:
+				removed[0].URLs = photo.URLs
+			case photo.Quarantined:
+				removed = append(removed, photo)
+			default:
 				return nil, ErrPhoto
 			}
-			own.URLs = photo.URLs
 		}
-		return []Photo{own}, nil
+		return removed, nil
 	}
 	var removed []Photo
 	for _, photo := range t.Photos {
-		if !photo.NamedElsewhere {
+		if !photo.NamedElsewhere || photo.Quarantined {
 			removed = append(removed, photo)
 		}
 	}
 	return removed, nil
+}
+
+// checkPhotos refuses a photo whose hash or one of whose links isn't one (ErrValue), and a photo given twice
+// (ErrPhoto).
+func checkPhotos(photos []Photo) error {
+	var seen []string
+	for _, photo := range photos {
+		if !isHex64(photo.Hash) || slices.ContainsFunc(photo.URLs, func(link string) bool { return !isLink(link) }) {
+			return ErrValue
+		}
+		if slices.Contains(seen, photo.Hash) {
+			return ErrPhoto
+		}
+		seen = append(seen, photo.Hash)
+	}
+	return nil
 }
 
 // sameAuthor is the subject's author, given is the author the caller gave, or "" for none; ErrAuthor when they

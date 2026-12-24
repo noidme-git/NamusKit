@@ -3,10 +3,11 @@
 // the case's ticket, the decision's reason, and its steps, in order.
 //
 //   - Takedown removes what a case is about: an event and every version at its address, an address, every event by a
-//     key, or a blob, with the photos no other live event names.
+//     key, or a blob, with the photos no other live event names and those the case's hold quarantined.
 //   - Vanish honours a request to vanish (NIP-62) that names the relay, keeping what open cases and orders hold.
-//   - Hold holds a case's live events out of sight while it's looked at, and Approval puts held events back, byte
-//     for byte as their author signed them; each undoes the other.
+//   - Hold holds a case's live events out of sight while it's looked at, quarantining the photos they name when
+//     asked, and Approval puts held events back, byte for byte as their author signed them, and lifts the
+//     quarantine; each undoes the other.
 //
 // For example:
 //

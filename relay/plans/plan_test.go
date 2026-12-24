@@ -93,8 +93,8 @@ func planners(held, approved []string, photos []plans.Photo) map[string]interfac
 	}{
 		"takedown": plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectAddress, Value: sampleAddress},
 			true), Photos: photos, Held: held},
-		"hold":     plans.Hold{Case: heldCase(false), Events: held},
-		"approval": plans.Approval{Case: heldCase(false), Events: approved},
+		"hold":     plans.Hold{Case: heldCase(false), Events: held, Photos: photos},
+		"approval": plans.Approval{Case: heldCase(false), Events: approved, Photos: photos},
 	}
 }
 
