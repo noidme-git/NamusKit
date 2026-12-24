@@ -33,7 +33,7 @@ struct PlacePickerSearchTests {
         await world.clock.waitForSleepers(count: 1)
         #expect(await eventually { world.clock.sleeperCount == 1 })
         world.clock.advance(by: .milliseconds(300))
-        await waitUntil { !picker.isSearching }
+        #expect(await eventually { !picker.isSearching })
         #expect(search.requests.map(\.query) == ["", "cafe"])
         #expect(picker.places == [.cafe])
     }
@@ -60,7 +60,7 @@ struct PlacePickerSearchTests {
         picker.searchText = "ab"
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(300))
-        await waitUntil { picker.places == [.cafe] && !picker.isSearching }
+        #expect(await eventually { picker.places == [.cafe] && !picker.isSearching })
         search.release("a")
         await settle()
         #expect(picker.places == [.cafe])
@@ -85,7 +85,7 @@ struct PlacePickerSearchTests {
         picker.searchText = "park"
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(300))
-        await waitUntil { picker.searchError == nil }
+        #expect(await eventually { picker.searchError == nil })
         #expect(picker.places == [.park])
     }
 

@@ -67,7 +67,7 @@ struct LogCoverageTests {
         picker.searchText = "zebra"
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(300))
-        await waitUntil { !picker.isSearching }
+        #expect(await eventually { !picker.isSearching })
         picker.choosePlace(Place.park.id)
         picker.choosePlace("zebra-unknown")
         picker.chooseCurrentLocation()
@@ -119,7 +119,7 @@ struct LogCoverageTests {
         world.clock.advance(by: .seconds(15))
         await started.value
         world.source.setAuthorization(LocationAuthorization(access: .denied))
-        await waitUntil { picker.permission == .denied }
+        #expect(await eventually { picker.permission == .denied })
 
         let category = "places-ui.picker"
         expectEntry(.error, category, "Couldn't find the location: PlacesUIError.locationUnavailable")

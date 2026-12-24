@@ -91,7 +91,7 @@ struct PlacePickerModelTests {
         let picker = await startedPicker()
         picker.chooseCurrentLocation()
         world.source.setAuthorization(LocationAuthorization(access: .denied))
-        await waitUntil { picker.permission == .denied }
+        #expect(await eventually { picker.permission == .denied })
         #expect(picker.currentLocation == nil)
         #expect(picker.choice == nil)
         #expect(picker.locationError == .notAuthorized(.denied))
@@ -105,7 +105,7 @@ struct PlacePickerModelTests {
         await picker.start()
         #expect(picker.currentLocation == nil)
         world.source.setAuthorization(granted)
-        await waitUntil { picker.currentLocation != nil }
+        #expect(await eventually { picker.currentLocation != nil })
         #expect(picker.permission == .authorized)
     }
 
@@ -126,7 +126,7 @@ struct PlacePickerModelTests {
         let picker = await startedPicker(precision: .district)
         picker.precision = .exact
         #expect(picker.currentLocation == nil)
-        await waitUntil { picker.currentLocation != nil }
+        #expect(await eventually { picker.currentLocation != nil })
         #expect(picker.currentLocation == location(Spot.home, at: world.clock.date))
     }
 
@@ -168,13 +168,13 @@ struct PlacePickerModelTests {
         let picker = world.picker(search: search, precision: .exact)
         await picker.start()
         world.source.setAuthorization(granted)
-        await waitUntil { picker.isLocating }
+        #expect(await eventually { picker.isLocating })
         picker.precision = .neighborhood
         world.report(Spot.home)
-        await waitUntil { picker.currentLocation != nil }
+        #expect(await eventually { picker.currentLocation != nil })
         let expected = location(Spot.home, at: world.clock.date).coarsened(to: .neighborhood)
         #expect(picker.currentLocation == expected)
-        await waitUntil { search.requests.count == 2 }
+        #expect(await eventually { search.requests.count == 2 })
         #expect(search.requests.compactMap(\.location) == [expected])
     }
 

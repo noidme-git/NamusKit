@@ -72,7 +72,7 @@ struct NearbyChannelsModelTests {
     func permissionTakenAway() async {
         let model = await started()
         world.source.setAuthorization(LocationAuthorization(access: .servicesOff))
-        await waitUntil { model.channels.isEmpty }
+        #expect(await eventually { model.channels.isEmpty })
         #expect(model.locationError == .notAuthorized(.servicesOff))
         #expect(model.permission == .restricted)
     }
@@ -83,7 +83,7 @@ struct NearbyChannelsModelTests {
         world.source.report(location(Spot.farAway, at: world.clock.date.addingTimeInterval(300)))
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(300))
-        await waitUntil { model.currentChannel?.geohash == Geohash(Spot.farAway, length: 5) }
+        #expect(await eventually { model.currentChannel?.geohash == Geohash(Spot.farAway, length: 5) })
     }
 
     @Test("Without a refresh interval, nothing waits on the clock")
@@ -102,7 +102,7 @@ struct NearbyChannelsModelTests {
         #expect(world.logged(.warning, "places-ui.channels", "Didn't change the radius"))
         model.setRadius(.meters(300))
         #expect(model.radius == .meters(300))
-        await waitUntil { model.currentChannel?.geohash == Geohash(Spot.home, length: 6) }
+        #expect(await eventually { model.currentChannel?.geohash == Geohash(Spot.home, length: 6) })
     }
 
     @Test("No location in time shows as unavailable")

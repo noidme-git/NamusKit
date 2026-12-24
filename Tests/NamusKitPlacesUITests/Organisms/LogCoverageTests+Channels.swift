@@ -13,13 +13,13 @@ extension LogCoverageTests {
         await model.start()
         model.setRadius(.meters(-5))
         model.setRadius(.meters(300))
-        await waitUntil { model.currentChannel?.geohash.length == 6 }
+        #expect(await eventually { model.currentChannel?.geohash.length == 6 })
         world.source.report(location(Spot.farAway, at: world.clock.date.addingTimeInterval(300)))
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(300))
-        await waitUntil { model.currentChannel?.geohash == Geohash(Spot.farAway, length: 6) }
+        #expect(await eventually { model.currentChannel?.geohash == Geohash(Spot.farAway, length: 6) })
         world.source.setAuthorization(LocationAuthorization(access: .denied))
-        await waitUntil { model.channels.isEmpty }
+        #expect(await eventually { model.channels.isEmpty })
         model.stop()
 
         let category = "places-ui.channels"
