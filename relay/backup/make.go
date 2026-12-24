@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/keyfile"
@@ -36,6 +37,10 @@ type Options struct {
 	// Kinds lists the kinds of event a backup keeps: those the relay keeps for good, such as profiles, listings and
 	// labels. Deletions, kind 5, are kept whether it lists them or not.
 	Kinds []int
+	// Files lists the state files a backup copies, each by its full, clean path: the ban list, the hold store, the
+	// case journal and the blob index, say. They're copied after the export, so a ban list a backup holds is at least
+	// as new as its events: a takedown made while the export ran is in it, and a restore leaves out what it removed.
+	Files []string
 	// Key is the public half of the backup key every backup is sealed to.
 	Key keyfile.Key
 	// Target is where backups are kept.
@@ -62,11 +67,15 @@ type Made struct {
 	Size int64
 }
 
-// Make makes a backup: it exports the events of the kinds o names, and deletions, from the event store, seals them
-// to the backup key, and puts the backup at the target under a name from the time. It leaves out any event of
-// another kind the export gives, and counts it, so a backup never holds what it wasn't asked to, such as gift wraps.
+// Make makes a backup: it exports the events of the kinds o names, and deletions, from the event store, then copies
+// each state file; it seals them to the backup key, and puts the backup at the target under a name from the time. It
+// leaves out any event of another kind the export gives, and counts it, so a backup never holds what it wasn't asked
+// to, such as gift wraps. Each state file is copied as its program would reopen it after a crash at that moment (see
+// copyState), one after another, not all at one instant.
+//
 // It returns ErrOptions or ErrKey for options it can't work with, before it runs anything; ErrExport for an export
-// that failed; and the target's error. A backup that fails goes nowhere, and Make removes what it made in Work.
+// that failed; the error opening a state file, such as one fs.ErrNotExist matches, or ErrState for one that isn't a
+// regular file; and the target's error. A backup that fails goes nowhere, and Make removes what it made in Work.
 func Make(ctx context.Context, o Options) (Made, error) {
 	kinds, err := o.check()
 	if err != nil {
@@ -110,12 +119,25 @@ func Make(ctx context.Context, o Options) (Made, error) {
 		return Made{}, err
 	}
 
+	entries := []entry{{eventsEntry, events}}
+	for index, path := range o.Files {
+		copied, err := create(filepath.Join(work, "file-"+strconv.Itoa(index)))
+		if err != nil {
+			return Made{}, err
+		}
+		defer copied.Close()
+		if err := copyState(path, copied); err != nil {
+			return Made{}, err
+		}
+		entries = append(entries, entry{filesFolder + path, copied})
+	}
+
 	sealed, err := create(filepath.Join(work, made.Name))
 	if err != nil {
 		return Made{}, err
 	}
 	defer sealed.Close()
-	if err := writeArchive(public, made.Name, at, sealed, []entry{{eventsEntry, events}}); err != nil {
+	if err := writeArchive(public, made.Name, at, sealed, entries); err != nil {
 		return Made{}, err
 	}
 	if made.Size, err = sealed.Seek(0, io.SeekEnd); err != nil {
@@ -127,8 +149,8 @@ func Make(ctx context.Context, o Options) (Made, error) {
 	if err := o.Target.Put(ctx, made.Name, sealed); err != nil {
 		return Made{}, err
 	}
-	o.logf("backup %s: %d events, %d left out of kinds not asked for, %d bytes sealed", made.Name, made.Events,
-		made.LeftOut, made.Size)
+	o.logf("backup %s: %d events, %d left out of kinds not asked for, %d state files, %d bytes sealed", made.Name,
+		made.Events, made.LeftOut, len(o.Files), made.Size)
 	return made, nil
 }
 
@@ -136,6 +158,9 @@ func Make(ctx context.Context, o Options) (Made, error) {
 // each once, in order.
 func (o Options) check() ([]int, error) {
 	if err := o.Events.check(); err != nil {
+		return nil, err
+	}
+	if err := checkFiles(o.Files); err != nil {
 		return nil, err
 	}
 	switch {
