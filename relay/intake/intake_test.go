@@ -234,6 +234,8 @@ func TestNewRefusesMissingOptions(t *testing.T) {
 		}},
 		{"a repeat window below zero", func(o *intake.Options) { o.Repeats.Window = -time.Hour }},
 		{"repeats remembered below zero", func(o *intake.Options) { o.Repeats.Most = -1 }},
+		{"evidence of fewer than no pieces", func(o *intake.Options) { o.Evidence.Pieces = -1 }},
+		{"evidence of fewer than no bytes", func(o *intake.Options) { o.Evidence.Bytes = -1 }},
 		{"hold rules without records", func(o *intake.Options) {
 			o.HoldRules = func() holds.Rules { return nil }
 		}},

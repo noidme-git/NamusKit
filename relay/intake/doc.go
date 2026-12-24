@@ -14,21 +14,22 @@
 // A report is read as NIP-56 reads it, with the tags the kits add to a report for an operator (ParseReport): its
 // subject, its reason in the operator's catalogue, and its ID, which the case's ticket number is worked out from
 // (cases.TicketNumberOf, AR21). Its ID must be a plain name, as the case store keeps it for good, and mustn't begin
-// with "draft:", which the cases of drafts take. Its reason must be one the catalogue gives, for the kind of subject
-// it reports, or it's refused (UnknownReason, WrongSubject): the catalogue people's devices show, which
-// ParseCatalogue reads from the document the operator signs, as the kits read it. A draft's reason is the relay's
-// own service's, which the catalogue doesn't list.
+// with "draft:", which the cases of drafts take. Its evidence must fit the operator's limits (EvidenceLimits), 10
+// pieces and 64 KiB in all by default, or it's refused (TooMuchEvidence), as a mailbox bounds only the size of the wrap
+// a report comes in. Its reason must be one the catalogue gives, for the kind of subject it reports, or it's refused
+// (UnknownReason, WrongSubject): the catalogue people's devices show, which ParseCatalogue reads from the document the
+// operator signs, as the kits read it. A draft's reason is the relay's own service's, which the catalogue doesn't list.
 //
-// Then the limits apply, by the key that made the report and, when the caller knows them, the device and the network
-// it came from (Limits). A report whose ticket number a case holds already joins it when it's the same report sent
-// again: under the same ID, about the same subject, by the same key, with the same record (Report.RecordDigest),
-// however it was wrapped, mined or signed. One that's another is refused as Duplicate. A report that
-// repeats its reporter's earlier one, about the same subject, for the same reason, within a day of it, joins that
-// first one's case as Repeated (Repeats). Any other opens a case: the report as it came, the rumor a wrap held or the
-// public event, with its details, its contact and its proofs as the reporter sent them, is kept in the operator's
-// sealed store as ReportMaterial, and its case opens with a reference to it as its evidence, on the clock class its
-// reason names. How to reach the reporter, the key the report came from and the contact it gave, is kept sealed too,
-// as ReporterMaterial (Reporter), and the case's Reporter references it; the case itself names no one.
+// Then the limits apply, by the key that made the report and, when the caller knows them, the device and the network it
+// came from (Limits). A report whose ticket number a case holds already joins it when it's the same report sent again:
+// under the same ID, about the same subject, by the same key, with the same record (Report.RecordDigest), however it
+// was wrapped, mined or signed. One that's another is refused as Duplicate. A report that repeats its reporter's
+// earlier one, about the same subject, for the same reason, within a day of it, joins that first one's case as Repeated
+// (Repeats). Any other opens a case: the report as it came, the rumor a wrap held or the public event, with its
+// details, its contact and its proofs as the reporter sent them, is kept in the operator's sealed store as
+// ReportMaterial, and its case opens with a reference to it as its evidence, on the clock class its reason names. How
+// to reach the reporter, the key the report came from and the contact it gave, is kept sealed too, as ReporterMaterial
+// (Reporter), and the case's Reporter references it; the case itself names no one.
 //
 // # Anonymous reasons
 //

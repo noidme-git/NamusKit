@@ -51,8 +51,8 @@ type Material interface {
 	Read(ctx context.Context, ref cases.SealedRef, n cases.TicketNumber) ([]byte, error)
 }
 
-// Options are what an Intake works with. Each is required but Repeats, whose zero value is its defaults, and
-// HoldRules and Records, which go together.
+// Options are what an Intake works with. Each is required but Repeats and Evidence, whose zero values are their
+// defaults, and HoldRules and Records, which go together.
 type Options struct {
 	// Mailbox opens the gift wraps made for the report key: the key the operator's catalogue announces for reports,
 	// which is never the operator's own (contract.Mailbox).
@@ -73,6 +73,8 @@ type Options struct {
 	Limits Limits
 	// Repeats are how it combines a reporter's repeated reports; the zero Repeats for a day's window.
 	Repeats Repeats
+	// Evidence is how much evidence it takes with one report; the zero EvidenceLimits for the defaults.
+	Evidence EvidenceLimits
 	// HoldRules gives the operator's automatic hold rules as they stand (package holds), as holds.Rules reads them
 	// from the operator's page, so a new copy counts from the next report on; nil for none, which holds nothing.
 	HoldRules func() holds.Rules
@@ -104,6 +106,7 @@ type Intake struct {
 	cases     Cases
 	material  Material
 	now       func() time.Time
+	evidence  EvidenceLimits // with its defaults
 	limits    *limiter
 	lock      sync.Mutex // held while a report or a draft is checked against the cases and opens one
 	repeats   *repeats   // under lock
@@ -111,8 +114,8 @@ type Intake struct {
 }
 
 // New makes an Intake. It returns ErrOptions for options that leave one out, for hold rules without records, for
-// limits that set no pace per key or a pace without a burst of 1 or more and a time above zero, for repeats with a
-// window or a count below zero, and for randomness that runs out before a salt.
+// evidence limits below zero, for limits that set no pace per key or a pace without a burst of 1 or more and a time
+// above zero, for repeats with a window or a count below zero, and for randomness that runs out before a salt.
 func New(o Options) (*Intake, error) {
 	missing := ""
 	switch {
@@ -128,6 +131,8 @@ func New(o Options) (*Intake, error) {
 		missing = "no clock"
 	case o.HoldRules != nil && o.Records == nil:
 		missing = "hold rules without records"
+	case o.Evidence.Pieces < 0 || o.Evidence.Bytes < 0:
+		missing = "evidence limits below zero"
 	case o.Random == nil:
 		missing = "no randomness"
 	}
@@ -147,7 +152,8 @@ func New(o Options) (*Intake, error) {
 		return nil, fmt.Errorf("%w: %w", ErrOptions, err)
 	}
 	return &Intake{mailbox: o.Mailbox, catalogue: o.Catalogue, cases: o.Cases, material: o.Material, now: o.Now,
-		limits: limits, repeats: repeats, holding: &holding{rules: o.HoldRules, records: o.Records, keyer: keyer}}, nil
+		evidence: o.Evidence.withDefaults(), limits: limits, repeats: repeats,
+		holding: &holding{rules: o.HoldRules, records: o.Records, keyer: keyer}}, nil
 }
 
 // Origin is where a report came from, as the caller knows it, for the limits by device and by network (Limits), and
@@ -370,6 +376,8 @@ func (in *Intake) takeReport(ctx context.Context, catalogue Catalogue, result Re
 		return refused(result, ReservedID), nil
 	case report.Reason == "":
 		return refused(result, NoReason), nil
+	case !in.evidence.admits(report.Evidence):
+		return refused(result, TooMuchEvidence), nil
 	}
 	reason, isGiven := catalogue.Reason(report.Reason)
 	switch {

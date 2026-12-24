@@ -43,6 +43,9 @@ const (
 	// RateLimited is a report from a key, a device or a network the limits take no more from for now (Limits):
 	// Result.RetryAfter says when they take another.
 	RateLimited strict.Problem = "more reports than the limits take from one key, device or network for now"
+	// TooMuchEvidence is a report that brings more evidence than the operator takes (EvidenceLimits): more pieces,
+	// or more bytes in all.
+	TooMuchEvidence strict.Problem = "more evidence than the operator takes: too many pieces, or too many bytes in all"
 )
 
 // The problem ParseReporter refuses a reporter's material with, beside strict's own and nostr's NotLowercaseHex for
