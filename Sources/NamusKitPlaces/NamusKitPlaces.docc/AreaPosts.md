@@ -76,12 +76,31 @@ Every service keeps the contract written on ``AreaPostService``, and each implem
 and withdrawn posts are never served, ephemeral posts are never stored, and every stream ends with
 ``AreaPost/Update/ended(_:)``.
 
+### Keeping a feed's posts
+
+Posts reach a reader more than once and in any order: a stream's stored posts and then its new ones, pages of older
+ones, and the same posts again when a source answers after it reconnects. An ``AreaFeedState`` turns them into the
+posts to show, the latest version of each, newest first:
+
+```swift
+var state = AreaFeedState<Notice>()
+for await update in try await service.updates(in: cover, matching: query) {
+    if state.apply(update, at: now()) { show(state.posts) }
+}
+```
+
+Whatever the order, a copy counts once, a replaceable post's newest version stays, a deletion removes only its
+author's posts, and a post dated too far ahead, or already expired when it comes, is ignored. Advance the state to its
+``AreaFeedState/nextExpirationDate`` to remove posts as they expire. What was deleted or expired stays out when a source
+sends it again. Its ``AreaFeedState/Policy`` bounds what it keeps: the newest 1,000 posts by default, or every one, for
+a service that keeps its own posts in it.
+
 ### Privacy and logging
 
 Area posts are public to whoever reads the area, and a post's finest cell says where it is, to that cell's size:
 coarsen the location before making its scope, as <doc:NamusKitPlaces> says. A query says what a person looks for.
 
-The values are pure and log nothing. A service's adapter logs counts and codes, never a post's body, its author, its
+The values and a feed's state are pure and log nothing. A service's adapter logs counts and codes, never a post's body, its author, its
 topics and labels, or its cells, and an ``AreaPostError`` is logged by its case alone, never the field a backend named
 or the wait it asked for.
 
@@ -96,3 +115,7 @@ or the wait it asked for.
 
 - ``AreaPostService``
 - ``AreaPostError``
+
+### Feeds
+
+- ``AreaFeedState``

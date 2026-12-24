@@ -1,10 +1,29 @@
 import Foundation
 import NamusKitCore
 
-/// The posts a feed shows: the latest version of each post from the updates that arrive, in any order, from any
-/// number of sources, any number of times.
+/// The posts a feed shows: the latest version of each post, from updates that arrive in any order, from any number of
+/// sources, any number of times.
 ///
-/// It keeps the latest version of each post, newest first, and equal dates by the lower ID.
+/// ```swift
+/// var state = AreaFeedState<Notice>()
+/// for await update in try await service.updates(in: cover, matching: query) {
+///     if state.apply(update, at: now()) { show(state.posts) }
+/// }
+/// ```
+///
+/// - **A post counts once.** A copy that comes again, from the same source or another, changes nothing.
+/// - **The newest version stays.** Of a replaceable post's versions, the one with the latest creation date stays, and
+///   of two with one date, the one with the lower ID. An older version changes nothing, whenever it arrives, and so
+///   does one older than a version that was deleted by ID or expired: that post has none until a newer one comes.
+/// - **Only the author deletes.** A deletion counts only for its author's posts. By ID it removes that version and
+///   keeps it out; at an address it removes the versions dated up to the deletion, now or when they arrive, while a
+///   version dated after it comes back.
+/// - **Dates are checked on arrival.** A post or a deletion dated more than the policy's allowed clock skew past the
+///   moment it arrives is ignored, and so is a post that has expired by then, which stays out. ``advance(to:)``
+///   removes the posts that expire while they're there; call it at ``nextExpirationDate``.
+/// - **What's kept is bounded.** What's kept out is remembered up to the policy's tombstone capacity, the oldest
+///   forgotten first. Past the capacity, the oldest post goes; it's only out of the window, so a copy of it may come
+///   back.
 ///
 /// It's a plain value: every date comes in with the update, so it reads no clock, and it logs nothing; the code that
 /// applies the updates logs what changed, by counts.
