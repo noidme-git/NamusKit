@@ -21,41 +21,75 @@ func (l *Lifecycle) Due(record Record) bool {
 // it.
 const SafetySource = "blob.safety"
 
-// Check asks the classifier about record when its check is due, and returns the record its verdict makes:
+// Finding is what one safety check found about a blob, as Check returns it: the classifier's verdict, or the fault
+// that kept it from one. Apply applies it to the blob's record. Its zero value is no finding, which applies to no
+// record.
+type Finding struct {
+	blob    contract.BlobRef
+	verdict contract.SafetyVerdict
+	err     error
+}
+
+// Err is why the check reached no verdict, for the server to log, in counts: the classifier's error as it returned
+// it, or ErrVerdict for a verdict with no state; nil when the classifier answered, undecided too. Either way the
+// finding is applied, as any other: a check that reaches no verdict is no failure of the server's, and Apply sets the
+// blob's next try.
+func (f Finding) Err() error {
+	return f.err
+}
+
+// Check asks the classifier about blob, the blob of a record that is Due, and returns what it found, for Apply. It
+// reads and changes no record, so the server holds nothing while the classifier, often a service outside it, takes
+// its time; once Check returns, the server holds the blob, reads its record again and applies the finding to that.
+// A namespace with no classifier asks nothing and returns no finding.
+func (l *Lifecycle) Check(ctx context.Context, blob contract.BlobRef) Finding {
+	if l.classifier == nil {
+		return Finding{}
+	}
+	verdict, err := l.classifier.Check(ctx, blob)
+	switch {
+	case err != nil:
+		verdict = contract.SafetyVerdict{}
+	case verdict.State != contract.SafetyPending && verdict.State != contract.SafetyClean &&
+		verdict.State != contract.SafetyFlagged && verdict.State != contract.SafetyBlocked:
+		verdict, err = contract.SafetyVerdict{}, ErrVerdict
+	}
+	return Finding{blob: blob, verdict: verdict, err: err}
+}
+
+// Apply applies finding, from Check, to record, the blob's record as the server holds it once Check has returned,
+// and returns the record its verdict makes:
 //
 //   - clean, which the server serves;
 //   - flagged or blocked, which are quarantined, served to no one and kept for a moderator, labelled with the
 //     classifier's label, or "blob.flagged" or "blob.blocked" when that is no name. Its Effects hold a ticket draft
 //     about the blob from SafetySource, for that reason, of the clock class the policy gives the label, naming the
 //     owners' keys, and purge the blob's copies, which a namespace that serves pending blobs may have served;
-//   - pending still, when the classifier reached no verdict: it returned an error, which Check returns as it is, or
-//     an undecided verdict, or one with no state, for which Check returns ErrVerdict. The blob is due again after a
-//     wait that doubles with each try in a row, from the policy's RetryFirst up to its RetryLongest; the server runs
-//     Check again once its clock passes the record's NextCheck.
+//   - pending still, when the check reached no verdict: the classifier returned an error or an answer with no state,
+//     which finding's Err gives, or an undecided verdict. The blob is due again after a wait that doubles with each
+//     try in a row, from the policy's RetryFirst up to its RetryLongest; the server checks it again once its clock
+//     passes the record's NextCheck.
 //
-// A check that isn't due asks nothing and returns record as it is.
-func (l *Lifecycle) Check(ctx context.Context, record Record) (Record, Effects, error) {
-	if !l.Due(record) {
-		return record, Effects{}, nil
+// A finding applies only to the pending blob it is about. Another decision stored while the classifier took its time
+// stands: to a record that is no longer pending, as after a moderator's quarantine, to the zero Record of a blob a
+// takedown or its last owner's delete removed meanwhile, or to a record of another blob, Apply applies nothing, and
+// record comes back as it is, with no effects.
+func (l *Lifecycle) Apply(record Record, finding Finding) (Record, Effects) {
+	if finding.blob.Hash == "" || record.Blob.Hash != finding.blob.Hash || record.Safety != contract.SafetyPending {
+		return record, Effects{}
 	}
-	verdict, err := l.classifier.Check(ctx, record.Blob)
 	now := l.now()
-	if err != nil {
-		return l.retry(record, now), Effects{}, err
-	}
-	switch verdict.State {
-	case contract.SafetyPending:
-		return l.retry(record, now), Effects{}, nil
+	switch verdict := finding.verdict; verdict.State {
 	case contract.SafetyClean:
 		record.Safety, record.NextCheck, record.Tries = contract.SafetyClean, time.Time{}, 0
-		return record, Effects{}, nil
+		return record, Effects{}
 	case contract.SafetyFlagged, contract.SafetyBlocked:
 		record.Safety, record.NextCheck, record.Tries = verdict.State, time.Time{}, 0
 		record.Label, record.Quarantined = reasonOf(verdict), true
 		draft := l.draft(record, record.Label, SafetySource, now, nil)
-		return record, Effects{Draft: &draft, Purge: true}, nil
+		return record, Effects{Draft: &draft, Purge: true}
 	}
-	return l.retry(record, now), Effects{}, ErrVerdict
+	return l.retry(record, now), Effects{}
 }
 
 // retry is record pending, with one try more, due again at now and the wait for its tries.

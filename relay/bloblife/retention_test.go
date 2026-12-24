@@ -102,7 +102,7 @@ func TestNoClockDeletesAHeldBlob(t *testing.T) {
 	options.Classifier = answers(contract.SafetyVerdict{State: contract.SafetyFlagged})
 	options.Policy.DefaultClass = "review"
 	life, clock = lifecycle(t, options)
-	flagged, _ := check(t, life, upload(t, life, bob, photo, bloblife.Record{}))
+	flagged, _ := check(life, upload(t, life, bob, photo, bloblife.Record{}))
 	clock.Advance(3 * day)
 	if got := life.Retain(flagged).Removal; got != "" || !flagged.IsHeld() {
 		t.Fatalf("a quarantined blob: removal %q, held %t; want it kept, held", got, flagged.IsHeld())

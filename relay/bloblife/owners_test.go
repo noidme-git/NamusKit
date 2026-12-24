@@ -59,7 +59,7 @@ func TestTheLastOwnersDeleteOfAHeldBlobWaitsForItsTicket(t *testing.T) {
 
 	options := publicOptions(answers(contract.SafetyVerdict{State: contract.SafetyBlocked}))
 	life, _ = lifecycle(t, options)
-	blocked, _ := check(t, life, upload(t, life, bob, photo, bloblife.Record{}))
+	blocked, _ := check(life, upload(t, life, bob, photo, bloblife.Record{}))
 	if _, effects, err := life.Delete(blocked, bob); err != nil || effects.Removal != "" {
 		t.Fatalf("the last owner's delete of a blocked blob: %+v, %v; want it kept for its ticket", effects, err)
 	}
@@ -68,7 +68,7 @@ func TestTheLastOwnersDeleteOfAHeldBlobWaitsForItsTicket(t *testing.T) {
 // TestATakedownDeletesAtOnce: a takedown deletes a blob at once, however many own it and whatever holds it.
 func TestATakedownDeletesAtOnce(t *testing.T) {
 	life, _ := lifecycle(t, publicOptions(answers(contract.SafetyVerdict{State: contract.SafetyFlagged})))
-	flagged, _ := check(t, life, upload(t, life, alice, photo, upload(t, life, bob, photo, bloblife.Record{})))
+	flagged, _ := check(life, upload(t, life, alice, photo, upload(t, life, bob, photo, bloblife.Record{})))
 	held, err := life.Hold(flagged, "T-4")
 	if err != nil {
 		t.Fatalf("Hold: %v", err)

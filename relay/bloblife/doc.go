@@ -14,8 +14,8 @@
 //     hash the ban list bans is served to no one.
 //   - A flag or a block drafts a ticket (contract.TicketDraft) for the moderators, of the clock class the policy gives
 //     the classifier's label, which the server hands to the moderation worker. A check that reaches no verdict, as
-//     when the classifier's service is down, keeps the blob pending and due again after a wait that grows with each
-//     try; the server, which owns the clock, runs it again then.
+//     when the classifier's service is down, is no failure: it keeps the blob pending and due again after a wait that
+//     grows with each try, and the server, which owns the clock, runs it again then.
 //   - A namespace that takes reports (BUD-09) reads each, signed by its reporter, as a ticket draft about every blob
 //     it names that the server holds, for the type of report it gives it, naming the report, its reporter, what else
 //     it names and the blob's owners, and never what it says. A body that isn't such a report is refused with
@@ -28,8 +28,15 @@
 //   - Each decision after which the server no longer serves a blob it may have served, a deletion or a quarantine,
 //     asks it to purge the copies a cache in front of it keeps of the blob's URLs (Record.URLs).
 //
+// The server makes one decision at a time on each blob: it holds the blob from reading its record to storing what the
+// decision returns, so a decision always reads the record the one before it stored. A record read before another
+// decision was stored is stale, and a decision on it would undo that one. A safety check is the one decision that
+// waits on a service outside the server, so it comes in two steps: Check asks the classifier and holds nothing, and
+// Apply, with the blob held, applies what it found to the record read again then, or nothing, if another decision
+// has moved the blob on.
+//
 // It works on values, the ban list and the time it's given, and the classifier it's made with: no I/O and no
-// logging. The server logs what it does with the effects, in counts.
+// logging. The server logs what it does with the effects, and a check's Err, in counts.
 //
 // Level: molecule.
 package bloblife

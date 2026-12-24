@@ -48,7 +48,7 @@ func TestAFlagOrABlockDraftsATicket(t *testing.T) {
 			life, clock := lifecycle(t, options)
 			record := upload(t, life, bob, photo, upload(t, life, alice, photo, bloblife.Record{}))
 			clock.Advance(time.Minute)
-			checked, effects := check(t, life, record)
+			checked, effects := check(life, record)
 			want := contract.TicketDraft{Subject: contract.Ref{Type: contract.RefBlob, Value: photo.Hash},
 				ReasonID: tc.reason, Class: tc.class, Source: "blob.safety", At: start.Add(time.Minute),
 				Refs: keyRefs(sortedKeys(alice, bob)...)}
@@ -65,13 +65,14 @@ func TestAFlagOrABlockDraftsATicket(t *testing.T) {
 	}
 
 	life, _ := lifecycle(t, publicOptions(answers(contract.SafetyVerdict{State: contract.SafetyClean})))
-	if _, effects := check(t, life, upload(t, life, bob, photo, bloblife.Record{})); effects.Draft != nil {
+	if _, effects := check(life, upload(t, life, bob, photo, bloblife.Record{})); effects.Draft != nil {
 		t.Fatalf("a clean blob drafted %+v", effects.Draft)
 	}
 }
 
 // TestAClassifierErrorKeepsTheBlobPendingAndRetriesOnTheClock: a check that reaches no verdict, by an error or an
-// undecided answer, leaves the blob pending, served to no one, and due again after a wait that doubles with each try
+// undecided answer, is no failure: its finding gives the classifier's error for the server to log, and applied, it
+// leaves the blob pending, served to no one, with no effects, and due again after a wait that doubles with each try
 // up to the policy's longest; the next verdict ends the waits.
 func TestAClassifierErrorKeepsTheBlobPendingAndRetriesOnTheClock(t *testing.T) {
 	down := errors.New("the service is down")
@@ -97,37 +98,43 @@ func TestAClassifierErrorKeepsTheBlobPendingAndRetriesOnTheClock(t *testing.T) {
 	record := upload(t, life, bob, photo, bloblife.Record{})
 
 	for index, wait := range []time.Duration{10 * time.Second, 20 * time.Second, 30 * time.Second, 30 * time.Second} {
-		var err error
-		record, _, err = life.Check(context.Background(), record)
-		if (index != 1) != errors.Is(err, down) || index == 1 && err != nil {
+		finding := life.Check(context.Background(), record.Blob)
+		if err := finding.Err(); (index != 1) != errors.Is(err, down) || index == 1 && err != nil {
 			t.Fatalf("try %d: %v; want the classifier's error, or none for its undecided answer", index+1, err)
 		}
-		if record.Safety != contract.SafetyPending || life.Serves(record) || life.Due(record) {
-			t.Fatalf("try %d: %v, served %t, due %t; want pending, not served, not due", index+1, record.Safety,
-				life.Serves(record), life.Due(record))
+		var effects bloblife.Effects
+		record, effects = life.Apply(record, finding)
+		if record.Safety != contract.SafetyPending || life.Serves(record) || life.Due(record) ||
+			effects != (bloblife.Effects{}) {
+			t.Fatalf("try %d: %v, served %t, due %t, %+v; want pending, not served, not due, no effects", index+1,
+				record.Safety, life.Serves(record), life.Due(record), effects)
 		}
 		clock.Advance(wait - time.Second)
-		if again, _, _ := life.Check(context.Background(), record); tries != index+1 || again.NextCheck != record.NextCheck {
-			t.Fatalf("try %d: a check before the wait of %v asked the classifier", index+1, wait)
+		if life.Due(record) {
+			t.Fatalf("try %d: due before the wait of %v", index+1, wait)
 		}
 		clock.Advance(time.Second)
 		if !life.Due(record) {
 			t.Fatalf("try %d: not due after a wait of %v", index+1, wait)
 		}
 	}
-	clean, _ := check(t, life, record)
+	clean, _ := check(life, record)
 	if clean.Safety != contract.SafetyClean || !life.Serves(clean) || !clean.NextCheck.IsZero() || clean.Tries != 0 {
 		t.Fatalf("after the verdict: %+v; want clean, served, with no check or try left", clean)
 	}
 }
 
-// TestAVerdictOfNoStateIsNoVerdict: a classifier's answer with a state that isn't one is refused with ErrVerdict, and
-// the blob stays pending and waits for its next try, as for an error.
+// TestAVerdictOfNoStateIsNoVerdict: a classifier's answer with a state that isn't one is a finding whose error is
+// ErrVerdict, and the blob stays pending and waits for its next try, as for an error.
 func TestAVerdictOfNoStateIsNoVerdict(t *testing.T) {
 	life, clock := lifecycle(t, publicOptions(answers(contract.SafetyVerdict{State: contract.SafetyState(9)})))
-	record, effects, err := life.Check(context.Background(), upload(t, life, bob, photo, bloblife.Record{}))
-	if !errors.Is(err, bloblife.ErrVerdict) || record.Safety != contract.SafetyPending || effects.Draft != nil {
-		t.Fatalf("Check: %v, %v, %+v; want %v, pending, no draft", err, record.Safety, effects, bloblife.ErrVerdict)
+	pending := upload(t, life, bob, photo, bloblife.Record{})
+	finding := life.Check(context.Background(), pending.Blob)
+	record, effects := life.Apply(pending, finding)
+	if !errors.Is(finding.Err(), bloblife.ErrVerdict) || record.Safety != contract.SafetyPending ||
+		effects != (bloblife.Effects{}) {
+		t.Fatalf("Check: %v, %v, %+v; want %v, pending, no effects", finding.Err(), record.Safety, effects,
+			bloblife.ErrVerdict)
 	}
 	if want := clock.Now().Add(bloblife.DefaultRetryFirst); !record.NextCheck.Equal(want) {
 		t.Fatalf("next check %v; want %v, the default first wait", record.NextCheck, want)
@@ -176,7 +183,7 @@ func TestADraftNamesEveryOwner(t *testing.T) {
 	for index := range bloblife.MostOwners {
 		record = upload(t, life, fmt.Sprintf("%064x", index+1), photo, record)
 	}
-	_, effects := check(t, life, record)
+	_, effects := check(life, record)
 	if effects.Draft == nil || len(effects.Draft.Refs) != bloblife.MostOwners {
 		t.Fatalf("draft %+v; want one naming all %d owners", effects.Draft, bloblife.MostOwners)
 	}

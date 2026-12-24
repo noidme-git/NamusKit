@@ -1,7 +1,6 @@
 package bloblife_test
 
 import (
-	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -19,7 +18,7 @@ func TestEachDecisionThatStopsServingABlobPurgesIt(t *testing.T) {
 	verdict := func(state contract.SafetyState) func(*testing.T) bloblife.Effects {
 		return func(t *testing.T) bloblife.Effects {
 			life, _ := lifecycle(t, publicOptions(answers(contract.SafetyVerdict{State: state})))
-			_, effects := check(t, life, upload(t, life, bob, photo, bloblife.Record{}))
+			_, effects := check(life, upload(t, life, bob, photo, bloblife.Record{}))
 			return effects
 		}
 	}
@@ -65,7 +64,7 @@ func TestEachDecisionThatStopsServingABlobPurgesIt(t *testing.T) {
 				return contract.SafetyVerdict{}, errors.New("the service is down")
 			}}
 			life, _ := lifecycle(t, publicOptions(down))
-			_, effects, _ := life.Check(context.Background(), upload(t, life, bob, photo, bloblife.Record{}))
+			_, effects := check(life, upload(t, life, bob, photo, bloblife.Record{}))
 			return effects
 		}, false},
 		{"an orphan", retained(retaining(2*day, 0, 0), false), true},
