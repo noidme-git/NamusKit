@@ -30,7 +30,8 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 In `area-tags`, a post carries its key's `d` first when it's replaceable, then a `g` for each cell of its chain,
 coarsest first, a `t` for each topic, the labels' `L` and an `l` for each label under it, and its `expiration` when it
 has one. A read's filters together ask for what one filter would; each holds at most `maximumValuesPerFilter` values
-across its kinds, authors and tags, and the first hold the cells the cover lists first.
+across its kinds, authors and tags, and the first hold the cells the cover lists first. A read that asks for labels
+asks for their namespace as `#L` too, `ugc` in every case, so the same label under another namespace isn't read.
 
 In `geohash`, neighbours run north, north-east, east, south-east, south, south-west, west, north-west, leaving out any
 across a pole. A covering holds the cells whose nearest point is within the radius and a metre more, measured on a

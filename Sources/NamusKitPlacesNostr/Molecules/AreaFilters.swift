@@ -9,8 +9,9 @@ extension AreaEventMapping {
     ///
     /// One filter asks for the feed's kinds, the cover's cells as `#g` (none for ``AreaCover/everywhere``), the keys of
     /// the query's people as authors, through the mapping's `PersonKeys` (anyone when it names none), the query's
-    /// topics as `#t` and labels as `#l` (none when it has none), and its earliest date as `since`. When that's more
-    /// values than `maximumValuesPerFilter`, the longest list is cut, a value at a time, until they fit, the cells
+    /// topics as `#t` and labels as `#l` (none when it has none), the labels with the mapping's namespace as `#L`, so
+    /// the same label under another namespace isn't asked for (NIP-32), and its earliest date as `since`. When that's
+    /// more values than `maximumValuesPerFilter`, the longest list is cut, a value at a time, until they fit, the cells
     /// first when two are as long, and the filters ask for every combination of the lists' parts, each once: together
     /// they match what the one filter would. The first filters hold the cells nearest the cover's centre, which the
     /// cover lists first.
@@ -42,6 +43,7 @@ extension AreaEventMapping {
         let cells = cover.cells.map(\.rawValue)
         let topics = query.topics.sorted()
         let labels = query.labels.sorted()
+        let namespaces = labels.isEmpty ? [] : [labelNamespace]
         let kinds = codec.kinds.sorted()
         guard !kinds.isEmpty else { return [] }
         var authors: [PublicKey] = []
@@ -55,6 +57,7 @@ extension AreaEventMapping {
         lengths[.authors] = authors.isEmpty ? nil : authors.count
         lengths[.topics] = topics.isEmpty ? nil : topics.count
         lengths[.labels] = labels.isEmpty ? nil : labels.count
+        lengths[.labelNamespace] = namespaces.isEmpty ? nil : namespaces.count
         guard let sizes = FilterList.sizes(lengths, maximum: maximumValuesPerFilter) else { throw .unsupported }
 
         var filters = [Filter(since: query.since, until: until, limit: limit)]
@@ -62,6 +65,9 @@ extension AreaEventMapping {
         filters = FilterList.split(filters, authors, by: sizes[.authors]) { $0.authors = Set($1) }
         filters = FilterList.split(filters, topics, by: sizes[.topics]) { $0.tags[AreaTags.topic] = Set($1) }
         filters = FilterList.split(filters, labels, by: sizes[.labels]) { $0.tags[AreaTags.label] = Set($1) }
+        filters = FilterList.split(filters, namespaces, by: sizes[.labelNamespace]) {
+            $0.tags[AreaTags.labelNamespace] = Set($1)
+        }
         filters = FilterList.split(filters, kinds, by: sizes[.kinds]) { $0.kinds = Set($1) }
         return filters
     }
@@ -87,6 +93,8 @@ enum FilterList: CaseIterable {
     case topics
     /// The query's labels, `#l`.
     case labels
+    /// The labels' namespace, `#L`: one value, asked for with the labels.
+    case labelNamespace
     /// The feed's kinds.
     case kinds
 

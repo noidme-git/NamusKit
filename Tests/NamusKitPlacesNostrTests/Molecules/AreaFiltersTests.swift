@@ -6,9 +6,9 @@ import NamusKitPlacesNostr
 import NamusKitTesting
 import Testing
 
-/// The filters that read an area for a query: the cover's cells as `#g`, the topics as `#t`, the labels as `#l` and the
-/// feed's kinds, and the query's people as their keys, split so that no filter holds more values than the relay
-/// publishes, and none of their own maximum.
+/// The filters that read an area for a query: the cover's cells as `#g`, the topics as `#t`, the labels as `#l` under
+/// the feed's namespace as `#L`, the feed's kinds, and the query's people as their keys, split so that no filter holds
+/// more values than the relay publishes, and none of their own maximum.
 struct AreaFiltersTests {
     let mapping = AreaEventMapping(codec: NoticeCodec())
     let kinds: Set<Event.Kind> = [NoticeCodec.stored, NoticeCodec.ephemeral, NoticeCodec.replaceable]
@@ -41,7 +41,7 @@ struct AreaFiltersTests {
 
         #expect(filters == [Filter(
             kinds: kinds,
-            tags: ["g": ["u4pruy", "u4pruv", "u4pruw"], "t": ["bikes"], "l": ["free"]],
+            tags: ["g": ["u4pruy", "u4pruv", "u4pruw"], "t": ["bikes"], "l": ["free"], "L": ["ugc"]],
             since: since,
             until: until,
             limit: 20
@@ -52,6 +52,22 @@ struct AreaFiltersTests {
         let filters = try mapping.filters(in: .everywhere, matching: AreaPostQuery(), maximumValuesPerFilter: 50)
 
         #expect(filters == [Filter(kinds: kinds)])
+    }
+
+    @Test func aLabelIsAskedForOnlyUnderTheFeedsNamespace() throws {
+        // NIP-32: a label is its namespace's, so another app's "free" isn't this feed's.
+        let goods = AreaEventMapping(codec: NoticeCodec(), labelNamespace: "org.example.goods")
+        let anotherApps = AreaEventMapping(codec: NoticeCodec(), labelNamespace: "ugc")
+        let alice = PrivateKey(testSeed: "alice")
+
+        let filters = try goods.filters(
+            in: .everywhere, matching: AreaPostQuery(labels: ["free"]), maximumValuesPerFilter: 50
+        )
+
+        let filter = try #require(filters.first)
+        #expect(filters.count == 1)
+        #expect(filter.matches(try post(by: alice, in: goods, labels: ["free"])))
+        #expect(!filter.matches(try post(by: alice, in: anotherApps, labels: ["free"])))
     }
 
     // MARK: The relay's limit
@@ -79,13 +95,14 @@ struct AreaFiltersTests {
 
     @Test(arguments: 5...16)
     func everyFilterKeepsToTheLimitAndTogetherTheyAskForTheSame(limit: Int) throws {
-        // Ten cells, three kinds, three topics and two labels: 18 values.
+        // Ten cells, three kinds, three topics, two labels and their namespace: 19 values.
         let query = AreaPostQuery(topics: ["bikes", "books", "lamps"], labels: ["free", "new"])
 
         let filters = try mapping.filters(in: try cover(Self.ten), matching: query, maximumValuesPerFilter: limit)
 
         for filter in filters {
             #expect(valueCount(filter) <= limit)
+            #expect(filter.tags["L"] == ["ugc"])
         }
         let asked = filters.flatMap { filter in
             (filter.tags["g"] ?? []).flatMap { cell in
@@ -108,21 +125,25 @@ struct AreaFiltersTests {
     }
 
     @Test func aLimitTooSmallForTheQueryIsUnsupported() throws {
-        // Cells, kinds, topics and labels need one value each at least.
+        // Cells, kinds, topics, labels and the labels' namespace need one value each at least.
         let query = AreaPostQuery(topics: ["bikes"], labels: ["free"])
 
         #expect(throws: AreaPostError.unsupported) {
-            try mapping.filters(in: try cover(Self.ten), matching: query, maximumValuesPerFilter: 3)
+            try mapping.filters(in: try cover(Self.ten), matching: query, maximumValuesPerFilter: 4)
         }
-        #expect(try mapping.filters(in: try cover(Self.ten), matching: query, maximumValuesPerFilter: 4).count == 30)
+        #expect(try mapping.filters(in: try cover(Self.ten), matching: query, maximumValuesPerFilter: 5).count == 30)
     }
 
     // MARK: People
 
-    /// A post by `key`, filed in the first of the ten cells.
-    func post(by key: PrivateKey, in mapping: AreaEventMapping<NoticeCodec>) throws -> Event {
+    /// A post by `key`, filed in the first of the ten cells, with `labels`.
+    func post(
+        by key: PrivateKey, in mapping: AreaEventMapping<NoticeCodec>, labels: Set<String> = []
+    ) throws -> Event {
         let scope = AreaScope(try #require(Geohash(rawValue: Self.ten[0])), lengths: 6...6)
-        let draft = AreaPost<Notice>.Draft(body: Notice(text: "Found: a blue umbrella"), scope: scope)
+        let draft = AreaPost<Notice>.Draft(
+            body: Notice(text: "Found: a blue umbrella"), scope: scope, labels: labels
+        )
         return try mapping.event(for: draft, author: key.publicKey, createdAt: until).signed(with: key)
     }
 
