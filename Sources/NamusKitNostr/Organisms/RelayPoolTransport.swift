@@ -20,6 +20,10 @@ import NamusKitSync
 /// let outbox = Outbox(transports: [transport], store: files, log: log)
 /// ```
 ///
+/// For an event that isn't wrapped, `Outbox.Item(id:destination:event:priority:)` makes the item, and `makeEvent`
+/// reads the event back with ``UnsignedEvent/init(parsing:)``. An item made so for an event with an address, such as a
+/// listing, is a version of it: a newer one added while it waits takes its place.
+///
 /// - **One event per item.** The event's ID is what relays recognise a copy by, so the transport keeps the event it
 ///   made for each item in its `store` and sends that one again, after a lost answer and after a relaunch, until the
 ///   relays have it. A signer is asked once per event, not once per try.
