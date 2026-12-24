@@ -63,17 +63,11 @@ extension SamplePeople {
         let most: Double
     }
 
-    /// The areas two people are matched in, in the table's order: made up for the samples, 36 points in all.
+    /// The areas two people are matched in, in the table's order: made up for the samples, each giving 5 points at
+    /// most, 40 in all, so the table follows no real scheme's weights.
     static let compatibilityAreas = [
-        CompatibilityArea(name: "Values", most: 1),
-        CompatibilityArea(name: "Lifestyle", most: 2),
-        CompatibilityArea(name: "Family plans", most: 3),
-        CompatibilityArea(name: "Interests", most: 4),
-        CompatibilityArea(name: "Temperament", most: 5),
-        CompatibilityArea(name: "Communication", most: 6),
-        CompatibilityArea(name: "Finances", most: 7),
-        CompatibilityArea(name: "Health", most: 8)
-    ]
+        "Values", "Lifestyle", "Family plans", "Interests", "Temperament", "Communication", "Finances", "Health"
+    ].map { CompatibilityArea(name: $0, most: 5) }
 
     /// The total's row in the table, which the table highlights: the last.
     static var compatibilityTotalRow: Int {

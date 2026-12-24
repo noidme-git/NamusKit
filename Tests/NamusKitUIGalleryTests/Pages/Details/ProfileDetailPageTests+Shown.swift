@@ -114,15 +114,22 @@ extension ProfileDetailPageTests {
         #expect(shown(.notSent).words.contains(SamplePeople.viewerID), "the photo she shares is marked")
     }
 
-    @Test("The page draws the person's own match: each area, then their total out of 36, which it highlights")
+    @Test("The page draws the person's own match: each area, then their total out of 40, which it highlights")
     func compatibility() throws {
         let kabir = SamplePeople.person("u102")
         #expect(kabir.compatibilityRows.map(\.id) == [
             "Values", "Lifestyle", "Family plans", "Interests", "Temperament", "Communication", "Finances", "Health",
             "total"
         ])
-        #expect(SamplePeople.compatibilityAreas.map(\.most).reduce(0, +) == 36)
+        // Made-up areas of one weight each, 5 points, so the table never reads as a real scheme's score.
+        #expect(SamplePeople.compatibilityAreas.map(\.most) == Array(repeating: 5, count: 8))
+        #expect(SamplePeople.compatibilityAreas.map(\.most).reduce(0, +) == 40)
         #expect(SamplePeople.compatibilityTotalRow == 8)
+        let areas = SamplePeople.compatibilityAreas
+        for person in SamplePeople.everyone {
+            let within = zip(person.matchPoints, areas).allSatisfy { points, area in (0...area.most).contains(points) }
+            #expect(within, "\(person.id)'s points stay within each area's most")
+        }
         func total(of person: SampleProfile) throws -> ViewAccessibility {
             DataTableLook.rowAccessibility(
                 try #require(person.compatibilityRows.last),

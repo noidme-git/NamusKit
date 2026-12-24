@@ -245,7 +245,7 @@ enum SamplePeople {
             horoscope: SampleHoroscope(
                 moonSign: "Taurus", star: "Rohini", birthTime: "6:40 in the morning", birthPlace: "Alappuzha"
             ),
-            matchPoints: [1, 2, 1.5, 3, 5, 6, 7, 0],
+            matchPoints: [4, 3, 5, 2, 4, 5, 3, 4],
             verifications: [.photo, .identity], presence: .recentlyActive, kilometres: 12,
             createdBy: "Profile created by her brother", photoCount: 4, hiddenFrom: 1
         ),
@@ -259,7 +259,7 @@ enum SamplePeople {
             horoscope: SampleHoroscope(
                 moonSign: "Aries", star: "Ashwini", birthTime: "11:15 at night", birthPlace: "Nashik"
             ),
-            matchPoints: [1, 1, 3, 2, 4, 6, 0, 8],
+            matchPoints: [5, 4, 3, 4, 2, 5, 4, 1],
             presence: .online, kilometres: 4, isNew: true
         ),
         SampleProfile(
@@ -272,7 +272,7 @@ enum SamplePeople {
             horoscope: SampleHoroscope(
                 moonSign: "Cancer", star: "Pushya", birthTime: "5:20 in the evening", birthPlace: "Ajmer"
             ),
-            matchPoints: [0, 2, 3, 4, 5, 1, 7, 8],
+            matchPoints: [3, 5, 4, 3, 5, 2, 4, 5],
             verifications: [.photo, .phone], presence: .recentlyActive, kilometres: 8
         ),
         SampleProfile(
@@ -285,7 +285,7 @@ enum SamplePeople {
             horoscope: SampleHoroscope(
                 moonSign: "Leo", star: "Magha", birthTime: "4:05 in the morning", birthPlace: "Madurai"
             ),
-            matchPoints: [1, 2, 1.5, 4, 0.5, 6, 0, 8],
+            matchPoints: [2, 3, 4, 5, 3, 4, 1, 5],
             verifications: [], kilometres: 18
         ),
         SampleProfile(
@@ -298,7 +298,7 @@ enum SamplePeople {
             horoscope: SampleHoroscope(
                 moonSign: "Virgo", star: "Hasta", birthTime: "9:30 in the morning", birthPlace: "Mysuru"
             ),
-            matchPoints: [1, 0, 3, 3, 5, 6, 7, 0],
+            matchPoints: [4, 4, 5, 3, 4, 5, 5, 2],
             presence: .online, kilometres: 7, photoCount: 4, hiddenFrom: 2
         ),
         SampleProfile(
@@ -312,7 +312,7 @@ enum SamplePeople {
             horoscope: SampleHoroscope(
                 moonSign: "Libra", star: "Swati", birthTime: "1:50 in the afternoon", birthPlace: "Warangal"
             ),
-            matchPoints: [1, 2, 1.5, 2, 4, 0, 7, 8],
+            matchPoints: [5, 2, 3, 4, 3, 1, 4, 5],
             verifications: [.photo, .identity], presence: .recentlyActive, kilometres: 9
         ),
         SampleProfile(
@@ -325,7 +325,7 @@ enum SamplePeople {
             horoscope: SampleHoroscope(
                 moonSign: "Scorpio", star: "Anuradha", birthTime: "7:10 in the evening", birthPlace: "Siliguri"
             ),
-            matchPoints: [0, 2, 3, 1, 5, 6, 0, 8],
+            matchPoints: [3, 4, 2, 5, 4, 3, 2, 4],
             kilometres: 25, isNew: true
         ),
         SampleProfile(
@@ -339,7 +339,7 @@ enum SamplePeople {
             horoscope: SampleHoroscope(
                 moonSign: "Sagittarius", star: "Mula", birthTime: "3:25 in the afternoon", birthPlace: "Vadodara"
             ),
-            matchPoints: [1, 1, 1.5, 4, 5, 6, 7, 0],
+            matchPoints: [4, 5, 4, 2, 5, 4, 3, 1],
             verifications: [.identity], kilometres: 30
         ),
         SampleProfile(
@@ -352,7 +352,7 @@ enum SamplePeople {
             horoscope: SampleHoroscope(
                 moonSign: "Capricorn", star: "Shravana", birthTime: "8:45 at night", birthPlace: "Kanpur"
             ),
-            matchPoints: [1, 2, 3, 3, 1, 6, 7, 8],
+            matchPoints: [5, 3, 4, 4, 3, 5, 4, 5],
             presence: .online, kilometres: 14
         ),
         SampleProfile(
@@ -366,7 +366,7 @@ enum SamplePeople {
             horoscope: SampleHoroscope(
                 moonSign: "Pisces", star: "Revati", birthTime: "12:30 in the afternoon", birthPlace: "Margao"
             ),
-            matchPoints: [1, 2, 0, 4, 5, 6, 0, 8],
+            matchPoints: [2, 4, 5, 3, 4, 2, 5, 3],
             presence: .recentlyActive, kilometres: 40
         )
     ]
