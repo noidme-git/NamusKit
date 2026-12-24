@@ -1,5 +1,10 @@
 {
   "areas": {
+    "attest-client-data": {
+      "cases": 4,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "0c1cf67b21cf4e95f8c2430ce0419effcd6f9131bd92c56001805ab78b917237"
+    },
     "blossom-auth": {
       "cases": 4,
       "madeOn": "macOS 27.2.1 (26B131)",

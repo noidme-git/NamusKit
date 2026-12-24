@@ -22,6 +22,7 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
+| `attest-client-data` | NamusKitNostr's `RelayCredential.attested`, over a fake App Attest device (`AttestationVectorTests`) | `kind` (`attestation` or `assertion`), `label`, `relay` (its URL as the login's `relay` tag holds it), `keyID`, `tagName`, `object` (what App Attest gave, in hex), and for an assertion `challenge` and `loginKey` (the login's public key in hex) | `clientData`: the fields one a line, `label`, `kind`, `relay`, then `keyID` for an attestation or `challenge` and `loginKey` for an assertion, with no line break at the end; `clientDataHash`: its SHA-256 in hex, which App Attest signs over; `tag`: the login's tag, `[tagName, kind, keyID, the object in base64]`. The objects are made-up bytes: a relay checks a real one with Apple's certificates and the key it keeps |
 | `blossom-auth` | NamusKitNostr's `BlossomClient`, signing with a test key (`BlossomAuthVectorTests`) | `action` (`upload` or `delete`), `author` (a public key in hex), `createdAt` and `lifetimeSeconds` (whole seconds), `server` (a URL), `sha256` (the blob's) | `authorization`: the `Authorization` header's value, `Nostr ` and the event's JSON in base64; `event`: that event, kind 24242 with its `t`, `x`, `expiration` and `server` tags. Check its `id` and `sig`; a signature is never made again to compare |
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
 
