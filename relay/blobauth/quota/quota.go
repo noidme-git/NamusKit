@@ -129,10 +129,11 @@ type Quota struct {
 	reserved int64                 // the bytes of the uploads going now, which the store doesn't count yet
 }
 
-// New makes a quota for config, which hashes keys and addresses with keyer, asks stored for the bytes the store
-// holds now when config caps them, and reads the clock now. It refuses an allowance for a scope an upload doesn't
-// name, one for a scope given before, one with a field below zero or that limits nothing, a config that limits
-// nothing at all, a MaxStoredBytes below zero, or one above zero with no stored; and a MaxEntries ratelimit refuses.
+// New makes a quota for config, which hashes keys and addresses with keyer, one ratelimit.NewKeyer made, asks stored
+// for the bytes the store holds now when config caps them, and reads the clock now. It refuses an allowance for a scope
+// an upload doesn't name, one for a scope given before, one with a field below zero or that limits nothing, a config
+// that limits nothing at all, a MaxStoredBytes below zero, or one above zero with no stored; and a MaxEntries ratelimit
+// refuses.
 //
 // The quota calls stored while it decides an upload, under its lock, so stored must not call the quota.
 func New(config Config, keyer ratelimit.Keyer, stored func() int64, now func() time.Time) (*Quota, error) {
