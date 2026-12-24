@@ -30,6 +30,17 @@ const (
 	NotAMove strict.Problem = "a move the states don't allow"
 	// EarlierStep is a step at a time before the step before it.
 	EarlierStep strict.Problem = "earlier than the step before"
+	// AlreadyOpened is a case Open is given with a trail or due times, which only Open sets.
+	AlreadyOpened strict.Problem = "a case already opened: Open sets its trail and due times"
+	// NoPromise is a clock that promises neither an acknowledgement nor a resolution.
+	NoPromise strict.Problem = "a clock that promises nothing: give acknowledgeWithin, resolveWithin or both"
+	// NoTime is a clock's duration of no time, which the clock leaves out instead.
+	NoTime strict.Problem = "a duration of no time: leave the key out for none"
+	// PointTooEarly is a point to warn or page that isn't shorter than the clock's shortest promise, so it would come
+	// as a case opens.
+	PointTooEarly strict.Problem = "a point that isn't shorter than the clock's shortest promise"
+	// PageBeforeWarning is a point to page that isn't shorter than the point to warn, so it would page first.
+	PageBeforeWarning strict.Problem = "a point to page that isn't shorter than the point to warn"
 	// NotATicketNumber is text that isn't a ticket number: R, and 12 symbols of Crockford's base32.
 	NotATicketNumber strict.Problem = "not a ticket number: R and 12 symbols of Crockford's base32"
 )
