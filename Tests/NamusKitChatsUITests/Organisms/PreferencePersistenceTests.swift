@@ -39,7 +39,7 @@ struct PreferencePersistenceTests {
         // Unlocked: the next change reads the file, and makes the changes again on what it holds.
         files.stopFailing()
         try await world.receive("Unlocked", in: ana, from: Cast.ana, at: 5)
-        await waitUntil { inbox.rows.filter(\.summary.isPinned).map(\.id) == [cleo.id, ana.id] }
+        #expect(await eventually { inbox.rows.filter(\.summary.isPinned).map(\.id) == [cleo.id, ana.id] })
         #expect(try saved(in: files)?.pins == [cleo.id, ana.id])
     }
 
@@ -115,7 +115,7 @@ struct PreferencePersistenceTests {
 
         files.stopFailing()
         try await world.receive("Later", in: ana, from: Cast.ana, at: 9)
-        await waitUntil { inbox.rows.first?.summary.unreadCount == 1 }
+        #expect(await eventually { inbox.rows.first?.summary.unreadCount == 1 })
         #expect(try saved(in: files)?.pins == [ana.id])
     }
 

@@ -62,7 +62,7 @@ extension ContactProfileModelTests {
 
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(3_600) + RequestExpiryWait.margin)
-        await waitUntil { profile.person == nil }
+        #expect(await eventually { profile.person == nil })
     }
 
     // MARK: Starting and stopping

@@ -5,8 +5,6 @@ import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitSearch
 import NamusKitUI
-import Observation
-import Synchronization
 
 /// What an inbox reads, all in memory, on a clock the test moves by hand, and a log that keeps every entry: a service,
 /// a directory the app would keep, and a search index the app's indexer would feed.
@@ -136,40 +134,4 @@ struct StartedInbox {
     let inbox: InboxModel
     let first: ConversationRecord
     let second: ConversationRecord
-}
-
-/// Waits until `condition` holds, without sleeping or polling: it reads the condition again each time an observable
-/// value it reads changes. A suite's time limit ends a wait that never comes.
-@MainActor
-func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
-    while true {
-        let holds = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            let once = Once()
-            let holds = withObservationTracking {
-                condition()
-            } onChange: {
-                if once.take() {
-                    continuation.resume(returning: false)
-                }
-            }
-            if holds, once.take() {
-                continuation.resume(returning: true)
-            }
-        }
-        if holds {
-            return
-        }
-    }
-}
-
-/// Lets one of two callers through.
-private final class Once: Sendable {
-    private let isTaken = Mutex(false)
-
-    func take() -> Bool {
-        isTaken.withLock { isTaken in
-            defer { isTaken = true }
-            return !isTaken
-        }
-    }
 }

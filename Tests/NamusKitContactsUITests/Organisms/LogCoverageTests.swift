@@ -144,7 +144,7 @@ struct LogCoverageTests {
         await list.start()
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(61))
-        await waitUntil { list.receivedRequests.isEmpty }
+        #expect(await eventually { list.receivedRequests.isEmpty })
 
         let entries = world.sink.entries.filter { $0.category == "contacts-ui.list" }
         #expect(entries.contains { $0.level == .debug && $0.message.hasPrefix("Waiting 61.0 seconds") })
@@ -271,7 +271,7 @@ struct LogCoverageTests {
         await profile.start()
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(60))
-        await waitUntil { profile.isMuted == false }
+        #expect(await eventually { profile.isMuted == false })
         expectEntry(.debug, "contacts-ui.profile", "The mute on \(token(Cast.ada.id)) ended")
 
         let unmutable = world.profile(of: Cast.ada, keepsMutes: false)

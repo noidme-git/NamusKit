@@ -40,7 +40,7 @@ struct InviteModelCodeTests {
 
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(60))
-        await waitUntil { invites.code.link?.id != first.id }
+        #expect(await eventually { invites.code.link?.id != first.id })
 
         let second = try shownInvite(invites)
         #expect(invites.code.isReady)
@@ -65,7 +65,7 @@ struct InviteModelCodeTests {
         let code = try shownInvite(invites)
 
         try await world.receiveRequest(from: Cast.dev, name: "Dev", using: code, inPerson: true)
-        await waitUntil { invites.recentlyAdded != nil }
+        #expect(await eventually { invites.recentlyAdded != nil })
 
         #expect(invites.recentlyAdded?.id == Cast.dev.id)
         #expect(invites.recentlyAdded?.relationship == .contact)
@@ -94,8 +94,8 @@ struct InviteModelCodeTests {
         let code = try shownInvite(invites)
 
         try await world.receiveRequest(from: Cast.eve, name: "Mum", using: code)
-        await waitUntil { invites.code.link?.id != code.id }
-        await waitUntil { list.receivedRequests.count == 1 }
+        #expect(await eventually { invites.code.link?.id != code.id })
+        #expect(await eventually { list.receivedRequests.count == 1 })
 
         #expect(invites.recentlyAdded == nil)
         #expect(try await world.store.load(Cast.eve.id) == nil)
@@ -113,12 +113,12 @@ struct InviteModelCodeTests {
         let first = try shownInvite(invites)
 
         try await world.receiveRequest(from: Cast.dev, name: "Dev", using: first)
-        await waitUntil { invites.recentlyAdded?.id == Cast.dev.id }
+        #expect(await eventually { invites.recentlyAdded?.id == Cast.dev.id })
         let second = try shownInvite(invites)
 
         try await world.receiveRequest(from: Cast.eve, name: "Eve", using: first)
         try await world.receiveRequest(from: Cast.cleo, name: "Cleo", using: second)
-        await waitUntil { invites.recentlyAdded?.id == Cast.cleo.id }
+        #expect(await eventually { invites.recentlyAdded?.id == Cast.cleo.id })
 
         let snapshot = try await world.store.snapshot()
         #expect(snapshot.requests.map(\.id) == [Cast.eve.id])
@@ -132,7 +132,7 @@ struct InviteModelCodeTests {
         world.delivery.fail()
 
         try await world.receiveRequest(from: Cast.dev, name: "Dev", using: try shownInvite(invites))
-        await waitUntil { invites.codeError != nil }
+        #expect(await eventually { invites.codeError != nil })
 
         #expect(invites.codeError == .deliveryFailed)
         #expect(invites.recentlyAdded?.id == Cast.dev.id)
@@ -178,7 +178,7 @@ struct InviteModelCodeTests {
         world.files.stopFailing()
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(60))
-        await waitUntil { invites.codeError == nil }
+        #expect(await eventually { invites.codeError == nil })
         #expect(invites.feed.isFollowing)
     }
 
@@ -190,7 +190,7 @@ struct InviteModelCodeTests {
 
         invites.policy.acceptsRequestsFromShownCode = true
         try await world.receiveRequest(from: Cast.dev, name: "Dev", using: try shownInvite(invites))
-        await waitUntil { invites.recentlyAdded?.id == Cast.dev.id }
+        #expect(await eventually { invites.recentlyAdded?.id == Cast.dev.id })
 
         invites.policy.acceptsRequestsFromShownCode = false
         #expect(invites.feed.isFollowing == false)

@@ -2,6 +2,7 @@ import Foundation
 import NamusKitChatUI
 import NamusKitChatsUI
 import NamusKitCore
+import NamusKitCoreTesting
 import NamusKitSearch
 import NamusKitUI
 import SwiftUI
@@ -94,7 +95,7 @@ struct InboxModelOwnBackendTests {
         inbox.searchText = "gate"
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
-        await waitUntil { !inbox.isSearchingMessages }
+        #expect(await eventually { !inbox.isSearchingMessages })
         #expect(inbox.searchResults.messages.map(\.id) == [found.key])
         #expect(inbox.searchResults.messages.first?.row.id == ana.id)
         #expect(search.asked == [[ana.id]])

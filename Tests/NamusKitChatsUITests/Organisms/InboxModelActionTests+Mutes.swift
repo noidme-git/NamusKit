@@ -21,7 +21,7 @@ extension InboxModelActionTests {
         world.clock.advance(by: eightHours - .seconds(1))
         #expect(inbox.rows[0].summary.isMuted)
         world.clock.advance(by: .seconds(1))
-        await waitUntil { !inbox.rows[0].summary.isMuted }
+        #expect(await eventually { !inbox.rows[0].summary.isMuted })
         #expect(inbox.rows[0].muteEnd == nil)
     }
 
@@ -66,7 +66,7 @@ extension InboxModelActionTests {
     @Test func unmutingARowMutedThroughItsPersonUnmutesThePerson() async throws {
         let (inbox, chats) = try await started()
         world.store.muteElsewhere(Cast.ana)
-        await waitUntil { inbox.rows[0].summary.isMuted }
+        #expect(await eventually { inbox.rows[0].summary.isMuted })
 
         try await inbox.unmute(chats[0].id)
         #expect(!inbox.rows[0].summary.isMuted)

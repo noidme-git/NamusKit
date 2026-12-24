@@ -26,16 +26,16 @@ extension InboxModelTests {
 
         // Each change shows at once, and the service's lists, which may come after it, confirm it.
         try await inbox.mute(ana.id, for: .eightHours)
-        await waitUntil { inbox.badgeCount == 2 }
+        #expect(await eventually { inbox.badgeCount == 2 })
         try await inbox.mute(Cast.ben)
-        await waitUntil { inbox.badgeCount == 1 }
+        #expect(await eventually { inbox.badgeCount == 1 })
         #expect([ana, ben, cleo].map(unread) == [2, 2, 2])
 
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(8 * 60 * 60))
-        await waitUntil { inbox.badgeCount == 2 }
+        #expect(await eventually { inbox.badgeCount == 2 })
         try await inbox.unmute(Cast.ben)
-        await waitUntil { inbox.badgeCount == 3 }
+        #expect(await eventually { inbox.badgeCount == 3 })
     }
 
     @Test func aReplyToThePersonCountsInAGroupWhoseMembersAreMuted() async throws {
@@ -46,11 +46,11 @@ extension InboxModelTests {
         try await inbox.mute(team.id, for: .oneWeek)
         try await inbox.mute(Cast.ana)
         try await world.receive("Plain", in: team, from: Cast.ben, at: 2)
-        await waitUntil { inbox.rows.first?.summary.unreadCount == 1 }
+        #expect(await eventually { inbox.rows.first?.summary.unreadCount == 1 })
         #expect(inbox.badgeCount == 0)
 
         try await world.receive("Yes!", in: team, from: Cast.ana, at: 3, replyingTo: mine.key.id)
-        await waitUntil { inbox.rows.first?.summary.mentionsYou == true }
+        #expect(await eventually { inbox.rows.first?.summary.mentionsYou == true })
         #expect(inbox.badgeCount == 1)
         #expect(inbox.rows.first?.summary.unreadCount == 2)
     }

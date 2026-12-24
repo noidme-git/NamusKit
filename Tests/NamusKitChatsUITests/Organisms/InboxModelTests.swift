@@ -2,6 +2,7 @@ import Foundation
 import NamusKitChatUI
 import NamusKitChatsUI
 import NamusKitCore
+import NamusKitCoreTesting
 import NamusKitUI
 import SwiftUI
 import Testing
@@ -51,7 +52,7 @@ struct InboxModelTests {
         await inbox.start()
         #expect(entries("Following the list of conversations") == 2)
         try await world.receive("Back", in: ana, from: Cast.ana, at: 5)
-        await waitUntil { inbox.rows.first?.summary.unreadCount == 1 }
+        #expect(await eventually { inbox.rows.first?.summary.unreadCount == 1 })
     }
 
     @Test func aStartThatAStopOvertakesFollowsNothing() async throws {
@@ -68,7 +69,7 @@ struct InboxModelTests {
         #expect(world.store.callCount(of: .summaryUpdates) == 1)
         #expect(entries("Following the list of conversations") == 1)
         try await world.receive("Once", in: ana, from: Cast.ana, at: 1)
-        await waitUntil { inbox.rows.first?.summary.unreadCount == 1 }
+        #expect(await eventually { inbox.rows.first?.summary.unreadCount == 1 })
     }
 
     /// How many entries say exactly `message`.
@@ -88,7 +89,7 @@ struct InboxModelTests {
         #expect(inbox.rows.map(\.id) == [ben.id, ana.id])
 
         try await world.receive("Third", in: ana, from: Cast.ana, at: 3)
-        await waitUntil { inbox.rows.first?.id == ana.id }
+        #expect(await eventually { inbox.rows.first?.id == ana.id })
         #expect(inbox.rows[0].summary.unreadCount == 2)
         #expect(inbox.rows[0].summary.lastItem?.excerpt == Text(verbatim: "Third"))
     }
@@ -98,7 +99,7 @@ struct InboxModelTests {
         await inbox.start()
         #expect(inbox.rows.isEmpty)
         let cleo = world.direct(with: Cast.cleo)
-        await waitUntil { inbox.rows.map(\.id) == [cleo.id] }
+        #expect(await eventually { inbox.rows.map(\.id) == [cleo.id] })
     }
 
     @Test func aGroupRenamedRenamesItsRow() async {
@@ -138,11 +139,11 @@ struct InboxModelTests {
         #expect(inbox.badgeCount == 0)
 
         try await world.receive("Yes!", in: team, from: Cast.ana, at: 2, replyingTo: mine.key.id)
-        await waitUntil { inbox.rows.first?.summary.mentionsYou == true }
+        #expect(await eventually { inbox.rows.first?.summary.mentionsYou == true })
         #expect(inbox.badgeCount == 1)
 
         try await world.receive("Plain", in: team, from: Cast.ben, at: 3)
-        await waitUntil { inbox.rows.first?.summary.unreadCount == 2 }
+        #expect(await eventually { inbox.rows.first?.summary.unreadCount == 2 })
         #expect(inbox.rows.first?.summary.mentionsYou == true)
 
         try await inbox.markRead(team.id)
@@ -157,7 +158,7 @@ struct InboxModelTests {
         await inbox.start()
         try await inbox.mute(ana.id)
         try await world.receive("Yes!", in: ana, from: Cast.ana, at: 2, replyingTo: mine.key.id)
-        await waitUntil { inbox.rows.first?.summary.unreadCount == 1 }
+        #expect(await eventually { inbox.rows.first?.summary.unreadCount == 1 })
         #expect(inbox.rows.first?.summary.mentionsYou == false)
         #expect(inbox.badgeCount == 0)
     }
@@ -168,7 +169,7 @@ struct InboxModelTests {
         let inbox = world.inbox()
         await inbox.start()
         try await world.receive("Yes!", in: team, from: Cast.ana, at: 2, replyingTo: theirs.key.id)
-        await waitUntil { inbox.rows.first?.summary.unreadCount == 2 }
+        #expect(await eventually { inbox.rows.first?.summary.unreadCount == 2 })
         #expect(inbox.rows.first?.summary.mentionsYou == false)
     }
 

@@ -41,7 +41,7 @@ struct InviteModelTests {
 
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(60))
-        await waitUntil { invites.link == .expired(link) }
+        #expect(await eventually { invites.link == .expired(link) })
         #expect(invites.link.timeRemaining(at: world.clock.date) == .zero)
     }
 
