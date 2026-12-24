@@ -147,7 +147,7 @@ func read(t *testing.T, r io.Reader, n int) []byte {
 
 func TestRandom(t *testing.T) {
 	// Go's own test vector for ChaCha8 (internal/chacha8rand): its seed, and its first two outputs,
-	// 0xb773b6063d4616a5 and 0x1160af22a66abc3c, as little-endian bytes.
+	// 0xb773b6063d4616a5 and 0x1160af22a66abc3c, as little-endian bytes. THIRD-PARTY-NOTICES.md carries its notice.
 	vector := []byte{0xa5, 0x16, 0x46, 0x3d, 0x06, 0xb6, 0x73, 0xb7, 0x3c, 0xbc, 0x6a, 0xa6, 0x22, 0xaf, 0x60, 0x11}
 	if got := read(t, testkit.Random("ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"), 16); !bytes.Equal(got, vector) {
 		t.Errorf("got %x, want ChaCha8's %x", got, vector)
