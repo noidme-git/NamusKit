@@ -18,6 +18,7 @@ extension LogCoverageTests {
         content.photos = [first, second]
         let listing = try await service.create(in: Samples.bicycles, content, key: .sample("write-1"))
         content.photos = [first]
+        fixture.clock.advance(by: .seconds(1))
         _ = try await service.update(
             listing.id, in: Samples.bicycles, to: content, baseRevision: listing.revision, key: .sample("write-2")
         )
@@ -30,7 +31,13 @@ extension LogCoverageTests {
             try await service.deletePhoto(third, key: .sample("write-4"))
         }
         await fixture.host.setError(nil)
-        try await service.delete(listing.id, key: .sample("write-5"))
+        await fixture.area.setHoldsForReview(true)
+        content.photos = []
+        fixture.clock.advance(by: .seconds(1))
+        _ = try await service.update(
+            listing.id, in: Samples.bicycles, to: content, baseRevision: listing.revision, key: .sample("write-5")
+        )
+        try await service.delete(listing.id, key: .sample("write-6"))
         let notAPhoto = Listing.Photo.Upload(id: .sample("photo-4"), data: Data([1, 2, 3]), contentType: "image/jpeg")
         await #expect(throws: ListingsError.self) { try await service.upload(notAPhoto, key: .sample("upload-4")) }
 
@@ -42,6 +49,7 @@ extension LogCoverageTests {
         expectEntry(.warning, category, "Didn't delete the photo \(token(first.id)), which a listing kept here shows")
         expectEntry(.warning, category, "Couldn't take down the photo \(token(third.id)), which waits: ")
         expectEntry(.debug, category, "Took down 0 photos; 1 wait in the journal")
+        expectEntry(.debug, category, "Kept 1 photos on the host, which an older version the area may serve shows")
         expectEntry(.debug, category, "Took down 2 photos; 0 wait in the journal")
         expectEntry(.warning, category, "Couldn't upload the photo \(token(notAPhoto.id)): MediaError.unreadable")
         expectNothingPersonal()

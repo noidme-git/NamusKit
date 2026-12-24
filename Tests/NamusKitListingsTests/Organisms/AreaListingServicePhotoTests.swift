@@ -1,13 +1,9 @@
-import CoreGraphics
 import Foundation
-import ImageIO
 import NamusKitCore
-import NamusKitCoreTesting
 import NamusKitListings
 import NamusKitMedia
 import NamusKitPlaces
 import Testing
-import UniformTypeIdentifiers
 
 /// A marketplace of area posts with a photo host: what it hands the host is what it prepared, and the photos nothing
 /// shows any more come off the host.
@@ -180,6 +176,87 @@ struct AreaListingServicePhotoTests {
         #expect(await fixture.host.files.count == 2)
     }
 
+    @Test("While the area holds an edit for review, the photos it drops stay on the host: the old version shows them")
+    func heldEditKeepsDroppedPhotos() async throws {
+        let fixture = AreaPhotoFixture()
+        let listing = try await fixture.posted(photos: [1, 2])
+        var content = listing.content
+        let dropped = content.photos.removeLast()
+        let droppedURL = try #require(dropped.url)
+        await fixture.area.setHoldsForReview(true)
+
+        let edited = try await fixture.edited(listing, to: content, key: "write-2")
+
+        #expect(edited.state == .inReview)
+        #expect(await fixture.servedPhotos(of: listing).contains(dropped.id))
+        #expect(await fixture.host.removed.isEmpty)
+        #expect(await fixture.host.files[droppedURL] != nil)
+        await #expect(throws: ListingsError.notAllowed) {
+            try await fixture.service.deletePhoto(dropped, key: .sample("write-3"))
+        }
+        #expect(await fixture.removals().isEmpty)
+    }
+
+    @Test("The photos a held edit dropped come off the host once the area takes a version without them")
+    func heldEditsPhotosGoOnceAVersionIsTaken() async throws {
+        let fixture = AreaPhotoFixture()
+        let listing = try await fixture.posted(photos: [1, 2])
+        var content = listing.content
+        let dropped = try #require(content.photos.removeLast().url)
+        await fixture.area.setHoldsForReview(true)
+        let held = try await fixture.edited(listing, to: content, key: "write-2")
+        await fixture.area.setHoldsForReview(false)
+        content.title = "Road bicycle, serviced"
+
+        _ = try await fixture.edited(held, to: content, key: "write-3")
+
+        #expect(await fixture.servedPhotos(of: listing) == content.photos.map(\.id))
+        #expect(await fixture.host.removed.map(\.url) == [dropped])
+        #expect(await fixture.host.files.count == 2)
+    }
+
+    @Test("Deleting a listing whose edit the area holds takes down the photos of both versions")
+    func deleteTakesDownWhatAHeldEditDropped() async throws {
+        let fixture = AreaPhotoFixture()
+        let listing = try await fixture.posted(photos: [1, 2])
+        var content = listing.content
+        content.photos.removeLast()
+        await fixture.area.setHoldsForReview(true)
+        _ = try await fixture.edited(listing, to: content, key: "write-2")
+
+        try await fixture.service.delete(listing.id, key: .sample("write-3"))
+
+        #expect(await fixture.host.files.isEmpty)
+    }
+
+    @Test("The photos an edit of a rejected listing drops stay on the host while the area still serves it")
+    func rejectedEditKeepsDroppedPhotos() async throws {
+        let rejection = ModerationDecision(outcome: .rejected, decisionDate: Samples.now)
+        let fixture = AreaPhotoFixture(moderation: { ids in ids.reduce(into: [:]) { $0[$1] = rejection } })
+        let listing = try await fixture.posted(photos: [1, 2])
+        var content = listing.content
+        let dropped = content.photos.removeLast()
+
+        let edited = try await fixture.edited(listing, to: content, key: "write-2")
+
+        #expect(edited.content.photos.map(\.id) == content.photos.map(\.id))
+        #expect(await fixture.servedPhotos(of: listing).contains(dropped.id))
+        #expect(await fixture.host.removed.isEmpty)
+    }
+
+    @Test("The photos an edit of a paused listing drops come off the host at once: the area serves no version of it")
+    func pausedEditTakesDownDroppedPhotos() async throws {
+        let fixture = AreaPhotoFixture()
+        let listing = try await fixture.posted(photos: [1, 2])
+        var content = listing.content
+        let dropped = try #require(content.photos.removeLast().url)
+        let paused = try await fixture.service.apply(.pause, to: listing.id, closing: nil, key: .sample("write-2"))
+
+        _ = try await fixture.edited(paused, to: content, key: "write-3")
+
+        #expect(await fixture.host.removed.map(\.url) == [dropped])
+    }
+
     @Test("A photo another of the owner's listings shows, or a file another photo shares, stays on the host")
     func sharedPhotosStay() async throws {
         let fixture = AreaPhotoFixture()
@@ -208,147 +285,5 @@ struct AreaListingServicePhotoTests {
 
         try await fixture.service.deletePhoto(sameBytes, key: .sample("write-5"))
         #expect(await fixture.host.files.isEmpty)
-    }
-}
-
-// MARK: - The fixture
-
-/// The seller's ``AreaListingService`` over listings kept in memory as area posts, with a photo host, a journal and
-/// a clock in memory.
-struct AreaPhotoFixture {
-    let clock = ManualClock(startDate: Samples.now)
-    let area: InMemoryAreaPostService<Listing>
-    let store = InMemoryFileStore()
-    let host = InMemoryPhotoHost()
-    let service: AreaListingService
-
-    /// A fixture whose service reads and keeps listings by `policy` and writes to `log`.
-    init(policy: AreaListingService.Policy = .standard, log: Log = .disabled) {
-        let clock = clock
-        area = InMemoryAreaPostService(author: Samples.seller, posts: [], pageSize: 100) { clock.date }
-        service = AreaListingService(
-            owner: Samples.seller,
-            area: area,
-            categories: AreaListingFixture.tree,
-            indexing: AreaListingFixture.indexing,
-            photos: host,
-            store: store,
-            policy: policy,
-            now: { clock.date },
-            log: log
-        )
-    }
-
-    /// A second service for the seller on the same area, host and journal, as after a relaunch.
-    func relaunched() -> AreaListingService {
-        let clock = clock
-        return AreaListingService(
-            owner: Samples.seller,
-            area: area,
-            categories: AreaListingFixture.tree,
-            indexing: AreaListingFixture.indexing,
-            photos: host,
-            store: store,
-            now: { clock.date }
-        )
-    }
-
-    /// The photo `number` uploaded under the key "upload-<number>": a small camera photo of its own.
-    func uploaded(_ number: Int) async throws -> Listing.Photo {
-        try await service.upload(
-            Listing.Photo.Upload(
-                id: .sample("photo-\(number)"),
-                data: PhotoSamples.cameraPhoto(width: 320, height: 240, seed: UInt32(number)),
-                contentType: "image/jpeg"
-            ),
-            key: .sample("upload-\(number)")
-        )
-    }
-
-    /// The seller's bicycle posted under the change "write-1", showing the photos `numbers`, each uploaded first.
-    func posted(photos numbers: [Int]) async throws -> Listing {
-        var content = AreaListingFixture.content()
-        for number in numbers {
-            content.photos.append(try await uploaded(number))
-        }
-        return try await service.create(in: AreaListingFixture.bicycles.id, content, key: .sample("write-1"))
-    }
-
-    /// The photos the host was asked to publish, in order.
-    func published() async -> [PreparedPhoto] {
-        await host.requests.compactMap { request in
-            guard case .publish(let photo) = request else { return nil }
-            return photo
-        }
-    }
-
-    /// The photos the host was asked to take down, in order, whether it did or not.
-    func removals() async -> [HostedPhoto] {
-        await host.requests.compactMap { request in
-            guard case .remove(let photo) = request else { return nil }
-            return photo
-        }
-    }
-}
-
-// MARK: - Photos made in the test
-
-/// Photos as a phone's camera writes them, made in the test so nothing is read from the bundle or the network.
-enum PhotoSamples {
-    /// A JPEG of `width` by `height` that says where it was taken and with what: a gradient under deterministic noise,
-    /// which compresses about as badly as a photo does.
-    static func cameraPhoto(width: Int = 2_000, height: Int = 1_500, seed: UInt32 = 1) -> Data {
-        let data = NSMutableData()
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(
-                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-              ),
-              let pixels = context.data?.bindMemory(to: UInt8.self, capacity: width * height * 4)
-        else {
-            preconditionFailure("A bitmap of a sample's size can always be made.")
-        }
-        var state = seed
-        for row in 0..<height {
-            for column in 0..<width {
-                state = state &* 1_664_525 &+ 1_013_904_223
-                let noise = UInt8(truncatingIfNeeded: state >> 24) / 3
-                let offset = (row * width + column) * 4
-                pixels[offset] = UInt8(column * 170 / max(1, width - 1)) &+ noise
-                pixels[offset + 1] = UInt8(row * 170 / max(1, height - 1)) &+ noise
-                pixels[offset + 2] = 120 &+ noise
-                pixels[offset + 3] = 255
-            }
-        }
-        guard let image = context.makeImage(),
-              let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)
-        else {
-            preconditionFailure("A sample's bitmap can always be written as a JPEG.")
-        }
-        let place: [CFString: Any] = [
-            kCGImagePropertyGPSLatitude: 12.97,
-            kCGImagePropertyGPSLatitudeRef: "N",
-            kCGImagePropertyGPSLongitude: 77.59,
-            kCGImagePropertyGPSLongitudeRef: "E"
-        ]
-        let camera: [CFString: Any] = [kCGImagePropertyTIFFMake: "ExampleCamera"]
-        let properties: [CFString: Any] = [
-            kCGImagePropertyGPSDictionary: place,
-            kCGImagePropertyTIFFDictionary: camera,
-            kCGImageDestinationLossyCompressionQuality: 0.9
-        ]
-        CGImageDestinationAddImage(destination, image, properties as CFDictionary)
-        guard CGImageDestinationFinalize(destination) else {
-            preconditionFailure("A sample's JPEG can always be finished.")
-        }
-        return data as Data
-    }
-
-    /// Whether the image in `data` says where it was taken.
-    static func hasPlace(_ data: Data) -> Bool {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-        else { return false }
-        return properties[kCGImagePropertyGPSDictionary] != nil
     }
 }

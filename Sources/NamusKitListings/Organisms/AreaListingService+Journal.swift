@@ -21,6 +21,16 @@ extension AreaListingService {
         var listing: Listing
         /// The last change made to it here, whose answer `listing` is, so the change sent again gets it again.
         var lastWrite: ListingWrite.ID?
+        /// The photos that an older version of the listing shows and `listing` doesn't, while the area may still serve
+        /// that version: the one it took last, while it holds an edit for review or still serves a listing the
+        /// marketplace rejected. They stay on the photo host until the area serves no older version, or the listing
+        /// is deleted.
+        var photosOfOlderVersions: Set<Listing.Photo.ID> = []
+
+        /// The photos the listing shows, with those an older version the area may still serve shows.
+        var photosShown: Set<Listing.Photo.ID> {
+            photosOfOlderVersions.union(listing.content.photos.map(\.id))
+        }
 
         /// The post's key at the listing's address.
         var postKey: AreaPost<Listing>.Key {
@@ -36,6 +46,14 @@ extension AreaListingService {
             let isSold = listing.state == .closed && listing.closing?.outcome == .completed
             let isPublished = listing.state == .live || isSold
             return isPublished && (listing.expirationDate.map { date < $0 } ?? true)
+        }
+
+        /// Whether the area may serve a version of the listing at `date`, as this device last knew it: one it serves,
+        /// or an older one while it holds the listing for review, until the post expires. A listing paused or closed
+        /// without a deal was withdrawn, so it serves none.
+        func mayServeAVersion(at date: Date) -> Bool {
+            let isHeld = listing.state == .inReview && (listing.expirationDate.map { date < $0 } ?? true)
+            return isHeld || isServed(at: date)
         }
     }
 

@@ -54,11 +54,14 @@ import NamusKitPlaces
 ///   downscaled, re-encoded and stripped of all metadata, location included, with a thumbnail beside it. The host
 ///   gets only what the service prepared, whatever bytes the app passed in. The journal keeps each copy uploaded here,
 ///   under its upload's key and its photo's identifier, so an upload sent again gets its first answer. A photo comes
-///   off the host when nothing shows it any more: once deleted, once an edit that drops it is taken, and once its
-///   listing is deleted. A copy the host doesn't take down waits in the journal and goes with the next upload, photo
-///   deletion, edit or listing deletion. Only the copies uploaded on this device can come off the host from it, and
-///   neither one that another of the owner's listings kept here still shows, nor a file another copy kept here shares.
-///   With no host, uploads and photo deletions are ``ListingsError/unsupported``.
+///   off the host when nothing shows it any more: once deleted; once its listing drops it and the area may serve no
+///   older version that shows it, as when the area takes the edit that drops it; and once its listing is deleted.
+///   While the area holds such an edit for review, or still serves a listing the marketplace rejected, the version it
+///   serves still shows the photo, which stays until a later change leaves the area serving no older version. A copy
+///   the host doesn't take down waits in the journal and goes with a later upload, photo deletion or change to a
+///   listing. Only the copies uploaded on this device can come off the host from it, and neither one that another of
+///   the owner's listings kept here still shows, nor a file another copy kept here shares. With no host, uploads and
+///   photo deletions are ``ListingsError/unsupported``.
 /// - **Saved listings** go through the ``SavedListingsSync`` it's given, such as a private list on relays, so they
 ///   follow the person to their other devices; with none they're ``ListingsError/unsupported``, and the centre keeps
 ///   them on the device.

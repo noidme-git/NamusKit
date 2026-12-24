@@ -27,15 +27,20 @@ extension AreaListingService {
             modificationDate: date,
             expirationDate: date.addingTimeInterval(policy.lifetime.timeInterval)
         )
-        let created = try await publish(listing, at: postKey, for: Change(key: key, wipes: wipeCount))
+        let created = try await publish(listing, at: postKey, replacing: nil, for: Change(key: key, wipes: wipeCount))
         log.info("Posted the listing \(redacted: created.id), \(public: created.state.rawValue)")
         return created
     }
 
     /// Publishes the listing with its new content, in the state it's in, keeping the date it was first posted and
-    /// its expiry; one paused or expired, which the area doesn't serve, changes only here until it's resumed or
-    /// renewed. The newest edit wins: an edit made against an older revision isn't refused. Once the edit is taken,
-    /// the photos it drops come off the photo host, as ``delete(_:key:)`` takes a listing's.
+    /// its expiry; one paused, expired or rejected changes only here until it's resumed, renewed or submitted again.
+    /// The newest edit wins: an edit made against an older revision isn't refused.
+    ///
+    /// The photos the edit drops come off the photo host, as ``delete(_:key:)`` takes a listing's, once the area may
+    /// serve no version that shows them: at once when the area takes the edit, or serves no version of the listing,
+    /// as while it's paused. While the area holds the edit for review, or still serves a listing the marketplace
+    /// rejected, the version it serves still shows them, so they stay until a later change leaves it serving none,
+    /// or the listing is deleted.
     ///
     /// - Throws: ``ListingsError/notFound`` for a listing the area doesn't serve and this device didn't post,
     ///   ``ListingsError/notAllowed`` for someone else's or one its state doesn't let its owner edit,
@@ -61,14 +66,14 @@ extension AreaListingService {
         listing.modificationDate = date
         let edited: Listing
         if state == .live || state == .inReview {
-            edited = try await publish(listing, at: entry.postKey, for: change)
+            edited = try await publish(listing, at: entry.postKey, replacing: entry, for: change)
         } else {
             _ = try draft(of: listing, at: entry.postKey)
-            keep(JournalEntry(key: entry.key, listing: listing, lastWrite: key), for: change)
+            let isOlderServed = entry.mayServeAVersion(at: date)
+            await keep(listing, at: entry.key, replacing: entry, whileOlderIsServed: isOlderServed, for: change)
             edited = listing
         }
         log.info("Edited the listing \(redacted: id), \(public: edited.state.rawValue)")
-        await takeDown(Set(entry.listing.content.photos.map(\.id)).subtracting(content.photos.map(\.id)))
         return edited
     }
 
@@ -113,8 +118,8 @@ extension AreaListingService {
     }
 
     /// Withdraws the listing's post, forgets the listing here, and then takes its photos off the photo host, those
-    /// uploaded here; one the host doesn't take down waits in the journal for the next call. Deleting a listing that's
-    /// gone already changes nothing.
+    /// uploaded here, with those an older version still showed; one the host doesn't take down waits in the journal.
+    /// Deleting a listing that's gone already changes nothing.
     ///
     /// - Throws: ``ListingsError/notAllowed`` for someone else's listing, and as the area answers.
     public func delete(_ id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
@@ -125,20 +130,23 @@ extension AreaListingService {
         try await asking("withdraw") { () async throws(AreaPostError) in
             try await area.withdraw([.address(Self.address(of: id))], key: Self.writeKey(for: key))
         }
-        let shown = served.map(\.body) + (keptEntry(for: id).map { [$0.listing] } ?? [])
+        let kept = keptEntry(for: id)?.photosShown ?? []
+        let shown = kept.union(served.flatMap { post in post.body.content.photos.map(\.id) })
         forget(id)
         log.info("Deleted the listing \(redacted: id)")
-        await takeDown(Set(shown.flatMap { listing in listing.content.photos.map(\.id) }))
+        await takeDown(shown)
     }
 
     // MARK: Publishing
 
-    /// Publishes `listing` at `postKey` once for `change`, keeps it in the journal, and returns it as the area now
-    /// holds it: live, closed when sold, or in review when the area holds it for review; with what only this device
-    /// knows of it, who a sold thing went to and its exact place.
+    /// Publishes `listing` at `postKey` once for `change`, keeps it in the journal in place of `previous`, and returns
+    /// it as the area now holds it: live, closed when sold, or in review when the area holds it for review; with what
+    /// only this device knows of it, who a sold thing went to and its exact place. Once the area takes it, the photos
+    /// only older versions showed come off the photo host; while the area holds it for review, they stay.
     func publish(
         _ listing: Listing,
         at postKey: AreaPost<Listing>.Key,
+        replacing previous: JournalEntry?,
         for change: Change
     ) async throws(ListingsError) -> Listing {
         let draft = try draft(of: listing, at: postKey)
@@ -160,8 +168,34 @@ extension AreaListingService {
         }
         published.closing = listing.closing
         published.content.locality = listing.content.locality
-        keep(JournalEntry(key: postKey.rawValue, listing: published, lastWrite: change.key), for: change)
+        await keep(published, at: postKey.rawValue, replacing: previous, whileOlderIsServed: isHeld, for: change)
         return published
+    }
+
+    /// Keeps `listing` in the journal at `key` as `change` left it, in place of `previous`, and takes off the photo
+    /// host the photos only older versions showed, those `previous` showed and `listing` doesn't. While the area may
+    /// still serve an older version (`whileOlderIsServed`), they stay on the host instead, kept with the entry until a
+    /// later change leaves the area serving no older version, or the listing is deleted.
+    private func keep(
+        _ listing: Listing,
+        at key: String,
+        replacing previous: JournalEntry?,
+        whileOlderIsServed isOlderServed: Bool,
+        for change: Change
+    ) async {
+        let older = (previous?.photosShown ?? []).subtracting(listing.content.photos.map(\.id))
+        let entry = JournalEntry(
+            key: key,
+            listing: listing,
+            lastWrite: change.key,
+            photosOfOlderVersions: isOlderServed ? older : []
+        )
+        keep(entry, for: change)
+        if !isOlderServed {
+            await takeDown(older)
+        } else if !older.isEmpty {
+            log.debug("Kept \(older.count) photos on the host, which an older version the area may serve shows")
+        }
     }
 
     /// The post that publishes `listing` at `postKey`: filed in its place's cells from length 3 to 6, its topics its
@@ -226,13 +260,15 @@ extension AreaListingService {
             return JournalEntry(
                 key: kept?.key ?? served.body.id.rawValue,
                 listing: reconciled(listing, with: kept),
-                lastWrite: nil
+                lastWrite: nil,
+                photosOfOlderVersions: kept?.photosOfOlderVersions ?? []
             )
         }
     }
 
     /// Withdraws the listing's post once for `change`, keeps `listing` in the journal as the change left it, and
-    /// returns it.
+    /// returns it. The area serves no version of it any more, so the photos only older versions showed come off the
+    /// photo host.
     private func withdraw(
         _ listing: Listing,
         for change: Change,
@@ -241,7 +277,7 @@ extension AreaListingService {
         try await asking("withdraw") { () async throws(AreaPostError) in
             try await area.withdraw([.address(Self.address(of: listing.id))], key: Self.writeKey(for: change.key))
         }
-        keep(JournalEntry(key: entry.key, listing: listing, lastWrite: change.key), for: change)
+        await keep(listing, at: entry.key, replacing: entry, whileOlderIsServed: false, for: change)
         return listing
     }
 
@@ -284,6 +320,6 @@ extension AreaListingService {
             listing.state = .live
             listing.expirationDate = date.addingTimeInterval(policy.lifetime.timeInterval)
         }
-        return try await publish(listing, at: entry.postKey, for: change)
+        return try await publish(listing, at: entry.postKey, replacing: entry, for: change)
     }
 }

@@ -103,9 +103,10 @@ extension AreaListingService {
         return failures
     }
 
-    /// The photos the owner's listings kept here show, in whatever state.
+    /// The photos the owner's listings kept here show, in whatever state, and those the older versions of them that
+    /// the area may still serve show.
     private func shownPhotos() -> Set<Listing.Photo.ID> {
-        Set(keptEntries().flatMap { entry in entry.listing.content.photos.map(\.id) })
+        Set(keptEntries().flatMap(\.photosShown))
     }
 
     // MARK: Errors
