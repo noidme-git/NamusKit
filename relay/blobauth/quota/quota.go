@@ -23,9 +23,9 @@ type Measure string
 
 // What an upload spends.
 const (
-	// MeasureBytes is the bytes a scope may upload a day.
+	// MeasureBytes is a scope's daily bytes, as Allowance.BytesPerDay gives them.
 	MeasureBytes Measure = "bytes a day"
-	// MeasureBlobs is the blobs a scope may upload a day.
+	// MeasureBlobs is a scope's daily blobs, as Allowance.BlobsPerDay gives them.
 	MeasureBlobs Measure = "blobs a day"
 	// MeasureAtOnce is the uploads a scope may have going at once.
 	MeasureAtOnce Measure = "uploads at once"
@@ -38,9 +38,11 @@ const (
 // ScopeEveryone for every upload together. A zero field doesn't limit its measure.
 type Allowance struct {
 	Scope ratelimit.Scope
-	// BytesPerDay is the bytes each may upload a day: a blob larger than this never passes.
+	// BytesPerDay is each one's daily bytes, as a bucket: a day's worth at once, then refilled at that rate, so up
+	// to twice it in any 24 hours. A blob larger than this never passes.
 	BytesPerDay int
-	// BlobsPerDay is the blobs each may upload a day.
+	// BlobsPerDay is each one's daily blobs, as a bucket: a day's worth at once, then refilled at that rate, so up
+	// to twice it in any 24 hours.
 	BlobsPerDay int
 	// AtOnce is the uploads each may have going at once.
 	AtOnce int
