@@ -296,3 +296,31 @@ func TestParseRefusesACycleLongerThanTheDepthBound(t *testing.T) {
 		t.Errorf("got a catalogue (ca found: %v), want a refusal: every category is its own ancestor", found)
 	}
 }
+
+func TestParseRefusesACycleOnceWhereverItsFirstWalkStarts(t *testing.T) {
+	tests := []struct {
+		name       string
+		categories string
+		want       strict.Errors
+	}{
+		{"a category below a cycle, given first",
+			`{"id": "below", "parent": "a"}, {"id": "a", "parent": "b"}, {"id": "b", "parent": "a"}`,
+			strict.Errors{{Path: "$.categories[1].parent", Problem: catalogue.Cycle}}},
+		{"a cycle entered at the category given after the other",
+			`{"id": "below", "parent": "b"}, {"id": "a", "parent": "b"}, {"id": "b", "parent": "a"}`,
+			strict.Errors{{Path: "$.categories[1].parent", Problem: catalogue.Cycle}}},
+		{"a category below a category its own parent, given first",
+			`{"id": "below", "parent": "self"}, {"id": "self", "parent": "self"}`,
+			strict.Errors{{Path: "$.categories[1].parent", Problem: catalogue.Cycle}}},
+		{"a category its own parent", `{"id": "self", "parent": "self"}`,
+			strict.Errors{{Path: "$.categories[0].parent", Problem: catalogue.Cycle}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			document := `{"v": 1, "version": 1, "namespace": "shop", "categories": [` + test.categories + `]}`
+			if _, err := catalogue.Parse([]byte(document), 0); !equalErrors(err, test.want) {
+				t.Errorf("got %v, want %v", err, test.want)
+			}
+		})
+	}
+}

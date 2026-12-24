@@ -128,8 +128,9 @@ type bandEntry struct {
 //   - an attribute's type other than enum, int, year, bucket and flag (UnknownType), and settings its type doesn't
 //     take or lacks (WrongSettings): an enum takes values, one or more; an int a min and a max, the lower first; a
 //     year the same, from 1000 to 9999; a bucket buckets, one or more, their froms rising; and a flag nothing;
-//   - a parent the catalogue doesn't have (UnknownParent), a cycle of parents (Cycle), and a category more than 16
-//     levels from the top, or in a cycle longer than that (TooDeep);
+//   - a parent the catalogue doesn't have (UnknownParent); a cycle of parents, once, at the parent of its category
+//     the catalogue gives first (Cycle); and a category more than 16 levels from the top, or in a cycle longer than
+//     that (TooDeep);
 //   - a category's attribute the catalogue doesn't have (UnknownAttribute), or one an ancestor gives (Repeated);
 //   - a price need other than required, optional and none (BadPrice), and a band that isn't two amounts (as
 //     nip99.ParseAmount reads them), the lower first, in a currency as NIP-99 writes one, for a category with a price
@@ -383,30 +384,30 @@ func (p *parser) checkOwn(index int, entry categoryEntry) bool {
 }
 
 // chain gives the entries of the category at index and its ancestors, from the top, and reports whether they make a
-// chain: each parent known, no cycle, and at most 16 levels. It refuses a cycle once, at the parent of the first
-// category of the cycle the catalogue gives, noting its categories in inCycle, and each category more than 16 levels
-// down, as each category of a cycle longer than that is; a category below an unknown parent or a cycle is left out,
+// chain: each parent known, no cycle, and at most 16 levels. The first walk to meet a cycle, from a category in it or
+// below it, refuses the cycle at the parent of its category the catalogue gives first, and notes its categories in
+// inCycle, where every later walk stops, so each cycle is refused once. It refuses each category more than 16 levels
+// down, as each category of a cycle longer than that is. A category below an unknown parent or a cycle is left out,
 // and refused no more. So every category it leaves out, a refusal names.
 func (p *parser) chain(index int, inCycle map[int]bool) ([]int, bool) {
 	chain := []int{index}
 	for at := index; p.d.Categories[at].Parent != ""; {
 		parent, known := p.index[p.d.Categories[at].Parent]
-		if !known {
+		switch {
+		case !known:
 			if at == index {
 				p.refusals.Refuse(categoryPath(index)+".parent", UnknownParent)
 			}
 			return nil, false
+		case inCycle[parent]:
+			return nil, false // in or below a cycle refused already
 		}
 		if loop := slices.Index(chain, parent); loop >= 0 {
-			if !inCycle[index] && loop == 0 {
-				p.refusals.Refuse(categoryPath(index)+".parent", Cycle)
-			}
-			for _, member := range chain[loop:] {
+			cycle := chain[loop:]
+			p.refusals.Refuse(categoryPath(slices.Min(cycle))+".parent", Cycle)
+			for _, member := range cycle {
 				inCycle[member] = true
 			}
-			return nil, false
-		}
-		if inCycle[parent] {
 			return nil, false
 		}
 		chain = append(chain, parent)
