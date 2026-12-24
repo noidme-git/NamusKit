@@ -15,8 +15,8 @@ extension DataWipeTesting {
     }
 
     /// A step that records its ID and then fails.
-    func failingStep(_ id: String) -> DataWipe.Step {
-        DataWipe.Step(id) { [ran] in
+    func failingStep(_ id: String, phase: DataWipe.Phase = .erase) -> DataWipe.Step {
+        DataWipe.Step(id, phase: phase) { [ran] in
             ran.record(id)
             throw PlannedFailure(reason: id)
         }
@@ -45,12 +45,16 @@ struct DataWipeTests: DataWipeTesting {
             step("keys", phase: .finish),
             step("messages", phase: .erase),
             step("calls", phase: .stop),
+            step("server posts", phase: .withdraw),
             step("files", phase: .erase),
             step("log", phase: .finish),
-            step("uploads", phase: .stop)
+            step("uploads", phase: .stop),
+            step("server account", phase: .withdraw)
         ], journal: journal)
         let report = await wipe.run()
-        #expect(ran.values == ["calls", "uploads", "messages", "files", "keys", "log"])
+        #expect(ran.values == [
+            "server posts", "server account", "calls", "uploads", "messages", "files", "keys", "log"
+        ])
         #expect(report.succeeded == ran.values)
     }
 
@@ -60,8 +64,9 @@ struct DataWipeTests: DataWipeTesting {
         #expect(step.timeLimit == nil)
     }
 
-    @Test func phasesRunStopThenEraseThenFinish() {
-        #expect(DataWipe.Phase.allCases == [.stop, .erase, .finish])
+    @Test func phasesRunWithdrawThenStopThenEraseThenFinish() {
+        #expect(DataWipe.Phase.allCases == [.withdraw, .stop, .erase, .finish])
+        #expect(DataWipe.Phase.withdraw < .stop)
         #expect(DataWipe.Phase.stop < .erase)
         #expect(DataWipe.Phase.erase < .finish)
     }
