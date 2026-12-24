@@ -47,8 +47,8 @@ func (r Reason) Words() string {
 	return "the request is refused"
 }
 
-// Error renders the reason as X-Reason carries it: its words, a space and its id in brackets, as package blob's
-// reasons are, so a client reads the id from the end. It names neither the blob nor the key.
+// Error renders the reason as X-Reason carries it: its words, a space and its id in brackets, so a client reads the
+// id from the end. It names neither the blob nor the key.
 func (r Reason) Error() string {
 	return r.Words() + " [" + string(r) + "]"
 }
