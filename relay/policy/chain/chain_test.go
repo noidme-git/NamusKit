@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/chain"
+	"github.com/noidme-git/NamusKit/relay/policy/policytest"
 )
 
 // trace records, in order, each call the chain makes to the fakes: "check a", "commit a", "accept", "hold".
@@ -47,19 +47,16 @@ func (c committing) Commit(policy.Input, policy.FactsWriter) {
 	c.trace.add("commit " + c.id)
 }
 
-// writer is a fake FactsWriter that knows nothing and records each write.
+// writer is policytest's Facts, knowing nothing, with each write recorded into a trace, in order with the fake rules'
+// checks and commits.
 type writer struct {
+	policytest.Facts
 	trace *trace
 	held  [][]nostr.Reason
 }
 
-func (writer) FirstSeen(string) (time.Time, bool)                { return time.Time{}, false }
-func (writer) Live(string, string) int                           { return 0 }
-func (writer) Address(nostr.Address) (policy.AddressFacts, bool) { return policy.AddressFacts{}, false }
-func (writer) Held(string) (nostr.Reason, bool)                  { return nostr.Reason{}, false }
-func (writer) Bans() *bans.List                                  { return bans.Parse(nil) }
-func (w *writer) Accept(policy.Input)                            { w.trace.add("accept") }
-func (w *writer) SetAddress(nostr.Address, policy.AddressFacts)  { w.trace.add("set address") }
+func (w *writer) Accept(policy.Input)                           { w.trace.add("accept") }
+func (w *writer) SetAddress(nostr.Address, policy.AddressFacts) { w.trace.add("set address") }
 func (w *writer) Hold(_ policy.Input, reasons []nostr.Reason) {
 	w.trace.add("hold")
 	w.held = append(w.held, reasons)

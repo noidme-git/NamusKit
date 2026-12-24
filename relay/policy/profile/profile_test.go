@@ -7,13 +7,12 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
-	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/chain"
+	"github.com/noidme-git/NamusKit/relay/policy/policytest"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
@@ -89,15 +88,6 @@ func registry(t *trace) *profile.Registry {
 	return &r
 }
 
-// facts is a fake that knows nothing.
-type facts struct{}
-
-func (facts) FirstSeen(string) (time.Time, bool)                { return time.Time{}, false }
-func (facts) Live(string, string) int                           { return 0 }
-func (facts) Address(nostr.Address) (policy.AddressFacts, bool) { return policy.AddressFacts{}, false }
-func (facts) Held(string) (nostr.Reason, bool)                  { return nostr.Reason{}, false }
-func (facts) Bans() *bans.List                                  { return bans.Parse(nil) }
-
 func TestGoldenProfiles(t *testing.T) {
 	tests := []struct {
 		file    string
@@ -122,7 +112,7 @@ func TestGoldenProfiles(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := c.Decide(policy.Input{}, facts{}); got.String() != test.answer {
+			if got := c.Decide(policy.Input{}, &policytest.Facts{}); got.String() != test.answer {
 				t.Errorf("answered %q, want %q", got.String(), test.answer)
 			}
 			if !slices.Equal(checks.checks, test.checked) {
