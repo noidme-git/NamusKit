@@ -14,6 +14,9 @@ report something, and NamusKitModeration's `ReportDesk` files the report and fol
 - ``ReportFiling`` gives the form the catalogue's reasons for a kind of subject, the pinned ones first, and files what
   the person chose and wrote through the desk, as one `Report` on the subject, dated by the app's clock. It hands back
   the desk's `ReportTicket`, waiting to be sent, with its number, for the app to keep or show.
+- `contentGate(_:)` shows a view only where NamusKitModeration's `VisibilityPolicy` says to show it as it is: content
+  it hides isn't drawn at all, and content behind a warning is concealed as hidden content is, as the kit has no look
+  yet for showing it past one.
 
 ### Words and privacy
 
@@ -28,6 +31,10 @@ import NamusKitModerationUI
 import NamusKitUI
 
 let filing = ReportFiling(desk: desk)
+
+// A feed shows each post as the policy decides.
+PostRow(post)
+    .contentGate(policy.visibility(of: subject, text: post.text, blocks: blocks.snapshot))
 
 // An item's menu reports it: the sheet shows while `reported` isn't nil.
 row.reportSheet(
