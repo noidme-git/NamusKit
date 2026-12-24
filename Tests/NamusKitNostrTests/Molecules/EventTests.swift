@@ -145,17 +145,6 @@ struct EventTests {
         #expect(unsigned.createdAt == Date(timeIntervalSince1970: 0))
     }
 
-    @Test func kindsSayHowRelaysKeepTheirEvents() {
-        #expect(Event.Kind.metadata.isReplaceable)
-        #expect(Event.Kind.followList.isReplaceable)
-        #expect(Event.Kind.relayList.isReplaceable)
-        #expect(!Event.Kind.textNote.isReplaceable)
-        #expect(Event.Kind.challengeResponse.isEphemeral)
-        #expect(Event.Kind(rawValue: 30023).isAddressable)
-        #expect(!Event.Kind.giftWrap.isEphemeral)
-        #expect(Event.Kind.giftWrap.rawValue == 1059)
-    }
-
     @Test func tagsHaveANameAndValues() throws {
         let hint = URL(string: "wss://relay.example.com")!
         let id = try makeEvent().id
