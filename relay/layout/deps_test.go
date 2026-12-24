@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -18,19 +17,21 @@ import (
 // declares the module, its Go version and nothing else but a require line for each module the allowlist names, at
 // the version it pins; go.work, at the repository's root, uses ./relay alone, so go test ./relay/... runs from there
 // and SwiftPM never reads relay/. A package imports only the standard library, the module's own packages, and the
-// packages of a module the allowlist gives it; and test support (fakes, a manual clock, fixtures) is imported only by
-// tests and by other test support. An entry may come before the package it names: go.mod's require line, which
-// go mod tidy drops once nothing imports the module, is what shows an entry still in use.
+// packages of a module the allowlist gives it; and test support (fakes, a manual clock, fixtures), which says so on a
+// line of its doc comment beside its level line ("Test support."), is imported only by tests and by other test
+// support. An entry may come before the package it names: go.mod's require line, which go mod tidy drops once
+// nothing imports the module, is what shows an entry still in use.
 
 // The rules an import or the allowlist can break, as their problems name them.
 const (
-	ruleOutside       = "an import from outside the standard library and the module"
-	ruleTestSupport   = "test support outside a test"
-	ruleIncomplete    = "an allowlist entry without its module, version, packages, importer or decision"
-	ruleTwoImporters  = "a module the allowlist gives more than one package"
-	ruleForeign       = "an allowlist package outside its module"
-	ruleNoSum         = "a module without its pinned sum"
-	allowlistLocation = "allowlist"
+	ruleOutside         = "an import from outside the standard library and the module"
+	ruleTestSupport     = "test support outside a test"
+	ruleTestSupportLine = "a test-support line written another way"
+	ruleIncomplete      = "an allowlist entry without its module, version, packages, importer or decision"
+	ruleTwoImporters    = "a module the allowlist gives more than one package"
+	ruleForeign         = "an allowlist package outside its module"
+	ruleNoSum           = "a module without its pinned sum"
+	allowlistLocation   = "allowlist"
 )
 
 // allowedModule is a module from outside the standard library the module may use: its version, which go.mod
@@ -239,11 +240,26 @@ func isStandard(importPath string) bool {
 	return importPath != "C" && !strings.Contains(first, ".")
 }
 
-// isTestSupport reports whether a package, by its import path or folder, is test support: fakes, a manual clock or
-// fixtures that only tests use. A new test-support package joins this list.
-func isTestSupport(importPath string) bool {
-	return slices.Contains([]string{"testkit", "nostrtest", "policytest", "contracttest", "followtest"},
-		path.Base(importPath))
+// testSupportLine is the line of a doc comment, beside the level line, that makes a package test support.
+const testSupportLine = "Test support."
+
+// testSupportPackages reads which of the tree's packages are test support, by import path, from their doc comments
+// as packageLevel reads their levels, with a problem for each line that says so another way ("test support"), which
+// would leave its package unmarked and the rule blind to what imports it.
+func testSupportPackages(read tree, module string) (map[string]bool, []problem) {
+	support := map[string]bool{}
+	var problems []problem
+	for _, p := range read.packages {
+		for _, line := range p.docLines() {
+			switch {
+			case line.text == testSupportLine:
+				support[p.importPath(module)] = true
+			case strings.EqualFold(strings.TrimSuffix(line.text, "."), strings.TrimSuffix(testSupportLine, ".")):
+				problems = append(problems, problem{read.position(line.at), ruleTestSupportLine, line.text})
+			}
+		}
+	}
+	return support, problems
 }
 
 // inModule reports whether an import path is a module's own package, or one of the module's packages.
@@ -286,8 +302,10 @@ func grantFor(allowed []allowedModule, importer, importPath string) (allowedModu
 
 // dependencyProblems checks every import in the tree, and the allowlist, against the dependency rules.
 func dependencyProblems(read tree, module string, allowed []allowedModule) []problem {
-	problems := allowlistProblems(allowed)
+	support, problems := testSupportPackages(read, module)
+	problems = append(problems, allowlistProblems(allowed)...)
 	for _, p := range read.packages {
+		importer := p.importPath(module)
 		for _, f := range p.files {
 			for _, spec := range f.syntax.Imports {
 				importPath, err := strconv.Unquote(spec.Path.Value)
@@ -298,7 +316,7 @@ func dependencyProblems(read tree, module string, allowed []allowedModule) []pro
 				switch {
 				case isStandard(importPath):
 				case inModule(importPath, module):
-					if isTestSupport(importPath) && !f.test && !isTestSupport(p.dir) {
+					if support[importPath] && !f.test && !support[importer] {
 						problems = append(problems, problem{at, ruleTestSupport, importPath})
 					}
 				default:
@@ -526,12 +544,11 @@ func TestDependencyRules(t *testing.T) {
 			{"seal/seal.go:7", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4/schnorr"},
 			{"seal/seal.go:8", ruleOutside, "golang.org/x/text/unicode/norm"},
 		}},
-		{"test support outside a test", "testsupport", nil, []problem{
-			{"atom/atom.go:5", ruleTestSupport, "example.com/fixture/contract/contracttest"},
-			{"atom/atom.go:6", ruleTestSupport, "example.com/fixture/follow/followtest"},
+		{"test support outside a test, as each package's doc comment says", "testsupport", nil, []problem{
+			{"atom/atom.go:5", ruleTestSupport, "example.com/fixture/fakes"},
 			{"atom/atom.go:7", ruleTestSupport, "example.com/fixture/nostr/nostrtest"},
-			{"atom/atom.go:8", ruleTestSupport, "example.com/fixture/policy/policytest"},
-			{"atom/atom.go:9", ruleTestSupport, "example.com/fixture/testkit"},
+			{"atom/atom.go:10", ruleTestSupport, "example.com/fixture/testkit"},
+			{"misspelled/misspelled.go:4", ruleTestSupportLine, "test support"},
 		}},
 	}
 	for _, test := range tests {
@@ -576,5 +593,13 @@ func TestDependencies(t *testing.T) {
 	}
 	for _, p := range dependencyProblems(read, modulePath, allowedModules()) {
 		t.Error(p)
+	}
+	// The module's own test support says so, so the rule above knows it: a package that drops its line would let
+	// code outside tests import it unseen.
+	support, _ := testSupportPackages(read, modulePath)
+	for _, dir := range []string{"testkit", "nostr/nostrtest"} {
+		if !support[modulePath+"/"+dir] {
+			t.Errorf("%s: a test-support package without its %q line", dir, testSupportLine)
+		}
 	}
 }

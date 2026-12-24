@@ -3,6 +3,7 @@
 // support import it, which the layout tests check.
 //
 // Level: organism.
+// Test support.
 package testkit
 
 import (

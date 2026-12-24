@@ -20,8 +20,8 @@ below. The layout tests check this on every run.
 | Organism | `Level: organism.` | I/O and state: files, sockets, processes, the clock; every command and every seam's implementation | takes its clock, stores and network through its constructor |
 | Template | `Level: template.` | a ready-made wiring of organisms for one kind of use, with neutral values | uses any level below it |
 
-- **Test support** (fakes, a manual clock, fixtures) declares its level like any package, and only tests and other
-  test support import it.
+- **Test support** (fakes, a manual clock, fixtures) declares its level like any package, says so on the line beside
+  it, `Test support.`, and only tests and other test support import it.
 - **A deployment is not a level here.** An instance file, with its profiles, lists and secret paths, belongs to the
   operator who runs it, and stays out of this tree.
 

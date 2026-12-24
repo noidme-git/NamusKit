@@ -62,22 +62,17 @@ func readsClock(name string) bool {
 func packageLevel(read tree, p goPackage) (string, []problem) {
 	var levels []string
 	var problems []problem
-	for _, f := range p.files {
-		if f.test || f.syntax.Doc == nil {
+	for _, line := range p.docLines() {
+		text, found := strings.CutPrefix(line.text, "Level:")
+		if !found {
 			continue
 		}
-		for _, line := range f.syntax.Doc.List {
-			text, found := strings.CutPrefix(strings.TrimSpace(strings.TrimPrefix(line.Text, "//")), "Level:")
-			if !found {
-				continue
-			}
-			text = strings.TrimSpace(text)
-			level, isSentence := strings.CutSuffix(text, ".")
-			if !isSentence || levelRank(level) == 0 {
-				problems = append(problems, problem{read.position(line.Slash), ruleUnknownLevel, text})
-			} else if !slices.Contains(levels, level) {
-				levels = append(levels, level)
-			}
+		text = strings.TrimSpace(text)
+		level, isSentence := strings.CutSuffix(text, ".")
+		if !isSentence || levelRank(level) == 0 {
+			problems = append(problems, problem{read.position(line.at), ruleUnknownLevel, text})
+		} else if !slices.Contains(levels, level) {
+			levels = append(levels, level)
 		}
 	}
 	switch {
