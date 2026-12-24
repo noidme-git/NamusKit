@@ -598,7 +598,7 @@ func TestDependencies(t *testing.T) {
 	// code outside tests import it unseen.
 	support, _ := testSupportPackages(read, modulePath)
 	for _, dir := range []string{"testkit", "nostr/nostrtest", "vectors", "contract/contracttest", "follow/followtest",
-		"blobstore/blobstoretest"} {
+		"blobstore/blobstoretest", "policy/policytest"} {
 		if !support[modulePath+"/"+dir] {
 			t.Errorf("%s: a test-support package without its %q line", dir, testSupportLine)
 		}
