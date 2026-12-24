@@ -117,6 +117,21 @@ struct TrustBookTests {
         #expect(await contacts.asked == [[Samples.friend]])
     }
 
+    @Test("In one batch each source is asked only about the people it holds no fresh answer for")
+    func asksEachSourceAboutItsOwnPeople() async {
+        let server = ScriptedSource(.fail(.unavailable))
+        let contacts = ScriptedSource(knowing: [Samples.friend: TrustSignals(distance: 1)])
+        let book = makeBook([server, contacts])
+
+        _ = await book.assessment(of: Samples.friend)
+        await server.set(.answer)
+        _ = await book.assessments(of: [Samples.friend, Samples.stranger])
+
+        // The server failed the first time, so it holds nothing on the friend; the contacts' answer is still fresh.
+        #expect(await server.asked == [[Samples.friend], [Samples.friend, Samples.stranger]])
+        #expect(await contacts.asked == [[Samples.friend], [Samples.stranger]])
+    }
+
     @Test("Each source's answer is kept for an hour from when that source gave it")
     func keepsEachSourcesAnswerForItsOwnHour() async {
         let server = ScriptedSource(.fail(.unavailable))
