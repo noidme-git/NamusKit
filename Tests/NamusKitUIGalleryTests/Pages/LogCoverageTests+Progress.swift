@@ -23,7 +23,7 @@ extension LogCoverageTests {
             .writes(.shipmentTimeline)
         case .ongoingBar, .ongoingBarStop:
             .writes(.ongoingBar)
-        case .dealCard, .dealCardUpcoming:
+        case .dealCard, .dealCardUpcoming, .dealCardPriceRange, .dealCardPricePerPeriod:
             .writes(.dealCard)
         case .bidPanel, .bidPanelWon:
             .writes(.bidPanel)

@@ -62,7 +62,8 @@ extension AccessibilityCoverageTests {
         case .ongoingBarStop:
             // The stop button reads by its title, as any icon button does.
             ongoingBar("Sharing your location", time: nil)
-        case .dealCard, .dealCardUpcoming, .bidPanel, .bidPanelWon, .bidHistory:
+        case .dealCard, .dealCardUpcoming, .dealCardPriceRange, .dealCardPricePerPeriod, .bidPanel, .bidPanelWon,
+             .bidHistory:
             dealReading(of: sample)
         }
     }

@@ -2,8 +2,8 @@ import NamusKitUI
 import SwiftUI
 
 /// The samples of the components that show where something is: pages, deadlines, steps and histories, the bar for
-/// something still going on, such as a call, a deal's card while it runs and before it opens, and an auction's bid
-/// panel while it runs and once it's won, and its bids.
+/// something still going on, such as a call, a deal's card while it runs and before it opens, priced by a range or per
+/// period too, and an auction's bid panel while it runs and once it's won, and its bids.
 enum ProgressSample: String, CaseIterable {
     case pageIndicator
     case pageIndicatorWindowed
@@ -22,6 +22,8 @@ enum ProgressSample: String, CaseIterable {
     case ongoingBarStop
     case dealCard
     case dealCardUpcoming
+    case dealCardPriceRange
+    case dealCardPricePerPeriod
     case bidPanel
     case bidPanelWon
     case bidHistory
@@ -103,6 +105,10 @@ struct ProgressSampleView: View {
                 .imageLoader(loader)
         case .dealCardUpcoming:
             DealSample(opensIn: 2 * 60 * 60)
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
+        case .dealCardPriceRange, .dealCardPricePerPeriod:
+            DealSample(opensIn: nil, product: sample.pricedProduct)
                 .frame(width: Self.cardWidth)
                 .imageLoader(loader)
         case .bidPanel:
@@ -225,17 +231,18 @@ struct ProgressSampleView: View {
     }
 }
 
-/// A deal on the kettle, fixed when it first appears so it counts down rather than starting again at each update: live
-/// for three hours with most of it claimed, or opening after `opensIn` seconds.
+/// A deal on the kettle, or on `product`, fixed when it first appears so it counts down rather than starting again at
+/// each update: live for three hours with most of it claimed, or opening after `opensIn` seconds.
 private struct DealSample: View {
     let opensIn: TimeInterval?
+    var product: ProductSummary?
 
     @State private var start = Date.now
 
     var body: some View {
         let opens = opensIn.map { start.addingTimeInterval($0) }
         DealCard(
-            ProgressSampleView.kettle,
+            product ?? ProgressSampleView.kettle,
             opening: opens.map { DealCard.Opening($0, label: Text(verbatim: "Starts in")) },
             ends: (opens ?? start).addingTimeInterval(3 * 60 * 60),
             endedText: Text(verbatim: "Deal ended"),
@@ -278,5 +285,17 @@ private struct DeadlineSample: View {
 
     var body: some View {
         Countdown(until: start.addingTimeInterval(secondsLeft), endedText: Text(verbatim: "Deal ended"))
+    }
+}
+
+extension ProgressSample {
+    /// The product this sample's deal card prices in place of the kettle: the display samples' shirt sold in sizes from
+    /// 899 to 1,299 Indian rupees, or their bike hired at 899 a week; nil for the other samples.
+    var pricedProduct: ProductSummary? {
+        switch self {
+        case .dealCardPriceRange: DisplaySample.productCardPriceRange.pricedProduct
+        case .dealCardPricePerPeriod: DisplaySample.productCardPricePerPeriod.pricedProduct
+        default: nil
+        }
     }
 }
