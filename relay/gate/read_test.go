@@ -1,6 +1,7 @@
 package gate_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -80,6 +81,14 @@ func filters(t *testing.T, raw ...string) []nostr.Filter {
 	return read
 }
 
+// wrapsAndLabels is a relay's that reads gift wraps to their recipients, and labels (1985) to who.
+func wrapsAndLabels(who gate.Who) gate.ReadPolicy {
+	return gate.ReadPolicy{Rules: []gate.ReadRule{
+		{Kinds: kinds(1059), Who: gate.Recipient},
+		{Kinds: kinds(1985), Who: who},
+	}}
+}
+
 func TestReadPolicy(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -92,13 +101,25 @@ func TestReadPolicy(t *testing.T) {
 		{"a guest reading listings", listingsReads, guest, []string{`{"kinds":[30402],"#g":["tdr1"]}`}, ""},
 		{"a guest reading profiles", listingsReads, guest, []string{`{"kinds":[0],"authors":["` + own + `"]}`}, ""},
 		{"a guest reading a kind no rule names", listingsReads, guest, []string{`{"kinds":[1]}`}, gate.ReadNotServed},
-		{"a guest's filter with no kinds meets the recipient rule", listingsReads, guest,
+		{"a guest's filter with no kinds meets the recipient rule", mailboxReads, guest,
 			[]string{`{"authors":["` + own + `"]}`}, gate.ReadNeedsLogin},
-		{"a filter with no kinds matches every class", listingsReads, loggedIn,
+		{"a filter with no kinds matches every class", mailboxReads, loggedIn,
 			[]string{`{"authors":["` + own + `"]}`}, gate.ReadNeedsRecipient},
 		{"a filter with no kinds matches the kinds no rule names", listingsReads, loggedIn,
 			[]string{`{"#p":["` + own + `"]}`}, gate.ReadNotServed},
 		{"a guest's gift wraps on a listings relay", listingsReads, guest, []string{wrapsFor(tag)}, gate.ReadNeedsLogin},
+
+		// A read no login can serve is refused as one, never with a call to log in.
+		{"a guest's filter with no kinds, where the relay serves some kinds to no one", listingsReads, guest,
+			[]string{`{"authors":["` + own + `"]}`}, gate.ReadNotServed},
+		{"a guest's gift wraps beside a kind no rule names", listingsReads, guest,
+			[]string{`{"kinds":[1059,1],"#p":["` + tag + `"]}`}, gate.ReadNotServed},
+		{"a guest's gift wraps, and a kind no rule names in a second filter", listingsReads, guest,
+			[]string{wrapsFor(tag), `{"kinds":[1]}`}, gate.ReadNotServed},
+		{"a guest's gift wraps beside a kind its rule serves no one", wrapsAndLabels(gate.NoOne), guest,
+			[]string{`{"kinds":[1059,1985],"#p":["` + tag + `"]}`}, gate.ReadNotServed},
+		{"a guest's gift wraps beside a kind its rule names a who reads don't take", wrapsAndLabels(gate.Author), guest,
+			[]string{`{"kinds":[1059,1985],"#p":["` + tag + `"]}`}, gate.ReadNotServed},
 
 		// A mailbox relay, as today's gate reads with logins required: before a login, nothing.
 		{"anonymous gift wraps", mailboxReads, guest, []string{wrapsFor(own)}, gate.ReadNeedsLogin},
@@ -183,8 +204,9 @@ func TestModeratorReads(t *testing.T) {
 		{"a guest can't read reports", reports, guest, `{"kinds":[1984]}`, gate.ReadNeedsLogin},
 		{"a login that isn't a moderator's can't", reports, loggedIn, `{"kinds":[1984]}`, gate.ReadNeedsModerator},
 		{"a moderator can", reports, gate.Session{Logins: []string{own, moderator}}, `{"kinds":[1984]}`, ""},
-		{"a guest's filter with no kinds meets the moderators' rule", reports, guest, `{"ids":["` + id + `"]}`,
-			gate.ReadNeedsLogin},
+		{"a guest's filter with no kinds meets the moderators' rule",
+			gate.ReadPolicy{Rules: append(slices.Clone(reports.Rules), gate.ReadRule{Who: gate.Anyone})},
+			guest, `{"ids":["` + id + `"]}`, gate.ReadNeedsLogin},
 		{"a guest still reads listings", reports, guest, `{"kinds":[30402]}`, ""},
 		{"with no moderators, no one can", gate.ReadPolicy{Rules: reports.Rules},
 			gate.Session{Logins: []string{moderator}}, `{"kinds":[1984]}`, gate.ReadNeedsModerator},
