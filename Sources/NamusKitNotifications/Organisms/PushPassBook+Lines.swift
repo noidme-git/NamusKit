@@ -21,7 +21,7 @@ extension PushPassBook {
         defer { isSendingLines = false }
         var limit = policy.linesPerRequest
         while true {
-            let time = Self.seconds(now())
+            let time = relayNow
             let waiting = currentState().lines
                 .filter { needsSending($0.value, at: time) }
                 .map(\.key)
@@ -83,7 +83,7 @@ extension PushPassBook {
         let next: NextRequest
         switch answer.result {
         case .taken:
-            let until = Self.seconds(now()) + policy.lineLife.components.seconds
+            let until = relayNow + policy.lineLife.components.seconds
             for audience in batch where state.lines[audience] != nil {
                 state.lines[audience] = Line(until: until, isPending: false)
             }

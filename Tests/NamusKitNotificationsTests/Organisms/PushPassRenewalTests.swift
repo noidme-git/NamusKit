@@ -167,6 +167,39 @@ struct PushPassRenewalTests {
         #expect(again.isEmpty)
     }
 
+    // MARK: The relay's clock
+
+    @Test func aPassIsDatedByTheRelaysClock() async throws {
+        // The device's clock is two days fast, and the relay's first answer says so.
+        let relayTime = ScriptedPushRelay.time - 2 * Self.day
+        let fixture = PushPassBookFixture(replies: [.answer("clock", time: relayTime)])
+        await fixture.giveTokens()
+        _ = await fixture.client.send(operation: "hello")
+
+        let pass = try await fixture.book.pass(for: Self.noJitter, classes: [Self.calls])
+
+        let opened = try fixture.open(pass)
+        #expect(opened.madeAt == relayTime)
+        #expect(opened.softEnd == relayTime + 90 * Self.day)
+        #expect(pass.softEndDate == Date(timeIntervalSince1970: TimeInterval(relayTime + 90 * Self.day)))
+    }
+
+    @Test(arguments: [(ahead: Int64(2 * 86_400), isDue: true), (ahead: Int64(12 * 3_600), isDue: false)])
+    func aPassDatedMoreThanADayAheadOfTheRelaysClockIsDue(ahead: Int64, isDue: Bool) async throws {
+        // Made while the device's clock was fast, before the relay said so.
+        let fixture = try await makeFixture([Self.tenDays], replies: [
+            .answer("clock", time: ScriptedPushRelay.time - ahead)
+        ])
+        _ = await fixture.client.send(operation: "hello")
+
+        let renewed = await fixture.book.renewDue()
+
+        #expect(renewed.keys.contains(Self.tenDays) == isDue)
+        if let pass = renewed[Self.tenDays] {
+            #expect(try fixture.open(pass).madeAt == ScriptedPushRelay.time - ahead)
+        }
+    }
+
     // MARK: Lines
 
     @Test func at339DaysALineGoesAgainSoTheRelayKeepsItPast399Days() async throws {

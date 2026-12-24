@@ -41,6 +41,10 @@ import NamusKitWire
 /// of at most ``PassPolicy/linesPerRequest``, ``PassPolicy/requestSpacing`` apart, and go again before the relay would
 /// drop them and whenever it has started afresh. One the relay didn't take waits for the next request.
 ///
+/// The book dates passes and times lines by the relay's clock, as its client's ``PushRelayClient/relayTime`` gives it,
+/// so a device whose clock is wrong still makes passes the relay takes. A pass dated more than a day ahead of that
+/// clock, made before the relay said the device's was fast, is made again.
+///
 /// The install key is the book's own, kept in `installKeys` under the name `"install"`: its public half is in every
 /// pass, and it signs the install's lines. Give the book a ring of its own.
 public actor PushPassBook {
@@ -66,6 +70,9 @@ public actor PushPassBook {
     static let installKeyName = "install"
     /// The relay's operation that sets an install's lines.
     static let linesOperation = "set"
+    /// How far ahead of the relay's clock, in seconds, a pass may be dated before it's due: one dated further was made
+    /// by a clock that has since been corrected, and the relay refuses it until its own clock catches up.
+    static let madeAheadLimit: Int64 = 86_400
 
     let client: PushRelayClient
     let installKeys: KeyRing<SigningKey>
@@ -75,7 +82,6 @@ public actor PushPassBook {
     let lineRequest: PushLineRequest
     let policy: PassPolicy
     let stopwatch: Stopwatch
-    let now: @Sendable () -> Date
     let log: Log
     /// The install key, once read or made.
     var installKey: SigningKey?
@@ -97,7 +103,6 @@ public actor PushPassBook {
     ///   - labels: The labels the relay binds passes and lines to.
     ///   - policy: How passes and lines are timed.
     ///   - clock: The clock the requests of lines are spaced on.
-    ///   - now: The date passes are made and lines are timed from.
     ///   - log: Where the book notes what it does, under the "notifications.push-passes" category: passes made, given
     ///     and renewed, and lines sent, as counts and outcomes, never tokens, audiences, passes or keys.
     /// - Precondition: The policy's ``PassPolicy/linesPerRequest`` is between 1 and 255, its durations are positive,
@@ -110,7 +115,6 @@ public actor PushPassBook {
         labels: Labels,
         policy: PassPolicy = PassPolicy(),
         clock: some Clock<Duration> = ContinuousClock(),
-        now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
     ) {
         precondition((1...255).contains(policy.linesPerRequest), "A request carries from 1 to 255 lines.")
@@ -130,7 +134,6 @@ public actor PushPassBook {
         lineRequest = PushLineRequest(label: labels.lines)
         self.policy = policy
         stopwatch = Stopwatch(clock)
-        self.now = now
         self.log = log
     }
 
@@ -154,7 +157,7 @@ public actor PushPassBook {
             log.warning("Refused a pass for a revoked audience")
             throw .audienceRevoked
         }
-        let time = Self.seconds(now())
+        let time = relayNow
         if let given = state.given[audience], given.pass.classes == classes,
            !isDue(given, of: audience, in: state, at: time) {
             log.debug("Gave the pass made before")
@@ -239,7 +242,7 @@ public actor PushPassBook {
     /// Makes again every pass that's due, and gives them by audience.
     private func renewPasses() async -> [PassAudience: PushPass] {
         let before = currentState()
-        let isAnyDue = before.given.contains { isDue($0.value, of: $0.key, in: before, at: Self.seconds(now())) }
+        let isAnyDue = before.given.contains { isDue($0.value, of: $0.key, in: before, at: relayNow) }
         guard isAnyDue else {
             log.debug("No pass is due")
             return [:]
@@ -247,7 +250,7 @@ public actor PushPassBook {
         guard let key = try? await loadOrCreateInstallKey() else { return [:] }
         // Read again: another call may have changed the book while the key was read.
         var state = currentState()
-        let time = Self.seconds(now())
+        let time = relayNow
         let due = state.given.filter { isDue($0.value, of: $0.key, in: state, at: time) }
         var renewed: [PassAudience: PushPass] = [:]
         for (audience, given) in due {
@@ -271,6 +274,7 @@ public actor PushPassBook {
         given.tokenEpoch != state.tokenEpoch
             || given.pass.sealed.first != client.sealingKey.id
             || time - given.madeAt >= policy.renewAfter.components.seconds + jitter(of: audience)
+            || given.madeAt - time > Self.madeAheadLimit
             || time >= Self.seconds(given.pass.softEndDate)
     }
 
@@ -355,6 +359,12 @@ public actor PushPassBook {
             log.warning("Couldn't read the install key, so the lines wait: \(error)")
             return nil
         }
+    }
+
+    /// The time now by the relay's clock, as far as its answers have told, in whole seconds since 1970: what passes are
+    /// dated and lines are timed by.
+    var relayNow: Int64 {
+        Self.seconds(client.relayTime)
     }
 
     /// The whole seconds since 1970 of `date`, rounded down.

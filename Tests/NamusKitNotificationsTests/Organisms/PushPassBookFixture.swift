@@ -10,8 +10,9 @@ import Testing
 /// A pass book over a scripted push relay, in-memory stores and a hand-moved clock, with what the tests read back: the
 /// passes the relay's side opens and the requests of lines it received.
 ///
-/// The book's clock spaces its requests and dates its passes. The client has a clock of its own, so a request's time
-/// limit never ends in a test, and it dates its requests by the book's clock.
+/// The book's clock spaces its requests. The client has a clock of its own, so a request's time limit never ends in a
+/// test, and dates its requests by the book's clock, moved by what the relay's answers say of its own; the book dates
+/// its passes and lines by the client's.
 struct PushPassBookFixture {
     /// The tests' labels: no relay uses them.
     static let labels = PushPassBook.Labels(pass: TestPushServer.passLabel, lines: Data("example-push/v1/set".utf8))
@@ -61,7 +62,6 @@ struct PushPassBookFixture {
                 labels: Self.labels,
                 policy: policy,
                 clock: clock,
-                now: { clock.date },
                 log: log
             )
         }
