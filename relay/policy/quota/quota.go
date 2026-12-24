@@ -130,6 +130,10 @@ const (
 //     cap while its key is new;
 //   - "<id>.edits": a newer version of an item that has had as many today as the cap.
 //
+// An event a moderator approved (policy.Facts.Approved) was counted as its chain held it, so as the relay imports it,
+// on that day or a later one, it meets no daily cap and counts again toward none: only its slot, published date and
+// renewals are checked, and recorded, as any version's are.
+//
 // An item is what the relay keeps at one address, from the first version it takes there until a deletion or a
 // moderator's takedown frees the address; a version the relay takes after that starts a new item. A version older
 // than the newest the relay keeps of its item is one the relay drops (nostr.Event.Replaces): the quota has no opinion
@@ -341,6 +345,20 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 		}
 		next.Renewals++
 	}
+	if !f.Approved(ev.ID) { // an event a moderator approved was counted as its chain held it
+		if p = q.countToday(p, in, f, edit, v); p.has {
+			return p
+		}
+	}
+	p.writes = append(p.writes, write{a, next})
+	return p
+}
+
+// countToday is p counting in, a version of an item of the quota's kinds, toward the quota's daily caps, on the facts
+// f, or refusing it, rate-limited, when it's over one: edit says it's a newer version of the item the relay keeps at
+// its address, and v is what the quota's reader read of it.
+func (q *Quota) countToday(p plan, in policy.Input, f policy.Facts, edit bool, v Version) plan {
+	ev := in.Event
 	if _, seen := f.FirstSeen(ev.PubKey); !seen && q.network != nil && in.Source.Network != "" {
 		name := "network:" + in.Source.Network
 		n := q.today(f, name, in.Now)
@@ -361,6 +379,7 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 		}
 		q.add(&p, name, n, in.Now)
 	case edit && q.edits != nil:
+		a, _ := ev.Address()
 		name := "edits:" + a.String()
 		n := q.today(f, name, in.Now)
 		if v.Category != "" && n >= *q.edits { // a version that takes no slot always passes, and counts
@@ -368,7 +387,6 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 		}
 		q.add(&p, name, n, in.Now)
 	}
-	p.writes = append(p.writes, write{a, next})
 	return p
 }
 

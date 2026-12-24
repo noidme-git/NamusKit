@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/policytest"
 	"github.com/noidme-git/NamusKit/relay/policy/quota"
 )
@@ -58,4 +59,38 @@ func TestHeldItemsCountTowardTheDailyCaps(t *testing.T) {
 				home("dave").Input(item("one", "bikes", noon), noon), over},
 		})
 	})
+}
+
+func TestAnApprovedItemIsntCountedAgainAsItsImported(t *testing.T) {
+	q := newQuota(t, quota.QuotaConfig{Kinds: counted, NewKey: &quota.NewKeyQuota{YoungerThan: days(7),
+		NewPerDay: atMost(2)}, NewKeysPerNetworkPerDay: atMost(1)})
+	r := newRelay(t, newHold(t, newKeysHeld), q)
+	one, two := alice.Input(item("one", "bikes", noon), noon), alice.Input(item("two", "bikes", noon), noon)
+	r.play(t, []step{{"a new key's item", one, heldNew}, {"and its next, the last its cap takes today", two, heldNew}})
+	r.approveHeld(t, one, two)
+	later := noon.Add(time.Hour)
+	r.play(t, []step{
+		{"approved, and imported the same day: counted as it was held", imported(one, later), ""},
+		{"the other, imported with it", imported(two, later), ""},
+		{"while the key's cap still counts its holds", alice.Input(item("three", "bikes", later), later),
+			tightForNew("39600")},
+	})
+	for _, d := range []string{"one", "two"} {
+		if _, kept := r.facts.Address(addressOf(alice, d)); !kept {
+			t.Errorf("the imported item at %q took no slot", d)
+		}
+	}
+}
+
+// approveHeld approves each of ins, events the relay holds, as a moderator does, without importing them.
+func (r *relay) approveHeld(t *testing.T, ins ...policy.Input) {
+	t.Helper()
+	for _, in := range ins {
+		held, isHeld := r.facts.Holds[in.Event.ID]
+		if !isHeld {
+			t.Fatal("approving an event the relay doesn't hold")
+		}
+		held.Approved = true
+		r.facts.Holds[in.Event.ID] = held
+	}
 }
