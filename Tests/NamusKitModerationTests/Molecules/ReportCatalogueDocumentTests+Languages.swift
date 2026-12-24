@@ -55,6 +55,22 @@ extension ReportCatalogueDocumentTests {
         #expect(try Self.firstTitle(ReportCatalogue(document: document, languages: ["zh-HK"])) == "Hant")
     }
 
+    @Test(
+        "Failing a lookup, a tag offered in another script than the person's is passed over, for their next language",
+        arguments: [
+            (["zh-Hans-CN", "en"], "zh-Hant", "en"), (["sr-Latn-RS", "en"], "sr-Cyrl", "en"),
+            (["zh-Hans-CN"], "zh-Hant", "en"), (["sr-Latn-RS", "en"], "sr-RS", "sr-RS"),
+            (["sr-RS", "en"], "sr-Cyrl", "sr-Cyrl")
+        ]
+    )
+    func nearMatchKeepsTheScript(_ preferred: [String], _ offered: String, _ picked: String) throws {
+        let document = Self.document(
+            languages: #"["en", "\#(offered)"]"#,
+            title: #"{"en": "en", "\#(offered)": "\#(offered)"}"#
+        )
+        #expect(try Self.firstTitle(ReportCatalogue(document: document, languages: preferred)) == picked)
+    }
+
     @Test("Tags are matched ignoring the case of ASCII letters only, as every language's code does it")
     func asciiCaseOnly() throws {
         let document = Self.document(languages: #"["en", "ko"]"#, title: #"{"en": "EN", "ko": "KO"}"#)

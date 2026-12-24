@@ -144,7 +144,10 @@ document offers for the first of the person's it has one for:
    zh-Hans-CN finds zh-Hans before zh, and a person reading Simplified Chinese never gets Traditional when both are
    offered.
 2. Failing that, the tag offered that shares the most of its first parts, at least the first, the earliest offered on
-   a tie: zh-Hans-CN finds zh-Hans-SG before zh-Hant-TW.
+   a tie: zh-Hans-CN finds zh-Hans-SG before zh-Hant-TW. A tag in another script is never picked this way: when both
+   tags have a script, a second part of 4 letters such as `Hans` or `Latn`, and they differ, the tag offered is
+   passed over. So a person whose languages are zh-Hans-CN then en, reading a document in en and zh-Hant, gets en,
+   and sr-Latn-RS then en against en and sr-Cyrl gets en too.
 
 Tags are compared ignoring the case of ASCII letters only, as code in any language can, and a person's underscore
 reads as a hyphen. When the document offers none of the person's languages, its first is picked. A word missing in
