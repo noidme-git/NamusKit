@@ -11,10 +11,10 @@ listing is an addressable event its owner signs, NIP-99's classified listing by 
 and copied to the public relays the app names. Photos go to Blossom hosts through NamusKitNostr's `BlossomClient`.
 
 ```swift
+let pool = RelayPool(relays: relays, makeRelay: { url in Relay(url: url, connector: connector) })
 let codec = ListingEventCodec(categories: catalogue)
 let service = NostrListingService(
     pool: pool,
-    makeRelay: { url in Relay(url: url, connector: connector) },
     signer: LocalSigner(key),
     codec: codec,
     configuration: .init(relay: appRelay, mirrorRelays: publicRelays, moderators: moderatorKeys),
@@ -61,7 +61,7 @@ time, are recorded by its address in the service's file store.
 ### Endings
 
 A deleted listing goes with a NIP-09 deletion of its address and its latest version, with its kind, to every relay
-recorded for it and every relay listed now, so it reaches a mirror the app has since dropped, through a relay the app's
+recorded for it and every relay listed now, so it reaches a mirror the app has since dropped, through a relay the pool's
 `makeRelay` makes for it. A sold listing goes to all of them as sold first, with an expiry no later than the format's
 ``ListingEventFormat/soldLifetime``, so a relay that ignores deletions shows it sold, and then its deletion goes to them
 all. While a relay that might take a deletion when it's sent again hasn't, after a rate limit, a want of credentials,

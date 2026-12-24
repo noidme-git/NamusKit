@@ -138,10 +138,9 @@ public actor NostrListingService: ListingService {
     /// Creates a service over a relay pool.
     ///
     /// - Parameters:
-    ///   - pool: The pool, which has relays at the configuration's URLs.
-    ///   - makeRelay: Makes a relay for a URL the pool has none for, such as a mirror the app has since dropped, for
-    ///     one deletion: the app makes it as it makes the pool's, on its own network route. Nil by default, which
-    ///     sends deletions only to the pool's relays.
+    ///   - pool: The pool, which has relays at the configuration's URLs. Made with a way to make a relay, it reaches
+    ///     one it has none for, such as a mirror the app has since dropped, for a deletion; made without, deletions go
+    ///     only to its relays.
     ///   - signer: The person's key, which signs their listings and photo uploads.
     ///   - codec: How listings are written as events, and the marketplace's catalogue.
     ///   - configuration: Where listings are published and read.
@@ -154,7 +153,6 @@ public actor NostrListingService: ListingService {
     ///     relays' codes and redacted identifiers, never a listing's words, a place or a key.
     public init(
         pool: RelayPool,
-        makeRelay: (@Sendable (URL) -> Relay)? = nil,
         signer: some NostrSigner,
         codec: ListingEventCodec,
         configuration: Configuration,
@@ -164,7 +162,7 @@ public actor NostrListingService: ListingService {
         log: Log = .disabled
     ) {
         self.init(
-            relays: PoolRelays(pool: pool, makeRelay: makeRelay), signer: signer, codec: codec,
+            relays: PoolRelays(pool: pool), signer: signer, codec: codec,
             configuration: configuration, store: store, photos: photos, now: now, log: log
         )
     }
