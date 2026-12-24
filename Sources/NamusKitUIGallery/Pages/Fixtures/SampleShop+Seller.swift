@@ -14,7 +14,7 @@ extension SampleShop {
     }
 
     /// What the buyer and the seller wrote by `now`, as far as `state` goes: nothing yet; a question and the seller's
-    /// answer; the buyer's offer under it; the seller's own price and why; or the jacket gone.
+    /// answer; the buyer's offer under it; the seller's counteroffer and why; or the jacket gone.
     static func sellerMessages(_ state: SellerChatState, now: Date) -> [SampleMessage] {
         func item(_ id: String, _ author: String?, minutesAgo: Int, _ content: SampleMessageContent) -> SampleMessage {
             SampleMessage(
@@ -27,7 +27,7 @@ extension SampleShop {
         }
         let question = item("s1", nil, minutesAgo: 40, .text("Hi! Is this still available?"))
         let answer = item("s2", seller.id, minutesAgo: 32, .text("Yes, it is. Worn twice, no marks anywhere."))
-        let offer = item("s3", nil, minutesAgo: 20, .offer(2_000))
+        let offer = item("s3", nil, minutesAgo: 20, .offer(SampleOfferStep(offer: "s3", .make, amount: 2_000)))
         switch state {
         case .firstQuestion:
             return []
@@ -40,7 +40,7 @@ extension SampleShop {
         case .reply:
             return [
                 question, answer, offer,
-                item("s4", seller.id, minutesAgo: 6, .offer(2_100)),
+                item("s4", seller.id, minutesAgo: 6, .offer(SampleOfferStep(offer: "s3", .counter, amount: 2_100))),
                 item("s5", seller.id, minutesAgo: 6, .text("I can do this. It came with a spare button too."))
             ]
         case .soldOut:

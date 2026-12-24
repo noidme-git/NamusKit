@@ -42,9 +42,10 @@ struct ChatScreenTests {
     func sendItem() throws {
         var thread = ChatThread(outsider)
         thread.draft = "And the colour?"
-        thread.perform(.sendItem(.offer(1_500)), at: now.addingTimeInterval(60))
+        let offer = SampleMessageContent.offer(SampleOfferStep(offer: "o1", .make, amount: 1_500))
+        thread.perform(.sendItem(offer), at: now.addingTimeInterval(60))
         let sent = try #require(thread.messages.last)
-        #expect(sent.content == .offer(1_500))
+        #expect(sent.content == offer)
         #expect(sent.isMine)
         #expect(sent.status == .pending)
         #expect(sent.replyTo == nil)
@@ -129,13 +130,15 @@ struct ChatScreenTests {
         #expect(newest.allSatisfy { $0.isMine && $0.status == .pending })
     }
 
-    @Test("An offer reads as an offer in a quote of it, with no words of its own")
+    /// A quote of an offer said "Offer" in the gallery's own words, beside no amount, where any chat reads the text
+    /// the step was sent with.
+    @Test("A step of an offer reads in a quote of it as the kit's text it's sent with, amount and all")
     func offerQuote() {
-        #expect(SampleMessageContent.offer(1_500).excerpt == nil)
-        guard case .custom(let systemImage, _) = SampleMessageContent.offer(1_500).kind else {
-            Issue.record("an offer is its own kind")
-            return
-        }
-        #expect(systemImage == "tag")
+        let made = SampleMessageContent.offer(SampleOfferStep(offer: "o1", .make, amount: 1_500))
+        #expect(made.kind == .text)
+        #expect(made.excerpt == "Offered ₹1,500")
+        #expect(SampleMessageContent.offer(SampleOfferStep(offer: "o1", .counter, amount: 1_400)).excerpt
+            == "Countered with ₹1,400")
+        #expect(SampleMessageContent.offer(SampleOfferStep(offer: "o1", .decline)).excerpt == "Declined the offer")
     }
 }

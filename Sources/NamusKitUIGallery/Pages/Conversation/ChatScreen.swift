@@ -2,10 +2,11 @@ import NamusKitUI
 import SwiftUI
 
 /// A conversation as every conversation page fills its template: the timeline's rows, each item in its author's
-/// bubble; who's typing at its foot; the composer, which replies, edits, comments, records a voice message or says why
-/// the person can't write, under the page's own accessory; Delete, which asks first, and Cancel in its place while
-/// selecting; the jump back to the newest; a failure with a way to try again; and the conversation's photos and
-/// videos full screen, opened at the one tapped, or a photo seen once alone, once.
+/// bubble, an offer as its card; who's typing at its foot; the composer, which replies, edits, comments, records a
+/// voice message or says why the person can't write, under the page's own accessory; Delete, which asks first, and
+/// Cancel in its place while selecting; the jump back to the newest; a failure with a way to try again; the kit's
+/// sheet for the amount an offer's Counter answers with, the amount countered in its field; and the conversation's
+/// photos and videos full screen, opened at the one tapped, or a photo seen once alone, once.
 ///
 /// The page brings only what's its own: the title, the banners, a row of its own before the items, the composer's
 /// accessory, what shows while nothing has been written, under the conversation's notes, and what the composer's
@@ -98,6 +99,14 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
             Button(String("Delete for Me"), role: .destructive) { perform(.confirmDeletion) }
             Button(String("Cancel"), role: .cancel) { perform(.cancelDeletion) }
         }
+        .offerEntry(
+            isPresented: asksForCounter,
+            step: .counter,
+            currencyCode: thread.countering?.price.currencyCode ?? SampleShop.currency,
+            suggested: thread.countering?.price.amount
+        ) { amount in
+            perform(.counter(amount))
+        }
         .presentsFullScreen(isPresented: Binding { viewing != nil } set: { if !$0 { viewing = nil } }) {
             viewing = nil
         } content: {
@@ -114,6 +123,16 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         Binding { thread.isAskingToDelete } set: { isAsking in
             if !isAsking, thread.isAskingToDelete {
                 perform(.cancelDeletion)
+            }
+        }
+    }
+
+    /// Whether the sheet asks for the amount to counter an offer with, as the conversation keeps it: the sheet closing
+    /// without sending stops countering.
+    private var asksForCounter: Binding<Bool> {
+        Binding { thread.countering != nil } set: { isAsking in
+            if !isAsking, thread.countering != nil {
+                perform(.cancelCounter)
             }
         }
     }

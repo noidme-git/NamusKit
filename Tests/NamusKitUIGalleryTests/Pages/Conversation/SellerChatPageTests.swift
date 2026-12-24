@@ -7,9 +7,9 @@ import Testing
 @testable import NamusKitUIGallery
 
 /// A conversation with a seller about something on sale: the questions offered before the first one, offers below
-/// the price once the seller answers, answers to the seller's own price, none for a product sold out; the product
-/// pinned over the conversation; what each state writes (never a name, what anyone wrote or an amount); and its
-/// drawing in both directions and at the largest text size.
+/// the price once the seller answers, answers to the seller's counteroffer, none for a product sold out; each offer
+/// as the kit's card and each answer from it; the product pinned over the conversation; what each state writes (never
+/// a name, what anyone wrote or an amount); and its drawing in both directions and at the largest text size.
 @MainActor
 struct SellerChatPageTests {
     private let now = SampleChats.moment
@@ -34,19 +34,102 @@ struct SellerChatPageTests {
         #expect(chat.thread.messages.isEmpty, "a question waits in the field for the person to send it")
     }
 
-    @Test("Once the seller answers, offers below the price are offered, rounded down to a hundred, each sent at once")
+    @Test("Once the seller answers, offers below the price are offered, rounded down to a hundred, each made at once")
     func offers() throws {
         var chat = SellerChat(.answered, now: now)
         #expect(chat.suggestions == [.offer(2_000), .offer(1_900), .offer(1_800)])
         chat.choose(1, at: now)
         let sent = try #require(chat.thread.messages.last)
-        #expect(sent.content == .offer(1_900))
+        #expect(sent.content == .offer(SampleOfferStep(offer: sent.id, .make, amount: 1_900)))
+        #expect(sent.content.excerpt == "Offered ₹1,900", "a list's row and a quote read the text it's sent with")
         #expect(sent.isMine)
         #expect(sent.status == .pending)
+        #expect(chat.thread.offer(of: sent) == OfferSummary(
+            id: sent.id, step: .make, price: SampleShop.rupees(1_900), state: .open, isFromYou: true
+        ))
         #expect(chat.suggestions.isEmpty, "while the offer waits for the seller, nothing more is offered")
     }
 
-    @Test("While the person's offer waits nothing is suggested; the seller's own price brings answers to it")
+    /// The offers showed in their bubbles as a price with the gallery's own caption, so no one could answer one:
+    /// every answer was words in the field.
+    @Test("Each offer shows as the kit's card: the person's own waits, countered it says so, the seller's is theirs")
+    func offerCards() throws {
+        let waiting = SellerChat(.offer, now: now).thread
+        let own = try #require(waiting.messages.last)
+        #expect(waiting.entry(for: own, run: .alone).offer == OfferSummary(
+            id: "s3", step: .make, price: SampleShop.rupees(2_000), state: .open, isFromYou: true
+        ))
+        let reply = SellerChat(.reply, now: now).thread
+        let made = try #require(reply.messages.first { $0.id == "s3" })
+        let countered = try #require(reply.messages.first { $0.id == "s4" })
+        #expect(reply.offer(of: made)?.state == .countered)
+        #expect(reply.offer(of: countered) == OfferSummary(
+            id: "s3", step: .counter, price: SampleShop.rupees(2_100), state: .open, isFromYou: false
+        ))
+        #expect(reply.entry(for: try #require(reply.messages.last), run: .alone).offer == nil, "words have no card")
+    }
+
+    @Test("Accept answers the seller's counteroffer with a step of its own; the card then says accepted")
+    func accept() throws {
+        var chat = SellerChat(.reply, now: now)
+        chat.thread.perform(.respond("s4", .accept), at: now)
+        let sent = try #require(chat.thread.messages.last)
+        #expect(sent.content == .offer(SampleOfferStep(offer: "s3", .accept, amount: 2_100)))
+        #expect(sent.content.excerpt == "Accepted the offer of ₹2,100")
+        #expect(chat.thread.offer(of: sent) == nil, "an answer shows as its text, not as a card")
+        let countered = try #require(chat.thread.messages.first { $0.id == "s4" })
+        #expect(chat.thread.offer(of: countered)?.state == .accepted)
+        #expect(chat.suggestions.isEmpty, "once the person answers, nothing more is suggested")
+        chat.thread.perform(.respond("s4", .decline), at: now)
+        #expect(chat.thread.messages.last == sent, "an offer that ended takes no other answer")
+    }
+
+    @Test("Counter asks for the person's amount, the seller's in the field; it goes as their own counteroffer")
+    func counter() throws {
+        var chat = SellerChat(.reply, now: now)
+        let before = chat.thread.messages
+        chat.thread.perform(.respond("s4", .counter), at: now)
+        #expect(chat.thread.countering?.price == SampleShop.rupees(2_100), "the sheet opens with the seller's amount")
+        #expect(chat.thread.messages == before, "nothing goes until the person sends an amount")
+        chat.thread.perform(.counter(2_050), at: now)
+        #expect(chat.thread.countering == nil, "the sheet closes once the amount went")
+        let sent = try #require(chat.thread.messages.last)
+        #expect(sent.content == .offer(SampleOfferStep(offer: "s3", .counter, amount: 2_050)))
+        #expect(chat.thread.offer(of: sent) == OfferSummary(
+            id: "s3", step: .counter, price: SampleShop.rupees(2_050), state: .open, isFromYou: true
+        ))
+        let seller = try #require(chat.thread.messages.first { $0.id == "s4" })
+        #expect(chat.thread.offer(of: seller)?.state == .countered)
+    }
+
+    @Test("Closing the counteroffer's sheet without an amount sends nothing")
+    func counterClosed() {
+        var chat = SellerChat(.reply, now: now)
+        let before = chat.thread.messages
+        chat.thread.perform(.respond("s4", .counter), at: now)
+        chat.thread.perform(.cancelCounter, at: now)
+        #expect(chat.thread.countering == nil)
+        chat.thread.perform(.counter(2_050), at: now)
+        #expect(chat.thread.messages == before, "an amount after the sheet closed goes nowhere")
+    }
+
+    @Test("Withdraw takes back the person's own open offer; answers that aren't theirs to give change nothing")
+    func withdraw() throws {
+        var chat = SellerChat(.offer, now: now)
+        let before = chat.thread.messages
+        chat.thread.perform(.respond("s3", .accept), at: now)
+        chat.thread.perform(.respond("s3", .counter), at: now)
+        #expect(chat.thread.messages == before, "the person can't accept or counter their own offer")
+        #expect(chat.thread.countering == nil)
+        chat.thread.perform(.respond("s3", .withdraw), at: now)
+        let sent = try #require(chat.thread.messages.last)
+        #expect(sent.content == .offer(SampleOfferStep(offer: "s3", .withdraw)))
+        #expect(sent.content.excerpt == "Withdrew the offer")
+        let made = try #require(chat.thread.messages.first { $0.id == "s3" })
+        #expect(chat.thread.offer(of: made)?.state == .withdrawn)
+    }
+
+    @Test("While the person's offer waits nothing is suggested; the seller's counteroffer brings answers to it")
     func sellerPrice() {
         #expect(SellerChat(.offer, now: now).suggestions.isEmpty)
         var chat = SellerChat(.reply, now: now)
@@ -97,13 +180,15 @@ struct SellerChatPageTests {
 
     @Test("Each state is drawn under its template's phase, and nothing written carries a name, a word or an amount",
           arguments: [
-              (SellerChatState.firstQuestion, "appeared phase=empty"),
-              (.answered, "appeared phase=loaded"),
-              (.offer, "appeared phase=loaded"),
-              (.reply, "appeared phase=loaded"),
-              (.soldOut, "appeared phase=loaded")
+              (SellerChatState.firstQuestion, "appeared phase=empty", [String]()),
+              (.answered, "appeared phase=loaded", []),
+              (.offer, "appeared phase=loaded", ["shown state=open isFromYou=true"]),
+              (.reply, "appeared phase=loaded", [
+                  "shown state=countered isFromYou=true", "shown state=open isFromYou=false"
+              ]),
+              (.soldOut, "appeared phase=loaded", [])
           ])
-    func states(state: SellerChatState, appeared: String) {
+    func states(state: SellerChatState, appeared: String, cards: [String]) {
         let entries = PageChecks.entries(of: NavigationStack { SellerChatPage(state: state, now: now) })
         let written = PageChecks.written(entries, in: ConversationTemplateEvents.category)
         #expect(written.first { $0.level == .notice } == Written(.notice, appeared))
@@ -111,6 +196,8 @@ struct SellerChatPageTests {
         let shown = PageChecks.written(entries, in: SuggestionChipsEvents.category)
         #expect(shown.first == (chips == 0 ? nil : Written(.debug, "shown count=\(chips)")))
         #expect(!PageChecks.written(entries, in: ProductCardEvents.category).isEmpty, "the pinned product is drawn")
+        let offers = PageChecks.written(entries, in: OfferCardEvents.category)
+        #expect(Set(offers.map(\.message)) == Set(cards), "each offer is drawn as the kit's card")
         PageChecks.expectNothingPrivate(in: entries, hiding: hidden)
     }
 

@@ -3,11 +3,11 @@ import NamusKitUI
 import SwiftUI
 
 /// One conversation as its page keeps it: who it's with, its items oldest first, what the person is writing and what
-/// the composer is doing, the items ticked, each voice message's player, the call the person started from it, and the
-/// pictures its sample picker has handed over. A value its page keeps, or the list it opens from, through the page's
-/// binding; every send, reply, edit, reaction, vote, recording, deletion and opening goes through
-/// ``perform(_:at:)``, a call starts through ``startCall(hasVideo:)``, a pick goes through ``sendPicked(_:at:)``, and
-/// what the timeline shows is worked out from it.
+/// the composer is doing, the items ticked, each voice message's player, the offer being countered, the call the
+/// person started from it, and the pictures its sample picker has handed over. A value its page keeps, or the list it
+/// opens from, through the page's binding; every send, reply, edit, reaction, vote, offer, recording, deletion and
+/// opening goes through ``perform(_:at:)``, a call starts through ``startCall(hasVideo:)``, a pick goes through
+/// ``sendPicked(_:at:)``, and what the timeline shows is worked out from it.
 struct ChatThread: Equatable {
     /// How far apart two items from one author may be and still run together.
     static let runGap: TimeInterval = 10 * 60
@@ -30,6 +30,8 @@ struct ChatThread: Equatable {
     private(set) var isSelecting = false
     /// Whether Delete is asking before it deletes the items ticked.
     private(set) var isAskingToDelete = false
+    /// The item whose offer the person is countering, while the sheet asks for their amount; nil while they aren't.
+    private(set) var counteredItem: String?
     /// The first item the person hadn't read as they last opened it, where the line that counts what they hadn't
     /// sits; nil where they'd read everything.
     private(set) var firstUnread: String?
@@ -152,6 +154,7 @@ struct ChatThread: Equatable {
     mutating func perform(_ action: ChatAction, at date: Date) -> ChatMedia? {
         switch action {
         case .send, .sendItem, .cancelComposing, .reply, .edit: compose(action, at: date)
+        case .makeOffer, .respond, .counter, .cancelCounter: negotiate(action, at: date)
         case .retry, .tapReaction, .vote, .startTransfer, .cancelTransfer, .retryTransfer: change(action)
         case .startRecording, .lockRecording, .sendRecording, .discardRecording: record(action, at: date)
         case .select, .toggleSelection, .endSelecting, .delete: select(action)
@@ -234,6 +237,39 @@ extension ChatThread {
         }
         draft = ""
         composing = .writing
+    }
+
+    /// Makes an offer, answers one from its card, and counters one with the amount the sheet sends: each a step of its
+    /// own, as the person's newest item, where the offer takes it. Counter asks for the amount first; the sheet's
+    /// closing without one sends nothing.
+    private mutating func negotiate(_ action: ChatAction, at date: Date) {
+        switch action {
+        case .makeOffer(let amount):
+            take(SampleOfferStep(offer: nextSentID, .make, amount: amount), at: date)
+        case .respond(let id, let answer):
+            guard let message = messages.first(where: { $0.id == id }),
+                  let step = offers.step(answering: message, with: answer) else { return }
+            if answer == .counter {
+                counteredItem = id
+            } else {
+                take(step, at: date)
+            }
+        case .counter(let amount):
+            if let offer = countering {
+                take(SampleOfferStep(offer: offer.id, .counter, amount: amount), at: date)
+            }
+            counteredItem = nil
+        case .cancelCounter:
+            counteredItem = nil
+        default:
+            break
+        }
+    }
+
+    /// Sends `step` as the person's newest item, where its offer takes it from them now.
+    private mutating func take(_ step: SampleOfferStep, at date: Date) {
+        guard offers.accepts(step, byYou: true) else { return }
+        append(.offer(step), replyingTo: nil, at: date)
     }
 
     /// Changes one item: a retry, a reaction, a vote, or a download.
@@ -359,11 +395,17 @@ extension ChatThread {
         selection.subtract(ids)
     }
 
+    /// The identifier the person's next item goes with.
+    private var nextSentID: String {
+        "sent-\(sentCount + 1)"
+    }
+
     /// Adds `content` as the person's newest item, still sending, answering `quoted`.
     private mutating func append(_ content: SampleMessageContent, replyingTo quoted: String?, at date: Date) {
+        let id = nextSentID
         sentCount += 1
         messages.append(SampleMessage(
-            id: "sent-\(sentCount)", author: nil, date: date, content: content, status: .pending, replyTo: quoted
+            id: id, author: nil, date: date, content: content, status: .pending, replyTo: quoted
         ))
     }
 

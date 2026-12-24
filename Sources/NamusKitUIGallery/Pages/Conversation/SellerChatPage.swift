@@ -3,7 +3,7 @@ import NamusKitUI
 import SwiftUI
 
 /// The states a conversation with a seller about something on sale is shown in: before the first question; once the
-/// seller answers; with the person's offer waiting; with the seller's own price; and with the product sold out.
+/// seller answers; with the person's offer waiting; with the seller's counteroffer; and with the product sold out.
 enum SellerChatState: PageState {
     case firstQuestion
     case answered
@@ -25,8 +25,9 @@ enum SellerSuggestion: Equatable {
 
 /// A conversation with a seller about one product, as its page keeps it: the conversation, the product it's about,
 /// and what to suggest next. Before anything is written it suggests questions; once the seller answers, offers below
-/// the price, while the person has made none and the product is still for sale; once the seller names a price after
-/// the person last wrote, answers to it. Every change goes through the conversation's ``ChatThread``.
+/// the price, while the person has made none and the product is still for sale; once the seller counters with an
+/// amount after the person last wrote, while it's open, answers to it. Every change, and every answer from an offer's
+/// card, goes through the conversation's ``ChatThread``, which keeps the offers by their steps.
 struct SellerChat: Equatable {
     /// The questions suggested before the first one.
     static let questions = ["Is this still available?", "Is the price final?", "Can you send more photos?"]
@@ -58,15 +59,15 @@ struct SellerChat: Equatable {
         thread.contact(SampleShop.seller.id)
     }
 
-    /// The newest price the seller named, where they named it after the person last wrote; nil otherwise.
+    /// The amount the seller's open offer names, where they named it after the person last wrote; nil otherwise.
     var sellerPrice: Decimal? {
         let messages = thread.messages
-        guard let index = messages.lastIndex(where: { !$0.isMine && Self.price(in: $0) != nil }),
+        guard let index = messages.lastIndex(where: { !$0.isMine && thread.offer(of: $0)?.state == .open }),
               index > messages.lastIndex(where: \.isMine) ?? -1 else { return nil }
-        return Self.price(in: messages[index])
+        return thread.offer(of: messages[index])?.price.amount
     }
 
-    /// What to suggest now: questions before anything is written; answers to the seller's own price; offers once the
+    /// What to suggest now: questions before anything is written; answers to the seller's open offer; offers once the
     /// seller answers, while the person has made none; nothing while the person waits, or once the product is gone.
     var suggestions: [SellerSuggestion] {
         let messages = thread.messages
@@ -75,7 +76,7 @@ struct SellerChat: Equatable {
         if sellerPrice != nil {
             return Self.answers.map(SellerSuggestion.words)
         }
-        let hasOffered = messages.contains { $0.isMine && Self.price(in: $0) != nil }
+        let hasOffered = messages.contains { $0.isMine && thread.offer(of: $0) != nil }
         let sellerAnswered = messages.contains { !$0.isMine }
         return sellerAnswered && !hasOffered ? offers : []
     }
@@ -99,7 +100,7 @@ struct SellerChat: Equatable {
         )
     }
 
-    /// Does what the suggestion at `index` asks, at `date`: fills the field, or sends the offer.
+    /// Does what the suggestion at `index` asks, at `date`: fills the field, or makes the offer.
     mutating func choose(_ index: Int, at date: Date) {
         let suggestions = suggestions
         guard suggestions.indices.contains(index) else { return }
@@ -107,23 +108,19 @@ struct SellerChat: Equatable {
         case .words(let words):
             thread.draft = words
         case .offer(let amount):
-            thread.perform(.sendItem(.offer(amount)), at: date)
+            thread.perform(.makeOffer(amount), at: date)
         }
-    }
-
-    /// The price `message` offers, where it's an offer.
-    private static func price(in message: SampleMessage) -> Decimal? {
-        guard case .offer(let amount) = message.content else { return nil }
-        return amount
     }
 }
 
 /// A conversation with a seller about something they sell: the product pinned over it, opening its page; the seller
-/// in the navigation bar; suggestions over the composer, which put a question or an answer in the field, or send an
-/// offer at once; each offer in its bubble as a price; and, before the first question, an invitation to ask one.
+/// in the navigation bar; suggestions over the composer, which put a question or an answer in the field, or make an
+/// offer at once; each offer in its bubble as the kit's card, whose answers go at once, and whose Counter asks for
+/// the amount first; and, before the first question, an invitation to ask one.
 ///
 /// It fills a ``ChatScreen`` with a ``PersonTitle``, a ``ProductCard`` in the list style pinned in the banners,
-/// ``SuggestionChips`` over the composer, and an ``EmptyState``.
+/// ``SuggestionChips`` over the composer, and an ``EmptyState``; the screen draws each offer as an ``OfferCard`` and
+/// asks for a counter's amount with ``SwiftUI/View/offerEntry(isPresented:step:currencyCode:suggested:onSend:)``.
 struct SellerChatPage: View {
     @State private var chat: SellerChat
     /// Whether the person opened the pinned product's page.

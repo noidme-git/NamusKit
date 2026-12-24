@@ -9,6 +9,10 @@ enum SampleChats {
     /// The moment the messenger's pages are drawn at in tests: the shop's, so every page's dates agree.
     static let moment = SampleShop.moment
 
+    /// The language the samples' people write their messages in, as every made-up message is: English, as India
+    /// writes it, so the text an offer's step goes with reads its rupees as they'd send it.
+    static let writing = Locale(identifier: "en_IN")
+
     /// Everyone the person using the app writes to, and one stranger who isn't in their contacts.
     static let contacts: [SampleContact] = [
         SampleContact(id: "c101", name: "Priya", about: "At the book fair all week", presence: .online),

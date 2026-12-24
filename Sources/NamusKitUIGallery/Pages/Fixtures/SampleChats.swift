@@ -182,13 +182,13 @@ enum SampleMessageContent: Sendable, Equatable {
     case contact(String)
     /// A poll.
     case poll(SamplePoll)
-    /// A price offered for something on sale, in rupees.
-    case offer(Decimal)
+    /// A step of an offer for something on sale: making it, countering it, or answering it.
+    case offer(SampleOfferStep)
 
     /// The kind of content, as a quote of it and a list's row name it.
     var kind: ContentKind {
         switch self {
-        case .text, .link: .text
+        case .text, .link, .offer: .text
         case .photo, .viewOncePhoto, .album: .photo
         case .video(_, let length, _): .video(length)
         case .voice(let length): .voice(length)
@@ -197,19 +197,20 @@ enum SampleMessageContent: Sendable, Equatable {
         case .liveLocation: .liveLocation
         case .contact: .contact
         case .poll: .poll
-        case .offer: .custom(systemImage: "tag", title: Text(verbatim: "Offer"))
         }
     }
 
-    /// The words a quote of it and a list's row show of it; nil where its kind says enough.
+    /// The words a quote of it and a list's row show of it, an offer's step the text it's sent with; nil where its
+    /// kind says enough.
     var excerpt: String? {
         switch self {
         case .text(let words), .link(let words, _): words
+        case .offer(let step): step.text
         case .document(let name, _, _): name
         case .place(let name, _): name
         case .contact(let id): SampleChats.contact(id).title
         case .poll(let poll): poll.question
-        case .photo, .viewOncePhoto, .video, .album, .voice, .liveLocation, .offer: nil
+        case .photo, .viewOncePhoto, .video, .album, .voice, .liveLocation: nil
         }
     }
 }

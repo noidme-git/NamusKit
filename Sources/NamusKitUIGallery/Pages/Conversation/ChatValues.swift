@@ -57,8 +57,8 @@ struct ChatVoice: Equatable {
 }
 
 /// What one item's row draws: the item at its place in its run, who wrote it where the conversation names them, the
-/// item it answers, its voice message's player, and whether it's ticked. A plain value, so a change to one item, or
-/// to what the person is writing, redraws that item's row alone.
+/// item it answers, its voice message's player, its offer's card, and whether it's ticked. A plain value, so a change
+/// to one item, or to what the person is writing, redraws that item's row alone.
 struct ChatEntry: Equatable {
     /// The item.
     let message: SampleMessage
@@ -70,6 +70,9 @@ struct ChatEntry: Equatable {
     let quote: QuoteSummary?
     /// Its voice message's player.
     let voice: ChatVoice
+    /// The card of the offer it makes or counters, as the conversation's offers leave it; nil for an answer, which
+    /// shows as its text, and for anything else.
+    let offer: OfferSummary?
     /// Whether the person may change its words.
     let canEdit: Bool
     /// Whether the person is selecting items.
@@ -82,8 +85,17 @@ struct ChatEntry: Equatable {
 enum ChatAction: Equatable {
     /// Send the draft, or save it over the item being edited.
     case send
-    /// Send an item the person made somewhere else, such as photos, a place or an offer, as their newest.
+    /// Send an item the person made somewhere else, such as photos or a place, as their newest.
     case sendItem(SampleMessageContent)
+    /// Offer an amount, in rupees, for what the conversation is about, as a new offer.
+    case makeOffer(Decimal)
+    /// Answer the offer the item makes or counters with a step from its card: accept, decline or withdraw it at once,
+    /// or ask for the amount to counter it with.
+    case respond(String, OfferSummary.Step)
+    /// Counter the offer being countered with an amount, in rupees, as the sheet sends it.
+    case counter(Decimal)
+    /// Stop countering, as closing the sheet without sending does.
+    case cancelCounter
     /// Stop replying or editing.
     case cancelComposing
     /// Answer the item.
