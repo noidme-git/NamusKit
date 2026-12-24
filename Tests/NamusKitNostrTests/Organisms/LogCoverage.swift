@@ -67,7 +67,6 @@ enum LogCoverage {
         "SchnorrSignature": "A value.",
         "ConversationKey": "A value: an encryption key between two people, which seals and opens.",
         "EventAddress": "A value: an addressable event's address, which reads and writes its tag value.",
-        "EventSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
         "NostrSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
         "SignerError": "A value: why a signer didn't answer, which the caller logs by its case.",
         "LocalSigner": "Pure cryptography: signs, seals and opens with a key in memory, throwing what went wrong.",

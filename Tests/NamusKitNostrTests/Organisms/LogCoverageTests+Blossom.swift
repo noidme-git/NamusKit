@@ -33,10 +33,11 @@ extension LogCoverageTests {
         let closed = StubServer { _ in .status(403) }
         let client = blossom([open])
         let elsewhere = blossom([closed])
+        let signer = FakeSigner(alice)
 
-        _ = try await client.upload(Self.blob, contentType: "image/jpeg", to: open.baseURL, signedBy: alice)
-        _ = try? await elsewhere.upload(Self.blob, contentType: "image/jpeg", to: closed.baseURL, signedBy: alice)
-        _ = try? await client.upload(Self.blob, contentType: "image/jpeg", to: closed.baseURL, signedBy: alice)
+        _ = try await client.upload(Self.blob, contentType: "image/jpeg", to: open.baseURL, signedBy: signer)
+        _ = try? await elsewhere.upload(Self.blob, contentType: "image/jpeg", to: closed.baseURL, signedBy: signer)
+        _ = try? await client.upload(Self.blob, contentType: "image/jpeg", to: closed.baseURL, signedBy: signer)
         _ = try await client.blob(at: open.baseURL.appending(path: Self.blobHash))
         _ = try? await client.blob(at: closed.baseURL.appending(path: Self.blobHash))
 
@@ -64,11 +65,12 @@ extension LogCoverageTests {
             }
         }
         let client = blossom([server])
+        let signer = FakeSigner(alice)
 
-        try await client.delete(server.baseURL.appending(path: Self.blobHash), signedBy: alice)
-        try await client.delete(server.baseURL.appending(path: gone), signedBy: alice)
-        _ = try? await client.delete(server.baseURL.appending(path: refused), signedBy: alice)
-        _ = try? await client.delete(server.baseURL.appending(path: "photo.jpg"), signedBy: alice)
+        try await client.delete(server.baseURL.appending(path: Self.blobHash), signedBy: signer)
+        try await client.delete(server.baseURL.appending(path: gone), signedBy: signer)
+        _ = try? await client.delete(server.baseURL.appending(path: refused), signedBy: signer)
+        _ = try? await client.delete(server.baseURL.appending(path: "photo.jpg"), signedBy: signer)
 
         expectEntry(.info, "nostr.blossom", "Deleted a blob")
         expectEntry(.debug, "nostr.blossom", "A blob to delete was gone already")

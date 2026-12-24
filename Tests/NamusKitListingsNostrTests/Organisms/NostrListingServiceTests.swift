@@ -32,7 +32,7 @@ struct NostrListingServiceTests {
         mirrors: Set<URL> = [FakeRelays.mirror],
         pageSize: Int = 50,
         photos: BlossomClient? = nil,
-        signer: any EventSigner = Samples.seller,
+        signer: any NostrSigner = LocalSigner(Samples.seller),
         now: (@Sendable () -> Date)? = nil,
         log: Log = .disabled
     ) -> NostrListingService {
@@ -296,7 +296,7 @@ struct NostrListingServiceTests {
 
 /// The seller's key as a signer that holds the first signing until a second one comes, so two changes are signed at
 /// once, each at its own moment.
-actor MeetingSigner: EventSigner {
+actor MeetingSigner: NostrSigner {
     nonisolated var publicKey: PublicKey {
         Samples.seller.publicKey
     }
@@ -304,7 +304,7 @@ actor MeetingSigner: EventSigner {
     private var first: CheckedContinuation<Void, Never>?
     private var arrivals = 0
 
-    func sign(_ event: UnsignedEvent) async throws -> Event {
+    func sign(_ event: UnsignedEvent) async throws(SignerError) -> Event {
         arrivals += 1
         if arrivals == 1 {
             await withCheckedContinuation { first = $0 }
@@ -312,14 +312,14 @@ actor MeetingSigner: EventSigner {
             first?.resume()
             first = nil
         }
-        return try event.signed(with: Samples.seller)
+        return try await LocalSigner(Samples.seller).sign(event)
     }
 
-    func seal(_ text: String, for publicKey: PublicKey) async throws -> String {
-        try await Samples.seller.seal(text, for: publicKey)
+    func seal(_ text: String, for publicKey: PublicKey) async throws(SignerError) -> String {
+        try await LocalSigner(Samples.seller).seal(text, for: publicKey)
     }
 
-    func open(_ payload: String, from publicKey: PublicKey) async throws -> String {
-        try await Samples.seller.open(payload, from: publicKey)
+    func open(_ payload: String, from publicKey: PublicKey) async throws(SignerError) -> String {
+        try await LocalSigner(Samples.seller).open(payload, from: publicKey)
     }
 }

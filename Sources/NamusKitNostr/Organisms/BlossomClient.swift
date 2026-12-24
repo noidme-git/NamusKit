@@ -8,26 +8,28 @@ import NamusKitWire
 /// BUD-06): it uploads a blob once the server says it would take it, fetches one and checks its bytes against its
 /// address, and deletes one.
 ///
-/// Each upload and deletion carries an authorization of kind 24242 that the signer signs for that one blob, on that
-/// one server, for a short while: a fresh one for every attempt, so a retry after a long wait isn't refused for an
-/// old one, and a copy of one is good for nothing else. Which key signs is the caller's choice for each call, such as
-/// the person's own for what they publish, or a key made for one upload alone.
+/// Each upload and deletion carries an authorization of kind 24242 that the ``NostrSigner`` signs for that one blob, on
+/// that one server, for a short while: a fresh one for every attempt, so a retry after a long wait isn't refused for
+/// an old one, and a copy of one is good for nothing else. Which signer signs is the caller's choice for each call,
+/// such as the person's own for what they publish, or a ``LocalSigner`` for a key made for one upload alone.
 ///
 /// The client reaches only the `https` servers it's given, as an allowlist: a blob's URL on any other host, or one
 /// that doesn't name a blob by its hash, is never requested. Requests go through NamusKitAPI's `APIClient`, on the
 /// network route and with the retries the app gives, and fail with its `APIError`:
 ///
 /// - `APIError.invalidURL` for a URL that isn't a blob's on one of the servers, before anything is sent;
-/// - `APIError.signingFailed(_:)` when the signer throws, or signs another event than the one it was asked to;
+/// - `APIError.signingFailed(_:)` with the ``SignerError`` when the signer doesn't sign, such as
+///   ``SignerError/refused``, or signs another event than the one it was asked to, ``SignerError/invalidAnswer``;
+/// - `APIError.cancelled` when the task is cancelled, even while the signer waits;
 /// - `APIError.decodingFailed(_:)` for fetched bytes that don't hash to their address, or an upload's answer that
 ///   describes other bytes;
 /// - the server's refusal or the connection's failure as each attempt's `APIError` says.
 ///
 /// ```swift
 /// let blossom = BlossomClient(servers: [URL(string: "https://media.example.com/")!])
-/// let url = try await blossom.upload(photo, contentType: "image/jpeg", to: blossom.servers[0], signedBy: key)
+/// let url = try await blossom.upload(photo, contentType: "image/jpeg", to: blossom.servers[0], signedBy: signer)
 /// let bytes = try await blossom.blob(at: url)
-/// try await blossom.delete(url, signedBy: key)
+/// try await blossom.delete(url, signedBy: signer)
 /// ```
 public struct BlossomClient: Sendable {
     /// The servers the client may reach, in the order given: each an `https` URL that blobs' addresses go under.
@@ -105,7 +107,7 @@ public struct BlossomClient: Sendable {
         _ data: Data,
         contentType: String,
         to server: URL,
-        signedBy signer: some EventSigner
+        signedBy signer: some NostrSigner
     ) async throws(APIError) -> URL {
         guard let server = servers.first(where: { $0 == server }) else {
             log.warning("Didn't upload a blob: the server isn't one the client may reach")
@@ -162,7 +164,7 @@ public struct BlossomClient: Sendable {
     ///   - url: The blob's URL on one of ``servers``, as ``upload(_:contentType:to:signedBy:)`` gave it.
     ///   - signer: Signs the authorization: the key that uploaded the blob.
     /// - Throws: An `APIError`, as the type's documentation lists.
-    public func delete(_ url: URL, signedBy signer: some EventSigner) async throws(APIError) {
+    public func delete(_ url: URL, signedBy signer: some NostrSigner) async throws(APIError) {
         guard let address = blobAddress(url) else {
             log.warning("Didn't delete a blob: its URL isn't a blob's on a server the client may reach")
             throw .invalidURL
@@ -239,11 +241,16 @@ extension BlossomClient {
         for server: URL,
         authorizing action: Action,
         of hash: String,
-        signedBy signer: some EventSigner
+        signedBy signer: some NostrSigner
     ) -> APIClient {
         let authorizing = SigningMiddleware(
             sign: { [self] _ in
-                ["Authorization": try await authorization(action, of: hash, on: server, signedBy: signer)]
+                do throws(SignerError) {
+                    return ["Authorization": try await authorization(action, of: hash, on: server, signedBy: signer)]
+                } catch .cancelled {
+                    // The middleware ends a cancelled signing as it ends a cancelled request.
+                    throw CancellationError()
+                }
             },
             log: log
         )
@@ -257,8 +264,8 @@ extension BlossomClient {
         _ action: Action,
         of hash: String,
         on server: URL,
-        signedBy signer: some EventSigner
-    ) async throws -> String {
+        signedBy signer: some NostrSigner
+    ) async throws(SignerError) -> String {
         let date = now()
         let event = UnsignedEvent(
             author: signer.publicKey,
@@ -272,16 +279,12 @@ extension BlossomClient {
             content: action.summary,
             createdAt: date
         )
-        let signed = try await signer.sign(event)
-        guard signed.id == event.id else { throw SignedOtherEvent() }
+        let signed = try await event.signed(by: signer)
         return "Nostr " + Data(signed.jsonText.utf8).base64EncodedString()
     }
 
     /// A blob's bytes, or a server's description of them, don't match the hash or size they should have.
     struct BlobMismatch: Error {}
-
-    /// A signer gave back another event than the one it was asked to sign.
-    struct SignedOtherEvent: Error {}
 }
 
 extension Endpoint where Response == Void {
