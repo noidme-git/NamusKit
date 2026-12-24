@@ -218,9 +218,12 @@ struct CatalogueVectorTests {
         }
         return Expect(language: read.language, kinds: Dictionary(uniqueKeysWithValues: kinds))
     }
+}
 
-    // MARK: Fixtures
+// MARK: - Fixtures
 
+/// The documents the samples read, and the helpers that write them.
+extension CatalogueVectorTests {
     /// A case's name in lowercase words joined by hyphens, from its camel-case Swift name.
     static func words(_ value: some Any) -> String {
         String(describing: value).reduce(into: "") { name, character in
