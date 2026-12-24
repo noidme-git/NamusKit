@@ -121,10 +121,11 @@ func (x *index) opened(l line) (CaseFile, error) {
 	return CaseFile{Number: number, Case: c, Traces: tracesOf(c.Subject)}, nil
 }
 
-// named is the case file of the case l names, ErrNoCase when the index has none.
+// named is the case file of the case l names, ErrNoCase when the index has none. A line names its case as the store
+// writes a ticket number, and is ErrDamaged when it doesn't.
 func (x *index) named(l line) (CaseFile, error) {
-	number, err := cases.ParseTicketNumber(l.Case)
-	if err != nil || number.String() != l.Case {
+	var number cases.TicketNumber
+	if err := number.UnmarshalText([]byte(l.Case)); err != nil {
 		return CaseFile{}, ErrDamaged
 	}
 	file, found := x.files[number]

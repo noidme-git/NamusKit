@@ -146,6 +146,11 @@ func TestOpenRefusesAChangedJournal(t *testing.T) {
 			lines[3] = rehash(strings.Replace(lines[3], `"to":"reviewing"`, `"to":"closed"`, 1))
 			return lines
 		}, 4, casejournal.ErrDamaged},
+		tampering{"a move naming its case as a person may type it, hashed again", func(lines []string) []string {
+			number := cases.TicketNumberOf("report-1").String()
+			lines[2] = rehash(strings.Replace(lines[2], `"case":"`+number, `"case":"`+strings.ToLower(number), 1))
+			return lines
+		}, 3, casejournal.ErrDamaged},
 	)
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
