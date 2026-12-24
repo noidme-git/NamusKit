@@ -14,6 +14,11 @@
       "cases": 16,
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "5cabecfdcfdf05c6f46baba9e2aa254d1e81ca1a3668963a21bbe2fb125a5be6"
+    },
+    "tokens": {
+      "cases": 51,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "2e429fd88351ddba2c53f03006a038fedabae0efb46e7a37f75c1dc0be0c6a8e"
     }
   },
   "v": 1

@@ -124,7 +124,7 @@ let package = Package(
         .testTarget(name: "NamusKitPurchasesTests", dependencies: ["NamusKitPurchases", "NamusKitCore", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitNotificationsTests", dependencies: ["NamusKitNotifications", "NamusKitCore", "NamusKitCoreTesting", "NamusKitIdentity", "NamusKitWire", "NamusKitTesting"]),
         .testTarget(name: "NamusKitContactsTests", dependencies: ["NamusKitContacts", "NamusKitCore", "NamusKitIdentity", "NamusKitWire"]),
-        .testTarget(name: "NamusKitSearchTests", dependencies: ["NamusKitSearch", "NamusKitCore"]),
+        .testTarget(name: "NamusKitSearchTests", dependencies: ["NamusKitSearch", "NamusKitCore", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitGroupsTests", dependencies: ["NamusKitGroups", "NamusKitCore", "NamusKitIdentity", "NamusKitWire", "NamusKitTesting"]),
         .testTarget(name: "NamusKitChatUITests", dependencies: ["NamusKitChatUI", "NamusKitCore", "NamusKitCoreTesting", "NamusKitUI", "NamusKitMedia"]),
         .testTarget(name: "NamusKitChatsUITests", dependencies: ["NamusKitChatsUI", "NamusKitChatUI", "NamusKitCore", "NamusKitCoreTesting", "NamusKitUI", "NamusKitSearch", "NamusKitNotifications"]),

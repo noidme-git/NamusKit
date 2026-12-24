@@ -26,6 +26,10 @@ Bytes are written in lowercase hex.
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
 | `push-envelope` | NamusKitNotifications' push relay format (`PushEnvelopeVectorTests`) | `serverKeyID`, `serverPrivateKey`, `requestLabel`, `answerLabel`, `ephemeralPrivateKey`, `requestID`, `request` (JSON text), `answer` (JSON text), `answerNonce` | `envelope`: the request sealed; `answerKey`: its context's export; `sealedAnswer`: the answer sealed under that key and the nonce, the request ID its associated data |
 | `push-passes` | NamusKitNotifications' push passes and the requests that set an install's lines (`PushPassVectorTests`) | `kind` `pass`: `serverKeyID`, `serverPrivateKey`, `passLabel`, `ephemeralPrivateKey`, `classes`, `madeAt`, `softEnd`, `audience`, `installKey`, `voipToken`, `alertToken`; `kind` `set`: `installPrivateKey`, `installKey`, `linesLabel`, `requestID`, `time`, `lineLife`, `notBefore` (left out for none), `entries` (each `audience` and `deny`) | a pass: `sealed`, the pass; `plaintext`, what's inside it; `entryKey`, its audience's line key. A set: `request`, as a relay gets it without its `sig`, which CryptoKit makes afresh each time; `message`, what the signature covers, for the relay to sign with the install key and check |
+| `tokens` | NamusKitSearch's tokenizer (`TokenVectorTests`) | `text` | `tokens`: the words and emoji in `text`, in order, each with its `key`, the token folded as `fold` folds, without the spaces, controls and ASCII other than a-z and 0-9 that a compatibility form can bring (`⑴` folds to `(1)`, and its key is `1`), and where it is: `start` and `end`, offsets in UTF-8 bytes, the end left out |
+
+Offsets in UTF-8 bytes slice the text as a relay holds it, as bytes, with no conversion: in `"Fenré 🌧"`, `🌧` is
+`{"end":11,"key":"🌧","start":7}`.
 
 ## The manifest
 
