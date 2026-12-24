@@ -1,0 +1,114 @@
+import Foundation
+import NamusKitCore
+import NamusKitNostr
+import NamusKitPlaces
+import NamusKitPlacesNostr
+import NamusKitTesting
+import Testing
+
+/// Posts copied to mirrors, and where each went: the app's relay decides a write, a mirror never does, and a
+/// withdrawal reaches every relay a post was recorded on, after a relaunch too.
+@Suite("Area posts reach the mirrors, and their withdrawals every relay that took them", .timeLimit(.minutes(1)))
+struct NostrAreaPostServiceMirrorTests {
+    let harness = ServiceHarness()
+    let mirror: InMemoryRelay
+    let relays: RelayGroup
+
+    init() {
+        mirror = InMemoryRelay(url: ServiceSample.mirrorURL, now: { [clock = harness.clock] in clock.date })
+        relays = RelayGroup([harness.relay, mirror])
+    }
+
+    /// The service over both relays, publishing to the app's and copying to the mirror unless `mirrors` says other.
+    func service(
+        mirrors: Set<URL> = [ServiceSample.mirrorURL],
+        heldAnswer: RelayReason.Pattern? = nil
+    ) -> NostrAreaPostService<NoticeCodec> {
+        harness.service(
+            over: relays,
+            configuration: .init(relays: [ServiceSample.relayURL], mirrors: mirrors, heldAnswer: heldAnswer)
+        )
+    }
+
+    @Test("A post goes to the app's relay, then the mirrors")
+    func postGoesToTheRelayThenTheMirrors() async throws {
+        let post = try await service().publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+
+        #expect(await harness.relay.storedEvents.map { $0.id.hexEncodedString() } == [post.id.rawValue])
+        #expect(await mirror.storedEvents.map { $0.id.hexEncodedString() } == [post.id.rawValue])
+    }
+
+    @Test("A mirror's refusal, or its silence, never fails the write", arguments: [true, false])
+    func mirrorNeverFailsTheWrite(isReachable: Bool) async throws {
+        await mirror.setPolicy { _ in RelayReason("blocked: not here") }
+        await mirror.setReachable(isReachable)
+
+        let publication = try await service().publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella"))
+
+        #expect(publication.posted != nil)
+        #expect(await mirror.storedEvents.isEmpty)
+    }
+
+    @Test("A post the app's relay holds for review isn't copied to the mirrors")
+    func heldPostIsntMirrored() async throws {
+        await harness.relay.setPolicy { _ in RelayReason("restricted: held for review") }
+
+        let publication = try await service(heldAnswer: ServiceSample.held)
+            .publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella"))
+
+        #expect(publication.posted == nil)
+        #expect(await mirror.receivedEvents.isEmpty)
+    }
+
+    @Test("A mirror's acceptance doesn't make a write the app's relay refused")
+    func mirrorDoesntDecideTheWrite() async throws {
+        await harness.relay.setPolicy { _ in RelayReason("blocked: spam") }
+
+        await #expect(throws: AreaPostError.refused) {
+            try await service().publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella"))
+        }
+        #expect(await mirror.receivedEvents.isEmpty)
+    }
+
+    @Test("A withdrawal after a relaunch reaches the mirror the post went to, though the app no longer names it")
+    func withdrawalReachesEveryRecordedRelay() async throws {
+        let post = try await service().publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+
+        let relaunched = service(mirrors: [])
+        try await relaunched.withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw"))
+
+        #expect(await harness.relay.storedEvents.map(\.kind) == [.deletion])
+        #expect(await mirror.storedEvents.map(\.kind) == [.deletion])
+    }
+
+    @Test("A deletion names each post by e, each address by a, and their kinds by k, never a deletion's")
+    func deletionCarriesEAndAAndK() async throws {
+        let service = service()
+        let stored = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("stored")).post
+        let draft = ServiceSample.draft("Bicycle", persistence: .replaceable(ServiceSample.key("bicycle")))
+        let replaceable = try await service.publish(draft, key: ServiceSample.writeKey("bicycle")).post
+        let address = try #require(replaceable.address)
+
+        try await service.withdraw([.post(stored.id), .address(address)], key: ServiceSample.writeKey("withdraw"))
+
+        let deletion = try #require(await harness.relay.storedEvents.first { $0.kind == .deletion })
+        #expect(deletion.tags(named: "e").compactMap(\.value) == [stored.id.rawValue])
+        #expect(deletion.tags(named: "a").compactMap(\.value) == [address.rawValue])
+        #expect(Set(deletion.tags(named: "k").compactMap(\.value)) == ["1", "30000"])
+        #expect(await mirror.storedEvents.filter { $0.kind != .deletion }.isEmpty)
+    }
+
+    @Test("A mirror the withdrawal didn't reach stays recorded, and the next withdrawal of the post reaches it")
+    func unreachedMirrorIsTriedAgain() async throws {
+        let service = service()
+        let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+        await mirror.setReachable(false)
+
+        try await service.withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw"))
+        #expect(await mirror.storedEvents.map(\.kind) == [NoticeCodec.stored])
+
+        await mirror.setReachable(true)
+        try await service.withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw again"))
+        #expect(await mirror.storedEvents.map(\.kind) == [.deletion])
+    }
+}
