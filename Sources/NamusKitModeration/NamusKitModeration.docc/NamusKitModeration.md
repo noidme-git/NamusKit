@@ -33,6 +33,13 @@ What an operator says about content comes as values too: a ``ContentLabel`` on a
 asks before showing, and a ``DenyList`` that denies a subject by its own identifier, by who made it, or by where it
 sits.
 
+A person's own blocks are the app's one ``BlockList``: the people, words, topics and subjects they block, saved in a
+``BlockListStore`` and merged with their other devices' copies, so a restored copy never brings back what they
+unblocked. Its ``BlockList/Reader`` answers at once, for code that mustn't hold the list and for an app extension. The
+``VisibilityPolicy`` puts it all together, the blocks, the deny list, the operator's labels and the warnings, into one
+``ContentVisibility`` for each subject an app may show. <doc:Blocking> wires the one list to the app's screens and its
+notification service extension.
+
 This kit is about content and reports. NamusKitSafety is about a person's own safety (SOS, check-ins and reminders),
 and the two share no types.
 
@@ -86,6 +93,20 @@ ticket's number or the record digest.
 - ``ContentLabel``
 - ``ContentWarning``
 - ``DenyList``
+
+### Blocks and what to show
+
+- <doc:Blocking>
+- ``BlockList``
+- ``BlockList/Item``
+- ``BlockList/Snapshot``
+- ``BlockList/Reader``
+- ``BlockList/Limits``
+- ``BlockListStore``
+- ``FileBlockListStore``
+- ``InMemoryBlockListStore``
+- ``VisibilityPolicy``
+- ``ContentVisibility``
 
 ### The catalogue
 

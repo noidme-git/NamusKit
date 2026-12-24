@@ -1,11 +1,12 @@
 import Testing
 
 /// NamusKitModeration's values and the checks on them are pure value code, which docs/KITS.md keeps silent; the report
-/// desk logs what it does with them, and what a check throws.
+/// desk and the services that keep its lists log what they do, under "moderation.<part>", and the desk's outbox under
+/// "sync".
 ///
-/// So the kit's coverage starts with this list: every public type, either among the types that log, with the
-/// categories it writes under, or silent, with the reason it doesn't log, checked against the sources, so a new type
-/// can't arrive without a decision. The types that log have tests of what they write, which wait on the desk.
+/// So the kit's coverage is two lists: every public type that logs, with its categories and tests of what it writes,
+/// and every one that doesn't, with the reason, checked against the sources, so a new type can't arrive without a
+/// decision.
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
     @Test("Every public type either logs under its categories, or is listed as silent with its reason")
@@ -19,6 +20,9 @@ struct LogCoverageTests {
         }
         for (type, categories) in LogCoverage.loggingTypes {
             #expect(categories.isEmpty == false, "\(type) names no category")
+            for category in categories where category != "sync" {
+                #expect(category.wholeMatch(of: /moderation(\.[a-z]+(-[a-z]+)*)?/) != nil, "\(type): \(category)")
+            }
         }
     }
 }

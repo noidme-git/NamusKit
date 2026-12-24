@@ -3,7 +3,9 @@
 enum LogCoverage {
     /// The public types that log, each with the categories it writes under.
     static let loggingTypes: [String: Set<String>] = [
-        "ReportDesk": ["moderation.desk", "moderation.transport", "sync"]
+        "ReportDesk": ["moderation.desk", "moderation.transport", "sync"],
+        "BlockList": ["moderation.blocks"],
+        "FileBlockListStore": ["moderation.block-file"]
     ]
 
     /// The public types that don't log, and why.
@@ -21,6 +23,10 @@ enum LogCoverage {
         "DenyList": "A value: what an operator denies, checked by a pure function.",
         "ReportCatalogue": "A value: the operator's reasons, checked and listed by pure functions; its check throws.",
         "ReportService": "A protocol: the seam to an operator's desk; its adapters log what they send.",
-        "InMemoryReportService": "A stand-in for tests and previews."
+        "InMemoryReportService": "A stand-in for tests and previews.",
+        "BlockListStore": "A seam: where a block list is kept, which its adapters and the list log.",
+        "InMemoryBlockListStore": "A stand-in for tests and previews, which doesn't log, as no stand-in does.",
+        "ContentVisibility": "A value: whether to show a subject, and why not.",
+        "VisibilityPolicy": "A value: what to show, decided by a pure function its callers log."
     ]
 }
