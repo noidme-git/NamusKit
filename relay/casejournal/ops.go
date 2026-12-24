@@ -2,6 +2,7 @@ package casejournal
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -14,23 +15,45 @@ const ErrTrace Error = "casejournal: not traces: 1 to 64 values of a kind, each 
 // mostTraces is the most values of one kind a Trace op adds.
 const mostTraces = 64
 
-// Actor is who makes a change to a case: a member of staff, by the identity the operator's access system gives them,
-// such as "staff:7f3a", or one of the operator's modules, such as "system:auto-hold". It's 1 to 128 ASCII letters,
-// digits, and - _ . or :, so it names an identity, never a person's name or address.
+// Actor is who makes a change to a case: a member of staff, as "staff:" and the identity the operator's access system
+// gives them, such as "staff:7f3a", or one of the operator's modules, as "system:" and its name, such as
+// "system:auto-hold". The identity or the name is ASCII letters, digits, and - _ . or :, and the actor 128 bytes at
+// most, so it names an identity, never a person's name or address, and each line says whether a person or a module
+// made its change. The store's own lines, its checkpoints and snapshots, are by "system:journal", and no change is.
 type Actor string
 
-// isValid reports whether the actor is 1 to 128 of the bytes an actor may hold.
+// The prefixes of the two kinds of actor.
+const (
+	staffPrefix  = "staff:"
+	modulePrefix = "system:"
+)
+
+// isValid reports whether the actor is a member of staff or a module, by a name of the bytes a name may hold, 128
+// bytes in all at most.
 func (a Actor) isValid() bool {
-	if len(a) == 0 || len(a) > 128 {
+	name, isStaff := strings.CutPrefix(string(a), staffPrefix)
+	if !isStaff {
+		var isModule bool
+		if name, isModule = strings.CutPrefix(string(a), modulePrefix); !isModule {
+			return false
+		}
+	}
+	if name == "" || len(a) > 128 {
 		return false
 	}
-	for _, c := range []byte(a) {
+	for _, c := range []byte(name) {
 		isLetter := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 		if !isLetter && (c < '0' || c > '9') && c != '-' && c != '_' && c != '.' && c != ':' {
 			return false
 		}
 	}
 	return true
+}
+
+// mayChange reports whether a change to a case may be by the actor: an actor, and not the journal's own, which
+// writes the store's own lines alone.
+func (a Actor) mayChange() bool {
+	return a.isValid() && a != journalActor
 }
 
 // Op is a change Apply makes to a case: Move, Trace or Shred. The zero Op is none, which Apply refuses.

@@ -15,9 +15,9 @@
 //
 // The journal is one of package journal's files: a header, then one JSON object a line. A line's keys come in this
 // order: "seq", its number in the chain, from 1; "prev", the hash of the line before it; "at", when it was written, in
-// seconds since 1970; "actor", who made the change, a member of staff or a module of the operator's; "op", what the
-// change is; "case", the case's ticket number, on a line about a case; "data", what the op needs, on an op that needs
-// anything; and "hash", last:
+// seconds since 1970; "actor", who made the change, a member of staff, as "staff:" and their identity, or one of the
+// operator's modules, as "system:" and its name; "op", what the change is; "case", the case's ticket number, on a
+// line about a case; "data", what the op needs, on an op that needs anything; and "hash", last:
 //
 //	{"seq":2,"prev":"<64 hex>","at":1764579660,"actor":"staff:7f3a","op":"move","case":"R-7K2M-9QXD-4HTA","data":{"to":"acknowledged"},"hash":"<64 hex>"}
 //
@@ -38,6 +38,10 @@
 //   - "checkpoint", by the actor "system:journal" and about no case, vouches for every line before it.
 //   - "snapshot", by "system:journal", holds a case as it stood when the journal was compacted: its data is
 //     {"case": …}, with "traces" when it has any, and "shredded", the time, once its material is.
+//
+// "system:journal" is the store's own actor: it writes the checkpoints and the snapshots, and nothing else, and no
+// other actor writes them, so a change by it is refused (ErrActor), and a line read with it on any other op, or a
+// checkpoint or snapshot by any other actor, is ErrDamaged.
 //
 // Opening a journal checks every line. A line that doesn't read as one the store writes, or whose op doesn't apply,
 // is ErrDamaged; a line whose hash isn't its own is ErrEdited; one that doesn't follow the line before it, by its

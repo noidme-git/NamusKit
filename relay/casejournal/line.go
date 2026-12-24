@@ -60,10 +60,12 @@ func (l line) point() Point {
 	return Point{Seq: l.Seq, At: l.time(), Hash: l.Hash}
 }
 
-// isShaped reports whether l has the values every line has: a number, a prev and a hash, each as the store writes
-// them, a time it may hold, an actor and an op.
+// isShaped reports whether l has the values every line has, each as the store writes them: a number, a prev and a
+// hash, a time it may hold, an op, and an actor, the journal's own for a checkpoint or a snapshot and for no other op.
 func (l line) isShaped() bool {
-	return l.Seq > 0 && isHash(l.Prev) && isHash(l.Hash) && isTime(l.At) && l.Actor.isValid() && l.Op != ""
+	isJournals := l.Op == opCheckpoint || l.Op == opSnapshot
+	return l.Seq > 0 && isHash(l.Prev) && isHash(l.Hash) && isTime(l.At) && l.Actor.isValid() && l.Op != "" &&
+		(l.Actor == journalActor) == isJournals
 }
 
 // encode is v as encoding/json writes it, its text as it is, with none of the escapes for HTML, and no newline.

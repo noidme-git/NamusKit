@@ -34,8 +34,10 @@ const (
 	ErrNoCase Error = "casejournal: no case has the ticket number"
 	// ErrDuplicate is a case whose ticket number a case in the store has already.
 	ErrDuplicate Error = "casejournal: a case whose ticket number another case has"
-	// ErrActor is an actor that isn't 1 to 128 ASCII letters, digits, and - _ . or :.
-	ErrActor Error = "casejournal: not an actor: 1 to 128 ASCII letters, digits, and - _ . or :"
+	// ErrActor is an actor a change can't be by: one that isn't a member of staff or a module, as Actor says, or the
+	// journal's own, which writes the store's own lines alone.
+	ErrActor Error = "casejournal: not an actor: staff or system, a colon, and a name of ASCII letters, digits, " +
+		"and - _ . or :, 128 bytes in all, never the journal's own"
 	// ErrShredded is a case whose material has been shredded already.
 	ErrShredded Error = "casejournal: a case shredded already"
 	// ErrNoOp is the zero Op, which changes nothing.
@@ -117,10 +119,10 @@ func Open(o Options) (*Store, error) {
 }
 
 // OpenCase opens c, as cases.Open does at the store's time on its table, writes the line that opens it, by the
-// actor by, and gives the case file it makes. It refuses an actor that isn't one (ErrActor), a case whose ticket
-// number another case in the store has (ErrDuplicate), and with cases.Open's refusals, a case it can't open.
+// actor by, and gives the case file it makes. It refuses an actor a change can't be by (ErrActor), a case whose
+// ticket number another case in the store has (ErrDuplicate), and with cases.Open's refusals, a case it can't open.
 func (s *Store) OpenCase(c cases.Case, by Actor) (CaseFile, error) {
-	if !by.isValid() {
+	if !by.mayChange() {
 		return CaseFile{}, ErrActor
 	}
 	s.lock.Lock()
@@ -139,11 +141,11 @@ func (s *Store) OpenCase(c cases.Case, by Actor) (CaseFile, error) {
 }
 
 // Apply makes the change op to the case numbered n, at the store's time, by the actor by: it writes the op's line,
-// and gives the case file it makes. It refuses an actor that isn't one (ErrActor), the zero Op (ErrNoOp), a number
-// no case has (ErrNoCase), and with the case's own refusal, an op the case doesn't allow, such as a move the states
-// don't. A refused op writes nothing.
+// and gives the case file it makes. It refuses an actor a change can't be by (ErrActor), the zero Op (ErrNoOp), a
+// number no case has (ErrNoCase), and with the case's own refusal, an op the case doesn't allow, such as a move the
+// states don't. A refused op writes nothing.
 func (s *Store) Apply(n cases.TicketNumber, op Op, by Actor) (CaseFile, error) {
-	if !by.isValid() {
+	if !by.mayChange() {
 		return CaseFile{}, ErrActor
 	}
 	data, err := op.data()
