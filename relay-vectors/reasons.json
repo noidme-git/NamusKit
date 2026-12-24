@@ -1,0 +1,61 @@
+{"expect":{"code":"duplicate","meaning":"done","words":"already have this event"},"input":{"message":"duplicate: already have this event"},"name":"prefix-duplicate","v":1}
+{"expect":{"code":"pow","meaning":"needsWork","words":"difficulty 26 is less than 30"},"input":{"message":"pow: difficulty 26 is less than 30"},"name":"prefix-pow","v":1}
+{"expect":{"code":"blocked","meaning":"refused","words":"this key is banned"},"input":{"message":"blocked: this key is banned"},"name":"prefix-blocked","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"slow down"},"input":{"message":"rate-limited: slow down"},"name":"prefix-rate-limited","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"the signature doesn't verify"},"input":{"message":"invalid: the signature doesn't verify"},"name":"prefix-invalid","v":1}
+{"expect":{"code":"restricted","meaning":"refused","words":"members only"},"input":{"message":"restricted: members only"},"name":"prefix-restricted","v":1}
+{"expect":{"code":"mute","meaning":"refused","words":"no one is listening"},"input":{"message":"mute: no one is listening"},"name":"prefix-mute","v":1}
+{"expect":{"code":"error","meaning":"retryLater","words":"the database is down"},"input":{"message":"error: the database is down"},"name":"prefix-error","v":1}
+{"expect":{"code":"auth-required","meaning":"needsLogin","words":"log in to publish"},"input":{"message":"auth-required: log in to publish"},"name":"prefix-auth-required","v":1}
+{"expect":{"code":"unsupported","meaning":"refused","words":"kind 4 isn't taken here"},"input":{"message":"unsupported: kind 4 isn't taken here"},"name":"prefix-unsupported","v":1}
+{"expect":{"meaning":"retryLater","words":""},"input":{"message":""},"name":"no-message","v":1}
+{"expect":{"meaning":"retryLater","words":"something went wrong"},"input":{"message":"something went wrong"},"name":"no-code","v":1}
+{"expect":{"meaning":"retryLater","words":"busy: try again"},"input":{"message":"busy: try again"},"name":"a-code-the-kit-doesnt-know","v":1}
+{"expect":{"code":"restricted","limitReached":false,"meaning":"refused","rule":"access.members","words":"members only"},"input":{"message":"restricted: members only [access.members]"},"name":"rule","v":1}
+{"expect":{"code":"invalid","field":"content","limitReached":false,"meaning":"refused","rule":"content.phone","words":"phone numbers aren't allowed"},"input":{"message":"invalid: phone numbers aren't allowed [content.phone@content]"},"name":"rule-with-a-field","v":1}
+{"expect":{"code":"invalid","field":"price_2","limitReached":false,"meaning":"refused","rule":"post.price","words":"the price is missing"},"input":{"message":"invalid: the price is missing [post.price@price_2]"},"name":"rule-with-a-tag-for-its-field","v":1}
+{"expect":{"code":"rate-limited","limitReached":true,"meaning":"refused","rule":"quota.new-per-day","words":"ten new posts a day"},"input":{"message":"rate-limited: ten new posts a day [quota.new-per-day]"},"name":"rule-quota","v":1}
+{"expect":{"code":"blocked","limitReached":true,"meaning":"refused","rule":"quota","words":"too many"},"input":{"message":"blocked: too many [quota]"},"name":"rule-quota-alone","v":1}
+{"expect":{"code":"invalid","limitReached":false,"meaning":"refused","rule":"quotas.daily","words":"not a quota"},"input":{"message":"invalid: not a quota [quotas.daily]"},"name":"rule-that-only-starts-like-a-quota","v":1}
+{"expect":{"code":"invalid","limitReached":false,"meaning":"tooOld","rule":"dates.past","words":"created_at is too old"},"input":{"message":"invalid: created_at is too old [dates.past]"},"name":"rule-dates-past","v":1}
+{"expect":{"code":"restricted","field":"created_at","limitReached":false,"meaning":"tooOld","rule":"dates.past","words":"too old"},"input":{"message":"restricted: too old [dates.past@created_at]"},"name":"rule-dates-past-with-a-field","v":1}
+{"expect":{"code":"invalid","limitReached":false,"meaning":"refused","rule":"dates.future","words":"created_at is too far ahead"},"input":{"message":"invalid: created_at is too far ahead [dates.future]"},"name":"rule-dates-future","v":1}
+{"expect":{"code":"invalid","field":"content","limitReached":false,"meaning":"refused","rule":"content.email","words":"see [content.phone] and"},"input":{"message":"invalid: see [content.phone] and [content.email@content]"},"name":"rule-the-last-of-two","v":1}
+{"expect":{"meaning":"retryLater","words":"no code at all [content.phone]"},"input":{"message":"no code at all [content.phone]"},"name":"rule-without-a-code","v":1}
+{"expect":{"meaning":"retryLater","words":"unknown: a code this kit doesn't know [content.phone]"},"input":{"message":"unknown: a code this kit doesn't know [content.phone]"},"name":"rule-after-a-code-the-kit-doesnt-know","v":1}
+{"expect":{"code":"rate-limited","limitReached":false,"meaning":"retrySoon","retryAfter":3,"rule":"rate.network","words":"slow down"},"input":{"message":"rate-limited: slow down [rate.network retry=3]"},"name":"retry","v":1}
+{"expect":{"code":"rate-limited","field":"pubkey","limitReached":false,"meaning":"retrySoon","retryAfter":12,"rule":"rate.key","words":"this key writes too fast"},"input":{"message":"rate-limited: this key writes too fast [rate.key@pubkey retry=12]"},"name":"retry-with-a-field","v":1}
+{"expect":{"code":"rate-limited","limitReached":false,"meaning":"retrySoon","retryAfter":0,"rule":"rate.network","words":"slow down"},"input":{"message":"rate-limited: slow down [rate.network retry=0]"},"name":"retry-of-zero-seconds","v":1}
+{"expect":{"code":"error","limitReached":false,"meaning":"retryLater","retryAfter":5,"rule":"load","words":"busy"},"input":{"message":"error: busy [load retry=5]"},"name":"retry-on-an-error","v":1}
+{"expect":{"code":"blocked","limitReached":true,"meaning":"refused","retryAfter":3600,"rule":"quota.active-per-category","words":"five active posts at most"},"input":{"message":"blocked: five active posts at most [quota.active-per-category retry=3600]"},"name":"retry-on-a-quota","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"no seconds [rate.network retry=]"},"input":{"message":"rate-limited: no seconds [rate.network retry=]"},"name":"retry-without-seconds","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"seconds with a unit [rate.network retry=3s]"},"input":{"message":"rate-limited: seconds with a unit [rate.network retry=3s]"},"name":"retry-with-a-unit","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"negative seconds [rate.network retry=-3]"},"input":{"message":"rate-limited: negative seconds [rate.network retry=-3]"},"name":"retry-negative","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"a sign [rate.network retry=+3]"},"input":{"message":"rate-limited: a sign [rate.network retry=+3]"},"name":"retry-with-a-sign","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"a fraction [rate.network retry=1.5]"},"input":{"message":"rate-limited: a fraction [rate.network retry=1.5]"},"name":"retry-a-fraction","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"too many seconds [rate.network retry=99999999999999999999]"},"input":{"message":"rate-limited: too many seconds [rate.network retry=99999999999999999999]"},"name":"retry-too-large","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"two retries [rate.network retry=3 retry=4]"},"input":{"message":"rate-limited: two retries [rate.network retry=3 retry=4]"},"name":"retry-twice","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"two spaces [rate.network  retry=3]"},"input":{"message":"rate-limited: two spaces [rate.network  retry=3]"},"name":"retry-after-two-spaces","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"a retry with no rule [retry=3]"},"input":{"message":"rate-limited: a retry with no rule [retry=3]"},"name":"retry-without-a-rule","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"the retry first [retry=3 rate.network]"},"input":{"message":"rate-limited: the retry first [retry=3 rate.network]"},"name":"retry-before-the-rule","v":1}
+{"expect":{"code":"rate-limited","meaning":"retrySoon","words":"another element [rate.network wait=3]"},"input":{"message":"rate-limited: another element [rate.network wait=3]"},"name":"another-element","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"see [Docs]"},"input":{"message":"invalid: see [Docs]"},"name":"words-in-capitals","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"the tags [a, b]"},"input":{"message":"invalid: the tags [a, b]"},"name":"words-with-a-comma","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"[content.phone] is in the words"},"input":{"message":"invalid: [content.phone] is in the words"},"name":"words-before-the-end","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"word[content.phone]"},"input":{"message":"invalid: word[content.phone]"},"name":"words-without-a-space-before","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"empty field [content.phone@]"},"input":{"message":"invalid: empty field [content.phone@]"},"name":"words-an-empty-field","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"no rule [@content]"},"input":{"message":"invalid: no rule [@content]"},"name":"words-an-empty-rule","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"a field in capitals [content.phone@Content]"},"input":{"message":"invalid: a field in capitals [content.phone@Content]"},"name":"words-a-field-in-capitals","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"a dotted field [content.phone@content.body]"},"input":{"message":"invalid: a dotted field [content.phone@content.body]"},"name":"words-a-dotted-field","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"two fields [content.phone@content@tags]"},"input":{"message":"invalid: two fields [content.phone@content@tags]"},"name":"words-two-fields","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"nothing inside []"},"input":{"message":"invalid: nothing inside []"},"name":"words-empty-brackets","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"closed twice [content.phone]]"},"input":{"message":"invalid: closed twice [content.phone]]"},"name":"words-closed-twice","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"a space after it [content.phone] "},"input":{"message":"invalid: a space after it [content.phone] "},"name":"words-a-space-after","v":1}
+{"expect":{"code":"restricted","meaning":"held","words":"held for review"},"input":{"held":{"code":"restricted","wordsPrefix":"held"},"message":"restricted: held for review"},"name":"held","v":1}
+{"expect":{"code":"restricted","limitReached":false,"meaning":"held","rule":"hold.new-author","words":"held for review"},"input":{"held":{"code":"restricted","wordsPrefix":"held"},"message":"restricted: held for review [hold.new-author]"},"name":"held-with-its-rule","v":1}
+{"expect":{"code":"restricted","limitReached":false,"meaning":"held","rule":"dates.past","words":"held for review"},"input":{"held":{"code":"restricted","wordsPrefix":"held"},"message":"restricted: held for review [dates.past]"},"name":"held-before-a-date-rule","v":1}
+{"expect":{"code":"restricted","meaning":"refused","words":"held for review"},"input":{"message":"restricted: held for review"},"name":"held-without-a-pattern","v":1}
+{"expect":{"code":"blocked","meaning":"refused","words":"held for review"},"input":{"held":{"code":"restricted","wordsPrefix":"held"},"message":"blocked: held for review"},"name":"held-pattern-another-code","v":1}
+{"expect":{"code":"restricted","meaning":"refused","words":"not held"},"input":{"held":{"code":"restricted","wordsPrefix":"held"},"message":"restricted: not held"},"name":"held-pattern-other-words","v":1}
+{"expect":{"code":"restricted","meaning":"refused","words":"Held for review"},"input":{"held":{"code":"restricted","wordsPrefix":"held"},"message":"restricted: Held for review"},"name":"held-pattern-letter-case","v":1}
+{"expect":{"code":"duplicate","meaning":"done","words":"held already"},"input":{"held":{"code":"duplicate","wordsPrefix":""},"message":"duplicate: held already"},"name":"held-pattern-never-a-duplicate","v":1}
