@@ -104,7 +104,9 @@ public struct PhotoProcessor: Sendable {
             placeholder = try Placeholder(reader: reader, pixelSize: image.pixelSize)
         }
         log.debug("Encoded the photo at \(Self.percent(encoding.quality))% quality")
-        return PreparedPhoto(image: image, thumbnail: thumbnail, placeholder: placeholder)
+        return PreparedPhoto(
+            image: image, thumbnail: thumbnail, placeholder: placeholder, metadata: settings.metadata
+        )
     }
 
     /// A small copy of the photo in `source`, upright and without metadata, for lists and previews.

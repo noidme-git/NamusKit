@@ -11,6 +11,21 @@ public enum NotificationError: Error, Equatable, Sendable {
     case invalidTrigger
     /// The notification has nothing to show: no title, subtitle or body.
     case emptyContent
+    /// There's no device token a push pass can carry: none handed in yet, or none in the form a pass takes.
+    case noPushToken
+    /// The install key that push passes carry couldn't be read or made now, as before the device's first unlock.
+    case installKeyUnavailable
+    /// The audience's passes were revoked: make a new audience for whoever is given a pass now.
+    case audienceRevoked
+    /// A push pass couldn't be sealed, which isn't expected.
+    case sealingFailed
+    /// The push relay hasn't taken everything leaving it asks: it couldn't be reached, asked for a wait, or refused
+    /// it. Try again later, as a pending data wipe's resume does.
+    case withdrawalUnfinished
+    /// The pass book has begun leaving the push relay in a data wipe, in this launch or in one before whose wipe hasn't
+    /// finished, so it makes no pass again: a pass made now would count on the relay, and nothing could revoke it once
+    /// the wipe erases the install key. After the wipe, the app's next book makes passes again.
+    case withdrawn
     /// The system failed in a way this kit doesn't recognise. The domain and code say how, as an `NSError` would.
     case unexpected(domain: String, code: Int)
 }
@@ -22,6 +37,12 @@ extension NotificationError: LoggableError {
         case .notAllowed: "NotificationError.notAllowed"
         case .invalidTrigger: "NotificationError.invalidTrigger"
         case .emptyContent: "NotificationError.emptyContent"
+        case .noPushToken: "NotificationError.noPushToken"
+        case .installKeyUnavailable: "NotificationError.installKeyUnavailable"
+        case .audienceRevoked: "NotificationError.audienceRevoked"
+        case .sealingFailed: "NotificationError.sealingFailed"
+        case .withdrawalUnfinished: "NotificationError.withdrawalUnfinished"
+        case .withdrawn: "NotificationError.withdrawn"
         case .unexpected(let domain, let code): "NotificationError.unexpected \(domain) \(code)"
         }
     }

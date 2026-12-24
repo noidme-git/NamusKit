@@ -29,6 +29,15 @@ for it in tests, where it also acts as the person tapping and replying.
   and asks your server to forget it when the app's data is wiped.
 - **Notification service extensions.** ``PushContentRewriter`` rewrites a push before it's shown and hands the system
   the result exactly once, even when time runs out.
+- **A push relay.** ``PushRelayClient`` asks the app's own push relay, such as to wake someone's device: each request
+  sealed to a ``PushServerKey`` the app pins and padded to one size, and each answer read only when it was sealed for
+  that very request. The relay's address, keys and labels come from the app's ``PushRelayConfiguration``: the kit
+  holds none. A ``PushPassBook`` makes the ``PushPass`` each person gets to wake this device, one per
+  ``PassAudience``, with the device's tokens sealed to the relay's key. It makes them again before they lapse, when the
+  tokens change and when the relay moves to another key, and revokes them for a person the app no longer lets reach it.
+  It asks the relay to deny the passes of the people the app blocks, and in a data wipe, to take no pass made before
+  it. A ``PushSender`` wakes someone's device with the pass they gave, as a ``PushTemplate`` the relay knows, and
+  sends nothing the pass doesn't allow.
 
 Nothing in the kit is global: make each part once, where the app starts, and pass it on.
 
@@ -169,13 +178,114 @@ func application(_ application: UIApplication, didRegisterForRemoteNotifications
 }
 ```
 
+### Ask the app's push relay
+
+Pin the relay's keys in the order it moves through them, and give the labels its format is bound to, its passes'
+and lines' among them:
+
+```swift
+let relay = PushRelayClient(
+    configuration: PushRelayConfiguration(
+        endpoint: URL(string: "https://push.example.com/v1")!,
+        serverKeys: [PushServerKey(id: 1, key: inUse), PushServerKey(id: 2, key: next)],
+        labels: .init(
+            request: Data("example-push/v1/req".utf8),
+            answer: Data("example-push/v1/resp".utf8),
+            pass: Data("example-push/v1/pass".utf8),
+            lines: Data("example-push/v1/set".utf8)
+        )
+    ),
+    route: route,
+    store: settings,
+    log: log
+)
+
+switch await relay.send(["to": .string(pass)], operation: "push", requestID: pushID) {
+case .answered(let json):
+    handle(json)                   // the relay's own answer: only this ends the tries
+case .notSent:
+    break                          // nothing left the device
+case .noAnswer(let mayHaveArrived):
+    retryLater(sameID: mayHaveArrived)
+}
+```
+
+Keep one request ID for every try of one push, so the relay can tell a try from a new push. The client follows the
+relay's clock and its move to the next pinned key itself, and asks once more after each; it never retries otherwise.
+
+### Give people a pass to wake this device
+
+Keep a ``PassAudience`` with each person the app lets reach this device, name the app's ``PushClasses``, and give
+the book the device's tokens from both push registrations' uploads:
+
+```swift
+extension PushClasses {
+    static let call = PushClasses(rawValue: 1 << 0)
+    static let message = PushClasses(rawValue: 1 << 4)
+}
+
+let passes = PushPassBook(
+    client: relay,
+    installKeys: KeyRing(secrets: keychain, namespace: "push-install"),
+    store: settings,
+    log: log
+)
+
+send(await passes.tokensChanged(alert: alertToken, voip: voipToken))
+let pass = try await passes.pass(for: person.audience, classes: [.call, .message])
+await passes.revoke(person.audience)     // once they may no longer: every pass made for them stops working
+send(await passes.renewDue())            // when the app opens, and when the relay moves to another key
+```
+
+Each call that makes passes again gives them back by audience: send each to its holder. The book's log counts the
+passes and lines and says what the relay answered; it never writes a token, an audience, a pass or a key.
+
+Give the book the whole list of the people the app blocks each time it changes, most recently blocked first. The
+relay is asked to deny their passes, and answers a push it drops as it answers one it sends:
+
+```swift
+await passes.setBlocked(blocked.map(\.audience))   // the first 64; an empty list lifts every block
+```
+
+### Wake someone with the pass they gave
+
+Name each push the relay knows by its template and the classes it needs. A push the pass doesn't allow never leaves
+this device:
+
+```swift
+extension PushTemplate {
+    static let ring = PushTemplate(name: "ring", classes: .call)
+}
+
+let sender = PushSender(client: relay, log: log)
+
+switch await sender.wake(theirPass, as: .ring, hint: sealedCall, requestID: callID) {
+case .answered(let json):
+    handle(json)                   // "taken", or "gone" for a pass that lapsed
+case .notSent:
+    break                          // nothing left the device, as for a push the pass doesn't allow
+case .noAnswer(let mayHaveArrived):
+    retryLater(sameID: mayHaveArrived)
+}
+```
+
 ### Erase notifications in a data wipe
 
 ```swift
 notifier.register(into: &registry)   // first: takes everything off the lock screen, and holds back new ones
 mutes.register(into: &registry)
 push.register(into: &registry)       // asks the server to forget the token, waiting up to 10 seconds
+passes.register(into: &registry)     // no pass made before the wipe counts on the relay, then the lines go
+registry.add(installKeys.wipeStep()) // the install key, once the relay no longer needs it
 ```
+
+The passes' first step runs in the wipe's withdraw phase, before anything is erased, while the network and the install
+key still work, and their second erases the tokens, passes and lines the book saved, however the withdrawal ended; the
+key ring's runs in the finish phase. Under the wipe's `DataWipe.WithdrawRule.mustSucceed`, a relay that can't be
+reached leaves the wipe pending, erasing nothing, until a resume finishes it, and until then the book makes no pass,
+in that launch or a later one. Once a wipe has erased the book, that book and its steps do nothing more: an app that
+goes on after a wipe in the same process builds its next book and registers it into a new `Registry` and `DataWipe`,
+or relaunches.
 
 ### Test without the system
 
@@ -241,6 +351,19 @@ await scheduler.chooseAction("reply", on: "message-42", text: "On my way")
 
 - ``PushRegistration``
 - ``PushContentRewriter``
+
+### Push relay
+
+- ``PushRelayClient``
+- ``PushRelayConfiguration``
+- ``PushServerKey``
+- ``PushPassBook``
+- ``PushPass``
+- ``PushSender``
+- ``PushTemplate``
+- ``PushClasses``
+- ``PassAudience``
+- ``PassPolicy``
 
 ### Schedulers
 

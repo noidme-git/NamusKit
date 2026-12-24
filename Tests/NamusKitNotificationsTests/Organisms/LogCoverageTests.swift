@@ -321,6 +321,9 @@ enum LogCoverage {
         "MuteList": "notifications.mutes",
         "PushRegistration": "notifications.push-registration",
         "PushContentRewriter": "notifications.push-content",
+        "PushPassBook": "notifications.push-passes",
+        "PushRelayClient": "notifications.push-relay",
+        "PushSender": "notifications.push-sender",
         "SystemNotificationScheduler": "notifications.system"
     ]
 
@@ -346,7 +349,14 @@ enum LogCoverage {
         "NotificationSchedulerDelegate": "A protocol: the notifier's responder, which implements it, logs.",
         "NotificationSound": "A value: part of a notification's content.",
         "NotificationTrigger": "A value: the notifier logs a trigger it refuses as the error it throws.",
+        "PassAudience": "A value whose bytes stand for a person: never logged.",
+        "PassPolicy": "A policy: the pass book logs what it makes and sends by it.",
         "PresentationPolicy": "A policy: the notifier logs it being replaced, and its responder what it decided.",
+        "PushClasses": "A value: the classes a pass allows, which the pass book doesn't log.",
+        "PushPass": "A value that carries the device's sealed tokens: never logged; the pass book counts them.",
+        "PushRelayConfiguration": "A value: the push relay client logs what comes of the requests it sends by it.",
+        "PushServerKey": "A value: a public key, which the push relay client logs only as moving to the next one.",
+        "PushTemplate": "A value the app names: the push sender logs its classes, never its name.",
         "SchedulingOutcome": "A value: the notifier logs it with each notification it schedules."
     ]
 }
