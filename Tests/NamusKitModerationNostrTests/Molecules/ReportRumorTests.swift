@@ -124,7 +124,7 @@ struct ReportRumorTests {
         ])
     }
 
-    @Test("A photo on an item, which no event ID names, is named by its hash alone, then its owner's p tag")
+    @Test("A photo on an item is named by its hash in an x tag, the item that holds it in an a tag, then its owner")
     func aPhotoOnAnItem() throws {
         let subject = ReportSubject.media(
             .sample(Self.photoHash), in: Samples.contentID(Samples.bicycle), owner: Self.seller
@@ -134,6 +134,23 @@ struct ReportRumorTests {
 
         #expect(Self.targetTags(rumor) == [
             Event.Tag("x", [Self.photoHash, "nudity"]),
+            Event.Tag("a", [Samples.bicycle.tagValue, "nudity"]),
+            Event.Tag("p", [Samples.seller.publicKey.hexEncodedString()])
+        ])
+    }
+
+    @Test("A photo where nothing Nostr names holds it, kept at a URL, is named by its hash and that URL as its server")
+    func aPhotoAndItsURL() throws {
+        let url = try #require(URL(string: "https://media.example.com/\(Self.photoHash).jpg"))
+        let subject = ReportSubject.media(
+            .sample(Self.photoHash), in: .sample("listing-42"), owner: Self.seller, url: url
+        )
+
+        let rumor = try Self.rumor(Self.report(of: subject), category: .nudity)
+
+        #expect(Self.targetTags(rumor) == [
+            Event.Tag("x", [Self.photoHash, "nudity"]),
+            Event.Tag("server", [url.absoluteString]),
             Event.Tag("p", [Samples.seller.publicKey.hexEncodedString()])
         ])
     }

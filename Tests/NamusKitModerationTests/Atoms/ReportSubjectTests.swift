@@ -69,6 +69,20 @@ struct ReportSubjectTests {
         let alone = ReportSubject.media(try Self.id("hash-1"), in: nil, owner: nil)
         #expect(alone.context == nil)
         #expect(alone.owner == nil)
+        #expect(alone.url == nil)
+    }
+
+    @Test("A photo or video may say where it's kept, and is written with that URL")
+    func mediaWithItsURL() throws {
+        let url = try #require(URL(string: "https://media.example.com/hash-1.jpg"))
+        let subject = ReportSubject.media(try Self.id("hash-1"), in: nil, owner: nil, url: url)
+        #expect(subject.url == url)
+        #expect(subject.id == ReportSubject.media(try Self.id("hash-1"), in: nil, owner: nil).id)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let json = try #require(String(bytes: try encoder.encode(subject), encoding: .utf8))
+        #expect(json == #"{"kind":"media","subjectID":"hash-1","url":"https://media.example.com/hash-1.jpg"}"#)
+        #expect(try JSONDecoder().decode(ReportSubject.self, from: Data(json.utf8)) == subject)
     }
 
     @Test("A subject's identity is its kind and identifier, whoever owns it and wherever it sits")

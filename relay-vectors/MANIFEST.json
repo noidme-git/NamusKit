@@ -41,14 +41,14 @@
       "sha256": "35492e0d6c40f9d35e3395be998c1af51ee1b9be40398d43c6947b0c6acbb9e1"
     },
     "report-rumors": {
-      "cases": 15,
+      "cases": 17,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "aed7d7182709d383ab5337165d44d19a2607e0a6e55748a7ebae08831e434215"
+      "sha256": "33edbec88982bb9cddf060078827edf7d613bdd22184546a5175b33744054de7"
     },
     "reports": {
-      "cases": 19,
+      "cases": 21,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "0797440be38d4456a5cd61e42429503462f823c5463ce1c34df159bfc8184c81"
+      "sha256": "f3b232a21ce716fafdd51109e9a2cced7631138788afb4e2db47273edc8a1e76"
     },
     "ticket-updates": {
       "cases": 25,

@@ -58,15 +58,27 @@ struct ReportEventVectorTests {
             "blob-with-its-event-and-server-nudity",
             writing: ReportEvent(
                 target: .blob(
-                    sha256: VectorEvents.photo, event: note, server: VectorEvents.photoServer, author: member
+                    sha256: VectorEvents.photo, holder: .event(note), server: VectorEvents.photoServer, author: member
                 ),
                 category: .nudity
             )
         ),
         Sample(
+            "blob-in-an-address-with-its-server-spam",
+            writing: ReportEvent(
+                target: .blob(
+                    sha256: VectorEvents.photo,
+                    holder: .address(VectorEvents.listing),
+                    server: VectorEvents.photoServer,
+                    author: member
+                ),
+                category: .spam
+            )
+        ),
+        Sample(
             "blob-alone-malware",
             writing: ReportEvent(
-                target: .blob(sha256: VectorEvents.photo, event: nil, server: nil, author: member), category: .malware
+                target: .blob(sha256: VectorEvents.photo, holder: nil, server: nil, author: member), category: .malware
             )
         ),
         Sample(
@@ -110,6 +122,15 @@ struct ReportEventVectorTests {
                 target: .address(VectorEvents.listing),
                 category: .illegal,
                 tags: [Event.Tag("e", [noteHex, "spam"])]
+            ))
+        ),
+        Sample(
+            "a-blobs-event-holds-it-before-an-address-which-stays-a-tag",
+            tags: [["x", VectorEvents.photo, "nudity"], ["a", listingTag], ["e", noteHex], ["p", memberHex]],
+            reading: .success(ReportEvent(
+                target: .blob(sha256: VectorEvents.photo, holder: .event(note), server: nil, author: member),
+                category: .nudity,
+                tags: [Event.Tag("a", [listingTag])]
             ))
         ),
         Sample(
@@ -203,7 +224,8 @@ extension ReportEventVectorTests {
         let tags: [[String]]
     }
 
-    /// What a report is about: `person`, `event`, `address` or `blob`, the person reported, and the type's own fields.
+    /// What a report is about: `person`, `event`, `address` or `blob`, the person reported, and the type's own fields;
+    /// a blob's `event` or `address` is what holds it.
     struct ExpectedTarget: Encodable, Sendable {
         let type: String
         let person: String
@@ -226,7 +248,14 @@ extension ReportEventVectorTests {
             case .blob(let hash, let holder, let server, _):
                 type = "blob"
                 sha256 = hash
-                event = holder?.hexEncodedString()
+                switch holder {
+                case .event(let id):
+                    event = id.hexEncodedString()
+                case .address(let address):
+                    self.address = address.tagValue
+                case nil:
+                    break
+                }
                 self.server = server?.absoluteString
             }
         }

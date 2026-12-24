@@ -10,8 +10,10 @@ import Foundation
 /// - a person: `["p", key, category]`;
 /// - an event: `["e", id, category]`, then `["p", author]`;
 /// - an address: `["a", address, category]`, then `["p", author]`;
-/// - a blob: `["x", sha256, category]`, then `["e", id, category]` for the event that holds it and
-///   `["server", url]` when they're known, then `["p", author]`.
+/// - a blob: `["x", sha256, category]`, then what holds it when that's known, `["e", id, category]` for an event or
+///   `["a", address, category]` for an address, then `["server", url]` when that's known, then `["p", author]`.
+///   NIP-56 names a blob's holder by its event; an address names a blob in whichever version of a replaceable or
+///   addressable event is current, such as a listing's photo.
 ///
 /// Any other tags, an adapter's own such as labels (NIP-32) that qualify the report, follow those, in order, and a
 /// report read back keeps them in ``tags``.
@@ -51,9 +53,9 @@ public struct ReportEvent: Sendable, Hashable {
         /// names its author, the person reported.
         case address(Event.Address)
 
-        /// A blob, such as a photo, by its SHA-256 in 64 lowercase hex digits: with the event that holds it and the
-        /// server it's kept on, when the reporter knows them, and the person who published it.
-        case blob(sha256: String, event: Event.ID?, server: URL?, author: PublicKey)
+        /// A blob, such as a photo, by its SHA-256 in 64 lowercase hex digits: with what holds it and the server it's
+        /// kept on, when the reporter knows them, and the person who published it.
+        case blob(sha256: String, holder: Holder?, server: URL?, author: PublicKey)
 
         /// The person reported: the key the report's `p` tag names.
         public var person: PublicKey {
@@ -62,6 +64,16 @@ public struct ReportEvent: Sendable, Hashable {
             case .address(let address): address.author
             }
         }
+    }
+
+    /// What holds a reported blob.
+    public enum Holder: Sendable, Hashable {
+        /// The event the blob is in, by its ID.
+        case event(Event.ID)
+
+        /// Whichever version of a replaceable or addressable event is at an address, such as a listing whose photo
+        /// is reported.
+        case address(Event.Address)
     }
 
     /// What the report is about.
@@ -100,10 +112,11 @@ public struct ReportEvent: Sendable, Hashable {
 
     /// Reads a report, such as the rumor of a gift wrap, from its tags and content.
     ///
-    /// The thing reported is the first of an `x` tag (a blob, held by the first `e` tag's event and kept on the first
-    /// `server` tag's server), an `a` tag (an address) and an `e` tag (an event); with none of them, the report is
-    /// about the person in its first `p` tag. The category is the third field of the target's tag, or else of the `p`
-    /// tag; a word NIP-56 doesn't name, or none, reads as ``Category/other``. Every tag besides those goes to ``tags``.
+    /// The thing reported is the first of an `x` tag (a blob, held by the first `e` tag's event, or else the first `a`
+    /// tag's address, and kept on the first `server` tag's server), an `a` tag (an address) and an `e` tag (an event);
+    /// with none of them, the report is about the person in its first `p` tag. The category is the third field of the
+    /// target's tag, or else of the `p` tag; a word NIP-56 doesn't name, or none, reads as ``Category/other``. Every
+    /// tag besides those goes to ``tags``.
     ///
     /// - Throws: ``NostrError/unexpectedKind(_:)`` for an event that isn't a report;
     ///   ``NostrError/malformedEvent`` for a report with no `p` tag, an address of someone other than its `p` tag's
@@ -119,18 +132,13 @@ public struct ReportEvent: Sendable, Hashable {
             guard let hash = hashTag.value, LowercaseHex.decode(hash, byteCount: 32) != nil else {
                 throw .malformedEvent
             }
-            var holder: Event.ID?
-            if let holderTag = reading.take("e") {
-                holder = try Self.eventID(in: holderTag)
-            }
+            let holder = try Self.holder(in: &reading)
             let server = reading.take("server") { $0.value.flatMap(URL.init(string:)) != nil }?.value
-            target = .blob(sha256: hash, event: holder, server: server.flatMap(URL.init(string:)), author: person)
+            target = .blob(sha256: hash, holder: holder, server: server.flatMap(URL.init(string:)), author: person)
             targetTag = hashTag
         } else if let addressTag = reading.take("a") {
-            guard let address = addressTag.value.flatMap(Event.Address.init(tagValue:)),
-                  address.author == person else {
-                throw .malformedEvent
-            }
+            let address = try Self.address(in: addressTag)
+            guard address.author == person else { throw .malformedEvent }
             target = .address(address)
             targetTag = addressTag
         } else if let eventTag = reading.take("e") {
@@ -169,10 +177,25 @@ public struct ReportEvent: Sendable, Hashable {
             return [Event.Tag("a", [address.tagValue, word]), author]
         case .blob(let hash, let holder, let server, _):
             return [Event.Tag("x", [hash, word])]
-                + (holder.map { [Event.Tag("e", [$0.hexEncodedString(), word])] } ?? [])
+                + (holder.map { [$0.tag(category: word)] } ?? [])
                 + (server.map { [Event.Tag("server", [$0.absoluteString])] } ?? [])
                 + [author]
         }
+    }
+
+    /// What holds a blob: the first `e` tag's event, or else the first `a` tag's address; nil with neither.
+    private static func holder(in reading: inout TagReading) throws(NostrError) -> Holder? {
+        if let eventTag = reading.take("e") {
+            return .event(try eventID(in: eventTag))
+        }
+        guard let addressTag = reading.take("a") else { return nil }
+        return .address(try address(in: addressTag))
+    }
+
+    /// The address an `a` tag names.
+    private static func address(in tag: Event.Tag) throws(NostrError) -> Event.Address {
+        guard let address = tag.value.flatMap(Event.Address.init(tagValue:)) else { throw .malformedEvent }
+        return address
     }
 
     /// The ID an `e` tag names.
@@ -185,6 +208,16 @@ public struct ReportEvent: Sendable, Hashable {
     private static func category(in tag: Event.Tag?) -> String? {
         guard let tag, tag.values.count > 1 else { return nil }
         return tag.values[1]
+    }
+}
+
+extension ReportEvent.Holder {
+    /// The holder's tag in a report under `category`: `["e", id, category]` or `["a", address, category]`.
+    fileprivate func tag(category: String) -> Event.Tag {
+        switch self {
+        case .event(let id): Event.Tag("e", [id.hexEncodedString(), category])
+        case .address(let address): Event.Tag("a", [address.tagValue, category])
+        }
     }
 }
 

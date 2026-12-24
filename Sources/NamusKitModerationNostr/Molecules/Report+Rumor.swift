@@ -13,8 +13,9 @@ extension Report {
     /// - an item: its address, `["a", address, category]`, then its author's key; an owner, when the subject names one,
     ///   must be the address's author;
     /// - a message: its event ID, `["e", id, category]`, then its author's key;
-    /// - a photo or video: its SHA-256, `["x", hash, category]`, then the event that holds it when where it sits is an
-    ///   event ID, then its owner's key.
+    /// - a photo or video: its SHA-256, `["x", hash, category]`, then what holds it when where it sits is an item's
+    ///   address or an event ID, `["a", address, category]` or `["e", id, category]`, then `["server", url]` when the
+    ///   subject says where it's kept, then its owner's key.
     ///
     /// The extra tags follow, in this order: `["reason", id]`, `["report", id]`, `["on-behalf", "true"]` when the
     /// person reports for someone else, `["contact", text]` when they gave one, `["link", url]` for each link, and one
@@ -74,9 +75,18 @@ extension ReportSubject {
             return .event(id, author: try ownerKey(keys))
         case .media:
             guard Self.isSHA256(subjectID.rawValue) else { throw .refused }
-            let holder = context.flatMap { try? Event.ID(hexEncoded: $0.rawValue) }
-            return .blob(sha256: subjectID.rawValue, event: holder, server: nil, author: try ownerKey(keys))
+            let holder = context.flatMap(Self.holder)
+            return .blob(sha256: subjectID.rawValue, holder: holder, server: url, author: try ownerKey(keys))
         }
+    }
+
+    /// What holds a photo or video that sits at `context`: the item at an address, or the event an ID names; nil for
+    /// an identifier that's neither, such as a conversation's.
+    private static func holder(_ context: ContentID) -> ReportEvent.Holder? {
+        if let address = Event.Address(tagValue: context.rawValue) {
+            return .address(address)
+        }
+        return (try? Event.ID(hexEncoded: context.rawValue)).map(ReportEvent.Holder.event)
     }
 
     /// The key of the subject's owner.

@@ -19,7 +19,7 @@ The report names its subject as Nostr does, and people by the keys the app's `Pe
 | A person | `["p", key, category]` |
 | An item | `["a", address, category]`, then its author's `p` |
 | A message | `["e", id, category]`, then its author's `p` |
-| A photo or video | `["x", sha256, category]`, then `["e", id, category]` for the event that holds it when that's known, then its owner's `p` |
+| A photo or video | `["x", sha256, category]`, then what holds it when that's known, `["a", address, category]` for an item or `["e", id, category]` for an event, then `["server", url]` when the subject says where it's kept, then its owner's `p` |
 
 The category is NIP-56's, as the reason's "nip56" extra in the operator's catalogue names it, and "other" when it names
 none. The person's details are the event's content. After the subject come `["reason", id]`, `["report", id]`,

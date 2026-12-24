@@ -35,6 +35,8 @@ struct ReportRumorVectorTests {
     static let sellerID = PersonID.sample("seller")
     static let message = Event.ID.sample(repeating: "3c")
     static let photo = String(repeating: "9f", count: 32)
+    /// Where the photo is kept.
+    static let photoURL = URL(string: "https://media.example.com/\(photo)")
     static let date = Samples.now.addingTimeInterval(-30)
 
     static let samples = subjects + extras
@@ -54,7 +56,16 @@ struct ReportRumorVectorTests {
             subject: .media(.sample(photo), in: Samples.contentID(message), owner: sellerID),
             category: .nudity
         ),
-        Sample("a-photo-on-its-own", subject: .media(.sample(photo), in: .sample("listing-42"), owner: sellerID))
+        Sample(
+            "a-photo-on-an-item",
+            subject: .media(.sample(photo), in: Samples.contentID(Samples.bicycle), owner: sellerID),
+            category: .nudity
+        ),
+        Sample("a-photo-on-its-own", subject: .media(.sample(photo), in: .sample("listing-42"), owner: sellerID)),
+        Sample(
+            "a-photo-and-the-url-its-kept-at",
+            subject: .media(.sample(photo), in: nil, owner: sellerID, url: photoURL)
+        )
     ]
 
     /// Each extra tag a report carries, alone, then all together.
@@ -172,13 +183,16 @@ extension ReportRumorVectorTests {
         }
     }
 
-    /// A report's subject in Nostr's names: its kind, the person it's about by their key, and what names the thing.
+    /// A report's subject in Nostr's names: its kind, the person it's about by their key, and what names the thing;
+    /// for a photo or video, also the item's `address` or the message's `event` that holds it, and the `server` URL
+    /// it's kept at.
     struct ExpectedSubject: Encodable, Sendable {
         let kind: String
         let person: String
         var address: String?
         var event: String?
         var sha256: String?
+        var server: String?
 
         init(_ subject: ReportSubject, keys: PersonKeys) {
             kind = subject.kind.rawValue
@@ -196,7 +210,12 @@ extension ReportRumorVectorTests {
             case .media:
                 person = ownerKey?.hexEncodedString() ?? ""
                 sha256 = subject.subjectID.rawValue
-                event = subject.context.flatMap { try? Event.ID(hexEncoded: $0.rawValue) }?.hexEncodedString()
+                if let context = subject.context, Event.Address(tagValue: context.rawValue) != nil {
+                    address = context.rawValue
+                } else {
+                    event = subject.context.flatMap { try? Event.ID(hexEncoded: $0.rawValue) }?.hexEncodedString()
+                }
+                server = subject.url?.absoluteString
             }
         }
     }
