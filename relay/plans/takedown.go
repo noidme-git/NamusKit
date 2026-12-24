@@ -83,7 +83,7 @@ func (t Takedown) Plan(in Instance) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	removed, err := t.removedPhotos()
+	removed, err := t.RemovedPhotos()
 	if err != nil {
 		return Plan{}, err
 	}
@@ -184,9 +184,11 @@ func (t Takedown) resolve() (targets, string, error) {
 	return targets{}, "", ErrSubject
 }
 
-// removedPhotos are the photos that go: those no other live event names, those the case's hold quarantined, and a
-// blob subject's own, whatever names them.
-func (t Takedown) removedPhotos() ([]Photo, error) {
+// RemovedPhotos are the photos the takedown removes, in the order Photos gives them: those no other live event
+// names, those the case's hold quarantined, and a blob subject's own, whatever names them. It refuses a photo whose
+// hash or one of whose links isn't one (ErrValue), and a photo given twice or a blob's takedown naming another blob
+// (ErrPhoto), as Plan does.
+func (t Takedown) RemovedPhotos() ([]Photo, error) {
 	if err := checkPhotos(t.Photos); err != nil {
 		return nil, err
 	}

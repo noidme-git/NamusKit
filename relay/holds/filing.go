@@ -39,7 +39,8 @@ type Filing struct {
 	Events []string
 	// Addresses are the addresses whose every version was removed.
 	Addresses []string
-	// Blobs are the photos the subject named, or the blob it was, by SHA-256.
+	// Blobs are the blobs removed, by SHA-256: the blob the subject was, or the photos its events named that the
+	// takedown removed (plans.Takedown.RemovedPhotos). A photo it kept, which another live event names, isn't one.
 	Blobs []string
 	// Opened is when the case opened.
 	Opened time.Time
@@ -56,11 +57,16 @@ type Filing struct {
 // run: decided, the takedown's move its last step, whose time is the removal's. takedown is the takedown planned for
 // it (package plans), which says who posted the subject, its address, the photos it named and its held copies.
 //
-// It refuses a case that doesn't stand decided, or that the takedown wasn't planned for (ErrNotRemoved), and a class
-// the table names no clock of resolution for (ErrNoClock); an empty class asks for none, and gives no due time.
+// It refuses a case that doesn't stand decided, or that the takedown wasn't planned for (ErrNotRemoved); a class the
+// table names no clock of resolution for (ErrNoClock), where an empty class asks for none, and gives no due time;
+// and photos the takedown's plan refuses (plans.ErrValue, plans.ErrPhoto).
 func FilingOf(c cases.Case, takedown plans.Takedown, class string, table cases.Table) (Filing, error) {
 	if c.State() != cases.Decided || c.ID == "" || c.ID != takedown.Case.ID {
 		return Filing{}, ErrNotRemoved
+	}
+	photos, err := takedown.RemovedPhotos()
+	if err != nil {
+		return Filing{}, err
 	}
 	removed := c.Trail[len(c.Trail)-1].At
 	var due time.Time
@@ -87,7 +93,7 @@ func FilingOf(c cases.Case, takedown plans.Takedown, class string, table cases.T
 		filing.Addresses = appendNew(filing.Addresses, takedown.Address)
 	}
 	filing.Events = appendNew(filing.Events, takedown.Held...)
-	for _, photo := range takedown.Photos {
+	for _, photo := range photos {
 		filing.Blobs = appendNew(filing.Blobs, photo.Hash)
 	}
 	return filing, nil

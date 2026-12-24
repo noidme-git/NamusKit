@@ -40,29 +40,51 @@ func protectedCase(reporter cases.SealedRef) (planned, removed cases.Case) {
 	return planned, removed
 }
 
-// takedownOf is the takedown that removed the planned case's listing, its photos and its held copy.
+// takedownOf is the takedown that removed the planned case's listing, its photos, which its hold quarantined, and
+// its held copy.
 func takedownOf(planned cases.Case) plans.Takedown {
-	return plans.Takedown{Case: planned, Author: author, Address: authorAddress, Photos: listingPhotos(),
+	photos := listingPhotos()
+	for at := range photos {
+		photos[at].Quarantined = true
+	}
+	return plans.Takedown{Case: planned, Author: author, Address: authorAddress, Photos: photos,
 		Held: []string{listing}}
 }
 
 func TestAFilingPackagesTheCaseHashesTimesAndSourceKey(t *testing.T) {
 	planned, removed := protectedCase("sealed:reporter-1")
-	filing, err := holds.FilingOf(removed, takedownOf(planned), "filing.protected", filingTable())
-	if err != nil {
-		t.Fatalf("FilingOf: %v", err)
+	tests := []struct {
+		name   string
+		second plans.Photo
+		blobs  string
+	}{
+		{"every photo the hold quarantined, one another live listing names too",
+			plans.Photo{Hash: otherPhotoHash, URLs: []string{otherPhotoURL}, NamedElsewhere: true, Quarantined: true},
+			`"blobs":["` + photoHash + `","` + otherPhotoHash + `"],`},
+		{"a photo another live listing names, which the hold didn't quarantine, stays and isn't listed",
+			plans.Photo{Hash: otherPhotoHash, URLs: []string{otherPhotoURL}, NamedElsewhere: true},
+			`"blobs":["` + photoHash + `"],`},
 	}
-	written, err := json.Marshal(filing)
-	if err != nil {
-		t.Fatalf("Marshal: %v", err)
-	}
-	want := `{"ticket":"` + cases.TicketNumberOf("report-protected-1").String() + `","class":"class.protected",` +
-		`"reason":"reason.pinned","subject":{"type":"event","value":"` + listing + `"},"source":"` + author + `",` +
-		`"events":["` + listing + `"],"addresses":["` + authorAddress + `"],` +
-		`"blobs":["` + photoHash + `","` + otherPhotoHash + `"],` +
-		`"opened":1800000000,"held":1800000060,"removed":1800005400,"due":1800012600}`
-	if string(written) != want {
-		t.Errorf("Marshal:\n got %s\nwant %s", written, want)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			takedown := takedownOf(planned)
+			takedown.Photos[1] = test.second
+			filing, err := holds.FilingOf(removed, takedown, "filing.protected", filingTable())
+			if err != nil {
+				t.Fatalf("FilingOf: %v", err)
+			}
+			written, err := json.Marshal(filing)
+			if err != nil {
+				t.Fatalf("Marshal: %v", err)
+			}
+			want := `{"ticket":"` + cases.TicketNumberOf("report-protected-1").String() + `",` +
+				`"class":"class.protected","reason":"reason.pinned","subject":{"type":"event","value":"` + listing +
+				`"},"source":"` + author + `","events":["` + listing + `"],"addresses":["` + authorAddress + `"],` +
+				test.blobs + `"opened":1800000000,"held":1800000060,"removed":1800005400,"due":1800012600}`
+			if string(written) != want {
+				t.Errorf("Marshal:\n got %s\nwant %s", written, want)
+			}
+		})
 	}
 }
 
@@ -117,19 +139,26 @@ func TestAFilingRefusesACaseItsTakedownDidntDecide(t *testing.T) {
 	planned, removed := protectedCase("")
 	other := takedownOf(planned)
 	other.Case.ID = "report-other"
+	unplannable := takedownOf(planned)
+	unplannable.Photos[1].Hash = "x"
+	twice := takedownOf(planned)
+	twice.Photos[1] = twice.Photos[0]
 	tests := []struct {
 		name     string
 		c        cases.Case
 		takedown plans.Takedown
+		want     error
 	}{
-		{"a case still held", planned, takedownOf(planned)},
-		{"another case's takedown", removed, other},
+		{"a case still held", planned, takedownOf(planned), holds.ErrNotRemoved},
+		{"another case's takedown", removed, other, holds.ErrNotRemoved},
+		{"a photo whose hash isn't one, which the takedown's plan refuses", removed, unplannable, plans.ErrValue},
+		{"a photo given twice, which the takedown's plan refuses", removed, twice, plans.ErrPhoto},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			filing, err := holds.FilingOf(test.c, test.takedown, "filing.protected", filingTable())
-			if !errors.Is(err, holds.ErrNotRemoved) {
-				t.Errorf("FilingOf = %+v, %v; want %v", filing, err, holds.ErrNotRemoved)
+			if !errors.Is(err, test.want) {
+				t.Errorf("FilingOf = %+v, %v; want %v", filing, err, test.want)
 			}
 		})
 	}
