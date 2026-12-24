@@ -39,6 +39,11 @@ struct FetchAnswer: Sendable {
 /// page is cut does it leave such an event out, when every relay that sent it drops expired events, as their
 /// subscriptions would; so a page can hold fewer events than its size, or none, and still read on.
 ///
+/// A fetch whose filters search (NIP-50) isn't paged by date: a relay ranks its matches, best first, and applies a
+/// filter's `limit` to that ranking, so its answer can't be cut at a second. Such a fetch reads one page, the best
+/// matches the relays send, the first of each answer, then the second of each, and so on, and gives no cursor; a
+/// cursor given with one is refused.
+///
 /// It's a value with no side effects: a relay service asks the relays for ``window``, gives their answers to
 /// ``read(_:at:)``, and asks again after a skipped second, which happens at most once a page.
 struct FetchPager: Sendable {
@@ -53,6 +58,8 @@ struct FetchPager: Sendable {
 
     /// The filters fetched, as the caller gave them.
     private let filters: [Filter]
+    /// Whether a filter searches, so the fetch reads one page, in the relays' ranking.
+    private let searches: Bool
     /// The most events a page holds.
     private let pageSize: Int
     /// The digest of `filters`, which the cursors it gives hold.
@@ -68,10 +75,12 @@ struct FetchPager: Sendable {
     ///
     /// - Parameter pageSize: The most events a page holds, from 1 to ``FetchCursor/capacity``; others are taken to the
     ///   nearer of the two.
-    /// - Throws: ``NostrError/invalidCursor`` when a fetch of other events gave `cursor`.
+    /// - Throws: ``NostrError/invalidCursor`` when a fetch of other events gave `cursor`, or `filters` search, which
+    ///   reads only one page.
     init(_ filters: [Filter], pageSize: Int, after cursor: FetchCursor?) throws(NostrError) {
         let digest = FetchCursor.digest(of: filters)
-        if let cursor, cursor.filtersDigest != digest {
+        searches = filters.contains { $0.search != nil }
+        if let cursor, cursor.filtersDigest != digest || searches {
             throw .invalidCursor
         }
         self.filters = filters
@@ -97,11 +106,15 @@ struct FetchPager: Sendable {
     }
 
     /// The page the relays' `answers` to ``window`` give, without the events that have expired by `now` and only
-    /// relays that drop expired events sent; or that the rest of a second was skipped.
+    /// relays that drop expired events sent; or that the rest of a second was skipped. `answers` come in the order of
+    /// the relays, which a search's page ranks them in.
     mutating func read(_ answers: [FetchAnswer], at now: Date) -> Outcome {
         let keptExpired = Set(answers.filter { !$0.dropsExpiredEvents }.flatMap(\.events).map(\.id))
         func shown(_ events: [Event]) -> [Event] {
             events.filter { !$0.isExpired(at: now) || keptExpired.contains($0.id) }
+        }
+        if searches {
+            return .page(FetchPage(events: Array(shown(Self.ranked(answers)).prefix(pageSize)), next: nil))
         }
         var events: [Event.ID: Event] = [:]
         var cut: Int?
@@ -138,6 +151,24 @@ struct FetchPager: Sendable {
         }
         let next = FetchCursor(filtersDigest: digest, until: last.timestamp, seen: returned)
         return .page(FetchPage(events: shown(taken), next: next))
+    }
+
+    /// The events of `answers` as the relays ranked them: the first that matches the rest of its answer's filters of
+    /// each answer, then the second of each, and so on, each event once, at its best place.
+    private static func ranked(_ answers: [FetchAnswer]) -> [Event] {
+        let lists = answers.map { answer in
+            answer.events.filter { event in answer.filters.contains { $0.matches(event) } }
+        }
+        var placed = Set<Event.ID>()
+        var ranked: [Event] = []
+        for place in 0..<(lists.map(\.count).max() ?? 0) {
+            for list in lists where place < list.count {
+                if placed.insert(list[place].id).inserted {
+                    ranked.append(list[place])
+                }
+            }
+        }
+        return ranked
     }
 
     /// Whether `event` was returned already: it's dated the second the page starts at, and that second's returned

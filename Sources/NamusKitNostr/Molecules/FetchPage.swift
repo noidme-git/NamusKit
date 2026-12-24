@@ -9,8 +9,11 @@
 /// It holds the events of the relays that answered its request. A relay that closed the request or went away is left
 /// out, and one whose end of stored events timed out is taken as having sent all it holds, so a page can't yet say
 /// whether every relay answered: it can lack events only such a relay holds, and its ``next`` can move past them.
+///
+/// A fetch whose filters search (NIP-50) gives one page, its events as the relays rank them, and no ``next``.
 public struct FetchPage: Sendable, Hashable {
-    /// The events, newest first, and of one second the lower ID first, as relays send stored events (NIP-01).
+    /// The events, newest first, and of one second the lower ID first, as relays send stored events (NIP-01); for a
+    /// search, as the relays rank them, best first.
     public var events: [Event]
 
     /// Where the next page starts, to pass to the next fetch with the same filters; `nil` when there are no more.

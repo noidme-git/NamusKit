@@ -179,16 +179,39 @@ struct SearchAndCountTests {
         try await Self.expectNothingSent(on: sockets[0], in: harness.pool)
     }
 
-    @Test func aFetchCursorFromOneSearchIsRefusedForAnother() async throws {
-        let lamps = try (1...3).map { try FetchTests.note("lamp \($0)", secondsAgo: $0) }
-        let relay = await FetchTests.relay(holding: lamps)
-        let first = try await relay.fetch([Filter(kinds: [.textNote], search: "lamp")], pageSize: 2)
+    @Test func aFetchOfASearchIsOnePageOfTheBestMatchesInTheRelaysOrder() async throws {
+        let harness = try InformedPool([Self.searching])
+        let socket = try await harness.open()[0]
+        let search = Filter(kinds: [.textNote], search: "lamp")
+        // The relay ranks its matches, best first, whatever their dates, and sends as many as the page asks.
+        let best = try makeEvent("a lamp, the best match", at: fixedNow.addingTimeInterval(-40))
+        let runnerUp = try makeEvent("a lamp, the runner-up", at: fixedNow.addingTimeInterval(-10))
+
+        let fetching = Task { try await harness.pool.fetch([search], pageSize: 2) }
+        guard case .request(let id, let filters) = try await socket.nextClientMessage() else {
+            Issue.record("The relay that searches wasn't asked")
+            return
+        }
+        #expect(filters == [Filter(kinds: [.textNote], limit: 2, search: "lamp")])
+        socket.deliver(.event(subscriptionID: id, best))
+        socket.deliver(.event(subscriptionID: id, runnerUp))
+        socket.deliver(.endOfStoredEvents(subscriptionID: id))
+
+        let page = try await fetching.value
+        #expect(page.events == [best, runnerUp])
+        #expect(page.next == nil)
+    }
+
+    @Test func aCursorGivenWithASearchIsRefused() async throws {
+        let harness = try InformedPool([Self.searching])
+        _ = try await harness.open()
+        let search = Filter(kinds: [.textNote], search: "lamp")
+        // A cursor for the search's own filters, as a search's page gave when searches were read by date.
+        let cursor = FetchCursor(filtersDigest: FetchCursor.digest(of: [search]), until: 1_699_999_960, seen: [])
 
         await #expect(throws: NostrError.invalidCursor) {
-            try await relay.fetch([Filter(kinds: [.textNote], search: "bicycle")], pageSize: 2, after: first.next)
+            try await harness.pool.fetch([search], pageSize: 2, after: cursor)
         }
-        let more = try await relay.fetch([Filter(kinds: [.textNote], search: "lamp")], pageSize: 2, after: first.next)
-        #expect(more.events.map(\.content) == ["lamp 3"])
     }
 
     // MARK: Count

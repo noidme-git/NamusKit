@@ -22,6 +22,11 @@ extension RelayPool {
     /// every relay that sent one has ``Relay/Configuration/dropsExpiredEvents`` off: a relay may still send an event
     /// it hasn't deleted yet. So a page can hold fewer events than its size, or none, and still have a cursor.
     ///
+    /// A fetch whose filters search reads one page, with no cursor: a relay ranks its matches, best first, and sends
+    /// its best by the page's size, so they can't be read on by date. The page holds the best of each relay's answer,
+    /// then the second best of each, and so on. To read further, use what the relay offers for it, such as words of
+    /// its own in the search.
+    ///
     /// ```swift
     /// var cursor: FetchCursor?
     /// repeat {
@@ -37,7 +42,7 @@ extension RelayPool {
     ///   - urls: The relays to read; every relay of the pool by default.
     ///   - pageSize: The most events a page holds, from 1 to 380, others taken to the nearer; 200 by default.
     ///   - cursor: Where the page starts: the ``FetchPage/next`` of the page before, or `nil` for the newest.
-    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave,
+    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave, or given with a search,
     ///   ``NostrError/noRelayAnswered`` when no chosen relay that reads any of the filters is connected, or each closes
     ///   the request or goes away, and ``NostrError/cancelled`` when the task is cancelled; `cursor` still holds the
     ///   place after either of the last two.
@@ -68,7 +73,7 @@ extension RelayPool {
             throw .noRelayAnswered
         }
         while true {
-            let byRelay = await answers(from: sources.map { ($0.relay.url, $0.searches) }, to: pager.window)
+            let byRelay = await answers(from: sources, to: pager.window)
             guard !Task.isCancelled else {
                 log.debug("Stopped a fetch: its task was cancelled")
                 throw .cancelled
@@ -168,20 +173,18 @@ extension RelayPool {
     }
 
     /// Asks each relay at `sources` for what it reads of `window` at once, and returns the answers of each relay that
-    /// answered every request: one list per relay.
-    private func answers(from sources: [(url: URL, searches: Bool)], to window: [Filter]) async -> [[FetchAnswer]] {
-        await withTaskGroup(of: [FetchAnswer]?.self) { group in
-            for (url, searches) in sources {
-                let read = Self.filters(window, readBy: searches) ?? []
-                group.addTask { await self.answers(from: url, to: read) }
+    /// answered every request: one list per relay, in the order of `sources`.
+    private func answers(from sources: [(relay: Relay, searches: Bool)], to window: [Filter]) async -> [[FetchAnswer]] {
+        await withTaskGroup(of: (Int, [FetchAnswer]?).self) { group in
+            for (place, source) in sources.enumerated() {
+                let read = Self.filters(window, readBy: source.searches) ?? []
+                group.addTask { (place, await self.answers(from: source.relay.url, to: read)) }
             }
-            var answers: [[FetchAnswer]] = []
-            for await answer in group {
-                if let answer {
-                    answers.append(answer)
-                }
+            var answers: [Int: [FetchAnswer]] = [:]
+            for await (place, answer) in group {
+                answers[place] = answer
             }
-            return answers
+            return answers.sorted { $0.key < $1.key }.map(\.value)
         }
     }
 

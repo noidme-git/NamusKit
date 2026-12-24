@@ -59,7 +59,8 @@ public protocol RelayService: Sendable {
     /// skipped. Keep a page's ``FetchPage/next`` to read on, after a relaunch too, until it's `nil`. A page holds the
     /// events of the relays that answered, so it can lack those only a relay that closed the request, went away or
     /// timed out holds. Events that have expired (NIP-40) are left out of a page once it's cut, so they never end a
-    /// fetch early, and a page can hold fewer events than its size, or none, with a cursor to read on.
+    /// fetch early, and a page can hold fewer events than its size, or none, with a cursor to read on. A fetch whose
+    /// filters search (NIP-50) reads one page, the best matches as the relays rank them, with no cursor.
     ///
     /// - Parameters:
     ///   - filters: Which events to read: those matching any of them, within their `since` and `until`. Their own
@@ -67,7 +68,7 @@ public protocol RelayService: Sendable {
     ///   - urls: The relays to read, or `nil` for every one.
     ///   - pageSize: The most events a page holds, from 1 to 380; others are taken to the nearer of the two.
     ///   - cursor: Where the page starts: the ``FetchPage/next`` of the page before, or `nil` for the newest.
-    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave,
+    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave, or given with a search,
     ///   ``NostrError/noRelayAnswered`` when no chosen relay is connected, or each closes the request or goes away,
     ///   and ``NostrError/cancelled`` when the task is cancelled before the relays have answered; `cursor` still holds
     ///   the place after either of the last two.

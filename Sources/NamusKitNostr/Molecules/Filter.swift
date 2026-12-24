@@ -44,9 +44,11 @@ public struct Filter: Sendable, Hashable {
     ///
     /// Only a relay that lists NIP-50 in its information searches: one that doesn't ignores the field, and sends every
     /// event the rest of the filter matches. So a ``RelayPool`` sends a filter with a search only to the relays that
-    /// list NIP-50, and the other filters of the request to the rest too. How a relay matches the words, and in which
-    /// order it sends what it finds, is the relay's own, so ``matches(_:)`` leaves this condition to it. The words are
-    /// what a person typed: never log them.
+    /// list NIP-50, and the other filters of the request to the rest too. How a relay matches the words is its own, so
+    /// ``matches(_:)`` leaves this condition to it. It sends what it finds best first, by its own ranking, and keeps to
+    /// the filter's `limit` in that order rather than by date, so a search can't be read on by date: a fetch of one
+    /// reads one page of the best matches, and reading further is the relay's own, such as with words of its own in
+    /// the search. The words are what a person typed: never log them.
     public var search: String?
 
     /// Creates a filter.
