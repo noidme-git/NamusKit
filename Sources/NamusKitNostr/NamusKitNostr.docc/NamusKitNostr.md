@@ -23,7 +23,8 @@ also reads the rule a relay names in brackets and the wait it asks for (``RelayR
 ``RelayReason/retryAfter``). The pool doesn't send an event a relay would refuse for its expiry, its size or its date,
 as the relay publishes its limits, or as the app assumes them for a relay that publishes none
 (``RelayPool/Configuration``). A `pow:` answer means making the event again with more work (NIP-13), when the plan's
-``PublishPlan/proofOfWork`` reaches the difficulty the relay publishes; without it, the answer is final.
+``PublishPlan/proofOfWork`` reaches the difficulty the relay publishes, or to the plan's whole budget from a relay that
+publishes none; without a budget, the answer is final.
 
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a

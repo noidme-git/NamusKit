@@ -11,7 +11,8 @@ extension RelayPool {
     /// the relay asked for if it gave one, an event too old for the relay's dates a remake, and any other refusal,
     /// `auth-required:` among them, refused. A `pow:` answer is a remake for more work when the plan's
     /// ``PublishPlan/proofOfWork`` reaches the work the relay publishes it asks for, ``RelayLimits/minPowDifficulty``,
-    /// and the event has less; otherwise it's refused.
+    /// and the event has less, or, from a relay that publishes none, when the event has less than the plan's whole
+    /// ``ProofOfWork/targetBits``; otherwise it's refused.
     ///
     /// No relay is sent an event it would refuse, as the pool knows its published limits (``information(for:)``), or
     /// the ``RelayLimits/conservative`` ones before it does, judged on the relay's clock:
