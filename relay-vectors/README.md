@@ -22,6 +22,7 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
+| `text-screen` | NamusKitModeration's text screen (`TextScreenVectorTests`) | `document`: a text screen document's bytes, as a string; `text` when it's screened | `findings`: each `detector`, `class` and `span`, Unicode-scalar offsets into `text`, the end excluded; or `error`: the refused document's `path` and `problem` |
 
 ## The manifest
 
