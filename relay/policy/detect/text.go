@@ -95,15 +95,6 @@ func roleOf(character string) int8 {
 	return roleSeparator
 }
 
-// wordsOf gives the folded words of s, as a list entry's text is read.
-func wordsOf(s string) []string {
-	var words []string
-	for _, w := range readText(s, len(s)).words {
-		words = append(words, w.text)
-	}
-	return words
-}
-
 // count is how many folded characters there are.
 func (t *text) count() int {
 	return len(t.characters)

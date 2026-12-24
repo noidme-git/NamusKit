@@ -43,7 +43,7 @@ func check(doc document) (*Screen, *DocumentError) {
 		}
 		entries := make([]foldedEntry, 0, len(l.entries))
 		for _, e := range l.entries {
-			folded := foldedEntry{entry: e, words: wordsOf(e.text)}
+			folded := foldEntry(e)
 			if len(folded.words) == 0 {
 				return nil, refuse(folded.textPath(), InvalidValue)
 			}
@@ -60,9 +60,7 @@ func check(doc document) (*Screen, *DocumentError) {
 		if refusal != nil {
 			return nil, refusal
 		}
-		if m != nil {
-			screen.detectors = append(screen.detectors, detector{id: d.id, matcher: m})
-		}
+		screen.detectors = append(screen.detectors, detector{id: d.id, matcher: m})
 	}
 	return screen, nil
 }
@@ -73,8 +71,7 @@ type checker struct {
 	ids   map[string]bool
 }
 
-// detector checks a detector and makes its matcher. The detectors whose matching this package doesn't make yet give
-// none.
+// detector checks a detector and makes its matcher.
 func (c *checker) detector(d detectorSettings) (matcher, *DocumentError) {
 	if !isName(d.id) {
 		return nil, refuse(d.path+"/id", InvalidName)
@@ -108,21 +105,7 @@ func (c *checker) detector(d detectorSettings) (matcher, *DocumentError) {
 		}
 		return emailMatcher{spelledForms: spelledForms, class: d.class}, nil
 	case typeWords:
-		entries, refusal := c.entries(d.lists, d.path+"/lists")
-		if refusal != nil {
-			return nil, refusal
-		}
-		for _, e := range entries {
-			if refusal := e.checkWord(); refusal != nil {
-				return nil, refusal
-			}
-			if e.mode != modePhrase {
-				if _, refusal := e.oneWord(); refusal != nil {
-					return nil, refusal
-				}
-			}
-		}
-		return nil, nil
+		return c.words(d)
 	case typeReservedNames:
 		names, refusal := c.phrases(d.lists, d.class, d.path+"/lists")
 		if refusal != nil {
@@ -130,7 +113,7 @@ func (c *checker) detector(d detectorSettings) (matcher, *DocumentError) {
 		}
 		return names, nil
 	}
-	return nil, nil
+	return nil, refuse(d.path+"/type", UnknownDetectorType)
 }
 
 func (c *checker) digits(d detectorSettings) (matcher, *DocumentError) {
@@ -190,6 +173,32 @@ func (c *checker) links(d detectorSettings) (matcher, *DocumentError) {
 			return nil, refuse(appendIndex(d.path+"/allowedHosts", index), InvalidValue)
 		}
 		m.allowedHosts.insert(labels)
+	}
+	return m, nil
+}
+
+// words checks a words detector's entries, each a word or a phrase of words with a class and a mode, and makes its
+// matcher: an entry's finding carries its own class, or the detector's.
+func (c *checker) words(d detectorSettings) (matcher, *DocumentError) {
+	entries, refusal := c.entries(d.lists, d.path+"/lists")
+	if refusal != nil {
+		return nil, refusal
+	}
+	m := newWordsMatcher()
+	for _, e := range entries {
+		if refusal := e.checkWord(); refusal != nil {
+			return nil, refusal
+		}
+		if e.mode != modePhrase {
+			if _, refusal := e.oneWord(); refusal != nil {
+				return nil, refusal
+			}
+		}
+		class := d.class
+		if e.hasClass {
+			class = e.class
+		}
+		m.add(e, class)
 	}
 	return m, nil
 }
@@ -266,10 +275,25 @@ func (c *checker) entries(names []string, path string) ([]foldedEntry, *Document
 	return entries, nil
 }
 
-// foldedEntry is a list's entry with its words folded.
+// foldedEntry is a list's entry with its text read as a text is: its folded words, and the folded characters of its
+// first word, which a prefix's length and a skeleton are made of.
 type foldedEntry struct {
 	entry
-	words []string
+	words      []string
+	characters []string
+}
+
+// foldEntry reads an entry's text.
+func foldEntry(e entry) foldedEntry {
+	t := readText(e.text, len(e.text))
+	folded := foldedEntry{entry: e}
+	for _, w := range t.words {
+		folded.words = append(folded.words, w.text)
+	}
+	if len(t.words) > 0 {
+		folded.characters = t.characters[t.words[0].start:t.words[0].end]
+	}
+	return folded
 }
 
 // textPath is where the entry's text is: the entry itself when it's its text alone.
