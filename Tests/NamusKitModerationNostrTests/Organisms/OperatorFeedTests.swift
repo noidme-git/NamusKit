@@ -1,0 +1,228 @@
+import Foundation
+import NamusKitCore
+import NamusKitCoreTesting
+import NamusKitModeration
+import NamusKitModerationNostr
+import NamusKitNostr
+import NamusKitRealtime
+import NamusKitTesting
+import Testing
+
+/// An operator feed over a pool of one relay the test plays, with an in-memory store and a clock the test moves.
+struct FeedHarness {
+    let relay = RelayHarness()
+    let feed: OperatorFeed
+
+    /// A feed of the sample operator's labels in the sample namespace, keeping what it keeps in `store`.
+    init(store: any FileStore = InMemoryFileStore(), log: Log = .disabled) {
+        let clock = relay.clock
+        feed = OperatorFeed(
+            pool: relay.pool,
+            operators: [Samples.operatorKey.publicKey],
+            namespace: Samples.namespace,
+            keys: .npub,
+            store: store,
+            clock: clock,
+            now: { Samples.now },
+            log: log
+        )
+    }
+
+    /// The filter of the operator's removals, which the feed always follows.
+    static var removals: Filter {
+        Filter(
+            authors: [Samples.operatorKey.publicKey],
+            kinds: [.label],
+            tags: ["L": [Samples.namespace], "l": ["removed"]]
+        )
+    }
+
+    /// The filter of the operator's labels on what `name` tags hold: `values`.
+    static func labels(_ name: Filter.TagName, _ values: Set<String>) -> Filter {
+        Filter(
+            authors: [Samples.operatorKey.publicKey], kinds: [.label], tags: ["L": [Samples.namespace], name: values]
+        )
+    }
+
+    /// Labels of `values` in `namespace` on `targets`, as `key` signed them `age` seconds before the samples' moment.
+    static func label(
+        _ values: [String],
+        on targets: [LabelEvent.Target],
+        namespace: String = Samples.namespace,
+        by key: PrivateKey = Samples.operatorKey,
+        age: TimeInterval = 60
+    ) throws -> Event {
+        try LabelEvent(labels: values.map { LabelEvent.Label(namespace: namespace, value: $0) }, targets: targets)
+            .unsigned(author: key.publicKey, createdAt: Samples.now.addingTimeInterval(-age))
+            .signed(with: key)
+    }
+
+    /// The person the samples' `key` is, by the neutral mapping the feed is given.
+    static func person(_ key: PrivateKey) -> PersonID {
+        guard let person = PersonKeys.npub.person(for: key.publicKey) else {
+            preconditionFailure("Every key has an npub")
+        }
+        return person
+    }
+
+    /// A message the seller wrote: its event's ID.
+    static func messageID() throws -> Event.ID {
+        try UnsignedEvent(author: Samples.seller.publicKey, kind: 14, content: "Is it still for sale?",
+                          createdAt: Samples.now).signed(with: Samples.seller).id
+    }
+
+    /// A started feed: the relay's socket, and the feed's first request.
+    struct Started {
+        let socket: ScriptedSocket
+        let id: String
+        let filters: [Filter]
+    }
+
+    /// Starts the relay and the feed, and gives the relay's socket and the feed's first request.
+    func started() async throws -> Started {
+        let socket = try await relay.open()
+        await feed.start()
+        let (id, filters) = try await relay.nextRequest(on: socket)
+        return Started(socket: socket, id: id, filters: filters)
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct OperatorFeedTests {
+    @Test("Started, it follows the operator's removals in its namespace")
+    func followsRemovals() async throws {
+        let harness = FeedHarness()
+
+        let filters = try await harness.started().filters
+
+        #expect(filters == [FeedHarness.removals])
+    }
+
+    @Test("What's on screen is followed in one subscription, by its addresses, event IDs and people")
+    func followSetsMerged() async throws {
+        let harness = FeedHarness()
+        let started = try await harness.started()
+        let socket = started.socket
+        let id = started.id
+        let message = try FeedHarness.messageID()
+        let seller = FeedHarness.person(Samples.seller)
+        let photo = ContentID.sample(String(repeating: "ab", count: 32))
+
+        await harness.feed.follow([
+            .item(Samples.contentID(Samples.bicycle), owner: seller),
+            .message(Samples.contentID(message), in: .sample("conversation-1"), author: seller),
+            try #require(.person(seller)),
+            .media(photo, in: Samples.contentID(Samples.lamp), owner: seller)
+        ])
+        let (followID, filters) = try await harness.relay.nextRequest(on: socket)
+
+        #expect(followID == id)
+        #expect(filters == [
+            FeedHarness.removals,
+            FeedHarness.labels("a", [Samples.bicycle.tagValue, Samples.lamp.tagValue]),
+            FeedHarness.labels("e", [message.hexEncodedString()]),
+            FeedHarness.labels("p", [Samples.seller.publicKey.hexEncodedString()])
+        ])
+    }
+
+    @Test("Following again replaces what was followed, in the same subscription")
+    func followReplaces() async throws {
+        let harness = FeedHarness()
+        let started = try await harness.started()
+        let socket = started.socket
+        let id = started.id
+
+        await harness.feed.follow([.item(Samples.contentID(Samples.bicycle), owner: nil)])
+        _ = try await harness.relay.nextRequest(on: socket)
+        await harness.feed.follow([.item(Samples.contentID(Samples.lamp), owner: nil)])
+        let (followID, filters) = try await harness.relay.nextRequest(on: socket)
+
+        #expect(followID == id)
+        #expect(filters == [FeedHarness.removals, FeedHarness.labels("a", [Samples.lamp.tagValue])])
+    }
+
+    @Test("A label from a key the app doesn't pin is dropped")
+    func nonOperatorsLabelDropped() async throws {
+        let harness = FeedHarness()
+        let started = try await harness.started()
+        let socket = started.socket
+        let id = started.id
+        let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
+        await harness.feed.follow([bicycle])
+        _ = try await harness.relay.nextRequest(on: socket)
+
+        socket.answer(id, with: [
+            try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], by: Samples.stranger),
+            try FeedHarness.label(["warning"], on: [.address(Samples.bicycle)])
+        ])
+
+        let feed = harness.feed
+        #expect(await eventually { await !feed.labels(for: bicycle).isEmpty })
+        #expect(await feed.labels(for: bicycle) == [
+            ContentLabel(
+                subjectID: Samples.contentID(Samples.bicycle),
+                namespace: Samples.namespace,
+                value: "warning",
+                issuer: FeedHarness.person(Samples.operatorKey),
+                issuedDate: Samples.now.addingTimeInterval(-60)
+            )
+        ])
+        #expect(await feed.denyList == DenyList())
+    }
+
+    @Test("A value outside removed, held and warning, or a label in another namespace, is ignored")
+    func otherValuesIgnored() async throws {
+        let harness = FeedHarness()
+        let started = try await harness.started()
+        let socket = started.socket
+        let id = started.id
+        let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
+        await harness.feed.follow([bicycle])
+        _ = try await harness.relay.nextRequest(on: socket)
+
+        socket.answer(id, with: [
+            try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], namespace: "other.moderation"),
+            try FeedHarness.label(["approved", "held"], on: [.address(Samples.bicycle)], age: 30)
+        ])
+
+        let feed = harness.feed
+        #expect(await eventually { await !feed.labels(for: bicycle).isEmpty })
+        #expect(await feed.labels(for: bicycle).map(\.value) == ["held"])
+        #expect(await feed.denyList == DenyList())
+    }
+
+    @Test("A subject's labels include those on where it sits")
+    func labelsOnWhereItSits() async throws {
+        let harness = FeedHarness()
+        let started = try await harness.started()
+        let socket = started.socket
+        let id = started.id
+        let photo = ReportSubject.media(.sample("photo-1"), in: Samples.contentID(Samples.lamp), owner: nil)
+        await harness.feed.follow([photo])
+        _ = try await harness.relay.nextRequest(on: socket)
+
+        socket.answer(id, with: [try FeedHarness.label(["warning"], on: [.address(Samples.lamp)])])
+
+        let feed = harness.feed
+        #expect(await eventually { await !feed.labels(for: photo).isEmpty })
+        #expect(await feed.labels(for: photo).map(\.subjectID) == [Samples.contentID(Samples.lamp)])
+    }
+
+    @Test("When the relays close the subscription, the feed follows again after a wait")
+    func followsAgainAfterClosing() async throws {
+        let harness = FeedHarness()
+        let started = try await harness.started()
+        let socket = started.socket
+        let id = started.id
+        let filters = started.filters
+
+        socket.deliver(.closed(subscriptionID: id, reason: RelayReason("error: shutting down")))
+        let clock = harness.relay.clock
+        #expect(await eventually { !clock.pendingWaits.isEmpty })
+        clock.advance(by: clock.pendingWaits.max() ?? .zero)
+        let (againID, again) = try await harness.relay.nextRequest(on: socket)
+
+        #expect(againID == id)
+        #expect(again == filters)
+    }
+}
