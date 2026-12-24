@@ -58,8 +58,11 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     var hasOlder = true
     /// Whether the app has started the feed and not stopped it.
     var isStarted = false
-    /// How many reads in a row have ended or failed before their stored posts all came: the backoff's count.
+    /// How many reads in a row have ended or failed without holding live for the backoff's longest wait: the backoff's
+    /// count.
     var failures = 0
+    /// When the read running now went live, by the stopwatch; nil until it does, and once its end has been counted.
+    var liveSince: Duration?
     /// The expiration date the expiry timer waits for, while it runs.
     var expiryDate: Date?
     /// Where the next page of older posts starts; nil for the newest page.
@@ -79,8 +82,10 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     ///     up to 15 minutes ahead.
     ///   - excluding: Whether to leave a post out, such as one by a person the app hides; none by default.
     ///   - backoff: The waits before reading again after a read ends or fails: by default from 1 second up to 30, each
-    ///     up to half shorter at random. A backend's own wait, when it asks for a longer one, is kept up to the
-    ///     backoff's longest.
+    ///     up to half shorter at random. They grow with each read in a row that ends before it has held live for the
+    ///     backoff's longest wait, so a backend that ends every read soon after its stored posts isn't read again
+    ///     more often than that. A backend's own wait, when it asks for a longer one, is kept up to the backoff's
+    ///     longest.
     ///   - clock: The clock the feed waits on, to read again and to remove posts as they expire.
     ///   - now: The date posts arrive at, and expire by.
     ///   - log: Where to write what the feed does, under "places.area-feed": its phases and counts, never a post's

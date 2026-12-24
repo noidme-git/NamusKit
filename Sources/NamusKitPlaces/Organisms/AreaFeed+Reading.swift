@@ -14,6 +14,7 @@ extension AreaFeed {
     /// Opens a read of the cover with the query, replacing the one before it, and hands its updates on.
     func read() {
         tasks.cancel(.resubscribe)
+        liveSince = nil
         let service = service
         let cover = cover
         let query = query
@@ -52,7 +53,7 @@ extension AreaFeed {
             }
         case .endOfStoredPosts(isComplete: true):
             phase = .live
-            failures = 0
+            liveSince = stopwatch.elapsed
             log.debug("The stored posts ended: live with \(state.posts.count) posts")
             publish()
         case .endOfStoredPosts(isComplete: false):
@@ -97,9 +98,15 @@ extension AreaFeed {
     /// Reads again once a wait has passed, which grows with each failure in a row, and is at least what a backend
     /// asked for, up to the backoff's longest wait: a backend's hint never holds the feed back longer.
     ///
+    /// A read that held live for the backoff's longest wait starts the count again; one that ended sooner, live or
+    /// not, is one more failure in a row, so a backend that ends each read soon after it goes live is read again at
+    /// the backoff's pace, not at its first wait each time.
+    ///
     /// - Returns: The wait.
     private func readAgain(after error: AreaPostError?) -> Duration {
-        failures += 1
+        let held = liveSince.map { stopwatch.elapsed - $0 >= backoff.maximumDelay } ?? false
+        liveSince = nil
+        failures = held ? 1 : failures + 1
         var wait = backoff.delay(afterFailures: failures, randomUnit: randomUnit())
         if case .rateLimited(let retryAfter?) = error {
             wait = max(wait, min(retryAfter, backoff.maximumDelay))

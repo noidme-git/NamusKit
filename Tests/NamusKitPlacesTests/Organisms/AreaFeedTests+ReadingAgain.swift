@@ -35,12 +35,47 @@ extension AreaFeedTests {
         #expect(live?.posts == [stored])
         #expect(await eventually { service.watcherCount == 1 })
         #expect(await service.requests.filter { $0.kind == .updates }.count == 4)
+    }
 
-        // Once live, the wait after the next end starts again from the first.
+    @Test("A read that ends right after it's live is one more failure in a row, so the waits go on growing")
+    func endRightAfterLiveStillBacksOff() async throws {
+        let service = AreaSample.service(on: clock, posts: [AreaSample.post("stored", at: clock.date - 60)])
+        let feed = makeFeed(service)
+        await feed.start()
+        _ = await feed.firstSnapshot { $0.phase == .live }
+
+        for wait in [1, 2, 4] {
+            await service.endStreams()
+            _ = await feed.firstSnapshot { $0.phase == .connecting }
+            await clock.waitForSleepers(count: 1)
+            #expect(clock.pendingWaits == [.seconds(wait)])
+            clock.advance(by: .seconds(wait))
+            _ = await feed.firstSnapshot { $0.phase == .live }
+        }
+    }
+
+    @Test(
+        "A read that held live for the backoff's longest wait starts the waits again; one that held less doesn't",
+        arguments: [(held: 7, waited: 4), (held: 8, waited: 1)]
+    )
+    func endAfterHoldingStartsAgain(held: Int, waited: Int) async throws {
+        let service = AreaSample.service(on: clock, posts: [AreaSample.post("stored", at: clock.date - 60)])
+        let feed = makeFeed(service)
+        await feed.start()
+        _ = await feed.firstSnapshot { $0.phase == .live }
+        for wait in [1, 2] {
+            await service.endStreams()
+            _ = await feed.firstSnapshot { $0.phase == .connecting }
+            await clock.waitForSleepers(count: 1)
+            clock.advance(by: .seconds(wait))
+            _ = await feed.firstSnapshot { $0.phase == .live }
+        }
+
+        clock.advance(by: .seconds(held))
         await service.endStreams()
         _ = await feed.firstSnapshot { $0.phase == .connecting }
         await clock.waitForSleepers(count: 1)
-        #expect(clock.pendingWaits == [.seconds(1)])
+        #expect(clock.pendingWaits == [.seconds(waited)])
     }
 
     @Test("A read that fails is unavailable with its error and its posts, and reads again after a wait")
