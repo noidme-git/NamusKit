@@ -3,6 +3,7 @@ package bloblife_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -204,5 +205,46 @@ func TestAPendingBlobIsDueWhereANamespaceGainsAClassifier(t *testing.T) {
 	}
 	if clean, _ := check(t, after, record); !after.Serves(clean) {
 		t.Fatalf("after its check: %v, not served; want it clean and served", clean.Safety)
+	}
+}
+
+// TestAModeratorsQuarantineHoldsABlobForADecision: a quarantine that the relay's moderation orders serves the blob
+// to no one, keeps it past every clock, purges its copies and drafts nothing, and leaves it flagged, so a moderator
+// decides it clean, which serves it again, or blocked; a pending blob is checked no more, and a blocked one stays
+// blocked.
+func TestAModeratorsQuarantineHoldsABlobForADecision(t *testing.T) {
+	life, _ := lifecycle(t, publicOptions(answers(contract.SafetyVerdict{State: contract.SafetyClean})))
+	served, _ := check(t, life, upload(t, life, bob, photo, bloblife.Record{}))
+	quarantined, effects := life.Quarantine(served)
+	if quarantined.Safety != contract.SafetyFlagged || !quarantined.Quarantined || life.Serves(quarantined) ||
+		!effects.Purge || effects.Draft != nil || effects.Removal != "" || life.Retain(quarantined).Removal != "" {
+		t.Fatalf("a served blob quarantined: %+v, %+v; want it flagged, held, not served, purged, no draft",
+			quarantined, effects)
+	}
+	if served.Quarantined || served.Safety != contract.SafetyClean {
+		t.Fatalf("Quarantine changed the record it was given: %+v", served)
+	}
+	if clean, err := life.Decide(quarantined, contract.SafetyClean); err != nil || !life.Serves(clean) {
+		t.Fatalf("a quarantined blob found clean: %+v, %v; want it served again", clean, err)
+	}
+	if blocked, err := life.Decide(quarantined, contract.SafetyBlocked); err != nil ||
+		blocked.Safety != contract.SafetyBlocked || life.Serves(blocked) {
+		t.Fatalf("a quarantined blob blocked: %+v, %v; want it blocked, not served", blocked, err)
+	}
+
+	down := &contracttest.Classifier{Answer: func(contract.BlobRef) (contract.SafetyVerdict, error) {
+		return contract.SafetyVerdict{}, errors.New("the service is down")
+	}}
+	life, clock := lifecycle(t, publicOptions(down))
+	pending, _, _ := life.Check(context.Background(), upload(t, life, bob, photo, bloblife.Record{}))
+	clock.Advance(time.Hour)
+	if quarantined, _ := life.Quarantine(pending); life.Due(quarantined) || quarantined.Safety != contract.SafetyFlagged {
+		t.Fatalf("a pending blob quarantined: %+v; want it flagged, and due for no check", quarantined)
+	}
+
+	life, _ = lifecycle(t, publicOptions(answers(contract.SafetyVerdict{State: contract.SafetyBlocked, Label: "nudity"})))
+	blocked, _ := check(t, life, upload(t, life, bob, photo, bloblife.Record{}))
+	if again, effects := life.Quarantine(blocked); !reflect.DeepEqual(again, blocked) || !effects.Purge {
+		t.Fatalf("a blocked blob quarantined: %+v, %+v; want it as it was, purged", again, effects)
 	}
 }

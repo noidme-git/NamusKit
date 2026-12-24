@@ -122,3 +122,16 @@ func (l *Lifecycle) Decide(record Record, to contract.SafetyState) (Record, erro
 	}
 	return record, nil
 }
+
+// Quarantine decides on a moderator's quarantine of the blob, as the relay's moderation orders one through the
+// server's control socket (contract.BlobRemover): it returns record quarantined, served to no one and kept past every
+// retention clock, and flagged, so no classifier is asked about it again and a moderator Decides it clean or blocked;
+// a blocked blob stays blocked. Its Effects purge the blob's copies and draft nothing, since the order comes from a
+// case already open.
+func (l *Lifecycle) Quarantine(record Record) (Record, Effects) {
+	if record.Safety != contract.SafetyBlocked {
+		record.Safety = contract.SafetyFlagged
+	}
+	record.Quarantined, record.NextCheck, record.Tries = true, time.Time{}, 0
+	return record, Effects{Purge: true}
+}
