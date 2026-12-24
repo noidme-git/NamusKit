@@ -7,10 +7,23 @@ import Testing
 /// How long the app's work on a request's action lives: to its end, whatever becomes of the bar, which tells how it
 /// went only while it's there.
 extension RequestActionBarTests {
-    /// The bar the tests tap, on its own: a request the person sent, which they can remind the other person of.
-    private static func remindBar(_ perform: @escaping @MainActor (RequestAction) async throws -> Void) -> some View {
-        RequestActionBar(status: .sent, actions: [.remind], perform: perform)
-            .frame(width: 390)
+    /// The bar the tests tap, on its own, drawn as a profile shows it and announcing to `heard`: a request the person
+    /// sent, which they can remind the other person of.
+    private static func remindBar(
+        heard: HeardAnnouncements,
+        _ perform: @escaping @MainActor (RequestAction) async throws -> Void
+    ) -> DrawnAccessibility {
+        DrawnAccessibility(
+            RequestActionBar(status: .sent, actions: [.remind], perform: perform)
+                .frame(width: 390)
+                .environment(\.announcer, Announcer { heard.announce($0) }),
+            theme: .solid
+        )
+    }
+
+    /// Whether the bar's button waits, reading "In progress", while the app works on its action.
+    private static func waits(_ drawn: DrawnAccessibility) -> Bool {
+        drawn.applied.contains(ButtonLoadingLook.accessibility(isLoading: true))
     }
 
     /// The bar went while the app sent a reminder, and the reminder still went: the bar, gone, said "Reminder sent"
@@ -19,13 +32,13 @@ extension RequestActionBarTests {
     func endsAfterTheBarHasGone() async throws {
         let gate = LoadGate()
         let heard = HeardAnnouncements()
-        let drawn = DrawnRequestBar(Self.remindBar { _ in await gate.load() }, heard: heard)
-        try drawn.tapFirstButton()
+        let drawn = Self.remindBar(heard: heard) { _ in await gate.load() }
+        try drawn.activate()
         drawn.redraw()
         await settle()
         try #require(gate.started == 1, "the app is sending the reminder")
         try #require(heard.words == ["In progress"], "the button waits")
-        drawn.takeAway()
+        drawn.show(false)
         gate.open()
         await settle()
         #expect(gate.finished == 1, "the reminder went")
@@ -37,18 +50,18 @@ extension RequestActionBarTests {
     func endsWhileTheBarIsThere() async throws {
         let gate = LoadGate()
         let heard = HeardAnnouncements()
-        let drawn = DrawnRequestBar(Self.remindBar { _ in await gate.load() }, heard: heard)
-        try drawn.tapFirstButton()
+        let drawn = Self.remindBar(heard: heard) { _ in await gate.load() }
+        try drawn.activate()
         drawn.redraw()
         await settle()
         try #require(gate.started == 1)
         drawn.redraw()
-        #expect(drawn.waits, "the button waits while the app works")
+        #expect(Self.waits(drawn), "the button waits while the app works")
         gate.open()
         await settle()
         drawn.redraw()
         #expect(heard.words == ["In progress", "Reminder sent"])
-        #expect(!drawn.waits)
+        #expect(!Self.waits(drawn))
     }
 
     /// The app's own cancellation of its work counted as a failure: written at error, and said as "Couldn't do that".
@@ -60,70 +73,4 @@ extension RequestActionBarTests {
         #expect(ending == .cancelled)
         #expect(log.written.isEmpty)
     }
-}
-
-/// A request's bar drawn off screen and kept drawn, as a profile shows it, announcing to a test: its first button
-/// tapped as VoiceOver's activation does, and the bar taken away, as a screen that goes is.
-@MainActor
-private final class DrawnRequestBar<Bar: View> {
-    private let bar: Bar
-    private let heard: HeardAnnouncements
-    private let found: FoundPerformers
-    private let renderer: ImageRenderer<Shown<AnyView>>
-
-    /// Draws `bar`, announcing to `heard`.
-    init(_ bar: Bar, heard: HeardAnnouncements) {
-        let found = FoundPerformers()
-        self.bar = bar
-        self.heard = heard
-        self.found = found
-        renderer = ImageRenderer(content: Self.shown(bar, isShown: true, heard: heard, found: found))
-        redraw()
-    }
-
-    /// Whether the bar's button waits, reading "In progress", while the app works on its action.
-    var waits: Bool {
-        found.performers.contains { $0.accessibility == ButtonLoadingLook.accessibility(isLoading: true) }
-    }
-
-    /// Activates the first button that runs an action of its own, as a double tap with VoiceOver does.
-    func tapFirstButton() throws {
-        let performer = try #require(found.performers.first { $0.accessibility.activation != nil })
-        performer.perform(try #require(performer.accessibility.activation))
-    }
-
-    /// Draws the bar again, as its state now stands.
-    func redraw() {
-        _ = renderer.cgImage
-    }
-
-    /// Takes the bar away, as a screen that goes does.
-    func takeAway() {
-        renderer.content = Self.shown(bar, isShown: false, heard: heard, found: found)
-        redraw()
-    }
-
-    private static func shown(
-        _ bar: Bar,
-        isShown: Bool,
-        heard: HeardAnnouncements,
-        found: FoundPerformers
-    ) -> Shown<AnyView> {
-        Shown(isShown: isShown) {
-            AnyView(
-                bar
-                    .environment(\.announcer, Announcer { heard.announce($0) })
-                    .theme(.solid)
-                    .overlayPreferenceValue(AppliedAccessibilityActions.self) { performers -> Color in
-                        found.performers = performers
-                        return Color.clear
-                    }
-            )
-        }
-    }
-}
-
-/// What a drawing applied, with what runs each value's actions.
-private final class FoundPerformers {
-    var performers: [AppliedAccessibilityActions.Performer] = []
 }
