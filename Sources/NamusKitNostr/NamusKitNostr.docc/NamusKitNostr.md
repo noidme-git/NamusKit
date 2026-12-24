@@ -27,10 +27,20 @@ as the relay publishes its limits, or as the app assumes them for a relay that p
 publishes none; without a budget, the answer is final.
 
 Code that publishes and reads takes a ``RelayService``, the seam a pool fills in an app: it publishes under a plan,
-subscribes, and says which relays are connected, so a reader can tell "nothing is stored" from "no relay answered".
+subscribes, fetches stored events a page at a time, and says which relays are connected, so a reader can tell
+"nothing is stored" from "no relay answered".
 In tests and previews an ``InMemoryRelay`` fills it, with no network and on an injected date: it keeps events as
 NIP-01, NIP-09 and NIP-40 say, answers as relays do, and can refuse or hold an event, or be unreachable. The relay
 vectors' `store-rules` area records what it keeps and answers, so a relay's own tests can hold that relay to the same.
+
+A fetch (``RelayService/fetch(_:on:pageSize:after:)``) reads stored events newest first, 200 a page by default.
+Each page asks every relay for the events up to the second the last page stopped at, drops those of that second it
+returned already, and gives a ``FetchPage`` with a ``FetchCursor`` to read on from: opaque text of at most 4 KiB, which
+an app keeps to go on after a relaunch, and which a fetch of other events refuses. Each event comes once, whichever
+relays hold it and however many share a second; only the rest of a second that fills a whole request is skipped. A
+``FilterPlan`` splits filters to what each relay publishes it takes, values per filter, filters per request and the
+most a `limit` asks, or to conservative limits for a relay that publishes none. The pool logs a fetch by its counts
+only.
 
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
@@ -118,6 +128,9 @@ checks; nothing from nostr-tools ships in the kit.
 - ``PublishResult``
 - ``RelayService``
 - ``InMemoryRelay``
+- ``FetchPage``
+- ``FetchCursor``
+- ``FilterPlan``
 
 ### Relay information
 
