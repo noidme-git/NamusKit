@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -224,6 +225,63 @@ func TestARefusedChangeWritesNothing(t *testing.T) {
 			}
 			if got, _ := store.Get(file.Number); got.Case.State() != cases.Received {
 				t.Errorf("a refused change left the case %s, want it received", got.Case.State())
+			}
+		})
+	}
+}
+
+func TestNoLineIsWrittenOnAClockBefore1970(t *testing.T) {
+	tests := []struct {
+		name   string
+		signed bool // the case's line is signed before the clock goes back
+		call   func(store *casejournal.Store, n cases.TicketNumber) error
+	}{
+		// An op whose case checks no time, as a move's does, so only the store refuses it.
+		{"Apply's Trace", false, func(store *casejournal.Store, n cases.TicketNumber) error {
+			_, err := store.Apply(n, casejournal.Trace(casejournal.Traces{Owners: []string{keyB}}), "staff:alice")
+			return err
+		}},
+		{"Checkpoint", false, func(store *casejournal.Store, _ cases.TicketNumber) error { return store.Checkpoint() }},
+		{"Close", false, func(store *casejournal.Store, _ cases.TicketNumber) error { return store.Close() }},
+		{"Compact, with a line to sign first", false, func(store *casejournal.Store, _ cases.TicketNumber) error {
+			return store.Compact()
+		}},
+		{"Compact, of a journal signed already", true, func(store *casejournal.Store, _ cases.TicketNumber) error {
+			return store.Compact()
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			now := start
+			o := h.options()
+			o.Now = func() time.Time { return now }
+			store, err := casejournal.Open(o)
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			n := openCase(t, store, report("report-1"), "system:intake").Number
+			if test.signed {
+				checkpoint(t, store)
+			}
+			before := h.lines()
+			now = time.Time{}
+			if err := test.call(store, n); !errors.Is(err, cases.BadTime) {
+				t.Errorf("on a clock before 1970 it gave %v, want %v", err, cases.BadTime)
+			}
+			if after := h.lines(); !slices.Equal(after, before) {
+				t.Errorf("on a clock before 1970 it changed the journal: %d lines, before %d", len(after),
+					len(before))
+			}
+			now = start.Add(time.Minute)
+			store.Close() // Close's row has closed it already
+			store, err = casejournal.Open(o)
+			if err != nil {
+				t.Fatalf("after it, Open: %v", err)
+			}
+			defer store.Close()
+			if _, found := store.Get(n); !found {
+				t.Errorf("after it, the store has no case %s", n)
 			}
 		})
 	}

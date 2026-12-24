@@ -53,7 +53,8 @@ type Options struct {
 	Dir string
 	// Name is the journal's file name in Dir.
 	Name string
-	// Now is the time each line is written at; nil means time.Now.
+	// Now is the time each line is written at; nil means time.Now. The store writes no line at a time before 1970: a
+	// call that would is refused, with cases.BadTime, or for OpenCase with cases.Open's refusal.
 	Now func() time.Time
 	// Table is the clocks a case opens on, by its class (package cases); nil opens every case on no clock.
 	Table cases.Table
@@ -229,9 +230,6 @@ func (s *Store) time() time.Time {
 // makes a checkpoint when one is due, logging one that fails, which the next line tries again. The caller holds the
 // lock.
 func (s *Store) write(l line) (CaseFile, error) {
-	if !isTime(l.At) {
-		return CaseFile{}, cases.BadTime
-	}
 	if err := s.writable(); err != nil {
 		return CaseFile{}, err
 	}
@@ -291,8 +289,13 @@ func (s *Store) appendLine(l line) error {
 	return nil
 }
 
-// sealed is l numbered and linked to follow the line at after, signed when it's a checkpoint, and hashed.
+// sealed is l numbered and linked to follow the line at after, signed when it's a checkpoint, and hashed. Every line
+// the store writes is sealed, so it alone refuses one at a time a line can't hold (cases.BadTime), as a clock before
+// 1970 gives, before the line is signed or hashed.
 func (s *Store) sealed(l line, after Point) (line, error) {
+	if !isTime(l.At) {
+		return line{}, cases.BadTime
+	}
 	l.Seq, l.Prev = after.Seq+1, after.Hash
 	if after.Seq == 0 {
 		l.Prev = genesis
