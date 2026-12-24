@@ -4,7 +4,8 @@ import NamusKitIdentity
 import Testing
 
 /// A private key backed up with a passphrase, as NIP-49's `ncryptsec`: sealed and opened at a small strength, so the
-/// suite stays quick. `NcryptsecSlowTests` opens NIP-49's published backup at its real strength, once.
+/// suite stays quick. NIP-49's published backup is read here into the sealed parts it holds, which NamusKitIdentity's
+/// `PassphraseSealingSlowTests` opens at its real strength, once for the package.
 @Suite(.timeLimit(.minutes(1)))
 struct NcryptsecTests {
     /// 2^4: a strength no backup should use, which keeps each seal and open to a moment.
