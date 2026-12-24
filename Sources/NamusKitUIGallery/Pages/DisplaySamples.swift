@@ -42,6 +42,8 @@ enum DisplaySample: String, CaseIterable {
     case productCardLoading
     case productCardAccessory
     case productCardInCart
+    case productCardPriceRange
+    case productCardPricePerPeriod
     case promotionTile
     case promotionTileApplied
     case promotionTileUnavailable
@@ -297,6 +299,12 @@ struct DisplaySampleView: View {
                 .productCardStyle(.list)
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
+        case .productCardPriceRange, .productCardPricePerPeriod:
+            if let product = sample.pricedProduct {
+                ProductCard(product) {}
+                    .frame(width: Self.cardWidth)
+                    .imageLoader(loader)
+            }
         case .productCardCompact:
             ProductCard(Self.product) {}
                 .productCardStyle(.compact)
@@ -598,5 +606,34 @@ private struct MarkedCategoryTilesSample: View {
 final class SampleImageLoader: ImageLoader {
     func image(for reference: ImageReference, pixelSize: CGSize) async throws -> Image {
         Image(systemName: "photo.artframe")
+    }
+}
+
+extension DisplaySample {
+    /// The product this sample's card prices: a shirt sold in sizes from 899 to 1,299 Indian rupees, or a bike hired at
+    /// 899 a week; nil for the samples of other components. The one place the gallery and the tests that read it take
+    /// each priced card's product from.
+    var pricedProduct: ProductSummary? {
+        let rupees = { (amount: Decimal) in Price(amount: amount, currencyCode: "INR") }
+        switch self {
+        case .productCardPriceRange:
+            return ProductSummary(
+                id: "sample-shirts",
+                title: Text(verbatim: "Cotton shirt, every size"),
+                image: ImageReference(id: "sample-photo"),
+                price: Pricing(price: rupees(899), highestPrice: rupees(1_299)),
+                isSponsored: false
+            )
+        case .productCardPricePerPeriod:
+            return ProductSummary(
+                id: "sample-bike-hire",
+                title: Text(verbatim: "Road bike to hire"),
+                image: ImageReference(id: "sample-photo"),
+                price: Pricing(amount: 899, currencyCode: "INR", period: .week),
+                isSponsored: false
+            )
+        default:
+            return nil
+        }
     }
 }

@@ -97,17 +97,24 @@ extension LogCoverageTests {
 }
 
 extension LogCoverageTests {
-    /// Draws a ``ThreadRow``, then opens it and runs its actions through the seams its tap, its swipes, its named
-    /// actions and its menu call, and returns what it writes.
+    /// Draws a ``ThreadRow`` about an item, then opens it and runs its actions through the seams its tap, its swipes,
+    /// its named actions, its menu and the app's menu items call, and returns what it writes.
     static func driveThreadRow(_ log: Log) -> [Written] {
+        // A row about an item for sale: nothing of the item, its title, picture or price, is written.
         let thread = ThreadSummary(
             id: appText,
             title: appText,
+            subject: ThreadSummary.Subject(
+                Text(verbatim: appText),
+                image: ImageReference(id: appText),
+                price: Pricing(amount: 499, currencyCode: "INR")
+            ),
             lastItem: .init(excerpt: Text(verbatim: appText), author: Text(verbatim: appText), date: .now),
             unreadCount: 2
         )
+        let items = [MenuAction(id: appText, String(appText)) {}]
         _ = Stage(
-            ThreadRow(thread, actions: Set(ThreadAction.allCases)) {} perform: { _ in }
+            ThreadRow(thread, actions: Set(ThreadAction.allCases), menuItems: items) {} perform: { _ in }
                 .frame(width: 360)
                 .log(log)
         )
@@ -116,11 +123,13 @@ extension LogCoverageTests {
         ThreadRowLook.perform(.archive, from: .swipe, events: events) { _ in }
         ThreadRowLook.perform(.markRead, from: .action, events: events) { _ in }
         ThreadRowLook.perform(.pin, from: .menu, events: events) { _ in }
+        ThreadRowLook.run(menuItem: appText, in: items, events: events)
         return [
             Written(.info, "opened id=<redacted>"),
             Written(.info, "swipeAction kind=archive source=swipe"),
             Written(.info, "swipeAction kind=markRead source=action"),
-            Written(.info, "contextAction kind=pin")
+            Written(.info, "contextAction kind=pin"),
+            Written(.info, "menuItemChosen index=0")
         ]
     }
 }

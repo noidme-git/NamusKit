@@ -15,6 +15,13 @@ extension AccessibilityCoverageTests {
             )
         case .reviewComposer:
             formField("Your review", isRequired: true)
+        case .addressFormKitLabels:
+            // The first part under the kit's own name for it.
+            .element(FormFieldLook.inputAccessibility(
+                label: Text(AddressFormLook.fullNameWords),
+                isRequired: true,
+                error: nil
+            ))
         default:
             formField("Full name", isRequired: true)
         }

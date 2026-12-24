@@ -33,11 +33,11 @@ extension LogCoverageTests {
             .writes(.quoteBlock)
         case .linkCard, .linkCardCompact:
             .writes(.linkCard)
-        case .threadRow, .threadRowQuiet:
+        case .threadRow, .threadRowQuiet, .threadRowSubject:
             .writes(.threadRow)
         case .quoteBar, .quoteBarEdit:
             .writes(.quoteBar)
-        case .personTitle, .personTitleComposing:
+        case .personTitle, .personTitleComposing, .personTitleMarks:
             .writes(.personTitle)
         case .recordingBar, .recordingBarPaused:
             .writes(.recordingBar)
@@ -45,6 +45,13 @@ extension LogCoverageTests {
             .writes(.composer)
         case .bubble, .bubbleFailed:
             .writes(.bubble)
+        case .previewMenu:
+            .writes(.previewMenu)
+        case .offerCard, .offerCardFromYou, .offerCardCountered, .offerCardAccepted, .offerCardDeclined,
+             .offerCardWithdrawn, .offerCardExpired, .offerCardInBubble:
+            .writes(.offerCard)
+        case .offerEntry:
+            .writes(.offerEntry)
         }
     }
 

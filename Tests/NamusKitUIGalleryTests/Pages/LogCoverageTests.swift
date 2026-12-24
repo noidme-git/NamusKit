@@ -45,8 +45,6 @@ struct LogCoverageTests {
         writers.formUnion([.theme, .gallery])
         // The pages' shell draws a page in the gallery's previews, around the samples, and isn't one either.
         writers.insert(.page)
-        // The preview menu has no gallery sample yet: the samples batch adds one, with its duty, and drops this line.
-        writers.insert(.previewMenu)
         #expect(writers == Set(LoggedComponent.allCases))
         #expect(silent == Set(SilentComponent.allCases))
         for component in SilentComponent.allCases {
@@ -340,6 +338,8 @@ extension LogCoverageTests {
         case .recordingBar: driveRecordingBar(log)
         case .composer: driveComposer(log)
         case .bubble: driveBubble(log)
+        case .offerCard: driveOfferCard(log)
+        case .offerEntry: driveOfferEntry(log)
         case .fileCard: driveFileCard(log)
         case .mediaMosaic: driveMediaMosaic(log)
         case .pollCard: drivePollCard(log)

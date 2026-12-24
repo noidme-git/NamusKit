@@ -276,10 +276,12 @@ struct MediaSampleView: View {
 }
 
 /// A camera's controls over a stand-in for its preview, with the flash on automatic, close and flip: ready with the
-/// last three captures, or recording, 12 seconds in, fixed when it first appears so the time runs on rather than
-/// starting again. The recording and the flash are held as an app's state holds them.
+/// last three captures and the choice of a photo or a video under the shutter, or recording, 12 seconds in, fixed when
+/// it first appears so the time runs on rather than starting again. The recording, the mode and the flash are held as
+/// an app's state holds them.
 private struct CaptureSample: View {
     @State private var isRecording: Bool
+    @State private var mode = CaptureMode.photo
     @State private var flash = FlashMode.automatic
     @State private var start = Date.now.addingTimeInterval(-12)
 
@@ -290,6 +292,7 @@ private struct CaptureSample: View {
     var body: some View {
         CaptureControls(
             isRecording: $isRecording,
+            mode: $mode,
             recordingStartedAt: isRecording ? start : nil,
             recordingProgress: isRecording ? 0.2 : nil,
             flash: $flash,

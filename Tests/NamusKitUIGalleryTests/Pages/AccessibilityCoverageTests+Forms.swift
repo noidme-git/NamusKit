@@ -53,7 +53,7 @@ extension AccessibilityCoverageTests {
             .element(DeliveryCheckLook.deliverToAccessibility("560001"))
         case .deliveryCheckUnavailable:
             .element(DeliveryCheckLook.deliverToAccessibility("744101"))
-        case .addressForm, .addressFormErrors, .reviewComposer:
+        case .addressForm, .addressFormErrors, .addressFormKitLabels, .reviewComposer:
             formPartsReading(of: sample)
         case .formFieldMenu:
             formFieldMenu(showing: "Select a reason", isRequired: true, error: "Choose a reason")
@@ -62,6 +62,17 @@ extension AccessibilityCoverageTests {
         case .checkedField:
             // The field, then its button, which reads the app's title.
             .element(CheckedFieldLook.actionAccessibility(isChecking: false))
+        case .formFieldMoney:
+            valueField("Asking price", format: .currency(code: "INR"), isRequired: true)
+        case .formFieldArea:
+            valueField("Area", format: .area(.squareFeet, usage: .asProvided))
+        case .formFieldYear:
+            valueField("Year", format: .year)
+        case .labelledInput:
+            // The app's chips read as the field: its label, required.
+            formField("Fuel", isRequired: true)
+        case .labelledInputError:
+            formField("Available from", error: FormSampleView.pastDay)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
@@ -74,6 +85,20 @@ extension AccessibilityCoverageTests {
             isRequired: isRequired,
             shown: Text(verbatim: shown),
             error: error.map { ValidationMessage($0, reason: .missing) }
+        ))
+    }
+
+    /// A value field labelled `label` in `format`: its input, read by the label and the unit the format writes beside
+    /// the digits, in the locale the samples are drawn in, then "required" where it is.
+    static func valueField(_ label: String, format: NumberFormat, isRequired: Bool = false) -> Reading {
+        let unit = NumberEntry(format: format, fractionDigits: nil).affix(in: .current).map {
+            Text(verbatim: $0.spokenName)
+        }
+        return .element(FormFieldLook.inputAccessibility(
+            label: Text(verbatim: label),
+            isRequired: isRequired,
+            error: nil,
+            unit: unit
         ))
     }
 
@@ -144,11 +169,12 @@ extension LogCoverageTests {
             .writes(.reportForm)
         case .deliveryCheck, .deliveryCheckDeliverable, .deliveryCheckUnavailable:
             .writes(.deliveryCheck)
-        case .addressForm, .addressFormErrors:
+        case .addressForm, .addressFormErrors, .addressFormKitLabels:
             .writes(.addressForm)
         case .reviewComposer:
             .writes(.reviewComposer)
-        case .formFieldMenu, .formFieldMenuChosen:
+        case .formFieldMenu, .formFieldMenuChosen, .formFieldMoney, .formFieldArea, .formFieldYear, .labelledInput,
+             .labelledInputError:
             .writes(.formField)
         case .checkedField:
             .writes(.checkedField)

@@ -82,6 +82,9 @@ struct PeopleSampleView: View {
         Fact(id: "experience", label: Text(verbatim: "Experience"), value: .shown(Text(verbatim: "8 years"))),
         Fact(id: "languages", label: Text(verbatim: "Speaks"), value: .shown(Text(verbatim: "English, Hindi")))
     ]
+    /// What was checked about the provider of the card sample, each of which its badge explains: the seller, then
+    /// their number.
+    static let providerVerifications: [VerificationKind] = [.seller, .phone]
     /// The app's actions on the provider's card sample, in its order.
     static let providerActions = [
         MenuAction(id: "contact", Text(verbatim: "Contact"), systemImage: "message") {},
@@ -153,7 +156,8 @@ struct PeopleSampleView: View {
             ProviderCard(
                 Self.name,
                 photo: ImageReference(id: "person-photo"),
-                verifications: [.identity],
+                verifications: Self.providerVerifications,
+                onExplainVerification: { _ in },
                 rating: RatingSummary(average: 4.8, count: 212),
                 facts: Self.providerFacts,
                 actions: Self.providerActions

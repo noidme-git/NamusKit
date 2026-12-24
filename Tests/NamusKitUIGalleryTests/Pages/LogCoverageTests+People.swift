@@ -63,6 +63,8 @@ extension LogCoverageTests {
         ProviderCardLook.run(.app("second"), actions: actions, events: events)
         // An action the card no longer holds writes nothing.
         ProviderCardLook.run(.app("gone"), actions: actions, events: events)
+        // A badge explained writes under the badge's own category, so none of the card's entries.
+        ProviderCardLook.explain(VerificationKind.phone.id, among: [.seller, .phone], log: log) { _ in }
         return [Written(.info, "actionTapped index=1")]
     }
 }

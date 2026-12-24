@@ -31,16 +31,7 @@ extension AccessibilityCoverageTests {
         case .addressCardUnavailable:
             address(PeopleSampleView.work, offers: [])
         case .addressCardMenu:
-            .control(
-                name: AddressCardLook.accessibility(
-                    PeopleSampleView.homeWithInstructions,
-                    parts: AddressCardLook.parts(of: PeopleSampleView.homeWithInstructions),
-                    note: nil,
-                    offers: [.edit, .delete],
-                    menuItems: PeopleSampleView.addressMenu
-                ),
-                target: ButtonChromeLook.labelAccessibility
-            )
+            addressMenu
         case .avatarStack:
             .element(AvatarStackLook.accessibility(names: ["Ada Lovelace", "Grace Hopper"], overflow: 0, label: nil))
         case .avatarStackOverflow:
@@ -55,9 +46,32 @@ extension AccessibilityCoverageTests {
                 title: Text(verbatim: "Add members"),
                 selection: .multiple(.constant([]), limit: 3)
             ))
-        // One element, its words read together, offering the app's actions by their titles.
-        case .providerCard: .element(ProviderCardLook.accessibility(actions: PeopleSampleView.providerActions))
+        case .providerCard:
+            provider
         }
+    }
+
+    /// The address card with its own menu: one element, read by the card, offering Edit, Delete and the app's items.
+    private static var addressMenu: Reading {
+        .control(
+            name: AddressCardLook.accessibility(
+                PeopleSampleView.homeWithInstructions,
+                parts: AddressCardLook.parts(of: PeopleSampleView.homeWithInstructions),
+                note: nil,
+                offers: [.edit, .delete],
+                menuItems: PeopleSampleView.addressMenu
+            ),
+            target: ButtonChromeLook.labelAccessibility
+        )
+    }
+
+    /// The provider's card: one element, its words read together, offering the app's actions by their titles, and the
+    /// way to have its marks explained.
+    private static var provider: Reading {
+        .element(ProviderCardLook.accessibility(
+            actions: PeopleSampleView.providerActions,
+            explaining: PeopleSampleView.providerVerifications
+        ))
     }
 
     /// One of the gallery's address cards, offering `offers`: one element, read by the card, and the menu that offers

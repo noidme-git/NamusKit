@@ -83,7 +83,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case disabledReason
     /// ``PhoneField``: taps on its code, its focus and its validity.
     case phoneField
-    /// ``FormField``: its focus, validity, limit, show and hide, and announcements.
+    /// ``FormField`` and ``LabelledInput``: its focus, validity, limit, show and hide, and announcements.
     case formField
     /// ``CooldownButton``: its phase, taps and the announcement that it's ready.
     case cooldownButton
@@ -274,6 +274,11 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case composer
     /// ``Bubble``: its side and place in its run as it appears, Try Again, a tap on its quote, and each reply.
     case bubble
+    /// ``OfferCard``: the offer's state as it shows, and each answer, by its step.
+    case offerCard
+    /// `offerEntry(isPresented:step:currencyCode:suggested:onSend:)`: shown, each Send, an amount refused, sent or
+    /// failed, and how it closed.
+    case offerEntry
     /// ``FileCard``: a tap that opens the file.
     case fileCard
     /// ``MediaMosaic``: a tap on a tile, with its position.
@@ -541,6 +546,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .recordingBar: RecordingBarEvents.category
         case .composer: ComposerEvents.category
         case .bubble: BubbleEvents.category
+        case .offerCard: OfferCardEvents.category
+        case .offerEntry: OfferEntryEvents.category
         case .fileCard: FileCardEvents.category
         case .mediaMosaic: MediaMosaicEvents.category
         case .pollCard: PollCardEvents.category

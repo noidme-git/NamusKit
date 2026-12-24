@@ -33,7 +33,7 @@ extension LogCoverageTests {
             .silent(.codeCharacterBox)
         case .segmentedRing, .segmentedRingDifferentiated:
             .silent(.segmentedRing)
-        case .ringProgress, .ringProgressIndeterminate, .ringProgressDisabled:
+        case .ringProgress, .ringProgressIndeterminate, .ringProgressDisabled, .ringProgressOnFill:
             .silent(.ringProgress)
         case .selectionMarkToggle, .selectionMarkToggleDisabled:
             .writes(.selectionMarkToggle)

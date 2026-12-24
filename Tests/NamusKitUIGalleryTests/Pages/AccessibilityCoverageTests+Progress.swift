@@ -406,7 +406,7 @@ extension AccessibilityCoverageTests {
             .element(RatingIndicatorLook.accessibility(RatingSummary(average: 0, count: 0)))
         case .productCard, .productCardList:
             productCard(offers: [.save, .add, .explain], isSaved: false)
-        case .productCardCompact:
+        case .productCardCompact, .productCardPriceRange, .productCardPricePerPeriod:
             productCard(offers: [], isSaved: nil)
         case .productCardSoldOut:
             productCard(offers: [.unsave], isSaved: true)

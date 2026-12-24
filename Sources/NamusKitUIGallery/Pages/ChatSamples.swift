@@ -3,9 +3,11 @@ import SwiftUI
 
 /// The samples of the components a conversation is made of: a message's time and status, the notices between messages,
 /// someone typing, reactions, a voice message, a photo's transfer, the composer's button, the way back to the newest
-/// message, a quote of an earlier one and a link's preview; a conversation's row in a list of them; the bar above the
-/// composer for a reply or an edit; the title of a conversation with one person; the bar of a voice recording; the
-/// composer itself; and a message's bubble.
+/// message, a quote of an earlier one and a link's preview; a conversation's row in a list of them, one about an item
+/// for sale too; the bar above the composer for a reply or an edit; the title of a conversation with one person, with
+/// their marks; the bar of a voice recording; the composer itself; a message's bubble; and an offer's card in each of
+/// its states, alone, in a bubble, and answered with the sheet for another amount; and a message held open with its
+/// menu.
 enum ChatSample: String, CaseIterable {
     case timestampLine
     case timestampLineFlagged
@@ -46,16 +48,28 @@ enum ChatSample: String, CaseIterable {
     case linkCardCompact
     case threadRow
     case threadRowQuiet
+    case threadRowSubject
     case quoteBar
     case quoteBarEdit
     case personTitle
     case personTitleComposing
+    case personTitleMarks
     case recordingBar
     case recordingBarPaused
     case composer
     case composerReadOnly
     case bubble
     case bubbleFailed
+    case previewMenu
+    case offerCard
+    case offerCardFromYou
+    case offerCardCountered
+    case offerCardAccepted
+    case offerCardDeclined
+    case offerCardWithdrawn
+    case offerCardExpired
+    case offerCardInBubble
+    case offerEntry
 }
 
 /// One of the conversation samples, drawn with the theme above it.
@@ -65,11 +79,11 @@ struct ChatSampleView: View {
     @Environment(\.resolvedTheme) private var theme
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
-    private static let author = "Ada Lovelace"
+    static let author = "Ada Lovelace"
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
-    private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+    static let moment = Date(timeIntervalSince1970: 1_796_000_000)
     private static let levels = (0..<48).map { abs(sin(Double($0) / 3)) }
-    private static let width: CGFloat = 280
+    static let width: CGFloat = 280
 
     var body: some View {
         switch sample {
@@ -189,6 +203,13 @@ struct ChatSampleView: View {
         case .threadRowQuiet:
             ThreadRow(Self.quietThread, actions: Set(ThreadAction.allCases)) {} perform: { _ in }
                 .frame(width: 340)
+        case .threadRowSubject:
+            ThreadRow(
+                Self.subjectThread,
+                actions: Set(ThreadAction.allCases),
+                menuItems: [MenuAction(id: "report", String("Report"), systemImage: "flag") {}]
+            ) {} perform: { _ in }
+            .frame(width: 340)
         case .quoteBar, .quoteBarEdit:
             if let quote = sample.quote {
                 QuoteBar(quote, kind: sample == .quoteBarEdit ? .edit : .reply) {}
@@ -199,6 +220,9 @@ struct ChatSampleView: View {
                 .frame(width: Self.width)
         case .personTitleComposing:
             PersonTitle(Self.author, presence: .composing(.text)) {}
+                .frame(width: Self.width)
+        case .personTitleMarks:
+            PersonTitle(Self.author, verifications: [.phone], highlight: Self.topRated, presence: .online) {}
                 .frame(width: Self.width)
         case .recordingBar:
             RecordingBar(phase: .locked(since: Self.moment), levels: Self.recordingLevels, onDelete: {}, onPause: {})
@@ -216,6 +240,22 @@ struct ChatSampleView: View {
             Self.composer(isReadOnly: sample == .composerReadOnly)
         case .bubble, .bubbleFailed:
             Self.bubbles(isFailed: sample == .bubbleFailed)
+        case .offerCard, .offerCardFromYou, .offerCardCountered, .offerCardAccepted, .offerCardDeclined,
+             .offerCardWithdrawn, .offerCardExpired:
+            if let offer = sample.offer {
+                OfferCard(offer) { _ in }
+                    .frame(width: Self.width)
+            }
+        case .previewMenu:
+            Self.heldBubble
+        case .offerCardInBubble:
+            Bubble(side: .leading, date: Self.moment) {
+                OfferCard(Self.offer(.open, isFromYou: false)) { _ in }
+            }
+            .frame(width: Self.width)
+        case .offerEntry:
+            OfferEntrySample()
+                .frame(width: Self.width)
         }
     }
 
@@ -232,6 +272,26 @@ struct ChatSampleView: View {
         lastItem: .init(excerpt: Text(verbatim: "See you at 5"), date: moment),
         unreadCount: 3,
         mentionsYou: true,
+        presence: .online
+    )
+
+    /// The mark of a person the app rates among its best, beside their name.
+    static let topRated = Highlight(Text(verbatim: "Top rated"), systemImage: "star.fill")
+
+    /// A conversation about one item for sale, its photo and price on the row, with someone online whose number was
+    /// checked and who is top rated, one unread.
+    static let subjectThread = ThreadSummary(
+        id: "thread-3",
+        title: author,
+        verifications: [.phone],
+        highlight: topRated,
+        subject: .init(
+            Text(verbatim: "Road bike, 21 gears"),
+            image: ImageReference(id: "sample-photo"),
+            price: Pricing(amount: 12_500, currencyCode: "INR")
+        ),
+        lastItem: .init(excerpt: Text(verbatim: "Is it still available?"), date: moment),
+        unreadCount: 1,
         presence: .online
     )
 
@@ -334,66 +394,5 @@ extension ChatSample {
         default: return nil
         }
         return QuoteSummary(author: Text(verbatim: "Ada Lovelace"), colorSeed: "Ada Lovelace", content: content)
-    }
-}
-
-extension ChatSampleView {
-    /// A composer with a reply to Ada's message and a draft typed, or, read only, with the reason in its place.
-    static func composer(isReadOnly: Bool) -> some View {
-        let reason = isReadOnly ? Text(verbatim: "Only admins can send messages") : nil
-        let quote = QuoteSummary(
-            author: Text(verbatim: author),
-            colorSeed: author,
-            content: .available(kind: .text, excerpt: Text(verbatim: "See you at the station at five"))
-        )
-        let nothing = {}
-        return Composer(
-            Text(verbatim: "Message"),
-            text: .constant("On my way"),
-            readOnlyReason: reason,
-            onAttach: nothing,
-            onCamera: nothing
-        ) {
-            QuoteBar(quote) {}
-        } recording: {
-        } send: {
-            SendButton(mode: .send) {}
-        }
-        .frame(width: width)
-    }
-}
-
-extension ChatSampleView {
-    /// Ada's forwarded message in a group, quoted by the person's answer; or the person's answer, failed to send.
-    static func bubbles(isFailed: Bool) -> some View {
-        let quote = QuoteSummary(
-            author: Text(verbatim: author),
-            colorSeed: author,
-            content: .available(kind: .text, excerpt: Text(verbatim: "See you at the station at five"))
-        )
-        let retry = {}
-        return VStack(spacing: 8) {
-            if !isFailed {
-                Bubble(
-                    side: .leading,
-                    run: .first,
-                    date: moment,
-                    sender: BubbleSender(Text(verbatim: author), colorSeed: author),
-                    forwarding: .once
-                ) {
-                    Text(verbatim: "See you at the station at five")
-                }
-            }
-            Bubble(
-                side: .trailing,
-                date: moment,
-                status: isFailed ? .failed : .read,
-                quote: quote,
-                onRetry: isFailed ? retry : nil
-            ) {
-                Text(verbatim: "On my way")
-            }
-        }
-        .frame(width: width)
     }
 }

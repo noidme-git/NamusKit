@@ -45,7 +45,7 @@ extension AccessibilityCoverageTests {
             .element(RingProgressLook.accessibility(fraction: 0.4))
         case .ringProgressIndeterminate:
             .element(RingProgressLook.accessibility(fraction: nil))
-        case .ringProgressDisabled:
+        case .ringProgressDisabled, .ringProgressOnFill:
             .element(RingProgressLook.accessibility(fraction: 0.6))
         case .selectionMarkToggle:
             .control(

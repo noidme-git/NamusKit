@@ -20,14 +20,14 @@ struct ChatComposerTests {
         let drawn = DrawnAccessibility(ComposerHost(model: model).frame(width: PhoneScreen.width))
         try drawn.activate(named: "Record voice message")
         #expect(model.thread.composing == .recording(since: now, isLocked: true))
-        await Self.settle(drawn, offering: "Delete recording")
+        await Self.redraw(drawn, untilOffering: "Delete recording")
         try drawn.activate(named: "Delete recording")
         #expect(!model.thread.composing.isRecording)
         // The send button hears the recording end as the composer next updates: with nothing written, it's the
         // microphone again.
-        await Self.settle(drawn, offering: "Record voice message")
+        await Self.redraw(drawn, untilOffering: "Record voice message")
         model.thread.draft = "See you at the gate"
-        await Self.settle(drawn, offering: "Send")
+        await Self.redraw(drawn, untilOffering: "Send")
         try drawn.activate(named: "Send")
         #expect(model.thread.messages.last?.content == .text("See you at the gate"))
         #expect(model.thread.draft.isEmpty)
@@ -54,8 +54,8 @@ struct ChatComposerTests {
 
     /// Draws `drawn` again until it offers `name`, letting the main actor run the updates its model's last change
     /// scheduled first: at most 20 turns, so a name that never comes fails the test rather than holding it.
-    private static func settle(_ drawn: DrawnAccessibility, offering name: String) async {
-        await PageChecks.settle(drawn) { names(in: drawn).contains(name) }
+    private static func redraw(_ drawn: DrawnAccessibility, untilOffering name: String) async {
+        await settle(drawn) { names(in: drawn).contains(name) }
     }
 
     @Test("The send button stands by only while the bar alone holds a recording")

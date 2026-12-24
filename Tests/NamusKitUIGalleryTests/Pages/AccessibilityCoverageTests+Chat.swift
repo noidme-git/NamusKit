@@ -58,6 +58,9 @@ extension AccessibilityCoverageTests {
             .element(ThreadRowLook.mentionAccessibility)
         case .threadRowQuiet:
             .element(ThreadRowLook.mutedAccessibility)
+        case .threadRowSubject:
+            // The item's title and price read together, after the person's name and before the last item.
+            .element(ThreadRowLook.subjectAccessibility)
         case .quoteBar, .quoteBarEdit:
             // The bar's quote only shows, named for what the bar is for.
             sample.quote.map { quote in
@@ -67,6 +70,9 @@ extension AccessibilityCoverageTests {
         case .personTitle, .personTitleComposing:
             // One button that reads the name then the line; the gallery's person is Ada Lovelace.
             .element(PersonTitleLook.accessibility(name: "Ada Lovelace", hint: nil, isTappable: true))
+        case .personTitleMarks:
+            // The marks after the name, said in words: the number checked, then Top rated.
+            .element(NameMarksLook.accessibility([.phone], highlight: ChatSampleView.topRated))
         case .recordingBar:
             // A running time is read with the moment it's read at; its buttons read by their titles.
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)
@@ -83,6 +89,13 @@ extension AccessibilityCoverageTests {
             .element(BubbleLook.accessibility(offersRetry: false))
         case .bubbleFailed:
             .element(BubbleLook.accessibility(offersRetry: true))
+        case .previewMenu:
+            // Modal: only the menu, a group with its actions as buttons, then Close for the dimmed screen.
+            .element(PreviewMenuLook.accessibility)
+        case .offerCard, .offerCardFromYou, .offerCardCountered, .offerCardAccepted, .offerCardDeclined,
+             .offerCardWithdrawn, .offerCardExpired, .offerCardInBubble, .offerEntry:
+            // A group: the words one element, then each answer a button of its own.
+            .element(OfferCardLook.cardAccessibility)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

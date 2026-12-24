@@ -22,10 +22,16 @@ enum FormSample: String, CaseIterable {
     case deliveryCheckUnavailable
     case addressForm
     case addressFormErrors
+    case addressFormKitLabels
     case reviewComposer
     case formFieldMenu
     case formFieldMenuChosen
     case checkedField
+    case formFieldMoney
+    case formFieldArea
+    case formFieldYear
+    case labelledInput
+    case labelledInputError
 }
 
 /// One of the form samples, drawn with the theme above it.
@@ -125,8 +131,15 @@ struct FormSampleView: View {
             AddressFormSample(address: AddressFormSample.filled, code: Self.india)
                 .frame(width: Self.fieldWidth)
         case .addressFormErrors:
-            AddressFormSample(address: AddressFormSample.unfinished, code: Self.india, showsProblems: true)
-                .frame(width: Self.fieldWidth)
+            AddressFormSample(
+                address: AddressFormSample.unfinished, code: Self.india, showsProblems: true
+            )
+            .frame(width: Self.fieldWidth)
+        case .addressFormKitLabels:
+            AddressFormSample(
+                address: AddressFormSample.filled, code: Self.india, usesKitLabels: true
+            )
+            .frame(width: Self.fieldWidth)
         case .reviewComposer:
             ReviewComposerSample()
                 .frame(width: Self.fieldWidth)
@@ -158,8 +171,49 @@ struct FormSampleView: View {
                 .accepted(Text(verbatim: "Asha Kumar"))
             }
             .frame(width: Self.fieldWidth)
+        case .formFieldMoney:
+            FormField(
+                String("Asking price"),
+                value: .constant(2_225_000),
+                format: .currency(code: "INR"),
+                isRequired: true
+            )
+            .frame(width: Self.fieldWidth)
+        case .formFieldArea:
+            FormField(String("Area"), value: .constant(1_200), format: .area(.squareFeet, usage: .asProvided))
+                .frame(width: Self.fieldWidth)
+        case .formFieldYear:
+            FormField(String("Year"), value: .constant(2_019), format: .year)
+                .frame(width: Self.fieldWidth)
+        case .labelledInput:
+            // The app's chips laid out as a field: the label over them, required.
+            LabelledInput(Text(verbatim: "Fuel"), isRequired: true) {
+                ChipGroup(Text(verbatim: "Fuel"), options: Self.fuels, selection: .constant("Petrol"))
+            }
+            .frame(width: Self.fieldWidth)
+        case .labelledInputError:
+            // The app's date picker as a field, its help given way to the error under it.
+            LabelledInput(
+                Text(verbatim: "Available from"),
+                help: Text(verbatim: "The first day buyers can collect it"),
+                error: Self.pastDay
+            ) {
+                DatePicker(selection: .constant(Self.arrival.lowerBound), displayedComponents: .date) {
+                    Text(verbatim: "Available from")
+                }
+                .labelsHidden()
+            }
+            .frame(width: Self.fieldWidth)
         }
     }
+
+    /// The fuels the labelled input's chips offer.
+    static let fuels = ["Petrol", "Diesel", "Electric", "Hybrid"].map {
+        FilterFacet.Option(id: $0, title: Text(verbatim: $0))
+    }
+
+    /// What the labelled date says of a day before today.
+    static let pastDay = ValidationMessage(String("Choose a day from today on"), reason: .other)
 }
 
 /// An address form with its own address and focus, as a form's state holds them: every kind of part, in a shop's
@@ -188,15 +242,37 @@ private struct AddressFormSample: View {
     @FocusState private var focus: PostalAddress.Part?
     private let code: CallingCode
     private let showsProblems: Bool
+    private let usesKitLabels: Bool
 
-    init(address: PostalAddress, code: CallingCode, showsProblems: Bool = false) {
+    init(address: PostalAddress, code: CallingCode, showsProblems: Bool = false, usesKitLabels: Bool = false) {
         _address = State(initialValue: address)
         self.code = code
         self.showsProblems = showsProblems
+        self.usesKitLabels = usesKitLabels
     }
 
     var body: some View {
-        AddressForm(address: $address, fields: [
+        AddressForm(address: $address, fields: usesKitLabels ? kitLabelled : shopLabelled, focus: $focus)
+    }
+
+    /// Every part under the kit's own names, with delivery instructions of at most 120 characters.
+    private var kitLabelled: [AddressFormField] {
+        [
+            .recipientName(isRequired: true),
+            .phoneNumber(code: code) {},
+            .line(0),
+            .line(1),
+            .landmark(),
+            .city(isRequired: true),
+            .region(options: Self.regions, prompt: Text(verbatim: "Choose a state")),
+            .postalCode(isRequired: true),
+            .instructions(limit: 120)
+        ]
+    }
+
+    /// Every part under a shop's own names, with the shop's problems where it shows them.
+    private var shopLabelled: [AddressFormField] {
+        [
             .recipientName(Text(verbatim: "Full name"), isRequired: true),
             .phoneNumber(Text(verbatim: "Mobile number"), code: code, isRequired: true) {},
             .line(0, Text(verbatim: "Flat, house, building"), isRequired: true),

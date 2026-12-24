@@ -28,6 +28,7 @@ enum ControlSample: String, CaseIterable {
     case ringProgress
     case ringProgressIndeterminate
     case ringProgressDisabled
+    case ringProgressOnFill
     case selectionMarkToggle
     case selectionMarkToggleDisabled
     case selectionMarkToggleMixed
@@ -234,6 +235,14 @@ struct ControlSampleView: View {
             ProgressView(value: 0.6)
                 .progressViewStyle(.ring)
                 .disabled(true)
+        case .ringProgressOnFill:
+            // On the brand's colour, as a start-up screen draws it.
+            ProgressView(value: 0.6) {
+                Text(verbatim: "Starting")
+            }
+            .progressViewStyle(.ring(onFill: .accent))
+            .padding(theme.spacing.large)
+            .background(theme.palette.accent.fill, in: theme.corners.shape(for: .card))
         case .selectionMarkToggle:
             // A consent sample starts off; "Select all" shows the mark on.
             VStack(alignment: .leading, spacing: theme.spacing.small) {
