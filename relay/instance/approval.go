@@ -1,6 +1,7 @@
 package instance
 
 import (
+	"io/fs"
 	"strconv"
 	"strings"
 	"time"
@@ -86,10 +87,18 @@ func parseApproval(text string) (Approval, bool) {
 	}
 	note, line := text[:colon], text[colon+1:]
 	number, isWhole := wholeLine(line)
-	if !isWhole || !isRelativePath(note) {
+	if !isWhole || !isNotePath(note) {
 		return Approval{}, false
 	}
 	return Approval{Note: note, Line: number}, true
+}
+
+// isNotePath reports whether text is a note's path in the operator's repository: a relative path, with slashes, that
+// stays inside it. A deploy log records it and the relay never opens it, so it takes any name the repository's notes
+// have, spaces, colons and any script included, unlike the paths config.IsRelativePath takes for files the relay
+// reads. Control characters are refused before, with the rest of the reference.
+func isNotePath(text string) bool {
+	return text != "." && fs.ValidPath(text) && !strings.Contains(text, `\`)
 }
 
 // wholeLine reads a line number: digits, with no sign and no leading zero, from 1.

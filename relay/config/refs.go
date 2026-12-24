@@ -1,16 +1,15 @@
 package config
 
 import (
-	"io/fs"
 	"path"
 	"slices"
 	"strings"
 )
 
 // Ref is a reference to one of a profile's sets, or to a list file beside the profile, written "@" and a name:
-// "@listing", "@lists/prohibited.hi". The name is a relative path with slashes, of ASCII letters, digits, ".", "_"
-// and "-", that stays inside the profile's folder: no "..", "." or empty element, and no slash at either end. The
-// zero Ref, which a field a document leaves out holds, names nothing.
+// "@listing", "@lists/prohibited.hi". The name is a relative path, as IsRelativePath takes one: plain names joined by
+// slashes, which stays inside the profile's folder. The zero Ref, which a field a document leaves out holds, names
+// nothing.
 type Ref struct {
 	name string
 }
@@ -18,16 +17,16 @@ type Ref struct {
 // UnmarshalText reads a Ref, and refuses any other text with BadRef.
 func (r *Ref) UnmarshalText(text []byte) error {
 	name, isRef := strings.CutPrefix(string(text), "@")
-	if !isRef || !isName(name, true) {
+	if !isRef || !IsRelativePath(name) {
 		return BadRef
 	}
 	r.name = name
 	return nil
 }
 
-// Secret names one of the instance's secret paths, written "#secret:" and a name of ASCII letters, digits, ".", "_"
-// and "-": "#secret:push-key". A secret's value is never written in a profile or an instance file, only this name,
-// which the instance maps to the path of the file that holds the value. The zero Secret names nothing.
+// Secret names one of the instance's secret paths, written "#secret:" and a plain name, as IsName takes one:
+// "#secret:push-key". A secret's value is never written in a profile or an instance file, only this name, which the
+// instance maps to the path of the file that holds the value. The zero Secret names nothing.
 type Secret struct {
 	name string
 }
@@ -36,26 +35,11 @@ type Secret struct {
 // BadSecret.
 func (s *Secret) UnmarshalText(text []byte) error {
 	name, isSecret := strings.CutPrefix(string(text), "#secret:")
-	if !isSecret || !isName(name, false) {
+	if !isSecret || !IsName(name) {
 		return BadSecret
 	}
 	s.name = name
 	return nil
-}
-
-// isName reports whether text is a name a reference may give: ASCII letters, digits, ".", "_" and "-", and, where
-// slashes may join a path's elements, a path that stays inside its folder.
-func isName(text string, slashes bool) bool {
-	if text == "" || text == "." || slashes && !fs.ValidPath(text) {
-		return false
-	}
-	for _, c := range []byte(text) {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '_' ||
-			c == '-' || slashes && c == '/') {
-			return false
-		}
-	}
-	return true
 }
 
 // Scope is what one profile's references resolve against: where the profile is, its sets, and the instance's

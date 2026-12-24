@@ -16,7 +16,7 @@ import (
 const minimal = `{"v":1,"name":"sample",
  "host":{"provider":"example-cloud","region":"region-1","size":"small"},
  "hostnames":["relay.example.org"],
- "modules":[{"module":"policy","profile":"profiles/policy.json"}],
+ "modules":[{"module":"policy","data":"/var/lib/policy","profile":"profiles/policy.json"}],
  "secrets":{"tls":"/etc/relay/secrets/tls.key"}}`
 
 // edited is the minimal instance with one piece of its text replaced.
@@ -139,11 +139,16 @@ func TestParseRefusals(t *testing.T) {
 			strict.Errors{{Path: "$.hostnames[0]", Problem: instance.BadHostname}}},
 		{"a hostname with a scheme", `"relay.example.org"`, `"https://relay.example.org"`,
 			strict.Errors{{Path: "$.hostnames[0]", Problem: instance.BadHostname}}},
+		{"an IPv4 address as a hostname", `"relay.example.org"`, `"192.0.2.10"`,
+			strict.Errors{{Path: "$.hostnames[0]", Problem: instance.BadHostname}}},
+		{"a label of digits before the last", `"relay.example.org"`, `"7.example.org"`, nil},
 		{"a hostname twice", `"relay.example.org"`, `"relay.example.org","relay.example.org"`,
 			strict.Errors{{Path: "$.hostnames[1]", Problem: instance.Repeated}}},
-		{"no modules", `"modules":[{"module":"policy","profile":"profiles/policy.json"}],`, ``,
+		{"no modules", `"modules":[{"module":"policy","data":"/var/lib/policy","profile":"profiles/policy.json"}],`, ``,
 			strict.Errors{{Path: "$.modules", Problem: instance.Missing}}},
 		{"a bad secret name", `"tls":`, `"tls key":`, strict.Errors{{Path: "$.secrets", Problem: instance.BadName}}},
+		{"a secret's name that starts with a hyphen", `"tls":`, `"-tls":`,
+			strict.Errors{{Path: "$.secrets", Problem: instance.BadName}}},
 		{"a backup", `"secrets"`, `"backup":{"target":"https://backups.example.org/relay","credentials":"#secret:tls",` +
 			`"key":"#secret:tls","kinds":[0,30402],"files":["/var/lib/relay/bans","/var/lib/relay/cases"]},"secrets"`, nil},
 		{"a backup to a folder", `"secrets"`, `"backup":{"target":"/var/backups/relay","key":"#secret:tls"},"secrets"`,
@@ -183,6 +188,8 @@ func TestParseRefusals(t *testing.T) {
 		{"canaries", `"secrets"`, `"canaries":{"every":"5m","accepted":20001,"refused":1},"secrets"`, nil},
 		{"canaries with no interval", `"secrets"`, `"canaries":{"accepted":20001},"secrets"`,
 			strict.Errors{{Path: "$.canaries.every", Problem: instance.Missing}}},
+		{"canaries that accept and refuse one kind", `"secrets"`, `"canaries":{"every":"5m","accepted":1,"refused":1},"secrets"`,
+			strict.Errors{{Path: "$.canaries.refused", Problem: instance.Repeated}}},
 		{"a canary of no kind", `"secrets"`, `"canaries":{"every":"5m","refused":70000},"secrets"`,
 			strict.Errors{{Path: "$.canaries.refused", Problem: instance.BadKind}}},
 	}

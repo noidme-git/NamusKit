@@ -21,7 +21,7 @@ const largestKind = 65535
 type Instance struct {
 	// V is the file format's version: Version.
 	V int `json:"v"`
-	// Name names the instance, as a plain name.
+	// Name names the instance, as a plain name (config.IsName).
 	Name string `json:"name"`
 	// Host is the machine the instance runs on.
 	Host Host `json:"host"`
@@ -73,7 +73,8 @@ type Canaries struct {
 	Every config.Duration `json:"every"`
 	// Accepted is a kind the relay accepts, which a canary writes with a short expiry and reads back, or nil.
 	Accepted *int `json:"accepted"`
-	// Refused is a kind the relay refuses, which a canary expects its profile's refusal for, or nil.
+	// Refused is a kind the relay refuses, which a canary expects its profile's refusal for, or nil. It differs
+	// from Accepted: one kind can't pass both canaries.
 	Refused *int `json:"refused"`
 }
 
@@ -126,11 +127,13 @@ func (c *checker) required(path, value string) bool {
 	return value != ""
 }
 
-// kind refuses a number that isn't an event kind.
-func (c *checker) kind(path string, kind int) {
+// kind refuses a number that isn't an event kind, and reports whether it is one.
+func (c *checker) kind(path string, kind int) bool {
 	if kind < 0 || kind > largestKind {
 		c.refuse(path, BadKind)
+		return false
 	}
+	return true
 }
 
 // check checks every part of the instance against the format's rules.
@@ -138,7 +141,7 @@ func (i Instance) check(c *checker) {
 	if i.V != Version {
 		c.refuse("$.v", UnsupportedVersion)
 	}
-	if c.required("$.name", i.Name) && !isName(i.Name) {
+	if c.required("$.name", i.Name) && !config.IsName(i.Name) {
 		c.refuse("$.name", BadName)
 	}
 	c.required("$.host.provider", i.Host.Provider)
@@ -212,7 +215,7 @@ func (i Instance) checkBackup(c *checker) {
 	}
 }
 
-// check checks the monitor's interval and kinds.
+// check checks the monitor's interval and kinds, and that it doesn't expect one kind both accepted and refused.
 func (k Canaries) check(c *checker) {
 	if k.Every <= 0 {
 		c.refuse("$.canaries.every", Missing)
@@ -220,8 +223,8 @@ func (k Canaries) check(c *checker) {
 	if k.Accepted != nil {
 		c.kind("$.canaries.accepted", *k.Accepted)
 	}
-	if k.Refused != nil {
-		c.kind("$.canaries.refused", *k.Refused)
+	if k.Refused != nil && c.kind("$.canaries.refused", *k.Refused) && k.Accepted != nil && *k.Accepted == *k.Refused {
+		c.refuse("$.canaries.refused", Repeated)
 	}
 }
 

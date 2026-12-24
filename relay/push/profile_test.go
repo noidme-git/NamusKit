@@ -297,16 +297,20 @@ func TestTurningOnWhatIsntOffIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	const bothFlags = `[{"name": "call", "bit": 1}, {"name": "note", "bit": 2}]`
 	tests := []struct {
-		name, turnOn string
-		want         strict.Errors
+		name, flags, turnOn string
+		want                strict.Errors
 	}{
-		{"a template the set doesn't have", `["memo"]`, strict.Errors{{Path: "$.turnOn[0]", Problem: push.UnknownTemplate}}},
-		{"a template already on", `["call"]`, strict.Errors{{Path: "$.turnOn[0]", Problem: push.NotOff}}},
+		{"a template the set doesn't have", bothFlags, `["memo"]`,
+			strict.Errors{{Path: "$.turnOn[0]", Problem: push.UnknownTemplate}}},
+		{"a template already on", bothFlags, `["call"]`, strict.Errors{{Path: "$.turnOn[0]", Problem: push.NotOff}}},
+		{"a template none of the profile's flags lets a sender use", `[{"name": "call", "bit": 1}]`, `["note"]`,
+			strict.Errors{{Path: "$.turnOn[0]", Problem: push.UnflaggedTemplate}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			input := strings.Replace(sampleProfile, `"bit": 2}]`, `"bit": 2}],
+			input := strings.Replace(sampleProfile, bothFlags, test.flags+`,
  "turnOn": `+test.turnOn, 1)
 			profile, err := push.ParseAppProfile([]byte(input), profileScope())
 			if err != nil {

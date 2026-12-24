@@ -19,6 +19,8 @@ func TestAuthorize(t *testing.T) {
 		{"a dry run with no reference", "", true, instance.Approval{}, nil},
 		{"a note with a colon in its path", "notes/a:b.md:3", false, instance.Approval{Note: "notes/a:b.md", Line: 3}, nil},
 		{"a note and its line", "notes/deploys.md:42", false, instance.Approval{Note: "notes/deploys.md", Line: 42}, nil},
+		{"a note with a space in its name", "notes/owner decisions.md:5", false,
+			instance.Approval{Note: "notes/owner decisions.md", Line: 5}, nil},
 		{"a date and the words", "2026-12-23 deploy the gate", false,
 			instance.Approval{Date: "2026-12-23", Words: "deploy the gate"}, nil},
 		{"words in any script", "2026-12-23 ठीक है", false, instance.Approval{Date: "2026-12-23", Words: "ठीक है"}, nil},

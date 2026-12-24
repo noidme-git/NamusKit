@@ -7,8 +7,10 @@
 //   - Ref, "@name": one of the profile's sets, or a list file beside the profile ("@lists/prohibited.hi");
 //   - Secret, "#secret:name": one of the instance's secret paths.
 //
-// A Scope resolves a profile's references. A secret's value never sits in a profile or an instance file, only the
-// name of the file that holds it: RefuseInlineKeys refuses a value shaped like a key wherever a document gives it.
+// IsName and IsRelativePath are the one rule for the plain names and relative paths those files give, which every
+// package that reads one checks them with. A Scope resolves a profile's references. A secret's value never sits in a
+// profile or an instance file, only the name of the file that holds it: RefuseInlineKeys refuses a value shaped like
+// a key wherever a document gives it.
 //
 // Level: atom.
 package config

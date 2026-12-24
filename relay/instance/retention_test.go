@@ -10,8 +10,8 @@ import (
 )
 
 func TestRetentionIsRequiredWherePersonalDataIsKept(t *testing.T) {
-	const moderation = `{"module":"moderation","profile":"moderation.json"`
-	const gate = `{"module":"gate","profile":"gate.json","port":7778`
+	const moderation = `{"module":"moderation","data":"/var/lib/moderation","profile":"moderation.json"`
+	const gate = `{"module":"gate","data":"/var/lib/gate","profile":"gate.json","port":7778`
 	tests := []struct {
 		name, modules string
 		want          strict.Errors
@@ -26,24 +26,29 @@ func TestRetentionIsRequiredWherePersonalDataIsKept(t *testing.T) {
 		{"a connection log with no retention", gate + `,"connectionLog":true}`,
 			strict.Errors{{Path: "$.modules[0].retention.connections", Problem: instance.MissingRetention}}},
 		{"the blob server's connection log with no retention",
-			`{"module":"blob","port":7780,"apps":[{"name":"chat","profile":"blob.json"}],"connectionLog":true}`,
+			`{"module":"blob","data":"/var/lib/blob","port":7780,"apps":[{"name":"chat","profile":"blob.json"}],"connectionLog":true}`,
 			strict.Errors{{Path: "$.modules[0].retention.connections", Problem: instance.MissingRetention}}},
 		{"no connection log, so no retention", gate + `}`, nil},
 		{"a retention for a log that's off", gate + `,"retention":{"connections":"180d"}}`,
 			strict.Errors{{Path: "$.modules[0].retention.connections", Problem: instance.NotTaken}}},
 		{"a connection log on a module that keeps none",
-			`{"module":"push","port":7779,"apps":[{"name":"chat","profile":"push.json"}],"connectionLog":true}`,
+			`{"module":"push","data":"/var/lib/push","port":7779,"apps":[{"name":"chat","profile":"push.json"}],"connectionLog":true}`,
 			strict.Errors{{Path: "$.modules[0].connectionLog", Problem: instance.NotTaken}}},
 		{"a store the module doesn't keep", gate + `,"retention":{"cases":"30d"}}`,
 			strict.Errors{{Path: "$.modules[0].retention.cases", Problem: instance.NotTaken}}},
-		{"the relay's prunes", `{"module":"relay","port":7777,"retention":{"events":[{"kinds":[1059,1501],"after":"7d"}]}}`, nil},
+		{"the relay's prunes", `{"module":"relay","data":"/var/lib/relay","port":7777,"retention":{"events":[{"kinds":[1059,1501],"after":"7d"}]}}`, nil},
 		{"prunes on a module that keeps no events", gate + `,"retention":{"events":[{"kinds":[1059],"after":"7d"}]}}`,
 			strict.Errors{{Path: "$.modules[0].retention.events", Problem: instance.NotTaken}}},
-		{"a prune of no kinds", `{"module":"relay","port":7777,"retention":{"events":[{"after":"7d"}]}}`,
+		{"a prune of no kinds", `{"module":"relay","data":"/var/lib/relay","port":7777,"retention":{"events":[{"after":"7d"}]}}`,
 			strict.Errors{{Path: "$.modules[0].retention.events[0].kinds", Problem: instance.Missing}}},
-		{"a prune of no kind", `{"module":"relay","port":7777,"retention":{"events":[{"kinds":[1059,70000],"after":"7d"}]}}`,
+		{"a prune of no kind", `{"module":"relay","data":"/var/lib/relay","port":7777,"retention":{"events":[{"kinds":[1059,70000],"after":"7d"}]}}`,
 			strict.Errors{{Path: "$.modules[0].retention.events[0].kinds[1]", Problem: instance.BadKind}}},
-		{"a prune with no age", `{"module":"relay","port":7777,"retention":{"events":[{"kinds":[1059]}]}}`,
+		{"a kind in two prunes", `{"module":"relay","data":"/var/lib/relay","port":7777,"retention":{"events":[{"kinds":[1059],"after":"7d"},
+			{"kinds":[1501,1059],"after":"1d"}]}}`,
+			strict.Errors{{Path: "$.modules[0].retention.events[1].kinds[1]", Problem: instance.Repeated}}},
+		{"a kind twice in one prune", `{"module":"relay","data":"/var/lib/relay","port":7777,"retention":{"events":[{"kinds":[1059,1059],"after":"7d"}]}}`,
+			strict.Errors{{Path: "$.modules[0].retention.events[0].kinds[1]", Problem: instance.Repeated}}},
+		{"a prune with no age", `{"module":"relay","data":"/var/lib/relay","port":7777,"retention":{"events":[{"kinds":[1059]}]}}`,
 			strict.Errors{{Path: "$.modules[0].retention.events[0].after", Problem: instance.Missing}}},
 	}
 	for _, test := range tests {
@@ -56,8 +61,8 @@ func TestRetentionIsRequiredWherePersonalDataIsKept(t *testing.T) {
 
 func TestRetentionIsRead(t *testing.T) {
 	got, err := instance.Parse([]byte(withModules(`
- {"module":"relay","port":7777,"retention":{"events":[{"kinds":[1059,1501],"after":"7d"}]}},
- {"module":"moderation","profile":"moderation.json","retention":{"cases":"30d","evidence":"180d"}}`)))
+ {"module":"relay","data":"/var/lib/relay","port":7777,"retention":{"events":[{"kinds":[1059,1501],"after":"7d"}]}},
+ {"module":"moderation","data":"/var/lib/moderation","profile":"moderation.json","retention":{"cases":"30d","evidence":"180d"}}`)))
 	if err != nil {
 		t.Fatalf("refused: %v", err)
 	}

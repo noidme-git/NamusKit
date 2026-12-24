@@ -62,4 +62,6 @@ const (
 	UnknownTemplate strict.Problem = "a template the set doesn't have"
 	// NotOff is a template to turn on that the profile's set has on already.
 	NotOff strict.Problem = "a template the set has on already"
+	// UnflaggedTemplate is a template to turn on whose flag isn't one of the profile's, so it would never be served.
+	UnflaggedTemplate strict.Problem = "a template none of the profile's flags lets a sender use"
 )

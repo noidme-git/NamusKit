@@ -1,37 +1,23 @@
 package instance
 
 import (
-	"io/fs"
 	"path"
 	"strings"
 )
 
-// The longest plain name, and the longest hostname and label DNS allows (RFC 1035).
+// The longest hostname and label DNS allows (RFC 1035), and the length of the ID git gives a commit (SHA-1, in hex).
 const (
-	longestName     = 64
 	longestHostname = 253
 	longestLabel    = 63
+	commitLength    = 40
 )
 
-// isName reports whether text is a plain name: ASCII letters, digits, ".", "_" and "-", starting with a letter or a
-// digit, so it can't climb out of a folder it names.
-func isName(text string) bool {
-	if text == "" || len(text) > longestName || !isAlphanumeric(text[0]) {
-		return false
-	}
-	for _, c := range []byte(text) {
-		if !isAlphanumeric(c) && c != '.' && c != '_' && c != '-' {
-			return false
-		}
-	}
-	return true
-}
-
 // isHostname reports whether text is a DNS name of two or more labels, in lower case: each label of letters, digits
-// and "-", neither starting nor ending with "-".
+// and "-", neither starting nor ending with "-", and the last not all digits (RFC 3696, section 2), so an IPv4
+// address isn't one.
 func isHostname(text string) bool {
 	labels := strings.Split(text, ".")
-	if len(text) > longestHostname || len(labels) < 2 {
+	if len(text) > longestHostname || len(labels) < 2 || isDigits(labels[len(labels)-1]) {
 		return false
 	}
 	for _, label := range labels {
@@ -53,17 +39,23 @@ func isAbsoluteClean(text string) bool {
 	return text != "/" && strings.HasPrefix(text, "/") && path.Clean(text) == text && !hasControl(text)
 }
 
-// isRelativePath reports whether text is a relative path, with slashes, that stays inside its folder.
-func isRelativePath(text string) bool {
-	return text != "." && fs.ValidPath(text) && !strings.Contains(text, `\`) && !hasControl(text)
+// overlaps reports whether two absolute, clean folders are one, or one holds the other.
+func overlaps(a, b string) bool {
+	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
+}
+
+// isCommit reports whether text is the full ID git gives a commit: 40 lower-case hexadecimal digits. A SHA-256
+// repository's 64 digits read as a key, which a file refuses wherever it stands.
+func isCommit(text string) bool {
+	return len(text) == commitLength && strings.Trim(text, "0123456789abcdef") == ""
+}
+
+// isDigits reports whether text is one or more ASCII digits and nothing else.
+func isDigits(text string) bool {
+	return text != "" && strings.Trim(text, "0123456789") == ""
 }
 
 // hasControl reports whether text holds an ASCII control character.
 func hasControl(text string) bool {
 	return strings.ContainsFunc(text, func(r rune) bool { return r < ' ' || r == 0x7f })
-}
-
-// isAlphanumeric reports whether a byte is an ASCII letter or digit.
-func isAlphanumeric(c byte) bool {
-	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }

@@ -23,8 +23,9 @@ below. The layout tests check this on every run.
 - **Test support** (fakes, a manual clock, fixtures) declares its level like any package, says so on the line beside
   it, `Test support.`, and only tests and other test support import it. A package in a folder named for its parent's
   tests (`nostr/nostrtest`), or one that imports `testing` outside its tests, is test support and carries the line.
-- **A deployment is not a level here.** An instance file, with its profiles, lists and secret paths, belongs to the
-  operator who runs it, and stays out of this tree.
+- **A deployment is not a level here.** An operator's own instance files, with their profiles, lists and secret
+  paths, belong to the operator who runs them, and stay out of this tree. The format (`instance`) and a neutral
+  sample (`templates/instance/sample.json`, with documentation names and addresses only) are public.
 
 ## Rules every package follows
 
