@@ -16,6 +16,10 @@
 // cases' clocks have come to their points to warn and to page, and which have been missed, leaving out the alerts
 // already sent, so each point is told once.
 //
+// A Rota says who an alert goes to: the shifts of the operator's on-call, on the clocks of its time zone, and a route
+// for each level of alert, to the on-call, to recipients it names, or both. It's data an operator's page sets, as the
+// clocks are; nothing here gives one, and it holds names the operator's notifiers know, never an address.
+//
 // It works on values only: no I/O, no logging, and no clock of its own; the time comes in as a value.
 //
 // Level: atom.

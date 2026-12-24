@@ -43,4 +43,20 @@ const (
 	PageBeforeWarning strict.Problem = "a point to page that isn't shorter than the point to warn"
 	// NotATicketNumber is text that isn't a ticket number: R, and 12 symbols of Crockford's base32.
 	NotATicketNumber strict.Problem = "not a ticket number: R and 12 symbols of Crockford's base32"
+	// BadZone is a rota's time zone that isn't a name the zone database has, or is Local, the machine's own zone.
+	BadZone strict.Problem = "not a time zone: a name the zone database has, such as Europe/Lisbon, and not Local"
+	// BadDay is a day that isn't one of the week's seven, as written in lower case.
+	BadDay strict.Problem = "not a day: mon, tue, wed, thu, fri, sat or sun"
+	// BadTimeOfDay is a time of day that isn't hh:mm, two digits each, from 00:00 to 23:59.
+	BadTimeOfDay strict.Problem = "not a time of day: hh:mm, from 00:00 to 23:59"
+	// BadRecipient is a recipient's name that isn't 1 to 128 ASCII letters, digits, and - _ . or :, so it names a
+	// role the operator's notifiers know, never an address.
+	BadRecipient strict.Problem = "not a recipient: 1 to 128 ASCII letters, digits, and - _ . or :"
+	// BadLevel is a level that isn't one of an alert's three, as written in lower case.
+	BadLevel strict.Problem = "not a level: warn, page or missed"
+	// NoRecipient is a route to no one: with no recipients named, and not to the on-call.
+	NoRecipient strict.Problem = "a route to no one: give to, toOnCall or both"
+	// UncoveredTime is a rota whose shifts leave a time of the week with no one on call, while a route goes to the
+	// on-call.
+	UncoveredTime strict.Problem = "a time of the week no shift covers, while a route goes to the on-call"
 )

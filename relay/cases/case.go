@@ -123,16 +123,7 @@ type SealedRef string
 
 // isValid reports whether the reference is 1 to 128 of the bytes a reference may hold.
 func (r SealedRef) isValid() bool {
-	if len(r) == 0 || len(r) > 128 {
-		return false
-	}
-	for _, c := range []byte(r) {
-		isLetter := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
-		if !isLetter && (c < '0' || c > '9') && c != '-' && c != '_' && c != '.' && c != ':' {
-			return false
-		}
-	}
-	return true
+	return isPlainName(string(r))
 }
 
 // Due is when a case must be acknowledged and resolved. A zero time is no promise.
@@ -463,6 +454,21 @@ func isTime(seconds int64) bool {
 // isIdentifier reports whether text is 1 to 128 bytes of UTF-8, as an ID, a reason and a class are.
 func isIdentifier(text string) bool {
 	return len(text) > 0 && len(text) <= 128 && utf8.ValidString(text)
+}
+
+// isPlainName reports whether text is 1 to 128 ASCII letters, digits, and - _ . or :, as a sealed reference and a
+// recipient are: no space or @, so it can't carry a contact, an address or a message by mistake.
+func isPlainName(text string) bool {
+	if len(text) == 0 || len(text) > 128 {
+		return false
+	}
+	for _, c := range []byte(text) {
+		isLetter := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+		if !isLetter && (c < '0' || c > '9') && c != '-' && c != '_' && c != '.' && c != ':' {
+			return false
+		}
+	}
+	return true
 }
 
 // isLowercaseHex reports whether text is exactly length lowercase hex digits.
