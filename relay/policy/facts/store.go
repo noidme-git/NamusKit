@@ -111,18 +111,26 @@ func (s *Store) FirstSeen(key string) (time.Time, bool) {
 	return at, seen
 }
 
-// Live counts key's addresses that hold a slot in category, which isn't empty, and that no deletion, sale or
-// takedown has freed.
+// Live counts key's addresses that hold a slot in category, which isn't empty: those no deletion, sale or takedown
+// has freed, and that haven't lapsed at the store's now. An address lapses at its Expires, and frees its slot then,
+// with no write.
 func (s *Store) Live(key, category string) int {
+	now := s.now()
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	live := 0
 	for _, kept := range s.state.addresses[key] {
-		if category != "" && kept.Category == category && !kept.Freed {
+		if category != "" && kept.Category == category && !kept.Freed && !lapsed(kept.Expires, now) {
 			live++
 		}
 	}
 	return live
+}
+
+// lapsed reports whether something that expires at expires has lapsed at now: it has an expiry, and now is at it or
+// after it.
+func lapsed(expires, now time.Time) bool {
+	return !expires.IsZero() && !now.Before(expires)
 }
 
 // Address is what the relay keeps of a; false when it keeps nothing.
