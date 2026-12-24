@@ -1,6 +1,6 @@
 # The NamusKit map
 
-NamusKit is a family of 39 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+NamusKit is a family of 40 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
 Every kit is one library product in one package, with one version for all of them.
 
 ## Layers
