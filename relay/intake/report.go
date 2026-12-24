@@ -134,8 +134,8 @@ type Report struct {
 // add to a report. The first p tag names the person, and the first x, a or e tag, in that order, names the subject; a
 // photo's subject takes the first e tag too, as the message that holds it, and the first server tag that holds an
 // absolute link; a server tag that holds none stays among Tags. The reason, report, on-behalf and contact tags are
-// each given once at most, on-behalf as "true", and links are absolute. A tag holds its value as its second element; elements after the ones it takes are left alone, as
-// NIP-01 leaves them.
+// each given once at most, on-behalf as "true", and links are absolute. A tag holds its value as its second element;
+// elements after the ones it takes are left alone, as NIP-01 leaves them.
 //
 // It returns NotAReport for an event of another kind; BadKey for a first p tag that isn't 64 lowercase hex digits,
 // and BadEventID for an e tag it takes that isn't; and Malformed for a report with no p tag, or whose subject's tag,
