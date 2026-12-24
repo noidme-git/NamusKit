@@ -13,7 +13,8 @@ Each area is one file, `<area>.json`, in JSON Lines: one case a line, in UTF-8, 
 ```
 
 - `v` is the line's format, 1.
-- `name` names the case, once in its area, in lowercase words joined by hyphens.
+- `name` names the case, once in its area, in lowercase letters and digits in words joined by hyphens; the kits'
+  check refuses any other name.
 - `input` is what goes in, and `expect` is what the kit makes of it, each an object the area defines.
 
 The keys are sorted and nothing is escaped that needn't be, so a file changes only when a case does. Characters are

@@ -23,7 +23,8 @@ import Foundation
 /// changes only when a case does. The file is found from the suite's own source file, by walking up to the nearest
 /// folder that holds a `Package.swift`, so no path names one machine.
 public enum RelayVectors {
-    /// One case of an area: its name, unique in the area, what goes in, and what the kit makes of it.
+    /// One case of an area: its name, unique in the area and in lowercase letters and digits in words joined by
+    /// hyphens, what goes in, and what the kit makes of it.
     public struct Case: Sendable {
         let name: String
         let input: any Encodable & Sendable
@@ -47,7 +48,9 @@ public enum RelayVectors {
         case changed(area: String, cases: [String])
         /// Two of the suite's cases share `name`.
         case repeatedName(area: String, name: String)
-        /// The name isn't lowercase letters and digits in words joined by hyphens, or it's the manifest's.
+        /// A case's name isn't lowercase letters and digits in words joined by hyphens.
+        case invalidName(area: String, name: String)
+        /// The area's name isn't lowercase letters and digits in words joined by hyphens, or it's the manifest's.
         case invalidArea(String)
         /// No folder above the suite's source file holds a `Package.swift`.
         case noPackage
@@ -63,6 +66,9 @@ public enum RelayVectors {
                     + ": if the change is meant, run \(tool) and commit the files it writes"
             case let .repeatedName(area, name):
                 "two cases of \(area) are named \(name): give each case a name of its own"
+            case let .invalidName(area, name):
+                "\"\(name)\", a case of \(area), isn't a case name: use lowercase letters and digits in words joined "
+                    + "by hyphens"
             case let .invalidArea(area):
                 "\"\(area)\" isn't an area name: use lowercase letters and digits in words joined by hyphens"
             case .noPackage:
@@ -76,7 +82,8 @@ public enum RelayVectors {
     ///
     /// - Parameters:
     ///   - area: The area's name, such as `fold`: lowercase letters and digits in words joined by hyphens.
-    ///   - cases: The area's cases, in the order the file keeps them.
+    ///   - cases: The area's cases, in the order the file keeps them, each named in lowercase letters and digits in
+    ///     words joined by hyphens.
     ///   - environment: Where the write flag is read: the test process's own, by default.
     ///   - filePath: The suite's source file, which the package's root is found above: the caller's, by default.
     /// - Throws: A ``Failure``: the file is missing or differs (in a run that doesn't write), or the area or a case's
@@ -115,22 +122,25 @@ public enum RelayVectors {
     static let writeVariable = "NAMUSKIT_WRITE_RELAY_VECTORS"
     private static let newline = UInt8(ascii: "\n")
 
-    /// Whether `area` is lowercase letters and digits in words joined by hyphens, and not the manifest's name, which
-    /// a case-insensitive disk would take for it.
-    private static func isAreaName(_ area: String) -> Bool {
-        let words = area.split(separator: "-", omittingEmptySubsequences: false)
-        let isWord = { (word: Substring) in
+    /// Whether `name` is lowercase letters and digits in words joined by hyphens: the rule for areas' and cases' names.
+    private static func isHyphenatedWords(_ name: String) -> Bool {
+        name.split(separator: "-", omittingEmptySubsequences: false).allSatisfy { word in
             !word.isEmpty && word.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) }
         }
-        return words.allSatisfy(isWord) && area != "manifest"
     }
 
-    /// Each case's name and line, refusing a name used twice.
+    /// Whether `area` is hyphenated words and not the manifest's name, which a case-insensitive disk would take for it.
+    private static func isAreaName(_ area: String) -> Bool {
+        isHyphenatedWords(area) && area != "manifest"
+    }
+
+    /// Each case's name and line, refusing a name that isn't hyphenated words or is used twice.
     private static func encoded(_ cases: [Case], area: String) throws -> [(name: String, line: Data)] {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         var seen = Set<String>()
         return try cases.map { item in
+            guard isHyphenatedWords(item.name) else { throw Failure.invalidName(area: area, name: item.name) }
             guard seen.insert(item.name).inserted else { throw Failure.repeatedName(area: area, name: item.name) }
             return (item.name, try encoder.encode(VectorLine(item: item)))
         }

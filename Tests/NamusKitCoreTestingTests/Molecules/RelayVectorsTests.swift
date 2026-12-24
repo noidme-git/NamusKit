@@ -109,6 +109,19 @@ struct RelayVectorsTests {
         #expect(FileManager.default.fileExists(atPath: areaFile(in: root).path(percentEncoded: false)) == false)
     }
 
+    @Test(arguments: ["", "Café Test", "two words", "Upper", "snake_case", "trailing-", "-leading", "double--hyphen"])
+    func aCaseNameThatIsntLowercaseWordsWithHyphensFailsBeforeAnythingIsWritten(name: String) throws {
+        let (root, testFile) = try package()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let odd = RelayVectors.Case(name, input: ["text": "C"], expect: ["folded": "c"])
+        let failure = #expect(throws: RelayVectors.Failure.invalidName(area: "fold", name: name)) {
+            try RelayVectors.check(area: "fold", cases + [odd], environment: write, filePath: testFile)
+        }
+        #expect(failure?.description.contains("words joined by hyphens") == true)
+        let folder = root.appending(path: "relay-vectors")
+        #expect(FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) == false)
+    }
+
     @Test(arguments: ["", "../fold", "Fold", "manifest", "fold.json", "fold area"])
     func anAreaNameThatIsntLowercaseWordsWithHyphensFails(area: String) throws {
         let (root, testFile) = try package()
