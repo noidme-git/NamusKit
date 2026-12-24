@@ -168,7 +168,7 @@ private final class FixedSearch: MessageSearch {
     }
 
     func messages(
-        matching query: SearchQuery,
+        matching query: NamusKitSearch.SearchQuery,
         in conversations: Set<ConversationRecord.ID>?,
         limit: Int
     ) async throws -> [MessageSearchResult] {
