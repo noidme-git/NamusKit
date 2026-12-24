@@ -1,5 +1,11 @@
-/// What this kit's logging covers: nothing logs, and each public type says why.
+/// What this kit's logging covers: the public types that log, by category, and those that don't, each with its reason.
 enum LogCoverage {
+    /// The public types that log, and the category each writes under.
+    static let categories: [String: String] = [
+        "BlockList": "moderation.blocks",
+        "FileBlockListStore": "moderation.block-file"
+    ]
+
     /// The public types, which don't log, and why.
     static let silentTypes: [String: String] = [
         "ContentID": "A value: an identifier, which code that logs writes only redacted.",
@@ -13,6 +19,8 @@ enum LogCoverage {
         "ContentLabel": "A value: a label on a subject, in its issuer's words.",
         "ContentWarning": "A value: a warning, in the words of whoever set it.",
         "DenyList": "A value: what an operator denies, checked by a pure function.",
-        "ReportCatalogue": "A value: the operator's reasons, checked and listed by pure functions; its check throws."
+        "ReportCatalogue": "A value: the operator's reasons, checked and listed by pure functions; its check throws.",
+        "BlockListStore": "A seam: where a block list is kept, which its adapters and the list log.",
+        "InMemoryBlockListStore": "A stand-in for tests and previews, which doesn't log, as no stand-in does."
     ]
 }
