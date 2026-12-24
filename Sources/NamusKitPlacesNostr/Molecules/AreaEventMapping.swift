@@ -10,7 +10,7 @@ import NamusKitPlaces
 /// let mapping = AreaEventMapping(codec: NoticeCodec(), labelNamespace: catalogue.labelNamespace)
 /// let unsigned = try mapping.event(for: draft, author: signer.publicKey, createdAt: now)
 /// let event = try await unsigned.signed(by: signer)
-/// let filters = try mapping.filters(in: cover, matching: query, maximumValuesPerFilter: limits.maxValuesPerFilter)
+/// let filters = try mapping.filters(in: cover, matching: query, maximumValuesPerFilter: 50)  // the relay's limit
 /// ```
 ///
 /// Around the codec's content and its own tags, which come first, an event carries:

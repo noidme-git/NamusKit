@@ -5,6 +5,7 @@ import NamusKitTesting
 import Testing
 
 /// Who signs an area post: one signer for every post, or the one the app derives for the cell a post is filed in.
+@Suite(.timeLimit(.minutes(1)))
 struct AreaSigningTests {
     /// A derivation of one key for each cell, from the cell alone, as an app derives one from a person's own key.
     static let keyForEachCell: @Sendable (Geohash) async throws(SignerError) -> any NostrSigner = { cell in
