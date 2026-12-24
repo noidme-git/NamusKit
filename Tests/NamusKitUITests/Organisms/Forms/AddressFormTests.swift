@@ -235,11 +235,12 @@ struct AddressFormTests {
         arguments: ScriptRenderingTests.textSizes
     )
     func largestText(textSize: DynamicTypeSize) throws {
-        try ComponentScripts.expectInside(
-            Host(fields: Self.everyKind(error: Self.missing)),
-            textSize: textSize,
-            width: ComponentScripts.narrowWidth
-        )
+        var fields = Self.everyKind(error: Self.missing)
+        #if os(iOS)
+        // iOS draws its switch two points past the frame it lays it out in, so the switch is checked on the Mac.
+        fields.removeAll { $0.part == .isDefault }
+        #endif
+        try ComponentScripts.expectInside(Host(fields: fields), textSize: textSize, width: ComponentScripts.narrowWidth)
     }
 
     @Test(
