@@ -29,7 +29,12 @@ import Synchronization
 ///   an end that comes before the pool's first read of it ends waits for that read, and leaves the cursor where it was
 ///   until then, or, for a relay the pool lets go first, until a pool reads it. It takes 500 for each one a relay
 ///   leaves out, and for both when it can't read them, as a ``Relay`` subscribed on its own does. On every new socket,
-///   a subscription asks again from where the cursor got to.
+///   a subscription asks again from where the cursor got to, and gets for each filter only the newest stored events
+///   the relay sends for it. So while a relay holds more than it sends from ``since(for:now:)`` on, as when an inbox
+///   gets more wraps over its overlap than a relay sends, every end keeps the cursor where it was, and the older
+///   events never come, on any socket. The relay logs a notice each time it keeps the cursor for this: read those
+///   events then with a paged ``RelayPool/fetch(_:on:pageSize:after:)`` of the same filters on that relay, from
+///   ``since(for:now:)``.
 /// - **Keeping.** One value in the store, under the key, holding for each relay's URL the second it was read to: no
 ///   events, keys or words. Remove the key from the store to forget where reading got to, as when the app wipes its
 ///   data.
