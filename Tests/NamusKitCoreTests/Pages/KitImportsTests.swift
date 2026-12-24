@@ -59,6 +59,13 @@ struct KitImportsTests {
         #expect(problems == [])
     }
 
+    @Test("ListingsUI carries offers in ChatUI's records, never through a messaging backend")
+    func listingsUIImportsChatUIButNotMessaging() throws {
+        let imported = try #require(try Self.kitImports().first { $0.kit == "NamusKitListingsUI" }).imported
+        #expect(imported.contains("NamusKitChatUI"))
+        #expect(imported.contains("NamusKitMessaging") == false)
+    }
+
     @Test("Every kit has one row in the map's table of kits, in the layer the Layers table gives it")
     func everyKitHasItsRow() throws {
         let kits = try PackageLayout.folders(in: PackageLayoutTests.root.appending(path: "Sources"))
