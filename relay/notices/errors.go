@@ -1,0 +1,36 @@
+package notices
+
+// Error is a refusal of the package's. It names the rule, never the value: no key, ticket, reason or words.
+type Error string
+
+// Error renders the refusal.
+func (e Error) Error() string {
+	return string(e)
+}
+
+// What the package refuses.
+const (
+	// ErrOptions is options New can't make notices with: no mailbox, or no template files.
+	ErrOptions Error = "notices: options with no mailbox or no template files"
+	// ErrTemplates is template files New can't read, or a notice can't be written with.
+	ErrTemplates Error = "notices: template files a notice can't be written with"
+	// ErrFallback is fallback languages that aren't one or more of the template files' languages, each once.
+	ErrFallback Error = "notices: fallback languages that aren't the template files' own, each once"
+	// ErrOutcome is an outcome a notice doesn't tell: one that isn't removed, held or approved, or none on an
+	// author's notice, which always tells one.
+	ErrOutcome Error = "notices: an outcome the notice doesn't tell"
+	// ErrDigest is a report's digest that isn't 64 lowercase hex digits, or one on an author's notice, which would
+	// tell the author about the report.
+	ErrDigest Error = "notices: a digest that isn't one, or one on an author's notice"
+	// ErrRecipient is a recipient that isn't a public key, 64 lowercase hex digits.
+	ErrRecipient Error = "notices: a recipient that isn't a key"
+	// ErrCase is a case package cases refuses to write, such as one with no ID or no trail.
+	ErrCase Error = "notices: a case that isn't one"
+	// ErrMove is a case that can't stand where its notice says it does, as the case's states allow: a decision on a
+	// case not yet acknowledged, say, or an acknowledgement of one already held.
+	ErrMove Error = "notices: a case that can't stand where the notice says"
+	// ErrReason is a removal whose reason isn't given, or has no title in a language its notice is written in.
+	ErrReason Error = "notices: a removal with no reason, or no title for it in the notice's language"
+	// ErrTime is a notice's time an event can't give: none, or one before 1970 or after 2^53 − 1 seconds.
+	ErrTime Error = "notices: a time an event can't give"
+)
