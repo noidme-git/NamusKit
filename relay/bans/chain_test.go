@@ -100,6 +100,8 @@ func TestAnEditBreaksTheChainWhereItIs(t *testing.T) {
 			[]bans.Problem{{Line: 3, Fault: bans.Unlinked}}, []string{keyA, idD}},
 		{"a line removed", []string{lines[0], lines[2], lines[3]},
 			[]bans.Problem{{Line: 2, Fault: bans.Unlinked}}, []string{keyA}},
+		{"the first line removed, which the file alone can't show", lines[1:], nil, []string{keyB}},
+		{"the last line removed, which the file alone can't show", lines[:3], nil, []string{keyA, keyB}},
 		{"two lines swapped", []string{lines[0], lines[2], lines[1], lines[3]},
 			[]bans.Problem{{Line: 2, Fault: bans.Unlinked}, {Line: 3, Fault: bans.Unlinked},
 				{Line: 4, Fault: bans.Unlinked}}, []string{keyA, keyB}},

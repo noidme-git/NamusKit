@@ -66,7 +66,8 @@ func (p Problem) String() string {
 // Parse reads a ban file: JSON lines, each ended by a newline, chained by their hashes, as the package's
 // documentation gives them. A line it can't read, or that its hash doesn't cover, is left out; a line that doesn't
 // follow the line before it is kept. Problems lists each, so one bad line never loses the rest, and an edit by hand
-// shows up where it is. The first line may follow any hash: 64 zeros for a new list, or a compacted list's last. A
+// shows up where it is, but for lines removed from the file's start or end, which the file alone can't show (see the
+// package's documentation). The first line may follow any hash: 64 zeros for a new list, or a compacted list's last. A
 // last line with no newline is still being written, or was cut short, so it's left out too, and isn't a problem.
 // Parse(nil) is the empty list, which a new file starts from.
 func Parse(data []byte) *List {

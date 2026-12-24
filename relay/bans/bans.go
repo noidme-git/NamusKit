@@ -29,8 +29,11 @@
 // whoever kept that line's hash can tell the snapshot came from it.
 //
 // So an edit by hand shows up where it is: a changed byte no longer hashes to its line's hash (Edited), and a line
-// removed, moved or added no longer follows the line before it (Unlinked). The hash takes no key, so the chain finds
-// edits, not someone who writes the file and makes every hash after an edit again; the file's permissions stop that.
+// removed between two others, moved or added no longer follows the line before it (Unlinked). The file alone can't
+// show lines removed from its start or its end: its first line may follow any hash, since a snapshot's follows the
+// list it compacted, and no line follows its last. Only a program that kept a hash from the copy it last read can
+// tell; package banfile's reader keeps none. The hash takes no key, so the chain finds edits, not someone who writes
+// the file and makes every hash after an edit again; the file's permissions stop that.
 //
 // It works on values only: no I/O, no clock and no logging. The time comes in as a value.
 //
