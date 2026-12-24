@@ -4,12 +4,14 @@
 //	{
 //	  "v": 1,
 //	  "reasons": {"ruleRefs": true, "failed": "the relay's write policy failed"},
-//	  "sets": {"listing-kinds": ["30402", "30403"]},
+//	  "sets": {"refused-words": ["…"]},
 //	  "rules": [
-//	    {"rule": "kinds", "options": {"accept": "@listing-kinds"}},
-//	    {"rule": "dates", "options": {"past": "3d", "ahead": "15m"}}
+//	    {"rule": "kinds", "options": {…}},
+//	    {"rule": "content", "options": {"words": "@refused-words", "lists": "@lists/numbers.en"}}
 //	  ]
 //	}
+//
+// Each rule's options are its own package's to define.
 //
 // Load reads it strictly, as package strict reads every relay file: an unknown key, a key in another case or given
 // twice, a value of the wrong type, and a value shaped like a key (config.RefuseInlineKeys) are refused at their
@@ -30,10 +32,12 @@ package profile
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/policy"
@@ -41,8 +45,15 @@ import (
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
-// What Build refuses a profile with, beside strict's, config's and chain's own problems. None repeats a value.
+// What Load and Build refuse a profile with, beside strict's, config's and chain's own problems. None repeats a value.
 const (
+	// UnknownVersion is a profile's "v" other than 1, the one version this package reads.
+	UnknownVersion strict.Problem = "a profile version other than 1"
+	// BadSetName is a set's name a reference can't give, or one with a slash, which would hide the list file of that
+	// path: a set's name is ASCII letters, digits, ".", "_" and "-".
+	BadSetName strict.Problem = `a set's name other than ASCII letters, digits, ".", "_" and "-"`
+	// NoRules is a profile that names no rule, which would accept every event.
+	NoRules strict.Problem = "no rules: a profile names the rules its relay runs"
 	// UnknownRule is a rule's name no package added to the Registry.
 	UnknownRule strict.Problem = "a rule no package registered"
 	// UnknownReference is a reference to neither a set of the profile's nor a list file beside it.
@@ -60,10 +71,35 @@ type Profile struct {
 
 // document is a profile file as strict reads it.
 type document struct {
-	V       int                 `json:"v"`
-	Reasons reasons             `json:"reasons"`
-	Sets    map[string][]string `json:"sets"`
-	Rules   []entry             `json:"rules"`
+	V       version              `json:"v"`
+	Reasons reasons              `json:"reasons"`
+	Sets    map[setName][]string `json:"sets"`
+	Rules   []entry              `json:"rules"`
+}
+
+// version is a profile's format version, which Load reads only as 1.
+type version int
+
+// UnmarshalJSON reads the version, and refuses any but 1 with UnknownVersion.
+func (v *version) UnmarshalJSON(data []byte) error {
+	if string(data) != "1" {
+		return UnknownVersion
+	}
+	*v = 1
+	return nil
+}
+
+// setName is the name of one of a profile's sets.
+type setName string
+
+// UnmarshalText reads a set's name, and refuses with BadSetName one a reference can't give or that has a slash.
+func (n *setName) UnmarshalText(text []byte) error {
+	var asRef config.Ref
+	if strings.Contains(string(text), "/") || asRef.UnmarshalText(append([]byte("@"), text...)) != nil {
+		return BadSetName
+	}
+	*n = setName(text)
+	return nil
 }
 
 // reasons say how the chain answers.
@@ -104,30 +140,47 @@ type Deps struct {
 // refuses with every fault it finds at once, as a strict.Errors.
 func Build(p *Profile, deps Deps) (*chain.Chain, error) {
 	var refusals strict.Collector
-	scope := config.Scope{Profile: p.name, Sets: slices.Sorted(maps.Keys(p.file.Sets)), Secrets: deps.Secrets}
+	sets := make(map[string][]string, len(p.file.Sets))
+	for name, values := range p.file.Sets {
+		sets[string(name)] = values
+	}
+	scope := config.Scope{Profile: p.name, Sets: slices.Sorted(maps.Keys(sets)), Secrets: deps.Secrets}
+	if len(p.file.Rules) == 0 {
+		refusals.Refuse("$.rules", NoRules)
+	}
 	var made []policy.Rule
+	var madeFrom []int // for each rule made, the index of its entry in the profile
 	for index, e := range p.file.Rules {
+		if refusals.IsFull() {
+			break
+		}
 		at := "$.rules[" + strconv.Itoa(index) + "]"
 		construct, isRegistered := deps.Rules.constructor(e.Rule)
 		if !isRegistered {
 			refusals.Refuse(at+".rule", UnknownRule)
 			continue
 		}
-		options := &Options{raw: e.Options, at: at + ".options", scope: scope, sets: p.file.Sets, fsys: p.fsys,
+		options := &Options{raw: e.Options, at: at + ".options", scope: scope, sets: sets, fsys: p.fsys,
 			refusals: &refusals}
-		r := construct(options)
-		if r == nil && !options.refused {
+		switch r := construct(options); {
+		case options.refused:
+		case r == nil:
 			refusals.Refuse(at, NotMade)
-		}
-		if r != nil && !options.refused {
+		default:
 			made = append(made, r)
+			madeFrom = append(madeFrom, index)
 		}
 	}
 	c, err := chain.New(made, chain.Options{RuleRefs: p.file.Reasons.RuleRefs, Failed: p.file.Reasons.Failed})
-	if err := refusals.Err(); err != nil {
-		return nil, err
+	faults, _ := errors.AsType[chain.Errors](err)
+	for _, fault := range faults {
+		at := "$.reasons.failed"
+		if fault.Rule >= 0 {
+			at = "$.rules[" + strconv.Itoa(madeFrom[fault.Rule]) + "]"
+		}
+		refusals.Refuse(at, strict.Problem(fault.Fault))
 	}
-	if err != nil {
+	if err := refusals.Err(); err != nil {
 		return nil, err
 	}
 	return c, nil
