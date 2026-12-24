@@ -111,12 +111,23 @@ func TestTheJournalGrowsToTwiceItsFactsBeforeACompaction(t *testing.T) {
 	}
 }
 
-// failingFiles are the system's files, whose writes fail while failing is set, as a full disk's do. Refused counts
-// the writes they refused.
+// failingFiles are the system's files, whose writes fail while failing is set, as a full disk's do, and whose renames
+// fail while renamesFail is set, as in a folder the store may no longer change. Refused counts what they refused.
 type failingFiles struct {
 	journal.Files
-	failing bool
-	refused int
+	failing     bool
+	renamesFail bool
+	refused     int
+}
+
+// Rename moves the file at from over the one at to as the system does, unless renames fail: then it refuses as
+// os.Rename does, naming both paths.
+func (f *failingFiles) Rename(from, to string) error {
+	if f.renamesFail {
+		f.refused++
+		return &os.LinkError{Op: "rename", Old: from, New: to, Err: fs.ErrPermission}
+	}
+	return f.Files.Rename(from, to)
 }
 
 // OpenFile opens the file at path as the system does, with writes that fail while the files are failing.
@@ -224,6 +235,32 @@ func TestWhileTheDiskRefusesASnapshotIsTriedOnceABound(t *testing.T) {
 	}
 	if live := again.Live(carol.Signer.PublicKey(), "homes"); live != 17 {
 		t.Errorf("after a restart %d of carol's writes are kept, want 17", live)
+	}
+	checkLogGivesNoFact(t, logged, o.Dir)
+}
+
+func TestARenameTheDiskRefusedIsLoggedWithoutItsFolder(t *testing.T) {
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock)
+	o.Bound = 2
+	disk := &failingFiles{Files: journal.SystemFiles()}
+	o.Files = disk
+	var logged []string
+	o.Log = func(line string) { logged = append(logged, line) }
+	store := open(t, o)
+	disk.renamesFail = true
+	for hour := range 4 {
+		store.SetAddress(addressOf(alice, "phone"), policy.AddressFacts{Category: "phones",
+			Expires: start.Add(time.Duration(hour+1) * time.Hour)})
+	}
+	if disk.refused == 0 || len(logged) == 0 {
+		t.Fatalf("the disk refused %d renames, and %d lines were logged: want a compaction tried and logged",
+			disk.refused, len(logged))
+	}
+	for _, line := range logged {
+		if !strings.Contains(line, "rename") {
+			t.Errorf("the log line %q doesn't say what failed", line)
+		}
 	}
 	checkLogGivesNoFact(t, logged, o.Dir)
 }

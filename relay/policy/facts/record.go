@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 )
 
 // commit records l, unless it holds no part, and puts it in place, as the chain decided, even when the journal can't
@@ -93,10 +94,13 @@ func (s *Store) logf(format string, values ...any) {
 	}
 }
 
-// describe is err as a log line gives it: for an error opening or writing a file, what was done and what went wrong,
-// without the file's path.
+// describe is err as a log line gives it: for an error opening, writing or renaming a file, what was done and what
+// went wrong, without the files' paths.
 func describe(err error) error {
 	if failed, isPath := errors.AsType[*fs.PathError](err); isPath {
+		return fmt.Errorf("%s: %w", failed.Op, failed.Err)
+	}
+	if failed, isLink := errors.AsType[*os.LinkError](err); isLink {
 		return fmt.Errorf("%s: %w", failed.Op, failed.Err)
 	}
 	return err
