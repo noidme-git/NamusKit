@@ -100,9 +100,10 @@ let reasons = await catalogue.load() ?? .standard
 ```
 
 It keeps the newest valid copy, signed as it came, so the document serves when no relay answers within the time
-limit, and a newer copy the decoder refuses never replaces it. It logs under "nostr.operator-documents" how many
-copies came and were valid, the age of the copy it uses and the fallbacks it takes, never a document, a key or the
-identifier.
+limit, and a newer copy the decoder refuses never replaces it. Its
+``OperatorDocumentSource/register(into:)`` adds a step to the app's data wipe that removes the kept copy. It logs
+under "nostr.operator-documents" how many copies came and were valid, the age of the copy it uses and the fallbacks it
+takes, never a document, a key or the identifier.
 
 ## The same reading on a relay
 

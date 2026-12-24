@@ -244,4 +244,34 @@ struct OperatorDocumentSourceTests {
 
         #expect(try await harness.loadUnanswered(on: socket) == nil)
     }
+
+    @Test func theDataWipeRemovesTheKeptCopy() async throws {
+        let harness = DocumentHarness()
+        let socket = try await harness.open()
+        _ = try await harness.load(answering: [try DocumentHarness.document(1, age: 60)], on: socket)
+        var registry = Registry()
+        harness.source.register(into: &registry)
+        let steps = registry.entries(of: DataWipe.Step.self)
+
+        let report = await DataWipe(steps: steps, journal: InMemoryKeyValueStore()).run()
+
+        #expect(steps.map(\.id) == ["nostr.operator-documents:documents/catalogue.json"])
+        #expect(report.isComplete)
+        #expect(try harness.store.load(DocumentHarness.path) == nil)
+        #expect(try await harness.loadUnanswered(on: socket) == nil)
+    }
+
+    @Test func theDataWipeStaysPendingWhenTheKeptCopyCantBeRemoved() async {
+        let store = FaultInjectingFileStore()
+        let harness = DocumentHarness(store: store)
+        var registry = Registry()
+        harness.source.register(into: &registry)
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+        store.fail([.remove], with: CoreError.permissionDenied)
+
+        let report = await wipe.run()
+
+        #expect(report.failures.map(\.stepID) == ["nostr.operator-documents:documents/catalogue.json"])
+        #expect(wipe.isPending)
+    }
 }

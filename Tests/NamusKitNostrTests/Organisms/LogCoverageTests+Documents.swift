@@ -86,6 +86,26 @@ extension LogCoverageTests {
         expectNoDocumentShown()
     }
 
+    @Test func anOperatorDocumentSourceLogsItsWipeStep() async {
+        let store = FaultInjectingFileStore()
+        let harness = DocumentHarness(store: store, log: log)
+        var registry = Registry()
+        harness.source.register(into: &registry)
+        let steps = registry.entries(of: DataWipe.Step.self)
+
+        _ = await DataWipe(steps: steps, journal: InMemoryKeyValueStore()).run()
+        store.fail([.remove], with: CoreError.permissionDenied)
+        _ = await DataWipe(steps: steps, journal: InMemoryKeyValueStore()).run()
+
+        expectEntry(.info, "nostr.operator-documents", "Removed the kept copy of the document")
+        expectEntry(
+            .error, "nostr.operator-documents",
+            "Couldn't remove the kept copy of the document: CoreError.permissionDenied"
+        )
+        expectNothingPersonal()
+        expectNoDocumentShown()
+    }
+
     /// Expects no entry to show a document's content or the identifier it's kept under.
     func expectNoDocumentShown(sourceLocation: SourceLocation = #_sourceLocation) {
         for entry in sink.entries where entry.category == "nostr.operator-documents" {
