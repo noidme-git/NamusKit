@@ -21,10 +21,11 @@ struct Token: Equatable, Sendable {
 /// Thai, Lao, Khmer and Myanmar) are read a character at a time, so a query finds a run of characters anywhere in a
 /// sentence.
 ///
-/// A key is the token folded as NamusKitCore's `TextFolding` folds text for every kit, in no language's case rules: it
-/// ignores case, accents and width ("Café" is "cafe", "Straße" is "strasse"), and what keyboards type differently for
-/// one word, such as "हिन्दी" and "हिंदी", or "२०२४" and "2024". So a list a screen filters matches what the index
-/// does.
+/// A key is the token folded as NamusKitCore's `TextFolding` folds text for every kit, in no language's case rules,
+/// without the spaces, controls and ASCII other than a-z and 0-9 that a compatibility form can bring: "⑴" folds to
+/// "(1)", and its key is "1". The fold ignores case, accents and width ("Café" is "cafe", "Straße" is "strasse"), and
+/// what keyboards type differently for one word, such as "हिन्दी" and "हिंदी", or "२०२४" and "2024". So a list a
+/// screen filters matches what the index does.
 ///
 /// The index stores keys and queries look for keys, so the two always agree. SQLite's own `unicode61` tokenizer can't
 /// do this: it splits Indian-script words at their vowel signs, drops most emoji, and folds none of the forms above.
