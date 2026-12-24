@@ -237,12 +237,116 @@ struct AreaFeedTests {
         #expect(await service.requests.count == reads + 1)
     }
 
+    // MARK: Snapshots and pages
+
+    @Test("A snapshot equal to the last isn't handed on: a second start, others' withdrawals, the same posts again")
+    func equalSnapshotsNotRepeated() async throws {
+        let stored = AreaSample.post("stored", at: clock.date.addingTimeInterval(-60))
+        let service = AreaSample.service(on: clock, posts: [stored])
+        let feed = makeFeed(service)
+        var snapshots = feed.snapshots().makeAsyncIterator()
+        #expect(await snapshots.next() == AreaFeed.Snapshot(posts: [], phase: .loading, hasOlder: true))
+
+        await feed.start()
+        await feed.start()
+        #expect(await snapshots.next() == AreaFeed.Snapshot(posts: [stored], phase: .loading, hasOlder: true))
+        #expect(await snapshots.next() == AreaFeed.Snapshot(posts: [stored], phase: .live, hasOlder: true))
+
+        // Someone else's withdrawal of the post changes nothing, and reading again brings the same post: only the
+        // phases change.
+        let stranger = AreaSample.person("stranger")
+        await service.receive(AreaPost.Deletion(author: stranger, targets: [.post(stored.id)], date: clock.date))
+        await service.endStreams()
+        #expect(await snapshots.next() == AreaFeed.Snapshot(posts: [stored], phase: .connecting, hasOlder: true))
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(1))
+        #expect(await snapshots.next() == AreaFeed.Snapshot(posts: [stored], phase: .live, hasOlder: true))
+
+        let latest = AreaSample.post("latest", at: clock.date)
+        await service.receive(latest)
+        #expect(await snapshots.next() == AreaFeed.Snapshot(posts: [latest, stored], phase: .live, hasOlder: true))
+    }
+
+    @Test("Older posts come a page at a time after those shown, from the same place after a failure, until the last")
+    func loadOlderAppendsAndEnds() async throws {
+        let older = (1...5).map { AreaSample.post("older-\($0)", at: clock.date.addingTimeInterval(Double($0) - 100)) }
+        let service = AreaSample.service(on: clock, posts: older, pageSize: 2)
+        let feed = makeFeed(service, query: AreaPostQuery(includesStored: false))
+        await feed.start()
+        _ = await feed.firstSnapshot { $0.phase == .live }
+        let latest = AreaSample.post("latest", at: clock.date)
+        await service.receive(latest)
+        #expect(await feed.firstSnapshot { $0.posts == [latest] } != nil)
+
+        try await feed.loadOlder()
+        #expect(feed.snapshot == AreaFeed.Snapshot(posts: [latest, older[4]], phase: .live, hasOlder: true))
+
+        await service.setError(.unavailable, for: .page)
+        await #expect(throws: AreaPostError.unavailable) { try await feed.loadOlder() }
+        #expect(feed.snapshot.posts == [latest, older[4]])
+        await service.setError(nil, for: .page)
+
+        try await feed.loadOlder()
+        #expect(feed.snapshot.posts == [latest, older[4], older[3], older[2]])
+        try await feed.loadOlder()
+        #expect(feed.snapshot == AreaFeed.Snapshot(posts: [latest] + older.reversed(), phase: .live, hasOlder: false))
+
+        // With no older posts left, loading more asks for nothing.
+        let asked = await service.requests.count
+        try await feed.loadOlder()
+        #expect(await service.requests.count == asked)
+    }
+
+    @Test("A page asked for before a move is dropped, and a load while one is on its way asks for nothing more")
+    func olderPageAfterMoveIsDropped() async throws {
+        let here = AreaSample.post("here", at: clock.date.addingTimeInterval(-60))
+        let service = AreaSample.service(on: clock, posts: [here])
+        let feed = makeFeed(service, query: AreaPostQuery(includesStored: false))
+        await feed.start()
+        _ = await feed.firstSnapshot { $0.phase == .live }
+
+        await service.hold(.page)
+        let loading = Task { try await feed.loadOlder() }
+        #expect(await eventually { await service.requests.last?.kind == .page })
+        try await feed.loadOlder()
+        #expect(await service.requests.filter { $0.kind == .page }.count == 1)
+
+        let elsewhere = AreaCover(cells: [AreaSample.farAway.cell])
+        await feed.move(to: elsewhere)
+        _ = await feed.firstSnapshot { $0.phase == .live }
+        await service.release(.page)
+        try await loading.value
+        #expect(feed.snapshot == AreaFeed.Snapshot(posts: [], phase: .live, hasOlder: true))
+    }
+
+    @Test("A post the app excludes never shows: stored, new, or on a page of older posts")
+    func excludedNeverShown() async throws {
+        let hidden = AreaSample.person("hidden")
+        let storedHidden = AreaSample.post("stored-hidden", by: hidden, at: clock.date.addingTimeInterval(-60))
+        let stored = AreaSample.post("stored", at: clock.date.addingTimeInterval(-50))
+        let service = AreaSample.service(on: clock, posts: [storedHidden, stored])
+        let feed = makeFeed(service, excluding: { $0.author == hidden })
+        await feed.start()
+        let live = await feed.firstSnapshot { $0.phase == .live }
+        #expect(live?.posts == [stored])
+
+        await service.receive(AreaSample.post("new-hidden", by: hidden, at: clock.date))
+        let new = AreaSample.post("new", at: clock.date)
+        await service.receive(new)
+        let shown = await feed.firstSnapshot { $0.posts.count == 2 }
+        #expect(shown?.posts == [new, stored])
+
+        try await feed.loadOlder()
+        #expect(feed.snapshot == AreaFeed.Snapshot(posts: [new, stored], phase: .live, hasOlder: false))
+    }
+
     // MARK: Helpers
 
     /// A feed of the sample cover over `service`, on the test's clock, with waits the test knows.
     func makeFeed(
         _ service: InMemoryAreaPostService<String>,
         cover: AreaCover = AreaSample.cover,
+        query: AreaPostQuery = AreaPostQuery(),
         excluding: @escaping @Sendable (AreaPost<String>) -> Bool = { _ in false },
         log: Log = .disabled
     ) -> AreaFeed<String> {
@@ -250,6 +354,7 @@ struct AreaFeedTests {
         return AreaFeed(
             service: service,
             cover: cover,
+            query: query,
             excluding: excluding,
             backoff: Self.backoff,
             clock: clock,

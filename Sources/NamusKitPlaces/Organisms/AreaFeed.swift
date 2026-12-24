@@ -82,6 +82,12 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     private var failures = 0
     /// The expiration date the expiry timer waits for, while it runs.
     private var expiryDate: Date?
+    /// Where the next page of older posts starts; nil for the newest page.
+    private var olderCursor: AreaPost<Body>.Page.Cursor?
+    /// Whether a page of older posts is on its way.
+    private var isLoadingOlder = false
+    /// How many times the feed has moved, so a page asked for before a move is dropped.
+    private var moveCount = 0
 
     /// Creates a feed. It reads nothing until ``start()``.
     ///
@@ -173,12 +179,62 @@ public actor AreaFeed<Body: Sendable & Hashable> {
         state = AreaFeedState(policy: policy)
         phase = .loading
         hasOlder = true
+        olderCursor = nil
+        isLoadingOlder = false
+        moveCount += 1
         failures = 0
         log.info("Moved to an area of \(cover.cells.count) cells")
         publish()
         if isStarted {
             read()
         }
+    }
+
+    /// Loads the next page of older posts, and adds them after those shown, until a page says there are no more.
+    ///
+    /// The first page is the newest, so its posts may already show; each after it starts where the last ended. With
+    /// no older posts left, or while a page is on its way, it asks for nothing, and the posts come with the page on
+    /// its way. A page asked for before ``move(to:query:)`` is dropped when it comes.
+    ///
+    /// - Throws: The service's ``AreaPostError`` when no page could be read. The snapshot stays as it was, and the
+    ///   next call asks for the same page again.
+    public func loadOlder() async throws(AreaPostError) {
+        guard hasOlder else {
+            log.debug("Asked for older posts with none left: nothing to do")
+            return
+        }
+        guard !isLoadingOlder else {
+            log.debug("Asked for older posts with a page on its way: nothing to do")
+            return
+        }
+        isLoadingOlder = true
+        let moves = moveCount
+        log.info("Loading older posts")
+        let page: AreaPost<Body>.Page
+        do throws(AreaPostError) {
+            page = try await service.page(in: cover, matching: query, after: olderCursor)
+        } catch {
+            guard moves == moveCount else { return }
+            isLoadingOlder = false
+            log.warning("Couldn't load older posts: \(error)")
+            throw error
+        }
+        guard moves == moveCount else {
+            log.debug("A page of older posts came for the area before a move: it's dropped")
+            return
+        }
+        isLoadingOlder = false
+        olderCursor = page.next
+        hasOlder = page.next != nil
+        let date = now()
+        var added = 0
+        for post in page.posts where !excludes(post) {
+            if state.apply(.post(post), at: date) {
+                added += 1
+            }
+        }
+        log.debug("A page of \(page.posts.count) older posts added \(added); more to load: \(hasOlder)")
+        publish()
     }
 
     // MARK: The snapshot
@@ -234,6 +290,8 @@ public actor AreaFeed<Body: Sendable & Hashable> {
             return
         }
         switch update {
+        case .post(let post) where excludes(post):
+            break
         case .post, .deletion:
             if state.apply(update, at: now()) {
                 publish()
@@ -311,6 +369,13 @@ public actor AreaFeed<Body: Sendable & Hashable> {
         tasks.finish(.resubscribe)
         log.debug("Reading again")
         read()
+    }
+
+    /// Whether the app leaves `post` out.
+    private func excludes(_ post: AreaPost<Body>) -> Bool {
+        guard excluding(post) else { return false }
+        log.debug("Left out a post the app excludes")
+        return true
     }
 
     // MARK: Expiry
