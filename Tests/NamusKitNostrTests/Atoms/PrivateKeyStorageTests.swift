@@ -1,11 +1,10 @@
 import Foundation
-import NamusKitCore
 import NamusKitIdentity
 import NamusKitNostr
 import Testing
 
-/// A Nostr key kept in NamusKitIdentity's `KeyRing`: its stored form, format 1 and its 32 bytes, and a ring of its own
-/// beside the app's other keys. In memory, never the keychain.
+/// A Nostr key's stored form, as NamusKitIdentity's `KeyRing` keeps it: format 1 and its 32 bytes.
+/// `PrivateKeyRingTests` keeps it in a ring.
 @Suite(.timeLimit(.minutes(1)))
 struct PrivateKeyStorageTests {
     /// BIP-340's signing vector 1: a secret key and its public key.
@@ -45,51 +44,5 @@ struct PrivateKeyStorageTests {
     @Test(arguments: [Data(repeating: 0, count: 32), Data(repeating: 0xFF, count: 32)])
     func thirtyTwoBytesThatArentAKeyDontOpen(stored: Data) {
         #expect(throws: IdentityError.malformedStoredData) { try PrivateKey(storedBytes: stored) }
-    }
-
-    // MARK: In a ring
-
-    @Test func aRingMakesTheNostrKeyOnceAndKeepsItAsFormatOneAndItsBytes() async throws {
-        let secrets = InMemorySecretStore()
-        let ring = KeyRing<PrivateKey>(secrets: secrets, namespace: "nostr-keys")
-
-        let made = try await ring.loadOrCreate(named: "main")
-        let again = try await ring.loadOrCreate(named: "main")
-
-        #expect(again.publicKey == made.publicKey)
-        #expect(secrets.load("nostr-keys/main") == Data([1]) + made.rawRepresentation)
-    }
-
-    @Test func aKeyKeptBeforeOpensFromTheRing() async throws {
-        let secrets = InMemorySecretStore()
-        let ring = KeyRing<PrivateKey>(secrets: secrets, namespace: "nostr-keys")
-        let key = try PrivateKey(hexEncoded: Self.secretKey)
-        try await ring.save(key, named: "main")
-
-        let reopened = KeyRing<PrivateKey>(secrets: secrets, namespace: "nostr-keys")
-        let loaded = try #require(try await reopened.load(named: "main"))
-        #expect(loaded.publicKey.hexEncodedString() == Self.publicKey)
-    }
-
-    @Test func theNostrKeysRingAndAnIdentitysRingKeepApartInOneStore() async throws {
-        let secrets = InMemorySecretStore()
-        let nostrKeys = KeyRing<PrivateKey>(secrets: secrets, namespace: "nostr-keys")
-        let identities = KeyRing<Identity>(secrets: secrets, namespace: "identities")
-
-        let nostrKey = try await nostrKeys.create(named: "main")
-        let identity = try await identities.create(named: "main")
-
-        #expect(try await nostrKeys.load(named: "main")?.publicKey == nostrKey.publicKey)
-        #expect(try await identities.load(named: "main")?.fingerprint == identity.fingerprint)
-        #expect(try await nostrKeys.names() == ["main"])
-    }
-
-    @Test func anotherKindOfKeyStoredWhereTheNostrKeyBelongsIsntTakenForIt() async throws {
-        let secrets = InMemorySecretStore()
-        _ = try await KeyRing<Identity>(secrets: secrets, namespace: "keys").create(named: "main")
-
-        await #expect(throws: IdentityError.malformedStoredData) {
-            try await KeyRing<PrivateKey>(secrets: secrets, namespace: "keys").load(named: "main")
-        }
     }
 }
