@@ -3784,7 +3784,7 @@
       }
     },
     "Accept" : {
-      "comment" : "The name of a button and an action that say yes to what another person asked: a request they sent, such as one to connect; and the word under the button that answers a call ringing.",
+      "comment" : "The name of a button and an action that say yes to what another person asked: a request they sent, such as one to connect, or an offer of an amount they made in a conversation; and the word under the button that answers a call ringing.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5727,7 +5727,7 @@
       }
     },
     "Decline" : {
-      "comment" : "The name of a button and an action that say no to what another person asked: a request they sent, such as one to connect, and the button that confirms it; and the word under the button that turns down a call ringing. A neutral word: never one that blames or shames.",
+      "comment" : "The name of a button and an action that say no to what another person asked: a request they sent, such as one to connect, and the button that confirms it, or an offer of an amount they made in a conversation; and the word under the button that turns down a call ringing. A neutral word: never one that blames or shames.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11651,7 +11651,7 @@
       }
     },
     "Send" : {
-      "comment" : "The name of a button or an action that sends a message, a recording or a file.",
+      "comment" : "The name of a button or an action that sends a message, a recording or a file; and the button in the sheet where a person enters an amount to offer another person in a conversation, which sends it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14270,7 +14270,7 @@
       }
     },
     "Withdraw" : {
-      "comment" : "The button and action that take back a request the person sent, which still waits for an answer.",
+      "comment" : "The button and action that take back what the person sent, which still waits for an answer: a request, such as one to connect, or an offer of an amount they made in a conversation.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
