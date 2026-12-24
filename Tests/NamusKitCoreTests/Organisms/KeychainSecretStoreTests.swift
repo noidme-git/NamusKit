@@ -310,13 +310,17 @@ extension KeychainSecretStoreTests {
     }
 
     /// Two items under one key, one that syncs and one that doesn't, as another writer could leave them: a save keeps
-    /// only the one the store's protection asks for.
+    /// only the one the store's protection asks for. It deletes only the twin and updates the other in place, so a
+    /// save that fails then never loses the secret it was replacing.
     @Test(arguments: [false, true])
     func savingOverAnItemAndItsTwinLeavesOneItem(storeSyncs: Bool) throws {
         keychain.insert(Data("old".utf8), service: service, account: "session", synchronizable: false)
         keychain.insert(Data("old synced".utf8), service: service, account: "session", synchronizable: true)
         let protection: KeychainSecretStore.Protection = storeSyncs ? .afterFirstUnlockSynced : .afterFirstUnlock
         try makeStore(protection: protection).save(Data("new".utf8), to: "session")
+        #expect(keychain.calls == [.update, .delete, .update])
+        let removal = try #require(keychain.requests.first { $0.call == .delete })
+        #expect(removal.synchronizable == (storeSyncs ? .notSynced : .synced))
         #expect(keychain.item(service: service, account: "session", synchronizable: !storeSyncs) == nil)
         let kept = keychain.item(service: service, account: "session", synchronizable: storeSyncs)
         #expect(kept == FakeKeychain.Item(
