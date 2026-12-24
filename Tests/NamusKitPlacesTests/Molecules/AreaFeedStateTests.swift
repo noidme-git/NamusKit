@@ -1,0 +1,153 @@
+import Foundation
+import NamusKitCore
+import NamusKitPlaces
+import Testing
+
+/// The posts a feed shows, as Core's shared reducer keeps them: each post's latest version, newest first. These tests
+/// check how a post, a deletion and the policy reach that reducer; Core's own tests, its arrival-order property test
+/// among them, check the rules themselves.
+@Suite("Area feed state: the latest version of each post, on Core's shared reducer")
+struct AreaFeedStateTests {
+    /// A feed of text posts.
+    typealias Post = AreaPost<String>
+
+    /// The moment every update here arrives at, unless a test says otherwise.
+    static let now = testStartDate
+
+    // MARK: Versions
+
+    @Test("Posts run newest first, and equal dates by the lower ID")
+    func postsNewestFirstEqualDatesByID() {
+        var state = AreaFeedState<String>()
+        let changes = [post("b", at: -20), post("c", at: -10), post("a", at: -20)].map {
+            state.apply(.post($0), at: Self.now)
+        }
+        #expect(changes == [true, true, true])
+        #expect(state.posts.map(\.id) == [id("c"), id("a"), id("b")])
+    }
+
+    @Test("A newer version at an address replaces the one there")
+    func newerVersionReplaces() {
+        var state = AreaFeedState<String>()
+        let first = post("1", at: -20, address: "bicycle")
+        let second = post("2", at: -10, address: "bicycle")
+        _ = state.apply(.post(first), at: Self.now)
+        let changed = state.apply(.post(second), at: Self.now)
+        #expect(changed)
+        #expect(state.posts == [second])
+    }
+
+    @Test("An older version at an address that arrives later changes nothing, and nor does a replay of it")
+    func olderVersionIgnored() {
+        var state = AreaFeedState<String>()
+        let newer = post("2", at: -10, address: "bicycle")
+        let older = post("1", at: -20, address: "bicycle")
+        _ = state.apply(.post(newer), at: Self.now)
+        let changes = [state.apply(.post(older), at: Self.now), state.apply(.post(older), at: Self.now)]
+        #expect(changes == [false, false])
+        #expect(state.posts == [newer])
+    }
+
+    @Test("Of two versions at an address with one date, the one with the lower ID stays, whichever arrives first")
+    func equalDatesKeepLowerID() {
+        let lower = post("a", at: -10, address: "bicycle")
+        let higher = post("b", at: -10, address: "bicycle")
+
+        var higherFirst = AreaFeedState<String>()
+        _ = higherFirst.apply(.post(higher), at: Self.now)
+        let lowerReplaces = higherFirst.apply(.post(lower), at: Self.now)
+        #expect(lowerReplaces)
+
+        var lowerFirst = AreaFeedState<String>()
+        _ = lowerFirst.apply(.post(lower), at: Self.now)
+        let higherReplaces = lowerFirst.apply(.post(higher), at: Self.now)
+        #expect(higherReplaces == false)
+
+        #expect(higherFirst.posts == [lower])
+        #expect(lowerFirst.posts == [lower])
+    }
+
+    @Test("A post that's already there is ignored")
+    func duplicateIgnored() {
+        var state = AreaFeedState<String>()
+        let notice = post("1", at: -10)
+        _ = state.apply(.post(notice), at: Self.now)
+        let changed = state.apply(.post(notice), at: Self.now)
+        #expect(changed == false)
+        #expect(state.posts == [notice])
+    }
+
+    @Test("Another author's version at the same address is a post of their own, which replaces nothing")
+    func anotherAuthorsAddressIsTheirOwn() {
+        var state = AreaFeedState<String>()
+        let own = post("1", at: -20, address: "bicycle")
+        let other = post("2", by: "someone else", at: -10, address: "bicycle")
+        _ = state.apply(.post(own), at: Self.now)
+        let changed = state.apply(.post(other), at: Self.now)
+        #expect(changed)
+        #expect(state.posts == [other, own])
+    }
+
+    @Test("A post that has expired when it arrives is ignored")
+    func expiredOnArrivalIgnored() {
+        var state = AreaFeedState<String>()
+        let changed = state.apply(.post(post("1", at: -20, expiringAt: 0)), at: Self.now)
+        #expect(changed == false)
+        #expect(state.posts.isEmpty)
+    }
+
+    @Test("The end of stored posts and the end of the stream change no posts")
+    func streamMarkersChangeNothing() {
+        var state = AreaFeedState<String>()
+        _ = state.apply(.post(post("1", at: -10)), at: Self.now)
+        let markers: [Post.Update] = [
+            .endOfStoredPosts(isComplete: true), .endOfStoredPosts(isComplete: false), .ended(nil), .ended(.unavailable)
+        ]
+        let changes = markers.map { state.apply($0, at: Self.now) }
+        #expect(changes == [false, false, false, false])
+        #expect(state.posts.map(\.id) == [id("1")])
+    }
+
+}
+
+// MARK: Posts made in one line
+
+/// A post's ID from text the test knows is admitted.
+private func id(_ text: String) -> AreaPost<String>.ID {
+    guard let id = AreaPost<String>.ID(rawValue: text) else { preconditionFailure("A test ID is refused: \(text)") }
+    return id
+}
+
+/// A person from text the test knows is admitted.
+private func person(_ text: String) -> PersonID {
+    guard let person = PersonID(rawValue: text) else { preconditionFailure("A test person is refused: \(text)") }
+    return person
+}
+
+/// An address from text the test knows is admitted.
+private func address(_ text: String) -> AreaPost<String>.Address {
+    guard let address = AreaPost<String>.Address(rawValue: text) else {
+        preconditionFailure("A test address is refused: \(text)")
+    }
+    return address
+}
+
+/// A post by `author`, made `seconds` from the tests' moment of arrival, at `address` if it's replaceable, and
+/// expiring `expiringAt` seconds from that moment if it expires.
+private func post(
+    _ text: String,
+    by author: String = "author",
+    at seconds: TimeInterval,
+    address: String? = nil,
+    expiringAt expiration: TimeInterval? = nil
+) -> AreaPost<String> {
+    AreaPost(
+        id: id(text),
+        author: person(author),
+        address: address.map(NamusKitPlacesTests.address),
+        scope: AreaScope(Places.jutland, lengths: 3...6),
+        creationDate: AreaFeedStateTests.now.addingTimeInterval(seconds),
+        expirationDate: expiration.map { AreaFeedStateTests.now.addingTimeInterval($0) },
+        body: "Post \(text)"
+    )
+}

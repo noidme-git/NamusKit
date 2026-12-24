@@ -191,6 +191,7 @@ enum LogCoverage {
         "AreaPostQuery": "A value that says what a person looks for: never logged.",
         "AreaPostError": "A value: the error area posts fail with, which its callers log by its case alone.",
         "AreaPostService": "A protocol: its implementations log by counts and codes; stand-ins don't log.",
+        "AreaFeedState": "A value: pure rules on dates that come with the updates, which its users log as counts.",
         "RoundedDistance": "A value: pure rounding for the app to show.",
         "PlacesError": "A value: the error this kit throws, which its callers log by its case and safe details.",
         "ScriptedLocationSource": "A stand-in for tests and previews: like NamusKitTesting's fakes, it doesn't log."
