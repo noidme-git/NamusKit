@@ -11,6 +11,8 @@ to a place: notices for a neighbourhood, things lost and found, listings, or a c
 
 A feed writes only its own body, through an ``AreaEventCodec``: the event's content and the tags that are the body's.
 An ``AreaEventMapping`` writes the rest of the event, the same for every feed, and checks it when it reads one back.
+A ``NostrAreaPostService`` is the feed's `AreaPostService` over relays: it publishes, reads and withdraws posts, and
+copies them to mirrors, as <doc:AreaPostsOverNostr> describes.
 
 ### Getting started
 
@@ -49,6 +51,11 @@ their key. A codec gives a kind for each way a post is kept: ephemeral, stored, 
 mapping refuses a kind relays don't keep that way.
 
 ## Topics
+
+### Essentials
+
+- <doc:AreaPostsOverNostr>
+- ``NostrAreaPostService``
 
 ### Events
 
