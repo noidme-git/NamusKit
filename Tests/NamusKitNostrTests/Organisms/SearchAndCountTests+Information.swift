@@ -6,18 +6,29 @@ import NamusKitTesting
 import Testing
 
 /// A pool of one relay on a scripted server, whose information (NIP-11) a stub serves only once the test moves the
-/// stub's clock past `delay`: until then the pool's read of it is under way. The pool's own clock, which its waits go
-/// through, is the test's to move too; its date is ``fixedNow``.
+/// stub's clock past `delay`: until then the pool's read of it is under way. Beside it, the pool may have relays whose
+/// information comes at once. The pool's own clock, which its waits go through, is the test's to move too; its date is
+/// ``fixedNow``.
 struct SlowlyInformedPool {
     let stubClock = ManualClock()
     let poolClock = ManualClock()
     let delay: Duration
     let stub: StubServer
     let relay: RelayHarness
+    /// The relays beside the slow one, whose information comes at once, in the order of their documents.
+    let others: [RelayHarness]
+    /// The stubs that serve the other relays' information, kept alive as long as the pool.
+    private let otherStubs: [InformedRelay]
     let pool: RelayPool
 
-    /// A pool of a relay publishing `document`, each answer `delay` after its request, logging to `log`.
-    init(_ document: String, delay: Duration = .seconds(60), log: Log = .disabled) throws {
+    /// A pool of a relay publishing `document`, each answer `delay` after its request, and of a relay publishing each
+    /// of `others` at once, logging to `log`.
+    init(
+        _ document: String,
+        delay: Duration = .seconds(60),
+        beside others: [String] = [],
+        log: Log = .disabled
+    ) throws {
         let stubClock = stubClock
         self.delay = delay
         stub = StubServer(clock: stubClock) { _ in
@@ -25,8 +36,10 @@ struct SlowlyInformedPool {
         }
         let url = try #require(URL(string: "wss://\(stub.host)/"))
         relay = RelayHarness(url: url, log: log)
+        otherStubs = try others.map { try InformedRelay($0) }
+        self.others = otherStubs.map { RelayHarness(url: $0.url, log: log) }
         pool = RelayPool(
-            relays: [relay.relay],
+            relays: [relay.relay] + self.others.map(\.relay),
             information: RelayInformationFetcher(route: stub.makeRoute(), clock: ManualClock(), now: { fixedNow }),
             clock: poolClock,
             now: { fixedNow },
@@ -34,18 +47,29 @@ struct SlowlyInformedPool {
         )
     }
 
-    /// The relay's URL.
+    /// The slow relay's URL.
     var url: URL {
         relay.relay.url
     }
 
-    /// Starts the pool, which starts reading the relay's information, and returns the relay's socket once it's open.
+    /// Starts the pool, which starts reading the relays' information, and returns the slow relay's socket once every
+    /// relay's is open.
     func open() async throws -> ScriptedSocket {
+        try await openAll()[0]
+    }
+
+    /// Starts the pool, which starts reading the relays' information, and returns each relay's socket, the slow one's
+    /// first, once each is open.
+    func openAll() async throws -> [ScriptedSocket] {
         await pool.start()
-        let socket = try await relay.server.nextSocket()
-        socket.accept()
-        await relay.relay.waitUntil { $0 == .open }
-        return socket
+        var sockets: [ScriptedSocket] = []
+        for harness in [relay] + others {
+            let socket = try await harness.server.nextSocket()
+            socket.accept()
+            await harness.relay.waitUntil { $0 == .open }
+            sockets.append(socket)
+        }
+        return sockets
     }
 
     /// Lets the information come: moves the stub's clock past the delay once the stub waits on it.

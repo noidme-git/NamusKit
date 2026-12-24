@@ -50,6 +50,17 @@ extension RelayPool {
         return (information?.limits ?? .conservative, information?.clockOffset ?? .zero)
     }
 
+    /// Starts reading what `relay` publishes about itself, as the pool starts it. A relay whose information the pool
+    /// hasn't read judges no end of stored events until the read ends: one that comes meanwhile waits for its limits,
+    /// so a cursor never moves on by limits the relay may not keep to, and no request waits.
+    func startReadingInformation(of relay: Relay) async {
+        guard informationFetcher != nil else { return }
+        if knownInformation[relay.url] == nil {
+            await relay.expectPublishedLimits()
+        }
+        readInformation(of: relay.url)
+    }
+
     /// Starts reading the information of the relay with `url`, unless a read is under way, and returns the read; `nil`
     /// without a fetcher.
     @discardableResult
@@ -67,16 +78,18 @@ extension RelayPool {
         return read
     }
 
-    /// Keeps what a read of the relay with `url` gave, unless the read was stopped, and paces the relay's writes no
-    /// faster than the write buckets it publishes from then on: called from the read's own task, which every way of
-    /// ending a read cancels before it lets another start.
+    /// Keeps what a read of the relay with `url` gave, unless the read was stopped, and has the relay keep to the
+    /// limits it publishes from then on, as its ends of stored events and its writes go: those the read gave, or, when
+    /// it gave none, those of an earlier read, or conservative ones. Called from the read's own task, which every way
+    /// of ending a read cancels before it lets another start.
     private func keep(_ information: RelayInformation?, of url: URL) async {
         guard !Task.isCancelled else { return }
         informationReads[url] = nil
-        guard let information else { return }
-        knownInformation[url] = information
-        log.debug("Keeping to \(redacted: url.absoluteString)'s published limits")
-        await relay(for: url)?.paceWrites(within: information.limits)
+        if let information {
+            knownInformation[url] = information
+            log.debug("Keeping to \(redacted: url.absoluteString)'s published limits")
+        }
+        await relay(for: url)?.keep(to: publishedLimits(of: url).limits)
     }
 
     /// Stops reading the information of the relay with `url`, and forgets what was read.

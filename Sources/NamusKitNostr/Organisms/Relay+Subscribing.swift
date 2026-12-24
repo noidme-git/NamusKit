@@ -24,24 +24,15 @@ extension Relay {
         id: String? = nil,
         resume cursor: ReadCursor? = nil
     ) throws(NostrError) -> Subscription {
-        try subscribe(
-            to: filters,
-            id: id,
-            resume: cursor,
-            limits: .conservative,
-            dropsExpiredEvents: configuration.dropsExpiredEvents
-        )
+        try subscribe(to: filters, id: id, resume: cursor, dropsExpiredEvents: configuration.dropsExpiredEvents)
     }
 
-    /// Subscribes as ``subscribe(to:id:resume:)`` does, taking the relay to send as many stored events as `limits`
-    /// say, as its information publishes them, so that the cursor stays where it was after an end that may leave older
-    /// events unsent, and dropping an event that has expired as it comes only when `dropsExpiredEvents`: a fetch reads
-    /// every event the relay sends, to judge whether its answer is whole.
+    /// Subscribes as ``subscribe(to:id:resume:)`` does, dropping an event that has expired as it comes only when
+    /// `dropsExpiredEvents`: a fetch reads every event the relay sends, to judge whether its answer is whole.
     func subscribe(
         to filters: [Filter],
         id: String?,
         resume cursor: ReadCursor?,
-        limits: RelayLimits,
         dropsExpiredEvents: Bool
     ) throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
@@ -72,7 +63,7 @@ extension Relay {
             dropsExpiredEvents: dropsExpiredEvents,
             continuation: continuation,
             seen: RecentEventIDs(capacity: configuration.deduplicationCapacity),
-            reading: cursor.map { CursorReading($0, relay: url, filters: filters, limits: limits) }
+            reading: cursor.map { CursorReading($0, relay: url, filters: filters) }
         )
         session.addRequest(id, filters: filters)
         log.info("Subscribing \(redacted: id) on \(redacted: url.absoluteString), with \(filters.count) filter(s)")
@@ -240,7 +231,7 @@ extension Relay {
 
     /// Takes the relay's end of the stored events for the subscription `id`: hands it to the reader the first time,
     /// and, for a subscription that reads on with a cursor, moves the cursor on when the end leaves nothing older
-    /// unsent, so the sockets to come ask from there.
+    /// unsent, as the relay's published limits say, or once they're known, so the sockets to come ask from there.
     func endStoredEvents(of id: String) {
         guard var channel = channels[id] else {
             log.debug("Ignored an end of stored events for \(redacted: id): it's closed, or had its end already")
@@ -248,18 +239,8 @@ extension Relay {
         }
         if var reading = channel.reading {
             let date = now()
-            switch reading.end(at: date) {
-            case .readOn:
-                session.restore(id, with: reading.cursor.resumed(channel.filters, on: url, now: date))
-                log.debug("Moved \(redacted: id)'s cursor on to the newest event \(redacted: url.absoluteString) sent")
-            case .nothingSent:
-                log.debug("Kept \(redacted: id)'s cursor where it was: \(redacted: url.absoluteString) sent no event")
-            case .mayHaveMore:
-                log.notice("""
-                    Kept \(redacted: id)'s cursor where it was: a filter got as many stored events as \
-                    \(redacted: url.absoluteString) sends, so older ones may be unsent
-                    """)
-            }
+            let end = reading.end(at: date, within: publishedLimits)
+            apply(end, to: id, cursor: reading.cursor, filters: channel.filters, at: date)
             channel.reading = reading
         }
         let isFirst = !channel.hasReachedEnd
@@ -271,6 +252,27 @@ extension Relay {
         }
         log.debug("\(redacted: id) reached the end of stored events")
         yield(.endOfStoredEvents, to: id)
+    }
+
+    /// Acts on what came of an end of the stored events for `id`, which reads on with `cursor` by `filters`, at `date`:
+    /// once the cursor moves on, the sockets to come ask from where it got to.
+    func apply(_ end: CursorReading.End, to id: String, cursor: ReadCursor, filters: [Filter], at date: Date) {
+        switch end {
+        case .readOn:
+            session.restore(id, with: cursor.resumed(filters, on: url, now: date))
+            log.debug("Moved \(redacted: id)'s cursor on to the newest event \(redacted: url.absoluteString) sent")
+        case .nothingSent:
+            log.debug("Kept \(redacted: id)'s cursor where it was: \(redacted: url.absoluteString) sent no event")
+        case .mayHaveMore:
+            log.notice("""
+                Kept \(redacted: id)'s cursor where it was: a filter got as many stored events as \
+                \(redacted: url.absoluteString) sends, so older ones may be unsent
+                """)
+        case .awaitingLimits:
+            log.debug("""
+                Kept \(redacted: id)'s cursor where it was: \(redacted: url.absoluteString)'s limits aren't read yet
+                """)
+        }
     }
 
     /// The socket is gone: what the next one sends of each subscription that reads on with a cursor is counted afresh.

@@ -150,7 +150,7 @@ public actor RelayPool: RelayService {
         isStarted = true
         log.info("Starting \(members.count) relay(s)")
         for relay in members {
-            readInformation(of: relay.url)
+            await startReadingInformation(of: relay)
             await relay.start()
         }
     }
@@ -178,7 +178,7 @@ public actor RelayPool: RelayService {
         log.notice("\(public: replaced == nil ? "Added" : "Replaced") the relay \(redacted: relay.url.absoluteString)")
         await replaced?.stop()
         if isStarted {
-            readInformation(of: relay.url)
+            await startReadingInformation(of: relay)
             await relay.start()
         }
     }
@@ -251,8 +251,9 @@ public actor RelayPool: RelayService {
     ///
     /// With a cursor, each relay is asked only for the events since where the cursor has read it to, and the cursor
     /// moves on at each relay's own end of stored events, as ``ReadCursor`` says: a relay slow to send them, or gone,
-    /// keeps its own place. Each relay is taken to send as many stored events as its information publishes, so the pool
-    /// waits for its information as for a search.
+    /// keeps its own place. No request waits for a relay's information: each end is judged by what the relay publishes
+    /// it sends, as the pool has read it when the end comes, and an end that comes before the pool's first read of it
+    /// ends is judged once it does, the cursor staying where it was till then.
     ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
@@ -286,7 +287,7 @@ public actor RelayPool: RelayService {
             log.warning("Refused a subscription whose ID is empty or too long")
             throw error
         }
-        if cursor != nil || filters.contains(where: { $0.search != nil }) { await settleInformation(among: urls) }
+        if filters.contains(where: { $0.search != nil }) { await settleInformation(among: urls) }
         await beginChange()
         defer { endChange() }
         if let replaced = merges.removeValue(forKey: id) {
@@ -330,9 +331,8 @@ public actor RelayPool: RelayService {
         return Subscription(id: id, token: token, updates: updates)
     }
 
-    /// Subscribes each of `readers` to what it reads of `filters` under `id`, each keeping to the limits it publishes
-    /// for the cursor, and dropping the expired events it sends as its configuration says, unless `dropsExpiredEvents`
-    /// is off; returns each relay's URL with its subscription.
+    /// Subscribes each of `readers` to what it reads of `filters` under `id`, dropping the expired events it sends as
+    /// its configuration says, unless `dropsExpiredEvents` is off; returns each relay's URL with its subscription.
     private func subscribeEach(
         of readers: [(relay: Relay, searches: Bool)],
         to filters: [Filter],
@@ -346,7 +346,6 @@ public actor RelayPool: RelayService {
                 to: Self.filters(filters, readBy: searches) ?? filters,
                 id: id,
                 resume: cursor,
-                limits: publishedLimits(of: relay.url).limits,
                 dropsExpiredEvents: dropsExpiredEvents && relay.configuration.dropsExpiredEvents
             )))
         }

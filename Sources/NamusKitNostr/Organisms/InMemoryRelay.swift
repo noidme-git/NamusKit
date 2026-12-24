@@ -166,12 +166,12 @@ public actor InMemoryRelay: RelayService {
         let date = now()
         let filters = cursor?.resumed(read, on: url, now: date) ?? read
         if isReachable {
-            var reading = cursor.map { CursorReading($0, relay: url, filters: filters, limits: limits) }
+            var reading = cursor.map { CursorReading($0, relay: url, filters: filters) }
             for event in storedMatches(of: filters) {
                 reading?.note(event)
                 continuation.yield(.event(event, relay: url))
             }
-            _ = reading?.end(at: date)
+            _ = reading?.end(at: date, within: limits)
         }
         continuation.yield(.endOfStoredEvents)
         subscriptions[id] = OpenSubscription(token: lastToken, filters: filters, continuation: continuation)

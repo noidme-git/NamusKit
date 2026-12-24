@@ -25,9 +25,10 @@ import Synchronization
 ///   device's date and never back. A socket that drops before the end leaves it where it was, and so does an end that
 ///   may leave older events unsent: one after a filter got as many stored events as the relay sends for it, its
 ///   `limit` or, without one, the relay's ``RelayLimits/defaultLimit``, either within its ``RelayLimits/maxLimit``.
-///   A ``RelayPool`` takes these from what each relay publishes about itself, and 500 for each one a relay leaves out,
-///   as a ``Relay`` subscribed on its own does for both. On every new socket, a subscription asks again from where the
-///   cursor got to.
+///   A ``RelayPool`` takes these from what each relay publishes about itself, as it has read it when the end comes:
+///   an end that comes before the pool's first read of it ends waits for that read, and leaves the cursor where it was
+///   until then. It takes 500 for each one a relay leaves out, and for both when it can't read them, as a ``Relay``
+///   subscribed on its own does. On every new socket, a subscription asks again from where the cursor got to.
 /// - **Keeping.** One value in the store, under the key, holding for each relay's URL the second it was read to: no
 ///   events, keys or words. Remove the key from the store to forget where reading got to, as when the app wipes its
 ///   data.
@@ -134,6 +135,9 @@ struct CursorReading {
         /// A filter got as many stored events as the relay sends for it, so older ones may be unsent, and the
         /// cursor stays where it was.
         case mayHaveMore
+        /// What the relay sends for a filter isn't known yet, so the end is judged once it is, and the cursor stays
+        /// where it was until then.
+        case awaitingLimits
     }
 
     let cursor: ReadCursor
@@ -141,19 +145,19 @@ struct CursorReading {
     let relay: URL
     /// The request's filters, as the relay was sent them.
     let filters: [Filter]
-    /// For each filter, the most stored events the relay sends for it, as its limits say.
-    let caps: [Int]
     /// The date of the newest event the relay sent the subscription.
     private var newest: Date?
     /// For each filter, how many events matching it the relay sent since the request went out.
     private var counts: [Int]
+    /// The last end of stored events that came before the relay's limits were known, to judge once they are: the
+    /// newest event the relay had sent by then, and how many each filter got.
+    private var awaitingEnd: (newest: Date, counts: [Int])?
 
-    /// The reading of `relay`, which keeps to `limits`, by a request with `filters`, none of its events sent yet.
-    init(_ cursor: ReadCursor, relay: URL, filters: [Filter], limits: RelayLimits) {
+    /// The reading of `relay` by a request with `filters`, none of its events sent yet.
+    init(_ cursor: ReadCursor, relay: URL, filters: [Filter]) {
         self.cursor = cursor
         self.relay = relay
         self.filters = filters
-        caps = filters.map(limits.mostStoredEvents(for:))
         counts = Array(repeating: 0, count: filters.count)
     }
 
@@ -166,10 +170,32 @@ struct CursorReading {
     }
 
     /// Takes the relay's end of stored events at `now`: moves the cursor on to the newest event the relay sent,
-    /// unless it may have left older ones unsent, and counts the next end's stored events afresh.
-    mutating func end(at now: Date) -> End {
+    /// unless it may have left older ones unsent, as `limits`, those the relay keeps to, say of what it sends for each
+    /// filter; or, with no limits known yet, keeps the end to judge once they are. It counts the next end's stored
+    /// events afresh.
+    mutating func end(at now: Date, within limits: RelayLimits?) -> End {
         defer { restart() }
         guard let newest else { return .nothingSent }
+        guard let limits else {
+            awaitingEnd = (newest, counts)
+            return .awaitingLimits
+        }
+        awaitingEnd = nil
+        return judge(newest: newest, counts: counts, within: limits, at: now)
+    }
+
+    /// Judges the end that came before the relay's limits were known, now that they are, `limits`, at `now`; `nil`
+    /// when no end waits for them.
+    mutating func judgeAwaitingEnd(within limits: RelayLimits, at now: Date) -> End? {
+        guard let awaitingEnd else { return nil }
+        self.awaitingEnd = nil
+        return judge(newest: awaitingEnd.newest, counts: awaitingEnd.counts, within: limits, at: now)
+    }
+
+    /// Moves the cursor on to `newest` at `now`, unless a filter got, as `counts` give them, as many stored events as
+    /// `limits` say the relay sends for it.
+    private func judge(newest: Date, counts: [Int], within limits: RelayLimits, at now: Date) -> End {
+        let caps = filters.map(limits.mostStoredEvents(for:))
         guard zip(caps, counts).allSatisfy({ cap, count in count < cap }) else { return .mayHaveMore }
         cursor.advance(relay, to: newest, now: now)
         return .readOn

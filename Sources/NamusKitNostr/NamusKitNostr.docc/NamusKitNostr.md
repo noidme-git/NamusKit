@@ -51,14 +51,15 @@ A subscription can read on from where it stopped, with a ``ReadCursor`` kept in 
 (``RelayPool/subscribe(to:on:id:resume:)``): each relay is asked only for the events since the newest it sent before the
 end of its stored events, less an overlap of half an hour by default, and never from further back than a day by default.
 The cursor moves on only at a relay's end of stored events, each relay at its own, and never on an end that may leave
-older events unsent; every new socket, and the next launch, asks from there. An inbox of gift wraps, dated up to two
-days back, reads on with that overlap, ``GiftWrapping/dateSpread``, and no longest look-back. A relay drops an event
-that has expired by the time it comes (NIP-40), unless its ``Relay/Configuration/dropsExpiredEvents`` is off, as for an
-archive; a fetch pages by every event the relays send and leaves such events out of its pages after, so they never end
-it early. A filter's ``Filter/search`` (NIP-50) goes only to the relays that list NIP-50 in their information, while the
-request's other filters go to every relay; a fetch with a search reads one page, the best matches as the relays rank
-them, and its other filters only to that page, so a search is fetched apart from filters that don't search.
-``RelayPool/count(_:on:)`` asks the relays that list NIP-45 how many stored events match, each answering with a
+older events unsent, as the limits the relay publishes say: no request waits for the pool to read them, and an end that
+comes first waits for them instead. Every new socket, and the next launch, asks from there. An inbox of gift wraps,
+dated up to two days back, reads on with that overlap, ``GiftWrapping/dateSpread``, and no longest look-back. A relay
+drops an event that has expired by the time it comes (NIP-40), unless its ``Relay/Configuration/dropsExpiredEvents`` is
+off, as for an archive; a fetch pages by every event the relays send and leaves such events out of its pages after, so
+they never end it early. A filter's ``Filter/search`` (NIP-50) goes only to the relays that list NIP-50 in their
+information, while the request's other filters go to every relay; a fetch with a search reads one page, the best matches
+as the relays rank them, and its other filters only to that page, so a search is fetched apart from filters that don't
+search. ``RelayPool/count(_:on:)`` asks the relays that list NIP-45 how many stored events match, each answering with a
 ``CountResult``, exact or estimated. The pool logs searches and counts by how many relays they reached, never the words
 searched for or a relay's number.
 

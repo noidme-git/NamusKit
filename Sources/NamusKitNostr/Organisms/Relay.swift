@@ -59,9 +59,14 @@ public actor Relay {
 
     nonisolated let configuration: Configuration
     /// The budget each event takes a write from before it goes, for the relay's life, and how the app asked for the
-    /// relay's events to be paced, which it starts at: `nil` when they aren't paced. ``paceWrites(within:)`` keeps it
-    /// no faster than the write buckets the relay publishes.
+    /// relay's events to be paced, which it starts at: `nil` when they aren't paced. ``keep(to:)`` keeps it no faster
+    /// than the write buckets the relay publishes.
     nonisolated let writeBudget: (pacing: Pacing, budget: WriteBudget)?
+    /// What the relay publishes about its limits (NIP-11), as its pool last handed them with ``keep(to:)``: each end of
+    /// stored events is judged by them. ``RelayLimits/conservative`` for a relay on its own, or in a pool that can't
+    /// read them; `nil` from when a pool that hasn't read them starts the relay until that read ends, so an end that
+    /// comes meanwhile waits for them, and its cursor stays where it was.
+    var publishedLimits: RelayLimits? = .conservative
     nonisolated let connection: WebSocketConnection
     nonisolated let session: RelaySession
     /// The relay's clock, started when the relay was made: every wait and timeout goes through it.
@@ -308,6 +313,28 @@ public actor Relay {
     @_disfavoredOverload
     public func setCredentials(_ keys: [PrivateKey]) {
         setCredentials(keys.map { RelayCredential(signer: LocalSigner($0)) })
+    }
+
+    /// Keeps to `limits`, what the relay publishes about itself as its pool read it: judges each end of stored events
+    /// by them, those that waited for them included, and paces the relay's writes no faster than the write buckets they
+    /// publish, as ``paceWrites(within:)`` says.
+    func keep(to limits: RelayLimits) async {
+        publishedLimits = limits
+        let date = now()
+        for (id, channel) in channels {
+            guard var reading = channel.reading, let end = reading.judgeAwaitingEnd(within: limits, at: date) else {
+                continue
+            }
+            channels[id]?.reading = reading
+            apply(end, to: id, cursor: reading.cursor, filters: channel.filters, at: date)
+        }
+        await paceWrites(within: limits)
+    }
+
+    /// Its pool has started reading what the relay publishes about itself: until ``keep(to:)`` hands it the limits,
+    /// each end of stored events waits for them, and its cursor stays where it was.
+    func expectPublishedLimits() {
+        publishedLimits = nil
     }
 
     /// Keeps `credentials` for the challenges to come: the first for each key, and at most

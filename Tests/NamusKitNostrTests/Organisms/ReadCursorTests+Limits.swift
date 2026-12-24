@@ -5,7 +5,8 @@ import NamusKitTesting
 import Testing
 
 /// When a pool's relay may have left older events unsent, so the cursor stays where it was: what the relay publishes
-/// it sends for a filter without a limit (NIP-11's `default_limit`), read before the subscription goes out.
+/// it sends for a filter without a limit (NIP-11's `default_limit`), as the pool has read it when the end comes, or
+/// once it has, for an end that comes first; no request waits for it.
 extension ReadCursorTests {
     @Test func anEndAfterALimitlessFilterGotTheRelaysDefaultLimitLeavesTheCursorWhereItWas() async throws {
         let cursor = ReadCursor(store: InMemoryKeyValueStore(), key: "inbox")
@@ -29,17 +30,32 @@ extension ReadCursorTests {
         #expect(cursor.since(for: url, now: fixedNow) == Self.dayBack)
     }
 
-    @Test func aPoolReadingOnAsItStartsWaitsForTheRelaysLimits() async throws {
+    @Test func aResumedSubscribeSendsEveryRelayItsRequestWithoutWaitingForAnyRelaysInformation() async throws {
+        let cursor = ReadCursor(store: InMemoryKeyValueStore(), key: "inbox")
+        let harness = try SlowlyInformedPool(
+            #"{"limitation":{"max_limit":2}}"#,
+            beside: [#"{"limitation":{"max_limit":5000}}"#]
+        )
+        let sockets = try await harness.openAll()
+
+        // One relay's information is still being read, as when its endpoint never answers.
+        let subscription = try await harness.pool.subscribe(to: [Self.notes(since: nil)], id: "inbox", resume: cursor)
+
+        let request = ClientMessage.request(subscriptionID: "inbox", filters: [Self.notes(since: Self.dayBack)])
+        for socket in sockets {
+            #expect(try await socket.nextClientMessage() == request)
+        }
+        await harness.answer()
+        withExtendedLifetime(subscription) {}
+    }
+
+    @Test func anEndBeforeThePoolHasReadTheRelaysLimitsKeepsTheCursorThenKeepsToThem() async throws {
         let cursor = ReadCursor(store: InMemoryKeyValueStore(), key: "inbox")
         let harness = try SlowlyInformedPool(#"{"limitation":{"max_limit":2}}"#)
         let socket = try await harness.open()
 
-        // The relay's information is still being read as the subscription is made, as at a launch.
-        let subscribing = Task {
-            try await harness.pool.subscribe(to: [Self.notes(since: nil)], id: "inbox", resume: cursor)
-        }
-        await harness.answer()
-        let subscription = try await subscribing.value
+        // The relay sends all it has before the pool has read its limits, as it can at a launch.
+        let subscription = try await harness.pool.subscribe(to: [Self.notes(since: nil)], id: "inbox", resume: cursor)
         _ = try await socket.nextClientMessage()
         let (older, newer) = try (Self.older(), Self.newer())
         socket.deliver(.event(subscriptionID: "inbox", newer))
@@ -49,7 +65,34 @@ extension ReadCursorTests {
         #expect(await updates.next() == .event(newer, relay: harness.url))
         #expect(await updates.next() == .event(older, relay: harness.url))
         #expect(await updates.next() == .endOfStoredEvents)
-
         #expect(cursor.since(for: harness.url, now: fixedNow) == Self.dayBack)
+
+        // Its limits say it sends 2 events at most, so it may hold older ones it hasn't sent.
+        await harness.answer()
+        _ = await harness.pool.information(for: harness.url)
+        #expect(cursor.since(for: harness.url, now: fixedNow) == Self.dayBack)
+    }
+
+    @Test func anEndBeforeThePoolHasReadTheRelaysLimitsMovesTheCursorOnOnceTheyShowItSentAll() async throws {
+        let cursor = ReadCursor(store: InMemoryKeyValueStore(), key: "inbox")
+        let harness = try SlowlyInformedPool(#"{"limitation":{"max_limit":5000}}"#)
+        let socket = try await harness.open()
+
+        let subscription = try await harness.pool.subscribe(to: [Self.notes(since: nil)], id: "inbox", resume: cursor)
+        _ = try await socket.nextClientMessage()
+        let newer = try Self.newer()
+        socket.deliver(.event(subscriptionID: "inbox", newer))
+        socket.deliver(.endOfStoredEvents(subscriptionID: "inbox"))
+        var updates = subscription.makeAsyncIterator()
+        #expect(await updates.next() == .event(newer, relay: harness.url))
+        #expect(await updates.next() == .endOfStoredEvents)
+        #expect(cursor.since(for: harness.url, now: fixedNow) == Self.dayBack)
+
+        await harness.answer()
+        _ = await harness.pool.information(for: harness.url)
+        #expect(cursor.since(for: harness.url, now: fixedNow) == Self.afterNewer)
+        let next = try await harness.relay.reconnect(after: socket)
+        let fromThere = ClientMessage.request(subscriptionID: "inbox", filters: [Self.notes(since: Self.afterNewer)])
+        #expect(try await next.nextClientMessage() == fromThere)
     }
 }

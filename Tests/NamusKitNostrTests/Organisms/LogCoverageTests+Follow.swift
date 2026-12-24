@@ -43,6 +43,29 @@ extension LogCoverageTests {
         #expect(entries(saying: "1699999940").isEmpty)
     }
 
+    @Test func aRelayLogsAnEndThatWaitsForItsLimitsAndHowItsJudgedOnceTheyCome() async throws {
+        let harness = try SlowlyInformedPool(#"{"limitation":{"max_limit":5000}}"#, log: log)
+        let socket = try await harness.open()
+        let cursor = ReadCursor(store: InMemoryKeyValueStore(), key: "alice-inbox")
+        let note = try makeEvent("alice's note", at: fixedNow.addingTimeInterval(-60))
+        let subscription = try await harness.pool
+            .subscribe(to: [Filter(kinds: [.textNote])], id: "alice-inbox", resume: cursor)
+        _ = try await socket.nextClientMessage()
+
+        socket.deliver(.event(subscriptionID: "alice-inbox", note))
+        socket.deliver(.endOfStoredEvents(subscriptionID: "alice-inbox"))
+        await Self.waitForTheEnd(of: subscription)
+        await harness.answer()
+        _ = await harness.pool.information(for: harness.url)
+
+        let relay = token(harness.url)
+        let inbox = token("alice-inbox")
+        expectEntry(.debug, "nostr.relay", "Kept \(inbox)'s cursor where it was: \(relay)'s limits aren't read yet")
+        expectEntry(.debug, "nostr.relay", "Moved \(inbox)'s cursor on to the newest event \(relay) sent")
+        expectNothingPersonal(revealing: [note])
+        #expect(entries(saying: "1699999940").isEmpty)
+    }
+
     @Test func aRelayLogsTheExpiredEventsItDrops() async throws {
         let harness = RelayHarness(log: log)
         let socket = try await harness.open()
