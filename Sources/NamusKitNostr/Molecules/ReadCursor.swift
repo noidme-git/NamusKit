@@ -5,10 +5,14 @@ import Synchronization
 /// Where a subscription has read each relay to, kept across launches, so that it reads on from there instead of from
 /// the start: each relay is asked only for the events `since` that point.
 ///
-/// Give one to ``RelayPool/subscribe(to:on:id:resume:)``, under a key of the app's own for what the subscription reads:
+/// Give one to ``RelayPool/subscribe(to:on:id:resume:)``, under a key of the app's own for what the subscription reads.
+/// Events dated as they're sent read on with the defaults. Gift wraps are dated up to ``GiftWrapping/dateSpread`` back,
+/// so an inbox of them overlaps that much, with no longest look-back, which would cut the overlap and skip what came
+/// while the app was closed:
 ///
 /// ```swift
-/// let inbox = ReadCursor(store: settings, key: "inbox")
+/// let wrapping = GiftWrapping()
+/// let inbox = ReadCursor(store: settings, key: "inbox", overlap: wrapping.dateSpread, longestLookBack: nil)
 /// let wraps = Filter(kinds: [.giftWrap], tags: ["p": [me.hexEncodedString()]])
 /// for await update in try await pool.subscribe(to: [wraps], resume: inbox) { … }
 /// ```
@@ -45,10 +49,12 @@ public final class ReadCursor: Sendable {
     ///   - key: The key it keeps them under, one of the app's own for what the subscription reads, such as `"inbox"`.
     ///   - overlap: How far before the newest event read a relay is asked again from, for events that reach a relay
     ///     after events dated later than them; 30 minutes by default. Gift wraps are dated up to
-    ///     ``GiftWrapping/dateSpread`` back, so a subscription to them overlaps that much.
+    ///     ``GiftWrapping/dateSpread`` back, so a subscription to them overlaps that much. A longest look-back shorter
+    ///     than the overlap cuts it.
     ///   - longestLookBack: How far back a relay is asked from at most, however long ago it was read, and from where
     ///     one never read is asked; a day by default. `nil` to ask a relay never read for every event it holds, as
-    ///     when restoring a person's own events on a new device.
+    ///     when restoring a person's own events on a new device, and a relay read before from where it got to however
+    ///     long ago that was, as an inbox of gift wraps does.
     public init(
         store: any KeyValueStore,
         key: String,
