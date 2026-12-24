@@ -135,12 +135,13 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 
 // Check reads header, the value of a request's Authorization header, as an authorization for request, checked now, and
 // returns its event when it passes, so the caller knows the key that asks: the event's PubKey. It reads the header as
-// httpauth.ReadEvent does, with the event in base64, then checks that the event is kind 24242; that it has one t tag,
-// exactly request.Verb; an x tag that is exactly request.Hash, when the request names a blob; a server tag that names
-// this server, when it has any, compared in ASCII without case; one expiration tag, after now and no more than MaxLife
-// after it; a created_at that isn't after now; that its ID and signature verify; and that Accept hasn't accepted it
-// before. It returns the first problem it finds. The signature comes after every check of the event's values, since
-// checking it costs far more than they do.
+// httpauth.ReadEvent does, with the event in base64url, as BUD-11 writes it, or in base64, as clients written before it
+// do: in either alphabet, with or without its padding. Then it checks that the event is kind 24242; that it has one t
+// tag, exactly request.Verb; an x tag that is exactly request.Hash, when the request names a blob; a server tag that
+// names this server, when it has any, compared in ASCII without case; one expiration tag, after now and no more than
+// MaxLife after it; a created_at that isn't after now; that its ID and signature verify; and that Accept hasn't
+// accepted it before. It returns the first problem it finds. The signature comes after every check of the event's
+// values, since checking it costs far more than they do.
 //
 // It remembers nothing, so it suits a request that only asks whether the server would take another, such as an upload's
 // preflight (BUD-06).
@@ -176,7 +177,8 @@ func (a *Auth) Accept(header string, request Request) (nostr.Event, error) {
 // verify reads header and runs every check Check runs but the memory's, at now, and returns the event and when it
 // expires.
 func (a *Auth) verify(header string, request Request, now time.Time) (nostr.Event, time.Time, error) {
-	event, err := httpauth.ReadEvent(header, base64.StdEncoding)
+	event, err := httpauth.ReadEvent(header,
+		base64.RawURLEncoding, base64.URLEncoding, base64.StdEncoding, base64.RawStdEncoding)
 	if err != nil {
 		return nostr.Event{}, time.Time{}, err
 	}
