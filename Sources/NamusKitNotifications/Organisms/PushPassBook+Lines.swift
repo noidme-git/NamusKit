@@ -68,11 +68,12 @@ extension PushPassBook {
     }
 
     /// Asks the relay whether it has started afresh, and so forgotten the lines, when it hasn't answered the book for
-    /// the policy's ``PassPolicy/freshStartCheckInterval`` and lines matter; if it has, they go again.
+    /// the policy's ``PassPolicy/freshStartCheckInterval`` while the book holds passes or lines that matter; if it has,
+    /// they go again. Its answer gives the relay's clock too, which the passes are dated by.
     func checkForFreshStart() async {
         let time = relayNow
         let state = currentState()
-        guard state.lines.values.contains(where: { matters($0, at: time) }) else { return }
+        guard !state.given.isEmpty || state.lines.values.contains(where: { matters($0, at: time) }) else { return }
         if let heardAt = state.heardAt, time >= heardAt,
            time - heardAt < policy.freshStartCheckInterval.components.seconds {
             return

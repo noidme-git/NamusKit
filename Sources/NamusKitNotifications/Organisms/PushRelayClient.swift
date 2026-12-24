@@ -25,10 +25,13 @@ import Synchronization
 /// }
 /// ```
 ///
+/// Each answer gives the relay's time. Once one is more than half a minute from the time the client stamps requests
+/// with, the client stamps every request from then on by the relay's, so a device whose clock is wrong is still heard.
+///
 /// The client acts on two of the relay's results itself, and asks once more after each, at most once a request.
 /// Otherwise it never retries: only the caller knows whether its request may go twice.
-/// - **`clock`**: the device's clock is too far from the relay's. The client takes the relay's time from the answer,
-///   stamps every request from then on by it, gives it as ``relayTime``, and asks once more.
+/// - **`clock`**: the device's clock is too far from the relay's. The client stamps every request from then on by the
+///   relay's time the answer gives, and asks once more.
 /// - **`rekey`**: the relay has moved to its next key. The client moves to the next pinned key, saves its ID in the
 ///   store so later launches start there, publishes it through ``sealingKeyUpdates()``, and asks once more, sealed to
 ///   it. Whatever else was sealed to the old key, such as passes given to others, is made again by its owner.
@@ -86,8 +89,11 @@ public actor PushRelayClient {
     private nonisolated let now: @Sendable () -> Date
     private let log: Log
     private nonisolated let keys: StateBroadcast<PushServerKey>
-    /// The relay's clock less the device's, in seconds, from its last `clock` answer.
+    /// The relay's clock less the device's, in seconds, as its answers have told.
     private nonisolated let clockOffset = Mutex<Int64>(0)
+    /// How far, in seconds, an answer's time may be from the client's before the client follows it: more than the
+    /// time a request takes, so its clock doesn't move back and forth.
+    private static let clockSlack: Int64 = 30
 
     /// Creates a client.
     ///
@@ -137,10 +143,10 @@ public actor PushRelayClient {
         keys.state
     }
 
-    /// The date now by the relay's clock, as far as its answers have told: `now`, moved by the offset the relay's last
-    /// `clock` answer gave. Requests are stamped by it, and so should be anything else the relay reads a time from,
-    /// such as a pass, so a device whose clock is wrong still makes what the relay takes.
-    public nonisolated var relayTime: Date {
+    /// The date now by the relay's clock, as far as its answers have told: `now`, moved by the offset the last answer
+    /// the client followed gave. Requests are stamped by it, and a pass book dates its passes and times its lines by
+    /// it, so a device whose clock is wrong still makes what the relay takes.
+    nonisolated var relayTime: Date {
         now().addingTimeInterval(TimeInterval(clockOffset.withLock { $0 }))
     }
 
@@ -184,12 +190,13 @@ public actor PushRelayClient {
         var hasAskedAfterRekey = false
         while true {
             let outcome = await post(operation, id: id, fields: fields, to: key)
+            let answer = RelayAnswer(outcome)
+            if let relayClock = answer?.time {
+                follow(relayClock, told: answer?.result == .clock)
+            }
             let asksOnceMore: Bool
-            switch Answer(outcome) {
-            case .clock(let relayClock)?:
-                let offset = relayClock - Self.seconds(now())
-                clockOffset.withLock { $0 = offset }
-                log.warning("The push relay's clock is \(offset) s from the device's")
+            switch answer?.result {
+            case .clock?:
                 asksOnceMore = !hasAskedAfterClock
                 hasAskedAfterClock = true
             case .rekey?:
@@ -248,6 +255,20 @@ public actor PushRelayClient {
         return .answered(opened)
     }
 
+    /// Stamps requests by `relayClock`, the relay's time an answer gave, when the answer said the device's clock is
+    /// too far from it (`told`), or when it's more than the slack from the time requests are stamped with.
+    private func follow(_ relayClock: Int64, told: Bool) {
+        let offset = relayClock - Self.seconds(now())
+        let isFollowed = clockOffset.withLock { current in
+            guard told || abs(offset - current) > Self.clockSlack else { return false }
+            current = offset
+            return true
+        }
+        if isFollowed {
+            log.warning("The push relay's clock is \(offset) s from the device's")
+        }
+    }
+
     /// Moves from `key` to the next pinned key, saves and publishes it, and gives it; nil when no key follows. When
     /// another request has moved on from `key` meanwhile, it gives the key that request moved to.
     private func moveKey(from key: PushServerKey) -> PushServerKey? {
@@ -303,37 +324,39 @@ public actor PushRelayClient {
     }
 }
 
-extension PushRelayClient {
-    /// The two results of an answer the client acts on itself.
-    private enum Answer {
-        /// The device's clock is too far from the relay's, whose time, in whole seconds since 1970, the answer gives.
-        case clock(relayTime: Int64)
+/// What of the relay's sealed answer its client acts on itself: the relay's time, and the two results it handles.
+private struct RelayAnswer {
+    enum Result {
+        /// The device's clock is too far from the relay's, whose time the answer gives.
+        case clock
         /// The request was sealed to a key the relay has moved on from.
         case rekey
+    }
 
-        /// The relay times the client takes: whole seconds JSON carries exactly, none before 1970. Within them neither
-        /// the clock's offset nor a request's time can overflow, whatever an answer says.
-        private static let relayTimes: Range<Int64> = 0..<(1 << 53)
+    /// The relay times the client takes: whole seconds JSON carries exactly, none before 1970. Within them neither the
+    /// clock's offset nor a request's time can overflow, whatever an answer says.
+    private static let relayTimes: Range<Int64> = 0..<(1 << 53)
 
-        /// The result `outcome` carries, when it's one the client acts on.
-        init?(_ outcome: Outcome) {
-            guard case .answered(let json) = outcome,
-                  case .object(let object)? = try? JSONValue(parsing: json),
-                  case .string(let result)? = object["result"] else {
-                return nil
-            }
-            switch result {
-            case "clock":
-                guard case .number(let time)? = object["ts"], let relayTime = Int64(exactly: time),
-                      Self.relayTimes.contains(relayTime) else {
-                    return nil
-                }
-                self = .clock(relayTime: relayTime)
-            case "rekey":
-                self = .rekey
-            default:
-                return nil
-            }
+    /// The relay's time when it answered, in whole seconds since 1970; nil when the answer gives none the client takes.
+    let time: Int64?
+    /// The result, when it's one the client acts on: a `clock` answer only with a time.
+    let result: Result?
+
+    /// What `outcome` carries, when it's a sealed answer with a JSON object.
+    init?(_ outcome: PushRelayClient.Outcome) {
+        guard case .answered(let json) = outcome, case .object(let object)? = try? JSONValue(parsing: json) else {
+            return nil
+        }
+        if case .number(let number)? = object["ts"], let time = Int64(exactly: number),
+           Self.relayTimes.contains(time) {
+            self.time = time
+        } else {
+            time = nil
+        }
+        switch object["result"] {
+        case .string("clock")? where time != nil: result = .clock
+        case .string("rekey")?: result = .rekey
+        default: result = nil
         }
     }
 }

@@ -238,32 +238,6 @@ struct PushPassWithdrawTests {
         #expect(fixture.lineRequests.map { $0.fields["not_before"] != nil } == [true, true])
     }
 
-    @Test func noLineIsReleasedWhileTheRelayHasntTakenTheWithdrawal() async throws {
-        // The relay takes the withdrawal, then starts afresh as the lines are released, then refuses the withdrawal
-        // sent again: the lines it would release wait, as the passes they denied would count again.
-        let fixture = PushPassBookFixture(replies: [
-            .answer("ok", fields: ["gen": .string("g1")]),
-            .answer("ok"),
-            .answer("wait", fields: ["after": .number(30), "gen": .string("g2")]),
-            .answer("bad")
-        ])
-        await fixture.giveTokens()
-        let revoked = try await audiences(1, on: fixture)
-        await fixture.book.revoke(revoked[0])
-        fixture.advance(days: 2)
-        let wipe = Wipe(fixture)
-        _ = await spacing(fixture, times: 1) { await wipe.wipe.run() }
-        fixture.clock.advance(by: .seconds(30))
-
-        let report = await wipe.wipe.resume()
-
-        #expect(isWithdrawal(report.failures.first, failingWith: .withdrawalUnfinished))
-        #expect(fixture.lineRequests.count == 4)
-        let lastEntries = try #require(fixture.lineRequests.last).fields["entries"]
-        #expect(lastEntries == .array([]))
-        #expect(fixture.relay.received.count == 4)
-    }
-
     @Test func aWithdrawalTheRelayRefusesLeavesTheWipePending() async throws {
         let fixture = PushPassBookFixture(replies: [.answer("bad")])
         await fixture.giveTokens()

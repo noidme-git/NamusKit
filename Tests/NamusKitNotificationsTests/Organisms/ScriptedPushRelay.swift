@@ -12,13 +12,15 @@ import Synchronization
 final class ScriptedPushRelay: Sendable {
     /// How the relay replies to one request.
     enum Reply: Sendable {
-        /// A sealed answer with `result`, the relay's time (by default ``time``) and any more fields, which win over
-        /// both.
+        /// A sealed answer with `result`, the relay's time (by default its clock's) and any more fields, which win
+        /// over both.
         case answer(String, time: Int64? = nil, fields: [String: JSONValue] = [:])
         /// An answer sealed with the request's own key, but bound to another request's ID.
         case answerToAnotherRequest
         /// A stub response as it is: a bare status, bytes that aren't an answer, a failed connection, or silence.
         case response(StubResponse)
+        /// `reply`, given after `delay` on the relay's clock rather than at once, so a test decides when it comes.
+        indirect case delayed(Reply, after: Duration)
     }
 
     /// A request as the relay opened it.
@@ -41,7 +43,7 @@ final class ScriptedPushRelay: Sendable {
         }
     }
 
-    /// The relay's time in its answers unless a reply sets its own: 1 January 2026, as the test clocks start.
+    /// The relay's clock unless a test gives it another: 1 January 2026, as the test clocks start.
     static let time: Int64 = 1_767_225_600
 
     /// The relay's side of the envelope, with its private keys.
@@ -52,18 +54,22 @@ final class ScriptedPushRelay: Sendable {
 
     /// A relay holding a fresh key under each of `keyIDs`, bound to `labels`, replying with `replies` in order.
     ///
-    /// - Parameter clock: The clock that times a delayed reply.
+    /// - Parameters:
+    ///   - time: The relay's clock, in whole seconds since 1970, which each answer gives as its `"ts"` unless the
+    ///     reply sets its own; ``time`` by default.
+    ///   - clock: The clock that times a delayed reply.
     init(
         keyIDs: [UInt8] = [1],
         labels: PushRelayConfiguration.Labels = .example,
         replies: [Reply] = [],
+        time: @escaping @Sendable () -> Int64 = { ScriptedPushRelay.time },
         clock: some Clock<Duration> = ImmediateClock()
     ) {
         let server = TestPushServer(keyIDs: keyIDs, labels: labels)
         let script = PushRelayScript(replies)
         self.server = server
         self.script = script
-        stub = StubServer(clock: clock) { request in script.reply(to: request, openedBy: server) }
+        stub = StubServer(clock: clock) { request in script.reply(to: request, openedBy: server, at: time()) }
     }
 
     /// The requests the relay opened, in the order they came.
@@ -99,8 +105,8 @@ private final class PushRelayScript: Sendable {
         state.withLock { $0.received }
     }
 
-    /// Opens `request` with `server` and gives the next reply to it.
-    func reply(to request: RecordedRequest, openedBy server: TestPushServer) -> StubResponse {
+    /// Opens `request` with `server` and gives the next reply to it, from a relay whose clock reads `time`.
+    func reply(to request: RecordedRequest, openedBy server: TestPushServer, at time: Int64) -> StubResponse {
         guard let opened = try? server.open(request.body),
               case .object(let fields)? = try? JSONValue(parsing: opened.json) else {
             return .status(400)
@@ -111,20 +117,33 @@ private final class PushRelayScript: Sendable {
             return state.replies.isEmpty ? .answer("ok") : state.replies.removeFirst()
         }
         guard let requestID = received.id else { return .status(400) }
+        return Self.response(reply, requestID: requestID, opened: opened, at: time)
+    }
+
+    /// What the relay, its clock reading `relayTime`, sends for `reply` to the request `opened`, whose ID is
+    /// `requestID`.
+    private static func response(
+        _ reply: ScriptedPushRelay.Reply,
+        requestID: Data,
+        opened: TestPushServer.Opened,
+        at relayTime: Int64
+    ) -> StubResponse {
         switch reply {
         case .answer(let result, let time, let more):
             var answer: [String: JSONValue] = [
                 "result": .string(result),
-                "ts": .number(Double(time ?? ScriptedPushRelay.time))
+                "ts": .number(Double(time ?? relayTime))
             ]
             answer.merge(more) { _, given in given }
-            return Self.sealed(answer, requestID: requestID, opened: opened)
+            return sealed(answer, requestID: requestID, opened: opened)
         case .answerToAnotherRequest:
             var otherID = requestID
             otherID[otherID.startIndex] ^= 0x01
-            return Self.sealed(["result": .string("ok")], requestID: otherID, opened: opened)
+            return sealed(["result": .string("ok")], requestID: otherID, opened: opened)
         case .response(let response):
             return response
+        case .delayed(let reply, let delay):
+            return response(reply, requestID: requestID, opened: opened, at: relayTime).delayed(by: delay)
         }
     }
 

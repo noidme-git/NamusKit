@@ -34,6 +34,10 @@ extension PushPassBook {
     /// registry.add(installKeys.wipeStep())
     /// ```
     ///
+    /// Once a wipe has erased the book, this book and the steps it registered do nothing more. An app that goes on
+    /// after a wipe in the same process builds its next book and registers it into a new `Registry` and `DataWipe`,
+    /// or relaunches: a step of the old book would erase what the new one saved, and the ring's step its key.
+    ///
     /// - Parameters:
     ///   - registry: The registry to add the steps to.
     ///   - timeLimit: How long the wipe waits for the withdraw step before leaving it behind, as failed.
@@ -69,8 +73,7 @@ extension PushPassBook {
         }
         await sendLines()
         guard !Task.isCancelled, let notBefore = currentState().notBefore else {
-            log.warning("The withdrawal from the push relay hasn't been taken: the wipe waits for it")
-            throw .withdrawalUnfinished
+            throw withdrawalNotTaken()
         }
         state = currentState()
         let (released, denied) = planReleases(in: &state, notBefore: notBefore, at: relayNow)
@@ -79,12 +82,22 @@ extension PushPassBook {
             log.info("Releasing \(released) lines, and \(denied) deny the passes dated from the withdrawal on")
         }
         await sendLines()
+        // A relay that started afresh as it took the releases holds the withdrawal only once it has taken it again.
+        guard !Task.isCancelled, currentState().notBefore != nil else {
+            throw withdrawalNotTaken()
+        }
         let time = relayNow
-        guard !Task.isCancelled, !currentState().lines.values.contains(where: { needsSending($0, at: time) }) else {
+        guard !currentState().lines.values.contains(where: { needsSending($0, at: time) }) else {
             log.warning("The push relay hasn't taken every line released: the wipe waits for them")
             throw .withdrawalUnfinished
         }
         log.info("Withdrew from the push relay")
+    }
+
+    /// Notes that the relay doesn't hold the withdrawal, and gives the error the withdraw step fails with.
+    private func withdrawalNotTaken() -> NotificationError {
+        log.warning("The withdrawal from the push relay hasn't been taken: the wipe waits for it")
+        return .withdrawalUnfinished
     }
 
     /// Erases what the book saved, and keeps it from saving or sending anything again: a request still under way,
@@ -99,7 +112,7 @@ extension PushPassBook {
 
     /// Releases in `state` every line the relay may hold at `time`, as no pass dated before `notBefore`, the time the
     /// relay took the withdrawal at, counts, and keeps denying, or starts denying, the passes of every audience given
-    /// one dated at or after it.
+    /// one dated at or after it, the last pass or one made before it.
     ///
     /// - Returns: How many lines are released, and how many more deny.
     private func planReleases(
@@ -111,7 +124,7 @@ extension PushPassBook {
         var denied = 0
         for audience in Set(state.lines.keys).union(state.given.keys) {
             let line = state.lines[audience]
-            var latest = state.given[audience]?.madeAt ?? .min
+            var latest = state.given[audience]?.latestDate ?? .min
             if case .revoked(let since)? = line?.kind {
                 latest = max(latest, since)
             }

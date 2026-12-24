@@ -42,9 +42,9 @@ import NamusKitWire
 /// ``PassPolicy/freshStartCheckInterval``, until every pass made before the revoke is older than
 /// ``PassPolicy/passLife``. One the relay didn't take waits for the next request.
 ///
-/// The book dates passes and times lines by the relay's clock, as its client's ``PushRelayClient/relayTime`` gives it,
-/// so a device whose clock is wrong still makes passes the relay takes. A pass dated more than a day ahead of that
-/// clock, made before the relay said the device's was fast, is made again.
+/// The book dates passes and times lines by the relay's clock, as its client learns it from the relay's answers, which
+/// the book asks for each ``PassPolicy/freshStartCheckInterval`` while it holds passes, so a device whose clock is
+/// wrong still makes passes the relay takes. A pass dated more than a day ahead of that clock is made again.
 ///
 /// Passes and lines are bound to the labels of the client's ``PushRelayConfiguration``, so the book can't seal for one
 /// relay and send to another.
@@ -89,7 +89,8 @@ public actor PushPassBook {
     ///     configuration's labels passes and lines are bound to.
     ///   - installKeys: A ring of the book's own, where it keeps the install key under the name `"install"`.
     ///   - store: Where the book saves its passes, its lines and the device's tokens: give it a store only the app can
-    ///     read. The book's data wipe step erases them, as ``register(into:timeLimit:)`` says.
+    ///     read. The book's data wipe step erases them, and the book does nothing more after: in the same process, the
+    ///     app's next book goes into a new wipe, as ``register(into:timeLimit:)`` says.
     ///   - storeKey: The key they're saved under.
     ///   - policy: How passes and lines are timed.
     ///   - clock: The clock the requests of lines are spaced on.
@@ -172,9 +173,9 @@ public actor PushPassBook {
         return pass
     }
 
-    /// Makes again every pass that's due, and gives those to send again to their holders. Then it sends the lines
-    /// that wait or that the relay would soon drop, and asks the relay whether it has started afresh when it hasn't
-    /// answered for the policy's ``PassPolicy/freshStartCheckInterval``.
+    /// Sends the lines that wait or that the relay would soon drop, and asks the relay whether it has started afresh
+    /// when it hasn't answered for the policy's ``PassPolicy/freshStartCheckInterval`` while the book holds passes or
+    /// lines. Then it makes again every pass that's due by the relay's clock, and gives those to send to their holders.
     ///
     /// Call it when the app opens, and each time the client's `sealingKeyUpdates()` gives a key: every pass sealed to
     /// another key is due.
@@ -182,10 +183,9 @@ public actor PushPassBook {
     /// - Returns: The passes made again, by audience. A pass that couldn't be made again, as before the device has a
     ///   token, stays due and is made at a later call.
     public func renewDue() async -> [PassAudience: PushPass] {
-        let renewed = await renewPasses()
         await sendLines()
         await checkForFreshStart()
-        return renewed
+        return await renewPasses()
     }
 
     /// Takes the device's push tokens, and makes every pass again when they changed.
@@ -230,8 +230,8 @@ public actor PushPassBook {
     /// - Parameter audience: Whom the passes were made for.
     public func revoke(_ audience: PassAudience) async {
         var state = currentState()
-        // A pass dated ahead of the relay's clock, by one that was fast, lapses that much later.
-        let time = max(relayNow, state.given[audience]?.madeAt ?? .min)
+        // A pass dated ahead of the relay's clock lapses that much later, though one has been made again since.
+        let time = max(relayNow, state.given[audience]?.latestDate ?? .min)
         state.given[audience] = nil
         if let line = state.lines[audience], line.isRevoked {
             log.debug("The audience was revoked before")
@@ -341,7 +341,8 @@ public actor PushPassBook {
             classes: classes,
             softEndDate: Date(timeIntervalSince1970: TimeInterval(softEnd))
         )
-        state.given[audience] = Given(pass: pass, madeAt: time, tokenEpoch: state.tokenEpoch)
+        let latestDate = max(state.given[audience]?.latestDate ?? time, time)
+        state.given[audience] = Given(pass: pass, madeAt: time, latestDate: latestDate, tokenEpoch: state.tokenEpoch)
         return pass
     }
 

@@ -81,6 +81,10 @@ extension PushPassBook {
         var pass: PushPass
         /// When it was made, in whole seconds since 1970.
         var madeAt: Int64
+        /// The latest date any pass made for its audience carried, this one or one before it, in whole seconds since
+        /// 1970. One made while the device's clock was fast is dated later than the one made again once the relay said
+        /// so, and its holder may keep it.
+        var latestDate: Int64
         /// The tokens' epoch it was made in.
         var tokenEpoch: Int
     }
@@ -108,8 +112,9 @@ extension PushPassBook {
     /// What a line asks of the relay.
     enum LineKind: Codable, Equatable {
         /// Deny every pass made for the audience, which was revoked at this time by the relay's clock, in whole seconds
-        /// since 1970, or at the date its last pass carried when that's later, as one made by a clock that was fast: no
-        /// pass made for the audience is dated after it, and the line matters until a pass dated then has lapsed.
+        /// since 1970, or at the latest date any pass made for it carried when that's later, as one made by a clock
+        /// that was fast: no pass made for the audience is dated after it, and the line matters until a pass dated
+        /// then has lapsed.
         case revoked(since: Int64)
         /// Deny every pass made for the audience while the app blocks it.
         case blocked

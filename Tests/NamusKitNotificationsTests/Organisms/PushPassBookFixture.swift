@@ -12,7 +12,7 @@ import Testing
 ///
 /// The book's clock spaces its requests. The client has a clock of its own, so a request's time limit never ends in a
 /// test, and dates its requests by the book's clock, moved by what the relay's answers say of its own; the book dates
-/// its passes and lines by the client's.
+/// its passes and lines by the client's. The relay's clock is the book's, moved by `relayClockAhead`.
 struct PushPassBookFixture {
     /// A device's tokens, in hex as a push registration gives them.
     static let alertToken = String(repeating: "a0", count: 32)
@@ -30,17 +30,22 @@ struct PushPassBookFixture {
 
     /// - Parameters:
     ///   - labels: The labels the relay, and so the client and the book, are bound to.
+    ///   - relayClockAhead: How far the relay's clock is ahead of the device's, in seconds; negative while the
+    ///     device's is fast.
     ///   - log: The log the book and its client write to.
     init(
         keyIDs: [UInt8] = [1],
         labels: PushRelayConfiguration.Labels = .example,
         replies: [ScriptedPushRelay.Reply] = [],
+        relayClockAhead: Int64 = 0,
         policy: PassPolicy = PassPolicy(),
         secrets: any SecretStore = InMemorySecretStore(),
         log: Log = .disabled
     ) {
-        let relay = ScriptedPushRelay(keyIDs: keyIDs, labels: labels, replies: replies)
         let clock = ManualClock()
+        let relay = ScriptedPushRelay(keyIDs: keyIDs, labels: labels, replies: replies, time: {
+            Int64(clock.date.timeIntervalSince1970) + relayClockAhead
+        })
         let store = InMemoryKeyValueStore()
         let client = PushRelayClient(
             configuration: relay.configuration(),
