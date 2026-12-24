@@ -30,14 +30,14 @@ struct ModerationDecisionTests {
         #expect(appeal.isOpen(at: Self.deadline.addingTimeInterval(-60)) == false)
     }
 
-    @Test("A decision reads back as it was written, its outcome, reasons and appeal by name")
+    @Test("A decision reads back as it was written, its outcome, reasons, appeal and date by name")
     func coding() throws {
         let outsideRoute = try #require(URL(string: "https://example.org/appeals"))
         let caseNumber = try #require(ReportTicket.Number(rawValue: "R-HXPY-SYS5-60XV"))
         let decision = ModerationDecision(
             outcome: .amended,
             reasons: [ModerationDecision.Reason(id: "wrong-category", title: "In the wrong place", details: "Moved")],
-            decidedDate: Self.deadline.addingTimeInterval(-86_400),
+            decisionDate: Self.deadline.addingTimeInterval(-86_400),
             isAutomated: true,
             appeal: Appeal(deadlineDate: Self.deadline, state: .open, outsideRoute: outsideRoute),
             caseNumber: caseNumber
@@ -47,6 +47,8 @@ struct ModerationDecisionTests {
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(object["outcome"] as? String == "amended")
         #expect(object["caseNumber"] as? String == "R-HXPY-SYS5-60XV")
+        // A day before the deadline, in seconds since 2001, under the name every kit gives a decision's date.
+        #expect(object["decisionDate"] as? Double == 821_606_400)
         #expect((object["appeal"] as? [String: Any])?["state"] as? String == "open")
     }
 

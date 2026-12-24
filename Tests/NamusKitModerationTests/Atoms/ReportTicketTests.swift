@@ -80,7 +80,7 @@ struct ReportTicketTests {
         ticket.dueDate = Date(timeIntervalSince1970: 1_800_086_400)
         ticket.decision = ModerationDecision(
             outcome: .removed,
-            decidedDate: Date(timeIntervalSince1970: 1_800_003_600),
+            decisionDate: Date(timeIntervalSince1970: 1_800_003_600),
             caseNumber: ticket.number
         )
         #expect(try JSONDecoder().decode(ReportTicket.self, from: try JSONEncoder().encode(ticket)) == ticket)

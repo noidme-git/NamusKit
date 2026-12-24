@@ -10,8 +10,8 @@ public struct ModerationDecision: Sendable, Hashable, Codable {
     public var outcome: Outcome
     /// Why, in the operator's words.
     public var reasons: [Reason]
-    /// When it decided.
-    public var decidedDate: Date
+    /// When it was made.
+    public var decisionDate: Date
     /// Whether an automated check decided rather than a person.
     public var isAutomated: Bool
     /// The appeal offered; nil when there's none.
@@ -24,21 +24,21 @@ public struct ModerationDecision: Sendable, Hashable, Codable {
     /// - Parameters:
     ///   - outcome: What the operator did.
     ///   - reasons: Why, in its words; none by default.
-    ///   - decidedDate: When it decided.
+    ///   - decisionDate: When it was made.
     ///   - isAutomated: Whether an automated check decided; false by default.
     ///   - appeal: The appeal offered; none by default.
     ///   - caseNumber: The ticket's number an appeal quotes; none by default.
     public init(
         outcome: Outcome,
         reasons: [Reason] = [],
-        decidedDate: Date,
+        decisionDate: Date,
         isAutomated: Bool = false,
         appeal: Appeal? = nil,
         caseNumber: ReportTicket.Number? = nil
     ) {
         self.outcome = outcome
         self.reasons = reasons
-        self.decidedDate = decidedDate
+        self.decisionDate = decisionDate
         self.isAutomated = isAutomated
         self.appeal = appeal
         self.caseNumber = caseNumber
