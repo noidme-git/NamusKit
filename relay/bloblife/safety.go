@@ -9,12 +9,6 @@ import (
 	"github.com/noidme-git/NamusKit/relay/contract"
 )
 
-// Effects are what the server carries out after a decision, beyond keeping the record it returns.
-type Effects struct {
-	// Draft is a ticket for the moderators; nil for none.
-	Draft *contract.TicketDraft
-}
-
 // Due reports whether the classifier is to be asked about record now: the namespace has one, the blob is pending,
 // and its next check has come. The server asks, with Check, when a blob is uploaded and whenever its clock passes a
 // pending blob's NextCheck.

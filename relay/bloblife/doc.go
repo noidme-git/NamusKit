@@ -16,6 +16,9 @@
 //     the classifier's label, which the server hands to the moderation worker. A check that reaches no verdict, as
 //     when the classifier's service is down, keeps the blob pending and due again after a wait that grows with each
 //     try; the server, which owns the clock, runs it again then.
+//   - Retention deletes a blob no live event named within OrphanAfter of its upload, one no live event has named for
+//     UnusedAfter, and any blob past its Lifetime, by its record and the time; never one a ticket holds, or one
+//     quarantined for a moderator.
 //
 // It works on values, the ban list and the time it's given, and the classifier it's made with: no I/O and no
 // logging. The server logs what it does with the effects, in counts.

@@ -24,7 +24,7 @@ type Options struct {
 }
 
 // Policy is a namespace's rules for its blobs. Its zero value serves no pending blob, waits the default times between
-// checks, and keeps DefaultMaxOwners owners a blob.
+// checks, keeps DefaultMaxOwners owners a blob, and deletes no blob by a clock.
 type Policy struct {
 	// ServePending lets the server serve a blob before a classifier has found it clean. It is false for public
 	// images, so a reader gets nothing until the check is done, and true for sealed bytes, which no one checks.
@@ -41,6 +41,15 @@ type Policy struct {
 	RetryFirst time.Duration
 	// RetryLongest is the longest wait between tries, no shorter than RetryFirst. Zero waits DefaultRetryLongest.
 	RetryLongest time.Duration
+	// OrphanAfter deletes a blob no live event has named this long after its upload, as a photo uploaded for a
+	// listing never published; zero for never.
+	OrphanAfter time.Duration
+	// UnusedAfter deletes a blob no live event has named for this long since one last did, as a photo of a listing
+	// deleted; zero for never.
+	UnusedAfter time.Duration
+	// Lifetime deletes a blob this long after its upload, however it's named, as sealed bytes in transit; zero for
+	// never.
+	Lifetime time.Duration
 	// MaxOwners is the most owners a blob has, up to MostOwners: an upload by one more uploader is refused. Zero keeps
 	// DefaultMaxOwners.
 	MaxOwners int
@@ -75,7 +84,7 @@ type Lifecycle struct {
 // New makes a Lifecycle, or refuses options that break their rules with an error that wraps ErrOptions and says
 // which: a Bans or Now not given; no Classifier where pending blobs aren't served, so no blob would ever be; a
 // Classifier with no DefaultClass; a label or class that isn't a name; a wait below zero, or a first wait longer than
-// the longest; or a MaxOwners below zero or above MostOwners.
+// the longest; a retention clock below zero; or a MaxOwners below zero or above MostOwners.
 func New(options Options) (*Lifecycle, error) {
 	switch {
 	case options.Bans == nil:
@@ -108,6 +117,8 @@ func (p Policy) resolve(classifies bool) (Policy, error) {
 	switch {
 	case p.RetryFirst < 0 || p.RetryLongest < 0:
 		return Policy{}, fmt.Errorf("%w: a wait below zero", ErrOptions)
+	case p.OrphanAfter < 0 || p.UnusedAfter < 0 || p.Lifetime < 0:
+		return Policy{}, fmt.Errorf("%w: a retention clock below zero", ErrOptions)
 	case p.MaxOwners < 0 || p.MaxOwners > MostOwners:
 		return Policy{}, fmt.Errorf("%w: a MaxOwners below zero or above %d", ErrOptions, MostOwners)
 	}

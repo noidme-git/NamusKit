@@ -27,6 +27,25 @@ type Record struct {
 	NextCheck time.Time
 	// Tries counts the checks in a row that reached no verdict, from which the wait before the next grows.
 	Tries int
+	// Referenced is when a live event last named the blob; zero for never.
+	Referenced time.Time
+	// Holds are the tickets that hold the blob, by their names, in order.
+	Holds []string
+}
+
+// IsHeld reports whether the blob is kept for a moderator, past every retention clock: a ticket holds it, or it's
+// quarantined, as a flagged or blocked blob is until a moderator decides it or a takedown deletes it.
+func (r Record) IsHeld() bool {
+	return len(r.Holds) > 0 || r.Quarantined
+}
+
+// Effects are what the server carries out after a decision, beyond keeping the record it returns.
+type Effects struct {
+	// Draft is a ticket about the blob for the moderators, which the server hands to the moderation worker; nil for
+	// none.
+	Draft *contract.TicketDraft
+	// Removal, when it isn't empty, says why the server deletes the blob's bytes and its record now.
+	Removal Removal
 }
 
 // Descriptor is a blob as a server describes it to a client (BUD-02), as its JSON gives it.
