@@ -349,7 +349,8 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   that a kit's tests need nothing above it: a manual clock that moves only when the test moves it and tells when code
   has started waiting, an immediate clock that records each sleep, secret and file stores that fail the operations a
   test picks, a wait until a condition holds that only the suite's time limit bounds, a seeded random number
-  generator, and sample text that breaks code assuming one byte per character.
+  generator, sample text that breaks code assuming one byte per character, and the one writer of the relay vectors: a
+  check that the committed cases of one area are what the kit makes.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: everything in
   NamusKitCoreTesting, which it re-exports, a stub HTTP server inside the process that records requests and gives a
   route for the API kit's client, and identities and keys from a seed.
@@ -358,8 +359,9 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, the checks CI runs on every pull request and how to run
 them yourself, the publish guard to turn on before your first push, the release gate, and how NamusKitNostr is checked
-against another Nostr implementation. To report a vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening
-an issue.
+against another Nostr implementation. The vectors a relay's tests read are made again with `Tools/relay-vectors/run.sh`,
+as [relay-vectors/README.md](relay-vectors/README.md) says. To report a vulnerability, follow [SECURITY.md](SECURITY.md)
+instead of opening an issue.
 
 ## Licence
 
