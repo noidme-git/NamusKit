@@ -171,7 +171,8 @@ func TestTagsTakesAnIdentifierThatFitsAnAddress(t *testing.T) {
 		wants string
 	}{
 		{"the longest d", [][]string{{"d", longest}}, ""},
-		{"a d a letter longer", [][]string{{"d", longest + "c"}}, "invalid: a tag's value is malformed [tags.malformed@d]"},
+		{"a d a letter longer", [][]string{{"d", longest + "c"}},
+			"invalid: a tag's value is malformed [tags.malformed@d]"},
 		{"an empty d", [][]string{{"d", ""}}, "invalid: a tag's value is malformed [tags.malformed@d]"},
 		{"a d with a space", [][]string{{"d", "a b"}}, "invalid: a tag's value is malformed [tags.malformed@d]"},
 		{"no d", nil, "invalid: a required tag is missing [tags.missing@d]"},
@@ -261,7 +262,8 @@ func TestTagsRefusesOptions(t *testing.T) {
 			}},
 		{"prefixes that aren't a server's folder",
 			shapeOf(`{"name": "v", "value": {"url": ["https://media.example.org", "media.example.org/",
-				"https://user@media.example.org/", "https://media.example.org/?a=1/", "https://media.example.org/a/"]}}`),
+				"https://user@media.example.org/", "https://media.example.org/?a=1/",
+				"https://media.example.org/a/"]}}`),
 			[]string{
 				at + ".tags[0].value.url[0]: a prefix that isn't a server's folder, ending in a slash",
 				at + ".tags[0].value.url[1]: a prefix that isn't a server's folder, ending in a slash",
