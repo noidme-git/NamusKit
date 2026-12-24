@@ -343,6 +343,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitChatUI:** `MessengerConversationService`, now NamusKitChatMessaging's; `ComposerMode.messageID`, whose cases
   now carry a `MessageRecord.Key`; and `ContentKind(_:media:)` and `DeliveryStatus(_:)` for a NamusKitMessaging
   `Message`: use `ContentKind(_:media:)` with a `MessageRecord`, and the record's status (29e77f578, 850161c4d).
+- **NamusKitChatsUI:** `InboxModel`'s initialiser over a NamusKitMessaging store: use NamusKitChatMessaging's
+  `MessengerInbox`, whose `model` is an inbox over the messenger and its store; `MessageIndexer`, now
+  NamusKitChatMessaging's; `MessagePreview(_:)` for a NamusKitMessaging `Message`: use it with a `MessageRecord`; and
+  `MessageMatch.ID`: a match's `id` is its message's `MessageRecord.Key` (8454cde29).
 - **NamusKitContactsUI:** `MuteStore`, `InMemoryMuteStore`, and `ContactProfileModel`'s `mute(for:)` with a `Duration`
   and `mute(until:)`: give the model NamusKitNotifications' `MuteList`, and use `mute(for:)` with a `MuteLength`
   (0e3159a50).
