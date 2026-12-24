@@ -12,8 +12,10 @@ import (
 // The level rules. Every package names its level in its doc comment, on a line of its own: "Level: atom.",
 // "Level: molecule.", "Level: organism." or "Level: template.". A package uses only its own level and those below.
 // An atom is a value, a rule, a parser or a seam; a molecule composes atoms and takes the time and randomness as
-// values; so neither does I/O nor reads or waits on the clock, which organisms own. The rules read a package's
-// non-test files: its tests may read fixtures and use test support.
+// values; so neither does I/O, reads or waits on the clock, nor draws on randomness the program shares (crypto/rand,
+// or math/rand's functions over its shared source), which organisms own. An atom or molecule reads random bytes from
+// an io.Reader it was given, or makes a source of its own from a seed (rand.New, rand.NewPCG, rand.NewChaCha8). The
+// rules read a package's non-test files: its tests may read fixtures and use test support.
 
 // The rules a package can break, as its problems name them.
 const (
@@ -23,6 +25,7 @@ const (
 	ruleUpward       = "an upward import"
 	ruleIO           = "I/O in an atom or molecule"
 	ruleClock        = "the clock in an atom or molecule"
+	ruleRandom       = "shared randomness in an atom or molecule"
 )
 
 // The module path the fixture trees under testdata/levels import their own packages by.
@@ -58,6 +61,31 @@ func readsClock(name string) bool {
 		"NewTicker"}, name)
 }
 
+// drawsShared reports whether a name of math/rand or math/rand/v2 draws from the source the program shares: every
+// name but the types and the constructors of a source of one's own, made from a seed or a source the code was given.
+func drawsShared(name string) bool {
+	return !slices.Contains([]string{"New", "NewSource", "NewPCG", "NewChaCha8", "NewZipf", "Rand", "Source",
+		"Source64", "PCG", "ChaCha8", "Zipf"}, name)
+}
+
+// sharedSource is a standard library package whose functions read what the whole program shares, which an atom or
+// molecule takes as a value instead: its import path, the name it is imported by unless renamed, the rule a read
+// breaks, and which of its names read.
+type sharedSource struct {
+	importPath, name, rule string
+	reads                  func(name string) bool
+}
+
+// sharedSources lists the packages whose functions read a shared source: the real clock, and the random source the
+// program seeds as it starts. crypto/rand, which is all shared randomness, is refused at its import.
+func sharedSources() []sharedSource {
+	return []sharedSource{
+		{"time", "time", ruleClock, readsClock},
+		{"math/rand", "rand", ruleRandom, drawsShared},
+		{"math/rand/v2", "rand", ruleRandom, drawsShared},
+	}
+}
+
 // packageLevel reads the level a package's non-test files declare, with the problems of its level lines.
 func packageLevel(read tree, p goPackage) (string, []problem) {
 	var levels []string
@@ -86,22 +114,26 @@ func packageLevel(read tree, p goPackage) (string, []problem) {
 	return "", problems
 }
 
-// clockProblems finds a file's reads of the real clock: a function of package time that reads or waits on it,
-// called or taken as a value, under any name the file imports time by.
-func clockProblems(read tree, f goFile) []problem {
+// sharedSourceProblems finds a file's reads of a shared source: a function of a package sharedSources lists that
+// reads it, called or taken as a value, under any name the file imports the package by.
+func sharedSourceProblems(read tree, f goFile) []problem {
 	var problems []problem
-	names := map[string]bool{}
+	sources, names := sharedSources(), map[string]sharedSource{}
 	for _, spec := range f.syntax.Imports {
-		if spec.Path.Value != `"time"` {
+		importPath, err := strconv.Unquote(spec.Path.Value)
+		index := slices.IndexFunc(sources, func(s sharedSource) bool { return s.importPath == importPath })
+		if err != nil || index < 0 {
 			continue
 		}
+		source := sources[index]
 		switch {
 		case spec.Name == nil:
-			names["time"] = true
+			names[source.name] = source
 		case spec.Name.Name == ".":
-			problems = append(problems, problem{read.position(spec.Pos()), ruleClock, "time imported with a dot"})
+			problems = append(problems, problem{read.position(spec.Pos()), source.rule,
+				importPath + " imported with a dot"})
 		case spec.Name.Name != "_":
-			names[spec.Name.Name] = true
+			names[spec.Name.Name] = source
 		}
 	}
 	ast.Inspect(f.syntax, func(node ast.Node) bool {
@@ -109,8 +141,11 @@ func clockProblems(read tree, f goFile) []problem {
 		if !isSelector {
 			return true
 		}
-		if pkg, isName := selector.X.(*ast.Ident); isName && names[pkg.Name] && readsClock(selector.Sel.Name) {
-			problems = append(problems, problem{read.position(selector.Pos()), ruleClock, "time." + selector.Sel.Name})
+		if pkg, isName := selector.X.(*ast.Ident); isName {
+			if source, imported := names[pkg.Name]; imported && source.reads(selector.Sel.Name) {
+				problems = append(problems, problem{read.position(selector.Pos()), source.rule,
+					source.importPath + "." + selector.Sel.Name})
+			}
 		}
 		return true
 	})
@@ -148,9 +183,12 @@ func levelProblems(read tree, module string) []problem {
 				if below && doesIO(importPath) {
 					problems = append(problems, problem{at, ruleIO, importPath})
 				}
+				if below && importPath == "crypto/rand" {
+					problems = append(problems, problem{at, ruleRandom, importPath})
+				}
 			}
 			if below {
-				problems = append(problems, clockProblems(read, f)...)
+				problems = append(problems, sharedSourceProblems(read, f)...)
 			}
 		}
 	}
@@ -193,6 +231,17 @@ func TestLevelRules(t *testing.T) {
 			{"molecule/molecule.go:9", ruleClock, "time.Now"},
 			{"molecule/molecule.go:12", ruleClock, "time.Since"},
 			{"molecule/molecule.go:15", ruleClock, "time.Sleep"},
+		}},
+		{"cryptorand", []problem{
+			{"atom/atom.go:6", ruleRandom, "crypto/rand"},
+			{"molecule/molecule.go:7", ruleRandom, "crypto/rand"},
+		}},
+		{"mathrand", []problem{
+			{"dotted/dotted.go:6", ruleRandom, "math/rand/v2 imported with a dot"},
+			{"molecule/molecule.go:9", ruleRandom, "math/rand/v2.IntN"},
+			{"molecule/molecule.go:12", ruleRandom, "math/rand/v2.Uint64"},
+			{"molecule/molecule.go:15", ruleRandom, "math/rand/v2.Shuffle"},
+			{"older/older.go:9", ruleRandom, "math/rand.Intn"},
 		}},
 	}
 	for _, test := range tests {
