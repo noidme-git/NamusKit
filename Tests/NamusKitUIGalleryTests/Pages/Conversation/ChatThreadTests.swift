@@ -145,7 +145,10 @@ struct ChatThreadTests {
     func retryingAnOffer() throws {
         func thread(_ id: String) -> ChatThread {
             var chat = SampleChats.chat(id, at: now)
-            chat.messages = [SampleMessage(id: "o", author: nil, date: now, content: .offer(2_000), status: .failed)]
+            chat.messages = [SampleMessage(
+                id: "o", author: nil, date: now, content: .offer(SampleOfferStep(offer: "o", .make, amount: 2_000)),
+                status: .failed
+            )]
             return ChatThread(chat)
         }
         var direct = thread(SampleChats.featured.id)

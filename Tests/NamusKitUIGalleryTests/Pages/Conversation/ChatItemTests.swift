@@ -20,7 +20,10 @@ struct ChatItemTests {
         var chat = SampleChats.chat(id, at: now)
         chat.messages = [
             SampleMessage(id: "words", author: nil, date: now, content: .text("On my way"), status: .failed),
-            SampleMessage(id: "offer", author: nil, date: now, content: .offer(2_000), status: .failed)
+            SampleMessage(
+                id: "offer", author: nil, date: now,
+                content: .offer(SampleOfferStep(offer: "offer", .make, amount: 2_000)), status: .failed
+            )
         ]
         return ChatThread(chat)
     }
