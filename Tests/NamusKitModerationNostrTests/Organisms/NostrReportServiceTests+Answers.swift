@@ -22,32 +22,49 @@ extension NostrReportServiceTests {
         }
     }
 
-    /// Each answer the operator's relay may give, whether it takes the report, and what that comes to.
-    static let answers: [(isAccepted: Bool, message: String, came: Came)] = [
-        (true, "", .sent),
-        (true, "duplicate: already have this event", .sent),
-        (false, "rate-limited: slow down [rate.network retry=3]", .failed(.rateLimited(retryAfter: .seconds(3)))),
-        (false, "rate-limited: slow down", .failed(.rateLimited(retryAfter: nil))),
-        (false, "error: the database is down", .failed(.unavailable)),
-        (false, "pow: difficulty 8 is less than 12", .failed(.refused)),
-        (false, "blocked: you are banned", .failed(.refused)),
-        (false, "invalid: a report needs a reason [intake.reason@content]", .failed(.refused)),
-        (false, "restricted: reports only from the app", .failed(.refused)),
-        (false, "auth-required: log in first", .failed(.refused)),
-        (false, "rate-limited: daily reports reached [quota.reports]", .failed(.refused))
+    /// An answer the operator's relay may give: whether it takes the report, its message, and what that comes to.
+    struct Answer: Sendable, CustomTestStringConvertible {
+        let isAccepted: Bool
+        let message: String
+        let came: Came
+
+        init(_ isAccepted: Bool, _ message: String, _ came: Came) {
+            self.isAccepted = isAccepted
+            self.message = message
+            self.came = came
+        }
+
+        var testDescription: String {
+            message.isEmpty ? "OK" : message
+        }
+    }
+
+    /// Each answer the operator's relay may give, and what it comes to.
+    static let answers: [Answer] = [
+        Answer(true, "", .sent),
+        Answer(true, "duplicate: already have this event", .sent),
+        Answer(false, "rate-limited: slow down [rate.network retry=3]", .failed(.rateLimited(retryAfter: .seconds(3)))),
+        Answer(false, "rate-limited: slow down", .failed(.rateLimited(retryAfter: nil))),
+        Answer(false, "error: the database is down", .failed(.unavailable)),
+        Answer(false, "pow: difficulty 8 is less than 12", .failed(.refused)),
+        Answer(false, "blocked: you are banned", .failed(.refused)),
+        Answer(false, "invalid: a report needs a reason [intake.reason@content]", .failed(.refused)),
+        Answer(false, "restricted: reports only from the app", .failed(.refused)),
+        Answer(false, "auth-required: log in first", .failed(.refused)),
+        Answer(false, "rate-limited: daily reports reached [quota.reports]", .failed(.refused))
     ]
 
     @Test("Each answer of the operator's relay comes to what its verdict says", arguments: answers)
-    func eachAnswer(isAccepted: Bool, message: String, came: Came) async throws {
+    func eachAnswer(_ answer: Answer) async throws {
         let harness = ReportHarness()
         let sockets = try await harness.open()
 
         let filing = try await harness.file(
             try ReportHarness.report(), on: sockets,
-            answering: [{ ReportHarness.answer($0, isAccepted: isAccepted, message) }]
+            answering: [{ ReportHarness.answer($0, isAccepted: answer.isAccepted, answer.message) }]
         )
 
-        #expect(Came(filing.outcome) == came)
+        #expect(Came(filing.outcome) == answer.came)
         #expect(filing.events.count == 1)
     }
 
@@ -62,7 +79,9 @@ extension NostrReportServiceTests {
 
         let filing = try await harness.file(
             try ReportHarness.report(), on: sockets,
-            answering: [{ ReportHarness.answer($0, isAccepted: false, "pow: more work needed") }, ReportHarness.accepted]
+            answering: [
+                { ReportHarness.answer($0, isAccepted: false, "pow: more work needed") }, ReportHarness.accepted
+            ]
         )
 
         #expect(try filing.update().state == .sent)
