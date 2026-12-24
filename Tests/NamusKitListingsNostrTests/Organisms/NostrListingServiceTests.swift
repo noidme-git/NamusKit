@@ -188,6 +188,22 @@ struct NostrListingServiceTests {
         #expect(await market.app.receivedEvents.isEmpty)
     }
 
+    // MARK: The app's centre
+
+    @Test func aCentreMadeWithTheServicesOwnerEditsTheListingsTheServicePosts() async throws {
+        let service = market.service()
+        let id = try await service.create(in: Samples.bicycles, Samples.content(), key: Samples.write).id
+        let clock = market.clock
+        let center = ListingCenter(
+            service: service, account: service.owner, store: market.store, clock: clock, now: { clock.date }
+        )
+
+        let draft = try await center.makeDraft(editing: id)
+
+        #expect(service.owner == Samples.sellerID)
+        #expect(draft.listingID == id)
+    }
+
     // MARK: The data wipe
 
     @Test func theServiceAddsTheStepsThatRemoveItsListingsAndWhereEachWent() {

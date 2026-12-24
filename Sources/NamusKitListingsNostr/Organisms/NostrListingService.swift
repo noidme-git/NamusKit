@@ -21,6 +21,7 @@ import NamusKitPlacesNostr
 ///     photos: BlossomClient(servers: [photoServer]),
 ///     log: log
 /// )
+/// let center = ListingCenter(service: service, account: service.owner, store: files, log: log)
 /// service.register(into: &registry)        // its steps of the app's data wipe
 /// ```
 ///
@@ -96,6 +97,11 @@ public struct NostrListingService: ListingService {
             self.policy = policy
         }
     }
+
+    /// The person the service posts as, the owner of every listing it posts: its signer's key, as NamusKitNostr's
+    /// `PersonKeys.npub` names it. Make the app's `ListingCenter` with it as its account, so the person's own listings
+    /// are theirs to change.
+    public let owner: PersonID
 
     /// The marketplace, over the area of listings.
     let listings: AreaListingService
@@ -179,6 +185,7 @@ public struct NostrListingService: ListingService {
         let savedListings = SavedListingsBookmarks(
             relays: relays, relay: configuration.relay, signer: signer, codec: codec, now: now, log: log
         )
+        self.owner = owner
         self.posts = posts
         listings = AreaListingService(
             owner: owner,

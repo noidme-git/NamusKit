@@ -92,7 +92,7 @@ extension DeletionTests {
         // The app's centre starts over the service and the same store, and clears the photos none of its drafts shows.
         let clock = market.clock
         let center = ListingCenter(
-            service: service, account: Samples.sellerID, store: market.store, clock: clock, now: { clock.date }
+            service: service, account: service.owner, store: market.store, clock: clock, now: { clock.date }
         )
         try await center.start()
         await center.stop()
