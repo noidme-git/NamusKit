@@ -30,3 +30,10 @@ const (
 	// WriteNeedsAttestation is a write its rule takes only with an attestation, from a connection that holds none.
 	WriteNeedsAttestation Refusal = "write.attest"
 )
+
+// The gate's refusals of logins.
+const (
+	// LoginBanned is a login as a key the relay bans, or from a device it bans. It says neither which, so a refusal
+	// gives no hint of what to change to get around it.
+	LoginBanned Refusal = "ban.login"
+)
