@@ -17,6 +17,11 @@ import NamusKitRealtime
 /// newest at each ``Event/Address``; of two versions of one date, the one with the lower ID; and of an ephemeral kind,
 /// none, passing each to the subscriptions open as it comes.
 ///
+/// It takes deletions as NIP-09 says: only the author's own events go, by ID, and by address the versions dated up to
+/// the deletion; what went is refused when it comes again, with `deleted: user requested deletion`, while a newer
+/// version is taken. It refuses, as `invalid:`, a deletion that names no event and no address, no kind, a deletion, or
+/// another author's address.
+///
 /// It checks each event's ID and signature, and answers as strfry does: `duplicate: have this event` with an
 /// acceptance for an event it holds already, `replaced: have newer event` with a refusal for a version older than the
 /// one it keeps, and `invalid: bad signature` or `invalid: id mismatch` for an event that isn't authentic. Its policy
@@ -45,6 +50,10 @@ public actor InMemoryRelay: RelayService {
     private var isReachable = true
     /// The events it keeps, by ID.
     private var kept: [Event.ID: Event] = [:]
+    /// The events their authors deleted by ID (NIP-09): each is refused when it comes again.
+    private var deletedIDs: Set<AuthoredID> = []
+    /// For each address its author deleted, the latest deletion's date: the versions dated up to it are refused.
+    private var deletedAddresses: [Event.Address: Date] = [:]
     /// The open subscriptions, by ID.
     private var subscriptions: [String: OpenSubscription] = [:]
     /// The last token given to a subscription; tokens are never reused.
@@ -161,6 +170,12 @@ public actor InMemoryRelay: RelayService {
         if let refusal = policy(event) {
             return .refused(refusal)
         }
+        if let refusal = deletionRefusal(of: event) {
+            return .refused(refusal)
+        }
+        if isDeleted(event) {
+            return .refused(Answer.deleted)
+        }
         if event.kind.isEphemeral {
             deliver(event)
             return .accepted(Answer.taken)
@@ -169,9 +184,61 @@ public actor InMemoryRelay: RelayService {
             guard Self.comesFirst(event, current) else { return .refused(Answer.replaced) }
             kept[current.id] = nil
         }
+        if let targets = event.deletionTargets {
+            takeDown(targets, deletedBy: event)
+        }
         kept[event.id] = event
         deliver(event)
         return .accepted(Answer.taken)
+    }
+
+    // MARK: Deletions
+
+    /// Why the relay refuses `event` as a deletion (NIP-09), or `nil` when it isn't one or the relay takes it. A
+    /// deletion must name an event or an address, and a kind; it may name neither a deletion, by its kind or its ID,
+    /// since taking one down would bring back what it took down, nor another author's address.
+    private func deletionRefusal(of event: Event) -> RelayReason? {
+        guard event.kind == .deletion else { return nil }
+        let ids = event.tags(named: "e").compactMap { tag in tag.value.flatMap { try? Event.ID(hexEncoded: $0) } }
+        let addresses = event.tags(named: "a").compactMap { tag in tag.value.flatMap(Event.Address.init(tagValue:)) }
+        let kinds = event.tags(named: "k").compactMap(\.value)
+        if ids.isEmpty, addresses.isEmpty {
+            return Answer.deletesNothing
+        }
+        if kinds.isEmpty {
+            return Answer.deletesNoKind
+        }
+        if kinds.contains(Event.Kind.deletion.description) || ids.contains(where: { kept[$0]?.kind == .deletion }) {
+            return Answer.deletesADeletion
+        }
+        if addresses.contains(where: { $0.author != event.author }) {
+            return Answer.deletesAnotherAuthors
+        }
+        return nil
+    }
+
+    /// Takes down what `deletion` names of its author's: the events by ID, and the versions at each address dated up
+    /// to the deletion; and remembers both, to refuse them when they come again.
+    private func takeDown(_ targets: (ids: Set<Event.ID>, addresses: Set<Event.Address>), deletedBy deletion: Event) {
+        for id in targets.ids {
+            deletedIDs.insert(AuthoredID(id: id, author: deletion.author))
+            if kept[id]?.author == deletion.author {
+                kept[id] = nil
+            }
+        }
+        for address in targets.addresses {
+            deletedAddresses[address] = max(deletedAddresses[address] ?? deletion.createdAt, deletion.createdAt)
+            kept = kept.filter { $0.value.address != address || $0.value.createdAt > deletion.createdAt }
+        }
+    }
+
+    /// Whether `event`'s author deleted it: by its ID, or by its address at its date or later.
+    private func isDeleted(_ event: Event) -> Bool {
+        if deletedIDs.contains(AuthoredID(id: event.id, author: event.author)) {
+            return true
+        }
+        guard let address = event.address, let deletedUpTo = deletedAddresses[address] else { return false }
+        return event.createdAt <= deletedUpTo
     }
 
     /// Why `event` isn't authentic, as strfry words it, or `nil` when it is: its ID must be its content's, and its
@@ -219,6 +286,12 @@ public actor InMemoryRelay: RelayService {
             : lhs.id.rawRepresentation.lexicographicallyPrecedes(rhs.id.rawRepresentation)
     }
 
+    /// An event's ID with the author a deletion names it for: only that author's event of the ID goes.
+    private struct AuthoredID: Hashable {
+        let id: Event.ID
+        let author: PublicKey
+    }
+
     /// A subscription the relay sends new events to.
     private struct OpenSubscription {
         /// The token of the subscribe call that opened it.
@@ -239,5 +312,15 @@ public actor InMemoryRelay: RelayService {
         static let idMismatch = RelayReason("invalid: id mismatch")
         /// A version of a thing older than the one it keeps, or of the same date with a higher ID.
         static let replaced = RelayReason("replaced: have newer event")
+        /// An event its author deleted.
+        static let deleted = RelayReason("deleted: user requested deletion")
+        /// A deletion that names no event and no address.
+        static let deletesNothing = RelayReason("invalid: a deletion must name an event or an address")
+        /// A deletion that names no kind.
+        static let deletesNoKind = RelayReason("invalid: a deletion must name the kinds it deletes")
+        /// A deletion that names a deletion.
+        static let deletesADeletion = RelayReason("invalid: a deletion can't delete a deletion")
+        /// A deletion that names another author's address.
+        static let deletesAnotherAuthors = RelayReason("invalid: a deletion can't delete another author's events")
     }
 }
