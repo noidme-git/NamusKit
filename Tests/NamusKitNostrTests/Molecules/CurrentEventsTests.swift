@@ -38,6 +38,22 @@ struct CurrentEventsTests {
         try #require(Event.Address(kind: kind, author: key.publicKey, identifier: identifier))
     }
 
+    /// `key`'s deletion (NIP-09) of the events `ids` names, of `kinds`, and of the versions at `addresses`, dated
+    /// `seconds` after ``start``.
+    static func deletion(
+        of ids: [Event.ID] = [],
+        kinds: Set<Event.Kind> = [],
+        addresses: [Event.Address] = [],
+        by key: PrivateKey = author,
+        at seconds: TimeInterval
+    ) throws -> Event {
+        let date = start.addingTimeInterval(seconds)
+        let deletion = try UnsignedEvent.deletion(
+            of: ids, kinds: kinds, addresses: addresses, by: key.publicKey, createdAt: date
+        )
+        return try deletion.signed(with: key)
+    }
+
     // MARK: Keys
 
     @Test("A newer version of a replaceable event replaces the one at its address")
@@ -130,5 +146,111 @@ struct CurrentEventsTests {
         #expect(current.apply(tooFar, at: arrival) == [])
         #expect(current.apply(justInTime, at: arrival) == [.added(justInTime)])
         #expect(current.events == [justInTime])
+    }
+
+    // MARK: Deletions
+
+    @Test("Its author's deletion by ID removes an event, which stays gone when it arrives again")
+    func deletionByIDRemoves() throws {
+        var current = CurrentEvents()
+        let note = try Self.event("hello", at: 10)
+        let deletion = try Self.deletion(of: [note.id], kinds: [.textNote], at: 20)
+        _ = current.apply(note, at: Self.now)
+        #expect(current.apply(deletion, at: Self.now) == [.removed(note.id, .deleted)])
+        #expect(current.apply(note, at: Self.now) == [])
+        #expect(current.events == [])
+    }
+
+    @Test("A deletion that arrives before its event keeps the event out")
+    func deletionBeforeItsEvent() throws {
+        var current = CurrentEvents()
+        let note = try Self.event("hello", at: 10)
+        let deletion = try Self.deletion(of: [note.id], kinds: [.textNote], at: 20)
+        #expect(current.apply(deletion, at: Self.now) == [])
+        #expect(current.apply(note, at: Self.now) == [])
+        #expect(current.events == [])
+    }
+
+    @Test("A deletion by ID from anyone but the event's author is ignored, whenever it arrives")
+    func deletionByIDFromAnotherAuthorIgnored() throws {
+        let note = try Self.event("hello", at: 10)
+        let deletion = try Self.deletion(of: [note.id], kinds: [.textNote], by: Self.other, at: 20)
+
+        var deletionLast = CurrentEvents()
+        _ = deletionLast.apply(note, at: Self.now)
+        #expect(deletionLast.apply(deletion, at: Self.now) == [])
+
+        var deletionFirst = CurrentEvents()
+        _ = deletionFirst.apply(deletion, at: Self.now)
+        #expect(deletionFirst.apply(note, at: Self.now) == [.added(note)])
+
+        #expect(deletionLast.events == [note])
+        #expect(deletionFirst.events == [note])
+    }
+
+    @Test("A deletion by address removes the versions dated up to its date, and a newer version comes back")
+    func deletionByAddressRemovesUpToItsDate() throws {
+        var current = CurrentEvents()
+        let address = try Self.address(.applicationData, "bike")
+        let older = try Self.event("bike", kind: .applicationData, tags: [.identifier("bike")], at: 10)
+        let deleted = try Self.event("bike, again", kind: .applicationData, tags: [.identifier("bike")], at: 20)
+        let newer = try Self.event("bike, back", kind: .applicationData, tags: [.identifier("bike")], at: 30)
+        let deletion = try Self.deletion(addresses: [address], at: 20)
+        _ = current.apply(deleted, at: Self.now)
+        #expect(current.apply(deletion, at: Self.now) == [.removed(deleted.id, .deleted)])
+        // An older copy from another relay stays out, as does the deleted version itself.
+        #expect(current.apply(older, at: Self.now) == [])
+        #expect(current.apply(deleted, at: Self.now) == [])
+        #expect(current.event(at: address) == nil)
+        #expect(current.apply(newer, at: Self.now) == [.added(newer)])
+        #expect(current.event(at: address) == newer)
+    }
+
+    @Test("A deletion by address that's older than the version there leaves it")
+    func olderDeletionByAddressLeavesNewerVersion() throws {
+        var current = CurrentEvents()
+        let address = try Self.address(.metadata)
+        let profile = try Self.event("profile", kind: .metadata, at: 30)
+        _ = current.apply(profile, at: Self.now)
+        #expect(current.apply(try Self.deletion(addresses: [address], at: 20), at: Self.now) == [])
+        #expect(current.event(at: address) == profile)
+    }
+
+    @Test("A deletion naming another author's address is ignored")
+    func deletionOfAnotherAuthorsAddressIgnored() throws {
+        var current = CurrentEvents()
+        let address = try Self.address(.applicationData, "bike")
+        let bike = try Self.event("bike", kind: .applicationData, tags: [.identifier("bike")], at: 10)
+        // The kit's builder refuses another author's address, so this one is written by hand, as a stranger might.
+        let deletion = try UnsignedEvent(
+            author: Self.other.publicKey, kind: .deletion, tags: [.address(address), .kind(.applicationData)],
+            createdAt: Self.start.addingTimeInterval(20)
+        ).signed(with: Self.other)
+        _ = current.apply(bike, at: Self.now)
+        #expect(current.apply(deletion, at: Self.now) == [])
+        #expect(current.event(at: address) == bike)
+    }
+
+    @Test("A replaceable event deleted by ID leaves no version there until a newer one arrives")
+    func versionDeletedByIDKeepsOlderOut() throws {
+        var current = CurrentEvents()
+        let address = try Self.address(.metadata)
+        let older = try Self.event("first", kind: .metadata, at: 10)
+        let latest = try Self.event("second", kind: .metadata, at: 20)
+        let newer = try Self.event("third", kind: .metadata, at: 30)
+        _ = current.apply(latest, at: Self.now)
+        #expect(current.apply(try Self.deletion(of: [latest.id], kinds: [.metadata], at: 25), at: Self.now)
+            == [.removed(latest.id, .deleted)])
+        #expect(current.apply(older, at: Self.now) == [])
+        #expect(current.event(at: address) == nil)
+        #expect(current.apply(newer, at: Self.now) == [.added(newer)])
+    }
+
+    @Test("A deletion is never one of the events")
+    func deletionIsNotAnEvent() throws {
+        var current = CurrentEvents()
+        let note = try Self.event("hello", at: 10)
+        #expect(current.apply(try Self.deletion(of: [note.id], kinds: [.textNote], at: 20), at: Self.now) == [])
+        #expect(current.events == [])
     }
 }

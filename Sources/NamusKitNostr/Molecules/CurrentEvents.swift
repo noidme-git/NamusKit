@@ -9,6 +9,13 @@ import NamusKitCore
 /// thing of its own, under its ``Event/ID``. An event that's already there changes nothing, and so does an older
 /// version that arrives later. An event dated more than 15 minutes after it arrives is ignored.
 ///
+/// A deletion (NIP-09, kind 5) is never one of the events: it takes down its author's own, through its
+/// ``Event/deletionTargets``, and a deletion by anyone else changes nothing. By ID, it takes that event down; by
+/// address, the versions there dated up to the deletion's date, while a newer version comes back. What it took down
+/// stays out when it arrives again, from another relay, say, and so does what it names before that arrives. A thing
+/// whose latest version was deleted by ID has no version until a newer one arrives: an older copy stays out, as a
+/// relay that replaced it would have it.
+///
 /// ```swift
 /// var current = CurrentEvents()
 /// for event in arrived {
@@ -28,6 +35,15 @@ public struct CurrentEvents: Sendable {
 
         /// A newer version of a thing, in place of the one with the ID `old`.
         case replaced(old: Event.ID, new: Event)
+
+        /// The event with this ID went, with nothing in its place.
+        case removed(Event.ID, Removal)
+    }
+
+    /// Why an event went.
+    public enum Removal: Sendable, Hashable {
+        /// Its author deleted it.
+        case deleted
     }
 
     /// The rules for which version is current: Core's, which keep every version.
@@ -46,9 +62,20 @@ public struct CurrentEvents: Sendable {
         latest.version(for: .address(address))?.event
     }
 
-    /// Applies an event that arrived at `now`, and returns what it changed.
+    /// Applies an event that arrived at `now`, a deletion or a version of a thing, and returns what it changed.
     public mutating func apply(_ event: Event, at now: Date) -> [Change] {
-        latest.apply(.version(Version(event)), at: now).compactMap(Change.init)
+        latest.apply(Self.update(for: event), at: now).compactMap(Change.init)
+    }
+
+    /// What `event` says to Core's rules: a deletion of its author's events, or a version of a thing.
+    private static func update(for event: Event) -> LatestVersions<Version>.Update {
+        guard let targets = event.deletionTargets else { return .version(Version(event)) }
+        return .deletion(LatestVersions.Deletion(
+            ids: Set(targets.ids.map(OrderedID.init)),
+            keys: Set(targets.addresses.map(Key.address)),
+            by: event.author,
+            at: event.createdAt
+        ))
     }
 }
 
@@ -94,6 +121,8 @@ extension CurrentEvents.Change {
             self = .added(version.event)
         case .replaced(let old, let new):
             self = .replaced(old: old.event.id, new: new.event)
+        case .removed(let version, .deleted):
+            self = .removed(version.event.id, .deleted)
         case .removed:
             return nil
         }
