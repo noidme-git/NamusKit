@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitCore
-import NamusKitPlaces
 
 extension InMemoryListingService {
     // MARK: The catalogue
@@ -37,14 +36,15 @@ extension InMemoryListingService {
 
     // MARK: Reading
 
-    /// A page of the live listings that match the query, in the order they were given and made.
+    /// A page of the live listings the query ``ListingQuery/matches(_:in:currencyCode:locale:areaTolerance:)``, in
+    /// its currency and folded in no language, in the order they were given and made.
     public func search(_ query: ListingQuery, page: String?) async throws(ListingsError) -> ListingResults {
         try await arrive(.search(query, page: page))
         let date = now()
-        let query = query.normalized(locale: nil)
         let tree = try? CategoryTree(storedCategories)
         let matches = listings.filter { listing in
-            listing.state(at: date, lifecycle: lifecycle) == .live && Self.does(listing, match: query, in: tree)
+            listing.state(at: date, lifecycle: lifecycle) == .live
+                && query.matches(listing, in: tree, currencyCode: currencyCode, locale: nil)
         }
         let found = try self.page(of: matches, at: page)
         return ListingResults(listings: found.items, nextPage: found.next, totalCount: matches.count)
@@ -344,52 +344,5 @@ extension InMemoryListingService {
             }
         }
         return storedAllowances
-    }
-
-    /// Whether `listing` matches a normalized `query`: every word in its folded title and details, in the category
-    /// or one under it in `tree`, and its attributes, price and place within the query's.
-    private static func does(_ listing: Listing, match query: ListingQuery, in tree: CategoryTree?) -> Bool {
-        let content = listing.content
-        if query.text.isEmpty == false {
-            let text = TextFolding.fold(content.title + "\n" + content.details, locale: nil)
-            guard query.text.split(separator: " ").allSatisfy({ TextFolding.finds(String($0), in: text) }) else {
-                return false
-            }
-        }
-        if let categoryID = query.categoryID {
-            let isWithin = tree?.isWithin(listing.categoryID, categoryID) ?? (listing.categoryID == categoryID)
-            guard isWithin else { return false }
-        }
-        guard query.constraints.allSatisfy({ $0.value.admits(content.attributes[$0.key]) }) else { return false }
-        if let price = query.price {
-            guard let amount = content.pricing?.amount, price.contains(amount) else { return false }
-        }
-        if let area = query.area {
-            guard area.holds(content.locality) else { return false }
-        }
-        return true
-    }
-}
-
-extension ListingQuery.Constraint {
-    /// Whether a listing's value for the attribute meets the constraint; a missing value meets none.
-    fileprivate func admits(_ value: AttributeValue?) -> Bool {
-        switch (self, value) {
-        case (.anyOf(let options), .choice(let chosen)?): chosen.isDisjoint(with: options) == false
-        case (.between(let bounds), .number(let number)?): bounds.contains(number)
-        case (.between(let bounds), .money(let amount, _)?): bounds.contains(amount)
-        case (.isOn, .flag(true)?): true
-        default: false
-        }
-    }
-}
-
-extension ListingQuery.Area {
-    /// Whether a listing at `locality` is in the area: in its region, or within its radius.
-    fileprivate func holds(_ locality: Listing.Locality?) -> Bool {
-        switch self {
-        case .region(let code): locality?.regionCode == code
-        case .around(let center, let radius): locality?.coordinate.map { center.distance(to: $0) <= radius } ?? false
-        }
     }
 }
