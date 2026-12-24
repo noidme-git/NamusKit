@@ -121,6 +121,25 @@ extension AreaFeedTests {
     }
 
     @Test(
+        "A read no source answered, then failed for good, doesn't read again",
+        arguments: [AreaPostError.unsupported, .malformed]
+    )
+    func unsupportedAfterIncompleteEndIsFinal(error: AreaPostError) async throws {
+        let service = AreaSample.service(on: clock)
+        await service.setReachable(false)
+        let feed = makeFeed(service)
+        await feed.start()
+        _ = await feed.firstSnapshot { $0.phase == .connecting }
+        await clock.waitForSleepers(count: 1)
+
+        await service.endStreams(with: error)
+        let failed = await feed.firstSnapshot { $0.phase != .connecting }
+        #expect(failed?.phase == .unavailable(error))
+        #expect(await feed.isWaitingToReadAgain == false)
+        #expect(clock.sleeperCount == 0)
+    }
+
+    @Test(
         "A backend's wait, when longer than the backoff's, is kept, up to the backoff's longest",
         arguments: [(asked: 5, waited: 5), (asked: 600, waited: 8)]
     )

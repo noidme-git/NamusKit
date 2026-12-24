@@ -80,19 +80,30 @@ extension AreaFeed {
         publish()
     }
 
-    /// Shows that the read running now failed, and reads again after a wait unless it failed for good: the backend
-    /// doesn't do it, or answered in a way that can't be read, and trying again would fail the same way.
+    /// Shows that the read running now failed, and reads again after a wait, unless it failed for good: then no wait
+    /// is left running, not even one that an earlier end of the same read began.
     private func readFailed(_ error: AreaPostError) {
         guard !Task.isCancelled else { return }
         phase = .unavailable(error)
-        switch error {
-        case .unsupported, .malformed:
+        if Self.isFinal(error) {
+            tasks.cancel(.resubscribe)
             log.error("Couldn't read: \(error), for good")
-        default:
+        } else {
             let wait = readAgain(after: error)
             log.warning("Couldn't read: \(error); reading again in \(wait)")
         }
         publish()
+    }
+
+    /// Whether a read or a page that failed with `error` would fail the same way if asked for again: the backend
+    /// doesn't do it, or answered in a way that can't be read.
+    static func isFinal(_ error: AreaPostError) -> Bool {
+        switch error {
+        case .unsupported, .malformed:
+            true
+        case .invalid, .refused, .limitReached, .rateLimited, .unauthorized, .unavailable, .tooLarge:
+            false
+        }
     }
 
     /// Reads again once a wait has passed, which grows with each failure in a row, and is at least what a backend
