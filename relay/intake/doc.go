@@ -1,0 +1,31 @@
+// Package intake takes the reports a relay's operator receives, and opens a moderation case (package cases) for
+// each: the reports people send privately, as gift wraps to the operator's report key (NIP-59); those they publish,
+// as signed NIP-56 reports; and the drafts the relay's own services write down (contract.TicketDraft), such as a blob
+// server's reports. Each comes in through a method of its own, and each opens one case or is refused:
+//
+//	in, err := intake.New(intake.Options{Mailbox: reportKey, Catalogue: catalogue.Value, Cases: caseStore,
+//		Material: sealedStore, Now: clock.Now})
+//	result, err := in.Wrap(ctx, wrap, intake.Origin{})
+//	result, err = in.Public(ctx, event, intake.Origin{})
+//	result, err = in.Draft(ctx, draft)
+//
+// # A report's way in
+//
+// A report is read as NIP-56 reads it, with the tags the kits add to a report for an operator (ParseReport): its
+// subject, its reason in the operator's catalogue, and its ID, which the case's ticket number is worked out from
+// (cases.TicketNumberOf). Its ID must be a plain name, as the case store keeps it for good. The report as it came,
+// the rumor a wrap held or the public event, with its details, its contact and its proofs, is kept in the operator's
+// sealed store as ReportMaterial, and its case opens with a reference to it as its evidence, on the clock class its
+// reason names. The case names no reporter.
+//
+// # Refusals and errors
+//
+// A Result says what became of a report: Opened, or Refused with the problem why, a strict.Problem that says what a
+// report must be and never what it was. An error means intake couldn't finish, as when the case store fails or the
+// context ends: the caller takes the report again later.
+//
+// It reads and writes no file and no network, keeps no log, and reads the time from the clock it's given: the
+// stores and the mailbox are seams the program fills.
+//
+// Level: molecule.
+package intake

@@ -1,0 +1,306 @@
+package intake
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/netip"
+	"sync"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/contract"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
+
+// ReportMaterial is the kind of material intake keeps each report under in the sealed store: the report as it came,
+// with its details, its contact and its proofs. The instance's schedule names it, with its class and how long it's
+// kept, as it names every kind of material the store keeps.
+const ReportMaterial = "report"
+
+// Cases is the operator's case store, as intake opens cases in it and finds them: package casejournal's, through an
+// adapter the program writes, which opens each case as the actor "system:intake".
+type Cases interface {
+	// Open opens c, a case not yet opened (cases.Open), at the store's time, by the store's table, and keeps it under
+	// its ticket number, worked out from its ID. It returns the case as opened, or an error, such as for a number
+	// another case holds.
+	Open(ctx context.Context, c cases.Case) (cases.Case, error)
+	// Find returns the case under the ticket number n, and whether there's one.
+	Find(ctx context.Context, n cases.TicketNumber) (cases.Case, bool, error)
+}
+
+// Material is the operator's sealed store (package sealed), as intake keeps a case's material in it and reads it
+// back, through an adapter the program writes, which reads as the actor "system:intake".
+type Material interface {
+	// Keep keeps data as material of kind, sealed, and returns its reference.
+	Keep(ctx context.Context, kind string, data []byte) (cases.SealedRef, error)
+	// Read returns the material ref references, read for the case numbered n, which the store's index records.
+	Read(ctx context.Context, ref cases.SealedRef, n cases.TicketNumber) ([]byte, error)
+}
+
+// Options are what an Intake works with. Each is required.
+type Options struct {
+	// Mailbox opens the gift wraps made for the report key: the key the operator's catalogue announces for reports,
+	// which is never the operator's own (contract.Mailbox).
+	Mailbox contract.Mailbox
+	// Catalogue gives the operator's report catalogue as it stands, such as a reloading file's Value, so a new copy
+	// counts from the next report on.
+	Catalogue func() Catalogue
+	// Cases opens the cases and finds them.
+	Cases Cases
+	// Material keeps the reports, sealed.
+	Material Material
+	// Now is the time.
+	Now func() time.Time
+}
+
+// Error is a refusal of this package's own.
+type Error string
+
+// Error renders the refusal.
+func (e Error) Error() string {
+	return string(e)
+}
+
+// ErrOptions is Options New refuses. The error it wraps says what's missing.
+const ErrOptions Error = "intake: options refused"
+
+// Intake takes reports and drafts and opens a case for each. It takes one at a time; several goroutines may call it.
+type Intake struct {
+	mailbox   contract.Mailbox
+	catalogue func() Catalogue
+	cases     Cases
+	material  Material
+	now       func() time.Time
+	lock      sync.Mutex
+}
+
+// New makes an Intake. It returns ErrOptions for options that leave one out.
+func New(o Options) (*Intake, error) {
+	missing := ""
+	switch {
+	case o.Mailbox == nil:
+		missing = "no mailbox"
+	case o.Catalogue == nil:
+		missing = "no catalogue"
+	case o.Cases == nil:
+		missing = "no case store"
+	case o.Material == nil:
+		missing = "no material store"
+	case o.Now == nil:
+		missing = "no clock"
+	}
+	if missing != "" {
+		return nil, fmt.Errorf("%w: %s", ErrOptions, missing)
+	}
+	return &Intake{mailbox: o.Mailbox, catalogue: o.Catalogue, cases: o.Cases, material: o.Material, now: o.Now}, nil
+}
+
+// Origin is where a report came from, as the caller knows it, for the limits; its zero value when it doesn't know,
+// as for a report read back from the relay.
+type Origin struct {
+	// Device names the device the report came from, as the relay names devices: a keyed value, never the device's
+	// own ID; empty when unknown.
+	Device string
+	// Network is the address the report came from; the zero Addr when unknown.
+	Network netip.Addr
+}
+
+// Outcome says what became of a report.
+type Outcome string
+
+// The three outcomes.
+const (
+	// Opened is a report that opened a case of its own.
+	Opened Outcome = "opened"
+	// Joined is a report that joined a case already open, and opened none: the same report sent again, or the same
+	// reporter's report on the same subject for the same reason, soon after the first.
+	Joined Outcome = "joined"
+	// Refused is a report that opened no case and joined none; Problem says why.
+	Refused Outcome = "refused"
+)
+
+// Result is what became of one report or draft.
+type Result struct {
+	// Outcome says what became of it.
+	Outcome Outcome
+	// Case is the case it opened or joined, as the case store holds it; the zero Case when it was refused.
+	Case cases.Case
+	// Number is the case's ticket number, which the reporter quotes.
+	Number cases.TicketNumber
+	// Report is the report as ParseReport read it, when intake read one; the zero Report for a draft, and for a
+	// report refused before it was read.
+	Report Report
+	// Problem says why it was refused; empty when it wasn't.
+	Problem strict.Problem
+}
+
+// Wrap takes a gift wrap made for the report key: it opens it with the report key's mailbox and takes the report
+// inside, a rumor its sender's seal vouches for, as its reporter's. from is where the wrap came from, when the caller
+// knows.
+//
+// It returns the Result, Refused for a wrap the mailbox refuses with a strict.Problem, such as contract.NotForThisKey
+// for one made for another key; and an error when it can't finish: the context's when it ends, the mailbox's when it
+// fails otherwise, and the stores'.
+func (in *Intake) Wrap(ctx context.Context, wrap nostr.Event, from Origin) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	unwrapped, err := in.mailbox.Unwrap(ctx, wrap)
+	if err != nil {
+		if problem, isRefusal := problemOf(err); isRefusal {
+			return refused(Result{}, problem), nil
+		}
+		return Result{}, err
+	}
+	return in.takeEvent(ctx, unwrapped.Rumor, from, false)
+}
+
+// Public takes a public report: an event of kind 1984, signed by its reporter. from is where it came from, when the
+// caller knows.
+//
+// It returns the Result, Refused with nostr's WrongID or BadSignature for an event whose ID or signature fails; and
+// an error when it can't finish, as Wrap does.
+func (in *Intake) Public(ctx context.Context, event nostr.Event, from Origin) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	return in.takeEvent(ctx, event, from, true)
+}
+
+// Draft takes a draft one of the relay's own services wrote, such as a blob server's report, as the program reads
+// it from its spool. It opens a report case about the draft's subject, for its reason, on its class, under an ID
+// that names nothing: the SHA-256 of the draft's JSON, as the spool names it, so a draft taken again finds its case.
+// A draft keeps no material; its references are for the program to trace.
+//
+// It returns the Result, Refused with the draft's own refusals (contract.TicketDraft's Validate), or those of the case
+// it would open (cases.Open); and an error when it can't finish, as Wrap does.
+func (in *Intake) Draft(ctx context.Context, draft contract.TicketDraft) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	data, err := draft.MarshalJSON()
+	if err != nil {
+		return refusal(Result{}, err)
+	}
+	sum := sha256.Sum256(data)
+	c := cases.Case{
+		ID:      hex.EncodeToString(sum[:]),
+		Kind:    cases.Report,
+		Subject: cases.Subject{Type: subjectTypeOf(draft.Subject.Type), Value: draft.Subject.Value},
+		Reason:  draft.ReasonID,
+		Class:   draft.Class,
+	}
+	if _, err := cases.Open(c, in.now(), nil); err != nil {
+		return refusal(Result{}, err)
+	}
+	in.lock.Lock()
+	defer in.lock.Unlock()
+	return in.open(ctx, Result{}, c)
+}
+
+// takeEvent takes a report event: one a wrap held, or a public one, whose signature it verifies first.
+func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin, isPublic bool) (Result, error) {
+	report, err := ParseReport(event)
+	if err != nil {
+		return refusal(Result{}, err)
+	}
+	result := Result{Report: report}
+	if isPublic {
+		if err := event.Verify(); err != nil {
+			return refusal(result, err)
+		}
+	}
+	switch {
+	case report.ID == "":
+		return refused(result, NoReportID), nil
+	case !isPlainName(report.ID):
+		return refused(result, NotPlainID), nil
+	case report.Reason == "":
+		return refused(result, NoReason), nil
+	}
+	reason, _ := in.catalogue().Reason(report.Reason)
+	c := cases.Case{ID: report.ID, Kind: cases.Report, Subject: report.Subject.Case(), Reason: report.Reason,
+		Class: reason.ClockID}
+	if _, err := cases.Open(c, in.now(), nil); err != nil {
+		return refusal(result, err)
+	}
+	record, _ := event.MarshalJSON()
+	in.lock.Lock()
+	defer in.lock.Unlock()
+	ref, err := in.material.Keep(ctx, ReportMaterial, record)
+	if err != nil {
+		return Result{}, err
+	}
+	c.Evidence = []cases.SealedRef{ref}
+	return in.open(ctx, result, c)
+}
+
+// open opens c and gives the result Opened with it.
+func (in *Intake) open(ctx context.Context, result Result, c cases.Case) (Result, error) {
+	opened, err := in.cases.Open(ctx, c)
+	if err != nil {
+		return Result{}, err
+	}
+	result.Outcome, result.Case, result.Number = Opened, opened, cases.TicketNumberOf(opened.ID)
+	return result, nil
+}
+
+// refused is result refused with problem.
+func refused(result Result, problem strict.Problem) Result {
+	result.Outcome, result.Problem = Refused, problem
+	return result
+}
+
+// refusal is result refused with the problem err names, when it names one, or else the error itself.
+func refusal(result Result, err error) (Result, error) {
+	if problem, isRefusal := problemOf(err); isRefusal {
+		return refused(result, problem), nil
+	}
+	return Result{}, err
+}
+
+// problemOf returns the problem err names, and whether it names one: a strict.Problem, or the first refusal of a
+// strict.Errors.
+func problemOf(err error) (strict.Problem, bool) {
+	var problem strict.Problem
+	if errors.As(err, &problem) {
+		return problem, true
+	}
+	var refusals strict.Errors
+	if errors.As(err, &refusals) && len(refusals) > 0 {
+		return refusals[0].Problem, true
+	}
+	return "", false
+}
+
+// subjectTypeOf is the type of a case's subject a draft's reference names.
+func subjectTypeOf(t contract.RefType) cases.SubjectType {
+	switch t {
+	case contract.RefEvent:
+		return cases.SubjectEvent
+	case contract.RefAddress:
+		return cases.SubjectAddress
+	case contract.RefBlob:
+		return cases.SubjectBlob
+	}
+	return cases.SubjectKey
+}
+
+// isPlainName reports whether text is 1 to 128 ASCII letters, digits, and - _ . or :, as a case store keeps the
+// names it keeps for good: no space or @, so it can't carry a contact, an address or a message by mistake.
+func isPlainName(text string) bool {
+	if len(text) == 0 || len(text) > 128 {
+		return false
+	}
+	for _, c := range []byte(text) {
+		isLetter := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+		if !isLetter && (c < '0' || c > '9') && c != '-' && c != '_' && c != '.' && c != ':' {
+			return false
+		}
+	}
+	return true
+}
