@@ -51,6 +51,13 @@ func englishOnly() notices.Options {
 	return notices.Options{Templates: page("en"), Fallback: []string{"en"}, Titles: titles}
 }
 
+// withDecisionTemplate are englishOnly's options, with name as the page's decision template.
+func withDecisionTemplate(name string) notices.Options {
+	options := englishOnly()
+	options.DecisionTemplate = name
+	return options
+}
+
 // openedBy is the rumor in wrap, as to opens it; it fails the test unless the wrap opens, and the operator's key
 // sealed it and wrote it.
 func openedBy(t *testing.T, to *contracttest.Mailbox, operator string, wrap nostr.Event) nostr.Event {
@@ -81,6 +88,7 @@ func TestNewRefusals(t *testing.T) {
 			notices.Options{Templates: page("en", "hi"), Fallback: []string{"en", "fr"}}, notices.ErrFallback},
 		{"a fallback language given twice", operator,
 			notices.Options{Templates: page("en", "hi"), Fallback: []string{"en", "en"}}, notices.ErrFallback},
+		{"a decision template that isn't a name", operator, withDecisionTemplate("decision test"), notices.ErrPush},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

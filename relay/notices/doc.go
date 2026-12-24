@@ -11,12 +11,17 @@
 //     warning, in the operator's namespace, on what the step names.
 //   - Bulletin is the operator's reminder of its rules, a long-form post (NIP-23), with the Publication its journal
 //     records.
+//   - DecisionPush asks the operator's push relay to wake an author's device when a notice of a decision waits for
+//     them: a PushRequest in the page's decision template, through the pass the author gave the operator when they
+//     posted, which the caller sends with package pushclient.
 //
 // For example:
 //
 //	n, err := notices.New(mailbox, notices.Options{Templates: os.DirFS("notices"), Fallback: []string{"en"}})
 //	wrap, err := n.AuthorNotice(ctx, notices.Notice{Case: c, Outcome: step.Outcome, Why: plan.Why,
 //		To: step.Keys[0], Language: language, At: at}) // the caller publishes the wrap
+//	push, err := n.DecisionPush(c, pass) // when the author gave the operator a pass
+//	answer, err := client.Send(ctx, push.Op, push.Fields) // a pushclient.Client
 //
 // The words are the page's: a text/template file for each notice in each of its languages, which New reads once and
 // refuses unless every template writes every notice. A notice goes in the language its subject's tag finds, or else
@@ -25,12 +30,14 @@
 //
 // A decision's reason travels only in its private notices: a public label says only removed, held or warning. An
 // author's notice carries nothing of the report itself, such as its digest, or of who made it. A notice names its
-// case by its ticket number alone, which reveals nothing of the case to someone who has it. Errors name the rule a
-// value breaks, never the value.
+// case by its ticket number alone, which reveals nothing of the case to someone who has it. A decision push says
+// only that a notice waits: it gives the ticket number too, and nothing of the decision or of the author's key.
+// Errors name the rule a value breaks, never the value.
 //
 // The same notice, label or bulletin, given the same time, is the same message or event, by the same ID, so a step
-// that runs again sends one its reader has already. Nothing here runs a clock, logs, or does I/O but through the
-// files, mailbox and signer it's given.
+// that runs again sends one its reader has already; and a case's decision pushes ask for one collapse ID, so its
+// device shows one alert for them. Nothing here runs a clock, logs, or does I/O but through the files, mailbox and
+// signer it's given.
 //
 // Level: molecule.
 package notices

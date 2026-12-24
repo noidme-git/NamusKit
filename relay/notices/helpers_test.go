@@ -20,13 +20,18 @@ var (
 )
 
 const (
-	ticket       = "R-HXPY-SYS5-60XV"
-	atSeconds    = "1798113600" // at
-	dueSeconds   = "1798365600" // resolveBy
-	appealWithin = 30 * 24 * time.Hour
-	appealUntil  = "1800705600" // at, and 30 days
-	appealRoute  = "https://appeals.example.org/start"
+	ticket           = "R-HXPY-SYS5-60XV"
+	atSeconds        = "1798113600" // at
+	dueSeconds       = "1798365600" // resolveBy
+	appealWithin     = 30 * 24 * time.Hour
+	appealUntil      = "1800705600" // at, and 30 days
+	appealRoute      = "https://appeals.example.org/start"
+	decisionTemplate = "decision.test"
 )
+
+// pass is an author's pass as the tests give it, made up: bytes whose base64url, -_-_cA, differs from their base64,
+// +/+/cA==, in its alphabet and its padding both.
+var pass = []byte{0xfb, 0xff, 0xbf, 0x70}
 
 // noticeNames are the templates a page gives in each language: one for each notice the package writes.
 var noticeNames = []string{"author-removed", "author-held", "author-approved", "reporter-acknowledged",

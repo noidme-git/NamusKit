@@ -29,6 +29,7 @@ type Notices struct {
 	appealWithin time.Duration // zero for no appeal
 	appealRoute  string
 	zone         *time.Location
+	decision     string // the decision push's template; "" for none
 }
 
 // Options say how an operator's notices are worded, and the appeal they offer.
@@ -53,6 +54,11 @@ type Options struct {
 	// Zone is the zone a notice's words give its times in, such as the operator's; UTC when nil. Its tags give them
 	// in seconds, which have no zone.
 	Zone *time.Location
+	// DecisionTemplate names the push relay's template that wakes an author's device when a notice of a decision on
+	// what they posted waits for them, such as listing.decision in a listings page's set: 1 to 128 ASCII letters,
+	// digits, and - _ . or :; empty for none. A decision push asks for the case's ticket number as its collapse ID
+	// (DecisionPush), so the template takes the collapse ID a request asks for, as listing.decision does.
+	DecisionTemplate string
 }
 
 // Titles are an operator's reasons' titles, by the reason's ID and then by language tag, as the folders of the page's
@@ -72,7 +78,8 @@ func (t Titles) clone() Titles {
 // New makes the notices the operator's mailbox writes, in the words options give, of which it keeps its own copy. It
 // refuses, with an Error, options with no mailbox or no template files (ErrOptions), template files it can't write
 // every notice with (ErrTemplates), fallback languages that aren't one or more of their folders, each once
-// (ErrFallback), and an appeal offered without its deadline or its route (ErrAppeal).
+// (ErrFallback), an appeal offered without its deadline or its route (ErrAppeal), and a decision template that
+// isn't a name (ErrPush).
 func New(mailbox contract.Mailbox, options Options) (*Notices, error) {
 	if mailbox == nil || options.Templates == nil {
 		return nil, ErrOptions
@@ -84,12 +91,16 @@ func New(mailbox contract.Mailbox, options Options) (*Notices, error) {
 	if !isAppeal(options.AppealWithin, options.AppealRoute) {
 		return nil, ErrAppeal
 	}
+	if options.DecisionTemplate != "" && !isName(options.DecisionTemplate) {
+		return nil, ErrPush
+	}
 	zone := options.Zone
 	if zone == nil {
 		zone = time.UTC
 	}
 	return &Notices{mailbox: mailbox, templates: read, titles: options.Titles.clone(),
-		appealWithin: options.AppealWithin, appealRoute: options.AppealRoute, zone: zone}, nil
+		appealWithin: options.AppealWithin, appealRoute: options.AppealRoute, zone: zone,
+		decision: options.DecisionTemplate}, nil
 }
 
 // isAppeal reports whether within and route are an appeal a notice can offer, or none: a time after the decision and

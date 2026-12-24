@@ -49,4 +49,7 @@ const (
 	// ErrBulletin is a bulletin Sign refuses: one whose ID isn't 1 to 128 ASCII letters, digits, and - _ . or :, with
 	// no text, or with a title or text that isn't UTF-8.
 	ErrBulletin Error = "notices: a bulletin with no ID, no text, or words that aren't UTF-8"
+	// ErrPush is a decision push that can't be asked for: one the page names no template for, or a template that
+	// isn't a name, 1 to 128 ASCII letters, digits, and - _ . or :; or one with no pass to push through.
+	ErrPush Error = "notices: a decision push with no template or no pass"
 )
