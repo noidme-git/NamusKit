@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/plans"
 )
 
@@ -66,6 +67,49 @@ func TestAnApprovalLiftsItsHoldsQuarantine(t *testing.T) {
 	if got, want := approval.Steps[undeny].Bans, hold.Steps[deny].Bans; !reflect.DeepEqual(got, want) {
 		t.Errorf("the approval lifts %+v; want the hold's bans %+v, its quarantined photos' too", got, want)
 	}
+}
+
+func TestATakedownRemovesEveryPhotoItsHoldQuarantined(t *testing.T) {
+	// The hold quarantined both photos the held listing names; another live listing names the second too, which may
+	// be another seller's. The takedown removes both, so the quarantine ends with the case's decision.
+	held := []string{sampleEventID}
+	hold, err := plans.Hold{Case: heldCase(false), Events: held, Photos: photos()}.Plan(fullInstance())
+	if err != nil {
+		t.Fatalf("Hold: %v", err)
+	}
+	quarantined := photos()
+	for at := range quarantined {
+		quarantined[at].Quarantined = true
+	}
+	takedown, err := plans.Takedown{Case: heldCase(false), Held: held, Photos: quarantined}.Plan(fullInstance())
+	if err != nil {
+		t.Fatalf("Takedown: %v", err)
+	}
+	for _, ban := range hold.Steps[0].Bans {
+		if ban.Type != bans.Hash {
+			continue
+		}
+		for _, kind := range []plans.Kind{plans.KindDeny, plans.KindSeal, plans.KindDeleteBlobs, plans.KindEvict} {
+			removes := func(s plans.Step) bool { return s.Kind == kind && names(s, ban.Value) }
+			if !slices.ContainsFunc(takedown.Steps, removes) {
+				t.Errorf("the takedown's %s leaves out %s, which the hold quarantined; want it removed", kind,
+					ban.Value)
+			}
+		}
+	}
+	purge := slices.IndexFunc(takedown.Steps, func(s plans.Step) bool { return s.Kind == plans.KindPurgeCache })
+	if at := purge; at < 0 || !slices.Equal(takedown.Steps[at].URLs, []string{sampleURL, otherURL}) {
+		t.Errorf("the takedown purges at step %d; want both quarantined photos' links", at)
+	}
+	if slices.ContainsFunc(takedown.Steps, func(s plans.Step) bool { return s.Kind == plans.KindUndeny }) {
+		t.Errorf("the takedown lifts a ban; it lifts none, so it never ends another case's")
+	}
+}
+
+// names reports whether step names the blob hash, among its blobs or its bans of a hash.
+func names(step plans.Step, hash string) bool {
+	return slices.Contains(step.Blobs, hash) ||
+		slices.ContainsFunc(step.Bans, func(ban plans.Ban) bool { return ban.Type == bans.Hash && ban.Value == hash })
 }
 
 func TestAQuarantineRefuses(t *testing.T) {

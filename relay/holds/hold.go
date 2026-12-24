@@ -38,10 +38,12 @@ type Hold struct {
 // them be; it labels the events held when the instance labels holds; and it moves the case to held, last. It sends
 // no notice: the moderation service acknowledges the case before the plan's move runs.
 //
-// The hold never lapses: none of its bans ends, and only a person's decision, an approval or a takedown (package
-// plans), undoes it. It refuses a rule with no name, or whose name or queue isn't one (ErrRule), and whatever
-// plans.Hold refuses, such as no events (plans.ErrNoEvents) and an instance with no hold store
-// (plans.ErrNoHoldStore).
+// The hold never lapses: none of its bans ends on its own, and only a person's decision ends it (package plans): an
+// approval lifts its bans, its photos' too, and puts the events back; a takedown, given each photo the hold
+// quarantined marked plans.Photo.Quarantined, removes the events and those photos, whatever else names them.
+//
+// It refuses a rule with no name, or whose name or queue isn't one (ErrRule), and whatever plans.Hold refuses, such
+// as no events (plans.ErrNoEvents) and an instance with no hold store (plans.ErrNoHoldStore).
 func (r Rule) Hold(c cases.Case, events []string, photos []plans.Photo, in plans.Instance) (Hold, error) {
 	if !isRuleName(r.Name) || r.Queue != "" && !isPlainName(r.Queue) {
 		return Hold{}, ErrRule
