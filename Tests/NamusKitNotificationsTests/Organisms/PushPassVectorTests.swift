@@ -83,6 +83,11 @@ struct PushPassVectorTests {
             try SigningKey(rawRepresentation: PushPassVectorTests.bytes(name, "install-key", count: 32))
         }
 
+        /// The case's VoIP token.
+        var voipToken: Data {
+            PushPassVectorTests.bytes(name, "voip-token", count: voipTokenByteCount)
+        }
+
         /// What the case's pass carries.
         func contents() throws -> PushPassLayout.Contents {
             PushPassLayout.Contents(
@@ -91,7 +96,7 @@ struct PushPassVectorTests {
                 softEnd: softEnd,
                 audience: try #require(PassAudience(bytes: PushPassVectorTests.bytes(name, "audience", count: 8))),
                 installKey: try installKey().verifyingKey,
-                voipToken: PushPassVectorTests.bytes(name, "voip-token", count: voipTokenByteCount),
+                holder: .person(voipToken: voipToken),
                 alertToken: PushPassVectorTests.bytes(name, "alert-token", count: alertTokenByteCount)
             )
         }
@@ -130,7 +135,7 @@ struct PushPassVectorTests {
         #expect(opened.softEnd == sample.softEnd)
         #expect(opened.audience == contents.audience.bytes)
         #expect(opened.installKey == contents.installKey.rawRepresentation)
-        #expect(opened.voipToken == contents.voipToken)
+        #expect(opened.voipToken == sample.voipToken)
         #expect(opened.alertToken == contents.alertToken)
         #expect(opened.plaintext == (try PushPassLayout.plaintext(of: contents)))
     }
@@ -328,7 +333,7 @@ extension PushPassVectorTests {
             serverKeyID = sample.keyID
             serverPrivateKey = Hex.encode(try sample.serverKey().rawRepresentation)
             softEnd = contents.softEnd
-            voipToken = Hex.encode(contents.voipToken)
+            voipToken = Hex.encode(sample.voipToken)
         }
     }
 

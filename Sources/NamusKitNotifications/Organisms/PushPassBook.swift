@@ -324,7 +324,7 @@ public actor PushPassBook {
             softEnd: softEnd,
             audience: audience,
             installKey: key.verifyingKey,
-            voipToken: state.voipToken ?? Data(),
+            holder: .person(voipToken: state.voipToken ?? Data()),
             alertToken: state.alertToken ?? Data()
         )
         let sealed: Data
