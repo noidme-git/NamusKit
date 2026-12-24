@@ -235,7 +235,8 @@ struct RelayWithdrawal: Sendable {
             for verdict in notTaken.values {
                 switch verdict {
                 case .retry, .remake: retries += 1
-                case .accepted, .held, .refused, .refusedLocally: refusals += 1
+                case .held, .refused, .refusedLocally: refusals += 1
+                case .accepted: break
                 }
             }
         }
