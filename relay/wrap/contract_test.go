@@ -17,8 +17,8 @@ import (
 	"github.com/noidme-git/NamusKit/relay/wrap"
 )
 
-// The cases contract.Mailbox's fake passes (contracttest's mailbox tests), run against the real Mailbox, with real
-// keys and real encryption, so a service tested on the fake meets the same seam when a command wires this one.
+// The cases contract.Mailbox's interface states, run against the Mailbox a command wires, with real keys and real
+// encryption. contracttest's Mailbox is this one over a seed's key, so these are the only copy of them.
 
 var _ contract.Mailbox = (*wrap.Mailbox)(nil)
 
