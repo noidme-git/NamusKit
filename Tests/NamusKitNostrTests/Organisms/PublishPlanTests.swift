@@ -226,7 +226,7 @@ struct PublishPlanTests {
             #expect(try await socket.nextClientMessage() == .event(event))
         }
         sockets[0].acknowledge(event)
-        await waitUntil { silent.clock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { silent.clock.pendingWaits.contains(.seconds(10)) })
         silent.clock.advance(by: .seconds(10))
         let result = await publishing.value
 

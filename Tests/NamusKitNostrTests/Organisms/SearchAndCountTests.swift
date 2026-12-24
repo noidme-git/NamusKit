@@ -296,7 +296,7 @@ struct SearchAndCountTests {
 
         let counting = Task { await harness.pool.count([Filter(kinds: [.textNote])]) }
         _ = try await Self.nextCount(on: sockets[0])
-        await waitUntil { clock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { clock.pendingWaits.contains(.seconds(10)) })
         clock.advance(by: .seconds(10))
 
         #expect(await counting.value == [urls[0]: .failure(.noRelayAnswered)])

@@ -1,6 +1,7 @@
 import Foundation
 @testable import NamusKitNostr
 import NamusKitRealtime
+import NamusKitTesting
 import Testing
 
 extension LogCoverageTests {
@@ -20,7 +21,7 @@ extension LogCoverageTests {
         second.acknowledge(window.event)
         _ = await window.publishing.value
         handover.clock.advance(by: .seconds(10))
-        await waitUntil { await relay.isHoldingRefusal(of: "late") == false }
+        #expect(await eventually { await relay.isHoldingRefusal(of: "late") == false })
 
         let relayToken = token(relayURL)
         expectEntry(.debug, "nostr.relay", "Holding the refusal of \(token("late")) until the credentials are settled")

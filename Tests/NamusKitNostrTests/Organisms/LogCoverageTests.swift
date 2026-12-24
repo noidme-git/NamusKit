@@ -142,7 +142,7 @@ struct LogCoverageTests {
         }
         await harness.relay.respond(toChallenge: "alice-challenge")
         // The login is signed asynchronously, then held back.
-        await waitUntil { !entries(saying: "Held back AUTH").isEmpty }
+        #expect(await eventually { !entries(saying: "Held back AUTH").isEmpty })
         expectEntry(
             .debug,
             "nostr.relay",

@@ -80,7 +80,7 @@ extension LogCoverageTests {
 
         let late = Task { await harness.pool.count(notes) }
         let lateID = try await SearchAndCountTests.nextCount(on: sockets[0]).id
-        await waitUntil { clock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { clock.pendingWaits.contains(.seconds(10)) })
         clock.advance(by: .seconds(10))
         _ = await late.value
 
@@ -143,7 +143,7 @@ extension LogCoverageTests {
         _ = try await harness.open()
 
         let counting = Task { await harness.pool.count([Filter(kinds: [.textNote])]) }
-        await waitUntil { harness.poolClock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { harness.poolClock.pendingWaits.contains(.seconds(10)) })
         harness.poolClock.advance(by: .seconds(10))
         _ = await counting.value
         await harness.answer()

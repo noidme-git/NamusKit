@@ -59,7 +59,7 @@ extension LogCoverageTests {
 
         let late = try makeEvent("alice's late words")
         let publishing = Task { await harness.relay.publish(late, priority: .high) }
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(5)) })
         harness.clock.advance(by: .seconds(5))
         _ = await publishing.cancellableValue
 

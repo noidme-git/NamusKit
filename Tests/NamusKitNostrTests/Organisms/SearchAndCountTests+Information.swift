@@ -50,7 +50,7 @@ struct SlowlyInformedPool {
 
     /// Lets the information come: moves the stub's clock past the delay once the stub waits on it.
     func answer() async {
-        await waitUntil { stubClock.pendingWaits.contains(delay) }
+        #expect(await eventually { stubClock.pendingWaits.contains(delay) })
         stubClock.advance(by: delay)
     }
 }
@@ -64,7 +64,7 @@ extension SearchAndCountTests {
         let socket = try await harness.open()
 
         let searching = Task { try await harness.pool.subscribe(to: [Filter(search: "lamp")], id: "search") }
-        await waitUntil { harness.poolClock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { harness.poolClock.pendingWaits.contains(.seconds(10)) })
         harness.poolClock.advance(by: .seconds(10))
 
         // Its information unread, the relay counts as one that doesn't search.
@@ -80,7 +80,7 @@ extension SearchAndCountTests {
         _ = try await harness.open()
 
         let counting = Task { await harness.pool.count([Filter(kinds: [.textNote])]) }
-        await waitUntil { harness.poolClock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { harness.poolClock.pendingWaits.contains(.seconds(10)) })
         harness.poolClock.advance(by: .seconds(10))
 
         #expect(await counting.value == [harness.url: .failure(.unsupportedByRelay(nip: 45))])
@@ -92,7 +92,7 @@ extension SearchAndCountTests {
         _ = try await harness.open()
 
         let counting = Task { await harness.pool.count([Filter(kinds: [.textNote])]) }
-        await waitUntil { harness.poolClock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { harness.poolClock.pendingWaits.contains(.seconds(10)) })
         counting.cancel()
 
         #expect(await counting.value == [harness.url: .failure(.cancelled)])

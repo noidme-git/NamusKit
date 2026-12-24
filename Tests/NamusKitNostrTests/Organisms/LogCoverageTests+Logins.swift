@@ -25,9 +25,9 @@ extension LogCoverageTests {
         await harness.relay.waitUntil { $0 == .open }
         socket.deliver(.challenge("alice-later-challenge"))
         logins += try await answerLogins(on: socket)
-        await waitUntil {
+        #expect(await eventually {
             entries(saying: " accepted ").count == 2 && entries(saying: "refused a credential").count == 2
-        }
+        })
 
         #expect(logins.allSatisfy { login in login.tags.contains { $0.name == "proof" } })
         expectNothingPersonal(revealing: logins)
@@ -41,8 +41,8 @@ extension LogCoverageTests {
         let socket = try await harness.open()
         socket.deliver(.challenge("alice-challenge"))
         socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "alice-challenge", key: alice))
-        await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
-        await waitUntil { !entries(saying: "didn't sign a login").isEmpty }
+        #expect(await eventually { await harness.relay.acceptedKeys == [alice.publicKey] })
+        #expect(await eventually { !entries(saying: "didn't sign a login").isEmpty })
 
         let relay = token(relayURL)
         expectEntry(.warning, "nostr.relay", "A credential's login tags for \(relay) failed: ProofUnavailable")
@@ -58,10 +58,10 @@ extension LogCoverageTests {
 
         // A second challenge comes while the first's login is signed: the first ends, and only the second goes.
         socket.deliver(.challenge("alice-challenge"))
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(3)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(3)) })
         socket.deliver(.challenge("alice-second-challenge"))
-        await waitUntil { !entries(saying: "Dropped a login").isEmpty }
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(3)) }
+        #expect(await eventually { !entries(saying: "Dropped a login").isEmpty })
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(3)) })
         harness.clock.advance(by: .seconds(3))
         _ = try await readChallengeResponse(on: socket, challenge: "alice-second-challenge", key: alice)
 
@@ -81,13 +81,13 @@ extension LogCoverageTests {
         socket.accept()
 
         // At connect, the setup gives up on the login at the credential timeout; then the open socket does.
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(3_600)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(3_600)) })
         harness.clock.advance(by: .seconds(10))
         await harness.relay.waitUntil { $0 == .open }
         socket.deliver(.challenge("alice-later-challenge"))
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(3_600)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(3_600)) })
         harness.clock.advance(by: .seconds(10))
-        await waitUntil { entries(saying: "weren't signed in time").count == 2 }
+        #expect(await eventually { entries(saying: "weren't signed in time").count == 2 })
 
         let relay = token(relayURL)
         expectEntry(.info, "nostr.relay", "Presenting 1 credentials to \(relay) on a new socket")
@@ -105,14 +105,14 @@ extension LogCoverageTests {
         // The second socket's relay challenges; a second later, while its login is signed, the device moves again, so
         // the connection gives that setup up for a third socket, which takes the traffic over with no challenge.
         second.deliver(.challenge("alice-challenge"))
-        await waitUntil { handover.clock.pendingWaits.contains(.seconds(30)) }
+        #expect(await eventually { handover.clock.pendingWaits.contains(.seconds(30)) })
         handover.clock.advance(by: .seconds(1))
         handover.network.setPath(NetworkPath(interface: .wifi))
-        await waitUntil { handover.clock.pendingWaits.contains(.seconds(1)) }
+        #expect(await eventually { handover.clock.pendingWaits.contains(.seconds(1)) })
         handover.clock.advance(by: .seconds(1))
         let third = try await handover.harness.server.nextSocket()
         third.accept()
-        await waitUntil { handover.clock.pendingWaits.contains(HandoverHarness.challengeWait) }
+        #expect(await eventually { handover.clock.pendingWaits.contains(HandoverHarness.challengeWait) })
         handover.clock.advance(by: HandoverHarness.challengeWait)
         await handover.waitForTakeOver()
 

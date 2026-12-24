@@ -266,7 +266,7 @@ struct ReadCursorTests {
         sockets[0].deliver(.endOfStoredEvents(subscriptionID: "inbox"))
         var updates = subscription.makeAsyncIterator()
         #expect(await updates.next() == .event(newer, relay: relayURL))
-        await waitUntil { cursor.since(for: relayURL, now: fixedNow) == Self.afterNewer }
+        #expect(await eventually { cursor.since(for: relayURL, now: fixedNow) == Self.afterNewer })
         #expect(cursor.since(for: otherRelayURL, now: fixedNow) == readTo.addingTimeInterval(-1_800))
     }
 

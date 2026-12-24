@@ -44,7 +44,7 @@ struct RelayHandoverTests {
         let event = try makeEvent()
         let publishing = Task { await handover.relay.publish(event) }
         #expect(try await first.nextClientMessage() == .event(event))
-        await waitUntil { handover.relay.isWaitingForAnAnswer(to: event) }
+        #expect(await eventually { handover.relay.isWaitingForAnAnswer(to: event) })
 
         handover.clock.advance(by: HandoverHarness.challengeWait)
         await handover.waitForTakeOver()
@@ -77,7 +77,7 @@ struct RelayHandoverTests {
 
         // Nothing is held for ever: once the wait for the first socket's credentials passes, its refusal is gone.
         handover.clock.advance(by: .seconds(10))
-        await waitUntil { await relay.isHoldingRefusal(of: "late") == false }
+        #expect(await eventually { await relay.isHoldingRefusal(of: "late") == false })
     }
 
     @Test func aRefusalForWantOfCredentialsFromTheOldSocketEndsWithTheNewSocketsOwnOnceItRefusesTheKey() async throws {
@@ -192,7 +192,7 @@ struct RelayHandoverTests {
         let event = try makeEvent()
         let publishing = Task { await relay.publish(event) }
         #expect(try await first.nextClientMessage() == .event(event))
-        await waitUntil { relay.isWaitingForAnAnswer(to: event) }
+        #expect(await eventually { relay.isWaitingForAnAnswer(to: event) })
 
         // The traffic moves to the second socket, which is sent both again; the first drains, then is closed.
         let second = try await handover.openSecondSocket()
@@ -200,7 +200,7 @@ struct RelayHandoverTests {
         await handover.waitForTakeOver()
         #expect(try second.sentClientMessages() == [request, .event(event)])
         handover.clock.advance(by: .seconds(2))
-        await waitUntil { first.isClosed }
+        #expect(await eventually { first.isClosed })
 
         // What the first socket sends now reaches nothing: the second socket's answers are the ones that count.
         first.deliver(.endOfStoredEvents(subscriptionID: "all"))
@@ -231,7 +231,7 @@ struct RelayHandoverTests {
         await relay.stop()
         #expect(await window.publishing.value == .failed(.stopped))
         #expect(relay.state == .closed(.stopped))
-        await waitUntil { second.isClosed }
+        #expect(await eventually { second.isClosed })
 
         // The subscription's refusal ends once the wait for the first socket's credentials passes.
         handover.clock.advance(by: .seconds(10))
@@ -243,7 +243,7 @@ struct RelayHandoverTests {
         await relay.start()
         let third = try await handover.harness.server.nextSocket()
         third.accept()
-        await waitUntil { handover.clock.pendingWaits.contains(HandoverHarness.challengeWait) }
+        #expect(await eventually { handover.clock.pendingWaits.contains(HandoverHarness.challengeWait) })
         handover.clock.advance(by: HandoverHarness.challengeWait)
         #expect(try await third.nextClientMessage() == request)
         let probe = try await relay.subscribe(to: [Filter(kinds: [.reaction])], id: "probe")
@@ -284,7 +284,7 @@ struct HandoverHarness {
         await relay.start()
         let first = try await harness.server.nextSocket()
         first.accept()
-        await waitUntil { clock.pendingWaits.contains(Self.challengeWait) }
+        #expect(await eventually { clock.pendingWaits.contains(Self.challengeWait) })
         clock.advance(by: Self.challengeWait)
         await relay.waitUntil { $0 == .open }
         return first
@@ -294,17 +294,17 @@ struct HandoverHarness {
     /// challenge: the first socket still carries the traffic.
     func openSecondSocket() async throws -> ScriptedSocket {
         network.setPath(NetworkPath(interface: .cellular))
-        await waitUntil { clock.pendingWaits.contains(.seconds(1)) }
+        #expect(await eventually { clock.pendingWaits.contains(.seconds(1)) })
         clock.advance(by: .seconds(1))
         let second = try await harness.server.nextSocket()
         second.accept()
-        await waitUntil { clock.pendingWaits.contains(Self.challengeWait) }
+        #expect(await eventually { clock.pendingWaits.contains(Self.challengeWait) })
         return second
     }
 
     /// Returns once the traffic has moved to the second socket: the first then drains, for 2 seconds.
     func waitForTakeOver() async {
-        await waitUntil { clock.pendingWaits.contains(.seconds(2)) }
+        #expect(await eventually { clock.pendingWaits.contains(.seconds(2)) })
     }
 
     /// What the first socket's relay refused for want of credentials while the second socket is set up.
@@ -324,11 +324,11 @@ struct HandoverHarness {
         let event = try makeEvent()
         let publishing = Task { [relay] in await relay.publish(event) }
         #expect(try await first.nextClientMessage() == .event(event))
-        await waitUntil { relay.isWaitingForAnAnswer(to: event) }
+        #expect(await eventually { relay.isWaitingForAnAnswer(to: event) })
         first.deliver(.closed(subscriptionID: "late", reason: reason))
         first.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: reason))
-        await waitUntil { await relay.isHoldingRefusal(of: "late") }
-        await waitUntil { await relay.isHoldingRefusal(ofEvent: event.id) }
+        #expect(await eventually { await relay.isHoldingRefusal(of: "late") })
+        #expect(await eventually { await relay.isHoldingRefusal(ofEvent: event.id) })
         return Refused(subscription: subscription, request: request, event: event, publishing: publishing)
     }
 }
