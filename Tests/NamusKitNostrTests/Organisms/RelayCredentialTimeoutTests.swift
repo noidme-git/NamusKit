@@ -132,9 +132,9 @@ struct RelayCredentialTimeoutTests {
         let subscription = try await harness.relay.subscribe(to: [Filter()], id: "all")
         _ = try await socket.nextClientMessage()
         socket.deliver(.challenge("challenge-1"))
-        let aliceResponse = try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice)
-        let bobResponse = try await readChallengeResponse(on: socket, challenge: "challenge-1", key: bob)
-        socket.acknowledge(aliceResponse)
+        let logins = try await readChallengeResponses(on: socket, challenge: "challenge-1", keys: [alice, bob])
+        let bobResponse = try #require(logins[bob.publicKey])
+        socket.acknowledge(try #require(logins[alice.publicKey]))
         await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
 
         // Refused with alice's key accepted: only bob's could lift it, and the relay refuses that one.

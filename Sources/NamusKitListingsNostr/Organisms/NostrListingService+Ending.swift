@@ -129,27 +129,29 @@ extension NostrListingService {
     }
 
     /// Sends `deletion` to the relays at `urls`, and gives those done with it and the app's relay's refusal, when it
-    /// refused it. A relay is done with it once it holds it; so is one nothing reaches, and one other than the app's
-    /// that refused it in a way sending it again won't change, which is left out.
+    /// refused it or wasn't sent it. A relay is done with it once it holds it; so is one other than the app's that
+    /// wasn't sent it, or refused it in a way sending it again won't change, which is left out.
     private func send(_ deletion: Event, to urls: Set<URL>) async -> (done: Set<URL>, refusal: ListingsError?) {
         let outcomes = urls.isEmpty ? [:] : await relays.publish(deletion, to: urls)
         var done: Set<URL> = []
         var refusal: ListingsError?
         for url in urls.sorted(by: { $0.absoluteString < $1.absoluteString }) {
-            let host = Self.host(of: url)
-            guard let outcome = outcomes[url] else {
-                log.notice("Nothing reaches \(public: host) to take a deletion: it's left out")
-                done.insert(url)
-                continue
-            }
             if url == configuration.relay {
                 do throws(ListingsError) {
-                    _ = try RelayAnswer(outcome, heldPrefix: configuration.heldReasonPrefix)
+                    _ = try RelayAnswer(outcomes[url], heldPrefix: configuration.heldReasonPrefix)
                     done.insert(url)
                 } catch {
                     refusal = error
                 }
-            } else if outcome.isWorthSendingAgain {
+                continue
+            }
+            let host = Self.host(of: url)
+            guard let outcome = outcomes[url] else {
+                log.notice("\(public: host) wasn't sent a deletion: it's left out")
+                done.insert(url)
+                continue
+            }
+            if outcome.isWorthSendingAgain {
                 log.warning("\(public: host) didn't take a deletion: \(public: outcome.description)")
             } else {
                 if !outcome.mayHoldEvent {
