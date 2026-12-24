@@ -8,8 +8,9 @@ extension Relay {
     /// moment, which a reconnect may as well ask afresh.
     ///
     /// - Returns: The relay's count; or, as the failure, ``NostrError/unsupportedByRelay(nip:)`` with 45 when the relay
-    ///   closes the request, as one that doesn't count does; ``NostrError/noRelayAnswered`` when its connection isn't
-    ///   open, or no answer comes in time; and ``NostrError/cancelled`` when the task is cancelled.
+    ///   closes the request, or sends a notice while it waits, as one that doesn't count does;
+    ///   ``NostrError/noRelayAnswered`` when its connection isn't open, or no answer comes in time; and
+    ///   ``NostrError/cancelled`` when the task is cancelled.
     func count(_ filters: [Filter], timeout: Duration) async -> Result<CountResult, NostrError> {
         guard connection.state == .open else {
             log.debug("Didn't count on \(redacted: url.absoluteString): its connection isn't open")
@@ -45,7 +46,7 @@ extension Relay {
             }
             self.finishCount(id, with: .failure(.noRelayAnswered))
         }
-        counts[id] = PendingCount(continuation: continuation, timer: timer)
+        counts[id] = PendingCount(continuation: continuation, timer: timer, socket: session.withState { $0.socket })
         log.info("Counting \(redacted: id) on \(redacted: url.absoluteString), with \(filters.count) filter(s)")
         enqueueControl(.count(subscriptionID: id, filters: filters))
     }
@@ -67,6 +68,19 @@ extension Relay {
         log.warning("\(redacted: url.absoluteString) closed the count \(redacted: id): \(public: reason)")
         finishCount(id, with: .failure(.unsupportedByRelay(nip: 45)))
         return true
+    }
+
+    /// Ends each count waiting on the current socket as one the relay doesn't take: a relay that doesn't count may
+    /// answer a count with a notice, which names no request, rather than close it.
+    func endCountsAtNotice() {
+        let socket = session.withState { $0.socket }
+        for (id, pending) in counts where pending.socket == socket {
+            log.warning("""
+                \(redacted: url.absoluteString) sent a notice while the count \(redacted: id) waited: taking it as a \
+                relay that doesn't count
+                """)
+            finishCount(id, with: .failure(.unsupportedByRelay(nip: 45)))
+        }
     }
 
     /// Ends the count `id` with `result`, if it's still waiting: once only, whichever of the answer, its timer and the

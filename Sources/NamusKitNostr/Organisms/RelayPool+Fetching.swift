@@ -112,9 +112,9 @@ extension RelayPool {
     ///   - filters: Which events to count: those matching any of them, within their `since` and `until`.
     ///   - urls: The relays to ask; every relay of the pool by default. URLs the pool has no relay for are left out.
     /// - Returns: For each relay chosen, its count, or why there's none: ``NostrError/unsupportedByRelay(nip:)`` for
-    ///   a relay that doesn't list a NIP the count needs, or closed the request; ``NostrError/noRelayAnswered`` for one
-    ///   not connected, or that didn't answer within ``Configuration/storedEventsTimeout``; and
-    ///   ``NostrError/cancelled`` once the task is cancelled.
+    ///   a relay that doesn't list a NIP the count needs, or closed the request or sent a notice while it waited;
+    ///   ``NostrError/noRelayAnswered`` for one not connected, or that didn't answer within
+    ///   ``Configuration/storedEventsTimeout``; and ``NostrError/cancelled`` once the task is cancelled.
     public func count(_ filters: [Filter], on urls: Set<URL>? = nil) async -> [URL: Result<CountResult, NostrError>] {
         let chosen = members.filter { urls?.contains($0.url) ?? true }
         await settleInformation(among: urls)

@@ -108,6 +108,22 @@ extension LogCoverageTests {
         #expect(entries(saying: "4321").isEmpty)
     }
 
+    @Test func aRelayLogsACountANoticeEndsWithoutTheNoticesText() async throws {
+        let harness = try InformedPool([SearchAndCountTests.counting], log: log)
+        let sockets = try await harness.open()
+
+        let counting = Task { await harness.pool.count([Filter(kinds: [.textNote])]) }
+        let id = try await SearchAndCountTests.nextCount(on: sockets[0]).id
+        sockets[0].deliver(.notice("alice: unknown command"))
+        _ = await counting.value
+
+        expectEntry(.warning, "nostr.relay", """
+            \(token(harness.urls[0])) sent a notice while the count \(token(id)) waited: taking it as a relay that \
+            doesn't count
+            """)
+        expectNothingPersonal()
+    }
+
     @Test func aPoolLogsTheRelaysItLeavesOutOfASearchButNeverTheWords() async throws {
         let harness = try InformedPool([SearchAndCountTests.searching, SearchAndCountTests.plain], log: log)
         let sockets = try await harness.open()

@@ -276,6 +276,18 @@ struct SearchAndCountTests {
         #expect(await counting.value == [urls[0]: .failure(.unsupportedByRelay(nip: 45))])
     }
 
+    @Test func aRelayThatAnswersACountWithANoticeDoesntCount() async throws {
+        let harness = try InformedPool([Self.counting])
+        let urls = harness.urls
+        let sockets = try await harness.open()
+
+        let counting = Task { await harness.pool.count([Filter(kinds: [.textNote])]) }
+        _ = try await Self.nextCount(on: sockets[0])
+        sockets[0].deliver(.notice("ERROR: bad msg: unknown cmd"))
+
+        #expect(await counting.value == [urls[0]: .failure(.unsupportedByRelay(nip: 45))])
+    }
+
     @Test func aRelayThatDoesntAnswerInTimeHasNoCount() async throws {
         let harness = try InformedPool([Self.counting])
         let urls = harness.urls

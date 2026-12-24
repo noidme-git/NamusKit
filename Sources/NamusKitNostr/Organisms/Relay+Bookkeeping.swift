@@ -45,6 +45,8 @@ struct PendingCount {
     let continuation: CheckedContinuation<Result<CountResult, NostrError>, Never>
     /// The timer that ends the wait, cancelled once the answer comes.
     let timer: Task<Void, Never>
+    /// The socket the count went out on, whose notice ends it.
+    let socket: UInt64
 }
 
 /// The messages from a relay that failed their checks on one socket: the first was logged as a warning, and the rest

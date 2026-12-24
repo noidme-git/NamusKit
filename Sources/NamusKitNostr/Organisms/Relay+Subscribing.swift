@@ -202,6 +202,7 @@ extension Relay {
         case .notice(let text):
             log.debug("\(redacted: url.absoluteString) sent a notice")
             noticeContinuation.yield(text)
+            endCountsAtNotice()
         case .challenge(let challenge):
             respond(toChallenge: challenge)
         }
