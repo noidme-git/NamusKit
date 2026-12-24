@@ -9,6 +9,9 @@ import Foundation
 /// that a change is being sent beside the value the backend holds. Saving a listing and unsaving it show at once, in
 /// ``savedListings``.
 ///
+/// A centre's snapshot also records when its clock last passed a moment time changes what the snapshot shows, so two
+/// snapshots that hold the same differ across such a moment and a stream hands the later one on.
+///
 /// Its listings, drafts, offers and searches are the person's data: code that logs writes only counts and identifiers,
 /// redacted.
 public struct ListingsSnapshot: Sendable, Hashable {
