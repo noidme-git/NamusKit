@@ -58,7 +58,8 @@ extension ContactStore {
     }
 
     /// Declines the request `id`'s person sent you. They aren't told, and a copy of the same request delivered again
-    /// changes nothing; a new request from them waits for your answer again. To hear from them no more, block them.
+    /// changes nothing; a new request from them waits for your answer again. To hear from them no more, block them in
+    /// the app's block list, which the store asks.
     ///
     /// - Throws: ``ContactsError/notFound`` if no request from them is waiting.
     public func declineRequest(from id: Fingerprint) throws {
@@ -110,7 +111,14 @@ extension ContactStore {
         var state = try state()
         let now = self.now()
         let result: ReceivedChange
-        switch state.apply(message, ownIdentity: identity.publicIdentity, at: now, limits: limits) {
+        let applied = state.apply(
+            message,
+            ownIdentity: identity.publicIdentity,
+            at: now,
+            limits: limits,
+            isBlocked: isBlocked
+        )
+        switch applied {
         case .requestReceived(let request):
             result = .requestReceived(request)
         case .contactAdded(let contact, let requestID):
@@ -148,7 +156,7 @@ extension ContactStore {
             throw ContactsError.ownIdentity
         }
         var state = try state()
-        guard !state.isBlocked(id) else {
+        guard !isBlocked(id) else {
             log.warning("Didn't make a request to \(redacted: id): you blocked them")
             throw ContactsError.blocked
         }

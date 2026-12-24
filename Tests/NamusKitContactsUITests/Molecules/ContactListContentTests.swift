@@ -1,6 +1,8 @@
 import Foundation
 import NamusKitContacts
+import NamusKitCore
 import NamusKitIdentity
+import NamusKitModeration
 import NamusKitUI
 import Testing
 @testable import NamusKitContactsUI
@@ -24,10 +26,21 @@ struct ContactListContentTests {
         )
     }
 
-    func made(_ snapshot: ContactStore.Snapshot) -> ContactListContent {
+    /// The content of `snapshot`, with `blocked` blocked in the app's block list.
+    func made(_ snapshot: ContactStore.Snapshot, blocking blocked: [Identity] = []) -> ContactListContent {
         var content = ContactListContent()
         _ = content.setSnapshot(snapshot)
+        _ = content.setBlocks(blocks(blocked))
         return content
+    }
+
+    /// A block list that blocks `people`, a second apart, in that order.
+    func blocks(_ people: [Identity]) -> BlockList.Snapshot {
+        var items: [BlockList.Item: Date] = [:]
+        for (index, person) in people.enumerated() {
+            items[.person(PersonID(person.id))] = testStartDate + TimeInterval(index)
+        }
+        return BlockList.Snapshot(items: items, updatedDate: testStartDate + TimeInterval(people.count))
     }
 
     func display(
@@ -83,8 +96,8 @@ struct ContactListContentTests {
 
     @Test("A blocked contact leaves the sections for the blocked, unless the policy keeps them")
     func blockedContacts() {
-        let snapshot = ContactStore.Snapshot(contacts: [ada, bob], blockedIDs: [Cast.bob.id])
-        let hidden = display(made(snapshot))
+        let snapshot = ContactStore.Snapshot(contacts: [ada, bob])
+        let hidden = display(made(snapshot, blocking: [Cast.bob]))
         #expect(hidden.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
         #expect(hidden.blockedPeople.map(\.id) == [Cast.bob.id])
         #expect(hidden.blockedPeople[0].name == "Bob")
@@ -93,7 +106,7 @@ struct ContactListContentTests {
 
         var keeping = policy
         keeping.showsBlockedContacts = true
-        let kept = display(made(snapshot), policy: keeping)
+        let kept = display(made(snapshot, blocking: [Cast.bob]), policy: keeping)
         #expect(kept.sections.flatMap(\.people).map(\.id).contains(Cast.bob.id))
         #expect(kept.sections.flatMap(\.people).first { $0.id == Cast.bob.id }?.isBlocked == true)
         #expect(kept.contactCount == 2)
@@ -101,12 +114,30 @@ struct ContactListContentTests {
 
     @Test("Blocked strangers show by their fingerprints, in the order they were blocked")
     func blockedStrangers() {
-        let snapshot = ContactStore.Snapshot(contacts: [ada], blockedIDs: [Cast.eve.id, Cast.ada.id])
-        let blocked = display(made(snapshot)).blockedPeople
+        let content = made(ContactStore.Snapshot(contacts: [ada]), blocking: [Cast.eve, Cast.ada])
+        let blocked = display(content).blockedPeople
         #expect(blocked.map(\.id) == [Cast.eve.id, Cast.ada.id])
         #expect(blocked[0].name == Cast.eve.id.formatted(.short))
         #expect(blocked[0].relationship == .stranger)
         #expect(blocked[1].relationship == .contact)
+    }
+
+    @Test("Of the app's block list, only the people a fingerprint names show: never its words, topics or subjects")
+    func blocksOfOtherKinds() throws {
+        var blocks = blocks([Cast.eve])
+        blocks.items[.word("lal")] = testStartDate
+        blocks.items[.topic("lal")] = testStartDate
+        blocks.items[.subject(try #require(ContentID(rawValue: "listing-7")))] = testStartDate
+        blocks.items[.person(try #require(PersonID(rawValue: "account-7")))] = testStartDate
+        var content = made(ContactStore.Snapshot(contacts: [ada]))
+
+        let changed = content.setBlocks(blocks)
+        #expect(changed)
+        let shown = display(content)
+        #expect(shown.blockedPeople.map(\.id) == [Cast.eve.id])
+        #expect(shown.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
+        let changedAgain = content.setBlocks(blocks)
+        #expect(changedAgain == false)
     }
 
     @Test("A search keeps only the people whose names hold it, in every list, and the count stays")
@@ -116,11 +147,10 @@ struct ContactListContentTests {
             requests: [
                 request(.incoming, from: Cast.cleo, name: "Cleo"),
                 request(.outgoing, from: Cast.dev, name: "Mrs Lal")
-            ],
-            blockedIDs: [Cast.eve.id]
+            ]
         )
         // Letters no fingerprint has, so a blocked stranger's digits can't match.
-        let shown = display(made(snapshot), search: " lal ")
+        let shown = display(made(snapshot, blocking: [Cast.eve]), search: " lal ")
         #expect(shown.sections.map(\.title) == ["A"])
         #expect(shown.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
         #expect(shown.receivedRequests.isEmpty)

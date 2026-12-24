@@ -4,6 +4,7 @@ import NamusKitChatsUI
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitModeration
 import NamusKitUI
 import SwiftUI
 import Testing
@@ -49,15 +50,25 @@ struct ContactsInboxDirectoryTests {
         #expect(directory.person(Cast.person(Cast.xerus)).claimedName == nil)
     }
 
-    @Test("Someone the person blocked is marked blocked, contact or not")
-    func blockedPeople() {
-        let directory = ContactsInboxDirectory(ContactStore.Snapshot(
-            contacts: [contact(Cast.zebra, nickname: "Zed")],
-            blockedIDs: [Cast.zebra.fingerprint, Cast.yak.fingerprint]
-        ))
+    @Test("Someone the app's block list blocks is marked blocked, contact or not; its other kinds block nobody")
+    func blockedPeople() throws {
+        let blocks = BlockList.Snapshot(
+            items: [
+                .person(Cast.person(Cast.zebra)): startDate,
+                .person(Cast.person(Cast.yak)): startDate,
+                .word(PersonID(Cast.xerus.fingerprint).rawValue): startDate,
+                .subject(try #require(ContentID(rawValue: PersonID(Cast.xerus.fingerprint).rawValue))): startDate
+            ],
+            updatedDate: startDate
+        )
+        let directory = ContactsInboxDirectory(
+            ContactStore.Snapshot(contacts: [contact(Cast.zebra, nickname: "Zed")]),
+            blocks: blocks
+        )
         #expect(directory.person(Cast.person(Cast.zebra)).isBlocked)
         #expect(directory.person(Cast.person(Cast.yak)).isBlocked)
         #expect(directory.person(Cast.person(Cast.xerus)).isBlocked == false)
+        #expect(directory.blockedCount == 2)
     }
 
     @Test("What the app checked about a contact, and its one status, show after their name")

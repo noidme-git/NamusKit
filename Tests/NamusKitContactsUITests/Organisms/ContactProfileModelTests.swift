@@ -2,6 +2,7 @@ import Foundation
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitModeration
 import NamusKitTesting
 import NamusKitUI
 import Testing
@@ -71,7 +72,7 @@ struct ContactProfileModelTests {
 
     @Test("A blocked stranger shows by their fingerprint, blocked")
     func blockedStranger() async throws {
-        try await world.store.block(Cast.eve.id)
+        try await world.block(Cast.eve)
         let profile = world.profile(of: Cast.eve)
         await profile.start()
         #expect(profile.isBlocked)
@@ -145,6 +146,7 @@ struct ContactProfileModelTests {
             id: Cast.ada.id,
             ownIdentity: Cast.person.publicIdentity,
             contacts: world.store,
+            blocks: world.blocks,
             delivery: world.delivery,
             clock: world.clock,
             now: world.now,
@@ -181,15 +183,57 @@ struct ContactProfileModelTests {
 
     // MARK: Blocking and removing
 
-    @Test("Blocking and unblocking show at once; a blocked contact stays a contact")
+    @Test("Blocking and unblocking change the app's block list and show at once; a blocked contact stays a contact")
     func block() async throws {
         let profile = try await adasProfile()
         try await profile.block()
         #expect(profile.isBlocked)
         #expect(profile.isContact)
         #expect(profile.person?.isBlocked == true)
-        try await profile.unblock()
+        #expect(world.blocks.isBlocked(PersonID(Cast.ada.id)))
+        await profile.unblock()
         #expect(profile.isBlocked == false)
+        #expect(profile.person?.isBlocked == false)
+        #expect(world.blocks.isBlocked(PersonID(Cast.ada.id)) == false)
+    }
+
+    @Test("Blocking someone who sent a request ends it; the profile shows them as a blocked stranger")
+    func blockRequest() async throws {
+        try await world.receiveRequest(from: Cast.cleo, name: "Cleo")
+        let profile = world.profile(of: Cast.cleo)
+        await profile.start()
+        try await profile.block()
+        #expect(profile.person?.relationship == .stranger)
+        #expect(profile.person?.isBlocked == true)
+        #expect(try await world.store.snapshot().requests.isEmpty)
+    }
+
+    @Test("The person can't block themselves, and a full block list refuses another")
+    func blockRefused() async throws {
+        let world = World(blockLimits: BlockList.Limits(maximumItems: 1))
+        await #expect(throws: ContactsUIError.ownIdentity) { try await world.profile(of: Cast.person).block() }
+        try await world.blocks.block(.topic("spoilers"))
+        let profile = world.profile(of: Cast.ada)
+        await profile.start()
+        await #expect(throws: ContactsUIError.blockListFull) { try await profile.block() }
+        #expect(profile.isBlocked == false)
+    }
+
+    @Test("A block or an unblock made elsewhere in the app shows at once, and ends a request with them")
+    func liveBlocks() async throws {
+        try await world.receiveRequest(from: Cast.cleo, name: "Cleo")
+        let profile = world.profile(of: Cast.cleo)
+        await profile.start()
+        #expect(profile.person?.relationship == .requestReceived)
+
+        try await world.block(Cast.cleo)
+        #expect(await eventually { profile.isBlocked && profile.person?.relationship == .stranger })
+        #expect(profile.person?.isBlocked == true)
+        #expect(try await world.store.snapshot().requests.isEmpty)
+
+        await world.blocks.unblock(.person(PersonID(Cast.cleo.id)))
+        #expect(await eventually { profile.isBlocked == false })
+        #expect(profile.person == nil)
     }
 
     @Test("Removing a contact leaves nobody to show; removing someone who isn't one is refused")

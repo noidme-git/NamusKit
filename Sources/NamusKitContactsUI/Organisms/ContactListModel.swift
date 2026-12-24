@@ -2,15 +2,17 @@ import Foundation
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitModeration
 import NamusKitUI
 import Observation
 
 /// The model behind a contact list: the person's contacts in sections, the requests waiting either way, and the
-/// people they blocked, kept up to date from their `ContactStore`, with search and the actions each row offers.
+/// people they blocked, kept up to date from their `ContactStore` and the app's `BlockList`, with search and the
+/// actions each row offers.
 ///
-/// - **Live.** ``start()`` reads the store and follows it from then on: a request that arrives, a contact renamed or
-///   verified elsewhere, a request that expires, each shows at once. Every person is a ``PersonSummary`` ready for
-///   NamusKitUI's views.
+/// - **Live.** ``start()`` reads the store and the block list and follows them from then on: a request that arrives,
+///   a contact renamed or verified elsewhere, someone blocked on another screen, a request that expires, each shows at
+///   once. Every person is a ``PersonSummary`` ready for NamusKitUI's views.
 /// - **Sections.** ``sections`` follow the ``policy``: by name or newest first, grouped under initials or not. Their
 ///   titles make the section index of a grouped list.
 /// - **Safety.** A request from someone whose name is like a contact's carries a ``SafetyNotice``: they may be that
@@ -19,14 +21,14 @@ import Observation
 /// - **Search.** Set ``searchText`` and every list keeps only the people whose names hold it.
 /// - **Actions.** Accept, decline or block a request; take back or resend one the person sent; block, unblock or
 ///   remove a contact. Each acceptance or request goes to the app's ``ContactMessageDelivery`` as soon as the store
-///   saves it.
+///   saves it. Blocks are made in the app's block list, the one its other screens block in too.
 ///
 /// ```swift
 /// struct ContactsScreen: View {
 ///     @State private var list: ContactListModel
 ///
-///     init(store: ContactStore, outbox: Outbox, log: Log) {
-///         _list = State(initialValue: ContactListModel(contacts: store, delivery: outbox, log: log))
+///     init(store: ContactStore, blocks: BlockList, outbox: Outbox, log: Log) {
+///         _list = State(initialValue: ContactListModel(contacts: store, blocks: blocks, delivery: outbox, log: log))
 ///     }
 ///
 ///     var body: some View {
@@ -91,6 +93,7 @@ public final class ContactListModel {
     // MARK: Dependencies
 
     let contacts: ContactStore
+    let blocks: BlockList
     let actions: PersonActions
     let image: @Sendable (Fingerprint) -> ImageReference?
     let hasNewKeys: @Sendable (Fingerprint) -> Bool
@@ -101,6 +104,7 @@ public final class ContactListModel {
     /// What the lists are made from.
     @ObservationIgnored var content = ContactListContent()
     @ObservationIgnored let feed: SnapshotFeed
+    @ObservationIgnored let blockFeed: BlockListFeed
     @ObservationIgnored let expiry: RequestExpiryWait
     @ObservationIgnored var isStarted = false
     /// Counts starts and stops, so a start that a stop or another start overtakes leaves the list as it is.
@@ -109,7 +113,10 @@ public final class ContactListModel {
     /// Creates a model. It reads nothing until ``start()``.
     ///
     /// - Parameters:
-    ///   - contacts: The person's contacts, requests and blocks.
+    ///   - contacts: The person's contacts and requests.
+    ///   - blocks: The app's block list, which the list shows the blocked people of and blocks and unblocks people in,
+    ///     each by their fingerprint's `PersonID`: the one the store's `isBlocked` asks, and the app's other screens
+    ///     block in, so a block made anywhere shows here at once.
     ///   - delivery: Where the acceptances and requests the actions make go, for the app to deliver.
     ///   - policy: The order, grouping and alphabet of the list; by name, under initials, in the device's language by
     ///     default.
@@ -123,6 +130,7 @@ public final class ContactListModel {
     ///   - log: Where the model writes what it does, under "contacts-ui.list"; nothing by default.
     public init(
         contacts: ContactStore,
+        blocks: BlockList,
         delivery: any ContactMessageDelivery,
         policy: ContactListPolicy = ContactListPolicy(),
         clock: some Clock<Duration> = ContinuousClock(),
@@ -134,20 +142,22 @@ public final class ContactListModel {
         var log = log
         log.category = "contacts-ui.list"
         self.contacts = contacts
+        self.blocks = blocks
         self.policy = policy
         self.image = image
         self.hasNewKeys = hasNewKeys
         self.log = log
-        actions = PersonActions(contacts: contacts, delivery: delivery, log: log)
+        actions = PersonActions(contacts: contacts, blocks: blocks, delivery: delivery, log: log)
         feed = SnapshotFeed(log: log)
+        blockFeed = BlockListFeed(log: log)
         expiry = RequestExpiryWait(stopwatch: Stopwatch(clock), now: now, log: log)
     }
 
     // MARK: Running
 
-    /// Reads the store, then follows it until ``stop()``, or until the model goes. Returns once the lists are in
-    /// (see ``hasLoaded``), or the read failed (see ``loadError``). Calling it again while it runs does nothing, and a
-    /// start that a stop overtakes follows nothing.
+    /// Reads the store and the block list, then follows them until ``stop()``, or until the model goes. Returns once
+    /// the lists are in (see ``hasLoaded``), or the store's read failed (see ``loadError``). Calling it again while it
+    /// runs does nothing, and a start that a stop overtakes follows nothing.
     ///
     /// Call it as the screen appears, from SwiftUI's `task`.
     public func start() async {
@@ -170,16 +180,20 @@ public final class ContactListModel {
             return
         }
         guard run == runID else { return }
+        blockFeed.start(blocks) { [weak self] in
+            await self?.showBlocks()
+        }
         loadError = nil
         hasLoaded = true
     }
 
-    /// Stops following the store. The lists keep what they show; ``start()`` follows it again.
+    /// Stops following the store and the block list. The lists keep what they show; ``start()`` follows them again.
     public func stop() {
         guard isStarted else { return }
         isStarted = false
         runID += 1
         feed.stop()
+        blockFeed.stop()
         expiry.cancel()
         log.notice("The contact list went away")
     }
@@ -203,15 +217,27 @@ public final class ContactListModel {
 
     // MARK: Making the lists
 
-    /// Takes the store's contents and shows them, and waits for the first pending request to expire.
+    /// Takes the store's contents, and the people the app's block list blocks now, and shows them, and waits for the
+    /// first pending request to expire.
     func apply(_ snapshot: ContactStore.Snapshot) {
-        if content.setSnapshot(snapshot) {
+        let snapshotChanged = content.setSnapshot(snapshot)
+        let blocksChanged = content.setBlocks(blocks.snapshot)
+        if snapshotChanged || blocksChanged {
             rebuild()
         }
         guard isStarted else { return }
         expiry.wait(until: snapshot.nextExpirationDate) { [weak self] in
             await self?.readAfterExpiry()
         }
+    }
+
+    /// Shows the people the app's block list blocks now, then reads the store, which ends any request with someone
+    /// blocked: after a block made here, or anywhere else in the app.
+    func showBlocks() async {
+        if content.setBlocks(blocks.snapshot) {
+            rebuild()
+        }
+        await refresh()
     }
 
     /// Reads the store and shows what it holds, after an action changed it, so the lists are current as the action

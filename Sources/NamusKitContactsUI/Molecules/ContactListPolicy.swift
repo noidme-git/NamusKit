@@ -5,7 +5,12 @@ import Foundation
 /// alphabet.
 ///
 /// ```swift
-/// let list = ContactListModel(contacts: store, delivery: outbox, policy: ContactListPolicy(sorting: .recentlyAdded))
+/// let list = ContactListModel(
+///     contacts: store,
+///     blocks: blocks,
+///     delivery: outbox,
+///     policy: ContactListPolicy(sorting: .recentlyAdded)
+/// )
 /// ```
 public struct ContactListPolicy: Sendable, Hashable {
     /// The order of the people in a list, and in each of its sections.

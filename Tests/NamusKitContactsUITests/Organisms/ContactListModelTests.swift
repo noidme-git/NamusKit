@@ -2,6 +2,7 @@ import Foundation
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitModeration
 import NamusKitTesting
 import NamusKitUI
 import Testing
@@ -26,7 +27,7 @@ struct ContactListModelTests {
         try await world.addContact(Cast.ada, name: "Ada")
         try await world.receiveRequest(from: Cast.cleo, name: "Cleo")
         try await world.sendRequest(to: Cast.dev, name: "Dev")
-        try await world.store.block(Cast.eve.id)
+        try await world.block(Cast.eve)
         let list = world.list()
 
         await list.start()
@@ -163,7 +164,7 @@ struct ContactListModelTests {
     @Test("A blocked contact shows only among the blocked, unless the policy keeps them")
     func blockedContacts() async throws {
         try await world.addContact(Cast.ada, name: "Ada")
-        try await world.store.block(Cast.ada.id)
+        try await world.block(Cast.ada)
         let list = world.list()
         await list.start()
         #expect(list.sections.isEmpty)
@@ -172,6 +173,41 @@ struct ContactListModelTests {
         list.policy.showsBlockedContacts = true
         #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
         #expect(list.sections.first?.people.first?.isBlocked == true)
+    }
+
+    @Test("A block made elsewhere in the app shows at once, and ends a request with them; an unblock shows too")
+    func liveBlocks() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        try await world.receiveRequest(from: Cast.cleo, name: "Cleo")
+        let list = world.list()
+        await list.start()
+
+        try await world.block(Cast.ada)
+        try await world.block(Cast.cleo)
+        #expect(await eventually { list.sections.isEmpty && list.receivedRequests.isEmpty })
+        #expect(Set(list.blockedPeople.map(\.id)) == [Cast.ada.id, Cast.cleo.id])
+        #expect(try await world.store.snapshot().requests.isEmpty)
+
+        await world.blocks.unblock(.person(PersonID(Cast.ada.id)))
+        #expect(await eventually { list.sections.flatMap(\.people).map(\.id) == [Cast.ada.id] })
+        #expect(list.blockedPeople.map(\.id) == [Cast.cleo.id])
+        #expect(list.receivedRequests.isEmpty)
+    }
+
+    @Test("A stopped list follows the block list no more, and catches up when it starts again")
+    func blocksWhileStopped() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        let list = world.list()
+        await list.start()
+        list.stop()
+
+        try await world.block(Cast.ada)
+        await settle()
+        #expect(list.blockedPeople.isEmpty)
+
+        await list.start()
+        #expect(list.blockedPeople.map(\.id) == [Cast.ada.id])
+        #expect(list.sections.isEmpty)
     }
 
     @Test("A contact whose keys the app says changed carries the notice in their row, until they're verified")
@@ -191,6 +227,7 @@ struct ContactListModelTests {
         let newKeys = Shared<Set<Fingerprint>>([])
         let list = ContactListModel(
             contacts: world.store,
+            blocks: world.blocks,
             delivery: world.delivery,
             clock: world.clock,
             now: world.now,

@@ -20,9 +20,8 @@ struct TimeLimitTests {
         "NamusKitAppTests": ["AppRootBrandTests", "AppRootTests"],
         "NamusKitCallsTests": ["SystemRulesTests"],
         "NamusKitContactsTests": [
-            "ContactMessageTests", "ContactStoreBlockingTests", "ContactStoreContactsTests",
-            "ContactStoreRedeliveryTests", "ContactStoreRequestLifetimeTests", "ContactStoreRequestsTests",
-            "ContactStoreStorageTests"
+            "ContactMessageTests", "ContactStoreContactsTests", "ContactStoreRedeliveryTests",
+            "ContactStoreRequestLifetimeTests", "ContactStoreRequestsTests", "ContactStoreStorageTests"
         ],
         "NamusKitContactsUITests": ["StandInTests"],
         "NamusKitCoreTests": ["InMemoryLogSinkTests", "SystemLogSinkTests"],
