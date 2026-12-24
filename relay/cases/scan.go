@@ -55,7 +55,7 @@ const (
 func Scan(now time.Time, open []Case, table Table) []Alert {
 	var alerts []Alert
 	for _, c := range open {
-		clock := table[c.Class]
+		clock := table.clockFor(c.Class)
 		for _, promise := range []struct {
 			promise Promise
 			due     time.Time

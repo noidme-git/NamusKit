@@ -138,6 +138,15 @@ func (t *Table) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
+// clockFor is the clock the table names for class: none, the zero Clock, for a class it doesn't name, or for no
+// class.
+func (t Table) clockFor(class string) Clock {
+	if class == "" {
+		return Clock{}
+	}
+	return t[class]
+}
+
 // Open is c opened at the time opened, kept to the second, in UTC: its trail started received then, and its due
 // times set by its class's clock in table, or none when the table names no clock for its class. It refuses, with
 // AlreadyOpened at the path, a case given with a trail or due times, and, with ParseCase's strict.Errors, a case
@@ -154,9 +163,7 @@ func Open(c Case, opened time.Time, table Table) (Case, error) {
 		return Case{}, err
 	}
 	opened = time.Unix(opened.Unix(), 0).UTC()
-	if clock, isNamed := table[c.Class]; isNamed && c.Class != "" {
-		c.Due = clock.Due(opened)
-	}
+	c.Due = table.clockFor(c.Class).Due(opened)
 	c.Trail = []Step{{State: Received, At: opened}}
 	if len(c.Evidence) == 0 {
 		c.Evidence = nil

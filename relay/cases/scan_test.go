@@ -148,6 +148,13 @@ func TestScanWithNoClock(t *testing.T) {
 	if got := cases.Scan(opened, nil, nil); got != nil {
 		t.Errorf("Scan of no cases: %v, want nothing", got)
 	}
+	// A case with no class takes no clock's points, even from a table built with an unnamed class.
+	classless := promised
+	classless.Class = ""
+	unnamed := cases.Table{"": {ResolveWithin: 2 * time.Hour, WarnBefore: time.Hour}}
+	if got := cases.Scan(at(1_800_007_199), []cases.Case{classless}, unnamed); got != nil {
+		t.Errorf("Scan of a case with no class before its due time: %v, want nothing", got)
+	}
 }
 
 func TestAlertsAreNamed(t *testing.T) {
