@@ -2,6 +2,8 @@ package casejournal_test
 
 import (
 	"errors"
+	"io/fs"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/journal"
 )
 
 // threeCases writes a journal of three cases in the harness's folder: report-1 decided, report-2 held and report-3
@@ -192,5 +195,97 @@ func TestCompactOfAnEmptyJournalWritesNothing(t *testing.T) {
 	compact(t, store)
 	if got := verified(t, store); got.Lines != 0 {
 		t.Errorf("Compact of an empty journal wrote %d lines, want none", got.Lines)
+	}
+}
+
+// errFault is the error a step of faultyFiles fails with.
+var errFault = errors.New("a step the test failed")
+
+// faults are how many more times each step of faultyFiles fails, as a test sets them.
+type faults struct {
+	renames, folderSyncs, reads int
+}
+
+// faultyFiles are the system's files, whose renames, folder syncs and reads of a whole file fail while faults has any
+// of them left, each failure taking one off.
+type faultyFiles struct {
+	journal.Files
+	faults *faults
+}
+
+func (f faultyFiles) OpenFile(path string, flag int, mode fs.FileMode) (journal.File, error) {
+	if flag == os.O_RDONLY && fails(&f.faults.reads) {
+		return nil, errFault
+	}
+	return f.Files.OpenFile(path, flag, mode)
+}
+
+func (f faultyFiles) Rename(from, to string) error {
+	if fails(&f.faults.renames) {
+		return errFault
+	}
+	return f.Files.Rename(from, to)
+}
+
+func (f faultyFiles) SyncDir(dir string) error {
+	if fails(&f.faults.folderSyncs) {
+		return errFault
+	}
+	return f.Files.SyncDir(dir)
+}
+
+// fails reports whether a step with left failures to go fails, taking one off.
+func fails(left *int) bool {
+	if *left == 0 {
+		return false
+	}
+	*left--
+	return true
+}
+
+func TestACompactionThatFailsLeavesAJournalThatChecks(t *testing.T) {
+	// threeCases writes 9 lines, and Compact signs them with the 10th; the compacted journal holds that checkpoint, a
+	// snapshot of each case and the checkpoint that signs them, the 14th. So the next change is the 11th line after
+	// the old journal, and the 15th after the compacted one.
+	tests := []struct {
+		name    string
+		faults  faults
+		refused int    // how many changes after the compaction are refused, while the journal can't be read back
+		last    uint64 // the number of the line the next change writes
+	}{
+		{"the rename fails, and the old journal stays", faults{renames: 1}, 0, 11},
+		{"the folder sync fails, with the compacted journal in place", faults{folderSyncs: 1}, 0, 15},
+		{"the folder sync fails, and reading the journal back", faults{folderSyncs: 1, reads: 1}, 0, 15},
+		{"the folder sync fails, and reading the journal back twice", faults{folderSyncs: 1, reads: 2}, 1, 15},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			left := &faults{}
+			h.files = faultyFiles{journal.SystemFiles(), left}
+			store, numbers := threeCases(t, h)
+			*left = test.faults
+			if err := store.Compact(); !errors.Is(err, errFault) {
+				t.Fatalf("Compact gave %v, want the failed step's error", err)
+			}
+			for range test.refused {
+				_, err := store.Apply(numbers[2], casejournal.Move(cases.Acknowledged), "staff:bob")
+				if !errors.Is(err, errFault) {
+					t.Fatalf("a change while the journal can't be read back gave %v, want the read's error", err)
+				}
+			}
+			verified(t, store)
+			apply(t, store, numbers[2], casejournal.Move(cases.Acknowledged), "staff:bob")
+			if got := verified(t, store); got.Last.Seq != test.last {
+				t.Errorf("the change after the compaction is line %d, want %d", got.Last.Seq, test.last)
+			}
+			before := filesOf(t, store, numbers)
+			closeStore(t, store)
+			store = h.open()
+			defer store.Close()
+			if after := filesOf(t, store, numbers); !reflect.DeepEqual(after, before) {
+				t.Errorf("after reopening, the cases are\n%+v\nwant them as they were\n%+v", after, before)
+			}
+		})
 	}
 }

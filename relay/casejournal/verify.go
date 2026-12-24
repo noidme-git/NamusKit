@@ -63,7 +63,7 @@ func (s *Store) Verify() (Report, error) {
 	if err := walk.replay(s.journal); err != nil {
 		return walk.report, err
 	}
-	if !walk.endsWith(s.head) {
+	if !s.isWrittenBy(walk) {
 		return walk.vouched, walk.unvouched()
 	}
 	return walk.report, nil

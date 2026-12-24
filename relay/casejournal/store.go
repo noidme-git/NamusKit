@@ -89,6 +89,9 @@ type Store struct {
 	head         Point     // the last line written, or the zero Point before the first
 	checkpointed line      // the last checkpoint written, or the zero line before the first
 	first        time.Time // when the journal's first line was written
+	// unsettled is a failed compaction's closing checkpoint, while the store can't tell whether the journal in place
+	// ends with it or with head; nil when it can.
+	unsettled *line
 }
 
 // Open opens the store whose journal o names, making the journal when it isn't there, and rebuilds the index from
@@ -207,6 +210,9 @@ func (s *Store) time() time.Time {
 func (s *Store) write(l line) (CaseFile, error) {
 	if !isTime(l.At) {
 		return CaseFile{}, cases.BadTime
+	}
+	if err := s.settle(); err != nil {
+		return CaseFile{}, err
 	}
 	file, err := s.index.next(l)
 	if err != nil {

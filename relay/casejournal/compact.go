@@ -37,11 +37,17 @@ func snapshotOf(file CaseFile) snapshotData {
 // whose operator keeps the history copies the file before it compacts. It writes nothing for an empty journal.
 //
 // The new journal is written beside the old one and put in its place in one step, as package journal compacts, so a
-// crash leaves the old journal or the new one, never a mix; an error before the new one is in place leaves the old
-// one, with its last lines signed.
+// crash leaves the old journal or the new one, never a mix. An error leaves one of them in place, by the step that
+// failed: the old one, with its last lines signed, when the new one couldn't be written or renamed, and the new one
+// when the folder couldn't be synced after the rename. The store reads the file back to tell which, and appends after
+// whichever it is; until it can read it, it writes nothing, and each change, checkpoint and compaction tries again,
+// returning the error reading it.
 func (s *Store) Compact() error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
+	if err := s.settle(); err != nil {
+		return err
+	}
 	if s.head.Seq == 0 {
 		return nil
 	}
@@ -73,10 +79,42 @@ func (s *Store) Compact() error {
 	}
 	snapshot = append(snapshot, closing)
 	if err := s.journal.Compact(slices.Values(snapshot)); err != nil {
+		s.unsettled = &closing
+		_ = s.settle() // one that can't read the file leaves it to the next change
 		return err
 	}
 	s.moved(closing)
 	return nil
+}
+
+// settle tells, after a compaction that failed, which journal is in place: the old one, which ends with the store's
+// head, or the compacted one, which ends with the compaction's closing checkpoint, to which it moves the head. It
+// reads the file to tell, and returns the error reading it, or ErrShort's *Break for a file that ends with neither,
+// leaving the question to the next call; nil once the store can tell, or when no compaction has failed. The caller
+// holds the lock.
+func (s *Store) settle() error {
+	if s.unsettled == nil {
+		return nil
+	}
+	walk := newWalker(s.keys)
+	if err := walk.replay(s.journal); err != nil {
+		return err
+	}
+	if !s.isWrittenBy(walk) {
+		return walk.unvouched()
+	}
+	if walk.endsWith(s.unsettled.point()) {
+		s.moved(*s.unsettled)
+	}
+	s.unsettled = nil
+	return nil
+}
+
+// isWrittenBy reports whether the journal walked ends with the last line the store wrote: its head, or, after a
+// compaction that failed, while the store can't tell which journal is in place, the compaction's closing checkpoint.
+// The caller holds the lock, to read or to write.
+func (s *Store) isWrittenBy(walk *walker) bool {
+	return walk.endsWith(s.head) || s.unsettled != nil && walk.endsWith(s.unsettled.point())
 }
 
 // snapshotted is the case file a snapshot line makes: the case it holds, under the line's number, which no case in
