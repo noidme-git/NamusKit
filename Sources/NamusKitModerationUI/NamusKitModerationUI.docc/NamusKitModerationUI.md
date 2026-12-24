@@ -26,25 +26,109 @@ never the reason, the details or the subject. The gate writes nothing.
 
 ## Getting started
 
+Make one ``ReportFiling`` beside the app's started `ReportDesk`, and load the operator's catalogue once a screen
+shows:
+
 ```swift
 import NamusKitModeration
 import NamusKitModerationUI
 import NamusKitUI
 
 let filing = ReportFiling(desk: desk, log: log)
+let catalogue = await desk.catalogue()
+```
 
-// A feed shows each post as the policy decides.
-PostRow(post)
-    .contentGate(policy.visibility(of: subject, text: post.text, blocks: blocks.snapshot))
+Every report goes through NamusKitUI's one report sheet, with the reasons the catalogue lists for the kind of thing
+reported, and files through the same call, whatever the person reports from.
 
-// An item's menu reports it: the sheet shows while `reported` isn't nil.
-row.reportSheet(
-    item: $reported,
-    question: Text("Why are you reporting this?"),
-    reasons: filing.reasons(catalogue, for: .item)
-) { subject, reasonID, details in
-    try await filing.file(subject, reasonID: reasonID, details: details)
+### Report a person from their safety menu
+
+A person's `SafetyMenu`, on their profile or in a conversation with them, files a report on `ReportSubject.person(_:)`.
+It gives no subject for an identifier past a subject's 128 bytes, so the menu shows only for a person who has one:
+
+```swift
+if let subject = ReportSubject.person(profile.personID) {
+    SafetyMenu(
+        name: profile.name,
+        reasons: filing.reasons(catalogue, for: .person),
+        reportQuestion: Text("Why are you reporting \(profile.name)?"),
+        report: { reasonID, details in
+            try await filing.file(subject, reasonID: reasonID, details: details)
+        },
+        block: { try await blocks.block(.person(profile.personID)) }
+    )
 }
+```
+
+### Report a listing from its menu
+
+Anything that isn't a person has its own menu of more actions, and its Report opens the sheet for the thing itself.
+A listing, or any item people post, is `ReportSubject.item(_:owner:)`:
+
+```swift
+@State private var reported: ReportSubject?
+
+ListingRow(listing)
+    .overlay(alignment: .topTrailing) {
+        OverflowMenu(items: [
+            MenuAction(id: "report", "Report", systemImage: "flag") {
+                reported = .item(listing.address, owner: listing.owner)
+            }
+        ])
+    }
+    .reportSheet(
+        item: $reported,
+        question: Text("Why are you reporting this listing?"),
+        reasons: filing.reasons(catalogue, for: .item)
+    ) { subject, reasonID, details in
+        try await filing.file(subject, reasonID: reasonID, details: details)
+    }
+```
+
+### Report a message from its menu
+
+A message is `ReportSubject.message(_:in:author:)`, reported from the menu a long press opens on it. The row gives
+VoiceOver the same Report, so no one needs the long press:
+
+```swift
+@State private var isHeld = false
+@State private var reported: ReportSubject?
+
+MessageRow(message)
+    .onLongPressGesture { isHeld = true }
+    .accessibilityAction(named: Text("Report")) {
+        reported = .message(message.id, in: conversation.id, author: message.sender)
+    }
+    .previewMenu(isPresented: $isHeld, actions: [
+        MenuAction(id: "report", "Report", systemImage: "flag") {
+            reported = .message(message.id, in: conversation.id, author: message.sender)
+        }
+    ])
+    .reportSheet(
+        item: $reported,
+        question: Text("Why are you reporting this message?"),
+        reasons: filing.reasons(catalogue, for: .message)
+    ) { subject, reasonID, details in
+        try await filing.file(subject, reasonID: reasonID, details: details)
+    }
+```
+
+A report the desk refuses, such as one past its limits, throws its `ModerationError`, and the report form says
+the report didn't go, as it does for anything the app's report throws.
+
+### Gate what the policy hides
+
+NamusKitModeration's `VisibilityPolicy` decides, for each thing a screen shows, whether to show it, hide it or warn
+first, from what the person blocks, what the operator denies, its words, and the labels and warnings it carries.
+Hand its answer to `contentGate(_:)`:
+
+```swift
+PostRow(post)
+    .contentGate(policy.visibility(
+        of: .item(post.address, owner: post.author),
+        text: post.text,
+        blocks: blocks.snapshot
+    ))
 ```
 
 ## Topics

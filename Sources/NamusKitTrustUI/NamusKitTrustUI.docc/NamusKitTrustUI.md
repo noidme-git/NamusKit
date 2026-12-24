@@ -26,6 +26,53 @@ status after their name.
 The kit ships no strings: the app words each status, so a name never shows a word the app didn't choose. The kit's
 code is pure value code and writes nothing to the log.
 
+## Getting started
+
+Ask the app's `TrustBook` about the people a screen shows, in one batch, and show each answer with the app's own
+words for the two statuses and its own symbol for the marks the kit has no kind for:
+
+```swift
+import NamusKitChatsUI
+import NamusKitTrust
+import NamusKitTrustUI
+import NamusKitUI
+
+extension Highlight {
+    /// How the app shows one of its operators, and a new account: its own words, symbols and tones.
+    static let official = Highlight(Text("Official"), systemImage: "checkmark.shield.fill")
+    static let newAccount = Highlight(Text("New account"), systemImage: "sparkles", tone: .warning)
+}
+```
+
+An inbox's directory is a snapshot the app keeps current, so it holds the book's latest answers and sets each
+person's verifications and highlight from them:
+
+```swift
+struct Directory: InboxDirectory {
+    var contacts: [PersonID: String]
+    var trust: [PersonID: TrustAssessment]
+
+    func person(_ id: PersonID) -> InboxPerson {
+        let assessment = trust[id]
+        return InboxPerson(
+            name: contacts[id] ?? String(localized: "Someone new"),
+            verifications: assessment?.verificationKinds(systemImage: "checkmark.seal") ?? [],
+            highlight: assessment?.highlight.map { Highlight($0, official: .official, newAccount: .newAccount) },
+            isContact: contacts[id] != nil
+        )
+    }
+
+    // group(_:) and subject(_:in:) as the app names its groups and subjects.
+}
+
+// As the rows change: one question to the book for everyone on them, then a new directory for the model.
+let trust = await book.assessments(of: Set(people))
+inbox.directory = Directory(contacts: contacts, trust: trust)
+```
+
+The same two values set a `ThreadSummary`'s `verifications` and `highlight`, for a conversation's title, and
+`verificationKinds(systemImage:)` a `ProviderCard`'s `verifications`.
+
 ## Topics
 
 ### Statuses
