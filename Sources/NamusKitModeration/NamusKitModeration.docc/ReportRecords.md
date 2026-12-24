@@ -161,6 +161,9 @@ reads back as the same catalogue.
 - Fields the format doesn't know are ignored at every level, so a field added later that an older device can pass
   over keeps the format at 1. A change an older device would misread, such as a field whose meaning changes, takes a
   new format.
+- A value the format doesn't know in a list it knows is refused, not passed over: an older device refuses the whole
+  document for a new kind of subject in a reason's `subjects` or a new value in its `asks`, and keeps its last good
+  catalogue. So a new kind of subject or a new ask takes a new format, as a changed meaning does.
 - `version` counts the operator's editions of its catalogue, within one format; `issuedDate` says when it issued this
   one.
 

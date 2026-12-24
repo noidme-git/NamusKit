@@ -8,7 +8,9 @@ extension ReportCatalogue {
     /// The document is the catalogue's one written format, which the operator publishes and its own intake checks
     /// reports against. It's untrusted input, read strictly: one JSON document, with no key repeated in an object,
     /// whose every field the format knows holds a value of its kind; fields it doesn't know are ignored, at every
-    /// level. A document in a newer format is refused, so a device that can't read it keeps its last good copy.
+    /// level. A document in a newer format is refused, so a device that can't read it keeps its last good copy. A
+    /// value the format doesn't know in a list it knows, such as a kind of subject or an ask, is refused too, so a
+    /// new one takes a new format.
     ///
     /// ```json
     /// {"v": 1, "version": 3, "issuedDate": 1800000000, "languages": ["en", "hi"],
