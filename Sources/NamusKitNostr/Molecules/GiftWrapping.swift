@@ -72,7 +72,8 @@ public struct GiftWrapping: Sendable {
     /// Work for relays that ask for it (NIP-13) is done on the wrap, the one event they see: it's mined under its
     /// one-time key, which then signs it once. Mining settles for a lower target when time runs out, as
     /// ``ProofOfWork/mine(_:clock:)`` does, and the wrap's nonce tag commits the target its ID met; the rumor and the
-    /// seal are as they are without it. The sender's signer is never asked again while the wrap is mined.
+    /// seal are as they are without it. The sender's signer is never asked again while the wrap is mined, and a task
+    /// cancelled while it's mined gets the wrap signed without the work.
     ///
     /// - Parameters:
     ///   - rumor: The event to send, unsigned. Its author must be the sender's public key.
