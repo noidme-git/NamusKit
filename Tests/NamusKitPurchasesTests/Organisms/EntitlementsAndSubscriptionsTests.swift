@@ -3,7 +3,7 @@ import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
-@Suite("Entitlements over time")
+@Suite("Entitlements over time", .timeLimit(.minutes(1)))
 struct EntitlementUpdatesTests {
     let clock = ManualClock(startDate: Sample.start)
 
@@ -54,8 +54,7 @@ struct EntitlementUpdatesTests {
         #expect(await center.entitlements.isEmpty)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func theEndOfAGracePeriodReachesTheEntitlementsWithoutARefresh() async {
+    @Test func theEndOfAGracePeriodReachesTheEntitlementsWithoutARefresh() async {
         let expired = Sample.purchase(1, of: Sample.monthly, expiresAt: Sample.start - 86_400)
         let marketplace = InMemoryMarketplace(entitlements: [.verified(expired)], now: { clock.date })
         await marketplace.setInGracePeriod(true, productID: Sample.monthly.id)
@@ -84,8 +83,7 @@ struct EntitlementUpdatesTests {
         #expect(entitlements.nonRenewingPurchases == [pass])
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func updatesStartWithTheCurrentEntitlementsThenOnlyChanges() async {
+    @Test func updatesStartWithTheCurrentEntitlementsThenOnlyChanges() async {
         let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         var center: PurchaseCenter? = PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date })
         var updates = await center?.entitlementUpdates().makeAsyncIterator()
@@ -104,8 +102,7 @@ struct EntitlementUpdatesTests {
         #expect(afterUnchanged == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aSubscriptionThatEndsReachesTheUpdates() async {
+    @Test func aSubscriptionThatEndsReachesTheUpdates() async {
         let monthly = Sample.purchase(1, of: Sample.monthly, expiresAt: Sample.start + 3_600)
         let marketplace = InMemoryMarketplace(entitlements: [.verified(monthly)], now: { clock.date })
         let center = PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date })
@@ -121,8 +118,7 @@ struct EntitlementUpdatesTests {
         #expect(next == Entitlements.empty)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aRenewalAtTheEndOfAPeriodKeepsTheSubscriptionAndWatchesTheNextEnd() async {
+    @Test func aRenewalAtTheEndOfAPeriodKeepsTheSubscriptionAndWatchesTheNextEnd() async {
         let monthly = Sample.purchase(1, of: Sample.monthly, expiresAt: Sample.start + 3_600)
         let marketplace = InMemoryMarketplace(entitlements: [.verified(monthly)], now: { clock.date })
         let center = PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date })
@@ -212,7 +208,7 @@ struct EntitlementUpdatesTests {
     }
 }
 
-@Suite("Subscriptions, restore and refunds")
+@Suite("Subscriptions, restore and refunds", .timeLimit(.minutes(1)))
 struct SubscriptionStatusTests {
     let clock = ManualClock(startDate: Sample.start)
 

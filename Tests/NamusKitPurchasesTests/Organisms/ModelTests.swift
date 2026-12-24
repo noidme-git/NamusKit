@@ -169,7 +169,7 @@ struct VerificationTests {
     }
 }
 
-@Suite("Errors and logs")
+@Suite("Errors and logs", .timeLimit(.minutes(1)))
 struct ErrorAndLogTests {
     @Test(arguments: [
         (PurchaseError.networkUnavailable, true),
@@ -220,7 +220,7 @@ struct ErrorAndLogTests {
     }
 }
 
-@Suite("In-memory marketplace")
+@Suite("In-memory marketplace", .timeLimit(.minutes(1)))
 struct InMemoryMarketplaceTests {
     @Test func purchasesAreNumberedAfterTheHighestGiven() async throws {
         let marketplace = InMemoryMarketplace(

@@ -3,7 +3,7 @@ import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
-@Suite("Listening for purchases")
+@Suite("Listening for purchases", .timeLimit(.minutes(1)))
 struct ListeningTests {
     let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()

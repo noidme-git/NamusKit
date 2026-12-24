@@ -5,7 +5,7 @@ import Testing
 
 /// The storefront, the country or region whose catalogue and prices the person sees, can change while the app runs;
 /// products and prices loaded before then no longer hold.
-@Suite("Storefront changes")
+@Suite("Storefront changes", .timeLimit(.minutes(1)))
 struct StorefrontTests {
     let clock = ManualClock(startDate: Sample.start)
     static let unitedStates = MarketplaceStorefront(id: "143441", countryCode: "USA")

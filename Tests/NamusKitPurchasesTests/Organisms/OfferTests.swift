@@ -5,7 +5,7 @@ import Testing
 
 /// Subscription offers: the introductory offer the marketplace applies by itself, promotional offers the app presents
 /// with a signature from its server, win-back offers for people whose subscription lapsed, and offer codes.
-@Suite("Subscription offers")
+@Suite("Subscription offers", .timeLimit(.minutes(1)))
 struct OfferTests {
     let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()

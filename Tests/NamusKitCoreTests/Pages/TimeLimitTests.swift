@@ -45,11 +45,6 @@ struct TimeLimitTests {
         ],
         "NamusKitPlacesTests": ["DecisionTests"],
         "NamusKitPlacesUITests": ["ShareJournalTests"],
-        "NamusKitPurchasesTests": [
-            "ClockSkewTests", "EntitlementUpdatesTests", "ErrorAndLogTests", "FamilySharingTests",
-            "InMemoryMarketplaceTests", "InterruptedPurchaseTests", "ListeningTests", "OfferTests", "PlanChangeTests",
-            "PurchasingTests", "RefundTests", "StorefrontTests", "SubscriptionStatusTests"
-        ],
         "NamusKitRealtimeTests": ["KeptSocket"],
         "NamusKitRendererTests": ["RendererLimitsBoundsTests", "RunBudgetSpendTests"],
         "NamusKitSearchTests": [

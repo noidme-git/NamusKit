@@ -5,7 +5,7 @@ import Testing
 
 /// Purchases that don't end where they began: a second tap while one is under way, a purchase the App Store
 /// interrupts to ask the person something first, Ask to Buy, and an app that ends before a purchase is delivered.
-@Suite("Interrupted purchases")
+@Suite("Interrupted purchases", .timeLimit(.minutes(1)))
 struct InterruptedPurchaseTests {
     let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()
@@ -14,8 +14,7 @@ struct InterruptedPurchaseTests {
         PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date }, handle: recorder.closure)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aSecondPurchaseOfTheSameProductWhileOneIsUnderWayIsTurnedDown() async {
+    @Test func aSecondPurchaseOfTheSameProductWhileOneIsUnderWayIsTurnedDown() async {
         let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         await marketplace.hold(.purchase)
         let center = makeCenter(marketplace)
