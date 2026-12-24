@@ -13,16 +13,22 @@
 // class and its retention. There is no default retention: Put refuses a kind the schedule doesn't name. An object is
 // kept for its kind's retention from the moment it's put, and Sweep shreds every object whose date has come.
 //
-// # The online class
+// # Two classes of key
 //
 // An object of an Online kind is case material, which the store opens for staff with Get. Each such object is sealed
 // with AES-256-GCM under a data key of its own, and the master key, AES-256-GCM too, wraps the data key. Sweep shreds
 // the object by deleting its data key, so a copy of its sealed bytes left anywhere opens no more, and the material of
 // one case goes without touching another's.
 //
+// An object of an Offline kind is kept for the law, such as removed content and its registration data. It's sealed
+// with HPKE (RFC 9180: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM) to the evidence key, whose private half
+// the operator keeps off the server: the store holds only the public half, so it can't open what it keeps. Record
+// gives such an object out, sealed, and OpenRecord opens it where the private half is, for an order. Sweep deletes
+// it at its date; a copy taken out before then stays open to that key's holder.
+//
 // # Reading
 //
-// Get takes who reads and why. The index keeps both, for every read, before the object is opened.
+// Get and Record take who reads and why. The index keeps both, for every read, before the object is read.
 //
 // # The folder
 //
