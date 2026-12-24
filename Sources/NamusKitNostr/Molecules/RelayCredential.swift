@@ -122,8 +122,8 @@ extension RelayCredential {
     /// failed with ``SignerError/cancelled`` at once when the caller is cancelled, whatever its signer and login tags
     /// do then.
     private func login(to relay: URL, challenge: String, at date: Date, on stopwatch: Stopwatch) async -> Login {
-        // A login no longer wanted makes no tags and asks no signer. The work below starts on a task of its own,
-        // uncancelled until the wait for it ends, so it's never started for a caller already cancelled.
+        // A login no longer wanted makes no tags and asks no signer. The work below runs on a task of its own, which
+        // isn't cancelled until the wait for it is given up, so a caller already cancelled never starts it.
         guard !Task.isCancelled else {
             return Login(publicKey: publicKey, response: .failure(.cancelled), tagsFailure: nil)
         }
