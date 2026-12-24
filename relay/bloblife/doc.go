@@ -12,6 +12,10 @@
 //     is quarantined, refused on every upload as a ban is, and kept until a takedown deletes it. A namespace for
 //     public images serves no pending blob; one for sealed bytes has no classifier and serves each blob at once. A
 //     hash the ban list bans is served to no one.
+//   - A flag or a block drafts a ticket (contract.TicketDraft) for the moderators, of the clock class the policy gives
+//     the classifier's label, which the server hands to the moderation worker. A check that reaches no verdict, as
+//     when the classifier's service is down, keeps the blob pending and due again after a wait that grows with each
+//     try; the server, which owns the clock, runs it again then.
 //
 // It works on values, the ban list and the time it's given, and the classifier it's made with: no I/O and no
 // logging. The server logs what it does with the effects, in counts.

@@ -18,12 +18,15 @@ type Record struct {
 	Stored time.Time
 	// Safety is where the blob stands in its safety check.
 	Safety contract.SafetyState
-	// Label names what a classifier found in a flagged or blocked blob, as a reason ID; empty for nothing.
+	// Label names what a classifier found in a flagged or blocked blob, as the reason ID its ticket gives; empty for
+	// nothing.
 	Label string
 	// Quarantined says the server serves the blob to no one and keeps its bytes for a moderator.
 	Quarantined bool
-	// NextCheck is when the classifier is asked about the blob next; zero for never.
+	// NextCheck is when the classifier is asked about the pending blob next; zero for never.
 	NextCheck time.Time
+	// Tries counts the checks in a row that reached no verdict, from which the wait before the next grows.
+	Tries int
 }
 
 // Descriptor is a blob as a server describes it to a client (BUD-02), as its JSON gives it.

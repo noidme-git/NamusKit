@@ -47,4 +47,6 @@ const (
 	ErrInput Error = "bloblife: values the server should never give"
 	// ErrDecision is a moderator's decision a blob doesn't take.
 	ErrDecision Error = "bloblife: a decision the blob doesn't take"
+	// ErrVerdict is a classifier's verdict with no state.
+	ErrVerdict Error = "bloblife: a verdict with no state"
 )

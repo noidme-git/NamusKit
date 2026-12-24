@@ -2,10 +2,12 @@ package bloblife
 
 import (
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/contract"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
 // Options are what a Lifecycle is made with: its namespace's policy, and what it reads.
@@ -21,20 +23,45 @@ type Options struct {
 	Now func() time.Time
 }
 
-// Policy is a namespace's rules for its blobs.
+// Policy is a namespace's rules for its blobs. Its zero value serves no pending blob, waits the default times between
+// checks, and keeps DefaultMaxOwners owners a blob.
 type Policy struct {
 	// ServePending lets the server serve a blob before a classifier has found it clean. It is false for public
 	// images, so a reader gets nothing until the check is done, and true for sealed bytes, which no one checks.
 	ServePending bool
-	// DefaultClass names the clock class of a ticket about a blob a classifier flagged or blocked.
+	// Classes names the clock class of a ticket about a flagged or blocked blob by the classifier's label, as the
+	// instance's moderation clocks name them, such as "intimate-images" for "nudity". Each label and class is a name:
+	// one to 64 lowercase letters, digits, "." and "-", as a reason's rule is (package nostr).
+	Classes map[string]string
+	// DefaultClass names the clock class of a ticket whose label Classes doesn't name, as Classes does. A namespace
+	// with a classifier gives one.
 	DefaultClass string
-	// MaxOwners is the most owners a blob has: an upload by one more uploader is refused. Zero keeps
+	// RetryFirst is the wait after a check that reached no verdict, before the blob is due again; each try after
+	// doubles it, up to RetryLongest. Zero waits DefaultRetryFirst.
+	RetryFirst time.Duration
+	// RetryLongest is the longest wait between tries, no shorter than RetryFirst. Zero waits DefaultRetryLongest.
+	RetryLongest time.Duration
+	// MaxOwners is the most owners a blob has, up to MostOwners: an upload by one more uploader is refused. Zero keeps
 	// DefaultMaxOwners.
 	MaxOwners int
 }
 
+// The waits between checks that reach no verdict, when a policy gives none.
+const (
+	// DefaultRetryFirst is the wait after the first.
+	DefaultRetryFirst = 30 * time.Second
+	// DefaultRetryLongest is the longest.
+	DefaultRetryLongest = 15 * time.Minute
+)
+
 // DefaultMaxOwners is the most owners a blob has when its policy gives no bound.
 const DefaultMaxOwners = 64
+
+// MostOwners is the most owners a policy may give a blob: as many as one ticket draft names (contract.MaxDraftBytes).
+const MostOwners = 128
+
+// longestName is the longest label or class, in bytes, as a ban's why is (package bans).
+const longestName = 64
 
 // Lifecycle decides what becomes of a namespace's blobs, by its policy. It doesn't change once made, so several
 // goroutines may use it at once.
@@ -46,21 +73,64 @@ type Lifecycle struct {
 }
 
 // New makes a Lifecycle, or refuses options that break their rules with an error that wraps ErrOptions and says
-// which: a Bans or Now not given; no Classifier where pending blobs aren't served, so no blob would ever be; or a
-// MaxOwners below zero.
+// which: a Bans or Now not given; no Classifier where pending blobs aren't served, so no blob would ever be; a
+// Classifier with no DefaultClass; a label or class that isn't a name; a wait below zero, or a first wait longer than
+// the longest; or a MaxOwners below zero or above MostOwners.
 func New(options Options) (*Lifecycle, error) {
-	policy := options.Policy
 	switch {
-	case options.Classifier == nil && !policy.ServePending:
-		return nil, fmt.Errorf("%w: no Classifier, and pending blobs aren't served", ErrOptions)
 	case options.Bans == nil:
 		return nil, fmt.Errorf("%w: no Bans", ErrOptions)
 	case options.Now == nil:
 		return nil, fmt.Errorf("%w: no Now", ErrOptions)
-	case policy.MaxOwners < 0:
-		return nil, fmt.Errorf("%w: MaxOwners below zero", ErrOptions)
-	case policy.MaxOwners == 0:
-		policy.MaxOwners = DefaultMaxOwners
+	case options.Classifier == nil && !options.Policy.ServePending:
+		return nil, fmt.Errorf("%w: no Classifier, and pending blobs aren't served", ErrOptions)
+	}
+	policy, err := options.Policy.resolve(options.Classifier != nil)
+	if err != nil {
+		return nil, err
 	}
 	return &Lifecycle{policy: policy, classifier: options.Classifier, bans: options.Bans, now: options.Now}, nil
+}
+
+// resolve checks the policy, for a namespace with a classifier when classifies, and returns a copy with each zero
+// value it gives a default for replaced by the default, and Classes copied, so a change to the caller's map changes
+// nothing.
+func (p Policy) resolve(classifies bool) (Policy, error) {
+	if (classifies || p.DefaultClass != "") && !isName(p.DefaultClass) {
+		return Policy{}, fmt.Errorf("%w: a DefaultClass that isn't a name, or none with a Classifier", ErrOptions)
+	}
+	for label, class := range p.Classes {
+		if !isName(label) || !isName(class) {
+			return Policy{}, fmt.Errorf("%w: a label or a class that isn't a name", ErrOptions)
+		}
+	}
+	p.Classes = maps.Clone(p.Classes)
+	switch {
+	case p.RetryFirst < 0 || p.RetryLongest < 0:
+		return Policy{}, fmt.Errorf("%w: a wait below zero", ErrOptions)
+	case p.MaxOwners < 0 || p.MaxOwners > MostOwners:
+		return Policy{}, fmt.Errorf("%w: a MaxOwners below zero or above %d", ErrOptions, MostOwners)
+	}
+	p.RetryFirst = or(p.RetryFirst, DefaultRetryFirst)
+	p.RetryLongest = or(p.RetryLongest, DefaultRetryLongest)
+	p.MaxOwners = or(p.MaxOwners, DefaultMaxOwners)
+	if p.RetryFirst > p.RetryLongest {
+		return Policy{}, fmt.Errorf("%w: a first wait longer than the longest", ErrOptions)
+	}
+	return p, nil
+}
+
+// or is value, or fallback when value is zero.
+func or[T comparable](value, fallback T) T {
+	var zero T
+	if value == zero {
+		return fallback
+	}
+	return value
+}
+
+// isName reports whether text is a name: one to longestName bytes, written as a reason's rule is.
+func isName(text string) bool {
+	reason := nostr.Reason{Code: nostr.CodeBlocked, Words: "held", Rule: text}
+	return text != "" && len(text) <= longestName && reason.Validate() == nil
 }
