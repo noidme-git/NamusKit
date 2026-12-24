@@ -321,6 +321,7 @@ enum LogCoverage {
         "MuteList": "notifications.mutes",
         "PushRegistration": "notifications.push-registration",
         "PushContentRewriter": "notifications.push-content",
+        "PushRelayClient": "notifications.push-relay",
         "SystemNotificationScheduler": "notifications.system"
     ]
 
@@ -347,6 +348,8 @@ enum LogCoverage {
         "NotificationSound": "A value: part of a notification's content.",
         "NotificationTrigger": "A value: the notifier logs a trigger it refuses as the error it throws.",
         "PresentationPolicy": "A policy: the notifier logs it being replaced, and its responder what it decided.",
+        "PushRelayConfiguration": "A value: the push relay client logs what comes of the requests it sends by it.",
+        "PushServerKey": "A value: a public key, which the push relay client logs only as moving to the next one.",
         "SchedulingOutcome": "A value: the notifier logs it with each notification it schedules."
     ]
 }

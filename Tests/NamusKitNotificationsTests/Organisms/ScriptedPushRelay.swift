@@ -1,0 +1,137 @@
+import Foundation
+import NamusKitCoreTesting
+import NamusKitTesting
+import NamusKitWire
+import Synchronization
+@testable import NamusKitNotifications
+
+/// A push relay behind a stub server: it opens each request with its test server, as a relay does, records what was
+/// inside, and gives the replies a test scripts, in order. Once they run out it answers `ok`.
+///
+/// A body that doesn't open gets a bare 400, as from a relay.
+final class ScriptedPushRelay: Sendable {
+    /// How the relay replies to one request.
+    enum Reply: Sendable {
+        /// A sealed answer with `result`, the relay's time (by default ``time``) and any more fields, which win over
+        /// both.
+        case answer(String, time: Int64? = nil, fields: [String: JSONValue] = [:])
+        /// An answer sealed with the request's own key, but bound to another request's ID.
+        case answerToAnotherRequest
+        /// A stub response as it is: a bare status, bytes that aren't an answer, a failed connection, or silence.
+        case response(StubResponse)
+    }
+
+    /// A request as the relay opened it.
+    struct Received: Sendable {
+        /// The ID of the key it was sealed to.
+        let keyID: UInt8
+        /// The fields of its JSON.
+        let fields: [String: JSONValue]
+
+        /// The request's `"id"`, decoded.
+        var id: Data? {
+            guard case .string(let text)? = fields["id"] else { return nil }
+            return try? Base64URL.decode(text)
+        }
+
+        /// The request's `"ts"`.
+        var timestamp: Int64? {
+            guard case .number(let number)? = fields["ts"] else { return nil }
+            return Int64(exactly: number)
+        }
+    }
+
+    /// The relay's time in its answers unless a reply sets its own: 1 January 2026, as the test clocks start.
+    static let time: Int64 = 1_767_225_600
+
+    /// The relay's side of the envelope, with its private keys.
+    let server: TestPushServer
+    /// The server the client posts to.
+    let stub: StubServer
+    private let script: PushRelayScript
+
+    /// A relay holding a fresh key under each of `keyIDs`, replying with `replies` in order.
+    ///
+    /// - Parameter clock: The clock that times a delayed reply.
+    init(keyIDs: [UInt8] = [1], replies: [Reply] = [], clock: some Clock<Duration> = ImmediateClock()) {
+        let server = TestPushServer(keyIDs: keyIDs)
+        let script = PushRelayScript(replies)
+        self.server = server
+        self.script = script
+        stub = StubServer(clock: clock) { request in script.reply(to: request, openedBy: server) }
+    }
+
+    /// The requests the relay opened, in the order they came.
+    var received: [Received] {
+        script.received
+    }
+
+    /// A configuration for this relay: its endpoint, every key it holds in the order of their IDs, and the tests'
+    /// labels.
+    func configuration(requestTimeout: Duration = .seconds(15)) -> PushRelayConfiguration {
+        PushRelayConfiguration(
+            endpoint: stub.baseURL.appending(path: "push/v1"),
+            serverKeys: server.serverKeys,
+            labels: .example,
+            requestTimeout: requestTimeout
+        )
+    }
+}
+
+/// A scripted relay's replies still to give and the requests it has opened so far.
+private final class PushRelayScript: Sendable {
+    private struct State {
+        var replies: [ScriptedPushRelay.Reply]
+        var received: [ScriptedPushRelay.Received] = []
+    }
+
+    private let state: Mutex<State>
+
+    init(_ replies: [ScriptedPushRelay.Reply]) {
+        state = Mutex(State(replies: replies))
+    }
+
+    var received: [ScriptedPushRelay.Received] {
+        state.withLock { $0.received }
+    }
+
+    /// Opens `request` with `server` and gives the next reply to it.
+    func reply(to request: RecordedRequest, openedBy server: TestPushServer) -> StubResponse {
+        guard let opened = try? server.open(request.body),
+              case .object(let fields)? = try? JSONValue(parsing: opened.json) else {
+            return .status(400)
+        }
+        let received = ScriptedPushRelay.Received(keyID: opened.keyID, fields: fields)
+        let reply = state.withLock { state in
+            state.received.append(received)
+            return state.replies.isEmpty ? .answer("ok") : state.replies.removeFirst()
+        }
+        guard let requestID = received.id else { return .status(400) }
+        switch reply {
+        case .answer(let result, let time, let more):
+            var answer: [String: JSONValue] = [
+                "result": .string(result),
+                "ts": .number(Double(time ?? ScriptedPushRelay.time))
+            ]
+            answer.merge(more) { _, given in given }
+            return Self.sealed(answer, requestID: requestID, opened: opened)
+        case .answerToAnotherRequest:
+            var otherID = requestID
+            otherID[otherID.startIndex] ^= 0x01
+            return Self.sealed(["result": .string("ok")], requestID: otherID, opened: opened)
+        case .response(let response):
+            return response
+        }
+    }
+
+    private static func sealed(
+        _ answer: [String: JSONValue],
+        requestID: Data,
+        opened: TestPushServer.Opened
+    ) -> StubResponse {
+        // swiftlint:disable:next force_try
+        let json = try! CanonicalJSONEncoder().encode(.object(answer))
+        let body = TestPushServer.sealAnswer(json, requestID: requestID, answerKey: opened.answerKey)
+        return .status(200, headers: ["Content-Type": "application/octet-stream"], body: body)
+    }
+}
