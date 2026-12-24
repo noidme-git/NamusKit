@@ -6,8 +6,8 @@ import Testing
 /// own list, and refused when another key wrote them or their sealed part was changed.
 @Suite(.timeLimit(.minutes(1)))
 struct ListEventTests {
-    let listing = EventAddress(kind: 30402, author: bob.publicKey, identifier: "bike")!
-    let other = EventAddress(kind: 30402, author: bob.publicKey, identifier: "lamp")!
+    let listing = Event.Address(kind: 30402, author: bob.publicKey, identifier: "bike")!
+    let other = Event.Address(kind: 30402, author: bob.publicKey, identifier: "lamp")!
 
     @Test func privateItemsAreSealedToTheOwnerAndOpenOnlyForThem() async throws {
         let list = ListEvent(kind: .bookmarks, privateItems: [.address(listing), .address(other)])
