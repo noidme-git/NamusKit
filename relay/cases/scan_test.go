@@ -205,6 +205,41 @@ func TestScanGivesEachCasesAlertsInTurn(t *testing.T) {
 	}
 }
 
+func TestUnkeptIsEachPromiseNotYetKept(t *testing.T) {
+	opened := at(1_800_000_000)
+	received := openCase(t, "report-2", "complaint", opened)
+	acknowledge := cases.PromiseDue{Promise: cases.Acknowledgement, Due: at(1_800_086_400)} // a day on
+	resolve := cases.PromiseDue{Promise: cases.Resolution, Due: at(1_800_604_800)}          // and a week
+	noClock, err := cases.Open(newCase("complaint"), opened, nil)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	tests := []struct {
+		name string
+		c    cases.Case
+		want []cases.PromiseDue
+	}{
+		{"received, the acknowledgement first", received, []cases.PromiseDue{acknowledge, resolve}},
+		{"acknowledged", moved(t, received, cases.Acknowledged), []cases.PromiseDue{resolve}},
+		{"held, its resolution still running", moved(t, received, cases.Acknowledged, cases.Held),
+			[]cases.PromiseDue{resolve}},
+		{"reviewing", moved(t, received, cases.Acknowledged, cases.Reviewing), []cases.PromiseDue{resolve}},
+		{"decided", moved(t, received, cases.Acknowledged, cases.Decided), nil},
+		{"appealed after its decision", moved(t, received, cases.Acknowledged, cases.Decided, cases.Reviewing), nil},
+		{"closed", moved(t, received, cases.Acknowledged, cases.Decided, cases.Closed), nil},
+		{"on a clock that only resolves", openCase(t, "report-3", "urgent", opened),
+			[]cases.PromiseDue{{Promise: cases.Resolution, Due: at(1_800_007_200)}}},
+		{"on no clock", noClock, nil},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := test.c.Unkept(); !reflect.DeepEqual(got, test.want) {
+				t.Errorf("Unkept = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
 func TestScanWithNoClock(t *testing.T) {
 	opened := at(1_800_000_000)
 	noClock, err := cases.Open(newCase("urgent"), opened, nil)

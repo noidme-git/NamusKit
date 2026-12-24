@@ -32,6 +32,33 @@ const (
 	Resolution Promise = "resolution"
 )
 
+// PromiseDue is one of a case's promises, and when it runs out.
+type PromiseDue struct {
+	// Promise is what the case must have by Due.
+	Promise Promise
+	// Due is when the promise runs out.
+	Due time.Time
+}
+
+// Unkept is each promise the case's clock made that isn't kept yet, with its due time, the acknowledgement first: the
+// acknowledgement until the case has been acknowledged, and the resolution until it has been decided, while it's held
+// too. A promise its clock didn't make, with no due time, is never in it; nil when none runs.
+func (c Case) Unkept() []PromiseDue {
+	var unkept []PromiseDue
+	for _, p := range []struct {
+		PromiseDue
+		keptBy State
+	}{
+		{PromiseDue{Acknowledgement, c.Due.Acknowledge}, Acknowledged},
+		{PromiseDue{Resolution, c.Due.Resolve}, Decided},
+	} {
+		if !p.Due.IsZero() && !c.hasBeen(p.keptBy) {
+			unkept = append(unkept, p.PromiseDue)
+		}
+	}
+	return unkept
+}
+
 // Level is the point on its clock a promise has come to, as the class's clock places them before its due time.
 type Level string
 
@@ -66,21 +93,11 @@ func Scan(now time.Time, open []Case, table Table, sent []Alert) []Alert {
 	for _, c := range open {
 		clock := table.clockFor(c.Class)
 		number := TicketNumberOf(c.ID)
-		for _, promise := range []struct {
-			promise Promise
-			due     time.Time
-			keptBy  State
-		}{
-			{Acknowledgement, c.Due.Acknowledge, Acknowledged},
-			{Resolution, c.Due.Resolve, Decided},
-		} {
-			if promise.due.IsZero() || c.hasBeen(promise.keptBy) {
-				continue
-			}
-			level, isAt := clock.level(now, promise.due)
-			if isAt && level.rank() > told[promiseAt{number, promise.promise, promise.due.Unix()}] {
-				alerts = append(alerts, Alert{Number: number, Class: c.Class, Promise: promise.promise,
-					Due: promise.due, Level: level})
+		for _, p := range c.Unkept() {
+			level, isAt := clock.level(now, p.Due)
+			if isAt && level.rank() > told[promiseAt{number, p.Promise, p.Due.Unix()}] {
+				alerts = append(alerts, Alert{Number: number, Class: c.Class, Promise: p.Promise, Due: p.Due,
+					Level: level})
 			}
 		}
 	}
