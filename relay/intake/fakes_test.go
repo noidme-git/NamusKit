@@ -146,13 +146,7 @@ func newFixture(t *testing.T, changes ...func(*intake.Options)) *fixture {
 	t.Helper()
 	clock := testkit.NewManualClock(start)
 	f := &fixture{clock: clock, cases: newCaseStore(clock.Now), material: newMaterialStore()}
-	options := intake.Options{
-		Mailbox:   reportKey,
-		Catalogue: testCatalogue,
-		Cases:     f.cases,
-		Material:  f.material,
-		Now:       clock.Now,
-	}
+	options := f.options()
 	for _, change := range changes {
 		change(&options)
 	}
@@ -162,6 +156,12 @@ func newFixture(t *testing.T, changes ...func(*intake.Options)) *fixture {
 	}
 	f.intake = in
 	return f
+}
+
+// options are an intake's options on the fixture's stores and clock, the test catalogue and the kits' limits.
+func (f *fixture) options() intake.Options {
+	return intake.Options{Mailbox: reportKey, Catalogue: testCatalogue, Cases: f.cases, Material: f.material,
+		Now: f.clock.Now, Limits: intake.DefaultLimits(), Random: testkit.Random("intake")}
 }
 
 // itemReport is the reporter's report, under id, about the seller's bicycle, for scam.
@@ -176,6 +176,12 @@ func itemReport(id string) nostr.Event {
 	}
 }
 
+// reportOn is the reporter's report, under id, about the seller's item whose d tag is d, for scam.
+func reportOn(id, d string) nostr.Event {
+	return withTags(itemReport(id), []string{"a", "30402:" + seller + ":" + d}, []string{"p", seller},
+		[]string{"reason", "scam"}, []string{"report", id})
+}
+
 // withTags is event with its tags replaced.
 func withTags(event nostr.Event, tags ...[]string) nostr.Event {
 	event.Tags = tags
@@ -185,7 +191,13 @@ func withTags(event nostr.Event, tags ...[]string) nostr.Event {
 // wrapped is rumor wrapped by the reporter to the report key.
 func wrapped(t *testing.T, rumor nostr.Event) nostr.Event {
 	t.Helper()
-	wrap, err := reporter.Wrap(context.Background(), rumor, reportKey.PublicKey())
+	return wrappedBy(t, reporter, rumor)
+}
+
+// wrappedBy is rumor wrapped by from to the report key.
+func wrappedBy(t *testing.T, from *contracttest.Mailbox, rumor nostr.Event) nostr.Event {
+	t.Helper()
+	wrap, err := from.Wrap(context.Background(), rumor, reportKey.PublicKey())
 	if err != nil {
 		t.Fatal(err)
 	}

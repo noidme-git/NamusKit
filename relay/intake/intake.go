@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
 	"sync"
 	"time"
@@ -55,6 +56,11 @@ type Options struct {
 	Material Material
 	// Now is the time.
 	Now func() time.Time
+	// Limits are how many reports it takes from one source: DefaultLimits for the kits' own pace, or the
+	// operator's.
+	Limits Limits
+	// Random is where the limits' salt is read from, such as crypto/rand's Reader.
+	Random io.Reader
 }
 
 // Error is a refusal of this package's own.
@@ -65,7 +71,7 @@ func (e Error) Error() string {
 	return string(e)
 }
 
-// ErrOptions is Options New refuses. The error it wraps says what's missing.
+// ErrOptions is Options New refuses. The error it wraps says what's missing or wrong.
 const ErrOptions Error = "intake: options refused"
 
 // Intake takes reports and drafts and opens a case for each. It takes one at a time; several goroutines may call it.
@@ -75,10 +81,12 @@ type Intake struct {
 	cases     Cases
 	material  Material
 	now       func() time.Time
+	limits    *limiter
 	lock      sync.Mutex
 }
 
-// New makes an Intake. It returns ErrOptions for options that leave one out.
+// New makes an Intake. It returns ErrOptions for options that leave one out, and for limits that set no pace per key
+// or a pace without a burst of 1 or more and a time above zero.
 func New(o Options) (*Intake, error) {
 	missing := ""
 	switch {
@@ -92,15 +100,22 @@ func New(o Options) (*Intake, error) {
 		missing = "no material store"
 	case o.Now == nil:
 		missing = "no clock"
+	case o.Random == nil:
+		missing = "no randomness"
 	}
 	if missing != "" {
 		return nil, fmt.Errorf("%w: %s", ErrOptions, missing)
 	}
-	return &Intake{mailbox: o.Mailbox, catalogue: o.Catalogue, cases: o.Cases, material: o.Material, now: o.Now}, nil
+	limits, err := newLimiter(o.Limits, o.Random, o.Now)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrOptions, err)
+	}
+	return &Intake{mailbox: o.Mailbox, catalogue: o.Catalogue, cases: o.Cases, material: o.Material, now: o.Now,
+		limits: limits}, nil
 }
 
-// Origin is where a report came from, as the caller knows it, for the limits; its zero value when it doesn't know,
-// as for a report read back from the relay.
+// Origin is where a report came from, as the caller knows it, for the limits by device and by network (Limits); its
+// zero value when it doesn't know, as for a report read back from the relay's store.
 type Origin struct {
 	// Device names the device the report came from, as the relay names devices: a keyed value, never the device's
 	// own ID; empty when unknown.
@@ -136,6 +151,9 @@ type Result struct {
 	Report Report
 	// Problem says why it was refused; empty when it wasn't.
 	Problem strict.Problem
+	// RetryAfter is how long until the limits take another report from where this one came: set when it was refused
+	// with RateLimited, and zero otherwise.
+	RetryAfter time.Duration
 }
 
 // Wrap takes a gift wrap made for the report key: it opens it with the report key's mailbox and takes the report
@@ -228,6 +246,11 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 		return refused(result, UnknownReason), nil
 	case !reason.Covers(report.Subject.Kind):
 		return refused(result, WrongSubject), nil
+	}
+	if wait, isTaken := in.limits.take(report.From, from); !isTaken {
+		result = refused(result, RateLimited)
+		result.RetryAfter = wait
+		return result, nil
 	}
 	c := cases.Case{ID: report.ID, Kind: cases.Report, Subject: report.Subject.Case(), Reason: report.Reason,
 		Class: reason.ClockID}

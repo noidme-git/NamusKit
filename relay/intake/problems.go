@@ -29,6 +29,9 @@ const (
 	UnknownReason strict.Problem = "a reason the catalogue doesn't give"
 	// WrongSubject is a report about a kind of subject its reason isn't for, as the catalogue says.
 	WrongSubject strict.Problem = "a subject of a kind its reason isn't for"
+	// RateLimited is a report from a key, a device or a network the limits take no more from for now (Limits):
+	// Result.RetryAfter says when they take another.
+	RateLimited strict.Problem = "more reports than the limits take from one key, device or network for now"
 )
 
 // The problems ParseCatalogue refuses a catalogue's document with, beside strict's own and the ones it shares with

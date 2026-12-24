@@ -8,6 +8,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/contract"
@@ -207,12 +208,21 @@ func TestNewRefusesMissingOptions(t *testing.T) {
 		{"no cases", func(o *intake.Options) { o.Cases = nil }},
 		{"no material", func(o *intake.Options) { o.Material = nil }},
 		{"no clock", func(o *intake.Options) { o.Now = nil }},
+		{"no randomness", func(o *intake.Options) { o.Random = nil }},
+		{"randomness that runs out", func(o *intake.Options) { o.Random = bytes.NewReader(make([]byte, 31)) }},
+		{"no limit per key", func(o *intake.Options) { o.Limits.PerKey = intake.Pace{} }},
+		{"a limit per key of no reports", func(o *intake.Options) { o.Limits.PerKey.Burst = 0 }},
+		{"a limit per device that earns none", func(o *intake.Options) {
+			o.Limits.PerDevice = intake.Pace{Burst: 5}
+		}},
+		{"a limit per network that earns them back in no time", func(o *intake.Options) {
+			o.Limits.PerNetwork = intake.Pace{Burst: 5, Every: -time.Minute}
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			f := newFixture(t)
-			options := intake.Options{Mailbox: reportKey, Catalogue: testCatalogue, Cases: f.cases,
-				Material: f.material, Now: f.clock.Now}
+			options := f.options()
 			test.change(&options)
 			if _, err := intake.New(options); !errors.Is(err, intake.ErrOptions) {
 				t.Errorf("error %v; want ErrOptions", err)
