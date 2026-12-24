@@ -150,7 +150,8 @@ const (
 // "<id>:started:<key>" that never lapses, by which it knows the key is new no more. As its chain holds an event for
 // review, it records only those tallies (policy.HoldCommitter), so the events a key sends for review count toward its
 // caps as those the relay takes do, and a key, or a network, can't send more for review a day than it could have had
-// taken.
+// taken: a held version of an item the relay doesn't keep starts a new item, and a version made while one waits for
+// review (policy.Facts.HeldAt) is an edit of that item.
 type Quota struct {
 	id       string
 	kinds    []nostr.Kind
@@ -350,7 +351,7 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 		next.Renewals++
 	}
 	if !f.Approved(ev.ID) { // an event a moderator approved was counted as its chain held it
-		if p = q.countToday(p, in, f, edit, v); p.has {
+		if p = q.countToday(p, in, f, edit || f.HeldAt(a), v); p.has {
 			return p
 		}
 	}
@@ -359,8 +360,8 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 }
 
 // countToday is p counting in, a version of an item of the quota's kinds, toward the quota's daily caps, on the facts
-// f, or refusing it, rate-limited, when it's over one: edit says it's a newer version of the item the relay keeps at
-// its address, and v is what the quota's reader read of it.
+// f, or refusing it, rate-limited, when it's over one: edit says it's a later version of an item the quota counted,
+// which the relay keeps at its address or holds a version of for review, and v is what the quota's reader read of it.
 func (q *Quota) countToday(p plan, in policy.Input, f policy.Facts, edit bool, v Version) plan {
 	ev := in.Event
 	if started := q.id + ":started:" + ev.PubKey; q.network != nil && f.Tally(started).N == 0 {

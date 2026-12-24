@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/quota"
 )
@@ -86,5 +87,44 @@ func (r *relay) approveHeld(t *testing.T, ins ...policy.Input) {
 		}
 		held.Approved = true
 		r.facts.Holds[in.Event.ID] = held
+	}
+}
+
+func TestAHeldItemsLaterVersionIsAnEdit(t *testing.T) {
+	minute := func(n int) time.Time { return noon.Add(time.Duration(n) * time.Minute) }
+	q := newQuota(t, quota.QuotaConfig{Kinds: counted, NewKey: &quota.NewKeyQuota{YoungerThan: days(7),
+		NewPerDay: atMost(2)}, EditsPerAddressPerDay: atMost(1)})
+	r := newRelay(t, newHold(t, newKeysHeld), q)
+	r.play(t, []step{
+		{"a new key's item, held", alice.Input(item("one", "bikes", minute(0)), minute(0)), heldNew},
+		{"its typo fixed while it waits: an edit, not a new item", alice.Input(item("one", "bikes", minute(1)),
+			minute(1)), heldNew},
+		{"so the key's second item fits its cap", alice.Input(item("two", "bikes", minute(2)), minute(2)), heldNew},
+		{"while the item's next edit today is over its own", alice.Input(item("one", "bikes", minute(3)), minute(3)),
+			"rate-limited: too many edits to this item today [quota.edits retry=43020]"},
+		{"and a third item over the key's", alice.Input(item("three", "bikes", minute(4)), minute(4)),
+			tightForNew("42960")},
+	})
+	r.rejectAt(t, addressOf(alice, "one"), day(1).Add(-time.Hour))
+	later := func(n int) time.Time { return day(1).Add(time.Duration(n) * time.Minute) }
+	r.play(t, []step{
+		{"once a moderator rejected it, a version at its address starts a new item",
+			alice.Input(item("one", "bikes", later(0)), later(0)), heldNew},
+		{"the day's second", alice.Input(item("four", "bikes", later(1)), later(1)), heldNew},
+		{"and a third over the cap", alice.Input(item("five", "bikes", later(2)), later(2)), tightForNew("86280")},
+	})
+}
+
+// rejectAt rejects each version of a the relay holds, as a moderator does at at.
+func (r *relay) rejectAt(t *testing.T, a nostr.Address, at time.Time) {
+	t.Helper()
+	var versions []policy.Input
+	for _, held := range r.facts.Holds {
+		if address, has := held.Input.Event.Address(); has && address == a {
+			versions = append(versions, held.Input)
+		}
+	}
+	for _, version := range versions {
+		r.reject(t, version, at)
 	}
 }
