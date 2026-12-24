@@ -2,7 +2,9 @@
 // about one event at a time. The first rule that refuses, outright or in silence, decides, and the rules after it
 // don't run, so a refused event never spends what a later rule counts, such as a rate's tokens. Holds collect while
 // no rule refuses: an event some rule holds and none refuses is held, with every hold's reason, each in the chain's
-// words for holds. An event no rule objects to is accepted, and only then do the rules that record commit.
+// words for holds. An event no rule objects to is accepted, and only then do the rules that record commit. An event
+// the relay holds for review already, sent again, gets the answer its sender got first, byte for byte: no rule runs,
+// and nothing is recorded.
 //
 // A rule that fails, by panicking or by giving a verdict its sender would misread, refuses that one event with an
 // error, as "error: the relay's write policy failed", and the chain goes on to the next event as before. A failure's
@@ -106,10 +108,18 @@ type Decision struct {
 	// Failed reports that the rule By failed, by panicking or by giving a verdict its sender would misread: the
 	// event is refused with an error. A relay counts its failures by it.
 	Failed bool
+	// Resent reports that the event is one the relay holds for review already (policy.Facts.Held), sent again. No
+	// rule ran: the answer is the one its sender got first, whatever the rules and the chain's words for holds say
+	// now, so the sender's client reads it as it read the first. By and Holds are empty.
+	Resent bool
 }
 
-// Decide runs the chain's rules on in, reading f, and decides. Each rule reads the time from in.Now.
+// Decide runs the chain's rules on in, reading f, and decides. Each rule reads the time from in.Now. An event the
+// relay holds for review already gets the answer it got first, and no rule runs.
 func (c *Chain) Decide(in policy.Input, f policy.Facts) Decision {
+	if first, isHeld := f.Held(in.Event.ID); isHeld {
+		return Decision{Verdict: policy.Verdict{Action: policy.Hold, Reason: first}, Resent: true}
+	}
 	var held Decision
 	for _, r := range c.rules {
 		v, has, panicked := check(r, in, f)
@@ -177,20 +187,22 @@ func (c *Chain) shown(v policy.Verdict) policy.Verdict {
 
 // Commit records what the chain decided about in, which d is the decision on, through w. An accepted event is
 // recorded (FactsWriter.Accept), and then each rule that commits records what it teaches, in the chain's order. A
-// held event is kept with its reasons (FactsWriter.Hold). A refused event records nothing.
+// held event is kept with its reasons (FactsWriter.Hold). A refused event records nothing, and nor does a held event
+// sent again, which the relay keeps already.
 //
 // A committer that panics stops no other: Commit returns the IDs of those that did, in the chain's order, for the
 // relay to count, and drops what their panics held. The event stays accepted.
 func (c *Chain) Commit(in policy.Input, d Decision, w policy.FactsWriter) (failed []string) {
-	switch d.Action {
-	case policy.Accept:
+	switch {
+	case d.Resent: // the relay keeps it already
+	case d.Action == policy.Accept:
 		w.Accept(in)
 		for _, each := range c.committers {
 			if !commit(each, in, w) {
 				failed = append(failed, each.id)
 			}
 		}
-	case policy.Hold:
+	case d.Action == policy.Hold:
 		w.Hold(in, d.Holds)
 	}
 	return failed
