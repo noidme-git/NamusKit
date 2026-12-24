@@ -24,7 +24,16 @@ import NamusKitWire
 /// }
 /// ```
 ///
-/// The client never retries: only the caller knows whether its request may go twice.
+/// The client acts on two of the relay's results itself, and asks once more after each, at most once a request.
+/// Otherwise it never retries: only the caller knows whether its request may go twice.
+/// - **`clock`**: the device's clock is too far from the relay's. The client takes the relay's time from the answer,
+///   stamps every request from then on by it, and asks once more.
+/// - **`rekey`**: the relay has moved to its next key. The client moves to the next pinned key, saves its ID in the
+///   store so later launches start there, publishes it through ``sealingKeyUpdates()``, and asks once more, sealed to
+///   it. Whatever else was sealed to the old key, such as passes given to others, is made again by its owner.
+///
+/// A second answer of either kind to one request still sets the time or moves the key, since it opened as the relay's
+/// own, but comes back to the caller rather than asking a third time.
 public actor PushRelayClient {
     /// What came of one request.
     public enum Outcome: Sendable, Equatable {
@@ -61,10 +70,11 @@ public actor PushRelayClient {
         public let operation: String
         /// The request's 16-byte ID, sent as `"id"` in unpadded base64url; its answer is bound to it.
         public let id: Data
-        /// The time, in whole seconds since 1970, sent as `"ts"`.
+        /// The time, in whole seconds since 1970 by the relay's clock as far as its answers have told, sent as `"ts"`.
         public let timestamp: Int64
     }
 
+    private let configuration: PushRelayConfiguration
     private let envelope: PushEnvelope
     private let api: APIClient
     private let store: any KeyValueStore
@@ -72,6 +82,8 @@ public actor PushRelayClient {
     private let now: @Sendable () -> Date
     private let log: Log
     private nonisolated let keys: StateBroadcast<PushServerKey>
+    /// The relay's clock less the device's, in seconds, from its last `clock` answer.
+    private var clockOffset: Int64 = 0
 
     /// Creates a client.
     ///
@@ -79,12 +91,12 @@ public actor PushRelayClient {
     ///   - configuration: The relay's endpoint, keys and labels, and how long a request waits for its answer.
     ///   - route: The network route requests take, such as a private one while the person hides their address; by
     ///     default a direct route on an ephemeral session, which keeps no cookies.
-    ///   - store: Where the ID of the key requests are sealed to is saved.
+    ///   - store: Where the ID of the key the relay moved to is saved, so later launches seal to it.
     ///   - storeKey: The key it's saved under.
     ///   - clock: The clock a request's time limit is measured on.
     ///   - now: The date requests are stamped from.
     ///   - log: Where the client notes what came of its requests, under the "notifications.push-relay" category:
-    ///     outcomes and sizes, never fields, bodies, answers or keys. The requests themselves
+    ///     outcomes, sizes, clock offsets and key moves, never fields, bodies, answers or keys. The requests themselves
     ///     are logged under "api".
     public init(
         configuration: PushRelayConfiguration,
@@ -97,6 +109,7 @@ public actor PushRelayClient {
     ) {
         var log = log
         log.category = "notifications.push-relay"
+        self.configuration = configuration
         envelope = PushEnvelope(labels: configuration.labels)
         api = APIClient(
             baseURL: configuration.endpoint,
@@ -120,7 +133,7 @@ public actor PushRelayClient {
         keys.state
     }
 
-    /// The key requests are sealed to, then each key the client moves to, for whatever else is sealed to it.
+    /// The key requests are sealed to, then each key the relay moves to, for whatever else is sealed to it.
     public nonisolated func sealingKeyUpdates() -> AsyncStream<PushServerKey> {
         keys.makeStream()
     }
@@ -155,7 +168,32 @@ public actor PushRelayClient {
         guard id.count == PushEnvelope.requestIDByteCount else {
             return finish(.notSent(reason: .invalidRequestID))
         }
-        return finish(await post(operation, id: id, fields: fields, to: keys.state))
+        var key = keys.state
+        var hasAskedAfterClock = false
+        var hasAskedAfterRekey = false
+        while true {
+            let outcome = await post(operation, id: id, fields: fields, to: key)
+            let asksOnceMore: Bool
+            switch Answer(outcome) {
+            case .clock(let relayTime)?:
+                clockOffset = relayTime - Self.seconds(now())
+                log.warning("The push relay's clock is \(clockOffset) s from the device's")
+                asksOnceMore = !hasAskedAfterClock
+                hasAskedAfterClock = true
+            case .rekey?:
+                guard let next = moveKey(from: key) else {
+                    log.warning("The push relay has moved to a key that isn't pinned")
+                    return finish(outcome)
+                }
+                key = next
+                asksOnceMore = !hasAskedAfterRekey
+                hasAskedAfterRekey = true
+            case nil:
+                return finish(outcome)
+            }
+            guard asksOnceMore else { return finish(outcome) }
+            log.debug("Asking the push relay once more")
+        }
     }
 
     // MARK: Sending
@@ -167,7 +205,7 @@ public actor PushRelayClient {
         fields: @Sendable (Request) throws -> [String: JSONValue],
         to key: PushServerKey
     ) async -> Outcome {
-        let request = Request(operation: operation, id: id, timestamp: Self.seconds(now()))
+        let request = Request(operation: operation, id: id, timestamp: Self.seconds(now()) + clockOffset)
         let json: Data
         do {
             var object = try fields(request)
@@ -196,6 +234,20 @@ public actor PushRelayClient {
             return .noAnswer(mayHaveArrived: true)
         }
         return .answered(opened)
+    }
+
+    /// Moves from `key` to the next pinned key, saves and publishes it, and gives it; nil when no key follows. When
+    /// another request has moved on from `key` meanwhile, it gives the key that request moved to.
+    private func moveKey(from key: PushServerKey) -> PushServerKey? {
+        let current = keys.state
+        guard current == key else { return current }
+        let pinned = configuration.serverKeys
+        guard let index = pinned.firstIndex(of: key), pinned.index(after: index) < pinned.endIndex else { return nil }
+        let next = pinned[pinned.index(after: index)]
+        store.save(Data([next.id]), to: storeKey)
+        keys.publish(next)
+        log.notice("The push relay has moved to its next pinned key")
+        return next
     }
 
     /// Logs what came of a request, once, and gives it.
@@ -236,6 +288,41 @@ public actor PushRelayClient {
 
     private static func seconds(_ date: Date) -> Int64 {
         Int64(date.timeIntervalSince1970.rounded(.down))
+    }
+}
+
+extension PushRelayClient {
+    /// The two results of an answer the client acts on itself.
+    private enum Answer {
+        /// The device's clock is too far from the relay's, whose time, in whole seconds since 1970, the answer gives.
+        case clock(relayTime: Int64)
+        /// The request was sealed to a key the relay has moved on from.
+        case rekey
+
+        /// The relay times the client takes: whole seconds JSON carries exactly, none before 1970. Within them neither
+        /// the clock's offset nor a request's time can overflow, whatever an answer says.
+        private static let relayTimes: Range<Int64> = 0..<(1 << 53)
+
+        /// The result `outcome` carries, when it's one the client acts on.
+        init?(_ outcome: Outcome) {
+            guard case .answered(let json) = outcome,
+                  case .object(let object)? = try? JSONValue(parsing: json),
+                  case .string(let result)? = object["result"] else {
+                return nil
+            }
+            switch result {
+            case "clock":
+                guard case .number(let time)? = object["ts"], let relayTime = Int64(exactly: time),
+                      Self.relayTimes.contains(relayTime) else {
+                    return nil
+                }
+                self = .clock(relayTime: relayTime)
+            case "rekey":
+                self = .rekey
+            default:
+                return nil
+            }
+        }
     }
 }
 
