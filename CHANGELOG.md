@@ -114,7 +114,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitUI:** `ReportForm.Reason(id:title:requiresDetails:)`, so only the reasons that ask for details need them,
   and `reportSheet(isPresented:title:question:reasons:report:)` and `reportSheet(item:title:question:reasons:report:)`,
   the kit's one way to show a report form in a sheet: on the kit's sheet surface, and not closed while a report sends.
-- **NamusKitUI:** `OverflowMenu`, an ellipsis button that opens an app's menu of more actions, named "More actions" by
+- **NamusKitUI:** `OverflowMenu`, an ellipsis button that opens an app's menu of more actions, named "More Actions" by
   default.
 - **NamusKitUI:** `StepFlowTemplate` takes `focus:` and `problems:`. Trying to go on from a step with fields in error
   shows what to fix and takes people to the first such field (VoiceOver to the summary), and `StepFlowProxy.finish(_:)`
@@ -260,7 +260,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   VoiceOver action: it takes `verifications:` (f7c0f3040).
 - **NamusKitUI:** a report form's send runs to its end even if the form goes, and a send the app cancels is no longer
   shown or logged as a failure.
-- **NamusKitUI:** `SafetyMenu`'s button is called "More actions" by VoiceOver and Voice Control, like every menu of more
+- **NamusKitUI:** `SafetyMenu`'s button is called "More Actions" by VoiceOver and Voice Control, like every menu of more
   actions in the kit.
 - **NamusKitUI:** `StepFlowTemplate` has a new first generic parameter, `Field`, which is `Never` for a flow with no
   fields.
@@ -271,6 +271,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   a zoomed photo comes back whole when it's swiped away and back to (c332ace76, 847b69077, 73298fdc2, 1cb1df120).
 - **NamusKitUI:** the samples, pages and their sample data left NamusKitUI for NamusKitUIGallery, a target with no
   product, so an app that links NamusKitUI builds none of them and reaches only the kit's public API (1eb39cd96).
+- **NamusKitUI:** buttons, menu items and actions have English names in title style, such as "Add to Cart",
+  "Mark as Verified", "See All 4 Answers" and "Return to Call". VoiceOver and Voice Control use the same names, so a UI
+  test that finds one by its English name needs the new one. Hints, states and questions keep sentence style
+  (0750d508c, b9ddec6f1).
 - **NamusKitChatUI:** the conversation model works in the app's own identifiers: the app's `ConversationService` hands
   over `ConversationRecord` and `MessageRecord` values, people are NamusKitCore's `PersonID`s, every message action
   takes a `MessageRecord.Key`, and `MessageItem.inReplyTo` is a `MessageRecord.Key?` (29e77f578, 850161c4d).
@@ -298,6 +302,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   names no real scheme: the payment system is a neutral bank app with a payment ID, a profile's compatibility table uses
   made-up areas, and the read-receipts setting is found by "ticks". `SampleChatSubject` is now `SampleChatParty`, so
   "subject" means only what a conversation is about (bddce2e7c).
+- **Hindi, Tamil and Telugu:** the kits' words in these languages are marked reviewed ("translated") in their String
+  Catalogs, so the release gate's word check passes them, but for NamusKitRenderer's, which wait while that kit is on
+  hold. Each language was reviewed by an AI reviewer for meaning, naturalness, register, consistency and plural forms,
+  and a second AI reviewer checked each change the first proposed before it was applied; no native speaker has
+  reviewed them yet (d6851d376).
 - **The repository:** the kits have versions from 0.1.0: install with `from: "0.1.0"`, or
   `.upToNextMinor(from: "0.1.0")` while the version is 0.x, instead of the `main` branch. From 0.1.0, public API is
   deprecated before it's removed, and the latest minor version gets security fixes.
@@ -376,7 +385,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitUI:** `QuotaMeter` shows a renewal more than a day away as its date, such as "Renews on 5 Jan", in place of
   a clock to the second such as 719:59:59, and counts down only in the last day; `Quota.limited` gains `endDate`, shown
   as "Valid till 5 Jan" (0c3cd6768).
-- **NamusKitUI:** `FilterSheet`'s Clear all clears only the facets the sheet shows, and a sheet of one facet shows no
+- **NamusKitUI:** `FilterSheet`'s Clear All clears only the facets the sheet shows, and a sheet of one facet shows no
   two-pane rail (dedf9e092).
 - **NamusKitUI:** a `PhotoSlotGrid` with a large maximum, such as 20, ends at its add slot in place of rows of empty
   slots (bbbde613c).
@@ -384,9 +393,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   as the quick replies after each message; before, it stayed on a position whose words had silently changed (27a00629e).
 - **NamusKitUI:** applying or removing an offer in a `PromotionList` finishes even if the person leaves the list; a
   failure is still logged, and isn't announced over another screen (a48cffaf7).
-- **NamusKitUI:** `ProductCard`'s plus button can be reached by VoiceOver, Voice Control ("Tap Add to cart") and Full
+- **NamusKitUI:** `ProductCard`'s plus button can be reached by VoiceOver, Voice Control ("Tap Add to Cart") and Full
   Keyboard Access as a button of its own, reads "In progress" while the app updates the cart, and the card no longer
-  offers a second "Add to cart" among its VoiceOver actions (02bd00c89).
+  offers a second "Add to Cart" among its VoiceOver actions (02bd00c89).
 - **NamusKitUI:** a verification kind given twice to a request row, profile card or profile tile shows once (6c3225348).
 - **NamusKitUI:** in a photo carousel, after leaving a zoomed photo with the page dots, the next photo can be swiped
   again (c332ace76).
@@ -414,6 +423,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   others, instead of as if it had four, and with one more, "and 1 other", in every language the kits ship (b7c820bc3).
 - **NamusKitChatsUI:** a contact without a photo has the same avatar colour in the chat list as in the conversation and
   on other screens.
+- **Hindi, Tamil and Telugu:** 275 translations in NamusKitUI, NamusKitApp, NamusKitCallsUI, NamusKitChatsUI,
+  NamusKitContactsUI, NamusKitListingsUI, NamusKitPlacesUI and NamusKitSettingsUI are corrected for meaning, natural
+  wording and spelling, such as Hindi's एँ ending, Tamil case endings joined to the name or number before them,
+  Telugu's లో joined to the number before it, and Telugu's ళ్ల (d7fab4af9).
 - **The repository:** the documentation website builds again: its landing page lists only the kits that are library
   products in `Package.swift`, so the component gallery and the UI tests' harness no longer stop the build.
 
