@@ -77,4 +77,41 @@ extension PublishPlanTests {
 
         #expect(result.verdict == .refused(RelayReason("pow: not enough work")))
     }
+
+    /// A pool of relays that publish `bits` as the work they ask for, in that order, each one's information read,
+    /// with their sockets.
+    func relaysAskingForWork(_ bits: [Int]) async throws -> (PlanHarness, [ScriptedSocket]) {
+        let relays = try bits.map { try InformedRelay(#"{"limitation":{"min_pow_difficulty":\#($0)}}"#) }
+        // Each stub server answers on its own host, which any of their fetchers reaches.
+        let harness = PlanHarness(relays.map(\.url), information: relays[0].fetcher)
+        let sockets = try await harness.open()
+        for (relay, asked) in zip(relays, bits) {
+            #expect(await harness.pool.information(for: relay.url)?.limits.minPowDifficulty == asked)
+        }
+        return (harness, sockets)
+    }
+
+    @Test func everyRelayNeededAsksForTheMostWorkAnyOfThemAsksFor() async throws {
+        let (harness, sockets) = try await relaysAskingForWork([8, 12])
+        let event = try makeEvent()
+        let plan = PublishPlan(acceptance: .all, proofOfWork: ProofOfWork(targetBits: 16))
+
+        let result = try await publish(
+            event, plan: plan, in: harness, on: sockets, answers: [ok(event, "pow: more"), ok(event, "pow: more")]
+        )
+
+        #expect(result.verdict == .remake(.moreWork(bits: 12)))
+    }
+
+    @Test func anyOneRelayAsksForTheLeastWorkAnyOfThemAsksFor() async throws {
+        let (harness, sockets) = try await relaysAskingForWork([12, 8])
+        let event = try makeEvent()
+
+        let result = try await publish(
+            event, plan: Self.workUpTo16Bits, in: harness, on: sockets,
+            answers: [ok(event, "pow: more"), ok(event, "pow: more")]
+        )
+
+        #expect(result.verdict == .remake(.moreWork(bits: 8)))
+    }
 }

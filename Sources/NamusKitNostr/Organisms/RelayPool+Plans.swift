@@ -30,7 +30,7 @@ extension RelayPool {
     /// refused locally, then refused, a remake, a retry, held, and accepted only when they all accepted. A relay the
     /// plan needs that the pool doesn't have counts as one that didn't answer, and so does a plan with no relay. Waits
     /// combine as the verdict does: the shortest for any one, `nil` when one relay gave none; the longest for every
-    /// one.
+    /// one. So does the work a remake for more work asks for: the least for any one, the most for every one.
     ///
     /// - Parameters:
     ///   - event: The event to publish.
@@ -121,13 +121,31 @@ extension RelayPool {
     }
 
     /// The verdict on several relays' own, in order: the most hopeful when any one is enough, the least hopeful when
-    /// every one is needed; the first of those of equal rank, a retry with its waits combined; a retry with no wait
-    /// for none.
+    /// every one is needed; the first of those of equal rank, a retry with its waits combined and a remake for more
+    /// work with the work asked for combined; a retry with no wait for none.
     private static func combined(_ verdicts: [PublishVerdict], everyOneNeeded: Bool) -> PublishVerdict {
         let pick = everyOneNeeded
             ? verdicts.max { leastHopefulRank($0) < leastHopefulRank($1) }
             : verdicts.min { mostHopefulRank($0) < mostHopefulRank($1) }
-        guard let pick, case .retry = pick else { return pick ?? .retry(after: nil) }
+        switch pick {
+        case nil:
+            return .retry(after: nil)
+        case .retry?:
+            return .retry(after: combinedWait(of: verdicts, everyOneNeeded: everyOneNeeded))
+        case .remake(.moreWork(let bits))?:
+            let asked = verdicts.compactMap { verdict -> Int? in
+                guard case .remake(.moreWork(let bits)) = verdict else { return nil }
+                return bits
+            }
+            return .remake(.moreWork(bits: (everyOneNeeded ? asked.max() : asked.min()) ?? bits))
+        case let pick?:
+            return pick
+        }
+    }
+
+    /// How long the retries among `verdicts` wait: the longest when every relay is needed; the shortest when any one is
+    /// enough, or `nil` when one of them gave no wait.
+    private static func combinedWait(of verdicts: [PublishVerdict], everyOneNeeded: Bool) -> Duration? {
         var waits: [Duration] = []
         var isAnyWithoutWait = false
         for case .retry(let after) in verdicts {
@@ -138,9 +156,9 @@ extension RelayPool {
             }
         }
         if everyOneNeeded {
-            return .retry(after: waits.max())
+            return waits.max()
         }
-        return .retry(after: isAnyWithoutWait ? nil : waits.min())
+        return isAnyWithoutWait ? nil : waits.min()
     }
 
     /// Where `verdict` stands when any one relay is enough: the lower, the nearer to published.
