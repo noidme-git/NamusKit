@@ -17,6 +17,10 @@ extension RelayPool {
     /// cursor can move past them. A cancelled fetch gives no page at all. A filter with a ``Filter/search`` is read
     /// only from the relays that list NIP-50 in their information.
     ///
+    /// It pages by every event the relays send, and only then leaves out those that have expired (NIP-40), unless
+    /// every relay that sent one has ``Relay/Configuration/dropsExpiredEvents`` off: a relay may still send an event
+    /// it hasn't deleted yet. So a page can hold fewer events than its size, or none, and still have a cursor.
+    ///
     /// ```swift
     /// var cursor: FetchCursor?
     /// repeat {
@@ -66,7 +70,7 @@ extension RelayPool {
                 log.warning("Didn't fetch: each of the \(sources.count) relay(s) closed the request or went away")
                 throw .noRelayAnswered
             }
-            switch pager.read(Array(byRelay.joined())) {
+            switch pager.read(Array(byRelay.joined()), at: now()) {
             case .page(let page):
                 log.info("""
                     Fetched \(page.events.count) event(s) from \(byRelay.count) relay(s)\
@@ -179,10 +183,11 @@ extension RelayPool {
     /// fetch's task is cancelled.
     private func answers(from url: URL, to window: [Filter]) async -> [FetchAnswer]? {
         let requests = FilterPlan(window, limits: publishedLimits(of: url).limits).requests
+        let dropsExpiredEvents = relay(for: url)?.configuration.dropsExpiredEvents ?? true
         var answers: [FetchAnswer] = []
         for request in requests {
             guard let events = await storedEvents(on: url, matching: request) else { break }
-            answers.append(FetchAnswer(filters: request, events: events))
+            answers.append(FetchAnswer(filters: request, events: events, dropsExpiredEvents: dropsExpiredEvents))
         }
         guard answers.count == requests.count, connectedRelays().contains(url) else {
             if !Task.isCancelled {
@@ -195,10 +200,13 @@ extension RelayPool {
         return answers
     }
 
-    /// The stored events the relay at `url` sends for `filters`, up to the end of them; `nil` when it closes the
-    /// request instead, or its subscription ends first, as it does when the fetch's task is cancelled.
+    /// The stored events the relay at `url` sends for `filters`, up to the end of them, the expired ones too; `nil`
+    /// when it closes the request instead, or its subscription ends first, as it does when the fetch's task is
+    /// cancelled.
     private func storedEvents(on url: URL, matching filters: [Filter]) async -> [Event]? {
-        guard let subscription = try? await subscribe(to: filters, on: [url]) else { return nil }
+        guard let subscription = try? await subscribe(
+            to: filters, on: [url], id: nil, resume: nil, dropsExpiredEvents: false
+        ) else { return nil }
         defer { unsubscribe(subscription) }
         var events: [Event] = []
         for await update in subscription {

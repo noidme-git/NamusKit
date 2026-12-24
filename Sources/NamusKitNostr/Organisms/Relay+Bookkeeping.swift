@@ -5,6 +5,9 @@ struct SubscriptionChannel {
     /// The token of the subscribe call that opened it, so a stale ending can't close a newer one with the same ID.
     let token: UInt64
     let filters: [Filter]
+    /// Whether an event that has expired as it comes is dropped: as the relay's configuration says, unless the
+    /// subscription reads a fetch's answer, which is judged by every event the relay sent.
+    let dropsExpiredEvents: Bool
     let continuation: AsyncStream<SubscriptionUpdate>.Continuation
     var seen: RecentEventIDs
     var hasReachedEnd = false

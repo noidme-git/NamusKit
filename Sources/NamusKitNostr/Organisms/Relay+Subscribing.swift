@@ -24,17 +24,25 @@ extension Relay {
         id: String? = nil,
         resume cursor: ReadCursor? = nil
     ) throws(NostrError) -> Subscription {
-        try subscribe(to: filters, id: id, resume: cursor, storedLimit: RelayLimits.conservative.maxLimit)
+        try subscribe(
+            to: filters,
+            id: id,
+            resume: cursor,
+            storedLimit: RelayLimits.conservative.maxLimit,
+            dropsExpiredEvents: configuration.dropsExpiredEvents
+        )
     }
 
     /// Subscribes as ``subscribe(to:id:resume:)`` does, taking `storedLimit` as the most stored events the relay
     /// sends for one filter, as its information publishes, so that the cursor stays where it was after an end that
-    /// may leave older events unsent.
+    /// may leave older events unsent, and dropping an event that has expired as it comes only when
+    /// `dropsExpiredEvents`: a fetch reads every event the relay sends, to judge whether its answer is whole.
     func subscribe(
         to filters: [Filter],
         id: String?,
         resume cursor: ReadCursor?,
-        storedLimit: Int
+        storedLimit: Int,
+        dropsExpiredEvents: Bool
     ) throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
         do throws(NostrError) {
@@ -61,6 +69,7 @@ extension Relay {
         channels[id] = SubscriptionChannel(
             token: token,
             filters: filters,
+            dropsExpiredEvents: dropsExpiredEvents,
             continuation: continuation,
             seen: RecentEventIDs(capacity: configuration.deduplicationCapacity),
             reading: cursor.map { CursorReading($0, relay: url, filters: filters, storedLimit: storedLimit) }
@@ -214,7 +223,7 @@ extension Relay {
             log.debug("Dropped a copy of \(redacted: event.id.hexEncodedString()) on \(redacted: id)")
             return
         }
-        if configuration.dropsExpiredEvents, event.isExpired(at: now()) {
+        if channel.dropsExpiredEvents, event.isExpired(at: now()) {
             log.debug("Dropped \(redacted: event.id.hexEncodedString()) on \(redacted: id): it had expired as it came")
             return
         }

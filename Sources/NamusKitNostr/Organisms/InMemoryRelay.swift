@@ -205,11 +205,12 @@ public actor InMemoryRelay: RelayService {
         guard isReachable, urls?.contains(url) ?? true else { throw .noRelayAnswered }
         var limits = RelayLimits.conservative
         limits.maxLimit = maximumLimit
+        let date = now()
         while true {
             let answers = FilterPlan(pager.window, limits: limits).requests.map { request in
-                FetchAnswer(filters: request, events: storedMatches(of: request))
+                FetchAnswer(filters: request, events: storedMatches(of: request), dropsExpiredEvents: true)
             }
-            if case .page(let page) = pager.read(answers) {
+            if case .page(let page) = pager.read(answers, at: date) {
                 return page
             }
         }

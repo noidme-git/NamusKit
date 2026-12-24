@@ -1,12 +1,15 @@
 import Foundation
 
 /// One relay's answer to one request of a fetch: the filters as they were sent, each with the `limit` it was sent
-/// with, and the stored events the relay sent for them.
+/// with, the stored events the relay sent for them, expired ones included, and whether the relay's reader drops those.
 struct FetchAnswer: Sendable {
     /// The filters of the request, as sent.
     let filters: [Filter]
-    /// The stored events the relay sent for them.
+    /// The stored events the relay sent for them, every one, expired or not.
     let events: [Event]
+    /// Whether an event of the answer that has expired (NIP-40) is left out of the page, as the relay's subscriptions
+    /// drop one (``Relay/Configuration/dropsExpiredEvents``).
+    let dropsExpiredEvents: Bool
 }
 
 /// The rules of a paged fetch, which every relay service follows: what to ask the relays for a page, and what page
@@ -31,8 +34,13 @@ struct FetchAnswer: Sendable {
 /// starts at that it can return are all returned already, or it can remember no more of them, it skips the rest of
 /// that second and reads on from the one before, as ``Outcome/skippedSecond`` says.
 ///
+/// It pages by every event the relays sent, so an event that has expired (NIP-40) counts as the relay sent it: a
+/// relay may still send one it hasn't deleted yet, and an answer judged without it would look whole. Only once the
+/// page is cut does it leave such an event out, when every relay that sent it drops expired events, as their
+/// subscriptions would; so a page can hold fewer events than its size, or none, and still read on.
+///
 /// It's a value with no side effects: a relay service asks the relays for ``window``, gives their answers to
-/// ``read(_:)``, and asks again after a skipped second, which happens at most once a page.
+/// ``read(_:at:)``, and asks again after a skipped second, which happens at most once a page.
 struct FetchPager: Sendable {
     /// What a page's answers give.
     enum Outcome: Sendable, Hashable {
@@ -88,8 +96,13 @@ struct FetchPager: Sendable {
         }
     }
 
-    /// The page the relays' `answers` to ``window`` give, or that the rest of a second was skipped.
-    mutating func read(_ answers: [FetchAnswer]) -> Outcome {
+    /// The page the relays' `answers` to ``window`` give, without the events that have expired by `now` and only
+    /// relays that drop expired events sent; or that the rest of a second was skipped.
+    mutating func read(_ answers: [FetchAnswer], at now: Date) -> Outcome {
+        let keptExpired = Set(answers.filter { !$0.dropsExpiredEvents }.flatMap(\.events).map(\.id))
+        func shown(_ events: [Event]) -> [Event] {
+            events.filter { !$0.isExpired(at: now) || keptExpired.contains($0.id) }
+        }
         var events: [Event.ID: Event] = [:]
         var cut: Int?
         for answer in answers {
@@ -117,14 +130,14 @@ struct FetchPager: Sendable {
             return cut == nil && left.isEmpty ? .page(FetchPage(events: [], next: nil)) : skipSecond(cut)
         }
         if cut == nil, taken.count == left.count {
-            return .page(FetchPage(events: taken, next: nil))
+            return .page(FetchPage(events: shown(taken), next: nil))
         }
         var returned = Set(taken.filter { $0.timestamp == last.timestamp }.map(FetchCursor.prefix(of:)))
         if last.timestamp == until {
             returned.formUnion(seen)
         }
         let next = FetchCursor(filtersDigest: digest, until: last.timestamp, seen: returned)
-        return .page(FetchPage(events: taken, next: next))
+        return .page(FetchPage(events: shown(taken), next: next))
     }
 
     /// Whether `event` was returned already: it's dated the second the page starts at, and that second's returned

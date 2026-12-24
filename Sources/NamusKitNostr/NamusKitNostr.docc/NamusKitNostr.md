@@ -53,7 +53,8 @@ the end of its stored events, less an overlap of half an hour by default, and ne
 default. The cursor moves on only at a relay's end of stored events, each relay at its own, and never on an end that
 may leave older events unsent; every new socket, and the next launch, asks from there. A relay drops an event that has
 expired by the time it comes (NIP-40), unless its ``Relay/Configuration/dropsExpiredEvents`` is off, as for an
-archive. A filter's ``Filter/search`` (NIP-50) goes only to the relays that list NIP-50 in their information, and
+archive; a fetch pages by every event the relays send and leaves such events out of its pages after, so they never
+end it early. A filter's ``Filter/search`` (NIP-50) goes only to the relays that list NIP-50 in their information, and
 ``RelayPool/count(_:on:)`` asks the relays that list NIP-45 how many stored events match, each answering with a
 ``CountResult``, exact or estimated. The pool logs searches and counts by how many relays they reached, never the
 words searched for or a relay's number.

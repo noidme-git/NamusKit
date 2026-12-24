@@ -6,9 +6,16 @@ import Testing
 
 /// What a relay delivers of events that expire (NIP-40), judged at the date the relay's `now` gives as each comes: by
 /// default, none that has expired by then; with ``Relay/Configuration/dropsExpiredEvents`` off, as for an archive,
-/// every one.
+/// every one. A pool's paged fetch pages by what the relays sent, expired events included, and leaves those out of
+/// its pages as the relays' subscriptions would.
 @Suite(.timeLimit(.minutes(1)))
 struct ExpiredDeliveryTests {
+    /// A note dated `seconds` before ``fixedNow``, expired `expiredSecondsAgo` before it when that's given.
+    static func note(_ content: String, secondsAgo seconds: Int, expiredSecondsAgo expiry: Int? = nil) throws -> Event {
+        let tags = expiry.map { [Event.Tag.expiration(fixedNow.addingTimeInterval(-Double($0)))] } ?? []
+        return try makeEvent(content, tags: tags, at: fixedNow.addingTimeInterval(-Double(seconds)))
+    }
+
     /// A relay on a scripted server, its date that of its manual clock.
     struct DatedRelay {
         let server = ScriptedServer()
@@ -84,5 +91,46 @@ struct ExpiredDeliveryTests {
 
     @Test func dropsExpiredEventsByDefault() {
         #expect(Relay.Configuration().dropsExpiredEvents)
+    }
+
+    // MARK: Paged fetches
+
+    @Test func aPagedFetchLeavesAnExpiredEventOutButReadsOnPastIt() async throws {
+        let harness = PlanHarness([relayURL])
+        let socket = try await harness.open()[0]
+        let newest = try Self.note("newest", secondsAgo: 10)
+        let expired = try Self.note("gone five seconds ago", secondsAgo: 20, expiredSecondsAgo: 5)
+        let older = try (1...2).map { try Self.note("older \($0)", secondsAgo: 20 + 10 * $0) }
+        let notes = [Filter(kinds: [.textNote])]
+
+        // The relay holds four notes, and sends the newest two, as many as the page asks.
+        let first = Task { try await harness.pool.fetch(notes, pageSize: 2) }
+        try await FetchTests.answer(socket, with: [newest, expired])
+        let page = try await first.value
+
+        #expect(page.events == [newest])
+        let next = try #require(page.next)
+        let second = Task { try await harness.pool.fetch(notes, pageSize: 2, after: next) }
+        try await FetchTests.answer(socket, with: [expired] + older)
+        #expect(try await second.value.events == older)
+    }
+
+    @Test func aPagedFetchFromAnArchiveKeepsTheExpiredEvents() async throws {
+        let harness = RelayHarness(configuration: Relay.Configuration(
+            connection: WebSocketConnection.Configuration(pingInterval: nil),
+            dropsExpiredEvents: false
+        ))
+        let pool = RelayPool(relays: [harness.relay], clock: ManualClock(), now: { fixedNow })
+        await pool.start()
+        let socket = try await harness.server.nextSocket()
+        socket.accept()
+        await harness.relay.waitUntil { $0 == .open }
+        let newest = try Self.note("newest", secondsAgo: 10)
+        let expired = try Self.note("gone five seconds ago", secondsAgo: 20, expiredSecondsAgo: 5)
+
+        let fetching = Task { try await pool.fetch([Filter(kinds: [.textNote])], pageSize: 2) }
+        try await FetchTests.answer(socket, with: [newest, expired])
+
+        #expect(try await fetching.value.events == [newest, expired])
     }
 }

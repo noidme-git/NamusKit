@@ -54,7 +54,8 @@ extension Relay {
         /// NIP-40 asks clients to ignore expired events, and relays delete them in their own time, so one may still
         /// send an event its sender meant to be gone. A view of what was, such as an archive, sets it to `false`, and
         /// is delivered them too. An event that expires once it's delivered is the reader's to drop: see
-        /// ``Event/isExpired(at:)``.
+        /// ``Event/isExpired(at:)``. A ``RelayPool``'s fetch keeps to it too, leaving such an event out of a page
+        /// only after paging by every event the relay sent, so a dropped event never ends a fetch early.
         public var dropsExpiredEvents: Bool
 
         /// Creates a configuration.
