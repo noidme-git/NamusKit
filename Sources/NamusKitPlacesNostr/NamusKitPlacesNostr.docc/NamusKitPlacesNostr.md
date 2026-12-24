@@ -10,10 +10,33 @@ under an `AreaScope`, and read through an `AreaPostService`. This kit carries th
 to a place: notices for a neighbourhood, things lost and found, listings, or a channel for the cells around a person.
 
 A feed writes only its own body, through an ``AreaEventCodec``: the event's content and the tags that are the body's.
-The kit writes the rest of the event, the same for every feed, and checks it when it reads one back.
+An ``AreaEventMapping`` writes the rest of the event, the same for every feed, and checks it when it reads one back.
+
+### Getting started
+
+```swift
+let mapping = AreaEventMapping(codec: NoticeCodec(), labelNamespace: catalogue.labelNamespace)
+let event = try await mapping.event(for: draft, author: signer.publicKey, createdAt: now).signed(by: signer)
+let filters = try mapping.filters(in: cover, matching: query, maximumValuesPerFilter: 50)
+```
+
+### An area's tags
+
+A post carries one `g` tag for each cell of its scope's chain, coarsest first. Relays match a tag's value exactly, so
+a reader asks with the cells of one length that cover an area, and finds every post filed at that length or finer.
+Topics are `t` tags, and labels are NIP-32 `l` tags under one namespace: the one the app's catalogue names, or "ugc",
+for labels people choose themselves, in an app with none. A replaceable post's key is its `d` tag, and its expiry a
+NIP-40 `expiration` tag. These tags are the mapping's alone, so a codec that writes one is refused.
+
+### Reading within a relay's limits
+
+A relay takes only so many values in one filter, and publishes how many. The mapping has no limit of its own: it
+takes the relay's, and when the cover's cells, the feed's kinds and the query's topics and labels are more, it splits
+them into filters that together match the same posts, the cells nearest the cover's centre first.
 
 ## Topics
 
 ### Events
 
+- ``AreaEventMapping``
 - ``AreaEventCodec``
