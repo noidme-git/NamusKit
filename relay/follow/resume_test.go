@@ -2,6 +2,7 @@ package follow_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -105,6 +106,62 @@ func storedOn(t *testing.T, source *followtest.Source) []nostr.Event {
 		stored = append(stored, e)
 	}
 	return stored
+}
+
+// backfilled runs follower, which backfills only, until it returns, and gives the events it handed on.
+func backfilled(t *testing.T, follower *follow.Follower) []int {
+	t.Helper()
+	var handed []string
+	if err := follower.Run(t.Context(), func(e nostr.Event) error {
+		handed = append(handed, e.ID)
+		return nil
+	}); err != nil {
+		t.Fatalf("Run returned %v once it had backfilled, want nil", err)
+	}
+	return numbers(handed)
+}
+
+func TestASecondRunCarriesOnFromWhereTheFirstEnded(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		journal bool
+	}{
+		{name: "with no journal"},
+		{name: "with a journal", journal: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			source := fake(event(1, note, at(-5*day)), event(2, note, at(-4*day)), event(3, note, at(-100)))
+			opts := follow.Options{Mode: follow.BackfillOnly, Clock: newWatchedClock()}
+			if test.journal {
+				opts.Resume = points(t, testkit.TempDir(t, nil))
+			}
+			follower, err := follow.New(source, kinds(note), opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := backfilled(t, follower); !slices.Equal(got, []int{3, 2, 1}) {
+				t.Fatalf("the first Run handed on %v, want [3 2 1]", got)
+			}
+			// Between the runs a note arrives, and one backdated a day, within the margin.
+			source.Store(event(4, note, at(-50)), event(5, note, at(-day)))
+			before := len(sinces(source.Requests()))
+			if got := backfilled(t, follower); !slices.Equal(got, []int{4, 5}) {
+				t.Errorf("the second Run handed on %v, want [4 5]: what came since the first, as its window drops 3",
+					got)
+			}
+			if got, want := sinces(source.Requests())[before], at(-100-2*day); got != want {
+				t.Errorf("the second Run read from %d, want %d: the point less the margin", got, want)
+			}
+			fresh, err := follow.New(source, kinds(note), follow.Options{Mode: follow.BackfillOnly,
+				Clock: newWatchedClock()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := backfilled(t, fresh); !slices.Equal(got, []int{4, 3, 5, 2, 1}) {
+				t.Errorf("a new follower with no journal handed on %v, want every stored event", got)
+			}
+		})
+	}
 }
 
 func TestADateAheadOfTheClockDoesntMoveThePointPastIt(t *testing.T) {

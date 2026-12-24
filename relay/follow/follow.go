@@ -134,8 +134,11 @@ type Options struct {
 	// Stored is the source the follower reads stored events from, in its backfill; nil means the source it follows.
 	// A source that reads only stored events, such as a ScanSource, serves here, beside a source that reads live.
 	Stored Source
-	// Resume is the journal the follower keeps its resume point in, which it alone appends to; nil means none, and
-	// each Run backfills from the filter's since. A follower that reads live only takes none.
+	// Resume is the journal the follower keeps its resume point in, which it alone appends to, so a follower made
+	// again, as after a restart, carries on from the point; nil means none, and a new follower backfills from the
+	// filter's since. Journal or not, a later Run of the same follower carries on from its point less the margin, and
+	// drops the events whose IDs its window remembers, so a pass that must see every stored event, such as one that
+	// builds its state again, makes a new follower with none. A follower that reads live only takes none.
 	Resume *journal.Journal[ResumePoint]
 	// Margin is how far before its resume point a follower that starts again reads: at least how far behind its
 	// arrival the relay lets an event's created_at be, its date window's past for the kinds followed, or an event that
@@ -261,12 +264,13 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 }
 
 // Run reads the source and hands each event the filter matches on to handle, until ctx ends, when it returns ctx's
-// error, or, for a follower that backfills only, until it has read the stored events, when it returns nil. It
-// returns the first error handle returns, as it is, and hands nothing on after it. When the source fails, or more
-// events arrive than Options.Queue holds before it hands them on, while it backfills or while live, it waits by its
-// backoff and reads again from its resume point, its waits growing while the failures follow one another, and
-// starting again from the first once a read has gone live. Run runs once at a time: it returns ErrRunning while it
-// runs.
+// error, or, for a follower that backfills only, until it has read the stored events from the filter's since, or from
+// its resume point less the margin, when it returns nil. A later Run of the same follower carries on from the point the
+// one before moved it to, as Options.Resume says. It returns the first error handle returns, as it is, and hands
+// nothing on after it. When the source fails, or more events arrive than Options.Queue holds before it hands them on,
+// while it backfills or while live, it waits by its backoff and reads again from its resume point, its waits growing
+// while the failures follow one another, and starting again from the first once a read has gone live. Run runs once at
+// a time: it returns ErrRunning while it runs.
 func (f *Follower) Run(ctx context.Context, handle func(nostr.Event) error) error {
 	if !f.running.CompareAndSwap(false, true) {
 		return ErrRunning

@@ -14,13 +14,15 @@
 // arrives meanwhile, up to a count, until the backfill ends, so no event falls between the two, and the stored events
 // come before the live ones.
 //
-// An event's created_at isn't the order events arrive in: NIP-59 backdates gift wraps by up to two days, and an
-// author dates an event as they like within the relay's date window. So a follower keeps a resume point in a journal
-// (package journal): the latest created_at of the events it handed on, never later than its own clock showed when the
-// event arrived, so an event dated ahead can't move the point past events not yet read. A follower that starts again,
-// or reads again after a failure, reads from the resume point less a margin, which must be at least how far behind
-// its arrival the relay lets an event's created_at be: two days by default, for gift wraps. It saves the point when a
-// backfill ends, at most once a minute while live, and as Run returns, and ignores a point saved for another filter.
+// An event's created_at isn't the order events arrive in: NIP-59 backdates gift wraps by up to two days, and an author
+// dates an event as they like within the relay's date window. So a follower keeps a resume point in a journal (package
+// journal): the latest created_at of the events it handed on, never later than its own clock showed when the event
+// arrived, so an event dated ahead can't move the point past events not yet read. A follower made again from its
+// journal, as after a restart, a later Run of the same follower, journal or not, and one that reads again after a
+// failure read from the resume point less a margin, which must be at least how far behind its arrival the relay lets an
+// event's created_at be: two days by default, for gift wraps. It saves the point when a backfill ends, at most once a
+// minute while live, and as Run returns, and ignores a point saved for another filter. So a pass that must see every
+// stored event, such as one that builds its state again, makes a new follower with no journal.
 //
 // It drops an event it handed on already while it remembers the event's ID, among a bounded count of the last IDs,
 // and an event the read's filter doesn't match. It doesn't verify events: a Source gives them as its relay verified
