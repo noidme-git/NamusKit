@@ -5,8 +5,8 @@ import NamusKitPlaces
 
 /// The relay vectors' `geohash` area: what NamusKitPlaces makes of the points and cells a relay also reads, so a relay
 /// encodes, bounds, finds neighbours, chains and covers as the kit does. The cases sit at latitudes from the equator to
-/// near the North Pole, beside the North Pole itself, and across the 180th meridian; each case's `input.op` names what
-/// it checks.
+/// near the North Pole, beside the North Pole itself, and across the 180th meridian; each case's `input.operation`
+/// names what it checks.
 struct GeohashVectorTests {
     /// A point the cases are made around, named for where it is.
     struct Sample: Sendable {
@@ -47,7 +47,7 @@ struct GeohashVectorTests {
         let bounds = cell.bounds
         cases.append(RelayVectors.Case(
             "bounds-\(name)-length-6",
-            input: CellInput(op: "bounds", cell: cell.rawValue),
+            input: CellInput(operation: "bounds", cell: cell.rawValue),
             expect: BoundsExpect(south: bounds.south, north: bounds.north, west: bounds.west, east: bounds.east)
         ))
         cases.append(neighbors(of: cell, name: "neighbors-\(name)-length-6"))
@@ -85,37 +85,37 @@ struct GeohashVectorTests {
     static func neighbors(of cell: Geohash, name: String) -> RelayVectors.Case {
         RelayVectors.Case(
             name,
-            input: CellInput(op: "neighbors", cell: cell.rawValue),
+            input: CellInput(operation: "neighbors", cell: cell.rawValue),
             expect: CellsExpect(cells: cell.neighbors.map(\.rawValue))
         )
     }
 }
 
-/// A point and a length: `op` is `encode`.
+/// A point and a length: `operation` is `encode`.
 private struct PointInput: Encodable, Sendable {
-    let op = "encode"
+    let operation = "encode"
     let latitude: Double
     let longitude: Double
     let length: Int
 }
 
-/// A cell: `op` is `bounds` or `neighbors`.
+/// A cell: `operation` is `bounds` or `neighbors`.
 private struct CellInput: Encodable, Sendable {
-    let op: String
+    let operation: String
     let cell: String
 }
 
-/// A cell and the lengths of its chain, both included: `op` is `chain`.
+/// A cell and the lengths of its chain, both included: `operation` is `chain`.
 private struct ChainInput: Encodable, Sendable {
-    let op = "chain"
+    let operation = "chain"
     let cell: String
     let shortest: Int
     let longest: Int
 }
 
-/// A circle, the cells' length and the most cells: `op` is `covering`.
+/// A circle, the cells' length and the most cells: `operation` is `covering`.
 private struct CoveringInput: Encodable, Sendable {
-    let op = "covering"
+    let operation = "covering"
     let latitude: Double
     let longitude: Double
     let radiusMeters: Double

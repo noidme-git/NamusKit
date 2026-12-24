@@ -69,7 +69,7 @@ struct AreaScopeTests {
     func codableAsCells() throws {
         let scope = AreaScope(Places.jutland, lengths: 3...5)
         let encoded = try JSONEncoder().encode(scope)
-        #expect(String(decoding: encoded, as: UTF8.self) == #"["u4p","u4pr","u4pru"]"#)
+        #expect(String(bytes: encoded, encoding: .utf8) == #"["u4p","u4pr","u4pru"]"#)
         #expect(try JSONDecoder().decode(AreaScope.self, from: encoded) == scope)
         #expect(throws: DecodingError.self) {
             try JSONDecoder().decode(AreaScope.self, from: Data(#"["u4x","u4pr","u4pru"]"#.utf8))
