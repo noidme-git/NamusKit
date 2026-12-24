@@ -7,8 +7,10 @@
 // window. A reporter counts only when they were logged in and attested, their key old enough when they reported, and
 // within the rule's rate; reports from newer keys count for nothing, so a crowd of fresh keys can't take down someone
 // else's post. A reporter the operator gives standing holds on their own. A rule that asks for no reporters holds on
-// the report alone, whoever made it, even one who stayed unknown: the rule for the classes whose clocks are shortest,
-// such as reports a person may make without saying who they are.
+// the report alone, whoever made it, even one who stayed unknown: it's for a reason any one report must hold on, such
+// as one a person may make without saying who they are. A class whose clock is short otherwise takes a rule of one
+// reporter or more, with a window and a limit, so its reporter must be attested, within their rate and their key old
+// enough.
 //
 // Decide gives the first rule that holds a report, and Rule.Hold what that hold does, as a plan (package plans): it
 // hides the subject's live events at once, keeping them in the hold store; quarantines the photos they name, when the
