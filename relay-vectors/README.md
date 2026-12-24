@@ -2,7 +2,8 @@
 
 What the kits make for the inputs a relay also handles, so a relay's own tests can check that it does the same. The
 kits' tests write these files and check them on every run; a relay's tests only read them. The data is neutral:
-everyday or made-up words, never a person's name, an app's text, a key or an address.
+everyday or made-up words, never a person's name, an app's text, a key anyone uses or an address. Where an area
+needs keys, they're made for its cases alone, from its own words, and nothing else holds them.
 
 ## An area's file
 
@@ -18,10 +19,12 @@ Each area is one file, `<area>.json`, in JSON Lines: one case a line, in UTF-8, 
 
 The keys are sorted and nothing is escaped that needn't be, so a file changes only when a case does. Characters are
 written as themselves, the invisible ones too (joiners, direction marks, variation selectors): read them by code point.
+Bytes are written in lowercase hex.
 
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
+| `push-envelope` | NamusKitNotifications' push relay format (`PushEnvelopeVectorTests`) | `serverKeyID`, `serverPrivateKey`, `requestLabel`, `answerLabel`, `ephemeralPrivateKey`, `requestID`, `request` (JSON text), `answer` (JSON text), `answerNonce` | `envelope`: the request sealed; `answerKey`: its context's export; `sealedAnswer`: the answer sealed under that key and the nonce, the request ID its associated data |
 
 ## The manifest
 

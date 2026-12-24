@@ -78,17 +78,28 @@ struct TestPushServer: Sendable {
         return Opened(keyID: bytes[1], plaintext: plaintext, json: json, answerKey: answerKey)
     }
 
-    /// Seals `json` as the answer to the request with `requestID`.
-    static func sealAnswer(_ json: Data, requestID: Data, answerKey: SymmetricKey) -> Data {
+    /// Seals `json` as the answer to the request with `requestID`, under `nonce`: a fresh one, as a relay's, unless a
+    /// test pins it.
+    static func sealAnswer(
+        _ json: Data,
+        requestID: Data,
+        answerKey: SymmetricKey,
+        nonce: AES.GCM.Nonce = AES.GCM.Nonce()
+    ) -> Data {
         let length = Data([UInt8(json.count >> 8), UInt8(json.count & 0xFF)])
         let plaintext = length + json + Data(count: 226 - json.count)
-        return sealAnswer(plaintext: plaintext, requestID: requestID, answerKey: answerKey)
+        return sealAnswer(plaintext: plaintext, requestID: requestID, answerKey: answerKey, nonce: nonce)
     }
 
-    /// Seals `plaintext` as it is, padded or not, as the answer to the request with `requestID`.
-    static func sealAnswer(plaintext: Data, requestID: Data, answerKey: SymmetricKey) -> Data {
+    /// Seals `plaintext` as it is, padded or not, as the answer to the request with `requestID`, under `nonce`.
+    static func sealAnswer(
+        plaintext: Data,
+        requestID: Data,
+        answerKey: SymmetricKey,
+        nonce: AES.GCM.Nonce = AES.GCM.Nonce()
+    ) -> Data {
         // swiftlint:disable:next force_try
-        try! AES.GCM.seal(plaintext, using: answerKey, authenticating: requestID).combined!
+        try! AES.GCM.seal(plaintext, using: answerKey, nonce: nonce, authenticating: requestID).combined!
     }
 
     /// The JSON in a padded plaintext, or nil when its length overruns it or anything but zeros follows it.

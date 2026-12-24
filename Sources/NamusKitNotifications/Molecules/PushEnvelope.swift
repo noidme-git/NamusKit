@@ -87,11 +87,30 @@ struct PushEnvelope: Sendable {
     ///   - serverKey: The relay's key to seal to; its ID goes in the second byte.
     /// - Throws: ``SealingError`` saying why it can't be sealed.
     func seal(_ json: Data, requestID: Data, to serverKey: PushServerKey) throws(SealingError) -> SealedRequest {
+        let recipient: Curve25519.KeyAgreement.PublicKey
+        do {
+            recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: serverKey.key.rawRepresentation)
+        } catch {
+            throw .sealingFailed
+        }
+        return try seal(json, requestID: requestID, keyID: serverKey.id, to: recipient)
+    }
+
+    /// Seals a request's JSON to `recipient`, the relay's key named `keyID`, as CryptoKit takes it.
+    ///
+    /// CryptoKit makes the request's encapsulated key from the recipient key's type: X25519's own, which every request
+    /// uses, makes a fresh one each time. The relay vectors pass a type that pins it, so their bytes are the same on
+    /// every run; nothing else does.
+    func seal<Recipient: HPKEDiffieHellmanPublicKey>(
+        _ json: Data,
+        requestID: Data,
+        keyID: UInt8,
+        to recipient: Recipient
+    ) throws(SealingError) -> SealedRequest {
         guard requestID.count == Self.requestIDByteCount else { throw .invalidRequestID }
         guard let plaintext = Self.pad(json, to: Self.requestPlaintextByteCount) else { throw .tooLarge }
-        let header = Data([Self.version, serverKey.id])
+        let header = Data([Self.version, keyID])
         do {
-            let recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: serverKey.key.rawRepresentation)
             var sender = try HPKE.Sender(recipientKey: recipient, ciphersuite: Self.ciphersuite, info: labels.request)
             let ciphertext = try sender.seal(plaintext, authenticating: header)
             let answerKey = try sender.exportSecret(context: labels.answer, outputByteCount: Self.answerKeyByteCount)
