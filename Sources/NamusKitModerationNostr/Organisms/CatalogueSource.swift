@@ -22,10 +22,12 @@ import NamusKitNostr
 /// ```
 ///
 /// The kit ships no reasons: the app's own catalogue is the fallback, used when there's no valid copy from the relays
-/// or kept. Its log, under "moderation-nostr.catalogue", holds counts and the fallbacks taken, never a word of the
-/// catalogue, a key or the identifier. ``register(into:)`` adds the step that removes the kept copy to the app's data
-/// wipe.
-public struct CatalogueSource: Sendable {
+/// or kept. Each ``load()`` asks the relays; ``reportKey()`` gives the key the copy the last load read announces, so
+/// the catalogue a person reports with and the key the report goes to come from one signed copy, and it asks only when
+/// no load has finished yet. Its log, under "moderation-nostr.catalogue", holds counts and the fallbacks taken, never a
+/// word of the catalogue, a key or the identifier. ``register(into:)`` adds the step that removes the kept copy to the
+/// app's data wipe.
+public actor CatalogueSource {
     /// What a valid copy holds: the catalogue, and the report key it announces.
     private struct Copy: Sendable {
         let catalogue: ReportCatalogue
@@ -38,6 +40,12 @@ public struct CatalogueSource: Sendable {
     private let store: any FileStore
     private let path: String
     private let log: Log
+    /// The copy the last load read; nil when it read none, or none has finished.
+    private var lastCopy: Copy?
+    /// Whether a load has finished since the source was made or wiped.
+    private var hasRead = false
+    /// Counts the data wipes, so a load that ends after one isn't remembered.
+    private var wipes = 0
 
     /// Creates a source of the operator's catalogue.
     ///
@@ -101,9 +109,9 @@ public struct CatalogueSource: Sendable {
     }
 
     /// The catalogue of the newest valid copy, from the relays or kept from before; the app's fallback when there's
-    /// none.
+    /// none. Each load asks the relays.
     public func load() async -> ReportCatalogue {
-        guard let copy = await source.load() else {
+        guard let copy = await read() else {
             log.notice("No valid catalogue from the relays or kept: using the app's own")
             return fallback
         }
@@ -111,39 +119,56 @@ public struct CatalogueSource: Sendable {
         return copy.catalogue
     }
 
-    /// The key reports go to, as the newest valid copy announces it in a `["report-key", hex]` tag; nil when it
-    /// announces none, or there's no valid copy, so the report service keeps the key the app pinned.
+    /// The key reports go to, as the copy the last ``load()`` read announces it in a `["report-key", hex]` tag; nil
+    /// when it announces none, or that load found no valid copy, so the report service keeps the key the app pinned.
+    /// Before any load has finished, it loads.
     ///
     /// A tag that holds no key, such as one in uppercase hex or a point off the curve, is ignored.
     public func reportKey() async -> PublicKey? {
-        guard let copy = await source.load() else {
+        let copy = if hasRead { lastCopy } else { await read() }
+        guard let copy else {
             log.notice("No valid catalogue from the relays or kept: no report key announced")
             return nil
         }
         return copy.reportKey
     }
 
-    /// Adds the source's step to a data wipe, under the ID "moderation-nostr.catalogue": it removes the kept copy, in
-    /// whichever directory it's kept. An ``OperatorFeed``'s step removes it as well when it's kept in the feed's
-    /// directory, as it is by default; either step may run first.
+    /// Adds the source's step to a data wipe, under the ID "moderation-nostr.catalogue": it forgets the copy the last
+    /// load read, and removes the kept copy, in whichever directory it's kept. An ``OperatorFeed``'s step removes it as
+    /// well when it's kept in the feed's directory, as it is by default; either step may run first.
     ///
     /// When the store can't remove the copy, as before the device's first unlock, the step throws, so the wipe stays
-    /// pending and runs it again.
+    /// pending and runs it again; the copy the last load read is forgotten either way.
     ///
     /// - Parameter registry: The registry the app builds its data wipe from.
-    public func register(into registry: inout Registry) {
-        let store = store
-        let path = path
-        let log = log
-        registry.add(DataWipe.Step("moderation-nostr.catalogue") {
-            do {
-                try store.remove(path)
-            } catch {
-                log.error("Couldn't remove the kept catalogue, for a data wipe: \(error)")
-                throw error
-            }
-            log.info("Removed the kept catalogue, for a data wipe")
-        })
+    public nonisolated func register(into registry: inout Registry) {
+        registry.add(DataWipe.Step("moderation-nostr.catalogue") { try await self.removeAll() })
+    }
+
+    /// The newest valid copy, from the relays or kept from before, remembered for ``reportKey()`` unless a data wipe
+    /// came while it was read.
+    private func read() async -> Copy? {
+        let wiped = wipes
+        let copy = await source.load()
+        if wipes == wiped {
+            lastCopy = copy
+            hasRead = true
+        }
+        return copy
+    }
+
+    /// Forgets the copy the last load read, and removes the kept copy.
+    private func removeAll() throws {
+        wipes += 1
+        lastCopy = nil
+        hasRead = false
+        do {
+            try store.remove(path)
+        } catch {
+            log.error("Couldn't remove the kept catalogue, for a data wipe: \(error)")
+            throw error
+        }
+        log.info("Removed the kept catalogue, for a data wipe")
     }
 
     /// The key the first `report-key` tag of `event` holds; nil when it has none, or the tag holds no key.

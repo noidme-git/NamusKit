@@ -22,7 +22,7 @@ extension LogCoverageTests {
         let empty = CatalogueHarness(log: log)
         let emptySocket = try await empty.relay.open()
         _ = try await empty.load(answering: [], on: emptySocket)
-        _ = try await empty.answering([], on: emptySocket) { await $0.reportKey() }
+        _ = await empty.source.reportKey()
 
         #expect(catalogueEntries == [
             Written(.warning, "Ignored the catalogue's report key: its tag holds no key"),

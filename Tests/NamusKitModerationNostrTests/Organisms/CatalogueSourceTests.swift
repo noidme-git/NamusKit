@@ -89,6 +89,16 @@ struct CatalogueHarness {
     func load(answering events: [Event], on socket: ScriptedSocket) async throws -> ReportCatalogue {
         try await answering(events, on: socket) { await $0.load() }
     }
+
+    /// How many subscriptions the relay has been asked for on `socket`.
+    static func requestCount(on socket: ScriptedSocket) -> Int {
+        socket.sentMessages.count { message in
+            guard case .text(let text) = message, case .request? = try? ClientMessage(parsing: text) else {
+                return false
+            }
+            return true
+        }
+    }
 }
 
 @Suite(.timeLimit(.minutes(1)))
@@ -206,6 +216,20 @@ struct CatalogueSourceTests {
         #expect(key == reportKey)
     }
 
+    @Test("The report key is the one the copy the last load read announces: the relays are asked once for both")
+    func reportKeyFromTheLastLoad() async throws {
+        let harness = CatalogueHarness()
+        let socket = try await harness.relay.open()
+        let reportKey = PrivateKey(testSeed: "report-desk").publicKey
+        let copy = try CatalogueHarness.copy(tags: [Event.Tag("report-key", [reportKey.hexEncodedString()])])
+        _ = try await harness.load(answering: [copy], on: socket)
+
+        let key = await harness.source.reportKey()
+
+        #expect(key == reportKey)
+        #expect(CatalogueHarness.requestCount(on: socket) == 1)
+    }
+
     @Test(
         "A report-key tag that holds no key is ignored, and the catalogue still serves",
         arguments: [[], [""], ["abc"], [String(repeating: "f", count: 64)], [PrivateKey(testSeed: "report-desk")
@@ -237,6 +261,22 @@ struct CatalogueSourceTests {
 
         #expect(report.succeeded == ["moderation-nostr.catalogue"])
         #expect(try store.contentsOfDirectory(at: "catalogues").isEmpty)
+    }
+
+    @Test("After a data wipe, the report key isn't the wiped copy's: the source reads again")
+    func wipeForgetsTheLastCopy() async throws {
+        let harness = CatalogueHarness()
+        let socket = try await harness.relay.open()
+        let reportKey = PrivateKey(testSeed: "report-desk").publicKey
+        let copy = try CatalogueHarness.copy(tags: [Event.Tag("report-key", [reportKey.hexEncodedString()])])
+        _ = try await harness.load(answering: [copy], on: socket)
+        var registry = Registry()
+        harness.source.register(into: &registry)
+        _ = await DataWipe(steps: registry.entries(), journal: InMemoryKeyValueStore()).run()
+
+        let key = try await harness.answering([], on: socket) { await $0.reportKey() }
+
+        #expect(key == nil)
     }
 
     @Test("A catalogue without a report-key tag announces no key, so the report service keeps its pinned one")
