@@ -18,8 +18,8 @@ import (
 
 // The problems a LocalHolder finds.
 const (
-	// NotASecretKey is a key that isn't one BIP-340 takes: text other than 64 hex digits, or a number that is 0 or
-	// isn't below the curve's order.
+	// NotASecretKey is a key that isn't one BIP-340 takes: text other than 64 hex digits or an nsec, or a number
+	// that is 0 or isn't below the curve's order.
 	NotASecretKey strict.Problem = "not a secret key"
 	// NoRandomness is a reader that can't give the 32 random bytes a signature or a payload takes. The error wraps
 	// the reader's too.
@@ -55,9 +55,9 @@ type LocalHolder struct {
 	reading   sync.Mutex
 }
 
-// NewLocalHolder makes the holder of key, which is written as a key file holds it: 64 hex digits, in either case,
-// with any spaces or newlines before and after. It returns NotASecretKey for a key that isn't one, and never quotes
-// the key in an error. random gives each signature's auxiliary randomness: crypto/rand's Reader in a command, a
+// NewLocalHolder makes the holder of key, which is written as a key file holds it: 64 hex digits, in either case, or
+// NIP-19's nsec, with any spaces or newlines before and after. It returns NotASecretKey for a key that isn't one,
+// and never quotes the key in an error. random gives each signature's auxiliary randomness: crypto/rand's Reader in a command, a
 // fixed reader in a test.
 //
 // Reading the key's text isn't constant time; it happens once, as the holder is made. Everything the holder does
@@ -66,11 +66,17 @@ func NewLocalHolder(key []byte, random io.Reader) (*LocalHolder, error) {
 	var raw [32]byte
 	defer clear(raw[:])
 	text := bytes.TrimSpace(key)
-	if len(text) != 2*len(raw) {
-		return nil, NotASecretKey
-	}
-	if _, err := hex.Decode(raw[:], text); err != nil {
-		return nil, NotASecretKey
+	if len(text) == 2*len(raw) {
+		if _, err := hex.Decode(raw[:], text); err != nil {
+			return nil, NotASecretKey
+		}
+	} else {
+		data, err := bech32Decode(string(text), "nsec")
+		defer clear(data)
+		if err != nil || len(data) != len(raw) {
+			return nil, NotASecretKey
+		}
+		copy(raw[:], data)
 	}
 	var scalar secp256k1.ModNScalar
 	if overflow := scalar.SetBytes(&raw); overflow != 0 || scalar.IsZero() {

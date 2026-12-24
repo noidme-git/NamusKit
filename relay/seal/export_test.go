@@ -17,3 +17,8 @@ func MessageKeys(key ConversationKey, nonce []byte) (chachaKey, chachaNonce, hma
 	keys := key.messageKeys([32]byte(nonce))
 	return keys.chachaKey[:], keys.chachaNonce[:], keys.hmacKey[:]
 }
+
+// EncodeNSec is a secret key's nsec, for the tests that read NIP-19's example: the package itself writes none.
+func EncodeNSec(secretKey []byte) string {
+	return bech32Encode("nsec", secretKey)
+}
