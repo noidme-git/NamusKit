@@ -7,6 +7,7 @@ import (
 	"iter"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -355,5 +356,11 @@ func TestNewSocketSourceRefusesOptionsOutOfRange(t *testing.T) {
 		if _, err := follow.NewSocketSource("ws://[::1]:7778", opts); !errors.Is(err, follow.ErrOptions) {
 			t.Errorf("%s: NewSocketSource returned %v, want ErrOptions", name, err)
 		}
+	}
+}
+
+func TestAFollowerAndItsSocketTakeOneClock(t *testing.T) {
+	if followers, sockets := reflect.TypeFor[follow.Clock](), reflect.TypeFor[ws.Clock](); followers != sockets {
+		t.Errorf("a follower takes a %v and a socket a %v, want one clock type", followers, sockets)
 	}
 }

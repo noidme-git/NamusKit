@@ -12,6 +12,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
 // Source is a relay a follower reads.
@@ -30,13 +31,9 @@ type Source interface {
 	Events(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[nostr.Event, error], error)
 }
 
-// Clock is the time a follower dates and waits by.
-type Clock interface {
-	// Now is the clock's time.
-	Now() time.Time
-	// After returns a channel that receives the clock's time once d has passed.
-	After(d time.Duration) <-chan time.Time
-}
+// Clock is the time a follower dates and waits by: package ws's clock, so one clock serves a follower and the
+// connections of its SocketSource.
+type Clock = ws.Clock
 
 // systemClock is the computer's own clock.
 type systemClock struct{}
