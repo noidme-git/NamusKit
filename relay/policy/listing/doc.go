@@ -18,9 +18,13 @@
 // words the refusal in its user's language and points at the part of its form. A rule names no app: hosts, lengths,
 // kinds and the catalogue are its configuration's.
 //
-// Pure value code: no I/O, no clock and no logging; a rule keeps no state between events.
+// A program makes the rules with their New functions, or adds them to a profile's Registry with Register, so a
+// profile names them with their options, and the catalogue by its file beside the profile ("file": "@catalogue.json").
 //
-// Level: atom.
+// No I/O, no clock and no logging: a rule keeps no state between events, and Register reads the catalogue's file
+// only through the profile it builds.
+//
+// Level: molecule.
 package listing
 
 import (
