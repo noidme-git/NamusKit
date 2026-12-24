@@ -23,6 +23,7 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 |---|---|---|---|
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
 | `tokens` | NamusKitSearch's tokenizer (`TokenVectorTests`) | `text` | `tokens`: the words and emoji in `text`, in order, each with its `key` (folded as `fold` folds) and where it is: `start` and `end`, offsets in UTF-8 bytes, the end left out |
+| `text-screen` | NamusKitModeration's text screen (`TextScreenVectorTests`) | `document`: a text screen document's bytes, as a string; `text` when it's screened | `findings`: each `detector`, `class` and `span`, Unicode-scalar offsets into `text`, the end excluded; or `error`: the refused document's `path` and `problem` |
 
 Offsets in UTF-8 bytes slice the text as a relay holds it, as bytes, with no conversion: in `"Fenré 🌧"`, `🌧` is
 `{"end":11,"key":"🌧","start":7}`.
