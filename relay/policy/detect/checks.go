@@ -102,8 +102,11 @@ func (c *checker) detector(d detectorSettings) (matcher, *DocumentError) {
 	case typeLinks:
 		return c.links(d)
 	case typeEmail:
-		_, refusal := c.phrases(d.spelledForms, d.class, d.path+"/spelledForms")
-		return nil, refusal
+		spelledForms, refusal := c.phrases(d.spelledForms, d.class, d.path+"/spelledForms")
+		if refusal != nil {
+			return nil, refusal
+		}
+		return emailMatcher{spelledForms: spelledForms, class: d.class}, nil
 	case typeWords:
 		entries, refusal := c.entries(d.lists, d.path+"/lists")
 		if refusal != nil {
