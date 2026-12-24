@@ -1,0 +1,191 @@
+import Foundation
+import NamusKitCore
+import NamusKitNostr
+import NamusKitPlaces
+import NamusKitPlacesNostr
+import NamusKitTesting
+
+/// The people, places and words the service's suites share.
+enum ServiceSample {
+    /// The app's own relay.
+    static let relayURL = URL(string: "wss://relay.example.com")!
+    /// A public relay posts are copied to.
+    static let mirrorURL = URL(string: "wss://mirror.example.org")!
+    /// The person who posts.
+    static let alice = PrivateKey(testSeed: "alice")
+    /// A neighbour who posts too.
+    static let bob = PrivateKey(testSeed: "bob")
+    /// Where the person posts from.
+    static let here = Geohash(rawValue: "u4pruy")!
+    /// A cell far from the cover.
+    static let farAway = Geohash(rawValue: "9q8yyk")!
+    /// The answer that means the app's relay holds a post for review.
+    static let held = RelayReason.Pattern(code: .restricted, wordsStartingWith: "held")
+
+    /// A post's scope: its cell from 3 to 6 long.
+    static func scope(_ cell: Geohash = here) -> AreaScope {
+        AreaScope(cell, lengths: 3...6)
+    }
+
+    /// The cells read: the 4-long cell around ``here``.
+    static let cover = AreaCover(cells: [Geohash(rawValue: "u4pr")!])
+
+    /// A notice to publish.
+    static func draft(
+        _ text: String = "Found: a blue umbrella",
+        persistence: AreaPost<Notice>.Persistence = .stored,
+        in scope: AreaScope = scope(),
+        topics: Set<String> = [],
+        labels: Set<String> = [],
+        expiringAt expirationDate: Date? = nil
+    ) -> AreaPost<Notice>.Draft {
+        AreaPost<Notice>.Draft(
+            body: Notice(text: text), scope: scope, persistence: persistence, topics: topics, labels: labels,
+            expirationDate: expirationDate
+        )
+    }
+
+    /// A write key.
+    static func writeKey(_ text: String) -> AreaPost<Notice>.WriteKey {
+        AreaPost<Notice>.WriteKey(rawValue: text)!
+    }
+
+    /// A replaceable post's key.
+    static func key(_ text: String) -> AreaPost<Notice>.Key {
+        AreaPost<Notice>.Key(rawValue: text)!
+    }
+
+    /// The person a key is, as the neutral mapping names them.
+    static func person(_ key: PrivateKey) -> PersonID {
+        PersonKeys.npub.person(for: key.publicKey)!
+    }
+}
+
+/// A test's clock, store and app relay, and the notice feed's service over them.
+struct ServiceHarness {
+    let clock: ManualClock
+    let store: any FileStore
+    let relay: InMemoryRelay
+
+    init(clock: ManualClock = ManualClock(), store: any FileStore = InMemoryFileStore()) {
+        self.clock = clock
+        self.store = store
+        relay = InMemoryRelay(url: ServiceSample.relayURL, now: { clock.date })
+    }
+
+    /// The service of the notice feed, written through `mapping`, signed by `key` unless `signing` is given, over
+    /// `relays`, the app relay by default, publishing to the app relay.
+    func service(
+        mapping: AreaEventMapping<NoticeCodec> = AreaEventMapping(codec: NoticeCodec()),
+        signedBy key: PrivateKey = ServiceSample.alice,
+        signing: AreaSigning? = nil,
+        over relays: (any RelayService)? = nil,
+        configuration: NostrAreaPostService<NoticeCodec>.Configuration = .init(relays: [ServiceSample.relayURL]),
+        log: Log = .disabled
+    ) -> NostrAreaPostService<NoticeCodec> {
+        NostrAreaPostService(
+            mapping: mapping,
+            relays: relays ?? relay,
+            signing: signing ?? .single(FakeSigner(key)),
+            store: store,
+            configuration: configuration,
+            clock: clock,
+            now: { [clock] in clock.date },
+            log: log
+        )
+    }
+}
+
+/// Relays standing for several in-memory ones, as a pool does: each event goes to those the plan names, every one by
+/// default, and the verdict is the plan's on their answers. It reads from the first.
+final class RelayGroup: RelayService {
+    let members: [InMemoryRelay]
+
+    init(_ members: [InMemoryRelay]) {
+        self.members = members
+    }
+
+    func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
+        var needed: Set<URL> = []
+        if case .these(let urls) = plan.acceptance {
+            needed = urls
+        }
+        var outcomes: [URL: PublishOutcome] = [:]
+        var verdicts: [(url: URL, verdict: PublishVerdict)] = []
+        for relay in members where (plan.relays?.contains(relay.url) ?? true) || needed.contains(relay.url) {
+            var own = plan
+            own.relays = [relay.url]
+            own.acceptance = .anyOne
+            let result = await relay.publish(event, plan: own)
+            outcomes.merge(result.outcomes) { $1 }
+            verdicts.append((relay.url, result.verdict))
+        }
+        return PublishResult(eventID: event.id, outcomes: outcomes, verdict: Self.verdict(of: verdicts, plan: plan))
+    }
+
+    /// The plan's verdict on each relay's: any one accepting for `anyOne`, else the first held, else the first; each
+    /// needed one accepting for the others, else the first needed one that didn't.
+    private static func verdict(
+        of verdicts: [(url: URL, verdict: PublishVerdict)],
+        plan: PublishPlan
+    ) -> PublishVerdict {
+        func isTaken(_ verdict: PublishVerdict) -> Bool {
+            if case .accepted = verdict { true } else { false }
+        }
+        switch plan.acceptance {
+        case .anyOne:
+            if verdicts.contains(where: { isTaken($0.verdict) }) { return .accepted }
+            if let held = verdicts.first(where: { if case .held = $0.verdict { true } else { false } }) {
+                return held.verdict
+            }
+            return verdicts.first?.verdict ?? .retry(after: nil)
+        case .all:
+            return verdicts.first { !isTaken($0.verdict) }?.verdict ?? .accepted
+        case .these(let urls):
+            for url in urls.sorted(by: { $0.absoluteString < $1.absoluteString }) {
+                guard let verdict = verdicts.first(where: { $0.url == url })?.verdict else { return .retry(after: nil) }
+                if !isTaken(verdict) { return verdict }
+            }
+            return .accepted
+        }
+    }
+
+    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
+        try await members[0].subscribe(to: filters, on: urls, id: id)
+    }
+
+    func unsubscribe(_ subscription: Subscription) async {
+        await members[0].unsubscribe(subscription)
+    }
+
+    func connectedRelays() async -> Set<URL> {
+        var connected: Set<URL> = []
+        for relay in members {
+            connected.formUnion(await relay.connectedRelays())
+        }
+        return connected
+    }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        try await members[0].fetch(filters, on: urls, pageSize: pageSize, after: cursor)
+    }
+}
+
+extension AreaPost.Publication {
+    /// The post, published or held.
+    var post: AreaPost {
+        switch self {
+        case .posted(let post), .held(let post): post
+        }
+    }
+
+    /// The post when it's published, nil when it's held.
+    var posted: AreaPost? {
+        if case .posted(let post) = self { post } else { nil }
+    }
+}

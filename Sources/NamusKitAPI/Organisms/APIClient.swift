@@ -16,7 +16,7 @@ import Synchronization
 /// `Content-Type`, `Range`, `User-Agent` and the conditional `If-` fields. Credentials, cookies, signatures, keys and
 /// every other field stay with the origin they were meant for. A redirect that would take the request's body to
 /// another origin, as a 307 or a 308 does, isn't followed, nor is a redirect from `https` to plain `http`: its answer
-/// becomes the request's answer.
+/// becomes the request's answer. An endpoint whose ``Endpoint/followsRedirects`` is `false` follows no redirect at all.
 ///
 /// ```swift
 /// let client = APIClient(
@@ -41,6 +41,8 @@ public final class APIClient: Sendable {
     private let stopwatch: Stopwatch
     private let log: Log
     private let redirectGuard: RedirectGuard
+    /// The guard for endpoints that follow no redirects.
+    private let refusingRedirectGuard: RedirectGuard
 
     /// Creates a client for the API at `baseURL`.
     ///
@@ -83,6 +85,7 @@ public final class APIClient: Sendable {
         self.writeBudget = writeBudget
         self.stopwatch = Stopwatch(clock)
         redirectGuard = RedirectGuard(log: log)
+        refusingRedirectGuard = RedirectGuard(log: log, followsRedirects: false)
         var log = log
         log.category = "api"
         self.log = log
@@ -145,14 +148,7 @@ public final class APIClient: Sendable {
         policy: RetryPolicy
     ) async throws(APIError) -> Response {
         let budget = endpoint.isWrite ? writeBudget : nil
-        let timeout = endpoint.timeout ?? self.timeout
-        let (body, response) = try await exchange(
-            request,
-            budget: budget,
-            priority: priority,
-            timeout: timeout,
-            readingAtMost: endpoint.maximumResponseBytes ?? maximumResponseBytes
-        )
+        let (body, response) = try await exchange(request, for: endpoint, budget: budget, priority: priority)
         guard (200...299).contains(response.statusCode) else {
             let failure = APIError.unacceptableStatus(response, body: body)
             if response.statusCode == 429, let budget {
@@ -200,21 +196,24 @@ public final class APIClient: Sendable {
     /// within `timeout`, the route gives a session and the middleware passes the request on to the session. Every
     /// request the middleware sends after the first, such as one sent again with a renewed credential, takes a write
     /// of its own, and a write whose request never left the device is given back. Each answer's body is read up to
-    /// `limit` bytes, when there's one.
+    /// the endpoint's limit on its answer, or the client's, when there's one, and its redirects are followed as the
+    /// endpoint says.
     ///
-    /// Core's `Deadline` holds the work to `timeout`, so the caller stops waiting once it passes, or once its task is
-    /// cancelled, even when the route or an app's closure in the middleware ignores its cancellation. The work then
-    /// ends on its own, and gives back the attempt's write as it ends, if no request reached the session.
-    private func exchange(
+    /// Core's `Deadline` holds the work to the endpoint's timeout, or the client's, so the caller stops waiting once it
+    /// passes, or once its task is cancelled, even when the route or an app's closure in the middleware ignores its
+    /// cancellation. The work then ends on its own, and gives back the attempt's write as it ends, if no request
+    /// reached the session.
+    private func exchange<Response>(
         _ request: URLRequest,
+        for endpoint: Endpoint<Response>,
         budget: WriteBudget?,
-        priority: WriteBudget.Priority,
-        timeout: Duration?,
-        readingAtMost limit: Int?
+        priority: WriteBudget.Priority
     ) async throws(APIError) -> (Data, HTTPURLResponse) {
         guard !Task.isCancelled else { throw .cancelled }
         try await Self.takeWrite(from: budget, priority: priority)
-        let redirectGuard = redirectGuard
+        let timeout = endpoint.timeout ?? self.timeout
+        let limit = endpoint.maximumResponseBytes ?? maximumResponseBytes
+        let redirectGuard = endpoint.followsRedirects ? redirectGuard : refusingRedirectGuard
         let transfers = TransferCount()
         let route = route
         let middleware = middleware

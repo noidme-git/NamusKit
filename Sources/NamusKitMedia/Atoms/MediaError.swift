@@ -1,11 +1,11 @@
 import Foundation
 import NamusKitCore
 
-/// What went wrong while preparing, describing or moving media.
+/// What went wrong while preparing, describing, moving or hosting media.
 ///
 /// An error describes itself only by its case and, where it has one, a chunk index, such as
 /// `MediaError.chunkMismatch 3`: in a `Log` message, printed, or interpolated into a string, it writes nothing from the
-/// media itself or its file's name.
+/// media itself, its file's name or where it's hosted.
 public enum MediaError: Error, Sendable, Hashable, LoggableError, CustomStringConvertible {
     /// The input isn't media of the kind asked for, or can't be read as one: not an image, a video without a picture,
     /// or a file that doesn't exist.
@@ -39,8 +39,23 @@ public enum MediaError: Error, Sendable, Hashable, LoggableError, CustomStringCo
     case fileAccessFailed
     /// The work was cancelled before it finished. Nothing it would have written is left behind.
     case cancelled
+    /// The photo keeps metadata, so no ``PhotoHost`` publishes it: a host takes only a photo prepared with
+    /// ``MetadataPolicy/removeAll``, and refuses any other before it does any work.
+    case metadataNotRemoved
+    /// The photo host can't be reached, or failed while it was asked, so trying again later may work.
+    case hostUnavailable
+    /// The photo host turned the photo down, for a reason of its own other than its size or the credential.
+    case hostRefused
+    /// The photo host asked for fewer requests: try again after `retryAfter`, or, when it named no time, later.
+    case rateLimited(retryAfter: Duration?)
+    /// The photo host didn't accept the credential this device sent with the request, or the request had none.
+    case unauthorized
+    /// The photo host won't keep a file this large. A limit this kit was given locally is
+    /// ``exceedsByteLimit`` instead.
+    case tooLarge
 
-    /// The case and, for a chunk error, its index, such as `MediaError.chunkMismatch 3`.
+    /// The case and, for a chunk error, its index, such as `MediaError.chunkMismatch 3`. A host's wait isn't written:
+    /// ``rateLimited(retryAfter:)`` is `MediaError.rateLimited`.
     public var logDescription: String {
         switch self {
         case .unreadable: "MediaError.unreadable"
@@ -56,6 +71,12 @@ public enum MediaError: Error, Sendable, Hashable, LoggableError, CustomStringCo
         case .incomplete: "MediaError.incomplete"
         case .fileAccessFailed: "MediaError.fileAccessFailed"
         case .cancelled: "MediaError.cancelled"
+        case .metadataNotRemoved: "MediaError.metadataNotRemoved"
+        case .hostUnavailable: "MediaError.hostUnavailable"
+        case .hostRefused: "MediaError.hostRefused"
+        case .rateLimited: "MediaError.rateLimited"
+        case .unauthorized: "MediaError.unauthorized"
+        case .tooLarge: "MediaError.tooLarge"
         }
     }
 
@@ -66,16 +87,20 @@ public enum MediaError: Error, Sendable, Hashable, LoggableError, CustomStringCo
 }
 
 extension MediaError {
-    /// The level a log writes this error at: info for work that was cancelled, a warning for media or a request this
-    /// kit turned down, as anyone can send media, and an error for a failure on this device.
-    var logLevel: LogLevel {
+    /// The level a log writes this error at: info for work that was cancelled; a warning for media or a request this
+    /// kit turned down, as anyone can send media, and for a photo host that's out of reach, turns a photo down or asks
+    /// for a wait, which trying again or later can mend; and an error for a failure on this device, a credential a
+    /// host refuses, or a photo with metadata sent to be published, which only a change to the app mends. The kits
+    /// that put a ``PhotoHost`` on a network log its errors at these levels too.
+    package var logLevel: LogLevel {
         switch self {
         case .cancelled:
             .info
         case .unreadable, .exceedsDecodingLimits, .exceedsByteLimit, .malformedData, .unsupportedVersion,
-             .chunkOutOfRange, .chunkMismatch, .incomplete:
+             .chunkOutOfRange, .chunkMismatch, .incomplete, .hostUnavailable, .hostRefused, .rateLimited, .tooLarge:
             .warning
-        case .unsupportedFormat, .encodingFailed, .contentMismatch, .fileAccessFailed:
+        case .unsupportedFormat, .encodingFailed, .contentMismatch, .fileAccessFailed, .unauthorized,
+             .metadataNotRemoved:
             .error
         }
     }

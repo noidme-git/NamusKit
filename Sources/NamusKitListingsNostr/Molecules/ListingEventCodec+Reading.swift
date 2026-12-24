@@ -6,38 +6,37 @@ import NamusKitPlaces
 import NamusKitWire
 
 extension ListingEventCodec {
-    /// The listing `event` publishes, as its owner last wrote it; nil when it isn't one this codec reads: of another
-    /// kind, or in no category the catalogue has.
+    /// The listing `event` carries, as its owner last wrote it; nil when it isn't one this codec reads: of another
+    /// kind, with no key, or in no category the catalogue has.
     ///
-    /// Its state is what the owner published, before time and the moderators: see ``Listing/state(at:lifecycle:)``
-    /// for its expiry, and ``decision(from:)`` for the moderators' labels.
-    public func listing(from event: Event) -> Listing? {
-        guard event.kind == format.kind, let address = event.address,
-              let id = Listing.ID(rawValue: address.tagValue),
+    /// It's named by its key, the event's `d` tag, owned by the person its author is under `PersonKeys.npub`, dated as
+    /// the event, live or sold, and with no revision: the post's address, author, date and ID say those to a reader.
+    /// Its expiry is read but not checked, since only the reader knows the time to check it at.
+    public func decode(_ event: Event) -> Listing? {
+        guard kinds.contains(event.kind), let id = event.identifier.flatMap(Listing.ID.init(rawValue:)),
+              let owner = PersonKeys.npub.person(for: event.author),
               let categoryID = category(of: event) else {
             return nil
         }
-        let (state, closing) = Self.state(of: event)
-        let pricing = pricing(of: event)
+        let isSold = event.tags(named: "status").first?.value == "sold"
         return Listing(
             id: id,
-            owner: Self.person(event.author),
+            owner: owner,
             categoryID: categoryID,
             content: ListingContent(
                 title: event.tags(named: "title").first?.value ?? "",
                 details: event.content,
-                pricing: pricing,
+                pricing: Self.pricing(of: event),
                 attributes: attributes(of: event, in: categoryID),
                 photos: Self.photos(of: event),
                 locality: Self.locality(of: event)
             ),
-            state: state,
+            state: isSold ? .closed : .live,
             postedDate: event.tags(named: "published_at").first?.value.flatMap(TagText.date(seconds:))
                 ?? event.createdAt,
             modificationDate: event.createdAt,
             expirationDate: event.tags(named: "expiration").first?.value.flatMap(TagText.date(seconds:)),
-            closing: closing,
-            revision: TagText.seconds(event.createdAt)
+            closing: isSold ? Listing.Closing(outcome: .completed, closedDate: event.createdAt) : nil
         )
     }
 
@@ -48,30 +47,19 @@ extension ListingEventCodec {
             .max { categories.path(to: $0).count < categories.path(to: $1).count }
     }
 
-    /// The state the event's `status` gives, and how a closed listing closed, at the event's date.
-    private static func state(of event: Event) -> (Listing.State, Listing.Closing?) {
-        switch event.tags(named: "status").first?.value {
-        case "paused": (.paused, nil)
-        case "sold": (.closed, Listing.Closing(outcome: .completed, closedDate: event.createdAt))
-        case "closed": (.closed, Listing.Closing(outcome: .withdrawn, closedDate: event.createdAt))
-        default: (.live, nil)
-        }
-    }
-
     /// The price: its amount, currency and period, its upper amount, and whether the owner takes offers.
-    private func pricing(of event: Event) -> Listing.Pricing? {
+    private static func pricing(of event: Event) -> Listing.Pricing? {
         guard let values = event.tags(named: "price").first?.values, values.count >= 2,
               let amount = TagText.decimal(values[0]), !values[1].isEmpty else {
             return nil
         }
         let period = values.count > 2 ? Listing.Pricing.Period(rawValue: values[2]) : nil
-        let isNegotiable = event.tags(named: "l").contains { $0.values == ["negotiable", format.labelNamespace] }
         return Listing.Pricing(
             amount: amount,
             upperAmount: event.tags(named: "price_max").first?.value.flatMap(TagText.decimal),
             currencyCode: values[1],
             period: period,
-            isNegotiable: isNegotiable
+            isNegotiable: event.tags(named: "negotiable").first?.value == "true"
         )
     }
 
@@ -92,8 +80,8 @@ extension ListingEventCodec {
         return attributes
     }
 
-    /// The photos: each `https` image once, in order, with the identifier and caption its `imeta` keeps, or an
-    /// identifier made from its address for a listing another app wrote.
+    /// The photos: each `https` image once, in order, with the identifier, thumbnail and caption its `imeta` keeps, or
+    /// an identifier made from its address for a listing another app wrote.
     private static func photos(of event: Event) -> [Listing.Photo] {
         var metadata: [String: [String: String]] = [:]
         for tag in event.tags(named: "imeta") {
@@ -104,15 +92,22 @@ extension ListingEventCodec {
         }
         var seen: Set<String> = []
         return event.tags(named: "image").compactMap { tag in
-            guard let text = tag.value, seen.insert(text).inserted,
-                  let url = URL(string: text), url.scheme == "https", url.host() != nil else {
-                return nil
-            }
+            guard let text = tag.value, seen.insert(text).inserted, let url = secureURL(text) else { return nil }
             let fields = metadata[text] ?? [:]
             let id = fields["id"].flatMap(Listing.Photo.ID.init(rawValue:))
                 ?? Listing.Photo.ID(rawValue: Hex.encode(SHA256.hash(data: Data(text.utf8))))
-            return id.map { Listing.Photo(id: $0, url: url, caption: fields["alt"]) }
+            return id.map {
+                Listing.Photo(
+                    id: $0, url: url, thumbnailURL: fields["thumb"].flatMap(secureURL), caption: fields["alt"]
+                )
+            }
         }
+    }
+
+    /// The `https` address `text` names; nil for any other.
+    private static func secureURL(_ text: String) -> URL? {
+        guard let url = URL(string: text), url.scheme == "https", url.host() != nil else { return nil }
+        return url
     }
 
     /// An `imeta` field's name and value: the text before its first space, and the rest.
@@ -121,7 +116,7 @@ extension ListingEventCodec {
         return (String(text[..<space]), String(text[text.index(after: space)...]))
     }
 
-    /// The place: its name, and about where it is, the middle of the event's smallest cell.
+    /// The place: its name, and about where it is, the middle of the event's finest cell.
     private static func locality(of event: Event) -> Listing.Locality? {
         let name = event.tags(named: "location").first?.value
         let cell = event.tags(named: "g").compactMap { $0.value.flatMap(Geohash.init(rawValue:)) }

@@ -87,15 +87,16 @@ A photo added to a draft goes through these states, which the files record, so a
 1. **Added.** Its bytes are in `photos/`, the draft shows it with no `url`, and its upload is in `writes/`: a
    ``ListingWrite/Request/uploadPhoto(_:)`` change, about ``ListingWrite/Target/photo(_:)``, sent through the outbox
    under its own key.
-2. **Uploaded.** The backend keeps it: the draft shows it with the `url` of the copy the backend gave back, and so
-   does a submit waiting for it in `writes/`, and its upload's file is gone. A submit whose photos all have a `url`
-   is handed to the outbox; until then it waits in `writes/` alone, and the next start leaves it waiting.
+2. **Uploaded.** The backend keeps it: the draft shows it with the `url`, and the `thumbnailURL` when the backend
+   keeps a smaller copy, of the copy the backend gave back, and so does a submit waiting for it in `writes/`, and its
+   upload's file is gone. A submit whose photos all have a `url` is handed to the outbox; until then it waits in
+   `writes/` alone, and the next start leaves it waiting.
 3. **Refused.** Its upload's file holds the failure, and a submit that waited for it fails with it. Submitting again
    queues its upload again.
 4. **Removed.** Once no draft and no change on its way shows it, an upload the backend can't have yet is taken back,
-   and the copy of one it has is deleted: a ``ListingWrite/Request/deletePhoto(_:)`` change, holding the copy, waits
-   in `writes/` until the backend answers, and a backend that no longer keeps the copy, or deletes none, counts as
-   done. Its bytes go once no upload on its way reads them.
+   and the copy of one it has is deleted: a ``ListingWrite/Request/deletePhoto(_:)`` change, holding the copy's
+   `url` and `thumbnailURL` and no caption, waits in `writes/` until the backend answers, and a backend that no
+   longer keeps the copy, or deletes none, counts as done. Its bytes go once no upload on its way reads them.
 
 ### A listing in a conversation
 

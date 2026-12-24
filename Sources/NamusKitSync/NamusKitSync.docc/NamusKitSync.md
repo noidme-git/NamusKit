@@ -22,6 +22,8 @@ doesn't take it.
 - **Order.** Items to one destination go one at a time, more urgent ones first, so a message someone just wrote
   doesn't wait behind a backlog, and those of one priority first sent in the order they were added. The outbox doesn't
   pace its sends: a transport whose server limits how fast a client writes paces its own, by each item's priority.
+- **Replacing.** An item with an ``Outbox/Item/replacementKey`` takes the place of the items for its destination with
+  that key that no transport has accepted yet, so an edit made offline goes instead of the version it edits.
 - **Relaunches.** Items are saved in a `FileStore` from NamusKitCore, encoded with NamusKitWire, so a relaunch goes on
   with them. Payloads rest in the store as they were added, so protect its files and keep them out of backups.
 

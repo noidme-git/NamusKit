@@ -20,16 +20,9 @@ extension Location {
     /// `location` moved to the centre of `cell`, with an accuracy that covers the cell, widened by `margin` of the
     /// cell's size beyond each edge.
     init(snappedTo cell: Geohash, from location: Location, margin: Double = 0) {
-        let bounds = cell.bounds
-        let center = bounds.center
-        // A cell's widest edge is the one nearer the equator, so its farthest corners are there.
-        let halfDiagonal = max(
-            center.distance(to: Coordinate(checkedLatitude: bounds.north, longitude: bounds.east)),
-            center.distance(to: Coordinate(checkedLatitude: bounds.south, longitude: bounds.east))
-        )
-        let cellAccuracy = halfDiagonal * (1 + 2 * margin)
+        let cellAccuracy = cell.halfDiagonal * (1 + 2 * margin)
         self.init(
-            coordinate: center,
+            coordinate: cell.center,
             accuracy: Self.accuracy(covering: location.accuracy, inStepsOf: cellAccuracy),
             date: location.date
         )
