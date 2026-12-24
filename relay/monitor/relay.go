@@ -95,6 +95,23 @@ func Refused(name string, relay Relay, kind nostr.Kind, refusal nostr.Reason) (C
 	}}, nil
 }
 
+// Login is a canary of a gate in front of a relay, which asks each connection to log in (NIP-42): it waits for the
+// gate's challenge and logs in over it with the Relay's signer, and passes when the gate takes the login. A gate that
+// sends no challenge fails it at the monitor's time limit. It returns ErrOptions as Accepted does.
+func Login(name string, gate Relay) (Canary, error) {
+	if err := checkSocket(name, gate, 0); err != nil {
+		return Canary{}, err
+	}
+	return Canary{Name: name, Check: func(ctx context.Context) error {
+		session, err := open(ctx, gate)
+		if err != nil {
+			return err
+		}
+		defer session.close()
+		return session.login(ctx)
+	}}, nil
+}
+
 // checkSocket refuses a canary over a socket that can't run: no name, a kind out of range, or a Relay it can't reach.
 func checkSocket(name string, relay Relay, kind nostr.Kind) error {
 	if name == "" || kind < 0 || kind > largestKind || relay.check() != nil || ws.CheckURL(relay.URL) != nil {

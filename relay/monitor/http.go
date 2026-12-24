@@ -53,6 +53,29 @@ func NIP11(name, documentURL, wantName string, transport http.RoundTripper) (Can
 	}}, nil
 }
 
+// Head is a canary of a blob server: it asks for the blob at blobURL with a HEAD, as a client asks whether a server
+// has a blob (BUD-01), and passes when the server answers 200. blobURL is the blob's address on the server, its
+// SHA-256 in hex after the server's URL: an https:// URL, or http:// to a loopback address. transport carries its
+// requests, nil meaning http.DefaultTransport; it follows no redirect. It returns ErrOptions for no name, or a URL
+// NIP11 doesn't take.
+func Head(name, blobURL string, transport http.RoundTripper) (Canary, error) {
+	if name == "" || checkHTTPURL(blobURL) != nil {
+		return Canary{}, ErrOptions
+	}
+	client := httpClient(transport)
+	return Canary{Name: name, Check: func(ctx context.Context) error {
+		response, err := ask(ctx, client, http.MethodHead, blobURL, "")
+		if err != nil {
+			return failed("the blob server didn't answer", err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			return failed("the blob server answered "+strconv.Itoa(response.StatusCode), nil)
+		}
+		return nil
+	}}, nil
+}
+
 // ask sends a request of method to target, with an Accept header when accept isn't empty, within ctx.
 func ask(ctx context.Context, client *http.Client, method, target, accept string) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(ctx, method, target, nil)
