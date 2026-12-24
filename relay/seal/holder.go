@@ -12,6 +12,7 @@ import (
 
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
@@ -29,6 +30,17 @@ const (
 	// but by a fault, or by a chance below 2^-127.
 	NoSignature strict.Problem = "no signature"
 )
+
+// KeyHolder holds one secret key and uses it without giving it out: it signs events, as every nostr.Signer does, and
+// agrees NIP-44 conversation keys with other keys. A part that signs or opens takes one, so none of them holds a
+// secret key itself. A LocalHolder keeps its key in memory; another holder may keep it elsewhere, as a remote signer
+// or an operator's machine does, so every call takes a context, and may fail.
+type KeyHolder interface {
+	nostr.Signer
+	// ConversationKey is the NIP-44 version 2 conversation key the holder's key shares with peer, a public key as
+	// 64 lowercase hex digits. It returns NotAPublicKey for a peer that isn't a key.
+	ConversationKey(ctx context.Context, peer string) (ConversationKey, error)
+}
 
 // LocalHolder holds one secret key in memory and signs with it. It never gives the key out: no method returns it,
 // and fmt prints "seal.LocalHolder(redacted)" for it with every verb, also inside a struct that holds it. It reads
@@ -79,6 +91,31 @@ func (h *LocalHolder) PublicKey() string {
 // Format writes "seal.LocalHolder(redacted)" whatever the verb, so nothing the holder keeps prints through fmt.
 func (h *LocalHolder) Format(f fmt.State, verb rune) {
 	io.WriteString(f, "seal.LocalHolder(redacted)")
+}
+
+// Sign returns event signed with the holder's key, as nostr.Signer says, with nil tags as an empty list, as
+// ParseEvent reads them; the event it's given doesn't change. It checks the signature with nostr's Verify before it
+// gives it out, as BIP-340 advises, and returns NoSignature if it doesn't verify, NoRandomness when the holder's
+// reader can't give the auxiliary randomness, and ctx's error when ctx has ended.
+func (h *LocalHolder) Sign(ctx context.Context, event nostr.Event) (nostr.Event, error) {
+	if err := ctx.Err(); err != nil {
+		return nostr.Event{}, err
+	}
+	event.PubKey = h.PublicKey()
+	if event.Tags == nil {
+		event.Tags = [][]string{}
+	}
+	event.ID = event.ComputeID()
+	id, _ := hex.DecodeString(event.ID)
+	signature, err := h.signMessage(id)
+	if err != nil {
+		return nostr.Event{}, err
+	}
+	event.Sig = hex.EncodeToString(signature)
+	if event.Verify() != nil {
+		return nostr.Event{}, NoSignature
+	}
+	return event, nil
 }
 
 // ConversationKey is the NIP-44 version 2 conversation key the holder shares with the owner of peer, a public key
