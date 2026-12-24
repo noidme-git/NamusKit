@@ -97,12 +97,8 @@ extension Geohash {
     /// than get a partial cover, and when no geohash has `length` or `limit` is below 1.
     ///
     /// A cell that only nearly touches the circle may be among them. A longer length reads less beyond the circle, in
-    /// more cells: take the longest that fits a relay's limit on a filter's values, trying shorter ones while this
-    /// gives nil.
-    ///
-    /// ```swift
-    /// let cells = (3...6).reversed().lazy.compactMap { Geohash.cells(covering: area, length: $0, limit: 40) }.first
-    /// ```
+    /// more cells. For an area query, use ``AreaCover``: it picks the longest length within a budget and makes the
+    /// cells from a snapped centre, so they don't reveal the exact one.
     ///
     /// - Parameters:
     ///   - region: The area: a centre and a radius.
