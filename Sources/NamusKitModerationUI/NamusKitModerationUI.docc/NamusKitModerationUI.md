@@ -14,9 +14,10 @@ report something, and NamusKitModeration's `ReportDesk` files the report and fol
 - ``ReportFiling`` gives the form the catalogue's reasons for a kind of subject, the pinned ones first, and files what
   the person chose and wrote through the desk, as one `Report` on the subject, dated by the app's clock. It hands back
   the desk's `ReportTicket`, waiting to be sent, with its number, for the app to keep or show.
-- `contentGate(_:)` shows a view only where NamusKitModeration's `VisibilityPolicy` says to show it as it is: content
-  it hides isn't drawn at all, and content behind a warning is concealed as hidden content is, as the kit has no look
-  yet for showing it past one.
+- `contentGate(_:)` shows content inside a view only where NamusKitModeration's `VisibilityPolicy` says to show it as
+  it is: content it hides isn't drawn at all, and content behind a warning is concealed as hidden content is, as the
+  kit has no look yet for showing it past one. A list or a feed drops what the policy doesn't show from its data
+  instead, before its `ForEach`.
 
 ### Words and privacy
 
@@ -120,15 +121,41 @@ the report didn't go, as it does for anything the app's report throws.
 
 NamusKitModeration's `VisibilityPolicy` decides, for each thing a screen shows, whether to show it, hide it or warn
 first, from what the person blocks, what the operator denies, its words, and the labels and warnings it carries.
-Hand its answer to `contentGate(_:)`:
+
+A list or a feed drops what the policy doesn't show from its data before its `ForEach`, so every row is one view and a
+`List` or a lazy stack still builds only the rows on screen. Filter once when the posts or the blocks change, not in
+`body`, and keep only `.show`, so content behind a warning is concealed there as the gate conceals it:
 
 ```swift
-PostRow(post)
-    .contentGate(policy.visibility(
+shownPosts = posts.filter { post in
+    policy.visibility(
         of: .item(post.address, owner: post.author),
         text: post.text,
         blocks: blocks.snapshot
-    ))
+    ) == .show
+}
+```
+
+```swift
+List {
+    ForEach(shownPosts) { post in
+        PostRow(post)
+    }
+}
+```
+
+Inside one view, such as a post's photo or a message's body, hand the policy's answer to `contentGate(_:)`. What it
+hides isn't drawn, and the view around it closes up:
+
+```swift
+VStack(alignment: .leading) {
+    Text(post.text)
+    PostPhoto(photo)
+        .contentGate(policy.visibility(
+            of: .media(photo.hash, in: post.address, owner: post.author),
+            blocks: blocks.snapshot
+        ))
+}
 ```
 
 ## Topics
