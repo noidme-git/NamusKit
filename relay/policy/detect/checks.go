@@ -287,11 +287,12 @@ type foldedEntry struct {
 func foldEntry(e entry) foldedEntry {
 	t := readText(e.text, len(e.text))
 	folded := foldedEntry{entry: e}
-	for _, w := range t.words {
+	for index := range t.wordCount() {
+		w := t.word(index)
 		folded.words = append(folded.words, w.text)
-	}
-	if len(t.words) > 0 {
-		folded.characters = t.characters[t.words[0].start:t.words[0].end]
+		for position := w.start; index == 0 && position < w.end; position++ {
+			folded.characters = append(folded.characters, t.character(position))
+		}
 	}
 	return folded
 }

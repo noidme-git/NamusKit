@@ -57,9 +57,9 @@ func (m linksMatcher) spans(t *text) []span {
 		}
 	}
 	spans = append(spans, m.bareDomains(t, links)...)
-	for index := 1; index < len(t.words); index++ {
+	for index := 1; index < t.wordCount(); index++ {
 		for _, match := range m.spelledForms.matching(t, index) {
-			spans = append(spans, span{start: t.words[index-1].start, end: match.end, class: m.class})
+			spans = append(spans, span{start: t.word(index - 1).start, end: match.end, class: m.class})
 		}
 	}
 	return spans
@@ -79,11 +79,11 @@ func (m linksMatcher) linksWithSchemes(t *text) []link {
 	}
 	var links []link
 	for index := 0; index+2 < t.count(); index++ {
-		if t.characters[index] != ":" || t.characters[index+1] != "/" || t.characters[index+2] != "/" {
+		if t.character(index) != ":" || t.character(index+1) != "/" || t.character(index+2) != "/" {
 			continue
 		}
 		start := index
-		for start > 0 && t.roles[start-1] != roleSeparator {
+		for start > 0 && t.role(start-1) != roleSeparator {
 			start--
 		}
 		if start == index || !m.schemes[t.joined(start, index)] {

@@ -56,7 +56,7 @@ func (r digitRunReader) runs(t *text) []digitRun {
 		gap = newDigitGap()
 	}
 	for index := 0; index < t.count(); {
-		switch role := t.roles[index]; {
+		switch role := t.role(index); {
 		case role >= 0:
 			add([]int{int(role)}, index, index+1)
 			index++
@@ -70,7 +70,7 @@ func (r digitRunReader) runs(t *text) []digitRun {
 			}
 		default:
 			if inRun {
-				gap.add(t.pieces[index])
+				gap.add(t.piece(index))
 				if gap.count > r.maxGap {
 					end()
 				}
@@ -85,11 +85,10 @@ func (r digitRunReader) runs(t *text) []digitRun {
 // wordUnit gives the digits of the number word or the multiplier and its digit that start at index, and where they
 // end.
 func (r digitRunReader) wordUnit(t *text, index int) ([]int, int, bool) {
-	at := t.wordAt[index]
-	if at < 0 {
+	w, ok := t.wordStarting(index)
+	if !ok {
 		return nil, 0, false
 	}
-	w := t.words[at]
 	if value, ok := r.numberWords[w.text]; ok {
 		return []int{value}, w.end, true
 	}
@@ -112,8 +111,8 @@ func (r digitRunReader) wordUnit(t *text, index int) ([]int, int, bool) {
 func (r digitRunReader) digitAfter(t *text, position int) (int, int, bool) {
 	gap := newDigitGap()
 	index := position
-	for index < t.count() && t.roles[index] == roleSeparator {
-		gap.add(t.pieces[index])
+	for index < t.count() && t.role(index) == roleSeparator {
+		gap.add(t.piece(index))
 		if gap.count > r.maxGap {
 			return 0, 0, false
 		}
@@ -122,12 +121,12 @@ func (r digitRunReader) digitAfter(t *text, position int) (int, int, bool) {
 	if index >= t.count() {
 		return 0, 0, false
 	}
-	if role := t.roles[index]; role >= 0 {
+	if role := t.role(index); role >= 0 {
 		return int(role), index + 1, true
 	}
-	if at := t.wordAt[index]; at >= 0 {
-		if value, ok := r.numberWords[t.words[at].text]; ok {
-			return value, t.words[at].end, true
+	if w, ok := t.wordStarting(index); ok {
+		if value, ok := r.numberWords[w.text]; ok {
+			return value, w.end, true
 		}
 	}
 	return 0, 0, false

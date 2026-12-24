@@ -22,15 +22,15 @@ func (m emailMatcher) spans(t *text) []span {
 func (m emailMatcher) addresses(t *text) []span {
 	var spans []span
 	for index := range t.count() {
-		if t.characters[index] != "@" {
+		if t.character(index) != "@" {
 			continue
 		}
 		nameEnd := index
-		for nameEnd > 0 && isWhitespace(t.characters[nameEnd-1]) {
+		for nameEnd > 0 && isWhitespace(t.character(nameEnd-1)) {
 			nameEnd--
 		}
 		domain := index + 1
-		for domain < t.count() && isWhitespace(t.characters[domain]) {
+		for domain < t.count() && isWhitespace(t.character(domain)) {
 			domain++
 		}
 		start, named := nameStart(t, nameEnd)
@@ -44,20 +44,25 @@ func (m emailMatcher) addresses(t *text) []span {
 
 // spelledOutAddresses gives the addresses whose at sign is the words of a spelled-out form. A spelled-out at sign has
 // at least one character between it and the name, and one between it and the domain, so an "at" inside a name isn't
-// one, and each name and each gap is read only from the at sign beside it: the work stays linear.
+// one. The name and the domain are read only once that character is there, each from the at sign beside it, never
+// from an "at" inside them, so the work stays linear.
 func (m emailMatcher) spelledOutAddresses(t *text) []span {
 	var spans []span
-	for index, w := range t.words {
+	for index := range t.wordCount() {
 		forms := m.spelledForms.matching(t, index)
 		if len(forms) == 0 {
 			continue
 		}
-		nameEnd := w.start
+		atSign := forms[0].start
+		nameEnd := atSign
 		for nameEnd > 0 && isBetween(t, nameEnd-1) {
 			nameEnd--
 		}
+		if nameEnd == atSign {
+			continue
+		}
 		start, named := nameStart(t, nameEnd)
-		if nameEnd == w.start || !named {
+		if !named {
 			continue
 		}
 		for _, form := range forms {
@@ -65,7 +70,10 @@ func (m emailMatcher) spelledOutAddresses(t *text) []span {
 			for domain < t.count() && isBetween(t, domain) {
 				domain++
 			}
-			if end, isDomain := domainEnd(t, domain); domain > form.end && isDomain {
+			if domain == form.end {
+				continue
+			}
+			if end, isDomain := domainEnd(t, domain); isDomain {
 				spans = append(spans, span{start: start, end: end, class: m.class})
 			}
 		}
@@ -79,7 +87,7 @@ func nameStart(t *text, nameEnd int) (int, bool) {
 	for start > 0 && isInName(t, start-1) {
 		start--
 	}
-	for start < nameEnd && t.characters[start] == "." {
+	for start < nameEnd && t.character(start) == "." {
 		start++
 	}
 	return start, start < nameEnd
@@ -97,7 +105,7 @@ func domainEnd(t *text, index int) (int, bool) {
 		return 0, false
 	}
 	for position := last.start; position < last.end; position++ {
-		if t.roles[position] != roleLetter {
+		if t.role(position) != roleLetter {
 			return 0, false
 		}
 	}
@@ -107,13 +115,13 @@ func domainEnd(t *text, index int) (int, bool) {
 // isInName reports whether the folded character at index may be in an address's name: a letter, a digit, or ".",
 // "_", "%", "+" or "-".
 func isInName(t *text, index int) bool {
-	return t.roles[index] != roleSeparator || isOneOf(t.characters[index], "._%+-")
+	return t.role(index) != roleSeparator || isOneOf(t.character(index), "._%+-")
 }
 
 // isBetween reports whether the folded character at index may sit between a name and a spelled-out at sign, or the at
 // sign and the domain: a space, or punctuation or a symbol that can't be in an address.
 func isBetween(t *text, index int) bool {
-	return t.roles[index] == roleSeparator && !isOneOf(t.characters[index], "._%+-@")
+	return t.role(index) == roleSeparator && !isOneOf(t.character(index), "._%+-@")
 }
 
 // isOneOf reports whether a folded character is one of the ASCII characters in set.

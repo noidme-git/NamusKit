@@ -67,8 +67,18 @@ func Read(document []byte) (*Screen, error) {
 // place come in the order of their detectors, then the shorter first, then by class. A detector gives one finding for
 // each class and place, however many of its entries match there, and different detectors may find the same text.
 // At most maxFindings are given in all, the first in that order.
+//
+// Its work grows linearly with the characters it reads, which maxLength bounds for each field, however a text is
+// made: no detector backtracks.
 func (s *Screen) Find(fields ...Field) []Finding {
+	findings, _ := s.find(fields)
+	return findings
+}
+
+// find is Find, and the steps it took (see text's steps).
+func (s *Screen) find(fields []Field) ([]Finding, int) {
 	var findings []Finding
+	steps := 0
 	for _, field := range fields {
 		if len(findings) >= s.maxFindings {
 			break
@@ -79,8 +89,9 @@ func (s *Screen) Find(fields ...Field) []Finding {
 				Detector: s.detectors[f.detector].id, Class: f.class, Field: field.Name, Span: t.source(f.start, f.end),
 			})
 		}
+		steps += t.steps
 	}
-	return findings
+	return findings, steps
 }
 
 // FindJoined gives what the screen's detectors find in fields read as one text, each field after a line break, so
@@ -88,7 +99,16 @@ func (s *Screen) Find(fields ...Field) []Finding {
 // field is cut to its first maxLength characters first, and a field with no text adds no line break. A finding that
 // runs across fields is given as one finding in each field it covers, each with the span of its part there, in the
 // fields' order; the findings come in the order Find gives them, at most maxFindings in all.
+//
+// Its work grows linearly with the characters it reads, as Find's does.
 func (s *Screen) FindJoined(fields ...Field) []Finding {
+	findings, _ := s.findJoined(fields)
+	return findings
+}
+
+// findJoined is FindJoined, and the steps it took: a step for each character of a field it cuts, and those of
+// reading the joined text (see text's steps).
+func (s *Screen) findJoined(fields []Field) ([]Finding, int) {
 	// place is where a field's text is in the joined text, in UTF-8 bytes.
 	type place struct {
 		name       string
@@ -96,11 +116,14 @@ func (s *Screen) FindJoined(fields ...Field) []Finding {
 	}
 	var joined strings.Builder
 	var places []place
+	steps := 0
 	for _, field := range fields {
-		cut := field.Text[:prefixEnd(field.Text, s.maxLength)]
-		if cut == "" {
+		pieces := fold.Pieces(field.Text, s.maxLength)
+		steps += len(pieces)
+		if len(pieces) == 0 {
 			continue
 		}
+		cut := field.Text[:pieces[len(pieces)-1].Source.End]
 		if len(places) > 0 {
 			joined.WriteByte('\n')
 		}
@@ -118,7 +141,7 @@ func (s *Screen) FindJoined(fields ...Field) []Finding {
 				continue
 			}
 			if len(findings) >= s.maxFindings {
-				return findings
+				return findings, steps + t.steps
 			}
 			findings = append(findings, Finding{
 				Detector: s.detectors[f.detector].id, Class: f.class, Field: p.name,
@@ -126,7 +149,7 @@ func (s *Screen) FindJoined(fields ...Field) []Finding {
 			})
 		}
 	}
-	return findings
+	return findings, steps + t.steps
 }
 
 // found is a span and the index of the detector that found it.
@@ -139,7 +162,9 @@ type found struct {
 func (s *Screen) found(t *text, limit int) []found {
 	var all []found
 	for index, d := range s.detectors {
-		for _, sp := range d.matcher.spans(t) {
+		spans := d.matcher.spans(t)
+		t.foundSpans(len(spans))
+		for _, sp := range spans {
 			all = append(all, found{span: sp, detector: index})
 		}
 	}
