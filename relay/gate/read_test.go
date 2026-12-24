@@ -198,3 +198,14 @@ func TestModeratorReads(t *testing.T) {
 		})
 	}
 }
+
+// A filter that reached the rule without package nostr's ParseFilter may give a recipient in another form. A relay
+// that reads hex in any case would read it as the key it spells, so the rule takes it as a key it can't see.
+func TestRecipientInAnotherForm(t *testing.T) {
+	for _, recipient := range []string{strings.ToUpper(other), " " + other, other[:63]} {
+		filter := nostr.Filter{Kinds: kinds(1059), Tags: map[string][]string{"p": {recipient}}}
+		if got, refused := mailboxReads.Check(loggedIn, filter); !refused || got != gate.ReadNeedsRecipientLogin {
+			t.Errorf("Check(#p %q) = %q, %v; want %q", recipient, got, refused, gate.ReadNeedsRecipientLogin)
+		}
+	}
+}

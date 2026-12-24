@@ -42,6 +42,10 @@ type ReadPolicy struct {
 // kind it can match: each kind it names, or every kind when it names none. So does a filter with an empty list of
 // kinds, which NIP-01 reads as no kind, since a relay behind the gate may read it as every kind. The rules it meets
 // are checked in their order, and the first that refuses gives the refusal; a kind no rule decides comes last.
+//
+// Filters are as package nostr's ParseFilter reads them. A recipient (#p) in a form other than 64 lowercase hex
+// digits is refused as a key the connection didn't log in as, since a relay that reads hex in any case would read it
+// as the key it spells.
 func (p ReadPolicy) Check(s Session, filters ...nostr.Filter) (Refusal, bool) {
 	for _, filter := range filters {
 		indexes, undecided := deciding(p.Rules, filter.Kinds)
@@ -76,7 +80,7 @@ func (p ReadPolicy) refusal(who Who, s Session, filter nostr.Filter) (Refusal, b
 			return ReadNeedsRecipient, true
 		}
 		for _, key := range recipients {
-			if !s.loggedInAs(key) && s.claimed(key) {
+			if !isKey(key) || !s.loggedInAs(key) && s.claimed(key) {
 				return ReadNeedsRecipientLogin, true
 			}
 		}

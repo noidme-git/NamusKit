@@ -1,6 +1,9 @@
 package gate
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // Session is what the gate knows of one connection when a rule decides: the keys it logged in as (NIP-42), whether
 // it holds an attestation the relay took, and what the relay keeps of the keys that log in to it, on every
@@ -48,4 +51,9 @@ func (s Session) claimed(key string) bool {
 // proven reports whether key has proven itself on the relay, counting none as proven when there's no record.
 func (s Session) proven(key string) bool {
 	return s.Claims != nil && s.Claims.Proven(key)
+}
+
+// isKey reports whether text is a public key as the rules read one: 64 lowercase hex digits.
+func isKey(text string) bool {
+	return len(text) == 64 && strings.Trim(text, "0123456789abcdef") == ""
 }
