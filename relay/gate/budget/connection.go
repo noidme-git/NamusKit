@@ -113,14 +113,22 @@ func (c *Connection) Write(event nostr.Event, logins []string, device string) De
 }
 
 // NewKey decides a login, on this connection, as a key that has never logged in to the relay, from a device as Write
-// takes it: the gate asks it of a key its record of logins hasn't seen. It's paced by the device under
-// NewKeysPerDevice, and a connection with no device pays nothing per device.
+// takes it: the gate asks it of a key its record of logins hasn't seen. It's paced by the connection's network under
+// NewKeysPerNetwork and by its device under NewKeysPerDevice, together or not at all, and a connection with no device
+// pays nothing per device.
 func (c *Connection) NewKey(device string) Decision {
-	if !c.budget.limits.NewKeysPerDevice.on() || device == "" {
+	limits := c.budget.limits
+	var keys []ratelimit.Key
+	if limits.NewKeysPerNetwork.on() {
+		keys = append(keys, ratelimit.Key{Class: classNewKey, Scope: ratelimit.ScopeNetwork64, ID: c.network})
+	}
+	if limits.NewKeysPerDevice.on() && device != "" {
+		keys = append(keys, c.budget.keyer.Key(classNewKey, scopeDevice, device))
+	}
+	if len(keys) == 0 {
 		return Decision{}
 	}
-	key := c.budget.keyer.Key(classNewKey, scopeDevice, device)
-	if wait, paid := c.budget.table.Take(1, key); !paid {
+	if wait, paid := c.budget.table.Take(1, keys...); !paid {
 		return Decision{Refusal: TooManyNewKeys, Retry: wait}
 	}
 	return Decision{}

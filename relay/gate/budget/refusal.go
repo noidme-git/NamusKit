@@ -40,7 +40,8 @@ const (
 
 // The budget's refusals of logins.
 const (
-	// TooManyNewKeys is a login as a new key from a device that has spent its Limits.NewKeysPerDevice.
+	// TooManyNewKeys is a login as a new key from a network or a device that has spent its Limits.NewKeysPerNetwork
+	// or NewKeysPerDevice.
 	TooManyNewKeys Refusal = "budget.new-keys"
 )
 

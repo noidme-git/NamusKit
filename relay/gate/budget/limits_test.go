@@ -78,6 +78,8 @@ func TestNewRefusesLimits(t *testing.T) {
 			PerDevice: budget.Rate{Count: 4}}}, "Reports.PerDevice"},
 		{"new keys per device over no time", budget.Limits{NewKeysPerDevice: budget.Rate{Count: 3}},
 			"NewKeysPerDevice"},
+		{"new keys per network below zero", budget.Limits{NewKeysPerNetwork: budget.Rate{Count: -1, Per: time.Hour}},
+			"NewKeysPerNetwork"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

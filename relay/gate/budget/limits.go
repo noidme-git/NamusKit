@@ -35,6 +35,9 @@ type Limits struct {
 	// Reports paces reports: their kinds, such as NIP-56's 1984, the keys a report is sent to in a gift wrap, such as
 	// a relay's report key, and how often each login and device sends them.
 	Reports WriteLimit
+	// NewKeysPerNetwork is how often one network makes a key that has never logged in to the relay, from all its
+	// connections together, such as twenty a day.
+	NewKeysPerNetwork Rate
 	// NewKeysPerDevice is how often one device makes a key that has never logged in to the relay, on every connection
 	// it makes, such as three in thirty days.
 	NewKeysPerDevice Rate
@@ -132,6 +135,7 @@ type namedRate struct {
 func (l Limits) rates() []namedRate {
 	rates := []namedRate{
 		{"ReadsPerNetwork", l.ReadsPerNetwork, classRead, ratelimit.ScopeNetwork64},
+		{"NewKeysPerNetwork", l.NewKeysPerNetwork, classNewKey, ratelimit.ScopeNetwork64},
 		{"NewKeysPerDevice", l.NewKeysPerDevice, classNewKey, scopeDevice},
 	}
 	for _, class := range l.writeClasses() {
