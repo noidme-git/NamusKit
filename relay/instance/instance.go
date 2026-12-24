@@ -20,7 +20,7 @@ const largestKind = 65535
 type Instance struct {
 	// V is the file format's version: Version.
 	V int `json:"v"`
-	// Name names the instance, as a plain name.
+	// Name names the instance, as a plain name (config.IsName).
 	Name string `json:"name"`
 	// Host is the machine the instance runs on.
 	Host Host `json:"host"`
@@ -129,7 +129,7 @@ func (i Instance) check(c *checker) {
 	if i.V != Version {
 		c.refuse("$.v", UnsupportedVersion)
 	}
-	if c.required("$.name", i.Name) && !isName(i.Name) {
+	if c.required("$.name", i.Name) && !config.IsName(i.Name) {
 		c.refuse("$.name", BadName)
 	}
 	c.required("$.host.provider", i.Host.Provider)

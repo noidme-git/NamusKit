@@ -144,6 +144,8 @@ func TestParseRefusals(t *testing.T) {
 		{"no modules", `"modules":[{"module":"policy","profile":"profiles/policy.json"}],`, ``,
 			strict.Errors{{Path: "$.modules", Problem: instance.Missing}}},
 		{"a bad secret name", `"tls":`, `"tls key":`, strict.Errors{{Path: "$.secrets", Problem: instance.BadName}}},
+		{"a secret's name that starts with a hyphen", `"tls":`, `"-tls":`,
+			strict.Errors{{Path: "$.secrets", Problem: instance.BadName}}},
 		{"a backup", `"secrets"`, `"backup":{"target":"https://backups.example.org/relay","credentials":"#secret:tls"},"secrets"`, nil},
 		{"a backup to a folder", `"secrets"`, `"backup":{"target":"/var/backups/relay"},"secrets"`, nil},
 		{"a backup with no target", `"secrets"`, `"backup":{},"secrets"`,

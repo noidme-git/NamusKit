@@ -89,6 +89,8 @@ func TestModuleRefusals(t *testing.T) {
 			strict.Errors{{Path: "$.modules[0].profile", Problem: instance.Missing}}},
 		{"a profile outside the folder", `{"module":"policy","profile":"../policy.json"}`,
 			strict.Errors{{Path: "$.modules[0].profile", Problem: instance.BadProfilePath}}},
+		{"a profile's path with a space", `{"module":"policy","profile":"profiles/x y.json"}`,
+			strict.Errors{{Path: "$.modules[0].profile", Problem: instance.BadProfilePath}}},
 		{"a profile from the root", `{"module":"policy","profile":"/etc/policy.json"}`,
 			strict.Errors{{Path: "$.modules[0].profile", Problem: instance.BadProfilePath}}},
 		{"a profile on a shared module", `{"module":"push","port":7779,"profile":"push.json",

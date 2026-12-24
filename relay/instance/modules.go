@@ -4,6 +4,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/noidme-git/NamusKit/relay/config"
 )
 
 // The largest TCP port.
@@ -83,8 +85,8 @@ func (k Kind) shape() shape {
 type Module struct {
 	// Module names which module it is. An instance runs each module at most once.
 	Module Kind `json:"module"`
-	// Profile is the path of the module's profile, relative to the instance file's folder, with slashes. Every
-	// module but the relay, the blob server and the push relay takes one.
+	// Profile is the path of the module's profile, relative to the instance file's folder, as config.IsRelativePath
+	// takes one. Every module but the relay, the blob server and the push relay takes one.
 	Profile string `json:"profile"`
 	// Apps lists the apps a shared module, the blob server or the push relay, serves: one or more, each with its
 	// namespace's profile.
@@ -106,9 +108,10 @@ type Module struct {
 
 // App is one app a shared module serves.
 type App struct {
-	// Name names the app's namespace, as a plain name, different from the module's other apps.
+	// Name names the app's namespace, as a plain name (config.IsName), different from the module's other apps.
 	Name string `json:"name"`
-	// Profile is the path of the app's profile, relative to the instance file's folder, with slashes.
+	// Profile is the path of the app's profile, relative to the instance file's folder, as config.IsRelativePath
+	// takes one.
 	Profile string `json:"profile"`
 }
 
@@ -200,7 +203,7 @@ func (m Module) check(c *checker, at string, hostnames []string) {
 func (a App) check(c *checker, at string, earlier []App) {
 	switch {
 	case !c.required(at+".name", a.Name):
-	case !isName(a.Name):
+	case !config.IsName(a.Name):
 		c.refuse(at+".name", BadName)
 	case slices.ContainsFunc(earlier, func(e App) bool { return e.Name == a.Name }):
 		c.refuse(at+".name", Repeated)
@@ -218,9 +221,9 @@ func (r Route) check(c *checker, at string, hostnames []string) {
 	}
 }
 
-// profile refuses a missing profile's path, or one that isn't relative and inside the instance's folder.
+// profile refuses a missing profile's path, or one that isn't a relative path inside the instance's folder.
 func (c *checker) profile(at, file string) {
-	if c.required(at, file) && !isRelativePath(file) {
+	if c.required(at, file) && !config.IsRelativePath(file) {
 		c.refuse(at, BadProfilePath)
 	}
 }
