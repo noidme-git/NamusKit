@@ -6,7 +6,8 @@ import Synchronization
 import Testing
 
 /// An install's App Attest proofs: the first attests a new key, which the secret store keeps; once the server knows
-/// the key, each proof is an assertion.
+/// the key, each proof is an assertion; a reset forgets the key; a device that can't attest gives none; and a secret
+/// store that can't be read never leads to a new key.
 @Suite(.timeLimit(.minutes(1))) struct InstallAttestationTests {
     static let label = "example-attest-v1"
     static let server = "wss://relay.example"
@@ -133,6 +134,80 @@ extension InstallAttestationTests {
         }
         #expect(attestedKeyIDs == ["key-1", "key-1"])
         #expect(keysMade == 1)
+    }
+}
+
+// MARK: - Reset, devices that can't attest, and stores that fail
+
+extension InstallAttestationTests {
+    @Test func afterAResetTheNextProofAttestsANewKey() async throws {
+        let attestation = makeAttestation()
+        _ = try await proof(from: attestation)
+        try await attestation.serverKnowsKey()
+
+        try await attestation.reset()
+        let proof = try await proof(from: attestation)
+
+        #expect(proof == .attestation(keyID: "key-2", data: Data("attestation-2".utf8)))
+        #expect(service.calls.suffix(2) == [
+            .generateKey,
+            .attestKey(keyID: "key-2", clientDataHash: Self.attestationData("key-2").hash)
+        ])
+    }
+
+    @Test func aResetIsKeptForTheNextLaunch() async throws {
+        let attestation = makeAttestation()
+        _ = try await proof(from: attestation)
+        try await attestation.serverKnowsKey()
+        try await attestation.reset()
+
+        let proof = try await proof(from: makeAttestation())
+
+        #expect(proof == .attestation(keyID: "key-2", data: Data("attestation-2".utf8)))
+    }
+
+    @Test func aDeviceThatCantAttestGivesNoProofEvenWhileTheStoreCantBeRead() async throws {
+        service.isSupported = false
+        let secrets = FaultInjectingSecretStore()
+        secrets.fail(with: CoreError.deviceLocked)
+
+        let proof = try await proof(from: makeAttestation(secrets: secrets))
+
+        #expect(proof == nil)
+        #expect(service.calls.isEmpty)
+    }
+
+    @Test func aStoreThatCantBeReadThrowsAndNoNewKeyIsMade() async throws {
+        let secrets = FaultInjectingSecretStore()
+        let attestation = makeAttestation(secrets: secrets)
+        _ = try await proof(from: attestation)
+        try await attestation.serverKnowsKey()
+
+        secrets.fail([.load], with: CoreError.deviceLocked)
+        await #expect(throws: CoreError.deviceLocked) { try await proof(from: attestation) }
+        #expect(keysMade == 1)
+
+        secrets.stopFailing()
+        let proof = try await proof(from: attestation)
+        #expect(proof == .assertion(keyID: "key-1", data: Data("assertion-1".utf8)))
+        #expect(keysMade == 1)
+    }
+
+    @Test(arguments: [
+        (Data(), IdentityError.malformedStoredData),
+        (Data([1, 0]), .malformedStoredData),
+        (Data([1, 2]) + Data("key-9".utf8), .malformedStoredData),
+        (Data([1, 0, 0xFF]), .malformedStoredData),
+        (Data([2, 1]) + Data("key-9".utf8), .unsupportedVersion)
+    ])
+    func aStoredKeyIDThatCantBeReadThrowsAndStays(record: Data, error: IdentityError) async throws {
+        secrets.save(record, to: "attestation")
+        let attestation = makeAttestation(key: "attestation")
+
+        await #expect(throws: error) { try await proof(from: attestation) }
+
+        #expect(service.calls.isEmpty)
+        #expect(secrets.load("attestation") == record)
     }
 }
 

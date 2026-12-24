@@ -17,8 +17,11 @@ import NamusKitCore
 /// the secret store, and gives an ``Proof/attestation(keyID:data:)``: Apple's statement that the key belongs to this
 /// app on a real device. Each proof gives an attestation of that key again until the app calls ``serverKnowsKey()``,
 /// once the server has accepted one; from then on each proof is an ``Proof/assertion(keyID:data:)``, the key's
-/// signature, which is quick and needs no trip to Apple. The key ID and whether the server knows it are kept in the
-/// secret store, so they last from one launch to the next.
+/// signature, which is quick and needs no trip to Apple. When the server answers that it doesn't know the key, call
+/// ``reset()``, and the next proof attests a new one. Call it too when the device's service says the key is invalid,
+/// as DeviceCheck's `DCError.invalidKey` does for an app that was deleted and installed again, whose secret store
+/// still holds the old key's ID. The key ID and whether the server knows it are kept in the secret store, so they
+/// last from one launch to the next.
 ///
 /// Attesting goes to Apple's servers and takes a while, so ask for the first proof early, ahead of the login that
 /// needs it. A device that can't attest, such as a simulator or a Mac, gives no proof: the proof is nil, never an
@@ -28,7 +31,7 @@ import NamusKitCore
 ///
 /// The record under `key` is a format byte, 1, then 0 while the server doesn't know the key or 1 once it does, then
 /// the key ID in UTF-8. A record that doesn't parse throws ``IdentityError/malformedStoredData``, or
-/// ``IdentityError/unsupportedVersion`` if its first byte isn't 1.
+/// ``IdentityError/unsupportedVersion`` if its first byte isn't 1, and stays until ``reset()``.
 ///
 /// One server keeps track of the keys it knows, so use one attestation for each server that checks them, each under
 /// its own `key`.
@@ -127,6 +130,20 @@ public actor InstallAttestation {
             log.error("Couldn't record that the server knows the key: \(error)")
             throw error
         }
+    }
+
+    /// Forgets the key, so the next proof attests a new one. Call it when the server doesn't know the key, or the
+    /// device's service says it's invalid.
+    ///
+    /// - Throws: The secret store's error.
+    public func reset() throws {
+        do {
+            try secrets.remove(key)
+        } catch {
+            log.error("Couldn't forget the key: \(error)")
+            throw error
+        }
+        log.info("Forgot the key: the next proof attests a new one")
     }
 
     // MARK: - Keys
