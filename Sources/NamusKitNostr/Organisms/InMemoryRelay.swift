@@ -13,11 +13,16 @@ import NamusKitRealtime
 /// #expect(await relay.storedEvents == [note])
 /// ```
 ///
+/// It keeps events as NIP-01 says: of a replaceable kind, only each author's newest; of an addressable kind, only the
+/// newest at each ``Event/Address``; of two versions of one date, the one with the lower ID; and of an ephemeral kind,
+/// none, passing each to the subscriptions open as it comes.
+///
 /// It checks each event's ID and signature, and answers as strfry does: `duplicate: have this event` with an
-/// acceptance for an event it holds already, and `invalid: bad signature` or `invalid: id mismatch` for one that isn't
-/// authentic. Its policy refuses an event with the reason it gives, such as `restricted: held for review`, which a
-/// plan's ``PublishPlan/heldAnswer`` reads as held. The answers mean what ``RelayReason/meaning(held:)`` says, so a
-/// publish gives the verdict a ``RelayPool`` would give for them.
+/// acceptance for an event it holds already, `replaced: have newer event` with a refusal for a version older than the
+/// one it keeps, and `invalid: bad signature` or `invalid: id mismatch` for an event that isn't authentic. Its policy
+/// refuses an event with the reason it gives, such as `restricted: held for review`, which a plan's
+/// ``PublishPlan/heldAnswer`` reads as held. The answers mean what ``RelayReason/meaning(held:)`` says, so a publish
+/// gives the verdict a ``RelayPool`` would give for them.
 ///
 /// It plays the relay, not the pool's checks before sending: it publishes no limits, so it's sent what a pool would
 /// keep back, and it answers that as a relay does.
@@ -156,6 +161,14 @@ public actor InMemoryRelay: RelayService {
         if let refusal = policy(event) {
             return .refused(refusal)
         }
+        if event.kind.isEphemeral {
+            deliver(event)
+            return .accepted(Answer.taken)
+        }
+        if let address = event.address, let current = kept.values.first(where: { $0.address == address }) {
+            guard Self.comesFirst(event, current) else { return .refused(Answer.replaced) }
+            kept[current.id] = nil
+        }
         kept[event.id] = event
         deliver(event)
         return .accepted(Answer.taken)
@@ -195,11 +208,15 @@ public actor InMemoryRelay: RelayService {
 
     /// `events` newest first, and of one date the lower ID first (NIP-01).
     private static func ordered(_ events: some Sequence<Event>) -> [Event] {
-        events.sorted { lhs, rhs in
-            lhs.createdAt != rhs.createdAt
-                ? lhs.createdAt > rhs.createdAt
-                : lhs.id.rawRepresentation.lexicographicallyPrecedes(rhs.id.rawRepresentation)
-        }
+        events.sorted(by: comesFirst)
+    }
+
+    /// Whether `lhs` comes before `rhs` in NIP-01's order: it's newer, or of the same date with the lower ID, the
+    /// first in the lexical order of its hex. Of two versions of a thing, the one that comes first is kept.
+    private static func comesFirst(_ lhs: Event, _ rhs: Event) -> Bool {
+        lhs.createdAt != rhs.createdAt
+            ? lhs.createdAt > rhs.createdAt
+            : lhs.id.rawRepresentation.lexicographicallyPrecedes(rhs.id.rawRepresentation)
     }
 
     /// A subscription the relay sends new events to.
@@ -220,5 +237,7 @@ public actor InMemoryRelay: RelayService {
         static let badSignature = RelayReason("invalid: bad signature")
         /// An event whose ID isn't its content's.
         static let idMismatch = RelayReason("invalid: id mismatch")
+        /// A version of a thing older than the one it keeps, or of the same date with a higher ID.
+        static let replaced = RelayReason("replaced: have newer event")
     }
 }
