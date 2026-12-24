@@ -54,7 +54,8 @@ type Effects struct {
 	// Purge says the server no longer serves a blob it may have served, deleted or quarantined: it drops the copies a
 	// cache keeps of the blob's URLs (Record.URLs) through its contract.CachePurger, last, once it has stored the
 	// record or deleted the bytes, so no request in between fills the cache again; and again, later, until the purge
-	// succeeds.
+	// succeeds. Those URLs are every copy only while the server lets a cache keep one at no other URL, as
+	// Record.URLs says.
 	Purge bool
 }
 
@@ -103,10 +104,12 @@ func (r Record) Descriptor(server string) Descriptor {
 	return Descriptor{URL: url, SHA256: r.Blob.Hash, Size: r.Blob.Size, Type: r.Blob.Type, Uploaded: r.Stored.Unix()}
 }
 
-// URLs are the URLs the blob is served at, at each of origins, its namespace's, as Descriptor takes one: the origin
-// and the hash, and for a type with an extension, that URL with its extension too, the descriptor's. They're what a
-// purge drops, so a server answers with a blob only at these, which a cache keeps a copy of each of: at any other
-// extension, with a query or with the hash in capitals, it answers with none.
+// URLs are the URLs at which a cache may keep a copy of the blob, at each of origins, its namespace's, as Descriptor
+// takes one: the origin and the hash, and for a type with an extension, that URL with its extension too, the
+// descriptor's. They're what a purge drops, and so every copy only while the server lets a cache keep one nowhere
+// else. BUD-01 has a server answer with a blob at any extension a client gives, so the server marks an answer
+// cacheable only at one of these URLs, as it finds the request's among them: at another extension, with a query, or
+// with the hash in capitals, it answers, with the blob or none, under Cache-Control: no-store.
 func (r Record) URLs(origins ...string) []string {
 	var urls []string
 	for _, origin := range origins {
