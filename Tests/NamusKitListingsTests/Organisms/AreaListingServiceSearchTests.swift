@@ -333,6 +333,29 @@ extension AreaListingServiceSearchTests {
         #expect(await fixture.area.posts.isEmpty)
     }
 
+    @Test("A sold listing is still the person's, with who bought it, once its post expires, after a relaunch too")
+    func soldStillOwnedAfterItsExpiry() async throws {
+        let fixture = AreaListingFixture()
+        let listing = try await fixture.service.create(
+            in: AreaListingFixture.bicycles.id,
+            AreaListingFixture.content(),
+            key: .sample("write-1")
+        )
+        fixture.clock.advance(by: .seconds(2 * 86_400))
+        let deal = Listing.Closing(outcome: .completed, counterparty: Samples.buyer, closedDate: Samples.day(2))
+        _ = try await fixture.service.apply(.close, to: listing.id, closing: deal, key: .sample("write-2"))
+        fixture.clock.advance(by: .seconds(8 * 86_400))
+
+        let own = try await fixture.service.ownListings(page: nil)
+        let relaunched = try await fixture.relaunched().ownListings(page: nil)
+
+        #expect(await fixture.area.posts.isEmpty)
+        #expect(own.listings.map(\.id) == [listing.id])
+        #expect(own.listings.map(\.state) == [.closed])
+        #expect(own.listings.map(\.closing) == [deal])
+        #expect(relaunched.listings == own.listings)
+    }
+
     @Test("A listing held for review that the area serves later is listed once, as the area serves it")
     func reviewedListingListedOnce() async throws {
         let fixture = AreaListingFixture()

@@ -30,11 +30,12 @@ extension AreaListingService {
             return key
         }
 
-        /// Whether the area serves the listing at `date`, as this device last knew it: live, or sold, until it
-        /// expires.
+        /// Whether the area serves the listing at `date`, as this device last knew it: published, live or sold, and
+        /// its post not yet expired, since an area never serves an expired post, whatever state the listing stays in.
         func isServed(at date: Date) -> Bool {
-            let state = listing.state(at: date)
-            return state == .live || (state == .closed && listing.closing?.outcome == .completed)
+            let isSold = listing.state == .closed && listing.closing?.outcome == .completed
+            let isPublished = listing.state == .live || isSold
+            return isPublished && (listing.expirationDate.map { date < $0 } ?? true)
         }
     }
 

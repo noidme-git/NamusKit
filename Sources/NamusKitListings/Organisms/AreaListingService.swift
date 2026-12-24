@@ -35,8 +35,8 @@ import NamusKitPlaces
 ///   the marketplace's moderators rather than to the area, so they're ``ListingsError/unsupported`` here, and the
 ///   moderators' own moves ``ListingsError/notAllowed``.
 /// - **The journal.** The device keeps, in its file store, each listing its owner posted or changed here, as last
-///   published or changed: the area no longer serves one paused, closed without a deal or expired, nor yet one held
-///   for review, so the person's own listings merge them in. Its data wipe step removes the journal; the area keeps
+///   published or changed: the area no longer serves one paused, closed without a deal, or past its post's expiry,
+///   sold or not, nor yet one held for review, so the person's own listings merge them in. Its data wipe step removes the journal; the area keeps
 ///   serving what it serves.
 /// - **Moderation and hiding.** `hiding` keeps listings out of every search and every read, such as those an
 ///   operator's deny list names; `moderation` gives the marketplace's decisions on the listings read one by one and

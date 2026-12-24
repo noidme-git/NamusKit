@@ -64,7 +64,8 @@ extension AreaListingService {
 
     /// A page of the person's own listings, wherever they're filed, the newest change first, with the marketplace's
     /// decisions on them: those the area serves, as this device last published them, and on the first page those the
-    /// journal keeps that the area doesn't serve: in review, paused, closed without a deal, and expired.
+    /// journal keeps that the area doesn't serve: in review, paused, closed without a deal, sold once its post has
+    /// expired, and expired.
     ///
     /// - Throws: ``ListingsError/malformed`` for a page mark the area didn't give, and as the area answers.
     public func ownListings(page: String?) async throws(ListingsError) -> ListingResults {
