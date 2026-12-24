@@ -12,19 +12,19 @@
         },
         "hi": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "रद्द करें"
           }
         },
         "ta": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "ரத்துசெய்"
           }
         },
         "te": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "రద్దు చేయండి"
           }
         }
@@ -41,19 +41,19 @@
         },
         "hi": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "यह नहीं दिखाया जा सका"
           }
         },
         "ta": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "இதைக் காட்ட முடியவில்லை"
           }
         },
         "te": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "దీన్ని చూపించలేకపోయాము"
           }
         }
@@ -70,19 +70,19 @@
         },
         "hi": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "%@ खोलने के लिए ऐप से बाहर जाएगा"
           }
         },
         "ta": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "%@-ஐத் திறக்கச் செயலியை விட்டு வெளியேறும்"
           }
         },
         "te": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "%@ తెరవడానికి యాప్ నుండి బయటకు వెళ్తుంది"
           }
         }
@@ -99,19 +99,19 @@
         },
         "hi": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "ठीक है"
           }
         },
         "ta": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "சரி"
           }
         },
         "te": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "సరే"
           }
         }
@@ -128,19 +128,19 @@
         },
         "hi": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "खोलें"
           }
         },
         "ta": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "திற"
           }
         },
         "te": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "తెరవండి"
           }
         }
@@ -157,19 +157,19 @@
         },
         "hi": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "लिंक खोलें?"
           }
         },
         "ta": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "இணைப்பைத் திறக்கவா?"
           }
         },
         "te": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "లింక్ తెరవాలా?"
           }
         }
@@ -186,19 +186,19 @@
         },
         "hi": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "यह नहीं हो सका"
           }
         },
         "ta": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "அது வேலை செய்யவில்லை"
           }
         },
         "te": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "అది పని చేయలేదు"
           }
         }
@@ -215,19 +215,19 @@
         },
         "hi": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "यह कार्रवाई उपलब्ध नहीं है"
           }
         },
         "ta": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "இந்தச் செயல் கிடைக்கவில்லை"
           }
         },
         "te": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "ఈ చర్య అందుబాటులో లేదు"
           }
         }
@@ -244,19 +244,19 @@
         },
         "hi": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "यह ऐप शुरू नहीं हो सका"
           }
         },
         "ta": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "இந்தச் செயலியைத் தொடங்க முடியவில்லை"
           }
         },
         "te": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "ఈ యాప్ ప్రారంభం కాలేదు"
           }
         }
@@ -273,19 +273,19 @@
         },
         "hi": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "फिर से कोशिश करें"
           }
         },
         "ta": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "மீண்டும் முயலவும்"
           }
         },
         "te": {
           "stringUnit": {
-            "state": "needs_review",
+            "state": "translated",
             "value": "మళ్లీ ప్రయత్నించండి"
           }
         }
