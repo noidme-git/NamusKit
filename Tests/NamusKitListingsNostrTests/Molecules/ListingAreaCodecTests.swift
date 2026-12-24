@@ -70,13 +70,32 @@ struct ListingAreaCodecTests {
         #expect(Set(tags.map(\.name)).isDisjoint(with: ["d", "g", "t", "L", "l", "expiration"]))
     }
 
-    @Test func anOversizeListingIsRefusedBeforeItsSigned() throws {
+    /// The sample listing with `count` photos, each with its address, its thumbnail's and a caption.
+    static func listing(withPhotos count: Int) -> Listing {
+        var content = Samples.content()
+        content.photos = (0..<count).map { index in
+            Listing.Photo(
+                id: .sample("photo-\(index)"),
+                url: URL(string: "https://media.example.com/photo-\(index).jpg"),
+                thumbnailURL: URL(string: "https://media.example.com/photo-\(index)-small.jpg"),
+                caption: "The bicycle from one side"
+            )
+        }
+        return Samples.listing(content: content)
+    }
+
+    @Test func detailsThatMakeTheEventTooLargeAreAProblemWithTheContentBeforeItsSigned() throws {
         let fits = Samples.listing(content: Samples.content(details: String(repeating: "a", count: 28_000)))
-        let tooLarge = Samples.listing(content: Samples.content(details: String(repeating: "a", count: 32_000)))
+        let tooLong = Samples.listing(content: Samples.content(details: String(repeating: "a", count: 32_000)))
 
         _ = try codec.encode(fits)
-        #expect(throws: AreaPostError.tooLarge) { try codec.encode(tooLarge) }
+        #expect(throws: AreaPostError.invalid(field: "content")) { try codec.encode(tooLong) }
         #expect(ListingEventFormat().maximumEventBytes == 32_768)
+    }
+
+    @Test func photosThatMakeTheEventTooLargeMakeItTooLargeBeforeItsSigned() throws {
+        _ = try codec.encode(Self.listing(withPhotos: 20))
+        #expect(throws: AreaPostError.tooLarge) { try codec.encode(Self.listing(withPhotos: 300)) }
     }
 
     @Test func theRelaysPublishedMessageLengthBoundsTheEvent() throws {
@@ -87,8 +106,10 @@ struct ListingAreaCodecTests {
         let listing = Samples.listing(content: Samples.content(details: String(repeating: "a", count: 7_000)))
 
         #expect(codec.format.maximumEventBytes == 7_990)
-        #expect(throws: AreaPostError.tooLarge) { try codec.encode(listing) }
+        #expect(throws: AreaPostError.invalid(field: "content")) { try codec.encode(listing) }
+        #expect(throws: AreaPostError.tooLarge) { try codec.encode(Self.listing(withPhotos: 60)) }
         _ = try self.codec.encode(listing)
+        _ = try self.codec.encode(Self.listing(withPhotos: 60))
     }
 
     @Test func theRelaysPublishedContentLengthBoundsTheDetailsInCodePoints() throws {
@@ -104,10 +125,14 @@ struct ListingAreaCodecTests {
         }
     }
 
-    @Test func anOversizeListingIsRefusedAsTooLargeByTheAreasMappingToo() throws {
+    @Test func anOversizeListingIsRefusedByTheAreasMappingToo() throws {
         let mapping = AreaEventMapping(codec: codec)
-        let tooLarge = Samples.listing(content: Samples.content(details: String(repeating: "a", count: 32_000)))
+        let tooLong = Samples.listing(content: Samples.content(details: String(repeating: "a", count: 32_000)))
+        let tooLarge = Self.listing(withPhotos: 300)
 
+        #expect(throws: AreaPostError.invalid(field: "content")) {
+            try mapping.event(for: Self.draft(of: tooLong), author: Samples.seller.publicKey, createdAt: Samples.now)
+        }
         #expect(throws: AreaPostError.tooLarge) {
             try mapping.event(for: Self.draft(of: tooLarge), author: Samples.seller.publicKey, createdAt: Samples.now)
         }

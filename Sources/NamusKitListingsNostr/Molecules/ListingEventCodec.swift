@@ -73,8 +73,10 @@ public struct ListingEventCodec: AreaEventCodec {
     ///
     /// - Throws: `AreaPostError.unsupported` for a listing in a state that isn't published, as when it's paused;
     ///   `AreaPostError.invalid(field:)` naming `image` for a photo with no address yet, or `content` for details
-    ///   longer than the format's ``ListingEventFormat/maximumContentLength``; and `AreaPostError.tooLarge` when
-    ///   its event, signed, could take more than the format's ``ListingEventFormat/maximumEventBytes``.
+    ///   longer than the format's ``ListingEventFormat/maximumContentLength``, or long enough that its event, signed,
+    ///   could take more than the format's ``ListingEventFormat/maximumEventBytes`` when it would fit without them;
+    ///   and `AreaPostError.tooLarge` when its event could take more than that even without its details, for its
+    ///   photos and its other fields.
     public func encode(_ listing: Listing) throws(AreaPostError) -> (content: String, tags: [Event.Tag]) {
         let content = listing.content
         var tags: [Event.Tag] = [
@@ -100,7 +102,10 @@ public struct ListingEventCodec: AreaEventCodec {
         if let most = format.maximumContentLength, content.details.unicodeScalars.count > most {
             throw .invalid(field: "content")
         }
-        guard Self.size(of: content.details, tags) <= format.maximumEventBytes else { throw .tooLarge }
+        guard Self.size(of: content.details, tags) <= format.maximumEventBytes else {
+            // The details are what makes it too large when the event fits without them: the part to shorten.
+            throw Self.size(of: "", tags) <= format.maximumEventBytes ? .invalid(field: "content") : .tooLarge
+        }
         return (content.details, tags)
     }
 

@@ -105,6 +105,19 @@ struct NostrListingServiceTests {
         #expect(await market.mirror.receivedEvents.isEmpty)
     }
 
+    // MARK: Refused on the phone
+
+    @Test func detailsTooLongForTheRelayAreAProblemWithTheDetailsAndNothingIsSent() async throws {
+        var content = Samples.content(details: String(repeating: "a", count: 32_000))
+        content.photos = []
+        let tooLong = ListingsError.invalid([ListingProblem(.details, .rejected(code: "invalid", message: nil))])
+
+        await #expect(throws: tooLong) {
+            try await market.service().create(in: Samples.bicycles, content, key: Samples.write)
+        }
+        #expect(await market.app.receivedEvents.isEmpty)
+    }
+
     // MARK: Edits and moves
 
     @Test func anEditIsANewVersionAtTheSameAddress() async throws {

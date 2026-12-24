@@ -82,10 +82,11 @@ let limits = await pool.information(for: relayURL)?.limits ?? .conservative
 let codec = ListingEventCodec(format: ListingEventFormat(relayLimits: limits), categories: catalogue)
 ```
 
-A listing the relay wouldn't take is refused on the phone, before it's signed: an event larger than the relay's message
-length as a problem with its photos, and details longer than its content length as a problem with its details. A relay
-that publishes no message length is held to 32 KiB. Every reader of the app's listings uses the same format, since a
-reader finds only the kind it asks for.
+A listing the relay wouldn't take is refused on the phone, before it's signed: details longer than the relay's content
+length, or long enough to make the event larger than its message length, as a problem with its details, and an event
+its photos and other fields make larger than that without the details as a problem with its photos. A relay that
+publishes no message length is held to 32 KiB. Every reader of the app's listings uses the same format, since a reader
+finds only the kind it asks for.
 
 ### Make the service and the centre
 
