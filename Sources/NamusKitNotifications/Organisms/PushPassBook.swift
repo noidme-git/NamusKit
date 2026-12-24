@@ -227,6 +227,8 @@ public actor PushPassBook {
         if state.lines[audience] == nil {
             state.lines[audience] = Line(until: nil, isPending: true)
             log.info("Revoked an audience's passes")
+        } else {
+            log.debug("The audience was revoked before")
         }
         save(state)
         await sendLines()
@@ -339,11 +341,14 @@ public actor PushPassBook {
         }
     }
 
-    /// The install key, or nil when it was never made, so no pass was, or can't be read now.
+    /// The install key, or nil when it was never made, so no pass was, or can't be read now; it notes which.
     func existingInstallKey() async -> SigningKey? {
         if let installKey { return installKey }
         do {
-            let key = try await installKeys.load(named: Self.installKeyName)
+            guard let key = try await installKeys.load(named: Self.installKeyName) else {
+                log.debug("No pass was made under this install, so its lines wait")
+                return nil
+            }
             installKey = key
             return key
         } catch {

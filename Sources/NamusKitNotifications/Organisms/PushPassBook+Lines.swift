@@ -22,10 +22,7 @@ extension PushPassBook {
                 .map(\.key)
                 .sorted { $0.bytes.lexicographicallyPrecedes($1.bytes) }
             guard !waiting.isEmpty else { return }
-            guard let key = await existingInstallKey() else {
-                log.debug("No pass was made under this install, so its lines wait")
-                return
-            }
+            guard let key = await existingInstallKey() else { return }
             if nextRequestReading > stopwatch.elapsed {
                 do {
                     try await stopwatch.sleep(until: nextRequestReading)

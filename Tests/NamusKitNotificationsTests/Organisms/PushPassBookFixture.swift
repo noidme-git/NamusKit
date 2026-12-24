@@ -25,14 +25,17 @@ struct PushPassBookFixture {
     let store: InMemoryKeyValueStore
     let secrets: any SecretStore
     let client: PushRelayClient
-    let policy: PassPolicy
     let book: PushPassBook
+    /// Makes a book over the fixture's stores, client and clock, as each launch of the app does.
+    private let makeBook: @Sendable () -> PushPassBook
 
+    /// - Parameter log: The log the book and its client write to.
     init(
         keyIDs: [UInt8] = [1],
         replies: [ScriptedPushRelay.Reply] = [],
         policy: PassPolicy = PassPolicy(),
-        secrets: any SecretStore = InMemorySecretStore()
+        secrets: any SecretStore = InMemorySecretStore(),
+        log: Log = .disabled
     ) {
         let relay = ScriptedPushRelay(keyIDs: keyIDs, replies: replies)
         let clock = ManualClock()
@@ -42,38 +45,33 @@ struct PushPassBookFixture {
             route: relay.stub.makeRoute(),
             store: store,
             clock: ManualClock(),
-            now: { clock.date }
+            now: { clock.date },
+            log: log
         )
         self.relay = relay
         self.clock = clock
         self.store = store
         self.secrets = secrets
         self.client = client
-        self.policy = policy
-        book = Self.book(client: client, secrets: secrets, store: store, policy: policy, clock: clock)
+        let makeBook: @Sendable () -> PushPassBook = {
+            PushPassBook(
+                client: client,
+                installKeys: KeyRing(secrets: secrets, namespace: "push-install"),
+                store: store,
+                labels: Self.labels,
+                policy: policy,
+                clock: clock,
+                now: { clock.date },
+                log: log
+            )
+        }
+        self.makeBook = makeBook
+        book = makeBook()
     }
 
     /// Another book over the same stores, client and clock: the app's next launch.
     func nextLaunch() -> PushPassBook {
-        Self.book(client: client, secrets: secrets, store: store, policy: policy, clock: clock)
-    }
-
-    private static func book(
-        client: PushRelayClient,
-        secrets: any SecretStore,
-        store: any KeyValueStore,
-        policy: PassPolicy,
-        clock: ManualClock
-    ) -> PushPassBook {
-        PushPassBook(
-            client: client,
-            installKeys: KeyRing(secrets: secrets, namespace: "push-install"),
-            store: store,
-            labels: labels,
-            policy: policy,
-            clock: clock,
-            now: { clock.date }
-        )
+        makeBook()
     }
 
     /// Hands the book the device's two tokens.
