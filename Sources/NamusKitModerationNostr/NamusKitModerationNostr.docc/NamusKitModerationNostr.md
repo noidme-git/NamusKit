@@ -1,7 +1,7 @@
 # ``NamusKitModerationNostr``
 
-NamusKitModeration over Nostr relays: the operator's report catalogue and the report key it announces, and the
-operator's labels on what's on screen, with the deny list its removals make.
+NamusKitModeration over Nostr relays: the operator's report catalogue and the report key it announces, reports and the
+operator's word on them, and the operator's labels on what's on screen, with the deny list its removals make.
 
 ## Overview
 
@@ -25,6 +25,26 @@ let catalogue = CatalogueSource(
     requiring: [childSafety], fallback: appCatalogue, store: files
 )
 let reasons = await catalogue.load()
+```
+
+### Reports and the operator's word on them
+
+A ``NostrReportService`` is the Moderation kit's `ReportService` over Nostr, which a `ReportDesk` files through. It
+sends each report as a NIP-56 report (kind 1984): by default as a rumor sealed by the reporter, or by a one-time key for
+a reason the catalogue keeps anonymous, gift-wrapped (NIP-59) to the report key and sent to the operator's relay alone;
+or, when the app chooses, as an event anyone can read.
+
+The operator's word on a ticket comes back as a private chat message (NIP-17, kind 14) from one of its keys, which any
+chat client shows as a direct message. ``TicketUpdateCoding`` reads the ticket's tags in it as a
+`ReportTicket.Update`. The app feeds those updates to the desk's `receive(_:)` from wherever it receives direct
+messages: this kit doesn't follow the person's messages itself, nor the messages to the one-time keys of anonymous
+reports, which wait for the app's chat over Nostr.
+
+```swift
+let tickets = TicketUpdateCoding(operators: [operatorKey])
+if let update = tickets.update(from: rumor, author: sealer) {
+    await desk.receive(update)
+}
 ```
 
 ### The operator's labels
@@ -63,6 +83,12 @@ wipe, which removes what they keep.
 ### The catalogue
 
 - ``CatalogueSource``
+
+### Reports
+
+- ``NostrReportService``
+- ``NostrReportService/Delivery``
+- ``TicketUpdateCoding``
 
 ### Labels and the deny list
 
