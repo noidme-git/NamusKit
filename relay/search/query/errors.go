@@ -14,6 +14,10 @@ const (
 	// ErrLimits is limits no query can keep: a count below zero, or cell lengths outside 1 to 12 or the shortest over
 	// the longest.
 	ErrLimits Error = "query: limits no query can keep"
+	// ErrTooManyWords is a search text with more distinct words than the limits allow.
+	ErrTooManyWords Error = "query: more words than the limit"
+	// ErrTooManyExtensions is a search text with more key:value extensions than the limits allow.
+	ErrTooManyExtensions Error = "query: more extensions than the limit"
 	// ErrValue is an extension given a value it doesn't read.
 	ErrValue Error = "query: a value the extension doesn't read"
 	// ErrTwice is an extension that takes one value given twice, or a spec's name given twice.

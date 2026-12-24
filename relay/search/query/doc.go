@@ -2,7 +2,7 @@
 // text into a Query: its words and quoted phrases, keyed by a WordKeys function such as relay/fold's, so they match
 // the keys an index gives documents' words, and its key:value extensions, sort:, price:, spec:, near:, within:,
 // include: and after:. An extension it doesn't know is ignored, as NIP-50 says, and the filter's other conditions
-// still apply. Limits bound the cells one query's area may take, from the search relay's profile.
+// still apply. Limits bound the words, extensions and cells one query may hold, from the search relay's profile.
 //
 // NewArea turns near: and within: into the cells of one length that cover the circle: the finest length whose
 // covering stays within the cell limit. A Cursor is where a page ended, written as after:'s token: opaque to clients,

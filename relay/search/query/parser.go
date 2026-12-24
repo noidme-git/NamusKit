@@ -10,19 +10,33 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
-// Limits bound a query, so what one costs an index is known before the index reads it: the cells its area may take.
-// An operator sets them in the search relay's profile, and the relay publishes them (Parser.Limits gives them with
-// their defaults). A zero field keeps its default.
+// Limits bound a query, so what one costs an index is known before the index reads it: the words it holds, its
+// extensions and the cells its area may take. An operator sets them in the search relay's profile, and the relay
+// publishes them (Parser.Limits gives them with their defaults). A zero field keeps its default.
 type Limits struct {
+	// Words is the most distinct words a query holds, in its text and its phrases together: DefaultWords by default.
+	Words int `json:"words"`
+	// Extensions is the most key:value extensions a query holds, known or not: DefaultExtensions by default.
+	Extensions int `json:"extensions"`
 	// Area bounds the covering within: takes.
 	Area AreaLimits `json:"area"`
 }
 
+// The limits' defaults.
+const (
+	// DefaultWords is the most distinct words a query holds when the limits don't say.
+	DefaultWords = 16
+	// DefaultExtensions is the most extensions a query holds when the limits don't say.
+	DefaultExtensions = 16
+)
+
 // resolved gives the limits with each zero field at its default, and refuses with ErrLimits those no query can keep.
 func (l Limits) resolved() (Limits, error) {
+	l.Words = orDefault(l.Words, DefaultWords)
+	l.Extensions = orDefault(l.Extensions, DefaultExtensions)
 	area, err := l.Area.resolved()
-	if err != nil {
-		return Limits{}, err
+	if err != nil || l.Words < 1 || l.Extensions < 1 {
+		return Limits{}, ErrLimits
 	}
 	l.Area = area
 	return l, nil
@@ -86,6 +100,7 @@ func (p Parser) Parse(filter nostr.Filter) (Query, error) {
 	read := reading{
 		parser:  p,
 		query:   &query,
+		keys:    map[string]bool{},
 		words:   map[string]bool{},
 		phrases: map[string]bool{},
 		given:   map[string]bool{},
@@ -102,13 +117,15 @@ func (p Parser) Parse(filter nostr.Filter) (Query, error) {
 
 // reading is one Parse's state while it reads a search text.
 type reading struct {
-	parser  Parser
-	query   *Query
-	words   map[string]bool // the keys in Words
-	phrases map[string]bool // the phrases in Phrases, as phraseID gives them
-	given   map[string]bool // the extensions given that take one value
-	named   map[string]bool // the names of Specs and Include, as "spec:" or "include:" and the name
-	radius  *float64        // within:'s radius in metres, until finish covers it
+	parser     Parser
+	query      *Query
+	keys       map[string]bool // the distinct keys, in Words and Phrases, which the word limit counts
+	extensions int             // the extensions read, known or not, which the extension limit counts
+	words      map[string]bool // the keys in Words
+	phrases    map[string]bool // the phrases in Phrases, as phraseID gives them
+	given      map[string]bool // the extensions given that take one value
+	named      map[string]bool // the names of Specs and Include, as "spec:" or "include:" and the name
+	radius     *float64        // within:'s radius in metres, until finish covers it
 }
 
 // text reads a search text: spaces apart, quoted phrases, and the words and extensions between them.
@@ -120,7 +137,9 @@ func (r *reading) text(text string) error {
 		}
 		if text[0] == '"' {
 			phrase, rest, _ := strings.Cut(text[1:], `"`)
-			r.phrase(phrase)
+			if err := r.phrase(phrase); err != nil {
+				return err
+			}
 			text = rest
 			continue
 		}
@@ -137,39 +156,62 @@ func (r *reading) text(text string) error {
 			continue
 		}
 		for _, key := range r.parser.keys(token) {
-			r.word(key)
+			if err := r.word(key); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
 // word adds a key to Words, once.
-func (r *reading) word(key string) {
+func (r *reading) word(key string) error {
 	if key == "" || r.words[key] {
-		return
+		return nil
+	}
+	if err := r.count(key); err != nil {
+		return err
 	}
 	r.words[key] = true
 	r.query.Words = append(r.query.Words, key)
+	return nil
+}
+
+// count counts a key against the word limit, once, and refuses one past it with ErrTooManyWords.
+func (r *reading) count(key string) error {
+	if r.keys[key] {
+		return nil
+	}
+	if len(r.keys) == r.parser.limits.Words {
+		return ErrTooManyWords
+	}
+	r.keys[key] = true
+	return nil
 }
 
 // phrase adds a quoted phrase's keys: as a phrase, once, when it has two or more, and as a word when it has one.
-func (r *reading) phrase(text string) {
+func (r *reading) phrase(text string) error {
 	var keys []string
 	for _, key := range r.parser.keys(text) {
-		if key != "" {
-			keys = append(keys, key)
+		if key == "" {
+			continue
 		}
+		if err := r.count(key); err != nil {
+			return err
+		}
+		keys = append(keys, key)
 	}
 	switch len(keys) {
 	case 0:
 	case 1:
-		r.word(keys[0])
+		return r.word(keys[0])
 	default:
 		if id := phraseID(keys); !r.phrases[id] {
 			r.phrases[id] = true
 			r.query.Phrases = append(r.query.Phrases, keys)
 		}
 	}
+	return nil
 }
 
 // phraseID is one text for one run of keys: each key's length, a colon and the key.
@@ -185,6 +227,10 @@ func phraseID(keys []string) string {
 
 // extension reads one extension into the query, and ignores one whose key it doesn't know.
 func (r *reading) extension(key, value string) error {
+	if r.extensions == r.parser.limits.Extensions {
+		return ErrTooManyExtensions
+	}
+	r.extensions++
 	refuse := func(err error) error {
 		return ExtensionError{Key: key, Err: err}
 	}
