@@ -80,4 +80,8 @@ public enum NostrError: Error, Sendable, Hashable {
     /// A deletion request (NIP-09) names nothing to delete, names a deletion, or names an address of another author,
     /// whose events no deletion of this author's can take down.
     case invalidDeletion
+
+    /// A list (NIP-51) holds private items another client sealed in a form this kit doesn't open, such as NIP-04's,
+    /// and writing it would replace them: a ``ListEvent`` is written over them only when its caller discards them.
+    case unreadableListContent
 }

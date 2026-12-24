@@ -65,17 +65,24 @@ extension NostrListingService {
 
     // MARK: Working out saved listings
 
-    /// The newest bookmark list of the person's on the app's relay, opened, and its date; nil when there's none.
+    /// The newest bookmark list of the person's on the app's relay, opened, and its date; nil when there's none. A list
+    /// whose private items another client sealed in a form the codec doesn't open counts as one that doesn't open.
     func savedList() async throws(ListingsError) -> (list: ListEvent, date: Date)? {
         let filter = Filter(authors: [signer.publicKey], kinds: [.bookmarks], limit: 1)
         let events = try await relays.events(matching: [filter], on: [configuration.relay]).filter(filter.matches)
         guard let newest = Self.newestFirst(events).first else { return nil }
+        let list: ListEvent
         do {
-            return (try await ListEvent(opening: newest, with: signer), newest.createdAt)
+            list = try await ListEvent(opening: newest, with: signer)
         } catch {
             log.error("The saved listings' list doesn't open, so it's left as it is: \(error)")
             throw .malformed
         }
+        guard list.unreadablePrivateContent == nil else {
+            log.error("The saved listings are sealed in a form this kit can't open, so they're left as they are")
+            throw .malformed
+        }
+        return (list, newest.createdAt)
     }
 
     /// The listing an item of the list names: an `a` tag with the address of one of the codec's listings.

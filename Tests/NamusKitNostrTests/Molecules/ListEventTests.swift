@@ -173,6 +173,49 @@ struct ListEventTests {
         }
     }
 
+    @Test func fiveHundredPeopleFitInThePrivatePart() async throws {
+        let people = (0..<500).map { _ in ListEvent.Item.person(PrivateKey().publicKey) }
+
+        let event = try await signed(ListEvent(kind: .muteList, privateItems: people))
+
+        #expect(try await ListEvent(opening: event, with: owner).privateItems == people)
+    }
+
+    // MARK: Private items another client sealed with NIP-04
+
+    /// Private items as a client that seals with NIP-04 writes them: base64 text, then its IV.
+    static let sealedWithNIP04 = "c2VhbGVkIGVsc2V3aGVyZQ==?iv=MDEyMzQ1Njc4OWFiY2RlZg=="
+
+    @Test func privateItemsSealedWithNIP04AreKeptUnopened() async throws {
+        let theirs = try makeEvent(Self.sealedWithNIP04, kind: .muteList, tags: [.publicKey(bob.publicKey)])
+
+        let list = try await ListEvent(opening: theirs, with: owner)
+
+        #expect(list.publicItems == [.person(bob.publicKey)])
+        #expect(list.privateItems.isEmpty)
+        #expect(list.unreadablePrivateContent == Self.sealedWithNIP04)
+    }
+
+    @Test func aListHoldingNIP04ItemsIsWrittenOnlyWhenTheyreDiscarded() async throws {
+        let theirs = try makeEvent(Self.sealedWithNIP04, kind: .muteList, tags: [.publicKey(bob.publicKey)])
+        var list = try await ListEvent(opening: theirs, with: owner)
+        list.publicItems.append(.word("spoiler"))
+
+        await #expect(throws: SignerError.malformed(.unreadableListContent)) {
+            try await list.event(sealedBy: owner, createdAt: fixedNow)
+        }
+
+        let person = PrivateKey().publicKey
+        list.privateItems = [.person(person)]
+        let written = try await list.event(sealedBy: owner, createdAt: fixedNow, discardingUnreadable: true)
+            .signed(by: owner)
+        #expect(!written.content.contains("?iv="))
+        let reopened = try await ListEvent(opening: written, with: owner)
+        #expect(reopened.publicItems == [.person(bob.publicKey), .word("spoiler")])
+        #expect(reopened.privateItems == [.person(person)])
+        #expect(reopened.unreadablePrivateContent == nil)
+    }
+
     @Test func aSealedPartThatIsntTagsIsRefused() async throws {
         let toSelf = try ConversationKey(privateKey: alice, publicKey: alice.publicKey)
         for text in [#"{"a":"b"}"#, "[[]]", #"[["a",1]]"#, "not JSON"] {

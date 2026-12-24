@@ -22,7 +22,9 @@ import NamusKitWire
 /// ```
 ///
 /// A list is opened only as its owner's: another key's list is refused, even one whose sealed part that key sealed
-/// for this one, and so is a list whose sealed part was changed or isn't a JSON array of tags.
+/// for this one, and so is a list whose sealed part was changed or isn't a JSON array of tags. Private items another
+/// client sealed with the older NIP-04 aren't opened: they're kept, as ``unreadablePrivateContent``, and a list that
+/// holds them is written again only when its caller says to discard them, so they're never lost unnoticed.
 public struct ListEvent: Sendable, Hashable {
     /// One item of a list: a tag, read as what it names.
     ///
@@ -97,6 +99,10 @@ public struct ListEvent: Sendable, Hashable {
     /// The items only the owner may read, in order: sealed to their own key in the event's content.
     public var privateItems: [Item]
 
+    /// Private items as another client sealed them, in a form this kit doesn't open, such as NIP-04's: kept as they
+    /// are, so writing the list doesn't replace them unnoticed; nil when there are none.
+    public private(set) var unreadablePrivateContent: String?
+
     /// Creates a list.
     ///
     /// - Parameters:
@@ -114,6 +120,7 @@ public struct ListEvent: Sendable, Hashable {
     /// Reads `event` as the list of the signer's key, opening its private items with that key.
     ///
     /// Its first `d` tag, when that holds one value, is its ``identifier``, and its other tags its public items.
+    /// Content sealed with NIP-04 isn't opened: it's kept as ``unreadablePrivateContent``, with no private items.
     ///
     /// - Parameters:
     ///   - event: A list event, signed by its author.
@@ -135,6 +142,11 @@ public struct ListEvent: Sendable, Hashable {
             privateItems = []
             return
         }
+        guard !Self.isSealedWithNIP04(event.content) else {
+            privateItems = []
+            unreadablePrivateContent = event.content
+            return
+        }
         let text = try await owner.open(event.content, from: owner.publicKey)
         do {
             privateItems = try JSONDecoder().decode([Event.Tag].self, from: Data(text.utf8)).map(Item.init)
@@ -149,9 +161,20 @@ public struct ListEvent: Sendable, Hashable {
     /// - Parameters:
     ///   - owner: The key whose list it is, which seals its private items and signs the event.
     ///   - createdAt: The event's date: make it later than the list it replaces, so relays keep this one.
-    /// - Throws: ``SignerError/malformed(_:)`` with ``NostrError/invalidPlaintextLength`` when its private items are
-    ///   too long to seal, and what the signer throws when it can't or won't seal them.
-    public func event(sealedBy owner: some NostrSigner, createdAt: Date) async throws(SignerError) -> UnsignedEvent {
+    ///   - discardingUnreadable: Whether to replace private items this kit can't open, its
+    ///     ``unreadablePrivateContent``, with its own private items; false by default, so they're never lost
+    ///     unnoticed. Pass true only once the person knows those items go.
+    /// - Throws: ``SignerError/malformed(_:)`` with ``NostrError/unreadableListContent`` when the list holds private
+    ///   items it can't open and `discardingUnreadable` is false, and with ``NostrError/invalidPlaintextLength`` when
+    ///   its private items are too long to seal; and what the signer throws when it can't or won't seal them.
+    public func event(
+        sealedBy owner: some NostrSigner,
+        createdAt: Date,
+        discardingUnreadable: Bool = false
+    ) async throws(SignerError) -> UnsignedEvent {
+        guard unreadablePrivateContent == nil || discardingUnreadable else {
+            throw .malformed(.unreadableListContent)
+        }
         var content = ""
         if !privateItems.isEmpty {
             let items = JSONValue.array(privateItems.map { .array($0.tag.fields.map(JSONValue.string)) })
@@ -159,5 +182,10 @@ public struct ListEvent: Sendable, Hashable {
         }
         let tags = (identifier.map { [Event.Tag.identifier($0)] } ?? []) + publicItems.map(\.tag)
         return UnsignedEvent(author: owner.publicKey, kind: kind, tags: tags, content: content, createdAt: createdAt)
+    }
+
+    /// Whether `content` is sealed with NIP-04, as `<base64>?iv=<base64>`: a NIP-44 payload is base64 alone.
+    private static func isSealedWithNIP04(_ content: String) -> Bool {
+        content.contains("?iv=")
     }
 }

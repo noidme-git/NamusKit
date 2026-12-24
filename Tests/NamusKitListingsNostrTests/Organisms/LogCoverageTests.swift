@@ -99,6 +99,20 @@ struct LogCoverageTests {
         }
     }
 
+    @Test func savedListingsSealedInAFormTheKitCantOpenAreLoggedAsLeftAsTheyAre() async throws {
+        let theirs = try UnsignedEvent(
+            author: Samples.seller.publicKey, kind: .bookmarks,
+            content: NostrListingServiceTests.sealedWithNIP04, createdAt: Samples.now
+        ).signed(with: Samples.seller)
+        await relays.store(theirs)
+
+        _ = try? await service().savedListings()
+
+        #expect(sink.entries.map(Written.init) == [
+            Written(.error, "The saved listings are sealed in a form this kit can't open, so they're left as they are")
+        ])
+    }
+
     /// An entry as the tests compare it: its level and message, under the kit's category.
     struct Written: Equatable, CustomStringConvertible {
         let level: LogLevel

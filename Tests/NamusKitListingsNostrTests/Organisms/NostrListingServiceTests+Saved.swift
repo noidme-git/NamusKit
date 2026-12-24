@@ -10,6 +10,8 @@ import Testing
 extension NostrListingServiceTests {
     static let bicycle = Listing.ID.sample("30402:\(Samples.buyer.publicKey.hexEncodedString()):bike")
     static let lamp = Listing.ID.sample("30402:\(Samples.buyer.publicKey.hexEncodedString()):lamp")
+    /// Bookmarks as a client that seals with NIP-04 writes them: base64 text, then its IV.
+    static let sealedWithNIP04 = "c2VhbGVkIGVsc2V3aGVyZQ==?iv=MDEyMzQ1Njc4OWFiY2RlZg=="
 
     /// The newest bookmark list the app's relay was sent, opened with the seller's key.
     func sentList() async throws -> (list: ListEvent, event: Event) {
@@ -101,6 +103,22 @@ extension NostrListingServiceTests {
             author: Samples.seller.publicKey, kind: .bookmarks, content: "not sealed", createdAt: Samples.now
         ).signed(with: Samples.seller)
         await relays.store(unreadable)
+        let service = service()
+
+        await #expect(throws: ListingsError.malformed) {
+            try await service.savedListings()
+        }
+        await #expect(throws: ListingsError.malformed) {
+            try await service.setSaved(true, for: Self.bicycle, key: .sample("save-1"))
+        }
+        #expect(await relays.sentEvents(to: FakeRelays.app).isEmpty)
+    }
+
+    @Test func aListAnotherClientSealedWithNIP04IsNeverReplaced() async throws {
+        let theirs = try UnsignedEvent(
+            author: Samples.seller.publicKey, kind: .bookmarks, content: Self.sealedWithNIP04, createdAt: Samples.now
+        ).signed(with: Samples.seller)
+        await relays.store(theirs)
         let service = service()
 
         await #expect(throws: ListingsError.malformed) {
