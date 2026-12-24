@@ -38,7 +38,8 @@ struct ConformanceInputTests {
         #expect(events.rumors == nil)
         for keys in [events.keys, nip44.keys, wraps.keys] {
             #expect(keys.values.allSatisfy { $0.secretKey == nil && $0.nsec == nil })
-            #expect(await FixtureCheck.keys(keys) == [])
+            let refused = await FixtureCheck.keys(keys)
+            #expect(refused == [])
         }
     }
 
@@ -48,11 +49,13 @@ struct ConformanceInputTests {
         var keys = Conformance.keys
         keys["alice"]?.secretKey = nil
         keys["alice"]?.nsec = nil
-        #expect(await FixtureCheck.keys(keys) == [])
+        let withoutSecrets = await FixtureCheck.keys(keys)
+        #expect(withoutSecrets == [])
 
         keys["alice"]?.npub = bob.npub
         keys.removeValue(forKey: "bob")
-        #expect(await FixtureCheck.keys(keys) == ["bob: no key", "alice: its npub isn't the seed's key"])
+        let refused = await FixtureCheck.keys(keys)
+        #expect(refused == ["bob: no key", "alice: its npub isn't the seed's key"])
     }
 
     @Test func anEventWithOneChangedByteIsRefusedNamingIt() async throws {
@@ -70,7 +73,8 @@ struct ConformanceInputTests {
         changed.name = "a changed note"
         changed.json = entry.json.replacing("Hello", with: "Jello")
 
-        #expect(await FixtureCheck.events([entry, changed]) == ["a changed note: invalidEventID"])
+        let refused = await FixtureCheck.events([entry, changed])
+        #expect(refused == ["a changed note: invalidEventID"])
     }
 
     @Test func aPayloadWithOneChangedByteIsRefusedNamingIt() async throws {
@@ -88,7 +92,8 @@ struct ConformanceInputTests {
         changed.name = "a changed greeting"
         changed.payload = Self.changingOneLetter(of: sealed, at: 60)
 
-        #expect(await FixtureCheck.payloads([payload, changed]) == ["a changed greeting: authenticationFailed"])
+        let refused = await FixtureCheck.payloads([payload, changed])
+        #expect(refused == ["a changed greeting: authenticationFailed"])
     }
 
     @Test func aGiftWrapWithOneChangedByteIsRefusedNamingIt() async throws {
@@ -116,7 +121,8 @@ struct ConformanceInputTests {
             wraps: [entry, changed]
         )
 
-        #expect(await FixtureCheck.wraps(fixture) == ["a changed message: invalidEventID"])
+        let refused = await FixtureCheck.wraps(fixture)
+        #expect(refused == ["a changed message: invalidEventID"])
     }
 
     /// `text` with its first ASCII letter at or after `offset`, counted in UTF-8 bytes, changed to another letter.
@@ -163,21 +169,24 @@ extension ConformanceInputTests {
         @Test func nip44Payloads() async throws {
             let fixture = try Conformance.read(NIP44Fixture.self, from: "nip44.json", of: .nostrTools)
             await Self.expectOurKeys(fixture.keys)
-            #expect(await FixtureCheck.agreements(fixture.conversationKeys) == [])
+            let refusedAgreements = await FixtureCheck.agreements(fixture.conversationKeys)
+            #expect(refusedAgreements == [])
             let plaintexts = Dictionary(uniqueKeysWithValues: Conformance.plaintexts.map { ($0.name, $0.text) })
             #expect(Set(fixture.payloads.map(\.name)) == Set(plaintexts.keys))
             let otherTexts = fixture.payloads.filter { payload in
                 plaintexts[payload.name].map { Array($0.utf8) } != Array(payload.plaintext.utf8)
             }
             #expect(otherTexts.map(\.name) == [])
-            #expect(await FixtureCheck.payloads(fixture.payloads) == [])
+            let refusedPayloads = await FixtureCheck.payloads(fixture.payloads)
+            #expect(refusedPayloads == [])
         }
 
         /// nostr-tools seals text of 65,536 bytes and more with NIP-44's six-byte length. This kit opens it under its
         /// default limits, and refuses it under a limit the two-byte length carries.
         @Test func sixByteLengthPayloads() async throws {
             let fixture = try Conformance.read(NIP44Fixture.self, from: "nip44.json", of: .nostrTools)
-            #expect(await FixtureCheck.sixByteLengths(fixture.payloads) == [])
+            let refusedLongPayloads = await FixtureCheck.sixByteLengths(fixture.payloads)
+            #expect(refusedLongPayloads == [])
         }
 
         @Test func giftWraps() async throws {
@@ -185,7 +194,8 @@ extension ConformanceInputTests {
             await Self.expectOurKeys(fixture.keys)
             let cases = try ConformanceOutputTests.wrapCases().map(\.name) + ["nip17 direct message"]
             #expect(Set(fixture.wraps.map(\.name)) == Set(cases))
-            #expect(await FixtureCheck.wraps(fixture) == [])
+            let refusedWraps = await FixtureCheck.wraps(fixture)
+            #expect(refusedWraps == [])
         }
 
         @Test func filters() async throws {
@@ -261,7 +271,8 @@ extension ConformanceInputTests {
             sourceLocation: SourceLocation = #_sourceLocation
         ) async {
             #expect(keys == Conformance.keys, sourceLocation: sourceLocation)
-            #expect(await FixtureCheck.keys(keys) == [], sourceLocation: sourceLocation)
+            let refused = await FixtureCheck.keys(keys)
+            #expect(refused == [], sourceLocation: sourceLocation)
         }
     }
 }
@@ -273,8 +284,10 @@ extension ConformanceInputTests {
     struct RelayModule {
         @Test func signedEvents() async throws {
             let fixture = try Conformance.read(EventsFixture.self, from: "events.json", of: .relayModule)
-            #expect(await FixtureCheck.keys(fixture.keys) == [])
-            #expect(await FixtureCheck.events(fixture.events) == [])
+            let refusedKeys = await FixtureCheck.keys(fixture.keys)
+            #expect(refusedKeys == [])
+            let refusedEvents = await FixtureCheck.events(fixture.events)
+            #expect(refusedEvents == [])
             // Events of every kind class: regular, then replaceable, ephemeral and addressable.
             let classes = Set(fixture.events.map { [$0.replaceable, $0.ephemeral, $0.addressable] })
             let regular = [false, false, false]
@@ -283,9 +296,12 @@ extension ConformanceInputTests {
 
         @Test func nip44Payloads() async throws {
             let fixture = try Conformance.read(NIP44Fixture.self, from: "nip44.json", of: .relayModule)
-            #expect(await FixtureCheck.keys(fixture.keys) == [])
-            #expect(await FixtureCheck.agreements(fixture.conversationKeys) == [])
-            #expect(await FixtureCheck.payloads(fixture.payloads) == [])
+            let refusedKeys = await FixtureCheck.keys(fixture.keys)
+            #expect(refusedKeys == [])
+            let refusedAgreements = await FixtureCheck.agreements(fixture.conversationKeys)
+            #expect(refusedAgreements == [])
+            let refusedPayloads = await FixtureCheck.payloads(fixture.payloads)
+            #expect(refusedPayloads == [])
             // Text of one byte, and of the longest two-byte length.
             let lengths = Set(fixture.payloads.map(\.plaintext.utf8.count))
             #expect(lengths.isSuperset(of: [1, ConversationKey.Limits.longestShortLength]))
@@ -294,13 +310,16 @@ extension ConformanceInputTests {
         /// The relay module seals text of 65,536 bytes and more with NIP-44's six-byte length, as nostr-tools does.
         @Test func sixByteLengthPayloads() async throws {
             let fixture = try Conformance.read(NIP44Fixture.self, from: "nip44.json", of: .relayModule)
-            #expect(await FixtureCheck.sixByteLengths(fixture.payloads) == [])
+            let refusedLongPayloads = await FixtureCheck.sixByteLengths(fixture.payloads)
+            #expect(refusedLongPayloads == [])
         }
 
         @Test func giftWraps() async throws {
             let fixture = try Conformance.read(GiftWrapsFixture.self, from: "gift-wraps.json", of: .relayModule)
-            #expect(await FixtureCheck.keys(fixture.keys) == [])
-            #expect(await FixtureCheck.wraps(fixture) == [])
+            let refusedKeys = await FixtureCheck.keys(fixture.keys)
+            #expect(refusedKeys == [])
+            let refusedWraps = await FixtureCheck.wraps(fixture)
+            #expect(refusedWraps == [])
             // A wrap to another person, a copy for its sender, and a seal longer than the two-byte length carries.
             #expect(fixture.wraps.contains { $0.sender != $0.recipient })
             #expect(fixture.wraps.contains { $0.sender == $0.recipient })
