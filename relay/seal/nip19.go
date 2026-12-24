@@ -18,7 +18,8 @@ import (
 // The problems NIP-19's forms meet.
 const (
 	// NotBech32 is text that isn't bech32 (BIP-173): longer than the 5,000 characters NIP-19 allows, in mixed case,
-	// with no separator, with a character bech32 hasn't, or whose checksum doesn't match.
+	// with no separator, with a character bech32 hasn't (any outside ASCII among them), or whose checksum doesn't
+	// match.
 	NotBech32 strict.Problem = "not bech32"
 	// WrongForm is bech32 of another NIP-19 form than the one asked for, such as an nsec read as an npub.
 	WrongForm strict.Problem = "another NIP-19 form"
@@ -318,10 +319,19 @@ func bech32Encode(prefix string, data []byte) string {
 }
 
 // bech32Decode is the data of text, bech32 under prefix, in either case but not both. It returns NotBech32 for
-// text that isn't bech32, and WrongForm for bech32 under another prefix.
+// text that isn't bech32, and WrongForm for bech32 under another prefix. Every character must be ASCII's, 33 to 126,
+// before case is looked at, as Unicode's case mappings take some others to ASCII: the Kelvin sign's small letter is k.
 func bech32Decode(text, prefix string) ([]byte, error) {
+	if len(text) > longestBech32 {
+		return nil, NotBech32
+	}
+	for index := range len(text) {
+		if c := text[index]; c < 33 || c > 126 {
+			return nil, NotBech32
+		}
+	}
 	lower := strings.ToLower(text)
-	if len(text) > longestBech32 || text != lower && text != strings.ToUpper(text) {
+	if text != lower && text != strings.ToUpper(text) {
 		return nil, NotBech32
 	}
 	separator := strings.LastIndexByte(lower, '1')
@@ -329,11 +339,6 @@ func bech32Decode(text, prefix string) ([]byte, error) {
 		return nil, NotBech32
 	}
 	readPrefix := lower[:separator]
-	for index := range len(readPrefix) {
-		if c := readPrefix[index]; c < 33 || c > 126 {
-			return nil, NotBech32
-		}
-	}
 	values := make([]byte, 0, len(lower)-separator-1)
 	for index := separator + 1; index < len(lower); index++ {
 		value := strings.IndexByte(bech32Characters, lower[index])

@@ -71,6 +71,9 @@ func TestDecodeNPubRefuses(t *testing.T) {
 		want       error
 	}{
 		{"mixed case", "NPUB" + nip19NPub[4:], seal.NotBech32},
+		// U+212A, the Kelvin sign, is a capital whose small letter is ASCII's k, which bech32 has.
+		{"a character outside ASCII", strings.Replace(strings.ToUpper(nip19NPub), "K", "\u212a", 1),
+			seal.NotBech32},
 		{"a changed character", string(changed), seal.NotBech32},
 		{"a character bech32 hasn't", "npub1b" + nip19NPub[6:], seal.NotBech32},
 		{"no separator", "npub", seal.NotBech32},
