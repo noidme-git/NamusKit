@@ -15,10 +15,15 @@ extension LogCoverageTests {
         let relays = InMemoryRelays([relayURL, otherRelayURL], now: { clock.date })
         await relays[otherRelayURL].setPolicy { _ in RelayReason("blocked: alice may not write here") }
         let bike = try #require(Event.Address(kind: .classifiedListing, author: alice.publicKey, identifier: "bike"))
+        let earlierDeletion = try makeEvent(kind: .deletion, tags: [.address(bike), .kind(.classifiedListing)])
+        let posted: [DeletionTarget: Set<URL>] = [
+            .address(bike): [relayURL, otherRelayURL],
+            .event(earlierDeletion.id, kind: .deletion): [relayURL]
+        ]
         let steps = [
             DataWipe.Step.nostrDeletion(
-                of: { [.address(bike): [relayURL, otherRelayURL]] }, relays: relays, signer: FakeSigner(alice),
-                journal: journal, now: { clock.date }, log: log
+                of: { posted }, relays: relays, signer: FakeSigner(alice), journal: journal, now: { clock.date },
+                log: log
             ),
             DataWipe.Step.requestToVanish(
                 from: .everywhere, relays: relays, signer: FakeSigner(alice), journal: journal, now: { clock.date },
@@ -38,6 +43,7 @@ extension LogCoverageTests {
         #expect(report.isComplete)
         let category = "nostr.data-wipe"
         expectEntry(.notice, category, "The journal's requests can't be read: making them again")
+        expectEntry(.warning, category, "Left out 1 post(s) no deletion of the person's may name")
         expectEntry(.info, category, "Sending 1 request(s), 0 kept from an earlier try")
         expectEntry(.warning, category, "\(token("relay.example.org")) hasn't taken a request: refused (blocked)")
         expectEntry(.warning, category, "Not every relay has taken a request: refused (blocked)")

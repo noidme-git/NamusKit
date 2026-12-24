@@ -81,6 +81,26 @@ struct NostrWipeStepsTests {
         #expect(second.tags.contains(.kind(.textNote)) == false)
     }
 
+    @Test func aPostNoDeletionOfThePersonsMayNameIsLeftOutAndTheRestIsTakenDown() async throws {
+        let relays = InMemoryRelays([relayURL, otherRelayURL], now: { [clock] in clock.date })
+        let earlierDeletion = try makeEvent(kind: .deletion, tags: [.address(bike), .kind(.classifiedListing)])
+        let bobsCar = try #require(Event.Address(kind: .classifiedListing, author: bob.publicKey, identifier: "car"))
+        let posted: [DeletionTarget: Set<URL>] = [
+            .address(bike): [relayURL],
+            .event(earlierDeletion.id, kind: .deletion): [relayURL, otherRelayURL],
+            .address(bobsCar): [otherRelayURL]
+        ]
+
+        let report = await wipe(deletion(of: posted, relays: relays)).run()
+
+        #expect(report.succeeded == ["nostr.deletion", "messages"])
+        let sent = try #require(await relays[relayURL].receivedEvents.first)
+        #expect(await relays[relayURL].receivedEvents.count == 1)
+        #expect(sent.deletionTargets?.addresses == [bike])
+        #expect(sent.deletionTargets?.ids == [])
+        #expect(await relays[otherRelayURL].receivedEvents.isEmpty)
+    }
+
     // MARK: Relays that don't take it
 
     @Test func aRelayThatRefusesTheDeletionHoldsTheWipeBack() async throws {

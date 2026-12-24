@@ -23,6 +23,7 @@ extension DataWipe.Step {
     /// - Parameters:
     ///   - id: The step's ID; "nostr.deletion" by default.
     ///   - posted: What the person posted, each with every relay it was posted to. It's asked each time the step runs.
+    ///     What no deletion of the person's may name, a deletion or another author's address, is left out.
     ///   - relays: Where the deletions are published, such as the app's ``RelayPool``. It must reach every relay
     ///     `posted` names: a pool made with a way to make a relay reaches one it has none for, such as one the app has
     ///     since dropped; a relay it can't reach holds the wipe back.
@@ -47,7 +48,7 @@ extension DataWipe.Step {
             relays: relays, signer: signer, journal: journal, journalKey: "\(id).requests", now: now, log: log
         )
         return Self(id, phase: .withdraw, timeLimit: timeLimit) {
-            try await withdrawal.send(RelayWithdrawal.Request.deletions(of: try await posted(), by: signer.publicKey))
+            try await withdrawal.send(withdrawal.deletions(of: try await posted()))
         }
     }
 
@@ -207,6 +208,17 @@ struct RelayWithdrawal: Sendable {
         var log = log
         log.category = "nostr.data-wipe"
         self.log = log
+    }
+
+    /// One deletion for each set of targets some relays took, as ``Request/deletions(of:by:)`` makes them, of the
+    /// targets a deletion by the signer may name: the others are left out, and counted in the log.
+    func deletions(of posted: [DeletionTarget: Set<URL>]) -> [Request] {
+        let author = signer.publicKey
+        let nameable = posted.filter { $0.key.isNameable(by: author) }
+        if nameable.count < posted.count {
+            log.warning("Left out \(posted.count - nameable.count) post(s) no deletion of the person's may name")
+        }
+        return Request.deletions(of: nameable, by: author)
     }
 
     /// Sends each of `requests` to its destinations that haven't taken it: as it was signed before, when the journal
