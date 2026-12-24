@@ -25,7 +25,7 @@
         "te": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "రద్దు చేయి"
+            "value": "రద్దు చేయండి"
           }
         }
       }
@@ -54,7 +54,7 @@
         "te": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "దీన్ని చూపించలేకపోయాం"
+            "value": "దీన్ని చూపించలేకపోయాము"
           }
         }
       }
@@ -141,7 +141,7 @@
         "te": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "తెరువు"
+            "value": "తెరవండి"
           }
         }
       }
@@ -251,7 +251,7 @@
         "ta": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "இந்த ஆப் தொடங்க முடியவில்லை"
+            "value": "இந்தச் செயலியைத் தொடங்க முடியவில்லை"
           }
         },
         "te": {
