@@ -1,0 +1,41 @@
+{"expect":{"folded":"north gate 42"},"input":{"text":"North Gate 42"},"name":"latin-plain","v":1}
+{"expect":{"folded":"cafe creme brulee"},"input":{"text":"Café Crème Brûlée"},"name":"latin-accents","v":1}
+{"expect":{"folded":"cafe"},"input":{"text":"Café"},"name":"latin-accent-typed-in-two-parts","v":1}
+{"expect":{"folded":"strasse"},"input":{"text":"Straße"},"name":"latin-sharp-s","v":1}
+{"expect":{"folded":"wide text"},"input":{"text":"ＷＩＤＥ　ｔｅｘｔ"},"name":"latin-width-forms","v":1}
+{"expect":{"folded":"field"},"input":{"text":"ﬁeld"},"name":"latin-ligature","v":1}
+{"expect":{"folded":"cafe, open!\nyes."},"input":{"text":"Café, open!\nYes."},"name":"latin-spaces-line-breaks-and-punctuation-stay","v":1}
+{"expect":{"folded":"जमीन"},"input":{"text":"ज़मीन"},"name":"devanagari-nukta","v":1}
+{"expect":{"folded":"जमीन"},"input":{"text":"ज़मीन"},"name":"devanagari-nukta-letter","v":1}
+{"expect":{"folded":"चांद"},"input":{"text":"चाँद"},"name":"devanagari-chandrabindu","v":1}
+{"expect":{"folded":"ठंडा"},"input":{"text":"ठण्डा"},"name":"devanagari-nasal-with-virama-before-a-consonant","v":1}
+{"expect":{"folded":"संबंध"},"input":{"text":"सम्बन्ध"},"name":"devanagari-two-nasals-with-viramas","v":1}
+{"expect":{"folded":"अहम्"},"input":{"text":"अहम्"},"name":"devanagari-nasal-with-virama-ending-a-word","v":1}
+{"expect":{"folded":"क्षमा"},"input":{"text":"क्षमा"},"name":"devanagari-conjunct-keeps-its-virama","v":1}
+{"expect":{"folded":"கொடி"},"input":{"text":"கொடி"},"name":"tamil-vowel-sign-o-in-two-parts","v":1}
+{"expect":{"folded":"கோலம்"},"input":{"text":"கோலம்"},"name":"tamil-vowel-sign-oo-in-two-parts","v":1}
+{"expect":{"folded":"பௌர்ணமி"},"input":{"text":"பௌர்ணமி"},"name":"tamil-vowel-sign-au-in-two-parts","v":1}
+{"expect":{"folded":"பள்ளி"},"input":{"text":"பள்ளி"},"name":"tamil-word-keeps-its-vowel-signs","v":1}
+{"expect":{"folded":"పైన"},"input":{"text":"పైన"},"name":"telugu-vowel-sign-ai-in-two-parts","v":1}
+{"expect":{"folded":"పుస్తకం"},"input":{"text":"పుస్తకం"},"name":"telugu-word-keeps-its-vowel-signs","v":1}
+{"expect":{"folded":"নযন"},"input":{"text":"নয়ন"},"name":"bengali-nukta-letter","v":1}
+{"expect":{"folded":"ਖਬਰ"},"input":{"text":"ਖ਼ਬਰ"},"name":"gurmukhi-nukta-letter","v":1}
+{"expect":{"folded":"2024"},"input":{"text":"२०२४"},"name":"digits-devanagari","v":1}
+{"expect":{"folded":"123"},"input":{"text":"௧௨௩"},"name":"digits-tamil","v":1}
+{"expect":{"folded":"123"},"input":{"text":"౧౨౩"},"name":"digits-telugu","v":1}
+{"expect":{"folded":"123"},"input":{"text":"১২৩"},"name":"digits-bengali","v":1}
+{"expect":{"folded":"123"},"input":{"text":"੧੨੩"},"name":"digits-gurmukhi","v":1}
+{"expect":{"folded":"456"},"input":{"text":"٤٥٦"},"name":"digits-arabic-indic","v":1}
+{"expect":{"folded":"12 34"},"input":{"text":"１２ 𝟑𝟒"},"name":"digits-fullwidth-and-mathematical","v":1}
+{"expect":{"folded":"12"},"input":{"text":"①②"},"name":"digits-circled","v":1}
+{"expect":{"folded":"👍"},"input":{"text":"👍🏽"},"name":"emoji-skin-tone","v":1}
+{"expect":{"folded":"❤"},"input":{"text":"❤️"},"name":"emoji-variation-selector","v":1}
+{"expect":{"folded":"1 #"},"input":{"text":"1️⃣ #️⃣"},"name":"emoji-keycap","v":1}
+{"expect":{"folded":"👩💻"},"input":{"text":"👩‍💻"},"name":"emoji-zero-width-joiner","v":1}
+{"expect":{"folded":"rain 🌧 today"},"input":{"text":"Rain 🌧 today"},"name":"emoji-among-words","v":1}
+{"expect":{"folded":"क्ष"},"input":{"text":"क्‍ष"},"name":"joiner-inside-a-conjunct","v":1}
+{"expect":{"folded":"क्ष"},"input":{"text":"क्‌ष"},"name":"non-joiner-inside-a-conjunct","v":1}
+{"expect":{"folded":"north gate"},"input":{"text":"‏north‎ ⁧gate⁩"},"name":"direction-marks","v":1}
+{"expect":{"folded":"information"},"input":{"text":"infor­mation"},"name":"soft-hyphen","v":1}
+{"expect":{"folded":"rainfall"},"input":{"text":"rain​fall"},"name":"zero-width-space","v":1}
+{"expect":{"folded":"words"},"input":{"text":"﻿word⁠s"},"name":"byte-order-mark-and-word-joiner","v":1}
