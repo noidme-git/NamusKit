@@ -92,4 +92,8 @@ public enum NostrError: Error, Sendable, Hashable {
     /// A fetch had no relay to read from: none of the relays it was to read was connected, or every one of them
     /// closed the request instead of sending its stored events. The cursor it was given still holds the place.
     case noRelayAnswered
+
+    /// The task reading from relays was cancelled, so it gave nothing back: a fetch gives no page, not even one of the
+    /// relays that answered first, and the cursor it was given still holds the place.
+    case cancelled
 }

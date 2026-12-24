@@ -47,7 +47,9 @@ public protocol RelayService: Sendable {
     /// Each event comes once across the pages of one fetch, whichever relays hold it and however many events share
     /// its second, as the cursor holds the events of the second it stops at. Every event is read but the rest of a
     /// second that holds more events than a cursor remembers, 380, or than a relay sends for one request, which is
-    /// skipped. Keep a page's ``FetchPage/next`` to read on, after a relaunch too, until it's `nil`.
+    /// skipped. Keep a page's ``FetchPage/next`` to read on, after a relaunch too, until it's `nil`. A page holds the
+    /// events of the relays that answered, so it can lack those only a relay that closed the request, went away or
+    /// timed out holds.
     ///
     /// - Parameters:
     ///   - filters: Which events to read: those matching any of them, within their `since` and `until`. Their own
@@ -55,8 +57,10 @@ public protocol RelayService: Sendable {
     ///   - urls: The relays to read, or `nil` for every one.
     ///   - pageSize: The most events a page holds, from 1 to 380; others are taken to the nearer of the two.
     ///   - cursor: Where the page starts: the ``FetchPage/next`` of the page before, or `nil` for the newest.
-    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave, and
-    ///   ``NostrError/noRelayAnswered`` when no chosen relay is connected, or each closes the request.
+    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave,
+    ///   ``NostrError/noRelayAnswered`` when no chosen relay is connected, or each closes the request or goes away,
+    ///   and ``NostrError/cancelled`` when the task is cancelled before the relays have answered; `cursor` still holds
+    ///   the place after either of the last two.
     func fetch(
         _ filters: [Filter],
         on urls: Set<URL>?,

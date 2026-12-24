@@ -67,6 +67,37 @@ extension FetchTests {
         return events
     }
 
+    /// Answers the next request on `socket` with `events`, in the order relays send stored events, then their end,
+    /// and returns once the pool has read them all, which its CLOSE shows.
+    static func answer(_ socket: ScriptedSocket, with events: [Event]) async throws {
+        guard case .request(let id, _) = try await socket.nextClientMessage() else {
+            Issue.record("The pool sent no request")
+            return
+        }
+        for event in inStoredOrder(events) {
+            socket.deliver(.event(subscriptionID: id, event))
+        }
+        socket.deliver(.endOfStoredEvents(subscriptionID: id))
+        #expect(try await socket.nextClientMessage() == .close(subscriptionID: id))
+    }
+
+    /// Starts a fetch on `pool`, has the first relay answer it with `events` while the second holds its request, and
+    /// cancels the fetch's task: what the task gives back.
+    static func cancelledFetch(
+        on pool: RelayPool,
+        sockets: [ScriptedSocket],
+        answeringWith events: [Event]
+    ) async throws -> Result<FetchPage, any Error> {
+        let fetching = Task { try await pool.fetch([Filter(kinds: [.textNote])], pageSize: 5) }
+        try await answer(sockets[0], with: events)
+        guard case .request = try await sockets[1].nextClientMessage() else {
+            Issue.record("The pool sent the second relay no request")
+            return await fetching.result
+        }
+        fetching.cancel()
+        return await fetching.result
+    }
+
     /// A relay on a scripted server, as a pool test plays it: its URL, the store it answers from, and how.
     struct ScriptedRelay: Sendable {
         let url: URL
@@ -177,6 +208,15 @@ extension FetchTests {
                 from: [ScriptedRelay(url: relayURL, store: closing, answering: .closing)]
             )
         }
+    }
+
+    @Test func aCancelledFetchGivesNoPageFromTheRelaysThatAnsweredBeforeIt() async throws {
+        let notes = try (1...3).map { try Self.note("note \($0)", secondsAgo: $0) }
+        let (pool, sockets) = try await Self.openPool([relayURL, otherRelayURL])
+
+        let result = try await Self.cancelledFetch(on: pool, sockets: sockets, answeringWith: notes)
+
+        #expect(throws: NostrError.cancelled) { try result.get() }
     }
 
     @Test func aPoolWithNoConnectedRelayToReadAnswersNoFetch() async throws {

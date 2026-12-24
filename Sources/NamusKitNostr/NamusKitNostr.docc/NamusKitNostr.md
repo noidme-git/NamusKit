@@ -38,6 +38,9 @@ Each page asks every relay for the events up to the second the last page stopped
 returned already, and gives a ``FetchPage`` with a ``FetchCursor`` to read on from: opaque text of at most 4 KiB, which
 an app keeps to go on after a relaunch, and which a fetch of other events refuses. Each event comes once, whichever
 relays hold it and however many share a second; only the rest of a second that fills a whole request is skipped. A
+page holds the events of the relays that answered, leaving out, and logging, one that closed the request or went
+away. A fetch whose task is cancelled throws ``NostrError/cancelled`` and gives no page, so its cursor keeps the
+place. A
 ``FilterPlan`` splits filters to what each relay publishes it takes, values per filter, filters per request and the
 most a `limit` asks, or to conservative limits for a relay that publishes none. The pool logs a fetch by its counts
 only.

@@ -6,7 +6,8 @@ import NamusKitTesting
 import Testing
 
 /// What a pool logs as it fetches pages of stored events: counts of events and relays, a refused cursor, the relays
-/// that close a request, and a second whose rest it skips; never a URL, an ID or an event's content.
+/// it leaves out of a page, a cancelled fetch, and a second whose rest it skips; never a URL, an ID or an event's
+/// content.
 extension LogCoverageTests {
     /// Opens `harness`'s two relays, each answering from its store as it says, and fetches every page of `filters`.
     func fetchEveryPage(
@@ -72,8 +73,23 @@ extension LogCoverageTests {
 
         #expect(pages.flatMap(\.events) == notes)
         let category = "nostr.pool"
-        expectEntry(.debug, category, "\(token(otherRelayURL)) closed a fetch's request")
-        expectEntry(.warning, category, "Didn't fetch: each of the 2 relay(s) closed the request")
+        let leftOut = "out of a fetch's page: it closed a request or went away"
+        expectEntry(.warning, category, "Left \(token(otherRelayURL)) \(leftOut)")
+        expectEntry(.warning, category, "Didn't fetch: each of the 2 relay(s) closed the request or went away")
+        expectNothingPersonal(revealing: notes)
+    }
+
+    @Test func aPoolLogsACancelledFetchAsStoppedNotAsClosed() async throws {
+        let notes = try (1...2).map { try FetchTests.note("alice's note \($0)", secondsAgo: $0) }
+        let harness = LoggedPool(log: log)
+        let sockets = try await harness.open()
+
+        let result = try await FetchTests.cancelledFetch(on: harness.pool, sockets: sockets, answeringWith: notes)
+
+        #expect(throws: NostrError.cancelled) { try result.get() }
+        expectEntry(.debug, "nostr.pool", "Stopped a fetch: its task was cancelled")
+        #expect(entries(saying: "out of a fetch's page").isEmpty)
+        #expect(entries(saying: "closed the request").isEmpty)
         expectNothingPersonal(revealing: notes)
     }
 

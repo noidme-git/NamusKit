@@ -6,11 +6,15 @@ extension RelayPool {
     ///
     /// It asks each relay apart, at once, with the filters split to what that relay publishes it takes
     /// (``FilterPlan``), one request at a time, each until the relay sends the end of its stored events or
-    /// ``Configuration/storedEventsTimeout`` passes. A relay that closes a request is left out of the page. Each event
-    /// comes once across the pages of one fetch, whichever relays hold it and however many events share its second;
-    /// every event is read but the rest of a second that holds more events than a cursor remembers, 380, or than a
-    /// relay sends for one request, which is skipped and logged. Keep a page's ``FetchPage/next`` to read on, after a
-    /// relaunch too, until it's `nil`.
+    /// ``Configuration/storedEventsTimeout`` passes. Each event comes once across the pages of one fetch, whichever
+    /// relays hold it and however many events share its second; every event is read but the rest of a second that
+    /// holds more events than a cursor remembers, 380, or than a relay sends for one request, which is skipped and
+    /// logged. Keep a page's ``FetchPage/next`` to read on, after a relaunch too, until it's `nil`.
+    ///
+    /// A page holds the events of the relays that answered. A relay that closes a request, or is no longer connected
+    /// once it has answered, is left out of the page and logged; one whose end of stored events doesn't come before
+    /// the timeout is taken as having sent all it holds. So a page can lack events only such a relay holds, and its
+    /// cursor can move past them. A cancelled fetch gives no page at all.
     ///
     /// ```swift
     /// var cursor: FetchCursor?
@@ -27,8 +31,10 @@ extension RelayPool {
     ///   - urls: The relays to read; every relay of the pool by default.
     ///   - pageSize: The most events a page holds, from 1 to 380, others taken to the nearer; 200 by default.
     ///   - cursor: Where the page starts: the ``FetchPage/next`` of the page before, or `nil` for the newest.
-    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave, and
-    ///   ``NostrError/noRelayAnswered`` when no chosen relay is connected, or each closes the request.
+    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave,
+    ///   ``NostrError/noRelayAnswered`` when no chosen relay is connected, or each closes the request or goes away,
+    ///   and ``NostrError/cancelled`` when the task is cancelled; `cursor` still holds the place after either of the
+    ///   last two.
     public func fetch(
         _ filters: [Filter],
         on urls: Set<URL>? = nil,
@@ -50,8 +56,12 @@ extension RelayPool {
         }
         while true {
             let byRelay = await answers(from: sources, to: pager.window)
+            guard !Task.isCancelled else {
+                log.debug("Stopped a fetch: its task was cancelled")
+                throw .cancelled
+            }
             guard !byRelay.isEmpty else {
-                log.warning("Didn't fetch: each of the \(sources.count) relay(s) closed the request")
+                log.warning("Didn't fetch: each of the \(sources.count) relay(s) closed the request or went away")
                 throw .noRelayAnswered
             }
             switch pager.read(Array(byRelay.joined())) {
@@ -84,22 +94,29 @@ extension RelayPool {
         }
     }
 
-    /// Asks the relay at `url` for `window`, split to what it publishes it takes, one request at a time; `nil` when it
-    /// closes a request, or is no longer connected once it has answered.
+    /// Asks the relay at `url` for `window`, split to what it publishes it takes, one request at a time; `nil`, which
+    /// leaves it out of the page, when it closes a request, is no longer connected once it has answered, or the
+    /// fetch's task is cancelled.
     private func answers(from url: URL, to window: [Filter]) async -> [FetchAnswer]? {
+        let requests = FilterPlan(window, limits: publishedLimits(of: url).limits).requests
         var answers: [FetchAnswer] = []
-        for request in FilterPlan(window, limits: publishedLimits(of: url).limits).requests {
-            guard let events = await storedEvents(on: url, matching: request) else {
-                log.debug("\(redacted: url.absoluteString) closed a fetch's request")
-                return nil
-            }
+        for request in requests {
+            guard let events = await storedEvents(on: url, matching: request) else { break }
             answers.append(FetchAnswer(filters: request, events: events))
         }
-        return connectedRelays().contains(url) ? answers : nil
+        guard answers.count == requests.count, connectedRelays().contains(url) else {
+            if !Task.isCancelled {
+                log.warning("""
+                    Left \(redacted: url.absoluteString) out of a fetch's page: it closed a request or went away
+                    """)
+            }
+            return nil
+        }
+        return answers
     }
 
     /// The stored events the relay at `url` sends for `filters`, up to the end of them; `nil` when it closes the
-    /// request instead.
+    /// request instead, or its subscription ends first, as it does when the fetch's task is cancelled.
     private func storedEvents(on url: URL, matching filters: [Filter]) async -> [Event]? {
         guard let subscription = try? await subscribe(to: filters, on: [url]) else { return nil }
         defer { unsubscribe(subscription) }
