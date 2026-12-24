@@ -160,7 +160,7 @@ public struct RelayReason: Sendable, Hashable {
     /// | Answer | Meaning |
     /// |---|---|
     /// | `duplicate:` | ``Meaning/done`` |
-    /// | `held`, the plan's held pattern | ``Meaning/held`` |
+    /// | The plan's held pattern, such as `restricted: held …` | ``Meaning/held`` |
     /// | A rule `[dates.past]` | ``Meaning/tooOld`` |
     /// | A quota rule, ``RuleRef/isLimitReached`` | ``Meaning/refused`` |
     /// | `rate-limited:` | ``Meaning/retrySoon`` |
