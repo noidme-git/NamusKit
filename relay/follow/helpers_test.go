@@ -49,15 +49,27 @@ func newWatchedClock() watchedClock {
 	return watchedClock{testkit.NewManualClock(start()), make(chan time.Duration, 64)}
 }
 
+// After starts the wait, then tells the test of it, so the test's Advance never comes before the wait it moves on.
 func (c watchedClock) After(d time.Duration) <-chan time.Time {
+	fire := c.ManualClock.After(d)
 	c.waits <- d
-	return c.ManualClock.After(d)
+	return fire
+}
+
+// expectWait takes the next wait the follower started, checks how long it is, and moves the clock on to its end.
+func (c watchedClock) expectWait(t *testing.T, want time.Duration) {
+	t.Helper()
+	if got := <-c.waits; got != want {
+		t.Fatalf("waits %v, want %v", got, want)
+	}
+	c.Advance(want)
 }
 
 // running is a follower running on its own goroutine: what it handed on, the states it entered and, once it has
 // returned, its error.
 type running struct {
 	handled chan nostr.Event
+	gated   chan struct{} // while it holds a signal, handle waits for open before it hands an event on
 	states  chan follow.State
 	done    chan struct{} // closed once Run has returned
 	err     error         // what Run returned, once done is closed
@@ -68,10 +80,26 @@ type running struct {
 // the test. It gives the follower a watched clock when opts has none, and takes its states.
 func run(t *testing.T, source follow.Source, filter nostr.Filter, opts follow.Options) *running {
 	t.Helper()
+	return started(t, source, filter, opts, false)
+}
+
+// runGated runs a follower as run does, with handle waiting from the first event until the test calls open.
+func runGated(t *testing.T, source follow.Source, filter nostr.Filter, opts follow.Options) *running {
+	t.Helper()
+	return started(t, source, filter, opts, true)
+}
+
+// started runs a follower as run does, with handle gated from the first event when gated is true.
+func started(t *testing.T, source follow.Source, filter nostr.Filter, opts follow.Options, gated bool) *running {
+	t.Helper()
 	if opts.Clock == nil {
 		opts.Clock = newWatchedClock()
 	}
-	r := &running{handled: make(chan nostr.Event, 256), states: make(chan follow.State, 256), done: make(chan struct{})}
+	r := &running{handled: make(chan nostr.Event, 256), gated: make(chan struct{}, 1),
+		states: make(chan follow.State, 256), done: make(chan struct{})}
+	if gated {
+		r.gated <- struct{}{}
+	}
 	opts.OnState = func(s follow.State) { r.states <- s }
 	follower, err := follow.New(source, filter, opts)
 	if err != nil {
@@ -82,6 +110,8 @@ func run(t *testing.T, source follow.Source, filter nostr.Filter, opts follow.Op
 	go func() {
 		defer close(r.done)
 		r.err = follower.Run(ctx, func(e nostr.Event) error {
+			r.gated <- struct{}{}
+			<-r.gated
 			r.handled <- e
 			return nil
 		})
@@ -91,6 +121,11 @@ func run(t *testing.T, source follow.Source, filter nostr.Filter, opts follow.Op
 		<-r.done
 	})
 	return r
+}
+
+// open lets handle hand events on again.
+func (r *running) open() {
+	<-r.gated
 }
 
 // waitFor takes the follower's states until it enters want.

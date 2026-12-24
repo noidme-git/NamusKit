@@ -26,9 +26,11 @@ import (
 // Source is a relay as a test scripts it. It satisfies follow.Source. Several goroutines may use it at once.
 type Source struct {
 	lock     sync.Mutex
+	changed  sync.Cond // broadcast when a live read has given what it held, or closed
 	stored   []nostr.Event
 	reads    []*liveRead // the live reads open, in the order they were opened
 	requests []Request
+	fails    []error // the errors the next reads fail with, one each
 }
 
 // Request is a read a Source was asked for: its filter, as the reader gave it, and whether it was live.
@@ -43,12 +45,44 @@ type Request struct {
 type liveRead struct {
 	filter  nostr.Filter
 	pending []nostr.Event
-	wake    chan struct{} // holds a signal when pending has grown
+	giving  bool          // whether the read is giving events it took from pending
+	dropped error         // the error the read breaks with, once Drop has dropped it
+	wake    chan struct{} // holds a signal when pending has grown, or the read was dropped
 }
 
 // NewSource makes a source that holds no events.
 func NewSource() *Source {
-	return &Source{}
+	s := &Source{}
+	s.changed.L = &s.lock
+	return s
+}
+
+// Fail has the next reads fail, one with each error, in order: a read Events is asked for returns the error, as a
+// relay that refuses it or can't be reached.
+func (s *Source) Fail(errs ...error) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	s.fails = append(s.fails, errs...)
+}
+
+// Drop breaks every live read open with err, as a dropped connection does: each gives what it holds, then err.
+func (s *Source) Drop(err error) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	for _, read := range s.reads {
+		read.dropped = err
+		signal(read.wake)
+	}
+}
+
+// Flush waits until every live read open has given what was published for it, its reader has taken the last event
+// and the read is waiting for more, or the read has closed. Call it only while each live read is being ranged.
+func (s *Source) Flush() {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	for slices.ContainsFunc(s.reads, func(read *liveRead) bool { return len(read.pending) > 0 || read.giving }) {
+		s.changed.Wait()
+	}
 }
 
 // Store keeps events on the relay as events that arrived before the test began: a stored read gives them, and no
@@ -128,6 +162,11 @@ func (s *Source) Events(ctx context.Context, f nostr.Filter, live bool) (iter.Se
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	s.requests = append(s.requests, Request{Filter: copied(f), Live: live})
+	if len(s.fails) > 0 {
+		err := s.fails[0]
+		s.fails = s.fails[1:]
+		return nil, err
+	}
 	if !live {
 		return storedRead(s.matching(f)), nil
 	}
@@ -201,19 +240,27 @@ func storedRead(events []nostr.Event) iter.Seq2[nostr.Event, error] {
 	}
 }
 
-// liveEvents gives the events that arrive for read until ctx ends, then gives ctx's error.
+// liveEvents gives the events that arrive for read until it's dropped or ctx ends, then gives the error.
 func (s *Source) liveEvents(ctx context.Context, read *liveRead) iter.Seq2[nostr.Event, error] {
 	return func(yield func(nostr.Event, error) bool) {
 		defer s.close(read)
 		for {
 			s.lock.Lock()
-			pending := read.pending
-			read.pending = nil
+			pending, dropped := read.pending, read.dropped
+			read.pending, read.giving = nil, len(read.pending) > 0
 			s.lock.Unlock()
 			for _, e := range pending {
 				if !yield(e, nil) {
 					return
 				}
+			}
+			s.lock.Lock()
+			read.giving = false
+			s.changed.Broadcast()
+			s.lock.Unlock()
+			if dropped != nil {
+				yield(nostr.Event{}, dropped)
+				return
 			}
 			select {
 			case <-ctx.Done():
@@ -230,6 +277,7 @@ func (s *Source) close(read *liveRead) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	s.reads = slices.DeleteFunc(s.reads, func(open *liveRead) bool { return open == read })
+	s.changed.Broadcast()
 }
 
 // signal leaves a signal on wake, unless one is waiting there already.

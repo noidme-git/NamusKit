@@ -2,8 +2,10 @@ package follow
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"time"
 
@@ -21,7 +23,7 @@ type Source interface {
 	// both included, newest first, and ends after the last one. When f's limit cuts it short, the events it gives are
 	// the newest the relay holds. A live read (live true) gives only the events that arrive after it's held, in the
 	// order they arrive, never a stored one, and ends only with an error. Either gives events as the relay verified
-	// them: a follower doesn't check signatures.
+	// them: a follower doesn't check signatures. Its errors name what failed, never an event, as the follower logs them.
 	//
 	// The sequence is ranged once, and what it holds is let go when the range ends or ctx does.
 	Events(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[nostr.Event, error], error)
@@ -51,6 +53,8 @@ const (
 	Backfilling
 	// Live is a follower handing on the events as they arrive.
 	Live
+	// Reconnecting is a follower whose source failed, waiting to read it again.
+	Reconnecting
 )
 
 // String names the state.
@@ -62,6 +66,8 @@ func (s State) String() string {
 		return "backfilling"
 	case Live:
 		return "live"
+	case Reconnecting:
+		return "reconnecting"
 	}
 	return "an unknown state"
 }
@@ -93,7 +99,8 @@ const (
 	// which a relay answers once and never live; or, for a follower that reads live, one with an until, after which
 	// no event arrives.
 	ErrFilter Error = "follow: a filter with a limit, a search, or an until to read live"
-	// ErrOptions is options no follower takes: an unknown mode; a count or a margin below zero; a window that holds
+	// ErrOptions is options no follower takes: an unknown mode; a count or a margin below zero; a backoff out of its
+	// ranges; a window that holds
 	// fewer IDs than a page holds events, as the window drops the events a page's edge reads again; or a resume point
 	// for a follower that reads live only, which never reads from one.
 	ErrOptions Error = "follow: options out of range"
@@ -134,8 +141,13 @@ type Options struct {
 	// DefaultWindow. It holds at least a page. An event that comes again after its ID is forgotten is handed on again,
 	// as is one that comes again after a restart.
 	Window int
+	// Backoff is how long the follower waits before it reads again after its source fails; the zero value means
+	// DefaultBackoff.
+	Backoff Backoff
 	// Clock is the time the follower dates and waits by; nil means the system's.
 	Clock Clock
+	// Random is where the backoff's jitter comes from; nil means crypto/rand.
+	Random io.Reader
 	// OnState, when set, is told each state the follower enters, on Run's goroutine, so it must return at once.
 	OnState func(State)
 	// Log takes a line for each thing the follower does that its operator may want to know: its states, its
@@ -151,7 +163,9 @@ type Follower struct {
 	margin  time.Duration
 	page    int
 	queue   int
+	backoff Backoff
 	clock   Clock
+	random  io.Reader
 	onState func(State)
 	log     func(line string)
 
@@ -190,15 +204,21 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 	if opts.Window == 0 {
 		opts.Window = DefaultWindow
 	}
-	if opts.Window < opts.Page {
+	if opts.Backoff == (Backoff{}) {
+		opts.Backoff = DefaultBackoff()
+	}
+	if opts.Window < opts.Page || !opts.Backoff.isValid() {
 		return nil, ErrOptions
 	}
 	if opts.Clock == nil {
 		opts.Clock = systemClock{}
 	}
+	if opts.Random == nil {
+		opts.Random = rand.Reader
+	}
 	f := &Follower{source: source, filter: filter, mode: opts.Mode, margin: opts.Margin, page: opts.Page,
-		queue: opts.Queue, clock: opts.Clock, onState: opts.OnState, log: opts.Log, seen: newWindow(opts.Window),
-		resume: opts.Resume, name: fingerprint(filter)}
+		queue: opts.Queue, backoff: opts.Backoff, clock: opts.Clock, random: opts.Random, onState: opts.OnState,
+		log: opts.Log, seen: newWindow(opts.Window), resume: opts.Resume, name: fingerprint(filter)}
 	if f.resume != nil {
 		if err := f.loadPoint(); err != nil {
 			return nil, err
@@ -209,18 +229,38 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 
 // Run reads the source and hands each event the filter matches on to handle, until ctx ends, when it returns ctx's
 // error, or, for a follower that backfills only, until it has read the stored events, when it returns nil. It
-// returns the first error handle returns, as it is, and hands nothing on after it.
+// returns the first error handle returns, as it is, and hands nothing on after it. When the source fails, or more
+// events arrive while it backfills than Options.Queue holds, it waits by its backoff and reads again from its resume
+// point, its waits growing while the failures follow one another, and starting again from the first once a read
+// has gone live. Run is called once at a time.
 func (f *Follower) Run(ctx context.Context, handle func(nostr.Event) error) error {
 	defer f.enter(Stopped)
 	defer func() { f.save(f.clock.Now()) }()
-	err := f.cycle(ctx, handle)
-	if ctx.Err() != nil {
-		return ctx.Err()
+	failures := 0
+	for {
+		wentLive, err := f.cycle(ctx, handle)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if refused, isRefusal := errors.AsType[handleError](err); isRefusal {
+			return refused.err
+		}
+		if err == nil {
+			return nil
+		}
+		if wentLive {
+			failures = 0
+		}
+		failures++
+		wait := f.backoff.wait(failures, randomUnit(f.random))
+		f.enter(Reconnecting)
+		f.logf("follow: reading again in %v, after %d failures in a row: %v", wait, failures, err)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-f.clock.After(wait):
+		}
 	}
-	if refused, isRefusal := errors.AsType[handleError](err); isRefusal {
-		return refused.err
-	}
-	return err
 }
 
 // handleError is an error handle returned, which ends Run.
@@ -230,15 +270,16 @@ type handleError struct {
 
 func (e handleError) Error() string { return e.err.Error() }
 
-// cycle opens the live read, backfills, then hands on the events that arrive, until a read breaks.
-func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) error {
+// cycle opens the live read, backfills, then hands on the events that arrive, until a read breaks, and reports
+// whether it went live. It returns nil only for a follower that backfills only, once it has.
+func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (wentLive bool, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var arrivals *queue
 	if f.mode != BackfillOnly {
 		events, err := f.source.Events(ctx, f.filter, true)
 		if err != nil {
-			return err
+			return false, err
 		}
 		arrivals = hold(events, f.queue)
 		defer arrivals.let(cancel)
@@ -246,25 +287,26 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) er
 	if f.mode != LiveOnly {
 		f.enter(Backfilling)
 		if err := f.backfill(ctx, handle); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if arrivals == nil {
-		return nil
+		return false, nil
 	}
 	f.enter(Live)
+	f.logf("follow: live")
 	for e := range arrivals.items {
 		if !f.filter.Matches(e) {
 			continue
 		}
 		if err := f.handOn(e, handle); err != nil {
-			return err
+			return true, err
 		}
 		now := f.clock.Now()
 		f.advance(e.CreatedAt, now)
 		f.checkpoint(now)
 	}
-	return arrivals.end
+	return true, arrivals.end
 }
 
 // backfill hands on the stored events the filter matches, from the newest back, by pages. Each page asks for the
