@@ -143,6 +143,9 @@ enum LogCoverage {
         "AppAttestService": "A protocol: the device's App Attest service, which the attestation calls and logs around.",
         "AppAttestError": "A value: the App Attest service's error, which the attestation logs as it handles it.",
         "SystemAppAttest": "An adapter: it passes each call to the system's App Attest service and maps what failed.",
-        "AttestationClientData": "A value: the client data a proof is over, and its hash; pure value code."
+        "AttestationClientData": "A value: the client data a proof is over, and its hash; pure value code.",
+        "PassphraseSealing": "Pure cryptography: it seals and opens with a passphrase, and throws what went wrong.",
+        "PassphraseStrength": "A value: scrypt's cost for sealing with a passphrase.",
+        "SealedSecret": "A value: a secret sealed with a passphrase, in its parts."
     ]
 }

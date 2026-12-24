@@ -33,8 +33,8 @@ public enum IdentityError: Error, Equatable, Sendable {
     /// another type.
     case malformedStoredData
 
-    /// The sealed data didn't authenticate: it was changed, it was sealed for another key, the associated data
-    /// differs, or a signed message's signature doesn't match its sender and its recipient.
+    /// The sealed data didn't authenticate: it was changed, it was sealed for another key or with another passphrase,
+    /// the associated data differs, or a signed message's signature doesn't match its sender and its recipient.
     case authenticationFailed
 
     /// CryptoKit couldn't sign the message. Not expected with a valid key.
@@ -58,4 +58,8 @@ public enum IdentityError: Error, Equatable, Sendable {
 
     /// The task was cancelled before the work finished, so it stopped and gave nothing back.
     case cancelled
+
+    /// The secret was sealed at a higher ``PassphraseStrength`` than the caller allows opening it at, so it wasn't
+    /// opened: it would take more memory and time than the caller chose to give.
+    case strengthAboveLimit
 }
