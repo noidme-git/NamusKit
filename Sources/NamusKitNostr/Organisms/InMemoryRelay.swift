@@ -1,0 +1,224 @@
+import Foundation
+import NamusKitRealtime
+
+/// A relay kept in memory, for tests and previews: a ``RelayService`` that stores events as relays do, answers each
+/// publish as they do, and serves subscriptions, with no network and on the date the app's `now` gives.
+///
+/// ```swift
+/// let clock = ManualClock()
+/// let relay = InMemoryRelay(url: URL(string: "wss://relay.example.com")!, now: { clock.date })
+/// let notes = Notes(relays: relay)       // code that takes any RelayService
+///
+/// await notes.post(note)
+/// #expect(await relay.storedEvents == [note])
+/// ```
+///
+/// It checks each event's ID and signature, and answers as strfry does: `duplicate: have this event` with an
+/// acceptance for an event it holds already, and `invalid: bad signature` or `invalid: id mismatch` for one that isn't
+/// authentic. Its policy refuses an event with the reason it gives, such as `restricted: held for review`, which a
+/// plan's ``PublishPlan/heldAnswer`` reads as held. The answers mean what ``RelayReason/meaning(held:)`` says, so a
+/// publish gives the verdict a ``RelayPool`` would give for them.
+///
+/// It plays the relay, not the pool's checks before sending: it publishes no limits, so it's sent what a pool would
+/// keep back, and it answers that as a relay does.
+///
+/// A subscription gets the stored events that match, newest first and of one date the lower ID first, each filter's
+/// ``Filter/limit`` taking its newest; then ``SubscriptionUpdate/endOfStoredEvents``; then each new event that matches,
+/// as it's taken. While the relay is unreachable (``setReachable(_:)``) it takes nothing, a subscription gets no stored
+/// events, only their end, and ``connectedRelays()`` is empty, so a reader can tell that nobody answered.
+///
+/// It logs nothing: it stands in for a relay, whose answers the code under test logs.
+public actor InMemoryRelay: RelayService {
+    /// The relay's URL, which its answers and its subscriptions' events carry.
+    public nonisolated let url: URL
+
+    /// Every event sent to it while reachable, in order, whether it took it or not.
+    public private(set) var receivedEvents: [Event] = []
+
+    private let now: @Sendable () -> Date
+    private var policy: @Sendable (Event) -> RelayReason?
+    private var isReachable = true
+    /// The events it keeps, by ID.
+    private var kept: [Event.ID: Event] = [:]
+    /// The open subscriptions, by ID.
+    private var subscriptions: [String: OpenSubscription] = [:]
+    /// The last token given to a subscription; tokens are never reused.
+    private var lastToken: UInt64 = 0
+
+    /// Creates an empty relay, reachable, that takes every authentic event its policy lets through.
+    ///
+    /// - Parameters:
+    ///   - url: The relay's URL.
+    ///   - now: The relay's date, which an event's date and expiry are judged against.
+    ///   - policy: Why the relay refuses an event, such as `RelayReason("restricted: held for review")`, or `nil` to
+    ///     take it; it takes every event by default.
+    public init(
+        url: URL,
+        now: @escaping @Sendable () -> Date = { Date() },
+        policy: @escaping @Sendable (Event) -> RelayReason? = { _ in nil }
+    ) {
+        self.url = url
+        self.now = now
+        self.policy = policy
+    }
+
+    /// The events it keeps now, newest first, and of one date the lower ID first.
+    public var storedEvents: [Event] {
+        Self.ordered(kept.values)
+    }
+
+    /// Makes the relay reachable or not. Unreachable, it takes nothing, and a subscription gets only the end of the
+    /// stored events, then the new ones once it's reachable again.
+    public func setReachable(_ isReachable: Bool) {
+        self.isReachable = isReachable
+    }
+
+    /// Replaces the relay's policy: why it refuses an event, or `nil` to take it.
+    public func setPolicy(_ policy: @escaping @Sendable (Event) -> RelayReason?) {
+        self.policy = policy
+    }
+
+    // MARK: RelayService
+
+    /// Publishes `event` to the relay, as `plan` says, and returns its answer with the plan's verdict on it.
+    ///
+    /// The relay is sent the event when the plan's ``PublishPlan/relays`` name it, or are every relay, and no relay
+    /// but this one must accept it; otherwise it's sent nothing, and the verdict is a retry, as for a pool without
+    /// the relays the plan needs. A `pow:` reason from the policy is final, as the relay publishes no work it asks for.
+    public func publish(_ event: Event, plan: PublishPlan) -> PublishResult {
+        let needed = plan.acceptance.relays
+        guard (plan.relays?.contains(url) ?? true) || needed.contains(url), needed.isSubset(of: [url]) else {
+            return PublishResult(eventID: event.id, outcomes: [:], verdict: .retry(after: nil))
+        }
+        let outcome = receive(event)
+        let verdict = PublishVerdict(outcome, held: plan.heldAnswer, moreWork: nil)
+        return PublishResult(eventID: event.id, outcomes: [url: outcome], verdict: verdict)
+    }
+
+    /// Subscribes to the stored and new events that match any of `filters`. On relays that don't include this one, the
+    /// subscription gets only the end of the stored events, and ends.
+    ///
+    /// - Parameters:
+    ///   - filters: Which events to deliver: those matching any of them.
+    ///   - urls: The relays to subscribe on; every relay, this one, by default.
+    ///   - id: The subscription's ID, at most 64 characters; a random one by default. A new subscription with the ID
+    ///     of an open one ends that one.
+    /// - Throws: ``NostrError/invalidSubscriptionID`` for an empty or overlong ID.
+    public func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>? = nil,
+        id: String? = nil
+    ) throws(NostrError) -> Subscription {
+        let id = id ?? SubscriptionID.random()
+        try SubscriptionID.validate(id)
+        subscriptions.removeValue(forKey: id)?.continuation.finish()
+        lastToken += 1
+        let (updates, continuation) = AsyncStream.makeStream(of: SubscriptionUpdate.self)
+        let subscription = Subscription(id: id, token: lastToken, updates: updates)
+        guard urls?.contains(url) ?? true else {
+            continuation.yield(.endOfStoredEvents)
+            continuation.finish()
+            return subscription
+        }
+        if isReachable {
+            for event in storedMatches(of: filters) {
+                continuation.yield(.event(event, relay: url))
+            }
+        }
+        continuation.yield(.endOfStoredEvents)
+        subscriptions[id] = OpenSubscription(token: lastToken, filters: filters, continuation: continuation)
+        return subscription
+    }
+
+    /// Ends a subscription. Does nothing for one already ended, or replaced by a newer one with the same ID.
+    public func unsubscribe(_ subscription: Subscription) {
+        guard subscriptions[subscription.id]?.token == subscription.token else { return }
+        subscriptions.removeValue(forKey: subscription.id)?.continuation.finish()
+    }
+
+    /// The relay's URL while it's reachable, and none while it isn't.
+    public func connectedRelays() -> Set<URL> {
+        isReachable ? [url] : []
+    }
+
+    // MARK: Taking events
+
+    /// The relay's answer to `event`, which it takes when it's authentic, new and allowed.
+    private func receive(_ event: Event) -> PublishOutcome {
+        guard isReachable else { return .failed(.connectionFailed(.cannotConnectToHost)) }
+        receivedEvents.append(event)
+        if let invalidity = Self.invalidity(of: event) {
+            return .refused(invalidity)
+        }
+        if kept[event.id] != nil {
+            return .accepted(Answer.duplicate)
+        }
+        if let refusal = policy(event) {
+            return .refused(refusal)
+        }
+        kept[event.id] = event
+        deliver(event)
+        return .accepted(Answer.taken)
+    }
+
+    /// Why `event` isn't authentic, as strfry words it, or `nil` when it is: its ID must be its content's, and its
+    /// signature its author's.
+    private static func invalidity(of event: Event) -> RelayReason? {
+        guard event.unsignedEvent.id == event.id else { return Answer.idMismatch }
+        guard event.author.isValidSignature(event.signature, for: event.id.rawRepresentation) else {
+            return Answer.badSignature
+        }
+        return nil
+    }
+
+    /// Sends `event` to every open subscription it matches, forgetting those no longer iterated.
+    private func deliver(_ event: Event) {
+        for (id, open) in subscriptions where open.filters.contains(where: { $0.matches(event) }) {
+            if case .terminated = open.continuation.yield(.event(event, relay: url)) {
+                subscriptions[id] = nil
+            }
+        }
+    }
+
+    // MARK: Reading
+
+    /// The kept events that match any of `filters`, newest first, each filter's limit taking its newest.
+    private func storedMatches(of filters: [Filter]) -> [Event] {
+        let events = storedEvents
+        var chosen = Set<Event.ID>()
+        for filter in filters {
+            let matches = events.lazy.filter(filter.matches).prefix(max(0, filter.limit ?? .max))
+            chosen.formUnion(matches.map(\.id))
+        }
+        return events.filter { chosen.contains($0.id) }
+    }
+
+    /// `events` newest first, and of one date the lower ID first (NIP-01).
+    private static func ordered(_ events: some Sequence<Event>) -> [Event] {
+        events.sorted { lhs, rhs in
+            lhs.createdAt != rhs.createdAt
+                ? lhs.createdAt > rhs.createdAt
+                : lhs.id.rawRepresentation.lexicographicallyPrecedes(rhs.id.rawRepresentation)
+        }
+    }
+
+    /// A subscription the relay sends new events to.
+    private struct OpenSubscription {
+        /// The token of the subscribe call that opened it.
+        let token: UInt64
+        let filters: [Filter]
+        let continuation: AsyncStream<SubscriptionUpdate>.Continuation
+    }
+
+    /// The relay's answers, in strfry's words.
+    private enum Answer {
+        /// An event it took.
+        static let taken = RelayReason("")
+        /// An event it holds already.
+        static let duplicate = RelayReason("duplicate: have this event")
+        /// An event whose signature isn't its author's.
+        static let badSignature = RelayReason("invalid: bad signature")
+        /// An event whose ID isn't its content's.
+        static let idMismatch = RelayReason("invalid: id mismatch")
+    }
+}

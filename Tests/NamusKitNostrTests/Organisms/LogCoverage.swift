@@ -65,6 +65,8 @@ enum LogCoverage {
         "PublishPlan": "A value: how to publish an event; the pool logs the verdict it reaches under it.",
         "PublishVerdict": "A value: what a plan's answers mean, which the pool logs by its case and code.",
         "PublishResult": "A value: the answers and the verdict, which the pool logs as it gives them.",
+        "RelayService": "A seam: where code publishes and reads; the pool behind it logs, and so do its callers.",
+        "InMemoryRelay": "A stand-in for a relay in tests and previews, whose answers the code under test logs.",
         "RelayReason": "A value: a relay's code and text; logs carry only the code.",
         "NostrError": "A value: the error this kit throws, which the relay and the pool log as they throw it.",
         "PrivateKey": "A value: a secret key, which signs and never shows itself.",
