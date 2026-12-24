@@ -47,6 +47,15 @@ func (c committing) Commit(policy.Input, policy.FactsWriter) {
 	c.trace.add("commit " + c.id)
 }
 
+// holdCommitting is a fake rule that commits, and also commits what a held event teaches, recording each commit.
+type holdCommitting struct {
+	committing
+}
+
+func (c holdCommitting) CommitHold(policy.Input, policy.FactsWriter) {
+	c.trace.add("commit hold " + c.id)
+}
+
 // writer is policytest's Facts, knowing nothing, with each write recorded into a trace, in order with the fake rules'
 // checks and commits.
 type writer struct {
@@ -286,6 +295,10 @@ func (p panicking) Commit(policy.Input, policy.FactsWriter) {
 	panic("cannot commit")
 }
 
+func (p panicking) CommitHold(policy.Input, policy.FactsWriter) {
+	panic("cannot commit a hold")
+}
+
 // secretText is an event's text that no answer may repeat.
 const secretText = "words only this event holds"
 
@@ -388,6 +401,59 @@ func TestCommitFailure(t *testing.T) {
 	}
 	if want := []string{"accept", "commit a", "commit c"}; !slices.Equal(calls.calls, want) {
 		t.Errorf("recorded %q, want %q: a committer's panic stops no other", calls.calls, want)
+	}
+}
+
+func TestCommitHeld(t *testing.T) {
+	sent := time.Date(2026, 12, 24, 9, 30, 0, 0, time.UTC)
+	in := policytest.NewSender("alice").Input(nostr.Event{CreatedAt: sent.Unix(), Kind: 1, Content: "a note"}, sent)
+	holding := func(calls *trace, id string, a answer) policy.Rule {
+		return holdCommitting{committing{rule{id: id, verdict: a.verdict, has: a.has, trace: calls}}}
+	}
+	tests := []struct {
+		name   string
+		made   func(calls *trace) []policy.Rule
+		resent bool // the facts hold the event already
+		want   []string
+		failed []string
+	}{
+		{"a held event is kept, then each rule that commits holds commits, in the chain's order",
+			func(calls *trace) []policy.Rule {
+				return []policy.Rule{holding(calls, "a", says(newKey)), committing{rule{id: "b", trace: calls}},
+					holding(calls, "c", silent)}
+			}, false, []string{"hold", "commit hold a", "commit hold c"}, nil},
+		{"an accepted event commits no hold",
+			func(calls *trace) []policy.Rule {
+				return []policy.Rule{holding(calls, "a", silent), committing{rule{id: "b", trace: calls}}}
+			}, false, []string{"accept", "commit a", "commit b"}, nil},
+		{"a refused event records nothing",
+			func(calls *trace) []policy.Rule {
+				return []policy.Rule{holding(calls, "a", says(newKey)), holding(calls, "b", says(refusal))}
+			}, false, nil, nil},
+		{"a held event sent again records nothing",
+			func(calls *trace) []policy.Rule { return []policy.Rule{holding(calls, "a", says(newKey))} },
+			true, nil, nil},
+		{"a panic stops no other rule's commit of a hold",
+			func(calls *trace) []policy.Rule {
+				return []policy.Rule{holding(calls, "a", says(newKey)), panicking{id: "b", trace: calls},
+					holding(calls, "c", silent)}
+			}, false, []string{"hold", "commit hold a", "commit hold c"}, []string{"b"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var calls trace
+			c := newChain(t, test.made(&calls), chain.Options{RuleRefs: true})
+			w := &writer{trace: &calls}
+			if test.resent {
+				w.Holds = map[string]policytest.Held{in.Event.ID: {Input: in, Reasons: []nostr.Reason{newKey.Reason}}}
+			}
+			d := c.Decide(in, w)
+			calls.calls = nil
+			failed := c.Commit(in, d, w)
+			if !slices.Equal(calls.calls, test.want) || !slices.Equal(failed, test.failed) {
+				t.Errorf("recorded %q and failed %q, want %q and %q", calls.calls, failed, test.want, test.failed)
+			}
+		})
 	}
 }
 

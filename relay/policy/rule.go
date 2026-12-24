@@ -9,14 +9,24 @@ type Rule interface {
 	// have one ID.
 	ID() string
 	// Check gives the rule's verdict on in, which it may read f to give, or false for no opinion. It reads the time
-	// from in.Now. It writes no facts: what an accepted event teaches the relay, the rule records as a Committer.
+	// from in.Now. It writes no facts: what an accepted or held event teaches the relay, the rule records as a
+	// Committer or a HoldCommitter.
 	Check(in Input, f Facts) (Verdict, bool)
 }
 
 // Committer is a rule that records what an accepted event teaches the relay, such as the counts a quota keeps. Its
-// chain calls Commit only once it has accepted the event, after every rule's Check, so a refused or held event
-// records nothing.
+// chain calls Commit only once it has accepted the event, after every rule's Check, so a refused event records
+// nothing, and a held one only what a HoldCommitter records of it.
 type Committer interface {
 	// Commit records what in teaches the relay, through w.
 	Commit(in Input, w FactsWriter)
+}
+
+// HoldCommitter is a rule that records what an event held for review teaches the relay, such as the counts a quota
+// keeps, so the events a relay holds count as those it accepts do, and a key can't send more for review than it could
+// have taken live. Its chain calls CommitHold only once it holds the event, after every rule's Check, and after the
+// relay keeps the event (FactsWriter.Hold).
+type HoldCommitter interface {
+	// CommitHold records what in, held for review, teaches the relay, through w.
+	CommitHold(in Input, w FactsWriter)
 }

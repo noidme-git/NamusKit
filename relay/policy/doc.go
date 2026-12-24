@@ -2,7 +2,7 @@
 // share. An Input is one event as the relay received it, and where from. A Rule reads it, with the Facts the relay
 // keeps about what came before, and gives a Verdict, or no opinion: accept, reject, refuse in silence
 // (ShadowReject), or hold for review. A Rule that is also a Committer records what it learnt, through a FactsWriter,
-// once its chain accepts the event.
+// once its chain accepts the event; one that is a HoldCommitter, once its chain holds it.
 //
 // Package chain runs a profile's rules in order and decides; package profile reads a profile and builds its chain;
 // each rule package registers its rules with a profile's Registry; and package plugin reads the requests a relay

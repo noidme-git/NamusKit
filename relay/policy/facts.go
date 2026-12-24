@@ -44,9 +44,9 @@ type FactsWriter interface {
 	// SetAddress records what the relay keeps of an address, in place of what it kept. A committer calls it as its
 	// chain accepts a version of an address, or an event that frees one's slot.
 	SetAddress(a nostr.Address, facts AddressFacts)
-	// SetTally records a tally by name, in place of what was kept. A committer calls it as its chain accepts an event
-	// the tally counts. A rule names its tallies starting with its ID and a colon, so no two rules' tallies meet. A
-	// relay may forget a tally once it has lapsed.
+	// SetTally records a tally by name, in place of what was kept. A committer calls it as its chain accepts or holds
+	// an event the tally counts. A rule names its tallies starting with its ID and a colon, so no two rules' tallies
+	// meet. A relay may forget a tally once it has lapsed.
 	SetTally(name string, t Tally)
 }
 
