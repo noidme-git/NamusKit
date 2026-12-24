@@ -5,7 +5,7 @@ import Testing
 
 /// The push pass values: the classes an app names, the pass a holder keeps, the audience a pass is made for, and the
 /// policy that times making and renewing them.
-@Suite("Push pass values")
+@Suite("Push pass values", .timeLimit(.minutes(1)))
 struct PushPassValueTests {
     /// Classes as an app names them: the kit names none of its own.
     static let calls = PushClasses(rawValue: 1)
