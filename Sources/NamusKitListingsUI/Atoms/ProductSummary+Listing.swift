@@ -8,9 +8,10 @@ extension ProductSummary {
     /// a range and a period included, and whether it's sponsored then, by a paid placement active while it's live
     /// (``NamusKitListings/Listing/isSponsored(at:)``), so a paid listing is always labelled.
     ///
-    /// The cover is the first photo, loaded by its address, and read by VoiceOver as its caption, or the title where
-    /// it has none. A listing with no uploaded photo shows none. Whether the price is open to offers, and the listing's
-    /// state, are the app's to show, as `notes` and `highlights`.
+    /// The cover is the first photo, loaded by the address of the smaller copy the backend keeps of it
+    /// (``NamusKitListings/Listing/Photo/thumbnailURL``), or by its own where the backend keeps none, and read by
+    /// VoiceOver as its caption, or the title where it has none. A listing with no uploaded photo shows none. Whether
+    /// the price is open to offers, and the listing's state, are the app's to show, as `notes` and `highlights`.
     ///
     /// ```swift
     /// ProductCard(ProductSummary(listing, at: now, notes: listing.content.pricing?.isNegotiable == true
@@ -38,7 +39,7 @@ extension ProductSummary {
             title: Text(verbatim: content.title),
             subtitle: subtitle,
             image: content.photos.first.flatMap { cover in
-                cover.url.map { url in
+                (cover.thumbnailURL ?? cover.url).map { url in
                     ImageReference(
                         id: url.absoluteString,
                         accessibilityLabel: Text(verbatim: cover.caption ?? content.title)
