@@ -69,7 +69,8 @@ struct ReportHarness {
     let operatorRelay = PlayedRelay(url: operatorURL)
     let publicRelay = PlayedRelay(url: publicURL)
     let pool: RelayPool
-    let secrets = InMemorySecretStore()
+    /// Where the one-time keys are kept: in memory, failing when a test says so.
+    let secrets = FaultInjectingSecretStore()
     let service: NostrReportService
 
     /// The relays' sockets, once each is open.
@@ -79,7 +80,11 @@ struct ReportHarness {
         let publicRelay: ScriptedSocket
     }
 
-    init(delivery: NostrReportService.Delivery = privately, proofOfWork: ProofOfWork? = ProofOfWork()) {
+    init(
+        delivery: NostrReportService.Delivery = privately,
+        proofOfWork: ProofOfWork? = ProofOfWork(),
+        log: Log = .disabled
+    ) {
         pool = RelayPool(relays: [operatorRelay.relay, publicRelay.relay], clock: ManualClock(), now: { Samples.now })
         let source = CatalogueSource(
             pool: catalogueRelay.pool,
@@ -100,7 +105,8 @@ struct ReportHarness {
             oneTimeKeys: secrets,
             proofOfWork: proofOfWork,
             clock: ManualClock(),
-            now: { Samples.now }
+            now: { Samples.now },
+            log: log
         )
     }
 

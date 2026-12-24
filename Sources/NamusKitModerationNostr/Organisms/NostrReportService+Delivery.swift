@@ -160,6 +160,13 @@ actor OneTimeKeys {
         return key
     }
 
+    /// Removes every key kept, for a data wipe.
+    ///
+    /// - Throws: What the store throws, as while the device is locked.
+    func removeAll() throws {
+        try store.remove(Self.entry)
+    }
+
     /// The keys kept, by ticket number.
     private func kept() throws -> [String: Data] {
         guard let data = try store.load(Self.entry) else { return [:] }

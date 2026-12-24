@@ -46,7 +46,7 @@ import NamusKitNostr
 /// other refusal, gives ``ModerationError/refused``.
 ///
 /// Its log, under "moderation-nostr.reports", holds the delivery, verdicts and error cases, never a report's words,
-/// subject, number or keys.
+/// subject, number or keys. ``register(into:)`` adds the step that removes the one-time keys to the app's data wipe.
 public struct NostrReportService: ReportService {
     /// How reports travel to the operator.
     public enum Delivery: Sendable, Hashable {
@@ -169,6 +169,28 @@ public struct NostrReportService: ReportService {
     public func appeal(_ number: ReportTicket.Number, statement: String) async throws(ModerationError) {
         log.notice("Asked to appeal over Nostr, which takes no appeals yet: unavailable")
         throw .unavailable
+    }
+
+    /// Adds the service's step to a data wipe, under the ID "moderation-nostr.reports": it removes the one-time keys
+    /// of anonymous reports, so nothing on the device ties the person to a report they filed anonymously. A report
+    /// filed anonymously after the wipe is sealed by a new key.
+    ///
+    /// When the secret store can't remove them, as before the device's first unlock, the step throws, so the wipe
+    /// stays pending and runs it again.
+    ///
+    /// - Parameter registry: The registry the app builds its data wipe from.
+    public func register(into registry: inout Registry) {
+        let oneTimeKeys = oneTimeKeys
+        let log = log
+        registry.add(DataWipe.Step("moderation-nostr.reports") {
+            do {
+                try await oneTimeKeys.removeAll()
+            } catch {
+                log.error("Couldn't remove the one-time keys of anonymous reports, for a data wipe: \(error)")
+                throw error
+            }
+            log.info("Removed the one-time keys of anonymous reports, for a data wipe")
+        })
     }
 
     /// The NIP-56 category `reason` is sent under: the one its "nip56" extra names, else "other".
