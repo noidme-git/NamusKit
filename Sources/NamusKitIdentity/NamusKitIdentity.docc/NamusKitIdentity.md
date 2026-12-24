@@ -44,6 +44,19 @@ mirrors.
 - ``PublicAgreementKey``
 - ``SecretKey``
 
+### Passphrase sealing
+
+``PassphraseSealing`` seals any secret with a passphrase, for a backup a person can carry to another device and open
+there: scrypt derives a key from the passphrase at a ``PassphraseStrength``, and XChaCha20-Poly1305 seals the secret
+under it into a ``SealedSecret``, whose parts the app keeps in a format of its own. The standard strength takes 64 MiB,
+more than a notification service extension may use, so it never runs in one: the system would end the extension.
+Whether to offer a passphrase backup, and the words that ask for the passphrase and say what losing it means, are the
+app's choice; the kit makes no backup on its own.
+
+- ``PassphraseSealing``
+- ``PassphraseStrength``
+- ``SealedSecret``
+
 ### Stored keys
 
 A ``KeyRing`` keeps any key type that conforms to ``StoredKey``, each type under a namespace of its own, and adds

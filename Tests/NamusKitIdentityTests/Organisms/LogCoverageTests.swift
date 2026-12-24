@@ -8,7 +8,8 @@ import Testing
 ///
 /// Each test names keys with names that start with "alice", and checks that no message shows them, the fingerprints
 /// or the keys. The tests drive ``KeyRing`` and ``InstallAttestation``, so they sit with the organisms; they're in
-/// LogCoverageTests+KeyRing.swift and LogCoverageTests+Attestation.swift.
+/// LogCoverageTests+KeyRing.swift and LogCoverageTests+Attestation.swift. LogCoverageTests+Sealing.swift logs what
+/// ``PassphraseSealing`` throws, as its caller does.
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: Data(0..<32))
@@ -143,6 +144,9 @@ enum LogCoverage {
         "AppAttestService": "A protocol: the device's App Attest service, which the attestation calls and logs around.",
         "AppAttestError": "A value: the App Attest service's error, which the attestation logs as it handles it.",
         "SystemAppAttest": "An adapter: it passes each call to the system's App Attest service and maps what failed.",
-        "AttestationClientData": "A value: the client data a proof is over, and its hash; pure value code."
+        "AttestationClientData": "A value: the client data a proof is over, and its hash; pure value code.",
+        "PassphraseSealing": "Pure cryptography: it throws what went wrong, which its caller logs by name only.",
+        "PassphraseStrength": "A value: scrypt's cost for sealing with a passphrase.",
+        "SealedSecret": "A value: a secret sealed with a passphrase, in its parts."
     ]
 }
