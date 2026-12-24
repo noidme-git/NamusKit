@@ -204,6 +204,47 @@ struct NostrListingServiceTests {
         #expect(draft.listingID == id)
     }
 
+    // MARK: People, as the app knows them
+
+    @Test func theAppsMappingOfKeysToPeopleNamesTheOwnerAndTheListingsAndFindsThePersonsOwn() async throws {
+        let accounts: [PublicKey: PersonID] = [
+            Samples.seller.publicKey: .sample("seller-account"),
+            Samples.buyer.publicKey: .sample("buyer-account")
+        ]
+        let people = PersonKeys(
+            key: { person in accounts.first { $0.value == person }?.key },
+            person: { key in accounts[key] }
+        )
+        let service = market.service(people: people)
+        let mine = try await service.create(in: Samples.bicycles, Samples.content(), key: Samples.write)
+        let theirs = try await market.service(signer: LocalSigner(Samples.buyer), people: people)
+            .create(in: Samples.bicycles, Samples.content(), key: .sample("their-write"))
+
+        let own = try await service.ownListings(page: nil)
+
+        #expect(service.owner == .sample("seller-account"))
+        #expect(mine.owner == .sample("seller-account"))
+        #expect(theirs.owner == .sample("buyer-account"))
+        #expect(try await service.listing(mine.id).owner == .sample("seller-account"))
+        #expect(own.listings.map(\.id) == [mine.id])
+        #expect(own.listings.map(\.owner) == [.sample("seller-account")])
+    }
+
+    #if os(macOS)
+    @Test func aMappingThatKnowsNoOneByTheSignersKeyStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            _ = NostrListingService(
+                pool: RelayPool(),
+                signer: LocalSigner(Samples.seller),
+                people: PersonKeys(key: { _ in nil }, person: { _ in nil }),
+                codec: ListingEventCodec(categories: try Samples.categories()),
+                configuration: .init(relay: Marketplace.appURL, indexing: Marketplace.indexing),
+                store: InMemoryFileStore()
+            )
+        }
+    }
+    #endif
+
     // MARK: The data wipe
 
     @Test func theServiceAddsTheStepsThatRemoveItsListingsAndWhereEachWent() {

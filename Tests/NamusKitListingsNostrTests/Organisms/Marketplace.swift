@@ -37,17 +37,19 @@ struct Marketplace {
     }
 
     /// The service as the seller, unless `signer` is another's, over both relays, in euros, publishing to the app's
-    /// relay and copying to `mirrors`, with the sample moderator's labels as decisions.
+    /// relay and copying to `mirrors`, with the sample moderator's labels as decisions, and people named by `people`.
     func service(
         mirrors: Set<URL> = [Self.mirrorURL],
         photos: BlossomClient? = nil,
         signer: any NostrSigner = LocalSigner(Samples.seller),
+        people: PersonKeys = .npub,
         log: Log = .disabled
     ) -> NostrListingService {
         let clock = clock
         return NostrListingService(
             relays: relays,
             signer: signer,
+            people: people,
             codec: codec,
             configuration: .init(
                 relay: Self.appURL,

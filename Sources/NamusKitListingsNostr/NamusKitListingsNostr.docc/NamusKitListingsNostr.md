@@ -44,8 +44,9 @@ A ``ListingEventCodec`` is the area's codec: it writes a listing as NIP-99's cla
 an addressable event its owner signs, and reads one back, another client's too. The area adds the `d` of the listing's
 key, the `g` cells of its place from length 3 to 6, the `t` topics of its category's path and a NIP-40 expiry. A
 listing's identifier is its event's address, `30402:<owner's key in hex>:<key>`, whose key is 26 characters, so the
-address is 97 bytes; its owner is the author's `npub`. A listing is refused before it's signed when its event would be
-larger than the app's relay takes, as ``ListingEventFormat`` reads the relay's published limits.
+address is 97 bytes; its owner is the person the author's key belongs to under the `PersonKeys` the app gives the
+service, the key's `npub` by default. A listing is refused before it's signed when its event would be larger than the
+app's relay takes, as ``ListingEventFormat`` reads the relay's published limits.
 
 ### Where listings go
 

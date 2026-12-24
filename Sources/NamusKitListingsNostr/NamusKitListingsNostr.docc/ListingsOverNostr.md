@@ -40,6 +40,7 @@ Each choice that belongs to an app comes in as a parameter, and the kits' defaul
 | its relay, whose answer decides each change | ``NostrListingService/Configuration/relay`` | none: it's required |
 | public relays each listing is copied to | ``NostrListingService/Configuration/mirrorRelays`` | none |
 | its moderators' keys | ``NostrListingService/Configuration/moderators`` | none |
+| who people are by their keys: the service's owner, each listing's owner and whose listings are the person's own | the service's `people`, NamusKitNostr's `PersonKeys`, the mapping the app's other kits take | `PersonKeys.npub`: a person's ID is their key's `npub` |
 | the answer for a listing held for review | ``NostrListingService/Configuration/heldAnswer`` | `restricted: held …` |
 | the marketplace's currency, the only one prices are searched and ordered in, and its price bands | ``NostrListingService/Configuration/indexing`` | none: it's required; `ListingIndexing`'s standard bands unless the app gives its own |
 | lifetimes, pages and how photos are prepared | ``NostrListingService/Configuration/policy`` | `AreaListingService.Policy.standard` |

@@ -33,8 +33,8 @@ import NamusKitPlacesNostr
 /// - **A listing** is an addressable event its owner signs, NIP-99's classified listing by default, posted in its
 ///   place's cells as `AreaListingService` posts it: its identifier is its address, `<kind>:<owner's key>:<key>`, the
 ///   key 26 characters made from the change that created it, so a create sent again after a lost answer replaces the
-///   first, and its owner is the person its author's key is under NamusKitNostr's `PersonKeys.npub`. Of two versions,
-///   the later one wins.
+///   first, and its owner is the person its author's key belongs to under the service's `PersonKeys`, the key's
+///   `npub` by default. Of two versions, the later one wins.
 /// - **Where it goes.** Each change goes to the app's relay, whose answer decides it, and once the relay has it, to the
 ///   mirrors, whose answers never do; one the relay holds for review is in review, and isn't copied. The answers mean
 ///   what `NostrAreaPostService` says, and a rule that names a field of the event (`[rule@field]`) is a
@@ -110,9 +110,9 @@ public struct NostrListingService: ListingService {
         }
     }
 
-    /// The person the service posts as, the owner of every listing it posts: its signer's key, as NamusKitNostr's
-    /// `PersonKeys.npub` names it. Make the app's `ListingCenter` with it as its account, so the person's own listings
-    /// are theirs to change.
+    /// The person the service posts as, the owner of every listing it posts: the one its signer's key belongs to, as
+    /// the service's `PersonKeys` names them. Make the app's `ListingCenter` with it as its account, so the person's
+    /// own listings are theirs to change.
     public let owner: PersonID
 
     /// The marketplace, over the area of listings.
@@ -128,6 +128,10 @@ public struct NostrListingService: ListingService {
     ///     one deletion: the app makes it as it makes the pool's, on its own network route. Nil by default, which
     ///     sends each event only to the pool's relays.
     ///   - signer: The person's key, which signs their listings, saved listings and photo uploads.
+    ///   - people: Who people are by their keys: the one the signer's key belongs to is the service's ``owner``, a
+    ///     listing's author is its owner, and the person's own listings are those their key signed. NamusKitNostr's
+    ///     neutral mapping by default, where a person's ID is their key's `npub`; an app that knows people by another
+    ///     ID passes the mapping its other kits take, so each person has one ID in all of them.
     ///   - codec: How listings are written as events, and the marketplace's catalogue.
     ///   - configuration: Where listings are published and read.
     ///   - store: Where the service keeps the listings the person posted here, the events being sent, and the relays
@@ -138,10 +142,12 @@ public struct NostrListingService: ListingService {
     ///     marketplace without photos, whose uploads are unsupported.
     ///   - now: Today's date, which dates changes and says what's live.
     ///   - log: Where the service and its parts write, each under its own category.
+    /// - Precondition: `people` knows the person the signer's key belongs to.
     public init(
         pool: RelayPool,
         makeRelay: (@Sendable (URL) -> Relay)? = nil,
         signer: some NostrSigner,
+        people: PersonKeys = .npub,
         codec: ListingEventCodec,
         configuration: Configuration,
         store: some FileStore,
@@ -151,8 +157,8 @@ public struct NostrListingService: ListingService {
     ) {
         let relays: any RelayService = if let makeRelay { PoolRelays(pool: pool, makeRelay: makeRelay) } else { pool }
         self.init(
-            relays: relays, signer: signer, codec: codec, configuration: configuration, store: store, photos: photos,
-            now: now, log: log
+            relays: relays, signer: signer, people: people, codec: codec, configuration: configuration, store: store,
+            photos: photos, now: now, log: log
         )
     }
 
@@ -160,6 +166,7 @@ public struct NostrListingService: ListingService {
     init(
         relays: any RelayService,
         signer: some NostrSigner,
+        people: PersonKeys,
         codec: ListingEventCodec,
         configuration: Configuration,
         store: some FileStore,
@@ -167,11 +174,11 @@ public struct NostrListingService: ListingService {
         now: @escaping @Sendable () -> Date,
         log: Log
     ) {
-        guard let owner = PersonKeys.npub.person(for: signer.publicKey) else {
-            preconditionFailure("Every key's npub is a person's identifier.")
+        guard let owner = people.person(for: signer.publicKey) else {
+            preconditionFailure("The people mapping knows no one by the signer's key, so the service has no owner.")
         }
         let posts = NostrAreaPostService(
-            mapping: AreaEventMapping(codec: codec, labelNamespace: codec.format.labelNamespace),
+            mapping: AreaEventMapping(codec: codec, labelNamespace: codec.format.labelNamespace, people: people),
             relays: relays,
             signing: .single(signer),
             store: store,

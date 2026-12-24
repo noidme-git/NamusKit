@@ -88,6 +88,7 @@ struct ListingReasonVectorTests {
         let service = NostrListingService(
             relays: relay,
             signer: LocalSigner(Samples.seller),
+            people: .npub,
             codec: ListingEventCodec(categories: try Samples.categories()),
             configuration: .init(relay: Marketplace.appURL, indexing: Marketplace.indexing),
             store: InMemoryFileStore(),
