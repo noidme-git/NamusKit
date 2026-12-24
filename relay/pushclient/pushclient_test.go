@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -67,6 +68,10 @@ type reply struct {
 	answer string
 	// hold holds the request unanswered until the client gives up on it.
 	hold bool
+	// location is where a redirect sends the client.
+	location string
+	// raw, at 200, is the body in place of a sealed answer.
+	raw []byte
 }
 
 // fakeRelay is a push relay for the tests: it opens each request with pushenvtest's relay, as a push relay does,
@@ -114,8 +119,12 @@ func (f *fakeRelay) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if next.status != http.StatusOK || err != nil {
+	if next.location != "" {
+		w.Header().Set("Location", next.location)
+	}
+	if next.status != http.StatusOK || next.raw != nil || err != nil {
 		w.WriteHeader(next.status)
+		_, _ = w.Write(next.raw)
 		return
 	}
 	var id pushenv.RequestID
@@ -209,6 +218,168 @@ func TestATryEndsAtItsTimeLimitOnTheClock(t *testing.T) {
 	c.Advance(5 * time.Second)
 	if err := <-done; !errors.Is(err, pushclient.ErrNoAnswer) {
 		t.Errorf("got %v, want ErrNoAnswer", err)
+	}
+}
+
+// The options the retry tests' clients take.
+const (
+	testTimeout = 5 * time.Second
+	testWait    = time.Second
+)
+
+// sent is what came of a request a test drove: what Send gave, the requests the relay took, and the waits before
+// each try again.
+type sent struct {
+	answer   []byte
+	err      error
+	requests []received
+	waits    []time.Duration
+}
+
+// drive has client send a request while it moves the clock as each try needs, the relay answering each with
+// replies, in turn: on past the time limit of a try the relay holds, and on past each wait before a try again.
+func drive(t *testing.T, relay *fakeRelay, c clock, client *pushclient.Client, replies []reply) sent {
+	t.Helper()
+	var out sent
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		out.answer, out.err = client.Send(context.Background(), "push", map[string]any{"t": "message"})
+	}()
+	var requests []received
+	var waits []time.Duration
+	for index, r := range replies {
+		if got := <-c.waits; got != testTimeout {
+			t.Errorf("try %d waits %v for its answer, want the time limit, %v", index+1, got, testTimeout)
+		}
+		got := <-relay.requests
+		if ts, _ := got.fields["ts"].(float64); int64(ts) != c.Now().Unix() {
+			t.Errorf("try %d is stamped %v, want the clock's time at the try, %v", index+1, int64(ts), c.Now().Unix())
+		}
+		requests = append(requests, got)
+		if r.hold {
+			c.Advance(testTimeout)
+		}
+		if index < len(replies)-1 {
+			wait := <-c.waits
+			waits = append(waits, wait)
+			c.Advance(wait)
+		}
+	}
+	<-done
+	select {
+	case extra := <-relay.requests:
+		t.Errorf("the relay took a request after the last: %s %s", extra.method, extra.path)
+	default:
+	}
+	out.requests, out.waits = requests, waits
+	return out
+}
+
+func TestSendTriesAgainOnTheClock(t *testing.T) {
+	answered := reply{status: http.StatusOK, answer: `{"result":"taken"}`}
+	tests := []struct {
+		name      string
+		replies   []reply
+		wantWaits []time.Duration
+		wantErr   error
+	}{
+		{"a busy relay, then an answer", []reply{{status: http.StatusServiceUnavailable}, answered},
+			[]time.Duration{testWait}, nil},
+		{"too many requests, then an answer", []reply{{status: http.StatusTooManyRequests}, answered},
+			[]time.Duration{testWait}, nil},
+		{"a relay that fails twice, then an answer", []reply{{status: http.StatusInternalServerError},
+			{status: http.StatusBadGateway}, answered}, []time.Duration{testWait, 2 * testWait}, nil},
+		{"a try held past its time limit, then an answer", []reply{{hold: true}, answered},
+			[]time.Duration{testWait}, nil},
+		{"no answer at any try", []reply{{status: http.StatusServiceUnavailable},
+			{status: http.StatusGatewayTimeout}, {hold: true}}, []time.Duration{testWait, 2 * testWait},
+			pushclient.ErrNoAnswer},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			relay := newFakeRelay(t, test.replies...)
+			c := newClock()
+			client := newClient(t, relay, c, pushclient.Options{Timeout: testTimeout, Tries: 3, Wait: testWait})
+
+			out := drive(t, relay, c, client, test.replies)
+			if !errors.Is(out.err, test.wantErr) {
+				t.Fatalf("got %v, want %v", out.err, test.wantErr)
+			}
+			if out.err == nil && string(out.answer) != `{"result":"taken"}` {
+				t.Errorf("answer %q, want the relay's JSON", out.answer)
+			}
+			if !slices.Equal(out.waits, test.wantWaits) {
+				t.Errorf("waited %v before the tries again, want %v", out.waits, test.wantWaits)
+			}
+			requests := out.requests
+			for index, r := range requests[1:] {
+				if r.fields["id"] != requests[0].fields["id"] {
+					t.Errorf("try %d carries the ID %v, want the first try's, %v", index+2, r.fields["id"],
+						requests[0].fields["id"])
+				}
+				if bytes.Equal(r.body, requests[index].body) {
+					t.Errorf("try %d posts the bytes try %d did, want a seal of its own", index+2, index+1)
+				}
+			}
+		})
+	}
+}
+
+func TestSendDoesNotTryAgainWhatAgainWouldNotChange(t *testing.T) {
+	tests := []struct {
+		name    string
+		reply   reply
+		wantErr error
+	}{
+		{"a refusal", reply{status: http.StatusBadRequest}, pushclient.ErrRefused},
+		{"no such path", reply{status: http.StatusNotFound}, pushclient.ErrRefused},
+		{"a redirect, which the client doesn't follow", reply{status: http.StatusTemporaryRedirect,
+			location: "/elsewhere"}, pushclient.ErrRefused},
+		{"an answer that doesn't open", reply{status: http.StatusOK, raw: make([]byte, pushenv.AnswerSize)},
+			pushenv.ErrAnswer},
+		{"an answer of another size", reply{status: http.StatusOK, raw: []byte("<html></html>")}, pushenv.ErrAnswer},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			relay := newFakeRelay(t, test.reply)
+			c := newClock()
+			client := newClient(t, relay, c, pushclient.Options{Timeout: testTimeout, Tries: 3, Wait: testWait})
+
+			out := drive(t, relay, c, client, []reply{test.reply})
+			if !errors.Is(out.err, test.wantErr) {
+				t.Errorf("got %v, want %v", out.err, test.wantErr)
+			}
+			if len(out.requests) != 1 || out.requests[0].path != "/push/v1" {
+				t.Errorf("the relay took %d requests, want the one to /push/v1", len(out.requests))
+			}
+		})
+	}
+}
+
+func TestSendStopsWhenItsContextEnds(t *testing.T) {
+	relay := newFakeRelay(t, reply{status: http.StatusServiceUnavailable})
+	c := newClock()
+	client := newClient(t, relay, c, pushclient.Options{Timeout: testTimeout, Tries: 3, Wait: testWait})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := client.Send(ctx, "push", nil)
+		done <- err
+	}()
+
+	<-c.waits // the first try's time limit
+	<-relay.requests
+	<-c.waits // the wait before a try again
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("got %v, want the context's error", err)
+	}
+	select {
+	case <-relay.requests:
+		t.Error("the client tried again after its context ended")
+	default:
 	}
 }
 
