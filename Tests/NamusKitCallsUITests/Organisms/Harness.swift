@@ -118,7 +118,7 @@ final class SuspendingMediaService: CallMediaService {
     private struct State {
         var requests: [Request] = []
         var waiting: [CheckedContinuation<Void, any Error>] = []
-        var arrivals: [CheckedContinuation<Void, Never>] = []
+        var arrivals = CountWaiters()
     }
 
     private let state = Mutex(State())
@@ -128,21 +128,17 @@ final class SuspendingMediaService: CallMediaService {
         state.withLock { $0.requests }
     }
 
-    /// Waits until `count` requests have come in.
+    /// Returns once `count` requests have come in, or the waiting task is cancelled, as by a suite's time limit.
     func waitForRequests(_ count: Int) async {
-        while true {
-            let arrived: Bool = state.withLock { $0.requests.count >= count }
-            if arrived { return }
-            await withCheckedContinuation { continuation in
-                let isThere = state.withLock { state in
-                    guard state.requests.count < count else { return true }
-                    state.arrivals.append(continuation)
-                    return false
-                }
-                if isThere {
-                    continuation.resume()
-                }
+        let id = state.withLock { $0.arrivals.makeID() }
+        await CountWaiters.wait { continuation in
+            state.withLock { state in
+                guard !Task.isCancelled, state.requests.count < count else { return false }
+                state.arrivals.add(continuation, id: id, count: count)
+                return true
             }
+        } dequeue: {
+            self.state.withLock { $0.arrivals.remove(id) }
         }
     }
 
@@ -192,8 +188,7 @@ final class SuspendingMediaService: CallMediaService {
             let arrivals = state.withLock { state in
                 state.requests.append(request)
                 state.waiting.append(continuation)
-                defer { state.arrivals = [] }
-                return state.arrivals
+                return state.arrivals.takeReady(reaching: state.requests.count)
             }
             for arrival in arrivals {
                 arrival.resume()
@@ -293,28 +288,5 @@ struct Harness {
         await eventually {
             if case .ended = model.status { true } else { false }
         }
-    }
-}
-
-/// How many turns other tasks get before a test decides: far beyond what any change here takes.
-let settleTurns = 10_000
-
-/// Lets other tasks run until `condition` holds, without sleeping: true once it holds, false if it never does within
-/// ``settleTurns`` turns.
-@MainActor
-func eventually(_ condition: @MainActor () -> Bool) async -> Bool {
-    for _ in 0..<settleTurns {
-        if condition() { return true }
-        await Task.yield()
-    }
-    return condition()
-}
-
-/// Lets other tasks run for a while, for a test that checks something doesn't happen: as many turns as
-/// ``eventually(_:)`` allows a change that does happen.
-@MainActor
-func settle() async {
-    for _ in 0..<settleTurns {
-        await Task.yield()
     }
 }

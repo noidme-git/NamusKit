@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCalls
 import NamusKitCore
+import NamusKitTesting
 import Testing
 @testable import NamusKitCallsUI
 
