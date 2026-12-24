@@ -321,6 +321,7 @@ enum LogCoverage {
         "MuteList": "notifications.mutes",
         "PushRegistration": "notifications.push-registration",
         "PushContentRewriter": "notifications.push-content",
+        "PushPassBook": "notifications.push-passes",
         "PushRelayClient": "notifications.push-relay",
         "SystemNotificationScheduler": "notifications.system"
     ]
