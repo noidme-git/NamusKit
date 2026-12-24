@@ -67,14 +67,28 @@ func (s *Source) Publish(events ...nostr.Event) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	for _, e := range events {
-		if !s.keep(e) {
-			continue
+		if s.keep(e) {
+			s.give(e)
 		}
-		for _, read := range s.reads {
-			if read.filter.Matches(e) {
-				read.pending = append(read.pending, e)
-				signal(read.wake)
-			}
+	}
+}
+
+// Duplicate gives events again to each live read open whose filter matches them, without storing them, as a reader
+// meets an event twice: from two reads, or from a relay that sends one twice.
+func (s *Source) Duplicate(events ...nostr.Event) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	for _, e := range events {
+		s.give(e)
+	}
+}
+
+// give gives e to each live read open whose filter matches it.
+func (s *Source) give(e nostr.Event) {
+	for _, read := range s.reads {
+		if read.filter.Matches(e) {
+			read.pending = append(read.pending, e)
+			signal(read.wake)
 		}
 	}
 }

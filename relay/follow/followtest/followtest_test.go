@@ -143,3 +143,23 @@ func TestALiveReadEndsWithItsContextsError(t *testing.T) {
 		t.Errorf("the read ended with %v, want context.Canceled", last)
 	}
 }
+
+func TestADuplicateGoesToTheLiveReadsAndIsntStored(t *testing.T) {
+	source := followtest.NewSource()
+	events, err := source.Events(context.Background(), nostr.Filter{Kinds: []nostr.Kind{1}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source.Publish(event(1, "a", 1, 100))
+	source.Duplicate(event(1, "a", 1, 100), event(2, "a", 7, 100), event(3, "a", 1, 50))
+	if got, want := read(t, events, 3), []int{1, 1, 3}; !slices.Equal(got, want) {
+		t.Errorf("the live read gave %v, want %v", got, want)
+	}
+	stored, err := source.Events(context.Background(), nostr.Filter{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := read(t, stored, 0), []int{1}; !slices.Equal(got, want) {
+		t.Errorf("stored %v, want %v", got, want)
+	}
+}

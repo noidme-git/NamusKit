@@ -93,8 +93,9 @@ const (
 	// which a relay answers once and never live; or, for a follower that reads live, one with an until, after which
 	// no event arrives.
 	ErrFilter Error = "follow: a filter with a limit, a search, or an until to read live"
-	// ErrOptions is options no follower takes: an unknown mode, a count or a margin below zero, or a resume point for
-	// a follower that reads live only, which never reads from one.
+	// ErrOptions is options no follower takes: an unknown mode; a count or a margin below zero; a window that holds
+	// fewer IDs than a page holds events, as the window drops the events a page's edge reads again; or a resume point
+	// for a follower that reads live only, which never reads from one.
 	ErrOptions Error = "follow: options out of range"
 )
 
@@ -128,6 +129,11 @@ type Options struct {
 	Page int
 	// Queue is how many arriving events the follower holds while it backfills; zero means DefaultQueue.
 	Queue int
+	// Window is how many IDs of the events it handed on the follower remembers, to drop an event that comes again,
+	// from a page's edge, from both the backfill and the live read, or from a read again after a failure; zero means
+	// DefaultWindow. It holds at least a page. An event that comes again after its ID is forgotten is handed on again,
+	// as is one that comes again after a restart.
+	Window int
 	// Clock is the time the follower dates and waits by; nil means the system's.
 	Clock Clock
 	// OnState, when set, is told each state the follower enters, on Run's goroutine, so it must return at once.
@@ -168,8 +174,8 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 		return nil, ErrNoSource
 	case filter.Limit != nil || filter.Search != nil || filter.Until != nil && opts.Mode != BackfillOnly:
 		return nil, ErrFilter
-	case opts.Mode < BackfillThenLive || opts.Mode > LiveOnly || opts.Page < 0 || opts.Queue < 0 || opts.Margin < 0 ||
-		opts.Resume != nil && opts.Mode == LiveOnly:
+	case opts.Mode < BackfillThenLive || opts.Mode > LiveOnly || opts.Page < 0 || opts.Queue < 0 || opts.Window < 0 ||
+		opts.Margin < 0 || opts.Resume != nil && opts.Mode == LiveOnly:
 		return nil, ErrOptions
 	}
 	if opts.Margin == 0 {
@@ -181,11 +187,17 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 	if opts.Queue == 0 {
 		opts.Queue = DefaultQueue
 	}
+	if opts.Window == 0 {
+		opts.Window = DefaultWindow
+	}
+	if opts.Window < opts.Page {
+		return nil, ErrOptions
+	}
 	if opts.Clock == nil {
 		opts.Clock = systemClock{}
 	}
 	f := &Follower{source: source, filter: filter, mode: opts.Mode, margin: opts.Margin, page: opts.Page,
-		queue: opts.Queue, clock: opts.Clock, onState: opts.OnState, log: opts.Log, seen: newWindow(DefaultWindow),
+		queue: opts.Queue, clock: opts.Clock, onState: opts.OnState, log: opts.Log, seen: newWindow(opts.Window),
 		resume: opts.Resume, name: fingerprint(filter)}
 	if f.resume != nil {
 		if err := f.loadPoint(); err != nil {
