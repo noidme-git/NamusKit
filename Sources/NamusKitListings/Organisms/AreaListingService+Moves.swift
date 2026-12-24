@@ -35,7 +35,7 @@ extension AreaListingService {
             modificationDate: date,
             expirationDate: date.addingTimeInterval(policy.lifetime.timeInterval)
         )
-        let created = try await publish(listing, at: postKey, for: key)
+        let created = try await publish(listing, at: postKey, for: Change(key: key, wipes: wipeCount))
         log.info("Posted the listing \(redacted: created.id), \(public: created.state.rawValue)")
         return created
     }
@@ -57,6 +57,7 @@ extension AreaListingService {
         if let kept = keptEntry(for: id), kept.lastWrite == key {
             return kept.listing
         }
+        let change = Change(key: key, wipes: wipeCount)
         let entry = try await current(id)
         let date = now()
         let state = await standing(of: entry.listing, at: date)
@@ -67,10 +68,10 @@ extension AreaListingService {
         listing.modificationDate = date
         let edited: Listing
         if state == .live || state == .inReview {
-            edited = try await publish(listing, at: entry.postKey, for: key)
+            edited = try await publish(listing, at: entry.postKey, for: change)
         } else {
             _ = try draft(of: listing, at: entry.postKey)
-            keep(JournalEntry(key: entry.key, listing: listing, lastWrite: key))
+            keep(JournalEntry(key: entry.key, listing: listing, lastWrite: key), for: change)
             edited = listing
         }
         log.info("Edited the listing \(redacted: id), \(public: edited.state.rawValue)")
@@ -101,6 +102,7 @@ extension AreaListingService {
         if let kept = keptEntry(for: id), kept.lastWrite == key {
             return kept.listing
         }
+        let change = Change(key: key, wipes: wipeCount)
         let entry = try await current(id)
         let date = now()
         let state = await standing(of: entry.listing, at: date)
@@ -111,7 +113,7 @@ extension AreaListingService {
             return expired
         }
         guard ListingLifecycle.standard.allows(move, from: state) else { throw .notAllowed }
-        let moved = try await make(move, closing: closing, at: date, on: entry, for: key)
+        let moved = try await make(move, closing: closing, at: date, on: entry, for: change)
         log.info("Made the move \(public: move.rawValue) on \(redacted: id): \(public: moved.state.rawValue)")
         return moved
     }
@@ -134,16 +136,16 @@ extension AreaListingService {
 
     // MARK: Publishing
 
-    /// Publishes `listing` at `postKey` once for the change `write`, keeps it in the journal, and returns it as the
-    /// area now holds it: live, closed when sold, or in review when the area holds it for review.
+    /// Publishes `listing` at `postKey` once for `change`, keeps it in the journal, and returns it as the area now
+    /// holds it: live, closed when sold, or in review when the area holds it for review.
     func publish(
         _ listing: Listing,
         at postKey: AreaPost<Listing>.Key,
-        for write: ListingWrite.ID
+        for change: Change
     ) async throws(ListingsError) -> Listing {
         let draft = try draft(of: listing, at: postKey)
         let publication = try await asking("publish") { () async throws(AreaPostError) in
-            try await area.publish(draft, key: Self.writeKey(for: write))
+            try await area.publish(draft, key: Self.writeKey(for: change.key))
         }
         let post: AreaPost<Listing>
         let isHeld: Bool
@@ -159,7 +161,7 @@ extension AreaListingService {
             published.state = .inReview
         }
         published.closing = listing.closing
-        keep(JournalEntry(key: postKey.rawValue, listing: published, lastWrite: write))
+        keep(JournalEntry(key: postKey.rawValue, listing: published, lastWrite: change.key), for: change)
         return published
     }
 
@@ -226,17 +228,17 @@ extension AreaListingService {
         }
     }
 
-    /// Withdraws the listing's post once for the change `write`, keeps `listing` in the journal as the change left
-    /// it, and returns it.
+    /// Withdraws the listing's post once for `change`, keeps `listing` in the journal as the change left it, and
+    /// returns it.
     private func withdraw(
         _ listing: Listing,
-        for write: ListingWrite.ID,
+        for change: Change,
         from entry: JournalEntry
     ) async throws(ListingsError) -> Listing {
         try await asking("withdraw") { () async throws(AreaPostError) in
-            try await area.withdraw([.address(Self.address(of: listing.id))], key: Self.writeKey(for: write))
+            try await area.withdraw([.address(Self.address(of: listing.id))], key: Self.writeKey(for: change.key))
         }
-        keep(JournalEntry(key: entry.key, listing: listing, lastWrite: write))
+        keep(JournalEntry(key: entry.key, listing: listing, lastWrite: change.key), for: change)
         return listing
     }
 
@@ -246,21 +248,21 @@ extension AreaListingService {
         await moderated([listing])[0].state(at: date)
     }
 
-    /// Makes `move` at `date` on the listing `entry` keeps, once for the change `write`, and returns the listing as it
-    /// leaves it.
+    /// Makes `move` at `date` on the listing `entry` keeps, once for `change`, and returns the listing as it leaves
+    /// it.
     private func make(
         _ move: Listing.Move,
         closing: Listing.Closing?,
         at date: Date,
         on entry: JournalEntry,
-        for write: ListingWrite.ID
+        for change: Change
     ) async throws(ListingsError) -> Listing {
         var listing = entry.listing
         listing.modificationDate = date
         switch move {
         case .pause:
             listing.state = .paused
-            return try await withdraw(listing, for: write, from: entry)
+            return try await withdraw(listing, for: change, from: entry)
         case .close where closing?.outcome == .completed:
             listing.state = .closed
             listing.closing = Listing.Closing(
@@ -272,13 +274,13 @@ extension AreaListingService {
         case .close:
             listing.state = .closed
             listing.closing = Listing.Closing(outcome: .withdrawn, closedDate: date)
-            return try await withdraw(listing, for: write, from: entry)
+            return try await withdraw(listing, for: change, from: entry)
         case .resume:
             listing.state = .live
         default:
             listing.state = .live
             listing.expirationDate = date.addingTimeInterval(policy.lifetime.timeInterval)
         }
-        return try await publish(listing, at: entry.postKey, for: write)
+        return try await publish(listing, at: entry.postKey, for: change)
     }
 }

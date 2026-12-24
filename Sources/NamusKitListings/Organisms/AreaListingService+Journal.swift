@@ -4,6 +4,15 @@ import NamusKitPlaces
 
 // The journal: the listings posted or changed on this device, which the area no longer serves or doesn't yet.
 extension AreaListingService {
+    /// A change under way: its key, and how many data wipes had been made when it began, so that once a wipe comes
+    /// after, it keeps nothing.
+    struct Change: Sendable {
+        /// The change's key.
+        let key: ListingWrite.ID
+        /// How many data wipes had been made when it began.
+        let wipes: Int
+    }
+
     /// A listing as this device last posted or changed it.
     struct JournalEntry: Codable, Sendable, Hashable {
         /// The text of the post's key at the listing's address.
@@ -56,6 +65,11 @@ extension AreaListingService {
             try store.remove(path(of: ListingFiles.name(for: id)))
         }
 
+        /// Forgets every listing: the whole directory goes.
+        func removeAll() throws {
+            try store.remove(directory)
+        }
+
         /// The folder the entries are kept in.
         private var folder: String {
             "\(directory)/listings"
@@ -103,8 +117,13 @@ extension AreaListingService {
         }
     }
 
-    /// Keeps `entry` in the journal, logging a failure: the change it records is made, so it stands.
-    func keep(_ entry: JournalEntry) {
+    /// Keeps `entry` in the journal as `change` left it, logging a failure: the change is made, so it stands. A change
+    /// a data wipe came after keeps nothing.
+    func keep(_ entry: JournalEntry, for change: Change) {
+        guard change.wipes == wipeCount else {
+            log.debug("A change answered after a data wipe: kept nothing")
+            return
+        }
         do {
             try journal.save(entry)
         } catch {
@@ -131,5 +150,34 @@ extension AreaListingService {
         } catch {
             log.error("Couldn't forget the listing \(redacted: id) in the journal: \(error)")
         }
+    }
+}
+
+// MARK: The data wipe
+
+extension AreaListingService {
+    /// Removes the journal: this device forgets every listing it posted or changed, though the area keeps serving
+    /// those it serves. A change on its way keeps nothing once the area answers it. Safe to call again.
+    ///
+    /// - Throws: The store's error when the journal can't be removed, as before the device's first unlock; call it
+    ///   again to remove it.
+    public func removeAll() async throws {
+        wipeCount += 1
+        do {
+            try journal.removeAll()
+        } catch {
+            log.error("Couldn't remove the journal: \(error)")
+            throw error
+        }
+        log.notice("Removed the journal")
+    }
+
+    /// Adds the service's step to a data wipe, under the ID "listings.area:" and its journal's directory, in the wipe's
+    /// ``DataWipe/Phase/erase`` phase: it removes the journal.
+    ///
+    /// - Parameter registry: The registry the app builds its data wipe from.
+    public nonisolated func register(into registry: inout Registry) {
+        registry.add(DataWipe.Step("listings.area:\(journal.directory)") { try await self.removeAll() })
+        log.debug("Added the step that removes the journal to the registry")
     }
 }

@@ -36,10 +36,16 @@ import NamusKitPlaces
 ///   moderators' own moves ``ListingsError/notAllowed``.
 /// - **The journal.** The device keeps, in its file store, each listing its owner posted or changed here, as last
 ///   published or changed: the area no longer serves one paused, closed without a deal or expired, nor yet one held
-///   for review, so the person's own listings merge them in.
+///   for review, so the person's own listings merge them in. Its data wipe step removes the journal; the area keeps
+///   serving what it serves.
 /// - **Moderation and hiding.** `hiding` keeps listings out of every search and every read, such as those an
 ///   operator's deny list names; `moderation` gives the marketplace's decisions on the listings read one by one and
 ///   on the person's own.
+/// - **Errors.** What the area refuses or can't do is said as a marketplace would: a field it names as malformed is a
+///   ``ListingProblem`` on that field, when it's "category", "title", "details", "price", "photos" or "locality"; a
+///   post too large is a problem with the photos; a refusal by the area's rules is ``ListingsError/notAllowed``; its
+///   limits, waits and sign-ins are the kit's; an area that can't be reached is
+///   ``ListingsError/networkUnavailable``, which the centre's outbox waits on.
 /// - **Saved listings** go through the ``SavedListingsSync`` it's given, such as a private list on relays, so they
 ///   follow the person to their other devices; with none they're ``ListingsError/unsupported``, and the centre keeps
 ///   them on the device.
@@ -117,6 +123,8 @@ public actor AreaListingService: ListingService {
     let policy: Policy
     let now: @Sendable () -> Date
     let log: Log
+    /// How many data wipes it has made, so a change the area answers after one keeps nothing.
+    var wipeCount = 0
 
     /// Creates a marketplace of area posts.
     ///

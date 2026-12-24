@@ -5,8 +5,8 @@ import NamusKitListings
 import NamusKitPlaces
 import Testing
 
-/// Posting and editing a listing as a replaceable area post, at an address made from the change that created it, and
-/// saving listings through the sync the app gives.
+/// Posting and editing a listing as a replaceable area post, at an address made from the change that created it;
+/// saving listings through the sync the app gives; and a data wipe, which removes the journal.
 @Suite(.timeLimit(.minutes(1)))
 struct AreaListingServiceWriteTests {
     /// The drafts the area was asked to publish, in order, with their write keys.
@@ -197,5 +197,52 @@ struct AreaListingServiceWriteTests {
         await #expect(throws: ListingsError.unsupported) {
             try await unsynced.setSaved(true, for: .sample("address-1"), key: .sample("write-1"))
         }
+    }
+
+    // MARK: The wipe
+
+    @Test("A data wipe removes the journal, so the listings only it kept are gone, after a relaunch too")
+    func wipe() async throws {
+        let fixture = AreaListingFixture()
+        let listing = try await fixture.service.create(
+            in: AreaListingFixture.bicycles.id,
+            AreaListingFixture.content(),
+            key: .sample("write-1")
+        )
+        fixture.clock.advance(by: .seconds(60))
+        _ = try await fixture.service.apply(.pause, to: listing.id, closing: nil, key: .sample("write-2"))
+        #expect(try await fixture.service.ownListings(page: nil).listings.map(\.state) == [.paused])
+
+        var registry = Registry()
+        fixture.service.register(into: &registry)
+        let steps = registry.entries(of: DataWipe.Step.self)
+        let report = await DataWipe(steps: steps, journal: InMemoryKeyValueStore()).run()
+
+        #expect(report.isComplete)
+        #expect(steps.map(\.id) == ["listings.area:area-listings"])
+        #expect(steps.map(\.phase) == [.erase])
+        #expect(try fixture.store.contentsOfDirectory(at: "").isEmpty)
+        #expect(try await fixture.service.ownListings(page: nil).listings.isEmpty)
+        #expect(try await fixture.relaunched().ownListings(page: nil).listings.isEmpty)
+    }
+
+    @Test("A change the area answers after a wipe keeps nothing on the device")
+    func changeAnsweredAfterWipeKeepsNothing() async throws {
+        let fixture = AreaListingFixture()
+        let listing = try await fixture.service.create(
+            in: AreaListingFixture.bicycles.id,
+            AreaListingFixture.content(),
+            key: .sample("write-1")
+        )
+        fixture.clock.advance(by: .seconds(60))
+        await fixture.area.hold(.withdraw)
+
+        async let paused = fixture.service.apply(.pause, to: listing.id, closing: nil, key: .sample("write-2"))
+        #expect(await eventually { await fixture.area.requests.contains { $0.kind == .withdraw } })
+        try await fixture.service.removeAll()
+        await fixture.area.release(.withdraw)
+
+        #expect(try await paused.state == .paused)
+        #expect(try await fixture.service.ownListings(page: nil).listings.isEmpty)
     }
 }
