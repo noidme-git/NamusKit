@@ -43,12 +43,19 @@ type FactsWriter interface {
 // AddressFacts are what the relay keeps of one address, whichever of its versions is newest, for the rules that
 // count addresses, such as a quota. The zero AddressFacts holds no slot in a category, and doesn't lapse.
 type AddressFacts struct {
-	// Category is the category the address holds a slot in; empty for none.
+	// Category is the category its newest version takes a slot in; empty for none, as a sold item's takes none.
 	Category string
 	// Published is when its first version said it was published, which its later versions keep.
 	Published time.Time
 	// Expires is when its newest version lapses, freeing its slot; the zero Time for never.
 	Expires time.Time
-	// Freed reports that a deletion, a sale or a takedown freed its slot.
+	// Freed reports that a deletion or a moderator's takedown freed its slot, and no newer version took it again.
 	Freed bool
+	// Made is when its newest version was made, as that version's created_at gives it; or, once a deletion freed it,
+	// when the deletion was made. A version made before it, or in its second with a higher ID than ID, is one a
+	// relay drops (NIP-01, NIP-09).
+	Made time.Time
+	// ID is its newest version's ID, which breaks a tie between versions made in one second: the lower ID wins
+	// (NIP-01). It's empty once a deletion freed the address, so no version made in the deletion's second wins.
+	ID string
 }

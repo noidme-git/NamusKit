@@ -46,8 +46,13 @@ const (
 
 // Quota is the rule that caps what each author may keep and change. It reads the events of its kinds, and the
 // deletions (NIP-09) of their items. It refuses, blocked, with "<id>.active": a version that takes a slot in a category
-// in which its key has as many live items as the cap, unless its item holds a slot in that category already. It
-// records, as its chain accepts an event, the slot each version takes.
+// in which its key has as many live items as the cap, unless its item holds a slot in that category already.
+//
+// As its chain accepts an event, it records what the event teaches the relay (policy.FactsWriter.SetAddress): the slot
+// a version takes, which a sold or closed version gives up, when the version lapses, and which version is its item's
+// newest; and, for a deletion, the slot of each item of its author's it names by address, unless the item's newest
+// version was made after the deletion. A version older than the newest the relay keeps of its item is one the relay
+// drops: the quota has no opinion on it, and records nothing.
 type Quota struct {
 	id      string
 	kinds   []nostr.Kind
@@ -102,23 +107,76 @@ func (q *Quota) Commit(in policy.Input, w policy.FactsWriter) {
 	}
 }
 
+// deletionKind is the kind of a deletion (NIP-09).
+const deletionKind nostr.Kind = 5
+
 // planFor works out what the quota makes of in, on the facts f.
 func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 	ev := in.Event
 	p := plan{id: ev.ID}
-	if !slices.Contains(q.kinds, ev.Kind) {
+	switch {
+	case ev.Kind == deletionKind:
+		p.writes = q.freedBy(ev, f)
+		return p
+	case !slices.Contains(q.kinds, ev.Kind):
 		return p
 	}
 	a, _ := ev.Address()
 	kept, known := f.Address(a)
+	if known && !isNewer(ev, kept) {
+		return p // a version the relay drops, as it keeps a newer one, or a deletion made after it
+	}
 	v := q.read(ev)
 	holds := known && kept.Category != "" && !kept.Freed && !lapsed(kept.Expires, in.Now)
 	takes := v.Category != "" && !(holds && kept.Category == v.Category)
 	if q.active != nil && takes && f.Live(ev.PubKey, v.Category) >= *q.active {
 		return q.refuse(p, nostr.CodeBlocked, q.words.Active, "active")
 	}
-	p.writes = append(p.writes, write{a, policy.AddressFacts{Category: v.Category}})
+	p.writes = append(p.writes, write{a, policy.AddressFacts{Category: v.Category, Expires: expiry(ev),
+		Made: madeAt(ev), ID: ev.ID}})
 	return p
+}
+
+// freedBy is what a deletion records: each item of the quota's kinds it names by address (an a tag), its author's
+// own, which the relay keeps, freed, unless its newest version was made after the deletion, which the deletion leaves
+// live (NIP-09). A deletion that names an item by its version's ID alone (an e tag) frees nothing here.
+func (q *Quota) freedBy(deletion nostr.Event, f policy.Facts) []write {
+	var writes []write
+	for _, text := range deletion.TagValues("a") {
+		a, err := nostr.ParseAddress(text)
+		if err != nil || a.PubKey != deletion.PubKey || !slices.Contains(q.kinds, a.Kind) {
+			continue
+		}
+		kept, known := f.Address(a)
+		if !known || madeAt(deletion).Before(kept.Made) {
+			continue
+		}
+		kept.Freed, kept.Made, kept.ID = true, madeAt(deletion), ""
+		writes = append(writes, write{a, kept})
+	}
+	return writes
+}
+
+// isNewer reports whether ev is newer than the newest version kept says its address has, as NIP-01 orders an
+// address's versions: made later, or in the same second with the lower ID. After a deletion freed the address, a
+// version made in the deletion's second or before it isn't newer (NIP-09).
+func isNewer(ev nostr.Event, kept policy.AddressFacts) bool {
+	made := madeAt(ev)
+	return made.After(kept.Made) || made.Equal(kept.Made) && kept.ID != "" && ev.ID < kept.ID
+}
+
+// madeAt is when ev says it was made: its created_at.
+func madeAt(ev nostr.Event) time.Time {
+	return time.Unix(ev.CreatedAt, 0).UTC()
+}
+
+// expiry is when ev lapses (NIP-40); the zero Time for never, and for an expiration the Expiry rule refuses.
+func expiry(ev nostr.Event) time.Time {
+	seconds, has, err := ev.Expiration()
+	if !has || err != nil {
+		return time.Time{}
+	}
+	return time.Unix(seconds, 0).UTC()
 }
 
 // refuse is p refusing its event with code, in words, with the rule "<id>.<why>".
