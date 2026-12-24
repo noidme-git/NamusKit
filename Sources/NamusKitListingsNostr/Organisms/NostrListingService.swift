@@ -117,7 +117,7 @@ public actor NostrListingService: ListingService {
     static let maximumAreaCells = 49
 
     let relays: any ListingRelays
-    let signer: any EventSigner
+    let signer: any NostrSigner
     let codec: ListingEventCodec
     let configuration: Configuration
     let photos: BlossomClient?
@@ -155,7 +155,7 @@ public actor NostrListingService: ListingService {
     public init(
         pool: RelayPool,
         makeRelay: (@Sendable (URL) -> Relay)? = nil,
-        signer: some EventSigner,
+        signer: some NostrSigner,
         codec: ListingEventCodec,
         configuration: Configuration,
         store: some FileStore,
@@ -171,7 +171,7 @@ public actor NostrListingService: ListingService {
 
     init(
         relays: some ListingRelays,
-        signer: some EventSigner,
+        signer: some NostrSigner,
         codec: ListingEventCodec,
         configuration: Configuration,
         store: some FileStore,

@@ -2,7 +2,8 @@
 
 What the kits make for the inputs a relay also handles, so a relay's own tests can check that it does the same. The
 kits' tests write these files and check them on every run; a relay's tests only read them. The data is neutral:
-everyday or made-up words, never a person's name, an app's text, a key or an address.
+everyday or made-up words, never a person's name, an app's text, or a real key or address. Keys are test keys, made
+from a seed, and hosts sit under the example domains.
 
 ## An area's file
 
@@ -21,6 +22,7 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
+| `blossom-auth` | NamusKitNostr's `BlossomClient`, signing with a test key (`BlossomAuthVectorTests`) | `action` (`upload` or `delete`), `author` (a public key in hex), `createdAt` and `lifetimeSeconds` (whole seconds), `server` (a URL), `sha256` (the blob's) | `authorization`: the `Authorization` header's value, `Nostr ` and the event's JSON in base64; `event`: that event, kind 24242 with its `t`, `x`, `expiration` and `server` tags. Check its `id` and `sig`; a signature is never made again to compare |
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
 | `geohash` | NamusKitPlaces' `Geohash` (`GeohashVectorTests`) | `operation`, and for `encode`: `latitude`, `longitude`, `length`; `bounds`, `neighbors`: `cell`; `chain`: `cell`, `shortest`, `longest`; `covering`: `latitude`, `longitude`, `radiusMeters`, `length`, `limit` | `cell`; `south`, `north`, `west`, `east`; or `cells` in order, null for a covering past its limit |
 
