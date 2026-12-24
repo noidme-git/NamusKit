@@ -109,56 +109,54 @@ type Rules struct {
 
 // Validate reports whether the rules are whole: types that are images or Sealed alone, each once, a MaxBytes, for
 // images a MaxPixels and a MaxSide, and no Metadata rule but the types': "ignore" for Sealed, "refuse" for images.
-// Its error is a strict.Errors, with paths into the rules as a JSON document.
+// Its error is a strict.Errors, with paths into the rules as a JSON document, giving every refusal at once within the
+// bounds a strict.Collector keeps.
 func (r Rules) Validate() error {
-	var refusals strict.Errors
-	refuse := func(path string, problem strict.Problem) {
-		refusals = append(refusals, strict.Error{Path: path, Problem: problem})
-	}
+	var refusals strict.Collector
 	switch {
 	case len(r.Types) == 0:
-		refuse("$.types", NoTypes)
+		refusals.Refuse("$.types", NoTypes)
 	case slices.Contains(r.Types, Sealed) && slices.ContainsFunc(r.Types, Type.isImage):
-		refuse("$.types", ImagesAndSealed)
+		refusals.Refuse("$.types", ImagesAndSealed)
 	}
 	for index, typ := range r.Types {
+		if refusals.IsFull() {
+			break
+		}
 		path := "$.types[" + strconv.Itoa(index) + "]"
 		if !typ.known() {
-			refuse(path, BadType)
+			refusals.Refuse(path, BadType)
 		} else if slices.Index(r.Types, typ) < index {
-			refuse(path, TypeTwice)
+			refusals.Refuse(path, TypeTwice)
 		}
 	}
 	if r.MaxBytes <= 0 {
-		refuse("$.maxBytes", NotAboveZero)
+		refusals.Refuse("$.maxBytes", NotAboveZero)
 	}
 	if r.sealed() {
 		if r.MaxPixels != 0 {
-			refuse("$.maxPixels", ImageBoundForSealed)
+			refusals.Refuse("$.maxPixels", ImageBoundForSealed)
 		}
 		if r.MaxSide != 0 {
-			refuse("$.maxSide", ImageBoundForSealed)
+			refusals.Refuse("$.maxSide", ImageBoundForSealed)
 		}
 	} else {
 		if r.MaxPixels <= 0 {
-			refuse("$.maxPixels", NotAboveZero)
+			refusals.Refuse("$.maxPixels", NotAboveZero)
 		}
 		if r.MaxSide <= 0 {
-			refuse("$.maxSide", NotAboveZero)
+			refusals.Refuse("$.maxSide", NotAboveZero)
 		}
 	}
 	switch {
 	case r.Metadata != "" && r.Metadata != RefuseMetadata && r.Metadata != IgnoreMetadata:
-		refuse("$.metadata", BadMetadataRule)
+		refusals.Refuse("$.metadata", BadMetadataRule)
 	case r.sealed() && r.Metadata == RefuseMetadata:
-		refuse("$.metadata", MetadataReadForSealed)
+		refusals.Refuse("$.metadata", MetadataReadForSealed)
 	case !r.sealed() && r.Metadata == IgnoreMetadata:
-		refuse("$.metadata", MetadataIgnoredForImages)
+		refusals.Refuse("$.metadata", MetadataIgnoredForImages)
 	}
-	if len(refusals) > 0 {
-		return refusals
-	}
-	return nil
+	return refusals.Err()
 }
 
 // Accept reads a blob from the reader and says what type it is, or why the namespace refuses it.
