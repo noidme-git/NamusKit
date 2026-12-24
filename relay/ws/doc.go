@@ -1,0 +1,17 @@
+// Package ws is WebSocket connections as RFC 6455 gives them, on the standard library alone: Accept takes an HTTP
+// upgrade over as a server, Dial opens a connection as a client, and a Conn reads, writes, pings and closes.
+//
+// A connection reads data messages whole, its frames joined, and never past the Options' MaxMessage, the
+// max_message_length a relay publishes: a message over it is refused on its frame's header with MessageTooBig, before
+// any of its payload is read. A frame RFC 6455 doesn't allow fails the connection with the code that says why. The
+// pings, pongs and closes RFC 6455 asks for happen as a connection reads, and every wait it makes runs on the
+// Options' clock until a deadline its caller passes, or its close wait; a peer that lets one pass is dropped.
+//
+// Dial sends cleartext only to the machine itself: ws:// goes only to a loopback address, written as one; wss://
+// goes anywhere, through crypto/tls.
+//
+// It offers no extension (so no compression) and no subprotocol, and refuses a peer that names one. Nothing it
+// returns or logs repeats a peer's close reason, a URL or a message.
+//
+// Level: organism.
+package ws
