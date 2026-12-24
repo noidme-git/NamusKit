@@ -12,8 +12,8 @@
 // The instance gives the store its schedule: each kind of material it keeps, by a name of its own, with the kind's
 // class and its retention. There is no default retention: Open refuses a schedule without one, so a service that
 // keeps evidence doesn't start until its instance sets how long, and Put refuses a kind the schedule doesn't name.
-// An object is kept for its kind's retention from the moment it's put, and Sweep shreds every object whose date has
-// come.
+// An object is kept for its kind's retention from the moment it's put, or longer while a legal hold on it lasts
+// (Hold), and Sweep shreds every object whose date has come.
 //
 // # Two classes of key
 //
@@ -35,7 +35,7 @@
 // # The folder
 //
 // The store keeps its files in a folder the program owns, which Open doesn't make, each readable and writable by its
-// owner alone: "index", a journal (package journal) of what was put, read and shredded; "objects", a file for each
+// owner alone: "index", a journal (package journal) of what was put, held, read and shredded; "objects", a file for each
 // object's sealed bytes, named by its reference; and "keys", a file for each Online object's wrapped data key, named
 // the same way. A copy of "objects" taken without "keys" stays shreddable. Each file is written beside its name,
 // synced and renamed into place, so a crash leaves it whole or not there at all, and Open removes every file the

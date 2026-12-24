@@ -38,6 +38,8 @@ const (
 	ErrNotFound Error = "sealed: no such object"
 	// ErrShredded is a reference to an object a sweep shredded.
 	ErrShredded Error = "sealed: the object was shredded"
+	// ErrHold is a hold that ends at the store's time or before it, which would hold nothing.
+	ErrHold Error = "sealed: a hold that has already ended"
 	// ErrClass is an object of the other class: Get opens Online objects, and Record gives out Offline ones.
 	ErrClass Error = "sealed: an object of the other class"
 	// ErrAuthentication is an object whose files don't open, or a record OpenRecord doesn't open: changed, or sealed
@@ -134,9 +136,16 @@ type object struct {
 	kind     string
 	class    Class
 	at       time.Time // when it was put
-	until    time.Time // when its retention ends
+	until    time.Time // when its retention and its holds end
 	sum      string    // the SHA-256 of its sealed bytes
 	shredded bool
+}
+
+// hold keeps the object until at least until.
+func (o *object) hold(until time.Time) {
+	if until.After(o.until) {
+		o.until = until
+	}
 }
 
 // Open opens the store o describes, making a new one when its folder holds none. It removes every file the index
@@ -372,7 +381,33 @@ func (s *Store) live(ref Ref) (*object, error) {
 	return o, nil
 }
 
-// Sweep shreds every object whose retention has ended at the store's time, and returns their references, in order.
+// Hold keeps the object ref references until at least until, for a legal hold, whatever its retention: an object is
+// kept until the latest of its retention's end and its holds'. A hold never shortens what's kept, and isn't lifted:
+// the object goes at the first sweep after its last hold ends. The index keeps the hold, by whom and why. It refuses
+// a reference to no object (ErrNotFound) or to a shredded one (ErrShredded), and a hold that has already ended
+// (ErrHold).
+func (s *Store) Hold(ref Ref, until time.Time, by Actor, reason string) error {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	o, err := s.live(ref)
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	if !until.After(now) {
+		return ErrHold
+	}
+	until = roundUp(until)
+	l := line{Op: opHold, Ref: ref, At: now.Unix(), Until: until.Unix(), By: by, Reason: reason}
+	if err := s.appendLine(l); err != nil {
+		return err
+	}
+	o.hold(until)
+	return nil
+}
+
+// Sweep shreds every object whose retention and holds have ended at the store's time, and returns their references,
+// in order.
 // It deletes an object's files, its data key first, before the index records it, so the index never says an object
 // is shredded that isn't; a sweep a crash stopped is finished by the next. On an error, it returns the references it
 // shredded before it.

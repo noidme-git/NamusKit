@@ -16,6 +16,7 @@ import (
 // The index's operations.
 const (
 	opPut   = "put"
+	opHold  = "hold"
 	opRead  = "read"
 	opShred = "shred"
 )
@@ -102,6 +103,8 @@ func (s *Store) apply(l line) bool {
 		isHex64(l.Sum):
 		s.held[l.Ref] = &object{kind: l.Kind, class: l.Class, at: time.Unix(l.At, 0).UTC(),
 			until: time.Unix(l.Until, 0).UTC(), sum: l.Sum}
+	case l.Op == opHold && o != nil && !o.shredded && l.Until > l.At:
+		o.hold(time.Unix(l.Until, 0).UTC())
 	case l.Op == opRead && o != nil && !o.shredded:
 	case l.Op == opShred && o != nil && !o.shredded:
 		o.shredded = true
