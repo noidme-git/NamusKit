@@ -7,6 +7,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io/fs"
 	"regexp"
 	"strings"
 	"testing"
@@ -347,5 +348,68 @@ func TestAForgedCheckpointOfTheAuditKeyChecks(t *testing.T) {
 	defer store.Close()
 	if got := verified(t, store); got.Checkpoint.Seq != uint64(len(lines)) {
 		t.Errorf("the last checkpoint is numbered %d, want %d", got.Checkpoint.Seq, len(lines))
+	}
+}
+
+// failingCheckpoints are the system's files, whose writes of a checkpoint fail while failures is above zero, each
+// failure taking one off it.
+type failingCheckpoints struct {
+	journal.Files
+	failures *int
+}
+
+func (f failingCheckpoints) OpenFile(path string, flag int, mode fs.FileMode) (journal.File, error) {
+	file, err := f.Files.OpenFile(path, flag, mode)
+	if err != nil {
+		return nil, err
+	}
+	return failingCheckpoint{file, f.failures}, nil
+}
+
+// failingCheckpoint is a file of failingCheckpoints.
+type failingCheckpoint struct {
+	journal.File
+	failures *int
+}
+
+func (f failingCheckpoint) Write(b []byte) (int, error) {
+	if *f.failures > 0 && strings.Contains(string(b), `"op":"checkpoint"`) {
+		*f.failures--
+		return 0, errors.New("a write the test failed")
+	}
+	return f.File.Write(b)
+}
+
+func TestACheckpointThatFailsIsTriedAgainWithTheNextLine(t *testing.T) {
+	h := newHarness(t)
+	failures := 1
+	h.files = failingCheckpoints{journal.SystemFiles(), &failures}
+	var logged []string
+	o := h.options()
+	o.Log = func(line string) { logged = append(logged, line) }
+	store, err := casejournal.Open(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	file := openCase(t, store, report("report-1"), "system:intake")
+	h.clock.Advance(time.Hour)
+	apply(t, store, file.Number, casejournal.Move(cases.Acknowledged), "staff:alice")
+	if got := verified(t, store); got.Last.Seq != 2 || got.Checkpoint.Seq != 0 {
+		t.Fatalf("after a checkpoint that failed: the last line is numbered %d and the last checkpoint %d, "+
+			"want 2 and none", got.Last.Seq, got.Checkpoint.Seq)
+	}
+	if len(logged) != 1 || !strings.Contains(logged[0], "checkpoint") {
+		t.Fatalf("the log has %q, want one line about the checkpoint", logged)
+	}
+	for _, leak := range []string{"R-", "staff:", "system:", "sealed:", keyA[:16]} {
+		if strings.Contains(logged[0], leak) {
+			t.Errorf("the log line %q holds %q, from the journal", logged[0], leak)
+		}
+	}
+	apply(t, store, file.Number, casejournal.Move(cases.Reviewing), "staff:alice")
+	if got := verified(t, store); got.Last.Seq != 4 || got.Checkpoint.Seq != 4 {
+		t.Errorf("after the next line: the last line is numbered %d and the last checkpoint %d, want 4 for both",
+			got.Last.Seq, got.Checkpoint.Seq)
 	}
 }
