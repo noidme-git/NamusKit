@@ -58,8 +58,8 @@ func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
 //     Expires;
 //   - SetTally replaces what is kept of a tally, and Tally gives it back, lapsed or not, as a relay may.
 //
-// Its zero value knows nothing: no key seen, no address, no hold, no tally, and an empty ban list. Use a *Facts, from one
-// goroutine at a time, as a relay's plugin does.
+// Its zero value knows nothing: no key seen, no address, no hold, no tally, and an empty ban list. Use a *Facts,
+// from one goroutine at a time, as a relay's plugin does.
 type Facts struct {
 	// Now is the store's clock, which Live reads; nil for one that shows the zero Time, at which nothing has lapsed.
 	Now func() time.Time
