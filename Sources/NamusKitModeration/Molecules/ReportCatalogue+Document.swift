@@ -24,10 +24,12 @@ extension ReportCatalogue {
     ///   `languages` the document offers, matched by its whole tag or else by its first part, ignoring case and
     ///   reading an underscore as a hyphen; when it offers none of them, the document's first. A word the document
     ///   doesn't give in the language picked is given in its first.
-    /// - A reason's `id`, `title` and `subjects` are required; `summary`, `clockID` and `group` may be left out, its
-    ///   flags `requiresDetails`, `isAnonymous` and `isPinned` are false and `asks` and `extras` empty when they are.
-    /// - Dates are in whole seconds since 1970, and a clock's times in whole seconds; numbers are whole, and carried
-    ///   exactly by JSON, at most 2⁵³ − 1. `clocks`, `contact` and `appealRoute` may be left out; links are absolute.
+    /// - A reason's `id`, `title` and `subjects` are required. The rest may be left out: `summary`, `clockID` and
+    ///   `group` then hold nothing, its flags `requiresDetails`, `isAnonymous` and `isPinned` read as false, and
+    ///   `asks` and `extras` as empty. A known field is never `null`.
+    /// - Dates are in whole seconds since 1970, and a clock's times in whole seconds: whole numbers JSON carries
+    ///   exactly, at most 2⁵³ − 1, and no date before 1970. `clocks`, `contact` and `appealRoute` may be left out;
+    ///   links are absolute.
     ///
     /// - Parameters:
     ///   - document: The document's bytes.
@@ -182,7 +184,7 @@ struct CatalogueDocument {
         var given: [String: String] = [:]
         for tag in offered {
             switch byLanguage[tag] {
-            case .string(let words): given[tag] = words
+            case .string(let text): given[tag] = text
             case nil: continue
             default: return nil
             }
