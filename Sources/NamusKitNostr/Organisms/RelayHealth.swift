@@ -4,25 +4,25 @@ import NamusKitCore
 /// How each relay is doing: which rest after failing, which have their writes paused after refusing them, and which
 /// to try first.
 ///
-/// A ``RelayPool`` keeps its relays' health as it goes: every relay's answer to a write, and every attempt to open its
-/// connection. A relay that fails rests, and one that refuses writes has them paused, as the ``RelayHealthPolicy``
-/// says; a success ends its rest and starts its ladder over. While a relay rests, reads and the writes that don't
-/// need it leave it out, as long as another relay can take them; while its writes are paused, no write goes to it,
-/// and reads go on.
+/// A ``RelayPool`` keeps its relays' health as it goes, on its own clock, as its ``RelayHealthPolicy`` says: every
+/// relay's answer to a write, and every attempt to open its connection. A relay that fails rests, and one that refuses
+/// writes has them paused; a success ends its rest and starts its ladder over. While a relay rests, reads and the
+/// writes that don't need it leave it out, as long as another relay can take them; while its writes are paused, no
+/// write goes to it, and reads go on.
 ///
 /// Exempt relays, such as an app's own and those a person added by hand, never rest and never have their writes
 /// paused: only their write budget slows them.
 ///
 /// ```swift
-/// let health = RelayHealth(exempt: [ownRelay], clock: clock, log: log)
-/// let pool = RelayPool(relays: relays, health: health, clock: clock, log: log)
+/// let pool = RelayPool(relays: relays, health: RelayHealthPolicy(exempt: [ownRelay]), log: log)
 ///
-/// let best = await health.ranked(pool.relays.map(\.url))
+/// let best = await pool.health?.ranked(pool.relays.map(\.url))
+/// await pool.health?.setExempt([ownRelay, addedByHand])
 /// ```
 ///
 /// It keeps what it learns in memory only, so a relaunch starts every relay healthy. It writes under the category
-/// "nostr.health" only each rest and pause with its length, each relay that answers again after resting, and how many
-/// relays are exempt, with URLs redacted.
+/// "nostr.health", where the pool logs, only each rest and pause with its length, each relay that answers again after
+/// resting, and how many relays are exempt, with URLs redacted.
 public actor RelayHealth {
     /// A relay's health now.
     public struct State: Sendable, Equatable {
@@ -122,9 +122,8 @@ public actor RelayHealth {
         }
     }
 
-    let policy: RelayHealthPolicy
-    /// The relays that never rest and never have their writes paused.
-    private var exempt: Set<URL>
+    /// When a relay rests, for how long, how long its writes pause, and which relays never rest or pause.
+    private(set) var policy: RelayHealthPolicy
     /// The health's clock, started when it was made: rests and pauses end on it.
     nonisolated let stopwatch: Stopwatch
     private let now: @Sendable () -> Date
@@ -132,25 +131,22 @@ public actor RelayHealth {
     /// What's known of each relay, by URL.
     private(set) var records: [URL: Record] = [:]
 
-    /// Creates the health of relays all healthy until they fail.
+    /// Creates the health of relays all healthy until they fail, as a pool makes it.
     ///
     /// - Parameters:
-    ///   - policy: When a relay rests, for how long, and how long its writes pause after a refusal.
-    ///   - exempt: The relays that never rest and never have their writes paused, such as the app's own and those a
-    ///     person added by hand; none by default.
-    ///   - clock: The clock rests and pauses end on.
-    ///   - now: The device's time, which the dates of ``State`` count from.
-    ///   - log: Where the health writes each rest and pause, under the category "nostr.health", with URLs redacted.
-    ///     Silent by default.
-    public init(
+    ///   - policy: When a relay rests, for how long, how long its writes pause after a refusal, and which relays
+    ///     never rest or pause.
+    ///   - clock: The clock rests and pauses end on: the pool's.
+    ///   - now: The device's time, which the dates of ``State`` count from: the pool's.
+    ///   - log: Where the health writes each rest and pause, under the category "nostr.health", with URLs redacted:
+    ///     the pool's.
+    init(
         policy: RelayHealthPolicy = RelayHealthPolicy(),
-        exempt: Set<URL> = [],
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
     ) {
         self.policy = policy
-        self.exempt = exempt
         stopwatch = Stopwatch(clock)
         self.now = now
         var log = log
@@ -184,7 +180,7 @@ public actor RelayHealth {
     /// Sets the relays that never rest and never have their writes paused, as when a person adds one by hand, and
     /// ends the rest and the pause of each.
     public func setExempt(_ relays: Set<URL>) {
-        exempt = relays
+        policy.exempt = relays
         for relay in relays where records[relay] != nil {
             records[relay]?.failuresInARow = 0
             records[relay]?.rests = 0
@@ -252,7 +248,7 @@ public actor RelayHealth {
     /// it rests, as of a write sent before, doesn't count.
     private func countFailure(of record: inout Record, at relay: URL) {
         let reading = stopwatch.elapsed
-        guard !exempt.contains(relay), !record.isResting(at: reading) else { return }
+        guard !policy.exempt.contains(relay), !record.isResting(at: reading) else { return }
         record.failuresInARow += 1
         guard record.failuresInARow >= policy.failuresBeforeRest || record.rests > 0 else { return }
         let rest = policy.rest(after: record.rests)
@@ -266,7 +262,7 @@ public actor RelayHealth {
 
     /// Rests the relay for the policy's rest after a broken answer, unless it's exempt or rests longer already.
     private func restAtOnce(_ record: inout Record, at relay: URL) {
-        guard !exempt.contains(relay) else { return }
+        guard !policy.exempt.contains(relay) else { return }
         let end = stopwatch.elapsed + policy.brokenAnswerRest
         guard record.restEnds.map({ $0 < end }) ?? true else { return }
         log.warning("""
@@ -281,7 +277,7 @@ public actor RelayHealth {
     /// they're paused, as of a write sent before, doesn't stretch the pause.
     private func pauseWrites(of record: inout Record, at relay: URL, after code: RelayReason.Code) {
         let reading = stopwatch.elapsed
-        guard !exempt.contains(relay), !record.isPaused(at: reading),
+        guard !policy.exempt.contains(relay), !record.isPaused(at: reading),
               let pause = policy.writePause(after: code, pauses: record.writePauses) else { return }
         log.warning("Paused writes to \(redacted: relay.absoluteString) for \(pause): \(public: code.rawValue)")
         record.writePauses += 1

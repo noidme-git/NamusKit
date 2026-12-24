@@ -58,8 +58,8 @@ extension RelayPoolTransportTests {
 
     @Test func aRelayThatRestsCantCarryAnItemWhileItConnects() async throws {
         let harness = RelayHarness()
-        let health = RelayHealth(clock: ManualClock(), now: { fixedNow })
-        let pool = RelayPool(relays: [harness.relay], health: health, clock: harness.clock, now: { fixedNow })
+        let pool = RelayPool(relays: [harness.relay], clock: ManualClock(), now: { fixedNow })
+        let health = try #require(pool.health)
         let transport = transport(over: pool, plan: PublishPlan(acceptance: .these([relayURL])))
         await pool.start()
         for _ in 1...3 {

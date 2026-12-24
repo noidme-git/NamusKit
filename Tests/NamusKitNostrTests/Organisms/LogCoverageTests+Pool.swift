@@ -15,7 +15,11 @@ extension LogCoverageTests {
         let clock = ManualClock()
         let pool: RelayPool
 
-        init(log: Log, configuration: RelayPool.Configuration = RelayPool.Configuration(), health: RelayHealth? = nil) {
+        init(
+            log: Log,
+            configuration: RelayPool.Configuration = RelayPool.Configuration(),
+            health: RelayHealthPolicy? = nil
+        ) {
             pool = RelayPool(
                 relays: [first.relay, second.relay],
                 configuration: configuration,

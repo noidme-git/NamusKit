@@ -12,7 +12,9 @@ struct RelayHealthTests {
 
     /// Health on the test's clock, its dates from the clock's.
     func health(exempt: Set<URL> = [], policy: RelayHealthPolicy = RelayHealthPolicy()) -> RelayHealth {
-        RelayHealth(policy: policy, exempt: exempt, clock: clock, now: { [clock] in clock.date })
+        var policy = policy
+        policy.exempt = exempt
+        return RelayHealth(policy: policy, clock: clock, now: { [clock] in clock.date })
     }
 
     /// The date `seconds` from the clock's date now.

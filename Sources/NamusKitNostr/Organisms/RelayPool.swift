@@ -7,8 +7,8 @@ import NamusKitCore
 /// Make each ``Relay`` with its own connector and credentials, and hand them to the pool. Each relay reconnects on
 /// its own; the pool only spreads the work and merges the results. Given a ``RelayInformationFetcher``, it reads
 /// what each relay publishes about itself as it starts, and keeps to those limits as it publishes. It keeps each
-/// relay's ``RelayHealth`` from its answers and its connections, and leaves a relay that rests, or whose writes are
-/// paused, out of the work it can do without.
+/// relay's ``health`` from its answers and its connections, as its ``RelayHealthPolicy`` says, and leaves a relay that
+/// rests, or whose writes are paused, out of the work it can do without.
 ///
 /// ```swift
 /// let pool = RelayPool(relays: urls.map { Relay(url: $0) }, information: RelayInformationFetcher(route: route))
@@ -81,8 +81,10 @@ public actor RelayPool: RelayService {
     /// The device's time, which the pool judges an event's date and expiry against.
     let now: @Sendable () -> Date
     let log: Log
-    /// How each relay is doing, when the pool keeps its relays' health.
-    let health: RelayHealth?
+    /// How each relay is doing, as the pool keeps it from every answer to a write and every attempt to connect, on the
+    /// pool's clock: rank the relays with it, and set which are exempt, as when a person adds one by hand. `nil` when
+    /// the pool keeps no health.
+    public nonisolated let health: RelayHealth?
     /// The tasks that follow each started relay's connection for its health, by URL.
     private var healthFollowers: [URL: Task<Void, Never>] = [:]
     /// Reads what each relay publishes about itself, when the pool was given a fetcher.
@@ -107,10 +109,10 @@ public actor RelayPool: RelayService {
     ///   - configuration: How the pool merges subscriptions, and the limits it assumes for a relay that publishes none.
     ///   - information: Reads what each relay publishes about itself (NIP-11), on the app's route; none by default,
     ///     and the pool then keeps to ``RelayLimits/conservative`` limits.
-    ///   - health: Where the pool keeps how each relay is doing, from every answer to a write and every attempt to
-    ///     connect, and learns which relays rest or have their writes paused; one with the default policy and no
-    ///     exempt relays by default. Give one made with the app's own relays exempt, and keep it to rank the relays.
-    ///     `nil` keeps no health: every relay is used whatever it answers.
+    ///   - health: How the pool's ``health`` treats relays that fail and refuse, and which relays it never rests or
+    ///     pauses, such as the app's own; the standard policy, with no relay exempt, by default. The health runs on
+    ///     the pool's clock, dates on its `now` and logs where it logs. `nil` keeps no health: every relay is used
+    ///     whatever it answers.
     ///   - clock: The clock the pool's waits go through.
     ///   - now: The device's time, which an event's date and expiry are judged against.
     ///   - log: Where the pool logs, under the category "nostr.pool", with URLs and IDs redacted. Silent by default.
@@ -118,7 +120,7 @@ public actor RelayPool: RelayService {
         relays: [Relay] = [],
         configuration: Configuration = Configuration(),
         information: RelayInformationFetcher? = nil,
-        health: RelayHealth? = RelayHealth(),
+        health: RelayHealthPolicy? = RelayHealthPolicy(),
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
@@ -131,12 +133,12 @@ public actor RelayPool: RelayService {
         members = unique
         self.configuration = configuration
         informationFetcher = information
-        self.health = health
+        self.health = health.map { RelayHealth(policy: $0, clock: clock, now: now, log: log) }
         stopwatch = Stopwatch(clock)
         self.now = now
-        var log = log
-        log.category = "nostr.pool"
-        self.log = log
+        var poolLog = log
+        poolLog.category = "nostr.pool"
+        self.log = poolLog
     }
 
     deinit {

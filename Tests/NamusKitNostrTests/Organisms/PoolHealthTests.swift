@@ -4,21 +4,24 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// Relays on scripted servers in one pool, its health on a clock of its own: what the pool records of each relay's
-/// answers and connections, and which relays its reads and writes leave out for their health.
+/// Relays on scripted servers in one pool, which keeps their health on its own clock: what the pool records of each
+/// relay's answers and connections, which relays its reads and writes leave out for their health, and when a pause
+/// ends.
 @Suite(.timeLimit(.minutes(1)))
 struct PoolHealthTests {
-    /// A pool of a relay at each of `urls`, keeping its relays' health in `health`.
+    /// A pool of a relay at each of `urls`, keeping its relays' health with `exempt` exempt, on its clock.
     struct Harness {
         let relays: [RelayHarness]
-        let healthClock = ManualClock()
-        let health: RelayHealth
+        let clock = ManualClock()
         let pool: RelayPool
+        let health: RelayHealth
 
-        init(_ urls: [URL] = [relayURL, otherRelayURL], exempt: Set<URL> = []) {
+        init(_ urls: [URL] = [relayURL, otherRelayURL], exempt: Set<URL> = []) throws {
             relays = urls.map { RelayHarness(url: $0) }
-            health = RelayHealth(exempt: exempt, clock: healthClock, now: { fixedNow })
-            pool = RelayPool(relays: relays.map(\.relay), health: health, clock: ManualClock(), now: { fixedNow })
+            pool = RelayPool(
+                relays: relays.map(\.relay), health: RelayHealthPolicy(exempt: exempt), clock: clock, now: { fixedNow }
+            )
+            health = try #require(pool.health)
         }
 
         /// Starts the pool, and returns each relay's socket once each is open.
@@ -73,7 +76,7 @@ struct PoolHealthTests {
     // MARK: Writes
 
     @Test func aRelayThatFailsThreeWritesInARowRestsAndWritesThatDontNeedItLeaveItOut() async throws {
-        let harness = Harness()
+        let harness = try Harness()
         let sockets = try await harness.open()
         try await restFirstRelay(in: harness, on: sockets)
 
@@ -84,7 +87,7 @@ struct PoolHealthTests {
     }
 
     @Test func aWriteThatNeedsARestingRelayStillGoesToIt() async throws {
-        let harness = Harness()
+        let harness = try Harness()
         let sockets = try await harness.open()
         try await restFirstRelay(in: harness, on: sockets)
 
@@ -95,7 +98,7 @@ struct PoolHealthTests {
     }
 
     @Test func aWriteWithNoOtherRelayToGoToStillGoesToARestingOne() async throws {
-        let harness = Harness([relayURL])
+        let harness = try Harness([relayURL])
         let sockets = try await harness.open()
         try await restFirstRelay(in: harness, on: sockets)
 
@@ -105,7 +108,7 @@ struct PoolHealthTests {
     }
 
     @Test func aFinalRefusalPausesWritesToTheRelayWhileReadsGoOn() async throws {
-        let harness = Harness([relayURL])
+        let harness = try Harness([relayURL])
         let sockets = try await harness.open()
         let refused = try await publish(under: Self.needsFirst, in: harness, on: sockets, answers: ["blocked: no"])
         #expect(refused.verdict == .refused(RelayReason("blocked: no")))
@@ -122,7 +125,7 @@ struct PoolHealthTests {
     }
 
     @Test func aRateLimitPausesWritesThatDontNeedTheRelay() async throws {
-        let harness = Harness()
+        let harness = try Harness()
         let sockets = try await harness.open()
         _ = try await publish(in: harness, on: sockets, answers: ["rate-limited: slow down", ""])
         #expect(await harness.state().writesPausedUntil == fixedNow.addingTimeInterval(60))
@@ -133,7 +136,7 @@ struct PoolHealthTests {
     }
 
     @Test func aHeldAnswerPausesNothing() async throws {
-        let harness = Harness([relayURL])
+        let harness = try Harness([relayURL])
         let sockets = try await harness.open()
         var plan = Self.needsFirst
         plan.heldAnswer = RelayReason.Pattern(code: .restricted, wordsStartingWith: "held")
@@ -145,7 +148,7 @@ struct PoolHealthTests {
     }
 
     @Test func anExemptRelayIsWrittenToWhateverItAnswers() async throws {
-        let harness = Harness([relayURL], exempt: [relayURL])
+        let harness = try Harness([relayURL], exempt: [relayURL])
         let sockets = try await harness.open()
         _ = try await publish(under: Self.needsFirst, in: harness, on: sockets, answers: ["blocked: no"])
         for _ in 0..<3 {
@@ -158,10 +161,23 @@ struct PoolHealthTests {
         #expect(result.verdict == .accepted)
     }
 
+    // MARK: The pool's clock
+
+    @Test func aPoolsOwnHealthEndsAPauseOnThePoolsClock() async throws {
+        let harness = try Harness([relayURL])
+        let sockets = try await harness.open()
+        _ = try await publish(in: harness, on: sockets, answers: ["rate-limited: slow down"])
+        #expect(await harness.pool.relaysTakingEvents().isEmpty)
+
+        harness.clock.advance(by: .seconds(60))
+
+        #expect(await harness.pool.relaysTakingEvents() == [relayURL])
+    }
+
     // MARK: Reads
 
     @Test func aReadLeavesOutARestingRelayWhileAnotherCanTakeIt() async throws {
-        let harness = Harness()
+        let harness = try Harness()
         let sockets = try await harness.open()
         try await restFirstRelay(in: harness, on: sockets)
 
@@ -172,6 +188,7 @@ struct PoolHealthTests {
         var updates = subscription.makeAsyncIterator()
         #expect(await updates.next() == .endOfStoredEvents)
     }
+
 
     // MARK: Connections
 
@@ -193,7 +210,7 @@ struct PoolHealthTests {
     }
 
     @Test func aRelayWhoseConnectionFailsThreeTimesRestsUntilOneOpens() async throws {
-        let harness = Harness([relayURL])
+        let harness = try Harness([relayURL])
         let relay = harness.relays[0]
         await harness.pool.start()
         for attempt in 1...3 {
@@ -212,7 +229,7 @@ struct PoolHealthTests {
     }
 
     @Test func aServerThatAnswersButNotAsARelayRestsSixHours() async throws {
-        let harness = Harness([relayURL])
+        let harness = try Harness([relayURL])
         await harness.pool.start()
 
         try await failNextAttempt(of: harness.relays[0], with: .handshakeRejected(statusCode: 404, retryAfter: nil))

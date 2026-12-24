@@ -1,7 +1,7 @@
 import Foundation
 
-/// How a ``RelayHealth`` treats relays that fail and refuse: when one rests, for how long, and how long its writes
-/// pause after a refusal.
+/// How a ``RelayHealth`` treats relays that fail and refuse: when one rests, for how long, how long its writes pause
+/// after a refusal, and which relays never rest or pause.
 ///
 /// - **Rest.** After ``failuresBeforeRest`` failures in a row, such as connections that don't open, writes with no
 ///   answer and `error:` answers, a relay rests for ``firstRest``. Once a rest has ended, one more failure rests it
@@ -10,17 +10,23 @@ import Foundation
 /// - **Write pauses.** A refusal whose code has a ``firstWritePause`` pauses writes to the relay for that long, while
 ///   reads go on. Each pause after it, until a write is accepted, is twice as long as the last, up to
 ///   ``longestWritePause``.
+/// - **Exempt relays.** The ``exempt`` relays, such as an app's own and those a person added by hand, never rest and
+///   never have their writes paused: only their write budget slows them.
 ///
 /// The defaults rest a relay a minute after 3 failures, up to an hour, and 6 hours after a broken answer; and pause
 /// writes a minute after `rate-limited:`, and 15 minutes after `blocked:`, `restricted:` and a final `pow:`, each up to
-/// 6 hours.
+/// 6 hours. No relay is exempt by default.
 ///
 /// ```swift
-/// var policy = RelayHealthPolicy()
+/// var policy = RelayHealthPolicy(exempt: [ownRelay])
 /// policy.firstWritePause[.invalid] = .seconds(300)    // this app's relays refuse `invalid:` only for good reason
-/// let health = RelayHealth(policy: policy, exempt: [ownRelay])
+/// let pool = RelayPool(relays: relays, health: policy, log: log)
 /// ```
 public struct RelayHealthPolicy: Sendable, Equatable {
+    /// The relays that never rest and never have their writes paused, such as the app's own and those a person added
+    /// by hand.
+    public var exempt: Set<URL>
+
     /// How many failures in a row rest a relay the first time; at least 1.
     public var failuresBeforeRest: Int
 
@@ -43,6 +49,7 @@ public struct RelayHealthPolicy: Sendable, Equatable {
     /// Creates a policy.
     ///
     /// - Parameters:
+    ///   - exempt: The relays that never rest and never have their writes paused; none by default.
     ///   - failuresBeforeRest: How many failures in a row rest a relay the first time; 3 by default.
     ///   - firstRest: How long the first rest lasts; a minute by default.
     ///   - longestRest: The longest a rest lasts; an hour by default.
@@ -51,6 +58,7 @@ public struct RelayHealthPolicy: Sendable, Equatable {
     ///     minute for `rate-limited:`, and 15 minutes for `blocked:`, `restricted:` and a `pow:` that's final.
     ///   - longestWritePause: The longest a pause on writes lasts; 6 hours by default.
     public init(
+        exempt: Set<URL> = [],
         failuresBeforeRest: Int = 3,
         firstRest: Duration = .seconds(60),
         longestRest: Duration = .seconds(60 * 60),
@@ -63,6 +71,7 @@ public struct RelayHealthPolicy: Sendable, Equatable {
         ],
         longestWritePause: Duration = .seconds(6 * 60 * 60)
     ) {
+        self.exempt = exempt
         self.failuresBeforeRest = failuresBeforeRest
         self.firstRest = firstRest
         self.longestRest = longestRest

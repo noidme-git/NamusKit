@@ -5,8 +5,8 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// What a relay's health logs under "nostr.health", each rest, pause and recovery with the relay's URL redacted, and
-/// what a pool logs of the relays it leaves out for their health.
+/// What a relay's health logs under "nostr.health", each rest, pause and recovery with the relay's URL redacted, where
+/// its pool logs, and what a pool logs of the relays it leaves out for their health.
 extension LogCoverageTests {
     @Test func aRelaysHealthLogsEachRestPauseAndRecovery() async {
         let clock = ManualClock()
@@ -34,7 +34,7 @@ extension LogCoverageTests {
     }
 
     @Test func aPoolLogsTheRelaysItLeavesOutForTheirHealth() async throws {
-        let harness = LoggedPool(log: log, health: RelayHealth(clock: ManualClock(), now: { fixedNow }))
+        let harness = LoggedPool(log: log, health: RelayHealthPolicy())
         let sockets = try await harness.open()
         let pool = harness.pool
         var events: [Event] = []
@@ -57,6 +57,7 @@ extension LogCoverageTests {
         let subscription = try await pool.subscribe(to: [Filter()], id: "alice-inbox")
         await pool.unsubscribe(subscription)
 
+        expectEntry(.warning, "nostr.health", "Resting \(token(relayURL)) for 60.0 seconds after 3 failure(s) in a row")
         let category = "nostr.pool"
         expectEntry(.debug, category, "Held \(token(held)) back from 1 relay(s) for their health")
         expectEntry(.debug, category, "Left 1 resting relay(s) out of \(token("alice-inbox"))")

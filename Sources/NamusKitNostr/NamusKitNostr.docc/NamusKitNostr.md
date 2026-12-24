@@ -40,20 +40,21 @@ hold lasts at most ``Relay/Pacing/maximumRetryAfter``, one write refills in no l
 ``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by and
 how long it holds its writes.
 
-A pool keeps each relay's ``RelayHealth`` from every answer to a write and every attempt to connect, in memory only,
-so a relaunch starts every relay healthy. A relay that fails 3 times in a row, with connections that don't open, writes
-with no answer or `error:` answers, rests a minute; once that rest ends, its next failure rests it again for twice as
-long, up to an hour. A server that answers, but not as a relay, rests 6 hours at once. A refusal pauses only writes,
-while reads go on: a minute after `rate-limited:`, and 15 minutes after `blocked:`, `restricted:` and a final `pow:`,
-each pause after it twice as long, up to 6 hours. A success ends a relay's rest and starts its rests over, and a write
-accepted outside a pause starts its pauses over. While a relay rests, reads and the writes a plan doesn't need leave it
-out, as long as another relay can take them; while its writes are paused, the pool sends it no event, and its answer
-is a retry after the pause. A ``RelayHealthPolicy`` sets these counts and times. Exempt relays, such as the app's own
-and those a person added by hand, never rest and never have their writes paused: only their write budget slows them.
-``RelayHealth/ranked(_:)`` orders relays to try: the healthy first, then those that succeeded last, then the faster
-to connect. The health logs under "nostr.health" only each rest and pause with its length, the failures or code
-behind it, each relay that answers again, and how many relays are exempt, with URLs redacted. The health a pool makes
-by default exempts no relay and logs nothing, so give it one made with the app's exempt relays and the same log.
+A pool keeps each relay's health, its ``RelayPool/health``, from every answer to a write and every attempt to connect,
+on the pool's own clock and in memory only, so a relaunch starts every relay healthy. A relay that fails 3 times in a
+row, with connections that don't open, writes with no answer or `error:` answers, rests a minute; once that rest ends,
+its next failure rests it again for twice as long, up to an hour. A server that answers, but not as a relay, rests 6
+hours at once. A refusal pauses only writes, while reads go on: a minute after `rate-limited:`, and 15 minutes after
+`blocked:`, `restricted:` and a final `pow:`, each pause after it twice as long, up to 6 hours. A success ends a relay's
+rest and starts its rests over, and a write accepted outside a pause starts its pauses over. While a relay rests, reads
+and the writes a plan doesn't need leave it out, as long as another relay can take them; while its writes are paused,
+the pool sends it no event, and its answer is a retry after the pause. The ``RelayHealthPolicy`` the pool is given sets
+these counts and times, and the exempt relays, such as the app's own and those a person added by hand, which never rest
+and never have their writes paused: only their write budget slows them. ``RelayHealth/ranked(_:)`` orders relays to try:
+the healthy first, then those that succeeded last, then the faster to connect. The health logs under "nostr.health" only
+each rest and pause with its length, the failures or code behind it, each relay that answers again, and how many relays
+are exempt, with URLs redacted, where the pool logs. The standard policy exempts no relay, so give the pool one with the
+app's own relays exempt.
 
 Code that publishes and reads takes a ``RelayService``, the seam a pool fills in an app: it publishes under a plan,
 subscribes, and says which relays are connected, so a reader can tell "nothing is stored" from "no relay answered", and
