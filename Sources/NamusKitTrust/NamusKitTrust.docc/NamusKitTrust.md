@@ -35,6 +35,10 @@ and code that logs writes an identifier only redacted, and never a mark's words.
 
 ## Topics
 
+### Essentials
+
+- <doc:GettingStarted>
+
 ### Marks
 
 - ``VerificationMark``
