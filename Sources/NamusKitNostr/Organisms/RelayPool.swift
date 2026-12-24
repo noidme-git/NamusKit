@@ -221,21 +221,6 @@ public actor RelayPool {
         await publish(event, plan: PublishPlan(relays: urls)).outcomes
     }
 
-    /// Sends `event` to `relays` at once, and returns each one's answer, by URL, each within its own
-    /// ``Relay/Configuration/publishTimeout``.
-    func send(_ event: Event, to relays: [Relay]) async -> [URL: PublishOutcome] {
-        await withTaskGroup(of: (URL, PublishOutcome).self) { group in
-            for relay in relays {
-                group.addTask { (relay.url, await relay.publish(event)) }
-            }
-            var outcomes: [URL: PublishOutcome] = [:]
-            for await (url, outcome) in group {
-                outcomes[url] = outcome
-            }
-            return outcomes
-        }
-    }
-
     /// Subscribes on the chosen relays to the events that match any of `filters`, merged: each event comes once,
     /// whichever relays send it, and the end of stored events comes once, when every relay has sent it or closed the
     /// subscription, or after ``Configuration/storedEventsTimeout``.
