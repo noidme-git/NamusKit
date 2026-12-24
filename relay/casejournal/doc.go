@@ -106,7 +106,11 @@
 //
 // A case holds no personal data (package cases): its reporter's contact and its evidence are references into the
 // operator's sealed store, plain names that can't carry an address or a message, and an Actor names an identity the
-// same way. So details, contacts and evidence never enter the journal. Shredding a case's data key in the sealed store
+// same way. So details, contacts and evidence never enter the journal. What a case does hold enters it for good: its
+// ID, its reason and its class are in the line that opens it and in every snapshot, and neither Shred nor a
+// compaction takes them out. Package cases takes each as 1 to 128 bytes of any text, so the caller passes an ID that
+// names nothing, such as the hex ID of the event a report came in, and a reason and a class from the operator's
+// catalogue and table, never text a reporter's device wrote. Shredding a case's data key in the sealed store
 // removes its material; Shred then records that it has, and the case keeps no reference from then on. The lines
 // written before keep theirs, which name nothing once the key is gone, so every line still checks; and a compaction
 // after it leaves no reference to the material in the file.
