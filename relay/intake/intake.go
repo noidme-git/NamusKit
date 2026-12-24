@@ -1,6 +1,7 @@
 package intake
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -145,7 +146,8 @@ type Outcome string
 const (
 	// Opened is a report that opened a case of its own.
 	Opened Outcome = "opened"
-	// Joined is a report that joined a case already open, and opened none: the same report sent again.
+	// Joined is a report that joined a case already open, and opened none: the same report sent again, as when its
+	// answer was lost, or the same draft taken again.
 	Joined Outcome = "joined"
 	// Repeated is a report that repeats its reporter's earlier report, about the same subject, for the same reason,
 	// soon after it (Repeats): it joined that first report's case, which Case and Number give, and opened none. The
@@ -208,11 +210,12 @@ func (in *Intake) Public(ctx context.Context, event nostr.Event, from Origin) (R
 
 // Draft takes a draft one of the relay's own services wrote, such as a blob server's report, as the program reads
 // it from its spool. It opens a report case about the draft's subject, for its reason, on its class, under an ID
-// that names nothing: the SHA-256 of the draft's JSON, as the spool names it, so a draft taken again finds its case.
+// that names nothing: the SHA-256 of the draft's JSON, as the spool names it, so a draft taken again joins its case.
 // A draft keeps no material; its references are for the program to trace.
 //
-// It returns the Result, Refused with the draft's own refusals (contract.TicketDraft's Validate), or those of the case
-// it would open (cases.Open); and an error when it can't finish, as Wrap does.
+// It returns the Result, Refused with the draft's own refusals (contract.TicketDraft's Validate), those of the case
+// it would open (cases.Open), or Duplicate for a number another case holds; and an error when it can't finish, as
+// Wrap does.
 func (in *Intake) Draft(ctx context.Context, draft contract.TicketDraft) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
@@ -234,6 +237,9 @@ func (in *Intake) Draft(ctx context.Context, draft contract.TicketDraft) (Result
 	}
 	in.lock.Lock()
 	defer in.lock.Unlock()
+	if result, isTaken, err := in.taken(ctx, Result{}, c, nil); isTaken || err != nil {
+		return result, err
+	}
 	return in.open(ctx, Result{}, c)
 }
 
@@ -274,21 +280,31 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 		result.RetryAfter = wait
 		return result, nil
 	}
+	record, _ := event.MarshalJSON()
 	in.lock.Lock()
 	defer in.lock.Unlock()
+	return in.openReport(ctx, result, c, record)
+}
+
+// openReport opens c, the case of the report result holds, keeping record, the report as it came, as its evidence:
+// unless a case holds c's number already (taken), or the report repeats an earlier one (Repeats). The caller holds
+// the lock.
+func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, record []byte) (Result, error) {
+	if result, isTaken, err := in.taken(ctx, result, c, record); isTaken || err != nil {
+		return result, err
+	}
 	now := in.now()
-	repeat := in.repeats.keyOf(report.From, c.Subject, c.Reason)
+	repeat := in.repeats.keyOf(result.Report.From, c.Subject, c.Reason)
 	if number, isRepeat := in.repeats.first(repeat, now); isRepeat {
 		first, found, err := in.cases.Find(ctx, number)
-		switch {
-		case err != nil:
+		if err != nil {
 			return Result{}, err
-		case found && first.ID != c.ID:
+		}
+		if found {
 			result.Outcome, result.Case, result.Number = Repeated, first, number
 			return result, nil
 		}
 	}
-	record, _ := event.MarshalJSON()
 	ref, err := in.material.Keep(ctx, ReportMaterial, record)
 	if err != nil {
 		return Result{}, err
@@ -299,6 +315,31 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 		in.repeats.remember(repeat, result.Number, now)
 	}
 	return result, err
+}
+
+// taken checks whether a case holds the ticket number of c, a case not yet opened (AR21), and gives the result when
+// one does: Joined with that case when it's c's own, of the same report or draft, and Refused with Duplicate when
+// it's another's. record is the report as it came, which the case of the same report holds as its first evidence; nil
+// for a draft, whose case holds none, as its ID is its content's hash. The error is the stores'.
+func (in *Intake) taken(ctx context.Context, result Result, c cases.Case, record []byte) (Result, bool, error) {
+	number := cases.TicketNumberOf(c.ID)
+	held, found, err := in.cases.Find(ctx, number)
+	if err != nil || !found {
+		return Result{}, false, err
+	}
+	isSame := held.ID == c.ID && (record == nil) == (len(held.Evidence) == 0)
+	if isSame && record != nil {
+		kept, err := in.material.Read(ctx, held.Evidence[0], number)
+		if err != nil {
+			return Result{}, false, err
+		}
+		isSame = bytes.Equal(kept, record)
+	}
+	if !isSame {
+		return refused(result, Duplicate), true, nil
+	}
+	result.Outcome, result.Case, result.Number = Joined, held, number
+	return result, true, nil
 }
 
 // open opens c and gives the result Opened with it.

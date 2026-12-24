@@ -81,6 +81,7 @@ type materialStore struct {
 	kept  map[cases.SealedRef]piece
 	order []cases.SealedRef
 	reads []cases.TicketNumber // the case each read was for
+	fail  error                // when set, Keep and Read fail with it
 }
 
 func newMaterialStore() *materialStore {
@@ -88,6 +89,9 @@ func newMaterialStore() *materialStore {
 }
 
 func (m *materialStore) Keep(ctx context.Context, kind string, data []byte) (cases.SealedRef, error) {
+	if m.fail != nil {
+		return "", m.fail
+	}
 	ref := cases.SealedRef("m" + strconv.Itoa(len(m.order)+1))
 	m.kept[ref] = piece{kind: kind, data: bytes.Clone(data)}
 	m.order = append(m.order, ref)
@@ -95,6 +99,9 @@ func (m *materialStore) Keep(ctx context.Context, kind string, data []byte) (cas
 }
 
 func (m *materialStore) Read(ctx context.Context, ref cases.SealedRef, n cases.TicketNumber) ([]byte, error) {
+	if m.fail != nil {
+		return nil, m.fail
+	}
 	m.reads = append(m.reads, n)
 	kept, found := m.kept[ref]
 	if !found {
