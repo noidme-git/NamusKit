@@ -192,6 +192,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   card's menu even offline (`ListingConversationActions`), and offers that follow the listing's rules for rounds, prices
   that take no offers and the answer window (`ListingOfferPolicy`). Recipes cover the posting form in steps, a field for
   each kind of attribute, saved hearts and chats about listings.
+- **NamusKitCoreTesting:** `settle(isolation:)`, the settle window the kits' own tests wait out before checking that
+  something didn't happen: it lets other work run for 10,000 turns of the caller's actor, without sleeping, and ends at
+  once when the test is cancelled, such as by its suite's time limit (fb820b9d1).
 - **NamusKitUIGallery:** samples of offer cards in every state and in a bubble, the offer entry sheet, thread rows about
   a subject, the marks after a person's name, the preview menu, provider verifications, capture modes, an address form's
   labels, money, area and year fields, labelled inputs, products and deals priced by a range or per period, a ring on a
