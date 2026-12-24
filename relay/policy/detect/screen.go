@@ -83,6 +83,52 @@ func (s *Screen) Find(fields ...Field) []Finding {
 	return findings
 }
 
+// FindJoined gives what the screen's detectors find in fields read as one text, each field after a line break, so
+// what a person splits between fields, such as a number half in a title and half in a description, is found. Each
+// field is cut to its first maxLength characters first, and a field with no text adds no line break. A finding that
+// runs across fields is given as one finding in each field it covers, each with the span of its part there, in the
+// fields' order; the findings come in the order Find gives them, at most maxFindings in all.
+func (s *Screen) FindJoined(fields ...Field) []Finding {
+	// place is where a field's text is in the joined text, in UTF-8 bytes.
+	type place struct {
+		name       string
+		start, end int
+	}
+	var joined strings.Builder
+	var places []place
+	for _, field := range fields {
+		cut := field.Text[:prefixEnd(field.Text, s.maxLength)]
+		if cut == "" {
+			continue
+		}
+		if len(places) > 0 {
+			joined.WriteByte('\n')
+		}
+		places = append(places, place{name: field.Name, start: joined.Len(), end: joined.Len() + len(cut)})
+		joined.WriteString(cut)
+	}
+	whole := joined.String()
+	t := readText(whole, len(whole))
+	var findings []Finding
+	for _, f := range s.found(t, s.maxFindings) {
+		source := t.source(f.start, f.end)
+		for _, p := range places {
+			start, end := max(source.Start, p.start), min(source.End, p.end)
+			if start >= end {
+				continue
+			}
+			if len(findings) >= s.maxFindings {
+				return findings
+			}
+			findings = append(findings, Finding{
+				Detector: s.detectors[f.detector].id, Class: f.class, Field: p.name,
+				Span: fold.Range{Start: start - p.start, End: end - p.start},
+			})
+		}
+	}
+	return findings
+}
+
 // found is a span and the index of the detector that found it.
 type found struct {
 	span

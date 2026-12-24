@@ -71,6 +71,15 @@ func readText(s string, limit int) *text {
 	return t
 }
 
+// prefixEnd gives where the first limit characters of s end, in UTF-8 bytes.
+func prefixEnd(s string, limit int) int {
+	pieces := fold.Pieces(s, limit)
+	if len(pieces) == 0 {
+		return 0
+	}
+	return pieces[len(pieces)-1].Source.End
+}
+
 // roleOf gives what a folded character is: a digit when it's one code point whose numeric value is a whole number
 // from 0 to 9, part of a word when its first code point is a letter, a mark or a number, and a separator otherwise.
 func roleOf(character string) int8 {
