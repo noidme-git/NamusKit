@@ -65,7 +65,7 @@ type Backup struct {
 	// Kinds lists the kinds of event a backup keeps, those the relay keeps for good; deletions are kept whether it
 	// lists them or not, and gift wraps (1059) never are.
 	Kinds []int `json:"kinds"`
-	// Files lists the state files a backup copies, each by its absolute, clean path, each once.
+	// Files lists the state files a backup copies, each by its absolute path (config.IsAbsolutePath), each once.
 	Files []string `json:"files"`
 }
 
@@ -209,7 +209,7 @@ func (i Instance) checkBackup(c *checker) {
 			break
 		}
 		switch {
-		case !isAbsoluteClean(file):
+		case !config.IsAbsolutePath(file):
 			c.refuse("$.backup.files"+item(index), BadStatePath)
 		case slices.Contains(i.Backup.Files[:index], file):
 			c.refuse("$.backup.files"+item(index), Repeated)
