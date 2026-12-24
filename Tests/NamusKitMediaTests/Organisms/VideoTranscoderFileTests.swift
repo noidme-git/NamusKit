@@ -73,6 +73,8 @@ struct VideoTranscoderFileTests {
         #expect(leftovers == ["source.mp4"])
     }
 
+    #if os(macOS)
+    // Exit tests run only where a test can start another process.
     @Test(
         "A transcode whose file stops growing partway throws fileAccessFailed and leaves nothing behind",
         .timeLimit(.minutes(1))
@@ -100,6 +102,7 @@ struct VideoTranscoderFileTests {
             }
         }
     }
+    #endif
 
     @Test("A video can't be written over itself, so the original stays")
     func refusesSameFile() async throws {
