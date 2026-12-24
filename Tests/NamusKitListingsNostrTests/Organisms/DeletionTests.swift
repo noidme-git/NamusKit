@@ -224,7 +224,7 @@ struct DeletionTests {
         )
         let relays = PoolRelays(pool: RelayPool(), makeRelay: { _ in made })
         let deletion = try UnsignedEvent.deletion(
-            addresses: [EventAddress(kind: 30402, author: Samples.seller.publicKey, identifier: "write-1")!],
+            addresses: [Event.Address(kind: 30402, author: Samples.seller.publicKey, identifier: "write-1")!],
             by: Samples.seller.publicKey, createdAt: Samples.now
         ).signed(with: Samples.seller)
 

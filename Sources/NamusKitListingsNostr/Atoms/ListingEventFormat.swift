@@ -12,7 +12,7 @@ import NamusKitNostr
 /// ```
 public struct ListingEventFormat: Sendable, Hashable {
     /// The listings' kind: an addressable one, so each listing is one event its owner replaces. NIP-99's classified
-    /// listing, 30402, by default.
+    /// listing, `Event.Kind.classifiedListing` (30402), by default.
     public let kind: Event.Kind
 
     /// The lengths of the geohash cells a listing is tagged with, from the middle of its place: a search finds it by
@@ -40,7 +40,7 @@ public struct ListingEventFormat: Sendable, Hashable {
     /// Creates a format.
     ///
     /// - Parameters:
-    ///   - kind: The listings' kind: an addressable one, from 30000 to 39999; 30402 by default.
+    ///   - kind: The listings' kind: an addressable one, from 30000 to 39999; `.classifiedListing` by default.
     ///   - geohashLengths: The lengths of the cells a listing is tagged with, within 1...12; 3 to 5 by default.
     ///   - lifetime: How long a listing lasts once posted or renewed; 30 days by default.
     ///   - soldLifetime: How long a listing lasts at most once sold; 7 days by default.
@@ -49,7 +49,7 @@ public struct ListingEventFormat: Sendable, Hashable {
     ///   - maximumEventBytes: The most bytes a listing's event may take.
     /// - Precondition: `kind` is addressable, and `geohashLengths` is within 1...12.
     public init(
-        kind: Event.Kind = 30402,
+        kind: Event.Kind = .classifiedListing,
         geohashLengths: ClosedRange<Int> = 3...5,
         lifetime: Duration = .seconds(30 * 86_400),
         soldLifetime: Duration = .seconds(7 * 86_400),
