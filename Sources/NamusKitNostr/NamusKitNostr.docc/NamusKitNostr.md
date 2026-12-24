@@ -71,6 +71,7 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/isExpired(at:)``
 - ``UnsignedEvent/requestToVanish(from:by:reason:createdAt:)``
 - ``VanishScope``
+- ``CurrentEvents``
 - ``NostrEntity``
 - ``PersonKeys``
 - ``EventSigner``
