@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
@@ -8,6 +9,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/blobauth/quota"
 	"github.com/noidme-git/NamusKit/relay/bloblife"
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -33,6 +35,8 @@ type profile struct {
 	Reports bool `json:"reports"`
 	// Uploaders says which keys may upload.
 	Uploaders uploaders `json:"uploaders"`
+	// Known is how the namespace's relay comes to know a key, for relayKnown uploaders.
+	Known knownProfile `json:"known"`
 	// Auth bounds the authorizations it takes (BUD-11).
 	Auth authProfile `json:"auth"`
 	// Quota is what each key and each network may upload a day, and the most it stores.
@@ -112,31 +116,69 @@ type uploaders string
 const (
 	// uploadersAnyone lets any key upload, as a namespace for sealed bytes in transit does.
 	uploadersAnyone uploaders = "any"
+	// uploadersRelayKnown lets the keys the namespace's relay knows upload, as a namespace for public images does, so
+	// no one stores blobs there who hasn't taken part on the relay.
+	uploadersRelayKnown uploaders = "relayKnown"
 )
 
 // What a profile's uploaders are refused with.
 const (
 	// badUploaders is text that doesn't name the uploaders a profile may give.
-	badUploaders strict.Problem = `not the uploaders: "any"`
+	badUploaders strict.Problem = `not the uploaders: "any" or "relayKnown"`
 	// noUploaders is a profile that doesn't say who may upload.
 	noUploaders strict.Problem = "no uploaders: a profile names who may upload"
 )
 
+// What a profile's known keys are refused with.
+const (
+	// knownForOthers is known keys given to uploaders that don't ask the relay.
+	knownForOthers strict.Problem = `known keys for uploaders that don't ask the relay: "known" is for "relayKnown"`
+	// belowZero is a bound below zero.
+	belowZero strict.Problem = "below zero"
+)
+
+// errNoKnownKeys refuses relayKnown uploaders for a namespace with neither its relay nor known keys of its own.
+var errNoKnownKeys = errors.New(`uploaders "relayKnown" need the namespace's relay, to know its keys from`)
+
 // UnmarshalText reads the uploaders a profile names, and refuses any other text with badUploaders.
 func (u *uploaders) UnmarshalText(text []byte) error {
-	if uploaders(text) != uploadersAnyone {
-		return badUploaders
+	switch named := uploaders(text); named {
+	case uploadersAnyone, uploadersRelayKnown:
+		*u = named
+		return nil
 	}
-	*u = uploaders(text)
-	return nil
+	return badUploaders
 }
 
-// build is the blobauth.Uploaders the profile names.
-func (u uploaders) build() (blobauth.Uploaders, error) {
-	if u != uploadersAnyone {
-		return nil, noUploaders
+// checkUploaders refuses a profile that names no uploaders, that gives known keys to uploaders that don't ask the
+// relay, or a bound on them below zero, each refusal at its path.
+func (p profile) checkUploaders() error {
+	var refusals strict.Collector
+	if p.Uploaders == "" {
+		refusals.Refuse("$.uploaders", noUploaders)
 	}
-	return blobauth.Anyone(), nil
+	if p.Uploaders != uploadersRelayKnown && p.Known.given() {
+		refusals.Refuse("$.known", knownForOthers)
+	}
+	if p.Known.MaxKeys < 0 {
+		refusals.Refuse("$.known.maxKeys", belowZero)
+	}
+	return refusals.Err()
+}
+
+// build is the blobauth.Uploaders the profile names: for relayKnown, the keys known says the relay knows, which it
+// needs.
+func (u uploaders) build(known contract.KnownKeys) (blobauth.Uploaders, error) {
+	switch u {
+	case uploadersAnyone:
+		return blobauth.Anyone(), nil
+	case uploadersRelayKnown:
+		if known == nil {
+			return nil, errNoKnownKeys
+		}
+		return blobauth.RelayKnown(known), nil
+	}
+	return nil, noUploaders
 }
 
 // policy is the namespace's policy for its blobs' lives.
@@ -155,9 +197,10 @@ func (p profile) policy() bloblife.Policy {
 	}
 }
 
-// authConfig is the namespace's check of authorizations, for the servers its hosts name.
-func (p profile) authConfig(hosts []string) (blobauth.Config, error) {
-	uploaders, err := p.Uploaders.build()
+// authConfig is the namespace's check of authorizations, for the servers its hosts name, with the keys known says
+// its relay knows for relayKnown uploaders.
+func (p profile) authConfig(hosts []string, known contract.KnownKeys) (blobauth.Config, error) {
+	uploaders, err := p.Uploaders.build(known)
 	if err != nil {
 		return blobauth.Config{}, err
 	}

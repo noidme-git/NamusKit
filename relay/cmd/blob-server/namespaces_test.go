@@ -17,8 +17,8 @@ import (
 // no namespace answers on is refused, whatever a header claims.
 func TestNamespacesByHost(t *testing.T) {
 	const thirdHost = "files-2.example.org"
-	f := newFixtureOf(t, spec{"photos", []string{host}, publicImages()},
-		spec{"sealed", []string{otherHost, thirdHost}, sealedTransit()})
+	f := newFixtureOf(t, spec{name: "photos", hosts: []string{host}, profile: publicImages()},
+		spec{name: "sealed", hosts: []string{otherHost, thirdHost}, profile: sealedTransit()})
 	photos, sealed := f.spaces[0], f.spaces[1]
 	jpeg := photo(t, 1)
 	jpegHash := photos.hold(t, jpeg, "image/jpeg", alice.PublicKey(), nil)

@@ -113,18 +113,35 @@ func lifeStatus(reason bloblife.Reason) (int, nostr.Code) {
 	return http.StatusBadRequest, nostr.CodeInvalid
 }
 
-// authRefusal is how the server answers an authorization blobauth refuses: 403 for a key that may not upload, and
+// vouchWait is how long a request is told to wait while a namespace first reads the keys its relay knows: about as
+// long as that read takes on the relay's own port.
+const vouchWait = 5 * time.Second
+
+// authRefusal is how the namespace answers an authorization blobauth refuses: 403 for a key that may not upload, and
 // 401 for any other, with the refusal's own words, which say what's wrong with the authorization, never what it held.
-func authRefusal(err error) refusal {
+// While the namespace first reads the keys its relay knows, it can't vouch for a key it hasn't seen yet: so a key
+// that may not upload is told to come back then, with 503 and Retry-After, which a client tries again, rather than
+// refused for good.
+func (s *site) authRefusal(err error) refusal {
 	words := "the authorization is refused"
 	var problem strict.Problem
 	if errors.As(err, &problem) {
 		words = string(problem)
 	}
-	if errors.Is(err, blobauth.NotAnUploader) {
-		return refused(http.StatusForbidden, nostr.CodeRestricted, words)
+	if !errors.Is(err, blobauth.NotAnUploader) {
+		return refused(http.StatusUnauthorized, nostr.CodeCredentialRequired, words)
 	}
-	return refused(http.StatusUnauthorized, nostr.CodeCredentialRequired, words)
+	if s.authors != nil {
+		select {
+		case <-s.authors.ready():
+		default:
+			wait := refused(http.StatusServiceUnavailable, nostr.CodeError,
+				"the server is still reading the keys its relay knows")
+			wait.retry = vouchWait
+			return wait
+		}
+	}
+	return refused(http.StatusForbidden, nostr.CodeRestricted, words)
 }
 
 // refuse answers with the refusal: its status, X-Reason and Retry-After, and no body, under Cache-Control: no-store,

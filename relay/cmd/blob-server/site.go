@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/bans"
@@ -35,6 +36,7 @@ type site struct {
 	drafts  *spool.Spool
 	counts  *counts.Counts
 	safety  *safety
+	authors *knownAuthors // the keys its relay knows, where the site follows them itself; nil where it doesn't
 }
 
 // siteParts are what a site runs on beyond its profile: main opens them from the configuration, and a test gives
@@ -53,7 +55,11 @@ type siteParts struct {
 	classifier contract.Classifier
 	// purger drops a cache's copies of a blob no longer served; nil for no cache in front of the server.
 	purger contract.CachePurger
-	// source is the relay whose events name the namespace's blobs; nil where none do.
+	// known says which keys the namespace's relay knows, for a profile whose uploaders are relayKnown; nil for the
+	// authors of the events source gives, which the site follows while it runs (knownAuthors).
+	known contract.KnownKeys
+	// source is the relay whose events name the namespace's blobs, and whose authors are its known keys by default;
+	// nil where no event names them.
 	source follow.Source
 	// bans gives the relay's ban list as it is now.
 	bans func() *bans.List
@@ -88,7 +94,16 @@ func newSite(p profile, parts siteParts) (*site, error) {
 	if err != nil {
 		return nil, err
 	}
-	authConfig, err := p.authConfig(parts.hosts)
+	known, authors := parts.known, (*knownAuthors)(nil)
+	if p.Uploaders == uploadersRelayKnown && known == nil && parts.source != nil {
+		authors, err = newKnownAuthors(parts.source, p.Known, follow.Options{Clock: parts.clock,
+			Log: func(line string) { parts.log("known keys: " + line) }})
+		if err != nil {
+			return nil, err
+		}
+		known = authors
+	}
+	authConfig, err := p.authConfig(parts.hosts, known)
 	if err != nil {
 		return nil, err
 	}
@@ -115,17 +130,23 @@ func newSite(p profile, parts siteParts) (*site, error) {
 		return nil, err
 	}
 	s := &site{origins: origins, rules: p.Rules, reports: p.Reports, store: parts.store, index: parts.index,
-		life: life, auth: auth, quota: allowance, sweeper: sweeper, drafts: parts.drafts, counts: lines}
+		life: life, auth: auth, quota: allowance, sweeper: sweeper, drafts: parts.drafts, counts: lines,
+		authors: authors}
 	s.safety = newSafety(s, parts.classifier != nil, parts.clock)
 	return s, nil
 }
 
-// run keeps the site's clocks going until ctx ends: its hourly counts, its sweeps, and its blobs' safety checks,
-// those pending as it starts among them.
+// run keeps the site's clocks going until ctx ends: its hourly counts, its sweeps, its follower of the keys its relay
+// knows, where it has one, and its blobs' safety checks, those pending as it starts among them.
 func (s *site) run(ctx context.Context) {
 	s.safety.start(ctx)
 	go s.counts.Run(ctx)
+	var following sync.WaitGroup
+	if s.authors != nil {
+		following.Go(func() { _ = s.authors.run(ctx) })
+	}
 	_ = s.sweeper.Run(ctx)
+	following.Wait()
 	s.safety.wait()
 }
 

@@ -150,8 +150,8 @@ func readProfile(path string) (profile, error) {
 	if err := p.Rules.Validate(); err != nil {
 		return profile{}, fmt.Errorf("rules: %w", err)
 	}
-	if _, err := p.Uploaders.build(); err != nil {
-		return profile{}, strict.Errors{{Path: "$.uploaders", Problem: noUploaders}}
+	if err := p.checkUploaders(); err != nil {
+		return profile{}, err
 	}
 	return p, nil
 }

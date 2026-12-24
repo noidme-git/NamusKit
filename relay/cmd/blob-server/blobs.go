@@ -69,7 +69,7 @@ func (s *site) remove(w http.ResponseWriter, r *http.Request, hash string) {
 	asked := blobauth.Request{Verb: blobauth.VerbDelete, Hash: hash}
 	event, err := s.auth.Check(authorization, asked)
 	if err != nil {
-		s.refuse(w, authRefusal(err))
+		s.refuse(w, s.authRefusal(err))
 		return
 	}
 	_, effects, err := s.index.Update(hash, func(record bloblife.Record) (bloblife.Record, bloblife.Effects, error) {
@@ -81,7 +81,7 @@ func (s *site) remove(w http.ResponseWriter, r *http.Request, hash string) {
 			return record, bloblife.Effects{}, err
 		}
 		if _, err := s.auth.Accept(authorization, asked); err != nil {
-			return record, bloblife.Effects{}, authRefusal(err)
+			return record, bloblife.Effects{}, s.authRefusal(err)
 		}
 		return next, effects, nil
 	})
@@ -117,7 +117,7 @@ func (s *site) list(w http.ResponseWriter, r *http.Request, owner string) {
 	}
 	event, err := s.auth.Check(r.Header.Get("Authorization"), blobauth.Request{Verb: blobauth.VerbList})
 	if err != nil {
-		s.refuse(w, authRefusal(err))
+		s.refuse(w, s.authRefusal(err))
 		return
 	}
 	if event.PubKey != owner {

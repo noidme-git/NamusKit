@@ -31,6 +31,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
+	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
@@ -142,6 +143,7 @@ type space struct {
 	index      *blobstore.Index
 	classifier *contracttest.Classifier
 	purger     *contracttest.CachePurger
+	known      *contracttest.KnownKeys // the keys its relay knows, where its uploaders are relayKnown
 	drafts     *spool.Spool
 	site       *site
 }
@@ -159,20 +161,25 @@ type fixture struct {
 	handler    http.Handler
 }
 
-// spec is a namespace a fixture serves: its name, hosts and profile.
+// spec is a namespace a fixture serves: its name, hosts and profile, and the relay whose events name its blobs and
+// make its keys known, or none.
 type spec struct {
 	name    string
 	hosts   []string
 	profile profile
+	relay   follow.Source
 }
 
-// newFixture serves one namespace, "photos" on host, by p, with a classifier where p serves no pending blob.
+// newFixture serves one namespace, "photos" on host, by p, with a classifier where p serves no pending blob, and the
+// keys its relay knows, which know none until the test tells them, where p's uploaders are relayKnown.
 func newFixture(t *testing.T, p profile) *fixture {
 	t.Helper()
-	return newFixtureOf(t, spec{"photos", []string{host}, p})
+	return newFixtureOf(t, spec{name: "photos", hosts: []string{host}, profile: p})
 }
 
-// newFixtureOf serves the namespaces specs give, each with its own store, index, spool and fakes.
+// newFixtureOf serves the namespaces specs give, each with its own store, index, spool and fakes. A namespace with a
+// relay knows the keys its relay knows from it, as the server does; one without, whose uploaders are relayKnown,
+// knows those a fake is told of.
 func newFixtureOf(t *testing.T, specs ...spec) *fixture {
 	t.Helper()
 	f := &fixture{t: t, clock: newWatchedClock(), lines: &lines{}}
@@ -199,9 +206,14 @@ func newFixtureOf(t *testing.T, specs ...spec) *fixture {
 			sp.classifier = &contracttest.Classifier{}
 			classifier = sp.classifier
 		}
+		var known contract.KnownKeys
+		if s.profile.Uploaders == uploadersRelayKnown && s.relay == nil {
+			sp.known = &contracttest.KnownKeys{}
+			known = sp.known
+		}
 		sp.site, err = newSite(s.profile, siteParts{name: s.name, hosts: s.hosts, store: sp.store, index: index,
-			drafts: drafts, classifier: classifier, purger: sp.purger, bans: f.banned.Load, clock: f.clock,
-			random: testkit.Random("keyer " + s.name), log: f.lines.write})
+			drafts: drafts, classifier: classifier, purger: sp.purger, known: known, source: s.relay,
+			bans: f.banned.Load, clock: f.clock, random: testkit.Random("keyer " + s.name), log: f.lines.write})
 		if err != nil {
 			t.Fatalf("newSite(%s): %v", s.name, err)
 		}
@@ -222,14 +234,20 @@ func (f *fixture) serve(p proxy) {
 	f.handler = newHandler(f.namespaces, p)
 }
 
-// start runs each namespace's safety checks until the test ends, and waits for them when it does.
+// start runs each namespace's safety checks, and its follower of the keys its relay knows where it has one, until
+// the test ends, and waits for them when it does.
 func (f *fixture) start() {
 	ctx, cancel := context.WithCancel(context.Background())
+	var following sync.WaitGroup
 	for _, sp := range f.spaces {
 		sp.site.safety.start(ctx)
+		if sp.site.authors != nil {
+			following.Go(func() { _ = sp.site.authors.run(ctx) })
+		}
 	}
 	f.t.Cleanup(func() {
 		cancel()
+		following.Wait()
 		for _, sp := range f.spaces {
 			sp.site.safety.wait()
 		}

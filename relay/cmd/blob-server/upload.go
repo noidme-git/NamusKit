@@ -50,7 +50,7 @@ func (s *site) upload(w http.ResponseWriter, r *http.Request, client netip.Addr)
 	asked := blobauth.Request{Verb: blobauth.VerbUpload, Hash: claimed}
 	event, err := s.auth.Check(authorization, asked)
 	if err != nil {
-		s.refuse(w, authRefusal(err))
+		s.refuse(w, s.authRefusal(err))
 		return
 	}
 	admission, err := s.quota.Admit(quota.Upload{Key: event.PubKey, From: client, Bytes: int(r.ContentLength)})
@@ -84,7 +84,7 @@ func (s *site) upload(w http.ResponseWriter, r *http.Request, client netip.Addr)
 			return held, bloblife.Effects{}, err
 		}
 		if _, err := s.auth.Accept(authorization, asked); err != nil {
-			return held, bloblife.Effects{}, authRefusal(err)
+			return held, bloblife.Effects{}, s.authRefusal(err)
 		}
 		if !known {
 			if err := upload.Commit(claimed); err != nil {
@@ -145,7 +145,7 @@ func (s *site) preflight(w http.ResponseWriter, r *http.Request) {
 	event, err := s.auth.Check(r.Header.Get("Authorization"), blobauth.Request{Verb: blobauth.VerbUpload,
 		Hash: claimed})
 	if err != nil {
-		s.refuse(w, authRefusal(err))
+		s.refuse(w, s.authRefusal(err))
 		return
 	}
 	// The policy's decision on an upload reads the bans and the blob's owners, not its type, which it only needs
