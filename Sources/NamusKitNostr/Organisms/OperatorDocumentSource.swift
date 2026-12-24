@@ -22,8 +22,10 @@ import Synchronization
 /// let catalogue = OperatorDocumentSource(
 ///     identifier: "report-catalogue", operators: [operatorKey], pool: pool,
 ///     store: files, path: "operator-documents/report-catalogue.json"
-/// ) { event in try JSONDecoder().decode(ReportCatalogue.self, from: Data(event.content.utf8)) }
-/// let reasons = await catalogue.load() ?? .standard
+/// ) { event in
+///     try ReportCatalogue(document: Data(event.content.utf8), languages: languages, requiring: required)
+/// }
+/// let reasons = await catalogue.load() ?? fallback // the app's own catalogue, when no copy is valid
 /// ```
 ///
 /// Loads may overlap: each decides which copy to keep only once the relays' copies are in, against the copy kept
