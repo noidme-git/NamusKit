@@ -67,20 +67,14 @@ struct MediaThumbnailTests {
             picture: LoadedImageReading(.failed, of: Self.photo, hasLoader: true)
         )
         // The load runs in the picture's task, which a yield lets finish; the next drawing shows how it ended.
-        for _ in 0..<20 where !drawn.applied.contains(failed) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(failed) }
         try #require(drawn.applied.contains(failed), "the thumbnail reads the picture that failed")
         #expect(AccessibilityWords(failed).value == "A beach, Couldn't load")
         #expect(AccessibilityWords(failed).actionNames == ["Try Again"])
         #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "no button of the picture's own inside")
         let asked = loader.pixelSizes.count
         try drawn.performAction(named: "Try Again")
-        for _ in 0..<20 where loader.pixelSizes.count == asked {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { loader.pixelSizes.count != asked }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the picture again")
         #expect(log.written.filter { $0.level == .info } == [Written(.info, "retryTapped")])
         try drawn.activate { $0.traits.contains(.isButton) && $0.element == .ignoringParts }
@@ -136,10 +130,7 @@ struct MediaThumbnailTests {
                     .imageLoader(loader)
             )
             // A load runs in the image's task, which a yield lets start.
-            for _ in 0..<20 where loader.pixelSizes.isEmpty {
-                await Task.yield()
-                drawn.redraw()
-            }
+            await settle(drawn) { !loader.pixelSizes.isEmpty }
             return loader.pixelSizes.count
         }
         #expect(await asked(nil) > 0, "an item that isn't view once loads its picture")

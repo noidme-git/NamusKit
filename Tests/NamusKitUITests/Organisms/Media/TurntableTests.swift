@@ -168,17 +168,11 @@ struct TurntableTests {
                 .log(log.log)
         )
         let angle = { drawn.applied.first { $0.adjustment != nil }.flatMap { AccessibilityWords($0).value } }
-        for _ in 0..<200 where angle() != "0°" {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { angle() == "0°" }
         #expect(angle() == "0°", "its frames loaded once, the first showing")
         try drawn.adjust(.increment)
         // The angle shows once the drawing after the swipe settles, as a screen's next update does.
-        for _ in 0..<20 where angle() != "45°" {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { angle() == "45°" }
         #expect(angle() == "45°", "a step on of the eight frames")
         let own = log.sink.entries.filter { $0.category == TurntableEvents.category }.map(Written.init)
         #expect(own.filter { $0.message == "turned" } == [Written(.info, "turned")])

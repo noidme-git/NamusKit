@@ -191,10 +191,7 @@ struct CarouselAutoAdvanceTests {
         let carousel = DrawnAccessibility(Self.carousel(autoAdvance: .seconds(5)).log(log.log))
         try carousel.activate { $0 == Self.pauseButton }
         // The pause changes the carousel's state, which a yield lets the next drawing show.
-        for _ in 0..<20 where !carousel.applied.contains(Self.playButton) {
-            await Task.yield()
-            carousel.redraw()
-        }
+        await settle(carousel) { carousel.applied.contains(Self.playButton) }
         #expect(carousel.applied.contains(Self.playButton))
         #expect(!carousel.applied.contains(Self.pauseButton))
         let written = log.sink.entries.filter { $0.category == CarouselEvents.category }.map { Written($0) }

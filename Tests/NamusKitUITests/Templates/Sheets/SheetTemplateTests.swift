@@ -104,10 +104,7 @@ struct SheetTemplateTests {
         // The sheet goes, as it does once it's closed, swiped down or closed by the app: drawn again once the change
         // has reached the view.
         place.isShown = false
-        for _ in 0..<20 where log.written.count < 2 {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { log.written.count >= 2 }
         #expect(log.written == [
             Written(.notice, "presented detent=medium"),
             Written(.info, "closed source=\(source)")

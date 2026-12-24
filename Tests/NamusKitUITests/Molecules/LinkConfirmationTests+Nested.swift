@@ -30,10 +30,7 @@ extension LinkConfirmationTests {
         #expect(log.sink.entries.filter { $0.category == LinkConfirmationEvents.category }.map(\.message)
             == ["asked punycode=false userInfo=false"])
         // The question shows once the outer confirmation's view draws again.
-        for _ in 0..<20 where asked.value == nil {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { asked.value != nil }
         let question = try #require(asked.value, "the outer confirmation asks")
         #expect(question.destination == destination)
         #expect(opened.isEmpty)
@@ -68,10 +65,7 @@ extension LinkConfirmationTests {
                 }
         )
         try drawn.activate()
-        for _ in 0..<20 where asked.value == nil {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { asked.value != nil }
         let question = try #require(asked.value, "the card asks, though the view around it wouldn't")
         #expect(opened.isEmpty)
         if opens {
@@ -111,10 +105,7 @@ extension LinkConfirmationTests {
         )
         try drawn.activate()
         #expect(between.value.isEmpty, "the app's action gets nothing before the person answers")
-        for _ in 0..<20 where asked.value == nil {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { asked.value != nil }
         let question = try #require(asked.value, "the outer confirmation's question asks")
         #expect(question.destination == destination)
         #expect(between.value.isEmpty)

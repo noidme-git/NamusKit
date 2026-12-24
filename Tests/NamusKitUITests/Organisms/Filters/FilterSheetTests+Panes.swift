@@ -112,10 +112,7 @@ extension FilterSheetTests {
         #expect(rail == [Entry(.info, "chosen index=1")])
         // The rail shows the opened facet once the sheet draws again.
         let opened = RailSplitLook.entryAccessibility(index: 1, count: 3, isChosen: true)
-        for _ in 0..<20 where !drawn.applied.contains(opened) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(opened) }
         #expect(drawn.applied.contains(opened))
         let rating = FilterSheetLook.railEntryAccessibility(title: Text(verbatim: "Rating"), chosenCount: 1)
         #expect(drawn.applied.contains(rating))

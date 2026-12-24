@@ -93,19 +93,13 @@ struct NotificationRowTests {
             thumbnail: LoadedImageReading(.failed, of: photo, hasLoader: true)
         )
         // The load runs in the thumbnail's task, which a yield lets finish; the next drawing shows how it ended.
-        for _ in 0..<20 where !drawn.applied.contains(failed) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(failed) }
         try #require(drawn.applied.contains(failed), "the row reads the thumbnail that failed")
         #expect(AccessibilityWords(failed).actionNames == ["Try Again"])
         #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "no button of the thumbnail's own inside")
         let asked = loader.pixelSizes.count
         try drawn.performAction(named: "Try Again")
-        for _ in 0..<20 where loader.pixelSizes.count == asked {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { loader.pixelSizes.count != asked }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the thumbnail again")
         #expect(log.written.filter { $0.level == .info } == [Written(.info, "retryTapped")])
         #expect(opened == 0)
@@ -141,16 +135,10 @@ struct NotificationRowTests {
         func settled() -> Bool {
             drawn.applied.contains(LoadedImageLook.retryAccessibility) && drawn.applied.contains(thumbnailShown)
         }
-        for _ in 0..<20 where !settled() {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { settled() }
         try #require(settled(), "the face failed to load and the thumbnail loaded")
         // The row hears its thumbnail's stage as it's drawn, and reads it in the drawing after.
-        for _ in 0..<2 {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn)
         let offersTryAgain = drawn.applied.contains { AccessibilityWords($0).actionNames.contains("Try Again") }
         #expect(!offersTryAgain, "the picture that failed isn't the thumbnail")
     }

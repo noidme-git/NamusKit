@@ -73,10 +73,7 @@ extension TurntableTests {
     /// Draws `drawn` until its eight frames turn, at most 200 times as they load one after another, then turns it a
     /// step, to 45°, as a swipe up does.
     private static func turnAStep(_ drawn: DrawnAccessibility) async throws {
-        for _ in 0..<200 where angle(in: drawn) != "0°" {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { angle(in: drawn) == "0°" }
         try drawn.adjust(.increment)
         await settle(drawn) { angle(in: drawn) == "45°" }
         try #require(angle(in: drawn) == "45°")

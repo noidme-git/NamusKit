@@ -183,10 +183,7 @@ struct ParticipantGridTests {
         try drawn.performAction(named: "Move to top left")
         let moved = CornerSnap.accessibility(resting: .topLeading, allowed: .all, layoutDirection: .leftToRight)
         // The move runs in the theme's motion, which the next updates apply.
-        for _ in 0..<20 where !drawn.applied.contains(moved) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(moved) }
         #expect(drawn.applied.contains(moved))
         #expect(log.written.contains(Written(.info, "selfMoved corner=topLeading")))
     }

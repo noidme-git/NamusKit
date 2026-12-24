@@ -96,10 +96,7 @@ struct QuoteBarTests {
         )
         let drawn = DrawnAccessibility(QuoteBar(quote, kind: .comment) {}.imageLoader(loader).log(log.log))
         let failed = Self.reading(quote, .comment, thumbnail: LoadedImageReading(.failed, of: beach, hasLoader: true))
-        for _ in 0..<20 where !drawn.applied.contains(failed) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(failed) }
         try #require(drawn.applied.contains(failed), "the bar's quote reads the thumbnail that failed")
         #expect(AccessibilityWords(failed).value == "Photo, Sunset, A beach, Couldn't load")
         #expect(AccessibilityWords(failed).actionNames == ["Try Again"])
@@ -107,10 +104,7 @@ struct QuoteBarTests {
         #expect(drawn.applied.contains(LoadedImageLook.retryAccessibility))
         let asked = loader.pixelSizes.count
         try drawn.performAction(named: "Try Again")
-        for _ in 0..<20 where loader.pixelSizes.count == asked {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { loader.pixelSizes.count != asked }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the thumbnail again")
         let retries = log.sink.entries.filter { $0.category == LoadedImageEvents.category && $0.level == .info }
         #expect(retries.map { Written($0) } == [Written(.info, "retryTapped")])

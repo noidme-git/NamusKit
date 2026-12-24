@@ -145,10 +145,7 @@ struct SwatchPickerTests {
         )
         let failed = ImagePlaceholder.Reason.failed.accessibility(label: name)
         // The load runs in the image's task, which a yield lets finish; the next drawing shows how it ended.
-        for _ in 0..<20 where !drawn.applied.contains(failed) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(failed) }
         try #require(drawn.applied.contains(failed), "the pattern's load failed, and the swatch shows so")
         #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "no button of its own to try again")
         try drawn.activate { $0.activation == ViewAccessibility.ActionValue(0) }

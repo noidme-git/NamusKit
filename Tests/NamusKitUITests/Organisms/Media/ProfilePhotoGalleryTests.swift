@@ -43,10 +43,7 @@ struct ProfilePhotoGalleryTests {
         func failed(_ view: some View) async -> [ViewAccessibility] {
             let drawn = DrawnAccessibility(view.frame(width: 300, height: 400).imageLoader(FakeImageLoader(.failure)))
             // The load runs in the photo's task, which a yield lets finish; the next drawing shows how it ended.
-            for _ in 0..<20 where !drawn.applied.contains(LoadedImageLook.retryAccessibility) {
-                await Task.yield()
-                drawn.redraw()
-            }
+            await settle(drawn) { drawn.applied.contains(LoadedImageLook.retryAccessibility) }
             return drawn.applied
         }
         let image = ImageReference(id: "first")

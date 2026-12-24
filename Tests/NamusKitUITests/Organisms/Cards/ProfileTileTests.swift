@@ -129,20 +129,14 @@ struct ProfileTileTests {
         let drawn = DrawnAccessibility(ProfileTile(Self.asha) {}.frame(width: 180).imageLoader(loader).log(log.log))
         let failed = Look.accessibility(photo: LoadedImageReading(.failed, of: Self.photo, hasLoader: true))
         // The load runs in the photo's task, which a yield lets finish; the next drawing shows how it ended.
-        for _ in 0..<20 where !drawn.applied.contains(failed) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(failed) }
         try #require(drawn.applied.contains(failed), "the tile hears its photo failed")
         #expect(AccessibilityWords(failed).actionNames == ["Try Again"])
         #expect(drawn.applied.contains(ImagePlaceholder.Reason.failed.accessibility(label: nil)), "the placeholder")
         #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "no button inside the tile's")
         let asked = loader.pixelSizes.count
         try drawn.performAction(named: "Try Again")
-        for _ in 0..<20 where loader.pixelSizes.count == asked {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { loader.pixelSizes.count != asked }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the photo again")
         #expect(log.written.filter { $0.level == .info } == [Written(.info, "retryTapped")])
         let loading = Look.accessibility(photo: LoadedImageReading(.loading, of: Self.photo, hasLoader: true))

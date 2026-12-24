@@ -157,16 +157,10 @@ struct ZoomableImageTests {
         )
         // The views around it hear a change once the drawing after it settles, as a screen's next update does.
         try drawn.adjust(.increment)
-        for _ in 0..<20 where heard.value.last != true {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { heard.value.last == true }
         #expect(heard.value.last == true)
         try drawn.adjust(.decrement)
-        for _ in 0..<20 where heard.value.last != false {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { heard.value.last == false }
         #expect(heard.value.last == false)
     }
 

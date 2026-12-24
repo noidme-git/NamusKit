@@ -32,10 +32,7 @@ extension CartRowTests {
             }
         }
         // The load runs in the photo's task, which a yield lets finish; the next drawing shows how it ended.
-        for _ in 0..<20 where !retryShows() {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { retryShows() }
         #expect(retryShows(), "the button that tries again, in a photo VoiceOver reads")
         #expect(!zip(drawn.applied, drawn.applied.dropFirst()).contains {
             $0 == LoadedImageLook.retryAccessibility && $1.isHidden

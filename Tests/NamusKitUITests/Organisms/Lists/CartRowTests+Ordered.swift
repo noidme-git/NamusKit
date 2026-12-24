@@ -132,10 +132,7 @@ extension CartRowTests {
         )
         let failed = ImagePlaceholder.Reason.failed.accessibility(label: nil)
         // The load runs in the photo's task, which a yield lets finish; the next drawing shows how it ended.
-        for _ in 0..<20 where !drawn.applied.contains(failed) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(failed) }
         try #require(drawn.applied.contains(failed), "the photo failed")
         #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "no button inside the row's button")
     }

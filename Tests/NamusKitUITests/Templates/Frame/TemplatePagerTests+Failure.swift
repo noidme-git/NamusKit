@@ -223,9 +223,6 @@ extension TemplatePagerTests {
     /// Draws `drawn` again until `isDone`, each time after letting the main actor run what the last drawing left
     /// queued, such as the template's request: at most 20 turns, so a change that never shows fails the test.
     static func drawAgain(_ drawn: DrawnAccessibility, until isDone: () -> Bool) async {
-        for _ in 0..<20 where !isDone() {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { isDone() }
     }
 }

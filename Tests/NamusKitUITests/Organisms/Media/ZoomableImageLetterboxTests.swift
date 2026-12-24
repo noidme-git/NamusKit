@@ -95,10 +95,7 @@ struct ZoomableImageLetterboxTests {
         )
         #expect(reported.value == nil, "no picture shows while it loads")
         // The load runs in the image's task, which a yield lets finish; the next drawing shows the picture.
-        for _ in 0..<20 where reported.value == nil {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { reported.value != nil }
         let size = try #require(reported.value, "the loaded picture tells its size")
         #expect(abs(size.width - 300) < 0.5)
         #expect(abs(size.height - 200) < 0.5)
@@ -116,10 +113,7 @@ struct ZoomableImageLetterboxTests {
                 .onPreferenceChange(LoadedImageStageKey.self) { stage.value = $0 }
                 .imageLoader(WidePictureLoader())
         )
-        for _ in 0..<20 where stage.value != .loaded {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { stage.value == .loaded }
         #expect(stage.value == .loaded, "the picture shows")
         #expect(reported.value == nil)
     }
