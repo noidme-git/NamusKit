@@ -10,9 +10,11 @@ import Testing
 /// when it's sent again leaves the withdrawal pending at the copies, whatever wait it asks for, and the same deletion
 /// then reaches it alone; one that has it, or won't take it however often it's sent, is done with it.
 extension NostrAreaPostServiceMirrorTests {
-    /// A mirror's answers to a deletion that sending it again may change.
+    /// A mirror's answers to a deletion that sending it again may change, the pool's deferrals among them: a rest, as
+    /// much as a pause on writes, leaves the withdrawal pending at the copies, never rate-limited.
     static let answersThatMayPassLater: [ScriptedAnswers.Answer] = [
         .deferral(.writesPaused(wait: .seconds(30))),
+        .deferral(.resting(wait: .seconds(30))),
         .outcome(.refused(RelayReason("rate-limited: slow down [rate.network retry=40]"))),
         .outcome(.refused(RelayReason("error: try later"))),
         .outcome(.refused(RelayReason("auth-required: who are you"))),

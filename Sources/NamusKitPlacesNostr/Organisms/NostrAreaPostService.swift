@@ -43,12 +43,13 @@ import Synchronization
 ///   for a post with no record; through the transport as posts go: mined when a relay asks for proof of work, and the
 ///   same deletion sent again when a withdrawal is tried again before the configured relays have it. A relay that
 ///   answers it for good is no longer recorded. While a relay that took a post may take its deletion when it's sent
-///   again, as when the relay service defers it there or the relay fails, the withdrawal throws
-///   ``AreaPostError/copiesPending``: the configured relays have it, so what follows a withdrawal can go ahead, and
-///   the record keeps the deletion, which the same withdrawal sent again sends to the relays still to take it alone.
-///   A recorded relay the `RelayService` no longer holds, such as one removed from the app's pool, is sent the
-///   deletion only when the configuration names its ``Configuration/relays``, through a relay the service makes for
-///   it, as a `RelayPool` given a `makeRelay` does; else it isn't, and stays recorded until a withdrawal reaches it.
+///   again, as when the relay service pauses writes to it or rests it, or it fails, the withdrawal throws
+///   ``AreaPostError/copiesPending``, whatever the wait: the configured relays have it, so what follows a withdrawal
+///   can go ahead, and the record keeps the deletion, which the same withdrawal sent again sends to the relays still to
+///   take it alone. A recorded relay the `RelayService` no longer holds is sent a deletion that names it, through a
+///   relay the service makes for it, as a `RelayPool` given a `makeRelay` does: a new one names the relays recorded
+///   when the configuration names its ``Configuration/relays``, a kept one those still to take it. Else it isn't, and
+///   stays recorded until a withdrawal reaches it.
 /// - **Dates.** The transport dates each event as it makes it, and a replaceable post's writes in the order made, as
 ///   NamusKitPlaces' contract says: a new version after the last version or withdrawal at its address, a second on
 ///   when the clock hasn't moved that far, and a withdrawal no earlier than the last version, each as it went out,
