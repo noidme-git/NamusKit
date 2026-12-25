@@ -8,5 +8,10 @@ func (e Error) Error() string {
 	return string(e)
 }
 
-// ErrClock is New given no clock.
-const ErrClock Error = "index: no clock"
+// The refusals of this package.
+const (
+	// ErrClock is New given no clock.
+	ErrClock Error = "index: no clock"
+	// ErrNotDeletion is Delete given an event that isn't a request to delete events (NIP-09, kind 5).
+	ErrNotDeletion Error = "index: not a request to delete events"
+)

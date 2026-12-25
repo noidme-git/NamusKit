@@ -19,6 +19,8 @@ type Index struct {
 	next     int                       // the slot of the next document taken
 	held     map[nostr.Address]*entry  // the document held at each address
 	versions map[nostr.Address]version // the newest version seen at each address, whether it's held or gone
+	byID     map[string]*entry         // the documents held, by their events' IDs
+	deleted  map[authored]struct{}     // the events keys asked to delete (NIP-09), whoever made them
 	all      postings                  // every document held
 	words    map[string]postings       // the documents whose fields hold each word key, in any field
 	lengths  map[doc.Field]int         // how many words each field holds, over every document held
@@ -49,6 +51,8 @@ func New(ranker rank.Ranker, now func() time.Time) (*Index, error) {
 		now:      now,
 		held:     map[nostr.Address]*entry{},
 		versions: map[nostr.Address]version{},
+		byID:     map[string]*entry{},
+		deleted:  map[authored]struct{}{},
 		words:    map[string]postings{},
 		lengths:  map[doc.Field]int{},
 		topics:   map[string]postings{},
@@ -66,22 +70,25 @@ const (
 	Added Outcome = "added"
 	// Replaced is a document the index holds now in place of an older version at its address.
 	Replaced Outcome = "replaced"
-	// Unchanged is a version the index has seen at its address already, or one older than a version it has seen,
-	// which changes nothing.
+	// Unchanged is a version the index has seen at its address already, or one no newer than a version it has seen
+	// there or than the end a deletion made of the address's versions, which changes nothing.
 	Unchanged Outcome = "unchanged"
+	// Deleted is a document whose author asked to delete its event (NIP-09) before it came, which the index doesn't
+	// take.
+	Deleted Outcome = "deleted"
 	// Expired is a document that has expired (NIP-40), which the index doesn't take.
 	Expired Outcome = "expired"
 )
 
 // Outcomes lists every Outcome, so a program can name a counter for each before it counts.
 func Outcomes() []Outcome {
-	return []Outcome{Added, Replaced, Unchanged, Expired}
+	return []Outcome{Added, Replaced, Unchanged, Deleted, Expired}
 }
 
 // Put takes d, a document doc.Builder made, and says what it did with it. The newest version at an address wins, as
 // NIP-01 orders them: a document made later than the version held there, or in the same second with the lower ID,
 // replaces it, and any other changes nothing, the version held itself again among them. A newer version ends the one
-// held even when the index doesn't take it, as when it has expired.
+// held even when the index doesn't take it, as when its author deleted it or it has expired.
 func (x *Index) Put(d doc.Doc) Outcome {
 	x.lock.Lock()
 	defer x.lock.Unlock()
@@ -95,7 +102,10 @@ func (x *Index) Put(d doc.Doc) Outcome {
 	if older != nil {
 		x.drop(older)
 	}
-	if expired(d, now) {
+	switch {
+	case x.isDeleted(d):
+		return Deleted
+	case expired(d, now):
 		return Expired
 	}
 	x.hold(d)
@@ -140,6 +150,7 @@ func (x *Index) hold(d doc.Doc) {
 	e.price, e.priced = amount(d.Price)
 	x.next++
 	x.held[d.Address] = e
+	x.byID[d.ID] = e
 	x.all = x.all.with(e)
 	for _, key := range keysOf(d) {
 		x.words[key] = x.words[key].with(e)
@@ -167,6 +178,7 @@ func (x *Index) hold(d doc.Doc) {
 func (x *Index) drop(e *entry) {
 	d := e.doc
 	delete(x.held, d.Address)
+	delete(x.byID, d.ID)
 	x.all = x.all.without(e)
 	for _, key := range keysOf(d) {
 		takeOut(x.words, key, e)

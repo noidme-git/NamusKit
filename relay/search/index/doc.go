@@ -24,6 +24,11 @@
 // that version goes, so an older one that arrives late, as a follower's backfill gives them newest first, never comes
 // back.
 //
+// Delete applies a request to delete events (NIP-09, kind 5) to its author's own documents only: an event named by
+// its ID goes, and an address's versions made up to the request's created_at go; another key's request for them
+// changes nothing, so no key hides another's listing. What a request named stays out when it comes later, as a
+// follower's backfill gives a deletion before the listing it deletes.
+//
 // A document that gives an expiration (NIP-40) goes at it, on the clock the index is made with: the documents that
 // expire sit in a min-heap, the first to expire on top, and each call first drops those whose time has come, at it
 // or after. Put doesn't take a document that has expired already.
