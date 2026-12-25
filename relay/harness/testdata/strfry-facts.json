@@ -45,11 +45,11 @@
           "answers": [{"accepted": true, "message": ""}],
           "stored": [0]
         },
-        "an-event-leaves-at-its-expiry": {
+        "an-expired-event-stays-kept": {
           "answers": [{"accepted": true, "message": ""}],
           "stored": [0]
         },
-        "an-expired-version-gives-way-to-an-older-one": {
+        "an-expired-version-keeps-out-an-older-one": {
           "answers": [{"accepted": true, "message": ""}, {"accepted": false, "message": "replaced: have newer event"}],
           "stored": [0]
         }

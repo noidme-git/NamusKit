@@ -83,11 +83,11 @@ func pinnedFacts() []fact {
 			"replaceable-keeps-the-newest", "replaceable-refuses-an-older-version-after-a-newer-one",
 			"addressable-keeps-the-newest-of-each-address", "a-tie-keeps-the-lower-id-that-comes-later",
 			"a-tie-refuses-the-higher-id-that-comes-later"}},
-		// When strfry stops serving an event its expiration tag (NIP-40) dates, and whether it takes one that has
-		// expired already.
+		// Whether strfry serves an event its expiration tag (NIP-40) dates at its expiry, whether a version that has
+		// expired keeps out an older one, and whether it takes an event that has expired already.
 		{id: "expiry", cases: []string{
-			"an-expired-event-is-refused", "an-event-is-served-until-its-expiry", "an-event-leaves-at-its-expiry",
-			"an-expired-version-gives-way-to-an-older-one"}},
+			"an-expired-event-is-refused", "an-event-is-served-until-its-expiry", "an-expired-event-stays-kept",
+			"an-expired-version-keeps-out-an-older-one"}},
 		// Whether strfry deletes an expired event from its database by itself, how soon after its expiry, and whether
 		// it keeps the event written last.
 		{id: "expired-deletion", newAnswer: func() valueAnswer { return &expiredDeletion{} }},
@@ -580,8 +580,8 @@ func TestFakeProblemsNamesEachCaseTheFakeDisagreesOn(t *testing.T) {
 	keptTheOlder.stored = []int{1}
 	keptBoth := agreeing("a-tie-keeps-the-lower-id-that-comes-later")
 	keptBoth.stored = []int{0, 1}
-	servedAfterExpiry := agreeing("an-event-leaves-at-its-expiry")
-	servedAfterExpiry.stored = []int{0}
+	goneAtExpiry := agreeing("an-expired-event-stays-kept")
+	goneAtExpiry.stored = []int{}
 	olderVersion := map[string]storeOutcome{}
 	for _, name := range casesOf("older-version") {
 		olderVersion[name] = agreeing(name)
@@ -599,7 +599,7 @@ func TestFakeProblemsNamesEachCaseTheFakeDisagreesOn(t *testing.T) {
 		{"strfry keeping both of a tie", map[string]storeOutcome{"a-tie-keeps-the-lower-id-that-comes-later": keptBoth},
 			[]string{"a-tie-keeps-the-lower-id-that-comes-later: the fake serves steps [1], and strfry [0 1]"}},
 		{"a case with an expiry, which the fake doesn't model", map[string]storeOutcome{
-			"an-event-leaves-at-its-expiry": servedAfterExpiry}, nil},
+			"an-expired-event-stays-kept": goneAtExpiry}, nil},
 		{"a case the vectors don't hold", map[string]storeOutcome{"a-case-of-another-kit": keptTheOlder}, nil},
 	}
 	for _, test := range tests {

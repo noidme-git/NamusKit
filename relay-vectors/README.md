@@ -79,6 +79,12 @@ In `geohash`, neighbours run north, north-east, east, south-east, south, south-w
 across a pole. A covering holds the cells whose nearest point is within the radius and a metre more, measured on a
 sphere of 6,371,008.8 m: the centre's cell first, then each cell's neighbours in that order, breadth-first.
 
+In `store-rules`, an event that expires once it's kept stays kept, as NIP-40 lets a relay keep it until it deletes it in
+its own time; the in-memory relay never deletes one. A case read at or after an event's expiry still finds it kept, and
+a version that has expired still keeps out an older version of its address, refused as replaced. Readers drop an expired
+event themselves (NIP-40). The relay harness, `relay/harness`, holds strfry to these cases, each replayed on a relay of
+its own, where the expiring event is the one written last, which strfry's sweep of expired events never deletes.
+
 Offsets in UTF-8 bytes slice the text as a relay holds it, as bytes, with no conversion: in `"Fenré 🌧"`, `🌧` is
 `{"end":11,"key":"🌧","start":7}`.
 

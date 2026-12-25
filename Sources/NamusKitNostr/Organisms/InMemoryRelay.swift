@@ -22,29 +22,32 @@ import NamusKitRealtime
 ///   deletion. What went is refused when it comes again, with `deleted: user requested deletion`, while a newer version
 ///   is taken. A deletion that names no event and no address, or names a deletion, is refused as `invalid:`; so, by
 ///   default, is one that names no kind or another author's address, the checks its ``DeletionRules`` may leave off.
-/// - **Expiry (NIP-40).** An event that has expired is refused with `invalid: event expired`; from its
-///   ``Event/expirationDate`` on, an event is neither served nor kept, so an older version of its thing may take its
-///   place.
+/// - **Expiry (NIP-40).** An event that has expired as it comes is refused with `invalid: event expired`, one it keeps
+///   already too. One that expires once it's kept stays kept, as a relay may keep it until it deletes it in its own
+///   time, and this one never deletes it: it's in ``storedEvents``, and keeps out an older version of its thing,
+///   refused with `replaced: have newer event`. From its ``Event/expirationDate`` on, a subscription and a fetch leave
+///   it out, as a pool's relays drop it (``Relay/Configuration/dropsExpiredEvents``).
 ///
 /// How it answers: it checks each event's ID and signature, refusing one that isn't authentic with
 /// `invalid: bad signature` or `invalid: id mismatch`, and answers `duplicate: have this event` with an acceptance for
-/// an event it holds already, in the words relays commonly use. Its policy refuses an event with the reason it gives,
-/// such as `restricted: held for review`, which a plan's ``PublishPlan/heldAnswer`` reads as held. The answers mean
-/// what ``RelayReason/meaning(held:)`` says, so a publish gives the verdict a ``RelayPool`` would give for them. It
-/// plays the relay, not the pool's checks before sending: it publishes no limits, so it's sent what a pool would keep
-/// back, and answers that as a relay does; and a `pow:` reason from its policy reads as from a relay that publishes no
-/// difficulty, a remake for the whole of the plan's ``PublishPlan/proofOfWork``.
+/// an unexpired event it holds already, in the words relays commonly use. Its policy refuses an event with the reason
+/// it gives, such as `restricted: held for review`, which a plan's ``PublishPlan/heldAnswer`` reads as held. The
+/// answers mean what ``RelayReason/meaning(held:)`` says, so a publish gives the verdict a ``RelayPool`` would give for
+/// them. It plays the relay, not the pool's checks before sending: it publishes no limits, so it's sent what a pool
+/// would keep back, and answers that as a relay does; and a `pow:` reason from its policy reads as from a relay that
+/// publishes no difficulty, a remake for the whole of the plan's ``PublishPlan/proofOfWork``.
 ///
 /// A subscription gets the stored events that match, newest first and of one date the lower ID first, each filter's
-/// ``Filter/limit`` taking its newest, up to the relay's cap on a limit; then ``SubscriptionUpdate/endOfStoredEvents``;
-/// then each new event that matches, as it's taken. With a ``ReadCursor``, it serves the stored events since the
-/// cursor's place, and moves the cursor on to the newest of them as a ``Relay`` does at their end. A fetch reads the
-/// stored events in pages, as a ``RelayPool`` reads them from a relay with that cap. Like a pool's relay that doesn't
-/// list NIP-50, it leaves out each filter with a ``Filter/search``: for filters that all search, a subscription gets
-/// only the end of the stored events, and ends, and a fetch throws ``NostrError/noRelayAnswered``; a fetch with some
-/// that search reads the others to one page, with no cursor, as a pool's fetch with a search does. While the relay is
-/// unreachable (``setReachable(_:)``) it takes nothing, a subscription gets no stored events, only their end, a fetch
-/// throws that too, and ``connectedRelays()`` is empty, so a reader can tell that nobody answered.
+/// ``Filter/limit`` taking its newest, up to the relay's cap on a limit, but those that have expired; then
+/// ``SubscriptionUpdate/endOfStoredEvents``; then each new event that matches, as it's taken. With a ``ReadCursor``, it
+/// serves the stored events since the cursor's place, and moves the cursor on to the newest of them, an expired one
+/// too, as a ``Relay`` does at their end. A fetch reads the stored events in pages, as a ``RelayPool`` reads them from
+/// a relay with that cap, and leaves out those that have expired once each page is cut. Like a pool's relay that
+/// doesn't list NIP-50, it leaves out each filter with a ``Filter/search``: for filters that all search, a subscription
+/// gets only the end of the stored events, and ends, and a fetch throws ``NostrError/noRelayAnswered``; a fetch with
+/// some that search reads the others to one page, with no cursor, as a pool's fetch with a search does. While the relay
+/// is unreachable (``setReachable(_:)``) it takes nothing, a subscription gets no stored events, only their end, a
+/// fetch throws that too, and ``connectedRelays()`` is empty, so a reader can tell that nobody answered.
 ///
 /// It logs nothing: it stands in for a relay, whose answers the code under test logs.
 public actor InMemoryRelay: RelayService {
@@ -100,10 +103,10 @@ public actor InMemoryRelay: RelayService {
         self.policy = policy
     }
 
-    /// The events it keeps now, newest first, and of one date the lower ID first: none that has expired by `now`.
+    /// The events it keeps now, newest first, and of one date the lower ID first: those that have expired too, as it
+    /// never deletes one.
     public var storedEvents: [Event] {
-        let date = now()
-        return Self.ordered(kept.values.filter { !$0.isExpired(at: date) })
+        Self.ordered(kept.values)
     }
 
     /// Makes the relay reachable or not. Unreachable, it takes nothing, and a subscription gets only the end of the
@@ -138,8 +141,9 @@ public actor InMemoryRelay: RelayService {
         return PublishResult(eventID: event.id, outcomes: [url: outcome], verdict: verdict, rateLimit: rateLimit)
     }
 
-    /// Subscribes to the stored and new events that match any of `filters` but those that search. On relays that
-    /// don't include this one, or when every filter searches, it gets only the end of the stored events, and ends.
+    /// Subscribes to the stored and new events that match any of `filters` but those that search, leaving out the
+    /// stored events that have expired. On relays that don't include this one, or when every filter searches, it gets
+    /// only the end of the stored events, and ends.
     ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
@@ -172,6 +176,7 @@ public actor InMemoryRelay: RelayService {
             var reading = cursor.map { CursorReading($0, relay: url, filters: filters) }
             for event in storedMatches(of: filters) {
                 reading?.note(event)
+                guard !event.isExpired(at: date) else { continue }
                 continuation.yield(.event(event, relay: url))
             }
             _ = reading?.end(at: date, within: limits)
@@ -193,7 +198,8 @@ public actor InMemoryRelay: RelayService {
     }
 
     /// Reads one page of the stored events that match any of `filters`, newest first, from where the page `cursor`
-    /// came with stopped, as a ``RelayPool`` reads them from a relay with this one's cap on a limit.
+    /// came with stopped, as a ``RelayPool`` reads them from a relay with this one's cap on a limit: it pages by every
+    /// event it keeps, and only then leaves out those that have expired.
     ///
     /// - Parameters:
     ///   - filters: Which events to read: those matching any of them, within their `since` and `until`. Their own
@@ -230,9 +236,7 @@ public actor InMemoryRelay: RelayService {
     private func receive(_ event: Event) -> PublishOutcome {
         guard isReachable else { return .failed(.connectionFailed(.cannotConnectToHost)) }
         receivedEvents.append(event)
-        let date = now()
-        kept = kept.filter { !$0.value.isExpired(at: date) }
-        if let answer = answerWithoutTaking(event, at: date) {
+        if let answer = answerWithoutTaking(event, at: now()) {
             return answer
         }
         if event.kind.isEphemeral {
@@ -243,17 +247,18 @@ public actor InMemoryRelay: RelayService {
     }
 
     /// The relay's answer to `event` when it doesn't take it as a new event at `date`, in the order relays commonly
-    /// check: one that isn't authentic, one it holds already, one that has expired, one its policy refuses, a deletion
-    /// it refuses, and one its author deleted; `nil` for any other.
+    /// check: one that isn't authentic, one that has expired, one it holds already, one its policy refuses, a deletion
+    /// it refuses, and one its author deleted; `nil` for any other. A relay checks the expiry as it reads the event,
+    /// before it looks for the event among those it keeps, so an expired event it keeps is refused, not a duplicate.
     private func answerWithoutTaking(_ event: Event, at date: Date) -> PublishOutcome? {
         if let invalidity = Self.invalidity(of: event) {
             return .refused(invalidity)
         }
-        if kept[event.id] != nil {
-            return .accepted(Answer.duplicate)
-        }
         if event.isExpired(at: date) {
             return .refused(Answer.expired)
+        }
+        if kept[event.id] != nil {
+            return .accepted(Answer.duplicate)
         }
         if let refusal = policy(event) ?? deletionRefusal(of: event) {
             return .refused(refusal)
@@ -347,8 +352,8 @@ public actor InMemoryRelay: RelayService {
 
     // MARK: Reading
 
-    /// The kept events that match any of `filters`, newest first, each filter's limit, at most the relay's, taking its
-    /// newest.
+    /// The kept events that match any of `filters`, those that have expired too, as a relay that keeps them sends them:
+    /// newest first, each filter's limit, at most the relay's, taking its newest.
     private func storedMatches(of filters: [Filter]) -> [Event] {
         let events = storedEvents
         var chosen = Set<Event.ID>()

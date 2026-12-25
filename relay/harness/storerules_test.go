@@ -167,8 +167,8 @@ func TestVectorProblemsNamesEachCaseStrfryContradicts(t *testing.T) {
 	otherWords.answers[1].Message = "blocked: an older version"
 	taken := agreeing("an-expired-event-is-refused")
 	taken.answers[0] = storeAnswer{Accepted: true}
-	kept := agreeing("an-event-leaves-at-its-expiry")
-	kept.stored = []int{0}
+	gone := agreeing("an-expired-event-stays-kept")
+	gone.stored = []int{}
 	reordered := agreeing("addressable-keeps-the-newest-of-each-address")
 	slices.Reverse(reordered.stored)
 	fewer := agreeing("a-deletion-by-address-takes-the-versions-up-to-its-date")
@@ -186,8 +186,8 @@ func TestVectorProblemsNamesEachCaseStrfryContradicts(t *testing.T) {
 		{"an expired event taken", map[string]storeOutcome{"an-expired-event-is-refused": taken}, []string{
 			"an-expired-event-is-refused: step 0: strfry answered {Accepted:true Message:}, and the vectors " +
 				"{Accepted:false Message:invalid: event expired}"}},
-		{"an event served after its expiry", map[string]storeOutcome{"an-event-leaves-at-its-expiry": kept},
-			[]string{"an-event-leaves-at-its-expiry: strfry serves steps [0], and the vectors []"}},
+		{"an expired event served no more", map[string]storeOutcome{"an-expired-event-stays-kept": gone},
+			[]string{"an-expired-event-stays-kept: strfry serves steps [], and the vectors [0]"}},
 		{"the events served in another order", map[string]storeOutcome{
 			"addressable-keeps-the-newest-of-each-address": reordered}, []string{fmt.Sprintf(
 			"addressable-keeps-the-newest-of-each-address: strfry serves steps %v, and the vectors %v",
@@ -195,7 +195,7 @@ func TestVectorProblemsNamesEachCaseStrfryContradicts(t *testing.T) {
 		{"another number of steps", map[string]storeOutcome{
 			"a-deletion-by-address-takes-the-versions-up-to-its-date": fewer}, []string{
 			"a-deletion-by-address-takes-the-versions-up-to-its-date: strfry answered 2 steps, and the case has 5"}},
-		{"a case the vectors don't hold", map[string]storeOutcome{"a-case-of-another-kit": kept},
+		{"a case the vectors don't hold", map[string]storeOutcome{"a-case-of-another-kit": gone},
 			[]string{"a-case-of-another-kit: the vectors hold no such case"}},
 	}
 	for _, test := range tests {
