@@ -11,9 +11,13 @@ import (
 
 // state is what the store keeps, as its journal's lines build it.
 //
-// Bound: Options.MaxFacts facts, as size counts them, and Options.MaxHeldBytes bytes of held events, past which the
-// store is full (Store.Full) and its relay refuses the events that would add more, as TestTheStoreIsFullAtItsBounds
-// shows; versions indexes the held events alone.
+// Bound: Options.MaxFacts facts besides the held events, as bounded counts them, past which the store forgets those
+// whose loss makes no rule looser (makeRoom), as TestAStorePastItsBoundForgetsTheKeysItFirstSawLongestAgo,
+// TestMakingRoomForgetsEveryAddressThatHoldsNoSlotFirst and TestMakingRoomForgetsTheTalliesThatNeverLapseLast show;
+// the addresses that hold a slot and the tallies that will lapse, which it may not forget, lapse, and the rules that
+// write them bound them. Options.MaxHeldBytes bytes of held events, past which the store is full (Store.Full) and its
+// relay refuses the events its chain would hold, as TestTheStoreIsFullOnceItHoldsMaxHeldBytes shows; versions indexes
+// the held events alone.
 type state struct {
 	seen      map[string]time.Time                             // when each key was first seen
 	order     []string                                         // seen's keys, in the order the state first saw them
@@ -260,12 +264,6 @@ func (st *state) makeRoom(now time.Time, target int) {
 	for _, name := range lasting[:min(st.bounded()-target, len(lasting))] {
 		delete(st.tallies, name)
 	}
-}
-
-// full reports whether the state keeps the facts most allows, or, for an event to be held (hold), the bytes of held
-// events mostHeld allows.
-func (st *state) full(most, mostHeld int, hold bool) bool {
-	return st.size() >= most || hold && st.heldBytes >= mostHeld
 }
 
 // snapshot is a line for each fact the state keeps, which replayed build the state again: the keys first seen come in

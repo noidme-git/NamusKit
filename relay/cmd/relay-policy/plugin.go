@@ -224,7 +224,7 @@ func (p *policyPlugin) isFull(decision chain.Decision) bool {
 	if decision.Resent || decision.Action != policy.Hold {
 		return false
 	}
-	full := p.store.Full(true)
+	full := p.store.Full()
 	switch {
 	case full && !p.full:
 		p.log("relay-policy: the facts are full for the events the chain holds: refusing them")
