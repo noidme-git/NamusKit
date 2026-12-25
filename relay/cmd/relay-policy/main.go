@@ -72,12 +72,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/signal"
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/noidme-git/NamusKit/relay/reload"
 )
 
 // usage says how the program is run.
@@ -132,7 +133,7 @@ func run(args []string, in io.Reader, out, errs io.Writer, notify func(c chan<- 
 		err = closed
 	}
 	if err != nil {
-		log("relay-policy: " + describe(err).Error())
+		log("relay-policy: " + reload.Describe(err).Error())
 		return 1
 	}
 	return 0
@@ -175,13 +176,4 @@ func logTo(w io.Writer) func(line string) {
 		defer lock.Unlock()
 		fmt.Fprintln(w, line)
 	}
-}
-
-// describe is err as the plugin writes it: an error opening or reading a file says what was done and what went
-// wrong, without the file's path, as the flag that named the file says which it is.
-func describe(err error) error {
-	if failed, isPath := errors.AsType[*fs.PathError](err); isPath {
-		return fmt.Errorf("%s: %w", failed.Op, failed.Err)
-	}
-	return err
 }

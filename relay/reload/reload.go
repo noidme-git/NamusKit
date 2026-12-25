@@ -154,7 +154,7 @@ func (f *File[T]) look() {
 	value, err := f.load(files)
 	f.seen = files.read
 	if err != nil {
-		f.logf("reload %s: kept the last good copy: %v", f.name, describe(err))
+		f.logf("reload %s: kept the last good copy: %v", f.name, Describe(err))
 		return
 	}
 	f.value.Store(&value)
@@ -245,10 +245,16 @@ func hasChanged(files []watched) bool {
 	return false
 }
 
-// describe is err as a log line gives it: for an error opening or reading the file, what was done and what went
-// wrong, without the file's path, which the line names already.
-func describe(err error) error {
+// Describe is err as a log line may give it: for an error opening, reading, writing or renaming a file, an
+// fs.PathError or an os.LinkError anywhere in its chain, what was done and what went wrong, without the files' paths,
+// which no log line holds, and without the words around it, which may name them; any other error as it is. Every part
+// of the module that logs a file's error gives it through Describe, and names the file by what it is instead, as a
+// File's log line names its value.
+func Describe(err error) error {
 	if failed, isPath := errors.AsType[*fs.PathError](err); isPath {
+		return fmt.Errorf("%s: %w", failed.Op, failed.Err)
+	}
+	if failed, isLink := errors.AsType[*os.LinkError](err); isLink {
 		return fmt.Errorf("%s: %w", failed.Op, failed.Err)
 	}
 	return err

@@ -73,12 +73,12 @@ func start(o options, log func(line string), notify func(c chan<- os.Signal)) (*
 	if o.bans != "" {
 		banList, err = banfile.OpenReader(o.bans, reload.Options{Now: now.Now, Signals: hangups(notify), Log: log})
 		if err != nil {
-			return nil, fileFault{flag: "--bans", err: describe(err)}
+			return nil, fileFault{flag: "--bans", err: reload.Describe(err)}
 		}
 	}
 	store, err := facts.Open(facts.Options{Dir: o.state, Now: now.Now, Bans: banList, Log: log})
 	if err != nil {
-		return nil, fileFault{flag: "--state", err: describe(err)}
+		return nil, fileFault{flag: "--state", err: reload.Describe(err)}
 	}
 	keyer, err := ratelimit.NewKeyer(rand.Reader)
 	if err != nil {

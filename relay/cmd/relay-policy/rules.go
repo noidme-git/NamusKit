@@ -39,7 +39,7 @@ func (r *ruleFiles) load(files *reload.Files) (*builtProfile, error) {
 	}
 	loaded, err := profile.Load(files.Folder(filepath.Dir(r.profile)), filepath.Base(r.profile))
 	if err != nil {
-		return nil, fileFault{flag: "--profile", err: describe(err)}
+		return nil, fileFault{flag: "--profile", err: reload.Describe(err)}
 	}
 	built, err := profile.Build(loaded, profile.Deps{Rules: registry(inForce)})
 	if err != nil {
@@ -59,7 +59,7 @@ func (r *ruleFiles) readCatalogue(files *reload.Files) (*catalogue.Catalogue, er
 	}
 	data, err := files.ReadFile(r.catalogue)
 	if err != nil {
-		return nil, fileFault{flag: "--catalogue", err: describe(err)}
+		return nil, fileFault{flag: "--catalogue", err: reload.Describe(err)}
 	}
 	inForce, err := catalogue.Parse(data, r.edition)
 	if err != nil {
@@ -68,8 +68,8 @@ func (r *ruleFiles) readCatalogue(files *reload.Files) (*catalogue.Catalogue, er
 	return inForce, nil
 }
 
-// fileFault is why the plugin can't use the file a flag names: the error opening or reading it, as describe gives it,
-// or the faults it holds.
+// fileFault is why the plugin can't use the file a flag names: the error opening or reading it, as reload.Describe
+// gives it, or the faults it holds.
 type fileFault struct {
 	flag string
 	err  error
