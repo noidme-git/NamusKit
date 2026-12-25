@@ -16,9 +16,10 @@
 // document in one list, and checks each document against every condition: the filter's, as nostr.Filter.Matches
 // checks an event's, on the tags a document keeps (t, g and l), so no document meets a condition on another tag; one
 // of the area's cells; a price in the range, both ends included; and a label giving each spec's value, or a whole
-// number in its range. Search gives no more than the filter's limit; Count counts every document found. A document
-// its builder hides, such as a sold listing, stays held, and a query finds it only when it includes its status
-// (include:sold).
+// number in its range. Search gives no more than the filter's limit, from just past the place a query's cursor marks
+// (after:) in its order, and the cursor where its page ended (Page.Next), so pages never repeat or skip a document;
+// Count counts every document found, whatever the limit and the cursor. A document its builder hides, such as a sold
+// listing, stays held, and a query finds it only when it includes its status (include:sold).
 //
 // The postings it reads are what a query costs, a count, never a time: Search and Count give how many they scanned,
 // and refuse a query whose lists hold more than Limits.Postings with ErrTooCostly, before they read any. A query with
