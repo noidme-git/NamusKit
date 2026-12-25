@@ -28,7 +28,8 @@ const (
 
 // The causes the monitor gives itself, in the fixed words alerts carry.
 const (
-	// ErrTimedOut is the cause of a check that didn't end within its time limit, whatever the check returned.
+	// ErrTimedOut is the cause of a check that fails once its time limit has passed, whatever error it returns: the
+	// limit ended it. A check that passes, however late, passes.
 	ErrTimedOut Error = "not done within the time limit"
 )
 
@@ -197,8 +198,8 @@ func (m *Monitor) round(ctx context.Context) {
 	m.tell(ctx)
 }
 
-// check runs canary's check within the time limit, and gives why it failed: ErrTimedOut once the time limit passed,
-// whatever the check returned, or else the check's own error.
+// check runs canary's check within the time limit, and gives nil when it passes, however late, or else why it
+// failed: ErrTimedOut once the time limit has passed, whatever error the check returned, or else the check's own.
 func (m *Monitor) check(ctx context.Context, canary Canary) error {
 	limited, stop := m.limited(ctx)
 	defer stop()
