@@ -240,7 +240,8 @@ send(await passes.renewDue())            // when the app opens, and when the rel
 ```
 
 Each call that makes passes again gives them back by audience: send each to its holder. The book's log counts the
-passes and lines and says what the relay answered; it never writes a token, an audience, a pass or a key.
+passes and lines and says what the relay answered; it never writes a token, an audience, a pass or a key, not even
+redacted.
 
 Give the book the whole list of the people the app blocks each time it changes, most recently blocked first. The
 relay is asked to deny their passes, and answers a push it drops as it answers one it sends:
@@ -252,12 +253,15 @@ await passes.setBlocked(blocked.map(\.audience))   // the first 64; an empty lis
 Publish one public pass for people the device doesn't know, under ``PassAudience/everyone``. It carries the app's ID
 and the alert token but no VoIP token, so its holders never ring the device, and it's bound to the key people write
 to its person at: the relay takes a push through it only with the ID of a write to that key it saw lately. Renewals
-give it back under everyone. Revoking everyone revokes it, and the next public pass is a new one; blocks leave it out, as the
-relay can't tell its holders apart:
+give it back under everyone. Revoking everyone revokes it, and the next public pass is a new one; blocks leave it
+out, as the relay can't tell its holders apart:
 
 ```swift
 let publicPass = try await passes.pass(for: .everyone, classes: .message, boundTo: inboxKey)
 ```
+
+Each push through the public pass shows the relay the key it's bound to beside the device's alert token, though the
+relay keeps neither; a pass made for one person carries no such key. Say so in the app's privacy notice.
 
 ### Wake someone with the pass they gave
 

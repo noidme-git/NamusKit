@@ -101,7 +101,8 @@ public actor PushPassBook {
     ///   - policy: How passes and lines are timed.
     ///   - clock: The clock the requests of lines are spaced on.
     ///   - log: Where the book notes what it does, under the "notifications.push-passes" category: passes made, given
-    ///     and renewed, and lines sent, as counts and outcomes, never tokens, audiences, passes or keys.
+    ///     and renewed, and lines sent, as counts and outcomes, never tokens, audiences, passes or keys, not even
+    ///     redacted.
     /// - Precondition: The policy's ``PassPolicy/linesPerRequest`` is between 1 and 255, its durations are positive,
     ///   and its ``PassPolicy/lineLife`` is longer than its ``PassPolicy/resendBeforeLapse``.
     public init(
