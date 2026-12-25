@@ -50,14 +50,6 @@ struct ListingWriteTests {
         }
     }
 
-    @Test("A report of a listing is no change any more: neither its request nor what it's about decodes")
-    func reportIsNoChange() {
-        let request = Data(#"{"report":{"_0":{"listingID":"bike-1","reasonID":"scam","details":"Spam"}}}"#.utf8)
-        let target = Data(#"{"report":{"_0":"bike-1"}}"#.utf8)
-        #expect(throws: DecodingError.self) { try JSONDecoder().decode(ListingWrite.Request.self, from: request) }
-        #expect(throws: DecodingError.self) { try JSONDecoder().decode(ListingWrite.Target.self, from: target) }
-    }
-
     @Test("A new change waits to be sent, under a key of its own")
     func newChangeWaits() {
         let first = ListingWrite(request: .delete(.sample("bike-1")), creationDate: Samples.now)

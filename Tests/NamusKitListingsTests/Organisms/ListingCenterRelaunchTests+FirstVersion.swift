@@ -41,10 +41,12 @@ extension ListingCenterRelaunchTests {
         try await fixture.center.start()
 
         #expect(await fixture.center.outcome(of: delete.id) == .applied)
-        // Sent at once by the outbox, or taken out of it unsent.
+        // Taken out of the outbox unsent; or, were it read as a change, sent, or among the centre's changes at once.
         #expect(await eventually {
-            await fixture.service.requests.contains { $0.key == report }
-                || sink.entries.contains { $0.message.hasPrefix("Took a report queued by version 1 out") }
+            let sent = await fixture.service.requests.contains { $0.key == report }
+            let kept = await fixture.center.snapshot.writes.contains { $0.id == report }
+            let takenOut = sink.entries.contains { $0.message.hasPrefix("Took a report queued by version 1 out") }
+            return sent || kept || takenOut
         })
         #expect(await fixture.service.requests.compactMap(\.key) == [delete.id])
         #expect(await fixture.center.snapshot.writes.isEmpty)

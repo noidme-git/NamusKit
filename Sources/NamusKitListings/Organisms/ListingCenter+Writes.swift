@@ -247,6 +247,7 @@ extension ListingWrite.Target {
         case .listing(let id): "listing:\(id.rawValue)"
         case .offer(let id): "offer:\(id.rawValue)"
         case .savedSearch(let id): "search:\(id.rawValue)"
+        case .report(let id): "report:\(id.rawValue)"
         case .photo(let id): "photo:\(id.rawValue)"
         }
     }

@@ -22,7 +22,8 @@ import Synchronization
 /// - any other error: `.refused`, so the write fails.
 ///
 /// A report of a listing that version 1 queued, which this version doesn't send, goes back as `.unavailable`, and the
-/// centre takes it out of the outbox.
+/// centre takes it out of the outbox. A report read any other way, though nothing in the kit queues one, is refused
+/// as ``ListingsError/unsupported``, as the service's own report is: a listing is reported through a report desk.
 ///
 /// It logs each send under "listings.writes": the request's kind, the write's identifier, redacted, and the outcome.
 final class ServiceTransport: Outbox.Transport {
@@ -214,6 +215,8 @@ final class ServiceTransport: Outbox.Transport {
         case .setSaved(let isSaved, let id):
             try await service.setSaved(isSaved, for: id, key: key)
             return .savedListing(id, isSaved: isSaved)
+        case .report:
+            throw ListingsError.unsupported
         case .uploadPhoto(let id):
             return .uploadedPhoto(try await upload(id, key: key))
         case .deletePhoto(let photo):
@@ -280,6 +283,7 @@ extension ListingWrite.Request {
         case .saveSearch: "saved search"
         case .deleteSearch: "saved search delete"
         case .viewSearch: "saved search view"
+        case .report: "report"
         case .setSaved(true, _): "saved listing"
         case .setSaved(false, _): "saved listing remove"
         case .uploadPhoto: "photo upload"

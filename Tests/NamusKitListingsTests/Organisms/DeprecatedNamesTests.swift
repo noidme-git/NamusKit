@@ -8,8 +8,8 @@ import Testing
 
 /// The public names 0.1.0 had that this version replaced, kept for one minor as deprecated forwarders: a listing's
 /// moderation under the kit's own decision's names, the area service's hiding closure, and the listing report path,
-/// which now reports nothing, since a listing is reported through NamusKitModeration's report desk. Delete this suite
-/// with the forwarders.
+/// which now reports nothing, since a listing is reported through NamusKitModeration's report desk, with the report
+/// cases of a change, of what it's about and of the in-memory service's calls. Delete this suite with the forwarders.
 @Suite(.timeLimit(.minutes(1)))
 struct DeprecatedNamesTests {
     @available(*, deprecated, message: "It checks the moderation names kept for one minor as forwarders")
@@ -96,8 +96,32 @@ struct DeprecatedNamesTests {
         }
 
         #expect(await fixture.center.snapshot.writes.isEmpty)
-        #expect(await fixture.service.requests.allSatisfy { $0.key == nil })
+        #expect(await fixture.center.snapshot.write(for: .report(Samples.bicycle().id)) == nil)
+        #expect(await fixture.service.requests.allSatisfy { $0.key == nil && $0.kind != .report })
         #expect(sink.entries.contains { $0.level == .notice && $0.message.hasPrefix("Asked to report a listing") })
         #expect(sink.entries.allSatisfy { !$0.message.contains(Personal.reportDetails) })
+    }
+
+    @available(*, deprecated, message: "It checks the report cases kept for one minor, which nothing in the kit makes")
+    @Test("A report of a listing, what it's about and the in-memory service's report call keep 0.1.0's forms")
+    func reportCasesKeepTheirForms() throws {
+        let listing = Listing.ID.sample("bike-1")
+        let decoder = JSONDecoder()
+
+        let request = try decoder.decode(ListingWrite.Request.self, from: Data(FirstVersion.reportRequest.utf8))
+        let target = try decoder.decode(ListingWrite.Target.self, from: Data(#"{"report":{"_0":"bike-1"}}"#.utf8))
+        let call = InMemoryListingService.Request.report(listing, key: .sample("write-report"))
+        let kinds = InMemoryListingService.Request.Kind.allCases
+
+        #expect(request == .report(ListingReport(listingID: listing, reasonID: "scam", details: "A deposit")))
+        #expect(try CodableTests.roundTrip(request) == request)
+        #expect(target == .report(listing))
+        #expect(try CodableTests.roundTrip(target) == target)
+        #expect(ListingWrite(request: request, creationDate: Samples.now).target == target)
+        #expect(call.kind == .report)
+        #expect(call.key == .sample("write-report"))
+        #expect(kinds.count == 23)
+        #expect(Set(kinds).count == kinds.count)
+        #expect(Array(kinds.suffix(3)) == [.setSaved, .report, .redeem])
     }
 }

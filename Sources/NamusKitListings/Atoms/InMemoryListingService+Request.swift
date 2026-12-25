@@ -49,6 +49,11 @@ extension InMemoryListingService {
         case markViewed(SavedSearch.ID, key: ListingWrite.ID)
         /// ``InMemoryListingService/setSaved(_:for:key:)``, saving a listing or unsaving it.
         case setSaved(Bool, for: Listing.ID, key: ListingWrite.ID)
+        /// A report of a listing, under the change's key: the service takes none any more, so it records none.
+        @available(
+            *, deprecated, message: "Use NamusKitModeration's ReportDesk.file(_:) on Listing.reportSubject instead."
+        )
+        case report(Listing.ID, key: ListingWrite.ID)
         /// ``InMemoryListingService/redeem(_:)`` of a package, under the order's key.
         case redeem(ListingPackage.ID, key: ListingWrite.ID)
 
@@ -76,6 +81,7 @@ extension InMemoryListingService {
             case .deleteSearch: .deleteSearch
             case .markViewed: .markViewed
             case .setSaved: .setSaved
+            case .report: .deprecatedReport
             case .redeem: .redeem
             }
         }
@@ -85,7 +91,8 @@ extension InMemoryListingService {
             switch self {
             case .upload(_, let key), .deletePhoto(_, let key), .create(_, let key), .update(_, _, let key),
                  .apply(_, _, let key), .delete(_, let key), .send(_, let key), .save(_, let key),
-                 .deleteSearch(_, let key), .markViewed(_, let key), .setSaved(_, _, let key), .redeem(_, let key):
+                 .deleteSearch(_, let key), .markViewed(_, let key), .setSaved(_, _, let key), .report(_, let key),
+                 .redeem(_, let key):
                 key
             case .categories, .options, .packages, .search, .listing, .ownListings, .offers, .savedSearches,
                  .savedListings, .allowances:
@@ -141,7 +148,32 @@ extension InMemoryListingService.Request {
         case markViewed
         /// ``InMemoryListingService/setSaved(_:for:key:)``.
         case setSaved
+        /// A report of a listing, which the service no longer takes.
+        @available(
+            *, deprecated, message: "Use NamusKitModeration's ReportDesk.file(_:) on Listing.reportSubject instead."
+        )
+        case report
         /// ``InMemoryListingService/redeem(_:)``.
         case redeem
+    }
+}
+
+extension InMemoryListingService.Request.Kind {
+    /// Every kind of call, in the order they're declared, the deprecated ``report`` among them.
+    public static var allCases: [Self] {
+        // Written out while a case is deprecated, since Swift makes this list itself only when no case has an
+        // availability; it goes back to Swift's own list when `report` goes.
+        [
+            .categories, .options, .packages, .search, .listing, .ownListings, .offers, .savedSearches,
+            .savedListings, .allowances, .upload, .deletePhoto, .create, .update, .apply, .delete, .send, .save,
+            .deleteSearch, .markViewed, .setSaved, .deprecatedReport, .redeem
+        ]
+    }
+
+    /// ``report``: the deprecated case, named in this one place, for the kind of a call recorded as a report and for
+    /// ``allCases``. Its deprecation is ignored here alone, so the kit builds without the warning until the case goes.
+    @diagnose(DeprecatedDeclaration, as: ignored)
+    fileprivate static var deprecatedReport: Self {
+        .report
     }
 }

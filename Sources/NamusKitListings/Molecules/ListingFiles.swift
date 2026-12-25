@@ -171,14 +171,16 @@ struct ListingFiles: Sendable {
     }
 
     /// What `bytes` hold, its payload read by `read`: a version 1 payload as this version reads it, a listing's
-    /// moderation in its earlier form among it (``ListingModeration``).
+    /// moderation in its earlier form among it (``ListingModeration``), but for a report version 1 queued, which is
+    /// retired before it's read, however the kit's types read it.
     private static func decoded<Value>(_ bytes: Data, _ read: (Data) throws -> Value) -> Loaded<Value> {
         switch try? format.decode(bytes) {
         case .known(let version, let payload)?:
-            if let value = try? read(payload) {
-                return .value(value)
+            if version == .first, FirstVersionReport.isReport(payload) {
+                return .retired
             }
-            return version == .first && FirstVersionReport.isReport(payload) ? .retired : .malformed
+            guard let value = try? read(payload) else { return .malformed }
+            return .value(value)
         case .unknown(let version, _)? where version > UInt64(ListingsFileVersion.newest.rawValue):
             return .newer(version: version)
         case .unknown?, nil:
@@ -201,7 +203,8 @@ enum ListingsFileVersion: UInt8 {
 }
 
 /// A change version 1 queued to report a listing: in a change's file, `{"request":{"report":…},…}`, or in the outbox's
-/// item, `{"report":…}`. The second version makes no such change, since a listing is reported through a report desk.
+/// item, `{"report":…}`. The second version makes no such change, since a listing is reported through a report desk,
+/// and reads none as a change, though the deprecated `ListingWrite.Request.report` would decode it.
 private struct FirstVersionReport: Decodable {
     private enum Key: String, CodingKey {
         case report
