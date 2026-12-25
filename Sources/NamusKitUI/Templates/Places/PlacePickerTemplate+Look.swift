@@ -65,9 +65,10 @@ public struct PlacePickerProxy {
 /// what recentring does. Pure value code, but for the events it's handed.
 enum PlacePickerTemplateLook {
     /// The panel's height in a screen `height` points tall: all of it while people search, as a sheet's large height;
-    /// else `share` of it, the theme's share for a panel, from 0 to 1.
-    static func panelHeight(in height: CGFloat, isSearching: Bool, share: CGFloat) -> CGFloat {
-        isSearching ? height : height * share
+    /// else `share` of it, the theme's share for a panel, from 0 to 1, but never so much that the map has less than
+    /// `mapKeeps` points, the room its recentre button needs, or 0 for none.
+    static func panelHeight(in height: CGFloat, isSearching: Bool, share: CGFloat, mapKeeps: CGFloat = 0) -> CGFloat {
+        isSearching ? height : min(height * share, max(height - mapKeeps, 0))
     }
 
     /// What VoiceOver reads of the pin: nothing, as the app's address line says where it stands.

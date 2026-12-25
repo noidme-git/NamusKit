@@ -11,8 +11,9 @@ import SwiftUI
 /// the app's search, then its current-location row and the places nearby. While people search, the panel takes the
 /// whole screen, as a sheet's large height does, and shows the app's completions in place of the nearby places; the
 /// map stays where it is, folded away under the panel, so the app's live map is never built again and keeps its
-/// camera and what people chose on it. The app's bar is pinned at the bottom. Each part is a slot the app fills or
-/// leaves out:
+/// camera and what people chose on it. The map keeps the room its recentre button needs, however little the panel and
+/// the bar leave it, and at accessibility text sizes the search scrolls with the places, so a short panel never draws
+/// it over the map. The app's bar is pinned at the bottom. Each part is a slot the app fills or leaves out:
 ///
 /// - `map`: the app's map, such as a `Map` showing the place chosen.
 /// - `search`: the app's search, such as a ``SearchField``, at the top of the panel.
@@ -226,6 +227,8 @@ public struct PlacePickerTemplate<
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// How tall the recentre button is with its margin round it, as last laid out: the least the map keeps.
+    @State private var recentreRoom: CGFloat = 0
 
     /// The place picker.
     public var body: some View {
@@ -250,7 +253,8 @@ public struct PlacePickerTemplate<
                             height: PlacePickerTemplateLook.panelHeight(
                                 in: geometry.size.height,
                                 isSearching: isSearching,
-                                share: theme.layout.panelShare(stacksContent: theme.stacksContent)
+                                share: theme.layout.panelShare(stacksContent: theme.stacksContent),
+                                mapKeeps: recentre == nil ? 0 : recentreRoom
                             )
                         )
                 }
@@ -285,6 +289,9 @@ public struct PlacePickerTemplate<
                         PlacePickerTemplateLook.recentre(events: events, action: recentre)
                     }
                     .padding(margin)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        recentreRoom = height
+                    }
                 }
             }
     }
@@ -292,24 +299,39 @@ public struct PlacePickerTemplate<
     /// The panel on the sheet surface: the search, then the completions while people search, or the current location
     /// and the places nearby.
     private func panel(_ proxy: PlacePickerProxy, margin: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            search
-                .padding(.horizontal, margin)
-                .padding(.vertical, theme.spacing.small)
+        // At accessibility text sizes the search scrolls with the places, so a panel shorter than it never draws it
+        // over the map. Outside the lazy stack, which sizes from its first row.
+        let scrollsSearch = theme.stacksContent
+        return VStack(spacing: 0) {
+            if !scrollsSearch {
+                searchRow(margin: margin)
+            }
             ScrollView {
-                LazyVStack(spacing: 0) {
-                    if isSearching {
-                        completions(proxy)
-                    } else {
-                        currentLocation(proxy)
-                        places(proxy)
+                VStack(spacing: 0) {
+                    if scrollsSearch {
+                        searchRow(margin: margin)
                     }
+                    LazyVStack(spacing: 0) {
+                        if isSearching {
+                            completions(proxy)
+                        } else {
+                            currentLocation(proxy)
+                            places(proxy)
+                        }
+                    }
+                    .padding(.horizontal, margin)
                 }
-                .padding(.horizontal, margin)
             }
         }
         .frame(maxWidth: .infinity)
         .surface(.sheet)
+    }
+
+    /// The app's search, at the margins, with the theme's small space above and below it.
+    private func searchRow(margin: CGFloat) -> some View {
+        search
+            .padding(.horizontal, margin)
+            .padding(.vertical, theme.spacing.small)
     }
 }
 
