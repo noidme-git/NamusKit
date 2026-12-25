@@ -52,6 +52,13 @@ func (a Amount) Decimals() int {
 	return len(a.fraction)
 }
 
+// WholeDigits is how many digits the amount has before its point: 4 for 1500.50, 1 for 0.05, and 0 for the zero
+// Amount. An amount has no leading zero, so one with n digits before its point is below 10 to the n, however many
+// decimals it's written with.
+func (a Amount) WholeDigits() int {
+	return len(a.whole)
+}
+
 // IsZero reports whether a is the zero Amount, which is no amount: 0 is an amount.
 func (a Amount) IsZero() bool {
 	return a.whole == ""

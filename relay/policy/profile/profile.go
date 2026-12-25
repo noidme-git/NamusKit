@@ -19,7 +19,8 @@
 // rule with the constructor its package added to a Registry, which reads the rule's options strictly and checks the
 // words they give its reasons (Options.Words), and runs the rules in the profile's order (package chain). Both give
 // every fault they find at once, each at its JSON path, as a strict.Errors, within strict's bounds; Build's include
-// what chain.New refuses.
+// what chain.New refuses. A constructor that panics made no rule (NotMade), so Build goes on to the next, and a
+// program that loads the profile again keeps the chain it had.
 //
 // "reasons" say how the chain answers (chain.Options): "ruleRefs" gives a refusal's rule, field and retry to its
 // sender, "failed" are the words of the error a rule's failure gives, and "held" are the words of every hold. "sets"
@@ -60,7 +61,8 @@ const (
 	UnknownRule strict.Problem = "a rule no package registered"
 	// UnknownReference is a reference to neither a set of the profile's nor a list file beside it.
 	UnknownReference strict.Problem = "a reference to no set and no list file beside the profile"
-	// NotMade is a rule whose constructor made no rule from its options, and said nothing of why.
+	// NotMade is a rule whose constructor made no rule from its options, and said nothing of why: it returned nil
+	// with no refusal, or it panicked.
 	NotMade strict.Problem = "a rule its package didn't make from these options"
 	// BadWords are a rule's words that aren't one line a client reads as a reason's words (Options.Words).
 	BadWords strict.Problem = "words that aren't one line a client reads as a reason's"
@@ -181,7 +183,7 @@ func Build(p *Profile, deps Deps) (*chain.Chain, error) {
 		}
 		options := &Options{raw: e.Options, at: at + ".options", scope: scope, sets: sets, fsys: p.fsys,
 			refusals: &refusals}
-		switch r := construct(options); {
+		switch r := makeRule(construct, options); {
 		case options.refused:
 		case r == nil:
 			refusals.Refuse(at, NotMade)
@@ -200,4 +202,15 @@ func Build(p *Profile, deps Deps) (*chain.Chain, error) {
 		return nil, err
 	}
 	return c, nil
+}
+
+// makeRule makes a rule from options with construct; nil when construct panics, which, like a nil it returns, says
+// nothing of why. What the panic held is dropped, as a problem never repeats a value and it may.
+func makeRule(construct Constructor, options *Options) (r policy.Rule) {
+	defer func() {
+		if recover() != nil {
+			r = nil
+		}
+	}()
+	return construct(options)
 }

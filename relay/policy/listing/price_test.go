@@ -27,6 +27,7 @@ const market = `{
 // The words a Price gives when its profile gives none.
 const (
 	formWords      = "a price isn't an amount, a currency and perhaps a frequency"
+	digitsWords    = "a price has more digits than accepted"
 	decimalsWords  = "a price has more decimals than accepted"
 	currencyWords  = "a price's currency isn't accepted"
 	frequencyWords = "a price's frequency isn't accepted"
@@ -161,19 +162,76 @@ func TestPriceHoldsAPriceOutsideItsBandAndNeverRefusesIt(t *testing.T) {
 	}
 }
 
-func TestPriceTakesTheDecimalsItsConfigurationGives(t *testing.T) {
-	none := 0
+func TestPriceTakesAtMostMaxDigitsBeforeThePoint(t *testing.T) {
+	ten := 10 // a page's cap beside the rule's own 2 decimals: up to 9999999999.99
 	r, err := listing.NewPrice(listing.PriceConfig{Kinds: []nostr.Kind{listingKind}, Catalogue: marketCatalogue(t),
-		Currencies: []string{"XYZ"}, MaxDigits: &none})
+		Currencies: []string{"XYZ"}, MaxDigits: &ten})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, has := check(r, listed(drums, price("120", "XYZ"))); has {
-		t.Errorf("a whole amount: got %v, want no objection", v)
+	tests := []struct {
+		name string
+		in   policy.Input
+		want string // the refusal's rule, after "price."; empty for no objection
+	}{
+		{"ten digits", listed(lessons, price("9999999999", "XYZ")), ""},
+		{"ten digits and two decimals", listed(lessons, price("9999999999.99", "XYZ")), ""},
+		{"one digit", listed(lessons, price("0.5", "XYZ")), ""},
+		{"eleven digits", listed(lessons, price("10000000000", "XYZ")), "digits"},
+		{"eleven digits, where a band would hold it", listed(drums, price("10000000000", "XYZ")), "digits"},
+		{"two decimals, the rule's own", listed(lessons, price("12.99", "XYZ")), ""},
+		{"three decimals", listed(lessons, price("12.999", "XYZ")), "decimals"},
 	}
-	v, _ := check(r, listed(drums, price("120.5", "XYZ")))
-	if want := refusal(decimalsWords, "price.decimals", "price"); v != want {
-		t.Errorf("one decimal: got %v, want %v", v, want)
+	words := map[string]string{"digits": digitsWords, "decimals": decimalsWords}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			v, has := check(r, test.in)
+			switch {
+			case test.want == "" && has:
+				t.Errorf("got %v, want no objection", v)
+			case test.want != "" && v != refusal(words[test.want], "price."+test.want, "price"):
+				t.Errorf("got %v (%v), want a refusal by price.%s", v, has, test.want)
+			}
+		})
+	}
+}
+
+func TestPriceTakesTheDecimalsItsConfigurationGives(t *testing.T) {
+	none, three := 0, 3
+	tests := []struct {
+		name        string
+		maxDecimals *int
+		amount      string
+		refused     bool
+	}{
+		{"whole amounts only: a whole amount", &none, "120", false},
+		{"whole amounts only: one decimal", &none, "120.5", true},
+		{"three decimals: three", &three, "12.999", false},
+		{"three decimals: four", &three, "12.9999", true},
+		{"three decimals: four, the last a zero", &three, "12.9990", true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			r, err := listing.NewPrice(listing.PriceConfig{Kinds: []nostr.Kind{listingKind},
+				Catalogue: marketCatalogue(t), Currencies: []string{"XYZ"}, MaxDecimals: test.maxDecimals})
+			if err != nil {
+				t.Fatal(err)
+			}
+			v, has := check(r, listed(lessons, price(test.amount, "XYZ")))
+			if want := refusal(decimalsWords, "price.decimals", "price"); test.refused && v != want {
+				t.Errorf("got %v (%v), want %v", v, has, want)
+			} else if !test.refused && has {
+				t.Errorf("got %v, want no objection", v)
+			}
+		})
+	}
+}
+
+func TestPriceTakesNoFrequencyWhenItsConfigurationGivesNone(t *testing.T) {
+	r, err := listing.NewPrice(listing.PriceConfig{Kinds: []nostr.Kind{listingKind}, Catalogue: marketCatalogue(t),
+		Currencies: []string{"XYZ"}})
+	if err != nil {
+		t.Fatal(err)
 	}
 	if v, _ := check(r, listed(lessons, price("20", "XYZ", "month"))); v.Reason.Rule != "price.frequency" {
 		t.Errorf("a frequency, with none configured: got %v, want price.frequency", v)
@@ -206,17 +264,18 @@ func TestPriceAnswersInItsOwnWordsAndID(t *testing.T) {
 }
 
 func TestNewPriceRefusesWhatItCantRun(t *testing.T) {
-	below := -1
+	none, below := 0, -1
 	want := strict.Errors{
 		{Path: "$.kinds", Problem: listing.NoKinds},
 		{Path: "$.file", Problem: listing.NoCatalogue},
 		{Path: "$.currencies", Problem: listing.NoCurrencies},
 		{Path: "$.frequencies[1]", Problem: listing.BadFrequency},
 		{Path: "$.maxDigits", Problem: listing.BadMaxDigits},
+		{Path: "$.maxDecimals", Problem: listing.BadMaxDecimals},
 		{Path: "$.outside", Problem: listing.BadOutside},
 	}
-	_, err := listing.NewPrice(listing.PriceConfig{Frequencies: []string{"month", "Month"}, MaxDigits: &below,
-		Outside: "flag"})
+	_, err := listing.NewPrice(listing.PriceConfig{Frequencies: []string{"month", "Month"}, MaxDigits: &none,
+		MaxDecimals: &below, Outside: "flag"})
 	if got, _ := errors.AsType[strict.Errors](err); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", err, want)
 	}
