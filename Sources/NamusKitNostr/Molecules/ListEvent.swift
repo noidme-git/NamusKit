@@ -17,7 +17,7 @@ import NamusKitWire
 ///
 /// ```swift
 /// let muted = ListEvent(kind: .muteList, publicItems: [.word("spoiler")], privateItems: [.person(stranger)])
-/// let event = try await muted.event(sealedBy: signer, createdAt: .now).signed(by: signer)
+/// let event = try await muted.unsigned(sealedBy: signer, createdAt: .now).signed(by: signer)
 /// let opened = try await ListEvent(opening: event, with: signer)
 /// ```
 ///
@@ -25,12 +25,17 @@ import NamusKitWire
 /// for this one, and so is a list whose sealed part was changed or isn't a JSON array of tags. Private items another
 /// client sealed with the older NIP-04 aren't opened: they're kept, as ``unreadablePrivateContent``, and a list that
 /// holds them is written again only when its caller says to discard them, so they're never lost unnoticed.
+///
+/// What anyone may read of a list is read without opening it, with ``init(unopened:)``: its owner's when their
+/// signer can't open it now, such as one out of reach or one that says no, and another person's. Its sealed part is
+/// kept unopened in the same way.
 public struct ListEvent: Sendable, Hashable {
     /// One item of a list: a tag, read as what it names.
     ///
     /// A tag is one of the named items only when it's exactly that item's tag: its name and one value that names
     /// something of its kind, written as this kit writes it. Any other is ``other(_:)``, such as a `p` tag with a
-    /// relay hint, so every item is written back as the tag it was read from.
+    /// relay hint, so every item is written back as the tag it was read from. A `p` or `e` tag with more after its key
+    /// or ID still names that person or event: ``person`` and ``eventID`` read whom and what any item names.
     public enum Item: Sendable, Hashable {
         /// A person, by their key: `["p", <key in hex>]`.
         case person(PublicKey)
@@ -58,6 +63,20 @@ public struct ListEvent: Sendable, Hashable {
             } else {
                 self = .other(tag)
             }
+        }
+
+        /// The person the item names: a ``person(_:)``'s key, and the key of a `p` tag with more after it, such as a
+        /// relay hint and a petname (NIP-01), which is kept as ``other(_:)``; nil for any other item.
+        public var person: PublicKey? {
+            guard case .person(let key) = Self.named(by: tag) else { return nil }
+            return key
+        }
+
+        /// The event the item names: an ``event(_:)``'s ID, and the ID of an `e` tag with more after it, such as a
+        /// relay hint and a marker (NIP-01, NIP-10), which is kept as ``other(_:)``; nil for any other item.
+        public var eventID: Event.ID? {
+            guard case .event(let id) = Self.named(by: tag) else { return nil }
+            return id
         }
 
         /// The tag the item is written as.
@@ -99,8 +118,9 @@ public struct ListEvent: Sendable, Hashable {
     /// The items only the owner may read, in order: sealed to their own key in the event's content.
     public var privateItems: [Item]
 
-    /// Private items as another client sealed them, in a form this kit doesn't open, such as NIP-04's: kept as they
-    /// are, so writing the list doesn't replace them unnoticed; nil when there are none.
+    /// Private items the list holds only as they were sealed, unopened: those another client sealed in a form this kit
+    /// doesn't open, such as NIP-04's, and any of a list read with ``init(unopened:)``. They're kept as they are, so
+    /// writing the list doesn't replace them unnoticed; nil when there are none.
     public private(set) var unreadablePrivateContent: String?
 
     /// Creates a list.
@@ -117,10 +137,30 @@ public struct ListEvent: Sendable, Hashable {
         self.privateItems = privateItems
     }
 
+    /// Reads `event` as a list without opening its private items: what anyone may read of it, whoever wrote it, with
+    /// no signer.
+    ///
+    /// Its first `d` tag, when that holds one value, is its ``identifier``, and its other tags its public items. Its
+    /// content, when it has any, isn't opened: it's kept as ``unreadablePrivateContent``, with no private items, so
+    /// the list is written again only when its caller says to discard them. Read a list this way when its owner's
+    /// signer can't open it now, such as one out of reach or one that says no, and to read another person's list.
+    ///
+    /// - Parameter event: A list event.
+    public init(unopened event: Event) {
+        kind = event.kind
+        var tags = event.tags
+        if let index = tags.firstIndex(where: { $0.name == "d" }), tags[index].values.count == 1 {
+            identifier = tags.remove(at: index).values[0]
+        }
+        publicItems = tags.map(Item.init)
+        privateItems = []
+        unreadablePrivateContent = event.content.isEmpty ? nil : event.content
+    }
+
     /// Reads `event` as the list of the signer's key, opening its private items with that key.
     ///
-    /// Its first `d` tag, when that holds one value, is its ``identifier``, and its other tags its public items.
-    /// Content sealed with NIP-04 isn't opened: it's kept as ``unreadablePrivateContent``, with no private items.
+    /// Its identifier and public items are read as ``init(unopened:)`` reads them. Content sealed with NIP-04 isn't
+    /// opened: it's kept as ``unreadablePrivateContent``, with no private items.
     ///
     /// - Parameters:
     ///   - event: A list event, signed by its author.
@@ -132,27 +172,15 @@ public struct ListEvent: Sendable, Hashable {
     ///   signer throws when it can't or won't open it.
     public init(opening event: Event, with owner: some NostrSigner) async throws(SignerError) {
         guard event.author == owner.publicKey else { throw .malformed(.authorMismatch) }
-        kind = event.kind
-        var tags = event.tags
-        if let index = tags.firstIndex(where: { $0.name == "d" }), tags[index].values.count == 1 {
-            identifier = tags.remove(at: index).values[0]
-        }
-        publicItems = tags.map(Item.init)
-        guard !event.content.isEmpty else {
-            privateItems = []
-            return
-        }
-        guard !Self.isSealedWithNIP04(event.content) else {
-            privateItems = []
-            unreadablePrivateContent = event.content
-            return
-        }
-        let text = try await owner.open(event.content, from: owner.publicKey)
+        self.init(unopened: event)
+        guard let sealed = unreadablePrivateContent, !Self.isSealedWithNIP04(sealed) else { return }
+        let text = try await owner.open(sealed, from: owner.publicKey)
         do {
             privateItems = try JSONDecoder().decode([Event.Tag].self, from: Data(text.utf8)).map(Item.init)
         } catch {
             throw .malformed(.malformedEvent)
         }
+        unreadablePrivateContent = nil
     }
 
     /// The list as an event for `owner` to sign: its ``identifier`` as its first tag, its public items as the tags
@@ -161,13 +189,13 @@ public struct ListEvent: Sendable, Hashable {
     /// - Parameters:
     ///   - owner: The key whose list it is, which seals its private items and signs the event.
     ///   - createdAt: The event's date: make it later than the list it replaces, so relays keep this one.
-    ///   - discardingUnreadable: Whether to replace private items this kit can't open, its
+    ///   - discardingUnreadable: Whether to replace the private items it holds unopened, its
     ///     ``unreadablePrivateContent``, with its own private items; false by default, so they're never lost
     ///     unnoticed. Pass true only once the person knows those items go.
     /// - Throws: ``SignerError/malformed(_:)`` with ``NostrError/unreadableListContent`` when the list holds private
-    ///   items it can't open and `discardingUnreadable` is false, and with ``NostrError/invalidPlaintextLength`` when
-    ///   its private items are too long to seal; and what the signer throws when it can't or won't seal them.
-    public func event(
+    ///   items unopened and `discardingUnreadable` is false, and with ``NostrError/invalidPlaintextLength`` when its
+    ///   private items are too long to seal; and what the signer throws when it can't or won't seal them.
+    public func unsigned(
         sealedBy owner: some NostrSigner,
         createdAt: Date,
         discardingUnreadable: Bool = false

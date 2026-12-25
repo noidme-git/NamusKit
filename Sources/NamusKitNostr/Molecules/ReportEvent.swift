@@ -87,6 +87,10 @@ public struct ReportEvent: Sendable, Hashable {
 
     /// Tags of the caller's own, written after the target's and kept in order: everything a report read back holds
     /// besides its target.
+    ///
+    /// A report's first `p` tag and its `x`, `a`, `e` and `server` tags are read as its target, as
+    /// ``init(parsing:)-(UnsignedEvent)`` says: an `x`, `a`, `e` or `server` tag passed here can read back as the
+    /// target, or part of it, or leave the report unreadable, so name the target only through ``target``.
     public var tags: [Event.Tag]
 
     /// Creates a report.

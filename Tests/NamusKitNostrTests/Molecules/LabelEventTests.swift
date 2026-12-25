@@ -127,6 +127,33 @@ struct LabelEventTests {
         #expect(labels.tags == [unreadable])
     }
 
+    /// A relative word, a web page's address, words with spaces, and a relay's scheme with no host.
+    @Test(arguments: ["bikes", "https://relay.example.com", "not a relay", "wss://"])
+    func anRTagThatHoldsNoRelaysURLIsKeptAmongTheTagsAndIsntATarget(value: String) throws {
+        let notARelay = Event.Tag("r", [value])
+        let labels = try LabelEvent(parsing: labelEvent([
+            Event.Tag("l", ["held", "moderation"]), notARelay, .publicKey(bob.publicKey)
+        ]))
+
+        #expect(labels.targets == [.person(bob.publicKey)])
+        #expect(labels.tags == [notARelay])
+    }
+
+    @Test func aLabelEventWhoseOnlyRTagHoldsNoRelaysURLIsRefused() throws {
+        let event = try labelEvent([Event.Tag("l", ["held"]), Event.Tag("r", ["bikes"])])
+
+        #expect(throws: NostrError.malformedEvent) { try LabelEvent(parsing: event) }
+    }
+
+    @Test func anRTagThatHoldsARelaysURLWithAPortAndAPathIsATarget() throws {
+        let relay = URL(string: "ws://relay.example.org:7777/inbox")!
+        let relayTag = Event.Tag("r", [relay.absoluteString])
+        let labels = try LabelEvent(parsing: labelEvent([Event.Tag("l", ["held"]), relayTag]))
+
+        #expect(labels.targets == [.relay(relay)])
+        #expect(labels.tags.isEmpty)
+    }
+
     @Test func anEventOfAnotherKindIsntALabelEvent() throws {
         let note = try makeEvent(tags: [.publicKey(bob.publicKey)])
 

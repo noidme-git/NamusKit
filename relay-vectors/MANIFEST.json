@@ -16,9 +16,9 @@
       "sha256": "e6fc9b96d939eb8bc5589f223400f638683fba05608df5e2a08243c9732475c0"
     },
     "labels": {
-      "cases": 19,
+      "cases": 21,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "7c01f2d5171918e626b0340d58fc0102320dca4281c2ee8b78cc176e7221fc92"
+      "sha256": "4a4afee8ba7f7d5343136037c5c9ff13e43980311f4b52a8cc8901b386887ac7"
     },
     "lists": {
       "cases": 10,
@@ -46,9 +46,9 @@
       "sha256": "33edbec88982bb9cddf060078827edf7d613bdd22184546a5175b33744054de7"
     },
     "reports": {
-      "cases": 21,
+      "cases": 22,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "f3b232a21ce716fafdd51109e9a2cced7631138788afb4e2db47273edc8a1e76"
+      "sha256": "dba9a1cb62e49fcb502630dad1d2eefc9ec3ac87950bbae114e9afc08d1fbd27"
     },
     "ticket-updates": {
       "cases": 25,

@@ -38,19 +38,23 @@ struct DocumentHarness {
     let pool: RelayPool
     let source: OperatorDocumentSource<TestCatalogue>
 
-    /// A harness whose source takes documents from `operators`, keeping its copy in `store`.
+    /// A harness whose source takes documents from `operators`, keeping its copy in `store`, and asks the pool's
+    /// `relays`, every one by default; `silentRelays` join the pool, and never open or answer.
     init(
         operators: Set<PublicKey> = [alice.publicKey],
+        relays: Set<URL>? = nil,
+        silentRelays: [RelayHarness] = [],
         store: any FileStore = InMemoryFileStore(),
         log: Log = .disabled
     ) {
         self.store = store
-        pool = RelayPool(relays: [relay.relay], clock: ManualClock())
+        pool = RelayPool(relays: [relay.relay] + silentRelays.map(\.relay), clock: ManualClock())
         let clock = clock
         source = OperatorDocumentSource(
             identifier: Self.identifier,
             operators: operators,
             pool: pool,
+            relays: relays,
             store: store,
             path: Self.path,
             timeLimit: Self.timeLimit,
@@ -96,7 +100,7 @@ struct DocumentHarness {
     func loadUnanswered(on socket: ScriptedSocket) async throws -> TestCatalogue? {
         let loading = Task { await source.load() }
         _ = try await nextRequest(on: socket)
-        await waitUntil { clock.pendingWaits.contains(Self.timeLimit) }
+        #expect(await eventually { clock.pendingWaits.contains(Self.timeLimit) })
         clock.advance(by: Self.timeLimit)
         return await loading.value
     }
@@ -132,6 +136,16 @@ struct OperatorDocumentSourceTests {
             Filter(authors: [alice.publicKey, bob.publicKey], kinds: [.applicationData], tags: ["d": ["catalogue"]])
         ])
         #expect(Event.Kind.applicationData.rawValue == 30078)
+    }
+
+    @Test func itAsksOnlyTheRelaysItsTold() async throws {
+        // Were the silent relay asked too, the load would wait for it, on clocks no one moves, past the time limit.
+        let harness = DocumentHarness(relays: [relayURL], silentRelays: [RelayHarness(url: otherRelayURL)])
+        let socket = try await harness.open()
+
+        let (document, _) = try await harness.load(answering: [try DocumentHarness.document(1, age: 60)], on: socket)
+
+        #expect(document == TestCatalogue(version: 1))
     }
 
     @Test func aDocumentFromAKeyThatIsntAnOperatorsIsIgnored() async throws {
@@ -221,6 +235,26 @@ struct OperatorDocumentSourceTests {
         #expect(try await harness.loadUnanswered(on: socket) == TestCatalogue(version: 2))
     }
 
+    @Test func anOlderCopyALoadReceivesNeverReplacesTheNewerOneAnOverlappingLoadKept() async throws {
+        let harness = DocumentHarness()
+        let socket = try await harness.open()
+        let older = try DocumentHarness.document(1, age: 120)
+        let newer = try DocumentHarness.document(2, age: 60)
+        let first = Task { await harness.source.load() }
+        let firstRequest = try await harness.nextRequest(on: socket)
+        let second = Task { await harness.source.load() }
+        let secondRequest = try await harness.nextRequest(on: socket)
+
+        socket.deliver(.event(subscriptionID: secondRequest.id, newer))
+        socket.deliver(.endOfStoredEvents(subscriptionID: secondRequest.id))
+        #expect(await second.value == TestCatalogue(version: 2))
+        socket.deliver(.event(subscriptionID: firstRequest.id, older))
+        socket.deliver(.endOfStoredEvents(subscriptionID: firstRequest.id))
+
+        #expect(await first.value == TestCatalogue(version: 2))
+        #expect(try await harness.loadUnanswered(on: socket) == TestCatalogue(version: 2))
+    }
+
     @Test func anInvalidNewerCopyKeepsTheCachedOne() async throws {
         let harness = DocumentHarness()
         let socket = try await harness.open()
@@ -243,5 +277,35 @@ struct OperatorDocumentSourceTests {
         try harness.store.save(Data(changed.utf8), to: DocumentHarness.path)
 
         #expect(try await harness.loadUnanswered(on: socket) == nil)
+    }
+
+    @Test func theDataWipeRemovesTheKeptCopy() async throws {
+        let harness = DocumentHarness()
+        let socket = try await harness.open()
+        _ = try await harness.load(answering: [try DocumentHarness.document(1, age: 60)], on: socket)
+        var registry = Registry()
+        harness.source.register(into: &registry)
+        let steps = registry.entries(of: DataWipe.Step.self)
+
+        let report = await DataWipe(steps: steps, journal: InMemoryKeyValueStore()).run()
+
+        #expect(steps.map(\.id) == ["nostr.operator-documents:documents/catalogue.json"])
+        #expect(report.isComplete)
+        #expect(try harness.store.load(DocumentHarness.path) == nil)
+        #expect(try await harness.loadUnanswered(on: socket) == nil)
+    }
+
+    @Test func theDataWipeStaysPendingWhenTheKeptCopyCantBeRemoved() async {
+        let store = FaultInjectingFileStore()
+        let harness = DocumentHarness(store: store)
+        var registry = Registry()
+        harness.source.register(into: &registry)
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+        store.fail([.remove], with: CoreError.permissionDenied)
+
+        let report = await wipe.run()
+
+        #expect(report.failures.map(\.stepID) == ["nostr.operator-documents:documents/catalogue.json"])
+        #expect(wipe.isPending)
     }
 }

@@ -192,6 +192,24 @@ public actor OperatorDocumentSource<Document: Sendable> {
             log.warning("Couldn't keep the newest copy of the document: \(error)")
         }
     }
+
+    /// Adds the source's step to a data wipe: it removes the kept copy, so the next load has only the relays' copies.
+    /// When it can't, it throws, so the wipe stays pending and runs it again. The step's ID is
+    /// `nostr.operator-documents:` followed by the copy's path, so two sources in one app add two steps.
+    public nonisolated func register(into registry: inout Registry) {
+        registry.add(DataWipe.Step("nostr.operator-documents:\(path)") { try await self.removeKeptCopy() })
+    }
+
+    /// Removes the kept copy, if there is one.
+    private func removeKeptCopy() throws {
+        do {
+            try store.remove(path)
+        } catch {
+            log.error("Couldn't remove the kept copy of the document: \(error)")
+            throw error
+        }
+        log.info("Removed the kept copy of the document")
+    }
 }
 
 /// The events one read of the relays received, which the reader keeps even when it stops waiting before the relays

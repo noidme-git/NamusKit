@@ -35,7 +35,8 @@ _ = await pool.publish(try await GiftWrapping().wrap(unsigned, for: moderator, s
 Read a report from either form with `ReportEvent(parsing:)`. A type NIP-56 doesn't name reads as
 ``ReportEvent/Category/other``, and a report that names no person, in a `p` tag, is refused with
 ``NostrError/malformedEvent``. Tags of the reporter's own, such as labels that say more about the report, follow the
-target's, and a report read back keeps them in ``ReportEvent/tags``.
+target's, and a report read back keeps them in ``ReportEvent/tags``. An `x`, `a`, `e` or `server` tag among them can be
+read as the target, so name the target only through ``ReportEvent/target``.
 
 ## Label what others publish
 
@@ -57,7 +58,8 @@ for await update in try await pool.subscribe(to: [filter]) {
 
 Labels are read as NIP-32 says. With no namespace declared in an `L` tag, a label keeps the namespace its `l` tag
 marks, and one with no mark is in "ugc", content its users wrote. Once an event declares namespaces, a label in any
-other is dropped. A label event that labels nothing is refused.
+other is dropped. An `r` tag labels a relay only when it holds a relay's `ws` or `wss` URL; any other stays among the
+event's ``LabelEvent/tags``. A label event that labels nothing is refused.
 
 Anyone can publish labels about anything, so take them only from keys the app trusts. And anyone can read them, so
 keep them to the coarse words a moderator would show everyone, such as removed, held or warning, and send the reasons
@@ -99,7 +101,7 @@ they mute:
 
 ```swift
 var muted = ListEvent(kind: .muteList, publicItems: [.word("spoiler")], privateItems: [.person(stranger)])
-_ = await pool.publish(try await muted.event(sealedBy: signer, createdAt: .now).signed(by: signer))
+_ = await pool.publish(try await muted.unsigned(sealedBy: signer, createdAt: .now).signed(by: signer))
 
 // On another of the person's devices:
 let filter = Filter(authors: [signer.publicKey], kinds: [.muteList])
@@ -115,13 +117,21 @@ Relays keep each person's newest list of each kind, so a list written again repl
 and keep the newest that comes, as several relays may answer with copies of different ages.
 A list is opened only as its owner's: another key's is refused, and so is one whose sealed part was changed. Each tag
 reads as the ``ListEvent/Item`` it names, and any other tag is kept as ``ListEvent/Item/other(_:)``, so a list
-another client wrote loses nothing when it's written again. Private items fit within what the signer seals, 65,535
-bytes by default: close to 900 people.
+another client wrote loses nothing when it's written again. That includes a `p` or `e` tag with a relay hint or a
+name after its key or ID, which still names its person or event: ``ListEvent/Item/person`` and
+``ListEvent/Item/eventID`` read whom and what any item names, so reading people through `person` finds one another
+client muted that way. Private items fit within what the signer seals, 65,535 bytes by default: close to 900 people.
 
 Another client may have sealed its private items with the older NIP-04, which this kit doesn't open. They're kept as
 ``ListEvent/unreadablePrivateContent``, and writing the list throws ``SignerError/malformed(_:)`` with
 ``NostrError/unreadableListContent`` until the caller passes `discardingUnreadable: true`, once the person knows those
 items go. They're never lost unnoticed.
+
+When the person's signer can't open their list now, such as one out of reach or one that says no,
+``ListEvent/init(unopened:)`` still reads what anyone may: its identifier and its public items, so the people and words
+they mute in public stay muted. Its sealed part is kept unopened in the same way, so the list isn't written again until
+it opens or the caller discards those items. The same reading gives another person's list, as far as anyone may read
+it.
 
 The same codec keeps a person's other lists, such as their ``Event/Kind/bookmarks``, and their sets, of kinds 30000
 to 39999, each told apart from their others of its kind by its ``ListEvent/identifier``.
@@ -166,9 +176,10 @@ let reasons = await catalogue.load() ?? .standard
 ```
 
 It keeps the newest valid copy, signed as it came, so the document serves when no relay answers within the time
-limit, and a newer copy the decoder refuses never replaces it. It logs under "nostr.operator-documents" how many
-copies came and were valid, the age of the copy it uses and the fallbacks it takes, never a document, a key or the
-identifier.
+limit, and a newer copy the decoder refuses never replaces it. Its
+``OperatorDocumentSource/register(into:)`` adds a step to the app's data wipe that removes the kept copy. It logs
+under "nostr.operator-documents" how many copies came and were valid, the age of the copy it uses and the fallbacks it
+takes, never a document, a key or the identifier.
 
 ## The same reading on a relay
 

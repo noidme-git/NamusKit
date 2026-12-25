@@ -153,6 +153,11 @@ struct ReportEventVectorTests {
             reading: .failure(.malformedEvent)
         ),
         Sample(
+            "an-a-tag-that-isnt-an-address-before-an-event",
+            tags: [["a", "not-an-address", "spam"], ["e", noteHex, "spam"], ["p", memberHex]],
+            reading: .failure(.malformedEvent)
+        ),
+        Sample(
             "a-blob-hash-in-uppercase",
             tags: [["x", VectorEvents.photo.uppercased(), "malware"], ["p", memberHex]],
             reading: .failure(.malformedEvent)
