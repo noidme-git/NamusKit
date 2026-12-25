@@ -34,8 +34,8 @@ const (
 	// (chain.BadRuleID), so no rule's counter takes its name.
 	countRefusedOther = "refused.other_rules"
 	// countErrors counts the requests the plugin failed to decide on: a line it can't read, a request of another
-	// type, a rule's failure, an event it refused as its facts were full; and each rule that failed as it recorded
-	// what an event teaches.
+	// type, a rule's failure, an event the chain holds that it refused as its facts were full for it; and each rule
+	// that failed as it recorded what an event teaches.
 	countErrors = "errors"
 )
 
@@ -54,7 +54,7 @@ type policyPlugin struct {
 	log    func(line string)
 	// Bound: fixed, a counter for each rule of the profile's first build.
 	refused       map[string]string // the counter of each rule's refusals, by the rule's ID, from the first build
-	full          [2]bool           // whether the facts were full when last asked, for an event accepted and held
+	full          bool              // whether the facts were full for an event the chain holds, when last asked
 	stopCounts    context.CancelFunc
 	countsStopped chan struct{}
 }
@@ -190,8 +190,8 @@ func readLine(lines *bufio.Reader) (line []byte, tooLong bool, err error) {
 
 // answer is the reply to the request line gives, from the profile as its files are at the request's time: the chain's
 // decision about its event, which the chain then records in the facts; the chain's failure, for a line that isn't a
-// request the plugin reads, and for an event the chain accepts or holds while the facts are full for it; and nil,
-// for no reply, for a request of another type when the profile leaves those unanswered.
+// request the plugin reads, and for an event the chain holds while the facts are full for it; and nil, for no reply,
+// for a request of another type when the profile leaves those unanswered.
 func (p *policyPlugin) answer(line []byte) []byte {
 	request, err := plugin.ParseRequest(line)
 	if err != nil {
@@ -216,25 +216,22 @@ func (p *policyPlugin) answer(line []byte) []byte {
 	return plugin.Reply(request.Event.ID, decision.Verdict)
 }
 
-// isFull reports whether the facts have no room for what the chain would record of decision: an event it accepts or
-// holds, and that the relay doesn't hold already (facts.Store.Full). It logs as the facts fill for the events the
-// chain accepts, or for those it holds, and as they have room for them again.
+// isFull reports whether the facts have no room for what the chain would record of decision: an event it holds, and
+// that the relay doesn't hold already (facts.Store.Full). An event the chain accepts always has room, as the facts
+// make room for what it adds. It logs as the facts fill for the events the chain holds, and as they have room for
+// them again.
 func (p *policyPlugin) isFull(decision chain.Decision) bool {
-	if decision.Resent || decision.Action != policy.Accept && decision.Action != policy.Hold {
+	if decision.Resent || decision.Action != policy.Hold {
 		return false
 	}
-	hold, what := 0, "accepts"
-	if decision.Action == policy.Hold {
-		hold, what = 1, "holds"
-	}
-	full := p.store.Full(hold == 1)
+	full := p.store.Full(true)
 	switch {
-	case full && !p.full[hold]:
-		p.log("relay-policy: the facts are full for the events the chain " + what + ": refusing them")
-	case !full && p.full[hold]:
-		p.log("relay-policy: the facts have room again for the events the chain " + what)
+	case full && !p.full:
+		p.log("relay-policy: the facts are full for the events the chain holds: refusing them")
+	case !full && p.full:
+		p.log("relay-policy: the facts have room again for the events the chain holds")
 	}
-	p.full[hold] = full
+	p.full = full
 	return full
 }
 

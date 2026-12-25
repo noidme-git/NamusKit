@@ -23,12 +23,13 @@
 //     answering. As it starts, the plugin takes the file's edition. Without it, a profile with a catalogue or price
 //     rule doesn't build, nor one with a quota's cap that binds only listings that take a slot in a category: a key's
 //     live items in each, an item's edits a day or its renewals.
-//   - --max-facts and --max-held-bytes bound the facts: the most the folder keeps, each key first seen, address kept,
-//     tally and held event counting one, and the most bytes of held events it keeps (facts.Options' MaxFacts and
-//     MaxHeldBytes; without them, facts.DefaultMaxFacts and facts.DefaultMaxHeldBytes). Once the facts are full, the
-//     plugin refuses each event the chain would accept, or hold, with the chain's failure, counted among its errors,
-//     and logs once as they fill and once as they have room again, so every key a writer makes up can't grow them
-//     without end.
+//   - --max-facts and --max-held-bytes bound the facts (facts.Options' MaxFacts and MaxHeldBytes; without them,
+//     facts.DefaultMaxFacts and facts.DefaultMaxHeldBytes). Past --max-facts, each key first seen, address kept and
+//     tally counting one, the folder forgets the facts whose loss makes no rule looser, the keys it first saw longest
+//     ago among them, so every key a writer makes up can't grow the facts without end, and the plugin goes on taking
+//     what the chain accepts. --max-held-bytes is the most bytes of held events the folder keeps: once it keeps that
+//     many, the plugin refuses each event the chain would hold, with the chain's failure, counted among its errors,
+//     until a moderator decides on one or one lapses, and logs once as they fill and once as they have room again.
 //
 // It builds its rules from the profile, the list files the profile names and the catalogue, and builds them again
 // when one of those files changes, appears or goes, as package reload looks at them: at most once a second, on its
@@ -161,7 +162,7 @@ func parseOptions(args []string) (options, error) {
 	set.StringVar(&o.state, "state", "", "the folder of the facts")
 	set.StringVar(&o.bans, "bans", "", "the relay's ban file")
 	set.StringVar(&o.catalogue, "catalogue", "", "the catalogue in force")
-	set.IntVar(&o.maxFacts, "max-facts", 0, "the most facts the plugin keeps")
+	set.IntVar(&o.maxFacts, "max-facts", 0, "how many facts the plugin keeps before it forgets some")
 	set.IntVar(&o.maxHeldBytes, "max-held-bytes", 0, "the most bytes of held events the plugin keeps")
 	set.StringVar(&testClock, "test-clock", "", "for tests: when the clock starts, in RFC 3339")
 	if err := set.Parse(args); err != nil {
