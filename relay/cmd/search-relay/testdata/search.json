@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "catalogue": "@catalogue.json",
+  "doc": {"kinds": [30402], "hide": ["sold"]},
+  "rank": {
+    "weights": {"title": 3, "summary": 2, "content": 1, "location": 1, "attributes": 1},
+    "k1": 1.2,
+    "b": 0.75,
+    "halfLife": "14d",
+    "orders": ["relevance", "new", "price-asc", "price-desc", "near"]
+  },
+  "index": {"docs": 100, "tombstones": 100, "postings": 5},
+  "query": {"words": 4},
+  "budget": {"maxLimit": 3},
+  "maxMessage": 4096
+}

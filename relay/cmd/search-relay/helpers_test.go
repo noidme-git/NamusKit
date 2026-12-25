@@ -1,0 +1,63 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/instance"
+	"github.com/noidme-git/NamusKit/relay/testkit"
+)
+
+// start is when every test's clock starts: after every test listing was published, and before any expires.
+var start = time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC)
+
+// about is the test instance's account of its search relay, as its NIP-11 document gives it.
+var about = &instance.NIP11{Name: "Search", Description: "Finds listings.", Contact: "mailto:operator@example.org"}
+
+// readTestdata reads a file of testdata, failing the test when it can't.
+func readTestdata(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile("testdata/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// testFiles are the test profile's folder: the profile, search.json, and the catalogue beside it.
+func testFiles(t *testing.T) fstest.MapFS {
+	t.Helper()
+	return fstest.MapFS{
+		"search.json":    {Data: readTestdata(t, "search.json")},
+		"catalogue.json": {Data: readTestdata(t, "catalogue.json")},
+	}
+}
+
+// newTestOpener is an opener of the profile search.json in files, on clock.
+func newTestOpener(files fstest.MapFS, clock *testkit.ManualClock) opener {
+	return opener{files: files, scope: config.Scope{Profile: "search.json"}, about: about, now: clock.Now}
+}
+
+// testProfile is the test profile as a JSON object, for a test to change.
+func testProfile(t *testing.T) map[string]any {
+	t.Helper()
+	var profile map[string]any
+	if err := json.Unmarshal(readTestdata(t, "search.json"), &profile); err != nil {
+		t.Fatal(err)
+	}
+	return profile
+}
+
+// written is v as JSON, failing the test when it can't be.
+func written(t *testing.T, v any) []byte {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}

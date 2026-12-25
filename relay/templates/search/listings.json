@@ -11,5 +11,8 @@
     "b": 0.75,
     "halfLife": "14d",
     "orders": ["relevance", "new", "price-asc", "price-desc", "near"]
-  }
+  },
+  "index": {"docs": 100000, "tombstones": 100000, "postings": 100000},
+  "budget": {"maxLimit": 100},
+  "maxMessage": 65536
 }
