@@ -35,7 +35,8 @@ _ = await pool.publish(try await GiftWrapping().wrap(unsigned, for: moderator, s
 Read a report from either form with `ReportEvent(parsing:)`. A type NIP-56 doesn't name reads as
 ``ReportEvent/Category/other``, and a report that names no person, in a `p` tag, is refused with
 ``NostrError/malformedEvent``. Tags of the reporter's own, such as labels that say more about the report, follow the
-target's, and a report read back keeps them in ``ReportEvent/tags``.
+target's, and a report read back keeps them in ``ReportEvent/tags``. An `x`, `a`, `e` or `server` tag among them can be
+read as the target, so name the target only through ``ReportEvent/target``.
 
 ## Label what others publish
 

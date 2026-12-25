@@ -180,4 +180,25 @@ struct ReportEventTests {
         #expect(signed.tags == own)
         #expect(rumor == report)
     }
+
+    @Test func anAdaptersOwnTagThatNamesATargetIsReadBackAsTheTarget() throws {
+        // Bob's listing, named in an adapter's `a` tag, comes before the reported note's `e` tag in NIP-56's reading.
+        let report = ReportEvent(
+            target: .event(note, author: bob.publicKey), category: .spam, tags: [.address(listing)]
+        )
+        let (signed, rumor) = try roundTrips(report)
+
+        let readBack = ReportEvent(
+            target: .address(listing), category: .other, tags: [Event.Tag("e", [note.hexEncodedString(), "spam"])]
+        )
+        #expect(signed == readBack)
+        #expect(rumor == readBack)
+
+        // Alice's listing isn't the reported person's, so the report can't be read at all.
+        let alices = Event.Address(kind: .classifiedListing, author: alice.publicKey, identifier: "bike")!
+        let refused = ReportEvent(
+            target: .event(note, author: bob.publicKey), category: .spam, tags: [.address(alices)]
+        )
+        #expect(throws: NostrError.malformedEvent) { try roundTrips(refused) }
+    }
 }
