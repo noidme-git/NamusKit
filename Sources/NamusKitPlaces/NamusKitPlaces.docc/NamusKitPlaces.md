@@ -163,7 +163,8 @@ await source.waitUntilHandled()
 ## Logging
 
 Every service takes a `Log` and writes under its own category: "places" for the ``Locator``, "places.sharing" for a
-``LocationShare``, "places.geofences" for a ``GeofenceMonitor`` and "places.system" for the ``SystemLocationSource``.
+``LocationShare``, "places.geofences" for a ``GeofenceMonitor``, "places.system" for the ``SystemLocationSource`` and
+"places.area-feed" for an ``AreaFeed``.
 They log precision, counts, durations, states and reasons, and geofence identifiers only redacted; never a coordinate,
 a geohash or an accuracy. The values, ``Geohash``, ``AreaScope`` and ``AreaCover`` among them, are pure and log
 nothing: the code that calls them logs. So are the area posts' values, and an ``AreaPostError`` is logged by its
