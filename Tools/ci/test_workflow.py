@@ -266,13 +266,17 @@ class MacJobTests(WorkflowTestCase):
         self.assertEqual(value(self.workflow.jobs["mac"].get("runs-on")), "xcode-27")
 
     def test_it_picks_the_xcode_shows_it_and_the_free_disk_then_builds_and_tests_as_the_release_gate_does(self):
+        # Every test, under the gate's variable, at most eight test cases of a bundle at once: Swift Testing otherwise
+        # starts them all together, and thousands of drawn tests queue on one main thread, on a runner with 3 cores
+        # and 7 GB. The width bounds how many run at once, not which; --parallel or --no-parallel would make Swift
+        # Testing ignore it.
         self.assertRunsInOrder("mac", [
             'python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"',
             "xcodebuild -version",
             "swift --version",
             "df -h .",
             "swift build --build-tests",
-            "NAMUSKIT_RELEASE_GATE=1 swift test --skip-build",
+            "NAMUSKIT_RELEASE_GATE=1 swift test --skip-build --experimental-maximum-parallelization-width 8",
             "swift test --package-path Tools/namus",
         ])
 
@@ -301,6 +305,15 @@ class IOSJobTests(WorkflowTestCase):
             "swift --version",
             "df -h .",
         ])
+
+    def test_it_waits_for_the_mac_job_whatever_its_result_unless_the_run_is_cancelled(self):
+        # Asked for together, the two xcode-27 jobs got one runner, and the other was cancelled unstarted after 15
+        # minutes. A job that needs another runs only once that one has passed, unless its condition calls a status
+        # function: !cancelled() runs it after a failure or a time-out too, and skips it once a newer run for the same
+        # ref cancels this one. The expression is written out, as YAML reads a leading ! as a tag.
+        job = self.workflow.jobs["ios"]
+        self.assertEqual(value(job.get("needs")), "mac")
+        self.assertEqual(value(job.get("if")), "${{ !cancelled() }}")
 
     def test_a_pull_request_only_builds_for_testing(self):
         condition, command = self.xcodebuild("build-for-testing")

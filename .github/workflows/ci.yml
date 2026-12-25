@@ -84,14 +84,20 @@ jobs:
           df -h .
       - name: Build
         run: swift build --build-tests
+      # Swift Testing starts every test case of a bundle at once unless it's given a width: thousands of drawn tests
+      # then queue on one main thread, on a runner with 3 cores and 7 GB. Eight at a time still runs every test.
       - name: Test, as the release gate does
-        run: NAMUSKIT_RELEASE_GATE=1 swift test --skip-build
+        run: NAMUSKIT_RELEASE_GATE=1 swift test --skip-build --experimental-maximum-parallelization-width 8
       - name: Test the namus tool
         run: swift test --package-path Tools/namus
 
   ios:
     name: iOS
     # The same image and Xcode as the mac job, and the release gate's simulator: the first iPhone on the newest iOS.
+    # It starts once the mac job has ended, whatever its result, so a run asks for one xcode-27 runner at a time: asked
+    # for together, one job got the runner and the other was cancelled unstarted. A cancelled run skips it.
+    needs: mac
+    if: ${{ !cancelled() }}
     runs-on: xcode-27
     timeout-minutes: 150
     steps:
