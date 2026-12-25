@@ -180,11 +180,13 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   `AreaPostService`, a seam neutral of any backend, whose adapters map their failures onto `AreaPostError`, with
   `InMemoryAreaPostService` for tests and previews. A replaceable post's writes take effect in the order they're made,
   however soon one follows another, such as an edit made in the second the post went up, the post published again in the
-  second it was withdrawn, or a withdrawal right after an edit. `AreaFeed` shows the live posts of an area over any such
-  service: it moves through loading, live, connecting and unavailable without the posts ever disappearing, reads again
-  after a growing wait, drops posts as they expire, follows a move to another area, and loads older posts a page at a
-  time (`AreaFeedState`). The article "Area posts" sets it up (31da7d0e7, d288d566b, 5b8abbff9, 0ad5d84d5, c328d4b12,
-  4e41ad6b2, dba2a3e2d, 2b742aa7d).
+  second it was withdrawn, or a withdrawal right after an edit. A withdrawal the backend has made while copies
+  elsewhere, such as a mirror's, may take it only later throws `AreaPostError.copiesPending`, so what follows it can go
+  ahead; sent again with its key, it reaches only those copies, so a version published since stays. `AreaFeed` shows the
+  live posts of an area over any such service: it moves through loading, live, connecting and unavailable without the
+  posts ever disappearing, reads again after a growing wait, drops posts as they expire, follows a move to another area,
+  and loads older posts a page at a time (`AreaFeedState`). The article "Area posts" sets it up (31da7d0e7, d288d566b,
+  5b8abbff9, 0ad5d84d5, c328d4b12, 4e41ad6b2, dba2a3e2d, 2b742aa7d, 10826e05a).
 - **NamusKitPlacesNostr,** a new kit: NamusKitPlaces' area posts over Nostr relays, for any feed tied to a place. A
   feed's codec writes its own body (`AreaEventCodec`), and `AreaEventMapping` writes and reads back the rest: the
   scope's chain of geohash cells, topics, labels (NIP-32) under the app's own namespace, so a search by label finds no
@@ -195,16 +197,19 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   write a relay asked to be mined for proof of work among them; it keeps those dates in memory, so after a relaunch it
   dates by the clock again. It keeps where each post went, so withdrawing a post reaches every relay it went to that the
   pool still has, and, when the configuration names its relays, those the pool makes through its `makeRelay`, even after
-  a relaunch. A withdrawal sent again sends the deletion it kept to the relays still to take it, and the pool makes
-  those it has dropped since through `makeRelay`, whatever the configuration names. The record of where posts went keeps
-  no place when one signer signs every post, and only the cell a post was signed for when each cell has its own.
+  a relaunch. While a relay that took a post may take its deletion later, as when the pool pauses writes to it or rests
+  it, or the relay fails or rate-limits it, the withdrawal throws `AreaPostError.copiesPending`, never a rate limit, as
+  the configured relays have the deletion; sent again, after a relaunch too, it sends the deletion it kept to the relays
+  still to take it and no other, so a version published at the address since stays, and the pool makes those it has
+  dropped since through `makeRelay`, whatever the configuration names. The record of where posts went keeps no place
+  when one signer signs every post, and only the cell a post was signed for when each cell has its own.
   `AreaWatchRegistrar` registers a saved search with a matcher beside the relay, so the search alerts while the app is
   closed: it sends only what the matcher's filter needs, the cells, topics, labels with their namespace, and kinds it
   watches, with the quiet period, the sealed push pass and the watch's end, signed with a NIP-98 credential, and the
   matcher keeps the watch under its owner's key. The matcher also sees the device's network address, unless the
   registrar's `route:` is a private one. The article "Area posts over Nostr" sets it up (b200fd6af, 34d9bc7b9,
   3850febb7, 17e7d1977, 3cf13305f, fdf32581d, fb71612e6, ef9b2c04f, 183406c36, 20c78705f, ad9f6035d, d4dfc6b87,
-  56a376f3e, a66c6a9da).
+  56a376f3e, a66c6a9da, 194bb6386, ae63a6e3c).
 - **NamusKitListings,** a new kit for any marketplace's listings, such as things for sale, homes to rent, jobs and
   services, with no interface, no words and no backend of its own:
   - values for listings, prices, photos, localities, placements (a paid one always marks the listing as an ad),
@@ -268,7 +273,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   - a sale republishes the listing as sold until its sold lifetime ends. A deletion (NIP-09) names the listing's address
     and kind and goes to the app's relay and every relay a version of it went to, those the app has since dropped too
     when its pool was made with `makeRelay`; once the app's relay has taken it, the listing's photos leave the photo
-    host, unless another of the person's listings shows them (29668c35b, c0f5b9a00);
+    host, unless another of the person's listings shows them. While a relay it went to, such as a mirror, may still take
+    it when it's sent again, the delete stands, as the app's relay has it, and fails as
+    `ListingsError.serverUnavailable`, so the centre's outbox sends that change alone again, with the same deletion,
+    until that relay has it (29668c35b, c0f5b9a00, 88cfdc364);
   - searches by area ask for the geohash cells that cover it, and prices match in the marketplace's currency on the
     phone. People are named through the app's `PersonKeys` (a key's npub by default), and `NostrListingService.owner` is
     the person the service posts as, for the app's `ListingCenter`, which can share the service's store (4771e6745);
@@ -496,11 +504,12 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   services around a Nostr relay, for an operator to build their own programs from. Each part reads what it's given
   strictly and names no app: kinds, keys, limits and words are its configuration's. Its wire packages read Nostr's
   values as the kits write them: events checked by their BIP-340 signatures, with their tags, proof of work and expiry,
-  and filters (`nostr`); JSON read strictly, at most 128 levels deep and with at most 16 refusals (`strict`); NIP-98
-  credentials (`httpauth`), relay information (`nip11`), classified listings (`nip99`), geohash cells (`geohash`) and a
-  marketplace's catalogue (`catalogue`); and the kits' text fold and search tokens, which match NamusKitCore's case for
-  case (`fold`). Its dependencies, and the notices a server built from it carries, are in THIRD-PARTY-NOTICES.md
-  (2ea0a8110, 996c7e300, 2839aff67, 09eaa6050, 0e27406f0, 4a4a6f51a).
+  and filters, with `Kind.IsValid` the module's one check of a kind's range (`nostr`); JSON read strictly, at most 128
+  levels deep and with at most 16 refusals (`strict`); NIP-98 credentials (`httpauth`), relay information (`nip11`),
+  classified listings (`nip99`), geohash cells (`geohash`) and a marketplace's catalogue (`catalogue`); and the kits'
+  text fold and search tokens, which match NamusKitCore's case for case (`fold`). Its dependencies, and the notices a
+  server built from it carries, are in THIRD-PARTY-NOTICES.md (2ea0a8110, 996c7e300, 2839aff67, 09eaa6050, 0e27406f0,
+  4a4a6f51a, bb987205d, 2d5ec9a75).
 - **The relay module:** keys and private mail for a relay's own roles. `seal` signs events in constant time (BIP-340),
   seals and opens NIP-44 version 2 payloads, and reads and writes NIP-19 links, through a `KeyHolder` that never lets a
   secret key out; `wrap` opens and makes NIP-59 gift wraps for one key, refusing what's beyond its stated limits; and
@@ -829,8 +838,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   finds the listings filed in it, where `NostrListingService` answered every search by region with
   `ListingsError.unsupported`; a search by any other region still throws it (af0b3502f).
 - **NamusKitListingsNostr:** pausing a listing, or closing it without a sale, withdraws it from the relays with a
-  deletion (NIP-09), and resuming publishes it again, where the service published it as paused or closed; a sold listing
-  stays on the relays, marked sold, until its sold lifetime ends, with no deletion after it (ba5be16ef).
+  deletion (NIP-09), which waits for the mirrors as a listing's deletion does, and resuming publishes it again, where
+  the service published it as paused or closed; a listing resumed before the mirrors have the deletion stays live. A
+  sold listing stays on the relays, marked sold, until its sold lifetime ends, with no deletion after it (ba5be16ef,
+  88cfdc364).
 - **NamusKitContacts:** `ContactStore` keeps no blocks: it asks the app's one block list through its new `isBlocked:`
   parameter, such as NamusKitModeration's `BlockList` reader, and a request waiting with someone blocked ends wherever
   they were blocked, and stays ended once they're unblocked. Its file moves to format 2, without blocks: a format-1 file
