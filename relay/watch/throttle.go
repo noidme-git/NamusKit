@@ -19,13 +19,18 @@ import (
 // finds a listing in its own search only once the relay holds it, so the search the alert sends it to finds this one
 // when the relay held it by then, as when the matcher was behind, and else a later search does, at the next alert or
 // when its person looks; there the device takes it for new only when it was published after the device last looked.
-// A listing that gives no published_at counts as published when it matches. Before the first alert, every listing
-// that matches is new. The relay must keep a listing's published_at as its first version gave it, or each edit could
-// pass for new.
+// A listing that gives no published_at counts as published when it matches. Before the first alert, the listings
+// new to the watch are those published after the time the throttle counts from, which its matcher gives it, such as
+// when the watch was put: its device had just seen what the search found then; the zero Time counts every listing.
+// That time holds back no alert: the first new listing sends at once. The relay must keep a listing's published_at as
+// its first version gave it, or each edit could pass for new.
 //
 // A listing counts once in an alert, by its address, however often it's published while the alert waits, as when its
-// seller edits it. A listing never alerts once it has ended, as its newest version's expiration (NIP-40) says, nor
-// once it's removed, deleted or taken down.
+// seller edits it: the throttle keeps the newest version of it that matched, as NIP-01 orders versions (made later,
+// or in the same second with the lower ID), so an older version that comes after it, as a backfill gives them newest
+// first, changes nothing. A listing never alerts once it has ended, as its newest version's expiration (NIP-40) says,
+// nor once it's removed, deleted or taken down (Remove), by its address, by its newest version's ID or date, or by its
+// author.
 //
 // It tells apart at most a bound of listings while an alert waits, so what one watch holds stays bounded however many
 // match: it counts those past the bound too, but can't tell when one of them comes again, ends or is removed.
@@ -34,27 +39,50 @@ import (
 // A Throttle takes the time as a value, never from a clock, and isn't for several goroutines at once.
 type Throttle struct {
 	period  time.Duration
-	most    int                         // the most listings counted that it tells apart
-	last    time.Time                   // when the last alert was sent; zero before the first
-	counted map[nostr.Address]time.Time // the listings counted since the last alert, each with its end (zero: never)
-	past    int                         // the listings counted past the most it tells apart
+	most    int                       // the most listings counted that it tells apart
+	since   time.Time                 // the time it counts from: listings published at or before it aren't new
+	last    time.Time                 // when the last alert was sent; zero before the first
+	counted map[nostr.Address]Version // the listings counted since the last alert, each its newest version
+	past    int                       // the listings counted past the most it tells apart
 }
 
-// NewThrottle returns a throttle whose alerts come at most once each period, such as a watch's QuietPeriod, and that
-// tells apart at most the most listings while an alert waits, such as the Limits' MaxCounted. A period of zero or
-// below sends each new listing at once; a most of zero or below tells none apart.
-func NewThrottle(period time.Duration, most int) *Throttle {
-	return &Throttle{period: max(period, 0), most: max(most, 0), counted: make(map[nostr.Address]time.Time)}
+// Version is what a Throttle keeps of a listing's version that matched its watch, from the event that gives it: its
+// ID and when it was made, by which a deletion or a takedown names it, and when the listing ends.
+type Version struct {
+	// ID is the version's event ID.
+	ID string
+	// CreatedAt is when the version was made, its event's created_at.
+	CreatedAt time.Time
+	// Ends is when the listing ends, as the version's expiration (NIP-40) says; the zero Time for never.
+	Ends time.Time
 }
 
-// Add counts listing l, which matched the watch at now and ends at ends, as its event's expiration says, or never for
-// the zero Time, and returns how many listings the alert it sends now counts: zero when it sends none, as while the
-// quiet period after the last alert runs, when l waits for the alert at its end. It doesn't count l, and sends
-// nothing, when l was published at or before the last alert, as its published_at says, or as of now when it gives
-// none. Nor when l has ended by now: then it drops the version of l counted before, as a listing's newest version
-// says when it ends.
-func (t *Throttle) Add(now time.Time, l nip99.Listing, ends time.Time) int {
-	if hasEnded(ends, now) {
+// replaces reports whether v replaces old as a listing's version, as NIP-01 orders them: v was made later, or in the
+// same second with the lower ID.
+func (v Version) replaces(old Version) bool {
+	return v.CreatedAt.After(old.CreatedAt) || v.CreatedAt.Equal(old.CreatedAt) && v.ID < old.ID
+}
+
+// NewThrottle returns a throttle whose alerts come at most once each period, such as a watch's QuietPeriod, that
+// tells apart at most the most listings while an alert waits, such as the Limits' MaxCounted, and that counts from
+// since: a listing published at or before it is new to no one. A period of zero or below sends each new listing at
+// once; a most of zero or below tells none apart; the zero since counts every listing.
+func NewThrottle(period time.Duration, most int, since time.Time) *Throttle {
+	return &Throttle{period: max(period, 0), most: max(most, 0), since: since,
+		counted: make(map[nostr.Address]Version)}
+}
+
+// Add counts listing l, which matched the watch at now in version v, and returns how many listings the alert it sends
+// now counts: zero when it sends none, as while the quiet period after the last alert runs, when l waits for the
+// alert at its end. It doesn't count l, and sends nothing, when l was published at or before the last alert or the
+// time the throttle counts from, as its published_at says, or as of now when it gives none; nor when v is older than
+// the version of l counted, which stands. Nor when l has ended by now, as v's end says: then it drops the version of
+// l counted before.
+func (t *Throttle) Add(now time.Time, l nip99.Listing, v Version) int {
+	if counted, isCounted := t.counted[l.Address]; isCounted && !v.replaces(counted) {
+		return 0
+	}
+	if hasEnded(v.Ends, now) {
 		delete(t.counted, l.Address)
 		return 0
 	}
@@ -62,11 +90,11 @@ func (t *Throttle) Add(now time.Time, l nip99.Listing, ends time.Time) int {
 	if published.IsZero() {
 		published = now
 	}
-	if !published.After(t.last) {
+	if !published.After(t.last) || !published.After(t.since) {
 		return 0
 	}
 	if _, isCounted := t.counted[l.Address]; isCounted || len(t.counted) < t.most {
-		t.counted[l.Address] = ends
+		t.counted[l.Address] = v
 	} else {
 		t.past++
 	}
@@ -85,10 +113,15 @@ func (t *Throttle) Due(now time.Time) int {
 	return t.send(now)
 }
 
-// Remove stops counting listing, deleted or taken down while its alert waits, so it never alerts: an alert whose
-// every listing is removed isn't sent. An alert already sent can't be taken back.
-func (t *Throttle) Remove(listing nostr.Address) {
-	delete(t.counted, listing)
+// Remove stops counting each listing that drop reports, given its address and the newest version of it counted, as
+// one deleted or taken down while its alert waits, so it never alerts: an alert whose every listing is removed isn't
+// sent. An alert already sent can't be taken back. drop runs once for each listing counted, and mustn't use t.
+func (t *Throttle) Remove(drop func(listing nostr.Address, v Version) bool) {
+	for listing, v := range t.counted {
+		if drop(listing, v) {
+			delete(t.counted, listing)
+		}
+	}
 }
 
 // Next is when the alert of the listings counted is due, the end of the quiet period; false when none are counted.
@@ -104,8 +137,8 @@ func (t *Throttle) quietUntil() time.Time {
 // send drops the listings counted that have ended by now and, when any are left, sends their alert: it returns their
 // count, and starts the quiet period after it.
 func (t *Throttle) send(now time.Time) int {
-	for listing, ends := range t.counted {
-		if hasEnded(ends, now) {
+	for listing, v := range t.counted {
+		if hasEnded(v.Ends, now) {
 			delete(t.counted, listing)
 		}
 	}
