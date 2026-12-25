@@ -16,7 +16,6 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/cases"
-	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
 	"github.com/noidme-git/NamusKit/relay/httpauth"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/rights"
@@ -139,20 +138,24 @@ func TestAnExportHoldsWhatTheOperatorHoldsAboutTheKey(t *testing.T) {
 
 func TestAnExportIsSealedFromTheOperatorAndAnotherKeyCantOpenIt(t *testing.T) {
 	w := newExportWorld(t)
+	ctx, operator := context.Background(), w.operator.PublicKey()
 	link, err := w.ask(t, "alice")
 	if err != nil {
 		t.Fatalf("Export: %v", err)
 	}
-	served, err := w.rights.Download(context.Background(), link.Path())
+	served, err := w.rights.Download(ctx, link.Path())
 	if err != nil {
 		t.Fatalf("Download: %v", err)
 	}
 	from, parts := partsOf(t, served)
-	if from != w.operator.PublicKey() {
+	if from != operator {
 		t.Errorf("the export names %s as its sealer; want the operator's key", from)
 	}
 	for _, part := range parts {
-		if _, _, err := contracttest.NewMailbox("bob", nil).OpenSealed(part); err == nil {
+		if _, err := testMailbox("alice").OpenSealed(ctx, part, operator); err != nil {
+			t.Errorf("alice can't open a part of her export as sealed from the operator's key: %v", err)
+		}
+		if _, err := testMailbox("bob").OpenSealed(ctx, part, operator); err == nil {
 			t.Errorf("bob opened a part of alice's export")
 		}
 	}
@@ -199,7 +202,7 @@ func TestALargeExportIsSealedInPartsOfWholeCharacters(t *testing.T) {
 			}
 			var document []byte
 			for n, part := range parts {
-				data, _, err := contracttest.NewMailbox("alice", nil).OpenSealed(part)
+				data, err := testMailbox("alice").OpenSealed(context.Background(), part, w.operator.PublicKey())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -431,7 +434,7 @@ func (w *world) exportFor(t *testing.T, seed string) []byte {
 	_, parts := partsOf(t, served)
 	var document []byte
 	for _, part := range parts {
-		data, _, err := contracttest.NewMailbox(seed, nil).OpenSealed(part)
+		data, err := testMailbox(seed).OpenSealed(context.Background(), part, w.operator.PublicKey())
 		if err != nil {
 			t.Fatalf("%s can't open a part of the export: %v", seed, err)
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/plans"
 	"github.com/noidme-git/NamusKit/relay/rights"
 	"github.com/noidme-git/NamusKit/relay/testkit"
+	"github.com/noidme-git/NamusKit/relay/wrap"
 )
 
 // thisRelay is the link the instance's relay answers at.
@@ -431,7 +432,7 @@ func newWorld(t *testing.T, start time.Time) *world {
 		t.Fatalf("Clocks: %v", err)
 	}
 	w := &world{clock: testkit.NewManualClock(start), labels: fakeLabels{},
-		operator: contracttest.NewMailbox("operator", nil), material: newFakeMaterial()}
+		operator: testMailbox("operator"), material: newFakeMaterial()}
 	w.cases = newFakeCases(table, w.clock.Now)
 	w.relay = newFakeRelay(w.clock.Now, w.cases)
 	w.registrations = &fakeRegistrations{relay: w.relay, devices: map[string][]string{}, last: map[string]time.Time{}}
@@ -450,6 +451,13 @@ func (w *world) options() rights.Options {
 		Cases: w.cases, Executor: w.relay, Material: w.material, Registrations: w.registrations,
 		Labels: w.labels, Bans: w.relay.bans, Mailbox: w.operator, Now: w.clock.Now,
 	}
+}
+
+// testMailbox is the mailbox of the key seed works out, recording no calls, on a clock fixed at openedAt, as every
+// mailbox these tests make is. Rights only seals with one, which dates nothing, in parts of NIP-44's usual 65,535
+// bytes at most, the most wrap's default seals.
+func testMailbox(seed string) *contracttest.Mailbox {
+	return contracttest.NewMailbox(seed, nil, openedAt, wrap.Options{})
 }
 
 // signed is event signed by the key seed works out.
