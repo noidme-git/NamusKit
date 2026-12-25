@@ -1,0 +1,18 @@
+# COUNT (NIP-45): how many listings a request's filters find together, each once, whatever their limits.
+
+> ["COUNT","c1",{"search":"drill"}]
+< ["COUNT","c1",{"count":3}]
+> ["COUNT","c2",{"search":"drill","limit":1}]
+< ["COUNT","c2",{"count":3}]
+> ["COUNT","c3",{"search":"drill"},{"search":"saw"},{"search":"bits"}]
+< ["COUNT","c3",{"count":4}]
+> ["COUNT","c4",{"search":"drill include:sold"}]
+< ["COUNT","c4",{"count":4}]
+> ["COUNT","c5",{"search":"lathe"}]
+< ["COUNT","c5",{"count":0}]
+
+# A count is refused as a search is, with a CLOSED: one filter refused refuses them all.
+> ["COUNT","c6",{"search":"drill"},{"search":"sort:new"}]
+< ["CLOSED","c6","restricted: a search too costly for this relay [search.cost]"]
+> ["COUNT","c7",{"search":"drill price:cheap"}]
+< ["CLOSED","c7","invalid: an extension with a value this relay can't read [search.extension@price]"]

@@ -81,15 +81,17 @@ type reasonsFile struct {
 	RuleRefs *bool `json:"ruleRefs"`
 }
 
-// generation is one profile's search relay: the parts the profile makes, and the index they serve from. Nothing
-// changes a generation once made but its index, which takes the relay's documents.
-type generation struct {
+// profile is a search relay's profile as the relay serves by it: the parts it makes, once read and checked. Nothing
+// changes it once made, so goroutines share it.
+type profile struct {
 	// builder makes the documents of the events the relay holds.
 	builder doc.Builder
 	// parser reads the clients' searches.
 	parser query.Parser
-	// index holds the documents, and finds what a search asks for: empty when the profile is loaded.
-	index *index.Index
+	// ranker orders what the index finds.
+	ranker rank.Ranker
+	// indexLimits bound what the index holds and what one search may scan.
+	indexLimits index.Limits
 	// limits are what a client reads within; the relay keeps their MaxLimit (budget.Limits.ServedLimit).
 	limits budget.Limits
 	// maxMessage is the longest message a client may send, in bytes.
@@ -110,28 +112,27 @@ type opener struct {
 	now   func() time.Time
 }
 
-// load reads data, the profile at the opener's scope, and makes the generation it serves by, with an empty index. It
-// refuses, with strict.Errors listing every refusal at its JSON path, a file strict refuses, a value shaped like a
+// load reads data, the profile at the opener's scope, as the relay serves by it. It refuses, with strict.Errors listing every refusal at its JSON path, a file strict refuses, a value shaped like a
 // key wherever it stands (config.InlineKey), and a profile that breaks one of the format's rules, each section as
 // its own package checks it, at their paths under the section's: the catalogue's (catalogue.Parse), the documents'
 // (doc.NewBuilder), the ranking's (rank.New), and the budget's (budget.Limits.Check). The format's rules are checked
 // once strict takes the file, so a file strict refuses gives strict's refusals alone.
-func (o opener) load(data []byte) (*generation, error) {
+func (o opener) load(data []byte) (*profile, error) {
 	var file profileFile
 	if err := strict.DecodeFile(data, &file, config.RefuseInlineKeys()); err != nil {
 		return nil, err
 	}
 	var check strict.Collector
-	g := o.generation(file, &check)
+	p := o.profile(file, &check)
 	if err := check.Err(); err != nil {
 		return nil, err
 	}
-	return g, nil
+	return p, nil
 }
 
-// generation checks the file against the format's rules, in the order the format gives its keys, recording each
-// refusal in c, and gives the generation it makes; one with a refusal is never used.
-func (o opener) generation(f profileFile, c *strict.Collector) *generation {
+// profile checks the file against the format's rules, in the order the format gives its keys, recording each
+// refusal in c, and gives the profile it reads as; one with a refusal is never used.
+func (o opener) profile(f profileFile, c *strict.Collector) *profile {
 	if f.V != profileVersion {
 		c.Refuse("$.v", unknownVersion)
 	}
@@ -141,31 +142,37 @@ func (o opener) generation(f profileFile, c *strict.Collector) *generation {
 	refuseUnder(c, "$.doc", err)
 	ranker, err := rank.New(f.Rank)
 	refuseUnder(c, "$.rank", err)
-	held, err := index.New(ranker, f.Index, o.now)
-	if err != nil {
+	p := &profile{builder: builder, ranker: ranker, indexLimits: f.Index, limits: f.Budget,
+		maxMessage: int64(f.MaxMessage)}
+	if _, err := p.newIndex(o.now); err != nil {
 		c.Refuse("$.index", badIndexLimits)
 	}
 	parser, err := query.NewParser(foldKeys, f.Query)
 	if err != nil {
 		c.Refuse("$.query", badQueryLimits)
 	}
+	p.parser = parser
 	checkBudget(f.Budget, c)
 	if f.MaxMessage == 0 {
 		c.Refuse("$.maxMessage", missing)
 	}
-	words := reasons{ruleRefs: f.Reasons == nil || f.Reasons.RuleRefs == nil || *f.Reasons.RuleRefs,
+	p.reasons = reasons{ruleRefs: f.Reasons == nil || f.Reasons.RuleRefs == nil || *f.Reasons.RuleRefs,
 		words: maps.Clone(f.Words)}
 	checkWords(f.Words, c)
-	g := &generation{builder: builder, parser: parser, index: held, limits: f.Budget,
-		maxMessage: int64(f.MaxMessage), reasons: words}
 	if c.Err() == nil {
-		information, err := informationDocument(o.about, ranker, parser, f.Budget, g.maxMessage)
+		information, err := informationDocument(o.about, ranker, parser, f.Budget, p.maxMessage)
 		if err != nil {
 			c.Refuse("$", strict.ValueRefused)
 		}
-		g.information = information
+		p.information = information
 	}
-	return g
+	return p
+}
+
+// newIndex makes an empty index of the profile's documents, ordered by its ranking and within its limits, on the
+// clock now.
+func (p *profile) newIndex(now func() time.Time) (*index.Index, error) {
+	return index.New(p.ranker, p.indexLimits, now)
 }
 
 // namespace reads the catalogue file names, beside the profile, and gives its namespace, or refuses it in c at
