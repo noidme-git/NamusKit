@@ -187,7 +187,9 @@ A save never writes over a version of the list the store hasn't read, so it wait
 - For every relay's copy. The store asks each relay of the pool, and writes only once every one has sent its copy or
   closed the request, however long that takes, one the pool's health rests among them: it sets no time limit, so a
   relay that can't be reached, or leaves the pool before it answers, keeps the person's changes on the device until it
-  answers. The list then goes to the relays that sent their copy, never to one that closed the request.
+  answers. The list then goes to the relays that sent their copy, never to one that closed the request. One the pool
+  rests as the list goes out, after it failed writes, isn't sent it while another of them takes it: it gets the list
+  with a later save.
 - For the newest version to open. When the person's signer can't open it now, as when a signer kept elsewhere doesn't
   answer in time, the store asks again with the next save, or when the relays send a version; meanwhile
   ``NostrBlockListStore/holdsUnreadableItems`` stays false, as nothing is known to be unreadable.
