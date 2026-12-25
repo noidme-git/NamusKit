@@ -31,8 +31,7 @@ extension NostrListingService {
     ///   `Listing.moderation`, as ``ListingModerationLabels`` reads it in the policy's namespace from the policy's
     ///   operators, on the person's own listings and each listing read that shows: a removal takes the listing down,
     ///   so it's in the removed state; held and a warning restrict it. A public label carries no reasons, so the
-    ///   decision has none: the operator tells the owner those privately. The service logs how many listings had a
-    ///   decision under "listings-nostr.moderation".
+    ///   decision has none. The service logs how many listings had a decision under "listings-nostr.moderation".
     public struct Moderation: Sendable {
         /// What hides a listing and what puts a warning before it, and whose labels count, in which namespace: the
         /// operators, as the feed names its labels' issuer, and the namespace the operator's configuration names.
