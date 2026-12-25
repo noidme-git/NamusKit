@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"io"
 	"reflect"
 	"slices"
 	"testing"
@@ -102,15 +103,36 @@ func TestHoldersStopWhenTheContextHasEnded(t *testing.T) {
 	}
 }
 
-// A local holder whose randomness has run out signs nothing.
+// A local holder signs nothing without randomness: one given no reader at all isn't made, so a command finds out as
+// it starts, not at its first signature; one whose reader has run out, or fails, is made and signs nothing.
 func TestLocalHolderSignsNothingWithoutRandomness(t *testing.T) {
-	made, err := seal.NewLocalHolder(hex.AppendEncode(nil, nostrtest.SecretKey("alice")), bytes.NewReader(nil))
-	if err != nil {
-		t.Fatal(err)
+	key := hex.AppendEncode(nil, nostrtest.SecretKey("alice"))
+	tests := []struct {
+		name   string
+		random io.Reader
+		made   bool
+	}{
+		{"no reader", nil, false},
+		{"a reader run out", bytes.NewReader(nil), true},
+		{"a failing reader", failingReader{}, true},
 	}
-	if signed, err := made.Sign(context.Background(), signingSamples()[0]); !errors.Is(err, seal.NoRandomness) ||
-		signed.Sig != "" {
-		t.Errorf("Sign gave %+v, %v; want NoRandomness", signed, err)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			made, err := seal.NewLocalHolder(key, test.random)
+			if !test.made {
+				if !errors.Is(err, seal.NoRandomness) || made != nil {
+					t.Fatalf("NewLocalHolder gave %v, %v; want no holder and NoRandomness", made, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if signed, err := made.Sign(context.Background(), signingSamples()[0]); !errors.Is(err,
+				seal.NoRandomness) || signed.Sig != "" {
+				t.Errorf("Sign gave %+v, %v; want NoRandomness", signed, err)
+			}
+		})
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -347,7 +348,8 @@ func TestDecryptKeepsToItsLimit(t *testing.T) {
 	}
 }
 
-// Text that isn't UTF-8 isn't encrypted, and a key that wasn't made, the zero ConversationKey, does nothing.
+// Text that isn't UTF-8 isn't encrypted, a key that wasn't made, the zero ConversationKey, does nothing, and nothing
+// is encrypted without randomness: with no reader at all, or one that fails.
 func TestConversationKeyRefusesWhatIsntText(t *testing.T) {
 	key := seal.NewConversationKey(bytes.Repeat([]byte{7}, 32))
 	if _, err := key.Encrypt("\xff\xfe", bytes.NewReader(make([]byte, 32))); !errors.Is(err, seal.NotText) {
@@ -361,8 +363,10 @@ func TestConversationKeyRefusesWhatIsntText(t *testing.T) {
 		seal.NoConversationKey) {
 		t.Errorf("Decrypt with no key: got %v, want NoConversationKey", err)
 	}
-	if _, err := key.Encrypt("a", failingReader{}); !errors.Is(err, seal.NoRandomness) {
-		t.Errorf("Encrypt with no randomness: got %v, want NoRandomness", err)
+	for name, random := range map[string]io.Reader{"no reader": nil, "a failing reader": failingReader{}} {
+		if _, err := key.Encrypt("a", random); !errors.Is(err, seal.NoRandomness) {
+			t.Errorf("Encrypt with %s: got %v, want NoRandomness", name, err)
+		}
 	}
 }
 

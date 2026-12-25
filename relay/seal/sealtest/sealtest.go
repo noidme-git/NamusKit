@@ -1,7 +1,7 @@
 // Package sealtest is test support for the packages that take a seal.KeyHolder: a Holder whose key is worked out from
 // a short seed, as nostrtest's Signer's is, so a test names its people ("alice", "bob") and a seed is the same person
 // in nostrtest, here and in the Swift kits' test support. It signs and agrees keys with seal's own LocalHolder, and
-// fails every call with the error a test gives it, as a holder kept elsewhere may.
+// fails every call with the error a test gives it, so a test sees how a part handles a holder that can't sign.
 //
 // Its keys are public: anyone who knows a seed has its key. So only tests and other test support import it, which
 // the layout tests check.
