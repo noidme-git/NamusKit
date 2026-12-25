@@ -65,22 +65,19 @@ func TestListingVersionsReadWhatAQuotaCountsOfAListing(t *testing.T) {
 	}
 }
 
-func TestTheCatalogueInForceAsTheProgramStarts(t *testing.T) {
-	slotsRule := `{"rule": "quota", "options": {"kinds": [30402], "activePerCategory": 1}}`
-	catalogueRule := func(file string) string {
-		return `{"rule": "catalogue", "options": {"kinds": [30402], "file": "@` + file + `"}}`
-	}
+func TestTheRulesReadTheCatalogueInForce(t *testing.T) {
+	ownFile := `{"rule": "catalogue", "options": {"kinds": [30402], "file": "@catalogue.json"}}`
 	folder := testkit.TempDir(t, map[string]string{
-		"catalogue.json":   catalogueJSON(3),
-		"edition-2.json":   catalogueJSON(2),
-		"slots.json":       profileJSON("", kindsRule, slotsRule),
-		"older-rules.json": profileJSON("", catalogueRule("edition-2.json")),
-		"same-rules.json":  profileJSON("", catalogueRule("catalogue.json")),
+		"catalogue.json": catalogueJSON(3),
+		"slots.json":     profileJSON("", kindsRule, oneSlot),
+		"checked.json":   profileJSON("", kindsRule, inCatalogue),
+		"own-file.json":  profileJSON("", kindsRule, ownFile),
 	})
 	inForce := filepath.Join(folder, "catalogue.json")
 	saw := sawListing(t, "alice", clockAt(10, 0, 0), "saw")
 	plane := sawListing(t, "alice", clockAt(10, 0, 0), "plane")
 	sold := sawListing(t, "alice", clockAt(10, 0, 0), "file", []string{"status", "sold"})
+	tool := signedEvent(t, "alice", 30402, clockAt(10, 0, 0), [][]string{{"d", "tool"}, {"t", "tools"}}, "for sale")
 
 	t.Run("a quota counts a listing in the category its topics name in it", func(t *testing.T) {
 		p := startPolicy(t, "--profile", filepath.Join(folder, "slots.json"), "--state", t.TempDir(), "--catalogue",
@@ -102,19 +99,32 @@ func TestTheCatalogueInForceAsTheProgramStarts(t *testing.T) {
 		})
 		endQuietly(t, p)
 	})
-	t.Run("a profile's catalogue of the edition in force builds", func(t *testing.T) {
-		p := startPolicy(t, "--profile", filepath.Join(folder, "same-rules.json"), "--state", t.TempDir(),
-			"--catalogue", inForce)
-		talk(t, p, []exchange{{"a listing in a leaf", newRequest(t, saw, clockAt(10, 0, 0), homeAddress),
-			accepted(saw)}})
+	t.Run("a catalogue rule checks listings against it", func(t *testing.T) {
+		p := startPolicy(t, "--profile", filepath.Join(folder, "checked.json"), "--state", t.TempDir(), "--catalogue",
+			inForce)
+		talk(t, p, []exchange{
+			{"a listing in a leaf and its parent", newRequest(t, saw, clockAt(10, 0, 0), homeAddress), accepted(saw)},
+			{"a listing in the parent alone", newRequest(t, tool, clockAt(10, 0, 0), homeAddress),
+				refused(tool, "invalid: not one category and its parents")},
+		})
 		endQuietly(t, p)
 	})
-	t.Run("a profile's catalogue of an older edition doesn't", func(t *testing.T) {
-		log, status := startPolicy(t, "--profile", filepath.Join(folder, "older-rules.json"), "--state", t.TempDir(),
-			"--catalogue", inForce).end()
-		want := "relay-policy: --profile: $.rules[0].options.file.version: a version older than the one in force\n"
-		if status != 1 || log != want {
-			t.Errorf("the program ended with status %d and the log %q, want 1 and %q", status, log, want)
-		}
-	})
+	for _, each := range []struct {
+		name, profile string
+		args          []string // the flags after --profile and --state
+		log           string
+	}{
+		{"without one, a catalogue rule doesn't build", "checked.json", nil,
+			"relay-policy: --profile: $.rules[1].options: no catalogue in force\n"},
+		{"a profile names no catalogue file of its own", "own-file.json", []string{"--catalogue", inForce},
+			"relay-policy: --profile: $.rules[1].options.file: unknown key\n"},
+	} {
+		t.Run(each.name, func(t *testing.T) {
+			args := append([]string{"--profile", filepath.Join(folder, each.profile), "--state", t.TempDir()},
+				each.args...)
+			if log, status := startPolicy(t, args...).end(); status != 1 || log != each.log {
+				t.Errorf("the program ended with status %d and the log %q, want 1 and %q", status, log, each.log)
+			}
+		})
+	}
 }

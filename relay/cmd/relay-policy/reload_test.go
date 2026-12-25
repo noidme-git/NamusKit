@@ -40,6 +40,8 @@ const (
 	moderatorsLabel = `{"rule": "authors", "options": {"authors": [{"kinds": [1985], "allow": "@moderators"}]}}`
 	// oneSlot lets a key keep one live listing in each category.
 	oneSlot = `{"rule": "quota", "options": {"kinds": [30402], "activePerCategory": 1}}`
+	// inCatalogue takes a listing only in a leaf of the catalogue in force, with its parents.
+	inCatalogue = `{"rule": "catalogue", "options": {"kinds": [30402]}}`
 )
 
 // jigsawsCatalogue is the catalogue's next edition, in which the saws are no leaf, as jigsaws are among them.
@@ -125,6 +127,8 @@ func TestAnOlderCatalogueNeverReplacesANewerOneWhileTheProgramRuns(t *testing.T)
 		return sawListing(t, "alice", clockAt(10, 0, 0), d, []string{"t", "jigsaws"})
 	}
 	firstJigsaw, secondJigsaw, thirdJigsaw := jigsaw("first"), jigsaw("second"), jigsaw("third")
+	bobsJigsaw := sawListing(t, "bob", clockAt(10, 0, 1), "first", []string{"t", "jigsaws"})
+	rules := profileJSON("", kindsRule, inCatalogue, oneSlot)
 	saw := sawListing(t, "alice", clockAt(10, 0, 0), "saw")
 	plane := sawListing(t, "alice", clockAt(10, 0, 0), "plane")
 	broken := profileJSON("", `{"rule": "nonesuch", "options": {}}`)
@@ -152,6 +156,8 @@ func TestAnOlderCatalogueNeverReplacesANewerOneWhileTheProgramRuns(t *testing.T)
 					{"its second, once the edition before, which has no jigsaws, is written back", newRequest(t,
 						secondJigsaw, clockAt(10, 0, 1), homeAddress),
 						refused(secondJigsaw, "blocked: too many live items in this category")},
+					{"another key's first in the jigsaws, which the catalogue rule still takes", newRequest(t,
+						bobsJigsaw, clockAt(10, 0, 1), otherAddress), accepted(bobsJigsaw)},
 				}},
 				{exchanges: []exchange{
 					{"its third, at the next look", newRequest(t, thirdJigsaw, clockAt(10, 0, 2), homeAddress),
@@ -176,12 +182,12 @@ func TestAnOlderCatalogueNeverReplacesANewerOneWhileTheProgramRuns(t *testing.T)
 						{"its second, once the profile is broken", newRequest(t, plane, clockAt(10, 0, 1), homeAddress),
 							refused(plane, "blocked: too many live items in this category")},
 					}},
-				{changes: map[string]string{"catalogue.json": catalogueJSON(3),
-					"profile.json": profileJSON("", kindsRule, oneSlot)}, exchanges: []exchange{
-					{"its second, once the profile is mended and the edition in force written back", newRequest(t,
-						plane, clockAt(10, 0, 2), homeAddress),
-						refused(plane, "blocked: too many live items in this category")},
-				}},
+				{changes: map[string]string{"catalogue.json": catalogueJSON(3), "profile.json": rules},
+					exchanges: []exchange{
+						{"its second, once the profile is mended and the edition in force written back", newRequest(t,
+							plane, clockAt(10, 0, 2), homeAddress),
+							refused(plane, "blocked: too many live items in this category")},
+					}},
 			},
 			log: "reload profile.json: kept the last good copy: --profile: $.rules[0].rule: " +
 				"a rule no package registered\n" +
@@ -189,8 +195,7 @@ func TestAnOlderCatalogueNeverReplacesANewerOneWhileTheProgramRuns(t *testing.T)
 		},
 	} {
 		t.Run(each.name, func(t *testing.T) {
-			folder := testkit.TempDir(t, map[string]string{"profile.json": profileJSON("", kindsRule, oneSlot),
-				"catalogue.json": each.catalogue})
+			folder := testkit.TempDir(t, map[string]string{"profile.json": rules, "catalogue.json": each.catalogue})
 			p := startPolicy(t, "--profile", filepath.Join(folder, "profile.json"), "--state", t.TempDir(),
 				"--catalogue", filepath.Join(folder, "catalogue.json"))
 			for _, step := range each.steps {

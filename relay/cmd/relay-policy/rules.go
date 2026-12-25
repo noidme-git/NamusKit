@@ -29,32 +29,43 @@ type ruleFiles struct {
 }
 
 // load reads the catalogue in force, if the plugin has one, and the profile, with the list files beside it, through
-// files, which watch each, and builds the profile. Its error is a fileFault, naming the flag of the file at fault: a
-// catalogue older than the edition in force is refused at its $.version (catalogue.Stale), so the rules built with
-// the newer keep answering.
+// files, which watch each, and builds the profile with every rule package's rules and that catalogue. Its error is a
+// fileFault, naming the flag of the file at fault: a catalogue older than the edition in force is refused at its
+// $.version (catalogue.Stale), so the rules built with the newer keep answering.
 func (r *ruleFiles) load(files *reload.Files) (*builtProfile, error) {
-	floor, versions := 0, listingVersions(nil)
-	if r.catalogue != "" {
-		data, err := files.ReadFile(r.catalogue)
-		if err != nil {
-			return nil, fileFault{flag: "--catalogue", err: describe(err)}
-		}
-		inForce, err := catalogue.Parse(data, r.edition)
-		if err != nil {
-			return nil, fileFault{flag: "--catalogue", err: err}
-		}
-		floor, versions = inForce.Version(), listingVersions(inForce)
+	inForce, err := r.readCatalogue(files)
+	if err != nil {
+		return nil, err
 	}
 	loaded, err := profile.Load(files.Folder(filepath.Dir(r.profile)), filepath.Base(r.profile))
 	if err != nil {
 		return nil, fileFault{flag: "--profile", err: describe(err)}
 	}
-	built, err := profile.Build(loaded, profile.Deps{Rules: registry(floor, versions)})
+	built, err := profile.Build(loaded, profile.Deps{Rules: registry(inForce)})
 	if err != nil {
 		return nil, fileFault{flag: "--profile", err: err}
 	}
-	r.edition = floor
+	if inForce != nil {
+		r.edition = inForce.Version()
+	}
 	return &builtProfile{chain: built, answersOtherTypes: loaded.AnswersOtherTypes()}, nil
+}
+
+// readCatalogue reads the catalogue in force through files, at the edition the last build took or a newer one; nil
+// when the plugin has none.
+func (r *ruleFiles) readCatalogue(files *reload.Files) (*catalogue.Catalogue, error) {
+	if r.catalogue == "" {
+		return nil, nil
+	}
+	data, err := files.ReadFile(r.catalogue)
+	if err != nil {
+		return nil, fileFault{flag: "--catalogue", err: describe(err)}
+	}
+	inForce, err := catalogue.Parse(data, r.edition)
+	if err != nil {
+		return nil, fileFault{flag: "--catalogue", err: err}
+	}
+	return inForce, nil
 }
 
 // fileFault is why the plugin can't use the file a flag names: the error opening or reading it, as describe gives it,

@@ -19,14 +19,15 @@ const (
 )
 
 // registry is every rule package's rules, by the names a profile gives them: the shape of events, who may write them
-// and how fast, listings, with floor as the oldest catalogue edition their rules take, and quotas and holds, which
-// read each version of an item with versions.
-func registry(floor int, versions func(nostr.Event) quota.Version) *profile.Registry {
+// and how fast, listings, which the catalogue and price rules check against inForce, the catalogue in force (nil for
+// none), and quotas and holds, which read the category of a listing's slot in it. The plugin makes one for each build,
+// so each chain reads one edition.
+func registry(inForce *catalogue.Catalogue) *profile.Registry {
 	var rules profile.Registry
 	shape.Register(&rules)
 	access.Register(&rules)
-	listing.Register(&rules, floor)
-	quota.Register(&rules, versions)
+	listing.Register(&rules, inForce)
+	quota.Register(&rules, listingVersions(inForce))
 	return &rules
 }
 

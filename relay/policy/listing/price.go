@@ -35,14 +35,14 @@ const outsideHold = "hold"
 const defaultMaxDecimals = 2
 
 // PriceConfig configures a Price. Its fields' JSON names are its options' in a profile, but for the catalogue, which
-// a profile names by its file ("file": "@catalogue.json") and Register parses.
+// is the program's catalogue in force, as Register gives it.
 type PriceConfig struct {
 	// ID names the rule in its chain; "price" when it's empty.
 	ID string `json:"id"`
 	// Kinds are the kinds of the listings it reads.
 	Kinds []nostr.Kind `json:"kinds"`
-	// Catalogue is the marketplace's catalogue, parsed: which categories require a price and which take none, and
-	// the bands each expects its prices in.
+	// Catalogue is the marketplace's catalogue in force, parsed: which categories require a price and which take
+	// none, and the bands each expects its prices in.
 	Catalogue *catalogue.Catalogue `json:"-"`
 	// Currencies are the currencies a price may be in, each a code as a price gives one, matched as written, such as
 	// "XYZ".
@@ -127,7 +127,7 @@ const (
 )
 
 // NewPrice makes a Price. It refuses, as a strict.Errors: no kinds (NoKinds, at $.kinds); no catalogue (NoCatalogue,
-// at $.file); no currencies (NoCurrencies, at $.currencies), or one that isn't a code a price gives (BadCurrency, at
+// at $); no currencies (NoCurrencies, at $.currencies), or one that isn't a code a price gives (BadCurrency, at
 // its path); a frequency that isn't a word a price gives (BadFrequency, at its path); a most digits below 1
 // (BadMaxDigits, at $.maxDigits); a most decimals below 0 (BadMaxDecimals, at $.maxDecimals); and an outside other
 // than hold (BadOutside, at $.outside).
@@ -135,7 +135,7 @@ func NewPrice(c PriceConfig) (*Price, error) {
 	var refusals strict.Collector
 	r := newRule(c.ID, "price", c.Kinds, &refusals)
 	if c.Catalogue == nil {
-		refusals.Refuse("$.file", NoCatalogue)
+		refusals.Refuse("$", NoCatalogue)
 	}
 	if len(c.Currencies) == 0 {
 		refusals.Refuse("$.currencies", NoCurrencies)
