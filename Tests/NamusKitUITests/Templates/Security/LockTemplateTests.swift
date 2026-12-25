@@ -97,7 +97,8 @@ struct LockTemplateTests {
     @Test("Drawn under a log, it writes that it locked as it shows, never the app's words")
     func drawnLocked() {
         let log = ComponentLog()
-        _ = Stage(
+        // Held to the end: a view let go of disappears, and writes so.
+        let stage = Stage(
             LockTemplate { _ in
                 Text(verbatim: Written.appText)
             } brand: {
@@ -114,6 +115,7 @@ struct LockTemplateTests {
             Written(.notice, "locked")
         ])
         #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
+        withExtendedLifetime(stage) {}
     }
 
     @Test("Its proxy starts no unlock until asked, counts no failure yet, and writes a passcode's unlock as a tap")

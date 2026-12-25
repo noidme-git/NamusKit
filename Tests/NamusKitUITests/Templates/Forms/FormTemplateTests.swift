@@ -184,7 +184,8 @@ struct FormTemplateTests {
     func drawnSave() throws {
         let sink = InMemoryLogSink()
         let kept = KeptFormProxy()
-        _ = Stage(
+        // Held to the end: a view let go of disappears, and writes so.
+        let stage = Stage(
             FormHost(problems: [.name, .phone], kept: kept)
                 .frame(width: 390, height: 640)
                 .log(Log(category: "app", sink: sink, minimumLevel: .debug))
@@ -199,6 +200,7 @@ struct FormTemplateTests {
             Written(.warning, "validationFailed fieldCount=2")
         ])
         #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
+        withExtendedLifetime(stage) {}
     }
 
     @Test("The form's words are the kit's, keyed to the form")

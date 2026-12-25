@@ -93,9 +93,10 @@ struct CategoryBrowserTemplateTests {
     @Test("Offline, the frame's offline bar sits over the screen and the pane keeps what the app last had")
     func offline() throws {
         let log = ComponentLog()
-        _ = Stage(Self.browser(phase: .offline(lastUpdated: nil)).log(log.log))
-        let written = log.sink.entries.filter { $0.category == CategoryBrowserTemplateEvents.category }
-        #expect(written.map(Written.init) == [Written(.notice, "appeared phase=offline")])
+        withExtendedLifetime(Stage(Self.browser(phase: .offline(lastUpdated: nil)).log(log.log))) {
+            let written = log.sink.entries.filter { $0.category == CategoryBrowserTemplateEvents.category }
+            #expect(written.map(Written.init) == [Written(.notice, "appeared phase=offline")], "while it shows")
+        }
         // The bar every template shows offline: a banner in the warning tone, with no date given, that says itself
         // once and goes with the screen.
         let banners = log.sink.entries.filter { $0.category == BannerEvents.category }.map(\.message)

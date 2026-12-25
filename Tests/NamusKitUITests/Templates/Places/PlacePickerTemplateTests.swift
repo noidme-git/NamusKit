@@ -31,7 +31,8 @@ struct PlacePickerTemplateTests {
         let kept = KeptPlacePickerProxy()
         let places = HeldValue<[String]>([])
         let lengths = HeldValue<[Int]>([])
-        _ = Stage(
+        // Held to the end: a view let go of disappears, and writes so.
+        let stage = Stage(
             PlacePickerTemplate {
                 Color.clear
             } places: { picker in
@@ -59,6 +60,7 @@ struct PlacePickerTemplateTests {
             Written(.info, "placeChosen list=nearby index=3"),
             Written(.info, "liveLengthChosen index=0")
         ])
+        withExtendedLifetime(stage) {}
     }
 
     @Test("Recentring is written before the app recentres its map")

@@ -85,8 +85,10 @@ struct BidHistoryListTests {
     @Test("It writes how many bids it shows as it appears and as that changes, never an amount, a name or a date")
     func logsCount() throws {
         let log = ComponentLog()
-        _ = DrawnAccessibility(Self.list().log(log.log))
+        // Held while it's read: a view let go of disappears, and writes so.
+        let drawn = DrawnAccessibility(Self.list().log(log.log))
         #expect(log.written == [Written(.debug, "shown count=3")])
+        withExtendedLifetime(drawn) {}
         let events = BidHistoryListEvents(log: log.log)
         events.changed(4)
         events.disappeared()

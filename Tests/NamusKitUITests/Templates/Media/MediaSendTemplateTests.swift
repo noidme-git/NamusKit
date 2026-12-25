@@ -30,7 +30,8 @@ struct MediaSendTemplateTests {
         let kept = KeptMediaSendProxy()
         let removed = HeldValue<[Int]>([])
         let sends = HeldValue(0)
-        _ = Stage(
+        // Held to the end: a view let go of disappears, and writes so.
+        let stage = Stage(
             MediaSendTemplate(itemCount: 3) {
                 Color.clear
             } caption: { mediaSend in
@@ -55,6 +56,7 @@ struct MediaSendTemplateTests {
             Written(.info, "itemRemoved index=1"),
             Written(.info, "sendTapped count=3")
         ])
+        withExtendedLifetime(stage) {}
     }
 
     @Test("With no items, as after people remove the last, its proxy sends nothing and writes nothing")
@@ -62,7 +64,8 @@ struct MediaSendTemplateTests {
         let log = ComponentLog()
         let kept = KeptMediaSendProxy()
         let sends = HeldValue(0)
-        _ = Stage(
+        // Held to the end: a view let go of disappears, and writes so.
+        let stage = Stage(
             MediaSendTemplate(itemCount: 0) {
                 Color.clear
             } caption: { mediaSend in
@@ -77,6 +80,7 @@ struct MediaSendTemplateTests {
         #expect(sends.value == 0)
         let written = log.sink.entries.filter { $0.category == MediaSendTemplateEvents.category }
         #expect(written.map(Written.init) == [Written(.notice, "appeared phase=loaded")])
+        withExtendedLifetime(stage) {}
     }
 
     @Test("Send is drawn on the accent while there are items, and waits, without it, while there are none")
