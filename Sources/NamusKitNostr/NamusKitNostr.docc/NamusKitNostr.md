@@ -141,6 +141,7 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/deletionTargets``
 - ``UnsignedEvent/requestToVanish(from:by:reason:createdAt:)``
 - ``VanishScope``
+- ``CurrentEvents``
 - ``NostrEntity``
 - ``PersonKeys``
 - ``ListEvent``

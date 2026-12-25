@@ -96,7 +96,8 @@ enum LogCoverage {
         "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
         "RelayLimits": "A value: a relay's limits, read and written as its information document says them.",
         "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups.",
-        "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it."
+        "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it.",
+        "CurrentEvents": "A value: the latest version of each thing; the code that applies events logs what changed."
     ]
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
