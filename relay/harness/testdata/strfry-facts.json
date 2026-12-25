@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "strfry": {
+    "version": "1.1.3",
+    "commit": "16c00df04e264f4d68db5e10a48127f015c7824b"
+  },
+  "facts": {
+    "import-calls-the-plugin": null,
+    "older-version": null,
+    "expiry": null,
+    "expired-deletion": null,
+    "deletion-by-address": null,
+    "delete-filter-by-address": null,
+    "import-older-than-the-window": null,
+    "filters-per-request": null,
+    "filter-items": null
+  }
+}
