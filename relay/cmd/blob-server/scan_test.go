@@ -78,7 +78,7 @@ func TestAConfiguredRelayIsReadThroughItsScan(t *testing.T) {
 		Control: filepath.Join(dir, "photos.sock"), Relay: &relayConfig{URL: "ws://relay.example.org/",
 			MaxMessage: 1 << 16, Scan: []string{binary, fakeScanFlag + events}}}
 	clock := newWatchedClock()
-	s, closers, err := openSite(namespace, clock, (&lines{}).write)
+	s, closers, err := openSite(namespace, clock, newRuleChecks(), (&lines{}).write)
 	t.Cleanup(func() {
 		for _, closeOne := range closers {
 			_ = closeOne()

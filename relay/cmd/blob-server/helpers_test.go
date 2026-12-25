@@ -162,13 +162,15 @@ type fixture struct {
 }
 
 // spec is a namespace a fixture serves: its name, hosts and profile, and the relay whose events name its blobs and
-// make its keys known, or none, with where its stored events are read, if not from relay.
+// make its keys known, or none, with where its stored events are read, if not from relay; and the store that keeps
+// its bytes, or none, for one in memory.
 type spec struct {
 	name    string
 	hosts   []string
 	profile profile
 	relay   follow.Source
 	stored  follow.Source
+	store   blobstore.Store
 }
 
 // newFixture serves one namespace, "photos" on host, by p, with a classifier where p serves no pending blob, and the
@@ -178,18 +180,22 @@ func newFixture(t *testing.T, p profile) *fixture {
 	return newFixtureOf(t, spec{name: "photos", hosts: []string{host}, profile: p})
 }
 
-// newFixtureOf serves the namespaces specs give, each with its own store, index, spool and fakes. A namespace with a
-// relay knows the keys its relay knows from it, as the server does; one without, whose uploaders are relayKnown,
-// knows those a fake is told of.
+// newFixtureOf serves the namespaces specs give, each with its own store, index, spool and fakes, and the checks of
+// uploads against their rules that the server's namespaces share. A namespace with a relay knows the keys its relay
+// knows from it, as the server does; one without, whose uploaders are relayKnown, knows those a fake is told of.
 func newFixtureOf(t *testing.T, specs ...spec) *fixture {
 	t.Helper()
 	f := &fixture{t: t, clock: newWatchedClock(), lines: &lines{}}
 	f.banned.Store(bans.Parse(nil))
+	ruleChecks := newRuleChecks()
 	var list []blob.Namespace[*site]
 	for _, s := range specs {
 		root := t.TempDir()
-		sp := &space{name: s.name, hosts: s.hosts, root: root, store: &blobstoretest.Store{},
-			purger: &contracttest.CachePurger{}}
+		store := s.store
+		if store == nil {
+			store = &blobstoretest.Store{}
+		}
+		sp := &space{name: s.name, hosts: s.hosts, root: root, store: store, purger: &contracttest.CachePurger{}}
 		index, err := blobstore.OpenIndex(sp.store, journal.Options{Dir: root, Name: "index",
 			Random: testkit.Random(s.name), Log: f.lines.write})
 		if err != nil {
@@ -214,7 +220,8 @@ func newFixtureOf(t *testing.T, specs ...spec) *fixture {
 		}
 		sp.site, err = newSite(s.profile, siteParts{name: s.name, hosts: s.hosts, store: sp.store, index: index,
 			drafts: drafts, classifier: classifier, purger: sp.purger, known: known, source: s.relay, stored: s.stored,
-			bans: f.banned.Load, clock: f.clock, random: testkit.Random("keyer " + s.name), log: f.lines.write})
+			ruleChecks: ruleChecks, bans: f.banned.Load, clock: f.clock, random: testkit.Random("keyer " + s.name),
+			log: f.lines.write})
 		if err != nil {
 			t.Fatalf("newSite(%s): %v", s.name, err)
 		}

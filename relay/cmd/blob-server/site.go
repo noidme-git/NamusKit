@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -38,6 +39,8 @@ type site struct {
 	counts  *counts.Counts
 	safety  *safety
 	authors *knownAuthors // the keys its relay knows, where the site follows them itself; nil where it doesn't
+	// ruleChecks are the checks of uploads against their rules that the server's namespaces share (siteParts).
+	ruleChecks chan struct{}
 }
 
 // siteParts are what a site runs on beyond its profile: main opens them from the configuration, and a test gives
@@ -62,6 +65,9 @@ type siteParts struct {
 	// source is the relay whose events name the namespace's blobs, and whose authors are its known keys by default,
 	// read over its socket for the events that arrive; nil where no event names them.
 	source follow.Source
+	// ruleChecks are the checks of uploads against their rules that the server's namespaces share: a token for each
+	// that may run at once (newRuleChecks).
+	ruleChecks chan struct{}
 	// stored is where the namespace reads the relay's stored events, its sweeps and its known keys' follower alike:
 	// the relay's own scan of its database, which a configuration gives by default, as a scan gives a second's events
 	// whole, however many an author dates into it, where a read over the socket gives them only as far as the relay's
@@ -95,10 +101,14 @@ func countNames() []string {
 		"failures", "takedowns", "quarantines", "purges.failed"}
 }
 
-// newSite makes the site a namespace runs as, from its profile and its parts, or refuses a profile its parts refuse.
+// newSite makes the site a namespace runs as, from its profile and its parts, or refuses a profile its parts refuse,
+// and parts with no room to check an upload against its rules.
 func newSite(p profile, parts siteParts) (*site, error) {
 	if err := p.Rules.Validate(); err != nil {
 		return nil, fmt.Errorf("rules: %w", err)
+	}
+	if cap(parts.ruleChecks) == 0 {
+		return nil, errors.New("no room to check uploads against their rules: the server's ruleChecks are owed")
 	}
 	origins := make([]string, 0, len(parts.hosts))
 	for _, host := range parts.hosts {
@@ -153,7 +163,7 @@ func newSite(p profile, parts siteParts) (*site, error) {
 	}
 	s := &site{origins: origins, rules: p.Rules, words: serverWords().with(p.Words), reports: reports,
 		store: parts.store, index: parts.index, life: life, auth: auth, quota: allowance, sweeper: sweeper,
-		drafts: parts.drafts, counts: lines, authors: authors}
+		drafts: parts.drafts, counts: lines, authors: authors, ruleChecks: parts.ruleChecks}
 	s.safety = newSafety(s, parts.classifier != nil, parts.clock)
 	return s, nil
 }

@@ -4,9 +4,10 @@
 //   - GET and HEAD /<sha256>[.ext] serve a blob the namespace serves, with ranges, its stored type as its
 //     Content-Type, and X-Content-Type-Options: nosniff. At one of its own URLs, which a purge drops, a cache may
 //     keep it a year; anywhere else, nothing.
-//   - PUT /upload takes a blob from a key its authorization proves, within the quota, read against the namespace's
-//     rules and hashed as it arrives; HEAD /upload answers the same checks from what the request declares, before any
-//     byte is sent (BUD-06).
+//   - PUT /upload takes a blob from a key its authorization proves, within the quota, hashed as it arrives, and then
+//     checked against the namespace's rules, a few uploads at once across the server, so a client on a slow network
+//     holds no check; HEAD /upload answers the same checks from what the request declares, before any byte is sent
+//     (BUD-06).
 //   - DELETE /<sha256> removes its owner from a blob; GET /list/<pubkey> lists a key's own blobs; and, where the
 //     namespace takes reports, PUT /report hands a report of blobs to the moderators (BUD-09), as many as each home's
 //     and each site's network may send by the namespace's report pace, counted before a report is read.
@@ -113,8 +114,8 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 	return 0
 }
 
-// openSites opens each namespace the configuration gives, on clock, and returns them, and what closes their files;
-// it closes what it opened when one fails.
+// openSites opens each namespace the configuration gives, on clock, sharing one set of checks of uploads against
+// their rules, and returns them, and what closes their files; it closes what it opened when one fails.
 func openSites(c serverConfig, clock follow.Clock, log func(line string)) ([]blob.Namespace[*site], func(), error) {
 	var closers []func() error
 	closeAll := func() {
@@ -122,9 +123,10 @@ func openSites(c serverConfig, clock follow.Clock, log func(line string)) ([]blo
 			_ = closeOne()
 		}
 	}
+	ruleChecks := newRuleChecks()
 	var list []blob.Namespace[*site]
 	for _, space := range c.namespaces() {
-		s, closer, err := openSite(space.Profile, clock, log)
+		s, closer, err := openSite(space.Profile, clock, ruleChecks, log)
 		closers = append(closers, closer...)
 		if err != nil {
 			closeAll()
@@ -137,9 +139,10 @@ func openSites(c serverConfig, clock follow.Clock, log func(line string)) ([]blo
 }
 
 // openSite opens one namespace: its profile, its store and index under its store root, its spool, its ban list and
-// its relay; and returns its site and what closes what it opened, those it opened before one failed among them. Its
-// control socket opens with the server (serve).
-func openSite(space namespaceConfig, clock follow.Clock, log func(line string)) (*site, []func() error, error) {
+// its relay; and returns its site, which checks uploads against its rules in the server's ruleChecks, and what closes
+// what it opened, those it opened before one failed among them. Its control socket opens with the server (serve).
+func openSite(space namespaceConfig, clock follow.Clock, ruleChecks chan struct{}, log func(line string)) (*site,
+	[]func() error, error) {
 	var closers []func() error
 	p, err := readProfile(space.Profile)
 	if err != nil {
@@ -176,7 +179,8 @@ func openSite(space namespaceConfig, clock follow.Clock, log func(line string)) 
 		}
 	}
 	s, err := newSite(p, siteParts{name: space.Name, hosts: space.Hosts, store: store, index: index, drafts: drafts,
-		source: source, stored: stored, bans: banned.List, clock: clock, random: rand.Reader, log: log})
+		source: source, stored: stored, ruleChecks: ruleChecks, bans: banned.List, clock: clock, random: rand.Reader,
+		log: log})
 	return s, closers, err
 }
 

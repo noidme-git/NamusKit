@@ -4,15 +4,20 @@ import (
 	"bytes"
 	"image"
 	"image/png"
+	"io"
 	"net/http"
+	"net/netip"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
+	"github.com/noidme-git/NamusKit/relay/blobauth"
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/follow/followtest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
 )
 
@@ -26,8 +31,9 @@ const (
 // it. It takes JPEG alone, up to 2 MiB and 4096 pixels a side, with metadata refused, from the keys its relay knows,
 // those with an accepted event there; it serves none before a classifier finds it clean, with a ticket's default
 // class for a flag; it takes reports; and it deletes a photo no event named within two days of its upload, or none has
-// for 30 days. Its 4 megapixels hold every photo the kit prepares at its default, 2048 pixels a side, and with 4
-// uploads at once across the namespace bound the memory its checks take, about 100 MB each at the worst.
+// for 30 days. Its 4 megapixels hold every photo the kit prepares at its default, 2048 pixels a side, and bound the
+// memory each check takes, about 100 MB at the worst, of which the server runs ruleChecksAtOnce at once whoever
+// uploads; so its allowances bound only what each key and each network sends, two uploads at once each.
 func TestThePublicImagesTemplate(t *testing.T) {
 	got, err := readProfile(publicImagesTemplate)
 	if err != nil {
@@ -47,7 +53,6 @@ func TestThePublicImagesTemplate(t *testing.T) {
 			{Scope: ratelimit.ScopePublicKey, BytesPerDay: 128 << 20, BlobsPerDay: 100, AtOnce: 2},
 			{Scope: ratelimit.ScopeNetwork64, BytesPerDay: 512 << 20, BlobsPerDay: 1000, AtOnce: 2},
 			{Scope: ratelimit.ScopeNetwork48, BytesPerDay: 2 << 30, BlobsPerDay: 4000},
-			{Scope: ratelimit.ScopeEveryone, AtOnce: 4},
 		}, MaxStoredBytes: 16 << 30},
 		Sweep: sweepProfile{Every: config.Duration(time.Hour)},
 	}
@@ -71,6 +76,73 @@ func TestThePublicImagesTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantRefusal(t, f.upload(alice, drawn.Bytes()), http.StatusUnsupportedMediaType, nostr.CodeInvalid, "blob.type")
+}
+
+// stalledBody is a request's body that gives its first bytes, and then nothing until release closes, when it ends
+// early, as a client on a slow network that never sends the rest. It closes started once its first bytes are read.
+type stalledBody struct {
+	head    []byte
+	started chan struct{}
+	release <-chan struct{}
+	sent    bool
+}
+
+func (b *stalledBody) Read(p []byte) (int, error) {
+	if !b.sent {
+		b.sent = true
+		close(b.started)
+		return copy(p, b.head), nil
+	}
+	<-b.release
+	return 0, io.ErrUnexpectedEOF
+}
+
+// TestThePublicImagesTemplateTakesAnUploadWhileOthersStall: under the template for the photos anyone may see, an
+// upload that stalls mid-body holds only what its own key and network may have going at once: with four stalled, from
+// two keys on two home networks, as many as their allowances let them send at once, a fifth from another key and
+// network still completes.
+func TestThePublicImagesTemplateTakesAnUploadWhileOthersStall(t *testing.T) {
+	p, err := readProfile(publicImagesTemplate)
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	f := newFixture(t, p)
+	for _, signer := range []nostrtest.Signer{alice, bob, carol} {
+		f.only().known.Know(signer.PublicKey(), time.Time{})
+	}
+	release := make(chan struct{})
+	var stalled sync.WaitGroup
+	t.Cleanup(func() {
+		close(release)
+		stalled.Wait()
+	})
+	from := func(r *http.Request, address string) *http.Request {
+		r.RemoteAddr = netip.AddrPortFrom(netip.MustParseAddr(address), 41000).String()
+		return r
+	}
+	for n, sender := range []struct {
+		signer  nostrtest.Signer
+		address string
+	}{{alice, "2001:db8:1:1::5"}, {alice, "2001:db8:1:1::6"}, {bob, "2001:db8:1:2::5"}, {bob, "2001:db8:1:2::6"}} {
+		data := photo(t, byte(70+n))
+		body := &stalledBody{head: data[:64], started: make(chan struct{}), release: release}
+		r := request(http.MethodPut, "/upload", nil, "X-SHA-256", hashOf(data), "Authorization",
+			authorization(t, sender.signer, blobauth.VerbUpload, f.clock.Now(), nil, hashOf(data)))
+		r.Body, r.ContentLength = io.NopCloser(body), int64(len(data))
+		stalled.Go(func() { f.do(from(r, sender.address)) })
+		select {
+		case <-body.started:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("stalled upload %d never began to send its bytes", n)
+		}
+	}
+	data := photo(t, 80)
+	r := request(http.MethodPut, "/upload", data, "X-SHA-256", hashOf(data), "Authorization",
+		authorization(t, carol, blobauth.VerbUpload, f.clock.Now(), nil, hashOf(data)))
+	if answer := f.do(from(r, "2001:db8:1:3::5")); answer.StatusCode != http.StatusCreated {
+		t.Fatalf("an upload beside four stalled ones answered %d (%q), want 201", answer.StatusCode,
+			answer.Header.Get("X-Reason"))
+	}
 }
 
 // TestThePublicImagesTemplateKnowsEveryAuthor: under the template for the photos anyone may see, a key its relay knows
