@@ -54,7 +54,7 @@ public actor Mesh {
     private var armedDeadline: Duration?
     private var writers: [LinkID: Writer] = [:]
     private var writerTokens: UInt64 = 0
-    private let stateFanOut: FanOut<State>
+    private let stateBroadcast: StateBroadcast<State>
     private let messageFanOut: FanOut<Message>
 
     /// Creates a mesh. It does nothing until ``start()``.
@@ -115,10 +115,7 @@ public actor Mesh {
         self.now = now
         stopwatch = Stopwatch(clock)
         node = Node(identity: identity, announcement: announcement, policy: policy, random: random, log: log)
-        stateFanOut = FanOut(
-            bufferingNewest: 1,
-            latest: State(availability: .unknown, isRunning: false, peers: [])
-        )
+        stateBroadcast = StateBroadcast(State(availability: .unknown, isRunning: false, peers: []), bufferingNewest: 1)
         messageFanOut = FanOut(bufferingNewest: 1_024)
     }
 
@@ -134,7 +131,7 @@ public actor Mesh {
             let radio = radio
             Task { await radio.stop() }
         }
-        stateFanOut.finish()
+        stateBroadcast.finish()
         messageFanOut.finish()
     }
 
@@ -235,7 +232,7 @@ public actor Mesh {
 
     /// What the mesh is doing now.
     public nonisolated var state: State {
-        stateFanOut.latest ?? State(availability: .unknown, isRunning: false, peers: [])
+        stateBroadcast.state
     }
 
     /// The mesh's state now and after every change: whether the radio can be used, whether the mesh is running, and
@@ -244,7 +241,7 @@ public actor Mesh {
     /// Each call returns a new stream that starts with the state now. A reader that falls behind gets the latest
     /// state, not every one in between. The stream ends when the mesh goes away.
     public nonisolated func stateUpdates() -> AsyncStream<State> {
-        stateFanOut.makeStream()
+        stateBroadcast.makeStream()
     }
 
     /// The messages that arrive for this device from now on: broadcasts, and messages sent to it.
@@ -376,11 +373,11 @@ extension Mesh {
     /// interleave with another.
     private func publishState() {
         let state = State(availability: availability, isRunning: node.isRunning, peers: node.peers)
-        guard state != stateFanOut.latest else { return }
+        guard state != stateBroadcast.state else { return }
         log.debug("""
             Now \(public: state.isRunning ? "running" : "stopped"), radio \
             \(public: String(describing: state.availability)), \(state.peers.count) peer(s) in reach
             """)
-        stateFanOut.yield(state)
+        stateBroadcast.publish(state)
     }
 }
