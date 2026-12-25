@@ -15,12 +15,13 @@ extension LogCoverageTests {
     /// The category the push sender writes under.
     static let senderCategory = "notifications.push-sender"
 
-    /// A pass book whose relay gives `replies`, writing with its client to the test's log.
+    /// A pass book whose relay gives `replies`, timed by `policy`, writing with its client to the test's log.
     func passBookFixture(
         replies: [ScriptedPushRelay.Reply] = [],
+        policy: PassPolicy = PassPolicy(),
         secrets: any SecretStore = InMemorySecretStore()
     ) -> PushPassBookFixture {
-        PushPassBookFixture(replies: replies, secrets: secrets, log: log)
+        PushPassBookFixture(replies: replies, policy: policy, secrets: secrets, log: log)
     }
 
     /// What the pass book wrote under its own category.
@@ -30,7 +31,7 @@ extension LogCoverageTests {
 
     /// Expects the test to have logged, every entry to be the book's, the sender's, their client's or the client's API
     /// client's, and no message to spell the device's tokens, the audiences, their passes, the install key, the lines'
-    /// entry keys, the labels, the install key's ring, or any of `words` and `data`.
+    /// entry keys, the labels, the install key's ring, or any of `words` and `data`; the bytes not even redacted.
     func expectNothingSecret(
         fromBook fixture: PushPassBookFixture,
         audiences: [PassAudience],
@@ -44,7 +45,8 @@ extension LogCoverageTests {
         let entryKeys = audiences.map { PushPassBookFixture.entryKey(installKey: installKey, audience: $0) }
         let bytes = tokens.compactMap { try? Hex.decode($0) } + audiences.map(\.bytes) + passes.map(\.sealed)
             + [installKey.rawRepresentation] + data
-        let secrets = tokens + entryKeys + bytes.flatMap(Self.spellings) + ["example-push", "push-install"] + words
+        let secrets = tokens + entryKeys + bytes.flatMap { spellings(of: $0) } + ["example-push", "push-install"]
+            + words
         let categories = [Self.passBookCategory, Self.senderCategory, "notifications.push-relay", "api"]
         #expect(sink.entries.isEmpty == false, sourceLocation: sourceLocation)
         for entry in sink.entries {
@@ -59,10 +61,14 @@ extension LogCoverageTests {
         }
     }
 
-    /// The ways a message could spell `data` or its start: the hex, base64 and base64url of its first 12 bytes.
-    static func spellings(of data: Data) -> [String] {
+    /// The ways a message could spell `data`: the hex, base64 and base64url of its first 12 bytes, and the token the
+    /// log's redactor writes for it, as bytes or in any of those encodings, as a push registration writes the device's
+    /// token.
+    func spellings(of data: Data) -> [String] {
         let start = data.prefix(12)
+        let encodings = [Hex.encode(data), data.base64EncodedString(), Base64URL.encode(data)]
         return [Hex.encode(start), start.base64EncodedString().trimmingCharacters(in: ["="]), Base64URL.encode(start)]
+            + [redactor.redact(data)] + encodings.map { redactor.redact($0) }
     }
 
     // MARK: Push passes

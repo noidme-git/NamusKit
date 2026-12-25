@@ -1,10 +1,11 @@
 import Foundation
+import NamusKitIdentity
 import Testing
 @testable import NamusKitNotifications
 
 /// The push pass values: the classes an app names, the pass a holder keeps, the audience a pass is made for, and the
 /// policy that times making and renewing them.
-@Suite("Push pass values")
+@Suite("Push pass values", .timeLimit(.minutes(1)))
 struct PushPassValueTests {
     /// Classes as an app names them: the kit names none of its own.
     static let calls = PushClasses(rawValue: 1)
@@ -53,6 +54,14 @@ struct PushPassValueTests {
         #expect(PassAudience(bytes: Data(0..<9)) == nil)
     }
 
+    @Test func everyoneIsAnAudienceOfItsOwnThatNoNewAudienceIs() throws {
+        let json = try JSONEncoder().encode(PassAudience.everyone)
+
+        #expect(String(data: json, encoding: .utf8) == #""AAAAAAAAAAA""#)
+        #expect(try JSONDecoder().decode(PassAudience.self, from: json) == .everyone)
+        #expect((0..<64).allSatisfy { _ in PassAudience() != .everyone })
+    }
+
     // MARK: Passes
 
     @Test func aPassRoundTripsThroughCodable() throws {
@@ -85,6 +94,43 @@ struct PushPassValueTests {
         #expect(policy.linesPerRequest == 64)
         #expect(policy.freshStartCheckInterval == .seconds(day))
     }
+
+    // MARK: The app's ID on its relay
+
+    @Test func aRelayConfigurationNamesTheAppAsRelaysNameAppsOrNotAtAll() throws {
+        let key = PushServerKey(id: 1, key: PrivateAgreementKey().publicKey)
+        let longest = String(repeating: "ab-9", count: 8)
+
+        let named = PushRelayConfiguration(
+            endpoint: URL(filePath: "/push"),
+            serverKeys: [key],
+            labels: .example,
+            appID: longest
+        )
+        let unnamed = PushRelayConfiguration(endpoint: URL(filePath: "/push"), serverKeys: [key], labels: .example)
+
+        #expect(longest.utf8.count == 32)
+        #expect(named.appID == longest)
+        #expect(unnamed.appID == nil)
+    }
+
+    #if os(macOS)
+    /// Names a relay refuses as an app's: empty, upper case, a digit first, a space, a letter outside ASCII, a dot, an
+    /// underscore, and 33 bytes.
+    static let refusedAppIDs = ["", "Example", "9lives", "a b", "é", "a.b", "a_b", String(repeating: "a", count: 33)]
+
+    @Test("An app ID a relay wouldn't name an app by stops the process", arguments: refusedAppIDs)
+    func anAppIDARelayWouldntNameAnAppByStopsTheProcess(appID: String) async {
+        await #expect(processExitsWith: .failure) { [appID] in
+            _ = PushRelayConfiguration(
+                endpoint: URL(filePath: "/push"),
+                serverKeys: [PushServerKey(id: 1, key: PrivateAgreementKey().publicKey)],
+                labels: .example,
+                appID: appID
+            )
+        }
+    }
+    #endif
 
     @Test func aPolicyTakesAnAppsOwnTimings() {
         var policy = PassPolicy(softLife: .seconds(30 * 86_400), linesPerRequest: 16)

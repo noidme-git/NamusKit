@@ -20,11 +20,20 @@ import NamusKitWire
 /// }
 /// ```
 ///
+/// A push through a device's public pass, the one it publishes for people it doesn't know, proves a write to the key
+/// the pass is bound to: give the 32-byte ID of what was written, such as a message sealed to its owner, as `proof`.
+///
 /// The relay answers a push that a block or a mute drops as it answers one it sends, so the answer never tells the
 /// sender it's blocked.
+///
+/// A push is the operation `"push"`, whose fields, beside the `"id"`, `"ts"` and `"op"` the client adds, are `"to"`,
+/// an object whose `"pass"` is the pass; `"t"`, the template's name; and, when given, `"s"`, the hint, `"cid"`, the
+/// collapse ID, and `"proof"`, the proof. Bytes are in unpadded base64url.
 public struct PushSender: Sendable {
     /// The relay's operation that sends a push.
     static let operation = "push"
+    /// The size of a proof: the ID of a write to the key a public pass is bound to.
+    static let proofByteCount = 32
 
     private let client: PushRelayClient
     private let log: Log
@@ -53,19 +62,42 @@ public struct PushSender: Sendable {
     ///     nil for none.
     ///   - requestID: The 16-byte ID of the push, the same for every try of it, so the relay sends it once; nil for a
     ///     fresh one.
+    ///   - proof: For a public pass, the 32-byte ID of the write to the key it's bound to that the push proves, which
+    ///     the relay saw lately and takes for one push; nil for a pass made for one person, which needs none.
     /// - Returns: What came of it: ``PushRelayClient/NotSentReason/notAllowedByPass`` when the pass doesn't allow the
-    ///   template's classes, as nothing is sent then.
+    ///   template's classes, and ``PushRelayClient/NotSentReason/invalidProof`` when a proof isn't 32 bytes, as
+    ///   nothing is sent then.
     public func wake(
         _ pass: PushPass,
         as template: PushTemplate,
         hint: Data? = nil,
         collapseID: String? = nil,
-        requestID: Data? = nil
+        requestID: Data? = nil,
+        proof: Data? = nil
     ) async -> PushRelayClient.Outcome {
         guard pass.classes.isSuperset(of: template.classes) else {
             log.warning("Sent no push of classes \(template.classes.rawValue): the pass doesn't allow them")
             return .notSent(reason: .notAllowedByPass)
         }
+        guard proof.map({ $0.count == Self.proofByteCount }) ?? true else {
+            log.warning("Sent no push of classes \(template.classes.rawValue): its proof isn't 32 bytes")
+            return .notSent(reason: .invalidProof)
+        }
+        let fields = Self.fields(of: pass, as: template, hint: hint, collapseID: collapseID, proof: proof)
+        let outcome = await client.send(fields, operation: Self.operation, requestID: requestID)
+        note(outcome, of: template)
+        return outcome
+    }
+
+    /// The fields of a push of `pass` made from `template`, as the relay reads them: the pass, the template's name,
+    /// and the hint, the collapse ID and the proof, each when given.
+    static func fields(
+        of pass: PushPass,
+        as template: PushTemplate,
+        hint: Data?,
+        collapseID: String?,
+        proof: Data?
+    ) -> [String: JSONValue] {
         var fields: [String: JSONValue] = [
             "to": ["pass": .string(Base64URL.encode(pass.sealed))],
             "t": .string(template.name)
@@ -76,9 +108,10 @@ public struct PushSender: Sendable {
         if let collapseID {
             fields["cid"] = .string(collapseID)
         }
-        let outcome = await client.send(fields, operation: Self.operation, requestID: requestID)
-        note(outcome, of: template)
-        return outcome
+        if let proof {
+            fields["proof"] = .string(Base64URL.encode(proof))
+        }
+        return fields
     }
 
     /// Logs what came of a push: the relay's result when it's one of its own words, never anything else it said.

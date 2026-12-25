@@ -25,8 +25,10 @@ struct PushPassBookFixture {
     let secrets: any SecretStore
     let client: PushRelayClient
     let book: PushPassBook
-    /// Makes a book over the fixture's stores, client and clock, as each launch of the app does.
-    private let makeBook: @Sendable () -> PushPassBook
+    /// Makes a book over the fixture's stores and clock with a client, as each launch of the app does.
+    private let makeBook: @Sendable (PushRelayClient) -> PushPassBook
+    /// Makes a client of the fixture's relay over its store and clock, its configuration naming an app ID or none.
+    private let makeClient: @Sendable (String?) -> PushRelayClient
 
     /// - Parameters:
     ///   - labels: The labels the relay, and so the client and the book, are bound to.
@@ -47,20 +49,23 @@ struct PushPassBookFixture {
             Int64(clock.date.timeIntervalSince1970) + relayClockAhead
         })
         let store = InMemoryKeyValueStore()
-        let client = PushRelayClient(
-            configuration: relay.configuration(),
-            route: relay.stub.makeRoute(),
-            store: store,
-            clock: ManualClock(),
-            now: { clock.date },
-            log: log
-        )
+        let makeClient: @Sendable (String?) -> PushRelayClient = { appID in
+            PushRelayClient(
+                configuration: relay.configuration(appID: appID),
+                route: relay.stub.makeRoute(),
+                store: store,
+                clock: ManualClock(),
+                now: { clock.date },
+                log: log
+            )
+        }
+        let client = makeClient(ScriptedPushRelay.appID)
         self.relay = relay
         self.clock = clock
         self.store = store
         self.secrets = secrets
         self.client = client
-        let makeBook: @Sendable () -> PushPassBook = {
+        let makeBook: @Sendable (PushRelayClient) -> PushPassBook = { client in
             PushPassBook(
                 client: client,
                 installKeys: KeyRing(secrets: secrets, namespace: "push-install"),
@@ -71,12 +76,19 @@ struct PushPassBookFixture {
             )
         }
         self.makeBook = makeBook
-        book = makeBook()
+        self.makeClient = makeClient
+        book = makeBook(client)
     }
 
     /// Another book over the same stores, client and clock: the app's next launch.
     func nextLaunch() -> PushPassBook {
-        makeBook()
+        makeBook(client)
+    }
+
+    /// Another book over the same stores and clock, whose client's configuration names `appID`: the app's next launch
+    /// after an update that renamed the app on its relay, or stopped naming it.
+    func nextLaunch(appID: String?) -> PushPassBook {
+        makeBook(makeClient(appID))
     }
 
     /// Hands the book the device's two tokens.
@@ -140,11 +152,12 @@ struct PushPassBookFixture {
         return installKey.isValidSignature(try Signature(base64URLEncoded: text), for: signed)
     }
 
-    /// An audience whose eight bytes, big-endian, are `value`: its renewal jitter is that many seconds, up to the
-    /// policy's.
+    /// An audience whose eight bytes, big-endian, are `value`: its renewal jitter is `value` seconds modulo the
+    /// policy's jitter and a second. The value 0 is ``PassAudience/everyone``'s, never a person's.
     static func audience(_ value: UInt64) -> PassAudience {
+        precondition(value != 0, "The audience whose bytes are all zero is everyone's.")
         // swiftlint:disable:next force_unwrapping
-        PassAudience(bytes: withUnsafeBytes(of: value.bigEndian) { Data($0) })!
+        return PassAudience(bytes: withUnsafeBytes(of: value.bigEndian) { Data($0) })!
     }
 
     /// The time on the book's clock, in whole seconds since 1970.
