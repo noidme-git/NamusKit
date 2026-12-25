@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"type\":\"key\",\"value\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"why\":\"spam.repeat\",\"ticket\":\"T-1\",\"at\":1796083200,\"prev\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"hash\":\"aacb1f1901ce7b3b8ff41d8cb030b74e0f39dabedc6b4e10b32785590f7aeb81\"}")
