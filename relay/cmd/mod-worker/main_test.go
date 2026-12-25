@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -38,42 +37,29 @@ func TestTheCommandTakesOneConfiguration(t *testing.T) {
 func TestTheSettingIsReadStrictly(t *testing.T) {
 	tests := []struct {
 		name    string
-		file    string
-		edits   []string // each text to replace, then what replaces it
+		edit    edit
 		path    string
 		problem strict.Problem
 	}{
-		{"a configuration's version", "mod-worker.json", []string{`"v": 1`, `"v": 2`}, "$.v", unknownVersion},
-		{"no drafts folder", "mod-worker.json", []string{`"drafts": "`, `"draft": "`}, "", ""},
-		{"a store command on a relative path", "mod-worker.json",
-			[]string{`"/usr/local/bin/relay-store"`, `"relay-store"`}, "$.store[0]", notAbsolute},
-		{"an instance with no moderation module", "instance.json", []string{`"module": "moderation"`,
-			`"module": "policy"`, `, "retention": {"cases": "30d", "evidence": "180d"}`, ``}, "$.modules",
+		{"a configuration's version", edit{"mod-worker.json", []string{`"v": 1`, `"v": 2`}}, "$.v", unknownVersion},
+		{"no drafts folder", edit{"mod-worker.json", []string{`"drafts": "`, `"draft": "`}}, "", ""},
+		{"a store command on a relative path", edit{"mod-worker.json",
+			[]string{`"/usr/local/bin/relay-store"`, `"relay-store"`}}, "$.store[0]", notAbsolute},
+		{"an instance with no moderation module", edit{"instance.json", []string{`"module": "moderation"`,
+			`"module": "policy"`, `, "retention": {"cases": "30d", "evidence": "180d"}`, ``}}, "$.modules",
 			noModeration},
-		{"a profile's version", "moderation.json", []string{`"v": 1`, `"v": 3`}, "$.v", unknownVersion},
-		{"a profile with no catalogue", "moderation.json", []string{`"catalogue": "catalogue.json",`, ``},
+		{"a profile's version", edit{"moderation.json", []string{`"v": 1`, `"v": 3`}}, "$.v", unknownVersion},
+		{"a profile with no catalogue", edit{"moderation.json", []string{`"catalogue": "catalogue.json",`, ``}},
 			"$.catalogue", noPath},
-		{"a time zone that isn't one", "moderation.json",
-			[]string{`"fallback": ["en"]`, `"fallback": ["en"], "zone": "Mars/Olympus"`}, "$.notices.zone", noZone},
+		{"a time zone that isn't one", edit{"moderation.json",
+			[]string{`"fallback": ["en"]`, `"fallback": ["en"], "zone": "Mars/Olympus"`}}, "$.notices.zone", noZone},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := testkit.TempDir(t, nil)
 			path := writeSetting(t, dir)
-			changed := filepath.Join(dir, tc.file)
-			data, err := os.ReadFile(changed)
-			if err != nil {
-				t.Fatal(err)
-			}
-			text := string(data)
-			for index := 0; index < len(tc.edits); index += 2 {
-				if !strings.Contains(text, tc.edits[index]) {
-					t.Fatalf("%s holds no %s", tc.file, tc.edits[index])
-				}
-				text = strings.Replace(text, tc.edits[index], tc.edits[index+1], 1)
-			}
-			writeFile(t, changed, text)
-			_, err = readSetting(path)
+			tc.edit.apply(t, dir)
+			_, err := readSetting(path)
 			if tc.path == "" {
 				if err == nil {
 					t.Fatal("readSetting took it")

@@ -144,7 +144,9 @@ func (w *worker) settle(err error) error {
 
 // act carries out what result asks next, as package intake orders it: the reporter's update, which it sends when
 // Update names a key to; the move to acknowledged, after an acknowledgement, and for a draft, while the case stands
-// received; the automatic hold, once the case is acknowledged; and last the step that deletes the report's wrap.
+// received; the automatic hold, once the case is acknowledged; and last the step that deletes the report's wrap. A
+// hold that's stuck it counts, and goes on to the delete, as taking the wrap again can't mend it; any other failure
+// stops it before the delete, so the wrap is taken again with what's still owed it.
 func (w *worker) act(ctx context.Context, result intake.Result, isDraft bool) error {
 	acknowledged, err := w.answer(ctx, result)
 	if err != nil {
@@ -158,7 +160,11 @@ func (w *worker) act(ctx context.Context, result intake.Result, isDraft bool) er
 	}
 	if result.Hold.Name != "" && c.State() == cases.Acknowledged {
 		if err := w.hold(ctx, c, result.Hold); err != nil {
-			return err
+			if _, isStuck := errors.AsType[stuck](err); !isStuck {
+				return err
+			}
+			// Taking the wrap again can't mend a hold that's stuck, so the wrap still goes; staff see the case.
+			w.tally.Add("steps.stuck", 1)
 		}
 	}
 	if result.Delete.Kind != "" {

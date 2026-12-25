@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -79,12 +80,11 @@ const (
 // hold rules; the notices, in the profile's words; the spool of drafts; the executor, on the relay's store, its ban
 // list and the case journal; and the follower of the reports wrapped to the report key, which reads the relay's
 // stored events through its scan. On an error it closes what it opened.
-func openWorker(s setting, keys workerKeys, p parts) (o *opened, err error) {
-	o = &opened{}
+func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
+	o := &opened{} // not the result, which each return of an error sets to nil before the close below reads it
 	defer func() {
 		if err != nil {
 			_ = o.close()
-			o = nil
 		}
 	}()
 	folders := map[string]string{}
@@ -101,6 +101,11 @@ func openWorker(s setting, keys workerKeys, p parts) (o *opened, err error) {
 	catalogue, err := intake.ParseCatalogue(document, intake.CatalogueOptions{})
 	if err != nil {
 		return nil, err
+	}
+	for _, clock := range catalogue.Clocks {
+		if _, given := s.profile.Clocks[clock.ID]; !given {
+			return nil, fmt.Errorf("%w: %s", errNoClock, clock.ID)
+		}
 	}
 	table, err := rights.Clocks(s.profile.Clocks)
 	if err != nil {
@@ -199,6 +204,9 @@ func openBans(path string, p parts) (*banfile.Reader, error) {
 	}
 	return banfile.OpenReader(path, reload.Options{Now: p.clock.Now, Log: p.log})
 }
+
+// errNoClock is a catalogue's clock class the profile gives no clock for, so its cases would open with no due time.
+var errNoClock = errors.New("the profile's clocks give none for a class the catalogue names")
 
 // journalOpen opens the follower's resume journal named name in folder.
 func journalOpen(folder, name string, p parts) (*journal.Journal[follow.ResumePoint], error) {

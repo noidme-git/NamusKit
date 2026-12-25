@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/follow/followtest"
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/spool"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/wrap"
@@ -76,6 +78,36 @@ func (f *fakeStore) deletes() []nostr.Filter {
 	return slices.Clone(f.filters)
 }
 
+// counted is a tally that counts what a test's worker counts, by name, and fails the test on a name the worker's
+// counts weren't given, as package counts refuses one.
+type counted struct {
+	t      *testing.T
+	lock   sync.Mutex
+	counts map[string]int
+}
+
+// newCounted makes a tally that has counted nothing, failing t on a name that isn't one of countNames.
+func newCounted(t *testing.T) *counted {
+	return &counted{t: t, counts: map[string]int{}}
+}
+
+// Add adds n to the count of name.
+func (c *counted) Add(name string, n int) {
+	if !slices.Contains(countNames(), name) {
+		c.t.Errorf("the worker counted %q, a name its counts weren't given", name)
+	}
+	c.lock.Lock()
+	defer c.lock.Unlock()
+	c.counts[name] += n
+}
+
+// of is the count of name.
+func (c *counted) of(name string) int {
+	c.lock.Lock()
+	defer c.lock.Unlock()
+	return c.counts[name]
+}
+
 // lines keeps the lines a test's worker logs.
 type lines struct {
 	lock sync.Mutex
@@ -98,6 +130,31 @@ func writeFile(t *testing.T, path, contents string) {
 	if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// edit is a change a test makes to one of the files writeSetting writes: in file, each text to replace, then what
+// replaces it.
+type edit struct {
+	file    string
+	changes []string
+}
+
+// apply makes the edit to the file in dir, failing t when the file holds no text it's to replace.
+func (e edit) apply(t *testing.T, dir string) {
+	t.Helper()
+	path := filepath.Join(dir, e.file)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for index := 0; index+1 < len(e.changes); index += 2 {
+		if !strings.Contains(text, e.changes[index]) {
+			t.Fatalf("%s holds no %s", e.file, e.changes[index])
+		}
+		text = strings.Replace(text, e.changes[index], e.changes[index+1], 1)
+	}
+	writeFile(t, path, text)
 }
 
 // The reason, the clock class and the subject the tests' reports and drafts give.
@@ -155,17 +212,32 @@ type running struct {
 	source    *followtest.Source
 	publisher *fakePublisher
 	store     *fakeStore
+	tally     *counted
 	reportKey string
 	stop      func() // stops the worker, once start has started it
 }
 
-// openTestWorker opens a worker from the files writeSetting writes in a new folder, on fakes of the relay, and
-// closes it when the test ends.
-func openTestWorker(t *testing.T) *running {
+// openTestWorker opens a worker from the files writeSetting writes in a new folder, changed by edits, on fakes of
+// the relay, and closes it when the test ends.
+func openTestWorker(t *testing.T, edits ...edit) *running {
+	t.Helper()
+	r, err := openEditedWorker(t, edits...)
+	if err != nil {
+		t.Fatalf("openWorker: %v", err)
+	}
+	return r
+}
+
+// openEditedWorker is openTestWorker, but returns the error openWorker refuses the setting with.
+func openEditedWorker(t *testing.T, edits ...edit) (*running, error) {
 	t.Helper()
 	r := &running{dir: testkit.TempDir(t, nil), clock: testkit.NewManualClock(start), source: followtest.NewSource(),
-		publisher: &fakePublisher{}, store: newFakeStore(), stop: func() {}}
-	s, err := readSetting(writeSetting(t, r.dir))
+		publisher: &fakePublisher{}, store: newFakeStore(), tally: newCounted(t), stop: func() {}}
+	path := writeSetting(t, r.dir)
+	for _, e := range edits {
+		e.apply(t, r.dir)
+	}
+	s, err := readSetting(path)
 	if err != nil {
 		t.Fatalf("readSetting: %v", err)
 	}
@@ -175,9 +247,9 @@ func openTestWorker(t *testing.T) *running {
 	}
 	r.reportKey = keys.report.PublicKey()
 	r.opened, err = openWorker(s, keys, parts{link: relayLink{live: r.source}, publisher: r.publisher,
-		store: r.store, clock: r.clock, random: testkit.Random("worker"), tally: noTally{}, log: (&lines{}).add})
+		store: r.store, clock: r.clock, random: testkit.Random("worker"), tally: r.tally, log: (&lines{}).add})
 	if err != nil {
-		t.Fatalf("openWorker: %v", err)
+		return nil, err
 	}
 	t.Cleanup(func() {
 		r.stop()
@@ -185,7 +257,7 @@ func openTestWorker(t *testing.T) *running {
 			t.Errorf("close: %v", err)
 		}
 	})
-	return r
+	return r, nil
 }
 
 // start runs the worker until stop, or the test's end.
@@ -307,5 +379,58 @@ func TestADraftIsCarriedToAnAcknowledgedCase(t *testing.T) {
 	if len(r.publisher.events()) != 0 || len(r.store.deletes()) != 0 {
 		t.Errorf("%d events published and %d deletes for a draft, want none", len(r.publisher.events()),
 			len(r.store.deletes()))
+	}
+}
+
+// TestAStuckHoldStillDeletesTheWrap: a report an automatic hold rule holds, on an instance whose write policy keeps
+// the hold store, is answered, and its case acknowledged and referred to the rule's queue; the hold's plan needs the
+// hold store, which the worker has no way to reach, so the hold is counted as stuck and nothing of the subject is
+// touched; and the report's wrap is still deleted, as taking it again can't mend the hold: staff see the case in the
+// rule's queue.
+func TestAStuckHoldStillDeletesTheWrap(t *testing.T) {
+	r := openTestWorker(t,
+		edit{"instance.json", []string{`"modules": [`,
+			`"modules": [{"module": "policy", "data": "/srv/relay/policy", "profile": "policy.json"}, `}},
+		edit{"moderation.json", []string{`"catalogue": "catalogue.json",`, `"catalogue": "catalogue.json",
+			"holds": [{"name": "market-scams", "reasons": ["scam"], "reporters": 0, "queue": "market"}],`}})
+	ctx := context.Background()
+	listing, err := nostrtest.NewSigner("seller").Sign(ctx, nostr.Event{CreatedAt: start.Add(-time.Hour).Unix(),
+		Kind: 30402, Tags: [][]string{{"d", "bicycle"}}, Content: "A bicycle"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.source.Store(listing)
+	reporter := contracttest.NewMailbox("reporter", nil, r.clock.Now, wrap.Options{})
+	const reportID = "report-held"
+	report, err := reporter.Wrap(ctx, itemReport(reportID), r.reportKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.opened.worker.takeWrap(ctx, report); err != nil {
+		t.Fatalf("takeWrap: %v", err)
+	}
+
+	file, found := r.opened.worker.cases.Get(cases.TicketNumberOf(reportID))
+	if !found || file.Case.State() != cases.Acknowledged || file.Queue != "market" {
+		t.Errorf("the case: found %t, standing %s, in the queue %q; want it acknowledged, in the rule's queue",
+			found, file.Case.State(), file.Queue)
+	}
+	counts := [...]int{r.tally.of("updates.sent"), r.tally.of("steps.stuck"), r.tally.of("holds.run"),
+		r.tally.of("wraps.deleted")}
+	if counts != [...]int{1, 1, 0, 1} {
+		t.Errorf("counted %v updates sent, steps stuck, holds run and wraps deleted; want [1 1 0 1]", counts)
+	}
+	if deletes := r.store.deletes(); len(deletes) != 1 || !slices.Equal(deletes[0].IDs, []string{report.ID}) {
+		t.Errorf("the store deleted by %d filters; want the report's wrap alone, and nothing of the listing",
+			len(deletes))
+	}
+}
+
+// TestEachClassTheCatalogueNamesHasAClock: a profile that gives no clock for a class the catalogue's reasons name is
+// refused as the worker opens, naming the class, as that class's cases would open with no time they're due by.
+func TestEachClassTheCatalogueNamesHasAClock(t *testing.T) {
+	_, err := openEditedWorker(t, edit{"moderation.json", []string{`"clocks": {"standard": `, `"clocks": {"urgent": `}})
+	if !errors.Is(err, errNoClock) || !strings.HasSuffix(err.Error(), ": "+standard) {
+		t.Fatalf("openWorker = %v, want errNoClock naming %s", err, standard)
 	}
 }
