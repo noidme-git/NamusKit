@@ -9,7 +9,7 @@ extension ListingEventCodec {
     /// Only the outcome, the reasons and the date are written: a decision's fields, appeal and earlier category stay
     /// with the app's moderation tools.
     ///
-    /// - Throws: ``ListingsError/notFound`` when `id` isn't the address of a listing in this format.
+    /// - Throws: `ListingsError.notFound` when `id` isn't the address of a listing in this format.
     public func label(
         _ decision: ModerationDecision,
         for id: Listing.ID,

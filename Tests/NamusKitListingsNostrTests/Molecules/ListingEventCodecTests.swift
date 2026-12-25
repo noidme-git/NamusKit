@@ -4,10 +4,13 @@ import NamusKitListings
 import NamusKitListingsNostr
 import NamusKitNostr
 import NamusKitPlaces
+import NamusKitPlacesNostr
+import NamusKitTesting
 import Testing
 
-/// A listing as a classified listing's event (NIP-99, kind 30402 by default): the tags it's written with, checked
-/// against the forms NIP-99, NIP-40 and NIP-32 spell, what reads back, and what's refused before it's signed.
+/// A listing's own part of a classified listing's event (NIP-99, kind 30402 by default): the tags it's written with,
+/// checked against the forms NIP-99 and NIP-40 spell, what reads back, other clients' listings, and the moderators'
+/// labels (NIP-32).
 struct ListingEventCodecTests {
     let codec: ListingEventCodec
 
@@ -15,114 +18,97 @@ struct ListingEventCodecTests {
         codec = ListingEventCodec(categories: try Samples.categories())
     }
 
-    func signed(_ event: UnsignedEvent, by key: PrivateKey = Samples.seller) throws -> Event {
-        try event.signed(with: key)
+    /// The event of `listing` with the tags the area's mapping adds: its key, its cells in the town square from length
+    /// 3 to 5, its category's path and its expiry, signed by `key`.
+    func event(
+        of listing: Listing,
+        kind: Event.Kind = .classifiedListing,
+        by key: PrivateKey = Samples.seller
+    ) throws -> Event {
+        let (content, tags) = try codec.encode(listing)
+        let area = [
+            Event.Tag.identifier(Samples.postKey), Event.Tag("g", ["u28"]), Event.Tag("g", ["u281"]),
+            Event.Tag("g", ["u281z"]), Event.Tag("t", ["vehicles"]), Event.Tag("t", ["bicycles"])
+        ]
+        return try UnsignedEvent(
+            author: key.publicKey, kind: kind, tags: area + tags, content: content, createdAt: Samples.now
+        ).signed(with: key)
     }
 
-    /// The sample content with its place named only, so it reads back as it was: a place's coordinate reads back as
-    /// the centre of its smallest cell.
-    static func namedPlaceContent() -> ListingContent {
+    /// The sample content placed at the middle of its finest cell, as it reads back.
+    static func placedContent() -> ListingContent {
         var content = Samples.content()
-        content.locality = Listing.Locality(name: "Old Town")
+        content.locality = Listing.Locality(name: "Old Town", coordinate: Geohash(rawValue: "u281z")?.center)
         return content
+    }
+
+    /// `listing` as the codec reads it back: with no expiry, which the area's mapping reads from the event.
+    static func readBack(_ listing: Listing) -> Listing {
+        var listing = listing
+        listing.expirationDate = nil
+        return listing
     }
 
     // MARK: Writing
 
     @Test func aListingIsWrittenAsAClassifiedListing() throws {
-        let event = try codec.event(for: Samples.listing())
+        let (content, tags) = try codec.encode(Samples.listing())
 
-        #expect(event.kind.rawValue == 30402)
-        #expect(event.author == Samples.seller.publicKey)
-        #expect(event.createdAt == Samples.now)
-        #expect(event.content == "Serviced last spring.")
-        #expect(event.tags.map(\.fields) == [
-            ["d", "write-1"],
+        #expect(content == "Serviced last spring.")
+        #expect(tags.map(\.fields) == [
             ["title", "Road bicycle"],
             ["published_at", "1800000000"],
             ["status", "active"],
             ["price", "450", "EUR"],
-            ["t", "vehicles"],
-            ["t", "bicycles"],
+            ["negotiable", "true"],
             ["location", "Old Town"],
-            ["g", "u28"],
-            ["g", "u281"],
-            ["g", "u281z"],
             ["image", Samples.photoURL.absoluteString],
             ["imeta", "url \(Samples.photoURL.absoluteString)", "id photo-1", "alt The bicycle from the side"],
-            ["spec", "frame-size", "56"],
-            ["L", "listing"],
-            ["l", "negotiable", "listing"],
-            ["expiration", "1802592000"]
+            ["spec", "frame-size", "56"]
         ])
     }
 
     @Test func aWrittenListingReadsBackAsItWas() throws {
-        var content = Samples.content()
-        content.locality = Listing.Locality(name: "Old Town")
-        content.attributes = [
-            Samples.model: .text("Sprint 3"),
-            Samples.frameSize: .number(56.5),
-            Samples.deposit: .money(50, currencyCode: "EUR"),
-            Samples.colours: .choice(["red", "blue"]),
-            Samples.serviced: .flag(true),
-            Samples.availableFrom: .date(DateComponents(year: 2027, month: 2, day: 1))
-        ]
-        let listing = Samples.listing(content: content)
+        let listing = Samples.listing(content: Self.placedContent())
+        let event = try event(of: listing)
 
-        let read = try #require(codec.listing(from: signed(codec.event(for: listing))))
-
-        #expect(read == listing)
-    }
-
-    @Test func theListingsIdentifierIsItsAddress() throws {
-        let key = ListingWrite.ID.sample("write-1")
-        let id = codec.listingID(for: key, by: Samples.seller.publicKey)
-
-        #expect(id == Samples.listingID)
-        let address = Event.Address(kind: 30402, author: Samples.seller.publicKey, identifier: "write-1")
-        #expect(codec.address(of: id) == address)
-        #expect(codec.address(of: .sample("30403:\(Samples.seller.publicKey.hexEncodedString()):write-1")) == nil)
-        #expect(codec.address(of: .sample("write-1")) == nil)
-    }
-
-    @Test func aChangeKeyTooLongForAnAddressGivesAShorterIdentifierEveryTime() throws {
-        let key = ListingWrite.ID.sample(String(repeating: "k", count: 100))
-        let id = codec.listingID(for: key, by: Samples.seller.publicKey)
-
-        #expect(id.rawValue.utf8.count <= 128)
-        #expect(id == codec.listingID(for: key, by: Samples.seller.publicKey))
-        #expect(id != codec.listingID(for: .sample(String(repeating: "k", count: 99)), by: Samples.seller.publicKey))
+        #expect(codec.decode(event) == Self.readBack(listing))
     }
 
     @Test(arguments: [
-        (Listing.State.paused, nil, "paused"),
-        (.closed, Listing.Closing(outcome: .completed, closedDate: Samples.now), "sold"),
-        (.closed, Listing.Closing(outcome: .withdrawn, closedDate: Samples.now), "closed")
+        (Listing.State.live, nil, "active"),
+        (.closed, Listing.Closing(outcome: .completed, closedDate: Samples.now), "sold")
     ])
     func aListingsStateIsItsStatus(state: Listing.State, closing: Listing.Closing?, status: String) throws {
-        let listing = Samples.listing(content: Self.namedPlaceContent(), state: state, closing: closing)
-        let event = try codec.event(for: listing)
+        let listing = Samples.listing(content: Self.placedContent(), state: state, closing: closing)
+        let event = try event(of: listing)
 
         #expect(event.tags(named: "status").map(\.fields) == [["status", status]])
-        #expect(try codec.listing(from: signed(event)) == listing)
+        #expect(codec.decode(event) == Self.readBack(listing))
     }
 
-    @Test(arguments: [Listing.State.draft, .inReview, .expired, .rejected, .removed])
-    func onlyLivePausedAndClosedListingsAreWritten(state: Listing.State) {
-        #expect(throws: ListingsError.notAllowed) { try codec.event(for: Samples.listing(state: state)) }
+    /// A listing paused or closed without a deal is withdrawn rather than posted, and one in any other state is
+    /// never its owner's to post.
+    @Test(arguments: [
+        (Listing.State.paused, nil),
+        (.closed, Listing.Closing(outcome: .withdrawn, closedDate: Samples.now)),
+        (.draft, nil), (.inReview, nil), (.expired, nil), (.rejected, nil), (.removed, nil)
+    ] as [(Listing.State, Listing.Closing?)])
+    func onlyLiveAndSoldListingsArePosted(state: Listing.State, closing: Listing.Closing?) {
+        #expect(throws: AreaPostError.unsupported) {
+            try codec.encode(Samples.listing(state: state, closing: closing))
+        }
     }
 
     @Test func aPriceCarriesItsPeriodAndUpperAmount() throws {
-        var content = Samples.content()
+        var content = Self.placedContent()
         content.pricing = Listing.Pricing(amount: 12.5, upperAmount: 15, currencyCode: "EUR", period: .hour)
-        let listing = Samples.listing(content: content)
-        let event = try codec.event(for: listing)
+        let event = try event(of: Samples.listing(content: content))
 
         #expect(event.tags(named: "price").map(\.fields) == [["price", "12.5", "EUR", "hour"]])
         #expect(event.tags(named: "price_max").map(\.fields) == [["price_max", "15"]])
-        #expect(event.tags(named: "l").isEmpty)
-        #expect(try codec.listing(from: signed(event))?.content.pricing == content.pricing)
+        #expect(event.tags(named: "negotiable").isEmpty)
+        #expect(codec.decode(event)?.content.pricing == content.pricing)
     }
 
     @Test func attributesAreWrittenAsSpecsAndReadByTheSchema() throws {
@@ -133,9 +119,9 @@ struct ListingEventCodecTests {
             Samples.serviced: .flag(false),
             Samples.availableFrom: .date(DateComponents(year: 2027, month: 2, day: 1))
         ]
-        let event = try codec.event(for: Samples.listing(content: content))
+        let (_, tags) = try codec.encode(Samples.listing(content: content))
 
-        #expect(event.tags(named: "spec").map(\.fields) == [
+        #expect(tags.filter { $0.name == "spec" }.map(\.fields) == [
             ["spec", "available-from", "2027-02-01"],
             ["spec", "colours", "blue"],
             ["spec", "colours", "red"],
@@ -145,9 +131,9 @@ struct ListingEventCodecTests {
     }
 
     @Test func specsTheSchemaDoesntKnowOrCantReadAreLeftOut() throws {
-        let event = UnsignedEvent(
+        let event = try UnsignedEvent(
             author: Samples.seller.publicKey,
-            kind: 30402,
+            kind: .classifiedListing,
             tags: [
                 .identifier("other-client"), Event.Tag("title", ["A bicycle"]), Event.Tag("t", ["bicycles"]),
                 Event.Tag("spec", ["frame-size", "large"]),
@@ -156,44 +142,25 @@ struct ListingEventCodecTests {
                 Event.Tag("spec", ["available-from", "2027-13-01"])
             ],
             createdAt: Samples.now
-        )
+        ).signed(with: Samples.seller)
 
-        #expect(try codec.listing(from: signed(event))?.content.attributes == [Samples.serviced: .flag(true)])
+        #expect(codec.decode(event)?.content.attributes == [Samples.serviced: .flag(true)])
     }
 
     @Test func photosMustBeUploadedFirst() {
         var content = Samples.content()
         content.photos.append(Listing.Photo(id: .sample("photo-2")))
-        #expect(throws: ListingsError.invalid([ListingProblem(.photos, .missing)])) {
-            try codec.event(for: Samples.listing(content: content))
-        }
-    }
-
-    @Test func aListingTooLargeForTheEventIsRefused() {
-        let content = Samples.content(details: String(repeating: "a", count: 40_000))
-        #expect(throws: ListingsError.limitReached) { try codec.event(for: Samples.listing(content: content)) }
-    }
-
-    @Test func aListingOfAnotherOwnerThanItsAddressIsRefused() {
-        var listing = Samples.listing()
-        listing.owner = .sample(Samples.buyer.publicKey.hexEncodedString())
-        #expect(throws: ListingsError.notAllowed) { try codec.event(for: listing) }
-    }
-
-    @Test func aListingInACategoryTheCatalogueDoesntHaveIsRefused() {
-        var listing = Samples.listing()
-        listing.categoryID = .sample("boats")
-        #expect(throws: ListingsError.invalid([ListingProblem(.category, .notAnOption)])) {
-            try codec.event(for: listing)
+        #expect(throws: AreaPostError.invalid(field: "image")) {
+            try codec.encode(Samples.listing(content: content))
         }
     }
 
     // MARK: Reading
 
     @Test func anotherClientsListingReads() throws {
-        let event = UnsignedEvent(
+        let event = try UnsignedEvent(
             author: Samples.seller.publicKey,
-            kind: 30402,
+            kind: .classifiedListing,
             tags: [
                 .identifier("lh2j8ha"), Event.Tag("title", ["A bicycle"]), Event.Tag("price", ["300", "EUR"]),
                 Event.Tag("status", ["sold"]), Event.Tag("t", ["vehicles"]), Event.Tag("t", ["bicycles"]),
@@ -202,11 +169,11 @@ struct ListingEventCodecTests {
             ],
             content: "Good as new.",
             createdAt: Samples.now
-        )
+        ).signed(with: Samples.seller)
 
-        let listing = try #require(codec.listing(from: signed(event)))
+        let listing = try #require(codec.decode(event))
 
-        #expect(listing.id == .sample("30402:\(Samples.seller.publicKey.hexEncodedString()):lh2j8ha"))
+        #expect(listing.id == .sample("lh2j8ha"))
         #expect(listing.owner == Samples.sellerID)
         #expect(listing.categoryID == Samples.bicycles)
         #expect(listing.state == .closed)
@@ -221,36 +188,39 @@ struct ListingEventCodecTests {
     }
 
     @Test func anEventInNoCategoryTheCatalogueKnowsIsntRead() throws {
-        let event = UnsignedEvent(
+        let event = try UnsignedEvent(
             author: Samples.seller.publicKey,
-            kind: 30402,
+            kind: .classifiedListing,
             tags: [.identifier("x"), Event.Tag("title", ["A boat"]), Event.Tag("t", ["boats"])],
             createdAt: Samples.now
-        )
-        #expect(try codec.listing(from: signed(event)) == nil)
+        ).signed(with: Samples.seller)
+
+        #expect(codec.decode(event) == nil)
     }
 
     @Test func anEventOfAnotherKindIsntAListing() throws {
-        let event = UnsignedEvent(
-            author: Samples.seller.publicKey,
-            kind: 30403,
-            tags: [.identifier("x"), Event.Tag("title", ["A bicycle"]), Event.Tag("t", ["bicycles"])],
-            createdAt: Samples.now
-        )
-        #expect(try codec.listing(from: signed(event)) == nil)
+        let event = try event(of: Samples.listing(), kind: 30403)
+
+        #expect(codec.decode(event) == nil)
     }
 
     @Test func theKindIsTheAppsChoice() throws {
         let codec = ListingEventCodec(format: ListingEventFormat(kind: 30999), categories: try Samples.categories())
-        let id = codec.listingID(for: .sample("write-1"), by: Samples.seller.publicKey)
-        var listing = Samples.listing(content: Self.namedPlaceContent())
-        listing.id = id
+        let listing = Samples.listing(content: Self.placedContent())
+        let event = try event(of: listing, kind: 30999)
 
-        let event = try codec.event(for: listing)
+        #expect(codec.kinds == [30999])
+        #expect(try codec.kind(for: .replaceable(.sample(Samples.postKey))) == 30999)
+        #expect(codec.decode(event) == Self.readBack(listing))
+        #expect(self.codec.decode(event) == nil)
+    }
 
-        #expect(event.kind.rawValue == 30999)
-        #expect(try codec.listing(from: signed(event)) == listing)
-        #expect(try ListingEventCodec(categories: Samples.categories()).listing(from: signed(event)) == nil)
+    @Test func aListingsAddressIsOneOfTheFormatsKind() throws {
+        let address = Event.Address(kind: 30402, author: Samples.seller.publicKey, identifier: Samples.postKey)
+
+        #expect(codec.address(of: Samples.listingID) == address)
+        #expect(codec.address(of: .sample("30403:\(Samples.seller.publicKey.hexEncodedString()):write-1")) == nil)
+        #expect(codec.address(of: .sample(Samples.postKey)) == nil)
     }
 
     // MARK: Moderation labels
@@ -273,7 +243,7 @@ struct ListingEventCodecTests {
             ["a", Samples.listingID.rawValue],
             ["reason", "prohibited-item", "Prohibited item", "Weapons aren't allowed."]
         ])
-        let read = try #require(codec.decision(from: signed(label, by: Samples.moderator)))
+        let read = try #require(codec.decision(from: label.signed(with: Samples.moderator)))
         #expect(read.listingID == Samples.listingID)
         #expect(read.decision == decision)
     }
@@ -287,9 +257,10 @@ struct ListingEventCodecTests {
         ]
         for tags in tags {
             let label = UnsignedEvent(
-                author: Samples.moderator.publicKey, kind: 1985, tags: tags, createdAt: Samples.now
+                author: Samples.moderator.publicKey, kind: .label, tags: tags, createdAt: Samples.now
             )
-            #expect(try codec.decision(from: signed(label, by: Samples.moderator)) == nil)
+            let signed = try label.signed(with: Samples.moderator)
+            #expect(codec.decision(from: signed) == nil)
         }
     }
 }

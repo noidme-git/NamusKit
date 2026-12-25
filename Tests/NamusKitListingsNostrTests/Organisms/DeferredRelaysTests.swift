@@ -19,8 +19,8 @@ struct DeferredRelaysTests {
     let categories: CategoryTree
 
     init() throws {
-        app = PlayedRelay(url: FakeRelays.app, clock: clock)
-        mirror = PlayedRelay(url: FakeRelays.mirror, clock: clock)
+        app = PlayedRelay(url: Marketplace.appURL, clock: clock)
+        mirror = PlayedRelay(url: Marketplace.mirrorURL, clock: clock)
         categories = try Samples.categories()
     }
 
@@ -31,7 +31,11 @@ struct DeferredRelaysTests {
             pool: pool,
             signer: LocalSigner(Samples.seller),
             codec: ListingEventCodec(categories: categories),
-            configuration: .init(relay: FakeRelays.app, mirrorRelays: Set(relays.dropFirst().map(\.url))),
+            configuration: .init(
+                relay: Marketplace.appURL,
+                indexing: Marketplace.indexing,
+                mirrorRelays: Set(relays.dropFirst().map(\.url))
+            ),
             store: store,
             now: { Samples.now }
         )

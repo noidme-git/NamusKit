@@ -1,0 +1,33 @@
+{"expect":{"state":"live"},"input":{"message":"duplicate: have this event"},"name":"duplicate","v":1}
+{"expect":{"state":"inReview"},"input":{"message":"restricted: held for review [hold.new-key]"},"name":"held","v":1}
+{"expect":{"state":"inReview"},"input":{"message":"restricted: held for review [hold.price-outlier@price]"},"name":"held-naming-a-field","v":1}
+{"expect":{"codes":["invalid"],"error":"invalid","fields":["details"]},"input":{"message":"invalid: phone numbers aren't allowed [content.phone@content]"},"name":"field-content","v":1}
+{"expect":{"codes":["invalid"],"error":"invalid","fields":["details"]},"input":{"message":"invalid: the summary is too long [size.summary@summary]"},"name":"field-summary","v":1}
+{"expect":{"codes":["invalid"],"error":"invalid","fields":["title"]},"input":{"message":"invalid: the title is too long [size.title@title]"},"name":"field-title","v":1}
+{"expect":{"codes":["invalid"],"error":"invalid","fields":["price"]},"input":{"message":"invalid: the amount isn't a plain decimal [price.amount@price]"},"name":"field-price","v":1}
+{"expect":{"codes":["invalid"],"error":"invalid","fields":["price"]},"input":{"message":"invalid: the upper amount is below the amount [price.range@price_max]"},"name":"field-price-max","v":1}
+{"expect":{"codes":["invalid"],"error":"invalid","fields":["price"]},"input":{"message":"invalid: not a band of the category [catalogue.label@l]"},"name":"field-label","v":1}
+{"expect":{"codes":["invalid"],"error":"invalid","fields":["photos"]},"input":{"message":"invalid: photos go on the app's server [media.host@image]"},"name":"field-image","v":1}
+{"expect":{"codes":["invalid"],"error":"invalid","fields":["photos"]},"input":{"message":"invalid: a photo's hash is missing [media.hash@imeta]"},"name":"field-imeta","v":1}
+{"expect":{"codes":["invalid"],"error":"invalid","fields":["locality"]},"input":{"message":"invalid: the cells don't make a chain [geo.chain@g]"},"name":"field-geohash","v":1}
+{"expect":{"codes":["invalid"],"error":"invalid","fields":["locality"]},"input":{"message":"invalid: the place's name is too long [size.location@location]"},"name":"field-location","v":1}
+{"expect":{"codes":["invalid"],"error":"invalid","fields":["category"]},"input":{"message":"invalid: not a category of the catalogue [catalogue.category@t]"},"name":"field-topic","v":1}
+{"expect":{"codes":[],"error":"invalid","fields":[]},"input":{"message":"invalid: the key isn't an address key [tags.d@d]"},"name":"field-key","v":1}
+{"expect":{"codes":[],"error":"invalid","fields":[]},"input":{"message":"invalid: the expiry is too far ahead [expiry.range@expiration]"},"name":"field-expiration","v":1}
+{"expect":{"codes":[],"error":"invalid","fields":[]},"input":{"message":"invalid: an attribute the category doesn't have [catalogue.spec@spec]"},"name":"field-spec","v":1}
+{"expect":{"codes":[],"error":"invalid","fields":[]},"input":{"message":"invalid: bad tag"},"name":"invalid-without-a-rule","v":1}
+{"expect":{"error":"limitReached"},"input":{"message":"blocked: five active listings in a category at most [quota.active-per-category]"},"name":"quota-active","v":1}
+{"expect":{"error":"limitReached"},"input":{"message":"rate-limited: ten new listings a day [quota.new-per-day]"},"name":"quota-new-per-day","v":1}
+{"expect":{"error":"rateLimited","retryAfter":3},"input":{"message":"rate-limited: slow down [rate.network retry=3]"},"name":"rate-with-a-wait","v":1}
+{"expect":{"error":"rateLimited"},"input":{"message":"rate-limited: slow down"},"name":"rate-without-a-wait","v":1}
+{"expect":{"error":"unauthorized"},"input":{"message":"auth-required: sign in to post listings"},"name":"auth-required","v":1}
+{"expect":{"error":"notAllowed"},"input":{"message":"blocked: rejected in review"},"name":"rejected-in-review","v":1}
+{"expect":{"error":"notAllowed"},"input":{"message":"blocked: kind 30402 is not accepted by this relay"},"name":"kind-not-accepted","v":1}
+{"expect":{"error":"notAllowed"},"input":{"message":"restricted: members only"},"name":"restricted","v":1}
+{"expect":{"error":"notAllowed"},"input":{"message":"pow: difficulty 20 is less than 28"},"name":"proof-of-work","v":1}
+{"expect":{"error":"notAllowed"},"input":{"message":"invalid: created_at is too old [dates.past]"},"name":"dates-past","v":1}
+{"expect":{"error":"notAllowed"},"input":{"message":"replaced: have newer event"},"name":"replaced","v":1}
+{"expect":{"error":"notAllowed"},"input":{"message":"deleted: user requested deletion"},"name":"deleted","v":1}
+{"expect":{"error":"notAllowed"},"input":{"message":"mute: not passed on"},"name":"muted","v":1}
+{"expect":{"error":"networkUnavailable"},"input":{"message":"error: the database is down"},"name":"relay-error","v":1}
+{"expect":{"error":"networkUnavailable"},"input":{"message":"something went wrong"},"name":"no-code","v":1}
