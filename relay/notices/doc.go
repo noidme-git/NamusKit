@@ -31,7 +31,9 @@
 // A decision's reason travels only in its private notices: a public label says only removed, held or warning. An
 // author's notice carries nothing of the report itself, such as its digest, or of who made it. A notice names its
 // case by its ticket number alone, which reveals nothing of the case to someone who has it. A decision push says
-// only that a notice waits: it gives the ticket number too, and nothing of the decision or of the author's key.
+// only that a notice waits: nothing of the decision, of the author's key, or of the ticket number, which a reporter
+// works out from their report; its collapse ID is made from the ticket number under the author's pass, which no
+// reporter holds.
 // Errors name the rule a value breaks, never the value.
 //
 // The same notice, label or bulletin, given the same time, is the same message or event, by the same ID, so a step

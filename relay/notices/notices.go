@@ -56,8 +56,9 @@ type Options struct {
 	Zone *time.Location
 	// DecisionTemplate names the push relay's template that wakes an author's device when a notice of a decision on
 	// what they posted waits for them, such as listing.decision in a listings page's set: 1 to 128 ASCII letters,
-	// digits, and - _ . or :; empty for none. A decision push asks for the case's ticket number as its collapse ID
-	// (DecisionPush), so the template takes the collapse ID a request asks for, as listing.decision does.
+	// digits, and - _ . or :; empty for none. A decision push asks for a collapse ID of its own for each case
+	// (DecisionPush), so the template takes the collapse ID a request asks for, with no prefix, as listing.decision
+	// does.
 	DecisionTemplate string
 }
 
