@@ -28,6 +28,20 @@ struct WindowedViewTests {
 
         #expect(!window.slideScroll(by: CGVector(dx: 100, dy: 0)))
     }
+
+    @Test("A window's wait stops asking once what it waits for holds")
+    func settleStopsOnceDone() {
+        let window = WindowedView(Color.clear)
+        defer { window.close() }
+        var asked = 0
+
+        window.settle(turns: 10) {
+            asked += 1
+            return true
+        }
+
+        #expect(asked == 1)
+    }
 }
 
 /// Two pages side by side in a lazy stack, in a scroll view one page wide, the first telling whether any of it shows
