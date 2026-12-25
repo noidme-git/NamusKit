@@ -10,8 +10,9 @@
 //	{"id":"…","action":"reject","msg":"blocked: kind 7 is not accepted"}
 //
 // ParseRequest reads a request strictly, as package strict reads every relay file, so the plugin decides only on a
-// request of the shape it knows. Reply writes the answer to one from a policy.Verdict. EventID finds the event a line
-// ParseRequest refused names, so the plugin answers for that event even then.
+// request of the shape it knows, and it tells a request of another type from a line it can't read. Reply writes the
+// answer to one from a policy.Verdict. EventID finds the event a line ParseRequest refused names, so the plugin
+// answers for that event even then.
 //
 // It reads and writes values only: the plugin's command reads the lines, limits how long one may be, and writes the
 // replies.
@@ -37,7 +38,9 @@ import (
 // NotLowercaseHex for an authed that isn't a key. None repeats a value.
 const (
 	// UnknownType is a request of a type other than "new", the one the protocol has: the plugin knows no answer to
-	// it.
+	// it. ParseRequest gives it alone, at $.type, whatever else the request holds, since its other keys and values
+	// are its own type's, so a plugin tells a request of another type from a line it can't read, and answers each as
+	// it chooses.
 	UnknownType strict.Problem = `a request type other than "new"`
 	// UnknownSource is a sourceType other than the five the protocol names, exactly as it writes them: those of
 	// policy.SourceType.
@@ -106,13 +109,20 @@ func (s *signedEvent) UnmarshalJSON(raw []byte) error {
 // seconds from 0 to 2^53 − 1; sourceType one of the five the protocol names; for a client's source, sourceInfo its
 // address, IPv4 or IPv6 as its sourceType says; and authed empty or a public key, as 64 lowercase hex digits. A
 // refusal is a strict.Errors: strict's own, for a line it refuses, the event's included at their paths under
-// $.event, or else the values this package refuses, at once, in the protocol's order.
+// $.event, or else the values this package refuses, at once, in the protocol's order. A request of another type, an
+// object that strict reads with any keys and whose type is text other than "new", is refused with UnknownType alone.
 //
 // It doesn't verify the event's ID or signature: the relay did before it asked.
 func ParseRequest(line []byte) (Request, error) {
 	var wire wireRequest
 	if err := strict.Decode(line, &wire); err != nil {
+		if isOtherType(line) {
+			return Request{}, otherType()
+		}
 		return Request{}, err
+	}
+	if wire.Type != nil && *wire.Type != newRequest {
+		return Request{}, otherType()
 	}
 	var refusals strict.Collector
 	present := func(path string, isPresent bool) bool {
@@ -121,9 +131,7 @@ func ParseRequest(line []byte) (Request, error) {
 		}
 		return isPresent
 	}
-	if present("$.type", wire.Type != nil) && *wire.Type != newRequest {
-		refusals.Refuse("$.type", UnknownType)
-	}
+	present("$.type", wire.Type != nil)
 	present("$.event", wire.Event != nil)
 	if present("$.receivedAt", wire.ReceivedAt != nil) && (*wire.ReceivedAt < 0 || *wire.ReceivedAt > latestDate) {
 		refusals.Refuse("$.receivedAt", nostr.OutOfRange)
@@ -157,6 +165,24 @@ func ParseRequest(line []byte) (Request, error) {
 		Address:  address,
 		Authed:   authed,
 	}, nil
+}
+
+// otherType is ParseRequest's refusal of a request of another type: UnknownType, alone, at $.type.
+func otherType() error {
+	return strict.Errors{{Path: "$.type", Problem: UnknownType}}
+}
+
+// isOtherType reports whether line is a request of another type: an object that strict reads with any keys, none
+// twice at any depth, whose type is text other than "new". It checks none of its other keys and values, which are its
+// own type's.
+func isOtherType(line []byte) bool {
+	var keys map[string]json.RawMessage
+	if strict.Decode(line, &keys) != nil {
+		return false
+	}
+	raw, given := keys["type"]
+	var requestType string
+	return given && strict.Decode(raw, &requestType) == nil && requestType != newRequest
 }
 
 // isSourceType reports whether source is one of the five the protocol names, exactly as it writes them.
