@@ -7,9 +7,10 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// The service on a real pool whose health defers a write at a relay, a mirror resting or with its writes paused, or
-/// the app's relay with its writes paused: that relay isn't done with the change, which fails in a way that's sent
-/// again, and reaches it once the pool's clock ends the wait.
+/// The service on a real pool whose health defers a write at a relay. A mirror resting or with its writes paused isn't
+/// done with a listing it holds: the app's relay's answer decides the deletion, and the mirror stays recorded, so the
+/// listing's next deletion reaches it. A change the app's relay's paused writes keep back fails in a way that's sent
+/// again. Each reaches its relay once the pool's clock ends the wait.
 @Suite(.timeLimit(.minutes(1)))
 struct DeferredRelaysTests {
     let clock = ManualClock()
@@ -53,23 +54,20 @@ struct DeferredRelaysTests {
     }
 
     @Test(arguments: [["rate-limited: slow down"], Array(repeating: "error: the disk is full", count: 3)])
-    func aMirrorThePoolDefersAtIsSentTheDeletionOnceItsWaitEnds(answers: [String]) async throws {
+    func aMirrorThePoolDefersADeletionAtIsSentTheNextOneOnceItsWaitEnds(answers: [String]) async throws {
         let (service, pool) = service(over: [app, mirror])
         let serving = try await start(pool, serving: [app, mirror])
-        var listings: [Listing.ID] = []
+        let listing = try await service.create(in: Samples.bicycles, Samples.content(), key: .sample("write-0")).id
         for (index, answer) in answers.enumerated() {
             await mirror.answer(answer)
-            let key = ListingWrite.ID.sample("write-\(index)")
-            listings.append(try await service.create(in: Samples.bicycles, Samples.content(), key: key).id)
+            _ = try await service.create(in: Samples.bicycles, Samples.content(), key: .sample("write-\(index + 1)"))
         }
 
-        await #expect(throws: ListingsError.serverUnavailable) {
-            try await service.delete(listings[0], key: .sample("delete-1"))
-        }
+        try await service.delete(listing, key: .sample("delete-1"))
         #expect(await mirror.received.map(\.kind).contains(.deletion) == false)
 
         clock.advance(by: .seconds(60))
-        try await service.delete(listings[0], key: .sample("delete-1"))
+        try await service.delete(listing, key: .sample("delete-2"))
 
         #expect(await mirror.received.last?.kind == .deletion)
         await pool.stop()
@@ -85,7 +83,7 @@ struct DeferredRelaysTests {
             try await service.create(in: Samples.bicycles, Samples.content(), key: key)
         }
 
-        await #expect(throws: ListingsError.serverUnavailable) {
+        await #expect(throws: ListingsError.networkUnavailable) {
             try await service.create(in: Samples.bicycles, Samples.content(), key: key)
         }
         #expect(await app.received.count == 1)
