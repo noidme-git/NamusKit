@@ -16,6 +16,10 @@ public enum AreaPostError: Error, Sendable, Hashable {
     case unauthorized
     /// No backend could be reached, or none could do it now.
     case unavailable
+    /// The backend has withdrawn the posts, so it serves none of what it withdrew, but copies of them elsewhere, such
+    /// as on a mirror, may take the withdrawal only later. What follows a withdrawal can go ahead; send the same key
+    /// again later, and the withdrawal reaches those copies.
+    case copiesPending
     /// The post is larger than the backend takes.
     case tooLarge
     /// The backend doesn't do this, or not for this post, such as withdrawing an ephemeral one.

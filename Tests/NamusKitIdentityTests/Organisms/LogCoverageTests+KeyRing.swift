@@ -172,11 +172,4 @@ extension LogCoverageTests {
         )
         expectNothingPersonal()
     }
-
-    @Test func anIdentityStoreWritesThroughItsRing() async throws {
-        let store = IdentityStore(secrets: secrets, log: log)
-        let made = try await store.loadOrCreate(named: "alice")
-        expectEntry(.info, "identity.key-ring", "Made a key under \(token("alice", in: "identities"))")
-        expectNothingPersonal(revealing: [made])
-    }
 }

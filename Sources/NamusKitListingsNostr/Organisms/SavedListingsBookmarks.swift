@@ -88,7 +88,7 @@ actor SavedListingsBookmarks: SavedListingsSync {
             log.debug("The listing \(redacted: id.rawValue) is already \(public: isSaved ? "saved" : "not saved")")
             return
         }
-        let date = max(Self.second(of: now()), (saved?.date ?? .distantPast).addingTimeInterval(1))
+        let date = VersionDating.version(after: saved?.date, madeAt: now())
         if isSaved {
             list.privateItems.append(ListEvent.Item(Event.Tag("a", [address.tagValue, "", TagText.seconds(date)])))
         } else {
@@ -172,15 +172,18 @@ actor SavedListingsBookmarks: SavedListingsSync {
         throw error
     }
 
-    /// What the app's relay's answer to a list means: nil when it keeps the list.
+    /// What the app's relay's answer to a list means: nil when it keeps the list. A retry is rate-limited as the pool
+    /// reads it, its ``PublishResult/rateLimit``, a pause on the relay's writes among it; else a relay that couldn't be
+    /// reached, or isn't there, is unavailable as the network, and one that answered as the server.
     static func error(of result: PublishResult, at relay: URL) -> ListingsError? {
         switch result.verdict {
         case .accepted, .held:
             return nil
-        case .retry(let after):
+        case .retry:
+            if let rateLimit = result.rateLimit {
+                return .rateLimited(retryAfter: rateLimit.retryAfter)
+            }
             switch result.outcomes[relay] {
-            case .refused(let reason)? where reason.meaning(held: nil) == .retrySoon:
-                return .rateLimited(retryAfter: after)
             case .failed?, nil:
                 return .networkUnavailable
             default:
@@ -203,11 +206,6 @@ actor SavedListingsBookmarks: SavedListingsSync {
         guard tag.name == "a", let id = tag.value.flatMap(Listing.ID.init(rawValue:)), codec.address(of: id) != nil
         else { return nil }
         return id
-    }
-
-    /// `date` to the second below, as events date themselves.
-    private static func second(of date: Date) -> Date {
-        Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
     }
 
     /// Waits until no other change is under way, then starts this one.

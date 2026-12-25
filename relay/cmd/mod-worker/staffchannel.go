@@ -45,7 +45,7 @@ func (c controlConfig) check(path string, refusals *strict.Collector) {
 }
 
 // errNoChannel is a configuration a bridge is run with that serves no staff channel.
-var errNoChannel = errors.New("the configuration serves no staff channel: give it control's socket")
+const errNoChannel problem = "the configuration serves no staff channel: give it control's socket"
 
 // sessionLine is the line a bridge opens a session with, before the session's requests: the protocol's version, and
 // the member of staff the session is for, by the identity the operator's access system gives them.

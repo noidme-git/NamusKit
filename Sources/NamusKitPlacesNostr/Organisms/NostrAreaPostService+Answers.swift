@@ -6,18 +6,16 @@ import NamusKitPlaces
 // MARK: What answers mean
 
 extension NostrAreaPostService {
-    /// What `result` means for a write: nil when the relays have it, posted or held.
+    /// What `result` means for a write: nil when the relays have it, posted or held. A retry is rate-limited as the
+    /// pool reads it, its ``PublishResult/rateLimit``, a pause on the relays' writes among it, and else unavailable.
+    /// That reads only the relays the plan's acceptance counts, the configured ones when there are, so a mirror's rate
+    /// limit never stands for their silence or their error.
     static func error(of result: PublishResult, held: RelayReason.Pattern?) -> AreaPostError? {
         switch result.verdict {
         case .accepted, .held:
             return nil
-        case .retry(let after?):
-            return .rateLimited(retryAfter: after)
-        case .retry(nil):
-            let isRateLimited = result.outcomes.values.contains { outcome in
-                if case .refused(let reason) = outcome { reason.meaning(held: held) == .retrySoon } else { false }
-            }
-            return isRateLimited ? .rateLimited(retryAfter: nil) : .unavailable
+        case .retry:
+            return result.rateLimit.map { .rateLimited(retryAfter: $0.retryAfter) } ?? .unavailable
         case .refused(let reason):
             return error(refusal: reason, held: held)
         case .refusedLocally(.tooLarge):
@@ -55,6 +53,11 @@ extension NostrAreaPostService {
         }.keys)
     }
 
+    /// The relays that took the event: those that said OK.
+    static func accepting(_ outcomes: [URL: PublishOutcome]) -> Set<URL> {
+        Set(outcomes.filter { $0.value.isAccepted }.keys)
+    }
+
     /// The relays that answered for good: those that took the event or had it, held it, or refused it in a way sending
     /// it again won't change.
     static func answered(_ outcomes: [URL: PublishOutcome], held: RelayReason.Pattern?) -> Set<URL> {
@@ -74,49 +77,15 @@ extension NostrAreaPostService {
     }
 
     /// Those of `relays` that may take the deletion `result` answers when it's sent again: each the relay service
-    /// deferred it at for the relay's health, with the wait until it takes writes again, and each whose answer, read
-    /// as ``mayTakeLater(_:held:)`` reads it, says so, with the wait a rate-limited one asks for.
-    static func pending(
-        of relays: Set<URL>,
-        in result: PublishResult,
-        held: RelayReason.Pattern?
-    ) -> PendingRelays {
-        var pending = PendingRelays()
-        for url in relays {
-            if let wait = result.deferred[url] {
-                pending.relays.insert(url)
-                pending.waits.append(wait)
-            } else if let outcome = result.outcomes[url], mayTakeLater(outcome, held: held) {
-                pending.relays.insert(url)
-                if case .refused(let reason) = outcome, reason.meaning(held: held) == .retrySoon {
-                    pending.waits.append(reason.retryAfter)
-                }
+    /// deferred it at for the relay's health, its writes paused or resting, and each whose answer, read as
+    /// ``mayTakeLater(_:held:)`` reads it, says so. A wait either asks for is no wait of the withdrawal's: the
+    /// configured relays have the deletion.
+    static func pending(of relays: Set<URL>, in result: PublishResult, held: RelayReason.Pattern?) -> Set<URL> {
+        relays.filter { url in
+            if result.deferred[url] != nil {
+                return true
             }
-        }
-        return pending
-    }
-
-    /// The relays a withdrawal's deletions may still reach when they're sent again, and the waits they ask for.
-    struct PendingRelays {
-        /// The relays that may take a deletion when it's sent again.
-        var relays: Set<URL> = []
-        /// The wait of each that asks to wait rather than failed: one deferred for its health, and one rate-limited,
-        /// nil when it gave no wait.
-        var waits: [Duration?] = []
-
-        /// What the withdrawal throws while a relay is pending: ``AreaPostError/rateLimited(retryAfter:)``, for the
-        /// longest wait given, when one asks to wait, else ``AreaPostError/unavailable``; nil when none is pending.
-        var error: AreaPostError? {
-            if relays.isEmpty {
-                return nil
-            }
-            return waits.isEmpty ? .unavailable : .rateLimited(retryAfter: waits.compactMap(\.self).max())
-        }
-
-        /// Adds the relays another deletion of the withdrawal may still reach.
-        mutating func formUnion(_ other: Self) {
-            relays.formUnion(other.relays)
-            waits += other.waits
+            return result.outcomes[url].map { mayTakeLater($0, held: held) } ?? false
         }
     }
 

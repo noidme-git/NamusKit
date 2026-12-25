@@ -69,22 +69,16 @@ struct DeletionTests {
     }
 
     /// A mirror that took the listing answers its deletion in a way sending it again may change: a rate limit, its own
-    /// error, a want of credentials. The delete fails in a way the centre's outbox sends again, and the same delete,
-    /// after a relaunch, reaches the mirror.
-    @Test(arguments: [
-        ("rate-limited: slow down", ListingsError.rateLimited(retryAfter: nil)),
-        ("error: try later", ListingsError.networkUnavailable),
-        ("auth-required: who are you", ListingsError.networkUnavailable)
-    ])
-    func aMirrorThatMayTakeTheDeletionLaterFailsTheDeleteUntilItDoes(
-        refusal: String,
-        error: ListingsError
-    ) async throws {
+    /// error, a want of credentials. The delete stands at the app's relay and fails as the server unavailable, which
+    /// the centre's outbox sends again for that change alone, and the same delete, after a relaunch, sends the same
+    /// deletion to the mirror alone.
+    @Test(arguments: ["rate-limited: slow down", "error: try later", "auth-required: who are you"])
+    func aMirrorThatMayTakeTheDeletionLaterFailsTheDeleteUntilItDoes(refusal: String) async throws {
         let id = try await market.service().create(in: Samples.bicycles, Samples.content(), key: Samples.write).id
         market.advance(by: 60)
         await market.mirror.setPolicy { event in event.kind == .deletion ? RelayReason(refusal) : nil }
 
-        await #expect(throws: error) {
+        await #expect(throws: ListingsError.serverUnavailable) {
             try await market.service().delete(id, key: .sample("delete-1"))
         }
         #expect(await market.mirror.storedEvents.map(\.kind) == [.listing])
@@ -93,7 +87,10 @@ struct DeletionTests {
         market.advance(by: 60)
         try await market.service().delete(id, key: .sample("delete-1"))
 
+        #expect(await kinds(sentTo: market.app) == [.listing, .deletion])
         #expect(await kinds(sentTo: market.mirror) == [.listing, .deletion, .deletion])
+        let deletion = try #require(await market.app.receivedEvents.last)
+        #expect(await market.mirror.receivedEvents.last?.id == deletion.id, "The mirror gets the same deletion")
         #expect(await market.mirror.storedEvents.filter { $0.kind == .listing }.isEmpty)
     }
 

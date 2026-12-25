@@ -63,7 +63,11 @@ struct RelayPoolStoredEventsTests {
                 _ = try await socket.nextClientMessage()
             }
             return Subscribed(
-                pool: pool, first: sockets[0], second: sockets[1], updates: subscription.makeAsyncIterator()
+                pool: pool,
+                relays: [first.relay, second.relay],
+                first: sockets[0],
+                second: sockets[1],
+                updates: subscription.makeAsyncIterator()
             )
         }
 
@@ -73,10 +77,11 @@ struct RelayPoolStoredEventsTests {
         }
     }
 
-    /// A subscription with no time limit: its pool, kept while the test reads, both relays' sockets, each once it has
-    /// the request, and the updates.
+    /// A subscription with no time limit: its pool and both relays, kept while the test reads, so a relay that leaves
+    /// the pool lives on as an app's would; both relays' sockets, each once it has the request; and the updates.
     private struct Subscribed {
         let pool: RelayPool
+        let relays: [Relay]
         let first: ScriptedSocket
         let second: ScriptedSocket
         var updates: Subscription.AsyncIterator
@@ -122,6 +127,28 @@ struct RelayPoolStoredEventsTests {
         let stored = try makeEvent("stored")
         subscribed.first.deliver(.event(subscriptionID: "lists", stored))
         #expect(await subscribed.updates.next() == .event(stored, relay: relayURL))
+
+        subscribed.first.deliver(.endOfStoredEvents(subscriptionID: "lists"))
+        #expect(await subscribed.updates.next() == .endOfStoredEvents)
+    }
+
+    @Test("With no time limit, a relay removed before it answers has closed, and the end comes with the others'")
+    func aRemovedRelayHasClosed() async throws {
+        var subscribed = try await Harness().subscribed("lists")
+
+        subscribed.first.deliver(.endOfStoredEvents(subscriptionID: "lists"))
+        await subscribed.pool.remove(otherRelayURL)
+
+        #expect(await subscribed.updates.next() == .closed(SubscriptionMerge.leftThePool, relay: otherRelayURL))
+        #expect(await subscribed.updates.next() == .endOfStoredEvents)
+    }
+
+    @Test("With no time limit, a relay replaced in the pool has closed, and the end comes with the others'")
+    func aReplacedRelayHasClosed() async throws {
+        var subscribed = try await Harness().subscribed("lists")
+
+        await subscribed.pool.add(RelayHarness(url: otherRelayURL).relay)
+        #expect(await subscribed.updates.next() == .closed(SubscriptionMerge.leftThePool, relay: otherRelayURL))
 
         subscribed.first.deliver(.endOfStoredEvents(subscriptionID: "lists"))
         #expect(await subscribed.updates.next() == .endOfStoredEvents)

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -270,7 +269,7 @@ func openBans(path string, p parts) (*banfile.Reader, error) {
 }
 
 // errNoClock is a catalogue's clock class the profile gives no clock for, so its cases would open with no due time.
-var errNoClock = errors.New("the profile's clocks give none for a class the catalogue names")
+const errNoClock problem = "the profile's clocks give none for a class the catalogue names"
 
 // journalOpen opens the follower's resume journal named name in folder.
 func journalOpen(folder, name string, p parts) (*journal.Journal[follow.ResumePoint], error) {
@@ -373,7 +372,7 @@ func subjectFilter(subject cases.Subject) (nostr.Filter, bool) {
 }
 
 // errStoredRead is a stored read that gave more events than one subject has.
-var errStoredRead = errors.New("a read of one subject's stored events that gave more than a subject has")
+const errStoredRead failure = "a read of one subject's stored events that gave more than a subject has"
 
 // mostOfASubject is the most stored events one subject's read takes: an event's one, or an address's versions, which
 // a relay keeps one of, but for a crowd of versions dated into one second.

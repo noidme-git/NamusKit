@@ -41,7 +41,7 @@ func (k Kind) Class() KindClass {
 	return Regular
 }
 
-// isValid reports whether the kind is one NIP-01 has.
-func (k Kind) isValid() bool {
+// IsValid reports whether the kind is one NIP-01 has: 0 to 65,535.
+func (k Kind) IsValid() bool {
 	return k >= 0 && k <= largestKind
 }

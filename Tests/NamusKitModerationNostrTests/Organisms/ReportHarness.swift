@@ -182,6 +182,20 @@ struct ReportHarness {
         relays: [ScriptedSocket]? = nil,
         answering answers: [@Sendable (Event) -> RelayMessage] = [ReportHarness.accepted]
     ) async throws -> Filing {
+        let relays = relays ?? [sockets.operatorRelay]
+        return try await file(report, copies: copies, on: sockets, answers: answers.flatMap { answer in
+            relays.map { (socket: $0, answer: answer) }
+        })
+    }
+
+    /// Files `report` while the catalogue's relay answers with `copies`, and each socket of `answers`, in turn,
+    /// answers the next event it's sent with its answer: for relays that answer one report each in their own way.
+    func file(
+        _ report: Report,
+        copies: [Event] = [],
+        on sockets: Sockets,
+        answers: [(socket: ScriptedSocket, answer: @Sendable (Event) -> RelayMessage)]
+    ) async throws -> Filing {
         let service = service
         let filing = Task { () async -> Result<ReportTicket.Update, ModerationError> in
             do throws(ModerationError) {
@@ -193,12 +207,10 @@ struct ReportHarness {
         let (id, _) = try await catalogueRelay.nextRequest(on: sockets.catalogue)
         sockets.catalogue.answer(id, with: copies)
         var events: [Event] = []
-        for answer in answers {
-            for socket in relays ?? [sockets.operatorRelay] {
-                let event = try await Self.nextEvent(on: socket)
-                events.append(event)
-                socket.deliver(answer(event))
-            }
+        for (socket, answer) in answers {
+            let event = try await Self.nextEvent(on: socket)
+            events.append(event)
+            socket.deliver(answer(event))
         }
         return Filing(outcome: await filing.value, events: events)
     }

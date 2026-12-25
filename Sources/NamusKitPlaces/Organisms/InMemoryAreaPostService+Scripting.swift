@@ -33,7 +33,8 @@ extension InMemoryAreaPostService {
 
     /// Makes every call of `kind` fail with `error` from now on, before it does anything, or work again when `error`
     /// is nil. A publish or a withdrawal whose key has its answer still gets that answer, as a backend gives what it
-    /// kept for a key.
+    /// kept for a key. A withdrawal set to fail with ``AreaPostError/copiesPending`` withdraws first, as that error
+    /// says the backend did.
     public func setError(_ error: AreaPostError?, for kind: Request.Kind) {
         errors[kind] = error
     }

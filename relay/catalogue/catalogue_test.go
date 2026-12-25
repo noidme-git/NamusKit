@@ -182,6 +182,25 @@ func TestCheckLabelsTakesOnlyTheCategorysAttributes(t *testing.T) {
 	}
 }
 
+func TestSplitLabelGivesItsAttributesNameAndValue(t *testing.T) {
+	tests := []struct {
+		label, name, value string
+		hasValue           bool
+	}{
+		{"power:cordless", "power", "cordless", true},
+		{"aspect:16:9", "aspect", "16:9", true}, // a value may hold a colon, a name never does
+		{"boxed", "boxed", "", false},           // a flag
+		{"teeth:", "teeth", "", true},
+	}
+	for _, test := range tests {
+		name, value, hasValue := catalogue.SplitLabel(test.label)
+		if name != test.name || value != test.value || hasValue != test.hasValue {
+			t.Errorf("%q: got %q, %q, %v, want %q, %q, %v", test.label, name, value, hasValue, test.name, test.value,
+				test.hasValue)
+		}
+	}
+}
+
 func TestParseRefusesACatalogueThatBreaksItsFormat(t *testing.T) {
 	tests := []struct {
 		name     string

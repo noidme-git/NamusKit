@@ -68,3 +68,28 @@ func TestNewKeysPayNetworkAndDeviceTogether(t *testing.T) {
 		}
 	}
 }
+
+// A site makes at most NewKeysPerSite new keys, from all its networks together, beside each network's
+// NewKeysPerNetwork: so a client routed a /48 makes no more than its site's, however many of its 65,536 networks it
+// uses. Two a day refuse a third from another network of the site for the 12 hours until one is back; another site
+// makes its own.
+func TestNewKeysPerSite(t *testing.T) {
+	b, clock := newBudget(t, budget.Limits{NewKeysPerNetwork: budget.Rate{Count: 20, Per: 24 * time.Hour},
+		NewKeysPerSite: budget.Rate{Count: 2, Per: 24 * time.Hour}})
+	for _, address := range []string{home, nextHome} {
+		if got := open(t, b, address).NewKey(""); got != (budget.Decision{}) {
+			t.Fatalf("a new key from %s: NewKey = %+v, want it to pass", address, got)
+		}
+	}
+	got := open(t, b, farHome).NewKey("")
+	if !paced(got, budget.TooManyNewKeys, 12*time.Hour) {
+		t.Errorf("a third from the site: NewKey = %+v, want %s for 12 hours", got, budget.TooManyNewKeys)
+	}
+	if got := open(t, b, nextSite).NewKey(""); got != (budget.Decision{}) {
+		t.Errorf("one from another site: NewKey = %+v, want it to pass", got)
+	}
+	clock.Advance(got.Retry)
+	if got := open(t, b, farHome).NewKey(""); got != (budget.Decision{}) {
+		t.Errorf("one after the wait: NewKey = %+v, want it to pass", got)
+	}
+}

@@ -37,11 +37,11 @@ const (
 	mostParts = 64
 )
 
-var (
+const (
 	// errTooMuchEvidence is a seal step whose events need more parts than one step keeps.
-	errTooMuchEvidence = errors.New("more events than one seal step keeps")
+	errTooMuchEvidence failure = "more events than one seal step keeps"
 	// errNoBlobReader is a seal step that names blobs, which the worker has no way to read yet.
-	errNoBlobReader = errors.New("blobs the worker has no way to read yet")
+	errNoBlobReader failure = "blobs the worker has no way to read yet"
 )
 
 // storedReader reads every event filter matches that the relay stores, handing each to take, until take returns an

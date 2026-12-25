@@ -93,6 +93,24 @@ func New(rules []policy.Rule, options Options) (*Chain, error) {
 	return c, nil
 }
 
+// RuleIDs are the IDs of the chain's rules, in the order they run: those a refusal's Decision.By names, so a relay
+// counts its refusals by them.
+func (c *Chain) RuleIDs() []string {
+	ids := make([]string, len(c.rules))
+	for index, r := range c.rules {
+		ids[index] = r.ID()
+	}
+	return ids
+}
+
+// Failure is the verdict on an event the chain's policy failed to decide on before any rule could, as one whose
+// request its relay's plugin couldn't read: a refusal with an error, in the chain's failure words, naming no rule, as
+// "error: the relay's write policy failed". A rule's failure gives the same words, with its rule when the chain gives
+// rule references.
+func (c *Chain) Failure() policy.Verdict {
+	return policy.Verdict{Action: policy.Reject, Reason: nostr.Reason{Code: nostr.CodeError, Words: c.failedWords()}}
+}
+
 // isWords reports whether words are one line a client reads as a reason's words, with or without a rule after them,
 // which nostr.Reason checks.
 func isWords(words string) bool {
@@ -172,12 +190,16 @@ func check(r policy.Rule, in policy.Input, f policy.Facts) (v policy.Verdict, ha
 
 // failure is the decision when rule r fails: an error, naming the rule when the chain gives rule references.
 func (c *Chain) failure(r policy.Rule) Decision {
-	words := c.options.Failed
-	if words == "" {
-		words = DefaultFailedWords
-	}
-	reason := nostr.Reason{Code: nostr.CodeError, Words: words, Rule: r.ID()}
+	reason := nostr.Reason{Code: nostr.CodeError, Words: c.failedWords(), Rule: r.ID()}
 	return Decision{Verdict: c.shown(policy.Verdict{Action: policy.Reject, Reason: reason}), By: r.ID(), Failed: true}
+}
+
+// failedWords are the words of the chain's failures: its options', or DefaultFailedWords when they give none.
+func (c *Chain) failedWords() string {
+	if c.options.Failed == "" {
+		return DefaultFailedWords
+	}
+	return c.options.Failed
 }
 
 // held is the reason of a hold by rule, as every hold the chain decides reads: restricted, in the chain's words for

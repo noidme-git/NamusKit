@@ -1,7 +1,8 @@
 package blob
 
-// Reason is why a blob, or a request for one, is refused. Its value is a stable id, which a client maps to its own
-// words, and Words gives the server's. It is an error, so a check returns one as it is and errors.As finds it.
+// Reason is why a blob, or a request for one, is refused: a stable id, which a client maps to its own words. A server
+// gives it as the rule of its X-Reason header, after words of its own. It is an error whose text is the id alone, so
+// a check returns one as it is and errors.As finds it.
 type Reason string
 
 // The reasons a blob is refused.
@@ -11,7 +12,8 @@ const (
 	// TooLarge is a blob larger than its namespace's maxBytes.
 	TooLarge Reason = "blob.size"
 	// WrongType is a blob whose bytes aren't a type its namespace takes, whatever the request calls it: HEIC and
-	// WebP, say, where the namespace takes JPEG.
+	// WebP, say, where the namespace takes JPEG. Before the bytes arrive, it's a blob declared as such a type (see
+	// Rules.Preflight).
 	WrongType Reason = "blob.type"
 	// Corrupt is an image that doesn't decode, a truncated one among them.
 	Corrupt Reason = "blob.corrupt"
@@ -39,40 +41,7 @@ const (
 	UnknownHost Reason = "blob.host"
 )
 
-// Words are the server's words for the reason, in English, for the X-Reason header.
-func (r Reason) Words() string {
-	switch r {
-	case Empty:
-		return "the blob is empty"
-	case TooLarge:
-		return "the blob is larger than this server takes"
-	case WrongType:
-		return "the blob isn't a type this server takes"
-	case Corrupt:
-		return "the image doesn't decode"
-	case Trailing:
-		return "the image has data after its end"
-	case SideTooLong:
-		return "the image is wider or taller than this server takes"
-	case TooManyPixels:
-		return "the image has more pixels than this server takes"
-	case TooManyScans:
-		return "the image has more scans than this server decodes"
-	case WithMetadata:
-		return "the image carries metadata: remove it before uploading"
-	case AuthMismatch:
-		return "the authorization is for another blob"
-	case HeaderMismatch:
-		return "X-SHA-256 names another blob"
-	case UnknownHost:
-		return "this server keeps no blobs for this host"
-	}
-	return "the blob is refused"
-}
-
-// Error renders the reason as X-Reason carries it: its words, a space and its id in brackets. For the reasons here
-// it is printable ASCII with no bracket in the words, so a client reads the id from the end and shows its own
-// words: the server's words may change, and the id doesn't.
+// Error is the reason's id.
 func (r Reason) Error() string {
-	return r.Words() + " [" + string(r) + "]"
+	return string(r)
 }

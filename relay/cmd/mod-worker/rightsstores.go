@@ -161,7 +161,7 @@ func eachStored(ctx context.Context, source follow.Source, filter nostr.Filter, 
 }
 
 // errNotRead is a record the worker has no way to read yet.
-var errNotRead = errors.New("a record the worker has no way to read yet")
+const errNotRead failure = "a record the worker has no way to read yet"
 
 // holdings says what the operator's stores hold for a case beyond what its subject names (rights.Holdings): the
 // blobs the case journal traces to the case. On an instance that runs the write policy, or the blob server, their

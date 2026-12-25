@@ -133,14 +133,14 @@ struct NostrAreaPostServiceMirrorTests {
         #expect(await mirror.storedEvents.filter { $0.kind != .deletion }.isEmpty)
     }
 
-    @Test("A mirror the withdrawal didn't reach leaves it unavailable, and the same withdrawal sent again reaches it")
+    @Test("A mirror the withdrawal didn't reach leaves it pending at the copies, and the same key then reaches it")
     func unreachedMirrorGetsTheSameWithdrawalAgain() async throws {
         let service = service()
         let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
         let key = ServiceSample.writeKey("withdraw")
         await mirror.setReachable(false)
 
-        await #expect(throws: AreaPostError.unavailable) {
+        await #expect(throws: AreaPostError.copiesPending) {
             try await service.withdraw([.post(post.id)], key: key)
         }
         #expect(await mirror.storedEvents.map(\.kind) == [NoticeCodec.stored])
@@ -187,6 +187,23 @@ struct NostrAreaPostServiceMirrorTests {
         let deletion = try #require(await harness.relay.storedEvents.first)
         #expect(await harness.relay.storedEvents.map(\.kind) == [.deletion])
         #expect(deletion.author == PrivateKey(testSeed: "alice/u4pru").publicKey)
+    }
+
+    @Test("A record kept before records held deletions still reads, so its withdrawal reaches the relays it names")
+    func recordWithoutDeletionsStillReads() async throws {
+        let post = try await service().publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+        let names = try store.contentsOfDirectory(at: "area-posts/relays")
+        let path = "area-posts/relays/\(try #require(names.first))"
+        let record = try #require(try store.load(path))
+        let text = try #require(String(bytes: record, encoding: .utf8))
+        let older = text.replacingOccurrences(of: ",\"deletions\":{}", with: "")
+            .replacingOccurrences(of: "\"deletions\":{},", with: "")
+        try #require(older != text, "The record keeps no deletion, and now doesn't name them")
+        try store.save(Data(older.utf8), to: path)
+
+        try await service(mirrors: []).withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw"))
+
+        #expect(await mirror.storedEvents.map(\.kind) == [.deletion])
     }
 
     // MARK: Data wipe

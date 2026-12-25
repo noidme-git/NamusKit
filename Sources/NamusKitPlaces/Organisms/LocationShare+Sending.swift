@@ -41,7 +41,7 @@ extension LocationShare {
             waiting.append(outgoing)
         }
         if role == .end {
-            isEndDone = false
+            isEndPending = true
         }
         sendNext()
     }
@@ -85,7 +85,7 @@ extension LocationShare {
         case .location:
             break
         case .end:
-            isEndDone = true
+            isEndPending = false
             let waiters = endWaiters
             endWaiters = []
             for waiter in waiters {
@@ -108,9 +108,10 @@ extension LocationShare {
         }
     }
 
-    /// Returns once the end has been handed to the sender and the sender has returned.
+    /// Returns once the end, if one is waiting to go or with the sender, has been handed over and the sender has
+    /// returned; at once when none is.
     func waitForEnd() async {
-        guard !isEndDone else { return }
+        guard isEndPending else { return }
         await withCheckedContinuation { continuation in
             endWaiters.append(continuation)
         }

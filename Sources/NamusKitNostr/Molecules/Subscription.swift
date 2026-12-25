@@ -38,12 +38,14 @@ public enum SubscriptionUpdate: Sendable, Hashable {
 
     /// The relays have sent every stored event that matches; what comes next is new. It comes once.
     ///
-    /// A ``RelayPool`` sends it once every relay has said so or closed the subscription, or when the subscription's
-    /// time limit passes first: the pool's ``RelayPool/Configuration/storedEventsTimeout``, unless it was subscribed
-    /// with a limit of its own, or none.
+    /// A ``RelayPool`` sends it once every relay it waits for has said so or closed the subscription, or when the
+    /// subscription's time limit passes first: the pool's ``RelayPool/Configuration/storedEventsTimeout``, unless it
+    /// was subscribed with a limit of its own, or none. With no time limit it waits for every relay; with one, for
+    /// those the pool's ``RelayHealth`` doesn't rest, or every relay when they all rest.
     case endOfStoredEvents
 
-    /// The relay at the URL closed the subscription, or refused it, and said why. Other relays of a pool go on.
+    /// The relay at the URL closed the subscription, or refused it, and said why; or it left a ``RelayPool``, which
+    /// closed its part, with a reason that has no code. Other relays of a pool go on.
     case closed(RelayReason, relay: URL)
 }
 

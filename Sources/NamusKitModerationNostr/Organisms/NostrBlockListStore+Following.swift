@@ -99,7 +99,8 @@ extension NostrBlockListStore {
         }
     }
 
-    /// Opens `event`, a version of the list seen: one newer than the version the store builds on comes in as a change.
+    /// Opens `event`, a version of the list seen: one newer than the version the store builds on comes in as a change,
+    /// handed out as it becomes the newest, so no list is sent built on that version without its change.
     ///
     /// One the signer can't open now stays seen and not opened, for the next save or update to open again. One that
     /// doesn't open, as its sealed part was changed, holds items the kit can't read, as one another app sealed with
@@ -119,17 +120,16 @@ extension NostrBlockListStore {
         let base = await readBase()
         let version = ListVersion(event: event, list: list)
         guard wipes == wiped, isNewest(version) else { return }
-        pending = nil
         guard let list, version.isReadable else {
             let change = muteList.change(of: version.listOrTags.publicItems, at: event.createdAt, since: nil)
             log.warning("The newest list holds items the kit can't open: \(change.items.count) others come in")
-            listeners.yield(change)
+            handOut(change)
             return
         }
         let change = muteList.change(of: list.publicItems + list.privateItems, at: event.createdAt, since: base)
-        await keepBase(BlockList.Snapshot(items: change.items, updatedDate: event.createdAt))
         log.info("A newer version of the list came in: \(change.items.count) items, \(change.removals.count) removed")
-        listeners.yield(change)
+        handOut(change)
+        await keepBase(BlockList.Snapshot(items: change.items, updatedDate: event.createdAt))
     }
 
     /// The store stopped following the list: the relays closed its subscription.

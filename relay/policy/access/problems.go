@@ -5,7 +5,8 @@ import "github.com/noidme-git/NamusKit/relay/strict"
 // What the rules' constructors refuse options with, each at its option's path, beside strict's, config's and
 // profile's own problems. None repeats a value.
 const (
-	// NoKinds is a floor or a list of authors with no kinds to read.
+	// NoKinds is a list of kinds with none in it: a floor's or a list of authors', which would read no event, or a
+	// rate's, where leaving the kinds out paces every kind.
 	NoKinds strict.Problem = "no kinds"
 	// NoFloors is a pow rule with no floors, which would ask no work of any event.
 	NoFloors strict.Problem = "no floors: a pow rule asks work of some kinds"

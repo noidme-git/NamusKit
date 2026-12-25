@@ -34,9 +34,11 @@ import NamusKitPlacesNostr
 ///   place's cells as `AreaListingService` posts it: its identifier is its address, `<kind>:<owner's key>:<key>`, the
 ///   key 26 characters made from the change that created it, so a create sent again after a lost answer replaces the
 ///   first, and its owner is the person its author's key belongs to under the service's `PersonKeys`, the key's
-///   `npub` by default. Of two versions, the later one wins, but each is dated to the second it's signed in, and of
-///   two versions made in the same second relays keep the one with the lower event ID (NIP-01), which may be the
-///   earlier one.
+///   `npub` by default. Of two versions the service makes, the later one wins, however soon it follows the other: the
+///   area service dates each version after the one before it, a second on when they're made in the same second. It
+///   keeps those dates in memory, so its first version after a relaunch, or one made on another device, is dated by
+///   the clock alone, and the last version may be dated ahead of that clock, after a burst of edits or by a clock that
+///   runs ahead.
 /// - **Where it goes.** Each change goes to the app's relay, whose answer decides it, and once the relay has it, to the
 ///   mirrors, whose answers never decide a listing's version; one the relay holds for review is in review, and isn't
 ///   copied. The answers mean what `NostrAreaPostService` says, and a rule that names a field of the event
@@ -45,15 +47,16 @@ import NamusKitPlacesNostr
 ///   enough, a page of posts at a time, and matches each listing on the device, as `AreaListingService` searches:
 ///   prices and money attributes in the configuration's currency alone, so a listing priced in another matches no
 ///   price and comes last in price order. A listing's event carries no region code, so a search by a region that
-///   isn't a geohash cell finds nothing.
+///   isn't a geohash cell listings are filed in, of length 3 to 6, is `ListingsError.unsupported`.
 /// - **Endings.** A sale publishes the listing as sold, to the app's relay and the mirrors, for the policy's sold
-///   lifetime, and no deletion follows it. A deletion (NIP-09) of its address, sent when its owner deletes it, goes to
-///   the app's relay and to every relay the area service recorded, in the file store, as holding a version of it, so
-///   it reaches a mirror the app has since dropped, after a relaunch too; a mirror that never took the listing isn't
-///   sent it. While one that took it may take the deletion when it's sent again, as when the pool defers it there for
-///   the relay's health or the relay fails, the delete fails in a way the centre's outbox sends again, rate-limited
-///   for the wait given or unavailable, until the mirror has it or refuses it for good. The pool reaches a relay it
-///   has none for through one its `makeRelay` makes.
+///   lifetime, and no deletion follows it. A deletion (NIP-09) of its address, sent when its owner deletes it, pauses
+///   it or closes it without a deal, goes to the app's relay and to every relay the area service recorded, in the file
+///   store, as holding a version of it, so it reaches a mirror the app has since dropped, after a relaunch too; a
+///   mirror that never took the listing isn't sent it. While one that took it may take the deletion when it's sent
+///   again, as when the pool defers it there for the relay's health or the relay fails, the change stands, as the
+///   app's relay has the deletion, and fails as `ListingsError.serverUnavailable`, which the centre's outbox sends
+///   again for that change alone: sent again, the same deletion goes to the relays still to take it, until each has
+///   it or refuses it for good. The pool reaches a relay it has none for through one its `makeRelay` makes.
 /// - **Photos** go to the first of the `BlossomClient`'s servers, prepared on the device first, and come off them
 ///   when no listing shows them any more, as `AreaListingService` says.
 /// - **Saved listings** are the person's private bookmark list (NIP-51, kind 10003) on the app's relay, sealed to their
@@ -218,6 +221,7 @@ public struct NostrListingService: ListingService {
             indexing: configuration.indexing,
             photos: photoHost,
             store: store,
+            listingsCarryRegionCodes: false,
             moderation: moderation,
             savedListings: savedListings,
             policy: configuration.policy,

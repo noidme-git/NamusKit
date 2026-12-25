@@ -29,8 +29,9 @@ import Synchronization
 ///   `RelayReason` table says: a post the relays have is posted; one a relay holds for review is held; a quota rule
 ///   (`[quota.…]`) is ``AreaPostError/limitReached``; a rule that names a field (`[rule@field]`), or an `invalid:`
 ///   answer, is ``AreaPostError/invalid(field:)``; `auth-required:` is ``AreaPostError/unauthorized``; a wait the relay
-///   asks for is ``AreaPostError/rateLimited(retryAfter:)``; no answer is ``AreaPostError/unavailable``; and any other
-///   refusal is ``AreaPostError/refused``.
+///   asks for is ``AreaPostError/rateLimited(retryAfter:)``, and so is a write the pool holds back while it pauses
+///   writes to the relays, with the time left on the pause; no answer, `error:`, or a write that waits only for a relay
+///   the pool rests is ``AreaPostError/unavailable``; and any other refusal is ``AreaPostError/refused``.
 /// - **Mirrors.** Once the relays have a post, it's copied to the configured mirrors, such as public relays, so people
 ///   who read there find it. A mirror's answer never decides a publish: one that refuses or doesn't answer is logged
 ///   and left. A post held for review isn't copied, then or later, as nothing tells the service when the relay
@@ -40,17 +41,25 @@ import Synchronization
 ///   them. Withdrawing sends a deletion (NIP-09), with an `e` tag for each ID, an `a` for each address and a `k` for
 ///   each kind, never a deletion's, to every configured relay and every relay recorded for the posts, or every mirror
 ///   for a post with no record; through the transport as posts go: mined when a relay asks for proof of work, and the
-///   same deletion sent again when a withdrawal is tried again after a lost answer. A relay that answers it for good is
-///   no longer recorded. While a relay that took a post may take its deletion when it's sent again, as when the
-///   relay service defers it there or the relay fails, the withdrawal fails in a way that's sent again, so the same
-///   withdrawal reaches it: ``AreaPostError/rateLimited(retryAfter:)`` for a wait, else
-///   ``AreaPostError/unavailable``. A recorded relay is reached only while the `RelayService` still holds it: one
-///   removed from the app's pool isn't sent the deletion, and stays recorded until a withdrawal reaches it.
+///   same deletion sent again when a withdrawal is tried again before the configured relays have it. A relay that
+///   answers it for good is no longer recorded. While a relay that took a post may take its deletion when it's sent
+///   again, as when the relay service pauses writes to it or rests it, or it fails, the withdrawal throws
+///   ``AreaPostError/copiesPending``, whatever the wait: the configured relays have it, so what follows a withdrawal
+///   can go ahead, and the record keeps the deletion, which the same withdrawal sent again sends to the relays still to
+///   take it alone. A recorded relay the `RelayService` no longer holds is sent a deletion that names it, through a
+///   relay the relay service makes for it, as a `RelayPool` given a `makeRelay` does: a new one names the relays
+///   recorded when the configuration names its ``Configuration/relays``, a kept one those still to take it. Else it
+///   isn't, and stays recorded until a withdrawal reaches it.
+/// - **Dates.** The transport dates each event as it makes it, and a replaceable post's writes in the order made, as
+///   NamusKitPlaces' contract says: a new version after the last version or withdrawal at its address, a second on
+///   when the clock hasn't moved that far, and a withdrawal no earlier than the last version, each as it went out,
+///   mined or not, since mining for a relay moves an event's date on by the time it takes. So relays keep an edit
+///   made in the second of the version it changes, though of two versions with one date they keep the lower event ID.
 /// - **A write is answered once for its key** while the service runs. One that throws leaves its key without an
-///   answer: sent again, the transport sends the same event, which a relay that has it answers as a duplicate, so
-///   trying again after a lost answer, a relaunch among them, never posts twice. The answers themselves are kept in
-///   memory only: a key answered before a relaunch and sent again after it is written again, so a stored post is
-///   posted twice.
+///   answer: sent again, it sends the same event, which a relay that has it answers as a duplicate, so trying again
+///   after a lost answer, a relaunch among them, never posts twice, and a withdrawal sent again never reaches a version
+///   published since. The answers themselves are kept in memory only: a key answered before a relaunch and sent again
+///   after it is written again, so a stored post is posted twice.
 /// - **Reads keep to the cover and the query**, read back checked: a post the cover doesn't hold, the codec refuses
 ///   or that has expired is never served. An ephemeral post is never stored, and withdrawing one throws
 ///   ``AreaPostError/unsupported``.
@@ -68,7 +77,8 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
         public var relays: Set<URL>?
         /// Relays of the service given that each post is copied to once the relays have it, such as public relays;
         /// none by default. Name them only beside ``relays``: their answers never decide a publish, and a post's
-        /// withdrawal is sent again while one that took the post may take its deletion later.
+        /// withdrawal throws ``AreaPostError/copiesPending``, to be sent again, while one that took the post may take
+        /// its deletion later.
         public var mirrors: Set<URL>
         /// The most posts a page holds, from 1 to 380; 100 by default.
         public var pageSize: Int
@@ -191,9 +201,10 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
         )
     }
 
-    /// How the transport makes an item's event when it sends it: the event its item says, dated `date`, mined to the
-    /// work a relay asked for, and signed: a post by the signer for its scope, and kept in `made` for the publish that
-    /// sent it; a deletion by the signer `deletions` has for it.
+    /// How the transport makes an item's event when it sends it: the event its item says, dated for a write made at
+    /// `date` and mined to the work a relay asked for by the `AddressDates` it keeps, and signed: a post by the signer
+    /// for its scope, and kept in `made` for the publish that sent it; a deletion by the signer `deletions` has for it,
+    /// and kept there for the withdrawal that sent it.
     private static func makeEvent(
         signing: AreaSigning,
         maximumScopeLength: Int,
@@ -201,7 +212,8 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
         keepingIn made: MadeEvents,
         deletions: SendingDeletions
     ) -> RelayPoolTransport.MakeEvent {
-        { item, date, work in
+        let dates = AddressDates()
+        return { item, date, work in
             let draft = try UnsignedEvent(parsing: item.payload)
             let deletion = deletions.deletion(for: item)
             let signer: any NostrSigner
@@ -212,16 +224,9 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
             } else {
                 throw AreaPostError.malformed
             }
-            var event = UnsignedEvent(
-                author: draft.author, kind: draft.kind, tags: draft.tags, content: draft.content, createdAt: date
-            )
-            if let work {
-                event = await work.mine(event, clock: clock)
-            }
+            let event = await dates.event(for: draft, madeAt: date, minedTo: work, on: clock)
             let signed = try await event.signed(by: signer)
-            if deletion == nil {
-                made.keep(signed, for: item.id)
-            }
+            (deletion == nil ? made : deletions.made).keep(signed, for: item.id)
             return signed
         }
     }
@@ -297,25 +302,29 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
         let post = event.flatMap(mapping.post(from:))
             ?? Self.post(draft, id: result.eventID, unsigned: unsigned, author: author)
         var holders = Self.holders(of: result.outcomes, held: configuration.heldAnswer)
+        var took = Self.accepting(result.outcomes)
         if !isHeld, let event, !configuration.mirrors.isEmpty {
-            holders.formUnion(await mirror(event))
+            let copied = await mirror(event)
+            holders.formUnion(Self.holders(of: copied, held: nil))
+            took.formUnion(Self.accepting(copied))
         }
         if draft.persistence == .ephemeral {
             ephemeralIDs.insert(post.id)
         } else {
-            record(holders, kind: unsigned.kind, cell: signing.cell(for: draft.scope), for: Self.name(of: post))
+            record(holders, took: took, of: post, kind: unsigned.kind, cell: signing.cell(for: draft.scope))
         }
         log.info("Posted \(redacted: post.id.rawValue)\(public: isHeld ? ", held for review" : "")")
         return isHeld ? .held(post) : .posted(post)
     }
 
-    /// Copies `event` to the mirrors, and gives those that may hold it now.
-    private func mirror(_ event: Event) async -> Set<URL> {
+    /// Copies `event` to the mirrors, and gives their answers.
+    private func mirror(_ event: Event) async -> [URL: PublishOutcome] {
         let mirrors = configuration.mirrors
         let result = await relays.publish(event, plan: PublishPlan(relays: mirrors, priority: .low))
-        let holders = Self.holders(of: result.outcomes, held: nil).intersection(mirrors)
+        let outcomes = result.outcomes.filter { mirrors.contains($0.key) }
+        let holders = Self.holders(of: outcomes, held: nil)
         log.info("\(holders.count) of \(mirrors.count) mirror(s) took post \(redacted: event.id.hexEncodedString())")
-        return holders
+        return outcomes
     }
 
     // MARK: Signing
@@ -354,8 +363,8 @@ final class MadeEvents: Sendable {
 }
 
 /// The deletions a transport is sending now, by their items: who signs each and the plan it goes under, which the
-/// transport asks for as it makes and sends a deletion. A lock-guarded box like the events made, since the transport
-/// asks off the service's actor.
+/// transport asks for as it makes and sends a deletion, and the deletions it made. A lock-guarded box like the events
+/// made, since the transport asks off the service's actor.
 final class SendingDeletions: Sendable {
     /// What the transport needs of one deletion.
     struct Deletion: Sendable {
@@ -368,6 +377,8 @@ final class SendingDeletions: Sendable {
     /// The outbox destination the deletions' items name, which keeps the events the transport keeps for them apart
     /// from the posts'.
     let destination: String
+    /// The deletions the transport made in this run, for the withdrawals that sent them.
+    let made = MadeEvents()
     private let deletions = Mutex<[String: Deletion]>([:])
 
     init(destination: String) {

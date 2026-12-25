@@ -218,16 +218,19 @@ extension LogCoverageTests {
         let notice = try await service.publish(Self.alicesNotice, key: Self.write("umbrella")).post
         await mirror.setPolicy { event in event.kind == .deletion ? RelayReason("error: alice's disk is full") : nil }
 
-        await #expect(throws: AreaPostError.unavailable) {
+        await #expect(throws: AreaPostError.copiesPending) {
             try await service.withdraw([.post(notice.id)], key: Self.write("withdraw"))
         }
+        await mirror.setPolicy { _ in nil }
+        try await service.withdraw([.post(notice.id)], key: Self.write("withdraw"))
 
         let withdrawal = token(Self.write("withdraw"))
         expectEntry(
             .warning,
             Self.posts,
-            "1 relay(s) may take write \(withdrawal)'s deletion when it's sent again: AreaPostError.unavailable"
+            "1 relay(s) may take write \(withdrawal)'s deletion when it's sent again: AreaPostError.copiesPending"
         )
+        expectEntry(.info, Self.posts, "1 of 1 relay(s) answered write \(withdrawal)'s deletion sent again")
         expectNothingPersonal(hiding: await personal(sentTo: [harness.relay, mirror]))
     }
 

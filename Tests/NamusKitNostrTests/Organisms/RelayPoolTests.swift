@@ -79,6 +79,12 @@ struct RelayPoolTests {
         #expect(outcomes == [relayURL: .accepted(RelayReason("")), otherRelayURL: .timedOut])
     }
 
+    @Test func aChosenRelayThatIsntStartedFailsAtOnce() async throws {
+        // The pool doesn't leave out a relay that never started: it asks it and gives its failure by URL at once.
+        let pool = RelayPool(relays: [RelayHarness(url: relayURL).relay], clock: ManualClock(), now: { fixedNow })
+        #expect(await pool.publish(try makeEvent(), plan: PublishPlan()).outcomes == [relayURL: .failed(.stopped)])
+    }
+
     @Test func aSubscriptionDeliversEachEventOnceWhicheverRelaySendsIt() async throws {
         let harness = PoolHarness()
         let (first, second) = try await harness.open()
@@ -248,38 +254,5 @@ struct RelayPoolTests {
         let socket = try await harness.server.nextSocket()
         socket.accept()
         await harness.relay.waitUntil { $0 == .open }
-    }
-}
-
-/// The deprecated `publish(_:to:)`, kept for one minor as a forwarder over `publish(_:plan:)`: its dictionary of each
-/// relay's answer, through a plan of the relays it names.
-extension RelayPoolTests {
-    @available(*, deprecated, message: "It checks publish(_:to:), which forwards to publish(_:plan:) for one minor")
-    @Test func theDeprecatedPublishKeepsItsDictionaryOfEachRelaysAnswer() async throws {
-        let harness = PoolHarness()
-        let (first, second) = try await harness.open()
-        let event = try makeEvent()
-        let unknown = try #require(URL(string: "wss://unknown.example.com"))
-
-        let publishing = Task { await harness.pool.publish(event, to: [relayURL, otherRelayURL, unknown]) }
-        #expect(try await first.nextClientMessage() == .event(event))
-        #expect(try await second.nextClientMessage() == .event(event))
-        first.acknowledge(event)
-        second.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: RelayReason("blocked: not here")))
-
-        #expect(await publishing.value == [
-            relayURL: .accepted(RelayReason("")),
-            otherRelayURL: .refused(RelayReason("blocked: not here"))
-        ])
-    }
-
-    @available(*, deprecated, message: "It checks publish(_:to:), which forwards to publish(_:plan:) for one minor")
-    @Test func theDeprecatedPublishSendsNoEventAPlanWouldnt() async throws {
-        // The relay never starts, so an event sent to it fails at once, and one that isn't sent has no answer.
-        let pool = RelayPool(relays: [RelayHarness(url: relayURL).relay], clock: ManualClock(), now: { fixedNow })
-        let expired = try makeEvent(tags: [.expiration(fixedNow.addingTimeInterval(-60))])
-
-        #expect(await pool.publish(expired).isEmpty)
-        #expect(await pool.publish(try makeEvent()) == [relayURL: .failed(.stopped)])
     }
 }

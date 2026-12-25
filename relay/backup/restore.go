@@ -43,7 +43,8 @@ type RestoreOptions struct {
 	Bans string
 	// Now is the clock the ban list is checked on.
 	Now func() time.Time
-	// Log takes a line for the restore, with its counts, and banfile's for the ban list, never an event or a file's
+	// Log takes a line for the restore, with its counts and the ban list the import was checked against, the
+	// backup's copy or the list at Bans, by its path, and banfile's for the ban list, never an event or a file's
 	// contents; nil means none.
 	Log func(line string)
 	// DryRun checks and counts all a restore does, and writes nothing: no state file goes back, and nothing is
@@ -77,17 +78,18 @@ type Restored struct {
 //
 // It returns, before it writes anything, ErrOptions for options it can't work with; ErrArchive for an archive it
 // won't take; an error fs.ErrExist matches, naming the path, for a state file that's there and differs from the
-// backup's copy; and the error reading the ban list, such as one fs.ErrNotExist matches for one that isn't there, or
-// banfile.ErrUnreadable. Then it returns the error writing a file, and ErrImport.
+// backup's copy, which, for the ban list at Bans, says to give the moved list's path as Bans; and the error reading
+// the ban list, such as one fs.ErrNotExist matches for one that isn't there, or banfile.ErrUnreadable. Then it returns
+// the error writing a file, and ErrImport. Its log's last line names the ban list the import was checked against.
 func Restore(ctx context.Context, o RestoreOptions) (Restored, error) {
 	if err := o.check(); err != nil {
 		return Restored{}, err
 	}
-	held, err := checkArchive(o.Archive, o.Files)
+	held, err := checkArchive(o.Archive, o.Files, o.Bans)
 	if err != nil {
 		return Restored{}, err
 	}
-	list, err := o.banList(held)
+	list, from, err := o.banList(held)
 	if err != nil {
 		return Restored{}, err
 	}
@@ -111,8 +113,8 @@ func Restore(ctx context.Context, o RestoreOptions) (Restored, error) {
 		if err := kept(func([]byte) error { return nil }); err != nil {
 			return Restored{}, err
 		}
-		o.logf("restore, a dry run: %d events to import, %d to leave out that the ban list bans, %d state files to "+
-			"put back; nothing written", restored.Events, restored.LeftOut, restored.Files)
+		o.logf("restore, a dry run: %d events to import, %d to leave out that %s bans, %d state files to put back; "+
+			"nothing written", restored.Events, restored.LeftOut, from, restored.Files)
 		return restored, nil
 	}
 	if err := putBackAll(o.Archive); err != nil {
@@ -130,8 +132,8 @@ func Restore(ctx context.Context, o RestoreOptions) (Restored, error) {
 	if err != nil {
 		return Restored{}, err
 	}
-	o.logf("restore: %d events imported, %d left out that the ban list bans, %d state files put back",
-		restored.Events, restored.LeftOut, restored.Files)
+	o.logf("restore: %d events imported, %d left out that %s bans, %d state files put back", restored.Events,
+		restored.LeftOut, from, restored.Files)
 	return restored, nil
 }
 
@@ -162,11 +164,12 @@ func (o RestoreOptions) logf(format string, values ...any) {
 }
 
 // banList reads the ban list the import is checked against: the archive's copy when it holds the state file Bans
-// names, which is what that path holds once the state files are back, or else the list at Bans.
-func (o RestoreOptions) banList(held []string) (*bans.List, error) {
+// names, which is what that path holds once the state files are back, or else the list at Bans. It says which, for
+// the restore's log: "the backup's copy of the ban list at" Bans, or "the ban list at" Bans.
+func (o RestoreOptions) banList(held []string) (list *bans.List, from string, err error) {
 	var data []byte
-	var err error
 	if slices.Contains(held, o.Bans) {
+		from = "the backup's copy of the ban list at " + o.Bans
 		err = eachEntry(o.Archive, func(name string, body io.Reader) error {
 			if name != filesFolder+o.Bans {
 				return nil
@@ -176,18 +179,20 @@ func (o RestoreOptions) banList(held []string) (*bans.List, error) {
 			return readErr
 		})
 	} else {
+		from = "the ban list at " + o.Bans
 		data, err = os.ReadFile(o.Bans)
 	}
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return banfile.ParseFile(filepath.Base(o.Bans), data, o.Log)
+	list, err = banfile.ParseFile(filepath.Base(o.Bans), data, o.Log)
+	return list, from, err
 }
 
 // checkArchive refuses an archive a restore won't take, as ErrArchive says, and a state file it holds that's there
-// at its path and differs from its copy (see checkInPlace), reading it whole. It gives the paths of the state files
-// it holds.
-func checkArchive(archive io.ReadSeeker, files []string) ([]string, error) {
+// at its path and differs from its copy (see checkInPlace), reading it whole; banList is the path of the ban list the
+// import is checked against. It gives the paths of the state files it holds.
+func checkArchive(archive io.ReadSeeker, files []string, banList string) ([]string, error) {
 	var seen, held []string
 	number := 0
 	err := eachEntry(archive, func(name string, body io.Reader) error {
@@ -205,7 +210,7 @@ func checkArchive(archive io.ReadSeeker, files []string) ([]string, error) {
 			return eachEvent(body, func([]byte, nostr.Event) error { return nil })
 		}
 		held = append(held, path)
-		return checkInPlace(path, body)
+		return checkInPlace(path, body, path == banList)
 	})
 	if err != nil {
 		return nil, err
@@ -265,8 +270,10 @@ func eachEvent(events io.Reader, fn func(line []byte, e nostr.Event) error) erro
 // checkInPlace refuses a state file that's there at path and differs from the backup's copy, which a restore would
 // lose: anything at the path but a regular file with the copy's bytes, such as a newer ban list, a folder or a link.
 // A file that isn't there passes, and so does one that holds the copy, as a restore that failed after putting it back
-// leaves it, so the restore can run again. It opens the file without waiting or following a link.
-func checkInPlace(path string, copy io.Reader) error {
+// leaves it, so the restore can run again. It opens the file without waiting or following a link. The refusal of the
+// ban list the import is checked against, isBanList, says to give the moved list's path as the ban list: a restore run
+// again with this path would check the import against the backup's copy.
+func checkInPlace(path string, copy io.Reader, isBanList bool) error {
 	info, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -283,6 +290,12 @@ func checkInPlace(path string, copy io.Reader) error {
 		if same, err := sameBytes(file, copy); err != nil || same {
 			return err
 		}
+	}
+	if isBanList {
+		return fmt.Errorf("backup: %s is there and isn't the backup's copy, so a restore won't replace it; it's the "+
+			"ban list the import is checked against, so move it aside, give its new path as the ban list, since this "+
+			"path would check the import against the backup's copy, and move it back once the restore is done: %w",
+			path, fs.ErrExist)
 	}
 	return fmt.Errorf("backup: %s is there and isn't the backup's copy, so a restore won't replace it; move it aside "+
 		"for the copy to go back: %w", path, fs.ErrExist)

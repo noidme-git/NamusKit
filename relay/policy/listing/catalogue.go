@@ -12,13 +12,13 @@ import (
 )
 
 // CatalogueConfig configures a Catalogue rule. Its fields' JSON names are its options' in a profile, but for the
-// catalogue, which a profile names by its file ("file": "@catalogue.json") and Register parses.
+// catalogue, which is the program's catalogue in force, as Register gives it.
 type CatalogueConfig struct {
 	// ID names the rule in its chain; "catalogue" when it's empty.
 	ID string `json:"id"`
 	// Kinds are the kinds of the listings it reads.
 	Kinds []nostr.Kind `json:"kinds"`
-	// Catalogue is the marketplace's catalogue, parsed.
+	// Catalogue is the marketplace's catalogue in force, parsed.
 	Catalogue *catalogue.Catalogue `json:"-"`
 	// Words are its refusals' words; each left empty is the rule's own.
 	Words CatalogueWords `json:"words"`
@@ -58,12 +58,12 @@ const (
 )
 
 // NewCatalogue makes a Catalogue rule. It refuses, as a strict.Errors, a configuration with no kinds (NoKinds, at
-// $.kinds) or no catalogue (NoCatalogue, at $.file).
+// $.kinds) or no catalogue (NoCatalogue, at $).
 func NewCatalogue(c CatalogueConfig) (*Catalogue, error) {
 	var refusals strict.Collector
 	r := newRule(c.ID, "catalogue", c.Kinds, &refusals)
 	if c.Catalogue == nil {
-		refusals.Refuse("$.file", NoCatalogue)
+		refusals.Refuse("$", NoCatalogue)
 	}
 	if err := refusals.Err(); err != nil {
 		return nil, err

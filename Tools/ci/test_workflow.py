@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+RELEASE_GATE = ROOT / "Tools" / "release-gate" / "run.sh"
 
 # A key as the workflow writes one: a plain word, then a colon and a space or the line's end. A key in quotes, a flow
 # style mapping, an anchor or an alias isn't one.
@@ -499,16 +500,39 @@ class MacJobTests(WorkflowTestCase):
     def test_it_runs_on_the_xcode_27_image(self):
         self.assertEqual(value(self.workflow.jobs["mac"].get("runs-on")), "xcode-27")
 
-    def test_it_picks_the_xcode_shows_it_and_the_free_disk_then_builds_and_tests_as_the_release_gate_does(self):
+    def test_it_picks_the_xcode_shows_it_and_the_machine_then_builds_and_tests_as_the_release_gate_does(self):
+        # The machine: its free disk, and what a drawn test inherits from it, the display's scale and the accessibility
+        # settings. Then every test, under the gate's variable, at most eight test cases of a bundle at once: Swift
+        # Testing otherwise starts them all together, and thousands of drawn tests queue on one main thread, on a
+        # runner with 3 cores and 7 GB. The width bounds how many run at once, not which; only --no-parallel would make
+        # Swift Testing ignore it.
         self.assertRunsInOrder("mac", [
             'python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"',
             "xcodebuild -version",
             "swift --version",
             "df -h .",
+            "osascript -l JavaScript Tools/ci/drawing-settings.js",
             "swift build --build-tests",
-            "NAMUSKIT_RELEASE_GATE=1 swift test --skip-build",
+            "NAMUSKIT_RELEASE_GATE=1 swift test --skip-build --experimental-maximum-parallelization-width 8",
             "swift test --package-path Tools/namus",
         ])
+
+    def test_the_release_gate_runs_the_mac_suite_with_this_jobs_options(self):
+        # A passing gate stands for a passing job only where both run the suite alike: the width decides which races a
+        # run can meet. The job alone skips the build, as it builds in the step before; the gate's caller's options,
+        # such as --scratch-path, come last.
+        prefix = "NAMUSKIT_RELEASE_GATE=1 swift test "
+        job = [command for command in self.workflow.commands("mac") if command.startswith(prefix)]
+        self.assertEqual(len(job), 1)
+        gate = [
+            line.strip() for line in RELEASE_GATE.read_text(encoding="utf-8").splitlines()
+            if line.strip().startswith("NAMUSKIT_RELEASE_GATE=1 $swift test")
+        ]
+        self.assertEqual(len(gate), 1)
+        job_options = [option for option in job[0].split()[3:] if option != "--skip-build"]
+        *gate_options, callers = gate[0].split()[3:]
+        self.assertEqual(callers, '"$@"')
+        self.assertEqual(gate_options, job_options)
 
 
 class IOSJobTests(WorkflowTestCase):
@@ -535,6 +559,15 @@ class IOSJobTests(WorkflowTestCase):
             "swift --version",
             "df -h .",
         ])
+
+    def test_it_waits_for_the_mac_job_whatever_its_result_unless_the_run_is_cancelled(self):
+        # Asked for together, the two xcode-27 jobs got one runner, and the other was cancelled unstarted after 15
+        # minutes. A job that needs another runs only once that one has passed, unless its condition calls a status
+        # function: !cancelled() runs it after a failure or a time-out too, and skips it once a newer run for the same
+        # ref cancels this one. The expression is written out, as YAML reads a leading ! as a tag.
+        job = self.workflow.jobs["ios"]
+        self.assertEqual(value(job.get("needs")), "mac")
+        self.assertEqual(value(job.get("if")), "${{ !cancelled() }}")
 
     def test_a_pull_request_only_builds_for_testing(self):
         condition, command = self.xcodebuild("build-for-testing")

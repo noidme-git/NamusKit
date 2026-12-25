@@ -4,14 +4,15 @@
 //   - GeoChain takes a listing's area tags only as one place's cells, a chain from the longest cell's shortest prefix
 //     the profile takes to that cell, so a listing names one place, never fifty, and never one finer than the
 //     profile allows;
-//   - MediaURLs takes photos only on the app's blob servers, each named by its hash, and no more of them than the
-//     profile allows;
+//   - MediaURLs takes photos only on the app's blob servers, every address a client may load for one named by its
+//     hash, and no more of them than the profile allows;
 //   - Catalogue takes a listing only in one leaf of the marketplace's catalogue (package catalogue), with its
 //     ancestors as its topics, and its labels about itself only in the catalogue's namespace, each one the
 //     category takes, with every required one there;
 //   - Price takes a listing's price only where its category takes one, in a currency and at a frequency the profile
-//     takes, with no more decimals than it takes, and holds for review a price outside the band its category
-//     expects: a band says what prices usually are, so a price outside it is never refused.
+//     takes, with no more digits before its point, nor decimals after it, than it takes, and holds for review a
+//     price outside the band its category expects: a band says what prices usually are, so a price outside it is
+//     never refused.
 //
 // Each rule reads only the kinds its configuration lists, and refuses what breaks it as invalid, in its
 // configuration's words or else its own neutral ones, with the rule "<id>.<why>" and the tag it read, so a client
@@ -19,10 +20,10 @@
 // kinds and the catalogue are its configuration's.
 //
 // A program makes the rules with their New functions, or adds them to a profile's Registry with Register, so a
-// profile names them with their options, and the catalogue by its file beside the profile ("file": "@catalogue.json").
+// profile names them with their options. The catalogue is the program's own, its catalogue in force, which it gives
+// Register, never one a profile names.
 //
-// No I/O, no clock and no logging: a rule keeps no state between events, and Register reads the catalogue's file
-// only through the profile it builds.
+// No I/O, no clock and no logging: a rule keeps no state between events, and reads no file.
 //
 // Level: molecule.
 package listing
@@ -43,8 +44,8 @@ const (
 	// BadTag is a tag a rule can't read: for a GeoChain, one a reason can't name as its field; for a MediaURLs, one
 	// other than image and imeta, or one given twice.
 	BadTag strict.Problem = "a tag the rule can't read"
-	// NoCatalogue is a Catalogue or a Price with no catalogue.
-	NoCatalogue strict.Problem = "no catalogue"
+	// NoCatalogue is a Catalogue or a Price with no catalogue: the program has none in force.
+	NoCatalogue strict.Problem = "no catalogue in force"
 )
 
 // rule is what every rule here shares: its ID, the kinds it reads, and how it refuses.

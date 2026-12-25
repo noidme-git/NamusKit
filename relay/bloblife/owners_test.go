@@ -30,8 +30,8 @@ func TestAnOwnersDeleteRemovesThatOwner(t *testing.T) {
 		t.Fatalf("a key that isn't an owner: %v, %+v, %+v; want %v and nothing changed", err, record, effects,
 			bloblife.NotOwner)
 	}
-	if header := err.Error(); !strings.HasSuffix(header, " [blob.owner]") || strings.Contains(header, carol) {
-		t.Fatalf("X-Reason %q; want words and [blob.owner], and never the key", header)
+	if got := err.Error(); got != "blob.owner" {
+		t.Fatalf("the refusal reads %q; want its id alone, blob.owner, and never the key", got)
 	}
 	if _, effects, err := life.Delete(bobs, bob); err != nil || effects.Removal != bloblife.Unowned {
 		t.Fatalf("the last owner's delete: %+v, %v; want removal %q", effects, err, bloblife.Unowned)
@@ -78,9 +78,8 @@ func TestABannedKeysDeleteIsRefused(t *testing.T) {
 			case tc.refused && (!slices.Equal(record.Owners, shared.Owners) || effects != bloblife.Effects{}):
 				t.Fatalf("a refused delete: owners %v, %+v; want the record as it was, and no effects",
 					record.Owners, effects)
-			case tc.refused && (!strings.HasSuffix(err.Error(), " [blob.key.banned]") ||
-				strings.Contains(err.Error(), alice)):
-				t.Fatalf("X-Reason %q; want words and [blob.key.banned], and never the key", err.Error())
+			case tc.refused && err.Error() != "blob.key.banned":
+				t.Fatalf("the refusal reads %q; want its id alone, blob.key.banned, and never the key", err.Error())
 			}
 
 			want := bloblife.NotOwner

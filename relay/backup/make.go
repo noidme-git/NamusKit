@@ -24,9 +24,6 @@ const ErrOptions Error = "backup: options a backup can't be made or restored wit
 // what their authors deleted.
 const deletionKind = 5
 
-// largestKind is the largest event kind, as NIP-01 numbers them.
-const largestKind = 65535
-
 // eventsEntry is the archive's file of events, one a line.
 const eventsEntry = "events.jsonl"
 
@@ -176,7 +173,7 @@ func (o Options) check() ([]int, error) {
 	kinds := append([]int{deletionKind}, o.Kinds...)
 	for _, kind := range kinds {
 		switch {
-		case kind < 0 || kind > largestKind:
+		case !nostr.Kind(kind).IsValid():
 			return nil, fmt.Errorf("%w: a kind that isn't 0 to 65535", ErrOptions)
 		case kind == int(nostr.GiftWrap):
 			return nil, fmt.Errorf("%w: gift wraps, kind 1059, which a backup never keeps", ErrOptions)

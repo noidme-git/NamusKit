@@ -21,11 +21,14 @@ import Synchronization
 /// It behaves like this:
 ///
 /// - **Stored posts** are kept in an ``AreaFeedState`` with no capacity, so it keeps every post and follows the
-///   state's rules on versions, withdrawals and dates. It dates its own posts and withdrawals by `now`, so move `now`
-///   on between two writes at one address: of two versions dated alike, the one with the lower ID stays, and a
-///   withdrawal covers what's dated at its moment, as on relays.
-/// - **Publishing** makes a post by its author, named `post-1`, `post-2` and so on, dated now. A replaceable post's
-///   address is made once for its key, `address-1`, `address-2` and so on. A name a post it was given or received
+///   state's rules on versions, withdrawals and dates. It dates its own posts and withdrawals by `now`, and its writes
+///   at one address in the order it makes them, as the contract says: a new version after the address's last version
+///   and withdrawal, a second on when `now` hasn't moved that far, and a withdrawal no earlier than the last version.
+///   So each takes effect however soon it follows the one before, though of two versions dated alike the one with the
+///   lower ID stays, and a withdrawal covers what's dated up to it, as on relays.
+/// - **Publishing** makes a post by its author, named `post-1`, `post-2` and so on, dated now, or a replaceable post's
+///   new version after its address's last write. A replaceable post's address is made once for its key, `address-1`,
+///   `address-2` and so on. A name a post it was given or received
 ///   has is skipped, so its own posts never stand for another's. An ephemeral post goes only to the streams open
 ///   then, and withdrawing it is ``AreaPostError/unsupported``.
 /// - **Pages** run newest first, `pageSize` posts at most, and a page's cursor holds the place of its last post: the
@@ -33,7 +36,8 @@ import Synchronization
 ///   A cursor it didn't give is ``AreaPostError/malformed``.
 /// - **Write keys.** It keeps the answer of each publish and each withdrawal under its key, and gives it again to a
 ///   publish or a withdrawal that repeats the key, whatever that one names, changing nothing, even while it's
-///   unreachable or set to fail. A write that fails keeps nothing, so it can be tried again.
+///   unreachable or set to fail. A write that fails keeps nothing, so it can be tried again; a withdrawal that throws
+///   ``AreaPostError/copiesPending`` keeps only its moment, as it's made.
 ///
 /// To test what others do, `receive(_:)` their posts and their withdrawals. To test a failure, ``setError(_:for:)`` a
 /// kind of call; to test slow calls, ``hold(_:)`` a kind and ``release(_:)`` it later; to test a lost network,
@@ -72,8 +76,12 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
     private var publications: [AreaPost<Body>.WriteKey: AreaPost<Body>.Publication] = [:]
     /// The keys of the withdrawals made.
     private var withdrawals: Set<AreaPost<Body>.WriteKey> = []
+    /// The moment of each withdrawal made while copies elsewhere were still to take it, under its key.
+    private var pendingWithdrawals: [AreaPost<Body>.WriteKey: Date] = [:]
     /// The address made for each replaceable post's key.
     private var addresses: [AreaPost<Body>.Key: AreaPost<Body>.Address] = [:]
+    /// The date of its last write at each of its addresses, which dates the next one there.
+    private var dates = VersionDates<AreaPost<Body>.Address>()
     /// The names it gives its own posts and addresses.
     var names: Names
     /// The IDs of the ephemeral posts it published, which were never stored.
@@ -172,8 +180,9 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
         }
     }
 
-    /// Publishes `draft` as its author, dated now, once for `key`: posted, or held while it holds posts for review.
-    /// An ephemeral post goes only to the open streams that read it, and isn't stored.
+    /// Publishes `draft` as its author, dated now, or a replaceable post's new version after its address's last write,
+    /// once for `key`: posted, or held while it holds posts for review. An ephemeral post goes only to the open streams
+    /// that read it, and isn't stored.
     ///
     /// - Throws: The error set for publishing, and ``AreaPostError/unavailable`` while it's unreachable, unless `key`
     ///   has its answer.
@@ -206,7 +215,10 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
         return answer
     }
 
-    /// Withdraws `targets` as its author, dated now, once for `key`.
+    /// Withdraws `targets` as its author, dated now, or with the last version at an address it names when that's later,
+    /// once for `key`. Set to fail with ``AreaPostError/copiesPending``, it withdraws them first, as a backend whose
+    /// copies elsewhere take the withdrawal only later does, and keeps no answer for `key`: sent again with it, it
+    /// withdraws what it named as of the moment it first did, so a version published at an address since stays.
     ///
     /// - Throws: The error set for withdrawing, ``AreaPostError/unsupported`` when a target is an ephemeral post it
     ///   published, and ``AreaPostError/unavailable`` while it's unreachable, unless `key` has its answer.
@@ -214,11 +226,31 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
         _ targets: Set<AreaPost<Body>.Target>,
         key: AreaPost<Body>.WriteKey
     ) async throws(AreaPostError) {
-        try await arrive(.withdraw(targets, key: key))
+        let isPendingElsewhere: Bool
+        do throws(AreaPostError) {
+            try await arrive(.withdraw(targets, key: key))
+            isPendingElsewhere = false
+        } catch .copiesPending {
+            isPendingElsewhere = true
+        }
         guard !withdrawals.contains(key) else { return }
         guard !targets.contains(where: isEphemeral) else { throw .unsupported }
         guard isReachable else { throw .unavailable }
-        apply(AreaPost.Deletion(author: author, targets: targets, date: now()))
+        let date: Date
+        if let pending = pendingWithdrawals[key] {
+            date = pending
+        } else {
+            let addresses = targets.compactMap { target in
+                if case .address(let address) = target { address } else { nil }
+            }
+            date = dates.deletion(at: addresses, madeAt: now())
+        }
+        apply(AreaPost.Deletion(author: author, targets: targets, date: date))
+        guard !isPendingElsewhere else {
+            pendingWithdrawals[key] = date
+            throw .copiesPending
+        }
+        pendingWithdrawals[key] = nil
         withdrawals.insert(key)
     }
 }
@@ -301,12 +333,15 @@ extension InMemoryAreaPostService {
             && (query.since.map { post.creationDate >= $0 } ?? true)
     }
 
-    /// The post `draft` makes: its author's, dated now, with the next ID and, for a replaceable one, its key's
-    /// address.
+    /// The post `draft` makes: its author's, with the next ID, dated now, or for a replaceable one, at its key's
+    /// address and dated after the last write there.
     private func make(_ draft: AreaPost<Body>.Draft) -> AreaPost<Body> {
         var address: AreaPost<Body>.Address?
+        var date = now()
         if case .replaceable(let key) = draft.persistence {
-            address = self.address(for: key)
+            let made = self.address(for: key)
+            address = made
+            date = dates.version(at: made, madeAt: date)
         }
         return AreaPost(
             id: names.nextID(),
@@ -315,7 +350,7 @@ extension InMemoryAreaPostService {
             scope: draft.scope,
             topics: draft.topics,
             labels: draft.labels,
-            creationDate: now(),
+            creationDate: date,
             expirationDate: draft.expirationDate,
             body: draft.body
         )

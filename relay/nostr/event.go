@@ -86,7 +86,7 @@ func (wire *wireEvent) checkHashed(refusals *strict.Collector) {
 	if present(refusals, "$.created_at", wire.CreatedAt != nil) && !isDate(*wire.CreatedAt) {
 		refusals.Refuse("$.created_at", OutOfRange)
 	}
-	if present(refusals, "$.kind", wire.Kind != nil) && !wire.Kind.isValid() {
+	if present(refusals, "$.kind", wire.Kind != nil) && !wire.Kind.IsValid() {
 		refusals.Refuse("$.kind", OutOfRange)
 	}
 	if present(refusals, "$.tags", wire.Tags != nil) {

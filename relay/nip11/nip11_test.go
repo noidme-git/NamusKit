@@ -15,6 +15,7 @@ var everyLimit = nip11.Limitation{
 	MaxMessageLength:    131_072,
 	MaxSubscriptions:    40,
 	MaxLimit:            1_000,
+	DefaultLimit:        100,
 	MaxFilters:          30,
 	MaxFilterValues:     64,
 	MaxEventTags:        100,
@@ -31,7 +32,8 @@ var everyLimit = nip11.Limitation{
 // everyLimitJSON is everyLimit as NamusKitNostr's RelayLimits writes the same values, its keys sorted: the field
 // names and values a client reads.
 const everyLimitJSON = `{"auth_required":true,"created_at_lower_limit":604800,"created_at_upper_limit":600,` +
-	`"max_content_length":32768,"max_event_tags":100,"max_filter_values":64,"max_filters":30,"max_limit":1000,` +
+	`"default_limit":100,"max_content_length":32768,"max_event_tags":100,"max_filter_values":64,"max_filters":30,` +
+	`"max_limit":1000,` +
 	`"max_message_length":131072,"max_subscriptions":40,"min_pow_difficulty":8,"restricted_writes":true,` +
 	`"write_buckets":{"key":{"burst":20,"refill_per_second":0.2},"network":{"burst":60,"refill_per_second":3}}}`
 
@@ -132,6 +134,7 @@ func TestRefusals(t *testing.T) {
 	}{
 		{"a number below zero", nip11.Limitation{MaxLimit: -1}, nip11.ErrLimitation},
 		{"a message length below zero", nip11.Limitation{MaxMessageLength: -1}, nip11.ErrLimitation},
+		{"a default limit below zero", nip11.Limitation{DefaultLimit: -1}, nip11.ErrLimitation},
 		{"an age below zero", nip11.Limitation{CreatedAtLowerLimit: -time.Hour}, nip11.ErrLimitation},
 		{"an age in part of a second", nip11.Limitation{CreatedAtUpperLimit: 1500 * time.Millisecond},
 			nip11.ErrLimitation},

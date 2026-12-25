@@ -26,8 +26,9 @@
 // the ban list, and logs what a restore would import, leave out and put back, writing nothing. make and open take no
 // approval: make is the scheduled job the instance's backup asks for, and open writes only a new file of its own.
 //
-// It writes counts to standard error, never an event, a file's contents or a key. It exits 0 when it's done, 1 when
-// it fails, and 2 for a command it can't run as given.
+// It writes counts to standard error, and for a restore the ban list its import was checked against, the backup's
+// copy or the list at -bans, never an event, a file's contents or a key. It exits 0 when it's done, 1 when it fails,
+// and 2 for a command it can't run as given.
 //
 // Level: organism.
 package main

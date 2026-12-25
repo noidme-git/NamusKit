@@ -162,8 +162,8 @@ func TestAMalformedReportIsRefused(t *testing.T) {
 			if !errors.Is(err, bloblife.BadReport) || drafts != nil {
 				t.Fatalf("Report: %v, %v; want %v and no draft", drafts, err, bloblife.BadReport)
 			}
-			if header := err.Error(); !strings.HasSuffix(header, " [blob.report]") || strings.Contains(header, "phone") {
-				t.Fatalf("X-Reason %q; want words and [blob.report], never the report's", header)
+			if got := err.Error(); got != "blob.report" {
+				t.Fatalf("the refusal reads %q; want its id alone, blob.report, never the report's words", got)
 			}
 		})
 	}
@@ -256,8 +256,8 @@ func TestAReportOfNoBlobTheServerHoldsIsRefused(t *testing.T) {
 	if !errors.Is(err, bloblife.NotHeld) || drafts != nil {
 		t.Fatalf("a report of a blob the server doesn't hold: %v, %v; want %v", drafts, err, bloblife.NotHeld)
 	}
-	if header := err.Error(); !strings.HasSuffix(header, " [blob.unknown]") || strings.Contains(header, other.Hash) {
-		t.Fatalf("X-Reason %q; want words and [blob.unknown], never the hash", header)
+	if got := err.Error(); got != "blob.unknown" {
+		t.Fatalf("the refusal reads %q; want its id alone, blob.unknown, never the hash", got)
 	}
 	drafts, err = life.Report(body(t, signedReport(t, reporter, []string{"x", other.Hash, "spam"},
 		[]string{"x", photo.Hash, "spam"})), held)

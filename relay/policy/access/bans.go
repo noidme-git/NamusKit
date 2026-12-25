@@ -20,7 +20,9 @@ type BansOptions struct {
 	ID string `json:"id"`
 	// HashTags name the tags whose values name blobs by their SHA-256, as a photo's URL on a blob server does
 	// ("https://…/<sha256>.jpg") and an imeta tag's x does: ["image", "imeta"] when it's left out, and none when it's
-	// empty.
+	// empty. A hash is read only as 64 hex digits standing alone, so one written another way, percent-encoded in a
+	// URL say, isn't: a profile that bans photos also takes their URLs only with the hash as their path, as the
+	// listing rules' mediaurls does with hashInPath.
 	HashTags []string `json:"hashTags"`
 	// ShadowKeys answers a banned key's events as though the relay stored them (policy.ShadowReject), so the key's
 	// owner isn't told it's banned. Off, it refuses them as every other ban.
@@ -44,7 +46,8 @@ const hashDigits = 64
 // bansRule is the rule that refuses what the relay's ban list bans at the time it decides, as blocked, with the rule
 // "<id>." and the entry's subject:
 //
-//   - "key": an event by a banned key, refused in silence instead when the options shadow keys;
+//   - "key": an event by a banned key, whatever its kind, a request to vanish (NIP-62) too, since a ban list refuses
+//     a banned key everywhere; refused in silence instead when the options shadow keys;
 //   - "vanished": an event by a key that vanished, dated before it vanished (NIP-62); its later events are taken;
 //   - "address": an event at a banned address, every version of it;
 //   - "event": a banned event;

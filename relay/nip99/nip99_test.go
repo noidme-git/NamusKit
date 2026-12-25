@@ -15,8 +15,11 @@ import (
 // seller is the made-up key of every listing here: Read checks no signature.
 var seller = strings.Repeat("ab", 32)
 
+// photoHash is a made-up photo's SHA-256, in lowercase hex.
+const photoHash = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+
 // photo is a made-up photo's address on a made-up blob server.
-const photo = "https://blobs.example.org/" + "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+const photo = "https://blobs.example.org/" + photoHash
 
 // listing is a classified listing with every field this package reads, written as phones write one, with tags
 // replaced or added by extra.
@@ -161,6 +164,14 @@ func TestReadRefusesMalformedFields(t *testing.T) {
 		{"an imeta field with no value", listing([]string{"imeta", "url " + photo, "alt"}), "imeta",
 			nip99.NotMediaInfo},
 		{"an imeta url that isn't one", listing([]string{"imeta", "url not a url"}), "imeta", nip99.NotMediaInfo},
+		{"an imeta with two x", listing([]string{"imeta", "url " + photo, "x " + photoHash, "x " + photoHash}),
+			"imeta", nip99.NotMediaInfo},
+		{"an imeta thumb that isn't a URL", listing([]string{"imeta", "url " + photo, "thumb not a url"}), "imeta",
+			nip99.NotMediaInfo},
+		{"an imeta image with a user", listing([]string{"imeta", "url " + photo,
+			"image https://user@blobs.example.org/x.jpg"}), "imeta", nip99.NotMediaInfo},
+		{"an imeta fallback on ftp", listing([]string{"imeta", "url " + photo,
+			"fallback ftp://mirror.example.net/" + photoHash}), "imeta", nip99.NotMediaInfo},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -187,6 +198,24 @@ func TestReadKeepsTheFieldsThatReadWell(t *testing.T) {
 	}
 	if got.Cells != nil || !got.Price.IsZero() {
 		t.Errorf("got cells %v and price %+v, want none for the fields that didn't read", got.Cells, got.Price)
+	}
+}
+
+func TestReadGivesAnImetasHashAndTheAddressesAClientMayLoadInItsPlace(t *testing.T) {
+	const (
+		mirror  = "https://mirror.example.net/" + photoHash
+		thumb   = "https://blobs.example.org/thumb.jpg"
+		preview = "http://blobs.example.org/preview.jpg"
+		other   = "https://other.example.net/photo.jpg"
+	)
+	got, err := nip99.Read(listing([]string{"imeta", "url " + photo, "fallback " + mirror, "x " + photoHash,
+		"thumb " + thumb, "m image/jpeg", "image " + preview, "fallback " + other}))
+	if err != nil {
+		t.Fatalf("got %v, want no error", err)
+	}
+	want := nip99.Image{URL: photo, Tag: "imeta", Hash: photoHash, Alternates: []string{mirror, thumb, preview, other}}
+	if last := got.Images[len(got.Images)-1]; !reflect.DeepEqual(last, want) {
+		t.Errorf("got %+v, want %+v", last, want)
 	}
 }
 
@@ -238,6 +267,26 @@ func mustAmount(t *testing.T, text string) nip99.Amount {
 		t.Fatalf("%q: %v", text, err)
 	}
 	return amount
+}
+
+func TestValidStatusTakesTheWordsAListingGives(t *testing.T) {
+	for _, text := range []string{"active", "sold", "on-hold", "2nd", strings.Repeat("a", 32)} {
+		if !nip99.ValidStatus(text) {
+			t.Errorf("%q: got not a status, want one", text)
+		}
+	}
+	for _, text := range []string{"", "Sold", "sold out", "sold.", strings.Repeat("a", 33)} {
+		if nip99.ValidStatus(text) {
+			t.Errorf("%q: got a status, want none", text)
+		}
+	}
+	for _, text := range []string{"sold", "Sold", "sold out"} {
+		_, err := nip99.Read(listing([]string{"status", text}))
+		faults, _ := errors.AsType[nip99.Errors](err)
+		if _, bad := faults.Of("status"); bad == nip99.ValidStatus(text) {
+			t.Errorf("%q: Read and ValidStatus disagree", text)
+		}
+	}
 }
 
 func TestValidFrequencyTakesTheWordsAPriceGives(t *testing.T) {

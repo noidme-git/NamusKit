@@ -209,7 +209,7 @@ struct RelayCredentialTests {
     @Test func newCredentialsAnswerTheNextChallenge() async throws {
         let harness = RelayHarness()
         let socket = try await harness.open()
-        await harness.relay.setCredentials([bob])
+        await harness.relay.setCredentials([RelayCredential(signer: LocalSigner(bob))])
 
         socket.deliver(.challenge("challenge-2"))
         socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "challenge-2", key: bob))

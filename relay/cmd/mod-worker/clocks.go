@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -139,7 +138,7 @@ func (n webhookNotifier) Notify(ctx context.Context, alerts []routed) error {
 }
 
 // errCredential is a webhook's credential, or URL, that isn't one line of text.
-var errCredential = errors.New("the alerts' webhook: a secret that isn't one line of text")
+const errCredential problem = "the alerts' webhook: a secret that isn't one line of text"
 
 // notifierFor makes the notifier the profile's alerts name: their webhook, at the URL its secret's file holds, with
 // the Authorization header the other's holds, when the profile names one. It refuses, naming neither, a secret the

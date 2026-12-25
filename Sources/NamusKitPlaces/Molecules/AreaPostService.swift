@@ -24,10 +24,17 @@
 /// - **An expired post is never served,** by a stream, a page or ``posts(_:)``.
 /// - **A withdrawn address serves nothing dated up to the withdrawal,** and a version published at it later is served
 ///   again.
+/// - **A replaceable post's writes take effect in the order they're made,** however soon one follows another. Of two
+///   versions with one date a reader keeps the lower ID, and a withdrawal takes what's dated up to it
+///   (``AreaFeedState``), so a service dates a new version after the last version and withdrawal it wrote at the
+///   address, a second on when the clock hasn't moved that far, and a withdrawal of an address no earlier than the
+///   last version it wrote there.
 /// - **A write is answered once for its key.** A publish or a withdrawal sent again with a key whose write succeeded
 ///   (a publication, or a withdrawal done) gets that answer again and never posts twice. A write that throws leaves its
 ///   key without an answer, so sending the key again tries the same write again, as after logging in
-///   (``AreaPostError/unauthorized``) or waiting (``AreaPostError/rateLimited(retryAfter:)``).
+///   (``AreaPostError/unauthorized``) or waiting (``AreaPostError/rateLimited(retryAfter:)``). A withdrawal that
+///   throws ``AreaPostError/copiesPending`` is made at the backend: sent again with its key, it reaches only the copies
+///   elsewhere still to take it, so a version published at an address since stays served.
 /// - **A stream ends with ``AreaPost/Update/ended(_:)``,** its last update, when the service stops. When the consumer
 ///   stops iterating first, the service ends the read itself, so a read never outlives the code that reads it.
 ///
@@ -71,9 +78,11 @@ public protocol AreaPostService<Body>: Sendable {
         key: AreaPost<Body>.WriteKey
     ) async throws(AreaPostError) -> AreaPost<Body>.Publication
 
-    /// Withdraws `targets`, once for `key`: one version by its ID, or every version dated up to now at an address.
+    /// Withdraws `targets`, once for `key`: one version by its ID, or every version at an address dated up to the
+    /// withdrawal, which is dated no earlier than the last version the service published there.
     ///
-    /// - Throws: ``AreaPostError/unsupported`` for an ephemeral post, and another ``AreaPostError`` when the backend
-    ///   refused the withdrawal or couldn't be reached.
+    /// - Throws: ``AreaPostError/unsupported`` for an ephemeral post; ``AreaPostError/copiesPending`` when the backend
+    ///   has withdrawn them but copies elsewhere may take the withdrawal only later, so the same key goes again; and
+    ///   another ``AreaPostError`` when the backend refused the withdrawal or couldn't be reached.
     func withdraw(_ targets: Set<AreaPost<Body>.Target>, key: AreaPost<Body>.WriteKey) async throws(AreaPostError)
 }

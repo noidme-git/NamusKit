@@ -87,12 +87,14 @@ func TestAuthorsRefuseOptionsAtTheirPaths(t *testing.T) {
 	const at = "$.rules[0].options"
 	files := map[string]string{"moderators": alice, "notkeys": "alice\n", "upper": "A1" + alice[2:]}
 	checkRefusals(t, "authors", files, []refusalTest{
-		{"a missing @moderators list", `{"authors":[{"kinds":[1985],"allow":"@moderators"},` +
+		{"a missing list, after one that's there", `{"authors":[{"kinds":[1985],"allow":"@moderators"},` +
 			`{"kinds":[30078],"allow":"@operators"}]}`,
 			strict.Errors{{Path: at + ".authors[1].allow", Problem: profile.UnknownReference}}},
 		{"no lists", `{}`, strict.Errors{{Path: at + ".authors", Problem: access.NoAuthors}}},
 		{"a list with no kinds", `{"authors":[{"allow":"@moderators"}]}`,
 			strict.Errors{{Path: at + ".authors[0].kinds", Problem: access.NoKinds}}},
+		{"a kind past NIP-01's 65,535, as a mistyped 30078", `{"authors":[{"kinds":[300780],"allow":"@moderators"}]}`,
+			strict.Errors{{Path: at + ".authors[0].kinds[0]", Problem: nostr.OutOfRange}}},
 		{"a list that neither allows nor denies", `{"authors":[{"kinds":[1]}]}`,
 			strict.Errors{{Path: at + ".authors[0]", Problem: access.AllowOrDeny}}},
 		{"a list that both allows and denies", `{"authors":[{"kinds":[1],"allow":"@moderators","deny":"@moderators"}]}`,

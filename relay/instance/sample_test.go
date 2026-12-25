@@ -92,11 +92,16 @@ func TestTheSampleInstance(t *testing.T) {
 		Backup: &instance.Backup{Target: "https://backups.example.org/sample",
 			Credentials: secret(t, "#secret:backup-credentials"), Key: secret(t, "#secret:backup-key"),
 			Kinds: []int{0, 1985, 30402}, Files: []string{"/var/lib/relay/bans", "/var/lib/relay/cases"}},
-		Canaries: &instance.Canaries{Every: *duration(t, "5m"), Accepted: kind(1), Refused: kind(4)},
+		Canaries: &instance.Canaries{Every: *duration(t, "5m"), Accepted: kind(1), Refused: kind(4),
+			Listing: &instance.CanaryListing{Kind: 30402, Category: "canary-reserved", Tags: [][]string{{"g", "u4pruy"}}},
+			Key:     secret(t, "#secret:monitor-key"),
+			Alerts:  &instance.Alerts{Webhook: &instance.WebhookAlerts{URL: secret(t, "#secret:alerts-webhook")}}},
 		Secrets: map[string]instance.SecretPath{
 			"backup-credentials": "/etc/relay/secrets/backup-credentials",
 			"backup-key":         "/etc/relay/secrets/backup-key.pub",
 			"push-signing-key":   "/etc/relay/secrets/push-signing.key",
+			"monitor-key":        "/etc/relay/secrets/monitor.key",
+			"alerts-webhook":     "/etc/relay/secrets/alerts-webhook",
 		},
 	}
 	if !reflect.DeepEqual(got, want) {

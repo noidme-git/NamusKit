@@ -104,8 +104,11 @@ struct NostrBlockListStoreTests {
         let harness = Harness()
         let existing = try await Harness.list(public: [.person(Samples.seller.publicKey)], private: [.word("spoiler")])
         let (started, _) = try await harness.started(answering: [existing])
+        // The list merged the relays' copy, then the person unblocked their friend.
+        var unblocked = Harness.snapshot([.word("spoiler")])
+        unblocked.removals[.person(Harness.friend)] = unblocked.updatedDate
 
-        let event = try await harness.save(Harness.snapshot([.word("spoiler")]), on: started.socket)
+        let event = try await harness.save(unblocked, on: started.socket)
 
         let list = try await Harness.opened(event)
         #expect(list.publicItems.isEmpty)

@@ -46,8 +46,15 @@ The relays' answers mean what NamusKitNostr's `RelayReason` table says, and the 
 | a rule that names a field, `[rule@field]`, or `invalid:` | `invalid(field:)`, naming the field when the rule does |
 | `auth-required:`, or a signer that says no | `unauthorized` |
 | `rate-limited:` | `rateLimited(retryAfter:)`, with the wait the relay asks for |
+| nothing, as the pool has paused writes to the relay | `rateLimited(retryAfter:)`, with the time left on the pause |
 | no answer, or `error:` | `unavailable` |
 | any other refusal | `refused` |
+| to a withdrawal: OK from the configured relays, while another relay may take it later | `copiesPending` |
+
+The pool pauses writes to a relay after a refusal its health policy pauses, such as `rate-limited:`, and reads the
+relays' answers to a write together, as NamusKitNostr's `PublishResult.rateLimit` says: a write is rate-limited only
+when no relay it counts failed, gave no answer or answered `error:`. A relay the pool rests after it failed is no rate
+limit: a write that waits only for it is `unavailable`, and a withdrawal the configured relays have, `copiesPending`.
 
 A relay that asks for proof of work gets the post, or its deletion, mined to it, up to the configuration's
 ``NostrAreaPostService/Configuration/proofOfWork``.
@@ -68,18 +75,35 @@ The service keeps, in the store it's given, the relays that took each of the per
 address, with its kind, and under signing for each cell the cell its signer was chosen for, at the signing length:
 no content, and no finer place. A withdrawal sends a deletion (NIP-09), with an `e` tag for each ID, an `a` tag for
 each address and a `k` tag for each kind, never a deletion's, to every configured relay and every relay recorded for
-the posts, so it reaches a mirror the app no longer names, as long as the `RelayService` the service was given still
-holds it: a relay removed from the app's pool isn't sent the deletion, and the record keeps it until a withdrawal
-reaches it. A post with no record, as when it couldn't be kept or the post was published elsewhere, may be on any
-mirror, so its deletion goes to every one. A relay that answers the deletion for good, taking it, having it, or
-refusing it in a way sending it again won't change, is no longer recorded. The withdrawal is done once each
-configured relay has the deletion and no other relay it went to may take it when it's sent again. While one may, as
-when the relay service deferred it there for the relay's health, or the relay failed, didn't answer in time, was
-rate-limited, erred or wants credentials, the withdrawal gives `rateLimited` with the longest wait given, or
-`unavailable` when none was, so the same withdrawal is sent again and reaches the relays still recorded, after a
-relaunch too. A withdrawal that can't read where its posts went, such as while the device is locked, sends nothing and
-gives `unavailable`, so it can be tried again. The app's data wipe erases the record, and the events being sent,
-through ``NostrAreaPostService/register(into:)``.
+the posts, so it reaches a mirror the app no longer names while the `RelayService` the service was given still holds
+it. A post with no record, as when it couldn't be kept or the post was published elsewhere, may be on any mirror, so
+its deletion goes to every one. A relay that answers the deletion for good, taking it, having it, or refusing it in a
+way sending it again won't change, is no longer recorded. The withdrawal is done once each configured relay has the
+deletion and no other relay it went to may take it when it's sent again. While one may, as when the relay service
+deferred it there for the relay's health, pausing its writes or resting it, or the relay failed, didn't answer in
+time, was rate-limited, erred or wants credentials, the withdrawal gives `copiesPending`, never a rate limit: the
+configured relays have it, so what follows a withdrawal can go ahead, and a wait such a relay asks for, or the pool
+keeps, holds back nothing else. The record keeps the signed deletion until the withdrawal is done, each withdrawal's
+under its key, so the same withdrawal sent again, after a relaunch too, sends its own deletion to the relays still to
+take it, and to no other: a version published at an address since stays where it went, and a relay that took such a
+version no longer waits for the deletion of the one it replaced. A relay removed from the app's pool is sent a deletion
+only when the deletion names it, through a relay the relay service makes for it, as a `RelayPool` given a `makeRelay`
+does: a new deletion names the relays recorded for its posts when the configuration names its
+``NostrAreaPostService/Configuration/relays``, and a kept one those still to take it. Otherwise it isn't, and the record
+keeps it until a withdrawal reaches it. A withdrawal that can't read where its posts went, such as while the device is
+locked, sends nothing and gives `unavailable`, so it can be tried again. The app's data wipe erases the record, and the
+events being sent, through ``NostrAreaPostService/register(into:)``.
+
+### Dates
+
+The transport dates each event when it makes it. Relays keep the lower event ID of two versions with one date
+(NIP-01), and take with a deletion what's dated up to it (NIP-09), so the service dates a replaceable post's writes in
+the order it makes them, as NamusKitPlaces' contract asks: a new version after the last version or withdrawal it made
+at the address, a second on when the clock hasn't moved that far, and a withdrawal no earlier than the last version.
+A write mined for a relay that asks for proof of work goes out later than it was dated, as mining moves its date on
+by the time it takes, so the next write at the address is dated after the date it went out with. An edit made in the
+second the post went up, or the post published again in the second it was withdrawn, is kept, mined or not. The
+service keeps those dates in memory: after a relaunch it dates by the clock again.
 
 ### Reading
 

@@ -26,6 +26,9 @@ extension AreaListingService {
         /// marketplace rejected. They stay on the photo host until the area serves no older version, or the listing
         /// is deleted.
         var photosOfOlderVersions: Set<Listing.Photo.ID> = []
+        /// The changes whose withdrawal of the post the area made while copies of it elsewhere, such as a mirror's,
+        /// may take it only later: each, sent again, sends its withdrawal on to them, whatever changes came since.
+        var withdrawalsUnderWay: Set<ListingWrite.ID> = []
 
         /// The photos the listing shows, with those an older version the area may still serve shows.
         var photosShown: Set<Listing.Photo.ID> {
@@ -202,5 +205,21 @@ extension AreaListingService {
     public nonisolated func register(into registry: inout Registry) {
         registry.add(DataWipe.Step("listings.area:\(journal.directory)") { try await self.removeAll() })
         log.debug("Added the step that removes the journal to the registry")
+    }
+}
+
+// MARK: Reading an entry
+
+extension AreaListingService.JournalEntry {
+    /// Reads an entry from `decoder`, one kept before entries kept the withdrawals under way too: it has none.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        key = try container.decode(String.self, forKey: .key)
+        listing = try container.decode(Listing.self, forKey: .listing)
+        lastWrite = try container.decodeIfPresent(ListingWrite.ID.self, forKey: .lastWrite)
+        photosOfOlderVersions = try container.decode(Set<Listing.Photo.ID>.self, forKey: .photosOfOlderVersions)
+        withdrawalsUnderWay = try container.decodeIfPresent(
+            Set<ListingWrite.ID>.self, forKey: .withdrawalsUnderWay
+        ) ?? []
     }
 }

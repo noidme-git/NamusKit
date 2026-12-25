@@ -9,13 +9,6 @@ import (
 	"github.com/noidme-git/NamusKit/relay/seal"
 )
 
-// problem is a refusal of the worker's own: of its configuration, its profile or its keys. It names the rule, never a
-// value.
-type problem string
-
-// Error renders the refusal.
-func (p problem) Error() string { return string(p) }
-
 const (
 	// errNoSecret is a key the profile names no secret for.
 	errNoSecret problem = "a key with no secret: name the file that holds it with #secret:name"

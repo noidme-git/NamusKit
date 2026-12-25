@@ -18,9 +18,11 @@ import (
 //
 // lets the clients on one network write 60 events at once, then 3 a second, and
 //
-//	{"network": {"burst": 60, "perSecond": 3}, "key": {"burst": 20, "perSecond": 0.2}, "kinds": [30402]}
+//	{"network": {"burst": 60, "perSecond": 3}, "key": {"burst": 20, "perSecond": 0.2}}
 //
-// also lets one author's key, from any network, write 20 listings at once, then one each five seconds.
+// also lets one author's key, from any network, write 20 events at once, then one each five seconds. The kinds and
+// sources a rule gives apply to both its buckets: with "kinds": [30402], each network's bucket would pace only
+// listings too.
 type RateOptions struct {
 	// ID names the rule in its chain; "rate" when it's empty.
 	ID string `json:"id"`
@@ -31,7 +33,7 @@ type RateOptions struct {
 	// Key is the bucket each author's key has, from any network. A gift wrap's author is a key made for it, so a
 	// key's bucket paces gift wraps no more than the network's does.
 	Key *Bucket `json:"key"`
-	// Kinds are the kinds it paces; every kind when it's empty.
+	// Kinds are the kinds it paces; every kind when they're left out.
 	Kinds []nostr.Kind `json:"kinds"`
 	// Sources are the sources it paces: ["IP4", "IP6"], every client's, when it's left out.
 	Sources []policy.SourceType `json:"sources"`
@@ -124,6 +126,9 @@ func newRate(o *profile.Options) policy.Rule {
 	}
 	if len(r.paced) == 0 {
 		o.Refuse("$", NoBuckets)
+	}
+	if options.Kinds != nil {
+		checkKinds(o, "$.kinds", options.Kinds)
 	}
 	if len(options.Sources) == 0 {
 		o.Refuse("$.sources", NoSources)

@@ -29,7 +29,7 @@ func (r refused) Error() string {
 }
 
 // errNoAnswer is a relay whose connection ended before it answered an event the worker published.
-var errNoAnswer = errors.New("the relay's connection ended before it answered")
+const errNoAnswer failure = "the relay's connection ended before it answered"
 
 // socketPublisher publishes over the relay's socket: on a connection of its own for each event, which it closes once
 // the relay has answered, or once wait has passed, on clock.

@@ -107,8 +107,8 @@ public actor Relay {
     ///   - url: The relay's `wss` URL.
     ///   - connector: Opens the sockets; by default a `URLSessionWebSocketConnector` on a direct route.
     ///   - networkMonitor: Tells the connection which network the device is on; by default the system's.
-    ///   - credentials: The keys to present when the relay challenges the client (NIP-42), as
-    ///     ``setCredentials(_:)-([RelayCredential])`` takes them; none by default.
+    ///   - credentials: The keys to present when the relay challenges the client (NIP-42), as ``setCredentials(_:)``
+    ///     takes them; none by default.
     ///   - configuration: How the relay connects, waits and presents credentials.
     ///   - pacing: How fast the relay sends events, from a write budget on `clock`; by default 30 at once, then 1.5 a
     ///     second, with writes left for the more urgent. `nil` sends each event at once.
@@ -175,35 +175,6 @@ public actor Relay {
         )
         (controlStream, controlContinuation) = AsyncStream.makeStream(of: ClientMessage.self)
         keep(credentials)
-    }
-
-    /// Creates a relay that presents `credentials`, each key signing in the app's memory, as the initialiser that takes
-    /// a ``RelayCredential`` for each key does with a ``LocalSigner``.
-    @available(
-        *, deprecated,
-        message: "Pass RelayCredential(signer: LocalSigner(key)) for each key; this form goes before 0.1.0."
-    )
-    @_disfavoredOverload
-    public init(
-        url: URL,
-        connector: some WebSocketConnector = URLSessionWebSocketConnector(),
-        networkMonitor: (any NetworkMonitor)? = SystemNetworkMonitor(),
-        credentials: [PrivateKey],
-        configuration: Configuration = Configuration(),
-        clock: some Clock<Duration> = ContinuousClock(),
-        now: @escaping @Sendable () -> Date = { Date() },
-        log: Log = .disabled
-    ) {
-        self.init(
-            url: url,
-            connector: connector,
-            networkMonitor: networkMonitor,
-            credentials: credentials.map { RelayCredential(signer: LocalSigner($0)) },
-            configuration: configuration,
-            clock: clock,
-            now: now,
-            log: log
-        )
     }
 
     /// The write budget `pacing` starts the relay at, on `clock`, logging to `log`.
@@ -304,17 +275,6 @@ public actor Relay {
     public func setCredentials(_ credentials: [RelayCredential]) {
         let count = keep(credentials)
         log.notice("Credentials for \(redacted: url.absoluteString) changed: \(count) key(s)")
-    }
-
-    /// Sets the keys to present, each signing in the app's memory, as ``setCredentials(_:)-([RelayCredential])``
-    /// does with a ``LocalSigner`` for each.
-    @available(
-        *, deprecated,
-        message: "Pass RelayCredential(signer: LocalSigner(key)) for each key; this form goes before 0.1.0."
-    )
-    @_disfavoredOverload
-    public func setCredentials(_ keys: [PrivateKey]) {
-        setCredentials(keys.map { RelayCredential(signer: LocalSigner($0)) })
     }
 
     /// Keeps to `limits`, what the relay publishes about itself as its pool read it: judges each end of stored events
