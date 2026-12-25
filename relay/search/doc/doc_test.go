@@ -208,7 +208,8 @@ func TestPublishedIsPublishedAtNeverCreatedAt(t *testing.T) {
 	}{
 		{"before its version", []string{"published_at", "1767225600"}, time.Unix(1767225600, 0).UTC()},
 		{"at its version", []string{"published_at", "1767312000"}, created},
-		{"after its version, read as its version", []string{"published_at", "4102444800"}, created},
+		{"a second after its version: none, never its created_at", []string{"published_at", "1767312001"}, time.Time{}},
+		{"years after its version: none, never its created_at", []string{"published_at", "4102444800"}, time.Time{}},
 		{"none, never its created_at", nil, time.Time{}},
 	}
 	for _, test := range tests {
@@ -224,6 +225,39 @@ func TestPublishedIsPublishedAtNeverCreatedAt(t *testing.T) {
 			}
 			if !d.Published.Equal(test.want) || d.Published.IsZero() != test.want.IsZero() {
 				t.Errorf("got Published %v, want %v", d.Published, test.want)
+			}
+		})
+	}
+}
+
+// Bumping, an edit made to move a listing up a search, is the abuse to design for. The write policy can keep the
+// first version's published_at on every version, whatever date it says; then a version made 14 days later must give
+// the same Published, or each edit would rank as newly published.
+func TestAnEditMadeLaterGivesTheSamePublished(t *testing.T) {
+	const first, edit = int64(1767312000), int64(1767312000 + 14*24*60*60) // the two versions' created_at
+	tests := []struct {
+		name      string
+		published string // the published_at both versions say
+	}{
+		{"published before its first version", "1767225600"},
+		{"published at its first version", "1767312000"},
+		{"a date after both versions", "4102444800"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			builder := newBuilder(t)
+			version := func(created int64) doc.Doc {
+				event := listing([]string{"published_at", test.published})
+				event.CreatedAt = created
+				d, err := builder.Doc(event)
+				if err != nil {
+					t.Fatalf("got %v, want a doc", err)
+				}
+				return d
+			}
+			before, after := version(first), version(edit)
+			if !after.Published.Equal(before.Published) || after.Published.IsZero() != before.Published.IsZero() {
+				t.Errorf("the edit moved Published from %v to %v", before.Published, after.Published)
 			}
 		})
 	}

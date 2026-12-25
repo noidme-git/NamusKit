@@ -7,6 +7,8 @@
 // weighs: its title, summary, content, location, and the values of its labels in the namespace, its attributes.
 // Beside them it holds what a query's filters and orders read: its facets (its topics, cells and labels), its price,
 // when it was published and when it expires, and its status. It holds no photo, and no text but its words' keys.
+// When it was published is its published_at, never the event's created_at, which each edit moves: a published_at
+// after the created_at is no date at all, so a date in the future gains a listing nothing, edit after edit.
 //
 // It trusts the relay's write policy, but checks a listing's shape again: an event of a kind its Spec doesn't
 // search, or a listing nip99 finds malformed in any field, or with an expiration that isn't one date, is skipped,
@@ -131,8 +133,9 @@ type Doc struct {
 	Address nostr.Address
 	// Created is the event's created_at: which version of the listing it is. It never ranks: each edit moves it.
 	Created time.Time
-	// Published is when the listing was first published, as its published_at says, or the event's own date when
-	// published_at is after it, so a date in the future gains nothing; the zero Time when the listing gives none.
+	// Published is when the listing was first published, as its published_at says; the zero Time when it gives none,
+	// or a date after the event's created_at, as no version of a listing is made before the listing was first
+	// published. It's never the created_at, which each edit moves.
 	Published time.Time
 	// Expires is when the listing expires, as its expiration says (NIP-40); the zero Time when it gives none.
 	Expires time.Time
@@ -168,7 +171,7 @@ func (b Builder) Doc(event nostr.Event) (Doc, error) {
 	created := time.Unix(event.CreatedAt, 0).UTC()
 	published := l.Published
 	if published.After(created) {
-		published = created // no version is published after it was made
+		published = time.Time{} // no version is made before its listing was first published
 	}
 	d := Doc{
 		ID:        event.ID,
