@@ -33,6 +33,13 @@ phone and a relay find the same things. ``TextScreen/contactDetails`` is a neutr
 ``TextScreen/Limits`` bound the work one text takes. The screen only finds things: what an app does with a finding is
 the app's.
 
+A person's own blocks are the app's one ``BlockList``: the people, words, topics and subjects they block, saved in a
+``BlockListStore`` and merged with their other devices' copies, so a restored copy never brings back what they
+unblocked. Its ``BlockList/Reader`` answers at once, for code that mustn't hold the list and for an app extension. The
+``VisibilityPolicy`` puts it all together, the blocks, the deny list, the operator's labels and the warnings, into one
+``ContentVisibility`` for each subject an app may show. <doc:Blocking> wires the one list to the app's screens and its
+notification service extension.
+
 This kit is about content and reports. NamusKitSafety is about a person's own safety (SOS, check-ins and reminders),
 and the two share no types.
 
@@ -71,6 +78,20 @@ writes an identifier only redacted, never a report's words.
 - ``ContentLabel``
 - ``ContentWarning``
 - ``DenyList``
+
+### Blocks and what to show
+
+- <doc:Blocking>
+- ``BlockList``
+- ``BlockList/Item``
+- ``BlockList/Snapshot``
+- ``BlockList/Reader``
+- ``BlockList/Limits``
+- ``BlockListStore``
+- ``FileBlockListStore``
+- ``InMemoryBlockListStore``
+- ``VisibilityPolicy``
+- ``ContentVisibility``
 
 ### The catalogue
 
