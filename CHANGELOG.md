@@ -507,9 +507,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   and filters, with `Kind.IsValid` the module's one check of a kind's range (`nostr`); JSON read strictly, at most 128
   levels deep and with at most 16 refusals (`strict`); NIP-98 credentials (`httpauth`), relay information (`nip11`),
   classified listings (`nip99`), geohash cells (`geohash`) and a marketplace's catalogue (`catalogue`); and the kits'
-  text fold and search tokens, which match NamusKitCore's case for case (`fold`). Its dependencies, and the notices a
-  server built from it carries, are in THIRD-PARTY-NOTICES.md (2ea0a8110, 996c7e300, 2839aff67, 09eaa6050, 0e27406f0,
-  4a4a6f51a, bb987205d, 2d5ec9a75).
+  text fold and search tokens, which match NamusKitCore's case for case (`fold`). No package keeps state of its own:
+  outside its tests, a layout test refuses a variable at a package's top level, so a refusal is a constant and what a
+  program keeps comes in through its constructors. Its dependencies, and the notices a server built from it carries, are
+  in THIRD-PARTY-NOTICES.md (2ea0a8110, 996c7e300, 2839aff67, 09eaa6050, 0e27406f0, 4a4a6f51a, bb987205d, 2d5ec9a75,
+  f30c3cda7).
 - **The relay module:** keys and private mail for a relay's own roles. `seal` signs events in constant time (BIP-340),
   seals and opens NIP-44 version 2 payloads, and reads and writes NIP-19 links, through a `KeyHolder` that never lets a
   secret key out; `wrap` opens and makes NIP-59 gift wraps for one key, refusing what's beyond its stated limits; and
@@ -539,14 +541,38 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   So once the disk takes writes again, the journal catches up at the next try that's due; until then, the writes made
   since it fell behind are in memory alone (c62bb4797, b61a2c897, 27404cbfc, 7200551a8, fc3754182, b6d7cb1e8, 332a8d057,
   4b89ae636, 5ef62d889, c997f7e76, 148e50ff9).
+- **The relay module:** the `relay-policy` command, a relay's write-policy plugin made of one profile's rules. For each
+  event the relay receives, it reads one JSON line on its input and writes one reply, deciding with the profile's rules
+  on the facts it keeps in its `--state` folder, which one process uses at a time. A line it can't read gets a refusal
+  in the profile's failure words, such as `error: the relay's write policy failed`, and the next line is answered as
+  before; a request of a type other than `new` is refused the same way, or left unanswered when the profile says
+  `"otherTypes": "silent"`. `--catalogue` is the one source of the catalogue in force: the catalogue and price rules
+  check listings against it, with no file of their own, and a quota counts a listing in the category its topics name
+  there. The catalogue in force never goes back to an older edition while the plugin runs: an older copy fails the
+  build, the rules built with the newer keep answering, and one log line says why. Without `--catalogue`, a profile with
+  a catalogue or price rule doesn't build, nor one with a quota that caps a key's live items in each category, an item's
+  edits a day or its renewals. The plugin builds its rules again within a second of a change to the profile, a list file
+  it names or the catalogue, as a request comes; a build that fails leaves the old rules answering and logs why, by the
+  file's name and its faults' JSON paths, once for each state the files are in; and a hangup (SIGHUP) has it build them
+  and read its ban file again at the next request, whether the files changed or not, and never ends it. It keeps no
+  client's address: a request's network, an IPv6 /64 or an IPv4 address, is a keyed hash under a salt drawn at each
+  start and never written, so a count kept for each network starts again with the plugin. Its log names no key, address
+  or event: besides its builds, it writes a line each hour of the events it accepted, held and refused, by the rule that
+  refused them, and of the requests it failed to decide on. `templates/policy/private-mailbox.json` is a profile to
+  start from for a relay that keeps private messages: gift wraps (NIP-59) to one recipient, short-lived gift wraps,
+  inbox relay lists (NIP-17) and deletions (NIP-09) that name no one else's address, with no proof of work and no rule
+  on content; last, the clients on one network write 60 events at once, then 3 a second, so an event an earlier rule
+  refuses spends none (c7b2c13bf, bf1cb742f, 2603ee6ee, 59ba3611c, 7ff20d9cc, 164e43c0d, 66cd5bd4c, a5b49d85f,
+  1b0a27ee8, 7278ceaa6).
 - **The relay module:** what runs beside a relay. A gate that decides, before a request reaches the relay, who may read
   and write which kinds, and what each network, connection, login and device may spend (`gate`, `gate/budget`), on token
   buckets (`ratelimit`); WebSocket connections on the standard library alone (`ws`); a follower that reads a relay's
   stored events and then those that arrive, for a service beside it such as a search index, carrying on after a restart
-  (`follow`); search requests (NIP-50, `search/query`); counts written as one line an hour (`counts`); files kept
-  current as an operator changes them (`reload`); journals that outlast a crash (`journal`); and the local sockets a
-  relay's moderation orders its services through (`control`) (a79c49219, e9d9499dc, 93be63d16, 7e8e5fbf4, 056b81c23,
-  c26496d13, 9a0e30897, 2a02041e2).
+  (`follow`); search requests (NIP-50, `search/query`); counts written as one line an hour (`counts`); files, and values
+  made from several files, kept current as an operator changes them, with `Describe`, through which the module logs a
+  file's error without its path (`reload`); journals that outlast a crash (`journal`); and the local sockets a relay's
+  moderation orders its services through (`control`) (a79c49219, e9d9499dc, 93be63d16, 7e8e5fbf4, 056b81c23, c26496d13,
+  9a0e30897, 2a02041e2, e37e8400e, 8cdb2aca7).
 - **The relay module:** a gate's budgets in its profile. The profile's `budget` section gives what each network,
   connection, login and device may spend, each limit by its name and each rate as a count and a period, read strictly
   with every fault at its path, so one file gives a gate's rules and its budgets; a class of writes is named by its
