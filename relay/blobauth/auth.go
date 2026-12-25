@@ -71,7 +71,8 @@ const (
 	// NotAnUploader is a request that stores a blob, an upload or media, whose key the server's Uploaders don't let
 	// upload. A server answers it with 403 Forbidden.
 	NotAnUploader strict.Problem = "key may not upload"
-	// Replayed is an authorization the server has accepted before, and that hasn't expired.
+	// Replayed is an authorization the server has accepted before, for the same blob when the request names one, and
+	// that hasn't expired.
 	Replayed strict.Problem = "authorization was used before"
 )
 
@@ -102,10 +103,11 @@ type Config struct {
 	// authorization by its own clock, so with zero, as BUD-11 asks, one that runs ahead at all is refused. Not below
 	// zero.
 	ClockAhead time.Duration
-	// MaxRemembered is the most authorizations Accept remembers at once, each until it expires. When it holds that
-	// many, Accept forgets the one that expires soonest to take another, and that one could be replayed until it
-	// expires: so a server gives it room for every request it acts on within MaxLife and ClockAhead together, the
-	// longest one is remembered, its uploads and deletions. Zero keeps DefaultMaxRemembered.
+	// MaxRemembered is the most authorizations Accept remembers at once, each until it expires, and one that names
+	// several blobs once for each blob it was accepted for. When it holds that many, Accept forgets the one that
+	// expires soonest to take another, and that one could be replayed until it expires: so a server gives it room for
+	// every request it acts on within MaxLife and ClockAhead together, the longest one is remembered, its uploads and
+	// deletions. Zero keeps DefaultMaxRemembered.
 	MaxRemembered int
 	// Uploaders decides which keys may upload: Anyone, an Allowlist or RelayKnown. It's needed.
 	Uploaders Uploaders
@@ -186,9 +188,9 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 // request names a blob, but for a get with no x tags; a server tag that names this server, when it has any, compared
 // in ASCII without case; one expiration tag, after now and no more than MaxLife and ClockAhead after it; a created_at
 // no more than ClockAhead after now; that its ID and signature verify; for a request that stores a blob, an upload or
-// media, that the Uploaders let its key upload; and that Accept hasn't accepted it before. It returns the first
-// problem it finds. The signature comes after every check of the event's values, since checking it costs far more
-// than they do, and the Uploaders are asked only of a key it proves.
+// media, that the Uploaders let its key upload; and that Accept hasn't accepted it before, for the same blob when
+// request names one. It returns the first problem it finds. The signature comes after every check of the event's
+// values, since checking it costs far more than they do, and the Uploaders are asked only of a key it proves.
 //
 // It remembers nothing, so it suits a request that only asks whether the server would take another, such as an upload's
 // preflight (BUD-06).
@@ -197,15 +199,17 @@ func (a *Auth) Check(header string, request Request) (nostr.Event, error) {
 	if err != nil {
 		return nostr.Event{}, err
 	}
-	if a.accepted.has(event.ID) {
+	if a.accepted.has(use{id: event.ID, blob: request.Hash}) {
 		return nostr.Event{}, Replayed
 	}
 	return event, nil
 }
 
-// Accept checks header for request as Check does, then remembers the authorization until it expires, so no copy of
-// it passes again: a request that acts on a blob, such as an upload or a deletion, is accepted with it once. It
-// returns Replayed for one it accepted before. Of requests that carry one authorization at once, one passes.
+// Accept checks header for request as Check does, then remembers the authorization until it expires, with the blob
+// request names, so no copy of it passes again for that blob: a request that acts on a blob, such as an upload or a
+// deletion, is accepted with it once, and an authorization that names several blobs, as BUD-11 lets one, once for
+// each of them. It returns Replayed for one it accepted before. Of requests that carry one authorization for one
+// blob at once, one passes.
 //
 // A server calls it last, once it has decided to act: Check first, then its own decision, such as whether the key
 // owns the blob it would delete or whether the quota takes the upload, then Accept, for a request it carries out. So
@@ -219,7 +223,7 @@ func (a *Auth) Accept(header string, request Request) (nostr.Event, error) {
 	if err != nil {
 		return nostr.Event{}, err
 	}
-	if err := a.accepted.remember(event.ID, expires, now); err != nil {
+	if err := a.accepted.remember(use{id: event.ID, blob: request.Hash}, expires, now); err != nil {
 		return nostr.Event{}, err
 	}
 	return event, nil

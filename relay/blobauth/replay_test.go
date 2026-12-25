@@ -49,6 +49,37 @@ func TestAcceptRefusesAReplay(t *testing.T) {
 	}
 }
 
+// An authorization may name several blobs with its x tags, and is then good for each of them (BUD-11): Accept takes
+// it once for each blob it names, and refuses it again only for a blob it took it for.
+func TestAcceptTakesAnAuthorizationOnceForEachBlobItNames(t *testing.T) {
+	other := hashOf("another photo")
+	uploadOther := blobauth.Request{Verb: blobauth.VerbUpload, Hash: other}
+	credential := header(t, authorization(t, nostrtest.NewSigner("alice"), withTag("x", photo, other)))
+	auth := newAuth(t, testkit.NewManualClock(time.Unix(checkedAt, 0)), blobauth.Config{})
+	steps := []struct {
+		name    string
+		accept  bool
+		request blobauth.Request
+		want    error
+	}{
+		{"the first blob's upload", true, uploadPhoto, nil},
+		{"the second blob's preflight", false, uploadOther, nil},
+		{"the second blob's upload", true, uploadOther, nil},
+		{"the first blob's upload again", true, uploadPhoto, blobauth.Replayed},
+		{"the second blob's upload again", true, uploadOther, blobauth.Replayed},
+		{"the second blob's preflight again", false, uploadOther, blobauth.Replayed},
+	}
+	for _, step := range steps {
+		use := auth.Check
+		if step.accept {
+			use = auth.Accept
+		}
+		if _, err := use(credential, step.request); !errors.Is(err, step.want) {
+			t.Errorf("%s: got %v, want %v", step.name, err, step.want)
+		}
+	}
+}
+
 // An authorization Accept refuses isn't remembered: the same one, for the request it names, passes after.
 func TestAcceptRemembersOnlyWhatItAccepts(t *testing.T) {
 	auth := newAuth(t, testkit.NewManualClock(time.Unix(checkedAt, 0)), blobauth.Config{})
