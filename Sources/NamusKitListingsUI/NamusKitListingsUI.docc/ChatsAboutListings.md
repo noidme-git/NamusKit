@@ -107,8 +107,8 @@ its own words.
 
 The person talking to the owner reports the listing from the same card's menu, as an item: the listing's
 ``NamusKitListings/Listing/reportSubject``, owned by its owner. Reporting the person goes through the conversation's
-safety menu instead, as NamusKitModerationUI's getting-started article shows. The owner's own listing has no Report,
-and someone else's has no owner's moves, so the menu holds one or the other:
+safety menu instead, as NamusKitModerationUI's landing page shows under Getting started. The owner's own listing has no
+Report, and someone else's has no owner's moves, so the menu holds one or the other:
 
 ```swift
 @State private var reporting: Listing?

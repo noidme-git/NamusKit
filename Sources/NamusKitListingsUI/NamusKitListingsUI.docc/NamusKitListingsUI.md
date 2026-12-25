@@ -218,11 +218,11 @@ OverflowMenu(items: [
 ```
 
 `filing` is a `ReportFiling` beside the app's started desk, and `catalogue` the desk's, as NamusKitModerationUI's
-getting-started article shows. The reasons are the operator's, titled in the person's language. An app whose operator
-publishes no catalogue of its own gives its desk ``ListingWords/reportCatalogue(locale:)`` as the fallback: its item
-reasons are the kit's six reasons to report a listing, in every language the kits ship. A reason that needs the
-person's words, such as "Something else", has `requiresDetails`, and the desk refuses a report for it without them.
-The sheet's title and question are the app's.
+landing page shows under Getting started. The reasons are the operator's, titled in the person's language. An app whose
+operator publishes no catalogue of its own gives its desk ``ListingWords/reportCatalogue(locale:)`` as the fallback: its
+item reasons are the kit's six reasons to report a listing, in every language the kits ship. A reason that needs the
+person's words, such as "Something else", has `requiresDetails`, and the desk refuses a report for it without them. The
+sheet's title and question are the app's.
 
 The desk files the report as a ticket with its number at once and sends it through its own outbox, so the sheet says
 it went as soon as it's filed, and the ticket comes back to the app to keep or show. Neither the centre nor the
