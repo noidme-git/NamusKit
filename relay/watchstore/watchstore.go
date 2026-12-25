@@ -16,7 +16,9 @@
 // them; a matcher calls Expire now and then, such as each minute.
 //
 // The journal stays about as long as the watches kept: once it holds more than twice their lines, and some, the store
-// compacts it to a line for each watch that hasn't ended.
+// compacts it to a line for each watch that hasn't ended. A watch deleted or ended leaves the folder sooner, within
+// one Expire: Expire, and Close, compact the journal whenever it holds a watch the store no longer keeps, whether that
+// watch went since the last compaction or the store found it gone as it opened.
 //
 // Matching finds the watches a listing matches through an index of the watches by cell, so it reads only those of
 // the cells of the listing's place, and watch.Match decides each.
@@ -111,6 +113,7 @@ type Store struct {
 	owned   map[string]int                    // how many watches each owner keeps
 	cells   map[string]map[watch.Key]struct{} // the keys of the watches of each cell
 	lines   int                               // how many lines the journal holds after its header
+	stale   bool                              // the journal holds a watch the store no longer keeps, deleted or ended
 }
 
 // compactionSlack is how many lines the journal holds past twice the watches' before the store compacts it, so a
@@ -175,8 +178,9 @@ func (s *Store) Put(key watch.Key, w watch.Watch) error {
 }
 
 // Delete removes the watch under key, once the journal has the deletion, and returns ErrNotFound when there's none:
-// another key's request names that key's own watch, never the owner's. It returns watch.ErrKey for a key that isn't a
-// watch's, and the journal's error when it can't keep the line.
+// another key's request names that key's own watch, never the owner's. The watch leaves the store's folder at the
+// next compaction, at the latest at the next Expire or Close. It returns watch.ErrKey for a key that isn't a watch's,
+// and the journal's error when it can't keep the line.
 func (s *Store) Delete(key watch.Key) error {
 	if err := key.Check(); err != nil {
 		return err
@@ -191,6 +195,7 @@ func (s *Store) Delete(key watch.Key) error {
 	}
 	s.lines++
 	s.drop(key)
+	s.stale = true
 	s.compactIfLong()
 	return nil
 }
@@ -235,7 +240,9 @@ func (s *Store) Matching(l nip99.Listing) []watch.Key {
 }
 
 // Expire drops the watches that have ended, and returns their keys, by owner, then ID, so the matcher drops what it
-// keeps for them, such as their throttles.
+// keeps for them, such as their throttles. Then, when the journal holds a watch the store no longer keeps, deleted or
+// ended, it compacts it, so the watch leaves the store's folder; a compaction that fails is logged, and the next
+// Expire tries again.
 func (s *Store) Expire() []watch.Key {
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -247,15 +254,23 @@ func (s *Store) Expire() []watch.Key {
 			ended = append(ended, key)
 		}
 	}
+	s.stale = s.stale || len(ended) > 0
+	if s.stale {
+		s.compact()
+	}
 	sortKeys(ended)
 	return ended
 }
 
-// Close closes the store's journal and lets go of the watches it holds. Every call after it finds no watch: Get,
-// Matching, Expire and Delete find none, and Put and Close return journal.ErrClosed.
+// Close compacts the journal when it holds a watch the store no longer keeps, as Expire does, so a gone watch doesn't
+// outlast the store on disk; closes the journal; and lets go of the watches the store holds. Every call after it
+// finds no watch: Get, Matching, Expire and Delete find none, and Put and Close return journal.ErrClosed.
 func (s *Store) Close() error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
+	if s.stale {
+		s.compact()
+	}
 	clear(s.watches)
 	clear(s.owned)
 	clear(s.cells)
@@ -263,23 +278,29 @@ func (s *Store) Close() error {
 }
 
 // apply applies r, a line of the journal, to the watches at now: a watch put that has ended by now is gone, as is
-// one deleted.
+// one deleted, and the journal holds a watch the store no longer keeps.
 func (s *Store) apply(r record, now time.Time) {
 	key := watch.Key{Owner: r.Owner, ID: r.ID}
 	if r.Watch == nil || hasEnded(watch.Watch(*r.Watch), now) {
 		s.drop(key)
+		s.stale = true
 		return
 	}
 	s.keep(key, watch.Watch(*r.Watch))
 }
 
-// compactIfLong compacts the journal once it holds more than twice the watches' lines, and compactionSlack, to a
-// line for each watch that hasn't ended. A compaction that fails leaves the journal as it was, and is logged; the
-// next change tries again. The caller holds the lock, or owns s alone.
+// compactIfLong compacts the journal once it holds more than twice the watches' lines, and compactionSlack. The
+// caller holds the lock, or owns s alone.
 func (s *Store) compactIfLong() {
-	if s.lines <= 2*len(s.watches)+compactionSlack {
-		return
+	if s.lines > 2*len(s.watches)+compactionSlack {
+		s.compact()
 	}
+}
+
+// compact compacts the journal to a line for each watch that hasn't ended, so it holds no watch the store no longer
+// keeps. A compaction that fails leaves the journal as it was, and is logged; the next change, Expire or Close tries
+// again. The caller holds the lock, or owns s alone.
+func (s *Store) compact() {
 	now := s.now()
 	kept := 0
 	snapshot := func(yield func(record) bool) {
@@ -298,7 +319,7 @@ func (s *Store) compactIfLong() {
 		s.logf("watchstore %s: compacting the journal failed; lines=%d watches=%d", s.name, s.lines, len(s.watches))
 		return
 	}
-	s.lines = kept
+	s.lines, s.stale = kept, false
 }
 
 // logf writes a line to the store's log, if it has one.

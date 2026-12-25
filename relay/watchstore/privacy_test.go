@@ -73,23 +73,43 @@ func forSale(t *testing.T) (nip99.Listing, []string) {
 		thumbnail, hash}
 }
 
-// keepsNone checks that no file in dir, the store's folder, holds any of text, a listing's own text, by the step
-// named.
-func keepsNone(t *testing.T, dir string, text []string, step string) {
+// filesHolding is the names of the files in dir, the store's folder, that hold value.
+func filesHolding(t *testing.T, dir, value string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
+	var names []string
 	for _, entry := range entries {
 		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, value := range text {
-			if bytes.Contains(data, []byte(value)) {
-				t.Errorf("%s: %s holds the listing's %q", step, entry.Name(), value)
-			}
+		if bytes.Contains(data, []byte(value)) {
+			names = append(names, entry.Name())
+		}
+	}
+	return names
+}
+
+// keepsNone checks that no file in dir, the store's folder, holds any of text, by the step named.
+func keepsNone(t *testing.T, dir string, text []string, step string) {
+	t.Helper()
+	for _, value := range text {
+		for _, name := range filesHolding(t, dir, value) {
+			t.Errorf("%s: %s holds %q", step, name, value)
+		}
+	}
+}
+
+// keepsAll checks that some file in dir, the store's folder, holds each of text, by the step named, so a later
+// keepsNone of text shows they left it.
+func keepsAll(t *testing.T, dir string, text []string, step string) {
+	t.Helper()
+	for _, value := range text {
+		if len(filesHolding(t, dir, value)) == 0 {
+			t.Fatalf("%s: no file holds %q", step, value)
 		}
 	}
 }
@@ -119,6 +139,90 @@ func TestTheStoreKeepsNoListingText(t *testing.T) {
 	matching(t, again, l, key.ID)
 	put(t, again, key, w)
 	keepsNone(t, dir, text, "opened again")
+}
+
+// gone is a watch of bob's whose every value differs from distinctive's, and is one no file could hold by chance, and
+// those values as the store's journal writes them: its owner, ID, cells, topics, label namespace, labels and pass.
+func gone() (watch.Key, watch.Watch, []string) {
+	key := watch.Key{Owner: bob, ID: "commute-bikes"}
+	w := watch.Watch{
+		Cells:          []string{"9q8yyk", "dr5ruj"},
+		Topics:         []string{"folding-bicycles"},
+		LabelNamespace: "org.example.gone-catalogue",
+		Labels:         []string{"cash-only-please"},
+		Kinds:          []nostr.Kind{30402},
+		QuietPeriod:    15 * time.Minute,
+		Pass:           []byte{0x13, 0x37, 0xc0, 0xde, 0xfa, 0xce, 0xb0, 0x0c},
+		Expires:        now.Add(time.Hour),
+	}
+	values := []string{key.Owner, key.ID, w.LabelNamespace, base64.StdEncoding.EncodeToString(w.Pass)}
+	values = append(values, w.Cells...)
+	values = append(values, w.Topics...)
+	values = append(values, w.Labels...)
+	return key, w, values
+}
+
+// A watch deleted or ended leaves the store's folder within one Expire, or as the store closes, even in a quiet store
+// whose journal is far from long, and when the store opens again on a journal that still holds it: neither its owner,
+// ID, cells, topics, labels nor pass stays on disk. The watch the store keeps stays, and is there when the store opens
+// again.
+func TestAGoneWatchLeavesTheFolder(t *testing.T) {
+	tests := []struct {
+		name string
+		goes func(t *testing.T, store *watchstore.Store, dir string, clock *testkit.ManualClock) *watchstore.Store
+	}{
+		{"deleted", func(t *testing.T, store *watchstore.Store, _ string, _ *testkit.ManualClock) *watchstore.Store {
+			key, _, _ := gone()
+			if err := store.Delete(key); err != nil {
+				t.Fatalf("Delete = %v", err)
+			}
+			return store
+		}},
+		{"ended", func(_ *testing.T, store *watchstore.Store, _ string, clock *testkit.ManualClock) *watchstore.Store {
+			clock.Advance(time.Hour)
+			return store
+		}},
+		{"deleted, then the store closed and opened again", func(t *testing.T, store *watchstore.Store, dir string,
+			clock *testkit.ManualClock) *watchstore.Store {
+			key, _, values := gone()
+			if err := store.Delete(key); err != nil {
+				t.Fatalf("Delete = %v", err)
+			}
+			if err := store.Close(); err != nil {
+				t.Fatalf("Close = %v", err)
+			}
+			keepsNone(t, dir, values, "closed after it went")
+			return open(t, dir, clock)
+		}},
+		{"ended while the store was closed", func(t *testing.T, store *watchstore.Store, dir string,
+			clock *testkit.ManualClock) *watchstore.Store {
+			if err := store.Close(); err != nil {
+				t.Fatalf("Close = %v", err)
+			}
+			clock.Advance(time.Hour)
+			return open(t, dir, clock)
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			dir, clock := t.TempDir(), testkit.NewManualClock(now)
+			kept, w := watch.Key{Owner: alice, ID: "weekend-rides"}, distinctive()
+			goneKey, goneWatch, goneValues := gone()
+			store := open(t, dir, clock)
+			put(t, store, kept, w)
+			put(t, store, goneKey, goneWatch)
+			keepsAll(t, dir, goneValues, "put")
+
+			store = test.goes(t, store, dir, clock)
+			store.Expire()
+			keepsNone(t, dir, goneValues, "one Expire after it went")
+			holds(t, store, kept, &w)
+			if err := store.Close(); err != nil {
+				t.Fatalf("Close = %v", err)
+			}
+			holds(t, open(t, dir, clock), kept, &w)
+		})
+	}
 }
 
 // Every line the store logs, its own and its journal's, gives counts and names the journal: never a watch's owner,
