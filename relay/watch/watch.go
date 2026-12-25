@@ -149,14 +149,14 @@ const (
 
 // body is a watch's body as strict reads it: a key the body leaves out, or gives as null, stays nil.
 type body struct {
-	Cells              *[]string `json:"cells"`
-	Expires            *int64    `json:"expires"`
-	Kinds              *[]int64  `json:"kinds"`
-	LabelNamespace     *string   `json:"labelNamespace"`
-	Labels             *[]string `json:"labels"`
-	Pass               *string   `json:"pass"`
-	QuietPeriodSeconds *int64    `json:"quietPeriodSeconds"`
-	Topics             *[]string `json:"topics"`
+	Cells              *[]string     `json:"cells"`
+	Expires            *int64        `json:"expires"`
+	Kinds              *[]nostr.Kind `json:"kinds"`
+	LabelNamespace     *string       `json:"labelNamespace"`
+	Labels             *[]string     `json:"labels"`
+	Pass               *string       `json:"pass"`
+	QuietPeriodSeconds *int64        `json:"quietPeriodSeconds"`
+	Topics             *[]string     `json:"topics"`
 }
 
 // Parse reads data, a watch's body, as a device sends it at now: one JSON object with the keys cells, expires,
@@ -197,9 +197,7 @@ func Parse(data []byte, now time.Time, limits Limits) (Watch, error) {
 		w.Expires = c.expires(*b.Expires, now)
 	}
 	if c.present("$.kinds", b.Kinds != nil) {
-		for _, kind := range checkList(&c, "$.kinds", *b.Kinds, true, kindProblem) {
-			w.Kinds = append(w.Kinds, nostr.Kind(kind))
-		}
+		w.Kinds = checkList(&c, "$.kinds", *b.Kinds, true, kindProblem)
 	}
 	if c.present("$.labelNamespace", b.LabelNamespace != nil) {
 		if problem := c.word(*b.LabelNamespace); problem != "" {
@@ -288,8 +286,8 @@ func (c *checker) word(text string) strict.Problem {
 }
 
 // kindProblem is what's wrong with a kind, or "" when it's one NIP-01 has.
-func kindProblem(kind int64) strict.Problem {
-	if kind < 0 || kind > 65535 {
+func kindProblem(kind nostr.Kind) strict.Problem {
+	if !kind.IsValid() {
 		return nostr.OutOfRange
 	}
 	return ""
