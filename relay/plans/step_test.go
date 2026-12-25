@@ -35,6 +35,8 @@ func stepsByKind() []kindSample {
 	return []kindSample{
 		{plans.KindSeal, `{"kind":"seal","ticket":"` + sampleTicket + `","events":["` + sampleEventID + `"],` +
 			`"addresses":["` + sampleAddress + `"],"keys":["` + sampleKey + `"],"blobs":["` + sampleBlob + `"]}`},
+		{plans.KindSeal, `{"kind":"seal","ticket":"` + sampleTicket + `","keys":["` + sampleKey + `"],"wrapsTo":["` +
+			sampleKey + `"]}`},
 		{plans.KindDeny, `{"kind":"deny","bans":[{"type":"event","value":"` + sampleEventID + `"},` +
 			`{"type":"address","value":"` + sampleAddress + `"},{"type":"vanished","value":"` + sampleKey + `",` +
 			`"at":1764547201}]}`},

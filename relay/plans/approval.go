@@ -7,7 +7,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 )
 
-// Hold is a decision to hold a case's live events out of sight until the case is decided (M-8): their author keeps
+// Hold is a decision to hold a case's live events out of sight until the case is decided: their author keeps
 // them, in the hold store, and an Approval puts them back as they were.
 type Hold struct {
 	// Case is the case the events are held for: its reason is why, and its ID gives the ticket.
@@ -16,7 +16,7 @@ type Hold struct {
 	Events []string
 }
 
-// Approval is a decision to approve events held for review (M-10, SR8): each goes into the relay byte for byte as
+// Approval is a decision to approve events held for review: each goes into the relay byte for byte as
 // its author signed it, so it stays theirs.
 type Approval struct {
 	// Case is the case the events were held for: its reason is why, its ID gives the ticket, and its reporter, when

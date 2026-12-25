@@ -22,8 +22,9 @@
 //
 // A plan is made for an Instance: the modules it runs beside its relay and its moderation worker, the links its relay
 // answers at, and how it labels in public. A step for a module the instance doesn't run is left out, so it's skipped,
-// not failed: an instance with no search has nothing to evict. A hold and an approval refuse an instance with no hold
-// store instead, where the hold's deletion would lose the events.
+// not failed: an instance with no search has nothing to evict. So are a seal's blobs on an instance with no blob
+// server, which alone keeps a blob's bytes. A hold and an approval refuse an instance with no hold store instead,
+// where the hold's deletion would lose the events.
 //
 // A plan names what it acts on by reference, events by ID, addresses, keys, blobs by hash and links, never by their
 // contents, so a journal of plans holds no one's posts. Its public labels say only removed, held or warning, in the
