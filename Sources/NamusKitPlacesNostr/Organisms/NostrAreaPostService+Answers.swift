@@ -8,6 +8,8 @@ import NamusKitPlaces
 extension NostrAreaPostService {
     /// What `result` means for a write: nil when the relays have it, posted or held. A retry is rate-limited as the
     /// pool reads it, its ``PublishResult/rateLimit``, a pause on the relays' writes among it, and else unavailable.
+    /// That reads only the relays the plan's acceptance counts, the configured ones when there are, so a mirror's rate
+    /// limit never stands for their silence or their error.
     static func error(of result: PublishResult, held: RelayReason.Pattern?) -> AreaPostError? {
         switch result.verdict {
         case .accepted, .held:

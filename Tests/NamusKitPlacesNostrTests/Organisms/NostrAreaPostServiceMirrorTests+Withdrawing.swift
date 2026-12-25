@@ -116,6 +116,26 @@ extension NostrAreaPostServiceMirrorTests {
         }
     }
 
+    @Test(
+        "A mirror's rate limit never stands for the app's relay's silence or error: that withdrawal is unavailable",
+        arguments: [false, true]
+    )
+    func mirrorsRateLimitIsntTheWithdrawals(appRelayAnswers: Bool) async throws {
+        let service = service()
+        let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+        if appRelayAnswers {
+            await harness.relay.setPolicy { event in event.kind == .deletion ? RelayReason("error: try later") : nil }
+        } else {
+            await harness.relay.setReachable(false)
+        }
+        let slowDown = RelayReason("rate-limited: slow down [rate.network retry=40]")
+        await mirror.setPolicy { event in event.kind == .deletion ? slowDown : nil }
+
+        await #expect(throws: AreaPostError.unavailable) {
+            try await service.withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw"))
+        }
+    }
+
     @Test("The same deletion goes to the relays still to take it after a relaunch, and none is made again")
     func keptDeletionGoesAgainAfterARelaunch() async throws {
         let answers = ScriptedAnswers(relays)
