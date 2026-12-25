@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"os"
 	"testing"
+	"testing/fstest"
 
 	"github.com/noidme-git/NamusKit/relay/policy/plugin"
+	"github.com/noidme-git/NamusKit/relay/policy/profile"
 	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
@@ -90,4 +92,33 @@ func checkServed(t *testing.T, line, reply []byte) {
 	if !bytes.HasSuffix(reply, []byte("\n")) || strict.Decode(reply, &got) != nil || got.ID != want {
 		t.Errorf("answered %.200q with %q, want a reply about %q", line, reply, want)
 	}
+}
+
+// FuzzBuildProfile builds any profile, with the keys testkit.PlantKeys plants in it, as the program builds its own:
+// read strictly, then built with every rule package's rules, the program's registry, with no catalogue in force. It
+// holds profile.Load and profile.Build, and each rule's reading of its options, to what they promise: a refusal within
+// strict's bounds that repeats no key (testkit.CheckRefusal), and no chain with it, nor without one. Its seeds hold
+// the private mailbox's template and the unit tests' profiles.
+func FuzzBuildProfile(f *testing.F) {
+	template, err := os.ReadFile(privateMailboxTemplate)
+	if err != nil {
+		f.Fatal(err)
+	}
+	testkit.CheckSeeds(f, f.Name(), template,
+		[]byte(profileJSON("", kindsRule, datesRule, holdRule, bansRule)),
+		[]byte(profileJSON(`"otherTypes": "silent",`, kindsRule)),
+		[]byte(profileJSON("", `{"rule": "nonesuch", "options": {}}`, `{"rule": "nonesuch", "options": {}}`)),
+	)
+	f.Fuzz(func(t *testing.T, doc []byte) {
+		loaded, err := profile.Load(fstest.MapFS{"profile.json": {Data: testkit.PlantKeys(doc)}}, "profile.json")
+		testkit.CheckRefusal(t, err)
+		if err != nil {
+			return
+		}
+		built, err := profile.Build(loaded, profile.Deps{Rules: registry(nil)})
+		testkit.CheckRefusal(t, err)
+		if (err == nil) != (built != nil) {
+			t.Errorf("built %v, refused %v", built, err)
+		}
+	})
 }
