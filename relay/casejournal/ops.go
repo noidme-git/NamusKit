@@ -12,8 +12,16 @@ import (
 // lowercase hex digits.
 const ErrTrace Error = "casejournal: not traces: 1 to 64 values of a kind, each 64 lowercase hex digits"
 
+// ErrQueue is a staff queue Refer refuses: a name that isn't empty, for the general queue, or 1 to 128 ASCII letters,
+// digits, and - _ . or :.
+const ErrQueue Error = "casejournal: not a staff queue: empty for the general queue, or 1 to 128 ASCII letters, " +
+	"digits, and - _ . or :"
+
 // mostTraces is the most values of one kind a Trace op adds.
 const mostTraces = 64
+
+// mostName is the most bytes in a name: an actor's, with its kind, or a staff queue's.
+const mostName = 128
 
 // Actor is who makes a change to a case: a member of staff, as "staff:" and the identity the operator's access system
 // gives them, such as "staff:7f3a", or one of the operator's modules, as "system:" and its name, such as
@@ -38,10 +46,16 @@ func (a Actor) isValid() bool {
 			return false
 		}
 	}
-	if name == "" || len(a) > 128 {
+	return isPlainName(name, mostName-(len(a)-len(name)))
+}
+
+// isPlainName reports whether text is 1 to most bytes, each an ASCII letter, a digit, or - _ . or :, so it names
+// something and can't carry an address or a message.
+func isPlainName(text string, most int) bool {
+	if text == "" || len(text) > most {
 		return false
 	}
-	for _, c := range []byte(name) {
+	for _, c := range []byte(text) {
 		isLetter := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 		if !isLetter && (c < '0' || c > '9') && c != '-' && c != '_' && c != '.' && c != ':' {
 			return false
@@ -50,17 +64,23 @@ func (a Actor) isValid() bool {
 	return true
 }
 
+// isStaffQueue reports whether name is a staff queue: empty, for the general queue, or a name of at most 128 bytes.
+func isStaffQueue(name string) bool {
+	return name == "" || isPlainName(name, mostName)
+}
+
 // mayChange reports whether a change to a case may be by the actor: an actor, and not the journal's own, which
 // writes the store's own lines alone.
 func (a Actor) mayChange() bool {
 	return a.isValid() && a != journalActor
 }
 
-// Op is a change Apply makes to a case: Move, Trace or Shred. The zero Op is none, which Apply refuses.
+// Op is a change Apply makes to a case: Move, Trace, Shred or Refer. The zero Op is none, which Apply refuses.
 type Op struct {
 	name   string
 	to     cases.State
 	traces Traces
+	queue  string
 }
 
 // Move is the op that moves a case to the state to, as cases.Case.Move allows, at the time Apply writes it.
@@ -84,9 +104,27 @@ func Shred() Op {
 	return Op{name: opShred}
 }
 
+// Refer is the op that refers a case to the staff queue named queue, or to the general queue, where every case opens,
+// for an empty name, so the queue gives each case under the staff queue it's in (CaseFile.Queue). A staff queue is the
+// operator's: a name it gives a part of its queue, such as one only some of its staff see, as an automatic hold
+// names one for the cases it holds. The store answers every caller alike: which staff see which queue is for the
+// program that shows the queue to decide. It's refused, with ErrQueue, for a name that isn't empty or 1 to 128 ASCII
+// letters, digits, and - _ . or :, so a name can't carry an address or a message; and with ErrInQueue, for the queue
+// the case is in already. A case keeps its staff queue whatever its state, so a decided case appealed comes back to
+// the queue it was in.
+func Refer(queue string) Op {
+	return Op{name: opRefer, queue: queue}
+}
+
 // moveData is a move's data.
 type moveData struct {
 	To cases.State `json:"to"`
+}
+
+// referData is a referral's data. Its queue is always given, empty for the general queue, so a line without it is
+// none the store writes.
+type referData struct {
+	Queue *string `json:"queue"`
 }
 
 // data is the op's data, as its line holds it.
@@ -101,6 +139,11 @@ func (o Op) data() ([]byte, error) {
 		return encode(o.traces)
 	case opShred:
 		return nil, nil
+	case opRefer:
+		if !isStaffQueue(o.queue) {
+			return nil, ErrQueue
+		}
+		return encode(referData{Queue: &o.queue})
 	}
 	return nil, ErrNoOp
 }

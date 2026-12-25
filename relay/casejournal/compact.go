@@ -15,11 +15,12 @@ type snapshotData struct {
 	Case     *cases.Case `json:"case"`
 	Traces   *Traces     `json:"traces,omitempty"`
 	Shredded int64       `json:"shredded,omitempty"`
+	Queue    string      `json:"queue,omitempty"`
 }
 
 // snapshotOf is the snapshot's data that holds file.
 func snapshotOf(file CaseFile) snapshotData {
-	data := snapshotData{Case: &file.Case}
+	data := snapshotData{Case: &file.Case, Queue: file.Queue}
 	if !file.Traces.isEmpty() {
 		data.Traces = &file.Traces
 	}
@@ -117,7 +118,8 @@ func (x *index) snapshotted(l line) (CaseFile, error) {
 	if data.Case == nil {
 		return CaseFile{}, ErrDamaged
 	}
-	file := CaseFile{Number: cases.TicketNumberOf(data.Case.ID), Case: *data.Case, Traces: tracesOf(data.Case.Subject)}
+	file := CaseFile{Number: cases.TicketNumberOf(data.Case.ID), Case: *data.Case, Traces: tracesOf(data.Case.Subject),
+		Queue: data.Queue}
 	if data.Traces != nil {
 		if !data.Traces.isValid(0) {
 			return CaseFile{}, ErrDamaged
@@ -129,7 +131,8 @@ func (x *index) snapshotted(l line) (CaseFile, error) {
 	}
 	isKept := file.Case.Reporter != "" || len(file.Case.Evidence) > 0
 	switch {
-	case file.Number.String() != l.Case, !isTime(data.Shredded), data.Shredded != 0 && isKept:
+	case file.Number.String() != l.Case, !isTime(data.Shredded), data.Shredded != 0 && isKept,
+		!isStaffQueue(data.Queue):
 		return CaseFile{}, ErrDamaged
 	case x.has(file.Number):
 		return CaseFile{}, ErrDuplicate

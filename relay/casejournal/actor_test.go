@@ -50,6 +50,7 @@ func TestAChangeIsByAMemberOfStaffOrAModule(t *testing.T) {
 				{"Apply's Move", apply(casejournal.Move(cases.Acknowledged))},
 				{"Apply's Trace", apply(casejournal.Trace(casejournal.Traces{Devices: []string{deviceE}}))},
 				{"Apply's Shred", apply(casejournal.Shred())},
+				{"Apply's Refer", apply(casejournal.Refer(officers))},
 			}
 			for _, change := range changes {
 				if err := change.change(); !errors.Is(err, test.want) {

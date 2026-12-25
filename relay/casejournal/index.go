@@ -18,6 +18,9 @@ type CaseFile struct {
 	Traces Traces
 	// Shredded is when the case's material in the sealed store was shredded; the zero time while it's kept.
 	Shredded time.Time
+	// Queue is the staff queue the case is in, as Refer last referred it; empty for the general queue, where every
+	// case opens.
+	Queue string
 }
 
 // clone is a copy of f that shares nothing with it, so what a caller does to it never reaches the index.
@@ -97,6 +100,24 @@ func (x *index) next(l line) (CaseFile, error) {
 			return CaseFile{}, ErrShredded
 		}
 		file.Case.Reporter, file.Case.Evidence, file.Shredded = "", nil, l.time()
+		return file, nil
+	case opRefer:
+		file, err := x.named(l)
+		if err != nil {
+			return CaseFile{}, err
+		}
+		var data referData
+		switch err := strict.Decode(l.Data, &data); {
+		case err != nil:
+			return CaseFile{}, err
+		case data.Queue == nil:
+			return CaseFile{}, ErrDamaged
+		case !isStaffQueue(*data.Queue):
+			return CaseFile{}, ErrQueue
+		case *data.Queue == file.Queue:
+			return CaseFile{}, ErrInQueue
+		}
+		file.Queue = *data.Queue
 		return file, nil
 	case opSnapshot:
 		return x.snapshotted(l)

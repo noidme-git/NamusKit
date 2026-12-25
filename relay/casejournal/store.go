@@ -43,6 +43,8 @@ const (
 		"and - _ . or :, 128 bytes in all, never the journal's own"
 	// ErrShredded is a case whose material has been shredded already.
 	ErrShredded Error = "casejournal: a case shredded already"
+	// ErrInQueue is a referral to the staff queue the case is in already.
+	ErrInQueue Error = "casejournal: a case in that staff queue already"
 	// ErrNoOp is the zero Op, which changes nothing.
 	ErrNoOp Error = "casejournal: no op"
 )
