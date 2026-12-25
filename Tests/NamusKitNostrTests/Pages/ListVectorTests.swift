@@ -58,7 +58,7 @@ struct ListVectorTests {
             let unsigned: UnsignedEvent
             switch source {
             case .written(let list):
-                unsigned = try await list.event(sealedBy: ListVectorTests.owner, createdAt: VectorEvents.date)
+                unsigned = try await list.unsigned(sealedBy: ListVectorTests.owner, createdAt: VectorEvents.date)
             case let .fields(kind, fields, content):
                 unsigned = UnsignedEvent(
                     author: ListVectorTests.owner.publicKey,

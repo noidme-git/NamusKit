@@ -15,7 +15,7 @@ struct ListEventTests {
 
     /// `list` sealed and signed by the owner.
     func signed(_ list: ListEvent) async throws -> Event {
-        try await list.event(sealedBy: owner, createdAt: fixedNow).signed(by: owner)
+        try await list.unsigned(sealedBy: owner, createdAt: fixedNow).signed(by: owner)
     }
 
     // MARK: Items
@@ -139,7 +139,7 @@ struct ListEventTests {
 
     @Test func anotherKeysListIsRefused() async throws {
         let list = ListEvent(kind: .bookmarks, privateItems: [.address(listing)])
-        let theirs = try await list.event(sealedBy: stranger, createdAt: fixedNow).signed(by: stranger)
+        let theirs = try await list.unsigned(sealedBy: stranger, createdAt: fixedNow).signed(by: stranger)
         await #expect(throws: SignerError.malformed(.authorMismatch)) {
             try await ListEvent(opening: theirs, with: owner)
         }
@@ -163,7 +163,7 @@ struct ListEventTests {
 
     @Test func aListWhoseSealedPartWasChangedIsRefused() async throws {
         let sealed = try await ListEvent(kind: .bookmarks, privateItems: [.address(listing)])
-            .event(sealedBy: owner, createdAt: fixedNow).content
+            .unsigned(sealedBy: owner, createdAt: fixedNow).content
         var bytes = try #require(Data(base64Encoded: sealed))
         bytes[bytes.count / 2] ^= 0x01
         let tampered = try makeEvent(bytes.base64EncodedString(), kind: .bookmarks)
@@ -202,12 +202,12 @@ struct ListEventTests {
         list.publicItems.append(.word("spoiler"))
 
         await #expect(throws: SignerError.malformed(.unreadableListContent)) {
-            try await list.event(sealedBy: owner, createdAt: fixedNow)
+            try await list.unsigned(sealedBy: owner, createdAt: fixedNow)
         }
 
         let person = PrivateKey().publicKey
         list.privateItems = [.person(person)]
-        let written = try await list.event(sealedBy: owner, createdAt: fixedNow, discardingUnreadable: true)
+        let written = try await list.unsigned(sealedBy: owner, createdAt: fixedNow, discardingUnreadable: true)
             .signed(by: owner)
         #expect(!written.content.contains("?iv="))
         let reopened = try await ListEvent(opening: written, with: owner)

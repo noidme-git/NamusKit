@@ -73,7 +73,7 @@ extension NostrListingServiceTests {
         let article = ListEvent.Item(Event.Tag("a", ["30023:\(Samples.buyer.publicKey.hexEncodedString()):essay"]))
         let earlier = ListEvent(kind: .bookmarks, publicItems: [note], privateItems: [article, .topic("bikes")])
         let seller = LocalSigner(Samples.seller)
-        let earlierEvent = try await earlier.event(sealedBy: seller, createdAt: Samples.now.addingTimeInterval(-60))
+        let earlierEvent = try await earlier.unsigned(sealedBy: seller, createdAt: Samples.now.addingTimeInterval(-60))
             .signed(by: seller)
         await relays.store(earlierEvent)
         let service = service()
@@ -93,7 +93,7 @@ extension NostrListingServiceTests {
         let lamp = try #require(Event.Address(tagValue: Self.lamp.rawValue))
         let earlier = ListEvent(kind: .bookmarks, privateItems: [.address(lamp)])
         let seller = LocalSigner(Samples.seller)
-        await relays.store(try await earlier.event(sealedBy: seller, createdAt: listDate).signed(by: seller))
+        await relays.store(try await earlier.unsigned(sealedBy: seller, createdAt: listDate).signed(by: seller))
 
         #expect(try await service().savedListings() == [SavedListing(listingID: Self.lamp, savedDate: listDate)])
     }

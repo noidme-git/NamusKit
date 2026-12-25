@@ -101,7 +101,7 @@ they mute:
 
 ```swift
 var muted = ListEvent(kind: .muteList, publicItems: [.word("spoiler")], privateItems: [.person(stranger)])
-_ = await pool.publish(try await muted.event(sealedBy: signer, createdAt: .now).signed(by: signer))
+_ = await pool.publish(try await muted.unsigned(sealedBy: signer, createdAt: .now).signed(by: signer))
 
 // On another of the person's devices:
 let filter = Filter(authors: [signer.publicKey], kinds: [.muteList])

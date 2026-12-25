@@ -17,7 +17,7 @@ import NamusKitWire
 ///
 /// ```swift
 /// let muted = ListEvent(kind: .muteList, publicItems: [.word("spoiler")], privateItems: [.person(stranger)])
-/// let event = try await muted.event(sealedBy: signer, createdAt: .now).signed(by: signer)
+/// let event = try await muted.unsigned(sealedBy: signer, createdAt: .now).signed(by: signer)
 /// let opened = try await ListEvent(opening: event, with: signer)
 /// ```
 ///
@@ -167,7 +167,7 @@ public struct ListEvent: Sendable, Hashable {
     /// - Throws: ``SignerError/malformed(_:)`` with ``NostrError/unreadableListContent`` when the list holds private
     ///   items it can't open and `discardingUnreadable` is false, and with ``NostrError/invalidPlaintextLength`` when
     ///   its private items are too long to seal; and what the signer throws when it can't or won't seal them.
-    public func event(
+    public func unsigned(
         sealedBy owner: some NostrSigner,
         createdAt: Date,
         discardingUnreadable: Bool = false
