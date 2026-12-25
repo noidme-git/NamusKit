@@ -20,6 +20,8 @@ enum Samples {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
     /// The relay every sample pool holds.
     static let relayURL = URL(string: "wss://relay.example.com")!
+    /// A second relay, for a pool of two.
+    static let otherRelayURL = URL(string: "wss://relay-two.example.com")!
     /// The namespace the operator's labels are in.
     static let namespace = "example.moderation"
 
@@ -58,36 +60,52 @@ extension RawRepresentable where RawValue == String {
     }
 }
 
-/// A pool of one relay that a scripted server plays, on a clock the test moves: the test plays the relay.
+/// A pool of relays that scripted servers play, one each, on a clock the test moves: the test plays the relays.
 struct RelayHarness {
-    let server = ScriptedServer()
     let clock = ManualClock(startDate: Samples.now)
-    let relay: Relay
+    /// The pool's relays, in its order, each with the server that plays it.
+    let relays: [(server: ScriptedServer, relay: Relay)]
     let pool: RelayPool
 
-    /// - Parameter configuration: How the pool merges subscriptions; the pool's defaults unless a test sets its own.
-    init(configuration: RelayPool.Configuration = RelayPool.Configuration()) {
-        let relay = Relay(
-            url: Samples.relayURL,
-            connector: server,
-            networkMonitor: nil,
-            configuration: Relay.Configuration(connection: WebSocketConnection.Configuration(pingInterval: nil)),
-            clock: ManualClock(),
-            now: { Samples.now }
-        )
-        self.relay = relay
-        pool = RelayPool(relays: [relay], configuration: configuration, clock: ManualClock())
+    /// A pool of the relays at `urls`: the sample relay alone by default.
+    ///
+    /// - Parameters:
+    ///   - urls: The pool's relays, in its order.
+    ///   - configuration: How the pool merges subscriptions; the pool's defaults unless a test sets its own.
+    init(urls: [URL] = [Samples.relayURL], configuration: RelayPool.Configuration = RelayPool.Configuration()) {
+        relays = urls.map { url in
+            let server = ScriptedServer()
+            let relay = Relay(
+                url: url,
+                connector: server,
+                networkMonitor: nil,
+                configuration: Relay.Configuration(connection: WebSocketConnection.Configuration(pingInterval: nil)),
+                clock: ManualClock(),
+                now: { Samples.now }
+            )
+            return (server, relay)
+        }
+        pool = RelayPool(relays: relays.map(\.relay), configuration: configuration, clock: ManualClock())
     }
 
-    /// Starts the pool, and gives the relay's socket once the relay is open.
+    /// Starts the pool, and gives the first relay's socket once every relay is open.
     func open() async throws -> ScriptedSocket {
+        try await openEach()[0]
+    }
+
+    /// Starts the pool, and gives each relay's socket, in the pool's order, once every relay is open.
+    func openEach() async throws -> [ScriptedSocket] {
         await pool.start()
-        let socket = try await server.nextSocket()
-        socket.accept()
-        for await state in relay.stateUpdates() where state == .open {
-            break
+        var sockets: [ScriptedSocket] = []
+        for (server, relay) in relays {
+            let socket = try await server.nextSocket()
+            socket.accept()
+            for await state in relay.stateUpdates() where state == .open {
+                break
+            }
+            sockets.append(socket)
         }
-        return socket
+        return sockets
     }
 
     /// The next subscription the relay is asked for, past any other message.

@@ -8,21 +8,24 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// An operator feed over a pool of one relay the test plays, with an in-memory store and a clock the test moves.
+/// An operator feed over a pool of relays the test plays, with an in-memory store and a clock the test moves.
 struct FeedHarness {
-    let relay = RelayHarness()
+    let relay: RelayHarness
     let feed: OperatorFeed
 
-    /// A feed of the sample operator's labels in the sample namespace, with people named by `keys`, taking the
-    /// values of `vocabulary`, reading removals in pages of `pageSize`, the feed's own by default, keeping what it
-    /// keeps in `store`, and logging to `log`.
+    /// A feed of the sample operator's labels in the sample namespace, on the relays at `urls`, the sample relay
+    /// alone by default, with people named by `keys`, taking the values of `vocabulary`, reading removals in pages of
+    /// `pageSize`, the feed's own by default, keeping what it keeps in `store`, and logging to `log`.
     init(
+        relays urls: [URL] = [Samples.relayURL],
         keys: PersonKeys = .npub,
         vocabulary: OperatorFeed.Vocabulary = OperatorFeed.Vocabulary(),
         pageSize: Int? = nil,
         store: any FileStore = InMemoryFileStore(),
         log: Log = .disabled
     ) {
+        let relay = RelayHarness(urls: urls)
+        self.relay = relay
         let (pool, clock) = (relay.pool, relay.clock)
         let operators: Set<PublicKey> = [Samples.operatorKey.publicKey]
         feed = if let pageSize {
