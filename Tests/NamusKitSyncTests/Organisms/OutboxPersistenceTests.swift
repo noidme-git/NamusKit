@@ -210,7 +210,7 @@ struct OutboxPersistenceTests {
 
     @Test func aFileANewerVersionWroteIsKept() async throws {
         let store = InMemoryFileStore()
-        try store.save(Data([0x02, 0xAA, 0xBB]), to: "\(outboxDirectory)/newer")
+        try store.save(Data([0x03, 0xAA, 0xBB]), to: "\(outboxDirectory)/newer")
         let server = FakeTransport()
         let outbox = makeOutbox([server], store: store)
 

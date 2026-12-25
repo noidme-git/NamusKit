@@ -40,6 +40,15 @@ extension Outbox {
         /// An item that isn't delivered by then fails as ``DeliveryState/FailureReason/expired``.
         public var expirationDate: Date?
 
+        /// What the item is a version of, such as a post that can be edited, or nil, the default, for an item that
+        /// replaces nothing.
+        ///
+        /// Adding an item with a key takes out the items for the same destination with the same key that no transport
+        /// has accepted yet, as ``Outbox/cancel(_:to:)`` does, so an edit made offline goes in place of the version it
+        /// edits. One whose send is under way finishes first, and is taken out after it unless a transport accepted it.
+        /// The newer item is queued like any other, at its own priority.
+        public var replacementKey: String?
+
         /// Creates an item.
         ///
         /// - Parameters:
@@ -48,18 +57,22 @@ extension Outbox {
         ///   - payload: What the transports carry, as the app encoded it.
         ///   - priority: How urgent the item is; ``Priority/normal`` by default.
         ///   - expirationDate: When the item stops being worth delivering, or nil for the policy's lifetime alone.
+        ///   - replacementKey: What the item is a version of, so that it replaces the versions queued before it; nil,
+        ///     the default, for one that replaces nothing.
         public init(
             id: String,
             destination: String,
             payload: Data,
             priority: Priority = .normal,
-            expirationDate: Date? = nil
+            expirationDate: Date? = nil,
+            replacementKey: String? = nil
         ) {
             self.id = id
             self.destination = destination
             self.payload = payload
             self.priority = priority
             self.expirationDate = expirationDate
+            self.replacementKey = replacementKey
         }
     }
 
