@@ -5,12 +5,20 @@ import (
 	"debug/elf"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
 // recorder is a test that records how the harness ends it, rather than ending: the harness returns after each.
@@ -270,4 +278,154 @@ func readFile(t *testing.T, root, path string) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+func TestRunRunsStrfrysCommandLineInTheRelaysContainer(t *testing.T) {
+	runner := &fakeRunner{answers: map[string]fakeAnswer{"docker exec": {out: []byte("written\n")}}}
+	relay := &Relay{container: "relay-harness-4848", host: host{run: runner}}
+	events := []byte("{\"kind\":1}\n")
+	if out := relay.Run(t, events, "import"); string(out) != "written\n" {
+		t.Errorf("Run gave %q, want what strfry wrote", out)
+	}
+	relay.Run(t, nil, "delete", `--filter={"kinds":[1]}`)
+	want := []command{
+		{name: "docker", args: []string{"exec", "--interactive", "relay-harness-4848", "/usr/local/bin/strfry",
+			"--config=/opt/relay/harness/strfry.conf", "import"}, input: events},
+		{name: "docker", args: []string{"exec", "relay-harness-4848", "/usr/local/bin/strfry",
+			"--config=/opt/relay/harness/strfry.conf", "delete", `--filter={"kinds":[1]}`}},
+	}
+	if !reflect.DeepEqual(runner.ran, want) {
+		t.Errorf("ran %+v\nwant %+v", runner.ran, want)
+	}
+}
+
+func TestRunFailsTheTestWhenStrfryFails(t *testing.T) {
+	runner := &fakeRunner{answers: map[string]fakeAnswer{"docker exec": {
+		err: errors.New("docker exec: exit status 1: a filter that doesn't read")}}}
+	r := &recorder{TB: t}
+	relay := &Relay{container: "relay-harness-4848", host: host{run: runner}}
+	if out := relay.Run(r, nil, "delete", "--filter={"); out != nil || len(r.failed) != 1 ||
+		!strings.Contains(r.failed[0], "strfry delete") || !strings.Contains(r.failed[0], "a filter that doesn't read") {
+		t.Errorf("got %q and failures %q, want nothing and one failure naming strfry delete and its error", out,
+			r.failed)
+	}
+}
+
+// scriptedRelay serves a relay in the test's process, on loopback, that reads one message from each connection, a
+// client's, and answers it with the messages given, in order, then hangs up; and gives its URL, and the messages it
+// reads, each as it reads it. It ends when the test does.
+func scriptedRelay(t *testing.T, answers ...string) (string, <-chan string) {
+	t.Helper()
+	read := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := ws.Accept(w, r, ws.Options{MaxMessage: maxMessage})
+		if err != nil {
+			return
+		}
+		defer conn.Close(ws.NormalClosure, "", time.Now().Add(closeWithin))
+		_, message, err := conn.Read()
+		if err != nil {
+			return
+		}
+		read <- string(message)
+		for _, answer := range answers {
+			if conn.Write(ws.Text, []byte(answer)) != nil {
+				return
+			}
+		}
+	}))
+	t.Cleanup(server.Close)
+	return "ws" + strings.TrimPrefix(server.URL, "http"), read
+}
+
+// signed is an event a test's author signs with the content given, and its JSON.
+func signed(t *testing.T, content string) (nostr.Event, string) {
+	t.Helper()
+	event, err := nostrtest.NewSigner("harness-author").Sign(context.Background(), nostr.Event{CreatedAt: 1767225600,
+		Kind: 1, Content: content})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := event.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return event, string(data)
+}
+
+func TestReadGivesTheStoredEventsTheRelayServesOrItsRefusal(t *testing.T) {
+	first, firstJSON := signed(t, "first")
+	second, secondJSON := signed(t, "second")
+	_, otherJSON := signed(t, "another subscription's")
+	tests := []struct {
+		name    string
+		answers []string
+		want    Answer
+	}{
+		{"the events it serves, until EOSE", []string{`["EVENT","harness",` + firstJSON + `]`,
+			`["EVENT","another",` + otherJSON + `]`, `["OK","` + first.ID + `",true,""]`,
+			`["EVENT","harness",` + secondJSON + `]`, `["EOSE","harness"]`, `["EVENT","harness",` + otherJSON + `]`},
+			Answer{Events: []nostr.Event{first, second}}},
+		{"none", []string{`["EOSE","harness"]`}, Answer{}},
+		{"another subscription's end and refusal", []string{`["EOSE","another"]`, `["CLOSED","another","error: x"]`,
+			`["EVENT","harness",` + firstJSON + `]`, `["EOSE","harness"]`}, Answer{Events: []nostr.Event{first}}},
+		{"the request closed", []string{`["CLOSED","harness","ERROR: bad req: arr too big"]`},
+			Answer{Refusal: "ERROR: bad req: arr too big"}},
+		{"the request closed after an event", []string{`["EVENT","harness",` + firstJSON + `]`,
+			`["CLOSED","harness","error: shutting down"]`}, Answer{Events: []nostr.Event{first},
+			Refusal: "error: shutting down"}},
+		{"a notice in an answer's place", []string{`["NOTICE","ERROR: bad msg: too few array elements"]`},
+			Answer{Refusal: "ERROR: bad msg: too few array elements"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			url, read := scriptedRelay(t, test.answers...)
+			relay := &Relay{url: url}
+			got := relay.Read(t, nostr.Filter{Kinds: []nostr.Kind{1}}, nostr.Filter{Tags: map[string][]string{"t": {"x"}}})
+			if !reflect.DeepEqual(got, test.want) {
+				t.Errorf("got %+v\nwant %+v", got, test.want)
+			}
+			if request := <-read; request != `["REQ","harness",{"kinds":[1]},{"#t":["x"]}]` {
+				t.Errorf("the relay was sent %s", request)
+			}
+		})
+	}
+}
+
+func TestReadFailsTheTestWhenTheRelayDoesntAnswer(t *testing.T) {
+	_, firstJSON := signed(t, "first")
+	tests := []struct {
+		name    string
+		answers []string
+		want    string // what the failure names
+	}{
+		{"a hang-up before EOSE", []string{`["EVENT","harness",` + firstJSON + `]`}, "harness: reading the relay"},
+		{"a message that doesn't read", []string{`["EVENT","harness",{}]`}, "$[2]"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			url, _ := scriptedRelay(t, test.answers...)
+			r := &recorder{TB: t}
+			got := (&Relay{url: url}).Read(r, nostr.Filter{})
+			if !reflect.DeepEqual(got, Answer{}) || len(r.failed) != 1 || !strings.Contains(r.failed[0], test.want) {
+				t.Errorf("got %+v and failures %q, want no answer and one failure naming %s", got, r.failed, test.want)
+			}
+		})
+	}
+}
+
+func TestPublishGivesTheRelaysOKForTheEvent(t *testing.T) {
+	first, firstJSON := signed(t, "first")
+	other, _ := signed(t, "another")
+	url, read := scriptedRelay(t, `["NOTICE","slow down"]`, `["OK","`+other.ID+`",true,""]`,
+		`["OK","`+first.ID+`",false,"blocked: kind 1 is not accepted by this relay"]`)
+	got := (&Relay{url: url}).Publish(t, first)
+	want := nostr.RelayMessage{Type: nostr.MessageOK, EventID: first.ID,
+		Text: "blocked: kind 1 is not accepted by this relay"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+	if sent := <-read; sent != `["EVENT",`+firstJSON+`]` {
+		t.Errorf("the relay was sent %s", sent)
+	}
 }

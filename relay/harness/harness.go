@@ -190,9 +190,12 @@ type Options struct {
 	Profile []byte
 }
 
-// Relay is strfry, running for a test.
+// Relay is strfry, running for a test: its URL, and its container, on the host that runs it, which runs strfry's
+// command line beside it (Run).
 type Relay struct {
-	url string
+	url       string
+	container string
+	host      host
 }
 
 // URL is the relay's WebSocket URL, on the host's IPv6 loopback, as ws.Dial takes it.
@@ -288,7 +291,7 @@ func start(t testing.TB, o Options, h host) *Relay {
 			t.Errorf("harness: removing strfry's container: %v", err)
 		}
 	})
-	relay := &Relay{url: "ws://[::1]:" + strconv.Itoa(port)}
+	relay := &Relay{url: "ws://[::1]:" + strconv.Itoa(port), container: container, host: h}
 	if err := h.awaitAnswer(ctx, container, relay.url); err != nil {
 		t.Fatalf("harness: %v", err)
 		return nil
@@ -357,6 +360,7 @@ const (
 	relayData    = "/var/lib/harness/relay"
 	policyData   = "/var/lib/harness/policy"
 	strfryConf   = "/opt/relay/harness/strfry.conf"
+	strfry       = "/usr/local/bin/strfry" // where Dockerfile.strfry installs strfry in its image
 )
 
 // mount is a folder the container mounts from the relay's folder, at its own path, and whether read-only.
@@ -514,39 +518,144 @@ func (r *Relay) Publish(t testing.TB, event nostr.Event) nostr.RelayMessage {
 	return answer
 }
 
-// publish sends event to the relay at url over a connection of its own, and reads the relay's messages until its OK
-// for the event, or until ctx ends.
+// publish sends event to the relay at url, and gives its OK for the event, as converse reads the relay's messages.
 func publish(ctx context.Context, url string, event nostr.Event) (nostr.RelayMessage, error) {
 	message, err := nostr.EventMessage(event)
 	if err != nil {
 		return nostr.RelayMessage{}, err
 	}
-	conn, err := ws.Dial(ctx, url, ws.DialOptions{Options: ws.Options{MaxMessage: maxMessage}})
+	var answer nostr.RelayMessage
+	err = converse(ctx, url, message, func(m nostr.RelayMessage) bool {
+		answer = m
+		return m.Type == nostr.MessageOK && m.EventID == event.ID
+	})
 	if err != nil {
 		return nostr.RelayMessage{}, err
+	}
+	return answer, nil
+}
+
+// Answer is the relay's answer to a request (Read): the stored events it serves, in the order it sends them, until it
+// says it has sent them all (EOSE); or, when it refuses the request, its reason, as it closes the request (CLOSED) or
+// sends a notice in an answer's place (NOTICE), with the events it sent before.
+type Answer struct {
+	// Events are the events the relay serves, in the order it sends them, as nostr reads them, not verified.
+	Events []nostr.Event
+	// Refusal is the relay's reason, in its own words, when it refuses the request; "" when it serves it.
+	Refusal string
+}
+
+// readSubscription is the ID of the subscription Read asks for: each read is a connection of its own, so one ID
+// serves them all.
+const readSubscription = "harness"
+
+// Read sends the relay a request with the filters given, as a client does, and gives its answer: the stored events
+// it serves, or its refusal. It fails the test, saying why, when the relay can't be reached, sends a message that
+// doesn't read, hangs up before it answers, or doesn't answer within a while.
+func (r *Relay) Read(t testing.TB, filters ...nostr.Filter) Answer {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), answerWithin)
+	defer cancel()
+	answer, err := read(ctx, r.url, filters)
+	if err != nil {
+		t.Fatalf("harness: reading the relay: %v", err)
+		return Answer{}
+	}
+	return answer
+}
+
+// read sends a request with filters to the relay at url, and gives its answer, as converse reads the relay's
+// messages: its events until EOSE, or its refusal; another subscription's messages, and an OK, aren't the answer's.
+func read(ctx context.Context, url string, filters []nostr.Filter) (Answer, error) {
+	request, err := nostr.RequestMessage(readSubscription, filters...)
+	if err != nil {
+		return Answer{}, err
+	}
+	var answer Answer
+	err = converse(ctx, url, request, func(m nostr.RelayMessage) bool {
+		switch {
+		case m.Type == nostr.MessageNotice:
+		case m.Subscription != readSubscription:
+			return false
+		case m.Type == nostr.MessageEvent:
+			answer.Events = append(answer.Events, m.Event)
+			return false
+		case m.Type == nostr.MessageEndOfStored:
+			return true
+		case m.Type != nostr.MessageClosed:
+			return false
+		}
+		answer.Refusal = m.Text
+		return true
+	})
+	if err != nil {
+		return Answer{}, err
+	}
+	return answer, nil
+}
+
+// converse sends message to the relay at url, as a client does, over a connection of its own, and hands each message
+// the relay sends to answered, in order, until answered says the relay has answered, the connection fails, a message
+// doesn't read, or ctx ends.
+func converse(ctx context.Context, url string, message []byte, answered func(nostr.RelayMessage) bool) error {
+	conn, err := ws.Dial(ctx, url, ws.DialOptions{Options: ws.Options{MaxMessage: maxMessage}})
+	if err != nil {
+		return err
 	}
 	hangUp := func() { _ = conn.Close(ws.NormalClosure, "", time.Now().Add(closeWithin)) }
 	defer hangUp()
 	defer context.AfterFunc(ctx, hangUp)()
 	if err := conn.Write(ws.Text, message); err != nil {
-		return nostr.RelayMessage{}, errors.Join(err, ctx.Err())
+		return errors.Join(err, ctx.Err())
 	}
 	for {
 		kind, data, err := conn.Read()
 		if err != nil {
-			return nostr.RelayMessage{}, errors.Join(err, ctx.Err())
+			return errors.Join(err, ctx.Err())
 		}
 		if kind != ws.Text {
 			continue
 		}
-		answer, err := nostr.ParseRelayMessage(data)
+		relayMessage, err := nostr.ParseRelayMessage(data)
 		if err != nil {
-			return nostr.RelayMessage{}, err
+			return err
 		}
-		if answer.Type == nostr.MessageOK && answer.EventID == event.ID {
-			return answer, nil
+		if answered(relayMessage) {
+			return nil
 		}
 	}
+}
+
+// Run runs strfry's command line in the relay's container, on the relay's configuration and database, as an operator
+// runs it beside the relay: strfry import, say, which reads events from its input, one JSON object a line, or strfry
+// delete --filter=<filter>, which deletes the events the filter matches. It hands input to strfry's standard input
+// when it isn't nil, and gives what strfry wrote to its standard output. It fails the test, saying why, with the end
+// of what strfry wrote to its standard error, when strfry fails or doesn't end within a while.
+func (r *Relay) Run(t testing.TB, input []byte, args ...string) []byte {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), answerWithin)
+	defer cancel()
+	out, err := r.host.run.output(ctx, command{name: "docker", args: execArguments(r.container, input != nil, args...),
+		input: input})
+	if err != nil {
+		what := "strfry"
+		if len(args) > 0 {
+			what += " " + args[0]
+		}
+		t.Fatalf("harness: running %s: %v", what, err)
+		return nil
+	}
+	return out
+}
+
+// execArguments are docker's arguments to run strfry's command line, with args, in the container named, on the
+// relay's configuration: with its standard input open, when it's given input.
+func execArguments(container string, withInput bool, args ...string) []string {
+	arguments := []string{"exec"}
+	if withInput {
+		arguments = append(arguments, "--interactive")
+	}
+	return append(append(arguments, container, strfry, "--config="+strfryConf), args...)
 }
 
 // command is a program the harness runs: its name and arguments, what it adds to the test's environment, its input,
