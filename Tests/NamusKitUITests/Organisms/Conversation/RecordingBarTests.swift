@@ -231,6 +231,18 @@ struct RecordingBarTests {
         )
     }
 
+    /// At the largest size the time and the slide hint kept to one line, and drew past both sides of a narrow phone.
+    @Test("At accessibility text sizes the slide hint and the levels go under the status", arguments: [
+        RecordingPhase.held(since: RecordingBarTests.now), .locked(since: RecordingBarTests.now)
+    ])
+    func stackedAtAccessibilitySizes(phase: RecordingPhase) throws {
+        func height(_ textSize: DynamicTypeSize) throws -> Int {
+            let bar = RecordingBar(phase: phase, levels: Self.levels, onDelete: {})
+            return try ScriptDrawing.draw(bar, textSize: textSize, width: ComponentScripts.narrowWidth).frame.height
+        }
+        #expect(try height(.accessibility1) > height(.large))
+    }
+
     @Test("On hold with the app's player, the ring and the player stay inside a narrow phone at the largest size")
     func largestWithPlayer() throws {
         try ComponentScripts.expectInside(
