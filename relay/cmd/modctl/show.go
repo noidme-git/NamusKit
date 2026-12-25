@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -15,7 +16,7 @@ import (
 
 // names writes the values that name a person or what they posted: each as a keyed hash, <id:…>, the same for the same
 // value within one run and unlinkable to another run's, its key drawn for the run; or, when the member asked to see
-// them, as they are.
+// them, as they are, quoted when they hold a character that doesn't print (asShown).
 type names struct {
 	key []byte // the run's key; nil to write values as they are
 }
@@ -35,11 +36,23 @@ func newNames(random io.Reader, reveal bool) (names, error) {
 // of is value as the run writes it.
 func (n names) of(value string) string {
 	if n.key == nil {
-		return value
+		return asShown(value)
 	}
 	mac := hmac.New(sha256.New, n.key)
 	mac.Write([]byte(value))
 	return "<id:" + hex.EncodeToString(mac.Sum(nil)[:4]) + ">"
+}
+
+// asShown is value as it is; or, when it holds a character that doesn't print, quoted as Go quotes text, every such
+// character escaped. A value a report names may hold any text, as an address's d tag may (package nostr), so none of
+// it may act on the member's terminal: a control code that retitles the window, returns the cursor or erases the
+// line, or a mark that turns the text around, would let it forge what the member reads before deciding a case. Quoted,
+// it reads exactly, and Go's strconv.Unquote gives it back.
+func asShown(value string) string {
+	if strings.ContainsFunc(value, func(r rune) bool { return !strconv.IsGraphic(r) }) {
+		return strconv.QuoteToGraphic(value)
+	}
+	return value
 }
 
 // when is a time in seconds since 1970 as RFC 3339 writes it, in UTC.

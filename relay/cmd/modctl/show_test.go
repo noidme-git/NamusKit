@@ -2,8 +2,10 @@ package main
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
@@ -114,6 +116,62 @@ func TestShowShowsOneCaseWhenAsked(t *testing.T) {
 		if got.status != 0 || normalized(got.stdout) != normalized(want) {
 			t.Errorf("with %s, exited %d, saying\n%s\nwant 0, saying\n%s", flag, got.status, got.stdout, want)
 		}
+	}
+}
+
+// subjectShown is the value show's subject line gives, after its label and its type; "" when it gives none.
+func subjectShown(said string) string {
+	for line := range strings.Lines(said) {
+		label, rest, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+		if label == "subject" {
+			_, value, _ := strings.Cut(strings.TrimLeft(rest, " "), " ")
+			return value
+		}
+	}
+	return ""
+}
+
+// TestShowQuotesAValueThatDoesntPrint: show -show gives a value that holds a character that doesn't print, as the d
+// tag of an address a reporter names may, quoted as Go quotes text: so no byte of it acts on the member's terminal,
+// neither a control code that retitles the window, returns the cursor or erases the line, nor a mark that turns the
+// text around; and the member reads the value exactly. A value that prints, spaces and all, it gives as it is.
+func TestShowQuotesAValueThatDoesntPrint(t *testing.T) {
+	tests := []struct {
+		name    string
+		address string
+		quoted  bool
+	}{
+		{"a d tag that prints", "30402:" + seller + ":red bike, as new", false},
+		{"a d tag with control codes", "30402:" + seller + ":item\x1b]0;forged\a\r\x1b[2Ksubject   key " + buyer,
+			true},
+		{"a d tag with a mark that turns the text around", "30402:" + seller + ":item\u202e" + buyer, true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			view := sellersCase()
+			view.Subject = staff.Subject{Type: cases.SubjectAddress, Value: test.address}
+			got := newFixture(t, &fakeDesk{view: view}).run(t, "show", "-show", number.String())
+			if got.status != 0 {
+				t.Fatalf("exited %d, saying %q; want 0", got.status, got.stderr)
+			}
+			doesntPrint := func(r rune) bool { return !unicode.IsGraphic(r) }
+			for line := range strings.Lines(got.stdout) {
+				if strings.ContainsFunc(strings.TrimSuffix(line, "\n"), doesntPrint) {
+					t.Errorf("said %q, a line that holds a character that doesn't print", line)
+				}
+			}
+			shown := subjectShown(got.stdout)
+			read := shown
+			if test.quoted {
+				var err error
+				if read, err = strconv.Unquote(shown); err != nil {
+					t.Fatalf("gave the subject as %q, want it quoted (%v)", shown, err)
+				}
+			}
+			if read != test.address {
+				t.Errorf("gave the subject as %q, which reads %q; want it to read %q", shown, read, test.address)
+			}
+		})
 	}
 }
 

@@ -44,9 +44,10 @@
 // It writes what was done to standard output: ticket numbers and evidence references as the commands take them, and
 // every value that names a person or what they posted (a key, an event, an address, a device or a blob) as <id:…>, a
 // keyed hash, the same for the same value within one run and unlinkable to the next run's. show -show, which names
-// the one case it shows, writes that case's values as they are. It writes no value to standard error, where ssh
-// writes its own words. It exits 0 when it's done, 1 when it fails or the worker refuses, and 2 for a command it
-// can't run as given.
+// the one case it shows, writes that case's values as they are, each quoted, as Go quotes text, when it holds a
+// character that doesn't print, such as a terminal's control codes in an address's d tag, so none acts on the
+// member's terminal. It writes no value to standard error, where ssh writes its own words. It exits 0 when it's
+// done, 1 when it fails or the worker refuses, and 2 for a command it can't run as given.
 //
 // Level: organism.
 package main
