@@ -8,9 +8,10 @@ import SwiftUI
 /// ideal width, as icon buttons where they fit and as their menu where they don't; the summary takes the rest. Where
 /// the row is short, the summary yields to the buttons down to half the row, then the secondary to the primary, and
 /// neither goes under its least width. Without a summary, the buttons share the row. At accessibility text sizes
-/// (`stacks`), the leading actions and the summary sit on a row above the buttons. The reasons the actions can't be
-/// taken sit under it all: the leading actions' only while they show inline, as in their menu each is its item's
-/// subtitle.
+/// (`stacks`), the leading actions and the summary sit on a row above the buttons, and each button takes a row of its
+/// own across the bar, the secondary above the primary, as a word longer than a share of the row would break across
+/// lines. The reasons the actions can't be taken sit under it all: the leading actions' only while they show inline,
+/// as in their menu each is its item's subtitle.
 ///
 /// It keeps the parts' order, which a right-to-left layout mirrors, and writes nothing to the log.
 ///
@@ -50,10 +51,12 @@ struct ActionBarLayout: Layout {
         let secondary = ActionBarRowPart(parts.secondary, width: row.secondary)
         let primary = ActionBarRowPart(parts.primary, width: row.primary)
         if stacks {
-            let first = plan.row([leading, summary], spacing: spacing, top: top)
-            top += first
-            let buttons = plan.row([secondary, primary], spacing: spacing, top: first > 0 ? top + spacing : top)
-            top += first > 0 && buttons > 0 ? spacing + buttons : buttons
+            top += plan.row([leading, summary], spacing: spacing, top: top)
+            for button in [secondary, primary] {
+                let isBelow = top > 0
+                let height = plan.row([button], spacing: spacing, top: isBelow ? top + spacing : top)
+                top += isBelow && height > 0 ? spacing + height : height
+            }
         } else {
             top += plan.row([leading, summary, secondary, primary], spacing: spacing, top: top)
         }
@@ -100,14 +103,14 @@ struct ActionBarLayout: Layout {
         let isInline = parts.leading != nil && leadingCanShowInline && inlineIdeal + beside <= width
         let leading = parts.leading == nil ? 0 : (isInline ? inlineIdeal : menuWidth)
         if stacks {
+            // Each button on a row of its own, across the bar; the app's own primary never under its least.
             let summary = max(width - leading - gaps(rowParts.filter(\.self).count), 0)
-            let split = buttons.split(max(width - gaps(buttons.count), 0), sharing: parts.summary == nil)
             return ActionBarRowWidths(
                 leading: leading,
                 isInline: isInline,
                 summary: summary,
-                secondary: split.secondary,
-                primary: split.primary
+                secondary: parts.secondary == nil ? 0 : width,
+                primary: parts.primary == nil ? 0 : max(width, buttons.primaryLeast)
             )
         }
         let rest = max(width - leading - gaps(rowParts.filter(\.self).count + buttons.count), 0)

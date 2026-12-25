@@ -143,4 +143,23 @@ struct ActionBarPrimaryViewTests {
         #expect(applied.contains(ActionBarLook.leadingAccessibility))
         #expect(applied.contains(ActionBarLook.summaryAccessibility))
     }
+
+    /// The two buttons shared the row at every size, so at the largest sizes on a phone a word longer than half the
+    /// row, such as "Location", broke across lines, a few letters a line, and the bar grew taller than the screen.
+    @Test("At accessibility sizes each button takes a row of its own, across the bar, the primary under the secondary")
+    func stacksButtons() throws {
+        let bar = ActionBar(secondary: BarAction(String("Share Live Location")) {}) { Self.probe }
+            .frame(width: 390)
+            .dynamicTypeSize(.accessibility3)
+        let pixels = try ComponentDirection.draw(bar, in: .solid, direction: .leftToRight)
+        let columns = (0..<pixels.width).filter { column in
+            (0..<pixels.height).contains { row in pixels.shows(ComponentDirection.red, column: column, row: row) }
+        }
+        let first = try #require(columns.first)
+        let last = try #require(columns.last)
+        #expect(first > 0 && first == pixels.width - 1 - last, "across the bar, inside its padding: \(first)...\(last)")
+        #expect(last - first > pixels.width / 2, "the bar's width, not a share of it")
+        let top = try #require(pixels.rows(showing: ComponentDirection.red).first)
+        #expect(top > pixels.height / 2, "under the secondary: \(top) of \(pixels.height)")
+    }
 }
