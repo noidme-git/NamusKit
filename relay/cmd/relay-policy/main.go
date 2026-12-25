@@ -14,10 +14,17 @@
 //     a time.
 //   - --bans names the relay's ban file (package banfile), which the rules read as it changes; without it, the ban list
 //     is empty.
-//   - --catalogue names the catalogue in force as it starts (package catalogue). A profile's catalogue and price rules
-//     refuse an older edition, and a quota counts a listing (NIP-99) in the category its topics name in it, unless its
-//     status says it's sold or closed. Without it, a quota counts no listing in a category, and the rules take a
-//     catalogue of any edition.
+//   - --catalogue names the catalogue in force (package catalogue). A profile's catalogue and price rules refuse an
+//     older edition, and a quota counts a listing (NIP-99) in the category its topics name in it, unless its status
+//     says it's sold or closed. Without it, a quota counts no listing in a category, and the rules take a catalogue of
+//     any edition.
+//
+// It builds its rules from the profile, the list files the profile names and the catalogue, and builds them again
+// when one of those files changes, appears or goes, as package reload looks at them: at most once a second, on its
+// clock, as a request comes. A build that fails leaves the rules it had answering, and logs why, once for each state
+// the files are in; so an operator who takes a key off a list, or publishes a catalogue's next edition, sees it count
+// within a second of the next request. A new build starts a rate's buckets full again, and its rules' refusals count
+// under the counters named as the plugin started, those of a rule they didn't name with other rules'.
 //
 // It answers a line it can't read with a refusal, an error in the profile's failure words, as "error: the relay's
 // write policy failed", and reads the next line as before; a line longer than maxLine it refuses unread. It answers a
@@ -29,7 +36,9 @@
 // can tie a count to an address, even once it has ended; a count a rule keeps for each network, such as a quota's new
 // keys from one, starts again when the plugin does. It logs counts alone: each hour, how many events it accepted,
 // held and refused, by the rule that refused them, and how many requests it failed to decide on (package counts);
-// besides those, its facts and its ban list log what they recover from, which names no key, address or event.
+// besides those, its rules and its ban list log each build after the first and each that failed, by their file's name
+// and the faults' JSON paths, and its facts and its ban list log what they recover from, none naming a key, an address
+// or an event.
 //
 // It exits 0 once the relay closes its input; 1 when it can't start, such as for a profile that doesn't build, whose
 // faults it writes each at its JSON path, and when reading its input, writing its output or closing its facts fails;
@@ -48,7 +57,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"strings"
 	"sync"
 	"time"
 )
@@ -84,7 +92,11 @@ func run(args []string, in io.Reader, out, errs io.Writer) int {
 	log := logTo(errs)
 	p, err := start(o, log)
 	if err != nil {
-		for _, line := range strings.Split(err.Error(), "\n") {
+		lines := []string{err.Error()}
+		if fault, isFault := errors.AsType[fileFault](err); isFault {
+			lines = fault.lines()
+		}
+		for _, line := range lines {
 			log("relay-policy: " + line)
 		}
 		return 1

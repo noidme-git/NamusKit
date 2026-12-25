@@ -5,20 +5,15 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"fmt"
 	"io"
-	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/banfile"
-	"github.com/noidme-git/NamusKit/relay/catalogue"
 	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/chain"
 	"github.com/noidme-git/NamusKit/relay/policy/facts"
 	"github.com/noidme-git/NamusKit/relay/policy/plugin"
-	"github.com/noidme-git/NamusKit/relay/policy/profile"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -49,71 +44,54 @@ const (
 // so the class names what the key is for, and changes no network's name.
 const networkClass ratelimit.Class = "source"
 
-// policyPlugin is the plugin, started: its profile's chain, the facts it decides on, and how it names networks and
-// counts what it does.
+// policyPlugin is the plugin, started: the profile it decides with, kept current as its files change, the facts it
+// decides on, and how it names networks and counts what it does.
 type policyPlugin struct {
-	chain             *chain.Chain
-	answersOtherTypes bool
-	store             *facts.Store
-	keyer             ratelimit.Keyer
-	clock             clock
-	counts            *counts.Counts
-	refused           map[string]string // the counter of each rule's refusals, by the rule's ID
-	stopCounts        context.CancelFunc
-	countsStopped     chan struct{}
+	rules         *reload.File[*builtProfile]
+	store         *facts.Store
+	keyer         ratelimit.Keyer
+	clock         clock
+	counts        *counts.Counts
+	refused       map[string]string // the counter of each rule's refusals, by the rule's ID, from the first build
+	stopCounts    context.CancelFunc
+	countsStopped chan struct{}
 }
 
-// start starts the plugin o describes, logging to log: it reads the catalogue, builds the profile's chain with every
-// rule package's rules, opens the ban file and the facts, and starts the counts. Its error names the flag of what it
-// couldn't start with, a profile's faults each on a line of its own, at its JSON path.
+// start starts the plugin o describes, logging to log: it builds the profile from its files (loadProfile), which it
+// keeps current, opens the ban file and the facts, and starts the counts. Its error names the flag of what it
+// couldn't start with, as a fileFault when it's a file's.
 func start(o options, log func(line string)) (*policyPlugin, error) {
 	var now clock = systemClock{}
 	if !o.testClock.IsZero() {
 		now = newRequestClock(o.testClock)
 	}
-	floor, versions := 0, listingVersions(nil)
-	if o.catalogue != "" {
-		data, err := os.ReadFile(o.catalogue)
-		if err != nil {
-			return nil, fmt.Errorf("--catalogue: %w", describe(err))
-		}
-		inForce, err := catalogue.Parse(data, 0)
-		if err != nil {
-			return nil, faults("--catalogue", err)
-		}
-		floor, versions = inForce.Version(), listingVersions(inForce)
-	}
-	loaded, err := profile.Load(os.DirFS(filepath.Dir(o.profile)), filepath.Base(o.profile))
+	rules, err := reload.OpenFiles(filepath.Base(o.profile), o.loadProfile, reload.Options{Now: now.Now, Log: log})
 	if err != nil {
-		return nil, faults("--profile", describe(err))
-	}
-	rules, err := profile.Build(loaded, profile.Deps{Rules: registry(floor, versions)})
-	if err != nil {
-		return nil, faults("--profile", err)
+		return nil, err
 	}
 	var banList *banfile.Reader
 	if o.bans != "" {
 		if banList, err = banfile.OpenReader(o.bans, reload.Options{Now: now.Now, Log: log}); err != nil {
-			return nil, fmt.Errorf("--bans: %w", describe(err))
+			return nil, fileFault{flag: "--bans", err: describe(err)}
 		}
 	}
 	store, err := facts.Open(facts.Options{Dir: o.state, Now: now.Now, Bans: banList, Log: log})
 	if err != nil {
-		return nil, fmt.Errorf("--state: %w", describe(err))
+		return nil, fileFault{flag: "--state", err: describe(err)}
 	}
 	keyer, err := ratelimit.NewKeyer(rand.Reader)
 	if err != nil {
 		store.Close()
 		return nil, err
 	}
-	names, refused := countNames(rules.RuleIDs())
+	names, refused := countNames(rules.Value().chain.RuleIDs())
 	hourly, err := counts.New("relay-policy", names, now, log)
 	if err != nil {
 		store.Close()
 		return nil, err // the names are the plugin's own, and counts.IsName passed each
 	}
-	p := &policyPlugin{chain: rules, answersOtherTypes: loaded.AnswersOtherTypes(), store: store, keyer: keyer,
-		clock: now, counts: hourly, refused: refused, countsStopped: make(chan struct{})}
+	p := &policyPlugin{rules: rules, store: store, keyer: keyer, clock: now, counts: hourly, refused: refused,
+		countsStopped: make(chan struct{})}
 	var running context.Context
 	running, p.stopCounts = context.WithCancel(context.Background())
 	go func() {
@@ -123,20 +101,6 @@ func start(o options, log func(line string)) (*policyPlugin, error) {
 	}()
 	now.ready()
 	return p, nil
-}
-
-// faults is err, from what flag names, as the plugin writes it: each fault strict found on a line of its own, at its
-// JSON path, after the flag.
-func faults(flag string, err error) error {
-	refusals, isRefusals := errors.AsType[strict.Errors](err)
-	if !isRefusals {
-		return fmt.Errorf("%s: %w", flag, err)
-	}
-	lines := make([]string, len(refusals))
-	for index, refusal := range refusals {
-		lines[index] = flag + ": " + refusal.Error()
-	}
-	return errors.New(strings.Join(lines, "\n"))
 }
 
 // countNames are the names of the plugin's counters, for a chain of rules by ids: what it accepted and held, then
@@ -174,7 +138,7 @@ func (p *policyPlugin) serve(in io.Reader, out io.Writer) error {
 			return nil
 		case errors.Is(err, errTooLong):
 			p.counts.Add(countErrors, 1)
-			reply = plugin.Reply("", p.chain.Failure())
+			reply = plugin.Reply("", p.rules.Value().chain.Failure())
 		case err != nil:
 			return err
 		default:
@@ -210,23 +174,26 @@ func readLine(lines *bufio.Reader) ([]byte, error) {
 	return nil, err
 }
 
-// answer is the reply to the request line gives: the chain's decision about its event, which the chain then records
-// in the facts; the chain's failure, for a line that isn't a request the plugin reads; and nil, for no reply, for a
-// request of another type when the profile leaves those unanswered.
+// answer is the reply to the request line gives, from the profile as its files are at the request's time: the chain's
+// decision about its event, which the chain then records in the facts; the chain's failure, for a line that isn't a
+// request the plugin reads; and nil, for no reply, for a request of another type when the profile leaves those
+// unanswered.
 func (p *policyPlugin) answer(line []byte) []byte {
 	request, err := plugin.ParseRequest(line)
 	if err != nil {
+		current := p.rules.Value()
 		p.counts.Add(countErrors, 1)
-		if isOtherType(err) && !p.answersOtherTypes {
+		if isOtherType(err) && !current.answersOtherTypes {
 			return nil
 		}
-		return plugin.Reply(plugin.EventID(line), p.chain.Failure())
+		return plugin.Reply(plugin.EventID(line), current.chain.Failure())
 	}
 	p.clock.see(request.Received)
+	current := p.rules.Value()
 	in := policy.Input{Event: request.Event, Raw: request.Raw, Source: p.source(request),
 		Received: request.Received, Now: p.clock.Now()}
-	decision := p.chain.Decide(in, p.store)
-	failed := p.chain.Commit(in, decision, p.store)
+	decision := current.chain.Decide(in, p.store)
+	failed := current.chain.Commit(in, decision, p.store)
 	p.count(decision, len(failed))
 	return plugin.Reply(request.Event.ID, decision.Verdict)
 }

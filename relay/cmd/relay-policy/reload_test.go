@@ -1,0 +1,150 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/testkit"
+)
+
+// rewrite gives the file at path text, modified at a time no test's folder was made at, so a look at it sees the
+// change whatever its size.
+func rewrite(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC).Add(time.Duration(len(text)) * time.Second)
+	if err := os.Chtimes(path, at, at); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Rules the reload tests' profiles name.
+const (
+	// notesOnly takes text notes (kind 1) alone.
+	notesOnly = `{"rule": "kinds", "options": {"accept": [1]}}`
+	// reactionsOnly takes reactions (kind 7) alone.
+	reactionsOnly = `{"rule": "kinds", "options": {"accept": [7]}}`
+	// labelsOnly takes labels (kind 1985) alone.
+	labelsOnly = `{"rule": "kinds", "options": {"accept": [1985]}}`
+	// moderatorsLabel takes a label only from a key in the list file "moderators" beside the profile.
+	moderatorsLabel = `{"rule": "authors", "options": {"authors": [{"kinds": [1985], "allow": "@moderators"}]}}`
+	// oneSlot lets a key keep one live listing in each category.
+	oneSlot = `{"rule": "quota", "options": {"kinds": [30402], "activePerCategory": 1}}`
+)
+
+// jigsawsCatalogue is the catalogue's next edition, in which the saws are no leaf, as jigsaws are among them.
+const jigsawsCatalogue = `{"v": 1, "version": 4, "namespace": "shop", "attributes": [],
+	"categories": [{"id": "tools"}, {"id": "saws", "parent": "tools"}, {"id": "jigsaws", "parent": "saws"}]}`
+
+func TestTheProgramLoadsItsRulesAgainWhenAFileTheyreMadeFromChanges(t *testing.T) {
+	alice, bob := nostrtest.NewSigner("alice").PublicKey(), nostrtest.NewSigner("bob").PublicKey()
+	hello := note(t, "alice", clockAt(10, 0, 0), "hello")
+	again := note(t, "alice", clockAt(10, 0, 1), "hello again")
+	bobsLabel := signedEvent(t, "bob", 1985, clockAt(10, 0, 0), [][]string{{"L", "shop"}}, "")
+	bobsNext := signedEvent(t, "bob", 1985, clockAt(10, 0, 1), [][]string{{"L", "shop"}}, "")
+	alicesLabel := signedEvent(t, "alice", 1985, clockAt(10, 0, 1), [][]string{{"L", "shop"}}, "")
+	saw := sawListing(t, "alice", clockAt(10, 0, 0), "saw")
+	plane := sawListing(t, "alice", clockAt(10, 0, 0), "plane")
+	for _, each := range []struct {
+		name          string
+		files         map[string]string // the profile, "profile.json", and the files beside it
+		withCatalogue bool              // whether --catalogue names "catalogue.json"
+		before        []exchange
+		changes       map[string]string // the files given new text
+		after         []exchange        // a second or more after the program started, so a look is due
+	}{
+		{
+			name:    "the profile",
+			files:   map[string]string{"profile.json": profileJSON("", notesOnly)},
+			before:  []exchange{{"a note", newRequest(t, hello, clockAt(10, 0, 0), homeAddress), accepted(hello)}},
+			changes: map[string]string{"profile.json": profileJSON("", reactionsOnly)},
+			after: []exchange{{"a note, once the profile takes reactions alone", newRequest(t, again,
+				clockAt(10, 0, 1), homeAddress), refused(again, "blocked: kind 1 is not accepted by this relay")}},
+		},
+		{
+			name: "a list file the profile names",
+			files: map[string]string{"profile.json": profileJSON("", labelsOnly, moderatorsLabel),
+				"moderators": alice + "\n" + bob + "\n"},
+			before: []exchange{{"a moderator's label", newRequest(t, bobsLabel, clockAt(10, 0, 0), homeAddress),
+				accepted(bobsLabel)}},
+			changes: map[string]string{"moderators": alice + "\n"},
+			after: []exchange{
+				{"the label of a key taken off the list", newRequest(t, bobsNext, clockAt(10, 0, 1), homeAddress),
+					refused(bobsNext, "restricted: only some authors may write this kind")},
+				{"the label of a key still on it", newRequest(t, alicesLabel, clockAt(10, 0, 1), homeAddress),
+					accepted(alicesLabel)},
+			},
+		},
+		{
+			name: "the catalogue in force",
+			files: map[string]string{"profile.json": profileJSON("", kindsRule, oneSlot),
+				"catalogue.json": catalogueJSON(3)},
+			withCatalogue: true,
+			before: []exchange{
+				{"a key's first listing in the saws", newRequest(t, saw, clockAt(10, 0, 0), homeAddress),
+					accepted(saw)},
+				{"its second", newRequest(t, plane, clockAt(10, 0, 0), homeAddress),
+					refused(plane, "blocked: too many live items in this category")},
+			},
+			changes: map[string]string{"catalogue.json": jigsawsCatalogue},
+			after: []exchange{{"its second, once the saws are no leaf, so it takes no slot", newRequest(t, plane,
+				clockAt(10, 0, 1), homeAddress), accepted(plane)}},
+		},
+	} {
+		t.Run(each.name, func(t *testing.T) {
+			folder := testkit.TempDir(t, each.files)
+			args := []string{"--profile", filepath.Join(folder, "profile.json"), "--state", t.TempDir()}
+			if each.withCatalogue {
+				args = append(args, "--catalogue", filepath.Join(folder, "catalogue.json"))
+			}
+			p := startPolicy(t, args...)
+			talk(t, p, each.before)
+			for name, text := range each.changes {
+				rewrite(t, filepath.Join(folder, name), text)
+			}
+			talk(t, p, each.after)
+			if log, status := p.end(); status != 0 || log != "reload profile.json: loaded again\n" {
+				t.Errorf("the program ended with status %d and the log %q, want 0 and one reload", status, log)
+			}
+		})
+	}
+}
+
+func TestABrokenProfileLeavesTheOldRulesAnswering(t *testing.T) {
+	folder := testkit.TempDir(t, map[string]string{"profile.json": profileJSON("", notesOnly)})
+	profile := filepath.Join(folder, "profile.json")
+	p := startPolicy(t, "--profile", profile, "--state", t.TempDir())
+	hello := note(t, "alice", clockAt(10, 0, 0), "hello")
+	talk(t, p, []exchange{{"a note", newRequest(t, hello, clockAt(10, 0, 0), homeAddress), accepted(hello)}})
+
+	rewrite(t, profile, profileJSON("", `{"rule": "nonesuch", "options": {}}`))
+	again := note(t, "alice", clockAt(10, 0, 1), "hello again")
+	reaction := signedEvent(t, "alice", 7, clockAt(10, 0, 1), nil, "+")
+	talk(t, p, []exchange{
+		{"a note, once the profile is broken", newRequest(t, again, clockAt(10, 0, 1), homeAddress), accepted(again)},
+		{"a reaction, which the old rules refuse", newRequest(t, reaction, clockAt(10, 0, 1), homeAddress),
+			refused(reaction, "blocked: kind 7 is not accepted by this relay")},
+	})
+
+	rewrite(t, profile, profileJSON("", reactionsOnly))
+	mended := note(t, "alice", clockAt(10, 0, 2), "hello once more")
+	another := signedEvent(t, "alice", 7, clockAt(10, 0, 2), nil, "++")
+	talk(t, p, []exchange{
+		{"a reaction, once the profile is mended", newRequest(t, another, clockAt(10, 0, 2), homeAddress),
+			accepted(another)},
+		{"a note, which the mended profile refuses", newRequest(t, mended, clockAt(10, 0, 2), homeAddress),
+			refused(mended, "blocked: kind 1 is not accepted by this relay")},
+	})
+
+	log, status := p.end()
+	want := "reload profile.json: kept the last good copy: --profile: $.rules[0].rule: a rule no package registered\n" +
+		"reload profile.json: loaded again\n"
+	if status != 0 || log != want {
+		t.Errorf("the program ended with status %d and the log\n%s\nwant 0 and\n%s", status, log, want)
+	}
+}
