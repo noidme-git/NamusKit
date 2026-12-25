@@ -164,32 +164,36 @@ struct SearchableChoiceListSections<Option: SearchableOption, Top: View, Row: Vi
         }
     }
 
-    /// The sections, each under its heading on a card of its own, then "No results" where nothing was found.
+    /// What the list puts over the rows, then the sections, each under its heading on a card of its own, then "No
+    /// results" where nothing was found. Only the sections are built lazily: a lazy stack sized at its ideal width by
+    /// its first part, the short title over the rows, left the rows no room for their words.
     private func scroll(sections: [SearchableChoiceListSection<Option>]) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: spacing) {
+            VStack(alignment: .leading, spacing: spacing) {
                 top
-                ForEach(sections) { section in
-                    VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
-                        if let group = section.group {
-                            SectionHeader(group.title)
-                                .padding(
-                                    .horizontal,
-                                    SearchableChoiceListLook.headingInset(rowPadding: rowPadding, in: theme)
-                                )
+                LazyVStack(alignment: .leading, spacing: spacing) {
+                    ForEach(sections) { section in
+                        VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
+                            if let group = section.group {
+                                SectionHeader(group.title)
+                                    .padding(
+                                        .horizontal,
+                                        SearchableChoiceListLook.headingInset(rowPadding: rowPadding, in: theme)
+                                    )
+                            }
+                            LazyVStack(spacing: 0) {
+                                SearchableChoiceListRows(rows: section.rows, content: row)
+                            }
+                            .surface(.card)
                         }
-                        LazyVStack(spacing: 0) {
-                            SearchableChoiceListRows(rows: section.rows, content: row)
-                        }
-                        .surface(.card)
+                    }
+                    if findsNothing {
+                        EmptyState(KitWords.nothingFound, systemImage: "magnifyingglass")
+                            .frame(maxWidth: .infinity)
                     }
                 }
-                if findsNothing {
-                    EmptyState(KitWords.nothingFound, systemImage: "magnifyingglass")
-                        .frame(maxWidth: .infinity)
-                }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
         }
     }
 }
