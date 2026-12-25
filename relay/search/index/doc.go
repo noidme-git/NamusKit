@@ -38,6 +38,10 @@
 // expire sit in a min-heap, the first to expire on top, and each call first drops those whose time has come, at it
 // or after. Put doesn't take a document that has expired already.
 //
+// It holds no more documents than its Limits allow, so it stays within the memory its operator gives it: Put refuses
+// a document at an address that holds none while it holds Limits.Docs (Full), and a search relay that rebuilds the
+// index at start refuses to start when a rebuild meets that limit.
+//
 // It works in memory, with no I/O and no logging, and takes the time from the clock it's made with. Goroutines may
 // share an Index: each call holds it alone while it runs.
 //

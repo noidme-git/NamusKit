@@ -14,6 +14,7 @@ import (
 // Index holds a search relay's documents and finds those a query asks for. Make one with New.
 type Index struct {
 	ranker   rank.Ranker
+	limits   Limits
 	now      func() time.Time
 	lock     sync.Mutex
 	next     int                       // the slot of the next document taken
@@ -41,14 +42,18 @@ type entry struct {
 	expiring int     // its place among the expiries, or notExpiring
 }
 
-// New makes an empty index that orders what it finds with ranker, made by rank.New, and takes the time from now. It
-// refuses no clock with ErrClock.
-func New(ranker rank.Ranker, now func() time.Time) (*Index, error) {
+// New makes an empty index that orders what it finds with ranker, made by rank.New, holds no more than limits allow,
+// and takes the time from now. It refuses no clock with ErrClock, and limits it can't keep with ErrLimits.
+func New(ranker rank.Ranker, limits Limits, now func() time.Time) (*Index, error) {
 	if now == nil {
 		return nil, ErrClock
 	}
+	if !limits.keepable() {
+		return nil, ErrLimits
+	}
 	return &Index{
 		ranker:   ranker,
+		limits:   limits,
 		now:      now,
 		held:     map[nostr.Address]*entry{},
 		versions: map[nostr.Address]version{},
@@ -82,17 +87,22 @@ const (
 	Deleted Outcome = "deleted"
 	// Expired is a document that has expired (NIP-40), which the index doesn't take.
 	Expired Outcome = "expired"
+	// Full is a document at an address that holds none, which the index doesn't take while it holds as many
+	// documents as its limits allow. It leaves no trace: given again once there's room, the document is taken.
+	Full Outcome = "full"
 )
 
 // Outcomes lists every Outcome, so a program can name a counter for each before it counts.
 func Outcomes() []Outcome {
-	return []Outcome{Added, Replaced, Unchanged, Evicted, Deleted, Expired}
+	return []Outcome{Added, Replaced, Unchanged, Evicted, Deleted, Expired, Full}
 }
 
 // Put takes d, a document doc.Builder made, and says what it did with it. The newest version at an address wins, as
 // NIP-01 orders them: a document made later than the version held there, or in the same second with the lower ID,
 // replaces it, and any other changes nothing, the version held itself again among them. A newer version ends the one
 // held even when the index doesn't take it, as when an eviction named it, its author deleted it or it has expired.
+// A document it would take at an address that holds none is refused as Full while the index holds Limits.Docs
+// documents, and changes nothing.
 func (x *Index) Put(d doc.Doc) Outcome {
 	x.lock.Lock()
 	defer x.lock.Unlock()
@@ -101,11 +111,28 @@ func (x *Index) Put(d doc.Doc) Outcome {
 	if seen, isSeen := x.versions[d.Address]; isSeen && !versionOf(d).replaces(seen) {
 		return Unchanged
 	}
-	x.versions[d.Address] = versionOf(d)
 	older := x.held[d.Address]
+	refusal := x.refusal(d, now)
+	if refusal == "" && older == nil && len(x.held) >= x.limits.Docs {
+		return Full
+	}
+	x.versions[d.Address] = versionOf(d)
 	if older != nil {
 		x.drop(older)
 	}
+	if refusal != "" {
+		return refusal
+	}
+	x.hold(d)
+	if older != nil {
+		return Replaced
+	}
+	return Added
+}
+
+// refusal is why the index doesn't take d at now, whatever room it has: an eviction named it (Evicted), its author
+// deleted it (Deleted) or it has expired (Expired); empty when nothing keeps it out.
+func (x *Index) refusal(d doc.Doc, now time.Time) Outcome {
 	switch {
 	case x.evicted.name(d):
 		return Evicted
@@ -114,11 +141,7 @@ func (x *Index) Put(d doc.Doc) Outcome {
 	case expired(d, now):
 		return Expired
 	}
-	x.hold(d)
-	if older != nil {
-		return Replaced
-	}
-	return Added
+	return ""
 }
 
 // Search gives the scores of the documents q finds, in q's order, the first first, and no more than its filter's

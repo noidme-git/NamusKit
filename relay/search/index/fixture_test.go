@@ -126,9 +126,20 @@ type world struct {
 	index   *index.Index
 }
 
-// newWorld makes an empty index on a manual clock at start, with a builder of listings that hides sold ones, failing
-// the test when any part can't be made.
+// roomy are limits no test's index meets, but those that test a limit.
+func roomy() index.Limits {
+	return index.Limits{Docs: 1000}
+}
+
+// newWorld makes an empty index with roomy limits, as newWorldWith makes one.
 func newWorld(t *testing.T) *world {
+	t.Helper()
+	return newWorldWith(t, roomy())
+}
+
+// newWorldWith makes an empty index with limits on a manual clock at start, with a builder of listings that hides
+// sold ones, failing the test when any part can't be made.
+func newWorldWith(t *testing.T, limits index.Limits) *world {
 	t.Helper()
 	builder, err := doc.NewBuilder(doc.Spec{Kinds: []nostr.Kind{listingKind}, Hide: []string{"sold"}}, namespace, keys)
 	if err != nil {
@@ -143,7 +154,7 @@ func newWorld(t *testing.T) *world {
 		t.Fatalf("rank.New: %v", err)
 	}
 	clock := testkit.NewManualClock(start)
-	x, err := index.New(ranker, clock.Now)
+	x, err := index.New(ranker, limits, clock.Now)
 	if err != nil {
 		t.Fatalf("index.New: %v", err)
 	}
