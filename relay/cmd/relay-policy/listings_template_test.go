@@ -72,16 +72,21 @@ func listingsChain(t *testing.T, tray *draftTray) *chain.Chain {
 }
 
 // decideListing is the chain's decision about event, signed by the key seed names and sent from a network of its
-// own, at listingsNow, which the chain then records in f, as the plugin does; as a relay's reply reads it: "accept",
-// or the reason it refused or held the event with.
+// own, at listingsNow, as answerTo gives it, with the input the chain decided.
 func decideListing(c *chain.Chain, f *policytest.Facts, seed string, event nostr.Event) (string, policy.Input) {
 	in := policytest.NewSender(seed).Input(event, listingsNow)
+	return answerTo(c, f, in), in
+}
+
+// answerTo is the chain's decision about in, which the chain then records in f, as the plugin does; as a relay's
+// reply reads it: "accept", or the reason it refused or held the event with.
+func answerTo(c *chain.Chain, f *policytest.Facts, in policy.Input) string {
 	d := c.Decide(in, f)
 	c.Commit(in, d, f)
 	if d.Action == policy.Accept {
-		return "accept", in
+		return "accept"
 	}
-	return d.Verdict.String(), in
+	return d.Verdict.String()
 }
 
 // TestThePublicListingsTemplate: the template builds with the plugin's registry, its rules in the order it gives
