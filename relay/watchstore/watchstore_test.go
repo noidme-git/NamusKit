@@ -313,13 +313,15 @@ func TestAPaceOutlastsARestart(t *testing.T) {
 }
 
 // A line that puts a watch without its pace isn't one the store writes: the store refuses to open on it, as on any
-// line that isn't its record, rather than read a pace that would count every listing ever published as new.
+// line that isn't its record, naming the line as the journal does, the header its first, rather than read a pace
+// that would count every listing ever published as new.
 func TestAWatchWithoutItsPaceIsRefused(t *testing.T) {
 	dir := t.TempDir()
 	type line struct {
 		Owner string         `json:"owner"`
 		ID    string         `json:"id"`
 		Watch map[string]any `json:"watch"`
+		Pace  map[string]any `json:"pace,omitempty"`
 	}
 	written, err := journal.Open[line](journal.Options{Dir: dir, Name: "watches"})
 	if err != nil {
@@ -327,16 +329,22 @@ func TestAWatchWithoutItsPaceIsRefused(t *testing.T) {
 	}
 	w := map[string]any{"cells": []string{"tdr1v"}, "topics": []string{}, "labelNamespace": "", "labels": []string{},
 		"kinds": []int{30402}, "quietPeriod": 0, "pass": "AQ==", "expires": now.Add(time.Hour)}
-	if err := written.Append(line{Owner: alice, ID: "bikes", Watch: w}); err != nil {
-		t.Fatal(err)
+	for _, l := range []line{
+		{Owner: alice, ID: "lamps", Watch: w, Pace: map[string]any{"since": now, "last": time.Time{}}},
+		{Owner: alice, ID: "bikes", Watch: w},
+	} {
+		if err := written.Append(l); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := written.Close(); err != nil {
 		t.Fatal(err)
 	}
 	clock := testkit.NewManualClock(now)
-	if _, err := watchstore.Open(watchstore.Options{Dir: dir, Name: "watches", Limits: watchstore.DefaultLimits(),
-		Now: clock.Now}); !errors.Is(err, journal.ErrDamaged) {
-		t.Errorf("Open = %v, want journal.ErrDamaged", err)
+	_, err = watchstore.Open(watchstore.Options{Dir: dir, Name: "watches", Limits: watchstore.DefaultLimits(),
+		Now: clock.Now})
+	if !errors.Is(err, journal.ErrDamaged) || !strings.Contains(err.Error(), "line 3 ") {
+		t.Errorf("Open = %v, want journal.ErrDamaged at line 3", err)
 	}
 }
 
