@@ -99,7 +99,9 @@ public actor SavedSearchRelayAlerts {
     ///     posts, and the app's private network route when the app hides the device's address.
     ///   - indexing: How the marketplace files its listings: the one its service is configured with.
     ///   - store: Where the registrations are kept: give the alerts a store only the app can read.
-    ///   - storeKey: The key they're kept under.
+    ///   - storeKey: The key they're kept under. They're the registrations of one matcher: an app that moves its alerts
+    ///     to another matcher gives them a new key, so each watch is registered there at once rather than as it falls
+    ///     due for renewal, up to 22 and a half days later. The old matcher's watches end with their lifetime.
     ///   - kind: The listings' kind: the format's `ListingEventFormat/kind`, a classified listing (30402) by default.
     ///   - policy: How watches are made and kept.
     ///   - clock: The clock renewals and tries again wait on.

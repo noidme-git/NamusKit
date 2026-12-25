@@ -174,7 +174,9 @@ for await snapshot in center.snapshots() {
 
 The alerts take the service's indexing, so a watch asks for what the person's search asks the relay for, and the
 centre's alert schedule, so the matcher alerts no more often than the centre would. The pass comes from the app's pass
-book, such as NamusKitNotifications' `PushPassBook`, which gives the same pass until it makes a new one.
+book, such as NamusKitNotifications' `PushPassBook`, which gives the same pass until it makes a new one. The
+registrations the alerts keep in the store are the matcher's: an app that moves to another matcher gives the alerts
+another `storeKey`, so every watch is registered there at once rather than as each falls due for renewal.
 
 When the matcher's push wakes the app, check the saved searches as the background refresh does, with
 `ListingCenter.checkSavedSearches()`, and tell the person of each alert in the app's own words. The push says only how
