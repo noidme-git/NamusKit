@@ -6,7 +6,7 @@ import NamusKitRealtime
 extension RelayHealth {
     /// Those of `relays`, which `needed` must accept, a write is deferred at, each with why and the wait until it
     /// takes writes again: a relay whose writes are paused, until the pause ends; and a resting relay the write
-    /// doesn't need, until its rest ends, while another of `relays` takes the write.
+    /// doesn't need, until its rest ends, while another of `relays` can take the write.
     func deferrals(ofWritesTo relays: [URL], needed: Set<URL>) -> [URL: PublishResult.Deferral] {
         let reading = stopwatch.elapsed
         var deferred: [URL: PublishResult.Deferral] = [:]

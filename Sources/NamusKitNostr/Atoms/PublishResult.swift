@@ -17,7 +17,7 @@ public struct PublishResult: Sendable, Equatable {
         /// goes to it until the pause ends.
         case writesPaused(wait: Duration)
 
-        /// The relay rests after it failed, and another relay took the write: a write that needs it still goes.
+        /// The relay rests after it failed, while another relay can take the write: a write that needs it still goes.
         case resting(wait: Duration)
 
         /// How long until the relay takes writes again.
@@ -31,8 +31,10 @@ public struct PublishResult: Sendable, Equatable {
     /// How the relays take no more of the event for now: what makes a ``PublishVerdict/retry(after:)`` a rate limit
     /// rather than a failure, and how long to wait.
     public enum RateLimit: Sendable, Hashable {
-        /// A relay the event was sent to answered `rate-limited:`: the wait is the one the relays asked for, `nil`
-        /// when they gave none.
+        /// A relay the event was sent to answered `rate-limited:`. Its wait combines the waits the relays asked for
+        /// with the time left on the pool's pauses of relays' writes, as the verdict's waits combine: the shortest when
+        /// any one relay is enough, so a shorter pause stands for a longer wait asked for, or `nil` when a relay that
+        /// answered gave none; the longest when every one is needed, or `nil` when none gave one.
         case answered(retryAfter: Duration?)
 
         /// No relay that counts answered so: only the pool's pauses on writes, ``Deferral/writesPaused(wait:)``,
@@ -67,10 +69,11 @@ public struct PublishResult: Sendable, Equatable {
     /// other verdict, and for a retry a relay the plan counts holds back as a failure, with no answer, a failed socket,
     /// or `error:`, or none holds back as a rate limit, as when the event waits only for a relay the pool rests.
     ///
-    /// It's set when every relay the verdict counts that holds the event back does so as a rate limit: a relay it was
-    /// sent to answered `rate-limited:`, or the pool paused writes to it. Waits combine as the verdict's do, each
-    /// paused relay counted at the time left on its pause: the shortest when any one relay is enough, `nil` when a
-    /// relay that answered gave none; the longest when every one is needed.
+    /// It's set when the verdict is a retry, no relay the verdict counts failed, and at least one answered
+    /// `rate-limited:` or has its writes paused by the pool; a relay that took the event, refused it, held it or rests
+    /// counts for neither. Waits combine as the verdict's do, each paused relay counted at the time left on its pause:
+    /// the shortest when any one relay is enough, `nil` when a relay that answered gave none; the longest when every
+    /// one is needed.
     public let rateLimit: RateLimit?
 
     /// Creates a result, as a pool or a stand-in for one gives it.

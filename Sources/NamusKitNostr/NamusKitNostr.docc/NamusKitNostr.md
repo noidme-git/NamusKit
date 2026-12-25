@@ -90,9 +90,9 @@ them, except a subscription with no time limit, which waits for every relay; whi
 it no event. A relay left out of a write so is in its result's ``PublishResult/deferred``, with why and the wait until
 it takes writes again, and the verdict counts it as a retry with no wait, which the relay didn't ask for. Whether a
 retry is because the relays take no more for now is the result's ``PublishResult/rateLimit``, the one reading of it for
-every caller: set when every relay the verdict counts that holds the event back answered `rate-limited:` or has its
-writes paused, a paused relay counted at the time left on its pause, and never for a relay that failed, didn't answer or
-answered `error:`, nor for one that rests. The
+every caller: set when no relay the verdict counts failed, didn't answer or answered `error:`, and at least one answered
+`rate-limited:` or has its writes paused, a paused relay counted at the time left on its pause; a relay that took the
+event, refused it, held it or rests counts for neither. The
 ``RelayHealthPolicy`` the pool is given sets these counts and times, and the exempt relays, such as the app's own and
 those a person added by hand, which never rest and never have their writes paused: only their write budget slows them.
 ``RelayHealth/ranked(_:)`` orders relays to try: the healthy first, then those that succeeded last, then the faster to

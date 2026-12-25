@@ -33,7 +33,7 @@ extension RelayPool {
     /// ``Relay/Pacing`` says.
     ///
     /// The pool's ``RelayHealth`` defers the event at a relay whose writes are paused, and at a resting relay the plan
-    /// doesn't need while another relay takes it: the event isn't sent there, the result's
+    /// doesn't need while another relay can take it: the event isn't sent there, the result's
     /// ``PublishResult/deferred`` names that relay with why and the wait until it takes writes again, and the verdict
     /// counts it as a retry with no wait, since the relay didn't ask for one. Every answer a relay gives counts toward
     /// its health.
@@ -47,11 +47,11 @@ extension RelayPool {
     /// longest for every one. So does the work a remake for more work asks for: the least for any one, the most for
     /// every one.
     ///
-    /// A retry's ``PublishResult/rateLimit`` says whether the relays take no more for now: it's set when every relay
-    /// the verdict counts that holds the event back answered `rate-limited:` or has its writes paused, and their waits
+    /// A retry's ``PublishResult/rateLimit`` says whether the relays take no more for now: it's set when no relay the
+    /// verdict counts failed and at least one answered `rate-limited:` or has its writes paused, and their waits
     /// combine as the verdict's do, a paused relay's the time left on its pause. A relay that failed, didn't answer or
-    /// answered `error:`, and one the plan needs that the pool doesn't have, leave it `nil`; a resting relay counts
-    /// for neither.
+    /// answered `error:`, and one the plan needs that the pool doesn't have, leave it `nil`; one that took the event,
+    /// refused it, held it or rests counts for neither.
     ///
     /// - Parameters:
     ///   - event: The event to publish.

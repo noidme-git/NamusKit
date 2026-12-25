@@ -37,14 +37,14 @@ import NamusKitSync
 ///   outbox's `Outbox.resend(to:)`: each of the destination's items is made again as it's sent, sealed to the new
 ///   keys, whether the relays took it before or not.
 /// - **What the outbox does next.** Accepted and held are `.accepted`: the relay has the event. A rate limit a relay
-///   answered, as the result's ``PublishResult/rateLimit`` reads it, is `.rateLimited(retryAfter:)`, with the wait the
-///   relays asked for, or none, so the outbox leaves the whole transport alone that long; no answer, `error:` whatever
-///   wait it gives, and a relay the pool defers the event at for its health, its writes paused or resting, which leaves
-///   only that item for later, are `.unavailable`; a refusal, an event the pool kept back as expired or too large,
-///   and one still too old or short of work once made again are `.refused`. An event that can't be made because its
-///   signer can't answer now, a store is locked, full or slow, or the send was cancelled, is unavailable; one the
-///   signer refuses, whose payload `makeEvent` can't read, or whose store fails in a way that lasts, such as a missing
-///   entitlement, is refused, so the outbox gives up on it after its attempts.
+///   answered, as the result's ``PublishResult/rateLimit`` reads it, is `.rateLimited(retryAfter:)`, with its wait, the
+///   waits the relays asked for and the pool's pauses combined, or none, so the outbox leaves the whole transport alone
+///   that long; no answer, `error:` whatever wait it gives, and a relay the pool defers the event at for its health,
+///   its writes paused or resting, which leaves only that item for later, are `.unavailable`; a refusal, an event the
+///   pool kept back as expired or too large, and one still too old or short of work once made again are `.refused`. An
+///   event that can't be made because its signer can't answer now, a store is locked, full or slow, or the send was
+///   cancelled, is unavailable; one the signer refuses, whose payload `makeEvent` can't read, or whose store fails in a
+///   way that lasts, such as a missing entitlement, is refused, so the outbox gives up on it after its attempts.
 ///
 /// It sends each item under the plan its `plan` gives, at the priority the outbox sends it at.
 ///
