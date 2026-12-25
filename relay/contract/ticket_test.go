@@ -137,6 +137,12 @@ func TestTicketDraftsAreReadStrictly(t *testing.T) {
 			strict.Errors{{Path: "$.subject", Problem: nostr.NoValue}}},
 		{"a draft longer than a draft may be", with(`:bike-42"`, `:`+strings.Repeat("x", contract.MaxDraftBytes)+`"`),
 			strict.Errors{{Path: "$", Problem: contract.TooLong}}},
+		{"a draft that MarshalJSON writes longer than a draft may be", with(`:bike-42"`,
+			`:`+strings.Repeat("<", contract.MaxDraftBytes/6+1)+`"`), strict.Errors{{Path: "$", Problem: contract.TooLong}}},
+		{"a time before year 0 in UTC", with(`"2026-12-24T10:30:00Z"`, `"0000-01-01T00:30:00+01:00"`),
+			strict.Errors{{Path: "$.at", Problem: strict.ValueRefused}}},
+		{"a time after year 9999 in UTC", with(`"2026-12-24T10:30:00Z"`, `"9999-12-31T23:30:00-01:00"`),
+			strict.Errors{{Path: "$.at", Problem: strict.ValueRefused}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
