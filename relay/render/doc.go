@@ -7,10 +7,21 @@
 // write policy, the plugin strfry runs it through: a script that runs relay-policy with the policy's profile and its
 // state folder, as strfry runs a plugin by its path alone. Each module listens on the host's IPv6 loopback alone.
 //
+// It renders a systemd unit for each module the instance runs, but the write policy, which runs in the relay's:
+// <name>-<module>.service, which runs the module's program as the module's own user, <name>-<module>, with write
+// access to its data folder alone, within the resources the instance gives it, and hardened as a service that only
+// listens on its port and talks to the network. The relay's unit runs strfry; each other's runs one of these packages'
+// commands with -config and its configuration, /opt/relay/<name>/<module>.json, in the command's own format, which
+// the render doesn't write yet. A sysusers.d file makes the users and a tmpfiles.d file their data folders, which the
+// deploy step applies (systemd-sysusers, then systemd-tmpfiles --create) before it starts the units. The instance's
+// name must name those users: a lower-case letter, then lower-case letters, digits, "_" and "-", 20 at most.
+//
 // Every instance's files sit in one layout on its host, the render's own, with the instance's name in each path:
 //
 //   - /opt/relay/<name>/bin holds the programs, strfry and these packages' commands, which the build step puts there;
-//   - /opt/relay/<name> holds the files the render writes for the programs, such as strfry.conf;
+//   - /opt/relay/<name> holds the files the render writes for the programs, such as strfry.conf, and the commands'
+//     configurations;
+//   - /etc/systemd/system, /etc/sysusers.d and /etc/tmpfiles.d hold the units, the users and the data folders;
 //   - /etc/relay/<name> is the instance's folder as its operator keeps it: the instance file, its profiles and their
 //     lists, which the deploy step puts there, so a profile sits at /etc/relay/<name>/<its path in the instance>;
 //   - /var/lib/<name>/<module> is each module's data folder; the relay keeps its database in its db folder.

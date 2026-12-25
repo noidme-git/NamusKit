@@ -39,23 +39,27 @@ const ErrPolicyWithoutRelay Error = "render: the instance runs a write policy an
 
 // Render renders the files that run in on its host, reading the profiles it names from folder, the folder of in's
 // file, by their paths in in. It gives them sorted by path. It refuses an instance that runs a write policy and no
-// relay, and a profile it can't read: one folder doesn't hold, or one its package refuses, with that package's error,
-// naming the profile's path in the instance.
+// relay; one whose name can't name its services' users (ErrNameNotAUser); and a profile it can't read: one folder
+// doesn't hold, or one its package refuses, with that package's error, naming the profile's path in the instance.
 func Render(in instance.Instance, folder fs.FS) ([]File, error) {
-	modules := modulesOf(in)
-	if modules.has(instance.Policy) && !modules.has(instance.Relay) {
+	running := modulesOf(in)
+	if running.has(instance.Policy) && !running.has(instance.Relay) {
 		return nil, ErrPolicyWithoutRelay
 	}
+	if err := checkUserNames(in.Name); err != nil {
+		return nil, err
+	}
 	where := layout{name: in.Name}
-	read, err := readProfiles(in, modules, folder)
+	read, err := readProfiles(in, running, folder)
 	if err != nil {
 		return nil, err
 	}
-	var files []File
-	if relay, runs := modules[instance.Relay]; runs {
-		files = append(files, strfryConf(where, relay, modules, readCapsOf(read.budget), eventLimitsOf(read.policy)))
+	files := units(where, in, running)
+	files = append(files, users(where, in), dataFolders(where, in))
+	if relay, runs := running[instance.Relay]; runs {
+		files = append(files, strfryConf(where, relay, running, readCapsOf(read.budget), eventLimitsOf(read.policy)))
 	}
-	if policy, runs := modules[instance.Policy]; runs {
+	if policy, runs := running[instance.Policy]; runs {
 		files = append(files, policyPlugin(where, policy))
 	}
 	slices.SortFunc(files, func(a, b File) int { return cmp.Compare(a.Path, b.Path) })

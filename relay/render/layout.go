@@ -38,6 +38,27 @@ func (l layout) data(module instance.Kind) string {
 	return "/var/lib/" + l.name + "/" + string(module)
 }
 
+// user is the user module's service runs as, which owns its data folder.
+func (l layout) user(module instance.Kind) string {
+	return l.name + "-" + string(module)
+}
+
+// unit is the name of module's systemd unit.
+func (l layout) unit(module instance.Kind) string {
+	return l.name + "-" + string(module) + ".service"
+}
+
+// unitFile is the path of module's systemd unit.
+func (l layout) unitFile(module instance.Kind) string {
+	return "/etc/systemd/system/" + l.unit(module)
+}
+
+// commandConfig is the path of the configuration a module's command reads, in its own format, beside the files the
+// render writes; the render doesn't write it yet.
+func (l layout) commandConfig(module instance.Kind) string {
+	return l.release() + "/" + string(module) + ".json"
+}
+
 // database is the folder the relay keeps its database in, in its data folder.
 func (l layout) database() string {
 	return l.data(instance.Relay) + "/db"
