@@ -100,7 +100,9 @@ An app that sends through NamusKitSync's `Outbox` gives it a ``RelayPoolTranspor
 what to say, an unsigned event or a rumor and its recipient, and the transport makes and signs each item's event only
 when it sends it. It keeps that event in a file store until the relays have it, so a retry after a lost answer, or
 after a relaunch, sends the same event ID; it makes the event again in the same send when the relays find it too old
-for their dates or short of proof of work, and tells the outbox what their answers mean. An item made with
+for their dates or short of proof of work, and tells the outbox what their answers mean. When a destination's keys
+change, the app removes the events kept for its items with ``RelayPoolTransport/removeKeptEvents(for:)`` before it
+asks the outbox to send them again, so each goes sealed to the new keys. An item made with
 `Outbox.Item(id:destination:event:priority:)` says an unsigned event, which `makeEvent` reads back with
 ``UnsignedEvent/init(parsing:)``. When that event has an address, the item is a version of it: an edit made while the
 version it edits still waits, as when the device is offline, goes in that version's place. The transport takes an item

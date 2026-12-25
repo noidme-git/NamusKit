@@ -32,6 +32,10 @@ import NamusKitSync
 ///   again sooner than one dated when it was made. One send makes the event again at most once for its age and once
 ///   for its work: an event made in that send that's still too old, or mined and still short of work, ends the try
 ///   refused, and the error is logged, so a relay whose clock or rules can't be met never starts a loop.
+/// - **A destination's new keys.** A wrap kept for an item is sealed to the keys its destination had when it was made,
+///   and goes as it is until the relays have it. When those keys change, call ``removeKeptEvents(for:)``, then the
+///   outbox's `Outbox.resend(to:)`: each of the destination's items is made again as it's sent, sealed to the new
+///   keys, whether the relays took it before or not.
 /// - **What the outbox does next.** Accepted and held are `.accepted`: the relay has the event. A wait the relay asked
 ///   for is `.rateLimited(retryAfter:)`; no answer, one with no wait, and a relay the pool defers the event at for its
 ///   health, which leaves only that item for later, are `.unavailable`; a refusal, an event the pool kept back as

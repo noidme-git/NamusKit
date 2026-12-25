@@ -4,8 +4,34 @@ import NamusKitCore
 import NamusKitSync
 import NamusKitWire
 
-// What a relay transport keeps: the event made for each item, until the relays have it, and its data wipe step.
+// What a relay transport keeps: the event made for each item, until the relays have it, its removal for one
+// destination, and its data wipe step.
 extension RelayPoolTransport {
+    /// Removes the events kept for `destination`'s items, so each is made again when it's next sent, sealed as
+    /// `makeEvent` seals it then.
+    ///
+    /// Call it when the destination's keys change, then the outbox's `Outbox.resend(to:)`: a wrap kept for an item
+    /// the relays haven't taken yet is sealed to the old keys, so it goes, and the item is sealed to the new ones as
+    /// it's sent again.
+    ///
+    /// ```swift
+    /// try await transport.removeKeptEvents(for: contact.id)
+    /// await outbox.resend(to: contact.id)
+    /// ```
+    ///
+    /// - Parameter destination: The destination whose items' events to remove.
+    /// - Throws: The store's error when they can't be removed; call this again before the outbox sends them.
+    public func removeKeptEvents(for destination: String) throws {
+        let removed: Int
+        do {
+            removed = try journal.removeEntries(for: destination)
+        } catch {
+            log.error("Couldn't remove the events kept for \(redacted: destination): \(error)")
+            throw error
+        }
+        log.info("Removed \(removed) kept event(s) for \(redacted: destination)")
+    }
+
     /// Adds the transport's step to a data wipe: in the wipe's `erase` phase, it erases every event
     /// kept for an item.
     ///
@@ -30,9 +56,10 @@ extension RelayPoolTransport {
 
 /// The events made for items, each kept in a file of its own under one directory of a file store.
 ///
-/// A file is named after a hash of its item's destination and ID, so one can be read, saved or removed without
-/// reading the others, and its name says nothing of the item. It holds the format's version, then the date the
-/// event was made, in whole seconds since 1970, eight bytes big-endian, then the event's JSON.
+/// A file is named after a hash of its item's destination, then a hash of its destination and ID, so one can be
+/// read, saved or removed without reading the others, and a destination's files are found by their names alone. A
+/// name holds only hashes, never a destination or an ID. A file holds the format's version, then the date the event
+/// was made, in whole seconds since 1970, eight bytes big-endian, then the event's JSON.
 struct SignedEventJournal: Sendable {
     /// An event kept for an item, and when it was made.
     struct Entry: Sendable, Equatable {
@@ -104,6 +131,20 @@ struct SignedEventJournal: Sendable {
         return removed
     }
 
+    /// Removes the entries kept for `destination`'s items.
+    ///
+    /// - Returns: How many it removed.
+    /// - Throws: The store's error when the directory can't be read or a file can't be removed.
+    func removeEntries(for destination: String) throws -> Int {
+        let prefix = Self.prefix(for: destination)
+        var removed = 0
+        for name in try store.contentsOfDirectory(at: directory) where name.hasPrefix(prefix) {
+            try store.remove(path(named: name))
+            removed += 1
+        }
+        return removed
+    }
+
     /// Removes the directory and every entry in it.
     func removeAll() throws {
         try store.remove(directory)
@@ -131,10 +172,22 @@ struct SignedEventJournal: Sendable {
         directory + "/" + name
     }
 
-    /// The name of the file `item`'s entry is kept in: the hex of a SHA-256 hash of its destination and ID.
+    /// The name of the file `item`'s entry is kept in: its destination's prefix, then the hex of a SHA-256 hash of its
+    /// destination and ID.
     static func name(for item: Outbox.Item) -> String {
+        prefix(for: item.destination) + digest(of: [item.destination, item.id])
+    }
+
+    /// What the names of the files kept for `destination`'s items start with: the hex of a SHA-256 hash of the
+    /// destination, then a hyphen.
+    static func prefix(for destination: String) -> String {
+        digest(of: [destination]) + "-"
+    }
+
+    /// The hex of a SHA-256 hash of `texts`, each after its length in UTF-8 bytes.
+    private static func digest(of texts: [String]) -> String {
         var writer = ByteWriter()
-        for text in [item.destination, item.id] {
+        for text in texts {
             let bytes = Array(text.utf8)
             writer.writeLEB128(UInt64(bytes.count))
             writer.write(bytes)

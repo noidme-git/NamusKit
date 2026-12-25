@@ -115,6 +115,27 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aRelayTransportLogsTheEventsItRemovesForADestination() async throws {
+        let clock = ManualClock()
+        let store = FaultInjectingFileStore()
+        let transport = relayTransport(over: ScriptedRelays([]), store: store, clock: clock)
+        _ = await transport.send(Self.alicesNote)
+        try await transport.removeKeptEvents(for: Self.alicesNote.destination)
+        store.fail([.contentsOfDirectory], with: CoreError.permissionDenied)
+        await #expect(throws: CoreError.permissionDenied) {
+            try await transport.removeKeptEvents(for: Self.alicesNote.destination)
+        }
+
+        let destination = token(Self.alicesNote.destination)
+        expectEntry(.info, "nostr.transport", "Removed 1 kept event(s) for \(destination)")
+        expectEntry(
+            .error,
+            "nostr.transport",
+            "Couldn't remove the events kept for \(destination): CoreError.permissionDenied"
+        )
+        expectNothingPersonal()
+    }
+
     @Test func aRelayTransportLogsWhatItDropsAndErases() async throws {
         let clock = ManualClock()
         let store = FaultInjectingFileStore()

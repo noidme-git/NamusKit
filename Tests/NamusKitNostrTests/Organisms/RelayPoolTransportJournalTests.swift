@@ -6,7 +6,8 @@ import NamusKitTesting
 import Testing
 
 /// What a relay transport keeps on disk: the event it made for each item, so a relaunch sends the same event, until
-/// the relays have it, the entry is too old to be of use, or a data wipe erases it.
+/// the relays have it, the entry is too old to be of use, the app removes its destination's events, as when the
+/// destination's keys change, or a data wipe erases it.
 @Suite(.timeLimit(.minutes(1)))
 struct RelayPoolTransportJournalTests {
     let clock = ManualClock()
@@ -133,5 +134,27 @@ struct RelayPoolTransportJournalTests {
         #expect(await transport.send(Self.first) == .unavailable)
         #expect(await relay.receivedEvents.isEmpty)
         #expect(signer.requests.isEmpty)
+    }
+
+    // MARK: A destination's new keys
+
+    @Test func removingADestinationsKeptEventsMakesOnlyItsItemsAgain() async throws {
+        let toBob = Outbox.Item(id: "note-1", destination: "bob", payload: Data("Hello Bob".utf8))
+        let toCarol = Outbox.Item(id: "note-1", destination: "carol", payload: Data("Hello Carol".utf8))
+        let transport = transport(over: LosingAnswers(relay, count: 2))
+        #expect(await transport.send(toBob) == .unavailable)
+        #expect(await transport.send(toCarol) == .unavailable)
+        clock.advance(by: .seconds(60))
+
+        try await transport.removeKeptEvents(for: "bob")
+
+        #expect(await transport.send(toBob) == .accepted)
+        #expect(await transport.send(toCarol) == .accepted)
+        let sent = await relay.receivedEvents
+        try #require(sent.count == 4)
+        #expect(sent[2].content == "Hello Bob")
+        #expect(sent[2].createdAt == clock.date)
+        #expect(sent[3] == sent[1])
+        #expect(signer.requests.count == 3)
     }
 }
