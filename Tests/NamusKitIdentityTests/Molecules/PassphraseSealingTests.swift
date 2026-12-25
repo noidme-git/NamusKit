@@ -2,11 +2,6 @@ import Foundation
 @testable import NamusKitIdentity
 import Testing
 
-extension PassphraseStrength {
-    /// 2^4: 16 KiB of memory, so a test seals and opens in an instant. Apps can't seal this weakly.
-    static let quick = PassphraseStrength(uncheckedLogN: 4)
-}
-
 /// Sealing a secret with a passphrase and opening it again, at the quick strength; PassphraseSealingSlowTests opens
 /// one at the real strength.
 @Suite(.timeLimit(.minutes(1)))
