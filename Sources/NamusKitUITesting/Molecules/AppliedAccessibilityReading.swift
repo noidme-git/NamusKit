@@ -102,7 +102,7 @@ package final class DrawnAccessibility: Redrawable {
     /// Draws the view again, as a screen's next update does: after its tasks have changed its state, such as an
     /// image's load that finished.
     package func redraw() {
-        stage.update()
+        stage.redraw()
         noteHaptics()
     }
 

@@ -20,7 +20,7 @@ package final class Stage<Content: View>: Redrawable {
         host = HostedView(content, scale: 1)
         #else
         renderer = ImageRenderer(content: content)
-        update()
+        redraw()
         #endif
     }
 
@@ -30,18 +30,13 @@ package final class Stage<Content: View>: Redrawable {
         host.show(content)
         #else
         renderer.content = content
-        update()
+        redraw()
         #endif
     }
 
-    /// Draws the content again, as its state now stands: after its tasks have changed it, such as an image's load
-    /// that finished.
+    /// Draws the view again as its state now stands, as a screen's next update does: after its tasks have changed
+    /// it, such as an image's load that finished.
     package func redraw() {
-        update()
-    }
-
-    /// Draws the view again as its state now stands, as a screen's next update does.
-    package func update() {
         #if os(iOS)
         host.layOut()
         #else
