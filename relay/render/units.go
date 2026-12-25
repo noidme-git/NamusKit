@@ -163,7 +163,7 @@ func units(where layout, in instance.Instance, running modules) []File {
 			}
 		}
 		if run.command {
-			// A Go program's traceback can show what it held; its runtime keeps its heap under the service's memory.
+			// A Go program's traceback can show what its goroutines held, so it prints none.
 			values.Environment = append(values.Environment, "GOTRACEBACK=none")
 		}
 		if limits := module.Resources; limits != nil {
@@ -197,7 +197,8 @@ func (v *unitValues) takeResources(limits instance.Resources, command bool) {
 
 // fileHeader opens a file the render writes for systemd: what it is, and that a render replaces it.
 func fileHeader(what string) string {
-	return "# " + what + ", rendered from the instance.\n# Render it again rather than edit it: the next render replaces it.\n"
+	return "# " + what + ", rendered from the instance.\n" +
+		"# Render it again rather than edit it: the next render replaces it.\n"
 }
 
 // users renders the sysusers.d file that makes each service's user: the instance's name, "-" and its module's.

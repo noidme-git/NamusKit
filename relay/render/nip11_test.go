@@ -57,7 +57,8 @@ func TestNIP11PublishesTheProfilesNumbers(t *testing.T) {
 		"created_at_upper_limit": (15 * time.Minute).Seconds(),
 		"max_message_length":     float64(131072),
 		"max_event_tags":         float64(2000),
-		"write_buckets":          map[string]any{"network": map[string]any{"burst": float64(60), "refill_per_second": float64(3)}},
+		"write_buckets": map[string]any{
+			"network": map[string]any{"burst": float64(60), "refill_per_second": float64(3)}},
 	}
 	checkLimitation(t, limitation, want)
 }
