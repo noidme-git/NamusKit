@@ -10,6 +10,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/holds"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // pageRules are two rules as a page gives them: one that holds on the report alone and quarantines, and one that
@@ -77,6 +78,7 @@ func TestRulesRefusals(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzRules", []byte(test.raw))
 			var rules holds.Rules
 			err := json.Unmarshal([]byte(test.raw), &rules)
 			var refusals strict.Errors
