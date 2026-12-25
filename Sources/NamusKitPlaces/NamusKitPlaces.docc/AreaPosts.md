@@ -8,7 +8,7 @@ them.
 An ``AreaPost`` is a feed's own content, its `Body`, filed under an ``AreaScope``, with topics and labels to find it
 by, the date its author made it and, for a post that lasts only a while, the date it expires. A reader asks for the
 posts in an ``AreaCover`` that match an ``AreaPostQuery``, through an ``AreaPostService``: the app's adapter for relays
-or a server of its own, or one in memory for tests and previews.
+or a server of its own, or ``InMemoryAreaPostService``, in memory, for tests and previews.
 
 The same parts make many feeds. A channel for the cells around a person is ephemeral posts read in a cover of a cell
 and the eight around it. Notes left for a neighbourhood are stored posts that expire. Listings are replaceable posts,
@@ -98,6 +98,41 @@ author's posts, and a post dated too far ahead, or already expired when it comes
 sends it again. Its ``AreaFeedState/Policy`` bounds what it keeps: the newest 1,000 posts by default, or every one, for
 a service that keeps its own posts in it.
 
+### A live feed of an area
+
+An ``AreaFeed`` is what a screen shows of an area: it reads the cover through the service, keeps what comes in an
+``AreaFeedState``, and hands on an ``AreaFeed/Snapshot`` of the posts to show, how the read is going, and whether older
+posts may be loaded, each one different from the last:
+
+```swift
+let feed = AreaFeed(service: service, cover: cover, excluding: { hidden.contains($0.author) }, log: log)
+await feed.start()
+for await snapshot in feed.snapshots() { show(snapshot) }
+```
+
+Its ``AreaFeed/Snapshot/Phase`` is loading until the stored posts have all come, then live. When no source answers, or
+the stream ends, it's connecting, and when a read fails, it's unavailable with the error; either way the feed reads
+again after a wait that grows with each failure in a row, by its `backoff` on the clock it's given, and at least as long
+as a backend asked, up to the backoff's longest wait. A read that ends before it has held live for that longest wait
+is one more failure in a row, so a backend that ends every read soon after its stored posts is read again at the
+backoff's pace. Each read counts once: when no source answered and then its stream ends too, the feed keeps the wait
+it began, unless the backend asks for a longer one. The posts stay as they are through every phase, so nothing shows
+empty while it connects again.
+Only ``AreaPostError/unsupported`` and ``AreaPostError/malformed`` are final, since reading again would fail the same
+way; a page of older posts that fails with either ends the older posts, until a move.
+
+Posts leave the feed as they expire, on its clock, and a post the app excludes doesn't show. The feed asks `excluding`
+as each post comes, so when the app changes what it leaves out, such as a person it now hides, it calls
+``AreaFeed/move(to:query:)`` with the same cover, and the feed reads the area again without their posts.
+``AreaFeed/loadOlder()`` adds older posts a page at a time, after those shown. ``AreaFeed/move(to:query:)`` reads
+another cover from the start, and ``AreaFeed/stop()`` ends the read and its timers until ``AreaFeed/start()``.
+
+The same feed makes many features, each over whichever service carries its posts. A nearby channel is a feed of
+ephemeral posts in the cover of the person's cell and the eight around it: it shows the messages sent while it reads,
+and moves to the cells around the new one when the person moves. Notes left for a neighbourhood are a feed of stored
+posts with an expiration date, which leave the screen on that date; a page of older notes comes as the person scrolls
+back.
+
 ### Privacy and logging
 
 Area posts are public to whoever reads the area, and a post's finest cell says where it is, to that cell's size:
@@ -105,7 +140,8 @@ coarsen the location before making its scope, as <doc:NamusKitPlaces> says. A qu
 
 The values and a feed's state are pure and log nothing. A service's adapter logs counts and codes, never a post's
 body, its author, its topics and labels, or its cells, and an ``AreaPostError`` is logged by its case alone, never the
-field a backend named or the wait it asked for.
+field a backend named or the wait it asked for. An ``AreaFeed`` logs under "places.area-feed" the same way: its
+phases, its waits and its counts.
 
 ## Topics
 
@@ -118,7 +154,9 @@ field a backend named or the wait it asked for.
 
 - ``AreaPostService``
 - ``AreaPostError``
+- ``InMemoryAreaPostService``
 
 ### Feeds
 
+- ``AreaFeed``
 - ``AreaFeedState``

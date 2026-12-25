@@ -39,7 +39,8 @@ In `area-tags`, a post carries its key's `d` first when it's replaceable, then a
 coarsest first, a `t` for each topic, the labels' `L` and an `l` for each label under it, and its `expiration` when it
 has one. A read's filters together ask for what one filter would; each holds at most `maximumValuesPerFilter` values
 across its kinds, authors and tags, and the first hold the cells the cover lists first. A read that asks for labels
-asks for their namespace as `#L` too, `ugc` in every case, so the same label under another namespace isn't read.
+asks for their namespace as `#L` too, `ugc` in every case, so the same label under another namespace isn't read. The
+list may be longer than a relay's `max_filters`: send it over as many requests as that needs.
 
 In `area-watch`, a registration's body holds `cells`, `expires` (whole seconds since 1970: `now` and the lifetime, at
 most 30 days on), `kinds`, `labelNamespace`, `labels`, `pass`, `quietPeriodSeconds` (the least time between two alerts,

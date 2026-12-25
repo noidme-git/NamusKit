@@ -32,7 +32,9 @@ covers a region with cells.
 Two more values file posts in an area and find them again, for any feed of posts tied to a place: an ``AreaScope`` is
 where a post is filed, one cell and the cells it's in, and an ``AreaCover`` is the cells a reader asks for, of one
 length, made from the cell the reader is in rather than from where they are. An ``AreaPostService`` reads and
-publishes ``AreaPost`` values with them, through whatever backend the app uses: see <doc:AreaPosts>.
+publishes ``AreaPost`` values with them, through whatever backend the app uses: see <doc:AreaPosts>. An
+``InMemoryAreaPostService`` keeps them in memory instead, as the stand-in for tests and previews of everything built
+on that seam.
 
 Nothing in the kit is global: make each part once, where the app starts, and pass it on.
 
@@ -161,11 +163,13 @@ await source.waitUntilHandled()
 ## Logging
 
 Every service takes a `Log` and writes under its own category: "places" for the ``Locator``, "places.sharing" for a
-``LocationShare``, "places.geofences" for a ``GeofenceMonitor`` and "places.system" for the ``SystemLocationSource``.
+``LocationShare``, "places.geofences" for a ``GeofenceMonitor``, "places.system" for the ``SystemLocationSource`` and
+"places.area-feed" for an ``AreaFeed``.
 They log precision, counts, durations, states and reasons, and geofence identifiers only redacted; never a coordinate,
 a geohash or an accuracy. The values, ``Geohash``, ``AreaScope`` and ``AreaCover`` among them, are pure and log
 nothing: the code that calls them logs. So are the area posts' values, and an ``AreaPostError`` is logged by its
-case alone.
+case alone. The stand-ins for tests and previews, ``ScriptedLocationSource`` and ``InMemoryAreaPostService``, log
+nothing.
 
 ## Topics
 
@@ -210,3 +214,4 @@ case alone.
 ### Area posts
 
 - <doc:AreaPosts>
+- ``InMemoryAreaPostService``
