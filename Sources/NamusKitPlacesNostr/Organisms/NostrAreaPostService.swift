@@ -36,7 +36,7 @@ import Synchronization
 ///   left. A post held for review isn't copied.
 /// - **Where each post went** is kept in the file store, by its ID or address: the relays that took it, mirrors among
 ///   them. Withdrawing sends a deletion (NIP-09), with an `e` tag for each ID, an `a` for each address and a `k` for
-///   each kind, never a deletion's, to every relay recorded for the posts and every configured one.
+///   each kind, never a deletion's, to every relay recorded for the posts, every configured one and every mirror.
 /// - **A write is answered once for its key** while the service runs. One that throws leaves its key without an
 ///   answer: sent again, the transport sends the same event, which a relay that has it answers as a duplicate, so
 ///   trying again after a lost answer, a relaunch among them, never posts twice.

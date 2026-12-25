@@ -10,11 +10,13 @@ import Testing
 /// withdrawal reaches every relay a post was recorded on, after a relaunch too.
 @Suite("Area posts reach the mirrors, and their withdrawals every relay that took them", .timeLimit(.minutes(1)))
 struct NostrAreaPostServiceMirrorTests {
-    let harness = ServiceHarness()
+    let store = FaultInjectingFileStore()
+    let harness: ServiceHarness
     let mirror: InMemoryRelay
     let relays: RelayGroup
 
     init() {
+        harness = ServiceHarness(store: store)
         mirror = InMemoryRelay(url: ServiceSample.mirrorURL, now: { [clock = harness.clock] in clock.date })
         relays = RelayGroup([harness.relay, mirror])
     }
@@ -76,6 +78,39 @@ struct NostrAreaPostServiceMirrorTests {
 
         let relaunched = service(mirrors: [])
         try await relaunched.withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw"))
+
+        #expect(await harness.relay.storedEvents.map(\.kind) == [.deletion])
+        #expect(await mirror.storedEvents.map(\.kind) == [.deletion])
+    }
+
+    @Test("A withdrawal reaches the mirrors, though where the post went couldn't be kept when it was published")
+    func withdrawalReachesTheMirrorsWithoutARecord() async throws {
+        let service = service()
+        store.fail([.save], with: CoreError.outOfSpace)
+        let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+        store.stopFailing()
+        #expect(try store.contentsOfDirectory(at: "area-posts/relays").isEmpty)
+
+        try await service.withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw"))
+
+        #expect(await harness.relay.storedEvents.map(\.kind) == [.deletion])
+        #expect(await mirror.storedEvents.map(\.kind) == [.deletion])
+    }
+
+    @Test("A withdrawal that can't read where its posts went is unavailable and sends nothing, so its key goes again")
+    func unreadableRecordLeavesTheKeyUnanswered() async throws {
+        let post = try await service().publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+        let relaunched = service(mirrors: [])
+        let key = ServiceSample.writeKey("withdraw")
+        store.fail([.load], with: CoreError.deviceLocked)
+
+        await #expect(throws: AreaPostError.unavailable) {
+            try await relaunched.withdraw([.post(post.id)], key: key)
+        }
+        #expect(await harness.relay.receivedEvents.allSatisfy { $0.kind != .deletion })
+
+        store.stopFailing()
+        try await relaunched.withdraw([.post(post.id)], key: key)
 
         #expect(await harness.relay.storedEvents.map(\.kind) == [.deletion])
         #expect(await mirror.storedEvents.map(\.kind) == [.deletion])

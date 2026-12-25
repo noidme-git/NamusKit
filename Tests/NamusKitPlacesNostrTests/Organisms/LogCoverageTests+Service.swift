@@ -217,7 +217,9 @@ extension LogCoverageTests {
         store.fail([.save], with: CoreError.outOfSpace)
         let notice = try await service.publish(Self.alicesNotice, key: Self.write("umbrella")).post
         store.fail([.load], with: CoreError.deviceLocked)
-        try await service.withdraw([.post(notice.id)], key: Self.write("withdraw"))
+        await #expect(throws: AreaPostError.unavailable) {
+            try await service.withdraw([.post(notice.id)], key: Self.write("withdraw"))
+        }
         store.stopFailing()
         var registry = Registry()
         service.register(into: &registry)

@@ -110,11 +110,12 @@ extension NostrAreaPostService {
     // MARK: Withdrawing
 
     /// Withdraws `targets`, once for `key`: a deletion (NIP-09) of each, by the key that signed it, to every relay it
-    /// was recorded on and every configured one. Done once each configured relay has the deletion; a mirror that
-    /// failed or didn't answer stays recorded, so a later withdrawal of the post tries it again. Someone else's posts
-    /// are left out.
+    /// was recorded on, every configured one and every mirror. Done once each configured relay has the deletion; a
+    /// mirror that failed or didn't answer stays recorded, so a later withdrawal of the post tries it again. Someone
+    /// else's posts are left out.
     ///
-    /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, and what the relays' answers mean.
+    /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, ``AreaPostError/unavailable`` when
+    ///   where a post went can't be read now, before anything is sent, and what the relays' answers mean.
     public func withdraw(
         _ targets: Set<AreaPost<Body>.Target>,
         key: AreaPost<Body>.WriteKey
@@ -157,7 +158,7 @@ extension NostrAreaPostService {
             throw failure
         }
         let plan = PublishPlan(
-            relays: configuration.relays.map { $0.union(withdrawal.relays) },
+            relays: configuration.relays.map { $0.union(configuration.mirrors).union(withdrawal.relays) },
             acceptance: configuration.relays.map { .these($0) } ?? .anyOne,
             priority: .high,
             heldAnswer: configuration.heldAnswer
@@ -186,11 +187,14 @@ extension NostrAreaPostService {
 
     /// The withdrawals of `targets`, one for each key that signed them: each post's kind and signer from its record, or
     /// for a post with none, as the service signs and the feed keeps posts. Someone else's posts are left out.
+    ///
+    /// - Throws: ``AreaPostError/unavailable`` when a post's record can't be read now, as the relays it names would be
+    ///   missed, and what finding a post's signer throws.
     func withdrawals(of targets: Set<AreaPost<Body>.Target>) async throws(AreaPostError) -> [Withdrawal] {
         var byAuthor: [PublicKey: Withdrawal] = [:]
         for target in targets.sorted(by: { Self.name(of: $0) < Self.name(of: $1) }) {
             let name = Self.name(of: target)
-            let record = loadRecord(name)
+            let record = try loadRecord(name)
             guard let signer = try await signer(for: target, record: record) else { continue }
             var withdrawal = byAuthor[signer.publicKey] ?? Withdrawal(signer: signer)
             switch target {
@@ -235,19 +239,21 @@ extension NostrAreaPostService {
 
     // MARK: Ledger
 
-    /// The record kept under `name`; nil when there's none or it can't be read now.
-    func loadRecord(_ name: String) -> RelayLedger.Record? {
+    /// The record kept under `name`; nil when there's none.
+    ///
+    /// - Throws: ``AreaPostError/unavailable`` when the store can't read it now, such as while the device is locked.
+    func loadRecord(_ name: String) throws(AreaPostError) -> RelayLedger.Record? {
         do {
             return try ledger.load(name)
         } catch {
             log.warning("Couldn't read where a post went: \(error)")
-            return nil
+            throw .unavailable
         }
     }
 
     /// Adds `relays` to the record under `name`, with the post's kind and cell.
     func record(_ relays: Set<URL>, kind: Event.Kind, cell: Geohash, for name: String) {
-        var record = loadRecord(name) ?? RelayLedger.Record()
+        var record = (try? loadRecord(name)) ?? RelayLedger.Record()
         record.relays.formUnion(relays)
         record.kind = kind.rawValue
         record.cell = cell.rawValue
@@ -256,7 +262,7 @@ extension NostrAreaPostService {
 
     /// Drops `relays` from the record under `name`: they've answered its withdrawal.
     func unrecord(_ relays: Set<URL>, for name: String) {
-        guard var record = loadRecord(name) else { return }
+        guard var record = try? loadRecord(name) else { return }
         record.relays.subtract(relays)
         save(record, as: name)
     }
