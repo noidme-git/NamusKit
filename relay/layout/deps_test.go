@@ -21,8 +21,9 @@ import (
 // packages of a module the allowlist gives it; and test support (fakes, a manual clock, fixtures), which says so on a
 // line of its doc comment beside its level line ("Test support."), is imported only by tests and by other test
 // support. A package that looks like test support, in a folder named for its parent's tests (nostr/nostrtest) or
-// importing testing outside its tests, says so too. An entry may come before the package it names: go.mod's require
-// line, which go mod tidy drops once nothing imports the module, is what shows an entry still in use.
+// importing testing outside its tests, says so too. An entry may come before the package it names, but once that
+// package is in the tree, its files or its tests import one of the packages the entry gives it, so an entry nothing
+// uses fails here and doesn't wait for go mod tidy to drop its module.
 
 // The rules an import or the allowlist can break, as their problems name them.
 const (
@@ -33,6 +34,7 @@ const (
 	ruleIncomplete      = "an allowlist entry without its module, version, packages, importer or decision"
 	ruleTwoImporters    = "a module the allowlist gives more than one package"
 	ruleForeign         = "an allowlist package outside its module"
+	ruleUnused          = "an allowlist entry its package doesn't use"
 	ruleNoSum           = "a module without its pinned sum"
 	allowlistLocation   = "allowlist"
 )
@@ -326,10 +328,13 @@ func grantFor(allowed []allowedModule, importer, importPath string) (allowedModu
 	return allowed[index], true
 }
 
-// dependencyProblems checks every import in the tree, and the allowlist, against the dependency rules.
+// dependencyProblems checks every import in the tree, and the allowlist, against the dependency rules. An entry
+// whose package is in the tree grants it at least one import, in its files or its tests; one that grants none is a
+// problem, and one whose package hasn't landed yet waits for it.
 func dependencyProblems(read tree, module string, allowed []allowedModule) []problem {
 	support, problems := testSupportPackages(read, module)
 	problems = append(problems, allowlistProblems(allowed)...)
+	used := map[string]bool{} // the modules whose entries grant an import in the tree
 	for _, p := range read.packages {
 		importer := p.importPath(module)
 		for _, f := range p.files {
@@ -346,11 +351,19 @@ func dependencyProblems(read tree, module string, allowed []allowedModule) []pro
 						problems = append(problems, problem{at, ruleTestSupport, importPath})
 					}
 				default:
-					if _, granted := grantFor(allowed, p.dir, importPath); !granted {
+					if grant, granted := grantFor(allowed, p.dir, importPath); granted {
+						used[grant.module] = true
+					} else {
 						problems = append(problems, problem{at, ruleOutside, importPath})
 					}
 				}
 			}
+		}
+	}
+	for _, entry := range allowed {
+		landed := slices.ContainsFunc(read.packages, func(p goPackage) bool { return p.dir == entry.importer })
+		if landed && !used[entry.module] {
+			problems = append(problems, problem{allowlistLocation, ruleUnused, entry.module})
 		}
 	}
 	return problems
@@ -495,6 +508,16 @@ func TestModuleFiles(t *testing.T) {
 }
 
 func TestDependencyRules(t *testing.T) {
+	// What the granted fixture breaks under the owner's grants: the imports no entry gives their package.
+	ownerGrants := []problem{
+		{"fold/fold.go:5", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4"},
+		{"fold/fold.go:6", ruleOutside, "golang.org/x/text/transform"},
+		{"nostr/nostr.go:5", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4"},
+		{"nostr/nostr.go:6", ruleOutside, "golang.org/x/text/unicode/norm"},
+		{"seal/seal.go:6", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"},
+		{"seal/seal.go:7", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4/schnorr"},
+		{"seal/seal.go:8", ruleOutside, "golang.org/x/text/unicode/norm"},
+	}
 	tests := []struct {
 		name    string
 		fixture string
@@ -528,26 +551,29 @@ func TestDependencyRules(t *testing.T) {
 			{"cgo/cgo.go:4", ruleOutside, "C"},
 		}},
 		{"an entry without its decision", "clean", []allowedModule{
-			{module: "example.com/other", version: "v1.0.0", importer: "atom", packages: []string{"example.com/other"}},
+			{module: "example.com/other", version: "v1.0.0", importer: "coming", packages: []string{"example.com/other"}},
 		}, []problem{
 			{allowlistLocation, ruleIncomplete, "example.com/other"},
 		}},
 		{"a module given to two packages", "clean", []allowedModule{
-			grantTo("example.com/other", "atom", "example.com/other/thing"),
-			grantTo("example.com/other", "molecule", "example.com/other/thing"),
+			grantTo("example.com/other", "coming", "example.com/other/thing"),
+			grantTo("example.com/other", "later", "example.com/other/thing"),
 		}, []problem{
 			{allowlistLocation, ruleTwoImporters, "example.com/other"},
 		}},
 		{"an entry made before its package lands", "clean", []allowedModule{
 			grantTo("example.com/other", "coming", "example.com/other/thing"),
 		}, nil},
+		{"an entry its package doesn't use, though the package is in the tree", "granted", slices.Concat(
+			allowedModules(), []allowedModule{grantTo("example.com/other", "nostr", "example.com/other/thing")},
+		), slices.Concat(ownerGrants, []problem{{allowlistLocation, ruleUnused, "example.com/other"}})},
 		{"an entry without its version or packages", "clean", []allowedModule{
-			{module: "example.com/other", importer: "atom", decision: "a decision"},
+			{module: "example.com/other", importer: "coming", decision: "a decision"},
 		}, []problem{
 			{allowlistLocation, ruleIncomplete, "example.com/other"},
 		}},
 		{"an entry with a package of another module", "clean", []allowedModule{
-			grantTo("example.com/other", "atom", "example.com/other/thing", "example.com/otherwise/thing"),
+			grantTo("example.com/other", "coming", "example.com/other/thing", "example.com/otherwise/thing"),
 		}, []problem{
 			{allowlistLocation, ruleForeign, "example.com/otherwise/thing"},
 		}},
@@ -560,16 +586,9 @@ func TestDependencyRules(t *testing.T) {
 			{"atom/atom_test.go:3", ruleOutside, "example.com/other/thing"},
 			{"cgo/cgo.go:4", ruleOutside, "C"},
 			{"molecule/molecule.go:4", ruleOutside, "example.com/other/thing"},
+			{allowlistLocation, ruleUnused, "example.com/other"},
 		}},
-		{"the owner's grants", "granted", allowedModules(), []problem{
-			{"fold/fold.go:5", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4"},
-			{"fold/fold.go:6", ruleOutside, "golang.org/x/text/transform"},
-			{"nostr/nostr.go:5", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4"},
-			{"nostr/nostr.go:6", ruleOutside, "golang.org/x/text/unicode/norm"},
-			{"seal/seal.go:6", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"},
-			{"seal/seal.go:7", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4/schnorr"},
-			{"seal/seal.go:8", ruleOutside, "golang.org/x/text/unicode/norm"},
-		}},
+		{"the owner's grants", "granted", allowedModules(), ownerGrants},
 		{"test support outside a test, as each package's doc comment says", "testsupport", nil, []problem{
 			{"atom/atom.go:5", ruleTestSupport, "example.com/fixture/fakes"},
 			{"atom/atom.go:7", ruleTestSupport, "example.com/fixture/nostr/nostrtest"},
