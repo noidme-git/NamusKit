@@ -121,13 +121,11 @@ func TestTheLogHoldsNoKeyAddressCellOrWordOfASession(t *testing.T) {
 		t.Errorf("the program ended with status %d, want 0; it logged:\n%s", status, log)
 	}
 	// The lines the session reaches, so a log that held nothing at all can't pass for a log that holds nothing
-	// private.
+	// private. A file loaded again once it's mended writes no line, as package reload logs only the loads that fail.
 	for _, want := range []string{
 		"relay-policy: the facts are full for the events the chain holds: refusing them\n",
 		"reload profile.json: kept the last good copy: --profile: $.rules[3].",
 		"banfile bans.jsonl: skipped 1 line",
-		"reload bans.jsonl: loaded again\n",
-		"reload profile.json: loaded again\n",
 		"relay-policy seconds=3600 accepted=5 held=1 ",
 	} {
 		if !strings.Contains(log, want) {
