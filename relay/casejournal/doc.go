@@ -38,9 +38,12 @@
 //   - "trace" adds traces to a case: its data is {"owners": […], "devices": […], "blobs": […]}, with the kinds it
 //     adds, 1 to 64 values of each, each 64 lowercase hex digits.
 //   - "shred" records that the case's material in the sealed store has been shredded, and takes no data.
+//   - "refer" refers a case to the staff queue its data names, {"queue":"queue.officer"}, or to the general queue,
+//     {"queue":""}, where every case opens.
 //   - "checkpoint", by the actor "system:journal" and about no case, vouches for every line before it.
 //   - "snapshot", by "system:journal", holds a case as it stood when the journal was compacted: its data is
-//     {"case": …}, with "traces" when it has any, and "shredded", the time, once its material is.
+//     {"case": …}, with "traces" when it has any, "shredded", the time, once its material is, and "queue" while it's
+//     in a staff queue.
 //
 // "system:journal" is the store's own actor: it writes the checkpoints and the snapshots, and nothing else, and no
 // other actor writes them, so a change by it is refused (ErrActor), and a line read with it on any other op, or a
@@ -50,11 +53,14 @@
 // is ErrDamaged; a line whose hash isn't its own is ErrEdited; one that doesn't follow the line before it, by its
 // number and its prev, is ErrUnlinked; and a checkpoint the audit key didn't sign is ErrSignature. Each comes as a
 // *Break, which names the line by its number in the file, the header line 1, and never its text, so the operator
-// finds it without the error repeating it. Verify checks the file the same way while the store runs, and also that it
-// still ends with the last line the store wrote; its Report names the last checkpoint that checks. A file that
-// doesn't end with that line is ErrShort, at the line after its last checkpoint: lines changed after it, then hashed
-// and chained again, check line by line, so the store vouches only for the lines a checkpoint, or its last line,
-// does.
+// finds it without the error repeating it. Verify checks the file the same way while the store runs, as far as the
+// store has written it, and also that it still ends there with the last line the store wrote; its Report names the
+// last checkpoint that checks. A file that doesn't end with that line is ErrShort, at the line after its last
+// checkpoint: lines changed after it, then hashed and chained again, check line by line, so the store vouches only for
+// the lines a checkpoint, or its last line, does. Lines another writer adds after the store's last line come to light
+// later. Once the store appends a line after them, Verify breaks, and so does the next Open, until a compaction writes
+// the file anew from the store's own cases, without them. If the store closes without writing again, the next Open
+// checks them as it checks every line (see Checkpoints).
 //
 // # Checkpoints
 //
@@ -106,18 +112,24 @@
 // the queue of held events is the held cases'. A case keeps the due times it opened with, so the queue is the same
 // after the journal is replayed or compacted.
 //
+// Each case is in a staff queue: the general queue, where it opens, until Refer refers it to one the operator names,
+// such as one only some of its staff see, as an automatic hold names one for the cases it holds. It stays there,
+// whatever its state, until it's referred again. The queue gives each case with the staff queue it's in
+// (CaseFile.Queue), and Query.Queues picks the staff queues it gives: none for every one, "" for the general queue
+// alone. The store answers every caller alike, so the program that shows the queue decides which staff see which.
+//
 // # What the journal never holds
 //
 // A case holds no personal data (package cases): its reporter's contact and its evidence are references into the
-// operator's sealed store, plain names that can't carry an address or a message, and an Actor names an identity the
-// same way. So details, contacts and evidence never enter the journal. What a case does hold enters it for good: its
-// ID, its reason and its class are in the line that opens it and in every snapshot, and neither Shred nor a
-// compaction takes them out. Package cases takes each as 1 to 128 bytes of any text, so the caller passes an ID that
-// names nothing, such as the hex ID of the event a report came in, and a reason and a class from the operator's
-// catalogue and table, never text a reporter's device wrote. Shredding a case's data key in the sealed store
-// removes its material; Shred then records that it has, and the case keeps no reference from then on. The lines
-// written before keep theirs, which name nothing once the key is gone, so every line still checks; and a compaction
-// after it leaves no reference to the material in the file.
+// operator's sealed store, plain names that can't carry an address or a message, and an Actor names an identity, and
+// a staff queue a part of the queue, the same way. So details, contacts and evidence never enter the journal. What a
+// case does hold enters it for good: its ID, its reason and its class are in the line that opens it and in every
+// snapshot, and neither Shred nor a compaction takes them out. Package cases takes each as 1 to 128 bytes of any text,
+// so the caller passes an ID that names nothing, such as the hex ID of the event a report came in, and a reason and a
+// class from the operator's catalogue and table, never text a reporter's device wrote. Shredding a case's data key in
+// the sealed store removes its material; Shred then records that it has, and the case keeps no reference from then
+// on. The lines written before keep theirs, which name nothing once the key is gone, so every line still checks; and
+// a compaction after it leaves no reference to the material in the file.
 //
 // It logs only what it recovers from, through Options.Log: what package journal recovers from, how many lines Open
 // took after the last checkpoint, and a checkpoint that couldn't be written. It never logs a line, a case or a key.

@@ -30,8 +30,8 @@ const (
 	// moved or added, or the journal's first lines are missing.
 	ErrUnlinked Error = "casejournal: a line that doesn't follow the one before it"
 	// ErrShort is a journal that falls short of the last line the store wrote, so the store vouches for it only up to
-	// its last checkpoint: lines were removed from its end, or added, or changed after that checkpoint and hashed and
-	// chained again; or a compacted journal that ends before its snapshot's checkpoint.
+	// its last checkpoint: lines were removed from its end, or added before that line, or changed after that
+	// checkpoint and hashed and chained again; or a compacted journal that ends before its snapshot's checkpoint.
 	ErrShort Error = "casejournal: a journal that doesn't end with the last line written"
 	// ErrNoCase is a ticket number no case in the store has.
 	ErrNoCase Error = "casejournal: no case has the ticket number"
@@ -43,6 +43,8 @@ const (
 		"and - _ . or :, 128 bytes in all, never the journal's own"
 	// ErrShredded is a case whose material has been shredded already.
 	ErrShredded Error = "casejournal: a case shredded already"
+	// ErrInQueue is a referral to the staff queue the case is in already.
+	ErrInQueue Error = "casejournal: a case in that staff queue already"
 	// ErrNoOp is the zero Op, which changes nothing.
 	ErrNoOp Error = "casejournal: no op"
 )

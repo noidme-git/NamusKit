@@ -21,6 +21,10 @@ type Query struct {
 	Device string
 	// Blob is the SHA-256 of a blob, such as a photo, among the cases' traced blobs.
 	Blob string
+	// Queues are the staff queues the cases may be in (CaseFile.Queue), "" for the general queue; none for every
+	// queue. So Queues: []string{""} asks for the general queue alone, which leaves out the cases referred to a queue
+	// only some staff see, and Queues: []string{"", "queue.officer"} for the general queue and the officers'.
+	Queues []string
 }
 
 // Query gives the cases q matches, the earliest opened first and, of cases opened at one time, in the order of
@@ -75,5 +79,6 @@ func (q Query) matches(file CaseFile) bool {
 		(q.Class == "" || file.Case.Class == q.Class) &&
 		(q.Owner == "" || slices.Contains(file.Traces.Owners, q.Owner)) &&
 		(q.Device == "" || slices.Contains(file.Traces.Devices, q.Device)) &&
-		(q.Blob == "" || slices.Contains(file.Traces.Blobs, q.Blob))
+		(q.Blob == "" || slices.Contains(file.Traces.Blobs, q.Blob)) &&
+		(len(q.Queues) == 0 || slices.Contains(q.Queues, file.Queue))
 }

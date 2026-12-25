@@ -51,11 +51,13 @@ func (b *Break) Unwrap() error {
 	return b.Problem
 }
 
-// Verify checks the journal's file as Open does, while the store runs, and that it ends with the last line the store
-// wrote. It gives how much of it checks, and a *Break where it stops checking, or the error reading the file. A file
-// whose lines check but that doesn't end with the store's last line, as when lines were removed from its end, or
-// changed after its last checkpoint and hashed and chained again, checks up to that checkpoint, and breaks with
-// ErrShort at the line after it.
+// Verify checks the journal's file as Open does, while the store runs, as far as the store has written it, and that
+// it ends there with the last line the store wrote. It gives how much of it checks, and a *Break where it stops
+// checking, or the error reading the file. A file whose lines check but that doesn't end with the store's last line,
+// as when lines were removed from its end, or changed after its last checkpoint and hashed and chained again, checks
+// up to that checkpoint, and breaks with ErrShort at the line after it. Lines another writer adds after the store's
+// last line lie past what it has written, so Verify finds them only once the store appends a line after them, and
+// breaks then, as Open does; until then it reports the lines the store wrote.
 func (s *Store) Verify() (Report, error) {
 	s.lock.RLock()
 	defer s.lock.RUnlock()

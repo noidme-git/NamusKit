@@ -2,6 +2,7 @@ package casejournal_test
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -190,5 +191,54 @@ func TestQueueIsTheSameAfterTheJournalIsReplayed(t *testing.T) {
 				t.Errorf("after the journal is replayed Queue gave\n%v\nwant\n%v", got, everyWaitingCase)
 			}
 		})
+	}
+}
+
+func TestQueueGivesTheCasesOfTheStaffQueuesAsked(t *testing.T) {
+	h := newHarness(t)
+	store := twelveCases(t, h)
+	defer closeStore(t, store)
+	for _, id := range []string{"report-3", "report-6", "report-7"} {
+		apply(t, store, cases.TicketNumberOf(id), casejournal.Refer(officers), "system:auto-hold")
+	}
+	general := []queued{report2, report12, report11, report4, report9, report1, report5, report8}
+	tests := []struct {
+		name  string
+		query casejournal.Query
+		want  []queued
+		queue string // the staff queue each case given is in
+	}{
+		{"the officers' queue, which leaves out its decided case", casejournal.Query{Queues: []string{officers}},
+			[]queued{report3, report6}, officers},
+		{"the general queue", casejournal.Query{Queues: []string{""}}, general, ""},
+		{"a queue no case is in", casejournal.Query{Queues: []string{"queue.night"}}, nil, ""},
+		{"the held cases of the officers' queue", casejournal.Query{State: cases.Held, Queues: []string{officers}},
+			[]queued{report6}, officers},
+		{"the received cases of the general queue", casejournal.Query{State: cases.Received, Queues: []string{""}},
+			[]queued{report2, report12, report11, report9, report1, report5}, ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			waiting := store.Queue(test.query)
+			if got := queuedOf(t, waiting); !reflect.DeepEqual(got, test.want) {
+				t.Errorf("Queue gave\n%v\nwant\n%v", got, test.want)
+			}
+			for _, w := range waiting {
+				if w.Queue != test.queue {
+					t.Errorf("Queue gave %s in the staff queue %q, want %q", w.Case.ID, w.Queue, test.queue)
+				}
+			}
+		})
+	}
+	everyQueue := []casejournal.Query{{}, {Queues: []string{}}, {Queues: []string{"", officers}},
+		{Queues: []string{officers, ""}}}
+	for _, query := range everyQueue {
+		if got := queuedOf(t, store.Queue(query)); !reflect.DeepEqual(got, everyWaitingCase) {
+			t.Errorf("Queue(%+v) gave\n%v\nwant every staff queue's cases\n%v", query, got, everyWaitingCase)
+		}
+	}
+	if got := idsOf(store.Query(casejournal.Query{Queues: []string{officers}})); !slices.Equal(got,
+		[]string{"report-3", "report-6", "report-7"}) {
+		t.Errorf("Query gave the officers' queue as %v, want report-3, report-6 and report-7, decided", got)
 	}
 }
