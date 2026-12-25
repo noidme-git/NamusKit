@@ -15,8 +15,9 @@ const labelKind nostr.Kind = 1985
 // operator's key, and dated at, for the caller to publish so other apps can honour it. Its tags are the step's
 // namespace, its word in that namespace, and then what it labels, in the step's order: each event by its ID, each
 // address and each key. It says only what happened, removed, held or warning, and never why: its content is empty,
-// and no tag gives a reason, which travels only in private notices. A hold's label names the held events by their
-// IDs alone, which only their author knows.
+// and no tag gives a reason, which travels only in private notices. A hold's label, as package plans writes its step,
+// names the held events by their IDs alone, and no address or key, so it tells that an event is held only to whoever
+// knows its ID already, as its author, its reporter and anyone who saw it before the hold do.
 //
 // It refuses, with an Error, no signer (ErrSigner), a step that isn't a label step package plans takes (ErrLabel),
 // and a time an event can't give (ErrTime). A refusal from the signer is returned as it is.

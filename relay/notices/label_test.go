@@ -34,7 +34,7 @@ func TestNoLabelCarriesAReason(t *testing.T) {
 		{"a removal, on the address of what was removed", plans.Step{Kind: plans.KindLabel,
 			Label: plans.LabelRemoved, Namespace: namespace, Addresses: []string{address}},
 			[][]string{{"L", namespace}, {"l", "removed", namespace}, {"a", address}}},
-		{"a hold, by the held events' IDs alone, which only their author knows", plans.Step{Kind: plans.KindLabel,
+		{"a hold, by the held events' IDs alone, with no address or key", plans.Step{Kind: plans.KindLabel,
 			Label: plans.LabelHeld, Namespace: namespace, Events: []string{heldOne, heldTwo}},
 			[][]string{{"L", namespace}, {"l", "held", namespace}, {"e", heldOne}, {"e", heldTwo}}},
 		{"a warning, on an event, its address and its author", plans.Step{Kind: plans.KindLabel,
