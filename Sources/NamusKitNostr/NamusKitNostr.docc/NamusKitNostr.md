@@ -73,6 +73,16 @@ hold lasts at most ``Relay/Pacing/maximumRetryAfter``, one write refills in no l
 ``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by and
 how long it holds its writes.
 
+An app that sends through NamusKitSync's `Outbox` gives it a ``RelayPoolTransport`` over its relays. The outbox keeps
+what to say, an unsigned event or a rumor and its recipient, and the transport makes and signs each item's event only
+when it sends it. It keeps that event in a file store until the relays have it, so a retry after a lost answer, or
+after a relaunch, sends the same event ID; it makes the event again in the same send when the relays find it too old
+for their dates or short of proof of work, and tells the outbox what their answers mean. An item made with
+`Outbox.Item(id:destination:event:priority:)` says an unsigned event, which `makeEvent` reads back with
+``UnsignedEvent/init(parsing:)``. When that event has an address, the item is a version of it: an edit made while the
+version it edits still waits, as when the device is offline, goes in that version's place. The transport takes an item
+while a relay its plan needs is connected, or connecting and so taking events once its socket opens.
+
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
 conservative fallback where a guess is safe and unknown where it isn't, such as the dates it accepts, and how far its
@@ -181,6 +191,11 @@ checks; nothing from nostr-tools ships in the kit.
 - ``LoginTags``
 - ``LoginContext``
 - ``OtherFrame``
+
+### Sending through the Outbox
+
+- ``RelayPoolTransport``
+- ``RelayPoolTransport/MakeEvent``
 
 ### Relay information
 
