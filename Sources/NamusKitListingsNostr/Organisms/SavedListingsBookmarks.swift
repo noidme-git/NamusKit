@@ -172,15 +172,18 @@ actor SavedListingsBookmarks: SavedListingsSync {
         throw error
     }
 
-    /// What the app's relay's answer to a list means: nil when it keeps the list.
+    /// What the app's relay's answer to a list means: nil when it keeps the list. A retry is rate-limited as the pool
+    /// reads it, its ``PublishResult/rateLimit``, a pause on the relay's writes among it; else a relay that couldn't be
+    /// reached, or isn't there, is unavailable as the network, and one that answered as the server.
     static func error(of result: PublishResult, at relay: URL) -> ListingsError? {
         switch result.verdict {
         case .accepted, .held:
             return nil
-        case .retry(let after):
+        case .retry:
+            if let rateLimit = result.rateLimit {
+                return .rateLimited(retryAfter: rateLimit.retryAfter)
+            }
             switch result.outcomes[relay] {
-            case .refused(let reason)? where reason.meaning(held: nil) == .retrySoon:
-                return .rateLimited(retryAfter: after)
             case .failed?, nil:
                 return .networkUnavailable
             default:

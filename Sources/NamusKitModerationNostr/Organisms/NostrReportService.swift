@@ -41,10 +41,12 @@ import NamusKitNostr
 ///   published.
 ///
 /// What the relays answer means what NamusKitNostr's `PublishVerdict` says, the one reading of an answer: accepted,
-/// `duplicate:` among it, gives the ticket's update in `sent`. A relay that takes no more for now, `rate-limited:`,
-/// gives ``ModerationError/rateLimited(retryAfter:)`` with the wait it asks for, as does a relay whose writes the pool
-/// has paused, as after such an answer, with the wait until the pause ends; one that fails or doesn't answer gives
-/// ``ModerationError/unavailable``, so the desk sends the report again later. A `pow:` answer the service's proof of
+/// `duplicate:` among it, gives the ticket's update in `sent`. Relays that take no more for now, as the pool reads
+/// their answers together, its `PublishResult.rateLimit`, give ``ModerationError/rateLimited(retryAfter:)``: a
+/// `rate-limited:` answer with the wait it asks for, or a relay whose writes the pool has paused, as after such an
+/// answer, with the time left on the pause. One that fails, doesn't answer or answers `error:` gives
+/// ``ModerationError/unavailable``, as does a report that waits only for a relay the pool rests after it failed, so
+/// the desk sends the report again later. A `pow:` answer the service's proof of
 /// work can meet has the report made again once, mined to the work the relay asks for, and if that isn't taken either,
 /// the desk tries again later; one asking for more work than the proof of work allows, and any other refusal, gives
 /// ``ModerationError/refused``.

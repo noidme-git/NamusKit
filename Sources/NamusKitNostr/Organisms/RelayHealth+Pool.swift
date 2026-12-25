@@ -4,19 +4,19 @@ import NamusKitRealtime
 // MARK: What a pool asks
 
 extension RelayHealth {
-    /// Those of `relays`, which `needed` must accept, a write is deferred at, each with the wait until it takes
-    /// writes again: a relay whose writes are paused, until the pause ends; and a resting relay the write doesn't
-    /// need, until its rest ends, while another of `relays` takes the write.
-    func deferrals(ofWritesTo relays: [URL], needed: Set<URL>) -> [URL: Duration] {
+    /// Those of `relays`, which `needed` must accept, a write is deferred at, each with why and the wait until it
+    /// takes writes again: a relay whose writes are paused, until the pause ends; and a resting relay the write
+    /// doesn't need, until its rest ends, while another of `relays` takes the write.
+    func deferrals(ofWritesTo relays: [URL], needed: Set<URL>) -> [URL: PublishResult.Deferral] {
         let reading = stopwatch.elapsed
-        var deferred: [URL: Duration] = [:]
-        var rests: [URL: Duration] = [:]
+        var deferred: [URL: PublishResult.Deferral] = [:]
+        var rests: [URL: PublishResult.Deferral] = [:]
         for relay in relays {
             guard let record = records[relay] else { continue }
             if let end = record.pauseEnds, end > reading {
-                deferred[relay] = end - reading
+                deferred[relay] = .writesPaused(wait: end - reading)
             } else if !needed.contains(relay), let end = record.restEnds, end > reading {
-                rests[relay] = end - reading
+                rests[relay] = .resting(wait: end - reading)
             }
         }
         if relays.count > deferred.count + rests.count {

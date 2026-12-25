@@ -12,7 +12,8 @@ import Testing
 extension NostrAreaPostServiceMirrorTests {
     /// A mirror's answers to a deletion that sending it again may change, each with what the withdrawal throws.
     static let answersThatMayPassLater: [(ScriptedAnswers.Answer, AreaPostError)] = [
-        (.deferral(.seconds(30)), .rateLimited(retryAfter: .seconds(30))),
+        (.deferral(.writesPaused(wait: .seconds(30))), .rateLimited(retryAfter: .seconds(30))),
+        (.deferral(.resting(wait: .seconds(30))), .rateLimited(retryAfter: .seconds(30))),
         (.outcome(.refused(RelayReason("rate-limited: slow down"))), .rateLimited(retryAfter: nil)),
         (.outcome(.refused(RelayReason("error: try later"))), .unavailable),
         (.outcome(.refused(RelayReason("auth-required: who are you"))), .unavailable),
@@ -90,7 +91,7 @@ extension NostrAreaPostServiceMirrorTests {
         let answers = ScriptedAnswers(RelayGroup([harness.relay, mirror, second]))
         let service = service(over: answers, mirrors: [ServiceSample.mirrorURL, second.url])
         let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
-        answers.script(.deferral(.seconds(10)), at: ServiceSample.mirrorURL)
+        answers.script(.deferral(.writesPaused(wait: .seconds(10))), at: ServiceSample.mirrorURL)
         let slowDown = RelayReason("rate-limited: slow down [rate.network retry=40]")
         answers.script(.outcome(.refused(slowDown)), at: second.url)
 

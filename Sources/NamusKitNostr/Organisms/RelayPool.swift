@@ -28,8 +28,9 @@ import NamusKitCore
 public actor RelayPool: RelayService {
     /// How a pool merges subscriptions.
     public struct Configuration: Sendable, Equatable {
-        /// How long a merged subscription waits for every relay to send the end of its stored events before it
-        /// sends ``SubscriptionUpdate/endOfStoredEvents`` anyway, so one slow or unreachable relay doesn't hold it up.
+        /// How long a merged subscription waits for the relays it waits for to send the end of their stored events,
+        /// those the pool's ``RelayHealth`` doesn't rest, or every relay when they all rest, before it sends
+        /// ``SubscriptionUpdate/endOfStoredEvents`` anyway, so one slow or unreachable relay doesn't hold it up.
         public var storedEventsTimeout: Duration
 
         /// How many event IDs each merged subscription remembers to deliver each event once.

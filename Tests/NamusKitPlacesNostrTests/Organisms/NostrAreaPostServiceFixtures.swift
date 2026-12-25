@@ -98,8 +98,8 @@ struct ServiceHarness {
 }
 
 /// Relays standing for several in-memory ones, as a pool does: each event goes to those the plan names, every one by
-/// default, and the verdict is the plan's on their answers. It reads from the first, and records the subscriptions it
-/// opens and closes.
+/// default, and the verdict is the plan's on their answers, with the rate limit of the relay it comes from. It reads
+/// from the first, and records the subscriptions it opens and closes.
 final class RelayGroup: RelayService {
     let members: [InMemoryRelay]
     private let subscriptions = Mutex<(opened: [String], closed: [String])>(([], []))
@@ -124,42 +124,51 @@ final class RelayGroup: RelayService {
             needed = urls
         }
         var outcomes: [URL: PublishOutcome] = [:]
-        var verdicts: [(url: URL, verdict: PublishVerdict)] = []
+        var results: [(url: URL, result: PublishResult)] = []
         for relay in members where (plan.relays?.contains(relay.url) ?? true) || needed.contains(relay.url) {
             var own = plan
             own.relays = [relay.url]
             own.acceptance = .anyOne
             let result = await relay.publish(event, plan: own)
             outcomes.merge(result.outcomes) { $1 }
-            verdicts.append((relay.url, result.verdict))
+            results.append((relay.url, result))
         }
-        return PublishResult(eventID: event.id, outcomes: outcomes, verdict: Self.verdict(of: verdicts, plan: plan))
+        let decision = Self.decision(of: results, plan: plan)
+        return PublishResult(
+            eventID: event.id, outcomes: outcomes, verdict: decision.verdict, rateLimit: decision.rateLimit
+        )
     }
 
-    /// The plan's verdict on each relay's: any one accepting for `anyOne`, else the first held, else the first; each
-    /// needed one accepting for the others, else the first needed one that didn't.
-    private static func verdict(
-        of verdicts: [(url: URL, verdict: PublishVerdict)],
+    /// The plan's verdict on each relay's result, with the rate limit of the relay it's that one's: any one accepting
+    /// for `anyOne`, else the first held, else the first; each needed one accepting for the others, else the first
+    /// needed one that didn't.
+    private static func decision(
+        of results: [(url: URL, result: PublishResult)],
         plan: PublishPlan
-    ) -> PublishVerdict {
-        func isTaken(_ verdict: PublishVerdict) -> Bool {
-            if case .accepted = verdict { true } else { false }
+    ) -> (verdict: PublishVerdict, rateLimit: PublishResult.RateLimit?) {
+        func isTaken(_ result: PublishResult) -> Bool {
+            if case .accepted = result.verdict { true } else { false }
+        }
+        func decided(by result: PublishResult) -> (verdict: PublishVerdict, rateLimit: PublishResult.RateLimit?) {
+            (result.verdict, result.rateLimit)
         }
         switch plan.acceptance {
         case .anyOne:
-            if verdicts.contains(where: { isTaken($0.verdict) }) { return .accepted }
-            if let held = verdicts.first(where: { if case .held = $0.verdict { true } else { false } }) {
-                return held.verdict
+            if results.contains(where: { isTaken($0.result) }) { return (.accepted, nil) }
+            if let held = results.first(where: { if case .held = $0.result.verdict { true } else { false } }) {
+                return decided(by: held.result)
             }
-            return verdicts.first?.verdict ?? .retry(after: nil)
+            return results.first.map { decided(by: $0.result) } ?? (.retry(after: nil), nil)
         case .all:
-            return verdicts.first { !isTaken($0.verdict) }?.verdict ?? .accepted
+            return results.first { !isTaken($0.result) }.map { decided(by: $0.result) } ?? (.accepted, nil)
         case .these(let urls):
             for url in urls.sorted(by: { $0.absoluteString < $1.absoluteString }) {
-                guard let verdict = verdicts.first(where: { $0.url == url })?.verdict else { return .retry(after: nil) }
-                if !isTaken(verdict) { return verdict }
+                guard let result = results.first(where: { $0.url == url })?.result else {
+                    return (.retry(after: nil), nil)
+                }
+                if !isTaken(result) { return decided(by: result) }
             }
-            return .accepted
+            return (.accepted, nil)
         }
     }
 
@@ -199,15 +208,15 @@ final class RelayGroup: RelayService {
 
 /// Relays standing for others, where a test scripts the next answers of relays a plan doesn't need: while an answer is
 /// queued for a relay, the next event a plan names it for doesn't go there, and the answer stands for the relay's own,
-/// an outcome or the wait a pool's health defers the event for. Everything else goes to the relays underneath, which
-/// give the verdict.
+/// an outcome or a pool's health deferring the event. Everything else goes to the relays underneath, which give the
+/// verdict and its rate limit.
 final class ScriptedAnswers: RelayService {
     /// What stands for a relay's answer to one event.
     enum Answer: Sendable {
         /// The relay's answer.
         case outcome(PublishOutcome)
-        /// The event deferred at the relay for its health, for the wait until it takes writes again.
-        case deferral(Duration)
+        /// The event deferred at the relay for its health, with why and the wait until it takes writes again.
+        case deferral(PublishResult.Deferral)
     }
 
     let relays: any RelayService
@@ -239,10 +248,16 @@ final class ScriptedAnswers: RelayService {
         for (url, answer) in scripted {
             switch answer {
             case .outcome(let outcome): outcomes[url] = outcome
-            case .deferral(let wait): deferred[url] = wait
+            case .deferral(let deferral): deferred[url] = deferral
             }
         }
-        return PublishResult(eventID: result.eventID, outcomes: outcomes, deferred: deferred, verdict: result.verdict)
+        return PublishResult(
+            eventID: result.eventID,
+            outcomes: outcomes,
+            deferred: deferred,
+            verdict: result.verdict,
+            rateLimit: result.rateLimit
+        )
     }
 
     func subscribe(
