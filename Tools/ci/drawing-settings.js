@@ -4,22 +4,31 @@
 //
 //   osascript -l JavaScript Tools/ci/drawing-settings.js
 //
-// Each setting prints as on or off, or as unknown where AppKit doesn't answer.
+// Each setting prints as on or off, or as unknown where AppKit doesn't answer. A print that can't be made says why
+// and leaves the job to go on: it's only there to read failures by.
 
-ObjC.import("AppKit");
+function drawingSettings() {
+    ObjC.import("AppKit");
+    const workspace = $.NSWorkspace.sharedWorkspace;
+    const screen = $.NSScreen.mainScreen;
+    const settings = [
+        ["Reduce Motion", workspace.accessibilityDisplayShouldReduceMotion],
+        ["Reduce Transparency", workspace.accessibilityDisplayShouldReduceTransparency],
+        ["Increase Contrast", workspace.accessibilityDisplayShouldIncreaseContrast],
+        ["Differentiate Without Color", workspace.accessibilityDisplayShouldDifferentiateWithoutColor],
+        ["VoiceOver", workspace.isVoiceOverEnabled],
+        ["Switch Control", workspace.isSwitchControlEnabled],
+    ];
+    const state = isOn => (typeof isOn === "boolean" ? (isOn ? "on" : "off") : "unknown");
+    return [`The main display's scale: ${screen.isNil() ? "no display" : screen.backingScaleFactor}`]
+        .concat(settings.map(([name, isOn]) => `${name}: ${state(isOn)}`))
+        .join("\n");
+}
 
-const workspace = $.NSWorkspace.sharedWorkspace;
-const screen = $.NSScreen.mainScreen;
-const settings = [
-    ["Reduce Motion", workspace.accessibilityDisplayShouldReduceMotion],
-    ["Reduce Transparency", workspace.accessibilityDisplayShouldReduceTransparency],
-    ["Increase Contrast", workspace.accessibilityDisplayShouldIncreaseContrast],
-    ["Differentiate Without Color", workspace.accessibilityDisplayShouldDifferentiateWithoutColor],
-    ["VoiceOver", workspace.isVoiceOverEnabled],
-    ["Switch Control", workspace.isSwitchControlEnabled],
-];
-const state = isOn => (typeof isOn === "boolean" ? (isOn ? "on" : "off") : "unknown");
-
-[`The main display's scale: ${screen.isNil() ? "no display" : screen.backingScaleFactor}`]
-    .concat(settings.map(([name, isOn]) => `${name}: ${state(isOn)}`))
-    .join("\n");
+let printed;
+try {
+    printed = drawingSettings();
+} catch (error) {
+    printed = `Couldn't read the drawing settings: ${error}`;
+}
+printed;
