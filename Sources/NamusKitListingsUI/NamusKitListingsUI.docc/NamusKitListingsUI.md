@@ -167,8 +167,8 @@ PhotoSlotGrid(model.photos, maximum: model.limit(for: .photos) ?? .max) {
 
 A photo removed leaves the form at once, as the grid removes without asking. The centre keeps it, its upload and its
 bytes, while ``ListingDraftModel/photoRemoval``'s toast shows, so its Undo puts the photo back where it was; once the
-toast goes, or the draft is submitted, the centre drops the photo and deletes its uploaded copy. The toast's words are
-the app's.
+toast goes, the form goes (``ListingDraftModel/leave()``), or the draft is submitted, the centre drops the photo and
+deletes its uploaded copy. The toast's words are the app's.
 
 ## Saved searches' alerts
 
