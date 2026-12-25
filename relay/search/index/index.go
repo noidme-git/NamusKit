@@ -21,12 +21,18 @@ type Index struct {
 	all     postings                 // every document held
 	words   map[string]postings      // the documents whose fields hold each word key, in any field
 	lengths map[doc.Field]int        // how many words each field holds, over every document held
+	topics  map[string]postings      // the documents with each topic (t): a category, or one of its ancestors
+	cells   map[string]postings      // the documents with each cell (g), at every length they give
+	labels  map[label]postings       // the documents with each label in the namespace (l)
+	prices  []*entry                 // the documents with a price, as byPrice orders them
 }
 
 // entry is one document the index holds.
 type entry struct {
-	slot int // when the index took it, counted from 0: the order every list of documents keeps
-	doc  doc.Doc
+	slot   int // when the index took it, counted from 0: the order every list of documents keeps
+	doc    doc.Doc
+	price  float64 // its price's amount, as a number, when priced
+	priced bool    // whether it has a price
 }
 
 // New makes an empty index that orders what it finds with ranker, made by rank.New, and takes the time from now. It
@@ -41,6 +47,9 @@ func New(ranker rank.Ranker, now func() time.Time) (*Index, error) {
 		held:    map[nostr.Address]*entry{},
 		words:   map[string]postings{},
 		lengths: map[doc.Field]int{},
+		topics:  map[string]postings{},
+		cells:   map[string]postings{},
+		labels:  map[label]postings{},
 	}, nil
 }
 
@@ -66,8 +75,8 @@ func (x *Index) Put(d doc.Doc) Outcome {
 	return Added
 }
 
-// Search gives the scores of the documents q finds, in q's order, the first first: each names its document by ID,
-// and gives its place in the order, as a cursor after it marks it.
+// Search gives the scores of the documents q finds, in q's order, the first first, and no more than its filter's
+// limit: each names its document by ID, and gives its place in the order, as a cursor after it marks it.
 func (x *Index) Search(q query.Query) []rank.Score {
 	x.lock.Lock()
 	defer x.lock.Unlock()
@@ -80,10 +89,13 @@ func (x *Index) Search(q query.Query) []rank.Score {
 		scores = append(scores, x.ranker.Score(e.doc, request, stats, now))
 	}
 	slices.SortFunc(scores, rank.Compare)
+	if limit := q.Filter.Limit; limit != nil && *limit < int64(len(scores)) {
+		scores = scores[:max(*limit, 0)]
+	}
 	return scores
 }
 
-// Count gives how many documents q finds.
+// Count gives how many documents q finds, whatever its filter's limit.
 func (x *Index) Count(q query.Query) int {
 	x.lock.Lock()
 	defer x.lock.Unlock()
@@ -93,6 +105,7 @@ func (x *Index) Count(q query.Query) int {
 // hold takes d into every list it belongs in, after every document held before it.
 func (x *Index) hold(d doc.Doc) {
 	e := &entry{slot: x.next, doc: d}
+	e.price, e.priced = amount(d.Price)
 	x.next++
 	x.held[d.Address] = e
 	x.all = x.all.with(e)
@@ -102,49 +115,19 @@ func (x *Index) hold(d doc.Doc) {
 	for field, words := range d.Words {
 		x.lengths[field] += len(words)
 	}
-}
-
-// find gives the documents that meet every condition of q, in the order the index took them.
-func (x *Index) find(q query.Query) []*entry {
-	words := lookups(q)
-	var found []*entry
-	for _, e := range x.narrowest(words) {
-		if x.matches(e, q, words) {
-			found = append(found, e)
-		}
+	for _, topic := range distinct(d.Topics) {
+		x.topics[topic] = x.topics[topic].with(e)
 	}
-	return found
-}
-
-// narrowest gives the shortest list that holds every document q can find: the postings of the word key fewest
-// documents hold, or every document held when q looks up no word.
-func (x *Index) narrowest(words []string) postings {
-	if len(words) == 0 {
-		return x.all
+	for _, cell := range distinct(d.Cells) {
+		x.cells[cell] = x.cells[cell].with(e)
 	}
-	shortest := x.words[words[0]]
-	for _, word := range words[1:] {
-		if list := x.words[word]; len(list) < len(shortest) {
-			shortest = list
-		}
+	for _, text := range distinct(d.Labels) {
+		x.labels[labelOf(text)] = x.labels[labelOf(text)].with(e)
 	}
-	return shortest
-}
-
-// matches reports whether e meets every condition of q: its fields hold each of words, q's lookups, and each of q's
-// phrases in a row in one field.
-func (x *Index) matches(e *entry, q query.Query, words []string) bool {
-	for _, word := range words {
-		if !x.words[word].holds(e) {
-			return false
-		}
+	if e.priced {
+		at, _ := slices.BinarySearchFunc(x.prices, e, byPrice)
+		x.prices = slices.Insert(x.prices, at, e)
 	}
-	for _, phrase := range q.Phrases {
-		if !hasPhrase(e.doc, phrase) {
-			return false
-		}
-	}
-	return true
 }
 
 // stats are what a ranking knows of the documents held, for the word keys words.
@@ -162,19 +145,6 @@ func (x *Index) stats(words []string) rank.Stats {
 	return stats
 }
 
-// lookups gives the word keys q looks up: its words, then its phrases' words, each once.
-func lookups(q query.Query) []string {
-	words := slices.Clone(q.Words)
-	for _, phrase := range q.Phrases {
-		for _, word := range phrase {
-			if !slices.Contains(words, word) {
-				words = append(words, word)
-			}
-		}
-	}
-	return words
-}
-
 // keysOf gives the word keys d's fields hold, each once.
 func keysOf(d doc.Doc) []string {
 	var keys []string
@@ -188,16 +158,4 @@ func keysOf(d doc.Doc) []string {
 		}
 	}
 	return keys
-}
-
-// hasPhrase reports whether one of d's fields holds phrase's keys in a row.
-func hasPhrase(d doc.Doc, phrase []string) bool {
-	for _, words := range d.Words {
-		for at := 0; at+len(phrase) <= len(words); at++ {
-			if slices.Equal(words[at:at+len(phrase)], phrase) {
-				return true
-			}
-		}
-	}
-	return false
 }

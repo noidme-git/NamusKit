@@ -9,6 +9,15 @@
 // documents' words and the queries', so the index never reads text: a search relay gives doc.NewBuilder and
 // query.NewParser the same key function, and the index finds a query's keys among its documents'.
 //
+// Beside the words, it keeps the documents with each topic (a listing's category and every ancestor of it), each
+// cell (its place, at every length it gives) and each label in the namespace (its attributes), and those with a price
+// in price order. A query's words, its filter's tag conditions, its area, the values its specs name and its price
+// range each give a list of documents, and the index checks those of the shortest against every condition: the
+// filter's, as nostr.Filter.Matches checks an event's, on the tags a document keeps (t, g and l), so no document meets
+// a condition on another tag; one of the area's cells; a price in the range, both ends included; and a label giving
+// each spec's value, or a whole number in its range. Search gives no more than the filter's limit; Count counts every
+// document found.
+//
 // It works in memory, with no I/O and no logging, and takes the time from the clock it's made with. Goroutines may
 // share an Index: each call holds it alone while it runs.
 //

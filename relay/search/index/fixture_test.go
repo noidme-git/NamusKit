@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/geohash"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/search/doc"
 	"github.com/noidme-git/NamusKit/relay/search/index"
@@ -58,9 +59,41 @@ func listing(n int, content string, tags ...[]string) nostr.Event {
 		Tags: append([][]string{{"d", "item-" + strconv.Itoa(n)}}, tags...), Content: content}
 }
 
+// madeAt is event, its version made at t.
+func madeAt(event nostr.Event, t time.Time) nostr.Event {
+	event.CreatedAt = t.Unix()
+	return event
+}
+
+// madeBy is event, made by author.
+func madeBy(event nostr.Event, author string) nostr.Event {
+	event.PubKey = author
+	return event
+}
+
+// place is the g tags of cell and of every cell holding it, from length 3 up, as a listing gives its place.
+func place(t *testing.T, cell string) [][]string {
+	t.Helper()
+	chain, err := geohash.Chain(cell, 3)
+	if err != nil {
+		t.Fatalf("Chain(%q): %v", cell, err)
+	}
+	var tags [][]string
+	for _, held := range chain {
+		tags = append(tags, []string{"g", held})
+	}
+	return tags
+}
+
 // text is a filter with search text alone.
 func text(search string) nostr.Filter {
 	return nostr.Filter{Search: &search}
+}
+
+// with is filter with search text.
+func with(filter nostr.Filter, search string) nostr.Filter {
+	filter.Search = &search
+	return filter
 }
 
 // params are a listings search's ranking parameters, as the listings template gives them.
