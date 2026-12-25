@@ -55,10 +55,14 @@ func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
 //   - Hold keeps the event with its reasons, unless it holds it already, and Held gives back the first reason;
 //   - SetAddress replaces what is kept of an address, and Live counts a key's addresses in a category that no
 //     deletion, sale or takedown freed and that haven't lapsed at the time Now gives, an address lapsing at its
-//     Expires.
+//     Expires;
+//   - SetTally replaces what is kept of a tally, and Tally gives it back, lapsed or not, as a relay may;
+//   - a held event a test marks approved (Held.Approved) is held no more: Held answers false for it, and Approved
+//     reports it, until Accept takes it, which drops it;
+//   - HeldAt reports an address of which Holds keeps a version that Held gives a reason for, or Approved reports.
 //
-// Its zero value knows nothing: no key seen, no address, no hold, and an empty ban list. Use a *Facts, from one
-// goroutine at a time, as a relay's plugin does.
+// Its zero value knows nothing: no key seen, no address, no hold, no tally, and an empty ban list. Use a *Facts,
+// from one goroutine at a time, as a relay's plugin does.
 type Facts struct {
 	// Now is the store's clock, which Live reads; nil for one that shows the zero Time, at which nothing has lapsed.
 	Now func() time.Time
@@ -72,14 +76,20 @@ type Facts struct {
 	BanList *bans.List
 	// Accepted are the events the relay accepted, in order.
 	Accepted []policy.Input
+	// Tallies are the tallies rules keep, by their names.
+	Tallies map[string]policy.Tally
 }
 
-// Held is an event a Facts holds for review: as it came, and every hold's reason, in the chain's order.
+// Held is an event a Facts holds for review: as it came, every hold's reason, in the chain's order, and whether a
+// moderator approved it.
 type Held struct {
 	// Input is the event as it came, its exact bytes in Raw.
 	Input policy.Input
 	// Reasons are every hold's reason; the first is the answer its sender got.
 	Reasons []nostr.Reason
+	// Approved reports that a moderator approved it: Held answers false for it, and Approved true, until Accept takes
+	// it, as the relay imports it.
+	Approved bool
 }
 
 // FirstSeen is when the relay first took an event by key, accepting it or holding it; false when it never has.
@@ -117,7 +127,28 @@ func (f *Facts) Held(id string) (nostr.Reason, bool) {
 	if !found || len(held.Reasons) == 0 {
 		return nostr.Reason{}, false
 	}
+	if held.Approved {
+		return nostr.Reason{}, false // approved, so held no more
+	}
 	return held.Reasons[0], true
+}
+
+// Approved reports whether the relay keeps an event by id that a moderator approved, which Accept hasn't taken yet.
+func (f *Facts) Approved(id string) bool {
+	held, found := f.Holds[id]
+	return found && held.Approved
+}
+
+// HeldAt reports whether Holds keeps a version of a that Held gives a reason for, or that Approved reports.
+func (f *Facts) HeldAt(a nostr.Address) bool {
+	for id, held := range f.Holds {
+		if at, has := held.Input.Event.Address(); has && at == a {
+			if _, isHeld := f.Held(id); isHeld || f.Approved(id) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Bans is BanList, or an empty list when it's nil.
@@ -130,6 +161,9 @@ func (f *Facts) Bans() *bans.List {
 
 // Accept records in as accepted, and its author as first seen at in.Now unless it was seen before.
 func (f *Facts) Accept(in policy.Input) {
+	if f.Approved(in.Event.ID) {
+		delete(f.Holds, in.Event.ID) // a moderator approved it, and the relay takes it now
+	}
 	f.Accepted = append(f.Accepted, in)
 	f.see(in)
 }
@@ -163,4 +197,17 @@ func (f *Facts) see(in policy.Input) {
 		f.Seen = map[string]time.Time{}
 	}
 	f.Seen[in.Event.PubKey] = in.Now
+}
+
+// Tally is the tally kept by name; the zero Tally when there's none.
+func (f *Facts) Tally(name string) policy.Tally {
+	return f.Tallies[name]
+}
+
+// SetTally records t by name, in place of what was kept.
+func (f *Facts) SetTally(name string, t policy.Tally) {
+	if f.Tallies == nil {
+		f.Tallies = map[string]policy.Tally{}
+	}
+	f.Tallies[name] = t
 }
