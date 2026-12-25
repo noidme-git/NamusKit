@@ -179,7 +179,7 @@ func TestAWatchPutAgainKeepsItsPaceUnlessItsSearchChanged(t *testing.T) {
 	f.read(t, lamp(t, "lamp-2", time.Minute))
 
 	f.at(2 * time.Minute)
-	renewed, _ := f.store.Get(lamps())
+	renewed, _, _ := f.store.Get(lamps())
 	renewed.Expires = renewed.Expires.Add(24 * time.Hour)
 	renewed.Pass = []byte{2}
 	f.put(t, lamps(), renewed)
@@ -219,7 +219,7 @@ func TestADroppedWatchHearsNoMore(t *testing.T) {
 	f.expectAlerts(t, "the first listing", "lamps:1")
 	f.at(time.Minute)
 	f.read(t, lamp(t, "lamp-2", time.Minute))
-	w, _ := f.store.Get(lamps())
+	w, _, _ := f.store.Get(lamps())
 	if err := f.store.Delete(lamps()); err != nil {
 		t.Fatal(err)
 	}

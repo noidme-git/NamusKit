@@ -72,7 +72,7 @@ func put(t *testing.T, store *watchstore.Store, key watch.Key, w watch.Watch) {
 // holds checks that store holds want under key, or no watch when want is nil.
 func holds(t *testing.T, store *watchstore.Store, key watch.Key, want *watch.Watch) {
 	t.Helper()
-	got, found := store.Get(key)
+	got, _, found := store.Get(key)
 	switch {
 	case want == nil && found:
 		t.Errorf("Get(%v) found %+v, want none", key.ID, got)
@@ -158,6 +158,186 @@ func TestReplayAfterARestart(t *testing.T) {
 	holds(t, again, kept, &first)
 	holds(t, again, deleted, nil)
 	holds(t, again, replaced, &newer)
+}
+
+// paceOf is the pace store keeps beside the watch under key, failing the test when it keeps no watch there.
+func paceOf(t *testing.T, store *watchstore.Store, key watch.Key) watch.Pace {
+	t.Helper()
+	_, pace, found := store.Get(key)
+	if !found {
+		t.Fatalf("Get(%v) found no watch", key.ID)
+	}
+	return pace
+}
+
+// keepsPace checks that store keeps want as the pace of the watch under key, by the step named: the same instants,
+// as a journal that writes the times and reads them back keeps them.
+func keepsPace(t *testing.T, store *watchstore.Store, key watch.Key, want watch.Pace, step string) {
+	t.Helper()
+	if got := paceOf(t, store, key); !got.Since.Equal(want.Since) || !got.Last.Equal(want.Last) {
+		t.Errorf("%s: the pace of %v is %v, want %v", step, key.ID, got, want)
+	}
+}
+
+// Beside each watch, the store keeps its pace (watch.Pace): a new watch counts from when it was put, with no alert,
+// and Alerted records its last alert. A watch put again with the same search (watch.Search), as when its device
+// renews it with another pass or end, keeps its pace; one put again with another search, or another quiet period,
+// starts afresh, from when it was put, and so does one put in place of one that has ended, whatever its search.
+func TestAWatchKeepsItsPace(t *testing.T) {
+	clock := testkit.NewManualClock(now)
+	store := open(t, t.TempDir(), clock)
+	key := watch.Key{Owner: alice, ID: "bikes"}
+	renewed, reordered, another, slower := sample(), sample(), sample(), sample()
+	renewed.Pass, renewed.Expires = []byte{0x09}, now.Add(48*time.Hour)
+	reordered.Cells = []string{"u4pru", "tdr1v"}
+	another.Topics = []string{"books"}
+	slower.Topics, slower.QuietPeriod = another.Topics, time.Hour
+	steps := []struct {
+		name string
+		do   func(t *testing.T)
+		want watch.Pace
+	}{
+		{"a new watch counts from when it was put", func(t *testing.T) { put(t, store, key, sample()) },
+			watch.Pace{Since: now}},
+		{"an alert is its last", func(t *testing.T) {
+			if err := store.Alerted(key, now.Add(time.Minute)); err != nil {
+				t.Fatalf("Alerted = %v", err)
+			}
+		}, watch.Pace{Since: now, Last: now.Add(time.Minute)}},
+		{"put again with another pass and end, as its device renews it",
+			func(t *testing.T) { put(t, store, key, renewed) }, watch.Pace{Since: now, Last: now.Add(time.Minute)}},
+		{"put again with its cells in another order", func(t *testing.T) { put(t, store, key, reordered) },
+			watch.Pace{Since: now, Last: now.Add(time.Minute)}},
+		{"put again with another search", func(t *testing.T) { put(t, store, key, another) },
+			watch.Pace{Since: now.Add(4 * time.Minute)}},
+		{"put again with another quiet period", func(t *testing.T) { put(t, store, key, slower) },
+			watch.Pace{Since: now.Add(5 * time.Minute)}},
+	}
+	for index, step := range steps { // each a minute after the one before
+		if index > 0 {
+			clock.Advance(time.Minute)
+		}
+		step.do(t)
+		keepsPace(t, store, key, step.want, step.name)
+	}
+}
+
+// Alerted records an alert of a watch the store keeps, and refuses, recording nothing, a key that isn't a watch's
+// (watch.ErrKey) and one with no watch (ErrNotFound): never put, another key's, deleted, or ended. A watch put in
+// place of one that has ended starts afresh, whatever its search.
+func TestAlertedFindsOnlyAWatchTheStoreKeeps(t *testing.T) {
+	clock := testkit.NewManualClock(now)
+	store := open(t, t.TempDir(), clock)
+	kept, deleted, ending := watch.Key{Owner: alice, ID: "bikes"}, watch.Key{Owner: alice, ID: "books"},
+		watch.Key{Owner: alice, ID: "beds"}
+	ends := sample()
+	ends.Expires = now.Add(time.Hour)
+	put(t, store, kept, sample())
+	put(t, store, deleted, sample())
+	put(t, store, ending, ends)
+	if err := store.Delete(deleted); err != nil {
+		t.Fatalf("Delete = %v", err)
+	}
+	clock.Advance(time.Hour)
+	tests := []struct {
+		name string
+		key  watch.Key
+		want error
+	}{
+		{"a watch the store keeps", kept, nil},
+		{"a key that isn't a watch's", watch.Key{Owner: "alice", ID: "bikes"}, watch.ErrKey},
+		{"a watch never put", watch.Key{Owner: alice, ID: "boats"}, watchstore.ErrNotFound},
+		{"another key's watch of the ID", watch.Key{Owner: bob, ID: "bikes"}, watchstore.ErrNotFound},
+		{"a watch deleted", deleted, watchstore.ErrNotFound},
+		{"a watch that has ended", ending, watchstore.ErrNotFound},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := store.Alerted(test.key, clock.Now()); !errors.Is(err, test.want) {
+				t.Errorf("Alerted = %v, want %v", err, test.want)
+			}
+		})
+	}
+	keepsPace(t, store, kept, watch.Pace{Since: now, Last: now.Add(time.Hour)}, "alerted")
+	renewed := ends // the same search, put once the watch has ended, before Expire dropped it
+	renewed.Expires = now.Add(2 * time.Hour)
+	put(t, store, ending, renewed)
+	keepsPace(t, store, ending, watch.Pace{Since: now.Add(time.Hour)}, "put in place of one that has ended")
+}
+
+// Each watch's pace outlasts a restart: the store opened again keeps each watch's pace as it was, its last alert
+// among it, from the line that recorded the alert as from a journal compacted from what the store kept; and a watch
+// renewed once the store opened again keeps the pace it read back.
+func TestAPaceOutlastsARestart(t *testing.T) {
+	dir, clock := t.TempDir(), testkit.NewManualClock(now)
+	alerted, waiting, goes := watch.Key{Owner: alice, ID: "bikes"}, watch.Key{Owner: bob, ID: "bikes"},
+		watch.Key{Owner: alice, ID: "books"}
+	renewed := sample()
+	renewed.Pass = []byte{0x09}
+
+	store := open(t, dir, clock)
+	put(t, store, alerted, sample())
+	put(t, store, goes, sample())
+	clock.Advance(time.Minute)
+	if err := store.Alerted(alerted, clock.Now()); err != nil {
+		t.Fatalf("Alerted = %v", err)
+	}
+	clock.Advance(time.Minute)
+	put(t, store, waiting, sample())
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+
+	again := open(t, dir, clock)
+	keepsPace(t, again, alerted, watch.Pace{Since: now, Last: now.Add(time.Minute)}, "opened again")
+	keepsPace(t, again, waiting, watch.Pace{Since: now.Add(2 * time.Minute)}, "opened again")
+	clock.Advance(time.Minute)
+	put(t, again, alerted, renewed)
+	keepsPace(t, again, alerted, watch.Pace{Since: now, Last: now.Add(time.Minute)}, "renewed once opened again")
+	clock.Advance(time.Minute)
+	if err := again.Alerted(waiting, clock.Now()); err != nil {
+		t.Fatalf("Alerted = %v", err)
+	}
+	if err := again.Delete(goes); err != nil {
+		t.Fatalf("Delete = %v", err)
+	}
+	again.Expire() // compacts the journal, as it holds a watch deleted
+	if err := again.Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+
+	compacted := open(t, dir, clock)
+	keepsPace(t, compacted, alerted, watch.Pace{Since: now, Last: now.Add(time.Minute)}, "compacted")
+	keepsPace(t, compacted, waiting, watch.Pace{Since: now.Add(2 * time.Minute), Last: now.Add(4 * time.Minute)},
+		"compacted")
+}
+
+// A line that puts a watch without its pace isn't one the store writes: the store refuses to open on it, as on any
+// line that isn't its record, rather than read a pace that would count every listing ever published as new.
+func TestAWatchWithoutItsPaceIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	type line struct {
+		Owner string         `json:"owner"`
+		ID    string         `json:"id"`
+		Watch map[string]any `json:"watch"`
+	}
+	written, err := journal.Open[line](journal.Options{Dir: dir, Name: "watches"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := map[string]any{"cells": []string{"tdr1v"}, "topics": []string{}, "labelNamespace": "", "labels": []string{},
+		"kinds": []int{30402}, "quietPeriod": 0, "pass": "AQ==", "expires": now.Add(time.Hour)}
+	if err := written.Append(line{Owner: alice, ID: "bikes", Watch: w}); err != nil {
+		t.Fatal(err)
+	}
+	if err := written.Close(); err != nil {
+		t.Fatal(err)
+	}
+	clock := testkit.NewManualClock(now)
+	if _, err := watchstore.Open(watchstore.Options{Dir: dir, Name: "watches", Limits: watchstore.DefaultLimits(),
+		Now: clock.Now}); !errors.Is(err, journal.ErrDamaged) {
+		t.Errorf("Open = %v, want journal.ErrDamaged", err)
+	}
 }
 
 // A watch ends at its Expires, on the matcher's clock: from then the store holds no watch under its key, Expire
@@ -340,7 +520,7 @@ func TestTheStoreKeepsItsOwnCopy(t *testing.T) {
 	key, w := watch.Key{Owner: alice, ID: "bikes"}, sample()
 	put(t, store, key, w)
 	w.Cells[0], w.Topics[0], w.Labels[0], w.Kinds[0], w.Pass[0] = "zzzzz", "z", "z", 1, 0x7f
-	got, _ := store.Get(key)
+	got, _, _ := store.Get(key)
 	got.Cells[1], got.Pass[1] = "yyyyy", 0x01
 	want := sample()
 	holds(t, store, key, &want)

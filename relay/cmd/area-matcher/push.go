@@ -81,7 +81,7 @@ func newPusher(store *watchstore.Store, profile func() profile, options pushclie
 // again a request that has no answer; a push that ends otherwise isn't sent again, as the next alert of the watch
 // counts what's new by then.
 func (p *pusher) push(ctx context.Context, a alert) {
-	w, found := p.store.Get(a.key)
+	w, _, found := p.store.Get(a.key)
 	if !found {
 		p.count(countAlertsEnded, 1)
 		return

@@ -139,7 +139,7 @@ func TestAWatchIsPutAndDeleted(t *testing.T) {
 	answer := f.do(f.signed(t, alice(), http.MethodPut, "/watch/v1/saved%2F6%20b", watchBody))
 	wantStatus(t, "the put", answer, http.StatusNoContent)
 	key := watch.Key{Owner: alice().PublicKey(), ID: "saved/6 b"}
-	kept, found := f.store.Get(key)
+	kept, _, found := f.store.Get(key)
 	if !found || !slices.Equal(kept.Cells, []string{"tdr1v", "tdr1y"}) || kept.QuietPeriod != 15*time.Minute ||
 		!kept.Expires.Equal(time.Unix(1_800_086_400, 0)) {
 		t.Fatalf("the store keeps %+v (%t) under the owner's key, want the watch put", kept, found)
@@ -148,7 +148,7 @@ func TestAWatchIsPutAndDeleted(t *testing.T) {
 	f.clock.Advance(time.Second)
 	wantStatus(t, "the delete", f.do(f.signed(t, alice(), http.MethodDelete, "/watch/v1/saved%2F6%20b", "")),
 		http.StatusNoContent)
-	if _, found := f.store.Get(key); found {
+	if _, _, found := f.store.Get(key); found {
 		t.Fatal("the store keeps the watch deleted")
 	}
 	f.clock.Advance(time.Second)
@@ -174,11 +174,11 @@ func TestAnotherKeyReachesOnlyItsOwnWatches(t *testing.T) {
 	other := strings.Replace(watchBody, `"tdr1v","tdr1y"`, `"u4pru"`, 1)
 	wantStatus(t, "bob's put", f.do(f.signed(t, bob(), http.MethodPut, "/watch/v1/saved-1", other)),
 		http.StatusNoContent)
-	alices, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"})
+	alices, _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"})
 	if !found || !slices.Equal(alices.Cells, []string{"tdr1v", "tdr1y"}) {
 		t.Errorf("alice's watch is %+v (%t), want hers as she put it", alices, found)
 	}
-	bobs, found := f.store.Get(watch.Key{Owner: bob().PublicKey(), ID: "saved-1"})
+	bobs, _, found := f.store.Get(watch.Key{Owner: bob().PublicKey(), ID: "saved-1"})
 	if !found || !slices.Equal(bobs.Cells, []string{"u4pru"}) {
 		t.Errorf("bob's watch is %+v (%t), want his own", bobs, found)
 	}
@@ -203,13 +203,13 @@ func TestACredentialIsTakenOnce(t *testing.T) {
 	f.clock.Advance(time.Second)
 	answer := send(http.MethodPut, put, watchBody)
 	wantStatus(t, "the put copied", answer, http.StatusUnauthorized)
-	if _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"}); found {
+	if _, _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"}); found {
 		t.Fatal("a put copied brought back the watch its owner deleted")
 	}
 	wantStatus(t, "the put again", f.do(f.signed(t, alice(), http.MethodPut, "/watch/v1/saved-1", watchBody)),
 		http.StatusNoContent)
 	wantStatus(t, "the delete copied", send(http.MethodDelete, remove, ""), http.StatusUnauthorized)
-	if _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"}); !found {
+	if _, _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"}); !found {
 		t.Fatal("a delete copied removed the watch its owner put back")
 	}
 }
@@ -320,7 +320,7 @@ func TestTheAPIRefuses(t *testing.T) {
 			if len(f.told) > 0 {
 				t.Errorf("a refused request told of %v", f.told)
 			}
-			if _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"}); found {
+			if _, _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"}); found {
 				t.Error("a refused request put a watch")
 			}
 		})
@@ -406,7 +406,7 @@ func TestTheKitsRequestsAreTaken(t *testing.T) {
 		r := f.signed(t, alice(), want.Method, want.Path, want.Body)
 		r.Header.Set("Content-Type", want.ContentType)
 		wantStatus(t, c.Name, f.do(r), http.StatusNoContent)
-		_, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: in.ID})
+		_, _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: in.ID})
 		if found != (in.Operation == "register") {
 			t.Errorf("after the %s, the store keeps a watch under the ID: %t", in.Operation, found)
 		}

@@ -230,7 +230,7 @@ func TestAPushIsCountedAsItEnds(t *testing.T) {
 // deleted before it goes sends nothing, and is counted.
 func TestAnAlertGoesWhereTheWatchAndTheProfileSayWhenItGoes(t *testing.T) {
 	f := newPushFixture(t, taken)
-	again, found := f.store.Get(lamps())
+	again, _, found := f.store.Get(lamps())
 	if !found {
 		t.Fatal("the fixture keeps no watch of lamps")
 	}

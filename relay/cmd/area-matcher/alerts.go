@@ -99,7 +99,7 @@ func (a *alerter) matched(now time.Time, key watch.Key, l nip99.Listing, v watch
 // throttle sends now: zero for none, or for a watch the store no longer keeps. Its caller holds the lock while add
 // reads the store, so a watch deleted meanwhile is dropped after it, never kept again.
 func (a *alerter) add(now time.Time, key watch.Key, l nip99.Listing, v watch.Version) int {
-	w, isKept := a.store.Get(key)
+	w, _, isKept := a.store.Get(key)
 	if !isKept {
 		return 0
 	}

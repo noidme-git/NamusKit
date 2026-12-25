@@ -130,7 +130,7 @@ func TestEndedWatchesAreDroppedEachMinute(t *testing.T) {
 	if keys := <-ended; !slices.Equal(keys, []watch.Key{key}) {
 		t.Errorf("the expiry dropped %v, want the watch that ended", keys)
 	}
-	if _, found := store.Get(key); found {
+	if _, _, found := store.Get(key); found {
 		t.Error("the store keeps the watch that ended")
 	}
 	stop()
