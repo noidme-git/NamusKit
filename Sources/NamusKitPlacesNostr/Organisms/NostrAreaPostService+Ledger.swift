@@ -7,8 +7,9 @@ import NamusKitSync
 import NamusKitWire
 
 /// Where each of the person's posts went: the relays that may hold it, by its ID or its address, kept in a file store
-/// so its withdrawal reaches each of them after a relaunch too, even a relay the app has since dropped; with its kind,
-/// for the withdrawal's `k` tag, and under signing for each cell, the cell its signer was chosen for.
+/// so its withdrawal reaches each of them after a relaunch too, even a relay the app no longer names, while its relay
+/// service still holds it; with its kind, for the withdrawal's `k` tag, and under signing for each cell, the cell its
+/// signer was chosen for.
 ///
 /// Each post has a file of its own, named by the SHA-256 of its name, in a NamusKitWire envelope whose form number
 /// comes before the record as JSON. A file in a newer form than this version of the kit reads can't be read, so it's
@@ -114,9 +115,9 @@ extension NostrAreaPostService {
     /// Withdraws `targets`, once for `key`: a deletion (NIP-09) of each, by the key that signed it, to every configured
     /// relay and every relay it was recorded on, or every mirror when no record of it was kept, as it may be on any of
     /// them. Done once each configured relay has the deletion; a mirror that failed or didn't answer stays recorded, so
-    /// a later withdrawal of the post tries it again. Someone else's posts are left out. Sent again with `key` while
-    /// the first is being sent, it waits for that one's answer; a withdrawal runs to its answer even when the task that
-    /// asked for it is cancelled.
+    /// a later withdrawal of the post tries it again, and so does a recorded relay the relay service no longer holds,
+    /// which isn't sent it. Someone else's posts are left out. Sent again with `key` while the first is being sent, it
+    /// waits for that one's answer; a withdrawal runs to its answer even when the task that asked for it is cancelled.
     ///
     /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, ``AreaPostError/unavailable`` when
     ///   where a post went can't be read now, before anything is sent, and what the relays' answers mean.

@@ -39,7 +39,9 @@ import Synchronization
 ///   them. Withdrawing sends a deletion (NIP-09), with an `e` tag for each ID, an `a` for each address and a `k` for
 ///   each kind, never a deletion's, to every configured relay and every relay recorded for the posts, or every mirror
 ///   for a post with no record; through the transport as posts go: mined when a relay asks for proof of work, and the
-///   same deletion sent again when a withdrawal is tried again after a lost answer.
+///   same deletion sent again when a withdrawal is tried again after a lost answer. A recorded relay is reached only
+///   while the `RelayService` still holds it: one removed from the app's pool isn't sent the deletion, and stays
+///   recorded until a withdrawal reaches it.
 /// - **A write is answered once for its key** while the service runs. One that throws leaves its key without an
 ///   answer: sent again, the transport sends the same event, which a relay that has it answers as a duplicate, so
 ///   trying again after a lost answer, a relaunch among them, never posts twice.
