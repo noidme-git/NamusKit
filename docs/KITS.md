@@ -44,7 +44,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 |---|---|---|---|---|
 | 1 | NamusKitCore | Base | logging (`LogSink`), secrets (`SecretStore`, keychain), settings (`KeyValueStore`), files, a registry kits add themselves to, data wipe, diagnostics, a stopwatch on an injected clock (`Stopwatch`), work held to a time limit on it (`Deadline`), waits that grow between tries (`Backoff`) | 1 |
 | 2 | NamusKitWire | Base | encoding: binary fields and framing, TLV records, versioned formats, strict and canonical JSON, base64url and hex | 1 |
-| 3 | NamusKitIdentity | Identity | keys, signing and verifying, sealing and opening (CryptoKit), identities and their storage, install attestation with App Attest, behind a port | 1 |
+| 3 | NamusKitIdentity | Identity | keys, signing and verifying, sealing and opening (CryptoKit), sealing any secret with a passphrase (scrypt and XChaCha20-Poly1305), identities and their storage, install attestation with App Attest, behind a port | 1 |
 | 4 | NamusKitAPI | Network | HTTP API clients: endpoints, requests, retries with backoff, auth hooks, decoding, a network route (direct or private), a write budget | 1 |
 | 5 | NamusKitRealtime | Network | WebSocket connections: reconnect with backoff, heartbeats, make-before-break handover on network changes | 2 |
 | 6 | NamusKitNostr | Network | the Nostr protocol: events, signatures, relay pool, subscriptions, encrypted direct messages and gift wraps, addresses and deletions, lists with private items, and a Blossom client for blobs | 2 |
