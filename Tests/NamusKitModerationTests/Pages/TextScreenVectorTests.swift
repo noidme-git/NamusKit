@@ -297,7 +297,7 @@ extension TextScreenVectorTests {
         Sample("verhoeff", .numbers, "3141 5926 5351", [
             Found("number", "contact", "3141 5926 5351"), Found("identity", "identity-number", "3141 5926 5351")
         ]),
-        // The check digit a permutation table with two entries swapped gives: only the standard tables refuse it.
+        // The check digit a permutation table with two entries swapped gives, which the standard tables refuse.
         Sample("verhoeff-check-digit-wrong", .numbers, "3141 5926 5352", [Found("number", "contact", "3141 5926 5352")])
     ]
 

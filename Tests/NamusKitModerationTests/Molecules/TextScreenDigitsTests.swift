@@ -124,7 +124,7 @@ struct TextScreenDigitsTests {
         #expect(screen.found(in: "id 3141 5926 5351 1").isEmpty, "a longer run")
     }
 
-    /// The fifth digit from the right reads by the fifth of Verhoeff's eight permutations, the first applied four
+    /// The fifth digit from the right, at position 4, reads by Verhoeff's permutation for position 1 applied four
     /// times. 3141 5926 5351 has a 6 there, where that permutation and one with its 6 and 8 swapped differ, so it
     /// passes the standard check, as a relay's detector finds it, and 3141 5926 5352 passes only the swapped one.
     @Test("Verhoeff's check reads every place by its standard permutation")
