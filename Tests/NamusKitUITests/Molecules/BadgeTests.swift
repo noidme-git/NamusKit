@@ -121,6 +121,19 @@ struct BadgeMetricsTests {
         #expect(Self.side(BadgeTokens(minimumSide: 24), .compact, textScale: 1.5) == 27)
     }
 
+    /// Telugu's marks under a wrapped badge's words drew past its fill at the largest text size, where the space
+    /// under them stayed at the smallest spacing.
+    @Test("A badge's words on one line have no space above and below; wrapped, the room for their marks, as it grows")
+    func verticalPadding() {
+        let spacing = Spacing.standard
+        for textScale in [1, 1.5, 3.33] as [CGFloat] {
+            let room = TextMarkRoom.room(spacing: spacing, textScale: textScale)
+            #expect(BadgeMetrics.verticalPadding(stacksContent: false, spacing: spacing, typeScale: textScale) == 0)
+            #expect(BadgeMetrics.verticalPadding(stacksContent: true, spacing: spacing, typeScale: textScale) == room)
+        }
+        #expect(BadgeMetrics.verticalPadding(stacksContent: true, spacing: spacing, typeScale: 3.33) == 8)
+    }
+
     @Test("A least side below 2 points, or one that isn't a number, is 2 points at every density",
           arguments: [-4, 0, 1, CGFloat.nan])
     func sideFloor(token: CGFloat) {

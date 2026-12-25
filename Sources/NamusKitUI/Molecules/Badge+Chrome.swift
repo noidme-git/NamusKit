@@ -20,6 +20,7 @@ private struct BadgeChrome: ViewModifier {
 
     @Environment(\.resolvedTheme) private var theme
     @TextScale(relativeTo: .caption) private var textScale
+    @TypeScale(relativeTo: .caption) private var typeScale
 
     func body(content: Content) -> some View {
         let palette = theme.palette
@@ -31,7 +32,11 @@ private struct BadgeChrome: ViewModifier {
             .padding(.horizontal, theme.spacing.xSmall + theme.spacing.xxSmall)
             .padding(
                 .vertical,
-                BadgeMetrics.verticalPadding(stacksContent: theme.stacksContent, spacing: theme.spacing)
+                BadgeMetrics.verticalPadding(
+                    stacksContent: theme.stacksContent,
+                    spacing: theme.spacing,
+                    typeScale: typeScale
+                )
             )
             .frame(minWidth: minimumSide, minHeight: minimumSide)
             .background(isMuted ? palette.fill : palette[tone].fill, in: theme.corners.smallControl)
