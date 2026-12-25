@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/monitor"
+	"github.com/noidme-git/NamusKit/relay/monitor/monitortest"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
@@ -109,10 +111,18 @@ func run(t *testing.T, m *monitor.Monitor) func() {
 	}
 }
 
-// newMonitor makes a monitor of canaries on c, which tells n.
+// newMonitor makes a monitor of canaries on c, which tells n, and keeps what it told in a store that starts empty, as
+// a first run's does.
 func newMonitor(t *testing.T, c clock, n monitor.Notifier, canaries ...monitor.Canary) *monitor.Monitor {
 	t.Helper()
-	m, err := monitor.New(canaries, n, monitor.Options{Every: every, Timeout: timeLimit, Clock: c})
+	return newMonitorTold(t, c, n, monitortest.NewToldStore(nil), canaries...)
+}
+
+// newMonitorTold makes a monitor of canaries on c, which tells n, and keeps what it told in told.
+func newMonitorTold(t *testing.T, c clock, n monitor.Notifier, told monitor.ToldStore,
+	canaries ...monitor.Canary) *monitor.Monitor {
+	t.Helper()
+	m, err := monitor.New(canaries, n, monitor.Options{Every: every, Timeout: timeLimit, Clock: c, Told: told})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -225,21 +235,23 @@ func TestACheckThatOutlastsItsTimeLimitFails(t *testing.T) {
 
 func TestNewRefusesAMonitorThatCantRun(t *testing.T) {
 	ok := scripted("relay.nip11")
+	told := monitortest.NewToldStore(nil)
+	options := monitor.Options{Every: every, Told: told}
 	tests := []struct {
 		name     string
 		canaries []monitor.Canary
 		notifier monitor.Notifier
 		options  monitor.Options
 	}{
-		{"no canary", nil, &notifier{}, monitor.Options{Every: every}},
-		{"a canary with no name", []monitor.Canary{{Check: ok.Check}}, &notifier{}, monitor.Options{Every: every}},
-		{"a canary with no check", []monitor.Canary{{Name: "relay.nip11"}}, &notifier{},
-			monitor.Options{Every: every}},
-		{"two canaries of one name", []monitor.Canary{ok, ok}, &notifier{}, monitor.Options{Every: every}},
-		{"no notifier", []monitor.Canary{ok}, nil, monitor.Options{Every: every}},
-		{"no interval", []monitor.Canary{ok}, &notifier{}, monitor.Options{}},
+		{"no canary", nil, &notifier{}, options},
+		{"a canary with no name", []monitor.Canary{{Check: ok.Check}}, &notifier{}, options},
+		{"a canary with no check", []monitor.Canary{{Name: "relay.nip11"}}, &notifier{}, options},
+		{"two canaries of one name", []monitor.Canary{ok, ok}, &notifier{}, options},
+		{"no notifier", []monitor.Canary{ok}, nil, options},
+		{"no interval", []monitor.Canary{ok}, &notifier{}, monitor.Options{Told: told}},
 		{"a time limit below zero", []monitor.Canary{ok}, &notifier{},
-			monitor.Options{Every: every, Timeout: -time.Second}},
+			monitor.Options{Every: every, Timeout: -time.Second, Told: told}},
+		{"no store of what it told", []monitor.Canary{ok}, &notifier{}, monitor.Options{Every: every}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -247,5 +259,77 @@ func TestNewRefusesAMonitorThatCantRun(t *testing.T) {
 				t.Errorf("got %v, want ErrOptions", err)
 			}
 		})
+	}
+}
+
+// A monitor that starts again tells of what changed while none ran: a canary whose last alert said failing and that
+// passes now is told of as passing, and one the operator already heard is failing, and that still fails, isn't told
+// of again.
+func TestAChangeWhileNoMonitorRanIsToldWhenOneStarts(t *testing.T) {
+	c, told := newClock(), &notifier{}
+	store := monitortest.NewToldStore(map[string]monitor.State{"relay.nip11": monitor.Failing,
+		"gate.login": monitor.Failing, "push.hello.gone": monitor.Failing})
+	m := newMonitorTold(t, c, told, store,
+		scripted("relay.nip11"), scripted("gate.login", down), scripted("blob.head", down))
+	stop := run(t, m)
+	c.awaitWait(every)
+	stop()
+
+	want := [][]monitor.Alert{{
+		{Canary: "relay.nip11", State: monitor.Passing, At: at(1)},
+		{Canary: "blob.head", State: monitor.Failing, At: at(1), Cause: down.Error()},
+	}}
+	if got := told.alerts(); !reflect.DeepEqual(got, want) {
+		t.Errorf("told\n%v\nwant\n%v", got, want)
+	}
+	// What it keeps names its own canaries alone.
+	wantKept := map[string]monitor.State{"relay.nip11": monitor.Passing, "gate.login": monitor.Failing,
+		"blob.head": monitor.Failing}
+	if got := store.Told(); !reflect.DeepEqual(got, wantKept) {
+		t.Errorf("kept %v, want %v", got, wantKept)
+	}
+}
+
+// What a monitor told is kept once the notifier took it, and only then; a store that fails to keep it is asked again
+// after the next round, and the monitor says so in its log.
+func TestWhatTheOperatorWasToldIsKeptOnceToldAndAgainAfterAFailedSave(t *testing.T) {
+	c, n := newClock(), &notifier{fail: []bool{true}}
+	store := monitortest.NewToldStore(nil, true)
+	var lock sync.Mutex
+	var lines []string
+	m, err := monitor.New([]monitor.Canary{scripted("blob.head", down, down, down, down)}, n,
+		monitor.Options{Every: every, Timeout: timeLimit, Clock: c, Told: store, Log: func(line string) {
+			lock.Lock()
+			defer lock.Unlock()
+			lines = append(lines, line)
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop := run(t, m)
+	wantKept := []map[string]monitor.State{
+		{},                             // round 1: the notifier failed, so nothing was told
+		{},                             // round 2: told, and the store failed to keep it
+		{"blob.head": monitor.Failing}, // round 3: kept, with nothing new to tell
+		{"blob.head": monitor.Failing}, // round 4: nothing changed
+	}
+	for round, want := range wantKept {
+		c.awaitWait(every)
+		if got := store.Told(); !reflect.DeepEqual(got, want) {
+			t.Errorf("after round %d, kept %v, want %v", round+1, got, want)
+		}
+		if round < len(wantKept)-1 {
+			c.Advance(every)
+		}
+	}
+	stop()
+	if got := len(n.alerts()); got != 1 {
+		t.Errorf("told %d times, want once", got)
+	}
+	lock.Lock()
+	defer lock.Unlock()
+	if !slices.Contains(lines, "monitor: what the operator was told isn't kept (the store failed); keeping it after "+
+		"the next round") {
+		t.Errorf("logged %q, want a line that the store failed", lines)
 	}
 }

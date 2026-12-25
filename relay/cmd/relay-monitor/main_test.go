@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
@@ -95,9 +96,10 @@ func operator() *contracttest.Mailbox {
 	return contracttest.NewMailbox("operator", nil, time.Now, wrap.Options{})
 }
 
-// files are the files the program reads, in a folder of the test's.
+// files are the files the program reads, in a folder of the test's, and the told journal it keeps there, which
+// isn't there until it makes it.
 type files struct {
-	instance, push, key, webhook string
+	instance, push, key, webhook, state string
 }
 
 // writeFile writes text to the file at path, with mode.
@@ -117,7 +119,8 @@ func writeFiles(t *testing.T, canaries string) files {
 	t.Helper()
 	dir := t.TempDir()
 	f := files{instance: filepath.Join(dir, "instance.json"), push: filepath.Join(dir, "push.json"),
-		key: filepath.Join(dir, "monitor.key"), webhook: filepath.Join(dir, "alerts-webhook")}
+		key: filepath.Join(dir, "monitor.key"), webhook: filepath.Join(dir, "alerts-webhook"),
+		state: filepath.Join(dir, "told")}
 	token := filepath.Join(dir, "alerts-token")
 	writeFile(t, f.key, keyText()+"\n", 0o600)
 	writeFile(t, f.webhook, "https://hooks.example.org/alerts?token="+hiddenWord+"\n", 0o600)
@@ -330,7 +333,8 @@ func TestTheProgramChecksAnInstancesModulesAndAlertsItsOperatorUntilStopped(t *t
 		t.Run(test.name, func(t *testing.T) {
 			m := serveModules(t)
 			f := writeFiles(t, canaries(test.alerts))
-			p := startProgram(t, m, "-instance", f.instance, "-refusal", refusal, "-blob", canaryBlob, "-push", f.push)
+			p := startProgram(t, m, "-instance", f.instance, "-state", f.state, "-refusal", refusal, "-blob", canaryBlob,
+				"-push", f.push)
 
 			// The blob server keeps no blob, and every other module answers as it should: so an alert of
 			// blob.head alone shows that the program made each canary the instance asks for, and reached its
@@ -352,13 +356,70 @@ func TestTheProgramChecksAnInstancesModulesAndAlertsItsOperatorUntilStopped(t *t
 			if strings.Contains(stderr, hiddenWord) || strings.Contains(stderr, keyText()) {
 				t.Error("the program wrote a secret's value")
 			}
+			want := map[string]monitor.State{"relay.nip11": monitor.Passing, "relay.accepted": monitor.Passing,
+				"relay.refused": monitor.Passing, "gate.login": monitor.Passing, "search.listing": monitor.Passing,
+				"blob.head": monitor.Failing, "push.hello.sample": monitor.Passing}
+			if got := toldIn(t, f.state); !reflect.DeepEqual(got, want) {
+				t.Errorf("the program kept %v as told, want %v", got, want)
+			}
 		})
+	}
+}
+
+// keepTold keeps told in the told journal at path, as an earlier run of the program left it.
+func keepTold(t *testing.T, path string, told map[string]monitor.State) {
+	t.Helper()
+	journal, err := monitor.OpenToldJournal(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer journal.Close()
+	if err := journal.Save(told); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// toldIn is what the told journal at path holds.
+func toldIn(t *testing.T, path string) map[string]monitor.State {
+	t.Helper()
+	journal, err := monitor.OpenToldJournal(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer journal.Close()
+	told, err := journal.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return told
+}
+
+// The program tells what changed while it was stopped: its last run told the operator that relay.nip11 was failing,
+// and it passes now, so the first alert says so, beside the blob server's canary, which fails.
+func TestTheProgramTellsWhatChangedWhileItWasStopped(t *testing.T) {
+	m := serveModules(t)
+	f := writeFiles(t, canaries(webhookAlerts))
+	keepTold(t, f.state, map[string]monitor.State{"relay.nip11": monitor.Failing})
+	p := startProgram(t, m, "-instance", f.instance, "-state", f.state, "-refusal", refusal, "-blob", canaryBlob,
+		"-push", f.push)
+
+	lines := strings.Split(postedAlert(t, m, p), "\n")
+	if len(lines) != 2 || !strings.HasPrefix(lines[0], "relay.nip11 is passing since ") ||
+		!strings.HasPrefix(lines[1], "blob.head is failing since ") {
+		t.Errorf("alerted %q, want relay.nip11 passing, then blob.head failing", lines)
+	}
+	if status, stderr := p.stop(t); status != 0 {
+		t.Errorf("exited %d once stopped, want 0; it wrote:\n%s", status, stderr)
+	}
+	if got := toldIn(t, f.state); got["relay.nip11"] != monitor.Passing || got["blob.head"] != monitor.Failing {
+		t.Errorf("the program kept %v as told, want relay.nip11 passing and blob.head failing", got)
 	}
 }
 
 func TestTheProgramStartsOnlyWithWhatItNeeds(t *testing.T) {
 	args := func(f files, refusal string) []string {
-		return []string{"-instance", f.instance, "-refusal", refusal, "-blob", canaryBlob, "-push", f.push}
+		return []string{"-instance", f.instance, "-state", f.state, "-refusal", refusal, "-blob", canaryBlob,
+			"-push", f.push}
 	}
 	tests := []struct {
 		name       string
@@ -375,11 +436,14 @@ func TestTheProgramStartsOnlyWithWhatItNeeds(t *testing.T) {
 		{"an argument that isn't a flag", canaries(webhookAlerts), func(_ *testing.T, f files) []string {
 			return []string{"-instance", f.instance, "now"}
 		}, 2, "relay-monitor: an argument that isn't a flag\n"},
+		{"no told journal", canaries(webhookAlerts), func(_ *testing.T, f files) []string {
+			return []string{"-instance", f.instance, "-refusal", refusal, "-blob", canaryBlob, "-push", f.push}
+		}, 2, "relay-monitor: -state is required\n"},
 		{"a refusal written as no relay writes one", canaries(webhookAlerts), func(_ *testing.T, f files) []string {
 			return args(f, "not on this relay")
 		}, 2, "relay-monitor: -refusal isn't a reason as a relay writes one\n"},
 		{"an instance file that isn't there", canaries(webhookAlerts), func(_ *testing.T, f files) []string {
-			return []string{"-instance", f.instance + ".missing"}
+			return []string{"-instance", f.instance + ".missing", "-state", f.state}
 		}, 1, "no such file or directory\n"},
 		{"an instance file the format refuses", canaries(webhookAlerts), func(t *testing.T, f files) []string {
 			data, err := os.ReadFile(f.instance)
@@ -411,12 +475,20 @@ func TestTheProgramStartsOnlyWithWhatItNeeds(t *testing.T) {
 			return args(f, refusal)
 		}, 1, "push.json: $.apps.sample.key: not an X25519 public key: 64 hex digits\n"},
 		{"canaries it can't make", canaries(webhookAlerts), func(_ *testing.T, f files) []string {
-			return []string{"-instance", f.instance, "-blob", canaryBlob, "-push", f.push}
+			return []string{"-instance", f.instance, "-state", f.state, "-blob", canaryBlob, "-push", f.push}
 		}, 1, "the instance's canaries name a refused kind, and the setup gives no refusal to expect\n"},
 		{"alerts it can't send", canaries(webhookAlerts), func(t *testing.T, f files) []string {
 			writeFile(t, f.webhook, "http://hooks.example.org/alerts?token="+hiddenWord+"\n", 0o600)
 			return args(f, refusal)
 		}, 1, "the webhook's URL isn't one it posts to: https, or http to a loopback address\n"},
+		{"a told journal in a folder that isn't there", canaries(webhookAlerts), func(_ *testing.T, f files) []string {
+			f.state = filepath.Join(filepath.Dir(f.state), "missing", "told")
+			return args(f, refusal)
+		}, 1, "no such file or directory\n"},
+		{"a told journal that doesn't read", canaries(webhookAlerts), func(t *testing.T, f files) []string {
+			writeFile(t, f.state, "not a journal\n", 0o600)
+			return args(f, refusal)
+		}, 1, "relay-monitor: journal: a header that doesn't read\n"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

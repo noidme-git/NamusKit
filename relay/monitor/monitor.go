@@ -1,6 +1,7 @@
 package monitor
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,7 +23,7 @@ func (e Error) Error() string {
 // What New refuses.
 const (
 	// ErrOptions is a monitor New can't make: no canaries, a canary with no name or no check, two canaries of one
-	// name, no notifier, no interval between rounds, or a time limit below zero.
+	// name, no notifier, no interval between rounds, a time limit below zero, or no store of what it told.
 	ErrOptions Error = "monitor: options out of range"
 )
 
@@ -103,7 +104,18 @@ type Notifier interface {
 	Notify(ctx context.Context, alerts []Alert) error
 }
 
-// Options say how often a monitor checks, and on which clock.
+// ToldStore keeps what a monitor last told its operator of each canary, across the monitor's runs, so a monitor that
+// starts again tells of a canary whose state changed while none ran: one whose last alert said failing, say, and that
+// passes now. ToldJournal keeps it in a file. A monitor calls it from one goroutine at a time.
+type ToldStore interface {
+	// Load gives what was last told of each canary, by the canary's name: Passing or Failing. A canary it gives
+	// nothing for was told nothing, and a monitor takes it as passing, as it takes every canary of a first run.
+	Load() (map[string]State, error)
+	// Save keeps what was last told of each canary, by the canary's name, in place of all it kept before.
+	Save(told map[string]State) error
+}
+
+// Options say how often a monitor checks, on which clock, and where it keeps what it told.
 type Options struct {
 	// Every is how long a monitor waits after one round of checks before it starts the next. It has no default.
 	Every time.Duration
@@ -111,8 +123,11 @@ type Options struct {
 	Timeout time.Duration
 	// Clock is the time the monitor stamps alerts with and waits by; nil means the system's.
 	Clock Clock
-	// Log takes a line for each change of a canary's state and each notification that failed; nil means none. A
-	// line holds canaries' names, states, counts and fixed words only.
+	// Told keeps what the monitor last told of each canary, across its runs. It has no default: a monitor that
+	// forgot would leave the operator's last alert standing for a canary that changed while it was stopped.
+	Told ToldStore
+	// Log takes a line for each change of a canary's state, each notification that failed and each time Told failed
+	// to keep what was told; nil means none. A line holds canaries' names, states, counts and fixed words only.
 	Log func(line string)
 }
 
@@ -124,23 +139,26 @@ type Monitor struct {
 	every    time.Duration
 	timeout  time.Duration
 	clock    Clock
+	told     ToldStore
 	log      func(line string)
 	states   []canaryState // the canaries' states, in their order, which only Run's goroutine touches
+	unsaved  bool          // the store doesn't hold what the notifier was last told yet, which only Run touches
 }
 
 // canaryState is what a monitor knows of one canary.
 type canaryState struct {
-	seen  State     // what the last round saw
+	seen  State     // what the last round saw, or before any round, what the notifier was last told
 	since time.Time // when a round first saw it
 	cause string    // why it fails, as the last round saw; empty while it passes
-	told  State     // what the notifier was last told: Passing before any alert
+	told  State     // what the notifier was last told, in this run or an earlier one: Passing before any alert
 }
 
-// New makes a monitor of canaries, which tells notifier of their changes of state. It returns ErrOptions for no
-// canaries, a canary with no name or no check, two canaries of one name, no notifier, no interval between rounds,
-// or a time limit below zero.
+// New makes a monitor of canaries, which tells notifier of their changes of state from what opts.Told says it last
+// told of each. It returns ErrOptions for no canaries, a canary with no name or no check, two canaries of one name,
+// no notifier, no interval between rounds, a time limit below zero, or no told store; and Told's error, wrapped,
+// when it can't load what was told.
 func New(canaries []Canary, notifier Notifier, opts Options) (*Monitor, error) {
-	if len(canaries) == 0 || notifier == nil || opts.Every <= 0 || opts.Timeout < 0 {
+	if len(canaries) == 0 || notifier == nil || opts.Every <= 0 || opts.Timeout < 0 || opts.Told == nil {
 		return nil, ErrOptions
 	}
 	names := make(map[string]bool, len(canaries))
@@ -156,19 +174,26 @@ func New(canaries []Canary, notifier Notifier, opts Options) (*Monitor, error) {
 	if opts.Clock == nil {
 		opts.Clock = systemClock{}
 	}
+	told, err := opts.Told.Load()
+	if err != nil {
+		return nil, fmt.Errorf("monitor: what was told can't be loaded: %w", err)
+	}
 	states := make([]canaryState, len(canaries))
-	for index := range states {
-		states[index] = canaryState{seen: Passing, told: Passing}
+	for index, canary := range canaries {
+		last := cmp.Or(told[canary.Name], Passing)
+		states[index] = canaryState{seen: last, told: last}
 	}
 	return &Monitor{canaries: slices.Clone(canaries), notifier: notifier, every: opts.Every, timeout: opts.Timeout,
-		clock: opts.Clock, log: opts.Log, states: states}, nil
+		clock: opts.Clock, told: opts.Told, log: opts.Log, states: states}, nil
 }
 
 // Run runs a round of checks at once, then one each time the interval has passed since the last ended, until ctx
 // ends, and returns ctx's error. A round runs every canary's check at once, each within the time limit, and then
-// tells the notifier, in one call, of each canary whose state differs from what it was last told: so a canary that
-// changes state is told of once, and a canary that changes back before its alert went is told of no more. A round
-// that ctx ends before its checks do tells nothing. Run one Run of a monitor at a time.
+// tells the notifier, in one call, of each canary whose state differs from what it was last told, in this run or an
+// earlier one: so a canary that changes state is told of once, and a canary that changes back before its alert went
+// is told of no more. Once the notifier has taken a round's alerts, the round saves what it told of every canary in
+// the told store; a save that fails is made again after each round until one succeeds. A round that ctx ends before
+// its checks do tells nothing. Run one Run of a monitor at a time.
 func (m *Monitor) Run(ctx context.Context) error {
 	for {
 		m.round(ctx)
@@ -241,7 +266,7 @@ func (m *Monitor) see(index int, err error, at time.Time) {
 }
 
 // tell tells the notifier of each canary whose state differs from what it was last told, in one call within the
-// time limit, and records what it told once the call succeeds.
+// time limit, records what it told once the call succeeds, and saves it, or what an earlier save failed to keep.
 func (m *Monitor) tell(ctx context.Context) {
 	var alerts []Alert
 	var changed []int
@@ -253,19 +278,36 @@ func (m *Monitor) tell(ctx context.Context) {
 			Cause: state.cause})
 		changed = append(changed, index)
 	}
-	if len(alerts) == 0 {
+	if len(alerts) > 0 {
+		limited, stop := m.limited(ctx)
+		err := m.notifier.Notify(limited, alerts)
+		stop()
+		if err != nil {
+			m.logf("monitor: %d alerts not told (the notifier failed); telling them after the next round", len(alerts))
+		} else {
+			for _, index := range changed {
+				m.states[index].told = m.states[index].seen
+			}
+			m.unsaved = true
+		}
+	}
+	if m.unsaved {
+		m.save()
+	}
+}
+
+// save keeps what the notifier was last told of every canary in the told store, and logs that it didn't when the
+// store fails, so the next round saves again.
+func (m *Monitor) save() {
+	told := make(map[string]State, len(m.canaries))
+	for index, canary := range m.canaries {
+		told[canary.Name] = m.states[index].told
+	}
+	if err := m.told.Save(told); err != nil {
+		m.logf("monitor: what the operator was told isn't kept (the store failed); keeping it after the next round")
 		return
 	}
-	limited, stop := m.limited(ctx)
-	err := m.notifier.Notify(limited, alerts)
-	stop()
-	if err != nil {
-		m.logf("monitor: %d alerts not told (the notifier failed); telling them after the next round", len(alerts))
-		return
-	}
-	for _, index := range changed {
-		m.states[index].told = m.states[index].seen
-	}
+	m.unsaved = false
 }
 
 // logf writes a line to the monitor's log, if it has one. Its callers give it canaries' names, states, counts and

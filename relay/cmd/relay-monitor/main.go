@@ -2,14 +2,19 @@
 // the instance's operator when one stops doing what it should, and again when it's back, with package monitor. It
 // reads what to check, where, and where its alerts go from the instance file:
 //
-//	relay-monitor -instance <file> [-refusal <reason>] [-blob <sha256>] [-push <file>]
+//	relay-monitor -instance <file> -state <file> [-refusal <reason>] [-blob <sha256>] [-push <file>]
 //
 // The instance's canaries name the monitor's own key, which signs its canaries' events and logins and the alerts it
 // sends by gift wrap, and the channel its alerts go by: a webhook, at the URL in one of the instance's secrets, with
 // the credential in another when its service asks for one; or a gift wrap to the operator's key, published on the
 // relay the instance names, which the operator reads private messages on. Each secret is read from its file with
-// package keyfile. The flags give what the instance's
-// profiles and the operator's lists hold, which its file doesn't:
+// package keyfile.
+//
+// -state names the file the monitor keeps what it last told the operator of each canary in, as a told journal
+// (monitor.ToldJournal), in a folder that must be there: so when it starts again, it tells what changed while it was
+// stopped, such as a canary whose last alert said failing and that passes now.
+//
+// The other flags give what the instance's profiles and the operator's lists hold, which its file doesn't:
 //   - -refusal: the reason the relay's policy refuses the instance's refused kind with, as a relay writes it, such
 //     as "blocked: not on this relay [kinds]": required when the canaries name a refused kind;
 //   - -blob: the SHA-256, as 64 lowercase hex digits, of a blob the blob server keeps for its canary to ask for:
@@ -59,7 +64,7 @@ import (
 )
 
 // usage says how the program is run.
-const usage = "usage: relay-monitor -instance <file> [-refusal <reason>] [-blob <sha256>] [-push <file>]"
+const usage = "usage: relay-monitor -instance <file> -state <file> [-refusal <reason>] [-blob <sha256>] [-push <file>]"
 
 // maxMessage is the longest message the monitor reads from a socket: far longer than any its canaries are sent.
 const maxMessage = 1 << 16
@@ -91,7 +96,7 @@ func serve(args []string, stderr io.Writer, reach network) int {
 // run runs the program with args, over reach, until ctx ends, and returns its exit status.
 func run(ctx context.Context, args []string, stderr io.Writer, reach network) int {
 	log := func(line string) { fmt.Fprintln(stderr, "relay-monitor: "+line) }
-	watch, err := start(args, reach, log)
+	watch, told, err := start(args, reach, log)
 	var wrongUse errUsage
 	switch {
 	case errors.As(err, &wrongUse):
@@ -102,14 +107,15 @@ func run(ctx context.Context, args []string, stderr io.Writer, reach network) in
 		return 1
 	}
 	_ = watch.Run(ctx) // it returns once ctx ends, with ctx's error
+	_ = told.Close()   // each save was synced to the disk as it was made
 	log("stopped")
 	return 0
 }
 
 // flags are what the program's flags give.
 type flags struct {
-	instance, blob, push string
-	refusal              nostr.Reason
+	instance, state, blob, push string
+	refusal                     nostr.Reason
 }
 
 // readFlags reads the program's flags from args.
@@ -119,6 +125,7 @@ func readFlags(args []string) (flags, error) {
 	set := flag.NewFlagSet("relay-monitor", flag.ContinueOnError)
 	set.SetOutput(io.Discard)
 	set.StringVar(&read.instance, "instance", "", "the instance file")
+	set.StringVar(&read.state, "state", "", "the file the monitor keeps what it told the operator in")
 	set.StringVar(&refusal, "refusal", "", "the reason the relay refuses the instance's refused kind with")
 	set.StringVar(&read.blob, "blob", "", "the SHA-256 of a blob the blob server keeps for its canary")
 	set.StringVar(&read.push, "push", "", "the file of the push relay's key and labels for each app it serves")
@@ -129,6 +136,8 @@ func readFlags(args []string) (flags, error) {
 		return flags{}, errUsage("an argument that isn't a flag")
 	case read.instance == "":
 		return flags{}, errUsage("-instance is required")
+	case read.state == "":
+		return flags{}, errUsage("-state is required")
 	}
 	if refusal != "" {
 		reason, err := nostr.ParseReason(refusal)
@@ -140,23 +149,24 @@ func readFlags(args []string) (flags, error) {
 	return read, nil
 }
 
-// start makes the monitor of the instance args name, reaching its modules over reach and writing its lines to log.
-func start(args []string, reach network, log func(string)) (*monitor.Monitor, error) {
+// start makes the monitor of the instance args name, reaching its modules over reach and writing its lines to log,
+// and gives it with the told journal it keeps what it told in, which the caller closes once the monitor stops.
+func start(args []string, reach network, log func(string)) (*monitor.Monitor, *monitor.ToldJournal, error) {
 	given, err := readFlags(args)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	inst, err := readInstance(given.instance)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	holder, err := monitorKey(inst)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	push, err := readPush(given.push)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	secrets := inst.Scope("", nil)
 	setup := monitor.Setup{Signer: holder,
@@ -169,19 +179,24 @@ func start(args []string, reach network, log func(string)) (*monitor.Monitor, er
 		}}
 	canaries, err := monitor.ForInstance(inst, setup)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	notifier, err := monitor.NotifierFor(inst, setup)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	told, err := monitor.OpenToldJournal(given.state, log)
+	if err != nil {
+		return nil, nil, err
 	}
 	every := time.Duration(inst.Canaries.Every)
-	watch, err := monitor.New(canaries, notifier, monitor.Options{Every: every, Log: log})
+	watch, err := monitor.New(canaries, notifier, monitor.Options{Every: every, Told: told, Log: log})
 	if err != nil {
-		return nil, err
+		_ = told.Close()
+		return nil, nil, err
 	}
 	log(fmt.Sprintf("checking %d canaries every %s", len(canaries), every))
-	return watch, nil
+	return watch, told, nil
 }
 
 // readInstance reads the instance file at path, whose canaries must name the monitor's key.

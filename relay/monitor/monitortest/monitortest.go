@@ -3,7 +3,8 @@
 // NIP-42's AUTH as a relay does, and serves its information document (NIP-11) at the same URL; PushRelay opens a push
 // relay's sealed requests and seals its answers, with a key and labels made from test words; ServeTLS serves any of
 // them over TLS on loopback, and gives the Reach that connects a client to it whatever host the client's URL names.
-// Their keys protect nothing. Only tests and other test support import this package, which the layout tests check.
+// ToldStore keeps what a monitor told in memory. Their keys protect nothing. Only tests and other test support import
+// this package, which the layout tests check.
 //
 // Level: organism.
 // Test support.
@@ -16,7 +17,9 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -27,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/monitor"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/pushenv"
 	"github.com/noidme-git/NamusKit/relay/pushenv/pushenvtest"
@@ -288,6 +292,48 @@ func Quoted(text string) string {
 // okMessage is the OK a relay answers an event with.
 func okMessage(id string, accepted bool, text string) string {
 	return `["OK",` + Quoted(id) + `,` + strconv.FormatBool(accepted) + `,` + Quoted(text) + `]`
+}
+
+// ToldStore is a monitor's told store in memory: it starts with what an earlier run of a monitor told, which Load
+// gives, and holds what each Save keeps, failing the saves a test scripts. Make one with NewToldStore.
+type ToldStore struct {
+	lock  sync.Mutex
+	told  map[string]monitor.State
+	fails []bool // whether each Save fails, in order; saves past its end succeed
+	saves int
+}
+
+// NewToldStore makes a told store that holds told, as an earlier run left it, nil meaning nothing, and fails the
+// saves fails scripts, in order.
+func NewToldStore(told map[string]monitor.State, fails ...bool) *ToldStore {
+	return &ToldStore{told: maps.Clone(told), fails: fails}
+}
+
+// Load gives a copy of what the store holds.
+func (s *ToldStore) Load() (map[string]monitor.State, error) {
+	return s.Told(), nil
+}
+
+// Save keeps a copy of told in place of what the store held, unless the test scripted this save to fail.
+func (s *ToldStore) Save(told map[string]monitor.State) error {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	save := s.saves
+	s.saves++
+	if save < len(s.fails) && s.fails[save] {
+		return errors.New("the told store is down")
+	}
+	s.told = maps.Clone(told)
+	return nil
+}
+
+// Told is a copy of what the store holds, empty and never nil when it holds nothing.
+func (s *ToldStore) Told() map[string]monitor.State {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	told := make(map[string]monitor.State, len(s.told))
+	maps.Copy(told, s.told)
+	return told
 }
 
 // PushKey is the key of the tests' push relays, made from test words, which no relay holds.
