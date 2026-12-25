@@ -31,7 +31,9 @@ package enum VersionDating {
 }
 
 /// The latest date one writer gave its writes at each key, which dates its next write there by ``VersionDating``'s
-/// rules: give each writer its own, and date every write it makes at a key through it.
+/// rules: give each writer its own, and date every write it makes at a key through it. A write whose date moves on
+/// after it's dated, as proof of work moves an event's date by the time mining takes, is recorded with the date it
+/// goes out with, so the next write there is dated after that one.
 package struct VersionDates<Key: Hashable & Sendable>: Sendable {
     /// The date of the latest write at each key.
     private var latest: [Key: Date] = [:]
@@ -55,5 +57,13 @@ package struct VersionDates<Key: Hashable & Sendable>: Sendable {
             latest[key] = date
         }
         return date
+    }
+
+    /// Records a write at `keys` that goes out dated `date`, later than it was dated here, as once it's mined: `date`
+    /// is then the latest write at each of them, unless one there is later.
+    package mutating func record(_ date: Date, at keys: some Sequence<Key>) {
+        for key in keys {
+            latest[key] = max(latest[key] ?? date, date)
+        }
     }
 }

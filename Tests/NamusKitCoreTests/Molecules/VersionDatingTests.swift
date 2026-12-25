@@ -58,6 +58,29 @@ struct VersionDatingTests {
         #expect(dates.deletion(at: [], madeAt: Self.now) == Self.now)
     }
 
+    @Test("A write that went out later than it was dated, as mined, dates the next writes at its keys after it")
+    func writeMovedOnDatesTheNext() {
+        var dates = VersionDates<String>()
+        _ = dates.version(at: "a", madeAt: Self.now)
+
+        dates.record(Self.at(3), at: ["a"])
+        #expect(dates.version(at: "a", madeAt: Self.now) == Self.at(4))
+
+        dates.record(Self.at(5), at: ["a", "b"])
+        #expect(dates.deletion(at: ["b"], madeAt: Self.now) == Self.at(5))
+        #expect(dates.version(at: "b", madeAt: Self.now) == Self.at(6))
+    }
+
+    @Test("A write recorded as dated before the latest write at its key leaves that one the latest")
+    func earlierRecordKeepsTheLatest() {
+        var dates = VersionDates<String>()
+        _ = dates.version(at: "a", madeAt: Self.at(2))
+
+        dates.record(Self.now, at: ["a"])
+
+        #expect(dates.version(at: "a", madeAt: Self.now) == Self.at(3))
+    }
+
     @Test("Rounded down to whole seconds, as events carry dates, each version stays newer than the one before")
     func wholeSecondsStayInOrder() {
         var dates = VersionDates<String>()
