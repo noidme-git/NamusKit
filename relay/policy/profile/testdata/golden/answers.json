@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "reasons": {"ruleRefs": true},
+  "sets": {"refusal": ["not on this relay"]},
+  "rules": [
+    {"rule": "note", "options": {"id": "listed", "answer": "hold"}},
+    {"rule": "note", "options": {"id": "named", "answer": "refuse", "words": "@refusal"}},
+    {"rule": "note", "options": {"id": "after"}}
+  ]
+}
