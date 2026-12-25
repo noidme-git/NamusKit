@@ -44,13 +44,15 @@ type Policy struct {
 	RetryFirst time.Duration
 	// RetryLongest is the longest wait between tries, no shorter than RetryFirst. Zero waits DefaultRetryLongest.
 	RetryLongest time.Duration
-	// OrphanAfter deletes a blob no live event has named this long after its last upload, as a photo uploaded for a
-	// listing never published: each upload, by a new owner or one again, gives its uploader this long to publish an
-	// event that names it. Zero for never.
+	// OrphanAfter deletes a blob no live event has ever named this long after its last upload, as a photo uploaded for
+	// a listing never published: each upload of such a blob, by a new owner or one again, gives its uploader this long
+	// to publish an event that names it. Once a live event has named the blob, UnusedAfter decides instead. Zero for
+	// never.
 	OrphanAfter time.Duration
 	// UnusedAfter deletes a blob no live event has named for this long since one last did, or since its last upload,
-	// when that came later, as a photo of a listing deleted; zero for never. It runs once a live event has named the
-	// blob, so where OrphanAfter is zero, a blob never named stays.
+	// when that came later, as a photo of a listing deleted, so an upload of a blob named before gives its uploader
+	// this long to name it again; zero for never. It runs once a live event has named the blob, so where OrphanAfter
+	// is zero, a blob never named stays.
 	UnusedAfter time.Duration
 	// Lifetime deletes a blob this long after its first upload, the time its Descriptor gives, however it's named or
 	// uploaded again, as sealed bytes in transit; zero for never.
