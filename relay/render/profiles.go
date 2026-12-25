@@ -116,6 +116,7 @@ func readPolicyProfile(path string, folder fs.FS) (policyLimits, error) {
 	}
 	limits := unboundedPolicy()
 	read := optionsReader{}
+	var rates []access.RateOptions // taken once every kinds rule is read: which events a rate paces needs them all
 	for index, entry := range file.Rules {
 		read.at = "$.rules[" + strconv.Itoa(index) + "].options"
 		read.raw = entry.Options
@@ -138,12 +139,16 @@ func readPolicyProfile(path string, folder fs.FS) (policyLimits, error) {
 		case rateRule:
 			var options access.RateOptions
 			if read.decode(&options) {
-				limits.addRate(options, &read)
+				checkBuckets(options, &read)
+				rates = append(rates, options)
 			}
 		}
 	}
 	if err := read.refusals.Err(); err != nil {
 		return policyLimits{}, profileError(path, err)
+	}
+	for _, options := range rates {
+		limits.addRate(options)
 	}
 	return limits, nil
 }
@@ -243,17 +248,13 @@ func countOf(given *int, path string, read *optionsReader) (int64, bool) {
 	return int64(*given), true
 }
 
-// addRate takes a rate rule's buckets as the relay's, when the rule paces every event a client sends: every kind the
-// policy takes, from both IPv4 and IPv6. A rule that paces fewer is a refusal a client meets, with its retry, and
-// isn't the relay's to publish. It refuses a bucket's burst below 1 with access.BadBurst, and a refill that isn't
+// checkBuckets refuses a rate rule's bucket whose burst is below 1 with access.BadBurst, and one whose refill isn't
 // above zero with access.BadRate, as the rule does.
-func (p *policyLimits) addRate(options access.RateOptions, read *optionsReader) {
-	buckets := []struct {
-		name   string
-		given  *access.Bucket
-		strict **access.Bucket
-	}{{"network", options.Network, &p.network}, {"key", options.Key, &p.key}}
-	for _, bucket := range buckets {
+func checkBuckets(options access.RateOptions, read *optionsReader) {
+	for _, bucket := range []struct {
+		name  string
+		given *access.Bucket
+	}{{"network", options.Network}, {"key", options.Key}} {
 		if bucket.given == nil {
 			continue
 		}
@@ -264,10 +265,19 @@ func (p *policyLimits) addRate(options access.RateOptions, read *optionsReader) 
 			read.refuse("$."+bucket.name+".perSecond", access.BadRate)
 		}
 	}
+}
+
+// addRate takes a rate rule's buckets as the relay's, when the rule paces every event a client sends: every kind the
+// policy takes, once every kinds rule is read, from both IPv4 and IPv6. A rule that paces fewer is a refusal a client
+// meets, with its retry, and isn't the relay's to publish.
+func (p *policyLimits) addRate(options access.RateOptions) {
 	if !p.pacesEveryClientEvent(options) {
 		return
 	}
-	for _, bucket := range buckets {
+	for _, bucket := range []struct {
+		given  *access.Bucket
+		strict **access.Bucket
+	}{{options.Network, &p.network}, {options.Key, &p.key}} {
 		if bucket.given == nil {
 			continue
 		}

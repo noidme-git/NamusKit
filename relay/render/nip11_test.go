@@ -124,6 +124,10 @@ func TestNIP11Limitation(t *testing.T) {
 		{"a rate of the kinds the policy takes", withAddresses, policyOf(acceptOneAndSeven +
 			`,{"rule":"rate","options":{"network":{"burst":20,"perSecond":5},"kinds":[7,1]}}`),
 			with(map[string]any{"write_buckets": network(20, 5)})},
+		{"a rate before the kinds rule, of the kinds it takes: the relay's pace, whatever the rules' order", withPolicy,
+			policyOf(`{"rule":"rate","options":{"key":{"burst":5,"perSecond":0.2},"kinds":[7,1]}},` + acceptOneAndSeven),
+			with(map[string]any{"write_buckets": map[string]any{
+				"key": map[string]any{"burst": float64(5), "refill_per_second": 0.2}}})},
 		{"a rate of some of the kinds: a refusal, not the relay's pace", withAddresses, policyOf(acceptOneAndSeven +
 			`,{"rule":"rate","options":{"network":{"burst":20,"perSecond":5},"kinds":[7]}}`), with(nil)},
 		{"a rate of one source: not the relay's pace", withAddresses, policyOf(acceptOneAndSeven +
