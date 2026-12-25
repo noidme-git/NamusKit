@@ -1,11 +1,13 @@
 import Foundation
+import NamusKitAPI
 import NamusKitCore
 
 extension RelayPool {
     /// Publishes `event` as `plan` says, and returns each relay's answer with the plan's verdict on them.
     ///
     /// The event goes to the plan's ``PublishPlan/relays``, and to the relays its ``PublishPlan/acceptance`` names,
-    /// all at once; each answers within its own ``Relay/Configuration/publishTimeout``. A relay's answer means what
+    /// all at once; each answers within its own ``Relay/Configuration/publishTimeout`` once the event has its write
+    /// there, which it waits at most its ``Relay/Pacing/maximumWait`` for. A relay's answer means what
     /// ``RelayReason/meaning(held:)`` says, with the plan's ``PublishPlan/heldAnswer``: an acceptance or `duplicate:`
     /// is accepted, a held answer held, `rate-limited:`, `error:`, no answer or a failed socket a retry, after the wait
     /// the relay asked for if it gave one, an event too old for the relay's dates a remake, and any other refusal,
@@ -26,6 +28,13 @@ extension RelayPool {
     ///
     /// When the plan can't be met even if every relay it may go to accepted it, it goes to none.
     ///
+    /// Each relay takes a write for the event from its write budget at the plan's ``PublishPlan/priority`` before it
+    /// sends it, paced as its ``Relay/Pacing`` says and no faster than the write buckets the relay publishes, the
+    /// stricter of its network's and one key's (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``). Where
+    /// the event gets no write within the relay's ``Relay/Pacing/maximumWait``, however slowly its buckets refill, it
+    /// isn't sent there, and the answer is ``PublishOutcome/timedOut``, a retry: a slow relay holds the verdict no
+    /// longer than that and its ``Relay/Configuration/publishTimeout``.
+    ///
     /// With ``PublishPlan/Acceptance/anyOne`` the verdict is the most hopeful of the relays' answers: accepted, then
     /// a retry, a remake, held, refused, and refused locally. With ``PublishPlan/Acceptance/all`` and
     /// ``PublishPlan/Acceptance/these(_:)`` it's the least hopeful of the answers of the relays the plan needs:
@@ -36,7 +45,8 @@ extension RelayPool {
     ///
     /// - Parameters:
     ///   - event: The event to publish.
-    ///   - plan: Which relays to send it to, which of them must accept it, and which answer means held.
+    ///   - plan: Which relays to send it to, which of them must accept it, how urgent it is, and which answer means
+    ///     held.
     /// - Returns: Each answer, by the URL of the relay it was sent to, and the plan's verdict.
     public func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
         let needed = plan.acceptance.relays
@@ -65,7 +75,7 @@ extension RelayPool {
                 """, at: Self.level(of: bestCase))
             return PublishResult(eventID: event.id, outcomes: [:], verdict: bestCase)
         }
-        let outcomes = await send(event, to: sendable)
+        let outcomes = await send(event, to: sendable, at: plan.priority)
         let credit = ProofOfWork.credit(of: event)
         for (url, outcome) in outcomes {
             let asked = publishedLimits(of: url).limits.minPowDifficulty
@@ -79,6 +89,29 @@ extension RelayPool {
             \(public: verdict)
             """, at: Self.level(of: verdict))
         return PublishResult(eventID: event.id, outcomes: outcomes, verdict: verdict)
+    }
+
+    /// Sends `event` to `relays` at once, each taking its write at `priority`, paced no faster than the write buckets
+    /// it publishes, and returns each one's answer, by URL.
+    private func send(
+        _ event: Event,
+        to relays: [Relay],
+        at priority: WriteBudget.Priority
+    ) async -> [URL: PublishOutcome] {
+        let paced = relays.map { (relay: $0, limits: publishedLimits(of: $0.url).limits) }
+        return await withTaskGroup(of: (URL, PublishOutcome).self) { group in
+            for (relay, limits) in paced {
+                group.addTask {
+                    await relay.paceWrites(within: limits)
+                    return (relay.url, await relay.publish(event, priority: priority))
+                }
+            }
+            var outcomes: [URL: PublishOutcome] = [:]
+            for await (url, outcome) in group {
+                outcomes[url] = outcome
+            }
+            return outcomes
+        }
     }
 
     /// The verdict on `event`, whose message is `length` bytes, at the relay with `url` before it's sent, judged on

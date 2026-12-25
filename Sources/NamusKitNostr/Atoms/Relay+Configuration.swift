@@ -6,8 +6,9 @@ extension Relay {
         /// How the relay's connection retries, checks its socket, queues messages and moves between networks.
         public var connection: WebSocketConnection.Configuration
 
-        /// How long ``Relay/publish(_:)`` waits for the relay's answer, counting the time the event waits to be
-        /// written, before it returns ``PublishOutcome/timedOut``.
+        /// How long ``Relay/publish(_:priority:)`` waits for the relay's answer once the event has its write, counting
+        /// the time it waits in the connection's queue, before it returns ``PublishOutcome/timedOut``. The wait for the
+        /// write comes before it, at most the pacing's ``Relay/Pacing/maximumWait``.
         public var publishTimeout: Duration
 
         /// How long a new socket waits for the relay's challenge (NIP-42) before it restores its subscriptions, when

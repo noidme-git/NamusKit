@@ -48,8 +48,11 @@ enum LogCoverage {
         "NostrAddressResolver": "nostr.addresses"
     ]
 
-    /// The categories a relay's connection writes under, NamusKitRealtime's own.
-    static let connectionCategories: Set<String> = ["realtime", "realtime.opening", "realtime.heartbeat"]
+    /// The categories the parts a relay is built on write under: its connection's, NamusKitRealtime's own, and its
+    /// write budget's, NamusKitAPI's.
+    static let connectionCategories: Set<String> = [
+        "realtime", "realtime.opening", "realtime.heartbeat", "api.write-budget"
+    ]
 
     /// The public types that don't log, and why. Signing, verifying, sealing and wrapping are methods on these
     /// values: pure cryptography and encoding, which throw what went wrong for their callers to log.

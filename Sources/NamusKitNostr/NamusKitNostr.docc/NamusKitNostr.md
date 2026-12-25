@@ -61,6 +61,18 @@ request's other filters go to every relay; a fetch of a search reads one page, t
 ``CountResult``, exact or estimated. The pool logs searches and counts by how many relays they reached, never the words
 searched for or a relay's number.
 
+A relay paces the events it sends, as its ``Relay/Pacing`` says: each first takes a write from a NamusKitAPI
+`WriteBudget`, by default 30 at once and then 1.5 a second, half of what a common relay allows one network address, as
+the devices behind one address spend the same allowance. A plan's ``PublishPlan/priority`` says how urgent an event is:
+`.high` for what a person just did, `.normal`, and `.low` for bulk work and events the app publishes again, which leave
+the last writes for the more urgent, so background work never holds up what a person types. Logins, subscriptions and
+their ends aren't paced, and an event the relay sends again itself, on a new socket or after a login, takes no second
+write. A pool paces each relay no faster than the write buckets it publishes, for its network and for one key, when
+they're stricter, and a `rate-limited:` answer holds every write for the wait the relay asks. A relay isn't trusted: a
+hold lasts at most ``Relay/Pacing/maximumRetryAfter``, one write refills in no longer, and a publish waits at most
+``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by and
+how long it holds its writes.
+
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
 conservative fallback where a guess is safe and unknown where it isn't, such as the dates it accepts, and how far its
@@ -144,6 +156,7 @@ checks; nothing from nostr-tools ships in the kit.
 ### Relays
 
 - ``Relay``
+- ``Relay/Pacing``
 - ``RelayPool``
 - ``Filter``
 - ``Filter/TagName``

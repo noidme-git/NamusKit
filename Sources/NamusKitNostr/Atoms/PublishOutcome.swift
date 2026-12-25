@@ -25,7 +25,8 @@ public enum PublishOutcome: Sendable, Hashable {
     case failed(RealtimeError)
 
     /// The relay didn't answer within the relay's ``Relay/Configuration/publishTimeout``: it may or may not have the
-    /// event.
+    /// event. Or the event got no write from the relay's write budget within the pacing's ``Relay/Pacing/maximumWait``,
+    /// and wasn't sent.
     case timedOut
 
     /// Whether the relay has the event.
