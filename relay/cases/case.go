@@ -2,6 +2,7 @@ package cases
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"time"
 	"unicode/utf8"
@@ -124,6 +125,23 @@ type SealedRef string
 // isValid reports whether the reference is 1 to 128 of the bytes a reference may hold.
 func (r SealedRef) isValid() bool {
 	return isPlainName(string(r))
+}
+
+// WithEvidence is c with refs added to its evidence, as material sealed for it after it opened: each reference it
+// doesn't hold yet, after those it holds, in the order given, in a copy that shares no evidence with c, leaving c as
+// it was. It returns BadRef, and no case, for a reference that isn't 1 to 128 ASCII letters, digits, and - _ . or :.
+func (c Case) WithEvidence(refs ...SealedRef) (Case, error) {
+	evidence := slices.Clone(c.Evidence)
+	for _, ref := range refs {
+		if !ref.isValid() {
+			return Case{}, BadRef
+		}
+		if !slices.Contains(evidence, ref) {
+			evidence = append(evidence, ref)
+		}
+	}
+	c.Evidence = evidence
+	return c, nil
 }
 
 // Due is when a case must be acknowledged and resolved. A zero time is no promise.
