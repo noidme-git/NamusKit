@@ -95,8 +95,9 @@ const (
 	BelowZero strict.Problem = "a number below zero: zero leaves a budget off"
 	// NoTimeToRefill is a rate with a count above zero and no time, or less, to refill it over.
 	NoTimeToRefill strict.Problem = "a count with no time to refill it over: give per"
-	// PacesNothing is a rate for a class of writes that names neither kinds nor recipients, so it paces no event.
-	PacesNothing strict.Problem = "a rate for a class with neither kinds nor recipients, which paces nothing"
+	// PacesNothing is a rate for a class of writes that names neither kinds nor recipients, so it paces no event. A
+	// profile names no recipients, so there its kinds are the way to name the class.
+	PacesNothing strict.Problem = "a rate for a class with no kinds or recipients, which paces nothing: name its kinds"
 )
 
 // Check refuses, in c, each of the limits a budget can't keep, at its path under at as a profile names it, in the
