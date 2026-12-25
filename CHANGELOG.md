@@ -786,7 +786,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 ### Deprecated
 
 - **NamusKitIdentity:** `IdentityStore`: use `KeyRing<Identity>` with the namespace the store used, "identities" by
-  default, which reads the identities it kept (e46358755).
+  default, which reads the identities it kept. The ring's wipe step has a new name, `keys:<namespace>`, so for one
+  version also add `DataWipe.Step("identities:<namespace>", phase: .finish)` running the ring's `removeAll()`, as the
+  store's documentation shows: a wipe left pending by an earlier version runs only the steps it lists (e46358755).
 - **NamusKitNostr:** `RelayPool.publish(_:to:)`: use `publish(_:plan:)`, whose `PublishResult` holds each relay's answer
   and the verdict (9c561a1f6).
 - **NamusKitNostr:** the forms that take a `PrivateKey` where a signer now goes: `GiftWrapping`'s
@@ -816,10 +818,12 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   `Geohash(coordinate, length: 5).chain(lengths: 3...5)` (ee44d114f).
 - **NamusKitListingsNostr:** `NostrListingService`'s `makeRelay:`: give it to the pool, `RelayPool(makeRelay:)`, which
   reaches a relay a publish names that it has none for, such as a mirror the app has since dropped. `Configuration`'s
-  `heldReasonPrefix`, now `heldAnswer`, and its `pageSize` and `lifecycle`: the page size and lifetimes are in `policy`,
-  an `AreaListingService.Policy`, and the standard lifecycle applies. `ListingEventFormat`'s `geohashLengths`,
-  `lifetime` and `soldLifetime`, which the area listing service owns now, and `ListingEventCodec`'s `event(for:)` and
-  `listingID(for:by:)`, now the area post service's (ca1f31539, 73adb53c3, ba5be16ef, e04969d8d).
+  `heldReasonPrefix`, now `heldAnswer`, and its `pageSize` and `lifecycle`: the page size is in `policy`, an
+  `AreaListingService.Policy`, and the standard lifecycle applies. `ListingEventFormat`'s `lifetime` and `soldLifetime`,
+  now the policy's too, and its `geohashLengths`: a listing is filed at fixed lengths, 3 to 6. `ListingEventCodec`'s
+  `event(for:)` and `listingID(for:by:)`, now the area post service's, and `listing(from:)`: use `decode(_:)`, which
+  names the listing by its key, the event's `d` tag, where `listing(from:)` named it by its address (ca1f31539,
+  73adb53c3, ba5be16ef, e04969d8d).
 - **NamusKitContacts:** `ContactStore`'s `block(_:)`, `unblock(_:)` and `isBlocked(_:)`, `Limits.maximumBlockedIDs`,
   `Snapshot.blockedIDs` and `ContactsError.blockListFull`: block in NamusKitModeration's `BlockList`, and give the store
   its reader through `isBlocked:` (f7721291b).
