@@ -1,0 +1,347 @@
+import CryptoKit
+import Foundation
+import NamusKitCore
+import NamusKitPlaces
+
+/// A marketplace whose listings are posts filed in areas: a ``ListingService`` over any `AreaPostService` of listings,
+/// such as one over relays, so an app needs no server of its own to hold them.
+///
+/// ```swift
+/// let service = AreaListingService(
+///     owner: me,
+///     area: areaPosts,                         // an AreaPostService<Listing> that signs as `me`
+///     categories: catalogue,
+///     indexing: ListingIndexing(currencyCode: "EUR"),
+///     store: files
+/// )
+/// let center = ListingCenter(service: service, account: me, store: files)
+/// ```
+///
+/// - **A listing is a replaceable post.** Its address is its ``Listing/ID``, and its key is made from the change that
+///   created it: the change's key hashed with SHA-256, its first 16 bytes written in RFC 4648's base32 alphabet in
+///   lower case, unpadded, 26 characters. So a create sent again after a lost answer replaces the first. The post's
+///   body is the listing as its owner publishes it, its ``Listing/id`` the post's key; a reader names it by the post's
+///   address, and takes its owner, dates and revision from the post. A listing filed in an area has a coordinate:
+///   the post is filed in its cells from length 3 to 6, its body places it at the centre of its cell of 6, so its
+///   exact place stays on the device, its topics are its category and those above it, and its labels its price's
+///   bands (``ListingIndexing``).
+/// - **Searching** reads the area's pages, the area as an `AreaCover`, the category as one topic and the price as the
+///   bands it reaches when there are few enough, until a page holds ``Policy/pageSize`` matches,
+///   ``Policy/scanLimit`` posts were read or the area gave an empty page, and checks each listing on the device with
+///   ``ListingQuery/matches(_:in:currencyCode:locale:areaTolerance:)``. A page holds every match of the posts it read,
+///   so at least ``Policy/pageSize`` of them, or all there were until the scan stopped; there's no total count.
+/// - **Moves.** Pausing withdraws the post, and resuming publishes it again; closing with a deal publishes it as sold
+///   for ``Policy/soldLifetime``, and closing without one withdraws it; renewing publishes it for another
+///   ``Policy/lifetime``. An edit or a move keeps the date it was first posted, and an edit its expiry. Appeals go to
+///   the marketplace's moderators rather than to the area, so they're ``ListingsError/unsupported`` here, and the
+///   moderators' own moves ``ListingsError/notAllowed``.
+/// - **The journal.** The device keeps, in its file store, each listing its owner posted or changed here, as last
+///   published or changed: the area no longer serves one paused, closed without a deal, or past its post's expiry,
+///   sold or not, nor yet one held for review, so the person's own listings merge them in. Its data wipe step
+///   removes the journal; the area keeps serving what it serves.
+/// - **Moderation and hiding.** `hiding` keeps listings out of every search and every read, such as those an
+///   operator's deny list names; `moderation` gives the marketplace's decisions on the listings read one by one and
+///   on the person's own.
+/// - **Errors.** What the area refuses or can't do is said as a marketplace would: a field it names as malformed is a
+///   ``ListingProblem`` on that field, when it's "category", "title", "details", "price", "photos" or "locality"; a
+///   post too large is a problem with the photos; a refusal by the area's rules is ``ListingsError/notAllowed``; its
+///   limits, waits and sign-ins are the kit's; an area that can't be reached is
+///   ``ListingsError/networkUnavailable``, which the centre's outbox waits on.
+/// - **Saved listings** go through the ``SavedListingsSync`` it's given, such as a private list on relays, so they
+///   follow the person to their other devices; with none they're ``ListingsError/unsupported``, and the centre keeps
+///   them on the device.
+///
+/// Offers travel in the conversation about a listing, not here; options load from the schema; saved searches stay on
+/// the device, with the centre; photos need a host to keep them; and there are no packages, allowances or reports:
+/// those parts are ``ListingsError/unsupported``.
+///
+/// It logs under "listings.area" by counts, cases and redacted identifiers: never a listing's words, price, place or
+/// owner.
+public actor AreaListingService: ListingService {
+    /// How a marketplace of area posts reads and keeps its listings.
+    public struct Policy: Sendable, Hashable {
+        /// The fewest matches a page of results holds, unless the scan limit is reached first.
+        public var pageSize: Int
+        /// The most posts read for one page of results.
+        public var scanLimit: Int
+        /// The most cells a search's area is covered with (`AreaCover`).
+        public var cellBudget: Int
+        /// How long a listing stays up once it's posted or renewed.
+        public var lifetime: Duration
+        /// How long a listing stays up, marked sold, once it's closed with a deal.
+        public var soldLifetime: Duration
+        /// How far beyond a search's radius a listing may be, since a post's place is only as fine as its cell.
+        public var areaTolerance: Distance
+
+        /// Creates a policy.
+        ///
+        /// - Parameters:
+        ///   - pageSize: The fewest matches a page holds; 20 by default.
+        ///   - scanLimit: The most posts read for one page; 300 by default.
+        ///   - cellBudget: The most cells a search's area is covered with; `AreaCover.defaultBudget` by default.
+        ///   - lifetime: How long a listing stays up once posted or renewed; 30 days by default.
+        ///   - soldLifetime: How long a sold listing stays up; 7 days by default.
+        ///   - areaTolerance: How far beyond a radius a listing may be; 700 m by default, a length-6 cell's
+        ///     half-diagonal.
+        public init(
+            pageSize: Int = 20,
+            scanLimit: Int = 300,
+            cellBudget: Int = AreaCover.defaultBudget,
+            lifetime: Duration = .seconds(30 * 86_400),
+            soldLifetime: Duration = .seconds(7 * 86_400),
+            areaTolerance: Distance = .meters(700)
+        ) {
+            self.pageSize = pageSize
+            self.scanLimit = scanLimit
+            self.cellBudget = cellBudget
+            self.lifetime = lifetime
+            self.soldLifetime = soldLifetime
+            self.areaTolerance = areaTolerance
+        }
+
+        /// The policy a marketplace uses unless it chooses its own: the defaults above.
+        public static let standard = Policy()
+    }
+
+    /// The person the service posts as, who is the area's signer.
+    let owner: PersonID
+    /// Where the listings are posted and read.
+    let area: any AreaPostService<Listing>
+    /// The marketplace's catalogue.
+    let tree: CategoryTree
+    /// How listings are filed as topics and labels.
+    let indexing: ListingIndexing
+    /// The listings posted or changed here.
+    let journal: Journal
+    /// The cells of a region a search names.
+    let regions: @Sendable (String) -> AreaCover?
+    /// Whether a listing is kept out of the results.
+    let hiding: @Sendable (Listing) -> Bool
+    /// The marketplace's decisions on listings.
+    let moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])?
+    /// Where the person's saved listings are kept; nil when the device keeps them.
+    let savedListingsSync: (any SavedListingsSync)?
+    let policy: Policy
+    let now: @Sendable () -> Date
+    let log: Log
+    /// How many data wipes it has made, so a change the area answers after one keeps nothing.
+    var wipeCount = 0
+
+    /// Creates a marketplace of area posts.
+    ///
+    /// - Parameters:
+    ///   - owner: The person the service posts as, who must be `area`'s signer: the owner of the listings it posts.
+    ///   - area: Where listings are posted and read, signing as `owner`.
+    ///   - categories: The marketplace's catalogue, every category's identifier a slug so it can be a topic.
+    ///   - indexing: How listings are filed as topics and labels, in the marketplace's currency.
+    ///   - store: Where the journal is kept.
+    ///   - directory: The journal's directory in `store`; "area-listings" by default.
+    ///   - regions: The cells of a region a search names by its code, or nil to search everywhere and check each
+    ///     listing's region on the device; by default a geohash's text is its one cell.
+    ///   - hiding: Whether a listing is kept out of every search and read; none is by default.
+    ///   - moderation: The marketplace's decisions on the listings with these identifiers; nil for none.
+    ///   - savedListings: Where the person's saved listings are kept, across their devices; nil, the default, leaves
+    ///     them to the device.
+    ///   - policy: How listings are read and kept; ``Policy/standard`` by default.
+    ///   - now: The date its changes and reads go by.
+    ///   - log: Where to write what happens, under "listings.area".
+    public init(
+        owner: PersonID,
+        area: some AreaPostService<Listing>,
+        categories: CategoryTree,
+        indexing: ListingIndexing,
+        store: some FileStore,
+        directory: String = "area-listings",
+        regions: @escaping @Sendable (String) -> AreaCover? = { code in
+            Geohash(rawValue: code).map { AreaCover(cells: [$0]) }
+        },
+        hiding: @escaping @Sendable (Listing) -> Bool = { _ in false },
+        moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? = nil,
+        savedListings: (any SavedListingsSync)? = nil,
+        policy: Policy = .standard,
+        now: @escaping @Sendable () -> Date = { Date() },
+        log: Log = .disabled
+    ) {
+        var log = log
+        log.category = "listings.area"
+        self.owner = owner
+        self.area = area
+        self.tree = categories
+        self.indexing = indexing
+        self.journal = Journal(store: store, directory: directory)
+        self.regions = regions
+        self.hiding = hiding
+        self.moderation = moderation
+        self.savedListingsSync = savedListings
+        self.policy = policy
+        self.now = now
+        self.log = log
+    }
+
+    // MARK: The catalogue
+
+    /// The categories it was given, parents before their children.
+    public func categories() async throws(ListingsError) -> [ListingCategory] {
+        tree.categories
+    }
+
+    // MARK: Saved listings
+
+    /// The listings the person saved, as the sync it was given keeps them.
+    ///
+    /// - Throws: ``ListingsError/unsupported`` when it was given none, and as the sync answers.
+    public func savedListings() async throws(ListingsError) -> [SavedListing] {
+        guard let savedListingsSync else { throw .unsupported }
+        do {
+            let saved = try await savedListingsSync.savedListings()
+            log.debug("Read \(saved.count) saved listings")
+            return saved
+        } catch {
+            log.warning("Couldn't read the saved listings: \(error)")
+            throw error
+        }
+    }
+
+    /// Saves the listing, or unsaves it, through the sync it was given.
+    ///
+    /// - Throws: ``ListingsError/unsupported`` when it was given none, and as the sync answers.
+    public func setSaved(_ isSaved: Bool, for id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
+        guard let savedListingsSync else { throw .unsupported }
+        let change = isSaved ? "save" : "unsave"
+        do {
+            try await savedListingsSync.setSaved(isSaved, for: id, key: key)
+            log.info("Made the \(public: change) of \(redacted: id)")
+        } catch {
+            log.warning("Couldn't make the \(public: change) of \(redacted: id): \(error)")
+            throw error
+        }
+    }
+}
+
+// MARK: Posts and listings
+
+extension AreaListingService {
+    /// The post's key for the listing the change `write` creates: SHA-256 of the change's key, its first 16 bytes in
+    /// RFC 4648's base32 alphabet in lower case, unpadded.
+    static func postKey(for write: ListingWrite.ID) -> AreaPost<Listing>.Key {
+        let bytes = Array(SHA256.hash(data: Data(write.rawValue.utf8)).prefix(16))
+        let alphabet = Array("abcdefghijklmnopqrstuvwxyz234567")
+        var text = ""
+        var buffer = 0
+        var bitCount = 0
+        for byte in bytes {
+            buffer = buffer << 8 | Int(byte)
+            bitCount += 8
+            while bitCount >= 5 {
+                bitCount -= 5
+                text.append(alphabet[buffer >> bitCount & 31])
+            }
+        }
+        if bitCount > 0 {
+            text.append(alphabet[buffer << (5 - bitCount) & 31])
+        }
+        return Self.identifier(text)
+    }
+
+    /// The area's write key for the change `write`: the same text, so the area answers the change once.
+    static func writeKey(for write: ListingWrite.ID) -> AreaPost<Listing>.WriteKey {
+        identifier(write.rawValue)
+    }
+
+    /// The address of the listing `id`.
+    static func address(of id: Listing.ID) -> AreaPost<Listing>.Address {
+        identifier(id.rawValue)
+    }
+
+    /// The identifier whose text is `text`, which the kit's identifiers all take: 1 to 128 bytes of UTF-8.
+    static func identifier<Value: RawRepresentable<String>>(_ text: String) -> Value {
+        guard let value = Value(rawValue: text) else {
+            preconditionFailure("Every identifier here takes 1 to 128 bytes of UTF-8.")
+        }
+        return value
+    }
+
+    /// The listing `post` holds, as a reader sees it: named by the post's address, by its author, dated and revised
+    /// by the post, live, or closed when its owner sold it. Only what its owner writes comes from the body; nil for a
+    /// post that isn't replaceable, which isn't a listing.
+    func listing(from post: AreaPost<Listing>) -> Listing? {
+        guard let address = post.address else { return nil }
+        let body = post.body
+        let isSold = body.closing?.outcome == .completed
+        return Listing(
+            id: Self.identifier(address.rawValue),
+            owner: post.author,
+            categoryID: body.categoryID,
+            content: body.content,
+            state: isSold ? .closed : .live,
+            postedDate: body.postedDate ?? post.creationDate,
+            modificationDate: post.creationDate,
+            expirationDate: post.expirationDate,
+            closing: isSold ? body.closing : nil,
+            revision: post.id.rawValue
+        )
+    }
+
+    /// The listings with the marketplace's decisions on them: each with its decision, and rejected or removed when
+    /// the decision says so.
+    func moderated(_ listings: [Listing]) async -> [Listing] {
+        guard let moderation, !listings.isEmpty else { return listings }
+        let decisions = await moderation(Set(listings.map(\.id)))
+        return listings.map { listing in
+            guard let decision = decisions[listing.id] else { return listing }
+            var listing = listing
+            listing.moderation = decision
+            switch decision.outcome {
+            case .rejected: listing.state = .rejected
+            case .removed: listing.state = .removed
+            case .approved, .reinstated, .recategorized: break
+            }
+            return listing
+        }
+    }
+
+    /// What `work` gives, its area's error mapped onto the kit's and logged by its case.
+    func asking<Value>(
+        _ what: StaticString,
+        _ work: () async throws(AreaPostError) -> Value
+    ) async throws(ListingsError) -> Value {
+        do {
+            return try await work()
+        } catch {
+            let mapped = Self.error(error)
+            log.warning("The area couldn't \(public: what): \(mapped)")
+            throw mapped
+        }
+    }
+
+    /// The kit's error for the area's: what the area refused or couldn't do, said as a marketplace would.
+    static func error(_ error: AreaPostError) -> ListingsError {
+        switch error {
+        case .invalid(let field):
+            .invalid(field.flatMap(Self.field(named:)).map { field in
+                [ListingProblem(field, .rejected(code: "invalid", message: nil))]
+            } ?? [])
+        case .refused: .notAllowed
+        case .limitReached: .limitReached
+        case .rateLimited(let retryAfter): .rateLimited(retryAfter: retryAfter)
+        case .unauthorized: .unauthorized
+        case .unavailable: .networkUnavailable
+        case .tooLarge: .invalid([ListingProblem(.photos, .rejected(code: "too-large", message: nil))])
+        case .malformed: .malformed
+        case .unsupported: .unexpected
+        }
+    }
+
+    /// The field of a listing the area names by `name`; nil for a name that's no field of one.
+    private static func field(named name: String) -> ListingField? {
+        switch name {
+        case "category": .category
+        case "title": .title
+        case "details": .details
+        case "price": .price
+        case "photos": .photos
+        case "locality": .locality
+        default: nil
+        }
+    }
+}
