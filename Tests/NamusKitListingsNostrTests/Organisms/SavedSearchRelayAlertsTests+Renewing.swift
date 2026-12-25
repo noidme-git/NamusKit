@@ -155,6 +155,25 @@ extension SavedSearchRelayAlertsTests {
         #expect(clock.sleeperCount == 0)
     }
 
+    @Test("A search wanted again before its failed removal is tried again is left as the matcher keeps it")
+    func aSearchWantedAgainBeforeItsRemovalIsTriedAgainIsKept() async throws {
+        let alerts = alerts(policy: Self.retrying(after: 60))
+        await alerts.sync([Self.search("bikes")])
+        matcher.server.enqueue(.status(403))
+        await alerts.sync([])
+        await alerts.sync([Self.search("bikes")])
+        await clock.waitForSleepers(count: 1)
+        #expect(clock.pendingWaits == [.seconds(60)])
+
+        clock.advance(by: .seconds(60))
+        await clock.waitForStartedSleeps(count: 4)
+
+        // Nothing is owed once the try is due: the matcher kept the watch, so the next wait is its renewal's.
+        #expect(requests() == ["PUT /watch/v1/bikes", "DELETE /watch/v1/bikes"])
+        #expect(clock.pendingWaits == [.seconds(Self.renewalWait - 60)])
+        withExtendedLifetime(alerts) {}
+    }
+
     @Test("A sync while another is under way waits for it, so each search is registered once")
     func aSyncWaitsForTheOneUnderWay() async throws {
         let passes = HeldPasses()

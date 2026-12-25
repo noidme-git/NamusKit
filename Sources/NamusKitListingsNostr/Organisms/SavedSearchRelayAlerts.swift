@@ -212,22 +212,28 @@ public actor SavedSearchRelayAlerts {
 
     /// Registers the wanted search `id` to watch `watch` when the matcher doesn't keep it as it is now, with the pass
     /// the app gives now, or it's due for renewal at `date`. A pass the app can't give just now leaves a watch the
-    /// matcher keeps as it is, unless it's due; one it can't give for a watch that is due is tried again later.
+    /// matcher keeps as it is, unless it's due; one it can't give for a watch that is due is tried again later. A
+    /// watch the matcher keeps as it is owes nothing, so no try again is left waiting for it.
     private func keepUpToDate(_ id: SavedSearch.ID, watching watch: Watch, at date: Date) async {
         let digest = watch.digest(kind: kind)
         let registration = registrations[id]
-        let isDue = registration.map { $0.watch != digest || date >= renewalDate(of: $0) } ?? true
+        let needsSending = registration.map { $0.watch != digest || date >= renewalDate(of: $0) } ?? true
         let pass: Data
         do {
             pass = try await pushPass(id)
         } catch {
-            if isDue {
+            if needsSending {
                 retry(id, after: error)
+            } else {
+                retries[id] = nil
             }
             return
         }
         let passDigest = Data(SHA256.hash(data: pass))
-        guard isDue || registration?.pass != passDigest else { return }
+        guard needsSending || registration?.pass != passDigest else {
+            retries[id] = nil
+            return
+        }
         do throws(AreaPostError) {
             try await registrar.register(
                 id.rawValue,
