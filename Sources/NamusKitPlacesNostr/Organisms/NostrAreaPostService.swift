@@ -46,6 +46,10 @@ import Synchronization
 ///   withdrawal reaches it: ``AreaPostError/rateLimited(retryAfter:)`` for a wait, else
 ///   ``AreaPostError/unavailable``. A recorded relay is reached only while the `RelayService` still holds it: one
 ///   removed from the app's pool isn't sent the deletion, and stays recorded until a withdrawal reaches it.
+/// - **Dates.** The transport dates each event as it makes it, and a replaceable post's writes in the order made, as
+///   NamusKitPlaces' contract says: a new version after the last version or withdrawal at its address, a second on
+///   when the clock hasn't moved that far, and a withdrawal no earlier than the last version. So relays keep an edit
+///   made in the second of the version it changes, though of two versions with one date they keep the lower event ID.
 /// - **A write is answered once for its key** while the service runs. One that throws leaves its key without an
 ///   answer: sent again, the transport sends the same event, which a relay that has it answers as a duplicate, so
 ///   trying again after a lost answer, a relaunch among them, never posts twice. The answers themselves are kept in
@@ -191,9 +195,9 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
         )
     }
 
-    /// How the transport makes an item's event when it sends it: the event its item says, dated `date`, mined to the
-    /// work a relay asked for, and signed: a post by the signer for its scope, and kept in `made` for the publish that
-    /// sent it; a deletion by the signer `deletions` has for it.
+    /// How the transport makes an item's event when it sends it: the event its item says, dated for a write made at
+    /// `date` by the `AddressDates` it keeps, mined to the work a relay asked for, and signed: a post by the signer for
+    /// its scope, and kept in `made` for the publish that sent it; a deletion by the signer `deletions` has for it.
     private static func makeEvent(
         signing: AreaSigning,
         maximumScopeLength: Int,
@@ -201,7 +205,8 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
         keepingIn made: MadeEvents,
         deletions: SendingDeletions
     ) -> RelayPoolTransport.MakeEvent {
-        { item, date, work in
+        let dates = AddressDates()
+        return { item, date, work in
             let draft = try UnsignedEvent(parsing: item.payload)
             let deletion = deletions.deletion(for: item)
             let signer: any NostrSigner
@@ -213,7 +218,8 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
                 throw AreaPostError.malformed
             }
             var event = UnsignedEvent(
-                author: draft.author, kind: draft.kind, tags: draft.tags, content: draft.content, createdAt: date
+                author: draft.author, kind: draft.kind, tags: draft.tags, content: draft.content,
+                createdAt: dates.date(of: draft, madeAt: date)
             )
             if let work {
                 event = await work.mine(event, clock: clock)

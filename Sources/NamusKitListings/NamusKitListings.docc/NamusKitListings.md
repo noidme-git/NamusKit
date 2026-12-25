@@ -95,8 +95,9 @@ An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's,
   NamusKitPlaces' `Geohash`.
 - **Once each.** An event's identifier is its key on the relays: the adapter signs one event for each
   ``ListingWrite/ID`` and sends that same event again, and a relay's `duplicate:` answer means the change is done.
-- **No compare and swap.** Of two versions of a listing, the one with the newer `created_at` wins, so the adapter's
-  revision is that time, and a late edit isn't refused.
+- **No compare and swap.** Of two versions of a listing, the one with the newer `created_at` wins, and the adapter
+  dates each version after the one before it, even one made in the same second, so a late edit isn't refused and
+  takes effect; the adapter's revision is the event's ID.
 - **Time and endings.** A NIP-40 expiration gives ``Listing/expirationDate``. A sold or closed listing carries a
   `status` tag, and a listing its owner deletes goes with a NIP-09 deletion, sent to every relay it was posted to,
   and then its photos are deleted from the Blossom server.
