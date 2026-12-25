@@ -33,7 +33,7 @@ package enum AppliedAccessibilityReading {
 /// view plays, read through ``AppliedHaptics``, so a test checks which of its changes a person feels. A test takes the
 /// view away and brings it back, as a screen that goes and comes back does, with `show(false)` and `show(true)`.
 @MainActor
-package final class DrawnAccessibility {
+package final class DrawnAccessibility: Redrawable {
     /// Why an action couldn't run.
     package enum Missing: Error {
         case adjustable

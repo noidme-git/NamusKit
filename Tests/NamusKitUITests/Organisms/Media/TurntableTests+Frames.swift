@@ -21,11 +21,12 @@ extension TurntableTests {
                 .environment(\.locale, Locale(identifier: "en_US"))
                 .log(log.log)
         )
-        // The turns eight frames take to load in the other tests, 200, for each of the 72: time for all of them too.
-        for _ in 0..<(frames.count * 25) where Self.angle(in: drawn) != "0°" {
-            await Task.yield()
-            drawn.redraw()
+        // Its frames load one after another, each through the loader and back: a wait for each to be asked for, then
+        // for the turntable to show the first once the last has come.
+        for count in 1...(frames.count / 2) {
+            await settle(drawn) { loader.asked.count >= count }
         }
+        await settle(drawn) { Self.angle(in: drawn) == "0°" }
         try #require(Self.angle(in: drawn) == "0°", "its frames loaded")
         #expect(Set(loader.asked) == Set(stride(from: 0, to: 72, by: 2).map { frames[$0] }), "every second frame")
         try drawn.adjust(.increment)

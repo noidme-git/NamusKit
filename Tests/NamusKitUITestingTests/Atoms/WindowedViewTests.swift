@@ -28,16 +28,32 @@ struct WindowedViewTests {
 
         #expect(!window.slideScroll(by: CGVector(dx: 100, dy: 0)))
     }
+
+    /// A slide took its count of steps from its caller, and a count below one stopped the whole test run.
+    @Test("A slide takes ten steps there and ten back, laying the view out after each")
+    func aSlideTakesTenStepsEachWay() {
+        let offsets = HeldValue<[CGFloat]>([])
+        let window = WindowedView(TwoPages(firstShows: HeldValue([]), firstOffsets: offsets), size: TwoPages.size)
+        defer { window.close() }
+        offsets.value = []
+
+        #expect(window.slideScroll(by: CGVector(dx: 100, dy: 0)))
+
+        let there: [CGFloat] = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+        let back: [CGFloat] = [90, 80, 70, 60, 50, 40, 30, 20, 10, 0]
+        #expect(offsets.value.map { -$0.rounded() } == there + back, "how far the first page had slid, at each step")
+    }
 }
 
 /// Two pages side by side in a lazy stack, in a scroll view one page wide, the first telling whether any of it shows
-/// in the scroll view each time that changes, measured as it's laid out: none shows once the scroll view's edge alone
-/// meets it.
+/// in the scroll view each time that changes, and where it lies across it, measured as it's laid out: none shows once
+/// the scroll view's edge alone meets it.
 private struct TwoPages: View {
     /// How large the scroll view and each page are.
     static let size = CGSize(width: 300, height: 200)
 
     let firstShows: HeldValue<[Bool]>
+    var firstOffsets = HeldValue<[CGFloat]>([])
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -49,6 +65,11 @@ private struct TwoPages: View {
                         return CGRect(origin: .zero, size: proxy.size).intersection(shown).width > 0
                     } action: { shows in
                         firstShows.value.append(shows)
+                    }
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.frame(in: .scrollView).minX
+                    } action: { offset in
+                        firstOffsets.value.append(offset)
                     }
                 Color.clear
                     .frame(width: Self.size.width, height: Self.size.height)

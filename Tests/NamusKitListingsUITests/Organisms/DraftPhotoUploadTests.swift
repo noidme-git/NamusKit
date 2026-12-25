@@ -45,11 +45,9 @@ struct DraftPhotoUploadTests {
         model.text(.title).wrappedValue = "Road bicycle"
         await fixture.clock.waitForStartedSleeps(count: 1)
         fixture.clock.advance(by: .seconds(1))
-        // Turns for the autosave to reach the centre where it doesn't wait for the photo; where it waits, as it must,
-        // the expectations below hold however many turns go by.
-        for _ in 0..<20 {
-            await Task.yield()
-        }
+        // The settle window, for the autosave to reach the centre where it doesn't wait for the photo; where it waits,
+        // as it must, the expectations below hold however long the window lasts.
+        await settle()
         store.open()
         try await adding.value
         await model.flush()

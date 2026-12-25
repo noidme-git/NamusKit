@@ -41,6 +41,9 @@ package final class WindowedView {
     /// holds, so a loaded machine, such as a busy build queue or a hosted runner, takes longer without failing it.
     package static let turnsUntilDone = 1_000
 
+    /// The steps ``slideScroll(by:)`` takes each way, as the frames of a short scroll do.
+    private static let slideSteps = 10
+
     /// Turns the main run loop, a millisecond at a time, until `isDone` or `turns` have passed, ``turns`` by default,
     /// laying the view out between: it appears, runs what it queued and takes the focus it's given.
     package func settle(turns: Int = WindowedView.turns, until isDone: () -> Bool = { false }) {
@@ -50,23 +53,23 @@ package final class WindowedView {
         }
     }
 
-    /// Slides what the window's largest scroll view shows by `distance`, then back to where it began, `steps` steps
-    /// each way, laying the view out after each, as the frames of a scroll there and back draw it: a view that
-    /// measures itself as it goes hears every step, and one the slide takes wholly out of view hears that while it's
-    /// still laid out. Returns false when the window has no scroll view.
+    /// Slides what the window's largest scroll view shows by `distance`, then back to where it began, ten steps each
+    /// way, laying the view out after each, as the frames of a scroll there and back draw it: a view that measures
+    /// itself as it goes hears every step, and one the slide takes wholly out of view hears that while it's still laid
+    /// out. Returns false when the window has no scroll view.
     ///
     /// The window lays each step out itself, with no frames from the display and no turn of the run loop, so a slide
     /// is the same with the display asleep, when the system skips a scroll's animation and jumps to its end, and a
     /// page a lazy stack lets go in that one drawing never sees itself leave. A scroll view that keeps its own
     /// position, such as one paging, may put itself back before the slide back does.
-    package func slideScroll(by distance: CGVector, steps: Int = 10) -> Bool {
+    package func slideScroll(by distance: CGVector) -> Bool {
         guard let scroll = Self.largestScrollView(in: host) else { return false }
         let clip = scroll.contentView
         let start = clip.bounds.origin
         func slide(to end: CGPoint) {
             let from = clip.bounds.origin
-            for step in 1...steps {
-                let share = CGFloat(step) / CGFloat(steps)
+            for step in 1...Self.slideSteps {
+                let share = CGFloat(step) / CGFloat(Self.slideSteps)
                 clip.scroll(to: CGPoint(x: from.x + (end.x - from.x) * share, y: from.y + (end.y - from.y) * share))
                 scroll.reflectScrolledClipView(clip)
                 host.layoutSubtreeIfNeeded()
