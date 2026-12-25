@@ -316,6 +316,18 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 
 ### Removed
 
+- **NamusKitIdentity:** `IdentityStore`: use `KeyRing<Identity>` with the namespace the store used, "identities" by
+  default. It takes the store's calls, logs under "identity.key-ring" in place of "identity.store", and reads the
+  identities where the store kept them, in the same bytes: the list of names under `<namespace>` and each identity under
+  `<namespace>/<name>`. Add its `wipeStep()` in place of `register(into:)`: the step is `keys:<namespace>`, where the
+  store's was `identities:<namespace>`. A resumed wipe runs only the steps its journal lists, so while a device may
+  still hold a wipe left pending by a version that used the store, also add
+  `DataWipe.Step("identities:<namespace>", phase: .finish) { try await identities.removeAll() }`, or that wipe finishes
+  with the identities still stored (7860453ec).
+- **NamusKitNostr:** `RelayPool.publish(_:to:)`: use `publish(_:plan:)` with `PublishPlan(relays:)` given the same URLs,
+  or `PublishPlan()` for every relay. The result's `outcomes` is what the old call returned, each relay's answer by its
+  URL; a relay the event isn't sent to, because it would refuse it or the pool's health defers it there, has no answer,
+  and the result's `verdict` says what to do next (98d50973d).
 - **NamusKitMessaging:** `Conversation.isMuted`, its initialiser parameters, and `unreadCount(in:includingMuted:)`'s
   `includingMuted`: mute conversations and people with NamusKitNotifications' `MuteList`, which also decides what a
   badge leaves out. A store moving to version 2 drops the column (4a4ee3503).
