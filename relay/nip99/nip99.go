@@ -112,7 +112,7 @@ const longestWord = 32
 //     (NotADate);
 //   - price: not an amount (ParseAmount), a currency (ValidCurrency), and perhaps a frequency (ValidFrequency)
 //     (NotAPrice);
-//   - status: not a word, 1 to 32 lowercase ASCII letters, digits and hyphens (NotAWord);
+//   - status: not a status (ValidStatus), a word of 1 to 32 lowercase ASCII letters, digits and hyphens (NotAWord);
 //   - t, L and l: an empty value, or an l's empty mark (Empty);
 //   - g: not a geohash cell (NotACell);
 //   - image: not an http or https URL, with a host and no user (NotAURL);
@@ -168,7 +168,7 @@ func (r *reader) read(name, value string, rest []string) {
 		if !r.once(name) {
 			return
 		}
-		if !isWord(value) {
+		if !ValidStatus(value) {
 			r.fault(name, NotAWord)
 			return
 		}
@@ -380,6 +380,12 @@ func ValidCurrency(text string) bool {
 // ValidFrequency reports whether text is how often a price is due, as a price gives it: a word, 1 to 32 lowercase
 // ASCII letters, digits and hyphens, such as "month".
 func ValidFrequency(text string) bool {
+	return isWord(text)
+}
+
+// ValidStatus reports whether text is a listing's status as its status tag gives it: a word, 1 to 32 lowercase
+// ASCII letters, digits and hyphens, such as "active" or "sold".
+func ValidStatus(text string) bool {
 	return isWord(text)
 }
 
