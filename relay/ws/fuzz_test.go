@@ -7,7 +7,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"runtime"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -124,24 +123,23 @@ func (r *repeater) Read(b []byte) (int, error) {
 func readAll(t *testing.T, conn *ws.Conn, limit int64, sent int) {
 	t.Helper()
 	const room = 256 << 10
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
-	for {
-		kind, data, err := conn.Read()
-		if err != nil {
-			if _, _, again := conn.Read(); !errors.Is(again, err) {
-				t.Errorf("read %v, then %v", err, again)
+	grown := testkit.Measure(func() {
+		for {
+			kind, data, err := conn.Read()
+			if err != nil {
+				if _, _, again := conn.Read(); !errors.Is(again, err) {
+					t.Errorf("read %v, then %v", err, again)
+				}
+				return
 			}
-			break
+			if kind != ws.Text && kind != ws.Binary || int64(len(data)) > limit || int64(cap(data)) > limit ||
+				kind == ws.Text && !utf8.Valid(data) {
+				t.Errorf("read a message of kind %v, %d bytes held in %d, under a limit of %d", kind, len(data),
+					cap(data), limit)
+			}
 		}
-		if kind != ws.Text && kind != ws.Binary || int64(len(data)) > limit || int64(cap(data)) > limit ||
-			kind == ws.Text && !utf8.Valid(data) {
-			t.Errorf("read a message of kind %v, %d bytes held in %d, under a limit of %d", kind, len(data),
-				cap(data), limit)
-		}
-	}
-	runtime.ReadMemStats(&after)
-	if grown := after.TotalAlloc - before.TotalAlloc; grown > uint64(4*sent+2*16<<10+room) {
+	}).Bytes
+	if grown > uint64(4*sent+2*16<<10+room) {
 		t.Errorf("reading %d bytes under a limit of %d allocated %d bytes", sent, limit, grown)
 	}
 }

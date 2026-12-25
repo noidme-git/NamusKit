@@ -3,7 +3,6 @@ package ws_test
 import (
 	"bytes"
 	"errors"
-	"runtime"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/testkit"
@@ -57,18 +56,18 @@ func TestAFrameHoldsWhatArrivesNotWhatItsHeaderClaims(t *testing.T) {
 	claim, sentOfIt := header(true, 0, opBinary, true, 64<<20), masked(filled('a', 10))
 	testkit.CheckSeeds(t, "FuzzServerRead", append(claim, sentOfIt...))
 	conn, client := accepted(t, opts)
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
-	read := readAsync(conn)
-	client.raw(claim)
-	client.raw(sentOfIt)
-	_ = client.conn.Close()
-	got := <-read
-	runtime.ReadMemStats(&after)
+	var got message
+	grown := testkit.Measure(func() {
+		read := readAsync(conn)
+		client.raw(claim)
+		client.raw(sentOfIt)
+		_ = client.conn.Close()
+		got = <-read
+	}).Bytes
 	if !errors.Is(got.err, ws.ErrLost) {
 		t.Fatalf("read %v, want ErrLost", got.err)
 	}
-	if grown := after.TotalAlloc - before.TotalAlloc; grown >= 1<<20 {
+	if grown >= 1<<20 {
 		t.Errorf("reading allocated %d bytes, want under 1 MiB", grown)
 	}
 }

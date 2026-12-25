@@ -2,8 +2,9 @@
 // that are the same on every run, folders of files that go when the test ends, the conformance files this module and
 // the Swift kits trade, written and read, and what the fuzz tests share: the check that a fuzz test's seed corpus holds
 // a unit table's refusals, the check that a refusal keeps strict's bounds, the keys a test plants that no refusal
-// may repeat, and a document as encoding/json's tokens show it, which a fuzz test checks what a strict reader took
-// against. Only tests and other test support import it, which the layout tests check.
+// may repeat, a document as encoding/json's tokens show it, which a fuzz test checks what a strict reader took
+// against, and what a function allocates, which a test bounds a reader's cost by. Only tests and other test support
+// import it, which the layout tests check.
 //
 // Level: organism.
 // Test support.

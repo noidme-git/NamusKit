@@ -6,10 +6,10 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
-	"runtime"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // A decompression bomb is a small upload that would decode to far more memory than it takes: a PNG whose IDAT
@@ -38,15 +38,6 @@ func pngBomb(t *testing.T, side int) []byte {
 	header = binary.BigEndian.AppendUint32(header, uint32(side))
 	header = append(header, 8, 0, 0, 0, 0) // 8 bits of grey, deflate, adaptive filters, no interlace
 	return joined([]byte("\x89PNG\r\n\x1a\n"), chunk("IHDR", header), chunk("IDAT", idat.Bytes()), chunk("IEND", nil))
-}
-
-// allocated is how many bytes of memory run allocates, as the runtime counts them.
-func allocated(run func()) uint64 {
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
-	run()
-	runtime.ReadMemStats(&after)
-	return after.TotalAlloc - before.TotalAlloc
 }
 
 // bombRules take JPEG and PNG up to 256 KiB and a mebipixel, with sides as long as the formats allow, so a bomb
@@ -83,7 +74,7 @@ func TestAcceptRefusesABombBeforeDecodingIt(t *testing.T) {
 				t.Fatalf("the bomb is %d bytes, more than the rules take: it would be refused for its size", size)
 			}
 			var err error
-			used := allocated(func() { _, err = rules.Accept(bytes.NewReader(tc.data)) })
+			used := testkit.Measure(func() { _, err = rules.Accept(bytes.NewReader(tc.data)) }).Bytes
 			var reason blob.Reason
 			if !errors.As(err, &reason) || reason != blob.TooManyPixels {
 				t.Fatalf("Accept = %v; want the reason %s", err, blob.TooManyPixels)
@@ -124,7 +115,7 @@ func TestAcceptReadsAtMostMaxBytesAndOne(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			upload := &zeros{left: 64 << 20}
 			var err error
-			used := allocated(func() { _, err = tc.rules.Accept(upload) })
+			used := testkit.Measure(func() { _, err = tc.rules.Accept(upload) }).Bytes
 			var reason blob.Reason
 			if !errors.As(err, &reason) || reason != blob.TooLarge {
 				t.Fatalf("Accept = %v; want the reason %s", err, blob.TooLarge)
