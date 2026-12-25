@@ -48,15 +48,17 @@ final class SubscriptionMerge: Sendable {
         state = Mutex(State(seen: RecentEventIDs(capacity: capacity)))
     }
 
-    /// Forwards the sources' updates until every source has ended, or the task is cancelled, and sends the end of
-    /// stored events when `storedEventsTimeout` passes first, on `stopwatch`.
+    /// Forwards the sources' updates until every source has ended, or the task is cancelled.
     ///
-    /// A source that ends before its relay closed the subscription, as it does when the pool ends it for a relay that
-    /// left, has closed it: the reader is told, with ``leftThePool``, and the end of stored events no longer waits for
-    /// it. One that ends because the task is cancelled tells nothing.
+    /// The end of stored events comes once every relay the merge was made awaiting has sent the end of its stored
+    /// events or closed the subscription, or when `storedEventsTimeout` passes first, on `stopwatch`. A source whose
+    /// relay the merge doesn't await delivers its events, and is never waited for. A source that ends before its relay
+    /// closed the subscription, as it does when the pool ends it for a relay that left, has closed it: the reader is
+    /// told, with ``leftThePool``, and the end of stored events no longer waits for it. One that ends because the task
+    /// is cancelled tells nothing.
     ///
-    /// - Parameter storedEventsTimeout: How long the end of stored events waits for every source; nil to wait however
-    ///   long, so it comes only once each has sent it or closed the subscription.
+    /// - Parameter storedEventsTimeout: How long the end of stored events waits for the relays the merge awaits; nil
+    ///   to wait however long, so it comes only once each of them has sent it or closed the subscription.
     func run(
         _ sources: [(URL, Subscription)],
         storedEventsTimeout: Duration?,

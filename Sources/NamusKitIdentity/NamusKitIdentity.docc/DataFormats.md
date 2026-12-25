@@ -86,4 +86,5 @@ order. A namespace is never empty and has no slash, so two rings never share a k
 | ``Identity`` | 1 | the signing key's 32-byte seed, then the private agreement key's 32 bytes |
 | ``SigningKey`` | 1 | the key's 32-byte seed |
 
-An ``IdentityStore`` is a ring of identities, so what it kept reads as it is.
+The identity store of earlier versions kept identities in this layout, under the namespace `identities` by default,
+so a `KeyRing<Identity>` with the store's namespace reads them as they are.

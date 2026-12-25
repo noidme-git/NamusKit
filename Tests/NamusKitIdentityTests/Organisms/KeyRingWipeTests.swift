@@ -7,7 +7,8 @@ import Testing
 /// A ring's wipe step removes every key in it, after the steps that may still need them, and can run again.
 @Suite(.timeLimit(.minutes(1)))
 struct KeyRingWipeTests {
-    let secrets = InMemorySecretStore()
+    /// Lists every key it holds, so a test can check a wipe leaves nothing of the ring behind.
+    let secrets = TestSecretStore()
 
     @Test("Its wipe step is named after the namespace and runs in the finish phase")
     func stepIsNamedAfterTheNamespace() {
@@ -31,9 +32,7 @@ struct KeyRingWipeTests {
         let first = await wipe.run()
         #expect(first.succeeded == ["keys:install-keys"])
         #expect(try await ring.names().isEmpty)
-        for key in ["install-keys", "install-keys/work", "install-keys/main"] {
-            #expect(secrets.load(key) == nil)
-        }
+        #expect(secrets.storedKeys == ["identities", "identities/main"])
         let second = await wipe.run()
         #expect(second.isComplete)
         expectSameKeys(try #require(try await others.load(named: "main")), kept)
@@ -41,7 +40,7 @@ struct KeyRingWipeTests {
 
     @Test("A wipe over a list of names it can't read reports the failure, then finishes when run again")
     func wipeFinishesOverADamagedList() async throws {
-        secrets.save(Data("not a list".utf8), to: "keys")
+        try secrets.save(Data("not a list".utf8), to: "keys")
         let ring = KeyRing<SigningKey>(secrets: secrets, namespace: "keys")
         let wipe = DataWipe(steps: [ring.wipeStep()], journal: InMemoryKeyValueStore())
 
@@ -53,7 +52,7 @@ struct KeyRingWipeTests {
         let second = await wipe.run()
         #expect(second.isComplete)
         #expect(wipe.isPending == false)
-        #expect(secrets.load("keys") == nil)
+        #expect(secrets.storedKeys.isEmpty)
     }
 
     @Test("A wipe while the secret store is locked stays pending and removes the keys once it's unlocked")
@@ -71,6 +70,6 @@ struct KeyRingWipeTests {
         locking.stopFailing()
         let resumed = await wipe.resume()
         #expect(resumed.isComplete)
-        #expect(secrets.load("keys/main") == nil)
+        #expect(secrets.storedKeys.isEmpty)
     }
 }

@@ -123,7 +123,6 @@ enum LogCoverage {
     /// The public types that log, and the category each writes under.
     static let categories: [String: String] = [
         "KeyRing": "identity.key-ring",
-        "IdentityStore": "identity.key-ring",
         "InstallAttestation": "identity.install-attestation"
     ]
 

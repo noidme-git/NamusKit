@@ -893,17 +893,16 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   check is skipped, and runs the publish guard over every fixture it writes (aa2b8d051, e264a5f59, c352c39a2,
   74db9176c).
 
-### Deprecated
-
-- **NamusKitIdentity:** `IdentityStore`: use `KeyRing<Identity>` with the namespace the store used, "identities" by
-  default, which reads the identities it kept. The ring's wipe step has a new name, `keys:<namespace>`, so for one
-  version also add `DataWipe.Step("identities:<namespace>", phase: .finish)` running the ring's `removeAll()`, as the
-  store's documentation shows: a wipe left pending by an earlier version runs only the steps it lists (e46358755).
-- **NamusKitNostr:** `RelayPool.publish(_:to:)`: use `publish(_:plan:)`, whose `PublishResult` holds each relay's answer
-  and the verdict (9c561a1f6).
-
 ### Removed
 
+- **NamusKitIdentity:** `IdentityStore`: use `KeyRing<Identity>` with the namespace the store used, "identities" by
+  default. It takes the store's calls, logs under "identity.key-ring" in place of "identity.store", and reads the
+  identities where the store kept them, in the same bytes: the list of names under `<namespace>` and each identity under
+  `<namespace>/<name>`. Add its `wipeStep()` in place of `register(into:)`: the step is `keys:<namespace>`, where the
+  store's was `identities:<namespace>`. A resumed wipe runs only the steps its journal lists, so while a device may
+  still hold a wipe left pending by a version that used the store, also add
+  `DataWipe.Step("identities:<namespace>", phase: .finish) { try await identities.removeAll() }`, or that wipe finishes
+  with the identities still stored (7860453ec).
 - **NamusKitNostr:** `EventSigner`, and `PrivateKey` as a signer: use `NostrSigner`, with `LocalSigner(key)` for a key
   in memory, wherever an `EventSigner` went, such as `BlossomClient`'s `upload` and `delete`. A Blossom upload or
   deletion cancelled while its signer works ends as `APIError.cancelled`, and a signer's failure comes as
@@ -915,6 +914,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   `LocalSigner(key, limits: wrapping.limits)`, since the signer seals and opens. In place of `Relay`'s `credentials:`
   and `setCredentials(_:)` with keys, give a `RelayCredential(signer: LocalSigner(key))` for each key (85f397954,
   f92c617b9, f683a6c82).
+- **NamusKitNostr:** `RelayPool.publish(_:to:)`: use `publish(_:plan:)` with `PublishPlan(relays:)` given the same URLs,
+  or `PublishPlan()` for every relay. The result's `outcomes` is what the old call returned, each relay's answer by its
+  URL; a relay the event isn't sent to, because it would refuse it or the pool's health defers it there, has no answer,
+  and the result's `verdict` says what to do next (98d50973d).
 - **NamusKitMessaging:** `Conversation.isMuted`, its initialiser parameters, and `unreadCount(in:includingMuted:)`'s
   `includingMuted`: mute conversations and people with NamusKitNotifications' `MuteList`, which also decides what a
   badge leaves out. A store moving to version 2 drops the column (4a4ee3503).

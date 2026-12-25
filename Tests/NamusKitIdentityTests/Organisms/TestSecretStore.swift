@@ -2,8 +2,8 @@ import Foundation
 import NamusKitCore
 import Synchronization
 
-/// A secret store in memory that can act like a locked keychain, refuse writes, lose a write, or share its keys with
-/// another process.
+/// A secret store in memory that lists every key it holds, so a test can check nothing is left behind, and can act like
+/// a locked keychain, refuse writes, lose a write, or share its keys with another process.
 final class TestSecretStore: SecretStore {
     /// What the store throws while it's locked or refusing writes.
     struct Unavailable: Error, Equatable {}

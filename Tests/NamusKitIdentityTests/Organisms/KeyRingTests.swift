@@ -6,7 +6,8 @@ import Testing
 /// A ring keeps keys of one type under names in its namespace: identities and signing keys alike.
 @Suite(.timeLimit(.minutes(1)))
 struct KeyRingTests {
-    let secrets = InMemorySecretStore()
+    /// Lists every key it holds, so a test can check a ring keeps nothing there but its list of names and its keys.
+    let secrets = TestSecretStore()
 
     func identities(namespace: String = "identities") -> KeyRing<Identity> {
         KeyRing(secrets: secrets, namespace: namespace)
@@ -46,6 +47,7 @@ struct KeyRingTests {
         let second = try await ring.loadOrCreate(named: "main")
         #expect(second.verifyingKey == first.verifyingKey)
         #expect(try await ring.names() == ["main"])
+        #expect(secrets.storedKeys == ["install-keys", "install-keys/main"])
     }
 
     @Test("Create refuses a name that holds a key, and keeps that key")
@@ -75,15 +77,16 @@ struct KeyRingTests {
         let seed = try Data(hex: Vectors.rfc8032Test1.seed)
         try await signingKeys().save(SigningKey(rawRepresentation: seed), named: "push")
         #expect(try secrets.load("identities/main") == Data(hex: StoredKeyTests.pinnedIdentityRecord))
-        #expect(secrets.load("identities") == Data(#"["main"]"#.utf8))
-        #expect(secrets.load("install-keys/push") == Data([1]) + seed)
-        #expect(secrets.load("install-keys") == Data(#"["push"]"#.utf8))
+        #expect(try secrets.load("identities") == Data(#"["main"]"#.utf8))
+        #expect(try secrets.load("install-keys/push") == Data([1]) + seed)
+        #expect(try secrets.load("install-keys") == Data(#"["push"]"#.utf8))
     }
 
-    @Test("An identity an identity store kept opens from the ring with the same keys", .tags(.knownAnswer))
+    @Test("An identity the identity store of earlier versions kept opens from the ring with the same keys",
+          .tags(.knownAnswer))
     func identityStoreRecordOpens() async throws {
         try secrets.save(Data(hex: StoredKeyTests.pinnedIdentityRecord), to: "identities/main")
-        secrets.save(Data(#"["main"]"#.utf8), to: "identities")
+        try secrets.save(Data(#"["main"]"#.utf8), to: "identities")
         let ring = identities()
         expectSameKeys(try #require(try await ring.load(named: "main")), try knownIdentity())
         #expect(try await ring.names() == ["main"])
@@ -108,7 +111,7 @@ struct KeyRingTests {
         await #expect(throws: IdentityError.notFound) {
             try await signingKeys().rotate(named: "main", keepingPreviousAs: "previous")
         }
-        #expect(secrets.load("install-keys") == nil)
+        #expect(secrets.storedKeys.isEmpty)
     }
 
     @Test("Rotating refuses to replace another key kept under the second name")
@@ -123,6 +126,17 @@ struct KeyRingTests {
         #expect(try await ring.load(named: "previous")?.verifyingKey == older.verifyingKey)
     }
 
+    @Test("Rotating again into the second name of a finished rotation refuses, and keeps the first previous key")
+    func secondRotationIntoTheSameNameKeepsTheFirstPreviousKey() async throws {
+        let ring = identities()
+        let original = try await ring.create(named: "main")
+        _ = try await ring.rotate(named: "main", keepingPreviousAs: "previous")
+        await #expect(throws: IdentityError.alreadyExists) {
+            try await ring.rotate(named: "main", keepingPreviousAs: "previous")
+        }
+        expectSameKeys(try #require(try await ring.load(named: "previous")), original)
+    }
+
     // MARK: Removing, names and namespaces
 
     @Test("Removing deletes the key and its name, and removing again does nothing")
@@ -134,9 +148,15 @@ struct KeyRingTests {
         #expect(try await ring.load(named: "main") == nil)
         #expect(try await ring.names() == ["work"])
         try await ring.remove(named: "main")
-        try await ring.remove(named: "work")
-        #expect(secrets.load("install-keys") == nil)
-        #expect(secrets.load("install-keys/work") == nil)
+        #expect(secrets.storedKeys == ["install-keys", "install-keys/work"])
+    }
+
+    @Test("Removing the last key leaves nothing in the secret store")
+    func removingTheLastKeyLeavesNothing() async throws {
+        let ring = identities()
+        _ = try await ring.create(named: "main")
+        try await ring.remove(named: "main")
+        #expect(secrets.storedKeys.isEmpty)
     }
 
     @Test("Names come sorted and skip a name whose key is gone")
@@ -146,7 +166,7 @@ struct KeyRingTests {
             _ = try await ring.create(named: name)
         }
         #expect(try await ring.names() == ["family", "main", "work"])
-        secrets.remove("identities/main")
+        try secrets.remove("identities/main")
         #expect(try await ring.names() == ["family", "work"])
     }
 
@@ -158,10 +178,16 @@ struct KeyRingTests {
         }
         try await ring.removeAll()
         #expect(try await ring.names().isEmpty)
-        for key in ["install-keys", "install-keys/work", "install-keys/main"] {
-            #expect(secrets.load(key) == nil)
-        }
+        #expect(secrets.storedKeys.isEmpty)
         try await ring.removeAll()
+        #expect(secrets.storedKeys.isEmpty)
+    }
+
+    @Test("Remove all clears a listed name whose key was never written")
+    func removeAllClearsANameThatHoldsNoKey() async throws {
+        try secrets.save(Data(#"["main"]"#.utf8), to: "identities")
+        try await identities().removeAll()
+        #expect(secrets.storedKeys.isEmpty)
     }
 
     @Test("Rings of two key types in one secret store keep their keys apart")
@@ -173,6 +199,7 @@ struct KeyRingTests {
         try await installs.removeAll()
         expectSameKeys(try #require(try await people.load(named: "main")), person)
         #expect(try await installs.load(named: "main") == nil)
+        #expect(secrets.storedKeys == ["identities", "identities/main"])
     }
 
     @Test("A key named like another ring's namespace leaves that ring alone")
@@ -184,6 +211,7 @@ struct KeyRingTests {
         try await ring.removeAll()
         expectSameKeys(try #require(try await other.load(named: "main")), otherIdentity)
         #expect(try await other.names() == ["main"])
+        #expect(secrets.storedKeys == ["identities.work", "identities.work/main"])
     }
 
     // MARK: Concurrency
