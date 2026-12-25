@@ -34,8 +34,9 @@ const reportKind nostr.Kind = 1984
 // Each draft is from ReportSource, written now, for the type the report gives the blob, one of NIP-56's (nudity,
 // malware, profanity, illegal, spam, impersonation or other) and other for any other or none, and of the clock class
 // the policy gives that type, as it does a classifier's label. Its references are, each once and in this order: the
-// report, by its ID, from which the moderators number the case; its author's key, who reported it; the events and
-// keys its e and p tags name; and the keys of the blob's owners. No draft holds what the report says.
+// report, by its ID; its author's key, who reported it; the events and keys its e and p tags name; and the keys of
+// the blob's owners. No draft holds what the report says. Report remembers no report and paces none: the same report
+// sent again drafts again, written then, so the server paces reports, as it does uploads.
 //
 // It refuses, and drafts nothing, with NoReports in a namespace whose policy takes none; with BadReport for a body
 // that isn't a report the server takes: one longer than MaxReportBytes; one that isn't a report (NIP-56, kind 1984)

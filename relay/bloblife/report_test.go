@@ -104,6 +104,9 @@ func TestAMalformedReportIsRefused(t *testing.T) {
 		{"a key given twice", func(t *testing.T) []byte {
 			return append([]byte(`{"kind":1984,`), body(t, valid(t))[1:]...)
 		}},
+		{"a tag with no name", func(t *testing.T) []byte {
+			return body(t, signedReport(t, reporter, []string{"x", photo.Hash, "nudity"}, []string{}))
+		}},
 		{"an event of another kind", func(t *testing.T) []byte {
 			return body(t, signed(t, reporter, nostr.Event{CreatedAt: start.Unix(), Kind: 1,
 				Tags: [][]string{{"x", photo.Hash, "nudity"}}, Content: details}))
