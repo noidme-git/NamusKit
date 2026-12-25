@@ -4,8 +4,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"math"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/intake"
@@ -269,6 +271,91 @@ func TestReportRumorsVectors(t *testing.T) {
 		}
 		if read := rumorOf(got); !reflect.DeepEqual(read, expect) {
 			t.Fatalf("ParseReport read %+v; the kit reads %+v", read, expect)
+		}
+	})
+}
+
+// digestInput is a report as the reporter's device filed it, whose record digest the device works out.
+type digestInput struct {
+	Rule   string      `json:"rule"`
+	Report filedReport `json:"report"`
+}
+
+// filedReport is a report as the reporter's device keeps it: its creation date in seconds since 1970, with a
+// fraction, and its subject and evidence as the device names them, of which a record keeps only the subject's kind
+// and how many pieces of evidence there are.
+type filedReport struct {
+	Answers      filedAnswers    `json:"answers"`
+	CreationDate float64         `json:"creationDate"`
+	Details      string          `json:"details"`
+	Evidence     []rumorEvidence `json:"evidence"`
+	ID           string          `json:"id"`
+	ReasonID     string          `json:"reasonID"`
+	Subject      filedSubject    `json:"subject"`
+}
+
+// filedAnswers are the reporter's answers to what the reason asks.
+type filedAnswers struct {
+	Contact    string   `json:"contact"`
+	IsOnBehalf *bool    `json:"isOnBehalf"`
+	Links      []string `json:"links"`
+}
+
+// filedSubject is a report's subject as the device names it, by its own identifiers.
+type filedSubject struct {
+	Context   string `json:"context"`
+	Kind      string `json:"kind"`
+	Owner     string `json:"owner"`
+	SubjectID string `json:"subjectID"`
+}
+
+// digestExpect is the report's canonical record and its digest, as the device works them out.
+type digestExpect struct {
+	Digest string `json:"digest"`
+	Record string `json:"record"`
+}
+
+// asRecorded is a filed report as intake reads the same report from its event: in whole seconds, as created_at gives
+// them, with each piece of its evidence of its kind.
+func asRecorded(t *testing.T, filed filedReport) intake.Report {
+	t.Helper()
+	seconds, fraction := math.Modf(filed.CreationDate)
+	if fraction < 0 {
+		seconds, fraction = seconds-1, fraction+1
+	}
+	report := intake.Report{ID: filed.ID, Reason: filed.ReasonID,
+		Subject: intake.Subject{Kind: intake.SubjectKind(filed.Subject.Kind)}, Details: filed.Details,
+		Created:  time.Unix(int64(seconds), int64(fraction*1e9)).UTC(),
+		OnBehalf: filed.Answers.IsOnBehalf != nil && *filed.Answers.IsOnBehalf, Contact: filed.Answers.Contact,
+		Links: filed.Answers.Links}
+	for _, piece := range filed.Evidence {
+		proof, err := base64.StdEncoding.DecodeString(piece.Proof)
+		if err != nil {
+			t.Fatalf("a piece of evidence's proof: %v", err)
+		}
+		if piece.Kind != string(intake.EvidenceMessage) {
+			proof = nil
+		}
+		report.Evidence = append(report.Evidence, intake.Evidence{Kind: intake.EvidenceKind(piece.Kind), ID: piece.ID,
+			Proof: proof, URL: piece.URL})
+	}
+	return report
+}
+
+// RecordDigest is the digest the reporter's device works out from the report it filed, so the device takes the
+// operator's acknowledgement as one of the report it sent: over the date in whole seconds, rounded down and none
+// before 1970, the text as it was typed, and of the subject and the evidence only the subject's kind and how many
+// pieces there are. The tickets area's other rules are relay/cases' to check. The kit has written the area, so a run
+// without it fails.
+func TestRecordDigestVectors(t *testing.T) {
+	area := vectors.Require(t, "tickets").Where(t, "rule", "digest", "number", "reading", "move")
+	area.Run(t, func(t *testing.T, c vectors.Case) {
+		var input digestInput
+		var expect digestExpect
+		c.Decode(t, &input, &expect)
+		if got := asRecorded(t, input.Report).RecordDigest(); got != expect.Digest {
+			t.Fatalf("RecordDigest = %s; the device works out %s, over the record %s", got, expect.Digest,
+				expect.Record)
 		}
 	})
 }
