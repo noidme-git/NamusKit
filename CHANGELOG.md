@@ -436,10 +436,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitApp:** `AppModel.stop()` waits for a module whose start ran past its time limit and ended while the app was
   stopping, so it returns only once that module has stopped too; before, that module was stopped after `stop()` had
   returned (27b05f15e).
-- **Hindi, Tamil and Telugu:** 275 translations in NamusKitUI, NamusKitApp, NamusKitCallsUI, NamusKitChatsUI,
-  NamusKitContactsUI, NamusKitListingsUI, NamusKitPlacesUI and NamusKitSettingsUI are corrected for meaning, natural
-  wording and spelling, such as Hindi's एँ ending, Tamil case endings joined to the name or number before them,
-  Telugu's లో joined to the number before it, and Telugu's ళ్ల (d7fab4af9).
+- **Hindi, Tamil and Telugu:** 281 translations in NamusKitUI, NamusKitApp, NamusKitCallsUI, NamusKitChatsUI,
+  NamusKitContactsUI, NamusKitListingsUI, NamusKitPlacesUI, NamusKitRenderer and NamusKitSettingsUI are corrected for
+  meaning, natural wording and spelling, such as Hindi's एँ ending, Tamil case endings joined to the name or number
+  before them, Telugu's లో joined to the number before it, and Telugu's ళ్ల (d7fab4af9, 284363384, 3a7765c4f,
+  6ee5caa49).
 - **The repository:** the documentation website builds again: its landing page lists only the kits that are library
   products in `Package.swift`, so the component gallery and the UI tests' harness no longer stop the build.
 
