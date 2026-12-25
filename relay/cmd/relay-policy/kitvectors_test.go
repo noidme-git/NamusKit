@@ -2,7 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,4 +68,133 @@ func TestListsVectors(t *testing.T) {
 			t.Errorf("opened drafts %+v, want none", drafts)
 		}
 	})
+}
+
+// listingReasonInput is a relay's answer to a listing, as the kit's listing-reasons area gives one.
+type listingReasonInput struct {
+	Message string `json:"message"`
+}
+
+// listingReasonExpect is what the kit makes of an answer: the listing's state once the relay has it; or the kit's
+// error, with an invalid listing's problems, the parts of the listing at fault and their codes, and a rate limit's
+// wait in whole seconds.
+type listingReasonExpect struct {
+	State      string   `json:"state"`
+	Error      string   `json:"error"`
+	Fields     []string `json:"fields"`
+	Codes      []string `json:"codes"`
+	RetryAfter int      `json:"retryAfter"`
+}
+
+// kitParts are the parts of a listing the kit reads a relay's refusal as about, by the field the refusal names, as
+// the kit's listing-reasons area gives them: a refusal that names a field is of an invalid listing, with a problem in
+// each part that field carries, and in none for a field no person fills in. It fails the test when two of the area's
+// cases read one field two ways.
+func kitParts(t *testing.T) map[string][]string {
+	t.Helper()
+	parts := map[string][]string{}
+	for _, c := range vectors.Require(t, "listing-reasons").Cases {
+		var input listingReasonInput
+		var expect listingReasonExpect
+		c.Decode(t, &input, &expect)
+		reason, err := nostr.ParseReason(input.Message)
+		if err != nil || reason.Field == "" || expect.Error != "invalid" {
+			continue
+		}
+		read := append([]string{}, expect.Fields...)
+		if known, given := parts[reason.Field]; given && !slices.Equal(known, read) {
+			t.Fatalf("the kit's area reads @%s as %q, and as %q in %q", reason.Field, known, read, c.Name)
+		}
+		parts[reason.Field] = read
+	}
+	return parts
+}
+
+// Each refusal of a listing by the public-listings template names a field the kit reads as the part of the listing
+// the refusal is about, as the kit's listing-reasons area reads fields: the title, for a title missing, too long or
+// with a phone number in it; the details, for a description or a summary too long or with contact details in it; the
+// locality, for a place's name too long or with them, or its cells; and the photos, the category and the price, for
+// the rules that read them. A key that isn't one and a missing expiry name fields the kit reads as no part, since
+// the kit fills them in itself. Each listing comes from a new key at listingsNow, and is refused by the rule its row
+// names. The kit has written the area, so a run without it fails.
+func TestListingReasonsVectors(t *testing.T) {
+	parts := kitParts(t)
+	const details = "A sharp hand saw."
+	listingOf := func(tags [][]string, content string) nostr.Event {
+		return nostr.Event{CreatedAt: listingsNow.Unix(), Kind: 30402, Tags: tags, Content: content}
+	}
+	tooLong := strings.Repeat("s", 1025) // a byte more than the template lets each of a listing's tags' values take
+	photo := func(name string) string { return "https://blobs.example.org/" + name + ".jpg" }
+	var photos [][]string
+	for index := range 11 {
+		photos = append(photos, []string{"image", photo(fmt.Sprintf("%064x", index))})
+	}
+	rows := []struct {
+		name  string
+		event nostr.Event
+		by    string // the rule that refuses it
+		part  string // the part of the listing its refusal is about, as the kit names it; empty for none
+	}{
+		{"no title", listingOf(replaced(sawTags("saw-1"), "title"), details), "tags", "title"},
+		{"a title a byte too long", listingOf(replaced(sawTags("saw-1"), "title", []string{"title", tooLong}),
+			details), "size", "title"},
+		{"a phone number in the title", listingOf(replaced(sawTags("saw-1"), "title",
+			[]string{"title", "Saw, call 98765 43210"}), details), "content", "title"},
+		{"a description a byte longer than 32 KiB", listingOf(sawTags("saw-1"), strings.Repeat("s", 32_769)), "size",
+			"details"},
+		{"a phone number in the description", listingOf(sawTags("saw-1"), "Call 98765 43210 after six."), "content",
+			"details"},
+		{"a summary a byte too long", listingOf(append(sawTags("saw-1"), []string{"summary", tooLong}), details),
+			"size", "details"},
+		{"an email address in the summary", listingOf(append(sawTags("saw-1"),
+			[]string{"summary", "write to zorb@example.com"}), details), "content", "details"},
+		{"a place's name a byte too long", listingOf(append(sawTags("saw-1"), []string{"location", tooLong}),
+			details), "size", "locality"},
+		{"a phone number in the place's name", listingOf(append(sawTags("saw-1"),
+			[]string{"location", "call 98765 43210"}), details), "content", "locality"},
+		{"no cell at length 6", listingOf(replaced(sawTags("saw-1"), "g", []string{"g", "u4p"}, []string{"g", "u4pr"},
+			[]string{"g", "u4pru"}), details), "geochain", "locality"},
+		{"a photo on another server", listingOf(append(sawTags("saw-1"),
+			[]string{"image", "https://photos.example.com/" + strings.Repeat("ab", 32) + ".jpg"}), details),
+			"mediaurls", "photos"},
+		{"a photo of an imeta that isn't named by its hash", listingOf(append(sawTags("saw-1"),
+			[]string{"imeta", "url " + photo("saw")}), details), "mediaurls", "photos"},
+		{"eleven photos", listingOf(append(sawTags("saw-1"), photos...), details), "mediaurls", "photos"},
+		{"topics that leave out the leaf's parent", listingOf(replaced(sawTags("saw-1"), "t", []string{"t", "saws"}),
+			details), "catalogue", "category"},
+		{"no price, in a category that needs one", listingOf(replaced(sawTags("saw-1"), "price"), details), "price",
+			"price"},
+		{"a price in another currency", listingOf(replaced(sawTags("saw-1"), "price",
+			[]string{"price", "100", "XAU"}), details), "price", "price"},
+		{"a price, in a category that takes none", listingOf(replaced(sawTags("key-1"), "t", []string{"t", "found"}),
+			"A key ring, found by the park."), "price", "price"},
+		{"a key longer than 57", listingOf(sawTags(strings.Repeat("s", 58)), details), "tags", ""},
+		{"no expiration", listingOf(replaced(sawTags("saw-1"), "expiration"), details), "expiry", ""},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			in := policytest.NewSender("bob").Input(row.event, listingsNow)
+			d := listingsChain(t, &draftTray{}).Decide(in, &policytest.Facts{Now: func() time.Time { return listingsNow }})
+			if d.Action != policy.Reject || d.By != row.by {
+				t.Fatalf("the template answered %s %q, by %q; want a refusal by %s", d.Action, d.Verdict, d.By, row.by)
+			}
+			want := []string{}
+			if row.part != "" {
+				want = []string{row.part}
+			}
+			field := d.Reason.Field
+			read, known := parts[field]
+			switch {
+			case field == "":
+				t.Errorf("%q names no field, so the kit finds no part of the listing at fault; want one it reads as %q",
+					d.Verdict, want)
+			case !known:
+				t.Errorf("%q names the field %q, which the kit's area doesn't read; want one it reads as %q", d.Verdict,
+					field, want)
+			case !slices.Equal(read, want):
+				t.Errorf("%q names the field %q, which the kit reads as %q; want one it reads as %q", d.Verdict, field,
+					read, want)
+			}
+		})
+	}
 }
