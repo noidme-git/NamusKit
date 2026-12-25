@@ -47,7 +47,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 3 | NamusKitIdentity | Identity | keys, signing and verifying, sealing and opening (CryptoKit), sealing any secret with a passphrase (scrypt and XChaCha20-Poly1305), identities and their storage, install attestation with App Attest, behind a port | 1 |
 | 4 | NamusKitAPI | Network | HTTP API clients: endpoints, requests, retries with backoff, auth hooks, decoding, a network route (direct or private), a write budget | 1 |
 | 5 | NamusKitRealtime | Network | WebSocket connections: reconnect with backoff, heartbeats, make-before-break handover on network changes | 2 |
-| 6 | NamusKitNostr | Network | the Nostr protocol: events, signatures, relay pool, subscriptions, encrypted direct messages and gift wraps, addresses and deletions, lists with private items, and a Blossom client for blobs | 2 |
+| 6 | NamusKitNostr | Network | the Nostr protocol: events, signatures, relay pool, subscriptions, encrypted direct messages and gift wraps, addresses and deletions, lists with private items, an outbox transport that signs when it sends, and a Blossom client for blobs | 2 |
 | 7 | NamusKitMesh | Network | a Bluetooth LE mesh: peers, announces, fragments, relaying | 3 |
 | 8 | NamusKitTor | Network | a private network route through Tor, for API and Realtime | 3 |
 | 9 | NamusKitRTC | Network | WebRTC helpers: peer connections, ICE ordering, codecs, audio session | 3 |
