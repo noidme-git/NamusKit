@@ -9,6 +9,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/catalogue"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // fixture is the made-up catalogue in testdata: tools, with saws and their hand saws, and drills; and found items,
@@ -263,6 +264,7 @@ func TestParseRefusesACatalogueThatBreaksItsFormat(t *testing.T) {
 			if document == string(fixture(t)) {
 				t.Fatalf("the change %q didn't apply", test.from)
 			}
+			testkit.CheckSeeds(t, "FuzzParse", []byte(document))
 			if _, err := catalogue.Parse([]byte(document), 0); !equalErrors(err, test.want) {
 				t.Errorf("got %v, want %v", err, test.want)
 			}
@@ -273,6 +275,7 @@ func TestParseRefusesACatalogueThatBreaksItsFormat(t *testing.T) {
 func TestParseRefusesACatalogueWithNoCategories(t *testing.T) {
 	document := `{"v": 1, "version": 1, "namespace": "shop", "attributes": [], "categories": []}`
 	want := strict.Errors{{Path: "$.categories", Problem: catalogue.NoCategories}}
+	testkit.CheckSeeds(t, "FuzzParse", []byte(document))
 	if _, err := catalogue.Parse([]byte(document), 0); !equalErrors(err, want) {
 		t.Errorf("got %v, want %v", err, want)
 	}
@@ -289,6 +292,7 @@ func TestParseRefusesAChainDeeperThanItsBound(t *testing.T) {
 	}
 	document := `{"v": 1, "version": 1, "namespace": "shop", "categories": [` + strings.Join(categories, ",") + `]}`
 	want := strict.Errors{{Path: "$.categories[16].parent", Problem: catalogue.TooDeep}}
+	testkit.CheckSeeds(t, "FuzzParse", []byte(document))
 	if _, err := catalogue.Parse([]byte(document), 0); !equalErrors(err, want) {
 		t.Errorf("got %v, want %v", err, want)
 	}
@@ -310,6 +314,7 @@ func TestParseRefusesACycleLongerThanTheDepthBound(t *testing.T) {
 		categories = append(categories, `{"id": "c`+string(rune('a'+index))+`", "parent": "c`+parent+`"}`)
 	}
 	document := `{"v": 1, "version": 1, "namespace": "shop", "categories": [` + strings.Join(categories, ",") + `]}`
+	testkit.CheckSeeds(t, "FuzzParse", []byte(document))
 	if c, err := catalogue.Parse([]byte(document), 0); err == nil {
 		_, found := c.Category("ca")
 		t.Errorf("got a catalogue (ca found: %v), want a refusal: every category is its own ancestor", found)
@@ -337,6 +342,7 @@ func TestParseRefusesACycleOnceWhereverItsFirstWalkStarts(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			document := `{"v": 1, "version": 1, "namespace": "shop", "categories": [` + test.categories + `]}`
+			testkit.CheckSeeds(t, "FuzzParse", []byte(document))
 			if _, err := catalogue.Parse([]byte(document), 0); !equalErrors(err, test.want) {
 				t.Errorf("got %v, want %v", err, test.want)
 			}
