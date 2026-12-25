@@ -82,15 +82,15 @@ hours at once. A refusal pauses only writes, while reads go on: a minute after `
 `blocked:`, `restricted:` and a final `pow:`, each pause after it twice as long, up to 6 hours. A success ends a relay's
 rest and starts its rests over, and a write accepted outside a pause starts its pauses over. While a relay rests, the
 writes a plan doesn't need leave it out, and reads don't wait for its stored events, as long as another relay can take
-them; while its writes are paused, the pool sends it no event. A relay left out of a write so is in its result's
-``PublishResult/deferred``, with the wait until it takes writes again, and the verdict counts it as a retry with no
-wait, which the relay didn't ask for. The ``RelayHealthPolicy`` the pool is given sets these counts and times, and the
-exempt relays, such as the app's own and those a person added by hand, which never rest and never have their writes
-paused: only their write budget slows them. ``RelayHealth/ranked(_:)`` orders relays to try: the healthy first, then
-those that succeeded last, then the faster to connect. The health logs under "nostr.health" only each rest and pause
-with its length, the failures or code behind it, each relay that answers again, and how many relays are exempt, with
-URLs redacted, where the pool logs. The standard policy exempts no relay, so give the pool one with the app's own relays
-exempt.
+them, except a subscription with no time limit, which waits for every relay; while its writes are paused, the pool sends
+it no event. A relay left out of a write so is in its result's ``PublishResult/deferred``, with the wait until it takes
+writes again, and the verdict counts it as a retry with no wait, which the relay didn't ask for. The
+``RelayHealthPolicy`` the pool is given sets these counts and times, and the exempt relays, such as the app's own and
+those a person added by hand, which never rest and never have their writes paused: only their write budget slows them.
+``RelayHealth/ranked(_:)`` orders relays to try: the healthy first, then those that succeeded last, then the faster to
+connect. The health logs under "nostr.health" only each rest and pause with its length, the failures or code behind it,
+each relay that answers again, and how many relays are exempt, with URLs redacted, where the pool logs. The standard
+policy exempts no relay, so give the pool one with the app's own relays exempt.
 
 An app that sends through NamusKitSync's `Outbox` gives it a ``RelayPoolTransport`` over its relays. The outbox keeps
 what to say, an unsigned event or a rumor and its recipient, and the transport makes and signs each item's event only

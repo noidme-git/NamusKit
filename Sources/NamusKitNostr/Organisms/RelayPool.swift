@@ -294,7 +294,8 @@ public actor RelayPool: RelayService {
     /// whichever relays send it, and the end of stored events comes once, when every relay has sent it or closed the
     /// subscription, or after ``Configuration/storedEventsTimeout``. A relay the pool's ``health`` says rests when the
     /// subscription starts is subscribed on too, but the end of stored events doesn't wait for it, unless every chosen
-    /// relay rests: what it sends once it answers again comes as it arrives.
+    /// relay rests: what it sends once it answers again comes as it arrives. A subscription with no time limit,
+    /// ``subscribe(to:on:id:storedEventsTimeout:)``, waits for it too.
     ///
     /// The subscription has the same ID on every relay. It ends when every relay has closed it, when it's no longer
     /// iterated, or with ``unsubscribe(_:)``. A filter with a ``Filter/search`` goes only to the relays that list
@@ -333,8 +334,9 @@ public actor RelayPool: RelayService {
     /// long as `storedEventsTimeout` says, in place of the pool's ``Configuration/storedEventsTimeout``.
     ///
     /// With no time limit, the end of stored events comes only once every relay has sent it or closed the
-    /// subscription, however long that takes: so code that writes over what the relays hold, such as a person's newest
-    /// list, writes only once each relay has shown its copy. A relay that can't be reached holds it up until it can.
+    /// subscription, however long that takes, one the pool's ``health`` says rests included: so code that writes over
+    /// what the relays hold, such as a person's newest list, writes only once each relay has shown its copy. A relay
+    /// that can't be reached holds it up until it can.
     ///
     /// ```swift
     /// let lists = try await pool.subscribe(to: [Filter(authors: [me], kinds: [.muteList])], storedEventsTimeout: nil)
@@ -390,7 +392,7 @@ public actor RelayPool: RelayService {
         lastToken += 1
         let token = lastToken
         let chosen = readers(of: filters, among: urls)
-        let awaited = await awaitedRelays(of: chosen.map(\.relay), for: id)
+        let awaited = await awaitedRelays(of: chosen.map(\.relay), for: id, within: storedEventsTimeout)
         let sources = try await subscribeEach(
             of: chosen,
             to: filters,
@@ -448,11 +450,16 @@ public actor RelayPool: RelayService {
         return sources
     }
 
-    /// Those of `relays` a subscription with `id` waits for the stored events of: those the pool's health doesn't say
-    /// rest, or every one when they all rest.
-    private func awaitedRelays(of relays: [Relay], for id: String) async -> Set<URL> {
+    /// Those of `relays` a subscription with `id` waits for the stored events of, as long as `storedEventsTimeout`
+    /// says: every one when it has no time limit, so code that writes over what the relays hold has seen each relay's
+    /// copy; else those the pool's health doesn't say rest, or every one when they all rest.
+    private func awaitedRelays(
+        of relays: [Relay],
+        for id: String,
+        within storedEventsTimeout: Duration?
+    ) async -> Set<URL> {
         let urls = relays.map(\.url)
-        guard let health else { return Set(urls) }
+        guard storedEventsTimeout != nil, let health else { return Set(urls) }
         let awaited = await health.awaitedByReads(urls)
         if awaited.count < urls.count {
             let resting = urls.count - awaited.count
