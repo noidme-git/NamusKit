@@ -31,10 +31,11 @@ import NamusKitPlacesNostr
 /// Each search whose alerts are on is registered with the matcher through the `AreaWatchRegistrar`, and one removed,
 /// or whose alerts are turned off, is unregistered. A watch holds only what the matcher's filter needs:
 ///
-/// - **Its area's cells**, the cells a search reading pages reads, as `ListingIndexing.cover(of:budget:snappingTo:)`
-///   gives them: around a point, covered from the point's cell at the policy's ``Policy/snappingLength`` with up to
-///   ``Policy/cellBudget`` cells; in a region, its cell, when its code is a cell listings are filed in, of length 3 to
-///   6. A search of everywhere, or of any other region, isn't watched, since no matcher watches everywhere.
+/// - **Its area's cells**, the cells a search reading pages reads, as
+///   `ListingIndexing.cover(of:budget:snappingTo:regions:)` gives them: around a point, covered from the point's cell
+///   at the policy's ``Policy/snappingLength`` with up to ``Policy/cellBudget`` cells; in a region, its cell, when its
+///   code is a cell listings are filed in, of length 3 to 6. A search of everywhere, or of any other region, isn't
+///   watched, since no matcher watches everywhere.
 /// - **What narrows it.** Its category's topic and the labels of the price bands it reaches, as
 ///   `ListingIndexing.narrowing(of:)` gives them, which a search reading pages asks a backend for too.
 /// - **Its frequency.** The least time between two alerts, from the policy's ``Policy/schedule``.

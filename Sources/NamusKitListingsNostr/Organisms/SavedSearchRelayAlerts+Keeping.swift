@@ -33,8 +33,8 @@ extension SavedSearchRelayAlerts {
     /// The registrar runs each request to its answer even when cancelled, so a cancelled withdrawal stops between
     /// requests: before the next, and after an answer, before keeping what it changed.
     ///
-    /// - Throws: `CancellationError` when it's cancelled first, as past the step's time limit; or what the matcher's
-    ///   answer meant, when it didn't unregister a watch, which stays kept.
+    /// - Throws: `CancellationError` when it's cancelled before it's done, as past the step's time limit; or what the
+    ///   matcher's answer meant, when it didn't unregister a watch, which stays kept.
     private func withdraw() async throws {
         log.debug("Withdrawing the watches")
         isWithdrawn = true

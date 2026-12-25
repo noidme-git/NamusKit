@@ -195,7 +195,8 @@ extension SavedSearchRelayAlertsTests {
         let erased = await report
         await answerClock.waitForSleepers(count: 1)
         answerClock.advance(by: .seconds(60))
-        _ = await eventually { sink.entries.contains { $0.message.hasPrefix("Unregistered watch") } }
+        let answered = await eventually { sink.entries.contains { $0.message.hasPrefix("Unregistered watch") } }
+        #expect(answered, "The matcher's late answer reaches the registrar")
         return erased
     }
 

@@ -134,8 +134,8 @@ public struct ListingIndexing: Sendable, Hashable {
     ///
     /// Around a point, they're the cells of one length that cover the circle, made from the point's cell at
     /// `snappingLength` rather than from the point, at most `budget` of them; in a region, those of the cells
-    /// `regions` gives it that listings are filed in. It's everywhere for a search of no area, a circle too wide for
-    /// the budget, or a region with no such cells, whose listings the device then checks by their region code.
+    /// `regions` gives for its code that listings are filed in. It's everywhere for a search of no area, a circle too
+    /// wide for the budget, or a region with no such cells, whose listings the device then checks by their region code.
     ///
     /// A search reading pages and a saved search's watch both ask for it, so a watch watches the cells the search
     /// reads.
