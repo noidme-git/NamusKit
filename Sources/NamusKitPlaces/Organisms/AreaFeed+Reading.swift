@@ -102,7 +102,7 @@ extension AreaFeed {
         switch error {
         case .unsupported, .malformed:
             true
-        case .invalid, .refused, .limitReached, .rateLimited, .unauthorized, .unavailable, .tooLarge:
+        case .invalid, .refused, .limitReached, .rateLimited, .unauthorized, .unavailable, .copiesPending, .tooLarge:
             false
         }
     }

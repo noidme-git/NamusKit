@@ -219,6 +219,30 @@ struct InMemoryAreaPostServiceContractTests {
         #expect(await service.posts == [again], "Sent again, the withdrawal isn't made twice")
     }
 
+    @Test("A withdrawal pending at the copies is made: sent again with its key, a version published since stays")
+    func withdrawalPendingAtTheCopiesIsMade() async throws {
+        let service = makeService()
+        let draft = AreaSample.draft("Bicycle", persistence: .replaceable(AreaSample.key("bicycle")))
+        let bicycle = try #require(try await service.publish(draft, key: AreaSample.writeKey("bicycle")).posted)
+        let address = try #require(bicycle.address)
+        let key = AreaSample.writeKey("withdraw")
+        await service.setError(.copiesPending, for: .withdraw)
+
+        await #expect(throws: AreaPostError.copiesPending) {
+            try await service.withdraw([.address(address)], key: key)
+        }
+        #expect(await service.posts.isEmpty, "The backend withdrew it")
+
+        clock.advance(by: .seconds(60))
+        let again = try #require(try await service.publish(draft, key: AreaSample.writeKey("again")).posted)
+        await #expect(throws: AreaPostError.copiesPending) {
+            try await service.withdraw([.address(address)], key: key)
+        }
+        await service.setError(nil, for: .withdraw)
+        try await service.withdraw([.address(address)], key: key)
+        #expect(await service.posts == [again])
+    }
+
     @Test(
         "A key whose write succeeded gets that answer again while the backend fails, and the write isn't made again",
         arguments: [AreaPostError.unauthorized, .limitReached, .refused, .rateLimited(retryAfter: nil)]

@@ -56,7 +56,9 @@ one for review (``AreaPost/Publication/held(_:)``), and serves it to no one unti
 until the answer comes, and send the same key when trying again: a service answers a key once its write succeeds, so
 a write tried again after its answer was lost never posts twice. A write that throws leaves its key without an answer:
 log in after ``AreaPostError/unauthorized``, or wait after ``AreaPostError/rateLimited(retryAfter:)``, then send the
-same key again.
+same key again. A withdrawal that throws ``AreaPostError/copiesPending`` is made at the backend, which serves none of
+what it withdrew, so what follows it can go ahead; copies elsewhere, such as on a mirror, may take it only later, so
+send the same key again until it's done.
 
 Withdraw a post by its ``AreaPost/Target``: one version by its ID, or every version at an address. Readers get the
 withdrawal as an ``AreaPost/Deletion``, which removes only its own author's posts. A version published at the address

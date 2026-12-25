@@ -24,6 +24,7 @@ struct AreaListingServiceErrorTests {
         (.rateLimited(retryAfter: nil), .rateLimited(retryAfter: nil)),
         (.unauthorized, .unauthorized),
         (.unavailable, .networkUnavailable),
+        (.copiesPending, .serverUnavailable),
         (.tooLarge, .invalid([ListingProblem(.photos, .rejected(code: "too-large", message: nil))])),
         (.malformed, .malformed),
         (.unsupported, .unexpected)

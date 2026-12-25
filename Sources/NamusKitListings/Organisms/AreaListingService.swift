@@ -371,6 +371,7 @@ extension AreaListingService {
         case .rateLimited(let retryAfter): .rateLimited(retryAfter: retryAfter)
         case .unauthorized: .unauthorized
         case .unavailable: .networkUnavailable
+        case .copiesPending: .serverUnavailable
         case .tooLarge: .invalid([ListingProblem(.photos, .rejected(code: "too-large", message: nil))])
         case .malformed: .malformed
         case .unsupported: .unexpected

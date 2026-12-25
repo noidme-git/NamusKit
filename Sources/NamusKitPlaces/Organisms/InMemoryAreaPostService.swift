@@ -33,7 +33,8 @@ import Synchronization
 ///   A cursor it didn't give is ``AreaPostError/malformed``.
 /// - **Write keys.** It keeps the answer of each publish and each withdrawal under its key, and gives it again to a
 ///   publish or a withdrawal that repeats the key, whatever that one names, changing nothing, even while it's
-///   unreachable or set to fail. A write that fails keeps nothing, so it can be tried again.
+///   unreachable or set to fail. A write that fails keeps nothing, so it can be tried again; a withdrawal that throws
+///   ``AreaPostError/copiesPending`` keeps only its moment, as it's made.
 ///
 /// To test what others do, `receive(_:)` their posts and their withdrawals. To test a failure, ``setError(_:for:)`` a
 /// kind of call; to test slow calls, ``hold(_:)`` a kind and ``release(_:)`` it later; to test a lost network,
@@ -72,6 +73,8 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
     private var publications: [AreaPost<Body>.WriteKey: AreaPost<Body>.Publication] = [:]
     /// The keys of the withdrawals made.
     private var withdrawals: Set<AreaPost<Body>.WriteKey> = []
+    /// The moment of each withdrawal made while copies elsewhere were still to take it, under its key.
+    private var pendingWithdrawals: [AreaPost<Body>.WriteKey: Date] = [:]
     /// The address made for each replaceable post's key.
     private var addresses: [AreaPost<Body>.Key: AreaPost<Body>.Address] = [:]
     /// The names it gives its own posts and addresses.
@@ -206,7 +209,10 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
         return answer
     }
 
-    /// Withdraws `targets` as its author, dated now, once for `key`.
+    /// Withdraws `targets` as its author, dated now, once for `key`. Set to fail with
+    /// ``AreaPostError/copiesPending``, it withdraws them first, as a backend whose copies elsewhere take the
+    /// withdrawal only later does, and keeps no answer for `key`: sent again with it, it withdraws what it named as of
+    /// the moment it first did, so a version published at an address since stays.
     ///
     /// - Throws: The error set for withdrawing, ``AreaPostError/unsupported`` when a target is an ephemeral post it
     ///   published, and ``AreaPostError/unavailable`` while it's unreachable, unless `key` has its answer.
@@ -214,11 +220,23 @@ public actor InMemoryAreaPostService<Body: Sendable & Hashable>: AreaPostService
         _ targets: Set<AreaPost<Body>.Target>,
         key: AreaPost<Body>.WriteKey
     ) async throws(AreaPostError) {
-        try await arrive(.withdraw(targets, key: key))
+        let isPendingElsewhere: Bool
+        do throws(AreaPostError) {
+            try await arrive(.withdraw(targets, key: key))
+            isPendingElsewhere = false
+        } catch .copiesPending {
+            isPendingElsewhere = true
+        }
         guard !withdrawals.contains(key) else { return }
         guard !targets.contains(where: isEphemeral) else { throw .unsupported }
         guard isReachable else { throw .unavailable }
-        apply(AreaPost.Deletion(author: author, targets: targets, date: now()))
+        let date = pendingWithdrawals[key] ?? now()
+        apply(AreaPost.Deletion(author: author, targets: targets, date: date))
+        guard !isPendingElsewhere else {
+            pendingWithdrawals[key] = date
+            throw .copiesPending
+        }
+        pendingWithdrawals[key] = nil
         withdrawals.insert(key)
     }
 }

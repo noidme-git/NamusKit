@@ -17,6 +17,7 @@ struct AreaPostErrorTests {
         (.rateLimited(retryAfter: nil), "rateLimited"),
         (.unauthorized, "unauthorized"),
         (.unavailable, "unavailable"),
+        (.copiesPending, "copiesPending"),
         (.tooLarge, "tooLarge"),
         (.unsupported, "unsupported"),
         (.malformed, "malformed")
