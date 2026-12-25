@@ -48,7 +48,7 @@ import SwiftUI
 /// - Made of: a ``RatingIndicator`` in its symbols style, the title and the writer in text roles, a ``TimestampText``,
 ///   a ``VerificationBadge``, an ``ExpandableText``, a strip of ``LoadedImage`` buttons each marked with an ``Icon``
 ///   while it's a video, a `Toggle` in the ``ChipToggleStyle``, a button in the ``TextButtonStyle``, in
-///   ``FlowStack``s; full screen, a ``MediaViewer``.
+///   ``FlowStack``s, the header with a ``TextMarkGrowth`` at its sides; full screen, a ``MediaViewer``.
 /// - Used by: an app's product, place and seller reviews.
 public struct ReviewRow: View {
     private let review: ReviewSummary
@@ -144,6 +144,9 @@ public struct ReviewRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        // At the sides, what the room grows by, for the side bearings of words that meet them at larger text sizes;
+        // above and below, the row's spacing parts it from the rest.
+        .textMarkGrowth(.horizontal)
         .frame(maxWidth: .infinity, alignment: .leading)
         .viewAccessibility(ReviewRowLook.headerAccessibility)
     }
