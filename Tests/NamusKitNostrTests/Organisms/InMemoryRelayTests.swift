@@ -148,6 +148,24 @@ struct InMemoryRelayTests {
         #expect(notMining == .refused(pow))
     }
 
+    /// Answers, and the rate limit a pool reads in each.
+    static let rateLimits: [(String, PublishResult.RateLimit?)] = [
+        ("rate-limited: slow down [writes retry=30]", .answered(retryAfter: .seconds(30))),
+        ("rate-limited: slow down", .answered(retryAfter: nil)),
+        ("error: busy [load retry=5]", nil),
+        ("blocked: not on the list", nil)
+    ]
+
+    @Test(arguments: rateLimits)
+    func aRateLimitedAnswerIsARateLimitAsAPoolReadsIt(
+        answer: String,
+        rateLimit: PublishResult.RateLimit?
+    ) async throws {
+        let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date }, policy: { _ in RelayReason(answer) })
+
+        #expect(await relay.publish(try event(), plan: PublishPlan()).rateLimit == rateLimit)
+    }
+
     // MARK: Reading
 
     @Test func aSubscriptionGetsTheStoredMatchesNewestFirstThenTheEnd() async throws {

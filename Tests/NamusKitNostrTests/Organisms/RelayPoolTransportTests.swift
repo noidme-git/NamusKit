@@ -78,17 +78,28 @@ struct RelayPoolTransportTests {
 
     // MARK: What the relays' answers mean for the outbox
 
-    @Test(arguments: [
-        (PublishVerdict.accepted, Outbox.SendOutcome.accepted),
-        (.held(RelayReason("restricted: held for review")), .accepted),
-        (.retry(after: .seconds(30)), .rateLimited(retryAfter: .seconds(30))),
-        (.retry(after: nil), .unavailable),
-        (.refused(RelayReason("blocked: not here")), .refused),
-        (.refusedLocally(.expired), .refused),
-        (.refusedLocally(.tooLarge), .refused)
-    ])
-    func eachVerdictTellsTheOutboxWhatToDo(verdict: PublishVerdict, outcome: Outbox.SendOutcome) async {
-        let transport = transport(over: ScriptedRelays([verdict]))
+    /// Each verdict with its rate limit, and what it tells the outbox: only a rate limit a relay answered holds the
+    /// whole transport back; a pause the pool keeps on a relay's writes, and a wait a failing relay gives, leave only
+    /// the item for later.
+    static let verdictOutcomes: [(ScriptedRelays.Answer, Outbox.SendOutcome)] = [
+        (.init(verdict: .accepted), .accepted),
+        (.init(verdict: .held(RelayReason("restricted: held for review"))), .accepted),
+        (
+            .init(verdict: .retry(after: .seconds(30)), rateLimit: .answered(retryAfter: .seconds(30))),
+            .rateLimited(retryAfter: .seconds(30))
+        ),
+        (.init(verdict: .retry(after: nil), rateLimit: .answered(retryAfter: nil)), .rateLimited(retryAfter: nil)),
+        (.init(verdict: .retry(after: nil), rateLimit: .paused(retryAfter: .seconds(60))), .unavailable),
+        (.init(verdict: .retry(after: .seconds(30))), .unavailable),
+        (.init(verdict: .retry(after: nil)), .unavailable),
+        (.init(verdict: .refused(RelayReason("blocked: not here"))), .refused),
+        (.init(verdict: .refusedLocally(.expired)), .refused),
+        (.init(verdict: .refusedLocally(.tooLarge)), .refused)
+    ]
+
+    @Test(arguments: verdictOutcomes)
+    func eachVerdictTellsTheOutboxWhatToDo(answer: ScriptedRelays.Answer, outcome: Outbox.SendOutcome) async {
+        let transport = transport(over: ScriptedRelays(answers: [answer]))
 
         #expect(await transport.send(Self.item) == outcome)
     }
@@ -110,10 +121,17 @@ struct RelayPoolTransportTests {
         #expect(await transport.send(Self.item) == .rateLimited(retryAfter: .seconds(30)))
 
         await relay.setPolicy { _ in RelayReason("rate-limited: slow down") }
-        #expect(await transport.send(Self.item) == .unavailable)
+        #expect(await transport.send(Self.item) == .rateLimited(retryAfter: nil))
         let sent = await relay.receivedEvents
         #expect(sent.count == 2)
         #expect(sent.first?.id == sent.last?.id)
+    }
+
+    @Test func aRelayThatFailsLeavesOnlyTheItemForLaterWhateverWaitItGives() async {
+        await relay.setPolicy { _ in RelayReason("error: busy [load retry=5]") }
+        let transport = transport(over: relay)
+
+        #expect(await transport.send(Self.item) == .unavailable)
     }
 
     @Test func aRelayThatCantBeReachedLeavesTheItemForLater() async {

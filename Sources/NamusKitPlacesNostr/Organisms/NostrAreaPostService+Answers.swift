@@ -6,18 +6,14 @@ import NamusKitPlaces
 // MARK: What answers mean
 
 extension NostrAreaPostService {
-    /// What `result` means for a write: nil when the relays have it, posted or held.
+    /// What `result` means for a write: nil when the relays have it, posted or held. A retry is rate-limited as the
+    /// pool reads it, its ``PublishResult/rateLimit``, a pause on the relays' writes among it, and else unavailable.
     static func error(of result: PublishResult, held: RelayReason.Pattern?) -> AreaPostError? {
         switch result.verdict {
         case .accepted, .held:
             return nil
-        case .retry(let after?):
-            return .rateLimited(retryAfter: after)
-        case .retry(nil):
-            let isRateLimited = result.outcomes.values.contains { outcome in
-                if case .refused(let reason) = outcome { reason.meaning(held: held) == .retrySoon } else { false }
-            }
-            return isRateLimited ? .rateLimited(retryAfter: nil) : .unavailable
+        case .retry:
+            return result.rateLimit.map { .rateLimited(retryAfter: $0.retryAfter) } ?? .unavailable
         case .refused(let reason):
             return error(refusal: reason, held: held)
         case .refusedLocally(.tooLarge):

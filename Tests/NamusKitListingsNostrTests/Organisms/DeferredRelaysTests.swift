@@ -9,8 +9,9 @@ import Testing
 
 /// The service on a real pool whose health defers a write at a relay. A mirror resting or with its writes paused isn't
 /// done with a listing it holds: the app's relay's answer decides the deletion, and the mirror stays recorded, so the
-/// listing's next deletion reaches it. A change the app's relay's paused writes keep back fails in a way that's sent
-/// again. Each reaches its relay once the pool's clock ends the wait.
+/// listing's next deletion reaches it. A change the app's relay's paused writes keep back, a listing or a saved one, is
+/// rate-limited until the pause ends, so it's sent again then. Each reaches its relay once the pool's clock ends the
+/// wait.
 @Suite(.timeLimit(.minutes(1)))
 struct DeferredRelaysTests {
     let clock = ManualClock()
@@ -83,7 +84,7 @@ struct DeferredRelaysTests {
             try await service.create(in: Samples.bicycles, Samples.content(), key: key)
         }
 
-        await #expect(throws: ListingsError.networkUnavailable) {
+        await #expect(throws: ListingsError.rateLimited(retryAfter: .seconds(60))) {
             try await service.create(in: Samples.bicycles, Samples.content(), key: key)
         }
         #expect(await app.received.count == 1)
@@ -92,6 +93,28 @@ struct DeferredRelaysTests {
         _ = try await service.create(in: Samples.bicycles, Samples.content(), key: key)
 
         #expect(await app.received.count == 2)
+        await pool.stop()
+        serving.forEach { $0.cancel() }
+    }
+
+    @Test func aSavedListingThePoolDefersAtTheAppsRelayIsSentOnceItsWaitEnds() async throws {
+        let (service, pool) = service(over: [app])
+        let serving = try await start(pool, serving: [app])
+        let bicycle = Listing.ID.sample("30402:\(Samples.buyer.publicKey.hexEncodedString()):bike")
+        await app.answer("rate-limited: slow down")
+        await #expect(throws: ListingsError.rateLimited(retryAfter: nil)) {
+            try await service.create(in: Samples.bicycles, Samples.content(), key: .sample("write-1"))
+        }
+
+        await #expect(throws: ListingsError.rateLimited(retryAfter: .seconds(60))) {
+            try await service.setSaved(true, for: bicycle, key: .sample("save-1"))
+        }
+        #expect(await app.received.count == 1)
+
+        clock.advance(by: .seconds(60))
+        try await service.setSaved(true, for: bicycle, key: .sample("save-1"))
+
+        #expect(await app.received.map(\.kind) == [.classifiedListing, .bookmarks])
         await pool.stop()
         serving.forEach { $0.cancel() }
     }

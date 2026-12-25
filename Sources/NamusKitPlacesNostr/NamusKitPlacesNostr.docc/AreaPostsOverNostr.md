@@ -46,8 +46,14 @@ The relays' answers mean what NamusKitNostr's `RelayReason` table says, and the 
 | a rule that names a field, `[rule@field]`, or `invalid:` | `invalid(field:)`, naming the field when the rule does |
 | `auth-required:`, or a signer that says no | `unauthorized` |
 | `rate-limited:` | `rateLimited(retryAfter:)`, with the wait the relay asks for |
+| nothing, as the pool has paused writes to the relay | `rateLimited(retryAfter:)`, with the time left on the pause |
 | no answer, or `error:` | `unavailable` |
 | any other refusal | `refused` |
+
+The pool pauses writes to a relay after a refusal its health policy pauses, such as `rate-limited:`, and reads the
+relays' answers to a write together, as NamusKitNostr's `PublishResult.rateLimit` says: a write is rate-limited only
+when no relay it counts failed, gave no answer or answered `error:`. A relay the pool rests after it failed is no rate
+limit: a write that waits only for it is `unavailable`.
 
 A relay that asks for proof of work gets the post, or its deletion, mined to it, up to the configuration's
 ``NostrAreaPostService/Configuration/proofOfWork``.

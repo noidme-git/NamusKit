@@ -119,7 +119,8 @@ public actor InMemoryRelay: RelayService {
 
     // MARK: RelayService
 
-    /// Publishes `event` to the relay, as `plan` says, and returns its answer with the plan's verdict on it.
+    /// Publishes `event` to the relay, as `plan` says, and returns its answer with the plan's verdict on it, and
+    /// whether that's a rate limit, as a pool reads it: a `rate-limited:` answer is one, with the wait it asks for.
     ///
     /// The relay is sent the event when the plan's ``PublishPlan/relays`` name it, or are every relay, and no relay
     /// but this one must accept it; otherwise it's sent nothing, and the verdict is a retry, as for a pool without
@@ -132,7 +133,9 @@ public actor InMemoryRelay: RelayService {
         let outcome = receive(event)
         let moreWork = plan.bitsToMine(asked: nil, credit: ProofOfWork.credit(of: event))
         let verdict = PublishVerdict(outcome, held: plan.heldAnswer, moreWork: moreWork)
-        return PublishResult(eventID: event.id, outcomes: [url: outcome], verdict: verdict)
+        let signal = PublishResult.RateLimit.Signal(outcome, held: plan.heldAnswer)
+        let rateLimit = PublishResult.RateLimit(verdict: verdict, signals: [signal], everyOneNeeded: false)
+        return PublishResult(eventID: event.id, outcomes: [url: outcome], verdict: verdict, rateLimit: rateLimit)
     }
 
     /// Subscribes to the stored and new events that match any of `filters` but those that search. On relays that

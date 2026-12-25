@@ -34,9 +34,9 @@ extension RelayPool {
     ///
     /// The pool's ``RelayHealth`` defers the event at a relay whose writes are paused, and at a resting relay the plan
     /// doesn't need while another relay takes it: the event isn't sent there, the result's
-    /// ``PublishResult/deferred`` names that relay with the wait until it takes writes again, and the verdict counts it
-    /// as a retry with no wait, since the relay didn't ask for one. Every answer a relay gives counts toward its
-    /// health.
+    /// ``PublishResult/deferred`` names that relay with why and the wait until it takes writes again, and the verdict
+    /// counts it as a retry with no wait, since the relay didn't ask for one. Every answer a relay gives counts toward
+    /// its health.
     ///
     /// With ``PublishPlan/Acceptance/anyOne`` the verdict is the most hopeful of the relays' answers: accepted, then
     /// a retry, a remake, held, refused, and refused locally. With ``PublishPlan/Acceptance/all`` and
@@ -47,12 +47,18 @@ extension RelayPool {
     /// longest for every one. So does the work a remake for more work asks for: the least for any one, the most for
     /// every one.
     ///
+    /// A retry's ``PublishResult/rateLimit`` says whether the relays take no more for now: it's set when every relay
+    /// the verdict counts that holds the event back answered `rate-limited:` or has its writes paused, and their waits
+    /// combine as the verdict's do, a paused relay's the time left on its pause. A relay that failed, didn't answer or
+    /// answered `error:`, and one the plan needs that the pool doesn't have, leave it `nil`; a resting relay counts
+    /// for neither.
+    ///
     /// - Parameters:
     ///   - event: The event to publish.
     ///   - plan: Which relays to send it to, which of them must accept it, how urgent it is, and which answer means
     ///     held.
-    /// - Returns: Each answer, by the URL of the relay it was sent to, the relays the event is deferred at, and the
-    ///   plan's verdict.
+    /// - Returns: Each answer, by the URL of the relay it was sent to, the relays the event is deferred at, the plan's
+    ///   verdict, and whether that's a rate limit.
     public func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
         let needed = plan.acceptance.relays
         let made = madeRelays(for: (plan.relays ?? []).union(needed))
@@ -84,7 +90,8 @@ extension RelayPool {
             log.write("""
                 Didn't send \(redacted: eventID) to any of its \(urls.count) relay(s): \(public: bestCase)
                 """, at: Self.level(of: bestCase))
-            return PublishResult(eventID: event.id, outcomes: [:], deferred: deferred, verdict: bestCase)
+            let result = PublishResult(eventID: event.id, outcomes: [:], deferred: deferred, verdict: bestCase)
+            return Self.withRateLimit(result, under: plan, on: urls)
         }
         let reached = made.filter { relay in sendable.contains { $0 === relay } }
         for relay in reached {
@@ -110,17 +117,18 @@ extension RelayPool {
             Published \(redacted: eventID) under its plan to \(outcomes.count) relay(s), \(accepted) accepting: \
             \(public: verdict)
             """, at: Self.level(of: verdict))
-        return PublishResult(eventID: event.id, outcomes: outcomes, deferred: deferred, verdict: verdict)
+        let result = PublishResult(eventID: event.id, outcomes: outcomes, deferred: deferred, verdict: verdict)
+        return Self.withRateLimit(result, under: plan, on: urls)
     }
 
-    /// Those of `relays` the pool's health defers the event with `eventID` at, under `acceptance`, each with the wait
-    /// until it takes writes again: none when the pool keeps no health. Every relay is needed for every one to accept
-    /// it.
+    /// Those of `relays` the pool's health defers the event with `eventID` at, under `acceptance`, each with why and
+    /// the wait until it takes writes again: none when the pool keeps no health. Every relay is needed for every one
+    /// to accept it.
     private func deferrals(
         of eventID: String,
         on relays: [URL],
         acceptance: PublishPlan.Acceptance
-    ) async -> [URL: Duration] {
+    ) async -> [URL: PublishResult.Deferral] {
         guard let health else { return [:] }
         let needed = acceptance == .all ? Set(relays) : acceptance.relays
         let deferred = await health.deferrals(ofWritesTo: relays, needed: needed)
@@ -188,15 +196,58 @@ extension RelayPool {
         of relays: [URL],
         acceptance: PublishPlan.Acceptance
     ) -> PublishVerdict {
+        combined(
+            counted(verdicts, of: relays, acceptance: acceptance, missing: .retry(after: nil)),
+            everyOneNeeded: acceptance != .anyOne
+        )
+    }
+
+    /// `result`, of a publish under `plan` to the relays at `relays`, with its ``PublishResult/rateLimit``: each
+    /// relay's signal is read from its answer, a refusal with the plan's held answer, or else from its deferral; a
+    /// relay with neither, such as one the event wasn't sent to as it would refuse it, signals neither, and one the
+    /// plan needs that the pool doesn't have, a failure.
+    private static func withRateLimit(
+        _ result: PublishResult,
+        under plan: PublishPlan,
+        on relays: [URL]
+    ) -> PublishResult {
+        typealias Signal = PublishResult.RateLimit.Signal
+        var signals: [URL: Signal] = [:]
+        for url in relays {
+            if let outcome = result.outcomes[url] {
+                signals[url] = Signal(outcome, held: plan.heldAnswer)
+            } else {
+                signals[url] = result.deferred[url].map(Signal.init) ?? .neither
+            }
+        }
+        let rateLimit = PublishResult.RateLimit(
+            verdict: result.verdict,
+            signals: counted(signals, of: relays, acceptance: plan.acceptance, missing: .failure),
+            everyOneNeeded: plan.acceptance != .anyOne
+        )
+        return PublishResult(
+            eventID: result.eventID, outcomes: result.outcomes, deferred: result.deferred, verdict: result.verdict,
+            rateLimit: rateLimit
+        )
+    }
+
+    /// The values, by URL, of those of `relays` a plan's verdict counts under `acceptance`, in order: every one's for
+    /// any one, leaving out one without a value, and for every one; the ones it names for these, those the pool
+    /// doesn't have last. `missing` stands for the value of a relay without one where every one is needed.
+    private static func counted<Value>(
+        _ values: [URL: Value],
+        of relays: [URL],
+        acceptance: PublishPlan.Acceptance,
+        missing: Value
+    ) -> [Value] {
         switch acceptance {
         case .anyOne:
-            return combined(relays.compactMap { verdicts[$0] }, everyOneNeeded: false)
+            return relays.compactMap { values[$0] }
         case .all:
-            return combined(relays.map { verdicts[$0] ?? .retry(after: nil) }, everyOneNeeded: true)
+            return relays.map { values[$0] ?? missing }
         case .these(let needed):
-            let missing = needed.subtracting(relays).sorted { $0.absoluteString < $1.absoluteString }
-            let ordered = relays.filter(needed.contains) + missing
-            return combined(ordered.map { verdicts[$0] ?? .retry(after: nil) }, everyOneNeeded: true)
+            let absent = needed.subtracting(relays).sorted { $0.absoluteString < $1.absoluteString }
+            return (relays.filter(needed.contains) + absent).map { values[$0] ?? missing }
         }
     }
 
@@ -223,22 +274,14 @@ extension RelayPool {
         }
     }
 
-    /// How long the retries among `verdicts` wait: the longest when every relay is needed; the shortest when any one is
-    /// enough, or `nil` when one of them gave no wait.
+    /// How long the retries among `verdicts` wait, as ``PublishVerdict/combinedWait(of:everyOneNeeded:)`` combines
+    /// their waits.
     private static func combinedWait(of verdicts: [PublishVerdict], everyOneNeeded: Bool) -> Duration? {
-        var waits: [Duration] = []
-        var isAnyWithoutWait = false
+        var waits: [Duration?] = []
         for case .retry(let after) in verdicts {
-            if let after {
-                waits.append(after)
-            } else {
-                isAnyWithoutWait = true
-            }
+            waits.append(after)
         }
-        if everyOneNeeded {
-            return waits.max()
-        }
-        return isAnyWithoutWait ? nil : waits.min()
+        return PublishVerdict.combinedWait(of: waits, everyOneNeeded: everyOneNeeded)
     }
 
     /// Where `verdict` stands when any one relay is enough: the lower, the nearer to published.

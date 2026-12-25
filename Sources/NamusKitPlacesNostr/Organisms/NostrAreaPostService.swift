@@ -29,8 +29,9 @@ import Synchronization
 ///   `RelayReason` table says: a post the relays have is posted; one a relay holds for review is held; a quota rule
 ///   (`[quota.…]`) is ``AreaPostError/limitReached``; a rule that names a field (`[rule@field]`), or an `invalid:`
 ///   answer, is ``AreaPostError/invalid(field:)``; `auth-required:` is ``AreaPostError/unauthorized``; a wait the relay
-///   asks for is ``AreaPostError/rateLimited(retryAfter:)``; no answer is ``AreaPostError/unavailable``; and any other
-///   refusal is ``AreaPostError/refused``.
+///   asks for is ``AreaPostError/rateLimited(retryAfter:)``, and so is a write the pool holds back while it pauses
+///   writes to the relays, with the time left on the pause; no answer, `error:`, or a write that waits only for a relay
+///   the pool rests is ``AreaPostError/unavailable``; and any other refusal is ``AreaPostError/refused``.
 /// - **Mirrors.** Once the relays have a post, it's copied to the configured mirrors, such as public relays, so people
 ///   who read there find it. A mirror's answer never decides a write: one that refuses or doesn't answer is logged and
 ///   left. A post held for review isn't copied, then or later, as nothing tells the service when the relay approves

@@ -63,6 +63,9 @@ case .held, .remake, .refused, .refusedLocally: report(result.verdict)
 ```
 
 Each relay answers within its ``Relay/Configuration/publishTimeout``, and ``PublishResult/outcomes`` holds each answer.
+A retry that's because the relays take no more for now, a `rate-limited:` answer or a pause the pool keeps on a relay's
+writes, has a ``PublishResult/rateLimit`` with the wait to keep to; any other retry, such as a relay that didn't answer,
+has none.
 A relay that drops its socket before it answers gets the event again on its next socket.
 
 ## Subscribe
