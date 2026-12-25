@@ -2,8 +2,10 @@ package cases_test
 
 import (
 	"encoding/json"
+	"errors"
 	"path"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -106,6 +108,39 @@ func FuzzParseRota(f *testing.F) {
 		testkit.CheckRefusal(t, err)
 		if err != nil && !reflect.DeepEqual(rota, cases.Rota{}) {
 			t.Errorf("refused a rota, giving one")
+		}
+	})
+}
+
+// FuzzParseTicketNumber reads any text as a ticket number a person typed, and holds ParseTicketNumber to its doc,
+// apart from the code: it takes text of "R" or "r", then 12 symbols of Crockford's base32 in either case, any letter
+// but U, with hyphens anywhere after the R, and no other; and a number it takes reads back from its String, which is
+// R and three groups of four capitals, as the same number, and UnmarshalText takes only that String. Its seeds hold
+// every text a unit table reads.
+func FuzzParseTicketNumber(f *testing.F) {
+	testkit.CheckSeeds(f, f.Name(), []byte("R-HXPY-SYS5-60XV"))
+	typed := regexp.MustCompile(`^[Rr]-*(?:[0-9A-TV-Za-tv-z]-*){12}$`)
+	written := regexp.MustCompile(`^R(?:-[0-9A-HJKMNP-TV-Z]{4}){3}$`)
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		text := string(raw)
+		number, err := cases.ParseTicketNumber(text)
+		if (err == nil) != typed.MatchString(text) || err != nil && !errors.Is(err, cases.NotATicketNumber) {
+			t.Fatalf("ParseTicketNumber(%q) = %v, %v", text, number, err)
+		}
+		var unmarshalled cases.TicketNumber
+		unmarshalErr := unmarshalled.UnmarshalText(raw)
+		if err != nil {
+			if unmarshalErr == nil {
+				t.Errorf("UnmarshalText took %q, which ParseTicketNumber refuses", text)
+			}
+			return
+		}
+		again, err := cases.ParseTicketNumber(number.String())
+		if !written.MatchString(number.String()) || err != nil || again != number {
+			t.Errorf("read %q as %s, which reads back as %v, %v", text, number, again, err)
+		}
+		if (unmarshalErr == nil) != (text == number.String()) || unmarshalErr == nil && unmarshalled != number {
+			t.Errorf("UnmarshalText(%q) = %v, %v; the number's text is %s", text, unmarshalled, unmarshalErr, number)
 		}
 	})
 }

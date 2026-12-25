@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // ticketNumbers are raw case IDs and their ticket numbers, worked out apart from this package: "R-", then the first
@@ -49,6 +50,7 @@ func TestATicketNumberIsReadAsAPersonTypesIt(t *testing.T) {
 		{"R-ZZZZ-ZZZZ-ZZZZ", "R-ZZZZ-ZZZZ-ZZZZ"},
 	}
 	for _, test := range tests {
+		testkit.CheckSeeds(t, "FuzzParseTicketNumber", []byte(test.text))
 		number, err := cases.ParseTicketNumber(test.text)
 		if err != nil || number.String() != test.want {
 			t.Errorf("ParseTicketNumber(%q) = %v, %v; want %s", test.text, number, err, test.want)
@@ -62,6 +64,7 @@ func TestTextThatIsntATicketNumberIsRefused(t *testing.T) {
 		"HXPY-SYS5-60XV", "T-HXPY-SYS5-60XV", "R-HXPY SYS5 60XV", "R-٣XPY-SYS5-60XV", " R-HXPY-SYS5-60XV",
 		"R-HXPY-SYS5-60XV\n",
 	} {
+		testkit.CheckSeeds(t, "FuzzParseTicketNumber", []byte(text))
 		if number, err := cases.ParseTicketNumber(text); !errors.Is(err, cases.NotATicketNumber) {
 			t.Errorf("ParseTicketNumber(%q) = %v, %v; want NotATicketNumber", text, number, err)
 		}
