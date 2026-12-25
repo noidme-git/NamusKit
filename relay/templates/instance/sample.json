@@ -1,0 +1,67 @@
+{
+  "v": 1,
+  "name": "sample",
+  "host": {
+    "provider": "example-cloud",
+    "region": "region-1",
+    "size": "1vcpu-1gb",
+    "addresses": ["192.0.2.10", "2001:db8::10"]
+  },
+  "hostnames": ["relay.example.org", "blobs.example.org"],
+  "modules": [
+    {
+      "module": "relay",
+      "port": 7777,
+      "nip11": {
+        "name": "Sample relay",
+        "description": "A relay for a sample app.",
+        "contact": "ops@example.org"
+      },
+      "retention": {
+        "events": [{ "kinds": [1059], "after": "7d" }]
+      }
+    },
+    {
+      "module": "gate",
+      "profile": "profiles/gate.json",
+      "port": 7778,
+      "route": { "hostname": "relay.example.org", "path": "/" }
+    },
+    {
+      "module": "policy",
+      "profile": "profiles/policy.json"
+    },
+    {
+      "module": "search",
+      "profile": "profiles/search.json",
+      "port": 7779,
+      "route": { "hostname": "relay.example.org", "path": "/search" }
+    },
+    {
+      "module": "blob",
+      "port": 7780,
+      "route": { "hostname": "blobs.example.org", "path": "/" },
+      "apps": [{ "name": "sample", "profile": "profiles/blob.json" }]
+    },
+    {
+      "module": "push",
+      "port": 7781,
+      "route": { "hostname": "relay.example.org", "path": "/push/v1" },
+      "apps": [{ "name": "sample", "profile": "profiles/push.json" }]
+    },
+    {
+      "module": "moderation",
+      "profile": "profiles/moderation.json",
+      "retention": { "cases": "30d", "evidence": "180d" }
+    }
+  ],
+  "backup": {
+    "target": "https://backups.example.org/sample",
+    "credentials": "#secret:backup-credentials"
+  },
+  "canaries": { "every": "5m", "accepted": 1, "refused": 4 },
+  "secrets": {
+    "backup-credentials": "/etc/relay/secrets/backup-credentials",
+    "push-signing-key": "/etc/relay/secrets/push-signing.key"
+  }
+}

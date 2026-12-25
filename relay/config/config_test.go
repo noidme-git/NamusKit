@@ -1,0 +1,347 @@
+package config_test
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
+
+// rule is a profile's rule with one field of each of config's types.
+type rule struct {
+	Past     config.Duration `json:"past"`
+	MaxBytes config.Size     `json:"maxBytes"`
+	Allow    config.Ref      `json:"allow"`
+	Key      config.Secret   `json:"key"`
+}
+
+// profile is a profile with rules, words and a value of any shape.
+type profile struct {
+	V     int               `json:"v"`
+	Rules []rule            `json:"rules"`
+	Words map[string]string `json:"words"`
+	Extra json.RawMessage   `json:"extra"`
+}
+
+// decodeRule reads one rule's field, given as JSON, through strict, as a profile's loader reads it.
+func decodeRule(t *testing.T, field, value string) (rule, error) {
+	t.Helper()
+	var got profile
+	err := strict.DecodeFile([]byte(`{"v":1,"rules":[{"`+field+`":`+value+`}]}`), &got)
+	if err != nil {
+		return rule{}, err
+	}
+	if len(got.Rules) != 1 {
+		t.Fatalf("decoded %d rules", len(got.Rules))
+	}
+	return got.Rules[0], nil
+}
+
+// quoted writes text as a JSON string.
+func quoted(t *testing.T, text string) string {
+	t.Helper()
+	data, err := json.Marshal(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// checkRefusal checks that err refuses one field of the first rule with the problem, or is nil when problem is "".
+func checkRefusal(t *testing.T, err error, field string, problem strict.Problem) {
+	t.Helper()
+	if problem == "" {
+		if err != nil {
+			t.Fatalf("refused: %v", err)
+		}
+		return
+	}
+	want := strict.Errors{{Path: "$.rules[0]." + field, Problem: problem}}
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
+		t.Fatalf("got %v, want %v", err, want)
+	}
+}
+
+func TestDurations(t *testing.T) {
+	const day = 24 * time.Hour
+	tests := []struct {
+		text    string
+		want    time.Duration
+		problem strict.Problem
+	}{
+		{"15m", 15 * time.Minute, ""},
+		{"30d", 30 * day, ""},
+		{"45s", 45 * time.Second, ""},
+		{"36h", 36 * time.Hour, ""},
+		{"90m", 90 * time.Minute, ""},
+		{"0s", 0, ""},
+		{"106751d", 106751 * day, ""},
+		{"106752d", 0, config.BadDuration},
+		{"9223372036854775808s", 0, config.BadDuration},
+		{"15", 0, config.BadDuration},
+		{"m", 0, config.BadDuration},
+		{"", 0, config.BadDuration},
+		{"15M", 0, config.BadDuration},
+		{"1h30m", 0, config.BadDuration},
+		{"5ms", 0, config.BadDuration},
+		{"2w", 0, config.BadDuration},
+		{"-5m", 0, config.BadDuration},
+		{"+5m", 0, config.BadDuration},
+		{" 5m", 0, config.BadDuration},
+		{"5 m", 0, config.BadDuration},
+		{"05m", 0, config.BadDuration},
+		{"1.5h", 0, config.BadDuration},
+		{"٥m", 0, config.BadDuration},
+	}
+	for _, test := range tests {
+		t.Run(test.text, func(t *testing.T) {
+			got, err := decodeRule(t, "past", quoted(t, test.text))
+			checkRefusal(t, err, "past", test.problem)
+			if time.Duration(got.Past) != test.want {
+				t.Errorf("got %v, want %v", time.Duration(got.Past), test.want)
+			}
+		})
+	}
+	t.Run("a number", func(t *testing.T) {
+		_, err := decodeRule(t, "past", "15")
+		checkRefusal(t, err, "past", strict.WrongType)
+	})
+}
+
+func TestSizes(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    config.Size
+		problem strict.Problem
+	}{
+		{"16384", 16384, ""},
+		{" 16384 ", 16384, ""},
+		{"0", 0, ""},
+		{"9223372036854775807", 9223372036854775807, ""},
+		{"9223372036854775808", 0, config.BadSize},
+		{"-1", 0, config.BadSize},
+		{"1.5", 0, config.BadSize},
+		{"1e3", 0, config.BadSize},
+		{`"16KB"`, 0, config.BadSize},
+		{`"16384"`, 0, config.BadSize},
+		{"null", 0, config.BadSize},
+		{"true", 0, config.BadSize},
+	}
+	for _, test := range tests {
+		t.Run(test.value, func(t *testing.T) {
+			got, err := decodeRule(t, "maxBytes", test.value)
+			checkRefusal(t, err, "maxBytes", test.problem)
+			if got.MaxBytes != test.want {
+				t.Errorf("got %d, want %d", got.MaxBytes, test.want)
+			}
+		})
+	}
+}
+
+// profileScope is a profile in a folder of profiles, with two sets, in an instance with one secret.
+func profileScope() config.Scope {
+	return config.Scope{
+		Profile: "profiles/policy.json",
+		Sets:    []string{"listing", "public"},
+		Secrets: map[string]string{"push-key": "/srv/relay/secrets/push.key"},
+	}
+}
+
+func TestRefs(t *testing.T) {
+	tests := []struct {
+		text    string
+		want    config.Target
+		problem strict.Problem
+	}{
+		{"@listing", config.Target{Set: "listing"}, ""},
+		{"@public", config.Target{Set: "public"}, ""},
+		{"@lists/prohibited.hi", config.Target{File: "profiles/lists/prohibited.hi"}, ""},
+		{"@bans", config.Target{File: "profiles/bans"}, ""},
+		{"@lists/numbers_en-1", config.Target{File: "profiles/lists/numbers_en-1"}, ""},
+		{"@", config.Target{}, config.BadRef},
+		{"listing", config.Target{}, config.BadRef},
+		{"@@listing", config.Target{}, config.BadRef},
+		{"@../secrets/push.key", config.Target{}, config.BadRef},
+		{"@lists/../../x", config.Target{}, config.BadRef},
+		{"@/etc/relay/x", config.Target{}, config.BadRef},
+		{"@lists/", config.Target{}, config.BadRef},
+		{"@lists//x", config.Target{}, config.BadRef},
+		{"@./x", config.Target{}, config.BadRef},
+		{"@.", config.Target{}, config.BadRef},
+		{`@lists\x`, config.Target{}, config.BadRef},
+		{"@a b", config.Target{}, config.BadRef},
+		{"@a\u0000", config.Target{}, config.BadRef},
+		{"@lists/еn", config.Target{}, config.BadRef},
+		{"#secret:push-key", config.Target{}, config.BadRef},
+	}
+	for _, test := range tests {
+		t.Run(test.text, func(t *testing.T) {
+			got, err := decodeRule(t, "allow", quoted(t, test.text))
+			checkRefusal(t, err, "allow", test.problem)
+			if test.problem == "" {
+				if target := profileScope().Resolve(got.Allow); target != test.want {
+					t.Errorf("got %+v, want %+v", target, test.want)
+				}
+			}
+		})
+	}
+	t.Run("a list", func(t *testing.T) {
+		_, err := decodeRule(t, "allow", `["listing"]`)
+		checkRefusal(t, err, "allow", strict.WrongType)
+	})
+}
+
+func TestFieldsADocumentLeavesOutNameNothing(t *testing.T) {
+	got, err := decodeRule(t, "past", `"1s"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if target := profileScope().Resolve(got.Allow); target != (config.Target{}) {
+		t.Errorf("a missing reference names %+v", target)
+	}
+	scope := profileScope()
+	scope.Secrets[""] = "/srv/relay/secrets/any.key"
+	if path, err := scope.SecretPath(got.Key); !errors.Is(err, config.UnknownSecret) || path != "" {
+		t.Errorf("a missing secret names %q, %v", path, err)
+	}
+}
+
+func TestAListFileSitsBesideItsProfile(t *testing.T) {
+	tests := []struct {
+		profile string
+		want    string
+	}{
+		{"policy.json", "lists/moderators"},
+		{"", "lists/moderators"},
+		{"a/b/policy.json", "a/b/lists/moderators"},
+	}
+	var ref config.Ref
+	if err := ref.UnmarshalText([]byte("@lists/moderators")); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range tests {
+		got := config.Scope{Profile: test.profile}.Resolve(ref)
+		if got != (config.Target{File: test.want}) {
+			t.Errorf("%q: got %+v, want %s", test.profile, got, test.want)
+		}
+	}
+}
+
+func TestSecrets(t *testing.T) {
+	tests := []struct {
+		text    string
+		want    string
+		problem strict.Problem
+	}{
+		{"#secret:push-key", "/srv/relay/secrets/push.key", ""},
+		{"#secret:", "", config.BadSecret},
+		{"#secret:a/b", "", config.BadSecret},
+		{"#secret:a b", "", config.BadSecret},
+		{"#Secret:push-key", "", config.BadSecret},
+		{"#secrets:push-key", "", config.BadSecret},
+		{"secret:push-key", "", config.BadSecret},
+		{"@push-key", "", config.BadSecret},
+		{"/srv/relay/secrets/push.key", "", config.BadSecret},
+	}
+	for _, test := range tests {
+		t.Run(test.text, func(t *testing.T) {
+			got, err := decodeRule(t, "key", quoted(t, test.text))
+			checkRefusal(t, err, "key", test.problem)
+			if test.problem == "" {
+				if path, err := profileScope().SecretPath(got.Key); err != nil || path != test.want {
+					t.Errorf("got %q, %v, want %q", path, err, test.want)
+				}
+			}
+		})
+	}
+	t.Run("a secret the instance doesn't name", func(t *testing.T) {
+		got, err := decodeRule(t, "key", `"#secret:report-key"`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if path, err := profileScope().SecretPath(got.Key); !errors.Is(err, config.UnknownSecret) || path != "" {
+			t.Errorf("got %q, %v, want %v", path, err, config.UnknownSecret)
+		}
+	})
+}
+
+func TestInlineKeys(t *testing.T) {
+	hex := strings.Repeat("0f", 32)
+	nostrSecret := "nsec1" + strings.Repeat("q", 58)
+	pem := "-----BEGIN " + "PRIVATE KEY-----\nAAAA\n-----END " + "PRIVATE KEY-----\n"
+	certificate := "-----BEGIN " + "CERTIFICATE-----\nAAAA\n"
+	token := "Bearer " + "eyJhbGciOiJFUzI1NiJ9.e30.c2lnbmF0dXJl"
+	tests := []struct {
+		name  string
+		input string
+		want  strict.Errors
+	}{
+		{"a clean profile", `{"v":1,"rules":[{"past":"3d","maxBytes":16384,"allow":"@moderators",` +
+			`"key":"#secret:push-key"}],"words":{"kinds":"kind {kind} is not accepted","auth":"a bearer token is ` +
+			`missing","nostr":"an nsec1 key is never sent","short":"` + hex[:63] + `"},"extra":{"pattern":` +
+			`"^[A-Za-z0-9_-]{1,57}$","n":123456789}}`, nil},
+		{"64 hex digits", `{"v":1,"words":{"a":"` + hex + `"}}`, inline("$.words.a")},
+		{"64 hex digits in capitals", `{"v":1,"words":{"a":"` + strings.ToUpper(hex) + `"}}`, inline("$.words.a")},
+		{"64 hex digits inside other text", `{"v":1,"words":{"a":"key=` + hex + `;"}}`, inline("$.words.a")},
+		{"128 hex digits", `{"v":1,"words":{"a":"` + hex + hex + `"}}`, inline("$.words.a")},
+		{"a Nostr secret key", `{"v":1,"words":{"a":"` + nostrSecret + `"}}`, inline("$.words.a")},
+		{"a Nostr secret key in capitals", `{"v":1,"words":{"a":"` + strings.ToUpper(nostrSecret) + `"}}`,
+			inline("$.words.a")},
+		{"a Nostr secret key cut short", `{"v":1,"words":{"a":"nsec1qpzry9"}}`, inline("$.words.a")},
+		{"a private key block", `{"v":1,"words":{"a":` + quoted(t, pem) + `}}`, inline("$.words.a")},
+		{"any other block", `{"v":1,"words":{"a":` + quoted(t, certificate) + `}}`, inline("$.words.a")},
+		{"a bearer token", `{"v":1,"words":{"a":"` + token + `"}}`, inline("$.words.a")},
+		{"a bearer token after a header's name", `{"v":1,"words":{"a":"Authorization:bearer\t` +
+			strings.Repeat("A1", 8) + `"}}`, inline("$.words.a")},
+		{"a key-shaped key", `{"v":1,"words":{"` + hex + `":"x"}}`, inline("$.words[?]")},
+		{"a key-shaped value under a key-shaped key", `{"v":1,"words":{"` + hex + `":"` + nostrSecret + `"}}`,
+			inline("$.words[?]", "$.words[?]")},
+		{"a key-shaped unknown key", `{"v":1,"` + hex + `":1}`, strict.Errors{
+			{Path: "$[?]", Problem: config.InlineKey}, {Path: "$[?]", Problem: strict.UnknownKey},
+		}},
+		{"deep where any value goes", `{"v":1,"extra":{"a":[{"b":"` + hex + `"}]}}`, inline("$.extra.a[0].b")},
+		{"a number of 64 digits", `{"v":1,"extra":` + strings.Repeat("9", 64) + `}`, inline("$.extra")},
+		{"a secret inlined where a reference goes", `{"v":1,"rules":[{"allow":"@` + hex + `"}]}`,
+			inline("$.rules[0].allow")},
+		{"a secret inlined as a secret's name", `{"v":1,"rules":[{"key":"#secret:` + nostrSecret + `"}]}`,
+			inline("$.rules[0].key")},
+		{"every one at once", `{"v":1,"words":{"a":"` + hex + `","b":"` + token + `"},"extra":["` + nostrSecret +
+			`"]}`, inline("$.words.a", "$.words.b", "$.extra[0]")},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var got profile
+			err := strict.DecodeFile([]byte(test.input), &got, config.RefuseInlineKeys())
+			if test.want == nil {
+				if err != nil {
+					t.Fatalf("refused a clean profile: %v", err)
+				}
+				return
+			}
+			var refusals strict.Errors
+			if !errors.As(err, &refusals) || !slices.Equal(refusals, test.want) {
+				t.Fatalf("got %v\nwant %v", err, test.want)
+			}
+			for _, secret := range []string{hex, nostrSecret, token, "AAAA"} {
+				if strings.Contains(strings.ToLower(err.Error()), strings.ToLower(secret)) {
+					t.Errorf("repeated a refused value: %q", err)
+				}
+			}
+		})
+	}
+}
+
+// inline is a refusal of a key-shaped value at each path.
+func inline(paths ...string) strict.Errors {
+	refusals := make(strict.Errors, len(paths))
+	for index, path := range paths {
+		refusals[index] = strict.Error{Path: path, Problem: config.InlineKey}
+	}
+	return refusals
+}
