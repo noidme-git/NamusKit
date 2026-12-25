@@ -359,9 +359,9 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, the checks CI runs on every pull request and how to run
 them yourself, the publish guard to turn on before your first push, the release gate, and how NamusKitNostr is checked
-against another Nostr implementation. The vectors a relay's tests read are made again with `Tools/relay-vectors/run.sh`,
-as [relay-vectors/README.md](relay-vectors/README.md) says. To report a vulnerability, follow [SECURITY.md](SECURITY.md)
-instead of opening an issue.
+against another Nostr implementation. The vectors a relay's tests read are made again with
+`Tools/relay-vectors/run.sh`, as [relay-vectors/README.md](relay-vectors/README.md) says. To report a vulnerability,
+follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Licence
 

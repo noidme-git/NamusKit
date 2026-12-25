@@ -23,7 +23,7 @@ struct RelayLoginTests {
         socket.deliver(.challenge("challenge-1"))
 
         // The signer takes 3 seconds: nothing goes before it signs, then the login does.
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(3)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(3)) })
         #expect(try socket.sentClientMessages() == [request])
         harness.clock.advance(by: .seconds(3))
         let login = try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice)
@@ -45,7 +45,7 @@ struct RelayLoginTests {
         socket.deliver(.challenge("challenge-1"))
         socket.accept()
 
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(3)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(3)) })
         #expect(socket.sentMessages.isEmpty)
         harness.clock.advance(by: .seconds(3))
         socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice))
@@ -88,7 +88,7 @@ struct RelayLoginTests {
         socket.deliver(.challenge("challenge-1"))
 
         socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice))
-        await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
+        #expect(await eventually { await harness.relay.acceptedKeys == [alice.publicKey] })
     }
 
     // MARK: Failing and running out of time
@@ -107,7 +107,7 @@ struct RelayLoginTests {
 
         // The signer says no after 3 seconds, well within the credential timeout: no login is to come, so the refusal
         // is final then.
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(3)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(3)) })
         harness.clock.advance(by: .seconds(3))
         var updates = subscription.makeAsyncIterator()
         #expect(await updates.next() == .closed(refusal, relay: relayURL))
@@ -130,7 +130,7 @@ struct RelayLoginTests {
 
         // The credential timeout bounds the whole answer, signing included: at 10 seconds the key counts as refused,
         // what waited for it is refused, and the signer is asked no longer.
-        await waitUntil { harness.clock.pendingWaits == [.seconds(10), .seconds(3_600)] }
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(10), .seconds(3_600)] })
         harness.clock.advance(by: .seconds(10))
         var updates = subscription.makeAsyncIterator()
         #expect(await updates.next() == .closed(refusal, relay: relayURL))
@@ -151,7 +151,7 @@ struct RelayLoginTests {
         socket.accept()
 
         // The setup waits 10 seconds from the challenge in all, then restores the subscription with no key accepted.
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(3_600)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(3_600)) })
         harness.clock.advance(by: .seconds(10))
         #expect(try await socket.nextClientMessage() == .request(subscriptionID: "inbox", filters: [Filter()]))
         await harness.relay.waitUntil { $0 == .open }
@@ -172,7 +172,7 @@ struct RelayLoginTests {
 
         // The signer waits for a person who never answers, and ignores the setup giving up on it: 10 seconds after the
         // challenge, the setup restores the subscription all the same, with no key accepted.
-        await waitUntil { signer.requestCount == 1 }
+        #expect(await eventually { signer.requestCount == 1 })
         harness.clock.advance(by: .seconds(10))
         #expect(try await socket.nextClientMessage() == .request(subscriptionID: "inbox", filters: [Filter()]))
         await harness.relay.waitUntil { $0 == .open }
@@ -180,7 +180,7 @@ struct RelayLoginTests {
 
         // When the signer answers at last, its login is dropped: what the relay sends next is the app's own.
         signer.release()
-        await waitUntil { signer.answerCount == 1 }
+        #expect(await eventually { signer.answerCount == 1 })
         let probeFilters = [Filter(kinds: [.reaction])]
         let probe = try await harness.relay.subscribe(to: probeFilters, id: "probe")
         #expect(try await socket.nextClientMessage() == .request(subscriptionID: "probe", filters: probeFilters))
@@ -199,10 +199,10 @@ struct RelayLoginTests {
 
         // The first socket's relay challenges; a second later, while that login is still signed, the second's does.
         first.deliver(.challenge("challenge-1"))
-        await waitUntil { handover.clock.pendingWaits.contains(.seconds(3)) }
+        #expect(await eventually { handover.clock.pendingWaits.contains(.seconds(3)) })
         handover.clock.advance(by: .seconds(1))
         second.deliver(.challenge("challenge-2"))
-        await waitUntil { handover.clock.pendingWaits.contains(.seconds(3)) }
+        #expect(await eventually { handover.clock.pendingWaits.contains(.seconds(3)) })
 
         // The first socket's login has ended: its signer is asked no longer, and only the second's login goes.
         #expect(!handover.clock.pendingWaits.contains(.seconds(2)))
@@ -224,7 +224,7 @@ struct RelayLoginTests {
         // The first socket's relay challenges; its login is still signed when the second socket takes over, with no
         // challenge of its own.
         first.deliver(.challenge("challenge-1"))
-        await waitUntil { handover.clock.pendingWaits.contains(.seconds(30)) }
+        #expect(await eventually { handover.clock.pendingWaits.contains(.seconds(30)) })
         handover.clock.advance(by: HandoverHarness.challengeWait)
         await handover.waitForTakeOver()
 

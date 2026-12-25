@@ -30,10 +30,7 @@ import NamusKitRealtime
 /// relay's verdicts, at most ``Configuration/credentialTimeout`` from the challenge. To present them before the first
 /// subscription goes out, set ``Configuration/challengeTimeout``.
 ///
-/// Each event takes a write from the relay's write budget before it goes, as its ``Pacing`` sizes it, the most urgent
-/// first, and waits at most the pacing's ``Pacing/maximumWait`` for it; logins, subscriptions and their ends take none,
-/// and neither does an event the relay sends again. When the relay refuses an event as too many (`rate-limited:`),
-/// every write waits the time it asks for, or a second when it asks for none.
+/// Each event takes a write from the relay's write budget before it goes, as its ``Pacing`` says.
 public actor Relay {
     /// The relay's URL.
     public nonisolated let url: URL
@@ -61,10 +58,17 @@ public actor Relay {
     static let otherFrameQueueCapacity = 64
 
     nonisolated let configuration: Configuration
-    /// How the app asked for the relay's events to be paced, or `nil` when they aren't.
-    nonisolated let pacing: Pacing?
-    /// Makes a write budget of a pacing, on the relay's clock and logging to its log.
-    nonisolated let makeWriteBudget: @Sendable (Pacing) -> WriteBudget
+    /// The budget each event takes a write from before it goes, for the relay's life, and how the app asked for the
+    /// relay's events to be paced, which it starts at: `nil` when they aren't paced. ``keep(to:)`` keeps it no faster
+    /// than the write buckets the relay publishes.
+    nonisolated let writeBudget: (pacing: Pacing, budget: WriteBudget)?
+    /// What the relay publishes about its limits (NIP-11), as its pool last handed them with ``keep(to:)``: each end of
+    /// stored events is judged by them. ``RelayLimits/conservative`` for a relay on its own, or in a pool that can't
+    /// read them; `nil` from when a pool that hasn't read them starts the relay until that read ends, so an end that
+    /// comes meanwhile waits for them, and its cursor stays where it was. A relay its pool lets go before then stays
+    /// `nil` until a pool reads them: an end judged by limits it may not keep to could move a cursor past events it
+    /// hasn't sent.
+    var publishedLimits: RelayLimits? = .conservative
     nonisolated let connection: WebSocketConnection
     nonisolated let session: RelaySession
     /// The relay's clock, started when the relay was made: every wait and timeout goes through it.
@@ -76,13 +80,12 @@ public actor Relay {
     let controlStream: AsyncStream<ClientMessage>
     let controlContinuation: AsyncStream<ClientMessage>.Continuation
 
-    /// The budget each event takes a write from before it goes, and the pacing it's made of: the app's, no faster
-    /// than the write buckets the relay publishes. `nil` when events aren't paced.
-    var writeBudget: (pacing: Pacing, budget: WriteBudget)?
     /// Open subscriptions, by ID.
     var channels: [String: SubscriptionChannel] = [:]
     /// Events waiting for the relay's answer, by ID.
     var publications: [Event.ID: PendingPublication] = [:]
+    /// Counts waiting for the relay's answer, by subscription ID.
+    var counts: [String: PendingCount] = [:]
     /// The last token given to a subscription, a publish or a credential deadline; tokens are never reused.
     var lastToken: UInt64 = 0
     /// For each subscription ID, how many CLOSEs went into the control queue and aren't written yet.
@@ -110,7 +113,8 @@ public actor Relay {
     ///   - pacing: How fast the relay sends events, from a write budget on `clock`; by default 30 at once, then 1.5 a
     ///     second, with writes left for the more urgent. `nil` sends each event at once.
     ///   - clock: The clock every wait and timeout goes through.
-    ///   - now: The current date, for the logins the relay's credentials sign.
+    ///   - now: The current date, for the logins the relay's credentials sign, the expiry of the events it delivers
+    ///     and where a subscription's ``ReadCursor`` reads on from.
     ///   - log: Where the relay logs what happens to it, under the category "nostr.relay": outcomes and codes, with
     ///     URLs, keys and IDs redacted, never content or the relay's text. Its connection logs under "realtime", and
     ///     its write budget under "api.write-budget", with counts only. Silent by default. The default connector and
@@ -132,10 +136,7 @@ public actor Relay {
         self.now = now
         let stopwatch = Stopwatch(clock)
         self.stopwatch = stopwatch
-        let makeWriteBudget = Self.writeBudgetMaker(on: clock, log: log)
-        self.pacing = pacing
-        self.makeWriteBudget = makeWriteBudget
-        writeBudget = pacing.map { ($0, makeWriteBudget($0)) }
+        writeBudget = pacing.map { ($0, Self.makeWriteBudget(for: $0, on: clock, log: log)) }
         var log = log
         log.category = "nostr.relay"
         self.log = log
@@ -205,20 +206,15 @@ public actor Relay {
         )
     }
 
-    /// Makes the write budget of a pacing on `clock`, logging to `log`.
-    private static func writeBudgetMaker(
-        on clock: some Clock<Duration>,
-        log: Log
-    ) -> @Sendable (Pacing) -> WriteBudget {
-        { pacing in
-            WriteBudget(
-                burst: pacing.burst,
-                refillPerSecond: pacing.refillPerSecond,
-                reserves: pacing.reserves,
-                clock: clock,
-                log: log
-            )
-        }
+    /// The write budget `pacing` starts the relay at, on `clock`, logging to `log`.
+    private static func makeWriteBudget(for pacing: Pacing, on clock: some Clock<Duration>, log: Log) -> WriteBudget {
+        WriteBudget(
+            burst: pacing.burst,
+            refillPerSecond: pacing.refillPerSecond,
+            reserves: pacing.reserves,
+            clock: clock,
+            log: log
+        )
     }
 
     deinit {
@@ -319,6 +315,28 @@ public actor Relay {
     @_disfavoredOverload
     public func setCredentials(_ keys: [PrivateKey]) {
         setCredentials(keys.map { RelayCredential(signer: LocalSigner($0)) })
+    }
+
+    /// Keeps to `limits`, what the relay publishes about itself as its pool read it: judges each end of stored events
+    /// by them, those that waited for them included, and paces the relay's writes no faster than the write buckets they
+    /// publish, as ``paceWrites(within:)`` says.
+    func keep(to limits: RelayLimits) async {
+        publishedLimits = limits
+        let date = now()
+        for (id, channel) in channels {
+            guard var reading = channel.reading, let end = reading.judgeAwaitingEnd(within: limits, at: date) else {
+                continue
+            }
+            channels[id]?.reading = reading
+            apply(end, to: id, cursor: reading.cursor, filters: channel.filters, at: date)
+        }
+        await paceWrites(within: limits)
+    }
+
+    /// Its pool has started reading what the relay publishes about itself: until ``keep(to:)`` hands it the limits,
+    /// each end of stored events waits for them, and its cursor stays where it was.
+    func expectPublishedLimits() {
+        publishedLimits = nil
     }
 
     /// Keeps `credentials` for the challenges to come: the first for each key, and at most

@@ -184,6 +184,48 @@ struct ConformanceOutputTests {
     }
 }
 
+extension ConformanceOutputTests {
+    @Test func countMessages() throws {
+        let alice = try Conformance.key("alice")
+        let bob = try Conformance.key("bob")
+        let id = Conformance.subscriptionID
+        let filters = [
+            Filter(authors: [alice.publicKey], kinds: [.textNote], search: "bicycle"),
+            Filter(kinds: [.reaction], tags: ["p": [bob.publicKey.hexEncodedString()]], since: fixedNow)
+        ]
+        let request = ClientMessage.count(subscriptionID: id, filters: filters).encoded()
+        #expect(try ClientMessage(parsing: request) == .count(subscriptionID: id, filters: filters))
+        let results = [
+            ("exact", CountResult(count: 42)),
+            ("estimated", CountResult(count: 93_412_452, isApproximate: true)),
+            ("none", CountResult(count: 0))
+        ]
+        let answers = results.map { name, result in
+            CountMessagesFixture.Answer(
+                name: name,
+                text: RelayMessage.count(subscriptionID: id, result).encoded(),
+                count: result.count,
+                approximate: result.isApproximate
+            )
+        }
+        for (answer, (_, result)) in zip(answers, results) {
+            #expect(try RelayMessage(parsing: answer.text) == .count(subscriptionID: id, result))
+        }
+
+        try Conformance.write(
+            CountMessagesFixture(
+                implementation: Conformance.implementation,
+                keys: Conformance.keys,
+                subscriptionID: id,
+                filters: filters.map { JSONValue.canonicalText($0.json) },
+                request: request,
+                answers: answers
+            ),
+            as: "count-messages.json"
+        )
+    }
+}
+
 // MARK: - Parts
 
 extension ConformanceOutputTests {

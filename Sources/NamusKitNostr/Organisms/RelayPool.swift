@@ -77,7 +77,7 @@ public actor RelayPool: RelayService {
 
     let configuration: Configuration
     /// The pool's clock, started when the pool was made: its waits go through it.
-    private let stopwatch: Stopwatch
+    let stopwatch: Stopwatch
     /// The device's time, which the pool judges an event's date and expiry against.
     let now: @Sendable () -> Date
     let log: Log
@@ -179,7 +179,7 @@ public actor RelayPool: RelayService {
         log.info("Starting \(members.count) relay(s)")
         for relay in members {
             followHealth(of: relay)
-            readInformation(of: relay.url)
+            await startReadingInformation(of: relay)
             await relay.start()
         }
     }
@@ -212,7 +212,7 @@ public actor RelayPool: RelayService {
         await replaced?.stop()
         if isStarted {
             followHealth(of: relay)
-            readInformation(of: relay.url)
+            await startReadingInformation(of: relay)
             await relay.start()
         }
     }
@@ -287,17 +287,41 @@ public actor RelayPool: RelayService {
     /// relay rests: what it sends once it answers again comes as it arrives.
     ///
     /// The subscription has the same ID on every relay. It ends when every relay has closed it, when it's no longer
-    /// iterated, or with ``unsubscribe(_:)``.
+    /// iterated, or with ``unsubscribe(_:)``. A filter with a ``Filter/search`` goes only to the relays that list
+    /// NIP-50 in their information, and the others are sent the rest of the filters; the pool first waits for the
+    /// information it hasn't read yet, at most ``Configuration/storedEventsTimeout``, and takes a relay whose
+    /// information hasn't come by then as one that doesn't search.
+    ///
+    /// With a cursor, each relay is asked only for the events since where the cursor has read it to, and the cursor
+    /// moves on at each relay's own end of stored events, as ``ReadCursor`` says: a relay slow to send them, or gone,
+    /// keeps its own place. No request waits for a relay's information: each end is judged by what the relay publishes
+    /// it sends, as the pool has read it when the end comes, and an end that comes before the pool's first read of it
+    /// ends is judged once it does, the cursor staying where it was till then.
     ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
     ///   - urls: The relays to subscribe on; every relay of the pool by default.
     ///   - id: The subscription's ID, at most 64 characters; a random one by default.
+    ///   - cursor: Where to read each relay on from, and to keep how far reading gets; none by default.
     /// - Throws: ``NostrError/invalidSubscriptionID`` for an empty or overlong ID.
     public func subscribe(
         to filters: [Filter],
         on urls: Set<URL>? = nil,
-        id: String? = nil
+        id: String? = nil,
+        resume cursor: ReadCursor? = nil
+    ) async throws(NostrError) -> Subscription {
+        try await subscribe(to: filters, on: urls, id: id, resume: cursor, dropsExpiredEvents: true)
+    }
+
+    /// Subscribes as ``subscribe(to:on:id:resume:)`` does; with `dropsExpiredEvents` off, every relay delivers the
+    /// expired events it sends too, whatever its configuration, as a fetch reads them to judge whether an answer is
+    /// whole.
+    func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?,
+        dropsExpiredEvents: Bool
     ) async throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
         do throws(NostrError) {
@@ -306,6 +330,7 @@ public actor RelayPool: RelayService {
             log.warning("Refused a subscription whose ID is empty or too long")
             throw error
         }
+        if filters.contains(where: { $0.search != nil }) { await settleInformation(among: urls) }
         await beginChange()
         defer { endChange() }
         if let replaced = merges.removeValue(forKey: id) {
@@ -314,12 +339,15 @@ public actor RelayPool: RelayService {
         }
         lastToken += 1
         let token = lastToken
-        let chosen = members.filter { urls?.contains($0.url) ?? true }
-        let awaited = await awaitedRelays(of: chosen, for: id)
-        var sources: [(URL, Subscription)] = []
-        for relay in chosen {
-            sources.append((relay.url, try await relay.subscribe(to: filters, id: id)))
-        }
+        let chosen = readers(of: filters, among: urls)
+        let awaited = await awaitedRelays(of: chosen.map(\.relay), for: id)
+        let sources = try await subscribeEach(
+            of: chosen,
+            to: filters,
+            id: id,
+            resume: cursor,
+            dropsExpiredEvents: dropsExpiredEvents
+        )
         let (updates, continuation) = AsyncStream.makeStream(
             of: SubscriptionUpdate.self,
             bufferingPolicy: .bufferingNewest(max(1, configuration.updateQueueCapacity))
@@ -359,6 +387,27 @@ public actor RelayPool: RelayService {
             log.debug("Not waiting for the stored events of \(resting) resting relay(s) on \(redacted: id)")
         }
         return awaited
+    }
+
+    /// Subscribes each of `readers` to what it reads of `filters` under `id`, dropping the expired events it sends as
+    /// its configuration says, unless `dropsExpiredEvents` is off; returns each relay's URL with its subscription.
+    private func subscribeEach(
+        of readers: [(relay: Relay, searches: Bool)],
+        to filters: [Filter],
+        id: String,
+        resume cursor: ReadCursor?,
+        dropsExpiredEvents: Bool
+    ) async throws(NostrError) -> [(URL, Subscription)] {
+        var sources: [(URL, Subscription)] = []
+        for (relay, searches) in readers {
+            sources.append((relay.url, try await relay.subscribe(
+                to: Self.filters(filters, readBy: searches) ?? filters,
+                id: id,
+                resume: cursor,
+                dropsExpiredEvents: dropsExpiredEvents && relay.configuration.dropsExpiredEvents
+            )))
+        }
+        return sources
     }
 
     /// Closes a subscription on every relay it's open on, and ends its sequence. Does nothing for one already

@@ -13,7 +13,7 @@
     "deletions": {
       "cases": 10,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "fc2a6aaa84d3e51f29665b148d387c0f1f35d86cd201b280bcf0584139cb26e7"
+      "sha256": "57db3a9dbfb6a9e42a0b81423771c73a694073dd8688ae6dd2fbd1c941a25b81"
     },
     "fold": {
       "cases": 41,
@@ -33,7 +33,7 @@
     "relay-information": {
       "cases": 6,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "35492e0d6c40f9d35e3395be998c1af51ee1b9be40398d43c6947b0c6acbb9e1"
+      "sha256": "524ed4d4d4f3d3593dbd60a0a55a37d05c4c56fa2bfb28e49a23f7fd92c3d19a"
     },
     "store-rules": {
       "cases": 16,

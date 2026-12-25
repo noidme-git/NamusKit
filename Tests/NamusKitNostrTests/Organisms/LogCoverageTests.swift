@@ -97,7 +97,7 @@ struct LogCoverageTests {
         socket.deliver(.event(subscriptionID: "alice-elsewhere", note))
         socket.deliver(.endOfStoredEvents(subscriptionID: "alice-inbox"))
         socket.deliver(.notice("alice, welcome"))
-        socket.deliver(.text(#"["COUNT","alice-inbox",{"count":1}]"#))
+        socket.deliver(.text(#"["NEG-MSG","alice-inbox","6100"]"#))
         socket.deliver(.text(#"["EVENT","alice"]"#))
         var updates = subscription.makeAsyncIterator()
         #expect(await updates.next() == .event(note, relay: relayURL))
@@ -142,7 +142,7 @@ struct LogCoverageTests {
         }
         await harness.relay.respond(toChallenge: "alice-challenge")
         // The login is signed asynchronously, then held back.
-        await waitUntil { !entries(saying: "Held back AUTH").isEmpty }
+        #expect(await eventually { !entries(saying: "Held back AUTH").isEmpty })
         expectEntry(
             .debug,
             "nostr.relay",

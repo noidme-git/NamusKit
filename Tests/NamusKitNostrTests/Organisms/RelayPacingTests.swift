@@ -80,7 +80,7 @@ struct RelayPacingTests {
 
     /// Returns once the relay's budget has a write waiting for a refill: a wait shorter than a publish's timeout.
     func waitForAPacedWrite(on harness: RelayHarness) async {
-        await waitUntil { harness.clock.pendingWaits.contains { $0 < .seconds(10) } }
+        #expect(await eventually { harness.clock.pendingWaits.contains { $0 < .seconds(10) } })
     }
 
     // MARK: The default
@@ -101,7 +101,7 @@ struct RelayPacingTests {
 
         let last = try makeEvent("the 31st")
         let publishing = Task { await harness.relay.publish(last, priority: .high) }
-        await waitUntil { harness.clock.pendingWaits.contains(where: Self.isOneRefill) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(where: Self.isOneRefill) })
         #expect(socket.sentMessages.count == 30)
 
         harness.clock.advance(by: .milliseconds(666))
@@ -169,7 +169,7 @@ struct RelayPacingTests {
         try await publish(1, at: .high, to: harness, on: socket)
         let waiting = try makeEvent("waits for a refill")
         Task { await harness.relay.publish(waiting, priority: .high) }
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(2)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(2)) })
 
         let subscription = try await harness.relay.subscribe(to: [Filter()], id: "all")
         #expect(try await socket.nextClientMessage() == .request(subscriptionID: "all", filters: [Filter()]))
@@ -208,14 +208,14 @@ struct RelayPacingTests {
     ) async throws {
         let sent = socket.sentMessages.count
         let publishing = Task { await harness.relay.publish(next, priority: .high) }
-        await waitUntil { socket.sentMessages.count > sent || harness.clock.pendingWaits.contains(hold) }
+        #expect(await eventually { socket.sentMessages.count > sent || harness.clock.pendingWaits.contains(hold) })
         #expect(socket.sentMessages.count == sent)
         #expect(harness.clock.pendingWaits.contains(hold))
 
         harness.clock.advance(by: hold)
-        await waitUntil {
+        #expect(await eventually {
             socket.sentMessages.count > sent || harness.clock.pendingWaits.contains(where: Self.isOneRefill)
-        }
+        })
         #expect(socket.sentMessages.count == sent)
         harness.clock.advance(by: .seconds(1))
         #expect(try await socket.nextClientMessage() == .event(next))
@@ -285,7 +285,7 @@ struct RelayPacingTests {
 
         let second = try makeEvent("second")
         let publishingSecond = Task { await harness.relay.publish(second) }
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(16)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(16)) })
         harness.clock.advance(by: .seconds(16))
 
         #expect(try await socket.nextClientMessage() == .event(second))
@@ -300,13 +300,13 @@ struct RelayPacingTests {
 
         let first = try makeEvent("cancelled")
         let cancelled = Task { await harness.relay.publish(first) }
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(2)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(2)) })
         cancelled.cancel()
         #expect(await cancelled.value == .failed(.cancelled))
 
         let second = try makeEvent("stopped")
         let stopped = Task { await harness.relay.publish(second) }
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(2)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(2)) })
         await harness.relay.stop()
         #expect(await stopped.value == .failed(.stopped))
         #expect(socket.sentMessages.count == 1)
@@ -320,7 +320,7 @@ struct RelayPacingTests {
 
         let late = try makeEvent("no write in time")
         let publishing = Task { await harness.relay.publish(late, priority: .high) }
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(5)) })
         harness.clock.advance(by: .seconds(5))
 
         #expect(await publishing.cancellableValue == .timedOut)
@@ -336,7 +336,7 @@ struct RelayPacingTests {
         let event = try makeEvent("sent again")
         let publishing = Task { await harness.relay.publish(event, priority: .high) }
         #expect(try await first.nextClientMessage() == .event(event))
-        await waitUntil { harness.relay.isWaitingForAnAnswer(to: event) }
+        #expect(await eventually { harness.relay.isWaitingForAnAnswer(to: event) })
 
         let second = try await harness.reconnect(after: first)
         #expect(try await second.nextClientMessage() == .event(event))

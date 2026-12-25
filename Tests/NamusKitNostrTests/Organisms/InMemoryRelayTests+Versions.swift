@@ -70,7 +70,7 @@ extension InMemoryRelayTests {
 
     @Test func anEphemeralEventGoesToTheOpenSubscriptionsAndIsntKept() async throws {
         let service: any RelayService = relay
-        var updates = try await service.subscribe(to: [Filter()], on: nil, id: "all").makeAsyncIterator()
+        var updates = try await service.subscribe(to: [Filter()], on: nil, id: "all", resume: nil).makeAsyncIterator()
         #expect(await updates.next() == .endOfStoredEvents)
         let signal = try event("ring", kind: 21_000)
 

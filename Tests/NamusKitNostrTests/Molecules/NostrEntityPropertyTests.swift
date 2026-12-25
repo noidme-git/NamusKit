@@ -80,10 +80,10 @@ struct NostrEntityPropertyTests {
 
 extension NostrEntityPropertyTests {
     /// The characters identifiers are made of: letters, digits, the colons and slashes addresses hold, letters of
-    /// other scripts, and emoji, one of them four scalars that take 15 bytes in UTF-8; 16 of those still fit an
-    /// `naddr`'s 255.
+    /// other scripts, a byte order mark, which a reader that drops one at the start of text loses, and emoji, one of
+    /// them four scalars that take 15 bytes in UTF-8; 16 of those still fit an `naddr`'s 255.
     static let identifierCharacters = Array(
-        "abcxyz019-_:/. \u{E9}\u{6F22}\u{5B57}\u{1F6B2}\u{1F469}\u{1F3FD}\u{200D}\u{1F4BB}"
+        "abcxyz019-_:/. \u{E9}\u{6F22}\u{5B57}\u{FEFF}\u{1F6B2}\u{1F469}\u{1F3FD}\u{200D}\u{1F4BB}"
     )
 
     /// A person, an event or an address, each a third of the time, with what each may carry.

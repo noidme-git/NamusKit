@@ -10,11 +10,16 @@ import Synchronization
 /// the actor, and holds no reference back to the relay.
 ///
 /// It's the one owner of the socket generation: the number of the socket that carries the relay's traffic. That
-/// changes only once a new socket's setup has ended and the socket takes the traffic over, in
-/// ``takeOver(credentialPhase:)``. Until then, as during a network handover, the old socket carries the traffic, and
-/// what it sends counts as its own: its refusals and verdicts settle nothing on the new socket, whose setup keeps the
-/// new socket's credentials to itself until it takes over. Once the traffic has moved, the connection doesn't say
-/// which socket a message came on, so what the old one still delivers as it drains counts as the new one's.
+/// changes in ``takeOver(credentialPhase:)``, once a new socket's setup is done with the relay's challenge and before
+/// it writes what it restores. Until then, as during a network handover, the old socket carries the traffic, and what
+/// it sends counts as its own: its refusals and verdicts settle nothing on the new socket, whose setup keeps the new
+/// socket's credentials to itself until it takes over.
+///
+/// The connection says neither when a handover's socket takes the traffic over nor which socket a message came on, so
+/// the old socket's traffic counts as the new one's in two windows: what the relay writes from the take-over until the
+/// connection moves the traffic goes only to the old socket, and what the old socket delivers as it drains after that
+/// is judged by the new socket's credentials. A setup whose writes fail leaves the generation on a socket that never
+/// carried the traffic.
 final class RelaySession: Sendable {
     /// How far a socket has got with the relay's challenge (NIP-42).
     enum CredentialPhase: Equatable {
@@ -132,10 +137,11 @@ final class RelaySession: Sendable {
         let unanswered: [Event]
     }
 
-    /// Hands the relay's traffic to a new socket whose setup has ended, with `credentialPhase` as the setup left it,
-    /// and returns what the socket must be told: the subscriptions and the unanswered events as they stand now, so
-    /// nothing made while it was set up is missed. Its subscriptions then count as sent on it, and what belonged to
-    /// the socket before it is told apart: the login that socket was signing ends, and what it signs late is dropped.
+    /// Hands the relay's traffic to a new socket whose setup is done with the relay's challenge, with
+    /// `credentialPhase` as the setup left it, and returns what the setup must write on the socket next: the
+    /// subscriptions and the unanswered events as they stand now, so nothing made while it was set up is missed. Its
+    /// subscriptions then count as sent on it, and what belonged to the socket before it is told apart: the login that
+    /// socket was signing ends, and what it signs late is dropped.
     func takeOver(credentialPhase: CredentialPhase) -> Restoration {
         let (restoration, login) = state.withLock { state in
             state.socket += 1
@@ -201,6 +207,18 @@ final class RelaySession: Sendable {
             state.sentRequests[id] = nil
             if state.requests.removeValue(forKey: id) != nil {
                 state.requestOrder.removeAll { $0 == id }
+            }
+        }
+    }
+
+    /// Changes the filters the subscription `id` is restored with on the sockets to come, as one that reads on with a
+    /// cursor moves on: the socket carrying the traffic has the subscription already, and isn't sent them again.
+    func restore(_ id: String, with filters: [Filter]) {
+        state.withLock { state in
+            guard state.requests[id] != nil else { return }
+            state.requests[id] = filters
+            if state.sentRequests[id] != nil {
+                state.sentRequests[id] = filters
             }
         }
     }
@@ -304,6 +322,9 @@ struct RelaySocketSetup: SocketAuthenticator {
 
     /// The next message on `socket`, or `nil` when none comes before the stopwatch reads `deadline`. A message that
     /// comes just as the time runs out is still returned, never lost.
+    ///
+    /// - Throws: ``RealtimeError/cancelled`` when the connection gives up on the setup first, so a wait given up on
+    ///   never reads as one whose time ran out; and the error the socket fails with.
     func receive(
         on socket: PendingSocket,
         until deadline: Duration
@@ -312,6 +333,8 @@ struct RelaySocketSetup: SocketAuthenticator {
             case message(SocketMessage)
             case failure(RealtimeError)
             case timeUp
+            /// The timer was cancelled before the time ran out.
+            case cancelled
         }
         let outcome = await withTaskGroup(of: Outcome.self) { group in
             group.addTask {
@@ -322,7 +345,7 @@ struct RelaySocketSetup: SocketAuthenticator {
                 }
             }
             group.addTask { [stopwatch] in
-                try? await stopwatch.sleep(until: deadline)
+                guard (try? await stopwatch.sleep(until: deadline)) != nil else { return .cancelled }
                 return .timeUp
             }
             var outcome = await group.next() ?? .timeUp
@@ -339,6 +362,7 @@ struct RelaySocketSetup: SocketAuthenticator {
         case .message(let message): return message
         case .failure(let error): throw error
         case .timeUp: return nil
+        case .cancelled: throw .cancelled
         }
     }
 }

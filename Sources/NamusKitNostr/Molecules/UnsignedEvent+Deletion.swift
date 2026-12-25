@@ -6,8 +6,10 @@ extension UnsignedEvent {
     ///
     /// It names each event in an `e` tag and each address in an `a` tag, once each and in the order given, and each
     /// kind they're of in a `k` tag, by number: at least one, as relays that check deletions by kind ask, and never a
-    /// deletion's, since a deletion that took down a deletion would bring back what that one took down. Relays that
-    /// follow NIP-09 stop serving what it names; others keep it, so send it to every relay the events went to.
+    /// deletion's, since a deletion that took down a deletion would bring back what that one took down. An ID doesn't
+    /// say its event's kind, so give the kind of each event `ids` name: a deletion among them is refused only when its
+    /// kind is given. Relays that follow NIP-09 stop serving what it names; others keep it, so send it to every relay
+    /// the events went to.
     ///
     /// ```swift
     /// let deletion = try UnsignedEvent.deletion(
@@ -17,8 +19,8 @@ extension UnsignedEvent {
     ///
     /// - Parameters:
     ///   - ids: The events to delete by ID.
-    ///   - kinds: The kinds of the events `ids` name, for the `k` tags; the addresses' kinds are added to them, so
-    ///     only a deletion by ID alone must give one.
+    ///   - kinds: The kinds of the events `ids` name, one for each, for the `k` tags; the addresses' kinds are added to
+    ///     them.
     ///   - addresses: The addresses whose events to delete, each of `author`'s.
     ///   - author: The author of the events, who signs the request.
     ///   - reason: Why, for people to read; empty by default.

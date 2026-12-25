@@ -80,7 +80,9 @@ struct PublishedBudgetTests {
     /// Returns once `clock` has a write waiting for its budget to refill, a wait shorter than a publish's timeout, or
     /// once `socket` has been sent more than `count` messages, as it shouldn't.
     func waitForAPacedWrite(on clock: ManualClock, orMoreThan count: Int, on socket: ScriptedSocket) async {
-        await waitUntil { clock.pendingWaits.contains { $0 < .seconds(10) } || socket.sentMessages.count > count }
+        #expect(await eventually {
+            clock.pendingWaits.contains { $0 < .seconds(10) } || socket.sentMessages.count > count
+        })
     }
 
     // MARK: Published buckets
@@ -97,13 +99,64 @@ struct PublishedBudgetTests {
 
         // Low writes leave the last 10 of the 20 for others, then go one every 5 seconds as the bucket refills. The
         // clock moves only once every answered publish has ended, its timeout with it.
-        await waitUntil { socket.sentMessages.count >= 10 }
+        #expect(await eventually { socket.sentMessages.count >= 10 })
         try await answer(10, on: socket, as: &bucket)
         for sent in 11...25 {
-            await waitUntil {
+            #expect(await eventually {
                 (clock.pendingWaits.contains(.seconds(10)) == false && clock.pendingWaits.contains(.seconds(5)))
                     || socket.sentMessages.count >= sent
-            }
+            })
+            #expect(socket.sentMessages.count == sent - 1)
+            clock.advance(by: .seconds(5))
+            bucket.pass(seconds: 5)
+            try await answer(1, on: socket, as: &bucket)
+        }
+        for task in publishing {
+            #expect(await task.cancellableValue.verdict == .accepted)
+        }
+    }
+
+    @Test func limitsLandingInTheMiddleOfABulkPaceItsRestWithNoRefusal() async throws {
+        // The relay's information comes only once the test moves its server's clock on: after the bulk has begun.
+        let serverClock = ManualClock()
+        let document = Self.publishing(#""key":{"burst":20,"refill_per_second":0.2}"#)
+        let server = StubServer(clock: serverClock) { _ in
+            .text(document, headers: ["Content-Type": "application/nostr+json"]).delayed(by: .seconds(1))
+        }
+        let url = try #require(URL(string: "wss://\(server.host)/"))
+        let fetcher = RelayInformationFetcher(route: server.makeRoute(), clock: ManualClock(), now: { fixedNow })
+        let harness = PlanHarness([url], information: fetcher)
+        let socket = try #require(try await harness.open().first)
+        let clock = harness.relays[0].clock
+        var bucket = PublishedBucket(burst: 20, refillPerSecond: 0.2)
+
+        // Until then the relay's own pacing lets low writes take 20 of its 30 at once, leaving the last 10 for more
+        // urgent ones, and the relay's bucket of 20 takes them all.
+        let publishing = try publish(25, under: PublishPlan(priority: .low), to: harness.pool)
+        #expect(await eventually { socket.sentMessages.count >= 20 })
+        try await answer(20, on: socket, as: &bucket)
+        #expect(await eventually {
+            clock.pendingWaits.contains(where: RelayPacingTests.isOneRefill) || socket.sentMessages.count > 20
+        })
+        #expect(socket.sentMessages.count == 20)
+
+        // The limits land. The 20 writes spent stay spent, so the 5 waiting go at the relay's pace: once its bucket
+        // has refilled past the last 10, the first after 55 seconds, then one every 5 seconds.
+        await serverClock.waitForSleepers(count: 1)
+        serverClock.advance(by: .seconds(1))
+        #expect(await harness.pool.information(for: url)?.limits.writesPerKey?.burst == 20)
+        clock.advance(by: .seconds(1))
+        bucket.pass(seconds: 1)
+        #expect(await eventually { clock.pendingWaits.contains(.seconds(54)) || socket.sentMessages.count > 20 })
+        #expect(socket.sentMessages.count == 20)
+        clock.advance(by: .seconds(54))
+        bucket.pass(seconds: 54)
+        try await answer(1, on: socket, as: &bucket)
+        for sent in 22...25 {
+            #expect(await eventually {
+                (clock.pendingWaits.contains(.seconds(10)) == false && clock.pendingWaits.contains(.seconds(5)))
+                    || socket.sentMessages.count >= sent
+            })
             #expect(socket.sentMessages.count == sent - 1)
             clock.advance(by: .seconds(5))
             bucket.pass(seconds: 5)
@@ -125,10 +178,10 @@ struct PublishedBudgetTests {
         // The network's burst of 10, then the key's refill: one write every 2 seconds.
         _ = try publish(11, under: PublishPlan(priority: .high), to: harness.pool)
 
-        await waitUntil { socket.sentMessages.count >= 10 }
-        await waitUntil {
+        #expect(await eventually { socket.sentMessages.count >= 10 })
+        #expect(await eventually {
             harness.relays[0].clock.pendingWaits.contains(.seconds(2)) || socket.sentMessages.count > 10
-        }
+        })
         #expect(harness.relays[0].clock.pendingWaits.contains(.seconds(2)))
         #expect(socket.sentMessages.count == 10)
         await harness.pool.stop()
@@ -147,11 +200,11 @@ struct PublishedBudgetTests {
         // The default: 30 at once, then one every two thirds of a second.
         _ = try publish(31, under: PublishPlan(priority: .high), to: harness.pool)
 
-        await waitUntil { socket.sentMessages.count >= 30 }
-        await waitUntil {
+        #expect(await eventually { socket.sentMessages.count >= 30 })
+        #expect(await eventually {
             harness.relays[0].clock.pendingWaits.contains(where: RelayPacingTests.isOneRefill)
                 || socket.sentMessages.count > 30
-        }
+        })
         #expect(harness.relays[0].clock.pendingWaits.contains(where: RelayPacingTests.isOneRefill))
         #expect(socket.sentMessages.count == 30)
         await harness.pool.stop()
@@ -168,8 +221,10 @@ struct PublishedBudgetTests {
 
         // The second write waits a minute for its refill.
         let clock = harness.relays[0].clock
-        await waitUntil { socket.sentMessages.count >= 1 }
-        await waitUntil { clock.pendingWaits.contains(where: Self.isAMinute) || socket.sentMessages.count > 1 }
+        #expect(await eventually { socket.sentMessages.count >= 1 })
+        #expect(await eventually {
+            clock.pendingWaits.contains(where: Self.isAMinute) || socket.sentMessages.count > 1
+        })
         #expect(clock.pendingWaits.contains(where: Self.isAMinute))
         #expect(socket.sentMessages.count == 1)
         await harness.pool.stop()
@@ -196,7 +251,9 @@ struct PublishedBudgetTests {
             events.append(event)
             publishing.append(Task { await harness.pool.publish(event, plan: PublishPlan(priority: .high)) })
             // Each publish is under way once it's sent or waits for its write, which every later one does.
-            await waitUntil { socket.sentMessages.count > index || clock.pendingWaits.contains(.seconds(120)) }
+            #expect(await eventually {
+                socket.sentMessages.count > index || clock.pendingWaits.contains(.seconds(120))
+            })
             clock.advance(by: .seconds(1))
         }
         // Each accepted publish ends before the clock moves on, past the 10 seconds it waits for its answer.
@@ -243,7 +300,7 @@ struct PublishedBudgetTests {
 
         _ = try publish(25, under: PublishPlan(priority: .low), to: pool)
 
-        await waitUntil { socket.sentMessages.count >= 25 }
+        #expect(await eventually { socket.sentMessages.count >= 25 })
         #expect(relay.clock.pendingWaits.allSatisfy { $0 == .seconds(10) })
         await pool.stop()
     }
@@ -254,7 +311,7 @@ struct PublishedBudgetTests {
         let harness = PlanHarness([relayURL])
         let socket = try #require(try await harness.open().first)
         _ = try publish(20, under: PublishPlan(priority: .low), to: harness.pool)
-        await waitUntil { socket.sentMessages.count >= 20 }
+        #expect(await eventually { socket.sentMessages.count >= 20 })
 
         // With 10 left, a low write waits for a refill while an urgent one goes.
         _ = try publish(1, named: "waits", under: PublishPlan(priority: .low), to: harness.pool)
@@ -263,7 +320,7 @@ struct PublishedBudgetTests {
         let typed = try makeEvent("just typed")
         let publishing = Task { await harness.pool.publish(typed, plan: PublishPlan(priority: .high)) }
 
-        await waitUntil { socket.sentMessages.count >= 21 }
+        #expect(await eventually { socket.sentMessages.count >= 21 })
         #expect(try sentEvents(on: socket).last == typed)
         socket.acknowledge(typed)
         #expect(await publishing.value.verdict == .accepted)

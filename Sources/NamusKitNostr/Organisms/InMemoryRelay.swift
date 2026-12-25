@@ -37,9 +37,14 @@ import NamusKitRealtime
 ///
 /// A subscription gets the stored events that match, newest first and of one date the lower ID first, each filter's
 /// ``Filter/limit`` taking its newest, up to the relay's cap on a limit; then ``SubscriptionUpdate/endOfStoredEvents``;
-/// then each new event that matches, as it's taken. While the relay is unreachable (``setReachable(_:)``) it takes
-/// nothing, a subscription gets no stored events, only their end, and ``connectedRelays()`` is empty, so a reader can
-/// tell that nobody answered.
+/// then each new event that matches, as it's taken. With a ``ReadCursor``, it serves the stored events since the
+/// cursor's place, and moves the cursor on to the newest of them as a ``Relay`` does at their end. A fetch reads the
+/// stored events in pages, as a ``RelayPool`` reads them from a relay with that cap. Like a pool's relay that doesn't
+/// list NIP-50, it leaves out each filter with a ``Filter/search``: for filters that all search, a subscription gets
+/// only the end of the stored events, and ends, and a fetch throws ``NostrError/noRelayAnswered``; a fetch with some
+/// that search reads the others to one page, with no cursor, as a pool's fetch with a search does. While the relay is
+/// unreachable (``setReachable(_:)``) it takes nothing, a subscription gets no stored events, only their end, a fetch
+/// throws that too, and ``connectedRelays()`` is empty, so a reader can tell that nobody answered.
 ///
 /// It logs nothing: it stands in for a relay, whose answers the code under test logs.
 public actor InMemoryRelay: RelayService {
@@ -50,8 +55,8 @@ public actor InMemoryRelay: RelayService {
     public private(set) var receivedEvents: [Event] = []
 
     private let now: @Sendable () -> Date
-    /// The most stored events one filter gets, whatever its limit.
-    private let maximumLimit: Int
+    /// What it sends of its stored events: at most `maximumLimit` for a filter, with a limit or without.
+    private let limits: RelayLimits
     /// The operator's checks on deletions, beyond those every relay keeps.
     private let deletionRules: DeletionRules
     private var policy: @Sendable (Event) -> RelayReason?
@@ -87,7 +92,10 @@ public actor InMemoryRelay: RelayService {
     ) {
         self.url = url
         self.now = now
-        self.maximumLimit = maximumLimit
+        var limits = RelayLimits.conservative
+        limits.maxLimit = maximumLimit
+        limits.defaultLimit = maximumLimit
+        self.limits = limits
         self.deletionRules = deletionRules
         self.policy = policy
     }
@@ -127,19 +135,22 @@ public actor InMemoryRelay: RelayService {
         return PublishResult(eventID: event.id, outcomes: [url: outcome], verdict: verdict)
     }
 
-    /// Subscribes to the stored and new events that match any of `filters`. On relays that don't include this one, the
-    /// subscription gets only the end of the stored events, and ends.
+    /// Subscribes to the stored and new events that match any of `filters` but those that search. On relays that
+    /// don't include this one, or when every filter searches, it gets only the end of the stored events, and ends.
     ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
     ///   - urls: The relays to subscribe on; every relay, this one, by default.
     ///   - id: The subscription's ID, at most 64 characters; a random one by default. A new subscription with the ID
     ///     of an open one ends that one.
+    ///   - cursor: Where to read on from, and to keep how far reading gets; none by default. It moves on once the
+    ///     stored events are served, while the relay is reachable.
     /// - Throws: ``NostrError/invalidSubscriptionID`` for an empty or overlong ID.
     public func subscribe(
         to filters: [Filter],
         on urls: Set<URL>? = nil,
-        id: String? = nil
+        id: String? = nil,
+        resume cursor: ReadCursor? = nil
     ) throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
         try SubscriptionID.validate(id)
@@ -147,15 +158,20 @@ public actor InMemoryRelay: RelayService {
         lastToken += 1
         let (updates, continuation) = AsyncStream.makeStream(of: SubscriptionUpdate.self)
         let subscription = Subscription(id: id, token: lastToken, updates: updates)
-        guard urls?.contains(url) ?? true else {
+        guard urls?.contains(url) ?? true, let read = RelayPool.filters(filters, readBy: false) else {
             continuation.yield(.endOfStoredEvents)
             continuation.finish()
             return subscription
         }
+        let date = now()
+        let filters = cursor?.resumed(read, on: url, now: date) ?? read
         if isReachable {
+            var reading = cursor.map { CursorReading($0, relay: url, filters: filters) }
             for event in storedMatches(of: filters) {
+                reading?.note(event)
                 continuation.yield(.event(event, relay: url))
             }
+            _ = reading?.end(at: date, within: limits)
         }
         continuation.yield(.endOfStoredEvents)
         subscriptions[id] = OpenSubscription(token: lastToken, filters: filters, continuation: continuation)
@@ -171,6 +187,38 @@ public actor InMemoryRelay: RelayService {
     /// The relay's URL while it's reachable, and none while it isn't.
     public func connectedRelays() -> Set<URL> {
         isReachable ? [url] : []
+    }
+
+    /// Reads one page of the stored events that match any of `filters`, newest first, from where the page `cursor`
+    /// came with stopped, as a ``RelayPool`` reads them from a relay with this one's cap on a limit.
+    ///
+    /// - Parameters:
+    ///   - filters: Which events to read: those matching any of them, within their `since` and `until`. Their own
+    ///     `limit` gives way to the page's.
+    ///   - urls: The relays to read; every relay, this one, by default.
+    ///   - pageSize: The most events a page holds, from 1 to 380, others taken to the nearer; 200 by default.
+    ///   - cursor: Where the page starts: the ``FetchPage/next`` of the page before, or `nil` for the newest.
+    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave, or given with a search, and
+    ///   ``NostrError/noRelayAnswered`` while the relay is unreachable, when `urls` doesn't include it, or when every
+    ///   filter searches.
+    public func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>? = nil,
+        pageSize: Int = 200,
+        after cursor: FetchCursor? = nil
+    ) throws(NostrError) -> FetchPage {
+        var pager = try FetchPager(filters, pageSize: pageSize, after: cursor)
+        guard isReachable, urls?.contains(url) ?? true else { throw .noRelayAnswered }
+        let date = now()
+        while true {
+            guard let window = RelayPool.filters(pager.window, readBy: false) else { throw .noRelayAnswered }
+            let answers = FilterPlan(window, limits: limits).requests.map { request in
+                FetchAnswer(filters: request, events: storedMatches(of: request), dropsExpiredEvents: true)
+            }
+            if case .page(let page) = pager.read(answers, at: date) {
+                return page
+            }
+        }
     }
 
     // MARK: Taking events
@@ -214,7 +262,7 @@ public actor InMemoryRelay: RelayService {
     /// down what it deletes when it's a deletion, and sends it to the subscriptions it matches.
     private func keep(_ event: Event) -> PublishOutcome {
         if let address = event.address, let current = kept.values.first(where: { $0.address == address }) {
-            guard Self.comesFirst(event, current) else { return .refused(Answer.replaced) }
+            guard Event.comesFirst(event, current) else { return .refused(Answer.replaced) }
             kept[current.id] = nil
         }
         if let targets = event.deletionTargets {
@@ -302,8 +350,7 @@ public actor InMemoryRelay: RelayService {
         let events = storedEvents
         var chosen = Set<Event.ID>()
         for filter in filters {
-            let limit = min(filter.limit ?? maximumLimit, maximumLimit)
-            let matches = events.lazy.filter(filter.matches).prefix(max(0, limit))
+            let matches = events.lazy.filter(filter.matches).prefix(max(0, limits.mostStoredEvents(for: filter)))
             chosen.formUnion(matches.map(\.id))
         }
         return events.filter { chosen.contains($0.id) }
@@ -311,15 +358,7 @@ public actor InMemoryRelay: RelayService {
 
     /// `events` newest first, and of one date the lower ID first (NIP-01).
     private static func ordered(_ events: some Sequence<Event>) -> [Event] {
-        events.sorted(by: comesFirst)
-    }
-
-    /// Whether `lhs` comes before `rhs` in NIP-01's order: it's newer, or of the same date with the lower ID, the
-    /// first in the lexical order of its hex. Of two versions of a thing, the one that comes first is kept.
-    private static func comesFirst(_ lhs: Event, _ rhs: Event) -> Bool {
-        lhs.createdAt != rhs.createdAt
-            ? lhs.createdAt > rhs.createdAt
-            : lhs.id.rawRepresentation.lexicographicallyPrecedes(rhs.id.rawRepresentation)
+        events.sorted(by: Event.comesFirst)
     }
 
     /// An event's ID with the author a deletion names it for: only that author's event of the ID goes.
@@ -334,31 +373,5 @@ public actor InMemoryRelay: RelayService {
         let token: UInt64
         let filters: [Filter]
         let continuation: AsyncStream<SubscriptionUpdate>.Continuation
-    }
-
-    /// The relay's answers, in the words relays commonly use.
-    private enum Answer {
-        /// An event it took.
-        static let taken = RelayReason("")
-        /// An event it holds already.
-        static let duplicate = RelayReason("duplicate: have this event")
-        /// An event whose signature isn't its author's.
-        static let badSignature = RelayReason("invalid: bad signature")
-        /// An event whose ID isn't its content's.
-        static let idMismatch = RelayReason("invalid: id mismatch")
-        /// An event whose expiry has passed.
-        static let expired = RelayReason("invalid: event expired")
-        /// A version of a thing older than the one it keeps, or of the same date with a higher ID.
-        static let replaced = RelayReason("replaced: have newer event")
-        /// An event its author deleted.
-        static let deleted = RelayReason("deleted: user requested deletion")
-        /// A deletion that names no event and no address.
-        static let deletesNothing = RelayReason("invalid: a deletion must name an event or an address")
-        /// A deletion that names no kind.
-        static let deletesNoKind = RelayReason("invalid: a deletion must name the kinds it deletes")
-        /// A deletion that names a deletion.
-        static let deletesADeletion = RelayReason("invalid: a deletion can't delete a deletion")
-        /// A deletion that names another author's address.
-        static let deletesAnotherAuthors = RelayReason("invalid: a deletion can't delete another author's events")
     }
 }

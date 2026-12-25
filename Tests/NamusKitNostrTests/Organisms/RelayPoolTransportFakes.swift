@@ -25,8 +25,22 @@ final class LosingAnswers: RelayService, Sendable {
         return PublishResult(eventID: event.id, outcomes: [relay.url: .timedOut], verdict: .retry(after: nil))
     }
 
-    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
-        try await relay.subscribe(to: filters, on: urls, id: id)
+    func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?
+    ) async throws(NostrError) -> Subscription {
+        try await relay.subscribe(to: filters, on: urls, id: id, resume: cursor)
+    }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        try await relay.fetch(filters, on: urls, pageSize: pageSize, after: cursor)
     }
 
     func unsubscribe(_ subscription: Subscription) async {
@@ -69,8 +83,22 @@ final class ScriptedRelays: RelayService, Sendable {
         return PublishResult(eventID: event.id, outcomes: [:], verdict: verdict)
     }
 
-    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
+    func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?
+    ) async throws(NostrError) -> Subscription {
         throw .invalidSubscriptionID
+    }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        throw .noRelayAnswered
     }
 
     func unsubscribe(_ subscription: Subscription) async {}
@@ -112,8 +140,22 @@ struct CancellingRelays: RelayService {
         return PublishResult(eventID: event.id, outcomes: [:], verdict: verdict)
     }
 
-    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
+    func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?
+    ) async throws(NostrError) -> Subscription {
         throw .invalidSubscriptionID
+    }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        throw .noRelayAnswered
     }
 
     func unsubscribe(_ subscription: Subscription) async {}

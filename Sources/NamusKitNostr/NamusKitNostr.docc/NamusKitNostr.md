@@ -30,15 +30,16 @@ publishes none; without a budget, the answer is final.
 
 A relay paces the events it sends, as its ``Relay/Pacing`` says: each first takes a write from a NamusKitAPI
 `WriteBudget`, by default 30 at once and then 1.5 a second, half of what a common relay allows one network address, as
-the devices behind one address spend the same allowance. A plan's ``PublishPlan/priority`` says how urgent an event is:
-`.high` for what a person just did, `.normal`, and `.low` for bulk work and events the app publishes again, which leave
-the last writes for the more urgent, so background work never holds up what a person types. Logins, subscriptions and
-their ends aren't paced, and an event the relay sends again itself, on a new socket or after a login, takes no second
-write. A pool paces each relay no faster than the write buckets it publishes, for its network and for one key, when
-they're stricter, and a `rate-limited:` answer holds every write for the wait the relay asks. A relay isn't trusted: a
-hold lasts at most ``Relay/Pacing/maximumRetryAfter``, one write refills in no longer, and a publish waits at most
-``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by and
-how long it holds its writes.
+the devices behind one address spend the same allowance. A plan's ``PublishPlan/priority`` says how urgent an event is,
+and the most urgent go first: `.high` for what a person just did, `.normal`, and `.low` for bulk work and events the
+app publishes again, which leave the last writes for the more urgent, so background work never holds up what a person
+types. Logins, subscriptions and their ends aren't paced, and an event the relay sends again itself, on a new socket or
+after a login, takes no second write. A pool paces each relay no faster than the write buckets it publishes, for its
+network and for one key, when they're stricter, from the moment it reads them, the writes already spent counted; and a
+`rate-limited:` answer holds every write for the wait the relay asks, or a second when it asks for none. A relay isn't
+trusted: a hold lasts at most ``Relay/Pacing/maximumRetryAfter``, one write refills in no longer, and a publish waits at
+most ``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by
+and how long it holds its writes.
 
 A pool keeps each relay's health, its ``RelayPool/health``, from every answer to a write and every attempt to connect,
 on the pool's own clock and in memory only, so a relaunch starts every relay healthy. A relay that fails 3 times in a
@@ -59,11 +60,40 @@ URLs redacted, where the pool logs. The standard policy exempts no relay, so giv
 exempt.
 
 Code that publishes and reads takes a ``RelayService``, the seam a pool fills in an app: it publishes under a plan,
-subscribes, and says which relays are connected, so a reader can tell "nothing is stored" from "no relay answered", and
-which take events now or once their socket opens, so a writer can tell whether to send now or wait.
+subscribes, fetches stored events a page at a time, and says which relays are connected, so a reader can tell "nothing
+is stored" from "no relay answered", and which take events now or once their socket opens, so a writer can tell
+whether to send now or wait.
 In tests and previews an ``InMemoryRelay`` fills it, with no network and on an injected date: it keeps events as
 NIP-01, NIP-09 and NIP-40 say, answers as relays do, and can refuse or hold an event, or be unreachable. The relay
 vectors' `store-rules` area records what it keeps and answers, so a relay's own tests can hold that relay to the same.
+
+A fetch (``RelayService/fetch(_:on:pageSize:after:)``) reads stored events newest first, 200 a page by default.
+Each page asks every relay for the events up to the second the last page stopped at, drops those of that second it
+returned already, and gives a ``FetchPage`` with a ``FetchCursor`` to read on from: opaque text of at most 4 KiB, which
+an app keeps to go on after a relaunch, and which a fetch of other events refuses. Each event comes once, whichever
+relays hold it and however many share a second; only the rest of a second that fills a whole request is skipped. A
+page holds the events of the relays that answered, leaving out, and logging, one that closed the request or went
+away. A fetch whose task is cancelled throws ``NostrError/cancelled`` and gives no page, so its cursor keeps the
+place. A
+``FilterPlan`` splits filters to what each relay publishes it takes, values per filter, filters per request and the
+most a `limit` asks, or to conservative limits for a relay that publishes none. The pool logs a fetch by its counts
+only.
+
+A subscription can read on from where it stopped, with a ``ReadCursor`` kept in the app's `KeyValueStore`
+(``RelayPool/subscribe(to:on:id:resume:)``): each relay is asked only for the events since the newest it sent before the
+end of its stored events, less an overlap of half an hour by default, and never from further back than a day by default.
+The cursor moves on only at a relay's end of stored events, each relay at its own, and never on an end that may leave
+older events unsent, as the limits the relay publishes say: no request waits for the pool to read them, and an end that
+comes first waits for them instead. Every new socket, and the next launch, asks from there. An inbox of gift wraps,
+dated up to two days back, reads on with that overlap, ``GiftWrapping/dateSpread``, and no longest look-back. A relay
+drops an event that has expired by the time it comes (NIP-40), unless its ``Relay/Configuration/dropsExpiredEvents`` is
+off, as for an archive; a fetch pages by every event the relays send and leaves such events out of its pages after, so
+they never end it early. A filter's ``Filter/search`` (NIP-50) goes only to the relays that list NIP-50 in their
+information, while the request's other filters go to every relay; a fetch with a search reads one page, the best matches
+as the relays rank them, and its other filters only to that page, so a search is fetched apart from filters that don't
+search. ``RelayPool/count(_:on:)`` asks the relays that list NIP-45 how many stored events match, each answering with a
+``CountResult``, exact or estimated. The pool logs searches and counts by how many relays they reached, never the words
+searched for or a relay's number.
 
 An app that sends through NamusKitSync's `Outbox` gives it a ``RelayPoolTransport`` over its relays. The outbox keeps
 what to say, an unsigned event or a rumor and its recipient, and the transport makes and signs each item's event only
@@ -94,10 +124,10 @@ what to whom, and when (NIP-59), as private messages need (NIP-17), through the 
 An addressable event, such as a listing its author replaces, is known by its ``Event/Address``, `<kind>:<author>:<d>`,
 which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away, and a request to vanish
 (NIP-62) asks the relays it names, or every relay, to forget its author. Both are built as an ``UnsignedEvent``, which
-refuses a request no relay should take, such as a deletion of a deletion, and signed like any other. A ``ListEvent`` is
-a list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key through the signer.
-A ``BlossomClient`` keeps blobs such as photos on Blossom servers under their SHA-256, with a kind-24242 authorization
-the signer signs for each upload and deletion.
+refuses a request no relay should take, such as a deletion of a deletion, and signed like any other. A ``ListEvent``
+is a list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key through the
+signer. A ``BlossomClient`` keeps blobs such as photos on Blossom servers under their SHA-256, with a kind-24242
+authorization the signer signs for each upload and deletion.
 
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
 (NIP-19). A ``PrivateKey`` never shows itself in a description or a log. A ``NostrEntity`` is a link people share to a
@@ -134,13 +164,14 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/ID``
 - ``Event/Kind``
 - ``Event/Tag``
-- ``Event/expirationDate``
-- ``Event/isExpired(at:)``
 - ``Event/Address``
 - ``UnsignedEvent/deletion(of:kinds:addresses:by:reason:createdAt:)``
 - ``Event/deletionTargets``
+- ``Event/expirationDate``
+- ``Event/isExpired(at:)``
 - ``UnsignedEvent/requestToVanish(from:by:reason:createdAt:)``
 - ``VanishScope``
+- ``CurrentEvents``
 - ``NostrEntity``
 - ``PersonKeys``
 - ``ListEvent``
@@ -189,6 +220,13 @@ bare ``PrivateKey/nsec`` only when the person asks for their key.
 - ``PublishResult``
 - ``RelayService``
 - ``InMemoryRelay``
+- ``FetchPage``
+- ``FetchCursor``
+- ``FilterPlan``
+- ``ReadCursor``
+- ``Filter/search``
+- ``RelayPool/count(_:on:)``
+- ``CountResult``
 - ``RelayCredential``
 - ``LoginTags``
 - ``LoginContext``

@@ -5,6 +5,9 @@ struct SubscriptionChannel {
     /// The token of the subscribe call that opened it, so a stale ending can't close a newer one with the same ID.
     let token: UInt64
     let filters: [Filter]
+    /// Whether an event that has expired as it comes is dropped: as the relay's configuration says, unless the
+    /// subscription reads a fetch's answer, which is judged by every event the relay sent.
+    let dropsExpiredEvents: Bool
     let continuation: AsyncStream<SubscriptionUpdate>.Continuation
     var seen: RecentEventIDs
     var hasReachedEnd = false
@@ -13,6 +16,8 @@ struct SubscriptionChannel {
     /// The relay's refusal for want of credentials, while the subscription waits to be sent again once a key is
     /// accepted.
     var heldRefusal: HeldRefusal?
+    /// How far the relay's answer has got, for a subscription that reads on with a cursor.
+    var reading: CursorReading?
 }
 
 /// An event waiting for a relay's answer, and every publish waiting for it.
@@ -33,6 +38,15 @@ struct PublicationWaiter {
         writing.cancel()
         continuation.resume(returning: outcome)
     }
+}
+
+/// A count waiting for a relay's answer (NIP-45).
+struct PendingCount {
+    let continuation: CheckedContinuation<Result<CountResult, NostrError>, Never>
+    /// The timer that ends the wait, cancelled once the answer comes.
+    let timer: Task<Void, Never>
+    /// The socket the count went out on, whose notice ends it.
+    let socket: UInt64
 }
 
 /// The messages from a relay that failed their checks on one socket: the first was logged as a warning, and the rest

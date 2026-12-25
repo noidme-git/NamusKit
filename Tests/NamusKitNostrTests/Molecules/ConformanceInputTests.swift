@@ -191,6 +191,17 @@ struct ConformanceInputTests {
         }
     }
 
+    @Test func countMessages() throws {
+        let fixture = try Conformance.read(CountMessagesFixture.self, from: "count-messages.json")
+        Self.expectOurKeys(fixture.keys)
+        let filters = try fixture.filters.map { try Filter(json: JSONValue(parsing: Data($0.utf8))) }
+
+        #expect(
+            try ClientMessage(parsing: fixture.request)
+                == .count(subscriptionID: fixture.subscriptionID, filters: filters)
+        )
+    }
+
     /// Checks that nostr-tools derived the same keys from the seed keys' secrets: the same public key, in hex, and
     /// NIP-19 forms this kit reads back as the same keys.
     static func expectOurKeys(_ keys: [String: KeyFixture], sourceLocation: SourceLocation = #_sourceLocation) {

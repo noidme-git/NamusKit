@@ -64,6 +64,11 @@ enum LogCoverage {
         "Event": "A value: a signed event, which verifies itself.",
         "UnsignedEvent": "A value: an event before it's signed.",
         "Filter": "A value: which events a subscription asks for, and its matching.",
+        "FilterPlan": "A value: filters split to a relay's limits; the pool logs the fetches it plans.",
+        "FetchPage": "A value: one page of a fetch, which the pool logs by its counts.",
+        "FetchCursor": "A value: where a fetch stopped, read from text; the pool logs a cursor it refuses.",
+        "ReadCursor": "A store of where reading got to; the relay logs when it moves on, never the dates it keeps.",
+        "CountResult": "A value: a relay's count, which the pool logs by how many relays answered, never the number.",
         "Subscription": "A stream of updates; the relay and the pool log what they put in it.",
         "SubscriptionUpdate": "A value: one update on a subscription.",
         "PublishOutcome": "A value: what came of a publish, which the relay and the pool log by its code.",
@@ -88,12 +93,13 @@ enum LogCoverage {
         "SignerError": "A value: why a signer didn't answer, which the caller logs by its case.",
         "LocalSigner": "Pure cryptography: signs, seals and opens with a key in memory, throwing what went wrong.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
-        "VanishScope": "A value: the relays a request to vanish names.",
         "GiftWrapping":
             "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log.",
         "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
         "RelayLimits": "A value: a relay's limits, read and written as its information document says them.",
         "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups.",
+        "VanishScope": "A value: the relays a request to vanish names.",
+        "CurrentEvents": "A value: the latest version of each thing; the code that applies events logs what changed.",
         "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it.",
         "RelayHealthPolicy": "A value: how long relays rest and pause; the health logs each rest and pause it decides."
     ]

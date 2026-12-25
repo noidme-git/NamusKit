@@ -34,9 +34,9 @@ extension LogCoverageTests {
         var limits = RelayLimits.conservative
         limits.writesPerKey = RelayLimits.WriteBucket(burst: 20, refillPerSecond: 0.2)
 
-        await harness.relay.paceWrites(within: limits)
-        await harness.relay.paceWrites(within: limits)
-        await harness.relay.paceWrites(within: .conservative)
+        await harness.relay.keep(to: limits)
+        await harness.relay.keep(to: limits)
+        await harness.relay.keep(to: .conservative)
 
         let relay = token(relayURL)
         expectEntry(
@@ -59,7 +59,7 @@ extension LogCoverageTests {
 
         let late = try makeEvent("alice's late words")
         let publishing = Task { await harness.relay.publish(late, priority: .high) }
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(5)) })
         harness.clock.advance(by: .seconds(5))
         _ = await publishing.cancellableValue
 

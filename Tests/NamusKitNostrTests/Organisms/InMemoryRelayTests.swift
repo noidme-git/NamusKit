@@ -36,7 +36,7 @@ struct InMemoryRelayTests {
     func storedUpdates(_ filters: [Filter]) async throws -> [SubscriptionUpdate] {
         let service: any RelayService = relay
         var updates: [SubscriptionUpdate] = []
-        for await update in try await service.subscribe(to: filters, on: nil, id: nil) {
+        for await update in try await service.subscribe(to: filters, on: nil, id: nil, resume: nil) {
             updates.append(update)
             if update == .endOfStoredEvents { break }
         }
@@ -232,7 +232,8 @@ struct InMemoryRelayTests {
 
     @Test func aSubscriptionGetsNewEventsThatMatchAfterTheEnd() async throws {
         let service: any RelayService = relay
-        var updates = try await service.subscribe(to: [Filter(kinds: [.textNote])], on: [relayURL], id: "notes")
+        var updates = try await service
+            .subscribe(to: [Filter(kinds: [.textNote])], on: [relayURL], id: "notes", resume: nil)
             .makeAsyncIterator()
         #expect(await updates.next() == .endOfStoredEvents)
 
@@ -245,7 +246,7 @@ struct InMemoryRelayTests {
 
     @Test func unsubscribingEndsTheSubscription() async throws {
         let service: any RelayService = relay
-        let subscription = try await service.subscribe(to: [Filter()], on: nil, id: "all")
+        let subscription = try await service.subscribe(to: [Filter()], on: nil, id: "all", resume: nil)
         var updates = subscription.makeAsyncIterator()
         #expect(await updates.next() == .endOfStoredEvents)
 
@@ -256,8 +257,8 @@ struct InMemoryRelayTests {
 
     @Test func aNewSubscriptionWithTheSameIDReplacesTheOld() async throws {
         let service: any RelayService = relay
-        let old = try await service.subscribe(to: [Filter()], on: nil, id: "all")
-        let new = try await service.subscribe(to: [Filter()], on: nil, id: "all")
+        let old = try await service.subscribe(to: [Filter()], on: nil, id: "all", resume: nil)
+        let new = try await service.subscribe(to: [Filter()], on: nil, id: "all", resume: nil)
         var oldUpdates = old.makeAsyncIterator()
         #expect(await oldUpdates.next() == .endOfStoredEvents)
         #expect(await oldUpdates.next() == nil)
@@ -274,7 +275,7 @@ struct InMemoryRelayTests {
         _ = await publish(try event())
         let service: any RelayService = relay
 
-        let updates = try await service.subscribe(to: [Filter()], on: [otherRelayURL], id: nil)
+        let updates = try await service.subscribe(to: [Filter()], on: [otherRelayURL], id: nil, resume: nil)
 
         var received: [SubscriptionUpdate] = []
         for await update in updates {
@@ -286,7 +287,7 @@ struct InMemoryRelayTests {
     @Test func anUnusableSubscriptionIDIsRefused() async {
         let service: any RelayService = relay
         await #expect(throws: NostrError.invalidSubscriptionID) {
-            try await service.subscribe(to: [Filter()], on: nil, id: String(repeating: "x", count: 65))
+            try await service.subscribe(to: [Filter()], on: nil, id: String(repeating: "x", count: 65), resume: nil)
         }
     }
 

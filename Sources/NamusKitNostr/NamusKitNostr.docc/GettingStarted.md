@@ -101,13 +101,17 @@ for recipient in [friend, signer.publicKey] {
 }
 ```
 
-To read yours, subscribe to the gift wraps addressed to you, and unwrap each:
+To read yours, subscribe to the gift wraps addressed to you, reading on with a ``ReadCursor`` from where you got to,
+and unwrap each:
 
 ```swift
-// Wraps are dated up to `dateSpread` in the past, so look back that much further than the last one you read.
-let since = lastRead.addingTimeInterval(-TimeInterval(wrapping.dateSpread.components.seconds))
-let inbox = Filter(kinds: [.giftWrap], tags: ["p": [key.publicKey.hexEncodedString()]], since: since)
-for await case .event(let wrap, _) in try await pool.subscribe(to: [inbox]) {
+// Wraps are dated up to `dateSpread` in the past, so read on from that much before the newest one read, however
+// long ago that was.
+let cursor = ReadCursor(
+    store: UserDefaultsKeyValueStore(), key: "inbox", overlap: wrapping.dateSpread, longestLookBack: nil
+)
+let inbox = Filter(kinds: [.giftWrap], tags: ["p": [key.publicKey.hexEncodedString()]])
+for await case .event(let wrap, _) in try await pool.subscribe(to: [inbox], resume: cursor) {
     // Anyone can send you a wrap, so one that doesn't open is skipped, never the end of the inbox.
     guard let rumor = try? await wrapping.unwrap(wrap, with: signer) else { continue }
     show(rumor.content, from: rumor.author)
@@ -115,8 +119,9 @@ for await case .event(let wrap, _) in try await pool.subscribe(to: [inbox]) {
 ```
 
 ``GiftWrapping/unwrap(_:with:)`` checks that the rumor's author is the key that signed the seal, so the sender can
-be trusted. Without `since`, every new socket downloads every wrap again; the subscription still delivers each one
-once, but it costs the relay's and the phone's bandwidth.
+be trusted. The cursor asks each relay only for the wraps since the newest it sent, less the overlap, on every new
+socket and at the next launch, and moves on only once a relay has sent all it holds; the subscription still delivers
+each wrap once.
 
 ## Present credentials to a relay
 
