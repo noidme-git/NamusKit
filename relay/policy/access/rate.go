@@ -18,9 +18,11 @@ import (
 //
 // lets the clients on one network write 60 events at once, then 3 a second, and
 //
-//	{"network": {"burst": 60, "perSecond": 3}, "key": {"burst": 20, "perSecond": 0.2}, "kinds": [30402]}
+//	{"network": {"burst": 60, "perSecond": 3}, "key": {"burst": 20, "perSecond": 0.2}}
 //
-// also lets one author's key, from any network, write 20 listings at once, then one each five seconds.
+// also lets one author's key, from any network, write 20 events at once, then one each five seconds. The kinds and
+// sources a rule gives apply to both its buckets: with "kinds": [30402], each network's bucket would pace only
+// listings too.
 type RateOptions struct {
 	// ID names the rule in its chain; "rate" when it's empty.
 	ID string `json:"id"`
