@@ -352,6 +352,15 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   its menu, and offers that follow the listing's rules. The backend's words are shown as they are; the kit's own, in
   every language the kits ship, are in one value an app replaces as it likes. The log carries the draft and the
   listings only redacted.
+- **NamusKitModerationUI** (Screens): reporting and moderation on screen, with no look and no words of its own: the
+  operator's reasons offered in NamusKitUI's report form, pinned ones first and titles as the operator words them,
+  and what the person chose and wrote filed through NamusKitModeration's desk as a report on what they reported,
+  whose ticket comes back to the app; and a content gate that draws a view only where the visibility policy shows it,
+  so hidden content, and for now content behind a warning, isn't drawn at all.
+- **NamusKitTrustUI** (Screens): how far to trust a person, on screen, with no look and no words of its own: a trust
+  assessment's marks as the badges of what was checked, each kind once and in one order, in the issuer's words where
+  the kit has none, and never as a seller; and the one status a name shows, official for one of the app's operators
+  and new for a new account, as NamusKitUI's highlight in the app's own words, symbol and tone.
 - **NamusKitApp** (Scaffold): the frame an app starts from: each part of the app is a module that names the modules
   and capabilities it needs, what it offers and the routes its links lead to, and the app lists its modules once. An
   app model checks the dependency graph, starts the modules in order, each within a time limit on an injected clock,
