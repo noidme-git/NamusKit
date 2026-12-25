@@ -19,6 +19,10 @@ type Page struct {
 	// Scanned is how many postings finding them scanned: those of the lists the index took its candidates from, the
 	// narrowest of the query's, which is what one query costs it.
 	Scanned int
+	// Events are the events of the documents found, one for each score, in the same order: each document's Event,
+	// the bytes its event was stored as (doc.Builder.Stored), or nil for a document made with none. They're the
+	// documents' own bytes, not copies: a caller sends them as they are, and changes none.
+	Events [][]byte
 }
 
 // Tally is how many documents a query finds, as Count gives it.
@@ -30,7 +34,7 @@ type Tally struct {
 }
 
 // Search gives a page of what q finds: the scores of the documents, in q's order, the first first, no more than its
-// filter's limit, and how many postings it scanned. It refuses with ErrTooCostly, before it scans any, a query whose
+// filter's limit, their stored events, and how many postings it scanned. It refuses with ErrTooCostly, before it scans any, a query whose
 // narrowest lists hold more postings than Limits.Postings.
 //
 // When q has a cursor (after:), the page starts just past the place it marks in q's order: the page before gave it
@@ -71,6 +75,10 @@ func (x *Index) Search(q query.Query) (Page, error) {
 		if last := len(page.Scores) - 1; last >= 0 {
 			page.Next = cursorAt(page.Scores[last])
 		}
+	}
+	page.Events = make([][]byte, len(page.Scores))
+	for at, score := range page.Scores {
+		page.Events[at] = x.byID[score.ID].doc.Event
 	}
 	return page, nil
 }

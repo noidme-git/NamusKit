@@ -130,6 +130,23 @@ func (x *Index) Put(d doc.Doc) Outcome {
 	return Added
 }
 
+// Stored gives the events of the documents the index holds, each its document's Event, the bytes its event was
+// stored as, in the order the index took them, once it has dropped those that have expired: what a program puts
+// into a new index to rebuild this one, as when the settings its documents or its ranking are made by change. A
+// document made with no bytes gives none. They're the documents' own bytes, not copies: a caller changes none.
+func (x *Index) Stored() [][]byte {
+	x.lock.Lock()
+	defer x.lock.Unlock()
+	x.sweep(x.now())
+	events := make([][]byte, 0, len(x.all))
+	for _, e := range x.all {
+		if e.doc.Event != nil {
+			events = append(events, e.doc.Event)
+		}
+	}
+	return events
+}
+
 // refusal is why the index doesn't take d at now, whatever room it has: an eviction named it (Evicted), its author
 // deleted it (Deleted) or it has expired (Expired); empty when nothing keeps it out.
 func (x *Index) refusal(d doc.Doc, now time.Time) Outcome {

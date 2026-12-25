@@ -17,7 +17,9 @@
 // checks an event's, on the tags a document keeps (t, g and l), so no document meets a condition on another tag; one
 // of the area's cells; a price in the range, both ends included; and a label giving each spec's value, or a whole
 // number in its range. Search gives no more than the filter's limit, from just past the place a query's cursor marks
-// (after:) in its order, and the cursor where its page ended (Page.Next). Pages by cursor never repeat or skip a
+// (after:) in its order, and the cursor where its page ended (Page.Next), with the bytes each document's event was
+// stored as (Page.Events), which a search relay sends as they are; Stored gives those of every document held, which
+// a program rebuilds an index from. Pages by cursor never repeat or skip a
 // document while the documents held stay the same; and as a cursor marks its document's place as the document scores
 // now, a document put or dropped between pages moves another across the cursor only in relevance order, when it
 // changes the two documents' order, or when the cursor's own document went, as Search details. Count counts
