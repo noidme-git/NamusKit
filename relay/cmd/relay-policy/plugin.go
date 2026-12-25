@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 
 	"github.com/noidme-git/NamusKit/relay/banfile"
@@ -57,21 +58,23 @@ type policyPlugin struct {
 	countsStopped chan struct{}
 }
 
-// start starts the plugin o describes, logging to log: it builds the profile from its files (loadProfile), which it
-// keeps current, opens the ban file and the facts, and starts the counts. Its error names the flag of what it
-// couldn't start with, as a fileFault when it's a file's.
-func start(o options, log func(line string)) (*policyPlugin, error) {
+// start starts the plugin o describes, logging to log: it builds the profile from its files (loadProfile) and opens
+// the ban file, keeping both current, each with hangups of its own that notify registers, opens the facts, and starts
+// the counts. Its error names the flag of what it couldn't start with, as a fileFault when it's a file's.
+func start(o options, log func(line string), notify func(c chan<- os.Signal)) (*policyPlugin, error) {
 	var now clock = systemClock{}
 	if !o.testClock.IsZero() {
 		now = newRequestClock(o.testClock)
 	}
-	rules, err := reload.OpenFiles(filepath.Base(o.profile), o.loadProfile, reload.Options{Now: now.Now, Log: log})
+	rules, err := reload.OpenFiles(filepath.Base(o.profile), o.loadProfile,
+		reload.Options{Now: now.Now, Signals: hangups(notify), Log: log})
 	if err != nil {
 		return nil, err
 	}
 	var banList *banfile.Reader
 	if o.bans != "" {
-		if banList, err = banfile.OpenReader(o.bans, reload.Options{Now: now.Now, Log: log}); err != nil {
+		banList, err = banfile.OpenReader(o.bans, reload.Options{Now: now.Now, Signals: hangups(notify), Log: log})
+		if err != nil {
 			return nil, fileFault{flag: "--bans", err: describe(err)}
 		}
 	}
@@ -101,6 +104,14 @@ func start(o options, log func(line string)) (*policyPlugin, error) {
 	}()
 	now.ready()
 	return p, nil
+}
+
+// hangups is a channel of its own for the hangups notify passes on, as each file a reload.File keeps current takes the
+// signals of one.
+func hangups(notify func(c chan<- os.Signal)) <-chan os.Signal {
+	c := make(chan os.Signal, 1)
+	notify(c)
+	return c
 }
 
 // countNames are the names of the plugin's counters, for a chain of rules by ids: what it accepted and held, then

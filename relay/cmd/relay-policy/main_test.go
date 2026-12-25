@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -136,18 +138,22 @@ func failure(id string) string {
 	return `{"id":"` + id + `","action":"reject","msg":"error: the relay's write policy failed"}`
 }
 
-// policyProcess is the program, running in a process of its own as a relay runs it: a test writes requests to its
-// input and reads its replies.
+// policyProcess is the program, running as a relay runs it, in a process of its own or in the test's: a test writes
+// requests to its input, reads its replies, and sends it signals.
 type policyProcess struct {
 	t       *testing.T
-	command *exec.Cmd
 	input   io.WriteCloser
 	replies <-chan string
 	log     *bytes.Buffer
+	// signal sends the program a signal: through the system, to a process of its own; to each channel the program
+	// registered for it, in the test's.
+	signal func(os.Signal)
+	// wait waits for the program to end, and gives its exit status.
+	wait func() int
 }
 
-// startPolicy starts the program with args, after a --test-clock at testStart. It's stopped at the guard, and as the
-// test ends.
+// startPolicy starts the program in a process of its own with args, after a --test-clock at testStart. It's stopped
+// at the guard, and as the test ends.
 func startPolicy(t *testing.T, args ...string) *policyProcess {
 	t.Helper()
 	running, stop := context.WithTimeout(t.Context(), guard)
@@ -167,15 +173,86 @@ func startPolicy(t *testing.T, args ...string) *policyProcess {
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
-	replies := make(chan string, 64)
+	signal := func(s os.Signal) {
+		if err := command.Process.Signal(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wait := func() int {
+		if err := command.Wait(); err != nil {
+			if _, exited := errors.AsType[*exec.ExitError](err); !exited {
+				t.Fatal(err)
+			}
+		}
+		return command.ProcessState.ExitCode()
+	}
+	return &policyProcess{t: t, input: input, replies: linesOf(output), log: &log, signal: signal, wait: wait}
+}
+
+// errGuard ends the input and output of a program a test runs in its own process once it has run to the guard.
+var errGuard = errors.New("the program ran to the guard")
+
+// runPolicy runs the program in the test's own process with args, after a --test-clock at testStart, as main runs it
+// but for hangups: the program registers its channels for them with the test, and the test's signal sends one to
+// each, as signal.Notify's are sent SIGHUP. At the guard, its input and output end.
+func runPolicy(t *testing.T, args ...string) *policyProcess {
+	t.Helper()
+	inputEnd, input := io.Pipe()
+	output, outputEnd := io.Pipe()
+	stop := time.AfterFunc(guard, func() {
+		inputEnd.CloseWithError(errGuard)
+		outputEnd.CloseWithError(errGuard)
+	})
+	t.Cleanup(func() { stop.Stop() })
+	var log bytes.Buffer
+	hangups := &hangupChannels{}
+	status := make(chan int, 1)
 	go func() {
-		defer close(replies)
-		lines := bufio.NewScanner(output)
-		for lines.Scan() {
-			replies <- lines.Text()
+		defer outputEnd.Close()
+		status <- run(append([]string{"--test-clock", testStart}, args...), inputEnd, outputEnd, &log, hangups.notify)
+	}()
+	return &policyProcess{t: t, input: input, replies: linesOf(output), log: &log,
+		signal: func(os.Signal) { hangups.send() }, wait: func() int { return <-status }}
+}
+
+// hangupChannels stand in for the system's signals in the test's own process: each channel the program registers for
+// hangups, which send gives one, as the system does when an operator sends the process SIGHUP.
+type hangupChannels struct {
+	lock     sync.Mutex
+	channels []chan<- os.Signal
+}
+
+// notify registers c for hangups, as the program's notifier does with signal.Notify.
+func (h *hangupChannels) notify(c chan<- os.Signal) {
+	h.lock.Lock()
+	defer h.lock.Unlock()
+	h.channels = append(h.channels, c)
+}
+
+// send sends a hangup to each channel registered, but for one that holds one already, as signal.Notify drops a
+// signal for a channel with no room.
+func (h *hangupChannels) send() {
+	h.lock.Lock()
+	defer h.lock.Unlock()
+	for _, c := range h.channels {
+		select {
+		case c <- syscall.SIGHUP:
+		default:
+		}
+	}
+}
+
+// linesOf gives each line read from r until it ends.
+func linesOf(r io.Reader) <-chan string {
+	lines := make(chan string, 64)
+	go func() {
+		defer close(lines)
+		scanner := bufio.NewScanner(r)
+		for scanner.Scan() {
+			lines <- scanner.Text()
 		}
 	}()
-	return &policyProcess{t: t, command: command, input: input, replies: replies, log: &log}
+	return lines
 }
 
 // send writes line to the program's input, with its newline.
@@ -206,12 +283,8 @@ func (p *policyProcess) end() (log string, status int) {
 	for reply := range p.replies {
 		p.t.Errorf("a reply the test didn't read: %s", reply)
 	}
-	if err := p.command.Wait(); err != nil {
-		if _, exited := errors.AsType[*exec.ExitError](err); !exited {
-			p.t.Fatal(err)
-		}
-	}
-	return p.log.String(), p.command.ProcessState.ExitCode()
+	status = p.wait()
+	return p.log.String(), status
 }
 
 // exchange is a request a test sends, and the reply it expects.

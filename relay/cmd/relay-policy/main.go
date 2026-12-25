@@ -21,10 +21,12 @@
 //
 // It builds its rules from the profile, the list files the profile names and the catalogue, and builds them again
 // when one of those files changes, appears or goes, as package reload looks at them: at most once a second, on its
-// clock, as a request comes. A build that fails leaves the rules it had answering, and logs why, once for each state
-// the files are in; so an operator who takes a key off a list, or publishes a catalogue's next edition, sees it count
-// within a second of the next request. A new build starts a rate's buckets full again, and its rules' refusals count
-// under the counters named as the plugin started, those of a rule they didn't name with other rules'.
+// clock, as a request comes. A hangup (SIGHUP) has it build its rules, and read its ban file, again at the next
+// request, whether their files changed or not, and never ends it. A build that fails leaves the rules it had
+// answering, and logs why, once for each state the files are in; so an operator who takes a key off a list, or
+// publishes a catalogue's next edition, sees it count within a second of the next request. A new build starts a
+// rate's buckets full again, and its rules' refusals count under the counters named as the plugin started, those of a
+// rule they didn't name with other rules'.
 //
 // It answers a line it can't read with a refusal, an error in the profile's failure words, as "error: the relay's
 // write policy failed", and reads the next line as before; a line longer than maxLine it refuses unread. It answers a
@@ -57,7 +59,9 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/signal"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -78,19 +82,26 @@ type options struct {
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, notifyHangups))
+}
+
+// notifyHangups registers c for the process's hangups (SIGHUP), so a hangup reaches the plugin's files instead of
+// ending it, as it would by default.
+func notifyHangups(c chan<- os.Signal) {
+	signal.Notify(c, syscall.SIGHUP)
 }
 
 // run runs the plugin args describe, reading the relay's requests from in, writing its replies to out and its log
-// to errs, and returns its exit status.
-func run(args []string, in io.Reader, out, errs io.Writer) int {
+// to errs, and returns its exit status. notify registers each channel the plugin's files take hangups on: main's is
+// notifyHangups.
+func run(args []string, in io.Reader, out, errs io.Writer, notify func(c chan<- os.Signal)) int {
 	o, err := parseOptions(args)
 	if err != nil {
 		fmt.Fprintln(errs, err)
 		return 2
 	}
 	log := logTo(errs)
-	p, err := start(o, log)
+	p, err := start(o, log, notify)
 	if err != nil {
 		lines := []string{err.Error()}
 		if fault, isFault := errors.AsType[fileFault](err); isFault {
