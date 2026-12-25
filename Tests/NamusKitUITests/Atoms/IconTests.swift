@@ -40,6 +40,39 @@ struct IconTests {
         }
     }
 
+    /// A recent search's clock drew its arrow past the leading edge of a suggestion row, left to right.
+    @Test("The symbols that draw past their box pass the same side, leading in one direction and trailing in the other")
+    func overhang() {
+        for symbol in ["phone.fill.badge.checkmark", "clock.arrow.circlepath"] {
+            #expect(Icon.overhang(of: symbol, in: .leftToRight) == .leading, "\(symbol) passes its left side")
+            #expect(Icon.overhang(of: symbol, in: .rightToLeft) == .trailing, "\(symbol) passes its left side")
+        }
+        #expect(Icon.overhang(of: "person.badge.shield.checkmark.fill", in: .leftToRight) == .trailing)
+        #expect(Icon.overhang(of: "person.badge.shield.checkmark.fill", in: .rightToLeft) == .leading)
+        for symbol in ["checkmark.seal.fill", "magnifyingglass", "star"] {
+            #expect(Icon.overhang(of: symbol, in: .leftToRight).isEmpty, "\(symbol) stays inside its box")
+            #expect(Icon.overhang(of: symbol, in: .rightToLeft).isEmpty, "\(symbol) stays inside its box")
+        }
+    }
+
+    /// A recent search's clock drew its arrow past a suggestion row's leading edge; with no room at all, a badge's
+    /// photo symbol passed the badge's side at the largest text size.
+    @Test("At the default size a symbol keeps room only at a side it draws past; none where words follow it, at any")
+    func overhangRoom() throws {
+        func width(_ icon: some View, at textSize: DynamicTypeSize = .large) throws -> Int {
+            let view = icon.font(.body).theme(.solid).environment(\.dynamicTypeSize, textSize)
+            return try #require(OffscreenDrawing.image(of: view, scale: 2)).width
+        }
+        let seal = "checkmark.seal.fill"
+        #expect(try width(Icon(systemImage: seal).iconOverhangRoom(seal)) == width(Icon(systemImage: seal)))
+        let clock = "clock.arrow.circlepath"
+        #expect(try width(Icon(systemImage: clock).iconOverhangRoom(clock)) > width(Icon(systemImage: clock)))
+        for textSize in [DynamicTypeSize.large, .accessibility5] {
+            let followed = Icon(systemImage: clock).iconOverhangRoom(clock, except: .horizontal)
+            #expect(try width(followed, at: textSize) == width(Icon(systemImage: clock), at: textSize), "\(textSize)")
+        }
+    }
+
     @Test("An icon without a name is hidden from VoiceOver; a named one is read by its name, as an image")
     func accessibility() {
         #expect(Icon(systemImage: "chevron.right").accessibility == .hidden)

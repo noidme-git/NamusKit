@@ -30,8 +30,8 @@ import SwiftUI
 ///
 /// Don't use it for a state that isn't the result of a check, such as "Popular": that's a ``Badge``.
 ///
-/// - Made of: an ``Icon`` of the kind's symbol in the accent, its words in the footnote style, ``TextMarkRoom`` around
-///   the words and at the side a symbol draws past, and a `Button` when it explains.
+/// - Made of: an ``Icon`` of the kind's symbol in the accent with an ``IconOverhangRoom``, its words in the footnote
+///   style with a ``TextMarkRoom`` around them, and a `Button` when it explains.
 /// - Used by: ``PersonTitle``, ``ProfileCard``, ``ProfileTile``, ``RequestRow`` and ``ThreadRow``, after the person's
 ///   name, ``QuestionAnswerRow`` and ``ReviewRow``, for a verified purchase, ``SecurityCodeCard``, once its code is
 ///   verified, ``ProviderCard``, under the provider's name, and an app's profiles and sellers.
@@ -140,20 +140,6 @@ extension VerificationKind {
         }
     }
 
-    /// The sides of a badge's symbol it draws past, in `direction`, where the badge keeps room so it stays inside:
-    /// the phone's handset reaches past the symbol's left side and the identity's shield past its right, by about a
-    /// point and a half at the default text size, whichever kind shows them, the kit's or the app's. A symbol isn't
-    /// mirrored for right-to-left reading, so it passes the same side in both directions, the leading side in one and
-    /// the trailing in the other. None for every other symbol, which stays inside and is drawn just as the bare symbol
-    /// draws.
-    func badgeSymbolOverhang(in direction: LayoutDirection) -> Edge.Set {
-        switch badgeSymbol {
-        case "phone.fill.badge.checkmark": direction == .leftToRight ? .leading : .trailing
-        case "person.badge.shield.checkmark.fill": direction == .leftToRight ? .trailing : .leading
-        default: []
-        }
-    }
-
     /// What VoiceOver hears of a badge's mark, its symbol and words: one element, read by the kind's words, whether or
     /// not they show.
     var badgeAccessibility: ViewAccessibility {
@@ -212,22 +198,26 @@ private struct VerificationBadgeMark: View {
     let showsCaption: Bool
 
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         let layout = theme.sideBySideLayout(spacing: theme.spacing.xSmall, stackedSpacing: theme.spacing.xxSmall)
         let wordsFollow = showsCaption && !theme.stacksContent
         layout {
-            // The symbol is drawn in the words' type, and where it reaches past its box, as a script's marks do, the
-            // words' room keeps it inside, at that side alone, where it meets the badge's edge. In a row, the words
-            // follow the symbol, and its ink there only reaches into the space before them; in a column, the symbol is
-            // the badge's edge on both sides wherever it's wider than its words.
+            // The symbol is drawn in the words' type, and keeps room where it meets the badge's edge as they do,
+            // whichever kind shows it, the kit's or the app's. In a row, the words follow the symbol, and its ink
+            // there only reaches into the space before them; in a column, the symbol is the badge's edge on both sides
+            // wherever it's wider than its words.
             Icon(systemImage: kind.badgeSymbol, coloring: .accent)
-                .textMarkRoom(kind.badgeSymbolOverhang(in: layoutDirection).subtracting(wordsFollow ? .trailing : []))
+                .iconOverhangRoom(
+                    kind.badgeSymbol,
+                    except: wordsFollow ? .trailing : [],
+                    relativeTo: VerificationBadge.look.textStyle
+                )
             if showsCaption {
+                // The footnote grows faster than body text at the accessibility sizes, and its marks with it.
                 kind.badgeTitle
                     .fixedSize(horizontal: false, vertical: true)
-                    .textMarkRoom()
+                    .textMarkRoom(relativeTo: VerificationBadge.look.textStyle)
             }
         }
         // One look for the seal and its words: the symbol takes the words' size and weight, in its own colour.
