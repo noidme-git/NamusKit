@@ -67,12 +67,12 @@ extension RelayPoolTransportTests {
             await harness.relay.waitUntil { state in
                 if case .waitingToRetry = state { true } else { false }
             }
-            await waitUntil { harness.clock.sleeperCount > 0 }
+            #expect(await eventually { harness.clock.sleeperCount > 0 })
             harness.clock.advance(by: .seconds(60))
         }
         _ = try await harness.server.nextSocket()
         await harness.relay.waitUntil { $0 == .connecting }
-        await waitUntil { await health.state(of: relayURL).restingUntil != nil }
+        #expect(await eventually { await health.state(of: relayURL).restingUntil != nil })
 
         #expect(await transport.canCarry(Self.item) == false)
     }
