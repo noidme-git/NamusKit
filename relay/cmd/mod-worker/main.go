@@ -50,14 +50,15 @@ import (
 // main runs the command until it's interrupted or terminated.
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := run(ctx, os.Args[1:], os.Stderr)
+	code := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
 }
 
 // run runs the command with args until ctx ends, writing its lines to stderr, one at a time, and returns its exit
-// code: 0 once ctx ends, 1 for a worker that can't start, and 2 for a command line it doesn't take.
-func run(ctx context.Context, args []string, stderr io.Writer) int {
+// code: 0 once ctx ends, 1 for a worker that can't start, and 2 for a command line it doesn't take. With -control, it
+// bridges a staff session between stdin and stdout and the worker's staff channel instead, until the session ends.
+func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var lock sync.Mutex
 	log := func(line string) {
 		lock.Lock()
@@ -67,9 +68,19 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 	set := flag.NewFlagSet("mod-worker", flag.ContinueOnError)
 	set.SetOutput(io.Discard)
 	path := set.String("config", "", "the worker's configuration file")
-	if err := set.Parse(args); err != nil || *path == "" || set.NArg() > 0 {
-		log("usage: mod-worker -config <file>")
+	carry := set.Bool("control", false, "bridge a staff session to the worker's staff channel")
+	member := set.String("staff", "", "the member of staff the session is for, by their identity")
+	if err := set.Parse(args); err != nil || *path == "" || set.NArg() > 0 || *carry != (*member != "") ||
+		*carry && !isMember(*member) {
+		log("usage: mod-worker -config <file> [-control -staff <member>]")
 		return 2
+	}
+	if *carry {
+		if err := bridgeTo(ctx, *path, *member, stdin, stdout); err != nil {
+			log("mod-worker: " + err.Error())
+			return 1
+		}
+		return 0
 	}
 	if err := serve(ctx, *path, systemClock{}, log); err != nil {
 		log("mod-worker: " + err.Error())

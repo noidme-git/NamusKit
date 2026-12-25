@@ -26,9 +26,9 @@ const (
 // its other work, as a plan may wait long on a service that's down; it follows the reports wrapped to the report
 // key; it takes the drafts the relay's services write, a pass each draftsEvery; it takes each report refused as
 // rate-limited again once it's due; it scans its cases' clocks, and tells the staff, as it starts and then each
-// scanEvery; and it keeps its stores as it starts, and then each keepEvery. A loop that fails
-// tries again after a wait that grows while its failures follow one another, and logs a line that says which loop
-// failed, never what it read.
+// scanEvery; it serves the staff channel, when it has one; and it keeps its stores as it starts, and then each
+// keepEvery. A loop that fails tries again after a wait that grows while its failures follow one another, and logs a
+// line that says which loop failed, never what it read.
 func (o *opened) run(ctx context.Context, log func(line string)) error {
 	var group sync.WaitGroup
 	group.Go(func() {
@@ -74,6 +74,9 @@ func (o *opened) run(ctx context.Context, log func(line string)) error {
 			}
 		})
 	})
+	if o.staff != nil {
+		group.Go(func() { o.serveStaff(ctx, log) })
+	}
 	group.Go(func() {
 		o.retry(ctx, "keeping the stores", log, func() error {
 			for {

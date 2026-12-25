@@ -6,15 +6,18 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/banfile"
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/control"
 	"github.com/noidme-git/NamusKit/relay/executor"
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/holds"
@@ -58,7 +61,11 @@ type opened struct {
 	bans     *banfile.Reader         // the relay's ban list, as it stands
 	reasons  []string                // the reasons the operator's catalogue gives, by ID
 	orders   *journal.Journal[order] // the record of the staff's orders
-	closers  []func() error          // the last opened first
+	// staff is the staff channel's socket, when the configuration gives one, and closeStaff closes it, once however
+	// often it's called: as the worker stops serving it, or as close closes what openWorker opened.
+	staff      *net.UnixListener
+	closeStaff func() error
+	closers    []func() error // the last opened first
 }
 
 // close closes what openWorker opened, the last opened first, and returns the first error.
@@ -88,8 +95,8 @@ const (
 // its mailboxes, one for each of its keys' roles; intake, on the operator's catalogue and
 // hold rules; the notices, in the profile's words; the spool of drafts; the executor, on the relay's store, its ban
 // list and the case journal; the follower of the reports wrapped to the report key, which reads the relay's
-// stored events through its scan; the data-rights requests it answers; and the record of the staff's orders. On an
-// error it closes what it opened.
+// stored events through its scan; the data-rights requests it answers; the record of the staff's orders; and, when
+// the configuration gives one, the staff channel's socket. On an error it closes what it opened.
 func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	o := &opened{} // not the result, which each return of an error sets to nil before the close below reads it
 	defer func() {
@@ -218,6 +225,13 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 		return nil, err
 	}
 	o.closers = slices.Insert(o.closers, 0, o.orders.Close)
+	if c := s.config.Control; c != nil {
+		if o.staff, err = control.ListenSocket(c.Socket); err != nil {
+			return nil, err
+		}
+		o.closeStaff = sync.OnceValue(o.staff.Close)
+		o.closers = slices.Insert(o.closers, 0, o.closeStaff)
+	}
 	o.worker = &worker{intake: in, notices: words, publisher: p.publisher, cases: book, drafts: drafts,
 		instance: instance, stored: stored, executor: o.executor, relay: p.store, clock: p.clock, tally: p.tally}
 	return o, nil

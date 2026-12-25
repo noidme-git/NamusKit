@@ -39,6 +39,8 @@ type workerConfig struct {
 	Bans string `json:"bans"`
 	// Export serves the data-rights exports people ask for (SR12), when it's given.
 	Export *exportConfig `json:"export"`
+	// Control serves the staff channel, when it's given: the socket the sessions of the operator's staff come to.
+	Control *controlConfig `json:"control"`
 }
 
 // profile is the worker's moderation profile, the moderation module's in the instance file: the operator's words and
@@ -134,6 +136,9 @@ func readConfig(path string) (workerConfig, error) {
 	c.Relay.check("$.relay", &refusals)
 	if c.Export != nil {
 		c.Export.check("$.export", &refusals)
+	}
+	if c.Control != nil {
+		c.Control.check("$.control", &refusals)
 	}
 	if err := refusals.Err(); err != nil {
 		return workerConfig{}, err
