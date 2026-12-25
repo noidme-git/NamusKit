@@ -51,8 +51,9 @@ type Listing struct {
 	Namespaces []string
 	// Labels are the l tags' labels, in the event's order.
 	Labels []Label
-	// Images are the photos' addresses, from image tags and from imeta's url fields, in the event's order: a photo
-	// given by both comes twice. image and imeta are two fields: when one is malformed, only its photos are left out.
+	// Images are the photos' addresses, from image tags and from imeta's url fields, each imeta's with the hash and
+	// the other addresses it gives, in the event's order: a photo given by both comes twice. image and imeta are two
+	// fields: when one is malformed, only its photos are left out.
 	Images []Image
 }
 
@@ -88,6 +89,12 @@ type Image struct {
 	URL string
 	// Tag is the tag that gave it: "image", or "imeta" for an imeta's url field.
 	Tag string
+	// Hash is the photo's SHA-256, as its imeta's x field (NIP-94) writes it; empty when the imeta gives none, and
+	// for an image tag.
+	Hash string
+	// Alternates are the photo's other addresses, which a client may load in its place: its imeta's thumb, image and
+	// fallback fields (NIP-94), each such a URL too, in the tag's order; none for an image tag.
+	Alternates []string
 }
 
 // The most a date may be, 2^53 − 1 seconds after 1970 began: the largest whole number every client reads exactly.
@@ -109,7 +116,8 @@ const longestWord = 32
 //   - t, L and l: an empty value, or an l's empty mark (Empty);
 //   - g: not a geohash cell (NotACell);
 //   - image: not an http or https URL, with a host and no user (NotAURL);
-//   - imeta: not one url field holding such a URL, and fields each a name, a space and a value (NotMediaInfo).
+//   - imeta: not fields each a name, a space and a value, with one url field and at most one x, and its url, thumb,
+//     image and fallback fields each such a URL (NotMediaInfo).
 //
 // A tag with only its name gives nothing, as relays read tags; values after those NIP-99 names are left unread, but
 // for a price's, which has at most three.
@@ -252,25 +260,41 @@ func (r *reader) label(value string, rest []string) {
 	r.listing.Labels = append(r.listing.Labels, Label{Value: value, Namespace: namespace})
 }
 
-// mediaInfo reads an imeta tag's fields (NIP-92) for its url.
+// mediaInfo reads an imeta tag's fields (NIP-92) as one photo.
 func (r *reader) mediaInfo(fields []string) {
-	address, urls := "", 0
-	for _, field := range fields {
-		name, value, _ := strings.Cut(field, " ")
-		if name == "" || value == "" {
-			urls = -1
-			break
-		}
-		if name == "url" {
-			address = value
-			urls++
-		}
-	}
-	if urls != 1 || !isPhotoURL(address) {
+	image, ok := readMediaInfo(fields)
+	if !ok {
 		r.fault("imeta", NotMediaInfo)
 		return
 	}
-	r.listing.Images = append(r.listing.Images, Image{URL: address, Tag: "imeta"})
+	r.listing.Images = append(r.listing.Images, image)
+}
+
+// readMediaInfo reads an imeta's fields as one photo: its url, its x, and its other addresses, NIP-94's thumb, image
+// and fallback. It reports whether they're well formed: each field a name, a space and a value; one url and at most
+// one x; and every address an http or https URL with a host and no user.
+func readMediaInfo(fields []string) (Image, bool) {
+	image, urls, hashes := Image{Tag: "imeta"}, 0, 0
+	for _, field := range fields {
+		name, value, _ := strings.Cut(field, " ")
+		if name == "" || value == "" {
+			return Image{}, false
+		}
+		switch name {
+		case "url":
+			image.URL = value
+			urls++
+		case "x":
+			image.Hash = value
+			hashes++
+		case "thumb", "image", "fallback":
+			if !isPhotoURL(value) {
+				return Image{}, false
+			}
+			image.Alternates = append(image.Alternates, value)
+		}
+	}
+	return image, urls == 1 && hashes <= 1 && isPhotoURL(image.URL)
 }
 
 // fault notes a problem with field, unless the field has one already.
