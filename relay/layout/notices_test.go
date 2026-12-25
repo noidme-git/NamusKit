@@ -9,7 +9,7 @@ import (
 )
 
 // The notices rules. THIRD-PARTY-NOTICES.md, at the repository's root, names every module go.mod requires, under
-// one heading, at the version go.mod requires and with its licence, each on a bullet of its own:
+// one heading, at the version go.mod requires and with its licence, each once, on a bullet of its own:
 //
 //	- [golang.org/x/text](https://pkg.go.dev/golang.org/x/text) v0.45.0, under the 3-clause BSD licence (…): …
 //
@@ -21,6 +21,7 @@ const (
 	ruleNoticeVersion = "a notice for another version"
 	ruleNoticeLicence = "a notice without its licence"
 	ruleStaleNotice   = "a notice for a module go.mod doesn't require"
+	ruleNoticeTwice   = "a module the notices name more than once"
 	noticesFile       = "THIRD-PARTY-NOTICES.md"
 	goModulesHeading  = "### Go modules of the relay parts"
 )
@@ -69,7 +70,8 @@ func moduleNotices(notices string) []moduleNotice {
 }
 
 // noticeProblems checks the notices against go.mod: each module it requires named once, at its version, with its
-// licence, and no other module named.
+// licence, and no other module named. A module's first bullet is the one checked against go.mod; each later bullet
+// for it is a problem of its own, so a stale copy can't sit beside the right one.
 func noticeProblems(goMod, notices string) []problem {
 	var problems []problem
 	found := moduleNotices(notices)
@@ -88,9 +90,13 @@ func noticeProblems(goMod, notices string) []problem {
 			problems = append(problems, problem{at, ruleNoticeLicence, r.module})
 		}
 	}
-	for _, n := range found {
-		if !slices.ContainsFunc(required, func(r requirement) bool { return r.module == n.module }) {
-			problems = append(problems, problem{noticesFile + ":" + strconv.Itoa(n.line), ruleStaleNotice, n.module})
+	for index, n := range found {
+		at := noticesFile + ":" + strconv.Itoa(n.line)
+		switch {
+		case !slices.ContainsFunc(required, func(r requirement) bool { return r.module == n.module }):
+			problems = append(problems, problem{at, ruleStaleNotice, n.module})
+		case slices.ContainsFunc(found[:index], func(earlier moduleNotice) bool { return earlier.module == n.module }):
+			problems = append(problems, problem{at, ruleNoticeTwice, n.module})
 		}
 	}
 	return problems
@@ -122,6 +128,9 @@ func TestNoticeRules(t *testing.T) {
 		{"a module go.mod doesn't require", goMod, intro + "- [example.com/text](https://example.com/text) v1.2.0, " +
 			"under the ISC licence.\n- [example.com/gone](https://example.com/gone) v0.1.0, under the ISC licence.\n",
 			[]problem{{noticesFile + ":12", ruleStaleNotice, "example.com/gone"}}},
+		{"named twice, the second time at a version go.mod no longer requires", goMod, intro + "- [example.com/text]" +
+			"(https://example.com/text) v1.2.0, under the ISC licence.\n- [example.com/text](https://example.com/text) " +
+			"v1.1.0, under the ISC licence.\n", []problem{{noticesFile + ":12", ruleNoticeTwice, "example.com/text"}}},
 		{"the next heading ends the list", goMod, intro + "- [example.com/text](https://example.com/text) v1.2.0, " +
 			"under the ISC licence.\n\n## Data\n\n- [example.com/gone](https://example.com/gone) v0.1.0, under the " +
 			"ISC licence.\n", nil},
