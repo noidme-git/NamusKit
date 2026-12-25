@@ -117,6 +117,8 @@ the app keeps, or a signer that keeps the key elsewhere, such as a signer app th
 with a ``SignerError`` when they say no. Code that signs or seals for a person takes a signer, never the key. A
 ``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who sends
 what to whom, and when (NIP-59), as private messages need (NIP-17), through the sender's and the recipient's signers.
+An ``HTTPAuthorization`` is a key's credential for one HTTP request (NIP-98): an event of kind 27235 the signer signs
+for the request's URL, method and body, sent in its `Authorization` header, so a server knows which key asks.
 
 An addressable event, such as a listing its author replaces, is known by its ``Event/Address``, `<kind>:<author>:<d>`,
 which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away, and a request to vanish
@@ -227,6 +229,7 @@ checks; nothing from nostr-tools ships in the kit.
 - ``NostrSigner``
 - ``LocalSigner``
 - ``SignerError``
+- ``HTTPAuthorization``
 
 ### Key backup
 

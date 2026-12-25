@@ -44,17 +44,6 @@ extension NostrAreaPostService {
         return reason.code == .invalid ? .invalid(field: nil) : .refused
     }
 
-    /// What a failure to make, sign or send a write means: a signer, store or task that can't go on now is unavailable,
-    /// a signer that says no is unauthorized, and an answer that can't be trusted is malformed.
-    static func error(ofFailure error: any Error) -> AreaPostError {
-        switch error {
-        case let error as AreaPostError: error
-        case SignerError.refused: .unauthorized
-        case SignerError.invalidAnswer, SignerError.malformed, is NostrError: .malformed
-        default: .unavailable
-        }
-    }
-
     /// The relays that may hold the event now: those that took it, held it, or didn't answer in time.
     static func holders(of outcomes: [URL: PublishOutcome], held: RelayReason.Pattern?) -> Set<URL> {
         Set(outcomes.filter { _, outcome in
