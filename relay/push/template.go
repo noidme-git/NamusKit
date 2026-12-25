@@ -1,6 +1,7 @@
 package push
 
 import (
+	"strings"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
@@ -152,6 +153,13 @@ type IDRule struct {
 	ID string `json:"id"`
 	// Prefix is what an ID a request asks for must start with, for RuleAsked, or empty for any.
 	Prefix string `json:"prefix"`
+}
+
+// Takes reports whether a request may ask for id under the rule: only RuleAsked takes an ID, one of 1 to 64 ASCII
+// letters, digits, ".", "_" and "-" that starts with the rule's prefix. A sender checks with it that the IDs it asks
+// for fit a template.
+func (r IDRule) Takes(id string) bool {
+	return r.Rule == RuleAsked && isID(id, maxID) && strings.HasPrefix(id, r.Prefix)
 }
 
 // Rule is where an IDRule's ID comes from.

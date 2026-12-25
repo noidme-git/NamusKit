@@ -212,3 +212,34 @@ func TestATemplateSetIsReadAsAFile(t *testing.T) {
 		t.Errorf("got %v, want %v among them", got, want)
 	}
 }
+
+// TestAnIDRuleTakesWhatARequestMayAsk: only an asked rule takes an ID a request asks for, one of 1 to 64 ASCII
+// letters, digits, ".", "_" and "-" that starts with the rule's prefix; a rule with its own ID, or none, takes none.
+func TestAnIDRuleTakesWhatARequestMayAsk(t *testing.T) {
+	longest := strings.Repeat("a", 64)
+	tests := []struct {
+		name  string
+		rule  push.IDRule
+		id    string
+		takes bool
+	}{
+		{"an asked rule, an ID", push.IDRule{Rule: push.RuleAsked}, "watch_1.a-B", true},
+		{"an asked rule, an ID of 64 bytes", push.IDRule{Rule: push.RuleAsked}, longest, true},
+		{"an asked rule, an ID of 65 bytes", push.IDRule{Rule: push.RuleAsked}, longest + "a", false},
+		{"an asked rule, no ID", push.IDRule{Rule: push.RuleAsked}, "", false},
+		{"an asked rule, an ID with a space", push.IDRule{Rule: push.RuleAsked}, "watch 1", false},
+		{"an asked rule, an ID that isn't ASCII", push.IDRule{Rule: push.RuleAsked}, "wätch", false},
+		{"a prefix, an ID that starts with it", push.IDRule{Rule: push.RuleAsked, Prefix: "area-"}, "area-1", true},
+		{"a prefix, an ID that doesn't", push.IDRule{Rule: push.RuleAsked, Prefix: "area-"}, "chat-1", false},
+		{"a prefix, the prefix alone", push.IDRule{Rule: push.RuleAsked, Prefix: "area-"}, "area-", true},
+		{"a server rule", push.IDRule{Rule: push.RuleServer, ID: "alerts"}, "alerts", false},
+		{"no rule", push.IDRule{Rule: push.RuleNone}, "alerts", false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := test.rule.Takes(test.id); got != test.takes {
+				t.Errorf("%+v takes %q: %t, want %t", test.rule, test.id, got, test.takes)
+			}
+		})
+	}
+}
