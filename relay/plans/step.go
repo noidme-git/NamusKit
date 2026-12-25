@@ -24,7 +24,9 @@ const (
 	// KindSeal copies what it names into the evidence store, sealed for its ticket's case: events by ID, every
 	// version at an address, every event by a key, every gift wrap (NIP-59) tagged to a key, and blobs by hash, from
 	// wherever the instance keeps them (the relay, the hold store or the blob server), so a later step can remove
-	// them. A plan names blobs in one only on an instance with a blob server.
+	// them. It reads each store directly, past the bans a plan writes before it, never through the gate or the blob
+	// server's public reads, which refuse what's banned. A plan names blobs in one only on an instance with a blob
+	// server.
 	KindSeal Kind = "seal"
 	// KindDeny appends its bans to the ban list: the policy refuses, the gate doesn't serve, the blob server refuses
 	// and search drops what they name, a copy sent again too.
