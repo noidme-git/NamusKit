@@ -42,7 +42,7 @@
 // chain's failure, until a moderator's decisions, or what lapses, make room. A full store still records what it's
 // given, since a chain's decision is recorded once it's answered, so the relay asks before it answers.
 //
-// It logs nothing but what it recovers from, and a bound that what it may not forget keeps it past, through
+// It logs nothing but what it recovers from, and the facts it may not forget keeping it past MaxFacts, through
 // Options.Log, with counts and errors alone: never a key, an ID, an address or what an event holds.
 //
 // Level: organism.
@@ -101,8 +101,8 @@ type Options struct {
 	// Bans is the reader of the relay's ban file, which keeps the ban list Bans gives current as the file changes;
 	// nil for an empty list.
 	Bans *banfile.Reader
-	// Log takes a line for each thing the store recovers from; nil means none. A line gives counts and errors, never
-	// a fact.
+	// Log takes a line for each thing the store recovers from, and for each time it makes room and what it may not
+	// forget keeps it past MaxFacts; nil means none. A line gives counts and errors, never a fact.
 	Log func(line string)
 }
 
