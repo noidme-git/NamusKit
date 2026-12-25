@@ -49,10 +49,13 @@ func orOwn(budgets, own int) int {
 	return own
 }
 
-// eventLimits are the bounds strfry keeps on an event: each so it refuses no event its write policy takes.
+// eventLimits are the bounds strfry keeps on an event: each so it refuses no event its write policy takes. oldest is
+// how old an event of any kind the policy takes may be: the looser of the two bounds on age, of the classes it takes
+// kinds of.
 type eventLimits struct {
 	eventBytes, tags, tagValueBytes, messageBytes int64
 	olderThan, ephemeralOlderThan, newerThan      int64
+	oldest                                        int64
 }
 
 // eventLimitsOf are the bounds strfry keeps on an event under the write policy p. strfry dates an ephemeral kind's
@@ -60,15 +63,22 @@ type eventLimits struct {
 // takes; how far ahead an event is dated, by all of them. A message may hold twice the largest event, as strfry's own
 // sizes have it, and never less than strfry's own.
 func eventLimitsOf(p policyLimits) eventLimits {
+	stored, ephemeral := boundOf(p.past, p.taken, isStored), boundOf(p.past, p.taken, isEphemeral)
 	limits := eventLimits{
 		eventBytes:         boundOf(p.bytes, p.taken, anyKind).fence(strfryEventBytes),
 		tags:               boundOf(p.tags, p.taken, anyKind).fence(strfryTags),
 		tagValueBytes:      boundOf(p.tagValue, p.taken, anyKind).fence(strfryTagValueBytes),
-		olderThan:          boundOf(p.past, p.taken, isStored).fence(strfryOlderThan),
-		ephemeralOlderThan: boundOf(p.past, p.taken, isEphemeral).fence(strfryEphemeralOlderThan),
+		olderThan:          stored.fence(strfryOlderThan),
+		ephemeralOlderThan: ephemeral.fence(strfryEphemeralOlderThan),
 		newerThan:          boundOf(p.ahead, p.taken, anyKind).fence(strfryNewerThan),
 	}
 	limits.messageBytes = max(strfryMessageBytes, 2*limits.eventBytes)
+	if stored.taken {
+		limits.oldest = limits.olderThan
+	}
+	if ephemeral.taken {
+		limits.oldest = max(limits.oldest, limits.ephemeralOlderThan)
+	}
 	return limits
 }
 
@@ -116,10 +126,10 @@ func (s kindSet) all() iter.Seq[nostr.Kind] {
 }
 
 // bound is what one limit's bounds say of a class of the kinds a policy takes: the loosest bound of those that have
-// one, whether some of them have one, and whether every one does.
+// one, whether some of them have one, whether every one does, and whether the policy takes any kind of the class.
 type bound struct {
-	loosest     int64
-	some, every bool
+	loosest            int64
+	some, every, taken bool
 }
 
 // boundOf is what bounds say of the kinds of taken in the class inClass keeps. A class the policy takes no kind of
@@ -141,7 +151,7 @@ func boundOf(bounds perKind, taken kindSet, inClass func(nostr.Kind) bool) bound
 		}
 		b.some = true
 	}
-	b.every = b.every && classTaken
+	b.every, b.taken = b.every && classTaken, classTaken
 	return b
 }
 
@@ -156,4 +166,10 @@ func (b bound) fence(own int64) int64 {
 		return max(own, b.loosest)
 	}
 	return own
+}
+
+// published is the bound a relay publishes for the class, and whether it publishes one: the loosest, when every kind
+// has one, as no event of any kind it takes passes it.
+func (b bound) published() (int64, bool) {
+	return b.loosest, b.every
 }

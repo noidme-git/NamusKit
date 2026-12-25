@@ -7,6 +7,15 @@
 // write policy, the plugin strfry runs it through: a script that runs relay-policy with the policy's profile and its
 // state folder, as strfry runs a plugin by its path alone. Each module listens on the host's IPv6 loopback alone.
 //
+// When the instance gives the relay's NIP-11 text, it renders the relay's NIP-11 document, /opt/relay/<name>/nip11.json,
+// through package nip11, for the gate to serve in front of strfry: the text, and the limitation the relay keeps, from
+// the same values that set strfry.conf. Its caps on a read are the gate budget's, as package budget publishes them, or
+// strfry's own where the budget leaves one off; its bounds on an event's age and tags and on a message are strfry's,
+// which are the write policy's where it bounds every kind it takes; its bound on content is the policy's, where it
+// bounds every kind it takes; and its write buckets are those of the policy's rates that pace every event a client
+// sends, from any kind it takes and over IPv4 and IPv6, the stricter of each where two do. An instance that leaves the
+// text out keeps the relay's own document: the render writes none, and leaves strfry's text empty.
+//
 // It renders a systemd unit for each module the instance runs, but the write policy, which runs in the relay's:
 // <name>-<module>.service, which runs the module's program as the module's own user, <name>-<module>, with write
 // access to its data folder alone, within the resources the instance gives it, and hardened as a service that only

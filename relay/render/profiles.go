@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +15,8 @@ import (
 	"github.com/noidme-git/NamusKit/relay/gate/budget"
 	"github.com/noidme-git/NamusKit/relay/instance"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/policy"
+	"github.com/noidme-git/NamusKit/relay/policy/access"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
 	"github.com/noidme-git/NamusKit/relay/policy/shape"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -66,29 +69,32 @@ func readGateProfile(in instance.Instance, path string, folder fs.FS) (gate.Prof
 }
 
 // policyLimits are what a write policy bounds of the events it takes, as its profile's rules give them: the kinds it
-// takes, and each kind's bound on each limit, the strictest its rules give the kind.
+// takes; each kind's bound on each limit, the strictest its rules give the kind; and the buckets of the rules that pace
+// every event a client sends, each the strictest of theirs.
 type policyLimits struct {
-	taken                              kindSet
-	past, ahead, tags, tagValue, bytes perKind
+	taken                                       kindSet
+	past, ahead, tags, tagValue, bytes, content perKind
+	network, key                                *access.Bucket
 }
 
 // unboundedPolicy is a policy that takes every kind and bounds nothing: the relay's, when the instance runs no write
 // policy.
 func unboundedPolicy() policyLimits {
 	return policyLimits{taken: everyKind(), past: perKind{}, ahead: perKind{}, tags: perKind{}, tagValue: perKind{},
-		bytes: perKind{}}
+		bytes: perKind{}, content: perKind{}}
 }
 
-// The names of the rules whose options give the bounds a relay keeps, as package shape adds them to a profile's
-// Registry.
+// The names of the rules whose options give the bounds and buckets a relay keeps, as packages shape and access add
+// them to a profile's Registry.
 const (
 	kindsRule = "kinds"
 	datesRule = "dates"
 	sizeRule  = "size"
+	rateRule  = "rate"
 )
 
 // readPolicyProfile reads the write policy's profile at path in folder: the whole file strictly, as profile.Load
-// reads it, and then the options of each rule that gives a bound, as the rule's package defines them.
+// reads it, and then the options of each rule that gives a bound or a bucket, as the rule's package defines them.
 // It refuses, each at its path in the profile, the faults those rules would refuse in what the render reads of them;
 // the policy checks the rest of its profile as it starts.
 func readPolicyProfile(path string, folder fs.FS) (policyLimits, error) {
@@ -128,6 +134,11 @@ func readPolicyProfile(path string, folder fs.FS) (policyLimits, error) {
 			var options shape.SizeOptions
 			if read.decode(&options) {
 				limits.addSizes(options, &read)
+			}
+		case rateRule:
+			var options access.RateOptions
+			if read.decode(&options) {
+				limits.addRate(options, &read)
 			}
 		}
 	}
@@ -189,8 +200,10 @@ func (p *policyLimits) addDates(options shape.DatesOptions, read *optionsReader)
 	}
 }
 
-// addSizes bounds each kind a size rule's limits list by the limits it gives: its tags, each tag string's bytes and
-// its size as JSON. It refuses a count below zero with shape.BadCount, as the rule does.
+// addSizes bounds each kind a size rule's limits list by the limits it gives: its tags, each tag string's bytes, its
+// size as JSON, and its content's length, in code points or in bytes, either of which bounds the code points. It
+// refuses a count below zero with shape.BadCount, and a content length in no unit or in both with shape.OneUnit, as
+// the rule does.
 func (p *policyLimits) addSizes(options shape.SizeOptions, read *optionsReader) {
 	for index, limits := range options.Limits {
 		at := "$.limits[" + strconv.Itoa(index) + "]"
@@ -202,6 +215,17 @@ func (p *policyLimits) addSizes(options shape.SizeOptions, read *optionsReader) 
 		}
 		if limits.MaxBytes != nil {
 			p.bytes.tighten(limits.Kinds, int64(*limits.MaxBytes))
+		}
+		switch content := limits.MaxContent; {
+		case content == nil:
+		case (content.Bytes == nil) == (content.CodePoints == nil):
+			read.refuse(at+".maxContent", shape.OneUnit)
+		case content.Bytes != nil:
+			p.content.tighten(limits.Kinds, int64(*content.Bytes))
+		default:
+			if count, isGiven := countOf(content.CodePoints, at+".maxContent.codepoints", read); isGiven {
+				p.content.tighten(limits.Kinds, count)
+			}
 		}
 	}
 }
@@ -217,6 +241,62 @@ func countOf(given *int, path string, read *optionsReader) (int64, bool) {
 		return 0, false
 	}
 	return int64(*given), true
+}
+
+// addRate takes a rate rule's buckets as the relay's, when the rule paces every event a client sends: every kind the
+// policy takes, from both IPv4 and IPv6. A rule that paces fewer is a refusal a client meets, with its retry, and
+// isn't the relay's to publish. It refuses a bucket's burst below 1 with access.BadBurst, and a refill that isn't
+// above zero with access.BadRate, as the rule does.
+func (p *policyLimits) addRate(options access.RateOptions, read *optionsReader) {
+	buckets := []struct {
+		name   string
+		given  *access.Bucket
+		strict **access.Bucket
+	}{{"network", options.Network, &p.network}, {"key", options.Key, &p.key}}
+	for _, bucket := range buckets {
+		if bucket.given == nil {
+			continue
+		}
+		if bucket.given.Burst < 1 {
+			read.refuse("$."+bucket.name+".burst", access.BadBurst)
+		}
+		if !(bucket.given.PerSecond > 0) {
+			read.refuse("$."+bucket.name+".perSecond", access.BadRate)
+		}
+	}
+	if !p.pacesEveryClientEvent(options) {
+		return
+	}
+	for _, bucket := range buckets {
+		if bucket.given == nil {
+			continue
+		}
+		if *bucket.strict == nil {
+			given := *bucket.given
+			*bucket.strict = &given
+			continue
+		}
+		(*bucket.strict).Burst = min((*bucket.strict).Burst, bucket.given.Burst)
+		(*bucket.strict).PerSecond = min((*bucket.strict).PerSecond, bucket.given.PerSecond)
+	}
+}
+
+// pacesEveryClientEvent reports whether a rate rule with options paces every event a client sends: every kind the
+// policy takes, from IPv4 and IPv6 alike.
+func (p *policyLimits) pacesEveryClientEvent(options access.RateOptions) bool {
+	if len(options.Sources) > 0 && (!slices.Contains(options.Sources, policy.SourceIPv4) ||
+		!slices.Contains(options.Sources, policy.SourceIPv6)) {
+		return false
+	}
+	if len(options.Kinds) == 0 {
+		return true
+	}
+	for kind := range p.taken.all() {
+		if !slices.Contains(options.Kinds, kind) {
+			return false
+		}
+	}
+	return true
 }
 
 // perKind is one bound for each kind that has one: the strictest the policy's rules give it.

@@ -23,6 +23,11 @@ func (l layout) strfryConf() string {
 	return l.release() + "/strfry.conf"
 }
 
+// nip11 is the path of the relay's NIP-11 document, which the gate serves.
+func (l layout) nip11() string {
+	return l.release() + "/nip11.json"
+}
+
 // policyPlugin is the path of the program strfry runs as its write-policy plugin.
 func (l layout) policyPlugin() string {
 	return l.release() + "/policy-plugin"

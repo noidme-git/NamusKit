@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/noidme-git/NamusKit/relay/policy/access"
 	"github.com/noidme-git/NamusKit/relay/policy/shape"
 	"github.com/noidme-git/NamusKit/relay/render"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -44,6 +45,18 @@ func TestRenderRefuses(t *testing.T) {
 			profiles: map[string]string{"policy.json": policyOf(acceptOneAndSeven +
 				`,{"rule":"size","options":{"limits":[{"kinds":[1],"maxTags":-1}]}}`)},
 			refusal: &strict.Error{Path: "$.rules[1].options.limits[0].maxTags", Problem: shape.BadCount}},
+		{name: "a content length in two units", modules: relayWithPolicy,
+			profiles: map[string]string{"policy.json": policyOf(acceptOneAndSeven + `,{"rule":"size","options":` +
+				`{"limits":[{"kinds":[1],"maxContent":{"bytes":10,"codepoints":10}}]}}`)},
+			refusal: &strict.Error{Path: "$.rules[1].options.limits[0].maxContent", Problem: shape.OneUnit}},
+		{name: "a bucket that holds no event", modules: relayWithPolicy,
+			profiles: map[string]string{"policy.json": policyOf(
+				`{"rule":"rate","options":{"network":{"burst":0,"perSecond":3}}}`)},
+			refusal: &strict.Error{Path: "$.rules[0].options.network.burst", Problem: access.BadBurst}},
+		{name: "a bucket that gains no event", modules: relayWithPolicy,
+			profiles: map[string]string{"policy.json": policyOf(
+				`{"rule":"rate","options":{"key":{"burst":5,"perSecond":0}}}`)},
+			refusal: &strict.Error{Path: "$.rules[0].options.key.perSecond", Problem: access.BadRate}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

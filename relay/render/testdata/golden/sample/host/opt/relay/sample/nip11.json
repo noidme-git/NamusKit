@@ -1,0 +1,1 @@
+{"contact":"ops@example.org","description":"A relay for a sample app.","limitation":{"created_at_lower_limit":259200,"created_at_upper_limit":900,"default_limit":400,"max_event_tags":2000,"max_filter_values":64,"max_filters":40,"max_limit":400,"max_message_length":131072,"max_subscriptions":30,"write_buckets":{"network":{"burst":60,"refill_per_second":3}}},"name":"Sample relay"}

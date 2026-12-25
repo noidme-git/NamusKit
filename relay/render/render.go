@@ -57,7 +57,15 @@ func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 	files := units(where, in, running)
 	files = append(files, users(where, in), dataFolders(where, in))
 	if relay, runs := running[instance.Relay]; runs {
-		files = append(files, strfryConf(where, relay, running, readCapsOf(read.budget), eventLimitsOf(read.policy)))
+		caps, events := readCapsOf(read.budget), eventLimitsOf(read.policy)
+		files = append(files, strfryConf(where, relay, running, caps, events))
+		if relay.NIP11 != nil {
+			document, err := nip11Document(where, *relay.NIP11, limitationOf(read.budget, caps, events, read.policy))
+			if err != nil {
+				return nil, err
+			}
+			files = append(files, document)
+		}
 	}
 	if policy, runs := running[instance.Policy]; runs {
 		files = append(files, policyPlugin(where, policy))
