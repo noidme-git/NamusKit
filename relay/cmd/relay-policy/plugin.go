@@ -58,7 +58,7 @@ type policyPlugin struct {
 	countsStopped chan struct{}
 }
 
-// start starts the plugin o describes, logging to log: it builds the profile from its files (loadProfile) and opens
+// start starts the plugin o describes, logging to log: it builds the profile from its files (ruleFiles) and opens
 // the ban file, keeping both current, each with hangups of its own that notify registers, opens the facts, and starts
 // the counts. Its error names the flag of what it couldn't start with, as a fileFault when it's a file's.
 func start(o options, log func(line string), notify func(c chan<- os.Signal)) (*policyPlugin, error) {
@@ -66,7 +66,8 @@ func start(o options, log func(line string), notify func(c chan<- os.Signal)) (*
 	if !o.testClock.IsZero() {
 		now = newRequestClock(o.testClock)
 	}
-	rules, err := reload.OpenFiles(filepath.Base(o.profile), o.loadProfile,
+	build := &ruleFiles{profile: o.profile, catalogue: o.catalogue}
+	rules, err := reload.OpenFiles(filepath.Base(o.profile), build.load,
 		reload.Options{Now: now.Now, Signals: hangups(notify), Log: log})
 	if err != nil {
 		return nil, err

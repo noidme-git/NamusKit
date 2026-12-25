@@ -14,10 +14,12 @@
 //     a time.
 //   - --bans names the relay's ban file (package banfile), which the rules read as it changes; without it, the ban list
 //     is empty.
-//   - --catalogue names the catalogue in force (package catalogue). A profile's catalogue and price rules refuse an
-//     older edition, and a quota counts a listing (NIP-99) in the category its topics name in it, unless its status
-//     says it's sold or closed. Without it, a quota counts no listing in a category, and the rules take a catalogue of
-//     any edition.
+//   - --catalogue names the catalogue in force (package catalogue), which only moves forward while the plugin runs: a
+//     build takes it at the edition the last build took or a newer one, so an older copy, sent again or restored,
+//     fails the build at its $.version, and the rules built with the newer keep answering. As it starts, the plugin
+//     takes the file's edition. A profile's catalogue and price rules refuse an older edition, and a quota counts a
+//     listing (NIP-99) in the category its topics name in it, unless its status says it's sold or closed. Without
+//     it, a quota counts no listing in a category, and the rules take a catalogue of any edition.
 //
 // It builds its rules from the profile, the list files the profile names and the catalogue, and builds them again
 // when one of those files changes, appears or goes, as package reload looks at them: at most once a second, on its

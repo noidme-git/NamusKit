@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
@@ -114,6 +115,92 @@ func TestTheProgramLoadsItsRulesAgainWhenAFileTheyreMadeFromChanges(t *testing.T
 			talk(t, p, each.after)
 			if log, status := p.end(); status != 0 || log != "reload profile.json: loaded again\n" {
 				t.Errorf("the program ended with status %d and the log %q, want 0 and one reload", status, log)
+			}
+		})
+	}
+}
+
+func TestAnOlderCatalogueNeverReplacesANewerOneWhileTheProgramRuns(t *testing.T) {
+	jigsaw := func(d string) nostr.Event {
+		return sawListing(t, "alice", clockAt(10, 0, 0), d, []string{"t", "jigsaws"})
+	}
+	firstJigsaw, secondJigsaw, thirdJigsaw := jigsaw("first"), jigsaw("second"), jigsaw("third")
+	saw := sawListing(t, "alice", clockAt(10, 0, 0), "saw")
+	plane := sawListing(t, "alice", clockAt(10, 0, 0), "plane")
+	broken := profileJSON("", `{"rule": "nonesuch", "options": {}}`)
+	type step struct {
+		changes   map[string]string // the files given new text before it
+		exchanges []exchange        // each at least a second after the last step's, so a look is due
+	}
+	for _, each := range []struct {
+		name      string
+		catalogue string // the catalogue's text as the program starts
+		steps     []step
+		log       string
+	}{
+		{
+			name:      "an older edition, sent again or restored",
+			catalogue: jigsawsCatalogue,
+			steps: []step{
+				{exchanges: []exchange{
+					{"a key's first listing in the jigsaws", newRequest(t, firstJigsaw, clockAt(10, 0, 0),
+						homeAddress), accepted(firstJigsaw)},
+					{"its second", newRequest(t, secondJigsaw, clockAt(10, 0, 0), homeAddress),
+						refused(secondJigsaw, "blocked: too many live items in this category")},
+				}},
+				{changes: map[string]string{"catalogue.json": catalogueJSON(3)}, exchanges: []exchange{
+					{"its second, once the edition before, which has no jigsaws, is written back", newRequest(t,
+						secondJigsaw, clockAt(10, 0, 1), homeAddress),
+						refused(secondJigsaw, "blocked: too many live items in this category")},
+				}},
+				{exchanges: []exchange{
+					{"its third, at the next look", newRequest(t, thirdJigsaw, clockAt(10, 0, 2), homeAddress),
+						refused(thirdJigsaw, "blocked: too many live items in this category")},
+				}},
+			},
+			log: "reload profile.json: kept the last good copy: --catalogue: $.version: " +
+				"a version older than the one in force\n",
+		},
+		{
+			name:      "a newer edition a broken profile kept from force",
+			catalogue: catalogueJSON(3),
+			steps: []step{
+				{exchanges: []exchange{
+					{"a key's first listing in the saws", newRequest(t, saw, clockAt(10, 0, 0), homeAddress),
+						accepted(saw)},
+					{"its second", newRequest(t, plane, clockAt(10, 0, 0), homeAddress),
+						refused(plane, "blocked: too many live items in this category")},
+				}},
+				{changes: map[string]string{"catalogue.json": jigsawsCatalogue, "profile.json": broken},
+					exchanges: []exchange{
+						{"its second, once the profile is broken", newRequest(t, plane, clockAt(10, 0, 1), homeAddress),
+							refused(plane, "blocked: too many live items in this category")},
+					}},
+				{changes: map[string]string{"catalogue.json": catalogueJSON(3),
+					"profile.json": profileJSON("", kindsRule, oneSlot)}, exchanges: []exchange{
+					{"its second, once the profile is mended and the edition in force written back", newRequest(t,
+						plane, clockAt(10, 0, 2), homeAddress),
+						refused(plane, "blocked: too many live items in this category")},
+				}},
+			},
+			log: "reload profile.json: kept the last good copy: --profile: $.rules[0].rule: " +
+				"a rule no package registered\n" +
+				"reload profile.json: loaded again\n",
+		},
+	} {
+		t.Run(each.name, func(t *testing.T) {
+			folder := testkit.TempDir(t, map[string]string{"profile.json": profileJSON("", kindsRule, oneSlot),
+				"catalogue.json": each.catalogue})
+			p := startPolicy(t, "--profile", filepath.Join(folder, "profile.json"), "--state", t.TempDir(),
+				"--catalogue", filepath.Join(folder, "catalogue.json"))
+			for _, step := range each.steps {
+				for name, text := range step.changes {
+					rewrite(t, filepath.Join(folder, name), text)
+				}
+				talk(t, p, step.exchanges)
+			}
+			if log, status := p.end(); status != 0 || log != each.log {
+				t.Errorf("the program ended with status %d and the log\n%s\nwant 0 and\n%s", status, log, each.log)
 			}
 		})
 	}

@@ -19,22 +19,33 @@ type builtProfile struct {
 	answersOtherTypes bool
 }
 
-// loadProfile reads the catalogue o names, if any, and the profile, with the list files beside it, through files,
-// which watch each, and builds the profile. Its error is a fileFault, naming the flag of the file at fault.
-func (o options) loadProfile(files *reload.Files) (*builtProfile, error) {
+// ruleFiles builds the plugin's rules from its files: the profile, the list files beside it, and the catalogue in
+// force. It keeps the edition of the catalogue the last build that worked took, so an older copy of the catalogue,
+// sent again or restored, never replaces a newer one while the plugin runs: as it starts, the plugin takes the file's
+// edition, whatever it is. A reload.File calls its load one build at a time.
+type ruleFiles struct {
+	profile, catalogue string // the files --profile and --catalogue name; catalogue is "" for none
+	edition            int    // the edition of the catalogue the last build that worked took; 0 before the first
+}
+
+// load reads the catalogue in force, if the plugin has one, and the profile, with the list files beside it, through
+// files, which watch each, and builds the profile. Its error is a fileFault, naming the flag of the file at fault: a
+// catalogue older than the edition in force is refused at its $.version (catalogue.Stale), so the rules built with
+// the newer keep answering.
+func (r *ruleFiles) load(files *reload.Files) (*builtProfile, error) {
 	floor, versions := 0, listingVersions(nil)
-	if o.catalogue != "" {
-		data, err := files.ReadFile(o.catalogue)
+	if r.catalogue != "" {
+		data, err := files.ReadFile(r.catalogue)
 		if err != nil {
 			return nil, fileFault{flag: "--catalogue", err: describe(err)}
 		}
-		inForce, err := catalogue.Parse(data, 0)
+		inForce, err := catalogue.Parse(data, r.edition)
 		if err != nil {
 			return nil, fileFault{flag: "--catalogue", err: err}
 		}
 		floor, versions = inForce.Version(), listingVersions(inForce)
 	}
-	loaded, err := profile.Load(files.Folder(filepath.Dir(o.profile)), filepath.Base(o.profile))
+	loaded, err := profile.Load(files.Folder(filepath.Dir(r.profile)), filepath.Base(r.profile))
 	if err != nil {
 		return nil, fileFault{flag: "--profile", err: describe(err)}
 	}
@@ -42,6 +53,7 @@ func (o options) loadProfile(files *reload.Files) (*builtProfile, error) {
 	if err != nil {
 		return nil, fileFault{flag: "--profile", err: err}
 	}
+	r.edition = floor
 	return &builtProfile{chain: built, answersOtherTypes: loaded.AnswersOtherTypes()}, nil
 }
 
