@@ -38,9 +38,9 @@ import NamusKitPlacesNostr
 ///   two versions made in the same second relays keep the one with the lower event ID (NIP-01), which may be the
 ///   earlier one.
 /// - **Where it goes.** Each change goes to the app's relay, whose answer decides it, and once the relay has it, to the
-///   mirrors, whose answers never do; one the relay holds for review is in review, and isn't copied. The answers mean
-///   what `NostrAreaPostService` says, and a rule that names a field of the event (`[rule@field]`) is a
-///   `ListingProblem` with the part of the listing that field carries.
+///   mirrors, whose answers never decide a listing's version; one the relay holds for review is in review, and isn't
+///   copied. The answers mean what `NostrAreaPostService` says, and a rule that names a field of the event
+///   (`[rule@field]`) is a `ListingProblem` with the part of the listing that field carries.
 /// - **Searching** asks the app's relay for a search's category, its cells, and its price's bands when there are few
 ///   enough, a page of posts at a time, and matches each listing on the device, as `AreaListingService` searches:
 ///   prices and money attributes in the configuration's currency alone, so a listing priced in another matches no
@@ -50,7 +50,10 @@ import NamusKitPlacesNostr
 ///   lifetime, and no deletion follows it. A deletion (NIP-09) of its address, sent when its owner deletes it, goes to
 ///   the app's relay and to every relay the area service recorded, in the file store, as holding a version of it, so
 ///   it reaches a mirror the app has since dropped, after a relaunch too; a mirror that never took the listing isn't
-///   sent it. The pool reaches a relay it has none for through one its `makeRelay` makes.
+///   sent it. While one that took it may take the deletion when it's sent again, as when the pool defers it there for
+///   the relay's health or the relay fails, the delete fails in a way the centre's outbox sends again, rate-limited
+///   for the wait given or unavailable, until the mirror has it or refuses it for good. The pool reaches a relay it
+///   has none for through one its `makeRelay` makes.
 /// - **Photos** go to the first of the `BlossomClient`'s servers, prepared on the device first, and come off them
 ///   when no listing shows them any more, as `AreaListingService` says.
 /// - **Saved listings** are the person's private bookmark list (NIP-51, kind 10003) on the app's relay, sealed to their

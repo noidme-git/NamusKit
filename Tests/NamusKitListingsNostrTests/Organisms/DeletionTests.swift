@@ -9,8 +9,8 @@ import Testing
 
 /// Where a listing goes and how it leaves, on the app's relay and a public mirror: each version to both, a sale
 /// published as sold to both, and a deletion (NIP-09) to every relay each version went to, after the sold version, even
-/// once the app has dropped the mirror and started again; a relay the pool has none for reached through one the app
-/// makes.
+/// once the app has dropped the mirror and started again, the delete sent again while a mirror may take it later; a
+/// relay the pool has none for reached through one the app makes.
 @Suite(.timeLimit(.minutes(1)))
 struct DeletionTests {
     let market: Marketplace
@@ -66,6 +66,35 @@ struct DeletionTests {
 
         #expect(await kinds(sentTo: market.app) == [.listing, .deletion])
         #expect(await kinds(sentTo: market.mirror) == [.listing])
+    }
+
+    /// A mirror that took the listing answers its deletion in a way sending it again may change: a rate limit, its own
+    /// error, a want of credentials. The delete fails in a way the centre's outbox sends again, and the same delete,
+    /// after a relaunch, reaches the mirror.
+    @Test(arguments: [
+        ("rate-limited: slow down", ListingsError.rateLimited(retryAfter: nil)),
+        ("error: try later", ListingsError.networkUnavailable),
+        ("auth-required: who are you", ListingsError.networkUnavailable)
+    ])
+    func aMirrorThatMayTakeTheDeletionLaterFailsTheDeleteUntilItDoes(
+        refusal: String,
+        error: ListingsError
+    ) async throws {
+        let id = try await market.service().create(in: Samples.bicycles, Samples.content(), key: Samples.write).id
+        market.advance(by: 60)
+        await market.mirror.setPolicy { event in event.kind == .deletion ? RelayReason(refusal) : nil }
+
+        await #expect(throws: error) {
+            try await market.service().delete(id, key: .sample("delete-1"))
+        }
+        #expect(await market.mirror.storedEvents.map(\.kind) == [.listing])
+
+        await market.mirror.setPolicy { _ in nil }
+        market.advance(by: 60)
+        try await market.service().delete(id, key: .sample("delete-1"))
+
+        #expect(await kinds(sentTo: market.mirror) == [.listing, .deletion, .deletion])
+        #expect(await market.mirror.storedEvents.filter { $0.kind == .listing }.isEmpty)
     }
 
     @Test func theAppsRelaysRefusalOfTheDeletionIsTheKitsError() async throws {

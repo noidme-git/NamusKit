@@ -61,9 +61,11 @@ A listing goes to the app's relay, and once that relay shows it, to the configur
 never fails the change, and a listing the relay holds for review isn't copied. A sale publishes the listing as sold
 until the policy's sold lifetime ends, so a relay that ignores deletions shows it sold; a deletion is sent only when
 its owner deletes it. The relays each listing reached are recorded, so its deletion reaches the app's relay and each of
-them, even a mirror the app has since dropped, through a relay the pool's `makeRelay` makes for it. The app's relay's
-answer decides each change, as `NostrAreaPostService` reads it and `AreaListingService` names it: an `invalid:` answer
-whose rule names a listing's tag as its field is that field's problem, as ``ListingEventCodec`` lists.
+them, even a mirror the app has since dropped, through a relay the pool's `makeRelay` makes for it; while one of them
+may take the deletion when it's sent again, as when the pool defers it there or the relay fails, the delete fails in a
+way the centre's outbox sends again, until that relay has it. The app's relay's answer decides each change, as
+`NostrAreaPostService` reads it and `AreaListingService` names it: an `invalid:` answer whose rule names a listing's
+tag as its field is that field's problem, as ``ListingEventCodec`` lists.
 
 ### Photos, saved listings and moderation
 

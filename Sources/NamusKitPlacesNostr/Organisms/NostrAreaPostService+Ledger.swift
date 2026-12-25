@@ -114,13 +114,20 @@ extension NostrAreaPostService {
 
     /// Withdraws `targets`, once for `key`: a deletion (NIP-09) of each, by the key that signed it, to every configured
     /// relay and every relay it was recorded on, or every mirror when no record of it was kept, as it may be on any of
-    /// them. Done once each configured relay has the deletion; a mirror that failed or didn't answer stays recorded, so
-    /// a later withdrawal of the post tries it again, and so does a recorded relay the relay service no longer holds,
-    /// which isn't sent it. Someone else's posts are left out. Sent again with `key` while the first is being sent, it
-    /// waits for that one's answer; a withdrawal runs to its answer even when the task that asked for it is cancelled.
+    /// them. A relay that answers the deletion for good is done with it, and no longer recorded: it took it or had it,
+    /// or refused it in a way sending it again won't change. The withdrawal is done once each configured relay has the
+    /// deletion and no other relay it went to may take it when it's sent again. While one may, as when the relay
+    /// service deferred the deletion there for the relay's health, or the relay failed, didn't answer in time, was
+    /// rate-limited, erred or wants credentials, the withdrawal fails in a way that's sent again, its other deletions
+    /// sent first, and the same withdrawal sent again with `key` reaches the relays still recorded, after a relaunch
+    /// too. A recorded relay the relay service no longer holds isn't sent it, and stays recorded until a withdrawal
+    /// reaches it. Someone else's posts are left out. Sent again with `key` while the first is being sent, it waits
+    /// for that one's answer; a withdrawal runs to its answer even when the task that asked for it is cancelled.
     ///
     /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, ``AreaPostError/unavailable`` when
-    ///   where a post went can't be read now, before anything is sent, and what the relays' answers mean.
+    ///   where a post went can't be read now, before anything is sent, and what the configured relays' answers mean.
+    ///   While another relay may take a deletion later, ``AreaPostError/rateLimited(retryAfter:)``, for the longest
+    ///   wait given, when one was deferred or rate-limited, and ``AreaPostError/unavailable`` otherwise.
     public func withdraw(
         _ targets: Set<AreaPost<Body>.Target>,
         key: AreaPost<Body>.WriteKey
@@ -138,17 +145,28 @@ extension NostrAreaPostService {
             throw .unsupported
         }
         let requests = try await withdrawals(of: targets)
+        var pending = PendingRelays()
         for withdrawal in requests {
-            try await send(withdrawal, key: key)
+            pending.formUnion(try await send(withdrawal, key: key))
+        }
+        if let failure = pending.error {
+            log.warning("""
+                \(pending.relays.count) relay(s) may take write \(redacted: key.rawValue)'s deletion when it's sent \
+                again: \(failure)
+                """)
+            throw failure
         }
         let named = requests.reduce(0) { $0 + $1.ids.count + $1.addresses.count }
         log.info("Withdrew \(named) of \(targets.count) post(s) in \(requests.count) deletion(s)")
     }
 
-    /// Sends `withdrawal`'s deletion to its relays and the configured ones, and records which have it. It goes
-    /// through the transport, as posts do: signed as it's sent, mined when a relay asks for proof of work, and the same
-    /// deletion sent again when the write is tried again after a lost answer.
-    func send(_ withdrawal: Withdrawal, key: AreaPost<Body>.WriteKey) async throws(AreaPostError) {
+    /// Sends `withdrawal`'s deletion to its relays and the configured ones, records which have it, and gives those of
+    /// its relays that may take it when it's sent again. It goes through the transport, as posts do: signed as it's
+    /// sent, mined when a relay asks for proof of work, and the same deletion sent again when the write is tried again
+    /// after a lost answer.
+    ///
+    /// - Throws: What the configured relays' answers mean, as for a post.
+    func send(_ withdrawal: Withdrawal, key: AreaPost<Body>.WriteKey) async throws(AreaPostError) -> PendingRelays {
         let unsigned: UnsignedEvent
         do throws(NostrError) {
             unsigned = try UnsignedEvent.deletion(
@@ -189,6 +207,7 @@ extension NostrAreaPostService {
             log.warning("The relays didn't take write \(redacted: key.rawValue): \(public: result.verdict), \(failure)")
             throw failure
         }
+        return Self.pending(of: withdrawal.relays, in: result, held: configuration.heldAnswer)
     }
 
     /// A deletion to send, of posts one key signed: the signer, the posts by ID and by address with their kinds, the

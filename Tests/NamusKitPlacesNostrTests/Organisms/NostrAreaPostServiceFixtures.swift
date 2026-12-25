@@ -197,6 +197,81 @@ final class RelayGroup: RelayService {
     }
 }
 
+/// Relays standing for others, where a test scripts the next answers of relays a plan doesn't need: while an answer is
+/// queued for a relay, the next event a plan names it for doesn't go there, and the answer stands for the relay's own,
+/// an outcome or the wait a pool's health defers the event for. Everything else goes to the relays underneath, which
+/// give the verdict.
+final class ScriptedAnswers: RelayService {
+    /// What stands for a relay's answer to one event.
+    enum Answer: Sendable {
+        /// The relay's answer.
+        case outcome(PublishOutcome)
+        /// The event deferred at the relay for its health, for the wait until it takes writes again.
+        case deferral(Duration)
+    }
+
+    let relays: any RelayService
+    private let script = Mutex<[URL: [Answer]]>([:])
+
+    init(_ relays: any RelayService) {
+        self.relays = relays
+    }
+
+    /// Queues `answers` for the next events a plan names the relay at `url` for, in order.
+    func script(_ answers: Answer..., at url: URL) {
+        script.withLock { $0[url, default: []] += answers }
+    }
+
+    func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
+        guard let named = plan.relays else { return await relays.publish(event, plan: plan) }
+        let scripted = script.withLock { script in
+            var taken: [URL: Answer] = [:]
+            for url in named where script[url]?.isEmpty == false {
+                taken[url] = script[url]?.removeFirst()
+            }
+            return taken
+        }
+        var rest = plan
+        rest.relays = named.subtracting(scripted.keys)
+        let result = await relays.publish(event, plan: rest)
+        var outcomes = result.outcomes
+        var deferred = result.deferred
+        for (url, answer) in scripted {
+            switch answer {
+            case .outcome(let outcome): outcomes[url] = outcome
+            case .deferral(let wait): deferred[url] = wait
+            }
+        }
+        return PublishResult(eventID: result.eventID, outcomes: outcomes, deferred: deferred, verdict: result.verdict)
+    }
+
+    func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?
+    ) async throws(NostrError) -> Subscription {
+        try await relays.subscribe(to: filters, on: urls, id: id, resume: cursor)
+    }
+
+    func unsubscribe(_ subscription: Subscription) async {
+        await relays.unsubscribe(subscription)
+    }
+
+    func connectedRelays() async -> Set<URL> {
+        await relays.connectedRelays()
+    }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        try await relays.fetch(filters, on: urls, pageSize: pageSize, after: cursor)
+    }
+}
+
 /// A relay that ignores the filters a read asks with, as a careless or hostile one may: every subscription and every
 /// fetch gets every event the relay underneath holds. It publishes as that relay does.
 struct FilterIgnoringRelay: RelayService {

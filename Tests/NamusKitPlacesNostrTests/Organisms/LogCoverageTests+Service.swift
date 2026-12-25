@@ -208,6 +208,29 @@ extension LogCoverageTests {
         expectNothingPersonal(hiding: await personal(sentTo: [harness.relay]))
     }
 
+    @Test func aServiceLogsAWithdrawalARelayMayTakeLater() async throws {
+        let harness = ServiceHarness()
+        let mirror = InMemoryRelay(url: ServiceSample.mirrorURL, now: { [clock = harness.clock] in clock.date })
+        let configuration = NostrAreaPostService<NoticeCodec>.Configuration(
+            relays: [ServiceSample.relayURL], mirrors: [ServiceSample.mirrorURL]
+        )
+        let service = harness.service(over: RelayGroup([harness.relay, mirror]), configuration: configuration, log: log)
+        let notice = try await service.publish(Self.alicesNotice, key: Self.write("umbrella")).post
+        await mirror.setPolicy { event in event.kind == .deletion ? RelayReason("error: alice's disk is full") : nil }
+
+        await #expect(throws: AreaPostError.unavailable) {
+            try await service.withdraw([.post(notice.id)], key: Self.write("withdraw"))
+        }
+
+        let withdrawal = token(Self.write("withdraw"))
+        expectEntry(
+            .warning,
+            Self.posts,
+            "1 relay(s) may take write \(withdrawal)'s deletion when it's sent again: AreaPostError.unavailable"
+        )
+        expectNothingPersonal(hiding: await personal(sentTo: [harness.relay, mirror]))
+    }
+
     // MARK: Where each post went
 
     @Test func aServiceLogsWhatFailsWhereItKeepsWhereEachPostWent() async throws {

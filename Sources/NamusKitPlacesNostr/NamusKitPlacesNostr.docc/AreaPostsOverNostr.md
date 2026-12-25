@@ -58,9 +58,9 @@ A post can be copied to more relays than the app's own, such as public relays, s
 Name them as ``NostrAreaPostService/Configuration/mirrors``, beside the relays a post is published to. A post goes to
 the mirrors only once the relays have it. One held for review isn't copied, then or later, as nothing tells the
 service when the relay approves it: a replaceable post's next version, published once it's approved, goes to the
-mirrors, and a stored post stays on the app's relays. A mirror's answer never decides a write: one that refuses or
-doesn't answer is logged and left. A copy on a relay the app doesn't run may stay there when the post is withdrawn,
-if that relay keeps no deletions.
+mirrors, and a stored post stays on the app's relays. A mirror's answer never decides a publish: one that refuses
+or doesn't answer is logged and left. A copy on a relay the app doesn't run may stay there when the post is
+withdrawn, if that relay keeps no deletions.
 
 ### Where each post went
 
@@ -71,10 +71,15 @@ each address and a `k` tag for each kind, never a deletion's, to every configure
 the posts, so it reaches a mirror the app no longer names, as long as the `RelayService` the service was given still
 holds it: a relay removed from the app's pool isn't sent the deletion, and the record keeps it until a withdrawal
 reaches it. A post with no record, as when it couldn't be kept or the post was published elsewhere, may be on any
-mirror, so its deletion goes to every one. It's done once each configured relay has the deletion; a relay that didn't
-answer stays recorded, and the next withdrawal of the post tries it again. A withdrawal that can't read where its
-posts went, such as while the device is locked, sends nothing and gives `unavailable`, so it can be tried again. The
-app's data wipe erases the record, and the events being sent, through ``NostrAreaPostService/register(into:)``.
+mirror, so its deletion goes to every one. A relay that answers the deletion for good, taking it, having it, or
+refusing it in a way sending it again won't change, is no longer recorded. The withdrawal is done once each
+configured relay has the deletion and no other relay it went to may take it when it's sent again. While one may, as
+when the relay service deferred it there for the relay's health, or the relay failed, didn't answer in time, was
+rate-limited, erred or wants credentials, the withdrawal gives `rateLimited` with the longest wait given, or
+`unavailable` when none was, so the same withdrawal is sent again and reaches the relays still recorded, after a
+relaunch too. A withdrawal that can't read where its posts went, such as while the device is locked, sends nothing and
+gives `unavailable`, so it can be tried again. The app's data wipe erases the record, and the events being sent,
+through ``NostrAreaPostService/register(into:)``.
 
 ### Reading
 

@@ -55,16 +55,69 @@ extension NostrAreaPostService {
         }.keys)
     }
 
-    /// The relays that answered for good: those that took the event, or refused it in a way sending it again won't
-    /// change.
+    /// The relays that answered for good: those that took the event or had it, held it, or refused it in a way sending
+    /// it again won't change.
     static func answered(_ outcomes: [URL: PublishOutcome], held: RelayReason.Pattern?) -> Set<URL> {
-        Set(outcomes.filter { _, outcome in
-            switch outcome {
-            case .accepted: true
-            case .refused(let reason): [.done, .held, .refused].contains(reason.meaning(held: held))
-            case .failed, .timedOut: false
+        Set(outcomes.filter { _, outcome in !mayTakeLater(outcome, held: held) }.keys)
+    }
+
+    /// Whether a relay that answered `outcome` may take the event when it's sent again, as the app's relay's answer
+    /// is read: after a failure, no answer in time, a rate limit, the relay's own error or a want of credentials. One
+    /// that took it or had it, held it, or refused it otherwise, as for want of proof of work, won't, however often the
+    /// same event is sent.
+    static func mayTakeLater(_ outcome: PublishOutcome, held: RelayReason.Pattern?) -> Bool {
+        switch outcome {
+        case .accepted: false
+        case .failed, .timedOut: true
+        case .refused(let reason): [.retrySoon, .retryLater, .needsLogin].contains(reason.meaning(held: held))
+        }
+    }
+
+    /// Those of `relays` that may take the deletion `result` answers when it's sent again: each the relay service
+    /// deferred it at for the relay's health, with the wait until it takes writes again, and each whose answer, read
+    /// as ``mayTakeLater(_:held:)`` reads it, says so, with the wait a rate-limited one asks for.
+    static func pending(
+        of relays: Set<URL>,
+        in result: PublishResult,
+        held: RelayReason.Pattern?
+    ) -> PendingRelays {
+        var pending = PendingRelays()
+        for url in relays {
+            if let wait = result.deferred[url] {
+                pending.relays.insert(url)
+                pending.waits.append(wait)
+            } else if let outcome = result.outcomes[url], mayTakeLater(outcome, held: held) {
+                pending.relays.insert(url)
+                if case .refused(let reason) = outcome, reason.meaning(held: held) == .retrySoon {
+                    pending.waits.append(reason.retryAfter)
+                }
             }
-        }.keys)
+        }
+        return pending
+    }
+
+    /// The relays a withdrawal's deletions may still reach when they're sent again, and the waits they ask for.
+    struct PendingRelays {
+        /// The relays that may take a deletion when it's sent again.
+        var relays: Set<URL> = []
+        /// The wait of each that asks to wait rather than failed: one deferred for its health, and one rate-limited,
+        /// nil when it gave no wait.
+        var waits: [Duration?] = []
+
+        /// What the withdrawal throws while a relay is pending: ``AreaPostError/rateLimited(retryAfter:)``, for the
+        /// longest wait given, when one asks to wait, else ``AreaPostError/unavailable``; nil when none is pending.
+        var error: AreaPostError? {
+            if relays.isEmpty {
+                return nil
+            }
+            return waits.isEmpty ? .unavailable : .rateLimited(retryAfter: waits.compactMap(\.self).max())
+        }
+
+        /// Adds the relays another deletion of the withdrawal may still reach.
+        mutating func formUnion(_ other: Self) {
+            relays.formUnion(other.relays)
+            waits += other.waits
+        }
     }
 
     /// The post `draft` became as the event `id`, by `author`, when its event can't be read back: one the transport

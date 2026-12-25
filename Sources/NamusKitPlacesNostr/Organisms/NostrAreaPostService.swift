@@ -32,16 +32,20 @@ import Synchronization
 ///   asks for is ``AreaPostError/rateLimited(retryAfter:)``; no answer is ``AreaPostError/unavailable``; and any other
 ///   refusal is ``AreaPostError/refused``.
 /// - **Mirrors.** Once the relays have a post, it's copied to the configured mirrors, such as public relays, so people
-///   who read there find it. A mirror's answer never decides a write: one that refuses or doesn't answer is logged and
-///   left. A post held for review isn't copied, then or later, as nothing tells the service when the relay approves
-///   it: a replaceable post's next version, published once it's approved, is copied, and a stored post never is.
+///   who read there find it. A mirror's answer never decides a publish: one that refuses or doesn't answer is logged
+///   and left. A post held for review isn't copied, then or later, as nothing tells the service when the relay
+///   approves it: a replaceable post's next version, published once it's approved, is copied, and a stored post never
+///   is.
 /// - **Where each post went** is kept in the file store, by its ID or address: the relays that took it, mirrors among
 ///   them. Withdrawing sends a deletion (NIP-09), with an `e` tag for each ID, an `a` for each address and a `k` for
 ///   each kind, never a deletion's, to every configured relay and every relay recorded for the posts, or every mirror
 ///   for a post with no record; through the transport as posts go: mined when a relay asks for proof of work, and the
-///   same deletion sent again when a withdrawal is tried again after a lost answer. A recorded relay is reached only
-///   while the `RelayService` still holds it: one removed from the app's pool isn't sent the deletion, and stays
-///   recorded until a withdrawal reaches it.
+///   same deletion sent again when a withdrawal is tried again after a lost answer. A relay that answers it for good is
+///   no longer recorded. While a relay that took a post may take its deletion when it's sent again, as when the
+///   relay service defers it there or the relay fails, the withdrawal fails in a way that's sent again, so the same
+///   withdrawal reaches it: ``AreaPostError/rateLimited(retryAfter:)`` for a wait, else
+///   ``AreaPostError/unavailable``. A recorded relay is reached only while the `RelayService` still holds it: one
+///   removed from the app's pool isn't sent the deletion, and stays recorded until a withdrawal reaches it.
 /// - **A write is answered once for its key** while the service runs. One that throws leaves its key without an
 ///   answer: sent again, the transport sends the same event, which a relay that has it answers as a duplicate, so
 ///   trying again after a lost answer, a relaunch among them, never posts twice. The answers themselves are kept in
@@ -63,7 +67,8 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
         /// The relays posts are published to and read from; nil, the default, for every relay of the service given.
         public var relays: Set<URL>?
         /// Relays of the service given that each post is copied to once the relays have it, such as public relays;
-        /// none by default. Name them only beside ``relays``: their answers never decide a write.
+        /// none by default. Name them only beside ``relays``: their answers never decide a publish, and a post's
+        /// withdrawal is sent again while one that took the post may take its deletion later.
         public var mirrors: Set<URL>
         /// The most posts a page holds, from 1 to 380; 100 by default.
         public var pageSize: Int

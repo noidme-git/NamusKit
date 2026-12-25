@@ -7,10 +7,9 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// The service on a real pool whose health defers a write at a relay. A mirror resting or with its writes paused isn't
-/// done with a listing it holds: the app's relay's answer decides the deletion, and the mirror stays recorded, so the
-/// listing's next deletion reaches it. A change the app's relay's paused writes keep back fails in a way that's sent
-/// again. Each reaches its relay once the pool's clock ends the wait.
+/// The service on a real pool whose health defers a write at a relay, a mirror resting or with its writes paused, or
+/// the app's relay with its writes paused: that relay isn't done with the change, which fails in a way that's sent
+/// again, and reaches it once the pool's clock ends the wait.
 @Suite(.timeLimit(.minutes(1)))
 struct DeferredRelaysTests {
     let clock = ManualClock()
@@ -53,8 +52,10 @@ struct DeferredRelaysTests {
         return serving
     }
 
+    /// The mirror takes the listing, then its health defers writes to it: paused after a rate limit, or resting after
+    /// errors, while the app's relay takes the deletion.
     @Test(arguments: [["rate-limited: slow down"], Array(repeating: "error: the disk is full", count: 3)])
-    func aMirrorThePoolDefersADeletionAtIsSentTheNextOneOnceItsWaitEnds(answers: [String]) async throws {
+    func aMirrorThePoolDefersAtIsSentTheDeletionOnceItsWaitEnds(answers: [String]) async throws {
         let (service, pool) = service(over: [app, mirror])
         let serving = try await start(pool, serving: [app, mirror])
         let listing = try await service.create(in: Samples.bicycles, Samples.content(), key: .sample("write-0")).id
@@ -63,15 +64,24 @@ struct DeferredRelaysTests {
             _ = try await service.create(in: Samples.bicycles, Samples.content(), key: .sample("write-\(index + 1)"))
         }
 
-        try await service.delete(listing, key: .sample("delete-1"))
+        let error = await #expect(throws: ListingsError.self) {
+            try await service.delete(listing, key: .sample("delete-1"))
+        }
+        let wait = try #require(Self.wait(of: error), "The delete waits for the mirror: \(String(describing: error))")
         #expect(await mirror.received.map(\.kind).contains(.deletion) == false)
 
-        clock.advance(by: .seconds(60))
-        try await service.delete(listing, key: .sample("delete-2"))
+        clock.advance(by: wait)
+        try await service.delete(listing, key: .sample("delete-1"))
 
         #expect(await mirror.received.last?.kind == .deletion)
         await pool.stop()
         serving.forEach { $0.cancel() }
+    }
+
+    /// The wait a rate-limited change was given, nil for any other error or none.
+    static func wait(of error: ListingsError?) -> Duration? {
+        guard case .rateLimited(let wait)? = error else { return nil }
+        return wait
     }
 
     @Test func aChangeThePoolDefersAtTheAppsRelayIsSentAgainOnceItsWaitEnds() async throws {

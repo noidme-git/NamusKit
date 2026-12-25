@@ -6,8 +6,8 @@ import NamusKitPlacesNostr
 import NamusKitTesting
 import Testing
 
-/// Posts copied to mirrors, and where each went: the app's relay decides a write, a mirror never does, and a
-/// withdrawal reaches every relay a post was recorded on, after a relaunch too.
+/// Posts copied to mirrors, and where each went: the app's relay decides a publish, a mirror never does, and a
+/// withdrawal reaches every relay a post was recorded on, after a relaunch too, sent again while one may take it later.
 @Suite("Area posts reach the mirrors, and their withdrawals every relay that took them", .timeLimit(.minutes(1)))
 struct NostrAreaPostServiceMirrorTests {
     let store = FaultInjectingFileStore()
@@ -133,17 +133,20 @@ struct NostrAreaPostServiceMirrorTests {
         #expect(await mirror.storedEvents.filter { $0.kind != .deletion }.isEmpty)
     }
 
-    @Test("A mirror the withdrawal didn't reach stays recorded, and the next withdrawal of the post reaches it")
-    func unreachedMirrorIsTriedAgain() async throws {
+    @Test("A mirror the withdrawal didn't reach leaves it unavailable, and the same withdrawal sent again reaches it")
+    func unreachedMirrorGetsTheSameWithdrawalAgain() async throws {
         let service = service()
         let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+        let key = ServiceSample.writeKey("withdraw")
         await mirror.setReachable(false)
 
-        try await service.withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw"))
+        await #expect(throws: AreaPostError.unavailable) {
+            try await service.withdraw([.post(post.id)], key: key)
+        }
         #expect(await mirror.storedEvents.map(\.kind) == [NoticeCodec.stored])
 
         await mirror.setReachable(true)
-        try await service.withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw again"))
+        try await service.withdraw([.post(post.id)], key: key)
         #expect(await mirror.storedEvents.map(\.kind) == [.deletion])
     }
 
