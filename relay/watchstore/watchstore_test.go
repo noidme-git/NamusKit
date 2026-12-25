@@ -1,12 +1,17 @@
 package watchstore_test
 
 import (
+	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/watch"
@@ -302,4 +307,95 @@ func TestTheStoreKeepsItsOwnCopy(t *testing.T) {
 	got.Cells[1], got.Pass[1] = "yyyyy", 0x01
 	want := sample()
 	holds(t, store, key, &want)
+}
+
+// The journal stays about as long as the watches the store keeps, however often they're replaced, deleted or end,
+// and the store opened again holds the same watches.
+func TestTheJournalStaysAboutAsLongAsTheWatches(t *testing.T) {
+	dir, clock := t.TempDir(), testkit.NewManualClock(now)
+	kept, deleted, w := watch.Key{Owner: alice, ID: "bikes"}, watch.Key{Owner: bob, ID: "books"}, sample()
+	short := sample()
+	short.Expires = now.Add(time.Minute)
+
+	store := open(t, dir, clock)
+	for range 300 {
+		put(t, store, kept, w)
+	}
+	for range 100 {
+		put(t, store, deleted, w)
+		if err := store.Delete(deleted); err != nil {
+			t.Fatalf("Delete = %v", err)
+		}
+	}
+	for index := range 30 {
+		put(t, store, watch.Key{Owner: bob, ID: strconv.Itoa(index)}, short)
+	}
+	clock.Advance(time.Minute)
+	store.Expire()
+	for range 100 {
+		put(t, store, kept, w)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "watches"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := bytes.Count(data, []byte("\n")); lines > 100 {
+		t.Errorf("the journal holds %d lines for one watch, after 630 changes", lines)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+
+	again := open(t, dir, clock)
+	holds(t, again, kept, &w)
+	holds(t, again, deleted, nil)
+	holds(t, again, watch.Key{Owner: bob, ID: "0"}, nil)
+}
+
+// failingRenames are the system's files, but a rename fails, as on a full disk, so a compaction can't put its file in
+// place.
+type failingRenames struct{ journal.Files }
+
+// Rename refuses.
+func (failingRenames) Rename(from, to string) error {
+	return errors.New("rename refused")
+}
+
+// A compaction that fails leaves the journal and the store as they were, and writes a line to the store's log that
+// holds counts, never a watch; the store opened again holds the same watch.
+func TestACompactionThatFailsIsLogged(t *testing.T) {
+	dir, clock := t.TempDir(), testkit.NewManualClock(now)
+	// A new journal is put in place by a rename too, so it's made first.
+	if err := open(t, dir, clock).Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+	var lines []string
+	store, err := watchstore.Open(watchstore.Options{
+		Dir: dir, Name: "watches", Limits: watchstore.DefaultLimits(), Now: clock.Now,
+		Files: failingRenames{journal.SystemFiles()}, Log: func(line string) { lines = append(lines, line) },
+	})
+	if err != nil {
+		t.Fatalf("Open = %v", err)
+	}
+	key, w := watch.Key{Owner: alice, ID: "bikes"}, sample()
+	for range 100 {
+		put(t, store, key, w)
+	}
+	holds(t, store, key, &w)
+	if len(lines) == 0 {
+		t.Error("no line logged")
+	}
+	for _, line := range lines {
+		for _, value := range []string{alice, key.ID, w.Cells[0], w.Topics[0], w.Labels[0], w.LabelNamespace} {
+			if strings.Contains(line, value) {
+				t.Errorf("a log line holds a watch's value %q: %q", value, line)
+			}
+		}
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+
+	again := open(t, dir, clock)
+	holds(t, again, key, &w)
 }

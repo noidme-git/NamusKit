@@ -15,12 +15,16 @@
 // otherwise fill. A watch that has ended keeps its place until Expire drops it, so what the store holds stays within
 // them; a matcher calls Expire now and then, such as each minute.
 //
+// The journal stays about as long as the watches kept: once it holds more than twice their lines, and some, the store
+// compacts it to a line for each watch that hasn't ended.
+//
 // Level: organism.
 package watchstore
 
 import (
 	"bytes"
 	"cmp"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -81,21 +85,28 @@ type Options struct {
 	Now func() time.Time
 	// Files are where the journal is kept; nil means the system's.
 	Files journal.Files
-	// Log takes a line for each thing the journal recovers from, which names the journal and a count, never a watch;
-	// nil means none.
+	// Log takes a line for each thing the store and its journal recover from, such as a compaction that failed, which
+	// names the journal and counts, never a watch; nil means none.
 	Log func(line string)
 }
 
 // Store is a matcher's watches. Several goroutines may use it at once.
 type Store struct {
 	journal *journal.Journal[record]
+	name    string
 	now     func() time.Time
 	limits  Limits
+	log     func(line string)
 
 	lock    sync.Mutex
 	watches map[watch.Key]watch.Watch
 	owned   map[string]int // how many watches each owner keeps
+	lines   int            // how many lines the journal holds after its header
 }
+
+// compactionSlack is how many lines the journal holds past twice the watches' before the store compacts it, so a
+// store of few watches isn't compacted at each change.
+const compactionSlack = 64
 
 // Open opens the store o names: it opens its journal, making a new one when there's none, and replays it, keeping
 // every watch it holds that hasn't ended, even past the limits, as limits made smaller take effect for new watches.
@@ -113,14 +124,15 @@ func Open(o Options) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{
-		journal: j, now: o.Now, limits: o.Limits,
+		journal: j, name: o.Name, now: o.Now, limits: o.Limits, log: o.Log,
 		watches: make(map[watch.Key]watch.Watch), owned: make(map[string]int),
 	}
 	now := s.now()
-	if err := j.Replay(func(r record) error { s.apply(r, now); return nil }); err != nil {
+	if err := j.Replay(func(r record) error { s.apply(r, now); s.lines++; return nil }); err != nil {
 		j.Close()
 		return nil, err
 	}
+	s.compactIfLong()
 	return s, nil
 }
 
@@ -146,7 +158,9 @@ func (s *Store) Put(key watch.Key, w watch.Watch) error {
 	if err := s.journal.Append(record{Owner: key.Owner, ID: key.ID, Watch: &line}); err != nil {
 		return err
 	}
+	s.lines++
 	s.keep(key, w)
+	s.compactIfLong()
 	return nil
 }
 
@@ -165,7 +179,9 @@ func (s *Store) Delete(key watch.Key) error {
 	if err := s.journal.Append(record{Owner: key.Owner, ID: key.ID}); err != nil {
 		return err
 	}
+	s.lines++
 	s.drop(key)
+	s.compactIfLong()
 	return nil
 }
 
@@ -213,6 +229,41 @@ func (s *Store) apply(r record, now time.Time) {
 		return
 	}
 	s.keep(key, watch.Watch(*r.Watch))
+}
+
+// compactIfLong compacts the journal once it holds more than twice the watches' lines, and compactionSlack, to a
+// line for each watch that hasn't ended. A compaction that fails leaves the journal as it was, and is logged; the
+// next change tries again. The caller holds the lock, or owns s alone.
+func (s *Store) compactIfLong() {
+	if s.lines <= 2*len(s.watches)+compactionSlack {
+		return
+	}
+	now := s.now()
+	kept := 0
+	snapshot := func(yield func(record) bool) {
+		for key, w := range s.watches {
+			if hasEnded(w, now) {
+				continue
+			}
+			line := stored(w)
+			kept++
+			if !yield(record{Owner: key.Owner, ID: key.ID, Watch: &line}) {
+				return
+			}
+		}
+	}
+	if err := s.journal.Compact(snapshot); err != nil {
+		s.logf("watchstore %s: compacting the journal failed; lines=%d watches=%d", s.name, s.lines, len(s.watches))
+		return
+	}
+	s.lines = kept
+}
+
+// logf writes a line to the store's log, if it has one.
+func (s *Store) logf(format string, values ...any) {
+	if s.log != nil {
+		s.log(fmt.Sprintf(format, values...))
+	}
 }
 
 // keep keeps w under key, counting it for its owner when key had none. The caller holds the lock, or owns s alone.
