@@ -82,6 +82,9 @@ public final class NearbyChannelsModel {
     @ObservationIgnored var isStarted = false
     /// Counts the times the channels are found, so a slower one for an older radius is dropped.
     @ObservationIgnored var refreshID = 0
+    /// How many of the person's requests for permission are under way: each finds the channels itself, so a grant the
+    /// permission's updates report meanwhile doesn't find them again and drop what the request finds.
+    @ObservationIgnored var permissionRequests = 0
 
     /// Creates a model. It reads nothing until ``start()``.
     ///
@@ -164,6 +167,8 @@ public final class NearbyChannelsModel {
     /// authorization, and its errors and end reasons keep that word.
     public func requestPermission() async {
         log.info("Asking for location permission")
+        permissionRequests += 1
+        defer { permissionRequests -= 1 }
         let authorization = await locator.requestAuthorization(.whileInUse)
         applyPermission(authorization)
         if authorization.allowsUpdates {
@@ -271,6 +276,10 @@ public final class NearbyChannelsModel {
         applyPermission(authorization)
         if authorization.allowsUpdates {
             guard !couldLocate || channels.isEmpty else { return }
+            guard permissionRequests == 0 else {
+                log.debug("Not finding the channels for the grant again: the request for it finds them")
+                return
+            }
             tasks.run(.refresh, Task { [weak self] in await self?.refresh() })
         } else {
             refreshID += 1

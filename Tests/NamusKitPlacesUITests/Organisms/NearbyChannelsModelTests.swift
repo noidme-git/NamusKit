@@ -68,6 +68,20 @@ struct NearbyChannelsModelTests {
         #expect(refused.permission == .restricted)
     }
 
+    @Test("A grant the person asked for finds the channels once, by the time the asking returns")
+    func requestPermissionFindsOnce() async {
+        let world = World(authorization: .notDetermined)
+        let model = world.channels()
+        await model.start()
+        let asking = Task { await model.requestPermission() }
+        // The permission's own updates report the grant while the asking still looks for a location.
+        #expect(await eventually { world.logged(.notice, "places-ui.channels", "Location permission changed") })
+        world.report(Spot.home)
+        await asking.value
+        #expect(model.channels.count == 9)
+        #expect(!world.logged(.debug, "places-ui.channels", "Dropped a location found for an earlier request"))
+    }
+
     @Test("Taking the permission away takes the channels away")
     func permissionTakenAway() async {
         let model = await started()
