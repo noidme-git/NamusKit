@@ -5,6 +5,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strconv"
 
@@ -141,10 +142,15 @@ func (s *site) list(w http.ResponseWriter, r *http.Request, owner string) {
 	writeJSON(w, http.StatusOK, page)
 }
 
-// report answers PUT /report (BUD-09): a signed report of blobs, read up to bloblife.MaxReportBytes and a byte more,
-// handed to the moderators as a ticket draft about each blob it names that the namespace holds. Nothing the report
-// says is kept.
-func (s *site) report(w http.ResponseWriter, r *http.Request) {
+// report answers PUT /report (BUD-09) from client, the address its networks' paces count it by. Once they let it,
+// before a byte of the body is read, it reads a signed report of blobs, up to bloblife.MaxReportBytes and a byte
+// more, and hands it to the moderators as a ticket draft about each blob it names that the namespace holds. Nothing
+// the report says is kept.
+func (s *site) report(w http.ResponseWriter, r *http.Request, client netip.Addr) {
+	if limited, taken := s.reports.take(client); !taken {
+		s.refuse(w, limited)
+		return
+	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, bloblife.MaxReportBytes+1))
 	if err != nil {
 		s.refuse(w, invalid("the request's body ended early"))

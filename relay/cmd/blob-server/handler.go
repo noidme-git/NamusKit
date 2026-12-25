@@ -54,8 +54,8 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				s.preflight(w, r)
 			}
 		})
-	case path == "/report" && s.reports:
-		s.answer(w, r, reportMethods, func() { s.report(w, r) })
+	case path == "/report" && s.reports != nil:
+		s.answer(w, r, reportMethods, func() { s.report(w, r, h.proxy.clientOf(r)) })
 	case isList:
 		s.answer(w, r, listMethods, func() { s.list(w, r, key) })
 	default:
@@ -118,8 +118,8 @@ type proxy struct {
 	header string
 }
 
-// clientOf is the address r comes from, which the quota counts it by: its connection's, or, on a trusted proxy's
-// connection, the address the proxy's header gives; the zero Addr when the proxy gives none.
+// clientOf is the address r comes from, which the quota and the report paces count it by: its connection's, or, on a
+// trusted proxy's connection, the address the proxy's header gives; the zero Addr when the proxy gives none.
 func (p proxy) clientOf(r *http.Request) netip.Addr {
 	at, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {

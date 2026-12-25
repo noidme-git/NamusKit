@@ -27,7 +27,7 @@ type site struct {
 	origins []string // "https://" and each of its hosts: its blobs' URLs, the first its descriptors'
 	rules   blob.Rules
 	words   refusalWords // its refusals' words by their rule's id: its profile's, and the server's for the rest
-	reports bool
+	reports *reportPace  // paces the reports each network sends, where it takes reports; nil where it takes none
 	store   blobstore.Store
 	index   *blobstore.Index
 	life    *bloblife.Lifecycle
@@ -134,6 +134,12 @@ func newSite(p profile, parts siteParts) (*site, error) {
 	if err != nil {
 		return nil, err
 	}
+	var reports *reportPace
+	if p.Reports {
+		if reports, err = newReportPace(p.ReportPace, keyer, parts.clock.Now); err != nil {
+			return nil, err
+		}
+	}
 	sweeper, err := blobstore.NewSweeper(blobstore.SweeperOptions{Index: parts.index, Lifecycle: life,
 		Purger: parts.purger, Origins: origins, Source: parts.storedEvents(),
 		Filter: nostr.Filter{Kinds: p.Sweep.Kinds}, Every: time.Duration(p.Sweep.Every), Clock: parts.clock,
@@ -145,7 +151,7 @@ func newSite(p profile, parts siteParts) (*site, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &site{origins: origins, rules: p.Rules, words: serverWords().with(p.Words), reports: p.Reports,
+	s := &site{origins: origins, rules: p.Rules, words: serverWords().with(p.Words), reports: reports,
 		store: parts.store, index: parts.index, life: life, auth: auth, quota: allowance, sweeper: sweeper,
 		drafts: parts.drafts, counts: lines, authors: authors}
 	s.safety = newSafety(s, parts.classifier != nil, parts.clock)

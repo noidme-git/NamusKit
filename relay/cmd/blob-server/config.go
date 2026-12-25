@@ -218,5 +218,8 @@ func readProfile(path string) (profile, error) {
 	if err := p.checkUploaders(); err != nil {
 		return profile{}, err
 	}
+	if err := p.checkReportPace(); err != nil {
+		return profile{}, err
+	}
 	return p, nil
 }

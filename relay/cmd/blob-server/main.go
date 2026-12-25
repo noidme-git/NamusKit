@@ -8,7 +8,8 @@
 //     rules and hashed as it arrives; HEAD /upload answers the same checks from what the request declares, before any
 //     byte is sent (BUD-06).
 //   - DELETE /<sha256> removes its owner from a blob; GET /list/<pubkey> lists a key's own blobs; and, where the
-//     namespace takes reports, PUT /report hands a report of blobs to the moderators (BUD-09).
+//     namespace takes reports, PUT /report hands a report of blobs to the moderators (BUD-09), as many as each home's
+//     and each site's network may send by the namespace's report pace, counted before a report is read.
 //   - In a namespace with a classifier, each new blob is checked, and served only once it's found clean.
 //   - In a namespace with a relay, the sweeps delete the blobs its events no longer name, and relayKnown uploaders
 //     are the authors of its events. The server reads the events the relay holds through the relay's own scan of its

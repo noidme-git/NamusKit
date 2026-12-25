@@ -19,7 +19,8 @@ import (
 const profileVersion = 1
 
 // profile is a namespace's profile, as its file gives it: what its blobs must be; how they're checked, kept and
-// deleted; who may upload them, and how much. Every value is the app's choice: the server has none of its own.
+// deleted; who may upload and report them, and how much. Every value is the app's choice; where a profile leaves out
+// a bound, a neutral default stands, as each field says.
 type profile struct {
 	// V is the profile format's version.
 	V int `json:"v"`
@@ -33,6 +34,9 @@ type profile struct {
 	MaxOwners int `json:"maxOwners"`
 	// Reports lets anyone report its blobs (BUD-09).
 	Reports bool `json:"reports"`
+	// ReportPace is how many reports each network may send, where the namespace takes reports; a network's pace it
+	// leaves out is the server's (defaultReportPace).
+	ReportPace reportPaceProfile `json:"reportPace"`
 	// Uploaders says which keys may upload.
 	Uploaders uploaders `json:"uploaders"`
 	// Known is how the namespace's relay comes to know a key, for relayKnown uploaders.
