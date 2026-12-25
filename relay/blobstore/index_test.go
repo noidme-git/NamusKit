@@ -406,6 +406,42 @@ func TestAPurgeOwedOutlastsARestartUntilItsDone(t *testing.T) {
 	}
 }
 
+// TestTheIndexCountsItsBlobsAndThePurgesItOwes: Blobs counts each blob the index keeps anything of, its record or a
+// purge it owes for a blob it no longer holds, so a quota that caps it bounds what the index keeps in memory; a blob
+// gone, its purge done, counts no more.
+func TestTheIndexCountsItsBlobsAndThePurgesItOwes(t *testing.T) {
+	index := openIndex(t, &blobstoretest.Store{}, indexOptions(t.TempDir()))
+	checkBlobs := func(when string, want int) {
+		t.Helper()
+		if got := index.Blobs(); got != want {
+			t.Errorf("%s: Blobs = %d, want %d", when, got, want)
+		}
+	}
+	checkBlobs("empty", 0)
+	for _, hash := range []string{first, second} {
+		if _, _, err := index.Update(hash, set(plain(hash))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkBlobs("with two records", 2)
+	if _, _, err := index.Update(first, func(record bloblife.Record) (bloblife.Record, bloblife.Effects, error) {
+		return record, bloblife.Effects{Purge: true}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	checkBlobs("with two records, one owing a purge", 2)
+	if _, _, err := index.Update(second, func(record bloblife.Record) (bloblife.Record, bloblife.Effects, error) {
+		return record, bloblife.Effects{Removal: bloblife.TakenDown, Purge: true}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	checkBlobs("with a record, and a purge owed for a blob gone", 2)
+	if err := index.Purged(second); err != nil {
+		t.Fatal(err)
+	}
+	checkBlobs("once the purge for the blob gone is done", 1)
+}
+
 // syncCounter is the system's files, whose syncs it counts and skips: these tests check what an index writes and how
 // often it syncs, not that the disk keeps it, which package journal's tests check.
 type syncCounter struct {

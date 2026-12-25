@@ -28,8 +28,8 @@ var (
 	elsewhere = netip.MustParseAddr("2001:db8:2:2::1")
 )
 
-// newQuota is a quota by config on clock, with a keyer of its own, and stored as the store's count of its bytes.
-func newQuota(t *testing.T, clock *testkit.ManualClock, config quota.Config, stored func() int64) *quota.Quota {
+// newQuota is a quota by config on clock, with a keyer of its own, and stored as the store's count of what it holds.
+func newQuota(t *testing.T, clock *testkit.ManualClock, config quota.Config, stored func() quota.Stored) *quota.Quota {
 	t.Helper()
 	keyer, err := ratelimit.NewKeyer(testkit.Random("quota keyer"))
 	if err != nil {
@@ -250,7 +250,7 @@ func TestUploadsAtOnceUnderConcurrency(t *testing.T) {
 func TestStoredBytesAreCapped(t *testing.T) {
 	var stored int64 = 600
 	q := newQuota(t, testkit.NewManualClock(time.Unix(1700000000, 0)), quota.Config{MaxStoredBytes: 1000},
-		func() int64 { return stored })
+		func() quota.Stored { return quota.Stored{Bytes: stored, Blobs: 1} })
 	first, err := q.Admit(quota.Upload{Key: alice, From: home, Bytes: 300})
 	if err != nil {
 		t.Fatalf("300 bytes into 1000 holding 600: got %v, want it to pass", err)
@@ -271,10 +271,38 @@ func TestStoredBytesAreCapped(t *testing.T) {
 	}
 }
 
+// The server stores at most MaxStoredBlobs: those its store counts, and those the uploads going now will add, each
+// one blob, however many bytes it has; and an upload that fails frees its place.
+func TestStoredBlobsAreCapped(t *testing.T) {
+	stored := quota.Stored{Bytes: 1 << 30, Blobs: 1}
+	q := newQuota(t, testkit.NewManualClock(time.Unix(1700000000, 0)), quota.Config{MaxStoredBlobs: 3},
+		func() quota.Stored { return stored })
+	first, err := q.Admit(quota.Upload{Key: alice, From: home, Bytes: 300})
+	if err != nil {
+		t.Fatalf("a second blob of 3: got %v, want it to pass", err)
+	}
+	second, err := q.Admit(quota.Upload{Key: bob, From: home, Bytes: 0})
+	if err != nil {
+		t.Fatalf("a third blob of 3, while the second is on its way: got %v, want it to pass", err)
+	}
+	if got := refusal(t, admitOnly(q, bob, 1)); got.Measure != quota.MeasureStoredBlobs || got.Scope != "" {
+		t.Fatalf("a fourth blob of 3: got %q for %q, want MeasureStoredBlobs", got.Measure, got.Scope)
+	}
+	stored.Blobs++ // the store keeps the first, and counts it
+	first.Done()
+	if got := refusal(t, admitOnly(q, bob, 1)); got.Measure != quota.MeasureStoredBlobs {
+		t.Errorf("a fourth blob once the first is kept: got %q, want MeasureStoredBlobs", got.Measure)
+	}
+	second.Done() // the second fails, and the store counts nothing of it
+	if err := admitOnly(q, bob, 1); err != nil {
+		t.Errorf("a third blob once the second failed: got %v, want it to pass", err)
+	}
+}
+
 // A size a request gives, however large, can't wrap the count of bytes stored past the cap.
 func TestStoredBytesCapHoldsForAnyDeclaredSize(t *testing.T) {
 	q := newQuota(t, testkit.NewManualClock(time.Unix(1700000000, 0)), quota.Config{MaxStoredBytes: 1000},
-		func() int64 { return 600 })
+		func() quota.Stored { return quota.Stored{Bytes: 600} })
 	for _, size := range []int{math.MaxInt, math.MaxInt - 599, math.MaxInt - 600} {
 		if got := refusal(t, admitOnly(q, alice, size)); got.Measure != quota.MeasureStored {
 			t.Errorf("a blob of %d bytes: got %q, want MeasureStored", size, got.Measure)
@@ -323,7 +351,7 @@ func TestAdmitRefusesAnUploadWithoutItsParts(t *testing.T) {
 }
 
 func TestNewRefuses(t *testing.T) {
-	stored := func() int64 { return 0 }
+	stored := func() quota.Stored { return quota.Stored{} }
 	keyer, err := ratelimit.NewKeyer(testkit.Random("keyer"))
 	if err != nil {
 		t.Fatalf("NewKeyer: %v", err)
@@ -331,7 +359,7 @@ func TestNewRefuses(t *testing.T) {
 	tests := []struct {
 		name   string
 		config quota.Config
-		stored func() int64
+		stored func() quota.Stored
 	}{
 		{"nothing limited", quota.Config{}, stored},
 		{"an allowance that limits nothing", quota.Config{Allowances: []quota.Allowance{
@@ -349,6 +377,8 @@ func TestNewRefuses(t *testing.T) {
 			{Scope: ratelimit.ScopePublicKey, AtOnce: -1, BlobsPerDay: 1}}}, stored},
 		{"a cap below zero", quota.Config{MaxStoredBytes: -1}, stored},
 		{"a cap with no count of what's stored", quota.Config{MaxStoredBytes: 1000}, nil},
+		{"a cap of blobs below zero", quota.Config{MaxStoredBlobs: -1}, stored},
+		{"a cap of blobs with no count of what's stored", quota.Config{MaxStoredBlobs: 10}, nil},
 		{"MaxEntries below zero", quota.Config{MaxEntries: -1, Allowances: []quota.Allowance{
 			{Scope: ratelimit.ScopePublicKey, BlobsPerDay: 1}}}, stored},
 	}

@@ -1,10 +1,10 @@
 // Package quota decides whether a blob server takes one more upload, by the allowances its operator gives: the bytes
 // and blobs each key, each network and everyone may upload a day, the uploads each may have going at once, and the
-// most bytes the server stores in all. A day's bytes and blobs are token buckets on package ratelimit: a day's worth
-// at once, then refilled at that rate over the day. The quota holds no key or address in clear: a ratelimit.Keyer
-// hashes each.
+// most bytes and blobs the server stores in all. A day's bytes and blobs are token buckets on package ratelimit: a
+// day's worth at once, then refilled at that rate over the day. The quota holds no key or address in clear: a
+// ratelimit.Keyer hashes each.
 //
-// It works on values, the clock it's given and the store's count of its bytes: no I/O and no logging.
+// It works on values, the clock it's given and the store's count of what it holds: no I/O and no logging.
 //
 // Level: molecule.
 package quota
@@ -31,6 +31,8 @@ const (
 	MeasureAtOnce Measure = "uploads at once"
 	// MeasureStored is the bytes the server stores in all.
 	MeasureStored Measure = "bytes stored"
+	// MeasureStoredBlobs is the blobs the server stores in all.
+	MeasureStoredBlobs Measure = "blobs stored"
 )
 
 // Allowance is what each ID of one scope may upload: ratelimit's ScopePublicKey for each uploader's key,
@@ -53,6 +55,9 @@ type Config struct {
 	Allowances []Allowance
 	// MaxStoredBytes is the most bytes the server stores in all; zero doesn't cap them.
 	MaxStoredBytes int64
+	// MaxStoredBlobs is the most blobs the server stores in all, whatever their size, as a server that keeps a record
+	// of each in memory bounds them; zero doesn't cap them.
+	MaxStoredBlobs int
 	// MaxEntries is the most buckets of daily allowances the quota keeps at once, as ratelimit's Config gives it:
 	// zero keeps ratelimit.DefaultMaxEntries. When it's full, the buckets fullest for their size go first.
 	MaxEntries int
@@ -71,8 +76,8 @@ type Upload struct {
 }
 
 // Refusal is an upload the quota doesn't take: the measure it would have passed, whose (the allowance's scope;
-// empty for MeasureStored), and how long until it could pass. A server answers one with 429 Too Many Requests and
-// RetryAfter, or for MeasureStored with 507 Insufficient Storage.
+// empty for MeasureStored and MeasureStoredBlobs), and how long until it could pass. A server answers one with 429 Too
+// Many Requests and RetryAfter, or for MeasureStored and MeasureStoredBlobs with 507 Insufficient Storage.
 type Refusal struct {
 	Measure Measure
 	Scope   ratelimit.Scope
@@ -116,12 +121,21 @@ const (
 // day is the time a day's allowance refills over.
 const day = 24 * time.Hour
 
+// Stored is what a server's store holds, as the quota asks for it.
+type Stored struct {
+	// Bytes are the bytes of the blobs it holds.
+	Bytes int64
+	// Blobs are the blobs it holds.
+	Blobs int
+}
+
 // Quota decides which uploads a server takes, by its config. Several goroutines may use it at once.
 type Quota struct {
 	allowances []Allowance
 	maxStored  int64
+	maxBlobs   int
 	keyer      ratelimit.Keyer
-	stored     func() int64
+	stored     func() Stored
 	now        func() time.Time
 
 	lock sync.Mutex
@@ -131,16 +145,17 @@ type Quota struct {
 	table    *ratelimit.Table
 	running  map[ratelimit.Key]int // the uploads going now, for each scope's ID with an AtOnce
 	reserved int64                 // the bytes of the uploads going now, which the store doesn't count yet
+	going    int                   // the uploads going now, whose blobs the store doesn't count yet
 }
 
 // New makes a quota for config, which hashes keys and addresses with keyer, one ratelimit.NewKeyer made, asks stored
-// for the bytes the store holds now when config caps them, and reads the clock now. It refuses an allowance for a scope
-// an upload doesn't name, one for a scope given before, one with a field below zero or that limits nothing, a config
-// that limits nothing at all, a MaxStoredBytes below zero, or one above zero with no stored; and a MaxEntries ratelimit
-// refuses.
+// for what the store holds now when config caps it, and reads the clock now. It refuses an allowance for a scope an
+// upload doesn't name, one for a scope given before, one with a field below zero or that limits nothing, a config that
+// limits nothing at all, a MaxStoredBytes or a MaxStoredBlobs below zero, or one above zero with no stored; and a
+// MaxEntries ratelimit refuses.
 //
 // The quota calls stored while it decides an upload, under its lock, so stored must not call the quota.
-func New(config Config, keyer ratelimit.Keyer, stored func() int64, now func() time.Time) (*Quota, error) {
+func New(config Config, keyer ratelimit.Keyer, stored func() Stored, now func() time.Time) (*Quota, error) {
 	var limits []ratelimit.Limit
 	for index, allowance := range config.Allowances {
 		problem := ""
@@ -173,14 +188,17 @@ func New(config Config, keyer ratelimit.Keyer, stored func() int64, now func() t
 	switch {
 	case config.MaxStoredBytes < 0:
 		return nil, fmt.Errorf("%w: a MaxStoredBytes below zero", ErrConfig)
-	case config.MaxStoredBytes > 0 && stored == nil:
-		return nil, fmt.Errorf("%w: a MaxStoredBytes with no count of the bytes stored", ErrConfig)
-	case len(config.Allowances) == 0 && config.MaxStoredBytes == 0:
+	case config.MaxStoredBlobs < 0:
+		return nil, fmt.Errorf("%w: a MaxStoredBlobs below zero", ErrConfig)
+	case (config.MaxStoredBytes > 0 || config.MaxStoredBlobs > 0) && stored == nil:
+		return nil, fmt.Errorf("%w: a cap with no count of what's stored", ErrConfig)
+	case len(config.Allowances) == 0 && config.MaxStoredBytes == 0 && config.MaxStoredBlobs == 0:
 		return nil, fmt.Errorf("%w: nothing limited", ErrConfig)
 	}
 	q := &Quota{
 		allowances: append([]Allowance(nil), config.Allowances...),
 		maxStored:  config.MaxStoredBytes,
+		maxBlobs:   config.MaxStoredBlobs,
 		keyer:      keyer,
 		stored:     stored,
 		now:        now,
@@ -195,9 +213,10 @@ func New(config Config, keyer ratelimit.Keyer, stored func() int64, now func() t
 	return q, nil
 }
 
-// Admit takes upload when every allowance and the cap have room for it, and returns its admission, whose Done the
+// Admit takes upload when every allowance and the caps have room for it, and returns its admission, whose Done the
 // caller calls when the upload ends. It checks the uploads each scope has going at once, then the day's blobs and
-// bytes, then the bytes stored: what the store holds, what the uploads going now will add, and this blob. It
+// bytes, then the bytes stored and the blobs stored: what the store holds, what the uploads going now will add, and
+// this blob. It
 // refuses with a Refusal: for uploads at once, the first allowance's in the config's order that's full; for the
 // day's allowances, the one that waits longest, whose wait is when all of them have room. A refusal spends nothing.
 // It returns ErrUpload for an upload it can't count.
@@ -226,9 +245,15 @@ func (q *Quota) Admit(upload Upload) (*Admission, error) {
 	if refusal, refused := q.dailyRefusal(blobs, bytes, upload.Bytes); refused {
 		return nil, refusal
 	}
-	// The room left is worked out from the cap down, so no size a request gives wraps the sum past it.
-	if q.maxStored > 0 && int64(upload.Bytes) > q.maxStored-q.stored()-q.reserved {
-		return nil, Refusal{Measure: MeasureStored}
+	if q.maxStored > 0 || q.maxBlobs > 0 {
+		stored := q.stored()
+		// The room left is worked out from the cap down, so no size a request gives wraps the sum past it.
+		if q.maxStored > 0 && int64(upload.Bytes) > q.maxStored-stored.Bytes-q.reserved {
+			return nil, Refusal{Measure: MeasureStored}
+		}
+		if q.maxBlobs > 0 && stored.Blobs+q.going >= q.maxBlobs {
+			return nil, Refusal{Measure: MeasureStoredBlobs}
+		}
 	}
 	// Every bucket has been seen to hold its cost at this instant, so these takes pass.
 	if len(blobs) > 0 {
@@ -241,11 +266,12 @@ func (q *Quota) Admit(upload Upload) (*Admission, error) {
 		q.running[key]++
 	}
 	q.reserved += int64(upload.Bytes)
+	q.going++
 	return &Admission{quota: q, running: running, bytes: int64(upload.Bytes)}, nil
 }
 
-// Admission is one upload the quota took, which holds its place among the uploads going at once and its bytes
-// toward the cap until it's done.
+// Admission is one upload the quota took, which holds its place among the uploads going at once, and its bytes and
+// its blob toward the caps, until it's done.
 type Admission struct {
 	quota   *Quota
 	running []ratelimit.Key
@@ -254,8 +280,8 @@ type Admission struct {
 }
 
 // Done ends the upload: once the store counts the blob it kept, or once the upload has failed. It frees the upload's
-// place among those going at once, and its bytes stop counting toward the cap but as the store counts them. Calling
-// it again does nothing.
+// place among those going at once, and its bytes and its blob stop counting toward the caps but as the store counts
+// them. Calling it again does nothing.
 func (a *Admission) Done() {
 	q := a.quota
 	q.lock.Lock()
@@ -270,6 +296,7 @@ func (a *Admission) Done() {
 		}
 	}
 	q.reserved -= a.bytes
+	q.going--
 }
 
 // scopeID is one allowance's ID for an upload, its scope's hash of the key or the network, which each class's

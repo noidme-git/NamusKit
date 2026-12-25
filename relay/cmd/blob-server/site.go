@@ -140,7 +140,8 @@ func newSite(p profile, parts siteParts) (*site, error) {
 	if err != nil {
 		return nil, err
 	}
-	allowance, err := quota.New(p.quotaConfig(), keyer, parts.index.Bytes, parts.clock.Now)
+	stored := func() quota.Stored { return quota.Stored{Bytes: parts.index.Bytes(), Blobs: parts.index.Blobs()} }
+	allowance, err := quota.New(p.quotaConfig(), keyer, stored, parts.clock.Now)
 	if err != nil {
 		return nil, err
 	}

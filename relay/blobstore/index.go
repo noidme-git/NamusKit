@@ -39,6 +39,10 @@ type Decision func(bloblife.Record) (bloblife.Record, bloblife.Effects, error)
 //
 // It compacts its journal as it grows, to the records it holds. Several goroutines may use an index at once, and
 // each decision waits for the one before it.
+//
+// Bound: what it keeps in memory, a record or a purge owed for each blob, grows with the blobs a server stores
+// (Blobs), which the server caps with its quota (quota.Config's MaxStoredBlobs), as
+// TestTheIndexCountsItsBlobsAndThePurgesItOwes shows.
 type Index struct {
 	store Store
 	log   func(line string)
@@ -127,6 +131,20 @@ func (x *Index) Bytes() int64 {
 	x.lock.Lock()
 	defer x.lock.Unlock()
 	return x.bytes
+}
+
+// Blobs is how many blobs the index keeps anything of: a record, or a purge owed for a blob it no longer holds. It's
+// what a quota counts as the blobs stored (quota.Stored), so a cap on them bounds what the index keeps in memory.
+func (x *Index) Blobs() int {
+	x.lock.Lock()
+	defer x.lock.Unlock()
+	blobs := len(x.records)
+	for hash := range x.owed {
+		if _, held := x.records[hash]; !held {
+			blobs++
+		}
+	}
+	return blobs
 }
 
 // Update runs decide on the blob hash names, while it holds the index, and keeps what it returns, as Index says: the
