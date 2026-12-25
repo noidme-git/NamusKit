@@ -5,29 +5,33 @@ import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
 import NamusKitMessaging
+import NamusKitModeration
 import NamusKitNotifications
 import NamusKitSearch
 import NamusKitUI
 
 /// An inbox over NamusKitMessaging, NamusKitContacts and the app's group membership: NamusKitChatsUI's `InboxModel`,
-/// with the person's conversations from a `MessageStore`, their names from a `ContactStore`, their groups' members
-/// from a `GroupMembership`, and mutes in the app's `MuteList`.
+/// with the person's conversations from a `MessageStore`, their names from a `ContactStore`, whom they blocked from
+/// the app's NamusKitModeration `BlockList`, their groups' members from a `GroupMembership`, and mutes in the app's
+/// `MuteList`.
 ///
 /// - **Names.** Everyone is named by NamusKitContacts' one rule: a contact by their contact's name, anyone else by the
 ///   start of their fingerprint, with the name they gave kept apart as theirs. A conversation about a subject is
 ///   named by its person, and its subject line is the app's to give. A group with no title of its own is titled by
 ///   its other members.
+/// - **Blocks.** A person the app's block list blocks, by the `PersonID` their conversations name them by, is hidden
+///   as the inbox's policy says, the moment they're blocked anywhere in the app, and shows again once unblocked.
 /// - **Mutes.** A conversation is muted under its record's identifier, and a person under their `PersonID`, which
 ///   covers every conversation with them, those about a subject included, and never a group's: the same mutes the
 ///   app's notifications and a person's profile use.
-/// - **Following.** ``run()`` names the rows, starts the model and keeps the names in step with the contacts and the
-///   groups while it runs. Run it from the inbox screen's task: each time the screen shows, the list is read again
-///   with the mutes as they are then, so one made on a person's profile shows.
+/// - **Following.** ``run()`` names the rows, starts the model and keeps the names in step with the contacts, the
+///   block list and the groups while it runs. Run it from the inbox screen's task: each time the screen shows, the
+///   list is read again with the mutes as they are then, so one made on a person's profile shows.
 ///
 /// ```swift
 /// let inbox = MessengerInbox(
 ///     messenger: messenger, store: messages, contacts: contacts, groups: membership,
-///     you: identity.fingerprint, mutes: mutes, search: index, files: files, log: log
+///     you: identity.fingerprint, mutes: mutes, blocks: blocks, search: index, files: files, log: log
 /// )
 ///
 /// InboxScreen(model: inbox.model)
@@ -43,12 +47,15 @@ public final class MessengerInbox {
     private let service: MessagingInboxService
     private let store: MessageStore
     private let contacts: ContactStore
+    private let blocks: BlockList
     private let groups: (any GroupMembership)?
     private let you: Fingerprint
     private let marks: ContactsInboxDirectory.Marks
     private let log: Log
-    /// The person's contacts, requests and blocks, as last read.
+    /// The person's contacts and requests, as last read.
     private var snapshot = ContactStore.Snapshot()
+    /// The app's block list, as last read.
+    private var blockSnapshot: BlockList.Snapshot
     /// Each group's other members, by its conversation, as last read.
     private var groupMembers: [ConversationRecord.ID: [PersonID]] = [:]
 
@@ -58,11 +65,13 @@ public final class MessengerInbox {
     ///   - messenger: The messenger that marks read, sending receipts, and removes conversations, whose offer kind
     ///     the inbox reads offers in.
     ///   - store: The store the messenger was made with.
-    ///   - contacts: The person's contacts, which name people, fill the contacts filter, and say who is blocked.
+    ///   - contacts: The person's contacts, which name people and fill the contacts filter.
     ///   - groups: Who is in each group, the membership the messenger was made with; nil, the default, when the app
     ///     has no groups, and a group is titled by its conversation's title.
     ///   - you: The fingerprint of the person using the app, left out of the members a group is titled by.
     ///   - mutes: The app's mutes, the ones its notifications follow.
+    ///   - blocks: The app's block list, which says who is blocked: the one its other screens block in, so a block
+    ///     made anywhere hides the person's conversations at once.
     ///   - search: The index a ``MessageIndexer`` keeps, where messages are found by their words; nil, the default,
     ///     when search finds conversations by their names only.
     ///   - files: Where the person's pins, unread marks and folders are kept, such as a `DiskFileStore` with data
@@ -83,6 +92,7 @@ public final class MessengerInbox {
         groups: (any GroupMembership)? = nil,
         you: Fingerprint,
         mutes: MuteList,
+        blocks: BlockList,
         search: SearchIndex? = nil,
         files: any FileStore,
         path: String = "inbox",
@@ -98,9 +108,10 @@ public final class MessengerInbox {
     ) {
         service = MessagingInboxService(store: store, messenger: messenger, mutes: mutes)
         marks = ContactsInboxDirectory.Marks(verifications: verifications, highlight: highlight, subject: subject)
+        blockSnapshot = blocks.snapshot
         model = InboxModel(
             service: service,
-            directory: ContactsInboxDirectory(marks: marks),
+            directory: ContactsInboxDirectory(blocks: blockSnapshot, marks: marks),
             search: search.map { IndexMessageSearch(index: $0) },
             files: files,
             path: path,
@@ -112,6 +123,7 @@ public final class MessengerInbox {
         )
         self.store = store
         self.contacts = contacts
+        self.blocks = blocks
         self.groups = groups
         self.you = you
         var log = log
@@ -119,17 +131,19 @@ public final class MessengerInbox {
         self.log = log
     }
 
-    /// Names the rows from the contacts and the groups, lists the conversations again with the mutes as they are now,
-    /// starts the model if it isn't running, and keeps the names in step with the contacts and the groups until the
-    /// task that called it is cancelled: every change to the contacts, the groups' members or the group conversations
-    /// made once it starts reaches the rows. The model keeps following the conversations after that, as its `start()`
-    /// says.
+    /// Names the rows from the contacts, the block list and the groups, lists the conversations again with the mutes
+    /// as they are now, starts the model if it isn't running, and keeps the names in step with the contacts, the block
+    /// list and the groups until the task that called it is cancelled: every change to the contacts, the blocks, the
+    /// groups' members or the group conversations made once it starts reaches the rows. The model keeps following the
+    /// conversations after that, as its `start()` says.
     public func run() async {
         // The streams open before the first read, so a change made once the rows show is never missed.
         let contactUpdates = await contactUpdates()
+        let blockUpdates = blocks.updates()
         let groupUpdates = await groupUpdates()
         let conversationUpdates = groups == nil ? nil : await store.updates()
         await readContacts()
+        blockSnapshot = blocks.snapshot
         await readGroups(in: groupConversations())
         directoryChanged()
         service.reportAgain()
@@ -138,6 +152,7 @@ public final class MessengerInbox {
             if let contactUpdates {
                 group.addTask { await self.followContacts(contactUpdates) }
             }
+            group.addTask { await self.followBlocks(blockUpdates) }
             if let groupUpdates {
                 group.addTask { await self.followGroups(groupUpdates) }
             }
@@ -145,7 +160,7 @@ public final class MessengerInbox {
                 group.addTask { await self.followNewGroups(conversationUpdates) }
             }
         }
-        log.debug("Stopped following the contacts and the groups")
+        log.debug("Stopped following the contacts, the blocks and the groups")
     }
 
     // MARK: Following
@@ -175,6 +190,15 @@ public final class MessengerInbox {
     private func followContacts(_ updates: AsyncStream<ContactStore.Snapshot>) async {
         for await snapshot in updates {
             self.snapshot = snapshot
+            directoryChanged()
+        }
+    }
+
+    /// Follows the app's block list until the task is cancelled, hiding or showing a person's rows as they're blocked
+    /// or unblocked.
+    private func followBlocks(_ updates: AsyncStream<BlockList.Snapshot>) async {
+        for await changed in updates where changed != blockSnapshot {
+            blockSnapshot = changed
             directoryChanged()
         }
     }
@@ -239,11 +263,12 @@ public final class MessengerInbox {
         }
     }
 
-    /// Gives the model a directory of the people and groups as last read.
+    /// Gives the model a directory of the people, the blocks and the groups as last read.
     private func directoryChanged() {
-        model.directory = ContactsInboxDirectory(snapshot, groups: groupMembers, marks: marks)
+        let directory = ContactsInboxDirectory(snapshot, blocks: blockSnapshot, groups: groupMembers, marks: marks)
+        model.directory = directory
         log.debug("""
-            Named the rows by \(snapshot.contacts.count) contacts, \(snapshot.blockedIDs.count) blocked, and \
+            Named the rows by \(snapshot.contacts.count) contacts, \(directory.blockedCount) blocked, and \
             \(groupMembers.count) groups' members
             """)
     }

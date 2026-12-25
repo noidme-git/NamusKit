@@ -6,27 +6,40 @@ Keep contacts, share an invite, ask and answer, and check each other's keys.
 
 A ``ContactStore`` needs the app's identity, which signs and opens its messages, and a file store for its state. Give
 it the profile your requests and acceptances carry: your name, and any data of the app's own, such as where to reach
-you.
+you. If people can block others in the app, give it the app's block list too.
 
 ```swift
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitModeration
 
 let identity = try await IdentityStore(secrets: keychain).loadOrCreate(named: "main")
+let blocks = BlockList(store: FileBlockListStore(store: sharedFiles), log: log)
+try await blocks.start()
+let reader = blocks.reader
 let contacts = ContactStore(
     identity: identity,
     profile: try Profile(name: "Ada", appData: mailboxAddress),
     files: DiskFileStore(directory: dataDirectory, protection: .completeUntilFirstUserAuthentication),
+    isBlocked: { reader.isBlocked(PersonID($0)) }, // optional: whom the person blocks, read at once
     log: log // optional: notes what the store does under "contacts", never a name or an identity in the clear
 )
 
 var registry = Registry()
 contacts.register(into: &registry) // the app's data wipe empties the store
+blocks.register(into: &registry) // and clears the block list
 ```
 
 Keep one store per file, in the app's process. An extension that receives messages hands them to the app rather than
 opening the store too, or the two would overwrite each other's changes.
+
+Whom the person blocks is the app's to keep, in one list for the whole app, never in the store: the store asks it
+through `isBlocked`, by each person's fingerprint, and blocks nobody without it. With NamusKitModeration's
+`BlockList`, give it the list's reader, which answers with every block and unblock as it's made, on any of the app's
+screens, and name each person by their fingerprint's `PersonID`, as every kit that blocks people does. Hand the same
+list to the app's screens that block people, and to whatever hides what's blocked: NamusKitModeration's article
+"Blocking" shows them, and how a notification service extension quiets a blocked person's pushes.
 
 Show the contacts and requests, and keep showing them as they change:
 
@@ -103,8 +116,10 @@ an acceptance of a request you never sent.
 A request that expires goes at the store's next call. Each snapshot's `nextExpirationDate` says when to call it, for
 example to refresh the list, so an expired request isn't shown.
 
-Answer a request with ``ContactStore/acceptRequest(from:)``, ``ContactStore/declineRequest(from:)``, which the sender
-isn't told about, or ``ContactStore/block(_:)``, after which their messages are ignored.
+Answer a request with ``ContactStore/acceptRequest(from:)``, or ``ContactStore/declineRequest(from:)``, which the
+sender isn't told about. To hear from someone no more, block them in the app's block list, the one the store's
+`isBlocked` asks: their messages are ignored from then on, asking them throws ``ContactsError/blocked``, and a request
+waiting either way with them ends at the store's next call.
 
 ## Check each other's keys
 

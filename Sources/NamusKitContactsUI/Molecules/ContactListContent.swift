@@ -1,14 +1,15 @@
 import NamusKitContacts
 import NamusKitIdentity
+import NamusKitModeration
 import NamusKitUI
 
-/// What a contact list shows, made from a contact store's snapshot and what only the app knows: who is around, their
-/// pictures, and whose keys changed.
+/// What a contact list shows, made from a contact store's snapshot, the people the app's block list blocks, and what
+/// only the app knows: who is around, their pictures, and whose keys changed.
 ///
-/// It's value code: the model keeps one, gives it each snapshot and presence, and asks it for what to show whenever
-/// any of them, the search or the policy change. What costs most is worked out once and kept: the warning each
-/// request carries, once a snapshot, and the contacts' order, once their order or the contacts change, so a search
-/// only filters.
+/// It's value code: the model keeps one, gives it each snapshot, block list and presence, and asks it for what to show
+/// whenever any of them, the search or the policy change. What costs most is worked out once and kept: the warning
+/// each request carries, once a snapshot, and the contacts' order, once their order or the contacts change, so a
+/// search only filters.
 struct ContactListContent: Sendable {
     /// What the list shows.
     struct Shown: Sendable, Equatable {
@@ -30,6 +31,8 @@ struct ContactListContent: Sendable {
 
     /// The store's contents, as last given.
     private(set) var snapshot = ContactStore.Snapshot()
+    /// The people the app's block list blocks, as last given, in the order they were blocked.
+    private(set) var blockedIDs: [Fingerprint] = []
     /// Who is around, by the app's word; anyone missing is ``NamusKitUI/Presence/hidden``.
     private(set) var presence: [Fingerprint: Presence] = [:]
     /// The warning each received request carries, by its sender's fingerprint; nobody's missing has none.
@@ -57,6 +60,16 @@ struct ContactListContent: Sendable {
         return true
     }
 
+    /// Takes the people the app's block list blocks now.
+    ///
+    /// - Returns: Whether they differ from those it had.
+    mutating func setBlocks(_ blocks: BlockList.Snapshot) -> Bool {
+        let blockedIDs = blocks.blockedFingerprints
+        guard blockedIDs != self.blockedIDs else { return false }
+        self.blockedIDs = blockedIDs
+        return true
+    }
+
     /// Takes whether `id`'s person is around.
     ///
     /// - Returns: Whether it differs from what it had.
@@ -80,7 +93,7 @@ struct ContactListContent: Sendable {
         let presence = self.presence
         let query = ordering.query(from: searchText)
         let isShown = { (person: PersonSummary) in query.map { ordering.matches(person, query: $0) } ?? true }
-        let blocked = Set(snapshot.blockedIDs)
+        let blocked = Set(blockedIDs)
         func summary(of contact: Contact) -> PersonSummary {
             PersonSummary(
                 contact,
@@ -116,7 +129,7 @@ struct ContactListContent: Sendable {
             }
         }
         let contacts = Dictionary(snapshot.contacts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        shown.blockedPeople = snapshot.blockedIDs.compactMap { id in
+        shown.blockedPeople = blockedIDs.compactMap { id in
             let person = contacts[id].map { summary(of: $0) }
                 ?? PersonSummary(stranger: id, isBlocked: true, image: image(id), presence: presence[id] ?? .hidden)
             return isShown(person) ? person : nil
