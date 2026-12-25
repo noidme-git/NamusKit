@@ -1,10 +1,9 @@
 package facts
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
+
+	"github.com/noidme-git/NamusKit/relay/reload"
 )
 
 // commit records l, unless it holds no part, and puts it in place, as the chain decided, even when the journal can't
@@ -18,7 +17,7 @@ func (s *Store) commit(l line) {
 	s.backoff.wrote()
 	if !s.behind || s.backoff.due() {
 		if err := s.record(l); err != nil {
-			s.logf("facts: a write couldn't be recorded, and will be with a later one: %v", describe(err))
+			s.logf("facts: a write couldn't be recorded, and will be with a later one: %v", reload.Describe(err))
 		}
 	}
 	s.state.apply(l)
@@ -66,7 +65,7 @@ func (s *Store) compactWhenDue() {
 		return
 	}
 	if err := s.compact(); err != nil {
-		s.logf("facts: the journal couldn't be compacted: %v", describe(err))
+		s.logf("facts: the journal couldn't be compacted: %v", reload.Describe(err))
 	}
 }
 
@@ -134,16 +133,4 @@ func (s *Store) logf(format string, values ...any) {
 	if s.log != nil {
 		s.log(fmt.Sprintf(format, values...))
 	}
-}
-
-// describe is err as a log line gives it: for an error opening, writing or renaming a file, what was done and what
-// went wrong, without the files' paths.
-func describe(err error) error {
-	if failed, isPath := errors.AsType[*fs.PathError](err); isPath {
-		return fmt.Errorf("%s: %w", failed.Op, failed.Err)
-	}
-	if failed, isLink := errors.AsType[*os.LinkError](err); isLink {
-		return fmt.Errorf("%s: %w", failed.Op, failed.Err)
-	}
-	return err
 }

@@ -10,7 +10,8 @@ type Constructor func(o *Options) policy.Rule
 
 // Registry maps a rule's name, as a profile gives it, to the constructor that makes the rule. Each rule package adds
 // its rules with a function of its own, such as Register(r *profile.Registry), which may take what its rules need
-// from the program, and a program calls each of those once, as it starts. Its zero value is empty and ready.
+// from the program, and a program calls each of those as it makes a Registry: once, as it starts, or for each build,
+// when what it gives them changes as it runs, such as its catalogue in force. Its zero value is empty and ready.
 type Registry struct {
 	constructors map[string]Constructor
 }

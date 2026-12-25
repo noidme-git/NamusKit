@@ -22,7 +22,7 @@ func built(text string) (*chain.Chain, error) {
 		return nil, err
 	}
 	var rules profile.Registry
-	quota.Register(&rules, read)
+	quota.Register(&rules, reader)
 	return profile.Build(loaded, profile.Deps{Rules: &rules})
 }
 
@@ -108,13 +108,28 @@ func TestRegisterRefusesEachFaultAtItsPath(t *testing.T) {
 		})
 	}
 
-	t.Run("no reader", func(t *testing.T) {
+	t.Run("a cap by category, with no categories", func(t *testing.T) {
+		loaded, err := profile.Load(fstest.MapFS{"p.json": {Data: []byte(`{"v": 1, "rules": [{"rule": "quota",
+			"options": {"kinds": [30402], "activePerCategory": 1, "newPerDay": 2}}]}`)}}, "p.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rules profile.Registry
+		quota.Register(&rules, quota.Reader{Published: publishedOf})
+		_, err = profile.Build(loaded, profile.Deps{Rules: &rules})
+		want := strict.Errors{{Path: "$.rules[0].options.activePerCategory", Problem: quota.NoCategories}}
+		if got, _ := errors.AsType[strict.Errors](err); !slices.Equal(got, want) {
+			t.Errorf("got %v, want %v", err, want)
+		}
+	})
+
+	t.Run("no reader of published dates", func(t *testing.T) {
 		defer func() {
 			if recover() == nil {
-				t.Error("Register took no reader")
+				t.Error("Register took no reader of published dates")
 			}
 		}()
-		quota.Register(&profile.Registry{}, nil)
+		quota.Register(&profile.Registry{}, quota.Reader{})
 	})
 }
 

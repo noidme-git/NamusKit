@@ -391,6 +391,52 @@ func TestDecideFailure(t *testing.T) {
 	}
 }
 
+// Failure is the answer to an event no rule could decide on, as when its relay's request can't be read: the chain's
+// failure words, naming no rule, whether or not the chain gives rule references.
+func TestFailure(t *testing.T) {
+	tests := []struct {
+		name    string
+		options chain.Options
+		want    string
+	}{
+		{"the default words", chain.Options{}, "error: the relay's write policy failed"},
+		{"the default words, though the chain gives rule references", chain.Options{RuleRefs: true},
+			"error: the relay's write policy failed"},
+		{"the profile's words", chain.Options{RuleRefs: true, Failed: "try again later"}, "error: try again later"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var calls trace
+			c := newChain(t, rules(&calls, []answer{silent, says(refusal)}), test.options)
+			got := c.Failure()
+			if got.Action != policy.Reject || got.String() != test.want || got.Reason.Rule != "" {
+				t.Errorf("got %+v (%q), want a refusal %q naming no rule", got, got.String(), test.want)
+			}
+			if got.Validate() != nil {
+				t.Errorf("got %+v, which its sender would misread", got)
+			}
+			if len(calls.calls) > 0 {
+				t.Errorf("checked %q, want no rule run", calls.calls)
+			}
+		})
+	}
+}
+
+// RuleIDs are the IDs of the chain's rules in the order they run, as a refusal's By names them, so a relay names its
+// counts by them.
+func TestRuleIDs(t *testing.T) {
+	var calls trace
+	c := newChain(t, rules(&calls, []answer{silent, says(refusal), silent}), chain.Options{})
+	if got, want := c.RuleIDs(), []string{"a", "b", "c"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	given := c.RuleIDs()
+	given[0] = "z"
+	if got := c.RuleIDs()[0]; got != "a" {
+		t.Errorf("after the IDs it gave changed, the first is %q, want a", got)
+	}
+}
+
 func TestDecideAfterFailure(t *testing.T) {
 	var calls trace
 	c := newChain(t, []policy.Rule{panicking{id: "a", trace: &calls}, rule{id: "b", trace: &calls}},

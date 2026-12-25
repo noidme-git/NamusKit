@@ -37,7 +37,8 @@ below. The layout tests check this on every run.
   go.mod, check from the root that the module loads alone: `GOWORK=off go -C relay list -deps -test ./...`. go.sum
   pins every module's hashes, and the module isn't vendored.
 - **Nothing global.** No package-level state and no side effects at start: clocks, randomness, stores and the network
-  come in through constructors.
+  come in through constructors, and a refusal is a constant. The layout tests check that no non-test file declares a
+  variable at its package's top level.
 - **No app inside.** No host, word list, key or product rule. An app's values are parameters.
 - **Secrets by reference.** A profile or an instance file names a secret's file, never its value, and refuses a value
   shaped like a key.
