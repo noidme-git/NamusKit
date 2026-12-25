@@ -9,7 +9,8 @@ import (
 // commit records l, unless it holds no part, and puts it in place, as the chain decided, even when the journal can't
 // take it: then the store logs it, and records it with a later write's snapshot. While the journal is behind after a
 // snapshot failed, l waits in memory with the writes before it, and the store tries no snapshot until the backoff
-// makes one due. Then it compacts the journal when that's due. The caller holds the lock.
+// makes one due. Then it makes room when that's due, and compacts the journal when that's due. The caller holds the
+// lock.
 func (s *Store) commit(l line) {
 	if l.isEmpty() {
 		return

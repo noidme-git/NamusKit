@@ -14,10 +14,10 @@ import (
 // Bound: Options.MaxFacts facts besides the held events, as bounded counts them, past which the store forgets those
 // whose loss makes no rule looser (makeRoom), as TestAStorePastItsBoundForgetsTheKeysItFirstSawLongestAgo,
 // TestMakingRoomForgetsEveryAddressThatHoldsNoSlotFirst and TestMakingRoomForgetsTheTalliesThatNeverLapseLast show;
-// the addresses that hold a slot and the tallies that will lapse, which it may not forget, lapse, and the rules that
-// write them bound them. Options.MaxHeldBytes bytes of held events, past which the store is full (Store.Full) and its
-// relay refuses the events its chain would hold, as TestTheStoreIsFullOnceItHoldsMaxHeldBytes shows; versions indexes
-// the held events alone.
+// what it may not forget, an address that holds a slot or a tally that will lapse, the rules that write it bound.
+// Options.MaxHeldBytes bytes of held events, past which the store is full (Store.Full) and its relay refuses the
+// events its chain would hold, as TestTheStoreIsFullOnceItHoldsMaxHeldBytes shows; versions indexes the held events
+// alone.
 type state struct {
 	seen      map[string]time.Time                             // when each key was first seen
 	order     []string                                         // seen's keys, in the order the state first saw them
@@ -246,11 +246,12 @@ func (st *state) makeRoom(now time.Time, target int) {
 			delete(st.addresses, key)
 		}
 	}
-	forget := min(max(st.bounded()-target, 0), len(st.order))
-	for _, key := range st.order[:forget] {
-		delete(st.seen, key)
+	if forget := min(max(st.bounded()-target, 0), len(st.order)); forget > 0 {
+		for _, key := range st.order[:forget] {
+			delete(st.seen, key)
+		}
+		st.order = slices.Clone(st.order[forget:]) // a copy, so the keys forgotten are let go
 	}
-	st.order = slices.Clone(st.order[forget:])
 	if st.bounded() <= target {
 		return
 	}
