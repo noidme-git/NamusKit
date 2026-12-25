@@ -34,11 +34,17 @@ type Tally struct {
 // narrowest lists hold more postings than Limits.Postings.
 //
 // When q has a cursor (after:), the page starts just past the place it marks in q's order: the page before gave it
-// as Page.Next. A forged cursor marks a place too, so it only moves where the page starts, and finds nothing q
-// wouldn't. Pages by cursor never repeat or skip a document while the index holds the same documents, whenever each
-// is asked, as a document's place in an order doesn't move as time passes. A document put or dropped between pages
-// comes or goes; in relevance order, where BM25 weighs a word by how many documents hold it, that may move others
-// across the cursor, and in the other orders it moves none.
+// as Page.Next. A cursor marks the place of the document it was made at, as that document scores now, while q still
+// finds it, and else the place it gives. A forged cursor marks a place too, so it only moves where the page starts,
+// and finds nothing q wouldn't.
+//
+// Pages by cursor never repeat or skip a document while the index holds the same documents, whenever each is asked,
+// as a document's place in an order doesn't move as time passes. A document put or dropped between pages comes or
+// goes, and in the orders but relevance it moves no other. In relevance order, where BM25 weighs each word by how
+// many documents hold it and each field by its average length, it moves every value, and the cursor's place moves
+// with its document's, so it moves another document across the cursor only when it changes that document's order
+// against the cursor's own, or when the cursor's own document is the one gone, as its value from before then marks
+// the place.
 func (x *Index) Search(q query.Query) (Page, error) {
 	x.lock.Lock()
 	defer x.lock.Unlock()
@@ -52,10 +58,11 @@ func (x *Index) Search(q query.Query) (Page, error) {
 	stats := x.stats(request.Words)
 	scores := make([]rank.Score, 0, len(found))
 	for _, e := range found {
-		score := x.ranker.Score(e.doc, request, stats, now)
-		if q.After == nil || rank.Compare(score, placeOf(*q.After)) > 0 {
-			scores = append(scores, score)
-		}
+		scores = append(scores, x.ranker.Score(e.doc, request, stats, now))
+	}
+	if q.After != nil {
+		place := placeOf(*q.After, scores)
+		scores = slices.DeleteFunc(scores, func(s rank.Score) bool { return rank.Compare(s, place) <= 0 })
 	}
 	slices.SortFunc(scores, rank.Compare)
 	page := Page{Scores: scores, Scanned: scanned}
@@ -81,9 +88,18 @@ func (x *Index) Count(q query.Query) (Tally, error) {
 	return Tally{Docs: len(found), Scanned: scanned}, nil
 }
 
-// placeOf is the place in an order that cursor marks, as a score rank.Compare orders: its value in the order, its
-// published date and its ID. cursorAt writes a cursor for a place, so the index alone says what a cursor means.
-func placeOf(cursor query.Cursor) rank.Score {
+// placeOf is the place in an order that cursor marks, as a score rank.Compare orders, among scores, those of the
+// documents a query finds now: the score of the document it names by its ID and published date, as a cursor made at
+// a document names it, while the query still finds that document, so its place moves with the document's when what
+// the index holds changes every value in relevance order; and else the place it gives, its value, published date and
+// ID. cursorAt writes a cursor for a place, so the index alone says what a cursor means.
+func placeOf(cursor query.Cursor, scores []rank.Score) rank.Score {
+	named := slices.IndexFunc(scores, func(s rank.Score) bool {
+		return s.ID == cursor.ID && s.Published == cursor.Published
+	})
+	if named >= 0 {
+		return scores[named]
+	}
 	return rank.Score{Value: cursor.Score, Published: cursor.Published, ID: cursor.ID}
 }
 

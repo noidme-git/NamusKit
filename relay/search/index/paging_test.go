@@ -139,6 +139,8 @@ func TestAPageStartsJustAfterItsCursor(t *testing.T) {
 		{"past every place", query.Cursor{Score: math.Inf(-1), Published: math.MinInt64, ID: strings.Repeat("f", 64)},
 			nil},
 		{"at a listing's place: just after it", at(all[2]), all[3:]},
+		{"a listing's ID and published date, whatever the value: just after the listing",
+			query.Cursor{Score: math.Inf(1), Published: all[2].Published, ID: all[2].ID}, all[3:]},
 		{"at the last listing's place", at(all[len(all)-1]), nil},
 		{"a forged place between two tied listings' IDs", at(between), all[tied+1:]},
 	}
@@ -186,9 +188,56 @@ func TestInNewestOrderAListingPutBetweenPagesMovesNoOther(t *testing.T) {
 	}
 }
 
+// TestInRelevanceOrderAChangeBetweenPagesMovesNoOtherAcrossTheCursor pages a word in relevance order, a listing a
+// page, and changes what the index holds between the first page and the rest. Any put or drop moves every value in
+// relevance order, as BM25 weighs a word by how many of the documents held hold it, but a cursor marks its listing's
+// place as that listing scores now, so the pages go on from just past it.
+func TestInRelevanceOrderAChangeBetweenPagesMovesNoOtherAcrossTheCursor(t *testing.T) {
+	hour := start.Add(time.Hour)
+	tests := []struct {
+		name   string
+		extra  []nostr.Event // put before the first page, beside listings 1, 2, 3 and 5
+		change func(w *world)
+		want   [][]int // the pages after the first, which gives listing 1
+	}{
+		{"nothing", nil, func(*world) {}, [][]int{{2}, {3}}},
+		{"a listing it doesn't find, put", nil, func(w *world) { w.put(listing(4, "saw")) }, [][]int{{2}, {3}}},
+		{"one it doesn't find, deleted", nil,
+			func(w *world) { w.mustDelete(deletion(seller, hour, []string{"e", id(5)})) }, [][]int{{2}, {3}}},
+		{"one it doesn't find, expired", []nostr.Event{listing(6, "saw", expiration(hour))},
+			func(w *world) { w.clock.Advance(day) }, [][]int{{2}, {3}}},
+		{"one it finds, put after the cursor's place", nil,
+			func(w *world) { w.put(listing(4, "drill", publishedAt(start.Add(-10*day)))) }, [][]int{{2}, {3}, {4}}},
+		{"one it finds, put before it, so on no later page", nil,
+			func(w *world) { w.put(madeAt(listing(4, "drill", publishedAt(hour)), hour)) }, [][]int{{2}, {3}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			w := newWorld(t)
+			w.put(listing(1, "drill", publishedAt(start)))
+			w.put(listing(2, "drill", publishedAt(start.Add(-time.Second))))
+			w.put(listing(3, "drill", publishedAt(start.Add(-5*day))))
+			w.put(listing(5, "saw"))
+			for _, event := range test.extra {
+				w.put(event)
+			}
+			one := int64(1)
+			first, err := w.index.Search(w.query(with(nostr.Filter{Limit: &one}, "drill")))
+			if got := w.numbers(first.Scores); err != nil || first.Next == nil || !slices.Equal(got, []int{1}) {
+				t.Fatalf("the first page: %v, %v, next %v, want [1] and a cursor", got, err, first.Next)
+			}
+			test.change(w)
+			if got := w.pagesFrom("drill", 1, first.Next); !slices.EqualFunc(got, test.want, slices.Equal[[]int]) {
+				t.Errorf("the pages after the first: %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
 // TestPagesOfAnyListingsNeverRepeatOrSkip puts listings made up at random from fixed seeds, in every order and at
 // every page size, and checks that the pages, asked one after another as the clock moves on, give what one search
-// finds, in its order, each once; and that a cursor made up at random starts a page just after its place.
+// finds, in its order, each once; and that a cursor made up at random starts a page just after its place: that of the
+// listing found it names by ID and published date, if any, and else the place it gives.
 func TestPagesOfAnyListingsNeverRepeatOrSkip(t *testing.T) {
 	const runs = 50
 	for seed := range uint64(runs) {
@@ -222,6 +271,11 @@ func TestPagesOfAnyListingsNeverRepeatOrSkip(t *testing.T) {
 				t.Fatalf("Search after a cursor: %v", err)
 			}
 			place := rank.Score{Value: cursor.Score, Published: cursor.Published, ID: cursor.ID}
+			if named := slices.IndexFunc(all, func(s rank.Score) bool {
+				return s.ID == cursor.ID && s.Published == cursor.Published
+			}); named >= 0 {
+				place = all[named] // a cursor that names a listing found marks its place, whatever value it gives
+			}
 			want := slices.DeleteFunc(slices.Clone(all), func(s rank.Score) bool { return rank.Compare(s, place) <= 0 })
 			if len(want) > int(size) {
 				want = want[:size]
