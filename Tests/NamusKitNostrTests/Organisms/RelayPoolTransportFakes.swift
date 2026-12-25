@@ -36,6 +36,15 @@ final class LosingAnswers: RelayService, Sendable {
     func connectedRelays() async -> Set<URL> {
         await relay.connectedRelays()
     }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        try await relay.fetch(filters, on: urls, pageSize: pageSize, after: cursor)
+    }
 }
 
 /// Relays that give each publish the next verdict of a script, then retries, and record what they're sent: for the
@@ -77,6 +86,15 @@ final class ScriptedRelays: RelayService, Sendable {
 
     func connectedRelays() async -> Set<URL> {
         [relayURL]
+    }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        throw .noRelayAnswered
     }
 }
 
@@ -120,5 +138,14 @@ struct CancellingRelays: RelayService {
 
     func connectedRelays() async -> Set<URL> {
         [relayURL]
+    }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        throw .noRelayAnswered
     }
 }
