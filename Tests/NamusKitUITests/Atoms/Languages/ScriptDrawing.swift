@@ -77,8 +77,9 @@ enum ScriptDrawing {
     /// two and a half points. A kit view that holds text keeps room for them, and is held to its frame.
     nonisolated static let textOverhang = 3
 
-    /// A view drawn in a theme and setting, with its frame in the drawing's pixels.
-    struct Drawn {
+    /// A view drawn in a theme and setting, with its frame in the drawing's pixels. A failed check prints it by its
+    /// size, its frame, and how far it draws past each side of the frame.
+    struct Drawn: CustomStringConvertible {
         let pixels: Pixels
         /// The view's own frame: the drawing less the margin around it.
         let frame: PixelFrame
@@ -97,6 +98,15 @@ enum ScriptDrawing {
         /// Whether anything is drawn outside the view's frame.
         var overflows: Bool {
             pixels.isVisible(outside: frameWithTolerance)
+        }
+
+        /// How far past each side of its frame, beyond the tolerance, the view draws: where ``overflows`` finds it.
+        var reach: PixelReach {
+            pixels.reach(past: frameWithTolerance)
+        }
+
+        var description: String {
+            "\(pixels), the view \(frame.width) by \(frame.height) at \(frame.left), \(frame.top): \(reach)"
         }
 
         /// Whether a bare text's ink passes its frame by more than ``ScriptDrawing/textOverhang``.

@@ -79,7 +79,7 @@ struct CodeCharacterBoxTests {
         for character in ["7", nil] as [Character?] {
             let box = CodeCharacterBox(character: character, alphabet: .digits, isInvalid: true)
             let drawn = try ScriptDrawing.draw(box, textSize: textSize, differentiatesWithoutColor: true)
-            #expect(!drawn.overflows, "\(String(describing: character))")
+            #expect(!drawn.overflows, "\(String(describing: character)): \(drawn.reach)")
         }
     }
 

@@ -31,7 +31,11 @@ enum ComponentScripts {
     ) throws -> ScriptDrawing.Drawn {
         let drawn = try ScriptDrawing.draw(view, textSize: textSize, locale: locale, width: width)
         #expect(drawn.pixels.isVisible(inside: drawn.frame), comment("draws", name), sourceLocation: sourceLocation)
-        #expect(!drawn.overflows, comment("drawn outside its frame", name), sourceLocation: sourceLocation)
+        #expect(
+            !drawn.overflows,
+            comment("drawn outside its frame: \(drawn.reach)", name),
+            sourceLocation: sourceLocation
+        )
         return drawn
     }
 
@@ -153,7 +157,11 @@ enum ComponentScripts {
         let drawn = try drawnWrapped(view, textSize: textSize, locale: locale)
         let narrow = drawn.narrow
         #expect(narrow.pixels.isVisible(inside: narrow.frame), comment("draws", name), sourceLocation: sourceLocation)
-        #expect(!narrow.overflows, comment("drawn outside its frame", name), sourceLocation: sourceLocation)
+        #expect(
+            !narrow.overflows,
+            comment("drawn outside its frame: \(narrow.reach)", name),
+            sourceLocation: sourceLocation
+        )
         #expect(
             narrow.frame.height > drawn.line.frame.height,
             comment("wraps in \(drawn.width) points", name),

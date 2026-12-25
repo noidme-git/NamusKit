@@ -46,7 +46,7 @@ struct ScriptRenderingMoleculeTests {
         }
         let native = try drawn(sample.nativeDigits)
         #expect(native.pixels.isVisible(inside: native.frame))
-        #expect(!native.overflows)
+        #expect(!native.overflows, "drawn outside its frame: \(native.reach)")
         let latin = try drawn(sample.latinDigits)
         #expect(ScriptDrawing.differ(native, latin), "drawn in the script's digits")
     }

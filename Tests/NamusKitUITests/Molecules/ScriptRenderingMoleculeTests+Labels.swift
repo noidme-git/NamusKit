@@ -18,7 +18,7 @@ extension ScriptRenderingMoleculeTests {
         for size in [Avatar.Size.small, .medium, .extraLarge] {
             let drawn = try ScriptDrawing.draw(Avatar(sample.name, size: size), textSize: textSize)
             #expect(drawn.pixels.isVisible(inside: drawn.frame))
-            #expect(!drawn.overflows, "\(size)")
+            #expect(!drawn.overflows, "\(size): \(drawn.reach)")
             let diameter = size.diameter(density: .regular, textScale: textScale)
             func mark(_ text: String) throws -> ScriptDrawing.Drawn {
                 let mark = AvatarMark(initials: text, systemImage: nil, diameter: diameter)
@@ -39,7 +39,7 @@ extension ScriptRenderingMoleculeTests {
         }
         for number in [7, 12, 99] {
             let native = try drawn(number, locale: sample.nativeDigits)
-            #expect(!native.overflows, "\(number)")
+            #expect(!native.overflows, "\(number): \(native.reach)")
             // One digit more after the number: alike only if the number already ended in an ellipsis.
             let longer = try drawn(number * 10 + 1, locale: sample.nativeDigits)
             #expect(ScriptDrawing.differ(native, longer), "\(number) is cut short")
@@ -61,7 +61,7 @@ extension ScriptRenderingMoleculeTests {
         for (name, badge) in badges {
             let drawn = try ScriptDrawing.draw(badge, textSize: textSize, locale: sample.nativeDigits)
             #expect(drawn.pixels.isVisible(inside: drawn.frame), "\(name)")
-            #expect(!drawn.overflows, "\(name)")
+            #expect(!drawn.overflows, "\(name): \(drawn.reach)")
         }
         for (name, badge) in badges.prefix(2) {
             let native = try ScriptDrawing.draw(badge, textSize: textSize, locale: sample.nativeDigits)
@@ -108,7 +108,7 @@ extension ScriptRenderingMoleculeTests {
             let character = try #require(digit.first)
             let box = CodeCharacterBox(character: character, alphabet: .digits)
             let drawn = try ScriptDrawing.draw(box, textSize: textSize)
-            #expect(!drawn.overflows, "\(digit)")
+            #expect(!drawn.overflows, "\(digit): \(drawn.reach)")
             #expect(drawn.pixels.width == latin.pixels.width, "every box of a code is one width: \(digit)")
         }
     }
