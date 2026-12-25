@@ -5,6 +5,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"regexp"
 	"slices"
 	"testing"
 
@@ -147,4 +148,25 @@ func checkTakenImage(t *testing.T, rules blob.Rules, data []byte, typ blob.Type)
 			t.Errorf("a taken %s %s: %q, %v; want %v", typ, changed.name, got, err, want)
 		}
 	}
+}
+
+// FuzzParseDigest reads any text as a digest, as the server reads the X-SHA-256 header and a blob's address, and
+// holds ParseDigest to its doc, apart from the code: it takes exactly 64 lowercase hexadecimal digits, as a regular
+// expression written from the doc matches them, and refuses anything else with BadDigest alone; and a digest it
+// takes writes back as the same text. Its seeds hold every text the unit table reads.
+func FuzzParseDigest(f *testing.F) {
+	testkit.CheckSeeds(f, f.Name())
+	digits := regexp.MustCompile(`^[0-9a-f]{64}$`)
+	f.Fuzz(func(t *testing.T, input []byte) {
+		text := string(input)
+		digest, err := blob.ParseDigest(text)
+		switch {
+		case digits.MatchString(text):
+			if err != nil || digest.String() != text {
+				t.Errorf("ParseDigest(%q) = %s, %v", text, digest, err)
+			}
+		case err != blob.BadDigest || digest != (blob.Digest{}):
+			t.Errorf("ParseDigest(%q) = %s, %v; want BadDigest", text, digest, err)
+		}
+	})
 }

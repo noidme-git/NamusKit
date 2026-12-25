@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // SHA-256 digests of known messages, from FIPS 180-2's examples and the digests everyone quotes.
@@ -107,6 +108,7 @@ func TestParseDigest(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseDigest", []byte(tc.text))
 			got, err := blob.ParseDigest(tc.text)
 			if !tc.ok {
 				if !errors.Is(err, blob.BadDigest) {
