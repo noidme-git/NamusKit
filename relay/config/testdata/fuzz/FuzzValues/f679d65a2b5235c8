@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"rules\":[{\"allow\":\"@$KEY\",\"key\":\"#secret:$NSEC\",\"past\":\"$PEM\"}],\"words\":{\"$KEY\":\"$BEARER\"},\"extra\":[\"$NSEC\",{\"$PEM\":\"x$BEARER\"}]}")

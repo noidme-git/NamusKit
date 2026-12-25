@@ -10,6 +10,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // rule is a profile's rule with one field of each of config's types.
@@ -28,12 +29,15 @@ type profile struct {
 	Extra json.RawMessage   `json:"extra"`
 }
 
-// decodeRule reads one rule's field, given as JSON, through strict, as a profile's loader reads it.
+// decodeRule reads one rule's field, given as JSON, through strict, as a profile's loader reads it. FuzzValues's seeds
+// hold each profile it refuses.
 func decodeRule(t *testing.T, field, value string) (rule, error) {
 	t.Helper()
 	var got profile
-	err := strict.DecodeFile([]byte(`{"v":1,"rules":[{"`+field+`":`+value+`}]}`), &got)
+	doc := []byte(`{"v":1,"rules":[{"` + field + `":` + value + `}]}`)
+	err := strict.DecodeFile(doc, &got)
 	if err != nil {
+		testkit.CheckSeeds(t, "FuzzValues", doc)
 		return rule{}, err
 	}
 	if len(got.Rules) != 1 {
@@ -287,6 +291,9 @@ func TestAppNames(t *testing.T) {
 		{"a b", false}, {"a/b", false}, {"..", false}, {"é", false}, {"a" + strings.Repeat("0", 32), false},
 	}
 	for _, test := range tests {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
 		got := config.IsAppName(test.text)
 		if got != test.want {
 			t.Errorf("IsAppName(%q) = %v, want %v", test.text, got, test.want)
@@ -309,6 +316,9 @@ func TestPlainNamesAndRelativePaths(t *testing.T) {
 		{"a/b", false}, {"é", false}, {strings.Repeat("k", 65), false},
 	}
 	for _, test := range names {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
 		if got := config.IsName(test.text); got != test.want {
 			t.Errorf("IsName(%q) = %v, want %v", test.text, got, test.want)
 		}
@@ -322,6 +332,9 @@ func TestPlainNamesAndRelativePaths(t *testing.T) {
 		{"a/.hidden", false}, {`a\b`, false}, {"a/x y", false}, {"a/" + strings.Repeat("k", 65), false},
 	}
 	for _, test := range paths {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
 		if got := config.IsRelativePath(test.text); got != test.want {
 			t.Errorf("IsRelativePath(%q) = %v, want %v", test.text, got, test.want)
 		}
@@ -341,6 +354,9 @@ func TestAbsolutePaths(t *testing.T) {
 		{"/var/lib/blob\n", false}, {"/var/lib/\tblob", false}, {"/var/lib/blob\x00", false}, {"/var/lib/\x7f", false},
 	}
 	for _, test := range tests {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
 		if got := config.IsAbsolutePath(test.text); got != test.want {
 			t.Errorf("IsAbsolutePath(%q) = %v, want %v", test.text, got, test.want)
 		}
@@ -364,6 +380,7 @@ func TestOverlaps(t *testing.T) {
 		{"/srv/blobs/photos", "/srv/blobs/transit", false},
 	}
 	for _, test := range tests {
+		testkit.CheckSeeds(t, "FuzzNames", []byte(test.a+"\x00"+test.b))
 		if got := config.Overlaps(test.a, test.b); got != test.want {
 			t.Errorf("Overlaps(%q, %q) = %v, want %v", test.a, test.b, got, test.want)
 		}
@@ -389,6 +406,9 @@ func TestHostnames(t *testing.T) {
 		{strings.Repeat(long+".", 3) + strings.Repeat("a", 62), false},
 	}
 	for _, test := range tests {
+		if !test.want {
+			testkit.CheckSeeds(t, "FuzzNames", []byte(test.text))
+		}
 		if got := config.IsHostname(test.text); got != test.want {
 			t.Errorf("IsHostname(%q) = %v, want %v", test.text, got, test.want)
 		}
@@ -443,6 +463,7 @@ func TestInlineKeys(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzValues", []byte(test.input))
 			var got profile
 			err := strict.DecodeFile([]byte(test.input), &got, config.RefuseInlineKeys())
 			if test.want == nil {

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"rules\":[{\"past\":\"3d\",\"maxBytes\":16384,\"allow\":\"@moderators\",\"key\":\"#secret:push-key\"}],\"words\":{\"kinds\":\"kind {kind} is not accepted\",\"auth\":\"a bearer token is missing\",\"nostr\":\"an nsec\x31 key is never sent\",\"short\":\"0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0\"},\"extra\":{\"pattern\":\"^[A-Za-z0-9_-]{1,57}$\",\"n\":123456789}}")
