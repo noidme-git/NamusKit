@@ -1,0 +1,16 @@
+// Package index holds a search relay's documents in memory and answers its queries (S-7). A search relay puts in the
+// document (package doc) of each listing it follows, and asks the queries (package query) its clients send; an Index
+// finds the documents that meet a query and gives them in the query's order (package rank), and Count says how many
+// there are, as NIP-45's COUNT asks.
+//
+// It keeps an inverted index of word keys: for each key, the documents whose fields hold it, in the order they were
+// put in. A query finds a document whose fields hold every one of its words, each in any field, and each of its
+// phrases' words in a row within one field. The keys are those one key function, such as relay/fold's, gave the
+// documents' words and the queries', so the index never reads text: a search relay gives doc.NewBuilder and
+// query.NewParser the same key function, and the index finds a query's keys among its documents'.
+//
+// It works in memory, with no I/O and no logging, and takes the time from the clock it's made with. Goroutines may
+// share an Index: each call holds it alone while it runs.
+//
+// Level: molecule.
+package index
