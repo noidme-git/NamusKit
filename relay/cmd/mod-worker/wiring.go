@@ -1,0 +1,304 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/banfile"
+	"github.com/noidme-git/NamusKit/relay/casejournal"
+	"github.com/noidme-git/NamusKit/relay/cases"
+	"github.com/noidme-git/NamusKit/relay/executor"
+	"github.com/noidme-git/NamusKit/relay/follow"
+	"github.com/noidme-git/NamusKit/relay/holds"
+	"github.com/noidme-git/NamusKit/relay/intake"
+	"github.com/noidme-git/NamusKit/relay/journal"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/notices"
+	"github.com/noidme-git/NamusKit/relay/plans"
+	"github.com/noidme-git/NamusKit/relay/rights"
+	"github.com/noidme-git/NamusKit/relay/sealed"
+	"github.com/noidme-git/NamusKit/relay/spool"
+	"github.com/noidme-git/NamusKit/relay/wrap"
+)
+
+// parts are what the worker reaches beyond its own files: the relay, as it follows it and publishes to it; the
+// relay's store, as the executor changes it; the clock; randomness; and where it counts and logs. The program makes
+// them from its configuration, and a test makes fakes.
+type parts struct {
+	link      relayLink
+	publisher publisher
+	store     executor.Relay
+	clock     follow.Clock
+	random    io.Reader
+	tally     tally
+	log       func(line string) // takes the lines its modules write, none of which holds an event or a key
+}
+
+// opened is the worker as openWorker made it: the worker, its follower of the reports wrapped to the report key,
+// its executor, and the stores it opened, which close closes.
+type opened struct {
+	worker   *worker
+	reports  *follow.Follower
+	executor *executor.Executor
+	closers  []func() error // the last opened first
+}
+
+// close closes what openWorker opened, the last opened first, and returns the first error.
+func (o *opened) close() error {
+	var first error
+	for _, closeOne := range o.closers {
+		if err := closeOne(); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+// The folders the worker keeps its stores in, inside its moderation module's data folder, and their files.
+const (
+	casesFolder    = "cases"
+	sealedFolder   = "sealed"
+	executorFolder = "executor"
+	followFolder   = "follow"
+	casesFile      = "cases.journal"
+	plansFile      = "plans.journal"
+	reportsFile    = "reports.resume"
+)
+
+// openWorker opens the worker s sets up, with keys, on parts: its stores in the moderation module's data folder,
+// each made the first time; its mailboxes, one for each of its keys' roles; intake, on the operator's catalogue and
+// hold rules; the notices, in the profile's words; the spool of drafts; the executor, on the relay's store, its ban
+// list and the case journal; and the follower of the reports wrapped to the report key, which reads the relay's
+// stored events through its scan. On an error it closes what it opened.
+func openWorker(s setting, keys workerKeys, p parts) (o *opened, err error) {
+	o = &opened{}
+	defer func() {
+		if err != nil {
+			_ = o.close()
+			o = nil
+		}
+	}()
+	folders := map[string]string{}
+	for _, name := range []string{casesFolder, sealedFolder, executorFolder, followFolder} {
+		folders[name] = filepath.Join(s.moderation.Data, name)
+		if err := os.MkdirAll(folders[name], 0o700); err != nil {
+			return nil, err
+		}
+	}
+	document, err := os.ReadFile(s.profile.Catalogue)
+	if err != nil {
+		return nil, err
+	}
+	catalogue, err := intake.ParseCatalogue(document, intake.CatalogueOptions{})
+	if err != nil {
+		return nil, err
+	}
+	table, err := rights.Clocks(s.profile.Clocks)
+	if err != nil {
+		return nil, err
+	}
+	book, err := casejournal.Open(casejournal.Options{Dir: folders[casesFolder], Name: casesFile,
+		Now: p.clock.Now, Table: table, AuditKey: keys.audit, Random: p.random, Log: p.log})
+	if err != nil {
+		return nil, err
+	}
+	o.closers = slices.Insert(o.closers, 0, book.Close)
+	exportLife := time.Duration(s.profile.ExportLife)
+	if exportLife == 0 {
+		exportLife = rights.DefaultExportLife
+	}
+	material, err := sealed.Open(sealed.Options{Dir: folders[sealedFolder], Kinds: []sealed.Kind{
+		{Name: intake.ReportMaterial, Class: sealed.Online, Retention: s.cases},
+		{Name: intake.ReporterMaterial, Class: sealed.Online, Retention: s.cases},
+		{Name: rights.ExportMaterial, Class: sealed.Online, Retention: exportLife},
+		{Name: rights.RegistrationRecord, Class: sealed.Offline, Retention: s.evidence},
+	}, MasterKey: keys.master, EvidenceKey: keys.evidence, Now: p.clock.Now, Log: p.log})
+	if err != nil {
+		return nil, err
+	}
+	o.closers = slices.Insert(o.closers, 0, material.Close)
+	reportBox := wrap.NewMailbox(keys.report, p.random, p.clock.Now, wrap.Options{})
+	operatorBox := wrap.NewMailbox(keys.operator, p.random, p.clock.Now, wrap.Options{})
+	stored := p.link.stored
+	if stored == nil {
+		stored = p.link.live
+	}
+	options := intake.Options{Mailbox: reportBox, Catalogue: func() intake.Catalogue { return catalogue },
+		Cases: caseStore{journal: book, by: intakeActor}, Material: materialStore{store: material, by: intakeActor},
+		Now: p.clock.Now, Limits: intake.DefaultLimits(), Random: p.random}
+	if rules := s.profile.Holds; len(rules) > 0 {
+		options.HoldRules = func() holds.Rules { return rules }
+		options.Records = records{stored: stored, standing: s.profile.Standing}
+	}
+	in, err := intake.New(options)
+	if err != nil {
+		return nil, err
+	}
+	words, err := noticesOf(operatorBox, s.profile, catalogue, document)
+	if err != nil {
+		return nil, err
+	}
+	drafts, err := spool.Open(s.config.Drafts)
+	if err != nil {
+		return nil, err
+	}
+	o.closers = slices.Insert(o.closers, 0, drafts.Close)
+	targets := executor.Targets{Relay: p.store, Bans: banfile.NewWriter(s.config.Bans, p.log), Cases: book}
+	o.executor, err = executor.Open(executor.Options{Dir: folders[executorFolder], Name: plansFile, Targets: targets,
+		Now: p.clock.Now, After: p.clock.After, Random: p.random, Log: p.log})
+	if err != nil {
+		return nil, err
+	}
+	o.closers = slices.Insert(o.closers, 0, o.executor.Close)
+	resume, err := journalOpen(folders[followFolder], reportsFile, p)
+	if err != nil {
+		return nil, err
+	}
+	o.closers = slices.Insert(o.closers, 0, resume.Close)
+	o.reports, err = p.link.follower(reportsTo(reportBox.PublicKey()), follow.Options{Resume: resume, Clock: p.clock,
+		Random: p.random, Log: p.log})
+	if err != nil {
+		return nil, err
+	}
+	o.worker = &worker{intake: in, notices: words, publisher: p.publisher, cases: book, drafts: drafts,
+		instance: plans.Instance{Relays: s.profile.Relays, Modules: s.modules,
+			Labels: plans.Labels{Namespace: s.profile.Labels.Namespace, Holds: s.profile.Labels.Holds}},
+		stored: stored, executor: o.executor, relay: p.store, clock: p.clock, tally: p.tally}
+	return o, nil
+}
+
+// journalOpen opens the follower's resume journal named name in folder.
+func journalOpen(folder, name string, p parts) (*journal.Journal[follow.ResumePoint], error) {
+	return journal.Open[follow.ResumePoint](journal.Options{Dir: folder, Name: name, Random: p.random, Log: p.log})
+}
+
+// noticesOf makes the notices the operator's mailbox writes, in the profile's words: its template files, a folder
+// for each language, and each reason's title in each of those languages, as the catalogue's document words it, or in
+// the document's first language where it has none in one.
+func noticesOf(mailbox *wrap.Mailbox, p profile, catalogue intake.Catalogue, document []byte) (*notices.Notices,
+	error) {
+	templates := os.DirFS(p.Notices.Templates)
+	entries, err := fs.ReadDir(templates, ".")
+	if err != nil {
+		return nil, err
+	}
+	titles := notices.Titles{}
+	for _, entry := range entries {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
+		words, err := intake.ParseCatalogue(document, intake.CatalogueOptions{Languages: []string{entry.Name()}})
+		if err != nil {
+			return nil, err
+		}
+		for _, reason := range words.Reasons {
+			if titles[reason.ID] == nil {
+				titles[reason.ID] = map[string]string{}
+			}
+			titles[reason.ID][entry.Name()] = reason.Title
+		}
+	}
+	zone, err := zoneNamed(p.Notices.Zone)
+	if err != nil {
+		return nil, err
+	}
+	return notices.New(mailbox, notices.Options{Templates: templates, Fallback: p.Notices.Fallback, Titles: titles,
+		AppealWithin: time.Duration(p.Notices.AppealWithin), AppealRoute: p.Notices.AppealRoute, Zone: zone})
+}
+
+// records are what the operator's records say beyond a report itself, as intake's hold rules weigh it
+// (intake.Records): the relay's stored events, for where a subject is, and the keys the profile gives standing.
+type records struct {
+	stored   follow.Source
+	standing []string
+}
+
+// FirstSeen gives the zero time, a key never seen: the relay's write policy keeps no record of when it first saw a
+// key that the worker can read, so no rule counts a reporter by their key's age, and a rule that asks for one holds
+// nothing until such a record exists. Holding less is the safe side of a rule.
+func (records) FirstSeen(ctx context.Context, _ string) (time.Time, error) {
+	return time.Time{}, ctx.Err()
+}
+
+// HasStanding reports whether the profile gives key's reports standing.
+func (r records) HasStanding(ctx context.Context, key string) (bool, error) {
+	return slices.Contains(r.standing, key), ctx.Err()
+}
+
+// Areas are the geohashes the relay's stored copy of subject tags it with, its g tags: an event's own, or each
+// stored version of an address; none for a blob or a key, or a subject the relay doesn't hold.
+func (r records) Areas(ctx context.Context, subject cases.Subject) ([]string, error) {
+	filter, found := subjectFilter(subject)
+	if !found {
+		return nil, nil
+	}
+	events, err := storedEvents(ctx, r.stored, filter)
+	if err != nil {
+		return nil, err
+	}
+	var areas []string
+	for _, event := range events {
+		for _, area := range event.TagValues("g") {
+			if !slices.Contains(areas, area) {
+				areas = append(areas, area)
+			}
+		}
+	}
+	return areas, nil
+}
+
+// subjectFilter is the filter of the events subject names that the relay may store: an event by its ID, and every
+// version of an address; false for a blob or a key, which name no one event.
+func subjectFilter(subject cases.Subject) (nostr.Filter, bool) {
+	switch subject.Type {
+	case cases.SubjectEvent:
+		return nostr.Filter{IDs: []string{subject.Value}}, true
+	case cases.SubjectAddress:
+		address, err := nostr.ParseAddress(subject.Value)
+		if err != nil {
+			return nostr.Filter{}, false
+		}
+		filter := nostr.Filter{Kinds: []nostr.Kind{address.Kind}, Authors: []string{address.PubKey}}
+		if address.Kind.Class() == nostr.Addressable {
+			filter.Tags = map[string][]string{"d": {address.Identifier}}
+		}
+		return filter, true
+	}
+	return nostr.Filter{}, false
+}
+
+// errStoredRead is a stored read that gave more events than one subject has.
+var errStoredRead = errors.New("a read of one subject's stored events that gave more than a subject has")
+
+// mostOfASubject is the most stored events one subject's read takes: an event's one, or an address's versions, which
+// a relay keeps one of, but for a crowd of versions dated into one second.
+const mostOfASubject = 1000
+
+// storedEvents reads the events filter matches that source stores, each once, at most mostOfASubject of them.
+func storedEvents(ctx context.Context, source follow.Source, filter nostr.Filter) ([]nostr.Event, error) {
+	read, err := source.Events(ctx, filter, false)
+	if err != nil {
+		return nil, err
+	}
+	var events []nostr.Event
+	for event, err := range read {
+		if err != nil {
+			return nil, err
+		}
+		if !filter.Matches(event) || slices.ContainsFunc(events, func(e nostr.Event) bool { return e.ID == event.ID }) {
+			continue
+		}
+		if len(events) == mostOfASubject {
+			return nil, errStoredRead
+		}
+		events = append(events, event)
+	}
+	return events, nil
+}
