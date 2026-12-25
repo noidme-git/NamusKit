@@ -44,7 +44,8 @@ const hashDigits = 64
 // bansRule is the rule that refuses what the relay's ban list bans at the time it decides, as blocked, with the rule
 // "<id>." and the entry's subject:
 //
-//   - "key": an event by a banned key, refused in silence instead when the options shadow keys;
+//   - "key": an event by a banned key, whatever its kind, a request to vanish (NIP-62) too, since a ban list refuses
+//     a banned key everywhere; refused in silence instead when the options shadow keys;
 //   - "vanished": an event by a key that vanished, dated before it vanished (NIP-62); its later events are taken;
 //   - "address": an event at a banned address, every version of it;
 //   - "event": a banned event;
