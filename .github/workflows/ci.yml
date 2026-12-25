@@ -86,7 +86,8 @@ jobs:
       - name: Build
         run: swift build --build-tests
       # Swift Testing starts every test case of a bundle at once unless it's given a width: thousands of drawn tests
-      # then queue on one main thread, on a runner with 3 cores and 7 GB. Eight at a time still runs every test.
+      # then queue on one main thread, on a runner with 3 cores and 7 GB. Eight at a time still runs every test. From
+      # Swift 6.3 on, swift test takes the width, which its help leaves out, for Swift Testing; the package needs 6.4.
       - name: Test, as the release gate does
         run: NAMUSKIT_RELEASE_GATE=1 swift test --skip-build --experimental-maximum-parallelization-width 8
       - name: Test the namus tool
