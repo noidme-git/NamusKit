@@ -4,6 +4,7 @@
 //	{
 //	  "v": 1,
 //	  "reasons": {"ruleRefs": true, "failed": "the relay's write policy failed", "held": "held for review"},
+//	  "otherTypes": "reject",
 //	  "sets": {"refused-words": ["…"]},
 //	  "rules": [
 //	    {"rule": "kinds", "options": {…}},
@@ -23,9 +24,11 @@
 // program that loads the profile again keeps the chain it had.
 //
 // "reasons" say how the chain answers (chain.Options): "ruleRefs" gives a refusal's rule, field and retry to its
-// sender, "failed" are the words of the error a rule's failure gives, and "held" are the words of every hold. "sets"
-// are lists of text a rule's options name by "@name"; "@" and a path beside the profile names a list file instead
-// (config.Ref).
+// sender, "failed" are the words of the error a rule's failure gives, and "held" are the words of every hold.
+// "otherTypes" says how the relay's write-policy plugin answers a request of a type other than "new", which it has no
+// rule for (AnswersOtherTypes): "reject", the default, refuses it with the chain's failure words, and "silent" leaves
+// it unanswered, the instance's choice for a relay that expects no answer. "sets" are lists of text a rule's options
+// name by "@name"; "@" and a path beside the profile names a list file instead (config.Ref).
 //
 // It reads through the fs.FS its caller gives, and keeps no clock: a program loads a profile again when it changes,
 // as package reload does, and keeps the chain it had when a new one fails to build.
@@ -66,6 +69,8 @@ const (
 	NotMade strict.Problem = "a rule its package didn't make from these options"
 	// BadWords are a rule's words that aren't one line a client reads as a reason's words (Options.Words).
 	BadWords strict.Problem = "words that aren't one line a client reads as a reason's"
+	// UnknownOtherTypes is an "otherTypes" other than "reject" and "silent", exactly as they're written.
+	UnknownOtherTypes strict.Problem = `an "otherTypes" other than "reject" and "silent"`
 )
 
 // Profile is a profile file, as Load read it. Build makes its chain.
@@ -77,10 +82,32 @@ type Profile struct {
 
 // document is a profile file as strict reads it.
 type document struct {
-	V       version              `json:"v"`
-	Reasons reasons              `json:"reasons"`
-	Sets    map[setName][]string `json:"sets"`
-	Rules   []entry              `json:"rules"`
+	V          version              `json:"v"`
+	Reasons    reasons              `json:"reasons"`
+	OtherTypes otherTypes           `json:"otherTypes"`
+	Sets       map[setName][]string `json:"sets"`
+	Rules      []entry              `json:"rules"`
+}
+
+// otherTypes is how a relay's write-policy plugin answers a request of a type other than "new": refusing it, as
+// "reject" says or a profile that leaves it out, or leaving it unanswered, as "silent" says.
+type otherTypes string
+
+// The answers to a request of another type.
+const (
+	rejectOtherTypes otherTypes = "reject"
+	silentOtherTypes otherTypes = "silent"
+)
+
+// UnmarshalText reads how other types are answered, and refuses with UnknownOtherTypes any but "reject" and
+// "silent".
+func (o *otherTypes) UnmarshalText(text []byte) error {
+	switch answer := otherTypes(text); answer {
+	case rejectOtherTypes, silentOtherTypes:
+		*o = answer
+		return nil
+	}
+	return UnknownOtherTypes
 }
 
 // version is a profile's format version, which Load reads only as 1.
@@ -133,6 +160,13 @@ func Load(fsys fs.FS, name string) (*Profile, error) {
 		return nil, err
 	}
 	return &Profile{fsys: fsys, name: name, file: file}, nil
+}
+
+// AnswersOtherTypes reports whether the relay's write-policy plugin answers a request of a type other than "new",
+// refusing it with its chain's failure words (chain.Chain.Failure), as it does unless the profile says
+// "otherTypes": "silent", when it leaves the request unanswered.
+func (p *Profile) AnswersOtherTypes() bool {
+	return p.file.OtherTypes != silentOtherTypes
 }
 
 // faultPath is where in the profile a fault chain.New found is: the entry of the rule at fault, made from the entry

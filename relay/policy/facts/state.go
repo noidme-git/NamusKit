@@ -120,12 +120,18 @@ func (st *state) held(id string, now time.Time) (hold, bool) {
 }
 
 // prune forgets the held events that have lapsed at now, which no answer gives any more, so neither memory nor a
-// snapshot keeps their bytes.
+// snapshot keeps their bytes; and the tallies that have lapsed at now, which count nothing any more, so the daily
+// tallies of days gone by don't build up.
 func (st *state) prune(now time.Time) {
 	for id, held := range st.holds {
 		if held.lapsedAt(now) {
 			delete(st.holds, id)
 			st.unindex(id, held)
+		}
+	}
+	for name, t := range st.tallies {
+		if lapsed(t.Lapses, now) {
+			delete(st.tallies, name)
 		}
 	}
 }
