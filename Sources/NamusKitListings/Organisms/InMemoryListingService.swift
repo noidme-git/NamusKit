@@ -182,6 +182,15 @@ public actor InMemoryListingService: ListingService {
         listings[index] = listing
     }
 
+    /// Makes the moderators' decision about a listing, with no field at fault and no earlier category: the same as
+    /// deciding with a ``ListingModeration`` that holds only `decision`.
+    ///
+    /// - Throws: As deciding with that ``ListingModeration`` throws.
+    @available(*, deprecated, message: "Use decide(_:for:) with a ListingModeration instead.")
+    public func decide(_ decision: ModerationDecision, for id: Listing.ID) throws(ListingsError) {
+        try decide(ListingModeration(decision: decision), for: id)
+    }
+
     /// Takes a step of an offer as `person`, the other side of it, through the negotiation.
     ///
     /// - Throws: ``ListingsError/notFound`` when it holds no such offer or listing, and the rule the step breaks.
