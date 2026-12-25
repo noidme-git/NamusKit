@@ -61,7 +61,10 @@
 //   - /etc/systemd/system, /etc/sysusers.d and /etc/tmpfiles.d hold the units, the users and the data folders;
 //   - /etc/relay/<name> is the instance's folder as its operator keeps it: the instance file, its profiles and their
 //     lists, which the deploy step puts there, so a profile sits at /etc/relay/<name>/<its path in the instance>;
-//   - /var/lib/<name>/<module> is each module's data folder; the relay keeps its database in its db folder.
+//   - each module keeps its data in the folder the instance names for it (instance.Module.Data), such as
+//     /var/lib/<name>/<module>; the relay keeps its database in its db folder. The render takes a folder of ASCII
+//     letters, digits, "/", ".", "_" and "-" alone (ErrDataFolderNotPlain), as systemd's units and tmpfiles.d read a
+//     space or a "%" in a path as their own.
 //
 // The relay keeps no less than its profiles publish, and refuses nothing its write policy takes. So its caps on a read
 // are the gate's budget's (the most events a filter is served, subscriptions a connection holds and filters a request

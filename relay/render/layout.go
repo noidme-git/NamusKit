@@ -1,11 +1,42 @@
 package render
 
-import "github.com/noidme-git/NamusKit/relay/instance"
+import (
+	"fmt"
+
+	"github.com/noidme-git/NamusKit/relay/instance"
+)
 
 // layout is where an instance's files sit on its host: the render's own, the same for every instance but for its
-// name, which instance.Parse keeps to letters, digits, ".", "_" and "-", so it can't climb out of a folder.
+// name, which instance.Parse keeps to letters, digits, ".", "_" and "-", so it can't climb out of a folder; and each
+// module's data folder, which the instance names.
 type layout struct {
-	name string
+	name    string
+	folders map[instance.ModuleKind]string // each module's data folder, as the instance names it
+}
+
+// layoutOf is where in's files sit on its host. It refuses a module's data folder the host's units and tmpfiles.d
+// can't name as it's written, with ErrDataFolderNotPlain.
+func layoutOf(in instance.Instance) (layout, error) {
+	where := layout{name: in.Name, folders: make(map[instance.ModuleKind]string, len(in.Modules))}
+	for _, module := range in.Modules {
+		if !isPlainFolder(module.Data) {
+			return layout{}, fmt.Errorf("%w: the %s module's", ErrDataFolderNotPlain, module.Module)
+		}
+		where.folders[module.Module] = module.Data
+	}
+	return where, nil
+}
+
+// isPlainFolder reports whether folder holds ASCII letters, digits, "/", ".", "_" and "-" alone, which every file the
+// render writes reads as one path, as it's written.
+func isPlainFolder(folder string) bool {
+	for _, c := range []byte(folder) {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '/' || c == '.' || c == '_' ||
+			c == '-') {
+			return false
+		}
+	}
+	return folder != ""
 }
 
 // release is the folder of the instance's programs, in its bin folder, and of the files the render writes for them.
@@ -38,9 +69,9 @@ func (l layout) profile(path string) string {
 	return "/etc/relay/" + l.name + "/" + path
 }
 
-// data is the folder module keeps its data in.
+// data is the folder module keeps its data in, as the instance names it.
 func (l layout) data(module instance.ModuleKind) string {
-	return "/var/lib/" + l.name + "/" + string(module)
+	return l.folders[module]
 }
 
 // user is the user module's service runs as, which owns its data folder.

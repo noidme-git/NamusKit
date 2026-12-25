@@ -38,10 +38,17 @@ func (e Error) Error() string {
 // plugin.
 const ErrPolicyWithoutRelay Error = "render: the instance runs a write policy and no relay to run it"
 
+// ErrDataFolderNotPlain is an instance whose module keeps its data in a folder the host's files can't name as it's
+// written: systemd's units and tmpfiles.d split a path at a space and read "%" as a specifier's start, so the render
+// takes a data folder of ASCII letters, digits, "/", ".", "_" and "-" alone.
+const ErrDataFolderNotPlain Error = `render: a module's data folder holds more than ASCII letters, digits, "/", ".", ` +
+	`"_" and "-", which the host's units and tmpfiles.d can't name as it's written`
+
 // Render renders the files that run in on its host, reading the profiles it names from folder, the folder of in's
 // file, by their paths in in. It gives them sorted by path, and gives the same files, byte for byte, each time it
 // renders an instance from the same profiles, whatever order the instance lists its sets in. It refuses an instance
-// that runs a write policy and no relay; one whose name can't name its services' users (ErrNameNotAUser); and a
+// that runs a write policy and no relay; one whose name can't name its services' users (ErrNameNotAUser); one whose
+// module keeps its data in a folder the host's files can't name as it's written (ErrDataFolderNotPlain); and a
 // profile it can't read: one folder doesn't hold, or one its package refuses, with that package's error, naming the
 // profile's path in the instance.
 func Render(in instance.Instance, folder fs.FS) ([]File, error) {
@@ -53,7 +60,10 @@ func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 	if err := checkUserNames(in.Name); err != nil {
 		return nil, err
 	}
-	where := layout{name: in.Name}
+	where, err := layoutOf(in)
+	if err != nil {
+		return nil, err
+	}
 	read, err := readProfiles(in, running, folder)
 	if err != nil {
 		return nil, err
