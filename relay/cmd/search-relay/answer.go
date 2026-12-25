@@ -146,22 +146,24 @@ func (g *generation) notice(r refusal) ([][]byte, string, error) {
 	return out.done()
 }
 
-// replies gathers a message's replies, in order, the count of what the answer did, and the first fault writing a
-// reply: one in the relay itself, as what a reply is written from was checked before, when the relay stored an event
-// or loaded its profile.
+// replies gathers a message's replies, in order, up to the first fault writing one, which it keeps, and the count of
+// what the answer did. A fault is one in the relay itself, as what a reply is written from was checked before, when
+// the relay stored an event or loaded its profile.
 type replies struct {
 	written [][]byte
 	did     string
 	err     error
 }
 
-// add keeps a reply, or the first fault writing one.
+// add keeps a reply, until a fault writing one: then it keeps that fault, and no reply after it, as the relay closes
+// the connection once the replies before it are sent.
 func (r *replies) add(reply []byte, err error) {
 	switch {
-	case err == nil:
-		r.written = append(r.written, reply)
-	case r.err == nil:
+	case r.err != nil:
+	case err != nil:
 		r.err = err
+	default:
+		r.written = append(r.written, reply)
 	}
 }
 

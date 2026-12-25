@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -213,5 +214,47 @@ func TestAProfilesWordsReachTheClient(t *testing.T) {
 		`"blocked: this relay only searches"]`}
 	if !slices.Equal(got, want) {
 		t.Errorf("\n got %q\nwant %q", got, want)
+	}
+}
+
+// A fault writing a reply, one in the relay itself, ends its message's replies: the relay sends those before it, then
+// closes the connection, so none after it goes, and the first fault is the one it closes for.
+func TestAFaultWritingAReplyEndsItsMessagesReplies(t *testing.T) {
+	first, second := errors.New("the first fault"), errors.New("a second fault")
+	type added struct {
+		reply string
+		err   error
+	}
+	tests := []struct {
+		name  string
+		added []added // what the answer adds, in order: a reply, or a fault writing one
+		sent  []string
+		fault error
+	}{
+		{"no fault", []added{{reply: `["EVENT","q",{"id":"a"}]`}, {reply: `["EOSE","q"]`}},
+			[]string{`["EVENT","q",{"id":"a"}]`, `["EOSE","q"]`}, nil},
+		{"a fault after a reply", []added{{reply: `["EVENT","q",{"id":"a"}]`}, {err: first},
+			{reply: `["EVENT","q",{"id":"b"}]`}, {reply: `["EOSE","q"]`}}, []string{`["EVENT","q",{"id":"a"}]`}, first},
+		{"two faults", []added{{err: first}, {reply: `["EOSE","q"]`}, {err: second}}, nil, first},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var out replies
+			for _, a := range test.added {
+				var reply []byte
+				if a.err == nil {
+					reply = []byte(a.reply)
+				}
+				out.add(reply, a.err)
+			}
+			written, _, err := out.done()
+			sent := make([]string, len(written))
+			for at, reply := range written {
+				sent[at] = string(reply)
+			}
+			if !slices.Equal(sent, test.sent) || !errors.Is(err, test.fault) {
+				t.Errorf("sent %q and closed for %v, want %q and %v", sent, err, test.sent, test.fault)
+			}
+		})
 	}
 }
