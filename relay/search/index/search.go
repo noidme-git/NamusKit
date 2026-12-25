@@ -83,17 +83,37 @@ func (x *Index) Search(q query.Query) (Page, error) {
 	return page, nil
 }
 
-// Count gives how many documents q finds, whatever its filter's limit and its cursor, which marks a place to page
-// from and asks for no fewer documents, and how many postings it scanned. It refuses a query as Search does.
-func (x *Index) Count(q query.Query) (Tally, error) {
+// Count gives how many documents the queries find together, each once however many of them find it, as NIP-45
+// counts a request's filters, whatever their filters' limits and their cursors, which mark a place to page from and
+// ask for no fewer documents; and how many postings it scanned for them all. With no query, it counts none. It
+// refuses each query as Search does, and gives no count when it refuses one.
+func (x *Index) Count(queries ...query.Query) (Tally, error) {
 	x.lock.Lock()
 	defer x.lock.Unlock()
 	x.sweep(x.now())
-	found, scanned, err := x.find(q)
-	if err != nil {
-		return Tally{}, err
+	var tally Tally
+	var together map[*entry]bool // the documents found, when more than one query finds them
+	for _, q := range queries {
+		found, scanned, err := x.find(q)
+		if err != nil {
+			return Tally{}, err
+		}
+		tally.Scanned += scanned
+		if len(queries) == 1 {
+			tally.Docs = len(found)
+			break
+		}
+		if together == nil {
+			together = make(map[*entry]bool, len(found))
+		}
+		for _, e := range found {
+			together[e] = true
+		}
 	}
-	return Tally{Docs: len(found), Scanned: scanned}, nil
+	if len(queries) > 1 {
+		tally.Docs = len(together)
+	}
+	return tally, nil
 }
 
 // placeOf is the place in an order that cursor marks, as a score rank.Compare orders, among scores, those of the

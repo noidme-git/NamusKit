@@ -23,7 +23,8 @@
 // document while the documents held stay the same; and as a cursor marks its document's place as the document scores
 // now, a document put or dropped between pages moves another across the cursor only in relevance order, when it
 // changes the two documents' order, or when the cursor's own document went, as Search details. Count counts
-// every document found, whatever the limit and the cursor. A document its builder hides, such as a sold listing,
+// every document found, whatever the limit and the cursor, and those several queries find together once each, as
+// NIP-45 counts a request's filters. A document its builder hides, such as a sold listing,
 // stays held, and a query finds it only when it includes its status (include:sold).
 //
 // The postings it reads are what a query costs, a count, never a time: Search and Count give how many they scanned,
