@@ -53,13 +53,23 @@ struct FileBlockListStoreTests {
         #expect(try files.load("blocks.json") == newer)
     }
 
-    @Test("A file that doesn't parse throws, and is saved over by the next save")
-    func malformed() async throws {
-        try files.save(Data([1]) + Data("not json".utf8), to: "blocks.json")
-        let store = FileBlockListStore(store: files)
-        await #expect(throws: ModerationError.storeFailed) { try await store.load() }
-        try await store.save(try Self.snapshot())
-        #expect(try await store.load() == Self.snapshot())
+    @Test(
+        "A file that doesn't parse, or has no version, loads as nothing: the list starts, and its save replaces it",
+        arguments: [Data([1]) + Data("not json".utf8), Data()]
+    )
+    func unreadable(file: Data) async throws {
+        try files.save(file, to: "blocks.json")
+        let clock = ManualClock()
+        let list = BlockList(store: FileBlockListStore(store: files), clock: clock, now: { clock.date })
+        try await list.start()
+        #expect(list.snapshot.items.isEmpty)
+
+        let person = BlockList.Item.person(try #require(PersonID(rawValue: "person-1")))
+        try await list.block(person)
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(5))
+        #expect(await eventually { (try? files.load("blocks.json")) != file })
+        #expect(try await FileBlockListStore(store: files).load()?.items.keys.contains(person) == true)
     }
 
     @Test(

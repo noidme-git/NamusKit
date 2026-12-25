@@ -28,8 +28,9 @@ import NamusKitSync
 ///
 /// It holds to these rules, whichever ``ReportService`` it's given:
 ///
-/// - **Checked, then sent once.** A report names a reason the catalogue lists for its subject's kind, and stays within
-///   the desk's ``Limits``: so many open tickets, so many reports an hour, and its contents within ``Limits/report``.
+/// - **Checked, then sent once.** A report names a reason the catalogue lists for its subject's kind, says what
+///   happened when that reason ``ReportCatalogue/Reason/requiresDetails``, and stays within the desk's ``Limits``: so
+///   many open tickets, so many reports an hour, and its contents within ``Limits/report``.
 ///   A report on the same subject for the same reason within ``Limits/sameReportWindow`` gets the ticket filed before.
 ///   One that passes is kept as a ticket in ``ReportTicket/State/waiting``, with its number, and goes through an
 ///   outbox kept across relaunches, tried again while the operator can't be reached or asks for fewer reports.
@@ -211,6 +212,15 @@ public actor ReportDesk {
         log.info("Started with \(records.count) tickets, \(openCount) open")
     }
 
+    /// Sends at once the reports waiting for the operator to be reached, without waiting out their backoff.
+    ///
+    /// Call it when the operator may be reachable again, as when the network returns. A report the operator asked to
+    /// wait still waits as long as it asked.
+    public func retry() async {
+        log.info("Trying the reports on their way at once")
+        await outbox.retry()
+    }
+
     // MARK: The catalogue
 
     /// The operator's catalogue: the one read last, or a fresh one from the catalogue source when `refresh` is true or
@@ -297,9 +307,14 @@ public actor ReportDesk {
 }
 
 extension ReportCatalogue {
+    /// The reason `id`, if the catalogue lists it for reporting a `kind` of subject.
+    func reason(_ id: Reason.ID, for kind: ReportSubject.Kind) -> Reason? {
+        reasons.first { $0.id == id && $0.subjects.contains(kind) }
+    }
+
     /// Whether the catalogue lists the reason `reason` for reporting a `kind` of subject.
     func lists(_ reason: Reason.ID, for kind: ReportSubject.Kind) -> Bool {
-        reasons.contains { $0.id == reason && $0.subjects.contains(kind) }
+        self.reason(reason, for: kind) != nil
     }
 }
 

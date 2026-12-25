@@ -20,16 +20,18 @@ import NamusKitModeration
 
 let files = DiskFileStore(directory: appGroupURL, protection: .completeUntilFirstUserAuthentication)
 let blocks = BlockList(store: FileBlockListStore(store: files), log: log)
-try await blocks.start()
 
 var registry = Registry()
-blocks.register(into: &registry) // the app's data wipe clears the list and removes its file
+blocks.register(into: &registry) // first: the app's data wipe clears the list and removes its file
+try await blocks.start()         // may throw before the device's first unlock: call it again once it's unlocked
 ```
 
 ``BlockList/start()`` throws ``ModerationError/storeFailed`` when the file can't be read yet, such as before the
-device's first unlock. The list then keeps any blocks made meanwhile in memory and saves nothing, so call it again once
-the file can be read. It holds 500 items by default, set by its ``BlockList/Limits``; past them a block throws
-``ModerationError/listFull``.
+device's first unlock, so register the wipe step first, as the example does: a start that throws never skips it. The
+list then keeps any blocks made meanwhile in memory and saves nothing, so call it again once the file can be read. A
+file that can be read but doesn't parse, such as one cut short, reads as empty: the list starts with the blocks made
+since, and its first save replaces the file. It holds 500 items by default, set by its ``BlockList/Limits``; past
+them a block throws ``ModerationError/listFull``.
 
 A store that keeps the list for the person's other devices too sends their saves through
 ``BlockListStore/remoteChanges()``, and the list merges each, item by item, so a copy restored from elsewhere never
@@ -59,7 +61,8 @@ reader.isBlocked(person) // true as soon as the person is blocked, wherever they
 ```
 
 What to show of a person's content, a listing or a message, is ``VisibilityPolicy``'s to decide. It takes the list's
-``BlockList/snapshot``, and hides anything a blocked person made, and a blocked subject with whatever sits in it, as
+``BlockList/snapshot`` with the operator's labels and deny list, which every call passes, so no list leaves the
+operator out. It hides anything a blocked person made, and a blocked subject with whatever sits in it, as
 ``ContentVisibility/HideReason/blocked``, and text with a blocked word or topic as
 ``ContentVisibility/HideReason/blockedWord``.
 
@@ -116,9 +119,9 @@ both, joins them.
 
 The list writes under "moderation.blocks": each block and unblock by the item's kind only (a person, a word, a topic or
 a subject) with the list's size, a block refused for a full list, its saves and the merges of other devices' copies by
-count, and what fails, by the error's case. ``FileBlockListStore`` writes under "moderation.block-file": a file it
-can't read, parse, encode, save or remove, and a file in a newer format that it leaves untouched. Neither ever writes a
-word, a topic or an identifier.
+count, a start a wipe overtook, and what fails, by the error's case. ``FileBlockListStore`` writes under
+"moderation.block-file": a file it can't read, parse, encode, save or remove, and a file in a newer format that it
+leaves untouched. Neither ever writes a word, a topic or an identifier.
 
 ``BlockList/Reader``, ``VisibilityPolicy`` and ``ContentVisibility`` are pure value code and log nothing: the code that
 reads them logs what it does with the answer.

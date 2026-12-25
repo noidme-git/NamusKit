@@ -62,7 +62,7 @@ The desk checks the report before it keeps anything:
 | It throws | When |
 |---|---|
 | ``ModerationError/unknownReason`` | the catalogue doesn't list the reason for the subject's kind |
-| ``ModerationError/invalidReport`` | the report is past ``ReportDesk/Limits/report`` |
+| ``ModerationError/invalidReport`` | the report is past ``ReportDesk/Limits/report``, or has no details, blank ones counted as none, for a reason that ``ReportCatalogue/Reason/requiresDetails`` |
 | ``ModerationError/listFull`` | the person has ``ReportDesk/Limits/maximumOpenTickets`` open already, 200 by default |
 | ``ModerationError/rateLimited(retryAfter:)`` | the person filed ``ReportDesk/Limits/maximumReportsPerHour`` in the last hour, 20 by default; the wait is until the oldest of them is an hour old |
 | ``ModerationError/storeFailed`` | the desk hasn't started, or a data wipe is under way |
@@ -81,6 +81,10 @@ relaunches. The outbox's transport hands the report to the service, and the oper
   new identifier and number.
 - **Asked to wait.** A rate limit waits as long as the operator asks, and an outage is tried again after a backoff,
   for up to the outbox's week; a report still unsent then fails.
+
+When the app knows the operator may be reachable again, as when the network returns, it calls
+``ReportDesk/retry()``: the reports waiting out an outage's backoff go at once, and one the operator asked to wait
+still waits as long as it asked.
 
 ### The operator's word
 

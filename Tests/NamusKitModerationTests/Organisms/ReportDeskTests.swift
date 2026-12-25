@@ -143,6 +143,26 @@ struct ReportDeskTests {
         #expect(await fixture.desk.tickets().isEmpty)
     }
 
+    @Test(
+        "A report without details for a reason that asks for them is refused as invalid, and nothing is filed",
+        arguments: ["", " \n\t "]
+    )
+    func detailsRequired(details: String) async throws {
+        let fixture = try DeskFixture(catalogue: DeskSamples.catalogueAskingForDetails())
+        await fixture.service.setError(.unavailable, for: .file)
+        try await fixture.desk.start()
+
+        await #expect(throws: ModerationError.invalidReport) {
+            try await fixture.desk.file(DeskSamples.report(id: "report-1", for: "other", details: details))
+        }
+        #expect(await fixture.desk.tickets().isEmpty)
+
+        // Details in the person's words pass, and a reason that doesn't ask takes a report without them.
+        let written = try await fixture.desk.file(DeskSamples.report(id: "report-2", for: "other"))
+        let bare = try await fixture.desk.file(DeskSamples.report(id: "report-3", details: ""))
+        #expect(Set(await fixture.desk.tickets().map(\.id)) == [written.id, bare.id])
+    }
+
     @Test("Before it has started, the desk can't keep a ticket, so it files nothing")
     func notStarted() async throws {
         let fixture = try DeskFixture()
@@ -211,6 +231,21 @@ extension ReportDeskTests {
 
         await fixture.service.setError(nil, for: .file)
         fixture.clock.advance(by: .seconds(30))
+        #expect(await fixture.waitFor(.sent, of: ticket.id))
+        #expect(await fixture.service.callCount(of: .file) == 2)
+    }
+
+    @Test("A report waiting out its backoff after an outage is sent at once when the app asks the desk to retry")
+    func retryAfterAnOutage() async throws {
+        let fixture = try DeskFixture()
+        await fixture.service.setError(.unavailable, for: .file)
+        try await fixture.desk.start()
+        let ticket = try await fixture.desk.file(DeskSamples.report())
+        #expect(await eventually { fixture.clock.pendingWaits.contains { $0 <= .seconds(1) } })
+
+        // The network returns: the app knows before the backoff ends, and the clock doesn't move.
+        await fixture.service.setError(nil, for: .file)
+        await fixture.desk.retry()
         #expect(await fixture.waitFor(.sent, of: ticket.id))
         #expect(await fixture.service.callCount(of: .file) == 2)
     }

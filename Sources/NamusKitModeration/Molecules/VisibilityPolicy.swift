@@ -30,8 +30,9 @@ import NamusKitCore
 /// warning has none.
 ///
 /// Blocked words and topics are matched as whole words, in the text and the blocked word folded alike: case, accents
-/// and width ignored, digits in any script read as 0 to 9, and what keyboards type differently for one word taken as
-/// one. In scripts written without spaces between words, such as Chinese, Japanese and Thai, they match anywhere.
+/// and width ignored, digits in any script read as 0 to 9, what keyboards type differently for one word taken as one,
+/// and any run of spaces, tabs and line breaks read as one space. In scripts written without spaces between words, such
+/// as Chinese, Japanese and Thai, they match anywhere.
 /// Pure value code: it doesn't log.
 public struct VisibilityPolicy: Sendable, Hashable {
     /// The operators whose labels count.
@@ -74,21 +75,24 @@ public struct VisibilityPolicy: Sendable, Hashable {
 
     /// Whether to show `subject`, and how.
     ///
+    /// The operator's labels and deny list are always passed, as the person's blocks are, so no list an app filters
+    /// leaves the operator out; an app with no operator passes none.
+    ///
     /// - Parameters:
     ///   - subject: What may be shown.
     ///   - text: Its text, matched against the blocked words and topics; nil when it has none.
     ///   - authorWarning: The warning its author set; nil when they set none.
     ///   - labels: The labels on it, on where it sits, or on anything else: only the operators' on the subject or
-    ///     where it sits count. None by default.
+    ///     where it sits count.
     ///   - blocks: What the person blocks.
-    ///   - deny: What the operator denies; nothing by default.
+    ///   - deny: What the operator denies, as its feed gives it.
     public func visibility(
         of subject: ReportSubject,
         text: String? = nil,
         authorWarning: ContentWarning? = nil,
-        labels: [ContentLabel] = [],
+        labels: [ContentLabel],
         blocks: BlockList.Snapshot,
-        deny: DenyList = DenyList()
+        deny: DenyList
     ) -> ContentVisibility {
         if isBlocked(subject, in: blocks) {
             return .hide(.blocked)
@@ -144,13 +148,32 @@ public struct VisibilityPolicy: Sendable, Hashable {
             }
         }
         guard !words.isEmpty else { return false }
-        let folded = TextFolding.fold(text, locale: nil)
-        return words.contains { WholeWords.find(TextFolding.fold($0, locale: nil), in: folded) }
+        let folded = WholeWords.prepare(text)
+        return words.contains { WholeWords.find(WholeWords.prepare($0), in: folded) }
     }
 }
 
 /// Finding a word in text as a whole word: not as part of a longer one, in scripts that put spaces between words.
 private enum WholeWords {
+    /// `text` as it's matched: folded, and each run of spaces, tabs and line breaks one space, so a phrase matches
+    /// however it's spaced or broken across lines.
+    static func prepare(_ text: String) -> String {
+        var spaced = String.UnicodeScalarView()
+        var isInSpace = false
+        for scalar in TextFolding.fold(text, locale: nil).unicodeScalars {
+            if scalar.properties.isWhitespace {
+                if !isInSpace {
+                    spaced.append(" ")
+                }
+                isInSpace = true
+            } else {
+                spaced.append(scalar)
+                isInSpace = false
+            }
+        }
+        return String(spaced)
+    }
+
     /// Whether `word` is in `text` as a whole word: at each end a word's letter, mark or digit meets something that
     /// isn't one, or the text's end, unless either side is in a script written without spaces. Blank words are in no
     /// text.

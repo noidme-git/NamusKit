@@ -14,12 +14,13 @@ struct DeskLogCheck {
         Log(category: "app", sink: sink, minimumLevel: .debug, now: { .distantPast })
     }
 
-    /// A desk over the in-memory operator that writes to this log.
+    /// A desk over the in-memory operator that writes to this log, with the sample catalogue unless another is given.
     func fixture(
         limits: ReportDesk.Limits = ReportDesk.Limits(),
-        files: FaultInjectingFileStore = FaultInjectingFileStore()
+        files: FaultInjectingFileStore = FaultInjectingFileStore(),
+        catalogue: ReportCatalogue? = nil
     ) throws -> DeskFixture {
-        try DeskFixture(limits: limits, files: files, log: log)
+        try DeskFixture(limits: limits, files: files, catalogue: catalogue, log: log)
     }
 
     /// Expects an entry under `category` at each level whose message holds each fragment.

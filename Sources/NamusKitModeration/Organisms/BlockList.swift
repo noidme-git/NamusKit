@@ -9,7 +9,7 @@ import NamusKitCore
 /// try await blocks.start()
 /// try await blocks.block(.person(sender))
 /// blocks.isBlocked(sender)                    // true, at once
-/// let visibility = policy.visibility(of: subject, text: text, blocks: blocks.snapshot)
+/// let visibility = policy.visibility(of: subject, text: text, labels: labels, blocks: blocks.snapshot, deny: deny)
 /// ```
 ///
 /// Its ``snapshot``, ``contains(_:)`` and ``isBlocked(_:)`` answer at once, from any thread, and its ``reader`` gives
@@ -40,6 +40,10 @@ public actor BlockList {
     private var hasUnsavedChanges = false
     /// The store's last write, which the next waits for, so writes reach the store in order.
     private var lastWrite: Task<Void, Never>?
+    /// How many wipes have begun, so a start a wipe overtakes while it reads the store drops what it read.
+    private var wipeCount = 0
+    /// How many wipes are under way: the store may still hold what they remove, so a start meanwhile does nothing.
+    private var wipesUnderWay = 0
 
     /// Creates a list kept in `store`. It blocks nothing until ``start()`` reads the store.
     ///
@@ -100,10 +104,18 @@ public actor BlockList {
     /// Removals older than ``Limits/keepRemovals`` are pruned, and the list saves when the merge changed what the
     /// store holds.
     ///
+    /// A wipe wins over a start it meets: a start while a wipe is under way, or one a wipe overtakes while it reads the
+    /// store, publishes nothing it read, and the list stays cleared until this is called again.
+    ///
     /// - Throws: ``ModerationError/storeFailed`` when the store can't be read, such as while the device is locked. The
     ///   list then keeps the blocks made since in memory, saves nothing, and starts when this is called again.
     public func start() async throws(ModerationError) {
         guard !isStarted else { return }
+        guard wipesUnderWay == 0 else {
+            log.notice("Didn't start: a wipe is under way")
+            return
+        }
+        let wipes = wipeCount
         // Followed from before the read, so no change another device saves meanwhile is missed.
         let changes = store.remoteChanges()
         let saved: Snapshot?
@@ -115,6 +127,10 @@ public actor BlockList {
         }
         // Another call may have started the list while this one read the store.
         guard !isStarted else { return }
+        guard wipeCount == wipes else {
+            log.notice("Didn't start: a wipe ran while the store was read, so what it read is dropped")
+            return
+        }
         let stored = saved ?? .empty
         let merged = stored.merging(snapshot, keepingRemovalsSince: removalCutoff)
         broadcast.publish(merged)
@@ -177,6 +193,9 @@ public actor BlockList {
     /// Clears the list, and removes what the store keeps once any write under way has ended. The list starts again
     /// with ``start()``.
     private func removeAll() async throws(ModerationError) {
+        wipeCount += 1
+        wipesUnderWay += 1
+        defer { wipesUnderWay -= 1 }
         tasks.cancelAll()
         isStarted = false
         hasUnsavedChanges = false

@@ -22,6 +22,14 @@ enum DeskSamples {
         )
     }
 
+    /// The sample catalogue with one more reason, "other", whose reports must say what happened.
+    static func catalogueAskingForDetails() throws -> ReportCatalogue {
+        var catalogue = try catalogue()
+        let other = ReportCatalogue.Reason(id: try reasonID("other"), title: "Other", requiresDetails: true)
+        catalogue.reasons.append(other)
+        return catalogue
+    }
+
     static func reasonID(_ text: String) throws -> ReportCatalogue.Reason.ID {
         try #require(ReportCatalogue.Reason.ID(rawValue: text))
     }
@@ -63,23 +71,27 @@ struct DeskFixture {
     let clock: ManualClock
     let files: FaultInjectingFileStore
     let service: InMemoryReportService
+    let catalogue: ReportCatalogue
     let limits: ReportDesk.Limits
     let log: Log
     let desk: ReportDesk
 
-    /// Creates a desk, not started, over a new operator unless one is given.
+    /// Creates a desk, not started, over a new operator unless one is given, with the sample catalogue unless another
+    /// is given.
     init(
         limits: ReportDesk.Limits = ReportDesk.Limits(),
         clock: ManualClock = ManualClock(),
         files: FaultInjectingFileStore = FaultInjectingFileStore(),
         service: InMemoryReportService? = nil,
+        catalogue: ReportCatalogue? = nil,
         log: Log = .disabled
     ) throws {
-        let catalogue = try DeskSamples.catalogue()
+        let catalogue = try catalogue ?? DeskSamples.catalogue()
         let service = service ?? InMemoryReportService(catalogue: catalogue, now: { clock.date })
         self.clock = clock
         self.files = files
         self.service = service
+        self.catalogue = catalogue
         self.limits = limits
         self.log = log
         desk = ReportDesk(
@@ -95,7 +107,7 @@ struct DeskFixture {
 
     /// The same files, clock and operator, with a new desk, as after the app is launched again.
     func relaunched() throws -> DeskFixture {
-        try DeskFixture(limits: limits, clock: clock, files: files, service: service, log: log)
+        try DeskFixture(limits: limits, clock: clock, files: files, service: service, catalogue: catalogue, log: log)
     }
 
     /// The desk's ticket for the report `id`, if it holds one.

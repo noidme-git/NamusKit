@@ -20,6 +20,7 @@ extension LogCoverageTests {
         await #expect(throws: ModerationError.storeFailed) { try await fixture.desk.file(DeskPersonal.report()) }
         try await fixture.desk.start()
         try await fixture.desk.start()
+        await fixture.desk.retry()
         let reader = Task { [desk = fixture.desk] in
             for await _ in await desk.updates() {}
         }
@@ -34,6 +35,11 @@ extension LogCoverageTests {
         await #expect(throws: ModerationError.invalidReport) {
             try await fixture.desk.file(DeskPersonal.report(id: "zebra-report-3", details: DeskPersonal.longDetails))
         }
+        let asking = try check.fixture(catalogue: DeskSamples.catalogueAskingForDetails())
+        try await asking.desk.start()
+        await #expect(throws: ModerationError.invalidReport) {
+            try await asking.desk.file(DeskPersonal.report(id: "zebra-report-3", for: "other", details: " "))
+        }
         reader.cancel()
         _ = await check.sink.waitForEntry { $0.message.hasPrefix("A reader stopped") }
         let full = try check.fixture(limits: ReportDesk.Limits(maximumOpenTickets: 1))
@@ -47,12 +53,14 @@ extension LogCoverageTests {
             (.warning, "Asked to file a report before the tickets were read: refused"),
             (.info, "Started with 0 tickets, 0 open"),
             (.debug, "Asked to start while started: nothing to do"),
+            (.info, "Trying the reports on their way at once"),
             (.debug, "A reader follows the tickets: 1 in all"),
             (.debug, "Read the catalogue: 3 reasons"),
             (.info, "Filed a report on an item: 1 open"),
             (.info, "A report on an item repeats one filed before: its ticket stands"),
             (.warning, "A report on a message named a reason the catalogue doesn't list for it: refused"),
             (.warning, "A report on an item is past the limits of a report: refused"),
+            (.warning, "A report on an item has no details for a reason that requires them: refused"),
             (.debug, "A reader stopped following the tickets: 0 left"),
             (.warning, "A report would pass the most open tickets, 1: refused")
         ], under: "moderation.desk")
@@ -214,12 +222,21 @@ extension LogCoverageTests {
         try await lostAgain.desk.start()
         #expect(await lostAgain.ticket(report.id)?.state == .failed)
 
+        // The operator took the report, but the app ended before the desk heard.
+        let taken = try check.fixture()
+        _ = try await queueUnsent(report, on: taken)
+        try await ReportDeskStorageTests.operatorTakesUnheard(report.id, in: taken.files, now: { taken.clock.date })
+        let takenAgain = try taken.relaunched()
+        try await takenAgain.desk.start()
+        #expect(await takenAgain.ticket(report.id)?.state == .sent)
+
         check.expect([
             (.notice, "The tickets are in version 2, newer than the kit reads: they're left as they are"),
             (.debug, "Left the tickets file in its newer version as it is"),
             (.warning, "Couldn't read the tickets: removed"),
             (.notice, "A report whose ticket moved on left the outbox"),
-            (.warning, "A report the outbox no longer holds failed")
+            (.warning, "A report the outbox no longer holds failed"),
+            (.notice, "A report the operator took before the relaunch is sent")
         ], under: "moderation.desk")
         try check.expectNothingPersonal()
     }
