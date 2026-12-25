@@ -360,6 +360,29 @@ func TestParseCatalogueTakes(t *testing.T) {
 	}
 }
 
+// A document is refused alike on every reading, whatever order Go's maps hold its keys in: with more extras that
+// aren't text than strict keeps refusals for, the first ones in the order of their keys, and then too many.
+func TestACatalogueIsRefusedAlikeOnEveryReading(t *testing.T) {
+	extras := make([]string, strict.MaximumRefusals+1)
+	for index := range extras {
+		extras[index] = `"k` + strconv.Itoa(100+index) + `": ` + strconv.Itoa(index)
+	}
+	document := small(spam(`, "extras": {` + strings.Join(extras, ", ") + `}`))
+	_, first := intake.ParseCatalogue([]byte(document), intake.CatalogueOptions{})
+	refusals, isErrors := errors.AsType[strict.Errors](first)
+	if !isErrors || len(refusals) != strict.MaximumRefusals+1 || refusals[0].Path != "$.reasons[0].extras.k100" ||
+		refusals[strict.MaximumRefusals-1].Path != "$.reasons[0].extras.k115" {
+		t.Fatalf("got %v; want the first %d extras, in the order of their keys, then too many", first,
+			strict.MaximumRefusals)
+	}
+	for range 8 {
+		if _, again := intake.ParseCatalogue([]byte(document), intake.CatalogueOptions{}); !reflect.DeepEqual(again,
+			first) {
+			t.Fatalf("read once: %v\nthen: %v", first, again)
+		}
+	}
+}
+
 func TestReasonsForAKind(t *testing.T) {
 	catalogue, err := intake.ParseCatalogue([]byte(goldenDocument), intake.CatalogueOptions{})
 	if err != nil {

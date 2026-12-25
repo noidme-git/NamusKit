@@ -1,6 +1,7 @@
 package intake
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -105,12 +106,13 @@ type CatalogueOptions struct {
 // pinned reason in a group, nor an anonymous one that asks for a contact; and titles, summaries and a contact's
 // fields not blank and within the limits, in the words of the language picked.
 //
-// A refusal is a strict.Errors, each refusal at its JSON path, within strict's bounds: strict's own problems for a
-// document that isn't one JSON object with a "v"; this package's, and strict.WrongType and strict.BadNumber, for the
-// format's values; and cases.BadIdentifier, cases.BadTime and cases.NoTime for IDs, the date and a clock's times, as
-// package cases names them. It refuses a few documents the kits take: one with a number JSON's readers round, as 1e400
-// or 1e-400; one with a clock of more seconds than a time.Duration holds, about 292 years; and one that gives a key
-// twice in Unicode's two ways of writing an accented letter, which it reads as two keys.
+// A refusal is a strict.Errors, each refusal at its JSON path, within strict's bounds, and the same on every reading,
+// a reason's extras in the order of their keys: strict's own problems for a document that isn't one JSON object with a
+// "v"; this package's, and strict.WrongType and strict.BadNumber, for the format's values; and cases.BadIdentifier,
+// cases.BadTime and cases.NoTime for IDs, the date and a clock's times, as package cases names them. It refuses a few
+// documents the kits take: one with a number JSON's readers round, as 1e400 or 1e-400; one with a clock of more
+// seconds than a time.Duration holds, about 292 years; and one that gives a key twice in Unicode's two ways of writing
+// an accented letter, which it reads as two keys.
 func ParseCatalogue(document []byte, options CatalogueOptions) (Catalogue, error) {
 	if !utf8.Valid(document) {
 		return Catalogue{}, strict.Errors{{Path: "$", Problem: NotUTF8}}
@@ -413,8 +415,8 @@ func (r *documentReader) reason(path string, fields map[string]any) Reason {
 	var isGrouped bool
 	reason.Group, isGrouped = r.words(path, fields, "group", false, r.limits.Title)
 	if extras, isGiven := r.object(path, fields, "extras", false); isGiven {
-		for key, value := range extras {
-			text, isText := value.(string)
+		for _, key := range slices.Sorted(maps.Keys(extras)) {
+			text, isText := extras[key].(string)
 			if !isText {
 				r.refusals.Refuse(fieldPath(fieldPath(path, "extras"), key), strict.WrongType)
 				continue
