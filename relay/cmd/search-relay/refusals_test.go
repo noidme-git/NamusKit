@@ -3,7 +3,9 @@ package main
 import (
 	"errors"
 	"testing"
+	"time"
 
+	"github.com/noidme-git/NamusKit/relay/gate/budget"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/search/index"
 	"github.com/noidme-git/NamusKit/relay/search/query"
@@ -26,8 +28,24 @@ func TestEveryRefusalIsAReasonAClientReads(t *testing.T) {
 				}
 			}
 		}
-		var read refusal
-		if err := read.UnmarshalText([]byte(r)); err != nil || read != r {
+		var read wordedRefusal
+		if err := read.UnmarshalText([]byte(r)); err != nil || read != wordedRefusal(r) {
+			t.Errorf("%s doesn't read back as itself: %v", r, err)
+		}
+	}
+	for _, r := range budgetRefusals() {
+		if seen[refusal(r)] {
+			t.Errorf("%s is listed twice", r)
+		}
+		seen[refusal(r)] = true
+		for _, w := range []reasons{{ruleRefs: true}, {ruleRefs: false}} {
+			reason := w.budget(budget.Decision{Refusal: r, Retry: 1500 * time.Millisecond})
+			if err := reason.Validate(); err != nil || reason.Rule == "" != !w.ruleRefs {
+				t.Errorf("%s, rule refs %v: %+v, %v", r, w.ruleRefs, reason, err)
+			}
+		}
+		var read wordedRefusal
+		if err := read.UnmarshalText([]byte(r)); err != nil || read != wordedRefusal(r) {
 			t.Errorf("%s doesn't read back as itself: %v", r, err)
 		}
 	}

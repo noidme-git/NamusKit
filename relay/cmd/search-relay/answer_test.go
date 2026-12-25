@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,17 +12,20 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/noidme-git/NamusKit/relay/gate/budget"
 	"github.com/noidme-git/NamusKit/relay/search/index"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // world is a search relay's store with a profile, on a manual clock, holding what the fake source gave: every
-// stored event in testdata/events, put in as a follower puts what its source reads.
+// stored event in testdata/events, put in as a follower puts what its source reads; and a client's connection, in a
+// read budget of the profile's limits, that the world's answers are read on.
 type world struct {
 	t      *testing.T
 	clock  *testkit.ManualClock
 	store  *store
 	stored map[string][]byte // each event's bytes, as the source gave them, by its file's name
+	spend  *budget.Connection
 	lock   sync.Mutex
 	logged []string // what the store logged
 }
@@ -35,17 +39,36 @@ func newWorld(t *testing.T) *world {
 // newWorldWith is a world with the profile edited, read as the test profile is read, beside the test catalogue.
 func newWorldWith(t *testing.T, edited map[string]any) *world {
 	t.Helper()
+	w := newEmptyWorld(t, edited)
+	w.putStored()
+	return w
+}
+
+// newEmptyWorld is a world with the profile edited whose store holds nothing yet.
+func newEmptyWorld(t *testing.T, edited map[string]any) *world {
+	t.Helper()
 	w := &world{t: t, clock: testkit.NewManualClock(start), stored: map[string][]byte{}}
 	p, err := newTestOpener(testFiles(t), w.clock).load(written(t, edited))
 	if err != nil {
 		t.Fatalf("the profile is refused: %v", err)
 	}
-	w.store, err = newStore(func() *profile { return p }, w.clock.Now, w.log)
-	if err != nil {
+	if w.store, err = newStore(func() *profile { return p }, w.clock.Now, w.log); err != nil {
 		t.Fatal(err)
 	}
-	w.putStored()
+	w.openSpend()
 	return w
+}
+
+// openSpend opens the world's client connection, which its answers are read on, in a read budget of the limits of
+// the profile its store serves by now.
+func (w *world) openSpend() {
+	w.t.Helper()
+	spend, decision, err := newBudgets(testKeyer(w.t), w.clock.Now, true).open(w.store.generation().profile.limits,
+		netip.MustParseAddr("203.0.113.10"))
+	if err != nil || decision.Refusal != "" {
+		w.t.Fatalf("the world's connection isn't opened: %+v, %v", decision, err)
+	}
+	w.spend = spend
 }
 
 // log keeps a line the store logged.
@@ -82,7 +105,7 @@ func (w *world) putStored() {
 // answer is the relay's replies to message, as text, failing the test on a fault in the relay.
 func (w *world) answer(message string) []string {
 	w.t.Helper()
-	replies, err := w.store.generation().answer([]byte(message))
+	replies, err := w.store.generation().answer([]byte(message), w.spend)
 	if err != nil {
 		w.t.Fatalf("%s: %v", message, err)
 	}

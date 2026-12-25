@@ -1,12 +1,14 @@
 package main
 
 import (
+	"github.com/noidme-git/NamusKit/relay/gate/budget"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/search/index"
 	"github.com/noidme-git/NamusKit/relay/search/query"
 )
 
-// answer gives the replies to message, one message a client sent, in the order they go:
+// answer gives the replies to message, one message a client sent on a connection whose share of the read budget is
+// spend, in the order they go:
 //
 //   - for a REQ, the events each filter finds, in the order its search asks for, each filter served at most the
 //     profile's maxLimit events, and each event once, for the first filter that finds it; then its EOSE. Every event
@@ -15,13 +17,15 @@ import (
 //   - for a COUNT (NIP-45), how many listings its filters find together, each once;
 //   - for a CLOSE, nothing, as no subscription is open;
 //   - for an EVENT, its refusal, as the relay takes none;
-//   - for a request that's refused, as the search's parser or the index refuse one, a CLOSED of its subscription, and
-//     no event, whichever of its filters is refused; and for a message the relay can't read, or doesn't take, a
-//     NOTICE, unless it's a request whose subscription the relay read, which a CLOSED refuses.
+//   - for a request that's refused, as the read budget, the search's parser or the index refuse one, a CLOSED of its
+//     subscription, and no event, whichever of its filters is refused; and for a message the relay can't read, or
+//     doesn't take, a NOTICE, unless it's a request whose subscription the relay read, which a CLOSED refuses.
 //
-// A refusal is in the profile's words, or the relay's, naming its rule as the profile says, and never repeats what the
-// message held. A fault writing a reply is one in the relay itself, which answer returns, with the replies before it.
-func (g *generation) answer(message []byte) ([][]byte, error) {
+// The budget decides each REQ and COUNT before it's searched (budget.Connection's Read and Count), so one it refuses
+// costs the relay no search, and spends nothing of the budget. A refusal is in the profile's words, or the relay's or
+// its budget's, naming its rule as the profile says, and never repeats what the message held. A fault writing a reply
+// is one in the relay itself, which answer returns, with the replies before it.
+func (g *generation) answer(message []byte, spend *budget.Connection) ([][]byte, error) {
 	read, err := nostr.ParseClientMessage(message)
 	switch {
 	case err != nil && read.Subscription != "":
@@ -31,9 +35,9 @@ func (g *generation) answer(message []byte) ([][]byte, error) {
 	}
 	switch read.Type {
 	case nostr.MessageRequest:
-		return g.request(read)
+		return g.request(read, spend)
 	case nostr.MessageCount:
-		return g.count(read)
+		return g.count(read, spend)
 	case nostr.MessageClose:
 		return nil, nil
 	case nostr.MessageEvent:
@@ -44,9 +48,14 @@ func (g *generation) answer(message []byte) ([][]byte, error) {
 	return g.notice(unsupported)
 }
 
-// request answers a REQ: every filter's search first, and then, when none is refused, the events they found and the
-// EOSE; or the CLOSED of the first refused.
-func (g *generation) request(read nostr.ClientMessage) ([][]byte, error) {
+// request answers a REQ, once spend's budget lets it read: every filter's search first, and then, when none is
+// refused, the events they found and the EOSE; or the CLOSED of the budget's refusal, or of the first search refused.
+// Its subscription ends with its answer, as a search has no live updates.
+func (g *generation) request(read nostr.ClientMessage, spend *budget.Connection) ([][]byte, error) {
+	if decision := spend.Read(read.Subscription, read.Filters...); decision.Refusal != "" {
+		return g.refusedRead(read.Subscription, decision)
+	}
+	defer spend.Close(read.Subscription)
 	queries, refused, field := g.queries(read.Filters, true)
 	if refused != "" {
 		return g.closed(read.Subscription, refused, field)
@@ -75,8 +84,12 @@ func (g *generation) request(read nostr.ClientMessage) ([][]byte, error) {
 	return out.done()
 }
 
-// count answers a COUNT: how many listings its filters find together, or the CLOSED of the first refused.
-func (g *generation) count(read nostr.ClientMessage) ([][]byte, error) {
+// count answers a COUNT, once spend's budget lets it read: how many listings its filters find together; or the
+// CLOSED of the budget's refusal, or of the first search refused.
+func (g *generation) count(read nostr.ClientMessage, spend *budget.Connection) ([][]byte, error) {
+	if decision := spend.Count(read.Filters...); decision.Refusal != "" {
+		return g.refusedRead(read.Subscription, decision)
+	}
 	queries, refused, field := g.queries(read.Filters, false)
 	if refused != "" {
 		return g.closed(read.Subscription, refused, field)
@@ -115,6 +128,13 @@ func (g *generation) queries(filters []nostr.Filter, served bool) ([]query.Query
 func (g *generation) closed(subscription string, r refusal, field string) ([][]byte, error) {
 	var out replies
 	out.add(nostr.ClosedMessage(subscription, g.profile.reasons.reason(r, field)))
+	return out.done()
+}
+
+// refusedRead is the CLOSED that refuses the read of subscription with d, the budget's decision.
+func (g *generation) refusedRead(subscription string, d budget.Decision) ([][]byte, error) {
+	var out replies
+	out.add(nostr.ClosedMessage(subscription, g.profile.reasons.budget(d)))
 	return out.done()
 }
 

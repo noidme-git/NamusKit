@@ -48,10 +48,11 @@ const (
 //	    "b": 0.75, "halfLife": "14d", "orders": ["relevance", "new", "price-asc", "price-desc", "near"]},
 //	  "index": {"docs": 100000, "tombstones": 100000, "postings": 100000},
 //	  "query": {"words": 16, "extensions": 16, "area": {"cells": 64, "shortest": 3, "longest": 6}},
-//	  "budget": {"maxLimit": 100},
+//	  "budget": {"maxLimit": 100, "connectionsPerNetwork": 30, "filtersPerRequest": 10,
+//	    "readsPerNetwork": {"count": 60, "per": "20s"}},
 //	  "maxMessage": 65536,
 //	  "reasons": {"ruleRefs": true},
-//	  "words": {"search.read-only": "this relay only searches"}
+//	  "words": {"search.read-only": "this relay only searches", "budget.reads": "searching too fast"}
 //	}
 //
 // "catalogue" names the catalogue file beside the profile whose namespace a listing's labels are read in (package
@@ -60,20 +61,25 @@ const (
 // and the most postings one search may scan (index.Limits), each required, as what fits is the operator's box to say;
 // and "query", the most words, extensions and cells one search may hold (query.Limits), each at its default when left
 // out. "budget" bounds what a client reads, in package budget's form: its maxLimit, required, is the most events each
-// filter is served, and what one that asks for no limit is served; a budget for writes is refused, as the relay takes
-// none. "maxMessage" is the longest message a client may send, in bytes: required. "reasons" says whether a refusal
-// names its rule, as it does when left out; and "words" word the relay's refusals, by their ids (refusal).
+// filter is served, and what one that asks for no limit is served; the rest, each off when left out, bound the
+// connections each network and site hold, the filters and values one read asks for, and how often each network and
+// site reads (budgets); a budget for writes is refused, as the relay takes none. "maxMessage" is the longest message
+// a client may send, in bytes: required. "reasons" says whether a refusal names its rule, as it does when left out;
+// and "words" word the relay's refusals, by their ids: its own (refusal), and those of its budget it gives
+// (budgetRefusals).
+//
+// Bound: fixed, as the file gives its words, one at most for each refusal the relay gives.
 type profileFile struct {
-	V          int                `json:"v"`
-	Catalogue  config.Ref         `json:"catalogue"`
-	Doc        doc.Spec           `json:"doc"`
-	Rank       rank.Params        `json:"rank"`
-	Index      index.Limits       `json:"index"`
-	Query      query.Limits       `json:"query"`
-	Budget     budget.Limits      `json:"budget"`
-	MaxMessage config.Size        `json:"maxMessage"`
-	Reasons    *reasonsFile       `json:"reasons"`
-	Words      map[refusal]string `json:"words"`
+	V          int                      `json:"v"`
+	Catalogue  config.Ref               `json:"catalogue"`
+	Doc        doc.Spec                 `json:"doc"`
+	Rank       rank.Params              `json:"rank"`
+	Index      index.Limits             `json:"index"`
+	Query      query.Limits             `json:"query"`
+	Budget     budget.Limits            `json:"budget"`
+	MaxMessage config.Size              `json:"maxMessage"`
+	Reasons    *reasonsFile             `json:"reasons"`
+	Words      map[wordedRefusal]string `json:"words"`
 }
 
 // reasonsFile is a profile's "reasons": whether a refusal names its rule.
@@ -94,7 +100,8 @@ type profile struct {
 	ranker rank.Ranker
 	// indexLimits bound what the index holds and what one search may scan.
 	indexLimits index.Limits
-	// limits are what a client reads within; the relay keeps their MaxLimit (budget.Limits.ServedLimit).
+	// limits are what a client reads within, which the relay's read budget keeps (budgets), and what each filter is
+	// served (budget.Limits.ServedLimit).
 	limits budget.Limits
 	// maxMessage is the longest message a client may send, in bytes.
 	maxMessage int64
@@ -159,8 +166,7 @@ func (o opener) profile(f profileFile, c *strict.Collector) *profile {
 	if f.MaxMessage == 0 {
 		c.Refuse("$.maxMessage", missing)
 	}
-	p.reasons = reasons{ruleRefs: f.Reasons == nil || f.Reasons.RuleRefs == nil || *f.Reasons.RuleRefs,
-		words: maps.Clone(f.Words)}
+	p.reasons = newReasons(f.Reasons == nil || f.Reasons.RuleRefs == nil || *f.Reasons.RuleRefs, f.Words)
 	checkWords(f.Words, c)
 	if c.Err() == nil {
 		information, err := informationDocument(o.about, ranker, parser, f.Budget, p.maxMessage)
@@ -232,9 +238,10 @@ func paces(limit budget.WriteLimit) bool {
 // checkWords refuses in c, at its path under $.words, words a refusal can't hold, as the refusal is sent in them:
 // none, more than one line, or words a client would read otherwise with the reason's rule left out, such as words
 // that end as a rule's brackets do.
-func checkWords(words map[refusal]string, c *strict.Collector) {
+func checkWords(words map[wordedRefusal]string, c *strict.Collector) {
+	worded := newReasons(true, words)
 	for _, id := range slices.Sorted(maps.Keys(words)) {
-		reason := reasons{ruleRefs: true, words: words}.reason(id, "")
+		reason := worded.worded(id)
 		if reason.Validate() != nil || (nostr.Reason{Code: reason.Code, Words: reason.Words}).Validate() != nil {
 			c.Refuse(`$.words["`+string(id)+`"]`, badWords)
 		}

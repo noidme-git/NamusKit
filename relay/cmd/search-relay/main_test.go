@@ -284,7 +284,8 @@ func (r *running) wait() int {
 func (c *command) start(args []string, clock *testkit.ManualClock, hangups chan os.Signal) *running {
 	c.t.Helper()
 	listening := make(chan net.Listener, 1)
-	h := host{clock: clock, hangups: hangups, listen: func(network, address string) (net.Listener, error) {
+	h := host{clock: clock, hangups: hangups, random: testkit.Random("command"), listen: func(network,
+		address string) (net.Listener, error) {
 		if network != "tcp" || address != loopback(7779) {
 			return nil, fmt.Errorf("listening on %s %s, not on port 7779 on loopback", network, address)
 		}
@@ -407,7 +408,9 @@ func TestTheCommandServesItsInstancesSearchRelayUntilStopped(t *testing.T) {
 	if code := r.wait(); code != 0 {
 		t.Errorf("exited %d", code)
 	}
-	want := "search-relay: serving\n" +
+	want := "search-relay: every client comes from the host's own address, as no -client-address-header names " +
+		"the header the relay's front gives their addresses in: the budgets per network and site are off\n" +
+		"search-relay: serving\n" +
 		"search-relay: reload search.json: loaded again\n" +
 		"search-relay: the index is rebuilt by the profile loaded again: 6 documents taken, 0 left out\n" +
 		"search-relay: stopped\n"
@@ -432,7 +435,7 @@ func TestTheCommandReadsACrowdedSecondWholeThroughItsScan(t *testing.T) {
 	edited["index"] = map[string]any{"docs": 1000, "tombstones": 1000, "postings": 1000}
 	edited["budget"] = map[string]any{"maxLimit": 1000}
 	c.profile(edited)
-	r := c.start(c.args(), testkit.NewManualClock(start), nil)
+	r := c.start(c.args("-client-address-header", "x-client-address"), testkit.NewManualClock(start), nil)
 	conn := r.dial(t)
 	count := `["COUNT","c",{"search":"crowded"}]`
 	if got, want := ask(t, conn, count, 1), []string{`["COUNT","c",{"count":502}]`}; !slices.Equal(got, want) {
@@ -513,6 +516,9 @@ func TestTheCommandRefusesWhatItCantRun(t *testing.T) {
 			"-scan is a JSON list: the scan's binary, by its absolute path, then its arguments\n" + usage + "\n"},
 		{"a scan's binary on a relative path", with("-scan", `["relay","scan"]`), false, 2, "search-relay: -scan " +
 			"is a JSON list: the scan's binary, by its absolute path, then its arguments\n" + usage + "\n"},
+		{"a client address header that isn't a header's name", append(c.args(), "-client-address-header",
+			"x client"), false, 2, "search-relay: -client-address-header is a header's name: letters, digits and " +
+			"!#$%&'*+-.^_`|~\n" + usage + "\n"},
 		{"an argument that isn't a flag", append(c.args(), "more"), false, 2,
 			"search-relay: an argument that isn't a flag\n" + usage + "\n"},
 		{"a flag it doesn't take", append(c.args(), "-config", c.path), false, 2,
@@ -540,7 +546,8 @@ func TestTheCommandRefusesWhatItCantRun(t *testing.T) {
 				return nil, errors.New("the port is taken")
 			}
 			var stderr bytes.Buffer
-			code := run(t.Context(), test.args, &stderr, host{clock: testkit.NewManualClock(start), listen: listen})
+			code := run(t.Context(), test.args, &stderr, host{clock: testkit.NewManualClock(start), listen: listen,
+				random: testkit.Random("command")})
 			if code != test.code {
 				t.Errorf("exited %d, want %d", code, test.code)
 			}

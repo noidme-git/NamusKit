@@ -33,6 +33,7 @@ func newSwapped(t *testing.T) *swapped {
 	if err != nil {
 		t.Fatal(err)
 	}
+	w.openSpend()
 	w.putStored()
 	return w
 }
@@ -197,6 +198,7 @@ func TestTheProfileIsLoadedAgainWhenItsFileChanges(t *testing.T) {
 	if w.store, err = newStore(file.Value, w.clock.Now, w.log); err != nil {
 		t.Fatal(err)
 	}
+	w.openSpend()
 	w.putStored()
 	replace := func(profile map[string]any) {
 		t.Helper()

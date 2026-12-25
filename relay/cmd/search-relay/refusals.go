@@ -2,7 +2,9 @@ package main
 
 import (
 	"errors"
+	"slices"
 
+	"github.com/noidme-git/NamusKit/relay/gate/budget"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/search/index"
 	"github.com/noidme-git/NamusKit/relay/search/query"
@@ -74,26 +76,61 @@ func (r refusal) wording() (nostr.Code, string, bool) {
 	return "", "", false
 }
 
+// budgetRefusals lists the refusals of its read budget the relay gives (package budget): of a connection, and of a
+// read. The budget's refusals of writes it never gives, as it takes none.
+func budgetRefusals() []budget.Refusal {
+	return []budget.Refusal{budget.TooManyConnections, budget.TooManyFilters, budget.TooManyValues, budget.NotACell,
+		budget.TooManySubscriptions, budget.ReadsTooFast}
+}
+
+// wordedRefusal is the id of a refusal a profile's words word: one of the relay's own, or one of its budget's.
+type wordedRefusal string
+
 // unknownRefusal is words for a refusal the search relay doesn't give.
 const unknownRefusal strict.Problem = "a refusal the search relay doesn't give"
 
-// UnmarshalText reads a refusal the relay gives, by its id, as a profile's words name it, and refuses any other with
-// unknownRefusal.
-func (r *refusal) UnmarshalText(text []byte) error {
-	if _, _, known := refusal(text).wording(); !known {
+// UnmarshalText reads the id of a refusal the relay gives, its own or its budget's, as a profile's words name it,
+// and refuses any other with unknownRefusal.
+func (r *wordedRefusal) UnmarshalText(text []byte) error {
+	id := string(text)
+	if _, _, own := refusal(id).wording(); !own && !slices.Contains(budgetRefusals(), budget.Refusal(id)) {
 		return unknownRefusal
 	}
-	*r = refusal(text)
+	*r = wordedRefusal(id)
 	return nil
 }
 
 // reasons are how the relay words its refusals under its profile.
+//
+// Bound: fixed, as the profile gives its words, one at most for each refusal the relay gives.
 type reasons struct {
-	// ruleRefs says a refusal names its rule, and the extension it's about as the rule's field; false keeps the text
-	// a relay sent before it named its rules, its code and words alone.
+	// ruleRefs says a refusal names its rule, the extension it's about as the rule's field, and a pace's wait as its
+	// retry; false keeps the text a relay sent before it named its rules, its code and words alone.
 	ruleRefs bool
-	// words word the refusals the profile words; the rest have the relay's own.
+	// words word the relay's own refusals the profile words; the rest have the relay's own words.
 	words map[refusal]string
+	// budgetWords word the refusals of the relay's budget the profile words; the rest have package budget's own.
+	budgetWords budget.Words
+}
+
+// newReasons words the relay's refusals as a profile does: naming their rules when ruleRefs says so, in words, by
+// the ids of the refusals they word, the relay's own and its budget's.
+func newReasons(ruleRefs bool, words map[wordedRefusal]string) reasons {
+	w := reasons{ruleRefs: ruleRefs}
+	for id, text := range words {
+		if _, _, own := refusal(id).wording(); own {
+			if w.words == nil {
+				w.words = map[refusal]string{}
+			}
+			w.words[refusal(id)] = text
+			continue
+		}
+		if w.budgetWords == nil {
+			w.budgetWords = budget.Words{}
+		}
+		w.budgetWords[budget.Refusal(id)] = text
+	}
+	return w
 }
 
 // reason is r as the relay sends it, about the extension field, or about none when field is empty: r's code, the
@@ -108,6 +145,26 @@ func (w reasons) reason(r refusal, field string) nostr.Reason {
 		return nostr.Reason{Code: code, Words: words}
 	}
 	return nostr.Reason{Code: code, Words: words, Rule: string(r), Field: field}
+}
+
+// budget is d, a decision of the relay's budget that refuses, as the relay sends it: package budget's code for it,
+// the profile's words for its refusal or else the package's, and unless the profile keeps the text a relay sent
+// before it named its rules, the refusal as its rule and, for a pace, the wait as its retry.
+func (w reasons) budget(d budget.Decision) nostr.Reason {
+	reason := w.budgetWords.Reason(d)
+	if !w.ruleRefs {
+		return nostr.Reason{Code: reason.Code, Words: reason.Words}
+	}
+	return reason
+}
+
+// worded is the refusal id names, the relay's own or its budget's, as the relay sends it about no field and with no
+// wait.
+func (w reasons) worded(id wordedRefusal) nostr.Reason {
+	if _, _, own := refusal(id).wording(); own {
+		return w.reason(refusal(id), "")
+	}
+	return w.budget(budget.Decision{Refusal: budget.Refusal(id)})
 }
 
 // refusalOf is why the relay refuses a search that failed with err, as the query's parser or the index refuse one,

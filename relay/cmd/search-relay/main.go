@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
@@ -23,6 +24,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/instance"
+	"github.com/noidme-git/NamusKit/relay/ratelimit"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/ws"
@@ -30,21 +32,23 @@ import (
 
 // usage says how the command is run.
 const usage = "usage: search-relay -instance <file> -control <socket> -bans <file> -relay-max-message <bytes> " +
-	"(-scan <command> | -socket-only)"
+	"(-scan <command> | -socket-only) [-client-address-header <name>]"
 
-// host is what the command takes from the machine it runs on: its clock, the hangups that load the profile again,
-// and how it listens.
+// host is what the command takes from the machine it runs on: its clock, the hangups that load the profile again, how
+// it listens, and the random bytes it salts the read budget's keys with.
 type host struct {
 	clock   ws.Clock
 	hangups <-chan os.Signal
 	listen  func(network, address string) (net.Listener, error)
+	random  io.Reader
 }
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	hangups := make(chan os.Signal, 1)
 	signal.Notify(hangups, syscall.SIGHUP)
-	code := run(ctx, os.Args[1:], os.Stderr, host{clock: systemClock{}, hangups: hangups, listen: net.Listen})
+	code := run(ctx, os.Args[1:], os.Stderr, host{clock: systemClock{}, hangups: hangups, listen: net.Listen,
+		random: rand.Reader})
 	stop()
 	os.Exit(code)
 }
@@ -88,10 +92,14 @@ type setup struct {
 	// nil for a relay read over its socket alone, which caps what a read gives, so a second an author dated more
 	// events into than a read gives is read short.
 	scan []string
+	// clientHeader is the header the relay's front, the gate or the tunnel that brings each client to the search
+	// relay on the host, gives the client's address in, in place of any a client sent; "" for a front that gives
+	// none, when every client comes from the host's own address.
+	clientHeader string
 }
 
-// readFlags reads what args give the command: -instance, -control, -bans and -relay-max-message, each required, and
-// -scan, a JSON list, or -socket-only, one of them.
+// readFlags reads what args give the command: -instance, -control, -bans and -relay-max-message, each required;
+// -scan, a JSON list, or -socket-only, one of them; and -client-address-header, an HTTP field's name, or none.
 func readFlags(args []string) (setup, error) {
 	set := flag.NewFlagSet("search-relay", flag.ContinueOnError)
 	set.SetOutput(io.Discard)
@@ -104,6 +112,8 @@ func readFlags(args []string) (setup, error) {
 	set.Int64Var(&given.maxMessage, "relay-max-message", 0, "the relay's max_message_length, in bytes")
 	set.StringVar(&scan, "scan", "", "the relay's scan: a JSON list of its binary's absolute path and its arguments")
 	set.BoolVar(&socketOnly, "socket-only", false, "read the relay's stored events over its socket: it has no scan")
+	set.StringVar(&given.clientHeader, "client-address-header", "", "the header the relay's front gives each "+
+		"client's address in")
 	switch err := set.Parse(args); {
 	case err != nil:
 		return setup{}, err
@@ -121,6 +131,9 @@ func readFlags(args []string) (setup, error) {
 		return setup{}, errors.New("-scan is required, unless -socket-only says the relay has none")
 	case scan != "" && socketOnly:
 		return setup{}, errors.New("-scan and -socket-only together: a relay with a scan is read through it")
+	case given.clientHeader != "" && !isFieldName(given.clientHeader):
+		return setup{}, errors.New("-client-address-header is a header's name: letters, digits and " +
+			fieldNameMarks)
 	case socketOnly:
 		return given, nil
 	}
@@ -132,10 +145,15 @@ func readFlags(args []string) (setup, error) {
 }
 
 // serve runs the search relay given names, on h: it opens its instance, its profile, the ban list and the control
-// socket, follows the relay until it has read every listing the relay holds, and then serves until ctx ends. It
-// returns nil once it has stopped, or what refused or stopped it, logging the rest to log.
+// socket, follows the relay until it has read every listing the relay holds, and then serves until ctx ends, within
+// its profile's read budget. It returns nil once it has stopped, or what refused or stopped it, logging the rest to
+// log.
 func (given setup) serve(ctx context.Context, h host, log func(line string)) error {
 	held, module, relayPort, err := openStore(given.instance, h, log)
+	if err != nil {
+		return err
+	}
+	keyer, err := ratelimit.NewKeyer(h.random)
 	if err != nil {
 		return err
 	}
@@ -182,12 +200,17 @@ func (given setup) serve(ctx context.Context, h host, log func(line string)) err
 	if err != nil {
 		return err
 	}
-	route := "/"
+	s := &server{store: held, route: "/", clock: h.clock, log: log,
+		budgets: newBudgets(keyer, h.clock.Now, given.clientHeader != ""), clientHeader: given.clientHeader}
 	if module.Route != nil {
-		route = module.Route.Path
+		s.route = module.Route.Path
+	}
+	if given.clientHeader == "" {
+		log("every client comes from the host's own address, as no -client-address-header names the header the " +
+			"relay's front gives their addresses in: the budgets per network and site are off")
 	}
 	served := make(chan error, 1)
-	running.Go(func() { served <- serve(ctx, listener, held, route, h.clock, log) })
+	running.Go(func() { served <- serve(ctx, listener, s) })
 	select {
 	case err := <-served:
 		if err != nil {

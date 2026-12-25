@@ -3,7 +3,7 @@
 // ranks them. It runs the search module of an instance file (package instance), beside the instance's relay:
 //
 //	search-relay -instance <file> -control <socket> -bans <file> -relay-max-message <bytes>
-//		(-scan <command> | -socket-only)
+//		(-scan <command> | -socket-only) [-client-address-header <name>]
 //
 // It follows its relay (package follow), at the relay module's port on the host's loopback, before it serves: the
 // kinds its profile searches, and every request to delete events (NIP-09). It reads the events the relay stores
@@ -33,6 +33,19 @@
 // maxMessage, and is answered a message at a time, in the order they come; the relay pings it every 30 seconds, and
 // drops it when a pong doesn't come within 20.
 //
+// Each connection spends the read budget its profile gives (package budget): the connections each network and site
+// may hold at once, the filters and values one read may ask for, and how often each network and site may read, a REQ
+// or a COUNT each. A network is an IPv6 /64 or an IPv4 address, and a site an IPv6 /48. A client's address is the one
+// the relay's front, the gate or the tunnel that brings each client to it on the host, gives in the header
+// -client-address-header names, which must be one the front sets on every request, in place of any a client sent;
+// one that holds no address, or more than one, counts as a network of its own. With no such header, every client
+// comes from the host's own address, so the budgets per network and site, which would pace every client together, are
+// off. A connection over its network's or site's budget gets a NOTICE that says why, and is closed as a policy
+// violation; a read over the budget, a CLOSED, before it's searched: restricted when it asks too much at once, and
+// rate-limited, with the wait as its retry, when its network or site has spent its reads. What a profile loaded
+// again changes in the budget reaches the connections opened from then on; what each network has spent outlives a
+// profile that changes nothing in it.
+//
 // It answers a REQ with the events each filter's search finds, in the order the search asks for, each filter served
 // at most the profile's maxLimit events and each event once, then an EOSE, and nothing after it: a search has no live
 // updates, so no subscription outlives its EOSE, and a CLOSE has no answer. Every event goes out in the bytes the
@@ -43,16 +56,17 @@
 // binary one among them, a NOTICE. Each refusal is a reason as package nostr writes one, in the profile's words or
 // its own, naming its rule, such as search.cost, and never repeats what the client sent.
 //
-// Its profile, the module's profile file, beside the instance file, says what it searches and how: the catalogue
-// whose namespace a listing's labels are read in, the kinds it searches and the statuses it hides until a search asks
-// for them, how it ranks, the most its index holds and the most one search may scan, what one search may hold, the
-// most events each filter is served, the longest message a client may send, and the words of its refusals. It's read
-// strictly, as every file the relay reads is, and refused, with every fault at its JSON path, when it breaks a rule.
-// The relay loads it again when the file changes, as package reload looks for a change, and on SIGHUP, which loads
-// the catalogue again with it; then it rebuilds its index by it from the events it holds, keeping out what its
-// evictions named, so the change reaches every listing at once. A profile refused, whose index can't hold every event
-// held, or that searches other kinds than the relay follows, which only a restart changes, leaves the last one
-// serving. The kit's relay/templates/search/listings.json is one for a marketplace's listings.
+// Its profile, the module's profile file, beside the instance file, says what it searches and how: the catalogue whose
+// namespace a listing's labels are read in, the kinds it searches and the statuses it hides until a search asks for
+// them, how it ranks, the most its index holds and the most one search may scan, what one search may hold, the most
+// events each filter is served and the rest of its read budget, the longest message a client may send, and the words of
+// its refusals, its own and its budget's. It's read strictly, as every file the relay reads is, and refused, with every
+// fault at its JSON path, when it breaks a rule. The relay loads it again when the file changes, as package reload
+// looks for a change, and on SIGHUP, which loads the catalogue again with it; then it rebuilds its index by it from the
+// events it holds, keeping out what its evictions named, so the change reaches every listing at once. A profile
+// refused, whose index can't hold every event held, or that searches other kinds than the relay follows, which only a
+// restart changes, leaves the last one serving. The kit's relay/templates/search/listings.json is one for a
+// marketplace's listings.
 //
 // SIGINT or SIGTERM stops it: it closes each connection as going away, and exits once they've all ended. It exits 0
 // once stopped, 1 for an instance, a profile, a ban list or a control socket it refuses, an index that can't hold

@@ -11,6 +11,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/instance"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/ratelimit"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
@@ -19,6 +20,16 @@ var start = time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC)
 
 // about is the test instance's account of its search relay, as its NIP-11 document gives it.
 var about = &instance.NIP11{Name: "Search", Description: "Finds listings.", Contact: "mailto:operator@example.org"}
+
+// testKeyer is a keyer of the read budget's buckets with a salt of the test's own.
+func testKeyer(t *testing.T) ratelimit.Keyer {
+	t.Helper()
+	keyer, err := ratelimit.NewKeyer(testkit.Random("search budget"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return keyer
+}
 
 // readTestdata reads a file of testdata, failing the test when it can't.
 func readTestdata(t *testing.T, name string) []byte {

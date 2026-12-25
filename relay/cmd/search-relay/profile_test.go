@@ -48,8 +48,10 @@ func TestTheListingsTemplate(t *testing.T) {
 			HalfLife: config.Duration(14 * 24 * time.Hour),
 			Orders:   []rank.Order{rank.Relevance, rank.Newest, rank.PriceAscending, rank.PriceDescending, rank.Nearest},
 		},
-		Index:      index.Limits{Docs: 100000, Tombstones: 100000, Postings: 100000},
-		Budget:     budget.Limits{MaxLimit: 100},
+		Index: index.Limits{Docs: 100000, Tombstones: 100000, Postings: 100000},
+		Budget: budget.Limits{ConnectionsPerNetwork: 30, ConnectionsPerSite: 120, FiltersPerRequest: 10,
+			ValuesPerFilter: 64, MaxLimit: 100, ReadsPerNetwork: budget.Rate{Count: 60, Per: 20 * time.Second},
+			ReadsPerSite: budget.Rate{Count: 240, Per: 20 * time.Second}},
 		MaxMessage: 65536,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -109,6 +111,9 @@ func TestAProfileIsReadStrictly(t *testing.T) {
 		{"words for a refusal the relay doesn't give", func(profile map[string]any) {
 			profile["words"] = map[string]any{"search.everything": "refused"}
 		}, strict.Errors{{Path: `$.words["search.everything"]`, Problem: unknownRefusal}}},
+		{"words for a refusal of writes, which the relay's budget never gives", func(profile map[string]any) {
+			profile["words"] = map[string]any{"budget.wraps": "too many gift wraps"}
+		}, strict.Errors{{Path: `$.words["budget.wraps"]`, Problem: unknownRefusal}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -169,6 +174,9 @@ func TestAProfileIsRefusedWhereItBreaksARule(t *testing.T) {
 		{"words that end as a rule's brackets do", func(profile map[string]any) {
 			profile["words"] = map[string]any{"search.cost": "too costly [search.words]"}
 		}, nil, strict.Errors{{Path: `$.words["search.cost"]`, Problem: badWords}}},
+		{"a budget's words on two lines", func(profile map[string]any) {
+			profile["words"] = map[string]any{"budget.reads": "slow\ndown"}
+		}, nil, strict.Errors{{Path: `$.words["budget.reads"]`, Problem: badWords}}},
 		{"every fault at once", func(profile map[string]any) {
 			profile["v"] = 2
 			delete(profile, "maxMessage")
@@ -193,20 +201,26 @@ func TestAProfileIsRefusedWhereItBreaksARule(t *testing.T) {
 }
 
 func TestAProfileWordsTheRefusalsItNames(t *testing.T) {
+	paced := budget.Decision{Refusal: budget.ReadsTooFast, Retry: 10 * time.Second}
 	tests := []struct {
-		name    string
-		reasons map[string]any
-		want    nostr.Reason
+		name       string
+		reasons    map[string]any
+		want       nostr.Reason
+		wantBudget nostr.Reason // the words for paced
 	}{
 		{"by default, naming its rule", nil,
-			nostr.Reason{Code: nostr.CodeBlocked, Words: "searches only", Rule: string(readOnly)}},
+			nostr.Reason{Code: nostr.CodeBlocked, Words: "searches only", Rule: string(readOnly)},
+			nostr.Reason{Code: nostr.CodeRateLimited, Words: "slow down", Rule: string(budget.ReadsTooFast),
+				Retry: 10 * time.Second}},
 		{"as a relay wrote them before it named its rules", map[string]any{"ruleRefs": false},
-			nostr.Reason{Code: nostr.CodeBlocked, Words: "searches only"}},
+			nostr.Reason{Code: nostr.CodeBlocked, Words: "searches only"},
+			nostr.Reason{Code: nostr.CodeRateLimited, Words: "slow down"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			profile := testProfile(t)
-			profile["words"] = map[string]any{string(readOnly): "searches only"}
+			profile["words"] = map[string]any{string(readOnly): "searches only",
+				string(budget.ReadsTooFast): "slow down"}
 			if test.reasons != nil {
 				profile["reasons"] = test.reasons
 			}
@@ -217,8 +231,16 @@ func TestAProfileWordsTheRefusalsItNames(t *testing.T) {
 			if got := g.reasons.reason(readOnly, ""); got != test.want {
 				t.Errorf("got %+v, want %+v", got, test.want)
 			}
+			if got := g.reasons.budget(paced); got != test.wantBudget {
+				t.Errorf("the budget's: got %+v, want %+v", got, test.wantBudget)
+			}
 			if got, want := g.reasons.reason(unreadable, ""), "a message this relay can't read"; got.Words != want {
 				t.Errorf("a refusal the profile doesn't word reads %q, want the relay's own %q", got.Words, want)
+			}
+			unworded := budget.Decision{Refusal: budget.TooManyFilters}
+			if got, want := g.reasons.budget(unworded), "too many filters in one request"; got.Words != want {
+				t.Errorf("a refusal of the budget's the profile doesn't word reads %q, want the budget's own %q",
+					got.Words, want)
 			}
 		})
 	}

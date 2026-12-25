@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/gate/budget"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
@@ -40,14 +42,18 @@ const informationType = "application/nostr+json"
 
 // server answers the requests that reach the relay at its route. A request that asks for the NIP-11 document
 // (Accept: application/nostr+json) gets it, with the CORS headers NIP-11 asks for, as does a browser's preflight; any
-// other is a WebSocket handshake, whose connection the relay answers from its store, a message at a time, until
-// either end closes it, or the server stops. A request at any other path is answered 404.
+// other is a WebSocket handshake, whose connection the relay answers from its store, a message at a time, within its
+// read budget, until either end closes it, or the server stops. A request at any other path is answered 404.
 type server struct {
-	store *store
-	route string
-	clock ws.Clock // the connections' waits
-	log   func(line string)
-	open  sessions
+	store   *store
+	route   string
+	clock   ws.Clock // the connections' waits
+	log     func(line string)
+	budgets *budgets // the read budget the connections spend
+	// clientHeader is the header the relay's front gives each client's address in (clientAddress); "" for a front
+	// that gives none.
+	clientHeader string
+	open         sessions
 }
 
 // ServeHTTP answers one request.
@@ -92,25 +98,42 @@ func allowAnyOrigin(header http.Header) {
 }
 
 // connect takes a WebSocket handshake over, its connection reading messages no longer than the profile it finds lets
-// a client send, and answers the connection until it ends. ws.Accept refuses a handshake RFC 6455 doesn't allow, with
-// an HTTP status; one that comes once the server is stopping is refused with 503.
+// a client send, opens the connection in the read budget of that profile's limits, from the client's address, and
+// answers it until it ends. ws.Accept refuses a handshake RFC 6455 doesn't allow, with an HTTP status; one that comes
+// once the server is stopping is refused with 503. A connection the budget refuses is told why, in a NOTICE, and
+// closed as a policy violation.
 func (s *server) connect(w http.ResponseWriter, r *http.Request) {
 	if !s.open.begin() {
 		http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
 		return
 	}
 	defer s.open.end()
-	conn, err := ws.Accept(w, r, ws.Options{MaxMessage: s.store.generation().profile.maxMessage, Clock: s.clock})
+	g := s.store.generation()
+	conn, err := ws.Accept(w, r, ws.Options{MaxMessage: g.profile.maxMessage, Clock: s.clock})
 	if err != nil {
 		return // Accept answered the request with its refusal
 	}
-	s.session(r.Context(), conn)
+	spend, decision, err := s.budgets.open(g.profile.limits, clientAddress(r, s.clientHeader))
+	switch {
+	case err != nil:
+		s.log("a connection is closed, as the profile's budget is refused: " + err.Error())
+		_ = conn.Close(ws.InternalError, "", s.clock.Now().Add(ws.DefaultCloseWait))
+		return
+	case decision.Refusal != "":
+		if notice, err := nostr.NoticeMessage(g.profile.reasons.budget(decision)); err == nil {
+			_ = conn.Write(ws.Text, notice)
+		}
+		_ = conn.Close(ws.PolicyViolation, "", s.clock.Now().Add(ws.DefaultCloseWait))
+		return
+	}
+	defer spend.End()
+	s.session(r.Context(), conn, spend)
 }
 
-// session answers conn's messages, one at a time, in the order they come, while it pings conn to keep it (keepAlive),
-// until conn ends: when the client closes it, or the relay drops it, or ctx ends, when the relay closes it as going
-// away. It returns once conn has ended, and nothing of it runs.
-func (s *server) session(ctx context.Context, conn *ws.Conn) {
+// session answers conn's messages, one at a time, in the order they come, within spend, its share of the read
+// budget, while it pings conn to keep it (keepAlive), until conn ends: when the client closes it, or the relay drops
+// it, or ctx ends, when the relay closes it as going away. It returns once conn has ended, and nothing of it runs.
+func (s *server) session(ctx context.Context, conn *ws.Conn, spend *budget.Connection) {
 	quiet := make(chan struct{})
 	var keeping sync.WaitGroup
 	keeping.Go(func() { s.keepAlive(conn, quiet) })
@@ -131,20 +154,20 @@ func (s *server) session(ctx context.Context, conn *ws.Conn) {
 		if err != nil {
 			return // the connection has ended
 		}
-		s.reply(conn, kind, message)
+		s.reply(conn, kind, message, spend)
 	}
 }
 
-// reply sends the relay's replies to message, from the generation the store serves from now. A binary message is one
-// the relay can't read: NIP-01's messages are text. A reply that can't be sent ends the replies, and the next read
-// says why the connection ended. A fault writing a reply, which is one in the relay itself, closes the connection
-// once the replies before it are sent.
-func (s *server) reply(conn *ws.Conn, kind ws.Kind, message []byte) {
+// reply sends the relay's replies to message, read within spend, from the generation the store serves from now. A
+// binary message is one the relay can't read: NIP-01's messages are text. A reply that can't be sent ends the
+// replies, and the next read says why the connection ended. A fault writing a reply, which is one in the relay
+// itself, closes the connection once the replies before it are sent.
+func (s *server) reply(conn *ws.Conn, kind ws.Kind, message []byte, spend *budget.Connection) {
 	g := s.store.generation()
 	var replies [][]byte
 	var err error
 	if kind == ws.Text {
-		replies, err = g.answer(message)
+		replies, err = g.answer(message, spend)
 	} else {
 		replies, err = g.notice(unreadable)
 	}
@@ -206,16 +229,13 @@ func (s *sessions) wait() {
 	s.running.Wait()
 }
 
-// serve answers the relay's clients at route on listener, from held, their connections waiting on clock, until ctx
-// ends. Then it closes each connection as going away, lets the HTTP requests it's answering finish, for up to
-// shutdownWait, waits for every connection to end, and returns nil; or it returns the listener's failure. It logs
-// that it's serving, and that it stopped; the HTTP server's own error log, whose lines name clients' addresses,
-// writes nothing.
-func serve(ctx context.Context, listener net.Listener, held *store, route string, clock ws.Clock,
-	log func(line string)) error {
+// serve answers the relay's clients on listener, as s answers them, until ctx ends. Then it closes each connection as
+// going away, lets the HTTP requests it's answering finish, for up to shutdownWait, waits for every connection to
+// end, and returns nil; or it returns the listener's failure. It logs that it's serving, and that it stopped; the
+// HTTP server's own error log, whose lines name clients' addresses, writes nothing.
+func serve(ctx context.Context, listener net.Listener, s *server) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	s := &server{store: held, route: route, clock: clock, log: log}
 	httpServer := newHTTPServer(ctx, s)
 	shutDown := make(chan struct{})
 	go func() {
@@ -227,7 +247,7 @@ func serve(ctx context.Context, listener net.Listener, held *store, route string
 			_ = httpServer.Close()
 		}
 	}()
-	log("serving")
+	s.log("serving")
 	err := httpServer.Serve(listener)
 	cancel()
 	<-shutDown
@@ -235,7 +255,7 @@ func serve(ctx context.Context, listener net.Listener, held *store, route string
 	if !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
-	log("stopped")
+	s.log("stopped")
 	return nil
 }
 

@@ -98,23 +98,33 @@ func TestAHandshakeOnceTheRelayStopsIsRefused(t *testing.T) {
 // live is a search relay serving a world's store at route on loopback, as the command serves it.
 type live struct {
 	*world
-	url    string
-	cancel context.CancelFunc // tells the relay to stop
-	served func() error       // waits for the relay to stop, and gives what serve returned
+	url     string
+	budgets *budgets           // the read budget its connections spend
+	cancel  context.CancelFunc // tells the relay to stop
+	served  func() error       // waits for the relay to stop, and gives what serve returned
 }
 
 // serveWorld serves w's store at route on a loopback port, its connections on clock, until the test stops it or
-// ends.
+// ends, with no front that gives each client's address.
 func serveWorld(t *testing.T, w *world, clock ws.Clock) *live {
+	t.Helper()
+	return serveBehind(t, w, clock, "")
+}
+
+// serveBehind serves as serveWorld does, behind a front that gives each client's address in header, or none when
+// header is empty.
+func serveBehind(t *testing.T, w *world, clock ws.Clock, header string) *live {
 	t.Helper()
 	listener, err := net.Listen("tcp", loopback(0))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
+	s := &server{store: w.store, route: route, clock: clock, log: w.log,
+		budgets: newBudgets(testKeyer(t), w.clock.Now, header != ""), clientHeader: header}
 	returned := make(chan error, 1)
-	go func() { returned <- serve(ctx, listener, w.store, route, clock, w.log) }()
-	l := &live{world: w, url: "ws://" + listener.Addr().String() + route, cancel: cancel,
+	go func() { returned <- serve(ctx, listener, s) }()
+	l := &live{world: w, url: "ws://" + listener.Addr().String() + route, budgets: s.budgets, cancel: cancel,
 		served: sync.OnceValue(func() error { return <-returned })}
 	t.Cleanup(func() {
 		cancel()
@@ -123,13 +133,16 @@ func serveWorld(t *testing.T, w *world, clock ws.Clock) *live {
 	return l
 }
 
-// dial opens a client's connection to the relay, failing the test when it can't.
+// dial opens a client's connection to the relay, failing the test when it can't. The client ends it when the test
+// ends, before the relay stops, so the relay's close as going away doesn't wait on the test's clock for a client
+// that no longer reads.
 func (l *live) dial() *ws.Conn {
 	l.t.Helper()
 	conn, err := ws.Dial(l.t.Context(), l.url, ws.DialOptions{Options: ws.Options{MaxMessage: 1 << 20}})
 	if err != nil {
 		l.t.Fatal(err)
 	}
+	l.t.Cleanup(func() { _ = conn.Close(ws.NormalClosure, "", time.Now().Add(ws.DefaultCloseWait)) })
 	return conn
 }
 

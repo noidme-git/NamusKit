@@ -25,9 +25,9 @@ const (
 
 // informationDocument is the relay's information document (NIP-11): what about, the instance's account of the relay,
 // says of it, or nothing when it says nothing; the NIPs it supports; the limits it keeps, each as package nip11
-// writes it: the longest message a client may send, maxMessage, and the most events each filter is served, and what
-// one that asks for no limit is served, as limits give them, with every write restricted, as the relay takes none;
-// how ranker ranks; and what parser lets one search hold.
+// writes it: the longest message a client may send, maxMessage, and those of the read budget a client reads, as
+// limits publish them (budget.Limits.Limitation), with every write restricted, as the relay takes none; how ranker
+// ranks; and what parser lets one search hold.
 func informationDocument(about *instance.NIP11, ranker rank.Ranker, parser query.Parser, limits budget.Limits,
 	maxMessage int64) ([]byte, error) {
 	ranking, err := json.Marshal(ranker.Explain())
@@ -38,12 +38,12 @@ func informationDocument(about *instance.NIP11, ranker rank.Ranker, parser query
 	if err != nil {
 		return nil, err
 	}
-	served := limits.Limitation()
+	limitation := limits.Limitation()
+	limitation.MaxMessageLength, limitation.RestrictedWrites = int(maxMessage), true
 	document := nip11.Document{
 		SupportedNIPs: supportedNIPs,
-		Limitation: nip11.Limitation{MaxMessageLength: int(maxMessage), MaxLimit: served.MaxLimit,
-			DefaultLimit: served.DefaultLimit, RestrictedWrites: true},
-		Extensions: map[string]json.RawMessage{rankingField: ranking, searchLimitsField: searchLimits},
+		Limitation:    limitation,
+		Extensions:    map[string]json.RawMessage{rankingField: ranking, searchLimitsField: searchLimits},
 	}
 	if about != nil {
 		document.Name, document.Description, document.Contact = about.Name, about.Description, about.Contact

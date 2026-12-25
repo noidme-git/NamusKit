@@ -23,7 +23,6 @@ import (
 	"github.com/noidme-git/NamusKit/relay/follow/followtest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/reload"
-	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // rawRelay is a fake relay (followtest.Source) that gives each event's JSON beside it, as a follow.RawSource does:
@@ -175,14 +174,7 @@ func newFollowing(t *testing.T, edited map[string]any) *following {
 // stored events from stored, or from live when stored is nil, each of which it gives every event in testdata/events.
 func startFollowing(t *testing.T, edited map[string]any, live rawRelay, stored *rawRelay) *following {
 	t.Helper()
-	w := &world{t: t, clock: testkit.NewManualClock(start), stored: map[string][]byte{}}
-	p, err := newTestOpener(testFiles(t), w.clock).load(written(t, edited))
-	if err != nil {
-		t.Fatalf("the profile is refused: %v", err)
-	}
-	if w.store, err = newStore(func() *profile { return p }, w.clock.Now, w.log); err != nil {
-		t.Fatal(err)
-	}
+	w := newEmptyWorld(t, edited)
 	entries, err := os.ReadDir("testdata/events")
 	if err != nil {
 		t.Fatal(err)
