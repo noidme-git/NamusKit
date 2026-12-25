@@ -97,7 +97,7 @@ extension LiveLocationModel {
     }
 
     /// Ends `run` after an extension that didn't carry it on: the held end goes, saying why, so the recipient learns
-    /// it's over.
+    /// it's over, unless the longer share sent an end of its own.
     private func giveUp(_ run: ShareRun, failure: PlacesUIError) async {
         if failure.isRefusal {
             log.warning("Share \(redacted: run.id) wasn't extended: \(failure)")
@@ -105,6 +105,11 @@ extension LiveLocationModel {
             log.error("Couldn't extend share \(redacted: run.id): \(failure)")
         }
         let reason = run.localEnd ?? LiveShare.EndReason(failure: failure)
+        // A longer share that ended with its first update on its way sends an end of its own, which can still be on
+        // its way as its start fails: it goes first, so the held end goes only if it didn't.
+        if case .ended = run.share.state {
+            await run.share.stop()
+        }
         await run.relay.sendHeldEnd(as: reason.sharedReason)
         end(run, as: reason)
         sharingError = failure
