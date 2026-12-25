@@ -33,7 +33,28 @@
         }
       }
     },
-    "expiry": null,
+    "expiry": {
+      "from": "source",
+      "note": "An event whose expiration is at or before strfry's clock as it arrives is refused, \"invalid: event expired\" (src/events.cpp:134; src/apps/relay/RelayIngester.cpp:32-36,110). A read doesn't check expirations (src/DBQuery.h:228-283, src/filters.h:219-243), so strfry serves an expired event until its sweep, every 9 seconds, deletes it, and the sweep never deletes the event written last (src/apps/relay/RelayCron.cpp:14,26-31). Each case is replayed on a relay of its own, where the expiring event is the one written last, so strfry serves it at and after its expiry; and while an expired version is stored, an older version of its address is refused as replaced (src/events.cpp:279-308).",
+      "answer": {
+        "an-expired-event-is-refused": {
+          "answers": [{"accepted": false, "message": "invalid: event expired"}],
+          "stored": []
+        },
+        "an-event-is-served-until-its-expiry": {
+          "answers": [{"accepted": true, "message": ""}],
+          "stored": [0]
+        },
+        "an-event-leaves-at-its-expiry": {
+          "answers": [{"accepted": true, "message": ""}],
+          "stored": [0]
+        },
+        "an-expired-version-gives-way-to-an-older-one": {
+          "answers": [{"accepted": true, "message": ""}, {"accepted": false, "message": "replaced: have newer event"}],
+          "stored": [0]
+        }
+      }
+    },
     "expired-deletion": {
       "from": "source",
       "note": "The relay's sweep runs every 9 seconds (src/apps/relay/RelayCron.cpp:14) and deletes each event whose expiration is at or before its clock (:26-30,51-55), but for the event written last, whose ID could otherwise be given again (:22,31). Nothing else deletes an expired event, and a read doesn't check expirations (src/DBQuery.h:228-283, src/filters.h:219-243).",
