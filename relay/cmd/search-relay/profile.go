@@ -86,6 +86,8 @@ type reasonsFile struct {
 type profile struct {
 	// builder makes the documents of the events the relay holds.
 	builder doc.Builder
+	// kinds are the kinds the builder makes documents of, in order: those the relay follows, with requests to delete.
+	kinds []nostr.Kind
 	// parser reads the clients' searches.
 	parser query.Parser
 	// ranker orders what the index finds.
@@ -142,8 +144,8 @@ func (o opener) profile(f profileFile, c *strict.Collector) *profile {
 	refuseUnder(c, "$.doc", err)
 	ranker, err := rank.New(f.Rank)
 	refuseUnder(c, "$.rank", err)
-	p := &profile{builder: builder, ranker: ranker, indexLimits: f.Index, limits: f.Budget,
-		maxMessage: int64(f.MaxMessage)}
+	p := &profile{builder: builder, kinds: slices.Sorted(slices.Values(f.Doc.Kinds)), ranker: ranker,
+		indexLimits: f.Index, limits: f.Budget, maxMessage: int64(f.MaxMessage)}
 	if _, err := p.newIndex(o.now); err != nil {
 		c.Refuse("$.index", badIndexLimits)
 	}

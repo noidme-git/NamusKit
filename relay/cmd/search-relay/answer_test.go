@@ -73,7 +73,7 @@ func (w *world) putStored() {
 	for _, entry := range entries {
 		raw := bytes.TrimSuffix(readTestdata(w.t, "events/"+entry.Name()), []byte("\n"))
 		w.stored[strings.TrimSuffix(entry.Name(), ".json")] = raw
-		if outcome, err := w.store.put(raw); err != nil || outcome != index.Added {
+		if outcome, err := w.store.put(rawOf(w.t, raw)); err != nil || outcome != index.Added {
 			w.t.Fatalf("%s: got %q, %v, want it added", entry.Name(), outcome, err)
 		}
 	}

@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/instance"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
@@ -60,4 +62,15 @@ func written(t *testing.T, v any) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+// rawOf is the event whose JSON is data, with it, as a follower hands an event on (follow.Raw), failing the test when
+// nostr can't read it.
+func rawOf(t *testing.T, data []byte) follow.Raw {
+	t.Helper()
+	event, err := nostr.ParseEvent(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return follow.Raw{Event: event, JSON: data}
 }

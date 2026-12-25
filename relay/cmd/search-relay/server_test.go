@@ -178,7 +178,7 @@ func TestAClientSearchesOverWebSocket(t *testing.T) {
 	lathe := strings.NewReplacer("0000000000000000000000000000000000000000000000000000000000000006",
 		"0000000000000000000000000000000000000000000000000000000000000007", `"bench"`, `"lathe"`,
 		"Work bench", "Wood lathe").Replace(string(l.stored["bench"]))
-	if outcome, err := l.store.put([]byte(lathe)); err != nil || outcome != index.Added {
+	if outcome, err := l.store.put(rawOf(t, []byte(lathe))); err != nil || outcome != index.Added {
 		t.Fatalf("got %q, %v, want it added", outcome, err)
 	}
 	send(t, conn, ws.Text, `["COUNT","c1",{"search":"lathe"}]`)

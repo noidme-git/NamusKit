@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/search/index"
 	"github.com/noidme-git/NamusKit/relay/testkit"
@@ -70,7 +71,7 @@ func TestAProfileLoadedAgainServesWhatTheStoreHeldByItsRules(t *testing.T) {
 	cheaper := strings.NewReplacer("0000000000000000000000000000000000000000000000000000000000000004",
 		"0000000000000000000000000000000000000000000000000000000000000007", `"drill-3"`, `"drill-4"`, `"300"`, `"100"`).
 		Replace(string(w.stored["drill-3"]))
-	if outcome, err := w.store.put([]byte(cheaper)); err != nil || outcome != index.Added {
+	if outcome, err := w.store.put(rawOf(t, []byte(cheaper))); err != nil || outcome != index.Added {
 		t.Fatalf("got %q, %v, want it added", outcome, err)
 	}
 	if got := w.answer(search); len(got) != 5 || got[0] != `["EVENT","s",`+cheaper+`]` {
@@ -94,6 +95,84 @@ func TestAProfileWhoseIndexHoldsLessThanTheStoreIsRefused(t *testing.T) {
 	}
 	if got := w.lines(); !slices.Equal(got, []string{"the profile loaded again is refused: its index holds 4 of the " +
 		"6 documents the relay holds; the last one stays"}) {
+		t.Errorf("logged %q, want the refusal once", got)
+	}
+}
+
+// The store mirrors its relay: an author's request to delete their listing (NIP-09) takes it out at once, and one the
+// relay no longer holds, as deleted on its own machine, leaves when a reconcile finds it gone, and is taken again
+// when the relay takes it again.
+func TestTheStoreMirrorsItsRelay(t *testing.T) {
+	w := newWorld(t)
+	drill, saw := rawOf(t, w.stored["drill-1"]), rawOf(t, w.stored["saw-1"])
+	if got := w.answer(`["COUNT","c",{"search":"drill include:sold"}]`); !slices.Equal(got,
+		[]string{`["COUNT","c",{"count":4}]`}) {
+		t.Fatalf("got %q, want the bits and the three drills", got)
+	}
+	request := nostr.Event{ID: strings.Repeat("0", 63) + "9", PubKey: drill.PubKey, CreatedAt: drill.CreatedAt + 60,
+		Kind: 5, Tags: [][]string{{"e", drill.ID}}}
+	if err := w.store.delete(request); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	if got := w.store.forget([]string{saw.ID, drill.ID}); got != 1 {
+		t.Errorf("forget = %d, want 1: the saw, as the drill was deleted already", got)
+	}
+	ids := []string{"bench", "bits", "drill-2", "drill-3"}
+	for at, name := range ids {
+		ids[at] = rawOf(t, w.stored[name]).ID
+	}
+	if got := w.store.ids(); !slices.Equal(got, ids) {
+		t.Errorf("ids = %v, want %v", got, ids)
+	}
+	if got := w.answer(`["COUNT","c",{"search":"drill include:sold"}]`); !slices.Equal(got,
+		[]string{`["COUNT","c",{"count":3}]`}) {
+		t.Errorf("got %q, want the bits and the two drills left", got)
+	}
+	if outcome, err := w.store.put(saw); err != nil || outcome != index.Added {
+		t.Errorf("the saw the relay took again: got %q, %v, want it added", outcome, err)
+	}
+	if outcome, err := w.store.put(drill); err != nil || outcome != index.Unchanged {
+		t.Errorf("the deleted drill given again: got %q, %v, want %q, as its version stays out", outcome, err,
+			index.Unchanged)
+	}
+}
+
+// What an eviction named stays out across a profile loaded again: the index made by the new profile is given the
+// last one's evictions before it takes a document.
+func TestEvictionsOutliveAProfilesRebuild(t *testing.T) {
+	w := newSwapped(t)
+	bench := rawOf(t, w.stored["bench"])
+	w.store.evict(index.Eviction{IDs: []string{bench.ID}})
+	edited := testProfile(t)
+	edited["budget"] = map[string]any{"maxLimit": 2}
+	w.swap(edited)
+	if got := w.answer(`["REQ","s",{"search":"bench"}]`); !slices.Equal(got, []string{`["EOSE","s"]`}) {
+		t.Errorf("the profile loaded again serves the evicted bench: %q", got)
+	}
+	if outcome, err := w.store.put(bench); err != nil || outcome != index.Evicted {
+		t.Errorf("the evicted bench given again: got %q, %v, want %q", outcome, err, index.Evicted)
+	}
+	if got := w.lines(); !slices.Equal(got, []string{"the index is rebuilt by the profile loaded again: " +
+		"5 documents taken, 0 left out"}) {
+		t.Errorf("logged %q", got)
+	}
+}
+
+// The relay follows the kinds its profile searched when it started: a profile loaded again that searches others is
+// refused, once, and the last one goes on serving, as only a restart follows other kinds.
+func TestAProfileThatSearchesOtherKindsIsRefused(t *testing.T) {
+	w := newSwapped(t)
+	edited := testProfile(t)
+	edited["doc"] = map[string]any{"kinds": []int{30402, 30403}, "hide": []string{"sold"}}
+	w.swap(edited)
+	for range 2 {
+		if got := w.answer(`["COUNT","c",{"search":"drill"}]`); !slices.Equal(got,
+			[]string{`["COUNT","c",{"count":3}]`}) {
+			t.Errorf("got %q, want the last profile's answer", got)
+		}
+	}
+	if got := w.lines(); !slices.Equal(got, []string{"the profile loaded again is refused: it searches other kinds " +
+		"than the relay follows, which only a restart changes; the last one stays"}) {
 		t.Errorf("logged %q, want the refusal once", got)
 	}
 }
