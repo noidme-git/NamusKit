@@ -504,8 +504,8 @@ class MacJobTests(WorkflowTestCase):
         # The machine: its free disk, and what a drawn test inherits from it, the display's scale and the accessibility
         # settings. Then every test, under the gate's variable, at most eight test cases of a bundle at once: Swift
         # Testing otherwise starts them all together, and thousands of drawn tests queue on one main thread, on a
-        # runner with 3 cores and 7 GB. The width bounds how many run at once, not which; --parallel or --no-parallel
-        # would make Swift Testing ignore it.
+        # runner with 3 cores and 7 GB. The width bounds how many run at once, not which; only --no-parallel would make
+        # Swift Testing ignore it.
         self.assertRunsInOrder("mac", [
             'python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"',
             "xcodebuild -version",
