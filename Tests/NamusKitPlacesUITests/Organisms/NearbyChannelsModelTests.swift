@@ -59,7 +59,9 @@ struct NearbyChannelsModelTests {
         let model = world.channels()
         await model.start()
         await model.requestPermission()
-        #expect(model.channels.count == 9)
+        // The grant reaches the model twice, from the answer and from the permission it follows: the second search
+        // can overtake the first, whose location is then dropped, and find the channels after the ask returns.
+        #expect(await eventually { model.channels.count == 9 })
 
         let refusing = World(authorization: .notDetermined, answer: LocationAuthorization(access: .restricted))
         let refused = refusing.channels()
