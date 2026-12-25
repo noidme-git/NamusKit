@@ -17,10 +17,12 @@ the ticket through its ``ReportTicket/State``s, and its ``ModerationDecision`` s
 ``ModerationDecision/Appeal`` it offers.
 
 The operator's ``ReportCatalogue`` lists its reasons, what each asks of the person, and the ``ResponseClock`` its
-reports run on. It's untrusted input, so ``ReportCatalogue/validated(requiring:limits:)`` checks it against its rules,
-its ``ReportCatalogue/Limits`` and the reasons the app requires, and the app falls back to a catalogue of its own when
-it's refused. ``ReportCatalogue/reasons(for:)`` gives the reasons for a kind of subject: the pinned ones first, then
-the rest and their groups, in the operator's order.
+reports run on. The operator publishes it as one document, which is untrusted input:
+``ReportCatalogue/init(document:languages:requiring:limits:)`` reads it strictly in the person's language, and
+``ReportCatalogue/validated(requiring:limits:)`` checks it against its rules, its ``ReportCatalogue/Limits`` and the
+reasons the app requires, so the app falls back to a catalogue of its own when it's refused.
+``ReportCatalogue/reasons(for:)`` gives the reasons for a kind of subject: the pinned ones first, then the rest and
+their groups, in the operator's order.
 
 What an operator says about content comes as values too: a ``ContentLabel`` on a subject, a ``ContentWarning`` an app
 asks before showing, and a ``DenyList`` that denies a subject by its own identifier, by who made it, or by where it
@@ -51,6 +53,10 @@ subjects' identifiers are personal data: the kit's values are pure value code an
 writes an identifier only redacted, never a report's words.
 
 ## Topics
+
+### Essentials
+
+- <doc:ReportRecords>
 
 ### Subjects and reports
 

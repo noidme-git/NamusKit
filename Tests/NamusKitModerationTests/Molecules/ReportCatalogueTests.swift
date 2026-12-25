@@ -137,23 +137,22 @@ struct ReportCatalogueTests {
 
     // MARK: Coding
 
-    @Test("A clock is coded with its times in whole seconds, and a catalogue's unknown fields are ignored")
+    @Test("A clock is coded with its times in whole seconds")
     func coding() throws {
         let clock = ResponseClock(id: try Self.clockID("fast"), acknowledgeWithin: .seconds(7_200))
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let text = try #require(String(bytes: try encoder.encode(clock), encoding: .utf8))
         #expect(text == #"{"acknowledgeWithin":7200,"id":"fast"}"#)
+    }
 
-        let json = #"""
-            {"version": 2, "issuedDate": 0, "future": true, "clocks": [{"id": "fast", "resolveWithin": 86400}],
-             "reasons": [{"id": "spam", "title": "Spam", "subjects": ["item"], "requiresDetails": false, "asks": [],
-                          "isAnonymous": false, "isPinned": false, "extras": {}, "colour": "red"}]}
-            """#
-        let catalogue = try JSONDecoder().decode(ReportCatalogue.self, from: Data(json.utf8))
-        #expect(catalogue.version == 2)
-        #expect(catalogue.clocks == [ResponseClock(id: try Self.clockID("fast"), resolveWithin: .seconds(86_400))])
-        #expect(catalogue.reasons.map(\.title) == ["Spam"])
+    @Test(
+        "The catalogue's document is its one written format: the catalogue, a reason and a contact code no other way",
+        arguments: Written.allCases
+    )
+    func oneWrittenFormat(_ written: Written) {
+        #expect((written.type is any Decodable.Type) == false)
+        #expect((written.type is any Encodable.Type) == false)
     }
 
     // MARK: Samples
@@ -290,5 +289,20 @@ struct ReportCatalogueTests {
 
     static func clockID(_ text: String) throws -> ResponseClock.ID {
         try #require(ResponseClock.ID(rawValue: text))
+    }
+}
+
+extension ReportCatalogueTests {
+    /// The catalogue's types its document writes.
+    enum Written: CaseIterable, Sendable {
+        case catalogue, reason, contact
+
+        var type: Any.Type {
+            switch self {
+            case .catalogue: ReportCatalogue.self
+            case .reason: ReportCatalogue.Reason.self
+            case .contact: ReportCatalogue.Contact.self
+            }
+        }
     }
 }

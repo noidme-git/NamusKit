@@ -23,6 +23,9 @@ public struct ReportTicket: Sendable, Hashable, Codable, Identifiable {
     public var dueDate: Date?
     /// What the operator decided; nil until it has.
     public var decision: ModerationDecision?
+    /// The digest of the report as it was filed, its ``Report/recordDigest``, which the operator's updates are matched
+    /// against; nil for a ticket made without it. It stands for the person's own words: never logged.
+    public var recordDigest: String?
 
     /// The ticket's number, which the person quotes to the operator: its report's.
     public var number: Number {
@@ -40,6 +43,7 @@ public struct ReportTicket: Sendable, Hashable, Codable, Identifiable {
     ///   - acknowledgedDate: When the operator said it has it; nil by default.
     ///   - dueDate: When the operator promised to decide by; nil by default.
     ///   - decision: What the operator decided; nil by default.
+    ///   - recordDigest: The digest of the report as filed; nil by default.
     public init(
         id: Report.ID,
         subject: ReportSubject,
@@ -48,7 +52,8 @@ public struct ReportTicket: Sendable, Hashable, Codable, Identifiable {
         filedDate: Date,
         acknowledgedDate: Date? = nil,
         dueDate: Date? = nil,
-        decision: ModerationDecision? = nil
+        decision: ModerationDecision? = nil,
+        recordDigest: String? = nil
     ) {
         self.id = id
         self.subject = subject
@@ -58,6 +63,7 @@ public struct ReportTicket: Sendable, Hashable, Codable, Identifiable {
         self.acknowledgedDate = acknowledgedDate
         self.dueDate = dueDate
         self.decision = decision
+        self.recordDigest = recordDigest
     }
 }
 
