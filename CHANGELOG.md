@@ -682,6 +682,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   finest, about 1.2 by 0.6 km, where `ListingEventFormat` tagged lengths 3 to 5 by default, the finest about 5 km
   across: a listing tells a finer place than before, and the lengths are no longer the app's to set (e04969d8d,
   ba5be16ef).
+- **NamusKitListingsNostr:** pausing a listing, or closing it without a sale, withdraws it from the relays with a
+  deletion (NIP-09), and resuming publishes it again, where the service published it as paused or closed; a sold listing
+  stays on the relays, marked sold, until its sold lifetime ends, with no deletion after it (ba5be16ef).
 - **NamusKitContacts:** `ContactStore` keeps no blocks: it asks the app's one block list through its new `isBlocked:`
   parameter, such as NamusKitModeration's `BlockList` reader, and a request waiting with someone blocked ends wherever
   they were blocked, and stays ended once they're unblocked. Its file moves to format 2, without blocks: a format-1 file
