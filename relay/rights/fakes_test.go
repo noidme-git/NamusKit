@@ -496,34 +496,46 @@ func (f fakeLabels) About(ctx context.Context, key string) ([]nostr.Event, error
 	return f[key], nil
 }
 
+// errHoldingsDown is the fake holdings' answer while the store behind it is down.
+var errHoldingsDown = errors.New("the store behind the answer is down")
+
 // fakeHoldings answers what a case a vanishing keeps holds from the fakes, as a program's adapter answers from the
 // operator's stores: the events the fake relay's hold store holds for the case, the blobs the fake case store traces
-// to it, and the blobs a key owns on the fake blob server. While failing, every answer is an error.
+// to it, and the blobs a key owns on the fake blob server. The method failing names, "Held", "Blobs" or "Owned",
+// answers errHoldingsDown every time it's asked, as when the store behind it is down; the others answer as ever.
 type fakeHoldings struct {
 	relay   *fakeRelay
 	cases   *fakeCases
-	failing bool
+	failing string
 }
 
 func (f *fakeHoldings) Held(ctx context.Context, c cases.Case, key string) ([]string, error) {
-	if f.failing {
-		return nil, errors.New("fake holdings: the hold store is down")
+	if err := f.down("Held"); err != nil {
+		return nil, err
 	}
 	return f.relay.heldFor(cases.TicketNumberOf(c.ID), key), nil
 }
 
 func (f *fakeHoldings) Blobs(ctx context.Context, c cases.Case) ([]string, error) {
-	if f.failing {
-		return nil, errors.New("fake holdings: the case store is down")
+	if err := f.down("Blobs"); err != nil {
+		return nil, err
 	}
 	return f.cases.blobsOf(cases.TicketNumberOf(c.ID)), nil
 }
 
 func (f *fakeHoldings) Owned(ctx context.Context, key string) ([]string, error) {
-	if f.failing {
-		return nil, errors.New("fake holdings: the blob server is down")
+	if err := f.down("Owned"); err != nil {
+		return nil, err
 	}
 	return f.relay.owned(key), nil
+}
+
+// down is errHoldingsDown, naming method, while failing names it; nil otherwise.
+func (f *fakeHoldings) down(method string) error {
+	if f.failing != method {
+		return nil
+	}
+	return fmt.Errorf("fake holdings: %s: %w", method, errHoldingsDown)
 }
 
 // world is a relay, its operator's stores and mailbox, and the Rights over them, on a clock a test moves.

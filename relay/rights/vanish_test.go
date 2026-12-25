@@ -251,21 +251,29 @@ func TestAVanishingSealsAKeptCasesHeldEventsAndPhotosBeforeTheyGo(t *testing.T) 
 }
 
 func TestAVanishingStopsWhenWhatAKeptCaseHoldsCantBeRead(t *testing.T) {
-	w := newRelayWorld(t)
-	request := vanishRequest(t, thisRelay)
-	w.holdings.failing = true
-	if _, err := w.rights.Vanish(context.Background(), request); err == nil {
-		t.Fatalf("Vanish while what the kept cases hold can't be read: no error; want the stores'")
-	}
-	if len(w.relay.plansRun()) != 0 {
-		t.Errorf("a plan ran without what the kept cases hold; want none, so nothing goes unsealed")
-	}
-	w.holdings.failing = false
-	if _, err := w.rights.Vanish(context.Background(), request); err != nil {
-		t.Fatalf("Vanish taken again: %v", err)
-	}
-	if got := w.relay.sealedBlobs[ticket("order-1")]; len(got) == 0 {
-		t.Errorf("the request taken again sealed no blob for the order about alice; want every blob she owns")
+	// One answer fails at a time: the world keeps the order about alice, so Owned is asked first, and its failure
+	// would stop the vanishing before Held's or Blobs' could.
+	for _, method := range []string{"Held", "Blobs", "Owned"} {
+		t.Run(method, func(t *testing.T) {
+			w := newRelayWorld(t)
+			request := vanishRequest(t, thisRelay)
+			w.holdings.failing = method
+			if _, err := w.rights.Vanish(context.Background(), request); !errors.Is(err, errHoldingsDown) {
+				t.Fatalf("Vanish while Holdings' %s fails: %v; want its error", method, err)
+			}
+			if len(w.relay.plansRun()) != 0 {
+				t.Errorf("a plan ran without what %s answers; want none, so nothing goes unsealed", method)
+			}
+			w.holdings.failing = ""
+			if _, err := w.rights.Vanish(context.Background(), request); err != nil {
+				t.Fatalf("Vanish taken again: %v", err)
+			}
+			if got, want := sortedCopy(w.relay.sealedBlobs[ticket("order-1")]),
+				sortedCopy([]string{alicesPhoto, sharedPhoto, alicesNewShot}); !slices.Equal(got, want) {
+				t.Errorf("blobs the request taken again sealed for the order about alice: %v; want every blob she "+
+					"owns, %v", got, want)
+			}
+		})
 	}
 }
 
