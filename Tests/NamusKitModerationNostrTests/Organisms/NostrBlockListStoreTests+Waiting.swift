@@ -65,6 +65,29 @@ extension NostrBlockListStoreTests {
         #expect(list.privateItems == [.word("spoiler"), .topic("cars"), .word("lamp")])
     }
 
+    @Test("A save made while the store keeps a newer version as the relays' copy goes out built on it: its word stays")
+    func aSaveWhileTheVersionIsKeptIsBuiltOnIt() async throws {
+        // The disk holds the store's first write of the relays' copy, which it makes once it has opened a version.
+        let files = GatedFileStore(holding: "relays.json")
+        defer { files.open() }
+        let harness = Harness(files: files)
+        let (started, _) = try await harness.started(answering: [])
+
+        // Another device's version blocks a word: the store hands that change out, then keeps the version, held.
+        let version = try await Harness.list(private: [.word("spoiler")])
+        started.socket.deliver(.event(subscriptionID: started.subscription, version))
+        var held = files.held.makeAsyncIterator()
+        await held.next()
+
+        // The list saves a block it took before it merged that change, so its snapshot lacks the word.
+        let saving = Task { try await harness.save(Harness.snapshot([.word("plot")]), on: started.socket) }
+        try #require(await eventually { await harness.store.isPublishing })
+        files.open()
+
+        let list = try await Harness.opened(saving.value)
+        #expect(list.privateItems == [.word("spoiler"), .word("plot")])
+    }
+
     @Test("A version the signer can't open now holds the list back without asking the person, until it opens")
     func aVersionNotOpenedYetHoldsTheListBack() async throws {
         // A signer kept elsewhere doesn't answer in time when it's asked to open the list, twice.
