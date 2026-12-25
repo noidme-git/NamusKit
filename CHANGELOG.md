@@ -563,19 +563,19 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   once: each request's host picks its namespace, with its own profile, store and quotas. It serves a blob's GET and HEAD
   with its stored type and `nosniff`; takes uploads from a key its authorization proves, within the quota, checking them
   against the namespace's rules a few at a time across the server, and answers `HEAD /upload` with the same checks from
-  what a request declares (BUD-06); takes a key off a blob it owns (`DELETE`), lists a key's own blobs, and hands
-  reports of blobs to the moderators (BUD-09), paced by network before a report is read. A namespace with a classifier
-  serves a new blob only once it's found clean; one with a relay deletes the blobs its events no longer name, and may
-  take uploads from the keys its relay knows alone (`relayKnown`), reading the relay's stored events through the relay's
-  own scan. Takedowns and quarantines come over the control socket, each refusal carries `X-Reason` in fixed words, and
-  the server logs counts alone. `templates/blob` has two profiles to start from: `public-images.json`, for photos anyone
-  may see, JPEG with no metadata from the keys the relay knows, each served once a classifier finds it clean and deleted
-  when no event names it within two days of its upload, or none has for 30 days; and `sealed-transit.json`, for files
-  sealed before they're sent, taken unread, served at once and deleted two days after their upload. No shared cache may
-  stand in front of the server until a purger is configured. For the server, `blob` answers a declared size and type
-  (`Rules.Preflight`), and a `Reason` of `blob` or `bloblife` is its id alone, the server giving its words (361019619,
-  42da37478, 34fa71f6a, bf247b18d, 46e0555f5, bebae0454, b6efc6d68, c22b15e90, 4e42688b3, 57fe2c548, bd6ef3260,
-  c3e9714a7, 9683a3274).
+  what a request declares (BUD-06); takes a key off a blob it owns (`DELETE`), lists a key's own blobs, and, where the
+  namespace's profile takes reports, hands reports of blobs to the moderators (BUD-09), paced by network before a report
+  is read. A namespace with a classifier serves a new blob only once it's found clean; one with a relay deletes the
+  blobs its events no longer name, and may take uploads from the keys its relay knows alone (`relayKnown`), reading the
+  relay's stored events through the relay's own scan. Takedowns and quarantines come over the control socket, each
+  refusal carries `X-Reason` in fixed words, and the server logs counts alone. `templates/blob` has two profiles to
+  start from: `public-images.json`, for photos anyone may see, open to reports, JPEG with no metadata from the keys the
+  relay knows, each served once a classifier finds it clean and deleted when no event names it within two days of its
+  upload, or none has for 30 days; and `sealed-transit.json`, for files sealed before they're sent, taken unread, served
+  at once and deleted two days after their upload. No shared cache may stand in front of the server until a purger is
+  configured. For the server, `blob` answers a declared size and type (`Rules.Preflight`), and a `Reason` of `blob` or
+  `bloblife` is its id alone, the server giving its words (361019619, 42da37478, 34fa71f6a, bf247b18d, 46e0555f5,
+  bebae0454, b6efc6d68, c22b15e90, 4e42688b3, 57fe2c548, bd6ef3260, c3e9714a7, 9683a3274).
 - **The relay module:** moderation for a relay's operator. Cases with ticket numbers and due dates (`cases`), in a
   journal that proves its own history (`casejournal`); intake of reports, sent privately as gift wraps to the report
   key, published as NIP-56 reports, or drafted by the relay's own services (`spool`), which opens one case for each,
