@@ -15,10 +15,10 @@ import (
 // Limits are a relay's budgets, as an operator's profile gives them. Each is off while it's zero, so a budget does
 // nothing until the profile names it.
 //
-// A network is what one home gets: an IPv6 /64, or an IPv4 address. A site is what one site gets: an IPv6 /48, which
-// holds 65,536 networks and which a client can be routed whole, or an IPv4 address, which is its own site. Package
-// ratelimit's Networks gives both. A budget per network alone lets a client spend it once for each network it holds,
-// so the budgets per site bound what all of a site's networks spend together.
+// A network is what one home gets: an IPv6 /64, or an IPv4 address. A site is a block of networks routed together:
+// an IPv6 /48, which holds 65,536 networks and which one client can be routed whole, or an IPv4 address, which is its
+// own site. Package ratelimit's Networks gives both. A budget per network alone lets a client spend it once for each
+// network it holds, so the budgets per site bound what all of a site's networks spend together.
 //
 // A profile gives them as a JSON object, each by its name here with a lower-case first letter, and each Rate in its
 // own form, which package strict reads and Check checks:
@@ -151,9 +151,9 @@ func (l Limits) Check(c *strict.Collector, at string) {
 // check refuses, in c, each of the limit's kinds NIP-01 doesn't have, at its place; its rate for no class of events, at
 // its kinds; and each of its rates' faults.
 func (w WriteLimit) check(c *strict.Collector, at string) {
-	for place, kind := range w.Kinds {
+	for index, kind := range w.Kinds {
 		if kind < 0 || kind > largestKind {
-			c.Refuse(at+".kinds["+strconv.Itoa(place)+"]", nostr.OutOfRange)
+			c.Refuse(at+".kinds["+strconv.Itoa(index)+"]", nostr.OutOfRange)
 		}
 	}
 	if w.paces() && len(w.Kinds) == 0 && len(w.Recipients) == 0 {
