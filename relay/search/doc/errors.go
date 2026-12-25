@@ -49,8 +49,7 @@ const (
 	NotAddressable strict.Problem = "a kind that isn't addressable"
 	// Repeated is a kind or a status given twice.
 	Repeated strict.Problem = "given twice"
-	// NotAStatus is a status no listing gives: a status is a word of 1 to 32 lowercase ASCII letters, digits and
-	// hyphens, as nip99 reads it.
+	// NotAStatus is a status no listing gives (nip99.ValidStatus).
 	NotAStatus strict.Problem = "not a status a listing gives"
 )
 

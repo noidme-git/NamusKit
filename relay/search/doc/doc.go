@@ -101,7 +101,7 @@ func NewBuilder(spec Spec, namespace string, keys WordKeys) (Builder, error) {
 	}
 	for index, status := range spec.Hide {
 		switch at := "$.hide[" + strconv.Itoa(index) + "]"; {
-		case !isStatus(status):
+		case !nip99.ValidStatus(status):
 			refusals.Refuse(at, NotAStatus)
 		case slices.Contains(spec.Hide[:index], status):
 			refusals.Refuse(at, Repeated)
@@ -112,16 +112,6 @@ func NewBuilder(spec Spec, namespace string, keys WordKeys) (Builder, error) {
 	}
 	kept := Spec{Kinds: slices.Clone(spec.Kinds), Hide: slices.Clone(spec.Hide)}
 	return Builder{spec: kept, namespace: namespace, keys: keys}, nil
-}
-
-// statusKind is the kind isStatus reads a status as: NIP-99's listing. Every addressable kind reads one alike.
-const statusKind nostr.Kind = 30402
-
-// isStatus reports whether text is a status a listing can give, as nip99 reads a listing's status tag: so what a
-// status may be has one owner.
-func isStatus(text string) bool {
-	_, err := nip99.Read(nostr.Event{Kind: statusKind, Tags: [][]string{{"status", text}}})
-	return err == nil
 }
 
 // Doc is a listing as a search relay keeps it.

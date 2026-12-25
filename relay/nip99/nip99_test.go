@@ -269,6 +269,26 @@ func mustAmount(t *testing.T, text string) nip99.Amount {
 	return amount
 }
 
+func TestValidStatusTakesTheWordsAListingGives(t *testing.T) {
+	for _, text := range []string{"active", "sold", "on-hold", "2nd", strings.Repeat("a", 32)} {
+		if !nip99.ValidStatus(text) {
+			t.Errorf("%q: got not a status, want one", text)
+		}
+	}
+	for _, text := range []string{"", "Sold", "sold out", "sold.", strings.Repeat("a", 33)} {
+		if nip99.ValidStatus(text) {
+			t.Errorf("%q: got a status, want none", text)
+		}
+	}
+	for _, text := range []string{"sold", "Sold", "sold out"} {
+		_, err := nip99.Read(listing([]string{"status", text}))
+		faults, _ := errors.AsType[nip99.Errors](err)
+		if _, bad := faults.Of("status"); bad == nip99.ValidStatus(text) {
+			t.Errorf("%q: Read and ValidStatus disagree", text)
+		}
+	}
+}
+
 func TestValidFrequencyTakesTheWordsAPriceGives(t *testing.T) {
 	for _, text := range []string{"month", "day", "2-weeks", strings.Repeat("a", 32)} {
 		if !nip99.ValidFrequency(text) {
