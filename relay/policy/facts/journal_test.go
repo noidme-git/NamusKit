@@ -243,6 +243,46 @@ func TestWhileTheDiskRefusesSnapshotTriesBackOffToTheBound(t *testing.T) {
 	checkLogGivesNoFact(t, logged, o.Dir)
 }
 
+func TestASnapshotThatWorksEndsTheWait(t *testing.T) {
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock)
+	o.Bound = 4
+	disk := &failingFiles{Files: journal.SystemFiles()}
+	o.Files = disk
+	store := open(t, o)
+	hour := 0
+	phone := func(writes int) {
+		for range writes {
+			hour++
+			store.SetAddress(addressOf(alice, "phone"), policy.AddressFacts{Category: "phones",
+				Expires: start.Add(time.Duration(hour) * time.Hour)})
+		}
+	}
+	// The folder refuses renames, so each compaction fails. The journal is due one at its fourth line, and after each
+	// that fails the next waits twice as long, from one write up to the bound of four: tries at the 4th, 5th, 7th and
+	// 11th writes.
+	disk.renamesFail = true
+	phone(11)
+	if disk.refused != 4 {
+		t.Fatalf("the disk refused %d renames, want 4: compactions at the 4th, 5th, 7th and 11th writes", disk.refused)
+	}
+	// Renames work again: the try four writes on, at the 15th, compacts the journal to its one fact.
+	disk.renamesFail = false
+	phone(4)
+	if held := journalLines(t, o.Dir); held != 1 {
+		t.Fatalf("the journal holds %d lines, want 1: the try at the 15th write compacts it", held)
+	}
+	// Renames fail again. The journal is due a compaction at its fourth line, three writes on, and the wait after it
+	// fails starts from one write, as it did at the start, not from the bound the wait had reached: tries at the 3rd,
+	// 4th and 6th writes after the compaction that worked.
+	disk.renamesFail = true
+	phone(6)
+	if tries := disk.refused - 4; tries != 3 {
+		t.Errorf("in six writes after a compaction worked, the disk refused %d renames, want 3: the 3rd, 4th and 6th "+
+			"writes try again, as the first writes did", tries)
+	}
+}
+
 func TestWritesAfterTheDiskTakesWritesAgainOutlastARestart(t *testing.T) {
 	clock := testkit.NewManualClock(noon)
 	o := options(t.TempDir(), clock) // the default bound
