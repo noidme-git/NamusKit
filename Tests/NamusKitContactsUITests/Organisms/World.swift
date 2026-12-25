@@ -187,7 +187,6 @@ final class World {
     ) -> ContactProfileModel {
         ContactProfileModel(
             id: identity.id,
-            ownIdentity: Cast.person.publicIdentity,
             contacts: store,
             blocks: blocks,
             delivery: delivery,

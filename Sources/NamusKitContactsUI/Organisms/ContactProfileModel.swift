@@ -16,8 +16,8 @@ import Observation
 ///   a contact or someone in a request either way, and for a stranger the person blocked.
 /// - **Requests.** Accept or decline theirs, or take back or resend the person's, with the same rules as the contact
 ///   list: each acceptance or request goes to the app's ``ContactMessageDelivery``.
-/// - **Safety number.** ``safetyNumber`` is worked out off the main actor once the person's keys are known: compare it
-///   with theirs, then ``markVerified()``.
+/// - **Safety number.** ``safetyNumber`` is worked out off the main actor once the person's keys are known, with the
+///   store's own identity: compare it with theirs, then ``markVerified()``.
 /// - **Keys changed.** While the app's `hasNewKeys` says this contact's keys replaced ones it knew, and the person
 ///   hasn't verified them, the ``person``'s ``PersonSummary/notice`` says so.
 /// - **Mute.** In the app's `MuteList` from NamusKitNotifications, the one its notifications follow: for a while or
@@ -114,7 +114,6 @@ public final class ContactProfileModel {
 
     // MARK: Dependencies
 
-    let ownIdentity: PublicIdentity
     let contacts: ContactStore
     let blocks: BlockList
     let actions: PersonActions
@@ -151,8 +150,7 @@ public final class ContactProfileModel {
     ///
     /// - Parameters:
     ///   - id: The fingerprint of the person the profile is about.
-    ///   - ownIdentity: The person's own public identity, for the safety number.
-    ///   - contacts: The person's contacts and requests.
+    ///   - contacts: The person's contacts and requests. Its own identity is the person's, for the safety number.
     ///   - blocks: The app's block list, which the profile blocks and unblocks the person in by their fingerprint's
     ///     `PersonID`: the one the store's `isBlocked` asks, and the app's other screens block in, so a block made
     ///     anywhere shows here at once.
@@ -170,7 +168,6 @@ public final class ContactProfileModel {
     ///   - log: Where the model writes what it does, under "contacts-ui.profile"; nothing by default.
     public init(
         id: Fingerprint,
-        ownIdentity: PublicIdentity,
         contacts: ContactStore,
         blocks: BlockList,
         delivery: any ContactMessageDelivery,
@@ -185,7 +182,6 @@ public final class ContactProfileModel {
         var log = log
         log.category = "contacts-ui.profile"
         self.id = id
-        self.ownIdentity = ownIdentity
         self.contacts = contacts
         self.blocks = blocks
         self.mutes = mutes
@@ -372,10 +368,11 @@ public final class ContactProfileModel {
 
     // MARK: Safety number
 
-    /// Works out the safety number with `theirs`, off the main actor, unless it's known or under way.
+    /// Works out the safety number of the store's identity with `theirs`, off the main actor, unless it's known or
+    /// under way.
     private func workOutSafetyNumber(with theirs: PublicIdentity) {
         guard safetyNumber == nil, safetyNumberTask == nil else { return }
-        let ownIdentity = ownIdentity
+        let ownIdentity = contacts.ownIdentity
         safetyNumberTask = Task { [weak self] in
             let number = await Self.safetyNumber(between: ownIdentity, and: theirs)
             guard let self, !Task.isCancelled else { return }

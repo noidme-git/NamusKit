@@ -79,14 +79,13 @@ List {
 .searchable(text: $list.searchText)
 ```
 
-A profile also needs the person's own public identity, for the safety number, and the app's `MuteList` from
+A profile works out the safety number with the store's own identity. It also takes the app's `MuteList` from
 NamusKitNotifications if it keeps mutes: the same list its notifier follows, so muting someone on their profile
 mutes the notifications about them.
 
 ```swift
 let profile = ContactProfileModel(
     id: contact.id,
-    ownIdentity: identity.publicIdentity,
     contacts: store,
     blocks: blocks,
     delivery: outbox,

@@ -13,9 +13,9 @@ code with someone's keys and profile, which whoever opens it can send a request 
   `PersonID(_:)` names them by that fingerprint for the kits that keep things by person, such as mutes, and
   `Fingerprint(_:)` reads it back.
 - **Requests.** A ``ContactStore`` keeps contacts and pending ``ContactRequest``s in a file, and makes and reads the
-  messages requests travel in; whom the person blocks it asks of the app's block list. It never sends anything itself: it hands the app a
-  ``ContactMessage`` to deliver over any transport, and tells it what each message that arrives changed. Messages are
-  signed by their sender for one recipient and sealed to that recipient.
+  messages requests travel in; whom the person blocks it asks of the app's block list. It never sends anything itself:
+  it hands the app a ``ContactMessage`` to deliver over any transport, and tells it what each message that arrives
+  changed. Messages are signed by their sender for one recipient and sealed to that recipient.
 - **Invites.** An ``Invite`` carries your public identity and profile, signed, until an expiration date. An
   ``InviteLinkFormat`` puts it in a link with the app's scheme and host, and reads links back, checking the signature
   and the date; a ``QRCode`` draws the link for someone to scan.
