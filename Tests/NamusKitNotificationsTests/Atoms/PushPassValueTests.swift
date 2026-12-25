@@ -97,9 +97,9 @@ struct PushPassValueTests {
 
     // MARK: The app's ID on its relay
 
-    @Test func aRelayConfigurationNamesTheAppByAPlainNameOrNotAtAll() throws {
+    @Test func aRelayConfigurationNamesTheAppAsRelaysNameAppsOrNotAtAll() throws {
         let key = PushServerKey(id: 1, key: PrivateAgreementKey().publicKey)
-        let longest = "a" + String(repeating: "b.c_d-9", count: 9)
+        let longest = String(repeating: "ab-9", count: 8)
 
         let named = PushRelayConfiguration(
             endpoint: URL(filePath: "/push"),
@@ -109,32 +109,24 @@ struct PushPassValueTests {
         )
         let unnamed = PushRelayConfiguration(endpoint: URL(filePath: "/push"), serverKeys: [key], labels: .example)
 
-        #expect(longest.utf8.count == 64)
+        #expect(longest.utf8.count == 32)
         #expect(named.appID == longest)
         #expect(unnamed.appID == nil)
     }
 
     #if os(macOS)
-    @Test("An app ID that isn't a plain name stops the process", arguments: ["", "Example", "9lives", "a b", "é"])
-    func anAppIDThatIsntAPlainNameStopsTheProcess(appID: String) async {
+    /// Names a relay refuses as an app's: empty, upper case, a digit first, a space, a letter outside ASCII, a dot, an
+    /// underscore, and 33 bytes.
+    static let refusedAppIDs = ["", "Example", "9lives", "a b", "é", "a.b", "a_b", String(repeating: "a", count: 33)]
+
+    @Test("An app ID a relay wouldn't name an app by stops the process", arguments: refusedAppIDs)
+    func anAppIDARelayWouldntNameAnAppByStopsTheProcess(appID: String) async {
         await #expect(processExitsWith: .failure) { [appID] in
             _ = PushRelayConfiguration(
                 endpoint: URL(filePath: "/push"),
                 serverKeys: [PushServerKey(id: 1, key: PrivateAgreementKey().publicKey)],
                 labels: .example,
                 appID: appID
-            )
-        }
-    }
-
-    @Test("An app ID longer than 64 bytes stops the process")
-    func anAppIDLongerThan64BytesStopsTheProcess() async {
-        await #expect(processExitsWith: .failure) {
-            _ = PushRelayConfiguration(
-                endpoint: URL(filePath: "/push"),
-                serverKeys: [PushServerKey(id: 1, key: PrivateAgreementKey().publicKey)],
-                labels: .example,
-                appID: String(repeating: "a", count: 65)
             )
         }
     }

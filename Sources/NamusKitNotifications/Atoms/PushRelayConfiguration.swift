@@ -75,9 +75,8 @@ public struct PushRelayConfiguration: Sendable {
     ///   - endpoint: The URL every request is posted to, an absolute `https` URL.
     ///   - serverKeys: The relay's keys, in order: the one in use first.
     ///   - labels: The labels the relay's format is bound to.
-    ///   - appID: The name the relay knows the app by, as its relay names apps: a lowercase ASCII letter, then
-    ///     lowercase letters, digits, ".", "_" and "-", 64 bytes at most. Nil, the default, for an app that publishes
-    ///     no public pass.
+    ///   - appID: The name the relay knows the app by, as relays name apps: a lowercase ASCII letter, then up to 31
+    ///     lowercase letters, digits and "-". Nil, the default, for an app that publishes no public pass.
     ///   - requestTimeout: How long a request waits for its answer; 15 seconds by default.
     /// - Precondition: `serverKeys` isn't empty, and `appID`, when given, is a name as above.
     public init(
@@ -90,8 +89,7 @@ public struct PushRelayConfiguration: Sendable {
         precondition(!serverKeys.isEmpty, "A push relay needs at least one key to seal to.")
         precondition(
             appID.map(Self.isAppID) ?? true,
-            "An app's ID on its push relay is a lowercase letter, then lowercase letters, digits, '.', '_' and '-', "
-                + "64 bytes at most."
+            "An app's ID on its push relay is a lowercase letter, then up to 31 lowercase letters, digits and '-'."
         )
         self.endpoint = endpoint
         self.serverKeys = serverKeys
@@ -100,19 +98,19 @@ public struct PushRelayConfiguration: Sendable {
         self.requestTimeout = requestTimeout
     }
 
-    /// The longest app ID a relay names an app by, and a public pass has room for, in bytes.
-    private static let longestAppID = 64
+    /// The longest app ID a relay names an app by, in bytes, though a public pass has room for 64.
+    private static let longestAppID = 32
 
-    /// Whether `name` is an app's ID as a relay names apps.
+    /// Whether `name` is an app's ID as relays name apps: a lowercase ASCII letter, then up to 31 lowercase letters,
+    /// digits and "-".
     private static func isAppID(_ name: String) -> Bool {
         let bytes = Array(name.utf8)
         guard let first = bytes.first, (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(first),
               bytes.count <= longestAppID else { return false }
-        let others: Set<UInt8> = [UInt8(ascii: "."), UInt8(ascii: "_"), UInt8(ascii: "-")]
         return bytes.allSatisfy { byte in
             (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte)
                 || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
-                || others.contains(byte)
+                || byte == UInt8(ascii: "-")
         }
     }
 }
