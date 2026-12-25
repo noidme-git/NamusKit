@@ -29,8 +29,8 @@ func TestAnOwnersDeleteRemovesThatOwner(t *testing.T) {
 		t.Fatalf("a key that isn't an owner: %v, %+v, %+v; want %v and nothing changed", err, record, effects,
 			bloblife.NotOwner)
 	}
-	if header := err.Error(); !strings.HasSuffix(header, " [blob.owner]") || strings.Contains(header, carol) {
-		t.Fatalf("X-Reason %q; want words and [blob.owner], and never the key", header)
+	if got := err.Error(); got != "blob.owner" {
+		t.Fatalf("the refusal reads %q; want its id alone, blob.owner, and never the key", got)
 	}
 	if _, effects, err := life.Delete(bobs, bob); err != nil || effects.Removal != bloblife.Unowned {
 		t.Fatalf("the last owner's delete: %+v, %v; want removal %q", effects, err, bloblife.Unowned)

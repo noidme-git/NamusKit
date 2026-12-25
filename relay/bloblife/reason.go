@@ -1,7 +1,8 @@
 package bloblife
 
-// Reason is why a server refuses a request about a blob. Its value is a stable id, which a client maps to its own
-// words, and Words gives the server's. It is an error, so a decision returns one as it is and errors.Is finds it.
+// Reason is why a server refuses a request about a blob: a stable id, which a client maps to its own words. The server
+// gives it as the rule of its X-Reason header, after words of its own. It is an error whose text is the id alone, so
+// a decision returns one as it is and errors.Is finds it; it names neither the blob nor the key.
 type Reason string
 
 // The reasons a request is refused.
@@ -26,31 +27,9 @@ const (
 	NotHeld Reason = "blob.unknown"
 )
 
-// Words are the server's words for the reason, in English, for the X-Reason header.
-func (r Reason) Words() string {
-	switch r {
-	case Banned:
-		return "this blob is banned on this server"
-	case BannedKey:
-		return "this key is banned on this server"
-	case OwnersFull:
-		return "this blob has as many owners as this server keeps"
-	case NotOwner:
-		return "only an owner of this blob deletes it"
-	case NoReports:
-		return "this server takes no reports"
-	case BadReport:
-		return "this isn't a signed report naming blobs that this server takes"
-	case NotHeld:
-		return "this server holds none of the blobs the report names"
-	}
-	return "the request is refused"
-}
-
-// Error renders the reason as X-Reason carries it: its words, a space and its id in brackets, so a client reads the
-// id from the end. It names neither the blob nor the key.
+// Error is the reason's id.
 func (r Reason) Error() string {
-	return r.Words() + " [" + string(r) + "]"
+	return string(r)
 }
 
 // Error is a request a Lifecycle can't decide on, as when it's made with options that break their rules: a fault of
