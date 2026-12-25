@@ -32,13 +32,15 @@ type FactsWriter interface {
 	Facts
 	// Accept records an event the chain accepted. The chain calls it before its committers, so the store learns
 	// whatever every accepted event teaches it, such as its author's FirstSeen, whichever rules a profile lists. It
-	// holds no version of the event's address older than the event, as NIP-01 orders them, since the relay serves the
-	// newer one.
+	// holds no version of the event's address awaiting a decision older than the event, as NIP-01 orders them, since
+	// the relay serves the newer one; a version a moderator approved waits for its import.
 	Accept(in Input)
 	// Hold keeps an event the chain holds for review: its exact bytes (in.Raw), and every hold's reason, in the
-	// chain's order. The first is the answer its sender got, which Held gives back. Of the versions of an address it
-	// holds, it keeps the newest alone, as NIP-01 orders them: made later, or in the same second with the lower ID.
-	// A held event lapses at its expiry (NIP-40), on the store's clock, and a lapsed version keeps out no other.
+	// chain's order. The first is the answer its sender got, which Held gives back. Of the versions of an address
+	// awaiting a decision, it keeps the newest alone, as NIP-01 orders them: made later, or in the same second with
+	// the lower ID. A version a moderator approved is held no more, but kept beside a newer one until its import, and
+	// it keeps out an older one. A held event lapses at its expiry (NIP-40), on the store's clock, and a lapsed version
+	// keeps out no other.
 	Hold(in Input, reasons []nostr.Reason)
 	// SetAddress records what the relay keeps of an address, in place of what it kept. A committer calls it as its
 	// chain accepts a version of an address, or an event that frees one's slot.

@@ -227,15 +227,33 @@ func TestANewerVersionOfAHeldAddressReplacesTheOlder(t *testing.T) {
 		t.Errorf("after a restart the store holds %v, want %v", got, want)
 	}
 
-	// An approved version waits for its import: a newer version held after it is held beside it, not in its place.
+	// A moderator approves the version held: the store records it, and the fake is told so (Held.Approved).
 	if _, err := store.Approve(lower.Event.ID); err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
-	newest := bikeAt(9, "newest")
-	store.Hold(newest, heldReasons)
-	if _, isHeld := store.Held(newest.Event.ID); !isHeld || !store.Approved(lower.Event.ID) {
-		t.Errorf("held %v and approved %v, want the newest held beside the approved one", isHeld,
-			store.Approved(lower.Event.ID))
+	marked := fake.Holds[lower.Event.ID]
+	marked.Approved = true
+	fake.Holds[lower.Event.ID] = marked
+	// An approved version waits for its import: it keeps out an older version, and a newer one is held beside it, not
+	// in its place.
+	olderThanApproved, newest := bikeAt(4, "older than the approved one"), bikeAt(9, "newest")
+	for _, w := range []policy.FactsWriter{store, fake} {
+		w.Hold(olderThanApproved, heldReasons)
+		w.Hold(newest, heldReasons)
+	}
+	beside := func(f policy.Facts, isApproved bool) string {
+		_, older := f.Held(olderThanApproved.Event.ID)
+		_, newer := f.Held(newest.Event.ID)
+		_, approved := f.Held(lower.Event.ID)
+		return fmt.Sprintf("the older held %v, the newest held %v, the approved one held %v and approved %v", older,
+			newer, approved, isApproved)
+	}
+	want := "the older held false, the newest held true, the approved one held false and approved true"
+	if got := beside(store, store.Approved(lower.Event.ID)); got != want {
+		t.Errorf("the store answers %s, want %s", got, want)
+	}
+	if got := beside(fake, fake.Holds[lower.Event.ID].Approved); got != want {
+		t.Errorf("the contract's fake answers %s, want %s", got, want)
 	}
 }
 
@@ -273,33 +291,49 @@ func TestAnAcceptedVersionEndsTheHoldOfAnOlderOne(t *testing.T) {
 	fake := &policytest.Facts{Now: clock.Now}
 	pending, accepted := bikeAt(5, "awaiting a decision"), bikeAt(7, "accepted")
 	helmet := bob.Input(listing("helmet", 2), start.Add(2*time.Minute))
-	heldNow := func(f policy.Facts) string {
+	lamp := bob.Input(listing("lamp", 2), start.Add(2*time.Minute)) // which a moderator approves
+	heldNow := func(f policy.Facts, approved func(id string) bool) string {
 		_, bike := f.Held(pending.Event.ID)
 		_, other := f.Held(helmet.Event.ID)
-		return fmt.Sprintf("the bike held %v, the helmet held %v", bike, other)
+		return fmt.Sprintf("the bike held %v, the helmet held %v, the lamp approved %v", bike, other,
+			approved(lamp.Event.ID))
 	}
+	approvedByTheFake := func(id string) bool { return fake.Holds[id].Approved }
 	tests := []struct {
 		name   string
 		accept policy.Input
 		want   string
 	}{
-		{"an older version accepted", bikeAt(1, "older"), "the bike held true, the helmet held true"},
+		{"an older version accepted", bikeAt(1, "older"),
+			"the bike held true, the helmet held true, the lamp approved true"},
 		// The relay serves the newer version, so it would never serve the one awaiting a decision.
-		{"a newer version accepted", accepted, "the bike held false, the helmet held true"},
+		{"a newer version accepted", accepted, "the bike held false, the helmet held true, the lamp approved true"},
+		// An approved version waits for its import, whichever version the chain accepts meanwhile.
+		{"a newer version of an approved one accepted", bob.Input(listing("lamp", 9), start.Add(9*time.Minute)),
+			"the bike held false, the helmet held true, the lamp approved true"},
+		// The import brings the approved version back, and the chain accepts it: the approval did its work.
+		{"the approved version accepted", lamp, "the bike held false, the helmet held true, the lamp approved false"},
 	}
 	for _, w := range []policy.FactsWriter{store, fake} {
 		w.Hold(pending, heldReasons)
 		w.Hold(helmet, heldReasons)
+		w.Hold(lamp, heldReasons)
 	}
+	if _, err := store.Approve(lamp.Event.ID); err != nil {
+		t.Fatalf("Approve: %v", err)
+	}
+	marked := fake.Holds[lamp.Event.ID]
+	marked.Approved = true
+	fake.Holds[lamp.Event.ID] = marked
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			for _, w := range []policy.FactsWriter{store, fake} {
 				w.Accept(test.accept)
 			}
-			if got := heldNow(store); got != test.want {
+			if got := heldNow(store, store.Approved); got != test.want {
 				t.Errorf("the store answers %s, want %s", got, test.want)
 			}
-			if got := heldNow(fake); got != test.want {
+			if got := heldNow(fake, approvedByTheFake); got != test.want {
 				t.Errorf("the contract's fake answers %s, want %s", got, test.want)
 			}
 		})
@@ -310,7 +344,9 @@ func TestAnAcceptedVersionEndsTheHoldOfAnOlderOne(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
-	if got, want := heldNow(open(t, o)), "the bike held false, the helmet held true"; got != want {
+	again := open(t, o)
+	if got, want := heldNow(again, again.Approved),
+		"the bike held false, the helmet held true, the lamp approved false"; got != want {
 		t.Errorf("after a restart the store answers %s, want %s", got, want)
 	}
 }

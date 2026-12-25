@@ -53,9 +53,12 @@ func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
 //
 //   - Accept and Hold record the event's author as first seen at the input's Now, unless it was seen before;
 //   - Hold keeps the event with its reasons, unless it holds it already, and Held gives back the first reason; of the
-//     versions of an address, it keeps the newest alone, as NIP-01 orders them; a held event lapses at its expiry
-//     (NIP-40), at the time Now gives, and a lapsed version keeps out no other;
-//   - Accept ends the hold of each version of its event's address older than the event;
+//     versions of an address awaiting a decision, it keeps the newest alone, as NIP-01 orders them; a held event
+//     lapses at its expiry (NIP-40), at the time Now gives, and a lapsed version keeps out no other;
+//   - Accept ends the hold of each version of its event's address awaiting a decision older than the event;
+//   - a held event a test marks approved (Held.Approved) is held no more: Held answers false for it; it waits for its
+//     import, kept beside a newer version of its address and keeping out an older one, until Accept takes it, which
+//     drops it;
 //   - SetAddress replaces what is kept of an address, and Live counts a key's addresses in a category that no
 //     deletion, sale or takedown freed and that haven't lapsed at the time Now gives, an address lapsing at its
 //     Expires.
@@ -78,12 +81,16 @@ type Facts struct {
 	Accepted []policy.Input
 }
 
-// Held is an event a Facts holds for review: as it came, and every hold's reason, in the chain's order.
+// Held is an event a Facts holds for review: as it came, every hold's reason, in the chain's order, and whether a
+// moderator approved it.
 type Held struct {
 	// Input is the event as it came, its exact bytes in Raw.
 	Input policy.Input
 	// Reasons are every hold's reason; the first is the answer its sender got.
 	Reasons []nostr.Reason
+	// Approved reports that a moderator approved it, as a test marks it: Held answers false for it, and it waits for
+	// its import, beside a newer version of its address, until Accept takes it.
+	Approved bool
 }
 
 // FirstSeen is when the relay first took an event by key, accepting it or holding it; false when it never has.
@@ -112,11 +119,11 @@ func (f *Facts) Address(a nostr.Address) (policy.AddressFacts, bool) {
 	return facts, kept
 }
 
-// Held is the first reason of the event the relay holds by id; false when it holds none, or the one it holds has
-// lapsed at the time Now gives.
+// Held is the first reason of the event the relay holds by id; false when it holds none, or the one it holds is
+// approved, or has lapsed at the time Now gives.
 func (f *Facts) Held(id string) (nostr.Reason, bool) {
 	held, found := f.Holds[id]
-	if !found || len(held.Reasons) == 0 || f.lapsed(held.Input.Event) {
+	if !found || held.Approved || len(held.Reasons) == 0 || f.lapsed(held.Input.Event) {
 		return nostr.Reason{}, false
 	}
 	return held.Reasons[0], true
@@ -131,13 +138,17 @@ func (f *Facts) Bans() *bans.List {
 }
 
 // Accept records in as accepted, and its author as first seen at in.Now unless it was seen before. It holds no
-// version of in's address older than in, as NIP-01 orders them: the relay serves in.
+// version of in's address awaiting a decision older than in, as NIP-01 orders them: the relay serves in. An approved
+// version waits for its import, which drops it.
 func (f *Facts) Accept(in policy.Input) {
 	f.Accepted = append(f.Accepted, in)
 	f.see(in)
+	if held, found := f.Holds[in.Event.ID]; found && held.Approved {
+		delete(f.Holds, in.Event.ID) // a moderator approved it, and the relay takes it now
+	}
 	if address, has := in.Event.Address(); has {
 		for id, held := range f.Holds {
-			if other, hasOther := held.Input.Event.Address(); hasOther && other == address &&
+			if other, hasOther := held.Input.Event.Address(); hasOther && other == address && !held.Approved &&
 				isNewer(in.Event, held.Input.Event) {
 				delete(f.Holds, id)
 			}
@@ -146,21 +157,28 @@ func (f *Facts) Accept(in policy.Input) {
 }
 
 // Hold keeps in with reasons, unless it holds an event by its ID already, and records its author as first seen at
-// in.Now unless it was seen before. Of the versions of an address, it keeps the newest alone: a newer version
-// replaces the one it holds, and an older one isn't kept, unless the one it holds has lapsed at the time Now gives.
+// in.Now unless it was seen before. Of the versions of an address awaiting a decision, it keeps the newest alone: a
+// newer version replaces the one it holds, and an older one isn't kept, unless the one it holds has lapsed at the time
+// Now gives. An approved version is kept beside a newer one until its import, and keeps out an older one.
 func (f *Facts) Hold(in policy.Input, reasons []nostr.Reason) {
 	f.see(in)
 	if _, found := f.Holds[in.Event.ID]; found {
 		return
 	}
 	if address, has := in.Event.Address(); has {
+		var replaced []string
 		for id, held := range f.Holds {
-			if other, hasOther := held.Input.Event.Address(); hasOther && other == address {
-				if !isNewer(in.Event, held.Input.Event) && !f.lapsed(held.Input.Event) {
-					return
-				}
-				delete(f.Holds, id)
+			other, hasOther := held.Input.Event.Address()
+			switch {
+			case !hasOther || other != address:
+			case !isNewer(in.Event, held.Input.Event) && !f.lapsed(held.Input.Event):
+				return
+			case !held.Approved:
+				replaced = append(replaced, id)
 			}
+		}
+		for _, id := range replaced {
+			delete(f.Holds, id)
 		}
 	}
 	if f.Holds == nil {
