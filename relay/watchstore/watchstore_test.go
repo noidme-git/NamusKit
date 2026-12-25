@@ -146,3 +146,59 @@ func TestReplayAfterARestart(t *testing.T) {
 	holds(t, again, deleted, nil)
 	holds(t, again, replaced, &newer)
 }
+
+// A watch ends at its Expires, on the matcher's clock: from then the store holds no watch under its key, Expire
+// drops it, once, and gives its key, and the store opened again doesn't have it.
+func TestAWatchEnds(t *testing.T) {
+	dir, clock := t.TempDir(), testkit.NewManualClock(now)
+	soon, later := watch.Key{Owner: alice, ID: "soon"}, watch.Key{Owner: bob, ID: "later"}
+	ends, lasts := sample(), sample()
+	ends.Expires, lasts.Expires = now.Add(time.Hour), now.Add(2*time.Hour)
+
+	store := open(t, dir, clock)
+	put(t, store, soon, ends)
+	put(t, store, later, lasts)
+	clock.Advance(time.Hour - time.Second)
+	holds(t, store, soon, &ends)
+	if dropped := store.Expire(); len(dropped) != 0 {
+		t.Errorf("Expire() before the end = %v, want none", dropped)
+	}
+
+	clock.Advance(time.Second)
+	holds(t, store, soon, nil)
+	holds(t, store, later, &lasts)
+	if err := store.Delete(soon); !errors.Is(err, watchstore.ErrNotFound) {
+		t.Errorf("Delete of a watch that has ended = %v, want ErrNotFound", err)
+	}
+	if dropped := store.Expire(); !reflect.DeepEqual(dropped, []watch.Key{soon}) {
+		t.Errorf("Expire() at the end = %v, want %v", dropped, []watch.Key{soon})
+	}
+	if dropped := store.Expire(); len(dropped) != 0 {
+		t.Errorf("Expire() again = %v, want none", dropped)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+
+	again := open(t, dir, clock)
+	holds(t, again, soon, nil)
+	holds(t, again, later, &lasts)
+}
+
+// A watch that ends while the store is closed is gone when it opens again.
+func TestAWatchThatEndsWhileClosedIsGone(t *testing.T) {
+	dir, clock := t.TempDir(), testkit.NewManualClock(now)
+	key, w := watch.Key{Owner: alice, ID: "bikes"}, sample()
+	store := open(t, dir, clock)
+	put(t, store, key, w)
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+	clock.Advance(w.Expires.Sub(now))
+
+	again := open(t, dir, clock)
+	holds(t, again, key, nil)
+	if dropped := again.Expire(); len(dropped) != 0 {
+		t.Errorf("Expire() = %v, want none: the store never had it", dropped)
+	}
+}

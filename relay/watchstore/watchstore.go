@@ -8,12 +8,15 @@
 // watch, nor tell that it's there.
 //
 // A watch is kept whole, as it was put: its pass is bytes sealed for the push relay, which the store keeps as they are
-// and never reads.
+// and never reads. It ends at its Expires, on the matcher's clock: from then the store has no watch under its key, and
+// Expire drops it, needing no line, as the store skips a watch that has ended when it replays its journal.
 //
 // Level: organism.
 package watchstore
 
 import (
+	"cmp"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,7 +32,7 @@ func (e Error) Error() string {
 	return string(e)
 }
 
-// ErrNotFound is a key with no watch under it: one never put, or deleted, or another key's.
+// ErrNotFound is a key with no watch under it: one never put, deleted or ended, or another key's.
 const ErrNotFound Error = "watchstore: no watch under the key"
 
 // Options say where a store is kept, and what it takes from the matcher.
@@ -68,7 +71,8 @@ func Open(o Options) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{journal: j, now: o.Now, watches: make(map[watch.Key]watch.Watch)}
-	if err := j.Replay(func(r record) error { s.apply(r); return nil }); err != nil {
+	now := s.now()
+	if err := j.Replay(func(r record) error { s.apply(r, now); return nil }); err != nil {
 		j.Close()
 		return nil, err
 	}
@@ -100,7 +104,7 @@ func (s *Store) Delete(key watch.Key) error {
 	}
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	if _, found := s.watches[key]; !found {
+	if w, found := s.watches[key]; !found || hasEnded(w, s.now()) {
 		return ErrNotFound
 	}
 	if err := s.journal.Append(record{Owner: key.Owner, ID: key.ID}); err != nil {
@@ -110,12 +114,34 @@ func (s *Store) Delete(key watch.Key) error {
 	return nil
 }
 
-// Get returns the watch under key, and false when there's none.
+// Get returns the watch under key, and false when there's none, as when it has ended.
 func (s *Store) Get(key watch.Key) (watch.Watch, bool) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	w, found := s.watches[key]
-	return w, found
+	if !found || hasEnded(w, s.now()) {
+		return watch.Watch{}, false
+	}
+	return w, true
+}
+
+// Expire drops the watches that have ended, and returns their keys, by owner, then ID, so the matcher drops what it
+// keeps for them, such as their throttles.
+func (s *Store) Expire() []watch.Key {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	now := s.now()
+	var ended []watch.Key
+	for key, w := range s.watches {
+		if hasEnded(w, now) {
+			delete(s.watches, key)
+			ended = append(ended, key)
+		}
+	}
+	slices.SortFunc(ended, func(a, b watch.Key) int {
+		return cmp.Or(cmp.Compare(a.Owner, b.Owner), cmp.Compare(a.ID, b.ID))
+	})
+	return ended
 }
 
 // Close closes the store's journal. Every call after it returns journal.ErrClosed, or finds no watch.
@@ -123,12 +149,18 @@ func (s *Store) Close() error {
 	return s.journal.Close()
 }
 
-// apply applies r, a line of the journal, to the watches.
-func (s *Store) apply(r record) {
+// apply applies r, a line of the journal, to the watches at now: a watch put that has ended by now is gone, as is
+// one deleted.
+func (s *Store) apply(r record, now time.Time) {
 	key := watch.Key{Owner: r.Owner, ID: r.ID}
-	if r.Watch == nil {
+	if r.Watch == nil || hasEnded(watch.Watch(*r.Watch), now) {
 		delete(s.watches, key)
 		return
 	}
 	s.watches[key] = watch.Watch(*r.Watch)
+}
+
+// hasEnded reports whether w has ended by now: it ends at its Expires.
+func hasEnded(w watch.Watch, now time.Time) bool {
+	return !now.Before(w.Expires)
 }
