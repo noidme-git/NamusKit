@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -99,12 +100,22 @@ func newIntakeFixture(t *testing.T) *intakeFixture {
 		t.Fatal(err)
 	}
 	f := &intakeFixture{store: store, clock: clock, alerts: newRecordedAlerts(), counted: map[string]int{}}
-	f.intake = intake{store: store, alerts: f.alerts, now: clock.Now, count: func(name string, n int) {
-		f.lock.Lock()
-		defer f.lock.Unlock()
-		f.counted[name] += n
-	}}
+	f.intake = intake{store: store, alerts: f.alerts, now: clock.Now, count: f.count}
 	return f
+}
+
+// count adds n to the outcome name, as the matcher's hourly count does.
+func (f *intakeFixture) count(name string, n int) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.counted[name] += n
+}
+
+// counts are the outcomes counted so far, those counted zero times left out.
+func (f *intakeFixture) counts() map[string]int {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return maps.Clone(f.counted)
 }
 
 // TestTheIntakeTellsOfEachWatchAListingMatches: a listing is told of to each watch it matches, with when it ends as
@@ -134,8 +145,8 @@ func TestTheIntakeTellsOfEachWatchAListingMatches(t *testing.T) {
 	if !slices.Equal(f.alerts.matches, want) {
 		t.Errorf("the intake told of %+v, want %+v", f.alerts.matches, want)
 	}
-	if f.counted[countListings] != 5 || f.counted[countMalformed] != 2 {
-		t.Errorf("counted %v, want 5 listings read and 2 malformed", f.counted)
+	if counted := f.counts(); counted[countListings] != 5 || counted[countMalformed] != 2 {
+		t.Errorf("counted %v, want 5 listings read and 2 malformed", counted)
 	}
 }
 

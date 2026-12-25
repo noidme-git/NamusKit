@@ -14,6 +14,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/httpauth"
 	"github.com/noidme-git/NamusKit/relay/keyfile"
+	"github.com/noidme-git/NamusKit/relay/push"
 	"github.com/noidme-git/NamusKit/relay/pushenv"
 	"github.com/noidme-git/NamusKit/relay/pushenv/pushenvtest"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -56,14 +57,10 @@ func editedProfile(t *testing.T, from, to string) string {
 // or adds files by their paths in the folder. It returns the profile's scope.
 func profileFolder(t *testing.T, text string, files map[string]string) config.Scope {
 	t.Helper()
-	set, err := os.ReadFile(filepath.Join("..", "..", "templates", "push", "listings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	key, labels := testServerKey(), testLabels()
 	all := map[string]string{
 		"profile.json":               text,
-		"listings.json":              string(set),
+		"listings.json":              listingsSet(t),
 		"secrets/push-relay-key":     hex.EncodeToString(key.Key[:]) + "\n",
 		"secrets/push-request-label": string(labels.Request) + "\n",
 		"secrets/push-answer-label":  string(labels.Answer),
@@ -75,6 +72,30 @@ func profileFolder(t *testing.T, text string, files map[string]string) config.Sc
 		secrets[name] = filepath.Join(dir, "secrets", name)
 	}
 	return config.Scope{Profile: filepath.ToSlash(filepath.Join(dir, "profile.json")), Secrets: secrets}
+}
+
+// listingsSet is the text of the push template set the kit gives for listings.
+func listingsSet(t *testing.T) string {
+	t.Helper()
+	set, err := os.ReadFile(filepath.Join("..", "..", "templates", "push", "listings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(set)
+}
+
+// areaMatchRules is the text of the thread and collapse rules of the listings set's area.match template.
+const areaMatchRules = `"thread": {"rule": "server", "id": "alerts"}, "collapse": {"rule": "asked"}`
+
+// setWithAreaMatchRules is the listings set with the thread and collapse rules of its area.match template replaced
+// by rules.
+func setWithAreaMatchRules(t *testing.T, rules string) string {
+	t.Helper()
+	set, from := listingsSet(t), `"locKey": "push.area.match", `+areaMatchRules
+	if strings.Count(set, from) != 1 {
+		t.Fatalf("the listings set doesn't hold %q once", from)
+	}
+	return strings.Replace(set, from, `"locKey": "push.area.match", `+rules, 1)
 }
 
 // readProfileIn loads the profile scope names, as the matcher does.
@@ -97,16 +118,47 @@ func TestTheSampleProfileLoads(t *testing.T) {
 	}
 	want := profile{
 		push: pushTarget{
-			url:      "https://push.example.org/push/v1",
-			key:      testServerKey(),
-			labels:   testLabels(),
-			template: alertTemplate{name: "area.match", idKey: "watch", countKey: "count"},
+			url:    "https://push.example.org/push/v1",
+			key:    testServerKey(),
+			labels: testLabels(),
+			template: alertTemplate{name: "area.match", idKey: "watch", countKey: "count",
+				collapse: push.IDRule{Rule: push.RuleAsked}},
 		},
 		limits: watch.DefaultLimits(),
 		window: httpauth.Window{Before: time.Minute, After: time.Minute},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the sample profile loads as\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// TestAProfileTakesItsTemplatesCollapseRule: an alert follows its template's collapse rule, which the profile takes
+// from the set: a prefix that leaves room for an alert ID among them, up to the 64 bytes of an ID.
+func TestAProfileTakesItsTemplatesCollapseRule(t *testing.T) {
+	longest := strings.Repeat("a", 64-len(watch.AlertID("")))
+	tests := []struct {
+		name     string
+		collapse string
+		want     push.IDRule
+	}{
+		{"asked", `"collapse": {"rule": "asked"}`, push.IDRule{Rule: push.RuleAsked}},
+		{"asked, with the longest prefix", `"collapse": {"rule": "asked", "prefix": "` + longest + `"}`,
+			push.IDRule{Rule: push.RuleAsked, Prefix: longest}},
+		{"the template's own", `"collapse": {"rule": "server", "id": "area"}`,
+			push.IDRule{Rule: push.RuleServer, ID: "area"}},
+		{"none", `"collapse": {"rule": "none"}`, push.IDRule{Rule: push.RuleNone}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			set := setWithAreaMatchRules(t, `"thread": {"rule": "server", "id": "alerts"}, `+test.collapse)
+			got, err := readProfileIn(t, profileFolder(t, sampleProfile(t), map[string]string{"listings.json": set}))
+			if err != nil {
+				t.Fatalf("the profile is refused: %v", err)
+			}
+			if got.push.template.collapse != test.want {
+				t.Errorf("the template's collapse rule is %+v, want %+v", got.push.template.collapse, test.want)
+			}
+		})
 	}
 }
 
@@ -176,6 +228,12 @@ func TestAProfileIsRefused(t *testing.T) {
 			unknownTemplate},
 		{"a template whose values the matcher can't give", `"area.match"`, `"chat.message"`, nil,
 			"$.push.template", templateValues},
+		{"a template that asks for a thread ID", "", "", map[string]string{"listings.json": setWithAreaMatchRules(t,
+			`"thread": {"rule": "asked"}, "collapse": {"rule": "asked"}`)}, "$.push.template", templateThread},
+		{"a collapse prefix that leaves no room for an alert ID", "", "", map[string]string{
+			"listings.json": setWithAreaMatchRules(t, `"thread": {"rule": "server", "id": "alerts"}, `+
+				`"collapse": {"rule": "asked", "prefix": "`+strings.Repeat("a", 43)+`"}`)},
+			"$.push.template", templateCollapse},
 		{"a credential age of zero", `"credentialAge": "1m"`, `"credentialAge": "0s"`, nil,
 			"$.limits.credentialAge", notAboveZero},
 		{"a key no request seals to", "", "", map[string]string{"secrets/push-relay-key": strings.Repeat("0", 64)},

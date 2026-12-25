@@ -32,12 +32,14 @@ const defaultCredentialAge = time.Minute
 const (
 	badPushURL strict.Problem = "not the push relay's URL: https, or http to a loopback address written as one, " +
 		"with a host and no user or fragment"
-	noKeyID         strict.Problem = "no keyID: the ID of the push relay's key, from 0 to 255"
-	noTemplates     strict.Problem = `no templates: "@" and the push template set's file beside the profile`
-	unknownTemplate strict.Problem = "a template the set doesn't give"
-	templateValues  strict.Problem = "a template whose values aren't one id and one count"
-	badServerKey    strict.Problem = "a key no request seals to"
-	emptyLabel      strict.Problem = "an empty label"
+	noKeyID          strict.Problem = "no keyID: the ID of the push relay's key, from 0 to 255"
+	noTemplates      strict.Problem = `no templates: "@" and the push template set's file beside the profile`
+	unknownTemplate  strict.Problem = "a template the set doesn't give"
+	templateValues   strict.Problem = "a template whose values aren't one id and one count"
+	templateThread   strict.Problem = "a template that asks for a thread ID, which an alert doesn't give"
+	templateCollapse strict.Problem = "a template whose collapse prefix leaves no room for an alert ID"
+	badServerKey     strict.Problem = "a key no request seals to"
+	emptyLabel       strict.Problem = "an empty label"
 )
 
 // profile is the matcher's profile as it loaded: where its alerts go, and what it takes from a device. The matcher
@@ -59,12 +61,13 @@ type pushTarget struct {
 	template alertTemplate
 }
 
-// alertTemplate is the push template an alert names, with the keys its two values go under: the watch's ID, and the
-// count of the new listings.
+// alertTemplate is the push template an alert names, with the keys its two values go under, the watch's alert ID and
+// the count of the new listings, and its collapse rule, which says whether an alert asks for a collapse ID.
 type alertTemplate struct {
 	name     string
 	idKey    string
 	countKey string
+	collapse push.IDRule
 }
 
 // profileFile is a profile as its file gives it. Each secret is named by its path in the instance's secrets
@@ -237,8 +240,8 @@ func readLabel(scope config.Scope, secret config.Secret, at string, refusals *st
 }
 
 // readTemplate reads the template set ref names beside the profile, and finds the template named name in it, with
-// the keys of its values. It refuses into refusals a name the set doesn't give, and a template whose values aren't one
-// id and one count, which the matcher gives; and returns the error of a set that can't be read or that package push
+// the keys of its values and its collapse rule. It refuses into refusals a name the set doesn't give, and a template
+// an alert can't fill (alertTemplateOf); and returns the error of a set that can't be read or that package push
 // refuses, which names the set's file.
 func readTemplate(scope config.Scope, ref config.Ref, name string, refusals *strict.Collector) (alertTemplate,
 	error) {
@@ -258,15 +261,19 @@ func readTemplate(scope config.Scope, ref config.Ref, name string, refusals *str
 	return found, nil
 }
 
-// alertTemplateOf finds the template named name in set, with the keys of its one id value and its one count value.
-// It gives unknownTemplate for a name the set doesn't give, and templateValues for a template with other values.
+// alertTemplateOf finds the template named name in set, with the keys of its one id value and its one count value,
+// and its collapse rule. It gives unknownTemplate for a name the set doesn't give, templateValues for a template with
+// other values, templateThread for one that asks for a thread ID, and templateCollapse for one whose collapse prefix
+// leaves no room for an alert ID within an ID's length: an alert gives the values, and asks for the prefix and the
+// watch's alert ID as its collapse ID when the template takes one, so a newer alert of the watch replaces the older.
 func alertTemplateOf(set push.TemplateSet, name string) (alertTemplate, strict.Problem) {
 	index := slices.IndexFunc(set.Templates, func(t push.Template) bool { return t.Name == name })
 	if index < 0 {
 		return alertTemplate{}, unknownTemplate
 	}
-	found := alertTemplate{name: name}
-	for _, value := range set.Templates[index].Values {
+	template := set.Templates[index]
+	found := alertTemplate{name: name, collapse: template.Collapse}
+	for _, value := range template.Values {
 		switch {
 		case value.Kind == push.ValueID && found.idKey == "":
 			found.idKey = value.Key
@@ -276,8 +283,13 @@ func alertTemplateOf(set push.TemplateSet, name string) (alertTemplate, strict.P
 			return alertTemplate{}, templateValues
 		}
 	}
-	if found.idKey == "" || found.countKey == "" {
+	switch {
+	case found.idKey == "" || found.countKey == "":
 		return alertTemplate{}, templateValues
+	case template.Thread.Rule == push.RuleAsked:
+		return alertTemplate{}, templateThread
+	case found.collapse.Rule == push.RuleAsked && !found.collapse.Takes(found.collapse.Prefix+watch.AlertID("")):
+		return alertTemplate{}, templateCollapse
 	}
 	return found, ""
 }
