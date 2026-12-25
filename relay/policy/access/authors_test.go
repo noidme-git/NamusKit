@@ -87,7 +87,7 @@ func TestAuthorsRefuseOptionsAtTheirPaths(t *testing.T) {
 	const at = "$.rules[0].options"
 	files := map[string]string{"moderators": alice, "notkeys": "alice\n", "upper": "A1" + alice[2:]}
 	checkRefusals(t, "authors", files, []refusalTest{
-		{"a missing @moderators list", `{"authors":[{"kinds":[1985],"allow":"@moderators"},` +
+		{"a missing list, after one that's there", `{"authors":[{"kinds":[1985],"allow":"@moderators"},` +
 			`{"kinds":[30078],"allow":"@operators"}]}`,
 			strict.Errors{{Path: at + ".authors[1].allow", Problem: profile.UnknownReference}}},
 		{"no lists", `{}`, strict.Errors{{Path: at + ".authors", Problem: access.NoAuthors}}},
