@@ -148,21 +148,27 @@ extension InstallAttestationTests {
     }
 
     @Test func proofsAskedForAtOnceThatFindTheKnownKeyInvalidShareOneNewKey() async throws {
-        let held = HeldAppAttest(service, holding: [.generateAssertion])
-        let attestation = InstallAttestation(service: held, secrets: secrets)
-        _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey("key-1")
+        let launched = makeAttestation()
+        _ = try await proof(from: launched)
+        try await launched.serverKnowsKey("key-1")
         // As after the app was deleted and installed again, with the secret store kept: the device holds no key-1.
         service.fail(.generateAssertion, with: .invalidKey, .invalidKey)
+        let held = HeldAppAttest(service, holding: [.generateAssertion])
+        let attestation = InstallAttestation(service: held, secrets: secrets)
 
         let first = Task { try await proof(from: attestation) }
         let second = Task { try await proof(from: attestation) }
         #expect(await eventually { held.callsHeld(.generateAssertion) == 2 })
         held.release(.generateAssertion)
+        // Both find key-1 invalid; once key-2 is attested, both sign with it.
+        #expect(await eventually { held.callsHeld(.generateAssertion) == 2 })
+        held.release(.generateAssertion)
 
-        let key2 = InstallAttestation.Proof.attestation(keyID: "key-2", data: Data("attestation-2".utf8))
-        #expect(try await first.value == key2)
-        #expect(try await second.value == key2)
+        let proofs = [try await first.value, try await second.value].compactMap(\.self)
+        // Which of the two signs first is the actor's choice.
+        #expect(proofs.map(\.keyID) == ["key-2", "key-2"])
+        #expect(proofs.map(\.attestation) == Array(repeating: Data("attestation-2".utf8), count: 2))
+        #expect(Set(proofs.map(\.assertion)) == [Data("assertion-2".utf8), Data("assertion-3".utf8)])
         // key-1 before, and key-2 for both proofs.
         #expect(keysMade == 2)
         #expect(attestationsAsked == 2)

@@ -264,9 +264,11 @@ extension InstallAttestationTests {
         #expect(await eventually { held.supportChecks == 3 })
         held.release(.generateKey)
 
-        let key2 = InstallAttestation.Proof.attestation(keyID: "key-2", data: Data("attestation-1".utf8))
-        #expect(try await second.value == key2)
-        #expect(try await third.value == key2)
+        let proofs = [try await second.value, try await third.value].compactMap(\.self)
+        // Both carry key-2, the first key attested; which of the two signs first is the actor's choice.
+        #expect(proofs.map(\.keyID) == ["key-2", "key-2"])
+        #expect(proofs.map(\.attestation) == Array(repeating: Data("attestation-1".utf8), count: 2))
+        #expect(Set(proofs.map(\.assertion)) == [Data("assertion-1".utf8), Data("assertion-2".utf8)])
         #expect(keysMade == 2)
     }
 
