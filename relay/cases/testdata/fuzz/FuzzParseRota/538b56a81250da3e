@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"zone\": \"Test/Eastern\", \"shifts\": [{\"starts\": \"09:00\",\n\t\t\t\"ends\": \"17:00\", \"onCall\": [\"a\"]}], \"routes\": {\"missed\": {\"to\": [\"officer\"], \"toOnCall\": false}}}")

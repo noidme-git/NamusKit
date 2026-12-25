@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"c\": {\"resolveWithin\": \"2h\", \"warn\": \"1h\"}}")

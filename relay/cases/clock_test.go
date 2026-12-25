@@ -10,6 +10,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // sampleTable is a page's clock table with made-up classes and values, as a test's: an operator's real classes and
@@ -174,6 +175,7 @@ func TestATableIsReadStrictly(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzTable", []byte(test.raw))
 			var table cases.Table
 			err := strict.Decode([]byte(test.raw), &table)
 			var refusals strict.Errors

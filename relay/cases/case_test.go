@@ -10,6 +10,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // Public values the subjects name: NIP-19's sample key, an event ID made with it, and the SHA-256 of no bytes.
@@ -214,6 +215,7 @@ func TestParseCaseIsStrict(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseCase", []byte(test.raw))
 			got, err := cases.ParseCase([]byte(test.raw))
 			if test.want == nil {
 				if err != nil {
