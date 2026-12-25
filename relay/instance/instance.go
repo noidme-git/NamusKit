@@ -144,6 +144,17 @@ func (c *checker) kind(path string, kind int) bool {
 	return true
 }
 
+// knownSecret refuses, with config.UnknownSecret, a secret given at path that the instance's secrets don't name; a
+// secret not given is no refusal of its.
+func (c *checker) knownSecret(at string, secret config.Secret, secrets config.Scope) {
+	if secret == (config.Secret{}) {
+		return
+	}
+	if _, err := secrets.SecretPath(secret); err != nil {
+		c.refuse(at, config.UnknownSecret)
+	}
+}
+
 // check checks every part of the instance against the format's rules.
 func (i Instance) check(c *checker) {
 	if i.V != Version {
@@ -193,16 +204,12 @@ func (i Instance) checkBackup(c *checker) {
 	if c.required("$.backup.target", i.Backup.Target) && !isTarget(i.Backup.Target) {
 		c.refuse("$.backup.target", BadTarget)
 	}
-	if i.Backup.Credentials != (config.Secret{}) {
-		if _, err := i.Scope("", nil).SecretPath(i.Backup.Credentials); err != nil {
-			c.refuse("$.backup.credentials", config.UnknownSecret)
-		}
-	}
+	secrets := i.Scope("", nil)
+	c.knownSecret("$.backup.credentials", i.Backup.Credentials, secrets)
 	if i.Backup.Key == (config.Secret{}) {
 		c.refuse("$.backup.key", Missing)
-	} else if _, err := i.Scope("", nil).SecretPath(i.Backup.Key); err != nil {
-		c.refuse("$.backup.key", config.UnknownSecret)
 	}
+	c.knownSecret("$.backup.key", i.Backup.Key, secrets)
 	for index, kind := range i.Backup.Kinds {
 		if kind == int(nostr.GiftWrap) {
 			c.refuse("$.backup.kinds"+item(index), BadBackupKind)

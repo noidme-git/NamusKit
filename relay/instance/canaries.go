@@ -116,14 +116,3 @@ func (a Alerts) check(c *checker, at string, secrets config.Scope) {
 	}
 	c.kind(at+".giftWrap.kind", a.GiftWrap.Kind)
 }
-
-// knownSecret refuses, with config.UnknownSecret, a secret given at path that the instance's secrets don't name; a
-// secret not given is no refusal of its.
-func (c *checker) knownSecret(at string, secret config.Secret, secrets config.Scope) {
-	if secret == (config.Secret{}) {
-		return
-	}
-	if _, err := secrets.SecretPath(secret); err != nil {
-		c.refuse(at, config.UnknownSecret)
-	}
-}
