@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -14,10 +15,14 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
 	"github.com/noidme-git/NamusKit/relay/httpauth"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/rights"
 	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
+	"github.com/noidme-git/NamusKit/relay/wrap"
 )
 
 // origin is where the tests' export route is reached from outside.
@@ -271,5 +276,85 @@ func TestTheExportRouteListensOnLoopbackAlone(t *testing.T) {
 		server.WriteTimeout <= 0 || server.IdleTimeout <= 0 || server.MaxHeaderBytes <= 0 ||
 		server.MaxHeaderBytes > 16<<10 || server.ErrorLog == nil {
 		t.Errorf("the server's limits are %+v; want every timeout set, headers bounded, and errors counted", server)
+	}
+}
+
+// credentialFor is an Authorization header with the credential (NIP-98) seed's key signed at for a GET of url.
+func credentialFor(t *testing.T, seed, url string, at time.Time) string {
+	t.Helper()
+	event, err := nostrtest.NewSigner(seed).Sign(context.Background(), nostr.Event{CreatedAt: at.Unix(),
+		Kind: httpauth.Kind, Tags: [][]string{{"u", url}, {"method", http.MethodGet}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "Nostr " + base64.StdEncoding.EncodeToString(raw)
+}
+
+// TestTheWorkersRightsMakeAnExport: the export route over the rights the worker opens, on its own case journal and
+// sealed store, makes a key's export for a request its credential signs, and its link then serves the export, sealed
+// from the operator's key to the key it's about, which that key's holder opens: a document of the key's cases and the
+// operator's labels about it, which the relay stores.
+func TestTheWorkersRightsMakeAnExport(t *testing.T) {
+	r := openTestWorker(t)
+	person := nostrtest.NewSigner("person")
+	operator := nostrtest.NewSigner(operatorSeed)
+	label, err := operator.Sign(context.Background(), nostr.Event{CreatedAt: start.Add(-time.Hour).Unix(),
+		Kind: 1985, Tags: [][]string{{"L", "moderation"}, {"l", "warning", "moderation"}, {"p", person.PublicKey()}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.source.Store(label)
+	handler, err := newExportHandler(r.opened.rights, exportConfig{Listen: "[::1]:7790", Origin: origin}, r.clock.Now,
+		testkit.Random("export"), noTally{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked := ask(handler, http.MethodGet, "http://[::1]:7790"+rights.ExportPath, "", credentialFor(t, "person",
+		origin+rights.ExportPath, start), "")
+	if asked.StatusCode != http.StatusOK {
+		t.Fatalf("the export route answered %d, want 200", asked.StatusCode)
+	}
+	var link struct {
+		Link string `json:"link"`
+	}
+	if err := json.NewDecoder(asked.Body).Decode(&link); err != nil || !strings.HasPrefix(link.Link, origin) {
+		t.Fatalf("the answer's link is %q (%v), want one under the origin", link.Link, err)
+	}
+	served := ask(handler, http.MethodGet, "http://[::1]:7790"+strings.TrimPrefix(link.Link, origin), "", "", "")
+	if served.StatusCode != http.StatusOK {
+		t.Fatalf("the link answered %d, want 200", served.StatusCode)
+	}
+	var kept struct {
+		From  string   `json:"from"`
+		Parts []string `json:"parts"`
+	}
+	if err := json.NewDecoder(served.Body).Decode(&kept); err != nil || kept.From != operator.PublicKey() ||
+		len(kept.Parts) == 0 {
+		t.Fatalf("the export served is from %q in %d parts (%v); want the operator's, sealed", kept.From,
+			len(kept.Parts), err)
+	}
+	holder := contracttest.NewMailbox("person", nil, r.clock.Now, wrap.Options{})
+	var document strings.Builder
+	for _, part := range kept.Parts {
+		text, err := holder.OpenSealed(context.Background(), part, kept.From)
+		if err != nil {
+			t.Fatalf("the person can't open the export: %v", err)
+		}
+		document.Write(text)
+	}
+	var export struct {
+		Key    string        `json:"key"`
+		Labels []nostr.Event `json:"labels"`
+	}
+	if err := json.Unmarshal([]byte(document.String()), &export); err != nil {
+		t.Fatalf("the export isn't JSON: %v", err)
+	}
+	if export.Key != person.PublicKey() || len(export.Labels) != 1 || export.Labels[0].ID != label.ID {
+		t.Errorf("the export is of %q with %d labels; want the person's, with the operator's label about them",
+			export.Key, len(export.Labels))
 	}
 }

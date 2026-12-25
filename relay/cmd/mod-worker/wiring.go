@@ -22,6 +22,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/notices"
 	"github.com/noidme-git/NamusKit/relay/plans"
+	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/rights"
 	"github.com/noidme-git/NamusKit/relay/sealed"
 	"github.com/noidme-git/NamusKit/relay/spool"
@@ -42,11 +43,12 @@ type parts struct {
 }
 
 // opened is the worker as openWorker made it: the worker, its follower of the reports wrapped to the report key,
-// its executor, and the stores it opened, which close closes.
+// its executor, the data-rights requests it answers, and the stores it opened, which close closes.
 type opened struct {
 	worker   *worker
 	reports  *follow.Follower
 	executor *executor.Executor
+	rights   *rights.Rights
 	closers  []func() error // the last opened first
 }
 
@@ -167,11 +169,35 @@ func openWorker(s setting, keys workerKeys, p parts) (o *opened, err error) {
 	if err != nil {
 		return nil, err
 	}
+	instance := plans.Instance{Relays: s.profile.Relays, Modules: s.modules,
+		Labels: plans.Labels{Namespace: s.profile.Labels.Namespace, Holds: s.profile.Labels.Holds}}
+	banList, err := openBans(s.config.Bans, p)
+	if err != nil {
+		return nil, err
+	}
+	o.rights, err = rights.New(rights.Options{Instance: instance, Cases: rightsCases{journal: book},
+		Executor: o.executor, Material: rightsMaterial{store: material}, Registrations: unrecorded{},
+		Labels: relayLabels{stored: stored, operator: operatorBox.PublicKey()}, Holdings: holdings{journal: book},
+		Bans: banList.List, Mailbox: operatorBox, Now: p.clock.Now, ExportLife: exportLife})
+	if err != nil {
+		return nil, err
+	}
 	o.worker = &worker{intake: in, notices: words, publisher: p.publisher, cases: book, drafts: drafts,
-		instance: plans.Instance{Relays: s.profile.Relays, Modules: s.modules,
-			Labels: plans.Labels{Namespace: s.profile.Labels.Namespace, Holds: s.profile.Labels.Holds}},
-		stored: stored, executor: o.executor, relay: p.store, clock: p.clock, tally: p.tally}
+		instance: instance, stored: stored, executor: o.executor, relay: p.store, clock: p.clock, tally: p.tally}
 	return o, nil
+}
+
+// openBans opens the reader of the relay's ban list at path, which keeps the list current, making the file empty
+// the first time, as the executor appends to it and the relay's other services read it.
+func openBans(path string, p parts) (*banfile.Reader, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := file.Close(); err != nil {
+		return nil, err
+	}
+	return banfile.OpenReader(path, reload.Options{Now: p.clock.Now, Log: p.log})
 }
 
 // journalOpen opens the follower's resume journal named name in folder.
