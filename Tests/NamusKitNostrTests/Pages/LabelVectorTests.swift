@@ -127,6 +127,21 @@ struct LabelVectorTests {
                 targets: [.person(member)],
                 tags: [Event.Tag("e", ["not-an-id"]), Event.Tag("t", [""])]
             ))
+        ),
+        Sample(
+            "label-r-tags-that-name-no-relay-stay-tags",
+            fields: [
+                ["L", "moderation"], ["l", "held", "moderation"], ["r", "bikes"], ["r", "https://relay.example.com"],
+                ["r", "not a relay"], ["r", "wss://"], ["r", "wss://relay.example.com"]
+            ],
+            reading: .labels(LabelEvent(
+                labels: [label("held", in: "moderation")],
+                targets: [.relay(URL(string: "wss://relay.example.com")!)],
+                tags: [
+                    Event.Tag("r", ["bikes"]), Event.Tag("r", ["https://relay.example.com"]),
+                    Event.Tag("r", ["not a relay"]), Event.Tag("r", ["wss://"])
+                ]
+            ))
         )
     ]
 
@@ -140,6 +155,11 @@ struct LabelVectorTests {
         Sample(
             "label-whose-targets-name-nothing",
             fields: [["l", "held"], ["e", "not-an-id"]],
+            reading: .refused(.malformedEvent)
+        ),
+        Sample(
+            "label-whose-r-tag-names-no-relay",
+            fields: [["l", "held"], ["r", "not-a-relay"]],
             reading: .refused(.malformedEvent)
         )
     ]

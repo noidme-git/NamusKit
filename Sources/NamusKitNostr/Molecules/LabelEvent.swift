@@ -47,7 +47,8 @@ public struct LabelEvent: Sendable, Hashable {
         /// Whichever version of a replaceable or addressable event is at an address: an `a` tag.
         case address(Event.Address)
 
-        /// A relay, by its URL: an `r` tag.
+        /// A relay, by its URL, a `ws` or `wss` URL with a host: an `r` tag. An `r` tag that holds any other URL, or a
+        /// word, isn't read as a relay.
         case relay(URL)
 
         /// A topic, a hashtag's word: a `t` tag.
@@ -85,8 +86,8 @@ public struct LabelEvent: Sendable, Hashable {
 
     /// Reads a label event: its labels, by the rules above, what it labels, and every other tag, in ``tags``.
     ///
-    /// An `e`, `p`, `a`, `r` or `t` tag that names nothing of its kind, such as an `e` tag without an ID, isn't a
-    /// target, and stays among the ``tags``.
+    /// An `e`, `p`, `a`, `r` or `t` tag that names nothing of its kind, such as an `e` tag without an ID or an `r` tag
+    /// that isn't a relay's `ws` or `wss` URL, isn't a target, and stays among the ``tags``.
     ///
     /// - Throws: ``NostrError/unexpectedKind(_:)`` for an event that isn't a label event, and
     ///   ``NostrError/malformedEvent`` for one that labels nothing.
@@ -154,7 +155,7 @@ extension LabelEvent.Target {
         case "e": (try? Event.ID(hexEncoded: value)).map(Self.event)
         case "p": (try? PublicKey(hexEncoded: value)).map(Self.person)
         case "a": Event.Address(tagValue: value).map(Self.address)
-        case "r": URL(string: value).map(Self.relay)
+        case "r": URL(string: value).flatMap { $0.isRelayURL ? Self.relay($0) : nil }
         case "t": value.isEmpty ? nil : .topic(value)
         default: nil
         }

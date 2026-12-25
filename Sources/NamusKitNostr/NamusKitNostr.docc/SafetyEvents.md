@@ -58,7 +58,8 @@ for await update in try await pool.subscribe(to: [filter]) {
 
 Labels are read as NIP-32 says. With no namespace declared in an `L` tag, a label keeps the namespace its `l` tag
 marks, and one with no mark is in "ugc", content its users wrote. Once an event declares namespaces, a label in any
-other is dropped. A label event that labels nothing is refused.
+other is dropped. An `r` tag labels a relay only when it holds a relay's `ws` or `wss` URL; any other stays among the
+event's ``LabelEvent/tags``. A label event that labels nothing is refused.
 
 Anyone can publish labels about anything, so take them only from keys the app trusts. And anyone can read them, so
 keep them to the coarse words a moderator would show everyone, such as removed, held or warning, and send the reasons
