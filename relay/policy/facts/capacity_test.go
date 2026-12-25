@@ -66,6 +66,53 @@ func TestAStorePastItsBoundForgetsTheKeysItFirstSawLongestAgo(t *testing.T) {
 	}
 }
 
+// TestTheOrderAStoreForgetsInOutlastsARestart: a store opened again forgets the keys in the order it first saw them,
+// though a compaction put a snapshot of its facts in its journal's place.
+func TestTheOrderAStoreForgetsInOutlastsARestart(t *testing.T) {
+	clock := testkit.NewManualClock(start)
+	o := options(t.TempDir(), clock)
+	o.MaxFacts, o.Bound = 16, 4
+	store := open(t, o)
+	senders := madeUpKeys(16)
+	for index := range 15 {
+		acceptNote(store, senders[index], index)
+	}
+	// One address written again and again: the journal grows to twice its facts, and is compacted to a snapshot.
+	for hour := range 22 {
+		store.SetAddress(addressOf(alice, "phone"), policy.AddressFacts{Category: "phones",
+			Expires: start.Add(time.Duration(hour+48) * time.Hour)})
+	}
+	if held := journalLines(t, o.Dir); held >= 32 {
+		t.Fatalf("the journal holds %d lines: it was never compacted", held)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	again := open(t, o)
+	checkForgotten(t, "opened again, at the bound", again, senders[:15])
+	acceptNote(again, senders[15], 15)
+	checkForgotten(t, "a key past the bound", again, senders, 0, 1, 2)
+}
+
+// TestAStoreOpenedPastItsBoundMakesRoomAsItReplays: a store opened on a journal of more facts than its bound, as once
+// an operator lowers it, makes room as it replays the journal, so it keeps to its bound from the start.
+func TestAStoreOpenedPastItsBoundMakesRoomAsItReplays(t *testing.T) {
+	clock := testkit.NewManualClock(start)
+	o := options(t.TempDir(), clock)
+	store := open(t, o)
+	senders := madeUpKeys(20)
+	for index, sender := range senders {
+		acceptNote(store, sender, index)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	o.MaxFacts = 16
+	// Past the bound at the seventeenth key it replays, it forgets the first three, keeping fourteen; past it again at
+	// the twentieth, the next three.
+	checkForgotten(t, "opened with a bound of sixteen", open(t, o), senders, 0, 1, 2, 3, 4, 5)
+}
+
 // TestTheStoreIsFullAtItsBounds: a store is full for any event once it keeps MaxFacts facts, as a snapshot counts
 // them, and for an event it would hold once it keeps MaxHeldBytes bytes of held events; a store opened again counts
 // what it replays; and a held event a moderator refuses, or one that lapses, makes room again.

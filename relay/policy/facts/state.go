@@ -238,11 +238,12 @@ func (st *state) full(most, mostHeld int, hold bool) bool {
 	return st.size() >= most || hold && st.heldBytes >= mostHeld
 }
 
-// snapshot is a line for each fact the state keeps, which replayed in any order build the state again.
+// snapshot is a line for each fact the state keeps, which replayed build the state again: the keys first seen come in
+// the order the state first saw them, so the state they build forgets them in that order too.
 func (st *state) snapshot() iter.Seq[line] {
 	return func(yield func(line) bool) {
-		for key, at := range st.seen {
-			if !yield(line{Seen: &seenPart{Key: key, At: instantOf(at)}}) {
+		for _, key := range st.order {
+			if !yield(line{Seen: &seenPart{Key: key, At: instantOf(st.seen[key])}}) {
 				return
 			}
 		}

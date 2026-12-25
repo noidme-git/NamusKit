@@ -118,8 +118,9 @@ type Store struct {
 	roomAt   int       // how many facts MaxFacts bounds the store keeps before it next makes room (makeRoomWhenDue)
 }
 
-// Open opens the store o describes, replaying its journal, or making one when there's none. It returns the journal's
-// errors: one opening or reading its file, and journal.ErrDamaged for a line that isn't a fact.
+// Open opens the store o describes, replaying its journal, or making one when there's none. A journal of more facts
+// than o's bound, as once an operator lowers it, it makes room as it replays. It returns the journal's errors: one
+// opening or reading its file, and journal.ErrDamaged for a line that isn't a fact.
 func Open(o Options) (*Store, error) {
 	if o.Now == nil {
 		o.Now = time.Now
@@ -142,6 +143,7 @@ func Open(o Options) (*Store, error) {
 		roomAt: o.MaxFacts}
 	err = j.Replay(func(l line) error {
 		s.state.apply(l)
+		s.makeRoomWhenDue()
 		s.lines++
 		return nil
 	})
