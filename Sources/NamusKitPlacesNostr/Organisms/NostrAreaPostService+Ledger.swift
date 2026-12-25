@@ -101,8 +101,7 @@ extension NostrAreaPostService {
             log.error("Couldn't erase where each post went: \(error)")
             throw error
         }
-        publications = [:]
-        withdrawals = []
+        writes.forgetAnswers()
         ephemeralIDs = []
         log.notice("Erased where each post went")
     }
@@ -112,7 +111,8 @@ extension NostrAreaPostService {
     /// Withdraws `targets`, once for `key`: a deletion (NIP-09) of each, by the key that signed it, to every relay it
     /// was recorded on, every configured one and every mirror. Done once each configured relay has the deletion; a
     /// mirror that failed or didn't answer stays recorded, so a later withdrawal of the post tries it again. Someone
-    /// else's posts are left out.
+    /// else's posts are left out. Sent again with `key` while the first is being sent, it waits for that one's answer;
+    /// a withdrawal runs to its answer even when the task that asked for it is cancelled.
     ///
     /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, ``AreaPostError/unavailable`` when
     ///   where a post went can't be read now, before anything is sent, and what the relays' answers mean.
@@ -120,10 +120,14 @@ extension NostrAreaPostService {
         _ targets: Set<AreaPost<Body>.Target>,
         key: AreaPost<Body>.WriteKey
     ) async throws(AreaPostError) {
-        if withdrawals.contains(key) {
-            log.debug("Write \(redacted: key.rawValue) is answered already")
-            return
-        }
+        try await once(key, in: \.withdrawals) { try await self.sendDeletions(of: targets, key: key) }
+    }
+
+    /// Withdraws `targets` as ``withdraw(_:key:)`` says, for its first call with `key`.
+    func sendDeletions(
+        of targets: Set<AreaPost<Body>.Target>,
+        key: AreaPost<Body>.WriteKey
+    ) async throws(AreaPostError) {
         for case .post(let id) in targets where ephemeralIDs.contains(id) {
             log.warning("Write \(redacted: key.rawValue) names an ephemeral post, which can't be withdrawn")
             throw .unsupported
@@ -134,7 +138,6 @@ extension NostrAreaPostService {
         }
         let named = requests.reduce(0) { $0 + $1.ids.count + $1.addresses.count }
         log.info("Withdrew \(named) of \(targets.count) post(s) in \(requests.count) deletion(s)")
-        withdrawals.insert(key)
     }
 
     /// Sends `withdrawal`'s deletion to its relays and the configured ones, and records which have it.
