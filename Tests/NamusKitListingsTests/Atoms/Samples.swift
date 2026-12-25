@@ -50,7 +50,7 @@ enum Samples {
         expirationDate: Date? = nil,
         placements: [Listing.Placement] = [],
         isNegotiable: Bool = true,
-        moderation: ModerationDecision? = nil
+        moderation: ListingModeration? = nil
     ) -> Listing {
         Listing(
             id: .sample("bike-1"),

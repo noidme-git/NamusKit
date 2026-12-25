@@ -207,8 +207,10 @@ public struct NostrListingService: ListingService {
         let moderators = ModeratorLabels(
             relays: relays, relay: configuration.relay, moderators: configuration.moderators, codec: codec, log: log
         )
-        let moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? =
-            configuration.moderators.isEmpty ? nil : { @Sendable ids in await moderators.decisions(for: ids) }
+        let moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ListingModeration])? =
+            configuration.moderators.isEmpty ? nil : { @Sendable ids in
+                await moderators.decisions(for: ids).mapValues { ListingModeration(decision: $0) }
+            }
         let savedListings = SavedListingsBookmarks(
             relays: relays, relay: configuration.relay, signer: signer, codec: codec, now: now, log: log
         )

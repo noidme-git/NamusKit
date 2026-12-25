@@ -160,7 +160,7 @@ public actor AreaListingService: ListingService {
     /// Whether a listing is kept out of the results.
     let hiding: @Sendable (Listing) -> Bool
     /// The marketplace's decisions on listings.
-    let moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])?
+    let moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ListingModeration])?
     /// Where the person's saved listings are kept; nil when the device keeps them.
     let savedListingsSync: (any SavedListingsSync)?
     /// Where photos are published; nil when the service keeps none.
@@ -210,7 +210,7 @@ public actor AreaListingService: ListingService {
         regions: @escaping @Sendable (String) -> AreaCover? = ListingIndexing.cells(ofRegion:),
         listingsCarryRegionCodes: Bool = true,
         hiding: @escaping @Sendable (Listing) -> Bool = { _ in false },
-        moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? = nil,
+        moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ListingModeration])? = nil,
         savedListings: (any SavedListingsSync)? = nil,
         policy: Policy = .standard,
         now: @escaping @Sendable () -> Date = { Date() },
@@ -340,18 +340,18 @@ extension AreaListingService {
     }
 
     /// The listings with the marketplace's decisions on them: each with its decision, and rejected or removed when
-    /// the decision says so.
+    /// the decision says so. Any other outcome leaves the listing's state as the area serves it.
     func moderated(_ listings: [Listing]) async -> [Listing] {
         guard let moderation, !listings.isEmpty else { return listings }
         let decisions = await moderation(Set(listings.map(\.id)))
         return listings.map { listing in
-            guard let decision = decisions[listing.id] else { return listing }
+            guard let decided = decisions[listing.id] else { return listing }
             var listing = listing
-            listing.moderation = decision
-            switch decision.outcome {
+            listing.moderation = decided
+            switch decided.decision.outcome {
             case .rejected: listing.state = .rejected
             case .removed: listing.state = .removed
-            case .approved, .reinstated, .recategorized: break
+            case .approved, .restricted, .amended, .reinstated, .dismissed: break
             }
             return listing
         }

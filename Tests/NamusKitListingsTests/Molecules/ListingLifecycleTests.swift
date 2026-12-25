@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitListings
+import NamusKitModeration
 import Testing
 
 /// The moves that take a listing through its life: the standard table, the moves each mover may make, an app's own
@@ -89,23 +90,19 @@ struct ListingLifecycleTests {
     func appealOnlyWhileOpen() {
         let standard = ListingLifecycle.standard
         func removed(_ appeal: ModerationDecision.Appeal?) -> Listing {
-            Samples.bicycle(
-                state: .removed,
-                moderation: ModerationDecision(outcome: .removed, decisionDate: Samples.day(-1), appeal: appeal)
-            )
+            let decision = ModerationDecision(outcome: .removed, decisionDate: Samples.day(-1), appeal: appeal)
+            return Samples.bicycle(state: .removed, moderation: ListingModeration(decision: decision))
         }
         func ownerMoves(appeal: ModerationDecision.Appeal?) -> [Listing.Move] {
             standard.ownerMoves(for: removed(appeal), at: Samples.now)
         }
-        #expect(ownerMoves(appeal: .init(endDate: Samples.day(5), state: .open)) == [.appeal])
-        #expect(ownerMoves(appeal: .init(endDate: nil, state: .open)) == [.appeal])
-        #expect(ownerMoves(appeal: .init(endDate: Samples.now, state: .open)) == [])
-        #expect(ownerMoves(appeal: .init(endDate: Samples.day(5), state: .pending)) == [])
+        #expect(ownerMoves(appeal: .init(deadlineDate: Samples.day(5), state: .open)) == [.appeal])
+        #expect(ownerMoves(appeal: .init(deadlineDate: nil, state: .open)) == [.appeal])
+        #expect(ownerMoves(appeal: .init(deadlineDate: Samples.now, state: .open)) == [])
+        #expect(ownerMoves(appeal: .init(deadlineDate: Samples.day(5), state: .pending)) == [])
         #expect(ownerMoves(appeal: nil) == [])
-        let rejected = Samples.bicycle(
-            state: .rejected,
-            moderation: ModerationDecision(outcome: .rejected, decisionDate: Samples.day(-1))
-        )
+        let rejection = ModerationDecision(outcome: .rejected, decisionDate: Samples.day(-1))
+        let rejected = Samples.bicycle(state: .rejected, moderation: ListingModeration(decision: rejection))
         #expect(standard.ownerMoves(for: rejected, at: Samples.now) == [.submit, .edit])
     }
 

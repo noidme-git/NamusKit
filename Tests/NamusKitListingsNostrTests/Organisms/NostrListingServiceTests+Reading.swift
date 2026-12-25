@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitListings
 @testable import NamusKitListingsNostr
+import NamusKitModeration
 import NamusKitNostr
 import NamusKitPlaces
 import NamusKitTesting
@@ -83,8 +84,8 @@ extension NostrListingServiceTests {
         let listing = try await service.listing(id)
 
         #expect(listing.state == .removed)
-        #expect(listing.moderation?.outcome == .removed)
-        #expect(listing.moderation?.reasons.map(\.id) == ["prohibited"])
+        #expect(listing.moderation?.decision.outcome == .removed)
+        #expect(listing.moderation?.decision.reasons.map(\.id) == ["prohibited"])
         #expect(try await service.ownListings(page: nil).listings.map(\.state) == [.removed])
     }
 

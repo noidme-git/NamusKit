@@ -1,4 +1,5 @@
 import NamusKitListings
+import NamusKitModeration
 import NamusKitNostr
 
 extension ListingEventCodec {

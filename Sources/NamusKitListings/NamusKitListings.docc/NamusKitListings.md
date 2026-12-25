@@ -106,7 +106,7 @@ An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's,
   and then its photos are deleted from the Blossom server.
 - **Moderation and limits.** The relay's answers map onto the kit's: `rate-limited:` is
   ``ListingsError/rateLimited(retryAfter:)``, `restricted:` a listing held for review or refused, and the newest label
-  (NIP-32) the app's moderators signed about a listing is its ``ModerationDecision``. Allowances follow the relay's
+  (NIP-32) the app's moderators signed about a listing is its ``ListingModeration``. Allowances follow the relay's
   write policy; an adapter with none to report leaves ``ListingService/allowances()`` unsupported.
 - **Offers and saved searches** stay off the relays, unsupported: offers travel in the chat between buyer and seller,
   and saved searches stay on the device.
@@ -166,7 +166,7 @@ An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's,
 
 ### Moderation and reports
 
-- ``ModerationDecision``
+- ``ListingModeration``
 - ``ListingReport``
 
 ### Drafts and changes

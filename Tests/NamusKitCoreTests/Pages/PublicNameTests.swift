@@ -12,9 +12,7 @@ struct PublicNameTests {
     static let renamesInProgress: [String: Set<String>] = [
         // The app kit's capability and the language's: the language's gets a role name of its own, held with the
         // language.
-        "Capability": ["NamusKitApp", "NamusKitLanguage"],
-        // Listings' own decision, which moves onto Moderation's, the one for any app, and is deleted there.
-        "ModerationDecision": ["NamusKitListings", "NamusKitModeration"]
+        "Capability": ["NamusKitApp", "NamusKitLanguage"]
     ]
 
     /// Every kit's public types, read from the package's sources.

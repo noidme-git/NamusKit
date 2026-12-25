@@ -29,7 +29,7 @@ struct AreaPhotoFixture {
         store: any FileStore = InMemoryFileStore(),
         host: InMemoryPhotoHost = InMemoryPhotoHost(),
         photos: (any PhotoHost)? = nil,
-        moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? = nil,
+        moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ListingModeration])? = nil,
         log: Log = .disabled
     ) {
         let clock = clock

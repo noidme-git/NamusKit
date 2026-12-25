@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitListings
+import NamusKitModeration
 import NamusKitNostr
 
 /// The app's moderators' decisions on listings, from their labels (NIP-32, kind 1985) on the app's relay: for each

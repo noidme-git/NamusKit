@@ -335,7 +335,7 @@ enum LogCoverage {
         "PackageOrder": "A value holding a payment proof, which is never kept or logged.",
         "Allowance": "A value: the centre logs how many allowances end.",
         "AllowanceLedger": "A value: its choice is pure, and the centre logs what it queues.",
-        "ModerationDecision": "A value whose reasons are the moderators' words, which are never logged.",
+        "ListingModeration": "A value whose decision's reasons are the operator's words, which are never logged.",
         "SavedSearchSchedule": "A value: its answer is pure, and the centre logs how many searches are due.",
         "SavedSearchAlert": "A value whose search and listings are the person's: the centre logs their count."
     ]

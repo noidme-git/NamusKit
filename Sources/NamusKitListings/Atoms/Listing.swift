@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitModeration
 
 /// A listing on a marketplace: something for sale, a home to rent, a job or a service, as its owner wrote it and as
 /// the marketplace holds it now.
@@ -32,8 +33,9 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
     public var expirationDate: Date?
     /// How the listing was closed; nil while it's open.
     public var closing: Closing?
-    /// The marketplace's latest decision about the listing; nil when it made none.
-    public var moderation: ModerationDecision?
+    /// The marketplace's latest decision about the listing, with the fields at fault and the category it was moved
+    /// from; nil when it made none.
+    public var moderation: ListingModeration?
     /// The placements that show the listing above others, paid or free, past and present.
     public var placements: [Placement]
     /// How many people viewed, saved and asked about the listing; nil when the backend doesn't say.
@@ -70,7 +72,7 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
         modificationDate: Date,
         expirationDate: Date? = nil,
         closing: Closing? = nil,
-        moderation: ModerationDecision? = nil,
+        moderation: ListingModeration? = nil,
         placements: [Placement] = [],
         statistics: Statistics? = nil,
         revision: String? = nil

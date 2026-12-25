@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitListings
+import NamusKitModeration
 import NamusKitMedia
 import NamusKitPlaces
 import Testing
@@ -237,7 +238,7 @@ struct AreaListingServicePhotoTests {
 
     @Test("The photos an edit of a rejected listing drops stay on the host while the area still serves it")
     func rejectedEditKeepsDroppedPhotos() async throws {
-        let rejection = ModerationDecision(outcome: .rejected, decisionDate: Samples.now)
+        let rejection = ListingModeration(decision: ModerationDecision(outcome: .rejected, decisionDate: Samples.now))
         let fixture = AreaPhotoFixture(moderation: { ids in ids.reduce(into: [:]) { $0[$1] = rejection } })
         let listing = try await fixture.posted(photos: [1, 2])
         var content = listing.content

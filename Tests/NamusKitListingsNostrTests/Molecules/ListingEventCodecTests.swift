@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitListings
 import NamusKitListingsNostr
+import NamusKitModeration
 import NamusKitNostr
 import NamusKitPlaces
 import NamusKitPlacesNostr

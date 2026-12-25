@@ -41,7 +41,7 @@ struct AreaListingFixture {
         policy: AreaListingService.Policy = .standard,
         listingsCarryRegionCodes: Bool = true,
         hiding: @escaping @Sendable (Listing) -> Bool = { _ in false },
-        moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? = nil,
+        moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ListingModeration])? = nil,
         savedListings: (any SavedListingsSync)? = nil,
         log: Log = .disabled
     ) {

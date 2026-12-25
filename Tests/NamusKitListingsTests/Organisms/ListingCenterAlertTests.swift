@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitListings
+import NamusKitModeration
 import Testing
 
 /// A check, as the app's background refresh runs it, looks for new listings that match each saved search whose alerts
@@ -39,7 +40,7 @@ struct ListingCenterAlertTests {
     /// Has the moderators approve the listing `id` at the clock's date, which posts it then.
     static func approve(_ id: String, in fixture: CenterFixture) async throws {
         let decision = ModerationDecision(outcome: .approved, decisionDate: fixture.clock.date)
-        try await fixture.service.decide(decision, for: .sample(id))
+        try await fixture.service.decide(ListingModeration(decision: decision), for: .sample(id))
     }
 
     /// The alerts one check yields, read to its end.

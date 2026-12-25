@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitListings
+import NamusKitModeration
 import NamusKitPlaces
 import Testing
 
@@ -10,16 +11,16 @@ import Testing
 extension AreaListingServiceSearchTests {
     /// The marketplace's decisions: `decision` on the listing `id`, when it's among those asked about.
     static func decisions(
-        _ decision: ModerationDecision,
+        _ decision: ListingModeration,
         for id: String,
         among ids: Set<Listing.ID>
-    ) -> [Listing.ID: ModerationDecision] {
+    ) -> [Listing.ID: ListingModeration] {
         ids.filter { $0.rawValue == id }.reduce(into: [:]) { decisions, id in decisions[id] = decision }
     }
 
     @Test("A listing is read at its address, unless the app hides it, with the marketplace's decision on it")
     func listingReadsTheAreaThenHidingThenModeration() async throws {
-        let removal = ModerationDecision(outcome: .removed, decisionDate: Samples.now)
+        let removal = ListingModeration(decision: ModerationDecision(outcome: .removed, decisionDate: Samples.now))
         let fixture = AreaListingFixture(
             posts: [
                 AreaListingFixture.post(1),
@@ -46,7 +47,7 @@ extension AreaListingServiceSearchTests {
 
     @Test("The person's own listings are those the area serves, and those the journal keeps that it doesn't")
     func ownListingsMergeJournal() async throws {
-        let removal = ModerationDecision(outcome: .removed, decisionDate: Samples.now)
+        let removal = ListingModeration(decision: ModerationDecision(outcome: .removed, decisionDate: Samples.now))
         var elsewhere = AreaListingFixture.post(1, by: Samples.seller)
         elsewhere.expirationDate = Samples.day(60)
         let fixture = AreaListingFixture(

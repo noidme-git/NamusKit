@@ -46,7 +46,7 @@ extension ListingCenter {
     public func ownerMoves(for id: Listing.ID) -> [Listing.Move] {
         guard let listing = current.ownListings.first(where: { $0.id == id }) else { return [] }
         let date = now()
-        let isAppealOpen = listing.moderation?.appeal?.isOpen(at: date) ?? false
+        let isAppealOpen = listing.moderation?.decision.appeal?.isOpen(at: date) ?? false
         let states = expectedStates(of: listing, at: date)
         return Listing.Move.allCases.filter { move in
             move.mover == .owner && (move != .appeal || isAppealOpen)

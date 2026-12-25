@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitListings
+import NamusKitModeration
 import Testing
 
 /// The in-memory service answers as a backend would: each key once, moves through the lifecycle, offers through the
@@ -90,7 +91,7 @@ struct InMemoryListingServiceTests {
         #expect(created.state == .inReview)
         #expect(created.postedDate == nil)
 
-        let approval = ModerationDecision(outcome: .approved, decisionDate: Samples.now)
+        let approval = ListingModeration(decision: ModerationDecision(outcome: .approved, decisionDate: Samples.now))
         try await service.decide(approval, for: created.id)
         let approved = try await service.listing(created.id)
         #expect(approved.state == .live)
@@ -98,7 +99,8 @@ struct InMemoryListingServiceTests {
         #expect(approved.postedDate == Samples.now)
 
         await #expect(throws: ListingsError.notAllowed) {
-            try await service.decide(ModerationDecision(outcome: .rejected, decisionDate: Samples.now), for: created.id)
+            let rejection = ModerationDecision(outcome: .rejected, decisionDate: Samples.now)
+            try await service.decide(ListingModeration(decision: rejection), for: created.id)
         }
         await #expect(throws: ListingsError.notFound) {
             try await service.decide(approval, for: .sample("no-such-listing"))
