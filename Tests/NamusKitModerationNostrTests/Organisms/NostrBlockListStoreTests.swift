@@ -190,8 +190,9 @@ struct NostrBlockListStoreTests {
         let (started, _) = try await harness.started(answering: [])
         let first = Harness.snapshot([.word("spoiler")])
 
+        // Not "rate-limited:", which holds the relay's next writes on its clock, as the pool's pacing says.
         _ = try await harness.save(first, on: started.socket) { event in
-            ReportHarness.answer(event, isAccepted: false, "rate-limited: slow down")
+            ReportHarness.answer(event, isAccepted: false, "error: try again later")
         }
         #expect(try await Harness(files: files).store.load() == first)
         let second = try await harness.save(Harness.snapshot([.word("spoiler"), .topic("cars")]), on: started.socket)
