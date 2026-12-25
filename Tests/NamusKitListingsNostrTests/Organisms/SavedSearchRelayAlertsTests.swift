@@ -6,7 +6,6 @@ import NamusKitNostr
 import NamusKitPlaces
 import NamusKitPlacesNostr
 import NamusKitTesting
-import Synchronization
 import Testing
 
 /// Saved searches' alerts while the app is closed, kept on a stub matcher: which searches are watched, what each watch
@@ -26,7 +25,7 @@ struct SavedSearchRelayAlertsTests {
     static let day = 86_400
 
     let clock = ManualClock(startDate: Samples.now)
-    let matcher = Matcher()
+    let matcher = StubMatcher()
     let store = InMemoryKeyValueStore()
 
     /// Alerts kept on the stub matcher, in `store`, the test's by default.
@@ -184,31 +183,4 @@ struct SavedSearchRelayAlertsTests {
         }
     }
     #endif
-}
-
-// MARK: - The stub matcher
-
-extension SavedSearchRelayAlertsTests {
-    /// A stub matcher: it answers each request 204 while it's up and 503 while it's down, unless a test queues another
-    /// answer.
-    final class Matcher: Sendable {
-        let server: StubServer
-        private let state: State
-
-        init() {
-            let state = State()
-            self.state = state
-            server = StubServer { _ in state.isDown.withLock { $0 } ? .status(503) : .status(204) }
-        }
-
-        /// Takes the matcher down, so it answers 503, or brings it back up.
-        func setDown(_ down: Bool) {
-            state.isDown.withLock { $0 = down }
-        }
-
-        /// Whether the matcher is down, which its answers read.
-        private final class State: Sendable {
-            let isDown = Mutex(false)
-        }
-    }
 }
