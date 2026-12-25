@@ -10,7 +10,9 @@
 // a socket, or a folder, that others may use, so no one else can stand in for a service. Both refuse a socket or a
 // folder that another user than the program's own owns, as the system lets root past any mode: a socket another user
 // made, in a folder that user made, would reach a program run as root. So a command that serves a socket, or gives
-// orders on one, runs as the services' user: as root, it refuses their sockets.
+// orders on one, runs as the services' user: as root, it refuses their sockets. ListenSocket and DialSocket make and
+// reach such a socket, with the same checks, for a service that speaks a protocol of its own over it, as a moderation
+// worker's staff channel does.
 //
 // No package of the relay but this one listens on a Unix socket, as the layout tests check, so every control socket
 // keeps these modes.

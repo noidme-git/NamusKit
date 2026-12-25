@@ -99,6 +99,21 @@ func TestAChangeLoadsAtMostOnceASecond(t *testing.T) {
 	}
 }
 
+// TestALoadThatWorksWritesNoLine: the log hears of a load that fails alone; a file loaded again writes no line, so a
+// program's log holds what went wrong, and its counts what it did.
+func TestALoadThatWorksWritesNoLine(t *testing.T) {
+	log := &lines{}
+	f, path, clock, l := opened(t, "one", reload.Options{Log: log.log})
+	write(t, path, "two!", start.Add(time.Minute))
+	clock.Advance(time.Second)
+	if got := f.Value(); got != "two!" || l.calls != 2 {
+		t.Fatalf("a second on: %q after %d loads, want two! after 2", got, l.calls)
+	}
+	if len(log.kept) != 0 {
+		t.Errorf("logged %q for loads that worked, want no line", log.kept)
+	}
+}
+
 func TestEveryIsTheLeastTimeBetweenLooks(t *testing.T) {
 	f, path, clock, _ := opened(t, "one", reload.Options{Every: time.Minute})
 	write(t, path, "two!", start.Add(time.Minute))

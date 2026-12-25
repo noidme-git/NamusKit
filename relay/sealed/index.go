@@ -36,6 +36,8 @@ const opKey Op = "key"
 type Entry struct {
 	// Op is what it records.
 	Op Op
+	// Kind is the object's kind, on its put; empty for the entries after it.
+	Kind string
 	// At is when, to the second.
 	At time.Time
 	// Until is when a put's retention or a hold ends; the zero time for a read or a shredding.
@@ -64,7 +66,7 @@ type line struct {
 
 // entry is what l records about its object.
 func (l line) entry() Entry {
-	e := Entry{Op: l.Op, At: time.Unix(l.At, 0).UTC(), By: l.By, Reason: l.Reason}
+	e := Entry{Op: l.Op, Kind: l.Kind, At: time.Unix(l.At, 0).UTC(), By: l.By, Reason: l.Reason}
 	if l.Until != 0 {
 		e.Until = time.Unix(l.Until, 0).UTC()
 	}

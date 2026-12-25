@@ -17,8 +17,16 @@ const ErrTrace Error = "casejournal: not traces: 1 to 64 values of a kind, each 
 const ErrQueue Error = "casejournal: not a staff queue: empty for the general queue, or 1 to 128 ASCII letters, " +
 	"digits, and - _ . or :"
 
+// ErrEvidence is evidence Evidence refuses: no reference, more than 64, or one that isn't 1 to 128 ASCII letters,
+// digits, and - _ . or :.
+const ErrEvidence Error = "casejournal: not evidence: 1 to 64 references into the sealed store, each 1 to 128 ASCII " +
+	"letters, digits, and - _ . or :"
+
 // mostTraces is the most values of one kind a Trace op adds.
 const mostTraces = 64
+
+// mostEvidence is the most references an Evidence op adds.
+const mostEvidence = 64
 
 // mostName is the most bytes in a name: an actor's, with its kind, or a staff queue's.
 const mostName = 128
@@ -49,6 +57,13 @@ func (a Actor) isValid() bool {
 	return isPlainName(name, mostName-(len(a)-len(name)))
 }
 
+// IsStaff reports whether the actor is a member of staff by an identity the rule takes: "staff:" and ASCII letters,
+// digits, and - _ . or :, 128 bytes in all at most. A program that names a member itself, as a session for one does,
+// checks the name with it before it gives the store a change by them.
+func (a Actor) IsStaff() bool {
+	return strings.HasPrefix(string(a), staffPrefix) && a.isValid()
+}
+
 // isPlainName reports whether text is 1 to most bytes, each an ASCII letter, a digit, or - _ . or :, so it names
 // something and can't carry an address or a message.
 func isPlainName(text string, most int) bool {
@@ -75,12 +90,14 @@ func (a Actor) mayChange() bool {
 	return a.isValid() && a != journalActor
 }
 
-// Op is a change Apply makes to a case: Move, Trace, Shred or Refer. The zero Op is none, which Apply refuses.
+// Op is a change Apply makes to a case: Move, Trace, Shred, Refer or Evidence. The zero Op is none, which Apply
+// refuses.
 type Op struct {
 	name   string
 	to     cases.State
 	traces Traces
 	queue  string
+	refs   []cases.SealedRef
 }
 
 // Move is the op that moves a case to the state to, as cases.Case.Move allows, at the time Apply writes it.
@@ -97,9 +114,10 @@ func Trace(t Traces) Op {
 
 // Shred is the op that records that the case's material in the sealed store, its reporter's contact and its
 // evidence, has been shredded: the case keeps no reference to them from then on, and the store refuses to shred it
-// again (ErrShredded). The sealed store shreds the material, by deleting the case's data key; the program applies
-// Shred once it has, so the journal never says material is gone that isn't. The lines written before keep the
-// references they hold, which name nothing once the key is gone, so the journal still checks.
+// again (ErrShredded) until Evidence gives it material again. The sealed store shreds the material, by deleting the
+// case's data key; the program applies Shred once it has, so the journal never says material is gone that isn't. The
+// lines written before keep the references they hold, which name nothing once the key is gone, so the journal still
+// checks.
 func Shred() Op {
 	return Op{name: opShred}
 }
@@ -115,6 +133,16 @@ func Refer(queue string) Op {
 	return Op{name: opRefer, queue: queue}
 }
 
+// Evidence is the op that adds refs, references into the operator's sealed store, to a case's evidence: material
+// the program sealed for the case after it opened, such as what a takedown seals of what it removes. It adds each
+// reference the case doesn't hold yet, after those it holds, in the order given (cases.Case.WithEvidence). A case
+// whose material was shredded holds material again, so it's no longer shredded, and Shred records it once that's
+// gone too. It's refused, with ErrEvidence, for no reference, more than 64, or one that isn't 1 to 128 ASCII letters,
+// digits, and - _ . or :.
+func Evidence(refs ...cases.SealedRef) Op {
+	return Op{name: opEvidence, refs: refs}
+}
+
 // moveData is a move's data.
 type moveData struct {
 	To cases.State `json:"to"`
@@ -124,6 +152,11 @@ type moveData struct {
 // none the store writes.
 type referData struct {
 	Queue *string `json:"queue"`
+}
+
+// evidenceData is the data of an op that adds evidence: the references it adds, 1 to 64 of them.
+type evidenceData struct {
+	Refs []cases.SealedRef `json:"refs"`
 }
 
 // data is the op's data, as its line holds it.
@@ -143,6 +176,11 @@ func (o Op) data() ([]byte, error) {
 			return nil, ErrQueue
 		}
 		return encode(referData{Queue: &o.queue})
+	case opEvidence:
+		if len(o.refs) == 0 || len(o.refs) > mostEvidence {
+			return nil, ErrEvidence
+		}
+		return encode(evidenceData{Refs: o.refs})
 	}
 	return nil, ErrNoOp
 }

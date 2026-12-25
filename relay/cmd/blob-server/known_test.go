@@ -10,6 +10,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/follow/followtest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
@@ -59,7 +60,7 @@ func TestKnownAuthors(t *testing.T) {
 			source.Store(tc.stored...)
 			clock := testkit.NewManualClock(start)
 			states := make(chan follow.State, 16)
-			known, err := newKnownAuthors(source, tc.known, follow.Options{Clock: clock,
+			known, err := newKnownAuthors(relaylink.Link{Live: source}, tc.known, follow.Options{Clock: clock,
 				OnState: func(s follow.State) { states <- s }})
 			if err != nil {
 				t.Fatal(err)

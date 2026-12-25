@@ -333,3 +333,37 @@ func TestWhatTheOperatorWasToldIsKeptOnceToldAndAgainAfterAFailedSave(t *testing
 		t.Errorf("logged %q, want a line that the store failed", lines)
 	}
 }
+
+// heldNotifier is a Notifier whose call, once it has said so on entered, waits until the test closes release, and
+// then returns its context's error: nil unless the context ended while it waited.
+type heldNotifier struct {
+	entered, release chan struct{}
+}
+
+// Notify says it has been called, waits for release, and returns ctx's error.
+func (n heldNotifier) Notify(ctx context.Context, _ []monitor.Alert) error {
+	close(n.entered)
+	<-n.release
+	return ctx.Err()
+}
+
+// TestAStopLetsTheAlertsBeingToldGoAndKeepsThem: a stop that comes while the notifier is telling a round's alerts lets
+// the notifier finish, within the time limit, and keeps what it told: so the program's stop doesn't cut short an alert
+// already on its way, and a monitor that starts again doesn't tell the operator a second time of what they heard.
+func TestAStopLetsTheAlertsBeingToldGoAndKeepsThem(t *testing.T) {
+	c, n := newClock(), heldNotifier{entered: make(chan struct{}), release: make(chan struct{})}
+	store := monitortest.NewToldStore(nil)
+	m := newMonitorTold(t, c, n, store, scripted("blob.head", down))
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- m.Run(ctx) }()
+	<-n.entered
+	cancel()
+	close(n.release)
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("Run ended with %v, want its context's end", err)
+	}
+	if got, want := store.Told(), map[string]monitor.State{"blob.head": monitor.Failing}; !reflect.DeepEqual(got, want) {
+		t.Errorf("kept %v as told, want %v", got, want)
+	}
+}

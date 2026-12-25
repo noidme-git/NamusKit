@@ -124,6 +124,23 @@ func (x *index) next(l line) (CaseFile, error) {
 		}
 		file.Queue = *data.Queue
 		return file, nil
+	case opEvidence:
+		file, err := x.named(l)
+		if err != nil {
+			return CaseFile{}, err
+		}
+		var data evidenceData
+		if err := strict.Decode(l.Data, &data); err != nil {
+			return CaseFile{}, err
+		}
+		if len(data.Refs) == 0 || len(data.Refs) > mostEvidence {
+			return CaseFile{}, ErrEvidence
+		}
+		if file.Case, err = file.Case.WithEvidence(data.Refs...); err != nil {
+			return CaseFile{}, ErrEvidence
+		}
+		file.Shredded = time.Time{}
+		return file, nil
 	case opSnapshot:
 		return x.snapshotted(l)
 	}

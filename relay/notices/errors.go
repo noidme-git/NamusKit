@@ -46,6 +46,9 @@ const (
 	// ErrLabel is a step Label doesn't publish: one that isn't a label step, or one package plans refuses to write,
 	// such as one whose label isn't removed, held or warning, or with no namespace or nothing labelled.
 	ErrLabel Error = "notices: not a label step"
+	// ErrUnlabel is a step Unlabel doesn't withdraw by: one that isn't an unlabel step, or one package plans refuses
+	// to write, such as one whose label isn't removed, held or warning, or with no namespace or nothing named.
+	ErrUnlabel Error = "notices: not an unlabel step"
 	// ErrBulletin is a bulletin Sign refuses: one whose ID isn't 1 to 128 ASCII letters, digits, and - _ . or :, with
 	// no text, or with a title or text that isn't UTF-8.
 	ErrBulletin Error = "notices: a bulletin with no ID, no text, or words that aren't UTF-8"

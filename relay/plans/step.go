@@ -185,6 +185,46 @@ type Step struct {
 	Bans []Ban
 }
 
+// giftWrapKind is a gift wrap's kind (NIP-59), whose one p tag names the key it's for.
+const giftWrapKind nostr.Kind = 1059
+
+// Filters are the filters that select from a relay's store the events the step names, as a seal reads them and a
+// delete-events deletes them, one filter each, in this order: its events by ID; each address's every version, by its
+// d tag for an addressable kind; every event by its keys; and every gift wrap (NIP-59) tagged to its WrapsTo keys;
+// those by and to a key dated at or before its until, when it gives one. A step that names none of them, as one of
+// blobs alone, has none. It returns nostr.ParseAddress's refusal of an address that isn't one, which a step ParseStep
+// read never holds.
+func (s Step) Filters() ([]nostr.Filter, error) {
+	var filters []nostr.Filter
+	if len(s.Events) > 0 {
+		filters = append(filters, nostr.Filter{IDs: slices.Clone(s.Events)})
+	}
+	for _, text := range s.Addresses {
+		address, err := nostr.ParseAddress(text)
+		if err != nil {
+			return nil, err
+		}
+		filter := nostr.Filter{Kinds: []nostr.Kind{address.Kind}, Authors: []string{address.PubKey}}
+		if address.Kind.Class() == nostr.Addressable {
+			filter.Tags = map[string][]string{"d": {address.Identifier}}
+		}
+		filters = append(filters, filter)
+	}
+	var until *int64
+	if !s.Until.IsZero() {
+		seconds := s.Until.Unix()
+		until = &seconds
+	}
+	if len(s.Keys) > 0 {
+		filters = append(filters, nostr.Filter{Authors: slices.Clone(s.Keys), Until: until})
+	}
+	if len(s.WrapsTo) > 0 {
+		filters = append(filters, nostr.Filter{Kinds: []nostr.Kind{giftWrapKind},
+			Tags: map[string][]string{"p": slices.Clone(s.WrapsTo)}, Until: until})
+	}
+	return filters, nil
+}
+
 // module is the module the step needs, or "" for a step the relay or the moderation worker runs.
 func (s Step) module() Module {
 	switch s.Kind {

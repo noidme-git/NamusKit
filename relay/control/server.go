@@ -133,6 +133,33 @@ func Listen(path string, mux Mux, opts Options) (*Server, error) {
 
 // listen is Listen, with the folder owner's, a user's ID, alone.
 func listen(path string, mux Mux, opts Options, owner int) (*Server, error) {
+	listener, err := listenSocket(path, owner)
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{listener: listener, mux: mux, after: opts.After, timeout: opts.Timeout}
+	if s.after == nil {
+		s.after = time.After
+	}
+	if s.timeout <= 0 {
+		s.timeout = DefaultTimeout
+	}
+	return s, nil
+}
+
+// ListenSocket makes the socket at path, as Listen makes a server's, and returns its listener, for a service that
+// speaks a protocol of its own over a socket only its owner may use. It makes path's folder, and any it's in, with
+// mode 0700 when there's none, and refuses with OpenFolder a folder that others than its owner may use, or a link in
+// its place, and with ForeignOwner one that another user than the program's owns. It replaces a socket at path that
+// no server answers on, and refuses with InUse one that a server answers on, and with NotASocket a file that isn't a
+// socket, which it leaves. The socket it makes is its owner's alone (mode 0600). Closing the listener removes the
+// socket.
+func ListenSocket(path string) (*net.UnixListener, error) {
+	return listenSocket(path, os.Geteuid())
+}
+
+// listenSocket is ListenSocket, with the folder owner's, a user's ID, alone.
+func listenSocket(path string, owner int) (*net.UnixListener, error) {
 	folder := filepath.Dir(path)
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return nil, err
@@ -151,14 +178,7 @@ func listen(path string, mux Mux, opts Options, owner int) (*Server, error) {
 		_ = listener.Close()
 		return nil, err
 	}
-	s := &Server{listener: listener, mux: mux, after: opts.After, timeout: opts.Timeout}
-	if s.after == nil {
-		s.after = time.After
-	}
-	if s.timeout <= 0 {
-		s.timeout = DefaultTimeout
-	}
-	return s, nil
+	return listener, nil
 }
 
 // checkFolder returns OpenFolder for a socket's folder that isn't a folder, as a link isn't, or that others than
