@@ -15,6 +15,8 @@ type line struct {
 	Seen *seenPart `json:"seen,omitempty"`
 	// Address records what the relay keeps of an address, in place of what it kept.
 	Address *addressPart `json:"address,omitempty"`
+	// Tally records a tally a rule keeps, in place of what was kept.
+	Tally *tallyPart `json:"tally,omitempty"`
 	// Held records an event held for review.
 	Held *heldPart `json:"held,omitempty"`
 	// Approved records that a moderator approved the held event by this ID.
@@ -25,7 +27,8 @@ type line struct {
 
 // isEmpty reports whether l holds no part: a write that records nothing.
 func (l line) isEmpty() bool {
-	return l.Seen == nil && l.Address == nil && l.Held == nil && l.Approved == "" && len(l.Forget) == 0
+	return l.Seen == nil && l.Address == nil && l.Tally == nil && l.Held == nil && l.Approved == "" &&
+		len(l.Forget) == 0
 }
 
 // seenPart is when the relay first took an event by Key.
@@ -43,6 +46,16 @@ type addressPart struct {
 	Published *instant `json:"published,omitempty"`
 	Expires   *instant `json:"expires,omitempty"`
 	Freed     bool     `json:"freed,omitempty"`
+	Made      *instant `json:"made,omitempty"`
+	ID        string   `json:"id,omitempty"`
+	Renewals  int      `json:"renewals,omitempty"`
+}
+
+// tallyPart is the tally a rule keeps by Name: how many it has counted, and when it starts again from nothing.
+type tallyPart struct {
+	Name   string   `json:"name"`
+	N      int      `json:"n,omitempty"`
+	Lapses *instant `json:"lapses,omitempty"`
 }
 
 // heldPart is an event held for review: its ID, when the relay took it, its exact bytes, every hold's reason, when it
@@ -100,7 +113,8 @@ func (i *instant) time() time.Time {
 // addressPartOf is what's kept of a, as a line records it.
 func addressPartOf(a nostr.Address, kept policy.AddressFacts) *addressPart {
 	return &addressPart{Kind: int(a.Kind), Key: a.PubKey, D: a.Identifier, Category: kept.Category,
-		Published: instantOf(kept.Published), Expires: instantOf(kept.Expires), Freed: kept.Freed}
+		Published: instantOf(kept.Published), Expires: instantOf(kept.Expires), Freed: kept.Freed,
+		Made: instantOf(kept.Made), ID: kept.ID, Renewals: kept.Renewals}
 }
 
 // address is the address p records.
@@ -111,7 +125,17 @@ func (p *addressPart) address() nostr.Address {
 // facts are what p records of its address.
 func (p *addressPart) facts() policy.AddressFacts {
 	return policy.AddressFacts{Category: p.Category, Published: p.Published.time(), Expires: p.Expires.time(),
-		Freed: p.Freed}
+		Freed: p.Freed, Made: p.Made.time(), ID: p.ID, Renewals: p.Renewals}
+}
+
+// tallyPartOf is the tally kept by name, as a line records it.
+func tallyPartOf(name string, t policy.Tally) *tallyPart {
+	return &tallyPart{Name: name, N: t.N, Lapses: instantOf(t.Lapses)}
+}
+
+// tally is the tally p records.
+func (p *tallyPart) tally() policy.Tally {
+	return policy.Tally{N: p.N, Lapses: p.Lapses.time()}
 }
 
 // reasonParts are reasons as a line records them.

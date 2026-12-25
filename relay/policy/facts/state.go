@@ -14,6 +14,7 @@ type state struct {
 	seen      map[string]time.Time                             // when each key was first seen
 	addresses map[string]map[nostr.Address]policy.AddressFacts // what's kept of each address, by its key
 	counted   int                                              // the addresses kept, every key's
+	tallies   map[string]policy.Tally                          // the tallies rules keep, by their names
 	holds     map[string]hold                                  // the events held for review, by ID
 	versions  map[nostr.Address][]string                       // the IDs of the versions of each address held
 }
@@ -65,6 +66,7 @@ func newState() state {
 	return state{
 		seen:      map[string]time.Time{},
 		addresses: map[string]map[nostr.Address]policy.AddressFacts{},
+		tallies:   map[string]policy.Tally{},
 		holds:     map[string]hold{},
 		versions:  map[nostr.Address][]string{},
 	}
@@ -118,12 +120,18 @@ func (st *state) held(id string, now time.Time) (hold, bool) {
 }
 
 // prune forgets the held events that have lapsed at now, which no answer gives any more, so neither memory nor a
-// snapshot keeps their bytes.
+// snapshot keeps their bytes; and the tallies that have lapsed at now, which count nothing any more, so the daily
+// tallies of days gone by don't build up.
 func (st *state) prune(now time.Time) {
 	for id, held := range st.holds {
 		if held.lapsedAt(now) {
 			delete(st.holds, id)
 			st.unindex(id, held)
+		}
+	}
+	for name, t := range st.tallies {
+		if lapsed(t.Lapses, now) {
+			delete(st.tallies, name)
 		}
 	}
 }
@@ -150,6 +158,9 @@ func (st *state) apply(l line) {
 			st.counted++
 		}
 		st.addresses[a.PubKey][a] = p.facts()
+	}
+	if p := l.Tally; p != nil {
+		st.tallies[p.Name] = p.tally()
 	}
 	if p := l.Held; p != nil {
 		// A snapshot's line holds an approved event with its approval: it never awaits a decision.
@@ -184,9 +195,20 @@ func (st *state) unindex(id string, held hold) {
 	}
 }
 
+// heldAt reports whether the state holds a version of a at now: one awaiting a decision, with a reason to answer it
+// with, or one a moderator approved, awaiting its import; none that has lapsed at now.
+func (st *state) heldAt(a nostr.Address, now time.Time) bool {
+	for _, id := range st.versions[a] {
+		if held, found := st.held(id, now); found && (held.approved || len(held.reasons) > 0) {
+			return true
+		}
+	}
+	return false
+}
+
 // size is how many lines a snapshot of the state takes: one for each fact.
 func (st *state) size() int {
-	return len(st.seen) + st.counted + len(st.holds)
+	return len(st.seen) + st.counted + len(st.tallies) + len(st.holds)
 }
 
 // snapshot is a line for each fact the state keeps, which replayed in any order build the state again.
@@ -202,6 +224,11 @@ func (st *state) snapshot() iter.Seq[line] {
 				if !yield(line{Address: addressPartOf(a, facts)}) {
 					return
 				}
+			}
+		}
+		for name, t := range st.tallies {
+			if !yield(line{Tally: tallyPartOf(name, t)}) {
+				return
 			}
 		}
 		for id, held := range st.holds {

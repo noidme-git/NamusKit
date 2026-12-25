@@ -1,7 +1,8 @@
 // Package facts keeps the facts a relay's write policy reads (policy.Facts) and records those its chain and rules write
-// (policy.FactsWriter): when the relay first took an event by each key, what it keeps of each address, the events it
-// holds for review, and the ban list in force, which the reader of the relay's ban file (package banfile) keeps
-// current. A relay's write-policy plugin opens one Store as it starts and gives it to its chain:
+// (policy.FactsWriter): when the relay first took an event by each key, what it keeps of each address, the tallies its
+// rules keep, the events it holds for review, and the ban list in force, which the reader of the relay's ban file
+// (package banfile) keeps current. A relay's write-policy plugin opens one Store as it starts and gives it to its
+// chain:
 //
 //	banList, err := banfile.OpenReader(banPath, reload.Options{Now: clock.Now, Signals: banHangups, Log: log})
 //	store, err := facts.Open(facts.Options{Dir: stateDir, Now: clock.Now, Bans: banList, Log: log})
@@ -24,7 +25,8 @@
 // that works ends the wait. So once the disk takes writes again, the journal soon catches up, and a disk that keeps
 // refusing costs one snapshot for each Options.Bound writes, not one for each write. A moderator's decision tries a
 // snapshot at once. A journal that holds Options.Bound lines, and twice the lines a snapshot of the facts takes, is
-// compacted to that snapshot, so it grows with the facts, not with the writes.
+// compacted to that snapshot, so it grows with the facts, not with the writes. A snapshot leaves out the tallies that
+// have lapsed, as it does the held events, so the daily tallies of days gone by don't build up.
 //
 // It logs nothing but what it recovers from, through Options.Log, and never a key, an ID, an address or what an event
 // holds.
@@ -148,6 +150,14 @@ func lapsed(expires, now time.Time) bool {
 	return !expires.IsZero() && !now.Before(expires)
 }
 
+// Tally is the tally kept by name, as a rule last set it, lapsed or not; the zero Tally when the store keeps none, as
+// once a compaction forgot it after it lapsed.
+func (s *Store) Tally(name string) policy.Tally {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	return s.state.tallies[name]
+}
+
 // Address is what the relay keeps of a; false when it keeps nothing.
 func (s *Store) Address(a nostr.Address) (policy.AddressFacts, bool) {
 	s.lock.Lock()
@@ -168,6 +178,16 @@ func (s *Store) Held(id string) (nostr.Reason, bool) {
 		return nostr.Reason{}, false
 	}
 	return held.reasons[0], true
+}
+
+// HeldAt reports whether the store holds a version of a for review: one awaiting a moderator's decision, as Held gives
+// it, or one a moderator approved, awaiting its import, as Approved reports it; none that has lapsed at its expiry on
+// the store's clock.
+func (s *Store) HeldAt(a nostr.Address) bool {
+	now := s.now()
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	return s.state.heldAt(a, now)
 }
 
 // Bans is the ban list in force, as the reader Options.Bans gave keeps it current from its file; an empty list when
@@ -228,4 +248,11 @@ func (s *Store) SetAddress(a nostr.Address, kept policy.AddressFacts) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	s.commit(line{Address: addressPartOf(a, kept)})
+}
+
+// SetTally records t as the tally kept by name, in place of what was kept.
+func (s *Store) SetTally(name string, t policy.Tally) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	s.commit(line{Tally: tallyPartOf(name, t)})
 }

@@ -67,13 +67,23 @@ func open(t *testing.T, o facts.Options) *facts.Store {
 	return store
 }
 
+// The tallies the morning's rules keep: alice's new listings today, which lapse at midnight, and bob's listings
+// accepted, which never lapse.
+var (
+	aliceToday = "quota:new:" + alice.Signer.PublicKey()
+	bobsFirsts = "hold:firsts:" + bob.Signer.PublicKey()
+)
+
 // commitMorning makes, through w, the writes a relay's chain and rules make over the morning: alice's notes accepted,
-// her listings counted in their categories, and bob's first listing held, then held again with other reasons.
+// her listings counted in their categories and her new listings tallied, and bob's first listing held, then held
+// again with other reasons, and tallied.
 func commitMorning(w policy.FactsWriter) {
 	w.Accept(alice.Input(note(0), start))
 	w.Hold(bob.Input(listing("bike", 1), start.Add(time.Minute+250*time.Microsecond)), heldReasons)
 	w.SetAddress(addressOf(alice, "phone"), policy.AddressFacts{Category: "phones", Published: start,
 		Expires: start.Add(48 * time.Hour)})
+	w.SetTally(aliceToday, policy.Tally{N: 1, Lapses: midnight})
+	w.SetTally(bobsFirsts, policy.Tally{N: 1})
 	w.SetAddress(addressOf(alice, "car"), policy.AddressFacts{Category: "cars", Published: start.Add(time.Minute),
 		Expires: start.Add(6 * time.Hour)})
 	w.SetAddress(addressOf(alice, "sold"), policy.AddressFacts{Category: "phones", Published: start, Freed: true})
@@ -81,6 +91,7 @@ func commitMorning(w policy.FactsWriter) {
 	w.SetAddress(addressOf(alice, "lamp"), policy.AddressFacts{Category: "homes", Published: start,
 		Expires: start.Add(3*time.Hour + 500*time.Millisecond)})
 	w.Accept(alice.Input(note(120), start.Add(2*time.Hour+time.Nanosecond)))
+	w.SetTally(aliceToday, policy.Tally{N: 2, Lapses: midnight})
 	w.Hold(bob.Input(listing("bike", 1), start.Add(3*time.Hour)), []nostr.Reason{policy.HoldFor("other").Reason})
 }
 
@@ -99,8 +110,12 @@ func answers(f policy.Facts) []string {
 		}
 		for _, d := range []string{"phone", "car", "sold", "lamp", "bike", "none"} {
 			kept, found := f.Address(addressOf(sender.Sender, d))
-			lines = append(lines, fmt.Sprintf("%s's %s: %+v %v", sender.name, d, kept, found))
+			lines = append(lines, fmt.Sprintf("%s's %s: %+v %v", sender.name, d, kept, found),
+				fmt.Sprintf("%s's %s held at: %v", sender.name, d, f.HeldAt(addressOf(sender.Sender, d))))
 		}
+	}
+	for _, name := range []string{aliceToday, bobsFirsts, "quota:new:none"} {
+		lines = append(lines, fmt.Sprintf("tally %s: %+v", name, f.Tally(name)))
 	}
 	for _, event := range []struct {
 		name string
@@ -118,6 +133,9 @@ func answers(f policy.Facts) []string {
 
 // noon is when the tests ask the store about the morning, before any address of it lapses.
 var noon = start.Add(150 * time.Minute)
+
+// midnight is when the day of the morning ends, and its daily tallies lapse.
+var midnight = time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
 
 func TestTheStoreAnswersAsTheContractSays(t *testing.T) {
 	clock := testkit.NewManualClock(noon)
@@ -138,6 +156,11 @@ func TestTheStoreAnswersAsTheContractSays(t *testing.T) {
 		`alice live in "homes": 1`,
 		`bob's bike held: "restricted: held for review [hold.new-key]"`,
 		"alice's note not held",
+		"bob's bike held at: true",
+		"alice's phone held at: false",
+		"tally " + aliceToday + ": {N:2 Lapses:2026-12-25 00:00:00 +0000 UTC}",
+		"tally " + bobsFirsts + ": {N:1 Lapses:0001-01-01 00:00:00 +0000 UTC}",
+		"tally quota:new:none: {N:0 Lapses:0001-01-01 00:00:00 +0000 UTC}",
 	} {
 		if !slices.Contains(want, line) {
 			t.Errorf("the morning doesn't give %q", line)
