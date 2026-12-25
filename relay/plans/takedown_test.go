@@ -13,10 +13,12 @@ import (
 	"github.com/noidme-git/NamusKit/relay/plans"
 )
 
-// A second blob, the SHA-256 of "abc", and the links the two blobs are served at.
+// A second blob, the SHA-256 of "abc", and the links the two blobs are served at; and a post's ID, the SHA-256 of
+// "a".
 const (
-	otherBlob = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-	otherURL  = "https://cdn.example.org/" + otherBlob + ".jpg"
+	otherBlob  = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+	otherURL   = "https://cdn.example.org/" + otherBlob + ".jpg"
+	heldPostID = "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
 )
 
 // list is values as a JSON list of strings.
@@ -86,8 +88,8 @@ func TestTakedownPlansForEachKindOfSubject(t *testing.T) {
 			planJSON(ticket, "spam.repeat",
 				`{"kind":"deny","bans":[{"type":"address","value":"`+sampleAddress+`"},{"type":"hash","value":"`+
 					sampleBlob+`"}]}`,
-				`{"kind":"seal","ticket":"`+ticket+`","addresses":`+list(sampleAddress)+`,"blobs":`+
-					list(sampleBlob)+`}`,
+				`{"kind":"seal","ticket":"`+ticket+`","events":`+list(sampleEventID)+`,"addresses":`+
+					list(sampleAddress)+`,"blobs":`+list(sampleBlob)+`}`,
 				`{"kind":"delete-events","addresses":`+list(sampleAddress)+`}`,
 				`{"kind":"release","events":`+list(sampleEventID)+`}`,
 				`{"kind":"delete-blobs","blobs":`+list(sampleBlob)+`}`,
@@ -138,6 +140,44 @@ func TestTakedownPlansForEachKindOfSubject(t *testing.T) {
 			}
 			if string(written) != test.want {
 				t.Errorf("Plan:\n got %s\nwant %s", written, test.want)
+			}
+		})
+	}
+}
+
+func TestATakedownSealsEachHeldEventBeforeItReleasesIt(t *testing.T) {
+	tests := []struct {
+		name     string
+		takedown plans.Takedown
+		sealed   []string
+	}{
+		{"a blob's, the post its hold held, which names the blob",
+			plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}, true),
+				Photos: []plans.Photo{{Hash: sampleBlob, URLs: []string{sampleURL}}}, Held: []string{heldPostID}},
+			[]string{heldPostID}},
+		{"a key's, its events the hold store holds",
+			plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectKey, Value: sampleKey}, true),
+				Held: []string{heldPostID, sampleEventID}},
+			[]string{heldPostID, sampleEventID}},
+		{"an event's, held with another version at its address, the event named once",
+			plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectEvent, Value: sampleEventID}, true),
+				Address: sampleAddress, Held: []string{sampleEventID, heldPostID}},
+			[]string{sampleEventID, heldPostID}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			plan, err := test.takedown.Plan(fullInstance())
+			if err != nil {
+				t.Fatalf("Plan: %v", err)
+			}
+			seal := slices.IndexFunc(plan.Steps, func(s plans.Step) bool { return s.Kind == plans.KindSeal })
+			release := slices.IndexFunc(plan.Steps, func(s plans.Step) bool { return s.Kind == plans.KindRelease })
+			if seal < 0 || release < seal {
+				t.Fatalf("steps = %+v; want a seal, then a release", plan.Steps)
+			}
+			if got := plan.Steps[seal].Events; !slices.Equal(got, test.sealed) {
+				t.Errorf("the seal names events %q, want %q: the hold store keeps a held event's only copy, which "+
+					"the release drops", got, test.sealed)
 			}
 		})
 	}
@@ -248,12 +288,67 @@ func TestATakedownStepForAModuleTheInstanceDoesntRunIsSkipped(t *testing.T) {
 			for index, step := range plan.Steps {
 				kinds = append(kinds, step.Kind)
 				at := slices.IndexFunc(full.Steps, func(s plans.Step) bool { return s.Kind == step.Kind })
-				if at < 0 || !reflect.DeepEqual(step, full.Steps[at]) {
-					t.Errorf("step %d = %+v; a step the instance runs is as every module's plan has it", index, step)
+				if at < 0 {
+					t.Errorf("step %d = %+v; every module's plan has no step of its kind", index, step)
+					continue
+				}
+				want := full.Steps[at]
+				if want.Kind == plans.KindSeal && !slices.Contains(test.instance.Modules, plans.ModuleBlob) {
+					want.Blobs = nil
+				}
+				if !reflect.DeepEqual(step, want) {
+					t.Errorf("step %d = %+v\nwant     %+v: a step the instance runs is as every module's plan has it, "+
+						"but for a blob, whose bytes only a blob server keeps", index, step, want)
 				}
 			}
 			if !slices.Equal(kinds, test.want) {
 				t.Errorf("kinds = %v\nwant    %v", kinds, test.want)
+			}
+		})
+	}
+}
+
+func TestAStepLeftNamingNothingTheInstanceKeepsIsSkipped(t *testing.T) {
+	noBlobServer := vanishInstance()
+	noBlobServer.Modules = []plans.Module{plans.ModulePolicy, plans.ModuleSearch, plans.ModulePush}
+	request := vanishRequest(t, thisRelay)
+	key := request.PubKey
+	address := "30402:" + key + ":desk-2"
+	keptBlob := plans.KeptCase{Case: cases.Case{ID: "report-7", Kind: cases.Report, Reason: "fraud",
+		Subject: cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}}}
+	keptAddress := plans.KeptCase{Case: cases.Case{ID: "report-9", Kind: cases.Report, Reason: "fraud",
+		Subject: cases.Subject{Type: cases.SubjectAddress, Value: address}}, Blobs: []string{otherBlob}}
+	tests := []struct {
+		name    string
+		planner interface {
+			Plan(plans.Instance) (plans.Plan, error)
+		}
+		want []plans.Step
+	}{
+		{"a blob's takedown seals nothing",
+			plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}, true),
+				Photos: []plans.Photo{{Hash: sampleBlob, URLs: []string{sampleURL}}}},
+			nil},
+		{"a vanishing seals a kept case's address, and nothing for its blobs",
+			plans.Vanish{Case: rightsCase(key), Request: request, Keep: []plans.KeptCase{keptBlob, keptAddress}},
+			[]plans.Step{{Kind: plans.KindSeal, Ticket: cases.TicketNumberOf("report-9").String(),
+				Addresses: []string{address}}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			plan, err := test.planner.Plan(noBlobServer)
+			if err != nil {
+				t.Fatalf("Plan: %v, want a plan that skips what only a blob server keeps", err)
+			}
+			var seals []plans.Step
+			for _, step := range plan.Steps {
+				if step.Kind == plans.KindSeal {
+					seals = append(seals, step)
+				}
+			}
+			if !reflect.DeepEqual(seals, test.want) {
+				t.Errorf("seals = %+v\nwant    %+v: with no blob server, there are no blob's bytes to seal",
+					seals, test.want)
 			}
 		})
 	}
