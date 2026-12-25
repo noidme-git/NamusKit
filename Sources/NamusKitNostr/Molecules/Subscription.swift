@@ -43,7 +43,8 @@ public enum SubscriptionUpdate: Sendable, Hashable {
     /// with a limit of its own, or none.
     case endOfStoredEvents
 
-    /// The relay at the URL closed the subscription, or refused it, and said why. Other relays of a pool go on.
+    /// The relay at the URL closed the subscription, or refused it, and said why; or it left a ``RelayPool``, which
+    /// closed its part, with a reason that has no code. Other relays of a pool go on.
     case closed(RelayReason, relay: URL)
 }
 

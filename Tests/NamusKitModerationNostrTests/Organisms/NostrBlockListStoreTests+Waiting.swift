@@ -4,6 +4,7 @@ import NamusKitCoreTesting
 import NamusKitModeration
 @testable import NamusKitModerationNostr
 import NamusKitNostr
+import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
@@ -36,6 +37,29 @@ extension NostrBlockListStoreTests {
         #expect(list.publicItems == [.other(Harness.petname)])
         #expect(list.privateItems == [.word("spoiler"), .other(Harness.noteWithRelay), .word("plot")])
         #expect(ReportHarness.eventCount(on: started.socket) == 1)
+    }
+
+    @Test("A relay that leaves the pool before it sends its copy holds nothing back: the list goes to those that sent")
+    func aRelayThatLeavesThePoolHoldsNothingBack() async throws {
+        let harness = Harness()
+        let otherServer = ScriptedServer()
+        await harness.relay.pool.add(RelayHarness.relay(url: Samples.otherRelayURL, playedBy: otherServer))
+        let started = try await harness.started()
+        let other = try await otherServer.nextSocket()
+        other.accept()
+        _ = try await harness.relay.nextRequest(on: other)
+
+        // One relay sends its copy, the other doesn't answer: the list waits on the device.
+        started.socket.answer(started.subscription, with: [])
+        try #require(await harness.saveSendingNothing(Harness.snapshot([.word("plot")])))
+
+        // The app removes the relay that doesn't answer: the list goes to the one that sent its copy.
+        await harness.relay.pool.remove(Samples.otherRelayURL)
+        let event = try await ReportHarness.nextEvent(on: started.socket)
+        started.socket.deliver(ReportHarness.accepted(event))
+        try #require(await harness.hasEveryCopy())
+
+        #expect(try await Harness.opened(event).privateItems == [.word("plot")])
     }
 
     @Test("A save the list took before it merged a newer version goes out built on it: what it changed stays")

@@ -20,6 +20,8 @@ enum Samples {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
     /// The relay every sample pool holds.
     static let relayURL = URL(string: "wss://relay.example.com")!
+    /// A second relay, for a pool that holds more than one.
+    static let otherRelayURL = URL(string: "wss://relay.example.org")!
     /// The namespace the operator's labels are in.
     static let namespace = "example.moderation"
 
@@ -67,16 +69,21 @@ struct RelayHarness {
 
     /// - Parameter configuration: How the pool merges subscriptions; the pool's defaults unless a test sets its own.
     init(configuration: RelayPool.Configuration = RelayPool.Configuration()) {
-        let relay = Relay(
-            url: Samples.relayURL,
+        let relay = Self.relay(url: Samples.relayURL, playedBy: server)
+        self.relay = relay
+        pool = RelayPool(relays: [relay], configuration: configuration, clock: ManualClock())
+    }
+
+    /// A relay at `url` that `server` plays, with no pings, so the test's clocks have no sleepers but its own.
+    static func relay(url: URL, playedBy server: ScriptedServer) -> Relay {
+        Relay(
+            url: url,
             connector: server,
             networkMonitor: nil,
             configuration: Relay.Configuration(connection: WebSocketConnection.Configuration(pingInterval: nil)),
             clock: ManualClock(),
             now: { Samples.now }
         )
-        self.relay = relay
-        pool = RelayPool(relays: [relay], configuration: configuration, clock: ManualClock())
     }
 
     /// Starts the pool, and gives the relay's socket once the relay is open.

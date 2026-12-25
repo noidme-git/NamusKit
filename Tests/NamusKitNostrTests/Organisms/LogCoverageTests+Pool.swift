@@ -116,6 +116,23 @@ extension LogCoverageTests {
         expectNothingPersonal(revealing: [event])
     }
 
+    @Test func aPoolLogsTheSubscriptionsItClosesOnARelayThatLeaves() async throws {
+        let harness = LoggedPool(log: log)
+        let sockets = try await harness.open()
+        let subscription = try await harness.pool.subscribe(to: [Filter()], id: "alice-merged")
+        for socket in sockets {
+            _ = try await socket.nextClientMessage()
+        }
+
+        await harness.pool.remove(otherRelayURL)
+        await harness.pool.unsubscribe(subscription)
+
+        let leaving = token(otherRelayURL)
+        expectEntry(.notice, "nostr.pool", "Removed the relay \(leaving)")
+        expectEntry(.debug, "nostr.pool", "Closing 1 subscription(s) on \(leaving), which left the pool")
+        expectNothingPersonal()
+    }
+
     @Test func aMergedSubscriptionsReaderThatFallsBehindIsLoggedOnceUntilItCatchesUp() async throws {
         let harness = LoggedPool(log: log, configuration: RelayPool.Configuration(updateQueueCapacity: 1))
         let sockets = try await harness.open()

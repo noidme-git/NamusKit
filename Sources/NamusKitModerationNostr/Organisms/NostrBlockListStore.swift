@@ -35,9 +35,9 @@ import NamusKitNostr
 /// never writes over a version it hasn't read:
 ///
 /// - It waits for every relay the store asked to send its copy, or close the request, however long that takes, never
-///   for a time limit: a relay that can't be reached, or leaves the pool before it answers, keeps the list on the
-///   device until it answers. The list then goes only to the relays that sent their copy, dated after the newest; one
-///   that closed the request, or closes it later, isn't written to.
+///   for a time limit: a relay that can't be reached keeps the list on the device until it answers, or until it
+///   leaves the pool, which closes the request. The list then goes only to the relays that sent their copy, dated
+///   after the newest; one that closed the request, or closes it later, isn't written to.
 /// - It's built on the newest version seen. One the signer can't open now, as when a signer kept elsewhere doesn't
 ///   answer in time or the person says no, is opened again with the next save, or when the relays send a version; until
 ///   it opens, the list stays on the device, and ``holdsUnreadableItems`` is false. Once it opens, it comes in as a
