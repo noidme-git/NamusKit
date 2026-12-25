@@ -28,8 +28,9 @@ type Labels struct {
 	// digits, and - _ . or :. Empty for an instance that publishes no labels; given, a takedown labels what it removes
 	// removed.
 	Namespace string
-	// Holds says a held subject is labelled held while it's held, by the held events' IDs alone, which only their
-	// author knows, so the label tells no one else what's held. It needs a namespace.
+	// Holds says a held subject is labelled held while it's held, by the held events' IDs alone: the label names no
+	// address or key, so it tells that an event is held only to whoever knows its ID already, as its author, its
+	// reporter and anyone who saw it before the hold do. It needs a namespace.
 	Holds bool
 }
 
