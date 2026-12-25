@@ -60,14 +60,11 @@ app's choice; the kit makes no backup on its own.
 ### Stored keys
 
 A ``KeyRing`` keeps any key type that conforms to ``StoredKey``, each type under a namespace of its own, and adds
-its keys to the app's data wipe with ``KeyRing/wipeStep()``. ``IdentityStore`` is deprecated: it's a ring of
-identities under its earlier name, and `KeyRing<Identity>` with the same namespace reads what it kept. NamusKitGroups
-has an internal type also named `KeyRing`, which holds a group's epoch keys; it's a different type, and inside that kit
-its own name shadows this one.
+its keys to the app's data wipe with ``KeyRing/wipeStep()``. NamusKitGroups has an internal type also named `KeyRing`,
+which holds a group's epoch keys; it's a different type, and inside that kit its own name shadows this one.
 
 - ``KeyRing``
 - ``StoredKey``
-- ``IdentityStore``
 
 ### Install attestation
 

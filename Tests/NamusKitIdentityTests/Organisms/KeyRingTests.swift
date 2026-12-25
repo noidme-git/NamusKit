@@ -80,7 +80,8 @@ struct KeyRingTests {
         #expect(secrets.load("install-keys") == Data(#"["push"]"#.utf8))
     }
 
-    @Test("An identity an identity store kept opens from the ring with the same keys", .tags(.knownAnswer))
+    @Test("An identity the identity store of earlier versions kept opens from the ring with the same keys",
+          .tags(.knownAnswer))
     func identityStoreRecordOpens() async throws {
         try secrets.save(Data(hex: StoredKeyTests.pinnedIdentityRecord), to: "identities/main")
         secrets.save(Data(#"["main"]"#.utf8), to: "identities")

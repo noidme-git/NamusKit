@@ -29,9 +29,7 @@ struct TimeLimitTests {
             "GroupIDTests", "GroupStoreReceivingTests", "GroupStoreSecurityTests", "GroupStoreStorageTests",
             "GroupStoreTests", "RecordFormatTests"
         ],
-        "NamusKitIdentityTests": [
-            "IdentityStoreRecoveryTests", "IdentityStoreRotationTests", "IdentityStoreTests", "LogCoverageTests"
-        ],
+        "NamusKitIdentityTests": ["LogCoverageTests"],
         "NamusKitLanguageTests": ["AppLoaderTests", "LimitsCeilingTests"],
         "NamusKitMediaTests": [
             "ChunkAssemblerTests", "ChunkManifestTests", "ContentHashTests", "FileChunkerTests", "MediaDescriptorTests",

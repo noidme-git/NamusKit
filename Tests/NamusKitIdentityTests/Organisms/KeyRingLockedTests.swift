@@ -4,6 +4,15 @@ import NamusKitCoreTesting
 import NamusKitIdentity
 import Testing
 
+/// Bytes stored where a key should be, why the ring can't read them, and what it throws.
+struct UnreadableRecord: Sendable, CustomTestStringConvertible {
+    let reason: String
+    let bytes: Data
+    let error: IdentityError
+
+    var testDescription: String { reason }
+}
+
 /// A key type with a format byte of its own, to show the ring writes and checks the key type's byte.
 private struct NumberedKey: StoredKey {
     static let storedFormat: UInt8 = 7
