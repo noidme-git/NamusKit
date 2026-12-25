@@ -11,6 +11,10 @@
 // and never reads. It ends at its Expires, on the matcher's clock: from then the store has no watch under its key, and
 // Expire drops it, needing no line, as the store skips a watch that has ended when it replays its journal.
 //
+// It keeps at most its Limits' watches: so many for one owner, and so many in all, which keys made at will could
+// otherwise fill. A watch that has ended keeps its place until Expire drops it, so what the store holds stays within
+// them; a matcher calls Expire now and then, such as each minute.
+//
 // Level: organism.
 package watchstore
 
@@ -32,8 +36,37 @@ func (e Error) Error() string {
 	return string(e)
 }
 
-// ErrNotFound is a key with no watch under it: one never put, deleted or ended, or another key's.
-const ErrNotFound Error = "watchstore: no watch under the key"
+const (
+	// ErrNotFound is a key with no watch under it: one never put, deleted or ended, or another key's.
+	ErrNotFound Error = "watchstore: no watch under the key"
+	// ErrTooMany is a new watch of an owner that keeps as many as the limits let one owner keep.
+	ErrTooMany Error = "watchstore: the owner keeps as many watches as it may"
+	// ErrFull is a new watch when the store keeps as many as the limits let it keep.
+	ErrFull Error = "watchstore: the store keeps as many watches as it may"
+	// ErrLimits is limits Check refuses.
+	ErrLimits Error = "watchstore: limits refused"
+)
+
+// Limits are how many watches a store keeps. DefaultLimits gives neutral ones.
+type Limits struct {
+	// MaxPerOwner is the most watches one owner keeps.
+	MaxPerOwner int
+	// MaxWatches is the most watches the store keeps, of every owner.
+	MaxWatches int
+}
+
+// DefaultLimits are neutral limits: 32 watches for one owner, and 10,000 in all.
+func DefaultLimits() Limits {
+	return Limits{MaxPerOwner: 32, MaxWatches: 10_000}
+}
+
+// Check refuses, with ErrLimits, a MaxPerOwner or a MaxWatches below 1.
+func (l Limits) Check() error {
+	if l.MaxPerOwner < 1 || l.MaxWatches < 1 {
+		return ErrLimits
+	}
+	return nil
+}
 
 // Options say where a store is kept, and what it takes from the matcher.
 type Options struct {
@@ -41,6 +74,8 @@ type Options struct {
 	Dir string
 	// Name is the journal's file name in Dir.
 	Name string
+	// Limits are how many watches the store keeps.
+	Limits Limits
 	// Now is the matcher's clock; nil means the computer's.
 	Now func() time.Time
 	// Files are where the journal is kept; nil means the system's.
@@ -54,15 +89,21 @@ type Options struct {
 type Store struct {
 	journal *journal.Journal[record]
 	now     func() time.Time
+	limits  Limits
 
 	lock    sync.Mutex
 	watches map[watch.Key]watch.Watch
+	owned   map[string]int // how many watches each owner keeps
 }
 
-// Open opens the store o names: it opens its journal, making a new one when there's none, and replays it. It returns
-// the journal's errors, such as journal.ErrName for a name that isn't a file's, and journal.ErrHeader or
-// journal.ErrDamaged for a journal that doesn't read.
+// Open opens the store o names: it opens its journal, making a new one when there's none, and replays it, keeping
+// every watch it holds that hasn't ended, even past the limits, as limits made smaller take effect for new watches.
+// It returns Check's error for limits Check refuses, and the journal's errors, such as journal.ErrName for a name that
+// isn't a file's, and journal.ErrHeader or journal.ErrDamaged for a journal that doesn't read.
 func Open(o Options) (*Store, error) {
+	if err := o.Limits.Check(); err != nil {
+		return nil, err
+	}
 	if o.Now == nil {
 		o.Now = time.Now
 	}
@@ -70,7 +111,10 @@ func Open(o Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{journal: j, now: o.Now, watches: make(map[watch.Key]watch.Watch)}
+	s := &Store{
+		journal: j, now: o.Now, limits: o.Limits,
+		watches: make(map[watch.Key]watch.Watch), owned: make(map[string]int),
+	}
 	now := s.now()
 	if err := j.Replay(func(r record) error { s.apply(r, now); return nil }); err != nil {
 		j.Close()
@@ -80,7 +124,8 @@ func Open(o Options) (*Store, error) {
 }
 
 // Put keeps w under key, in place of the watch key had, once the journal has it. It returns watch.ErrKey for a key
-// that isn't a watch's, and the journal's error when it can't keep the line.
+// that isn't a watch's; for a key with no watch, ErrTooMany when its owner keeps as many as the limits let it, and
+// ErrFull when the store does; and the journal's error when it can't keep the line.
 func (s *Store) Put(key watch.Key, w watch.Watch) error {
 	if err := key.Check(); err != nil {
 		return err
@@ -88,10 +133,18 @@ func (s *Store) Put(key watch.Key, w watch.Watch) error {
 	line := stored(w)
 	s.lock.Lock()
 	defer s.lock.Unlock()
+	if _, isKept := s.watches[key]; !isKept {
+		switch {
+		case s.owned[key.Owner] >= s.limits.MaxPerOwner:
+			return ErrTooMany
+		case len(s.watches) >= s.limits.MaxWatches:
+			return ErrFull
+		}
+	}
 	if err := s.journal.Append(record{Owner: key.Owner, ID: key.ID, Watch: &line}); err != nil {
 		return err
 	}
-	s.watches[key] = w
+	s.keep(key, w)
 	return nil
 }
 
@@ -110,7 +163,7 @@ func (s *Store) Delete(key watch.Key) error {
 	if err := s.journal.Append(record{Owner: key.Owner, ID: key.ID}); err != nil {
 		return err
 	}
-	delete(s.watches, key)
+	s.drop(key)
 	return nil
 }
 
@@ -134,7 +187,7 @@ func (s *Store) Expire() []watch.Key {
 	var ended []watch.Key
 	for key, w := range s.watches {
 		if hasEnded(w, now) {
-			delete(s.watches, key)
+			s.drop(key)
 			ended = append(ended, key)
 		}
 	}
@@ -154,10 +207,30 @@ func (s *Store) Close() error {
 func (s *Store) apply(r record, now time.Time) {
 	key := watch.Key{Owner: r.Owner, ID: r.ID}
 	if r.Watch == nil || hasEnded(watch.Watch(*r.Watch), now) {
-		delete(s.watches, key)
+		s.drop(key)
 		return
 	}
-	s.watches[key] = watch.Watch(*r.Watch)
+	s.keep(key, watch.Watch(*r.Watch))
+}
+
+// keep keeps w under key, counting it for its owner when key had none. The caller holds the lock, or owns s alone.
+func (s *Store) keep(key watch.Key, w watch.Watch) {
+	if _, isKept := s.watches[key]; !isKept {
+		s.owned[key.Owner]++
+	}
+	s.watches[key] = w
+}
+
+// drop removes the watch under key, if there's one, and its count for its owner. The caller holds the lock, or owns
+// s alone.
+func (s *Store) drop(key watch.Key) {
+	if _, isKept := s.watches[key]; !isKept {
+		return
+	}
+	delete(s.watches, key)
+	if s.owned[key.Owner]--; s.owned[key.Owner] == 0 {
+		delete(s.owned, key.Owner)
+	}
 }
 
 // hasEnded reports whether w has ended by now: it ends at its Expires.

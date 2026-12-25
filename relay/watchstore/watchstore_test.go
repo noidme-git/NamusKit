@@ -37,10 +37,17 @@ func sample() watch.Watch {
 	}
 }
 
-// open opens the store kept in dir on clock, failing the test when it can't, and closes it when the test ends.
+// open opens the store kept in dir on clock, with the default limits.
 func open(t *testing.T, dir string, clock *testkit.ManualClock) *watchstore.Store {
 	t.Helper()
-	store, err := watchstore.Open(watchstore.Options{Dir: dir, Name: "watches", Now: clock.Now})
+	return openWith(t, dir, clock, watchstore.DefaultLimits())
+}
+
+// openWith opens the store kept in dir on clock, with limits, failing the test when it can't, and closes it when the
+// test ends.
+func openWith(t *testing.T, dir string, clock *testkit.ManualClock, limits watchstore.Limits) *watchstore.Store {
+	t.Helper()
+	store, err := watchstore.Open(watchstore.Options{Dir: dir, Name: "watches", Limits: limits, Now: clock.Now})
 	if err != nil {
 		t.Fatalf("Open = %v", err)
 	}
@@ -200,5 +207,86 @@ func TestAWatchThatEndsWhileClosedIsGone(t *testing.T) {
 	holds(t, again, key, nil)
 	if dropped := again.Expire(); len(dropped) != 0 {
 		t.Errorf("Expire() = %v, want none: the store never had it", dropped)
+	}
+}
+
+// The store keeps at most its limits' watches: MaxPerOwner for one owner, and MaxWatches in all, which keys made at
+// will could otherwise fill. A watch put again in its own place always fits, and a deleted one makes room.
+func TestTheStoreKeepsToItsLimits(t *testing.T) {
+	carol := strings.Repeat("c", 64)
+	a1, a2, a3 := watch.Key{Owner: alice, ID: "1"}, watch.Key{Owner: alice, ID: "2"}, watch.Key{Owner: alice, ID: "3"}
+	b1, c1 := watch.Key{Owner: bob, ID: "1"}, watch.Key{Owner: carol, ID: "1"}
+	store := openWith(t, t.TempDir(), testkit.NewManualClock(now), watchstore.Limits{MaxPerOwner: 2, MaxWatches: 3})
+	steps := []struct {
+		name    string
+		key     watch.Key
+		deletes bool
+		want    error
+	}{
+		{name: "alice's first", key: a1},
+		{name: "alice's second", key: a2},
+		{name: "alice's third, past her most", key: a3, want: watchstore.ErrTooMany},
+		{name: "alice's first again, in its place", key: a1},
+		{name: "bob's first", key: b1},
+		{name: "carol's first, past the store's most", key: c1, want: watchstore.ErrFull},
+		{name: "alice deletes her second", key: a2, deletes: true},
+		{name: "carol's first, in the room it left", key: c1},
+		{name: "alice's third, past the store's most", key: a3, want: watchstore.ErrFull},
+	}
+	for _, step := range steps {
+		var err error
+		if step.deletes {
+			err = store.Delete(step.key)
+		} else {
+			err = store.Put(step.key, sample())
+		}
+		if !errors.Is(err, step.want) {
+			t.Errorf("%s: %v, want %v", step.name, err, step.want)
+		}
+	}
+	w := sample()
+	holds(t, store, a1, &w)
+	holds(t, store, a3, nil)
+	holds(t, store, c1, &w)
+}
+
+// A watch that has ended keeps its place until Expire drops it, so what the store holds stays within its limits.
+func TestAnEndedWatchMakesRoomOnceDropped(t *testing.T) {
+	clock := testkit.NewManualClock(now)
+	store := openWith(t, t.TempDir(), clock, watchstore.Limits{MaxPerOwner: 1, MaxWatches: 10})
+	first, second := watch.Key{Owner: alice, ID: "1"}, watch.Key{Owner: alice, ID: "2"}
+	w := sample()
+	put(t, store, first, w)
+	clock.Advance(w.Expires.Sub(now))
+	if err := store.Put(second, w); !errors.Is(err, watchstore.ErrTooMany) {
+		t.Errorf("Put before Expire = %v, want ErrTooMany", err)
+	}
+	store.Expire()
+	w.Expires = clock.Now().Add(time.Hour)
+	put(t, store, second, w)
+}
+
+func TestLimits(t *testing.T) {
+	if got, want := watchstore.DefaultLimits(), (watchstore.Limits{MaxPerOwner: 32, MaxWatches: 10_000}); got != want {
+		t.Errorf("DefaultLimits() = %+v, want %+v", got, want)
+	}
+	tests := []struct {
+		name   string
+		limits watchstore.Limits
+	}{
+		{"none for an owner", watchstore.Limits{MaxPerOwner: 0, MaxWatches: 10}},
+		{"none in all", watchstore.Limits{MaxPerOwner: 1, MaxWatches: 0}},
+		{"fewer than none", watchstore.Limits{MaxPerOwner: -1, MaxWatches: -1}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := test.limits.Check(); !errors.Is(err, watchstore.ErrLimits) {
+				t.Errorf("Check() = %v, want ErrLimits", err)
+			}
+			_, err := watchstore.Open(watchstore.Options{Dir: t.TempDir(), Name: "watches", Limits: test.limits})
+			if !errors.Is(err, watchstore.ErrLimits) {
+				t.Errorf("Open = %v, want ErrLimits", err)
+			}
+		})
 	}
 }
