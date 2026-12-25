@@ -131,6 +131,25 @@ func TestAConnectionOverItsNetworksBudgetIsRefused(t *testing.T) {
 	}
 }
 
+// TestWhatANetworkSpentOutlivesAProfileThatKeepsItsBudget: a profile loaded again that gives the same budget keeps
+// what each network has spent, so a network that has spent its reads still waits; one that changes the budget starts
+// it again, for the connections opened from then on.
+func TestWhatANetworkSpentOutlivesAProfileThatKeepsItsBudget(t *testing.T) {
+	paced := map[string]any{"readsPerNetwork": map[string]any{"count": 1, "per": "20s"}}
+	w := newSwapped(t)
+	w.swap(budgetProfile(t, paced))
+	l := serveWorld(t, w.world, w.clock)
+	count := exchange{message: `["COUNT","c",{"search":"drill"}]`, replies: []string{`["COUNT","c",{"count":3}]`}}
+	askAll(t, l.dialFrom("192.0.2.1"), []exchange{count})
+	same := budgetProfile(t, paced)
+	same["query"] = map[string]any{"words": 5} // another profile, whose budget is the same
+	w.swap(same)
+	askAll(t, l.dialFrom("192.0.2.1"), []exchange{{message: count.message, replies: []string{
+		`["CLOSED","c","rate-limited: reading too fast from this network [budget.reads retry=20]"]`}}})
+	w.swap(budgetProfile(t, map[string]any{"readsPerNetwork": map[string]any{"count": 2, "per": "20s"}}))
+	askAll(t, l.dialFrom("192.0.2.1"), []exchange{count})
+}
+
 // A client's address is the one its front gives, never the connection's own, which is the host's: a request whose
 // header gives none, or more than one, counts as the zero Addr, which the budget counts as a network of its own.
 func TestAClientsAddressIsTheOneItsFrontGives(t *testing.T) {

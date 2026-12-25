@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -113,6 +114,12 @@ func serveWorld(t *testing.T, w *world, clock ws.Clock) *live {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return serveOn(t, w, clock, listener)
+}
+
+// serveOn serves as serveWorld does, on listener, whose address is a loopback port.
+func serveOn(t *testing.T, w *world, clock ws.Clock, listener net.Listener) *live {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	counted := newTally()
 	s := &server{store: w.store, route: route, clock: clock, log: w.log, count: counted.add,
@@ -283,5 +290,53 @@ func TestTheRelayDropsAConnectionThatDoesntAnswerItsPing(t *testing.T) {
 				t.Errorf("got %v, want the connection lost", err)
 			}
 		})
+	}
+}
+
+// failingOnce is a listener whose first Accept fails as a network can for a moment, which an HTTP server writes a
+// line to its error log for, and accepts again after.
+type failingOnce struct {
+	net.Listener
+	failed atomic.Bool
+}
+
+// Accept fails the first time, and accepts from then on.
+func (l *failingOnce) Accept() (net.Conn, error) {
+	if l.failed.CompareAndSwap(false, true) {
+		return nil, momentaryError{}
+	}
+	return l.Listener.Accept()
+}
+
+// momentaryError is a network's failure that passes, as a net.Error reports one.
+type momentaryError struct{}
+
+// Error says what failed.
+func (momentaryError) Error() string { return "a moment's failure" }
+
+// Timeout reports that the failure isn't a timeout.
+func (momentaryError) Timeout() bool { return false }
+
+// Temporary reports that the failure passes.
+func (momentaryError) Temporary() bool { return true }
+
+// The HTTP server's own error log, whose lines can name clients' addresses, writes nothing: the relay counts each of
+// its lines, here the one it writes when accepting a connection fails for a moment, and serves on.
+func TestTheHTTPServersErrorLogIsCountedNotWritten(t *testing.T) {
+	w := newWorld(t)
+	listener, err := net.Listen("tcp", loopback(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := serveOn(t, w, w.clock, &failingOnce{Listener: listener})
+	if got, want := ask(t, l.dial(), `["COUNT","c",{"search":"drill"}]`, 1),
+		[]string{`["COUNT","c",{"count":3}]`}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := l.counted.count(countHTTPErrors); got != 1 {
+		t.Errorf("%s counts %d, want 1", countHTTPErrors, got)
+	}
+	if lines, want := l.lines(), []string{"serving"}; !slices.Equal(lines, want) {
+		t.Errorf("logged %q, want %q", lines, want)
 	}
 }
