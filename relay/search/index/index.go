@@ -7,7 +7,6 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/search/doc"
-	"github.com/noidme-git/NamusKit/relay/search/query"
 	"github.com/noidme-git/NamusKit/relay/search/rank"
 )
 
@@ -140,35 +139,6 @@ func (x *Index) refusal(d doc.Doc, now time.Time) Outcome {
 		return Expired
 	}
 	return ""
-}
-
-// Search gives the scores of the documents q finds, in q's order, the first first, and no more than its filter's
-// limit: each names its document by ID, and gives its place in the order, as a cursor after it marks it.
-func (x *Index) Search(q query.Query) []rank.Score {
-	x.lock.Lock()
-	defer x.lock.Unlock()
-	now := x.now()
-	x.sweep(now)
-	request := rank.Request{Words: lookups(q), Order: rank.Order(q.Sort), Centre: q.Near}
-	stats := x.stats(request.Words)
-	found := x.find(q)
-	scores := make([]rank.Score, 0, len(found))
-	for _, e := range found {
-		scores = append(scores, x.ranker.Score(e.doc, request, stats, now))
-	}
-	slices.SortFunc(scores, rank.Compare)
-	if limit := q.Filter.Limit; limit != nil && *limit < int64(len(scores)) {
-		scores = scores[:max(*limit, 0)]
-	}
-	return scores
-}
-
-// Count gives how many documents q finds, whatever its filter's limit.
-func (x *Index) Count(q query.Query) int {
-	x.lock.Lock()
-	defer x.lock.Unlock()
-	x.sweep(x.now())
-	return len(x.find(q))
 }
 
 // hold takes d into every list it belongs in, after every document held before it; its address's tombstone, if it

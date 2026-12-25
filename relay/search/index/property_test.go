@@ -136,8 +136,12 @@ func act(w *world, m *model, r *rand.Rand, listings []pooled) (string, error) {
 // model leaves, or counts other than it finds.
 func compare(w *world, m *model) error {
 	q := w.query(text("drill"))
+	page, err := w.index.Search(q)
+	if err != nil {
+		return fmt.Errorf("Search: %w", err)
+	}
 	var got []string
-	for _, score := range w.index.Search(q) {
+	for _, score := range page.Scores {
 		got = append(got, score.ID)
 	}
 	slices.Sort(got)
@@ -155,8 +159,12 @@ func compare(w *world, m *model) error {
 	if want := m.found(w.clock.Now()); !slices.Equal(got, want) {
 		return fmt.Errorf("drill finds %v, want %v", shorts(got), shorts(want))
 	}
-	if counted := w.index.Count(q); counted != len(got) {
-		return fmt.Errorf("it counts %d, but finds %d", counted, len(got))
+	tally, err := w.index.Count(q)
+	if err != nil {
+		return fmt.Errorf("Count: %w", err)
+	}
+	if tally.Docs != len(got) {
+		return fmt.Errorf("it counts %d, but finds %d", tally.Docs, len(got))
 	}
 	return nil
 }

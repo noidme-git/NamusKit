@@ -15,10 +15,12 @@ type Limits struct {
 	// forgotten tombstone kept out is taken if it's given again. What evictions name is no tombstone: it's kept for
 	// good. At least 1.
 	Tombstones int `json:"tombstones"`
+	// Postings is the most postings one query may scan: its cost cap. At least 1.
+	Postings int `json:"postings"`
 }
 
 // keepable reports whether an index can keep the limits: each at least 1, so one left out of a profile, which reads
 // as 0, is refused rather than read as no limit.
 func (l Limits) keepable() bool {
-	return l.Docs >= 1 && l.Tombstones >= 1
+	return l.Docs >= 1 && l.Tombstones >= 1 && l.Postings >= 1
 }

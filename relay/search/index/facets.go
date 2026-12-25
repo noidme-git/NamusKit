@@ -50,18 +50,6 @@ func amount(price nip99.Price) (float64, bool) {
 	return number, err == nil
 }
 
-// union gives the documents the lists of any of keys hold, each once, in the order the index took them.
-func union[K comparable](lists map[K]postings, keys []K) postings {
-	var found postings
-	for _, key := range keys {
-		found = append(found, lists[key]...)
-	}
-	slices.SortFunc(found, func(a, b *entry) int {
-		return cmp.Compare(a.slot, b.slot)
-	})
-	return slices.Compact(found)
-}
-
 // byPrice orders documents with a price, the cheapest first, then in the order the index took them.
 func byPrice(a, b *entry) int {
 	if order := cmp.Compare(a.price, b.price); order != 0 {

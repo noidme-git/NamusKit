@@ -43,3 +43,38 @@ func takeOut[K comparable](lists map[K]postings, key K, e *entry) {
 		delete(lists, key)
 	}
 }
+
+// listsOf gives the list lists keeps under each of keys, in keys' order; an empty one for a key it keeps none under.
+func listsOf[K comparable](lists map[K]postings, keys []K) [][]*entry {
+	found := make([][]*entry, len(keys))
+	for index, key := range keys {
+		found[index] = lists[key]
+	}
+	return found
+}
+
+// postingsIn is how many postings lists hold together, a document in two of them counted in each: what reading them
+// scans.
+func postingsIn(lists [][]*entry) int {
+	count := 0
+	for _, list := range lists {
+		count += len(list)
+	}
+	return count
+}
+
+// joined gives the documents any of lists holds, each once: the one list as it is, in its own order, or the lists'
+// documents in the order the index took them.
+func joined(lists [][]*entry) []*entry {
+	if len(lists) == 1 {
+		return lists[0]
+	}
+	var found []*entry
+	for _, list := range lists {
+		found = append(found, list...)
+	}
+	slices.SortFunc(found, func(a, b *entry) int {
+		return cmp.Compare(a.slot, b.slot)
+	})
+	return slices.Compact(found)
+}

@@ -128,7 +128,7 @@ type world struct {
 
 // roomy are limits no test's index meets, but those that test a limit.
 func roomy() index.Limits {
-	return index.Limits{Docs: 1000, Tombstones: 1000}
+	return index.Limits{Docs: 1000, Tombstones: 1000, Postings: 1000}
 }
 
 // newWorld makes an empty index with roomy limits, as newWorldWith makes one.
@@ -181,20 +181,37 @@ func (w *world) query(filter nostr.Filter) query.Query {
 	return q
 }
 
-// search gives the listing numbers of what filter finds, in their order, after checking that Count counts them.
+// search gives the listing numbers of what filter finds, in their order, after checking that Count counts them,
+// failing the test when either refuses it.
 func (w *world) search(filter nostr.Filter) []int {
 	w.t.Helper()
 	q := w.query(filter)
+	page, err := w.index.Search(q)
+	if err != nil {
+		w.t.Fatalf("Search: %v", err)
+	}
+	found := w.numbers(page.Scores)
+	tally, err := w.index.Count(q)
+	if err != nil {
+		w.t.Fatalf("Count: %v", err)
+	}
+	if tally.Docs != len(found) && filter.Limit == nil {
+		w.t.Errorf("Count = %d, but Search found %d", tally.Docs, len(found))
+	}
+	return found
+}
+
+// numbers gives the listing numbers of the documents scores name, in their order, failing the test at an ID that
+// isn't a listing's.
+func (w *world) numbers(scores []rank.Score) []int {
+	w.t.Helper()
 	var found []int
-	for _, score := range w.index.Search(q) {
+	for _, score := range scores {
 		n, err := strconv.ParseInt(score.ID, 16, 64)
 		if err != nil {
 			w.t.Fatalf("Search gave %q, not a listing's ID", score.ID)
 		}
 		found = append(found, int(n))
-	}
-	if counted := w.index.Count(q); counted != len(found) && filter.Limit == nil {
-		w.t.Errorf("Count = %d, but Search found %d", counted, len(found))
 	}
 	return found
 }

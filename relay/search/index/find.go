@@ -8,36 +8,46 @@ import (
 	"github.com/noidme-git/NamusKit/relay/search/query"
 )
 
-// find gives the documents that meet every condition of q.
-func (x *Index) find(q query.Query) []*entry {
+// find gives the documents that meet every condition of q, and how many postings it scanned: those of the lists
+// it takes its candidates from, the narrowest of q's. It refuses with ErrTooCostly, scanning none, when those lists
+// hold more postings than the limit.
+func (x *Index) find(q query.Query) ([]*entry, int, error) {
 	words := lookups(q)
+	lists := x.narrowest(q, words)
+	scanned := postingsIn(lists)
+	if scanned > x.limits.Postings {
+		return nil, 0, ErrTooCostly
+	}
 	var found []*entry
-	for _, e := range x.narrowest(q, words) {
+	for _, e := range joined(lists) {
 		if x.matches(e, q, words) {
 			found = append(found, e)
 		}
 	}
-	return found
+	return found, scanned, nil
 }
 
-// narrowest gives the shortest list that holds every document q can find: the postings of one of its words, the
-// documents one of its tag conditions takes, those in its area, those with the value one of its specs names, or
-// those priced in its range; or every document held, when it has none of these.
-func (x *Index) narrowest(q query.Query, words []string) []*entry {
-	shortest := []*entry(x.all)
-	consider := func(list []*entry) {
-		if len(list) < len(shortest) {
-			shortest = list
+// narrowest gives the lists whose documents, joined, hold every document q can find, with the fewest postings (a
+// posting is one document in one list): the postings of one of its words, the lists of one of its tag conditions'
+// values, those of its area's cells, the list of the value one of its specs names, or the documents priced in its
+// range; or every document held, when it has none of these. It counts their postings without joining them, so only
+// the lists it gives are read.
+func (x *Index) narrowest(q query.Query, words []string) [][]*entry {
+	narrowest := [][]*entry{x.all}
+	fewest := len(x.all)
+	consider := func(lists ...[]*entry) {
+		if count := postingsIn(lists); count < fewest {
+			narrowest, fewest = lists, count
 		}
 	}
 	for _, word := range words {
 		consider(x.words[word])
 	}
 	for name, values := range q.Filter.Tags {
-		consider(x.tagged(name, values))
+		consider(x.tagged(name, values)...)
 	}
 	if q.Area != nil {
-		consider(union(x.cells, q.Area.Cells))
+		consider(listsOf(x.cells, q.Area.Cells)...)
 	}
 	for _, spec := range q.Specs {
 		if spec.Range == nil {
@@ -47,23 +57,23 @@ func (x *Index) narrowest(q query.Query, words []string) []*entry {
 	if q.Price != nil {
 		consider(x.pricedIn(*q.Price))
 	}
-	return shortest
+	return narrowest
 }
 
-// tagged gives the documents with one of values among their tags named name: their topics (t), cells (g) or labels
-// in the namespace (l). A document keeps no other tag, so no document has another.
-func (x *Index) tagged(name string, values []string) postings {
+// tagged gives the lists of the documents with each of values among their tags named name: their topics (t), cells
+// (g) or labels in the namespace (l). A document keeps no other tag, so for another name there are none.
+func (x *Index) tagged(name string, values []string) [][]*entry {
 	switch name {
 	case "t":
-		return union(x.topics, values)
+		return listsOf(x.topics, values)
 	case "g":
-		return union(x.cells, values)
+		return listsOf(x.cells, values)
 	case "l":
 		labels := make([]label, len(values))
 		for index, value := range values {
 			labels[index] = labelOf(value)
 		}
-		return union(x.labels, labels)
+		return listsOf(x.labels, labels)
 	}
 	return nil
 }

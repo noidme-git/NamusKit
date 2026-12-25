@@ -27,6 +27,8 @@ func TestNewRefusesLimitsAnIndexCantKeep(t *testing.T) {
 		{"documents below zero", func() index.Limits { l := roomy(); l.Docs = -1; return l }()},
 		{"no tombstones", func() index.Limits { l := roomy(); l.Tombstones = 0; return l }()},
 		{"tombstones below zero", func() index.Limits { l := roomy(); l.Tombstones = -1; return l }()},
+		{"no postings a query may scan", func() index.Limits { l := roomy(); l.Postings = 0; return l }()},
+		{"postings below zero", func() index.Limits { l := roomy(); l.Postings = -1; return l }()},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -114,6 +116,60 @@ func TestTheIndexForgetsItsOldestTombstonesPastItsLimit(t *testing.T) {
 		if got := w.put(step.put); got != step.want {
 			t.Errorf("%s: Put = %q, want %q", step.name, got, step.want)
 		}
+	}
+}
+
+func TestASearchReportsThePostingsItScannedAndStopsAtTheLimit(t *testing.T) {
+	limits := roomy()
+	limits.Postings = 4
+	w := newWorldWith(t, limits)
+	price := func(amount string) []string { return []string{"price", amount, "XYZ"} }
+	w.put(listing(1, "drill", []string{"t", "tools"}, price("10")))
+	w.put(listing(2, "drill", []string{"t", "tools"}, []string{"t", "garden"}, price("20")))
+	w.put(listing(3, "drill", []string{"t", "garden"}))
+	w.put(listing(4, "drill"))
+	w.put(listing(5, "drill"))
+	w.put(listing(6, "saw"))
+	topics := func(values ...string) nostr.Filter {
+		return nostr.Filter{Tags: map[string][]string{"t": values}}
+	}
+	tests := []struct {
+		name    string
+		filter  nostr.Filter
+		found   []int
+		scanned int // the postings of the lists it takes its candidates from: the narrowest of a query's
+		err     error
+	}{
+		{"a word one listing holds: its one posting", text("saw"), []int{6}, 1, nil},
+		{"two words: the rarer's postings, though none holds both", text("drill saw"), nil, 1, nil},
+		{"a category and a word: the category's", with(topics("tools"), "drill"), []int{1, 2}, 2, nil},
+		{"either of two categories: both lists', one listing in each, at the limit",
+			with(topics("tools", "garden"), "drill"), []int{1, 2, 3}, 4, nil},
+		{"a price range and a word: the prices in the range", text("drill price:10..20"), []int{1, 2}, 2, nil},
+		{"a word five listings hold: past the limit, refused before a scan", text("drill"), nil, 0,
+			index.ErrTooCostly},
+		{"nothing to narrow by: every listing, past the limit", text("sort:new"), nil, 0, index.ErrTooCostly},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			q := w.query(test.filter)
+			page, err := w.index.Search(q)
+			if !errors.Is(err, test.err) {
+				t.Fatalf("Search: %v, want %v", err, test.err)
+			}
+			if got := sorted(w.numbers(page.Scores)); !slices.Equal(got, test.found) || page.Scanned != test.scanned {
+				t.Errorf("Search found %v, scanning %d, want %v, scanning %d", got, page.Scanned, test.found,
+					test.scanned)
+			}
+			tally, err := w.index.Count(q)
+			if !errors.Is(err, test.err) {
+				t.Fatalf("Count: %v, want %v", err, test.err)
+			}
+			if tally.Docs != len(test.found) || tally.Scanned != test.scanned {
+				t.Errorf("Count = %d, scanning %d, want %d, scanning %d", tally.Docs, tally.Scanned, len(test.found),
+					test.scanned)
+			}
+		})
 	}
 }
 
