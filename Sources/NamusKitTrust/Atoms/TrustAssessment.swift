@@ -19,7 +19,9 @@ public struct TrustAssessment: Sendable, Hashable {
 
     /// Where the person stands.
     public var standing: Standing
-    /// The person's marks that count: about them, from issuers the policy trusts, and valid when assessed.
+    /// The person's marks that count: about them, from issuers the policy trusts, and valid when assessed, each
+    /// issuer's mark once. A mark's identifier is unique only among its issuer's marks, so two issuers' marks may share
+    /// one: a list tells the marks apart by issuer and identifier together.
     public var marks: [VerificationMark]
     /// Whether the person's account is new: first seen within the policy's age for a new account, or never seen by
     /// any source. It's told whatever the standing, so a screen decides whether to show it for the person using the

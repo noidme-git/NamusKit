@@ -37,8 +37,8 @@ first saw it, and while no source has: change `newAccountAge` and `knownDistance
 
 ## Ask a trust book
 
-A ``TrustBook`` asks every source at once, merges and weighs their answers, and keeps them for an hour. Make one when
-the app starts, and add it to the app's data wipe:
+A ``TrustBook`` asks every source at once, merges and weighs their answers, and keeps each source's for an hour. Make
+one when the app starts, and add it to the app's data wipe:
 
 ```swift
 let book = TrustBook(
@@ -59,9 +59,9 @@ let assessments = await book.assessments(of: Set(rows.map(\.person)))
 ```
 
 The book waits for each source at most its time limit, 5 seconds by default, and answers with what the others know. It
-doesn't keep an answer a source dropped out of, so the next question asks again. When the app learns something new of
-a person, such as when they become a contact, it calls ``TrustBook/invalidate(_:)``, and the next question about them
-asks the sources.
+keeps the others' answers, and the next question asks again only the source that dropped out, so contacts the person
+hasn't allowed yet cost one question to that source alone. When the app learns something new of a person, such as when
+they become a contact, it calls ``TrustBook/invalidate(_:)``, and the next question about them asks the sources.
 
 ## Show the answers
 
