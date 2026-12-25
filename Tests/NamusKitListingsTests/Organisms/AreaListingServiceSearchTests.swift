@@ -196,6 +196,19 @@ extension AreaListingServiceSearchTests {
         #expect(reads.map(\.cover) == [AreaCover(cells: [cell]), .everywhere])
     }
 
+    @Test("A region whose cell no listing is filed in, shorter than 3 or longer than 6, is read everywhere")
+    func aRegionOfNoFilingLengthIsReadEverywhere() async throws {
+        let fixture = AreaListingFixture(posts: [AreaListingFixture.post(1)])
+        let codes = [2, 7].map { Geohash(AreaListingFixture.town, length: $0).rawValue }
+
+        for code in codes {
+            _ = try await fixture.service.search(ListingQuery(area: .region(code)), page: nil)
+        }
+
+        let reads = await Self.pageReads(of: fixture.area)
+        #expect(reads.map(\.cover) == [.everywhere, .everywhere])
+    }
+
     @Test("A region the app knows finds the listings filed in its cells, whatever region they name")
     func knownRegionFindsItsCells() async throws {
         let cell = Geohash(AreaListingFixture.town, length: 5)

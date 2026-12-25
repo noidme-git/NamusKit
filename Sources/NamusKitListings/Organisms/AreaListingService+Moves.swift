@@ -215,7 +215,7 @@ extension AreaListingService {
         guard let coordinate = listing.content.locality?.coordinate else {
             throw .invalid([ListingProblem(.locality, .missing)])
         }
-        let scope = AreaScope(coordinate, lengths: 3...6)
+        let scope = AreaScope(coordinate, lengths: ListingIndexing.cellLengths)
         var content = listing.content
         content.locality?.coordinate = scope.center
         let body = Listing(

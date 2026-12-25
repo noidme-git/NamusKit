@@ -41,8 +41,9 @@ public struct SavedSearchSchedule: Sendable, Hashable {
         return date.timeIntervalSince(lastAlertDate) >= interval.timeInterval
     }
 
-    /// The least time between two alerts of a search whose alerts are `alerts`; nil when they're off.
-    private func interval(for alerts: SavedSearch.Alerts) -> Duration? {
+    /// The least time between two alerts of a search whose alerts are `alerts`: the quiet period as they come, a day,
+    /// or a week; nil when they're off.
+    public func interval(for alerts: SavedSearch.Alerts) -> Duration? {
         switch alerts {
         case .off: nil
         case .asTheyCome: quietPeriod
