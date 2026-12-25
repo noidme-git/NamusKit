@@ -86,18 +86,27 @@ func importLines(t *testing.T, events ...nostr.Event) []byte {
 	return lines
 }
 
-// observeStoreFact replays each store case of the fact with the ID given on a relay of its own, and gives strfry's
-// outcome of each, by the case's name.
-func observeStoreFact(t *testing.T, id string) map[string]storeOutcome {
+// judgeStoreFact replays each store case of the fact with the ID given on a relay of its own, a subtest each, and
+// holds strfry's outcome of every case, by the case's name, to the fact's record (judgeRun). A case with no outcome
+// leaves the fact unjudged: one that skipped, where Docker can't run the relay, skips the test too, and one that
+// failed fails it.
+func judgeStoreFact(t *testing.T, id string) {
 	t.Helper()
 	cases := storeCases(t)
 	outcomes := map[string]storeOutcome{}
 	for _, name := range casesOf(id) {
-		t.Run(name, func(t *testing.T) {
+		passed := t.Run(name, func(t *testing.T) {
 			outcomes[name] = replayOnStrfry(t, cases[name])
 		})
+		if _, observed := outcomes[name]; observed {
+			continue
+		}
+		if passed {
+			t.Skipf("harness: the case %s skipped, so the fact goes unjudged", name)
+		}
+		return
 	}
-	return outcomes
+	judgeRun(t, id, outcomes)
 }
 
 // replayOnStrfry sends the case's steps to a relay of its own, made afresh from a moment from now (replay), each on
@@ -163,11 +172,11 @@ func TestWhetherStrfryImportCallsThePlugin(t *testing.T) {
 }
 
 func TestWhatStrfryDoesWithAnOlderVersion(t *testing.T) {
-	judgeRun(t, "older-version", observeStoreFact(t, "older-version"))
+	judgeStoreFact(t, "older-version")
 }
 
 func TestWhenStrfryStopsServingAnExpiredEvent(t *testing.T) {
-	judgeRun(t, "expiry", observeStoreFact(t, "expiry"))
+	judgeStoreFact(t, "expiry")
 }
 
 func TestWhetherStrfryDeletesExpiredEventsItself(t *testing.T) {
@@ -193,7 +202,7 @@ func TestWhetherStrfryDeletesExpiredEventsItself(t *testing.T) {
 }
 
 func TestWhatADeletionByAddressTakesDown(t *testing.T) {
-	judgeRun(t, "deletion-by-address", observeStoreFact(t, "deletion-by-address"))
+	judgeStoreFact(t, "deletion-by-address")
 }
 
 func TestWhetherStrfryDeleteFilterDeletesAnAddressAndKeepsItOut(t *testing.T) {
