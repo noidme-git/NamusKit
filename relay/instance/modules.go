@@ -102,6 +102,8 @@ type Module struct {
 	ConnectionLog bool `json:"connectionLog"`
 	// Retention is how long the module's stores keep what they hold.
 	Retention Retention `json:"retention"`
+	// Resources are the most of its host the module's service may take, or nil to leave it unbounded.
+	Resources *Resources `json:"resources"`
 }
 
 // App is one app a shared module serves.
@@ -194,6 +196,7 @@ func (m Module) check(c *checker, at string, hostnames []string) {
 		c.refuse(at+".nip11", NotTaken)
 	}
 	m.checkRetention(c, at)
+	m.checkResources(c, at)
 }
 
 // check checks one app of a shared module, given the module's apps before it.
