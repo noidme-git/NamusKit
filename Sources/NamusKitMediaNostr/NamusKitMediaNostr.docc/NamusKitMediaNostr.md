@@ -40,7 +40,8 @@ thumbnail, each as a file of its own:
 - Each upload carries a kind-24242 authorization the signer signs for that one file, on that one server, for a short
   while, and the server's answer must describe those bytes.
 - With `copies` above 1, each next server is asked to copy the file from the first (BUD-04), so the device sends it
-  once.
+  once. Each fetches it from the first server at once, so that server must serve a new file as soon as it takes it:
+  one that holds new files back, such as until a safety check passes, fails every publish that keeps copies.
 
 A server never changes a file, so a photo is resized and stripped on the device first. Taking a photo down deletes
 it and its thumbnail, by their hashes, from every one of the host's servers, those past its copies too, so a copy

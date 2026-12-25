@@ -64,7 +64,9 @@ public struct BlossomPhotoHost: PhotoHost {
     ///   - servers: The servers photos are published to, the first one's address theirs, then those that keep the
     ///     copies, in order: each one of `client`'s servers. A takedown reaches all of them, past `copies` too.
     ///   - signer: Signs each file's authorizations: the key a server keeps the files as, which takes them down.
-    ///   - copies: How many servers keep each file, the first included: 1 by default.
+    ///   - copies: How many servers keep each file, the first included: 1 by default. Each next server copies a file
+    ///     from the first as soon as it's uploaded, so with more than 1 the first server must serve a new file at once;
+    ///     one that holds new files back, such as until a safety check passes, fails each publish.
     ///   - log: Where the host logs, under "media-nostr", what it publishes and takes down and what fails: sizes,
     ///     counts and errors, never a file's hash, its address or a server. Its requests log under the client's
     ///     categories.
