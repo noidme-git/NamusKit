@@ -156,7 +156,7 @@ struct BlockStoreHarness {
         let signer = LocalSigner(owner)
         let list = ListEvent(kind: .muteList, publicItems: publicItems, privateItems: privateItems)
         let date = Samples.now.addingTimeInterval(-age)
-        return try await list.event(sealedBy: signer, createdAt: date).signed(by: signer)
+        return try await list.unsigned(sealedBy: signer, createdAt: date).signed(by: signer)
     }
 
     /// A list of the owner's whose private items another app sealed with NIP-04, which the kit doesn't open.
