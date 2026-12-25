@@ -386,8 +386,13 @@ func TestTheProgramBuildsTheRulesOfEveryRulePackage(t *testing.T) {
 		`{"rule": "mediaurls", "options": {"kinds": [30402], "prefixes": ["https://blobs.example.org/"], "max": 4}}`,
 		// package quota's
 		`{"rule": "quota", "options": {"kinds": [30402], "newPerDay": 5}}`,
+		// package content's, with the screen beside the profile
+		`{"rule": "content", "options": {"screen": "@lists/screen.json", "fields": [{"kinds": [30402], "content": true}],
+			"on": [{"classes": ["contact"], "action": "reject"}]}}`,
 	}
-	p := startPolicy(t, policyFlags(t, profileJSON("", rules...))...)
+	folder := testkit.TempDir(t, map[string]string{"profile.json": profileJSON("", rules...),
+		"lists/screen.json": watchScreen})
+	p := startPolicy(t, "--profile", filepath.Join(folder, "profile.json"), "--state", t.TempDir())
 	bike := signedEvent(t, "alice", 30402, clockAt(10, 0, 0), [][]string{{"d", "bike"}}, "a bike")
 	talk(t, p, []exchange{{"a listing every rule takes", newRequest(t, bike, clockAt(10, 0, 0), homeAddress),
 		accepted(bike)}})

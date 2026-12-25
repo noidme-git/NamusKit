@@ -17,6 +17,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy/plugin"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
 	"github.com/noidme-git/NamusKit/relay/reload"
+	"github.com/noidme-git/NamusKit/relay/spool"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
@@ -34,7 +35,8 @@ const (
 	// (chain.BadRuleID), so no rule's counter takes its name.
 	countRefusedOther = "refused.other_rules"
 	// countErrors counts the requests the plugin failed to decide on: a line it can't read, a request of another
-	// type, a rule's failure; and each rule that failed as it recorded what an event teaches.
+	// type, a rule's failure; each rule that failed as it recorded what an event teaches; and each ticket draft it
+	// couldn't write.
 	countErrors = "errors"
 )
 
@@ -43,27 +45,36 @@ const (
 const networkClass ratelimit.Class = "source"
 
 // policyPlugin is the plugin, started: the profile it decides with, kept current as its files change, the facts it
-// decides on, and how it names networks and counts what it does.
+// decides on, how it names networks and counts and logs what it does, and where the ticket drafts its rules open go.
 type policyPlugin struct {
 	rules         *reload.File[*builtProfile]
 	store         *facts.Store
 	keyer         ratelimit.Keyer
 	clock         clock
 	counts        *counts.Counts
+	log           func(line string)
 	refused       map[string]string // the counter of each rule's refusals, by the rule's ID, from the first build
+	tray          *draftTray        // the drafts the rules opened for the event decided last; nil without --drafts
+	drafts        *spool.Spool      // the spool of --drafts, which the drafts are written to; nil without it
 	stopCounts    context.CancelFunc
 	countsStopped chan struct{}
 }
 
 // start starts the plugin o describes, logging to log: it builds the profile from its files (ruleFiles) and opens
-// the ban file, keeping both current, each with hangups of its own that notify registers, opens the facts, and starts
-// the counts. Its error names the flag of what it couldn't start with, as a fileFault when it's a file's.
+// the ban file, keeping both current, each with hangups of its own that notify registers, opens the facts and the
+// spool its rules' ticket drafts go to, if it takes them, and starts the counts. Its error names the flag of what it
+// couldn't start with, as a fileFault when it's a file's.
 func start(o options, log func(line string), notify func(c chan<- os.Signal)) (*policyPlugin, error) {
 	var now clock = systemClock{}
 	if !o.testClock.IsZero() {
 		now = newRequestClock(o.testClock)
 	}
 	build := &ruleFiles{profile: o.profile, catalogue: o.catalogue}
+	var tray *draftTray
+	if o.drafts != "" {
+		tray = &draftTray{}
+		build.drafts = tray.open
+	}
 	rules, err := reload.OpenFiles(filepath.Base(o.profile), build.load,
 		reload.Options{Now: now.Now, Signals: hangups(notify), Log: log})
 	if err != nil {
@@ -91,8 +102,15 @@ func start(o options, log func(line string), notify func(c chan<- os.Signal)) (*
 		store.Close()
 		return nil, err // the names are the plugin's own, and counts.IsName passed each
 	}
-	p := &policyPlugin{rules: rules, store: store, keyer: keyer, clock: now, counts: hourly, refused: refused,
-		countsStopped: make(chan struct{})}
+	var drafts *spool.Spool
+	if o.drafts != "" {
+		if drafts, err = spool.Open(o.drafts); err != nil {
+			store.Close()
+			return nil, fileFault{flag: "--drafts", err: reload.Describe(err)}
+		}
+	}
+	p := &policyPlugin{rules: rules, store: store, keyer: keyer, clock: now, counts: hourly, log: log,
+		refused: refused, tray: tray, drafts: drafts, countsStopped: make(chan struct{})}
 	var running context.Context
 	running, p.stopCounts = context.WithCancel(context.Background())
 	go func() {
@@ -128,11 +146,17 @@ func countNames(ids []string) (names []string, refused map[string]string) {
 	return append(names, countRefusedOther, countErrors), refused
 }
 
-// stop stops the plugin's counts, and closes its facts, returning the error closing them.
+// stop stops the plugin's counts, and closes its facts and its spool, returning the first error closing them.
 func (p *policyPlugin) stop() error {
 	p.stopCounts()
 	<-p.countsStopped
-	return p.store.Close()
+	err := p.store.Close()
+	if p.drafts != nil {
+		if closed := p.drafts.Close(); err == nil {
+			err = closed
+		}
+	}
+	return err
 }
 
 // serve answers the relay's requests on in, a line each, writing each reply to out, until in ends. It returns an
@@ -184,9 +208,9 @@ func readLine(lines *bufio.Reader) (line []byte, tooLong bool, err error) {
 }
 
 // answer is the reply to the request line gives, from the profile as its files are at the request's time: the chain's
-// decision about its event, which the chain then records in the facts; the chain's failure, for a line that isn't a
-// request the plugin reads; and nil, for no reply, for a request of another type when the profile leaves those
-// unanswered.
+// decision about its event, which the chain then records in the facts, as the plugin then writes the ticket drafts
+// its rules opened as they recorded it; the chain's failure, for a line that isn't a request the plugin reads; and
+// nil, for no reply, for a request of another type when the profile leaves those unanswered.
 func (p *policyPlugin) answer(line []byte) []byte {
 	request, err := plugin.ParseRequest(line)
 	if err != nil {
@@ -203,7 +227,7 @@ func (p *policyPlugin) answer(line []byte) []byte {
 		Received: request.Received, Now: p.clock.Now()}
 	decision := current.chain.Decide(in, p.store)
 	failed := current.chain.Commit(in, decision, p.store)
-	p.count(decision, len(failed))
+	p.count(decision, len(failed)+p.writeDrafts())
 	return plugin.Reply(request.Event.ID, decision.Verdict)
 }
 
@@ -224,7 +248,8 @@ func (p *policyPlugin) source(request plugin.Request) policy.Source {
 	return source
 }
 
-// count counts the chain's decision about one event, and the rules that failed as they recorded what it teaches.
+// count counts the chain's decision about one event, and what failed as the plugin recorded what it teaches: the
+// rules that failed as they did, and the drafts it couldn't write.
 func (p *policyPlugin) count(decision chain.Decision, failedCommits int) {
 	switch {
 	case decision.Failed:
