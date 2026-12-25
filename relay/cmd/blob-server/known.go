@@ -10,6 +10,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 )
 
 // defaultMaxKnown is the most keys a namespace's relay knows at once when its profile gives no bound: some megabytes.
@@ -63,12 +64,13 @@ type knownAuthor struct {
 	at   int // its place in the heap
 }
 
-// newKnownAuthors makes the keys source's events make known, by p. The options are its follower's, as package follow
-// takes them, with the relay's scan as their Stored where it has one, as a scan reads a second's events whole; but for
-// its mode, which reads the stored events and then those that arrive, its resume point, which it has none of, and the
-// IDs it remembers, a page's: an event read twice is no harm. It refuses a MaxKeys below zero, and returns
-// follow.New's error for a filter of p's kinds no follower reads.
-func newKnownAuthors(source follow.Source, p knownProfile, options follow.Options) (*knownAuthors, error) {
+// newKnownAuthors makes the keys the relay's events make known, by p, as relay's follower reads them, its stored
+// events through the relay's scan where it has one, as a scan reads a second's events whole. The options are its
+// follower's, as package follow takes them, but for their Stored, which the link gives; its mode, which reads the
+// stored events and then those that arrive; its resume point, which it has none of; and the IDs it remembers, a
+// page's: an event read twice is no harm. It refuses a MaxKeys below zero, and returns follow.New's error for a filter
+// of p's kinds no follower reads.
+func newKnownAuthors(relay relaylink.Link, p knownProfile, options follow.Options) (*knownAuthors, error) {
 	if p.MaxKeys < 0 {
 		return nil, fmt.Errorf("known keys: maxKeys %w", belowZero)
 	}
@@ -95,7 +97,7 @@ func newKnownAuthors(source follow.Source, p knownProfile, options follow.Option
 		}
 	}
 	options.Mode, options.Resume, options.Window = follow.BackfillThenLive, nil, follow.DefaultPage
-	follower, err := follow.New(source, filter, options)
+	follower, err := relay.Follower(filter, options)
 	if err != nil {
 		return nil, err
 	}

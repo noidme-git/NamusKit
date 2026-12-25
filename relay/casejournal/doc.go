@@ -40,6 +40,9 @@
 //   - "shred" records that the case's material in the sealed store has been shredded, and takes no data.
 //   - "refer" refers a case to the staff queue its data names, {"queue":"queue.officer"}, or to the general queue,
 //     {"queue":""}, where every case opens.
+//   - "evidence" adds to a case's evidence the references into the sealed store its data names, {"refs": […]}, 1 to
+//     64 of them, those it doesn't hold yet: material sealed for it after it opened. A shredded case holds material
+//     again, and is shredded no longer.
 //   - "checkpoint", by the actor "system:journal" and about no case, vouches for every line before it.
 //   - "snapshot", by "system:journal", holds a case as it stood when the journal was compacted: its data is
 //     {"case": …}, with "traces" when it has any, "shredded", the time, once its material is, and "queue" while it's

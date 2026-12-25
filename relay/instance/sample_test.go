@@ -95,7 +95,7 @@ func TestTheSampleInstance(t *testing.T) {
 		Canaries: &instance.Canaries{Every: *duration(t, "5m"), Accepted: kind(1), Refused: kind(4),
 			Listing: &instance.CanaryListing{Kind: 30402, Category: "canary-reserved", Tags: [][]string{{"g", "u4pruy"}}},
 			Key:     secret(t, "#secret:monitor-key"),
-			Alerts:  &instance.Alerts{Webhook: &instance.WebhookAlerts{URL: secret(t, "#secret:alerts-webhook")}}},
+			Alerts:  &instance.Alerts{Webhook: &config.Webhook{URL: secret(t, "#secret:alerts-webhook")}}},
 		Secrets: map[string]instance.SecretPath{
 			"backup-credentials": "/etc/relay/secrets/backup-credentials",
 			"backup-key":         "/etc/relay/secrets/backup-key.pub",

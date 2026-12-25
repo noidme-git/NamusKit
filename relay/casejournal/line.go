@@ -27,6 +27,7 @@ const (
 	opTrace    = "trace"
 	opShred    = "shred"
 	opRefer    = "refer"
+	opEvidence = "evidence"
 	opSnapshot = "snapshot"
 )
 

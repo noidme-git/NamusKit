@@ -117,17 +117,19 @@ func states(t *testing.T, store *casejournal.Store, n cases.TicketNumber) []case
 	return passed
 }
 
-// runner is a fake executor.Runner. It records each step it runs, and answers as Answer says.
+// runner is a fake executor.Runner. It records each step it runs, with when it was given the step first started, and
+// answers as Answer says.
 type runner struct {
 	// Answer gives Run's answer for a step, and how many times it was run before, from 0; nil succeeds every time.
 	Answer func(step plans.Step, before int) error
 
-	lock sync.Mutex
-	ran  []plans.Step // every step Run was given, in order, failed ones too
+	lock    sync.Mutex
+	ran     []plans.Step // every step Run was given, in order, failed ones too
+	started []time.Time  // when Run was told each of those first started
 }
 
-// Run records step, then returns ctx's error when ctx has ended, or else Answer's.
-func (r *runner) Run(ctx context.Context, plan plans.Plan, step plans.Step) error {
+// Run records step and started, then returns ctx's error when ctx has ended, or else Answer's.
+func (r *runner) Run(ctx context.Context, plan plans.Plan, step plans.Step, started time.Time) error {
 	r.lock.Lock()
 	before := 0
 	for _, ran := range r.ran {
@@ -136,6 +138,7 @@ func (r *runner) Run(ctx context.Context, plan plans.Plan, step plans.Step) erro
 		}
 	}
 	r.ran = append(r.ran, step)
+	r.started = append(r.started, started)
 	r.lock.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
@@ -144,6 +147,20 @@ func (r *runner) Run(ctx context.Context, plan plans.Plan, step plans.Step) erro
 		return nil
 	}
 	return r.Answer(step, before)
+}
+
+// steps are the steps Run was given, in order.
+func (r *runner) steps() []plans.Step {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	return slices.Clone(r.ran)
+}
+
+// startedAt is when Run was told the step it was given at index, from 0, first started.
+func (r *runner) startedAt(index int) time.Time {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	return r.started[index]
 }
 
 // kinds are the kinds of the steps Run was given, in order.

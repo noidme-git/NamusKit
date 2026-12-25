@@ -36,6 +36,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/spool"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
@@ -219,9 +220,9 @@ func newFixtureOf(t *testing.T, specs ...spec) *fixture {
 			known = sp.known
 		}
 		sp.site, err = newSite(s.profile, siteParts{name: s.name, hosts: s.hosts, store: sp.store, index: index,
-			drafts: drafts, classifier: classifier, purger: sp.purger, known: known, source: s.relay, stored: s.stored,
-			ruleChecks: ruleChecks, bans: f.banned.Load, clock: f.clock, random: testkit.Random("keyer " + s.name),
-			log: f.lines.write})
+			drafts: drafts, classifier: classifier, purger: sp.purger, known: known,
+			relay: relaylink.Link{Live: s.relay, Stored: s.stored}, ruleChecks: ruleChecks, bans: f.banned.Load,
+			clock: f.clock, random: testkit.Random("keyer " + s.name), log: f.lines.write})
 		if err != nil {
 			t.Fatalf("newSite(%s): %v", s.name, err)
 		}

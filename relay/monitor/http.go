@@ -98,9 +98,9 @@ func httpClient(transport http.RoundTripper) *http.Client {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
-// checkHTTPURL refuses a URL a canary or a webhook doesn't send to: one that doesn't parse, of a scheme other than
-// https and http, with user info, a fragment or no host, or http:// to anything but a loopback address written as one,
-// as package ws takes ws:// only to one: cleartext goes no further than the machine.
+// checkHTTPURL refuses a URL a canary doesn't send to: one that doesn't parse, of a scheme other than https and http,
+// with user info, a fragment or no host, or http:// to anything but a loopback address written as one, as package ws
+// takes ws:// only to one: cleartext goes no further than the machine.
 func checkHTTPURL(rawURL string) error {
 	parsed, err := url.Parse(rawURL)
 	if err != nil || parsed.User != nil || strings.ContainsRune(rawURL, '#') || parsed.Hostname() == "" ||

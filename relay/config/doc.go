@@ -14,7 +14,8 @@
 // templates and classes, keeps the package's own rule.
 //
 // A Scope resolves a profile's references. A secret's value never sits in a profile or an instance file, only the
-// name of the file that holds it: RefuseInlineKeys refuses a value shaped like a key wherever a document gives it.
+// name of the file that holds it: RefuseInlineKeys refuses a value shaped like a key wherever a document gives it. A
+// Webhook names a webhook so: by the secret that holds its URL, and the one that holds its Authorization header.
 //
 // Level: atom.
 package config

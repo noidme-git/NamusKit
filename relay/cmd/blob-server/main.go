@@ -68,6 +68,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/journal"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/spool"
 )
@@ -176,16 +177,15 @@ func openSite(space namespaceConfig, clock follow.Clock, ruleChecks chan struct{
 	if err != nil {
 		return nil, closers, err
 	}
-	var source, stored follow.Source
+	var relay relaylink.Link
 	if space.Relay != nil {
-		source, stored, err = space.Relay.sources(clock)
+		relay, err = space.Relay.Open(clock)
 		if err != nil {
 			return nil, closers, err
 		}
 	}
 	s, err := newSite(p, siteParts{name: space.Name, hosts: space.Hosts, store: store, index: index, drafts: drafts,
-		source: source, stored: stored, ruleChecks: ruleChecks, bans: banned.List, clock: clock, random: rand.Reader,
-		log: log})
+		relay: relay, ruleChecks: ruleChecks, bans: banned.List, clock: clock, random: rand.Reader, log: log})
 	return s, closers, err
 }
 

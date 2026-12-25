@@ -18,6 +18,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/monitor/monitortest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/testkit"
+	"github.com/noidme-git/NamusKit/relay/webhook"
 	"github.com/noidme-git/NamusKit/relay/wrap"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
@@ -80,13 +81,24 @@ func webhookService(t *testing.T, status int) (string, <-chan webhookCall) {
 	return server.URL, calls
 }
 
-func TestAWebhookPostsARoundsAlertsAsJSON(t *testing.T) {
-	url, calls := webhookService(t, http.StatusOK)
-	webhook, err := monitor.NewWebhook(url+"/alerts", http.Header{"X-Token": {"a test token"}}, nil)
+// postingTo is a Webhook that posts through a webhook at rawURL, with header's headers.
+func postingTo(t *testing.T, rawURL string, header http.Header) *monitor.Webhook {
+	t.Helper()
+	hook, err := webhook.New(rawURL, webhook.Options{Header: header})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := webhook.Notify(context.Background(), roundsAlerts()); err != nil {
+	notifier, err := monitor.NewWebhook(hook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return notifier
+}
+
+func TestAWebhookPostsARoundsAlertsAsJSON(t *testing.T) {
+	url, calls := webhookService(t, http.StatusOK)
+	notifier := postingTo(t, url+"/alerts", http.Header{"X-Token": {"a test token"}})
+	if err := notifier.Notify(context.Background(), roundsAlerts()); err != nil {
 		t.Fatalf("Notify: %v", err)
 	}
 	// The service took the post before it answered, and Notify returned after the answer: the post is there now.
@@ -108,24 +120,25 @@ func TestAWebhookPostsARoundsAlertsAsJSON(t *testing.T) {
 
 func TestAWebhookFailsWhenItsServiceDoesntTakeTheAlerts(t *testing.T) {
 	tests := []struct {
-		name      string
-		status    int
-		wantWords string
+		name       string
+		status     int
+		wantStatus int // the status the failure gives; zero for none
 	}{
-		{"a service that takes them, with no content", http.StatusNoContent, ""},
-		{"a service that fails", http.StatusInternalServerError, "the webhook answered 500"},
-		{"a redirect, which the webhook doesn't follow", http.StatusFound, "the webhook answered 302"},
-		{"a service that refuses the credential", http.StatusUnauthorized, "the webhook answered 401"},
+		{"a service that takes them, with no content", http.StatusNoContent, 0},
+		{"a service that fails", http.StatusInternalServerError, http.StatusInternalServerError},
+		{"a redirect, which the webhook doesn't follow", http.StatusFound, http.StatusFound},
+		{"a service that refuses the credential", http.StatusUnauthorized, http.StatusUnauthorized},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			url, calls := webhookService(t, test.status)
-			webhook, err := monitor.NewWebhook(url+"/alerts", nil, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := wordsOf(webhook.Notify(context.Background(), roundsAlerts())); got != test.wantWords {
-				t.Errorf("got %q, want %q", got, test.wantWords)
+			err := postingTo(t, url+"/alerts", nil).Notify(context.Background(), roundsAlerts())
+			answered, failed := errors.AsType[webhook.StatusError](err)
+			switch {
+			case test.wantStatus == 0 && err != nil:
+				t.Errorf("Notify = %v, want nil", err)
+			case test.wantStatus != 0 && (!failed || answered.Status != test.wantStatus):
+				t.Errorf("Notify = %v, want the webhook's failure with the status %d", err, test.wantStatus)
 			}
 			if got := len(calls); got != 1 {
 				t.Errorf("the service was posted %d times, want once", got)
@@ -137,34 +150,39 @@ func TestAWebhookFailsWhenItsServiceDoesntTakeTheAlerts(t *testing.T) {
 // A webhook's URL may hold the service's credential, so an error that a webhook fails with holds it nowhere in its
 // chain.
 func TestAWebhookThatDoesntAnswerFailsWithoutItsURL(t *testing.T) {
-	webhook, err := monitor.NewWebhook("http://[::1]:1/hooks/a-credential", nil, nil)
-	if err != nil {
-		t.Fatal(err)
+	err := postingTo(t, "http://[::1]:1/hooks/a-credential", nil).Notify(context.Background(), roundsAlerts())
+	if !errors.Is(err, webhook.ErrNoAnswer) {
+		t.Errorf("got %v, want the webhook's failure to answer", err)
 	}
-	err = webhook.Notify(context.Background(), roundsAlerts())
-	if got := wordsOf(err); got != "the webhook didn't answer" {
-		t.Errorf("got %q", got)
-	}
-	for link := err; link != nil; link = errors.Unwrap(link) {
+	for _, link := range chainOf(err) {
 		if strings.Contains(link.Error(), "a-credential") {
 			t.Errorf("an error in the chain holds the URL: %v", link)
 		}
 	}
 }
 
-func TestNewWebhookRefusesAURLItDoesntPostTo(t *testing.T) {
-	for _, target := range []string{
-		"http://hooks.example.org/alerts",
-		"https://name:word@hooks.example.org/alerts",
-		"https://hooks.example.org/alerts#part",
-		"ftp://hooks.example.org/alerts",
-		"hooks.example.org/alerts",
-	} {
-		t.Run(target, func(t *testing.T) {
-			if _, err := monitor.NewWebhook(target, nil, nil); !errors.Is(err, monitor.ErrOptions) {
-				t.Errorf("got %v, want ErrOptions", err)
-			}
-		})
+// chainOf is every error err's chain holds, err first: each that Unwrap gives, one or several.
+func chainOf(err error) []error {
+	if err == nil {
+		return nil
+	}
+	chain := []error{err}
+	switch wrapped := err.(type) {
+	case interface{ Unwrap() error }:
+		chain = append(chain, chainOf(wrapped.Unwrap())...)
+	case interface{ Unwrap() []error }:
+		for _, each := range wrapped.Unwrap() {
+			chain = append(chain, chainOf(each)...)
+		}
+	}
+	return chain
+}
+
+// TestNewWebhookNeedsAWebhook: a Webhook posts through package webhook's, which checks the URL it posts to (each URL
+// it refuses is in that package's tests); NewWebhook refuses none.
+func TestNewWebhookNeedsAWebhook(t *testing.T) {
+	if _, err := monitor.NewWebhook(nil); !errors.Is(err, monitor.ErrOptions) {
+		t.Errorf("got %v, want ErrOptions", err)
 	}
 }
 
