@@ -2,7 +2,6 @@ package instance
 
 import (
 	"net/netip"
-	"net/url"
 	"slices"
 	"strconv"
 
@@ -234,10 +233,5 @@ func item(index int) string {
 // isTarget reports whether text is a backup target: an https link to a host, with no credentials, query or
 // fragment, or an absolute, clean folder.
 func isTarget(text string) bool {
-	if isAbsoluteClean(text) {
-		return true
-	}
-	link, err := url.Parse(text)
-	return err == nil && link.Scheme == "https" && link.Host != "" && link.User == nil && link.RawQuery == "" &&
-		link.Fragment == "" && !link.ForceQuery
+	return isAbsoluteClean(text) || isLink(text, "https")
 }

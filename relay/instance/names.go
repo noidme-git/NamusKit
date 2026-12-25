@@ -2,6 +2,7 @@ package instance
 
 import (
 	"io/fs"
+	"net/url"
 	"path"
 	"strings"
 )
@@ -51,6 +52,14 @@ func isHostname(text string) bool {
 // with no control characters.
 func isAbsoluteClean(text string) bool {
 	return text != "/" && strings.HasPrefix(text, "/") && path.Clean(text) == text && !hasControl(text)
+}
+
+// isLink reports whether text is a link of scheme to a host, with no user info, which may hold a credential, and no
+// query or fragment, an empty one included.
+func isLink(text, scheme string) bool {
+	link, err := url.Parse(text)
+	return err == nil && link.Scheme == scheme && link.Hostname() != "" && link.User == nil &&
+		!strings.ContainsAny(text, "?#")
 }
 
 // isRelativePath reports whether text is a relative path, with slashes, that stays inside its folder.

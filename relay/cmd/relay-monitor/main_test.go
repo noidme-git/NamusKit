@@ -316,7 +316,7 @@ func TestTheProgramChecksAnInstancesModulesAndAlertsItsOperatorUntilStopped(t *t
 		alert  func(t *testing.T, m *modules, p *program) string
 	}{
 		{"alerts by webhook", webhookAlerts, postedAlert},
-		{"alerts by gift wrap", `{"giftWrap":{"to":"` + npub + `"}}`, wrappedAlert},
+		{"alerts by gift wrap", `{"giftWrap":{"to":"` + npub + `","relay":"wss://relay.example.org/"}}`, wrappedAlert},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

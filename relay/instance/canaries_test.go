@@ -29,6 +29,7 @@ func TestTheCanariesNameTheMonitorsKeyAndWhereItsAlertsGo(t *testing.T) {
 	}
 	giftWrap := func(fields string) string { return `{"every":"5m","alerts":{"giftWrap":{` + fields + `}}}` }
 	webhook := func(fields string) string { return `{"every":"5m","alerts":{"webhook":{` + fields + `}}}` }
+	const messages = `"relay":"wss://messages.example.org/"`
 	at := func(path string, problem strict.Problem) strict.Errors {
 		return strict.Errors{{Path: path, Problem: problem}}
 	}
@@ -41,16 +42,18 @@ func TestTheCanariesNameTheMonitorsKeyAndWhereItsAlertsGo(t *testing.T) {
 		{"alerts by webhook", webhook(`"url":"#secret:alerts-webhook"`), nil},
 		{"alerts by webhook, with the credential its service asks for",
 			webhook(`"url":"#secret:alerts-webhook","authorization":"#secret:alerts-token"`), nil},
-		{"alerts by gift wrap", giftWrap(`"to":"` + operator + `"`), nil},
+		{"alerts by gift wrap", giftWrap(`"to":"` + operator + `",` + messages), nil},
 		{"alerts by gift wrap, in messages of a kind the operator's app reads",
-			giftWrap(`"to":"` + operator + `","kind":1`), nil},
+			giftWrap(`"to":"` + operator + `",` + messages + `,"kind":1`), nil},
+		{"alerts by gift wrap on a relay at a path and a port of its own",
+			giftWrap(`"to":"` + operator + `","relay":"wss://messages.example.org:8443/inbox"`), nil},
 		{"a key the instance doesn't name", `{"every":"5m","key":"#secret:monitor"}`,
 			at("$.canaries.key", config.UnknownSecret)},
 		{"a key written in its secret's place", `{"every":"5m","key":"/etc/relay/secrets/monitor.key"}`,
 			at("$.canaries.key", config.BadSecret)},
 		{"alerts on no channel", `{"every":"5m","alerts":{}}`, at("$.canaries.alerts", instance.OneChannel)},
-		{"alerts on two channels",
-			`{"every":"5m","alerts":{"webhook":{"url":"#secret:alerts-webhook"},"giftWrap":{"to":"` + operator + `"}}}`,
+		{"alerts on two channels", `{"every":"5m","alerts":{"webhook":{"url":"#secret:alerts-webhook"},` +
+			`"giftWrap":{"to":"` + operator + `",` + messages + `}}}`,
 			at("$.canaries.alerts", instance.OneChannel)},
 		{"a webhook with no URL", webhook(``), at("$.canaries.alerts.webhook.url", instance.Missing)},
 		{"a webhook's URL the instance doesn't name", webhook(`"url":"#secret:hook"`),
@@ -63,18 +66,45 @@ func TestTheCanariesNameTheMonitorsKeyAndWhereItsAlertsGo(t *testing.T) {
 		{"a webhook's credential written in its secret's place",
 			webhook(`"url":"#secret:alerts-webhook","authorization":"Bearer abcdefghijklmnopqrstuvwxyz"`),
 			at("$.canaries.alerts.webhook.authorization", config.InlineKey)},
-		{"a gift wrap to no key", giftWrap(``), at("$.canaries.alerts.giftWrap.to", instance.Missing)},
-		{"a gift wrap to a key that isn't an npub", giftWrap(`"to":"operator@example.org"`),
+		{"a gift wrap to no key", giftWrap(messages), at("$.canaries.alerts.giftWrap.to", instance.Missing)},
+		{"a gift wrap to a key that isn't an npub", giftWrap(`"to":"operator@example.org",` + messages),
 			at("$.canaries.alerts.giftWrap.to", instance.NotNPub)},
-		{"a gift wrap to a secret key", giftWrap(`"to":"nsec1qqqqqqqqqqqqqq"`),
+		{"a gift wrap to a secret key", giftWrap(`"to":"nsec1qqqqqqqqqqqqqq",` + messages),
 			at("$.canaries.alerts.giftWrap.to", config.InlineKey)},
-		{"a gift wrap of a kind out of range", giftWrap(`"to":"` + operator + `","kind":70000`),
+		{"a gift wrap of a kind out of range", giftWrap(`"to":"` + operator + `",` + messages + `,"kind":70000`),
 			at("$.canaries.alerts.giftWrap.kind", instance.BadKind)},
+		{"a gift wrap on no relay", giftWrap(`"to":"` + operator + `"`),
+			at("$.canaries.alerts.giftWrap.relay", instance.Missing)},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := instance.Parse([]byte(monitored(t, test.canaries)))
 			checkRefusals(t, err, test.want)
+		})
+	}
+}
+
+func TestAGiftWrapsAlertsGoOnARelaysSecureURL(t *testing.T) {
+	operator, err := seal.EncodeNPub(nostrtest.NewSigner("operator").PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, relay string
+	}{
+		{"cleartext", "ws://messages.example.org/"},
+		{"a URL that isn't a socket's", "https://messages.example.org/"},
+		{"no host", "wss:///inbox"},
+		{"user info", "wss://someone@messages.example.org/"},
+		{"a query", "wss://messages.example.org/?inbox"},
+		{"a fragment", "wss://messages.example.org/#inbox"},
+		{"no scheme", "messages.example.org"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := instance.Parse([]byte(monitored(t, `{"every":"5m","alerts":{"giftWrap":{"to":"`+operator+
+				`","relay":"`+test.relay+`"}}}`)))
+			checkRefusals(t, err, strict.Errors{{Path: "$.canaries.alerts.giftWrap.relay", Problem: instance.NotRelayURL}})
 		})
 	}
 }
@@ -107,9 +137,11 @@ func TestTheCanariesKeyAndAlertsAreReadAsTheyAreWritten(t *testing.T) {
 			Authorization: secret("#secret:alerts-token")}) {
 		t.Errorf("read %+v", byWebhook)
 	}
-	byGiftWrap := read(`{"every":"5m","alerts":{"giftWrap":{"to":"` + operator + `","kind":1}}}`)
+	byGiftWrap := read(`{"every":"5m","alerts":{"giftWrap":{"to":"` + operator +
+		`","relay":"wss://messages.example.org/","kind":1}}}`)
 	if byGiftWrap.Key != (config.Secret{}) || byGiftWrap.Alerts == nil || byGiftWrap.Alerts.Webhook != nil ||
-		*byGiftWrap.Alerts.GiftWrap != (instance.GiftWrapAlerts{To: operator, Kind: 1}) {
+		*byGiftWrap.Alerts.GiftWrap != (instance.GiftWrapAlerts{To: operator, Relay: "wss://messages.example.org/",
+			Kind: 1}) {
 		t.Errorf("read %+v", byGiftWrap)
 	}
 }

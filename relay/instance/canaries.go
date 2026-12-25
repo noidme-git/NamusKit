@@ -26,6 +26,8 @@ const (
 	OneChannel strict.Problem = "not one channel: alerts go by webhook or by gift wrap"
 	// NotNPub is a key alerts go to that isn't written as NIP-19 writes a public key, "npub1" and its characters.
 	NotNPub strict.Problem = "not a public key: NIP-19's npub"
+	// NotRelayURL is a relay's URL that isn't wss:// and a host, with no user info, query or fragment.
+	NotRelayURL strict.Problem = "not a relay's URL: wss:// and a host, with no user info, query or fragment"
 )
 
 // npubPrefix begins every public key NIP-19 writes.
@@ -81,10 +83,15 @@ type WebhookAlerts struct {
 }
 
 // GiftWrapAlerts is the key the monitor sends alerts to as private messages (NIP-17), each in a gift wrap (NIP-59)
-// from the monitor's key, published on the instance's relay.
+// from the monitor's key, and the relay it publishes them on.
 type GiftWrapAlerts struct {
 	// To is the operator's public key, as NIP-19's npub, which the monitor checks as it starts.
 	To string `json:"to"`
+	// Relay is the wss:// URL of a relay the operator reads private messages on, which the monitor publishes the
+	// alerts on, logging in with its key when the relay asks. An alert can't go through a relay that's down: one the
+	// instance runs, or one behind its gate, carries no alert that it, or the gate, is down. Name a relay the
+	// instance doesn't run for those, or send the alerts by webhook.
+	Relay string `json:"relay"`
 	// Kind is the kind of the messages, or zero for the monitor's own: NIP-17's private direct message.
 	Kind int `json:"kind"`
 }
@@ -106,6 +113,9 @@ func (a Alerts) check(c *checker, at string, secrets config.Scope) {
 	}
 	if c.required(at+".giftWrap.to", a.GiftWrap.To) && !strings.HasPrefix(a.GiftWrap.To, npubPrefix) {
 		c.refuse(at+".giftWrap.to", NotNPub)
+	}
+	if c.required(at+".giftWrap.relay", a.GiftWrap.Relay) && !isLink(a.GiftWrap.Relay, "wss") {
+		c.refuse(at+".giftWrap.relay", NotRelayURL)
 	}
 	c.kind(at+".giftWrap.kind", a.GiftWrap.Kind)
 }
