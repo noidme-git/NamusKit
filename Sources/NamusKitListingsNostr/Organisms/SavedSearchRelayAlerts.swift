@@ -9,64 +9,51 @@ import NamusKitPlacesNostr
 /// Keeps a matcher beside the app's relay watching the person's saved searches that alert, so they hear of new
 /// listings while the app is closed.
 ///
-/// Each search whose alerts are on, and whose area the matcher can watch, is registered with the matcher through an
-/// `AreaWatchRegistrar`; one removed, or whose alerts are turned off, is unregistered.
+/// Give the alerts the person's saved searches each time they change, and add their step to the app's data wipe:
+///
+/// ```swift
+/// let alerts = SavedSearchRelayAlerts(
+///     registrar: AreaWatchRegistrar(endpoint: matcherURL, signer: LocalSigner(watchesKey), labelNamespace: "ugc"),
+///     indexing: indexing,
+///     store: settings,
+///     policy: .init(schedule: center.policy.alertSchedule),
+///     log: log,
+///     pushPass: { _ in try await matcherPass() }
+/// )
+/// alerts.register(into: &registry)
+///
+/// // In a task that runs as long as the app does:
+/// for await snapshot in center.snapshots() {
+///     await alerts.sync(snapshot.savedSearches)
+/// }
+/// ```
+///
+/// Each search whose alerts are on is registered with the matcher through the `AreaWatchRegistrar`, and one removed,
+/// or whose alerts are turned off, is unregistered. A watch holds only what the matcher's filter needs:
+///
+/// - **Its area's cells.** A search around a point is watched from the point's cell at the policy's
+///   ``Policy/snappingLength``, covered with up to ``Policy/cellBudget`` cells; a search of a region, with the cells
+///   `regions` gives for its code. A search of everywhere isn't watched, since no matcher watches everywhere.
+/// - **What narrows it.** Its category's topic and the labels of the price bands it reaches, as
+///   `ListingIndexing.narrowing(of:)` gives them, which a search reading pages asks a backend for too.
+/// - **Its frequency.** The least time between two alerts, from the policy's ``Policy/schedule``.
+/// - The listings' kind, the app's sealed push pass, and an end, at most 30 days on.
+///
+/// The search's name, its words, its attributes and its exact prices stay on the device. The matcher's push says only
+/// how many new listings matched; the app checks the search on the device, with `ListingCenter.checkSavedSearches()`,
+/// and tells the person in its own words.
+///
+/// Each watch is registered again before it ends, once a quarter of its lifetime is left by default
+/// (``Policy/lifetimeLeftAtRenewal``), and when the search or the app's pass for it changes. A request that fails is
+/// tried again after the policy's ``Policy/retry`` backoff, or as long as a matcher that rate-limits it asks; a watch
+/// that ended meanwhile is registered again. The registrations are kept in the app's store, as digests of what each
+/// watch was sent and when it ends, never the watch or its pass, so a relaunch goes on from them and registers
+/// nothing twice. The data wipe's step withdraws every watch (``register(into:timeLimit:)``).
+///
+/// The alerts write under "listings-nostr.alerts" counts and outcomes only: never a search's name, area, category,
+/// prices or identifier, nor a pass. <doc:ListingsOverNostr#Alerts-while-the-app-is-closed> says what the matcher
+/// learns, and how to set the alerts up.
 public actor SavedSearchRelayAlerts {
-    /// How watches are made and kept.
-    public struct Policy: Sendable, Hashable {
-        /// How long each registration lasts, up to the matcher's 30 days (`AreaWatchRegistrar.maximumLifetime`).
-        public var lifetime: Duration
-        /// How much of a registration's lifetime is left when it's renewed, above 0 and below 1.
-        public var lifetimeLeftAtRenewal: Double
-        /// The waits before a registration, renewal or removal that failed is tried again.
-        public var retry: Backoff
-        /// How often each frequency of alerts lets the matcher alert: the least time between two alerts of a search,
-        /// as the app's `ListingCenter` checks its searches.
-        public var schedule: SavedSearchSchedule
-        /// The most cells a search's area is watched with.
-        public var cellBudget: Int
-        /// The length of the cell a search's point is snapped to before its area is covered.
-        public var snappingLength: Int
-
-        /// Creates a policy.
-        ///
-        /// - Parameters:
-        ///   - lifetime: How long each registration lasts: 30 days by default, the most a matcher keeps one.
-        ///   - schedule: How often each frequency of alerts lets the matcher alert: `SavedSearchSchedule.standard` by
-        ///     default.
-        ///   - cellBudget: The most cells a search's area is watched with: `AreaCover.defaultBudget` by default.
-        ///   - snappingLength: The length of the cell a search's point is snapped to: 6 by default.
-        /// - Precondition: `lifetime` is above zero and no longer than `AreaWatchRegistrar.maximumLifetime`, and
-        ///   `snappingLength` is from 1 to `Geohash.maximumLength`.
-        public init(
-            lifetime: Duration = AreaWatchRegistrar.maximumLifetime,
-            lifetimeLeftAtRenewal: Double = 0.25,
-            retry: Backoff = Backoff(initialDelay: .seconds(60), maximumDelay: .seconds(6 * 3_600)),
-            schedule: SavedSearchSchedule = .standard,
-            cellBudget: Int = AreaCover.defaultBudget,
-            snappingLength: Int = 6
-        ) {
-            precondition(
-                lifetime > .zero && lifetime <= AreaWatchRegistrar.maximumLifetime,
-                "A watch lasts more than no time, and no longer than a matcher keeps one."
-            )
-            precondition(
-                lifetimeLeftAtRenewal > 0 && lifetimeLeftAtRenewal < 1,
-                "A watch is renewed while some of its lifetime, but not all of it, is left."
-            )
-            precondition((1...Geohash.maximumLength).contains(snappingLength), "A cell's length is from 1 to 12.")
-            self.lifetime = lifetime
-            self.lifetimeLeftAtRenewal = lifetimeLeftAtRenewal
-            self.retry = retry
-            self.schedule = schedule
-            self.cellBudget = cellBudget
-            self.snappingLength = snappingLength
-        }
-
-        /// The policy an app uses unless it chooses its own: the defaults above.
-        public static let standard = Policy()
-    }
-
     /// What registers and unregisters the watches with the matcher.
     let registrar: AreaWatchRegistrar
     /// How the marketplace files its listings: what a search is narrowed by.
@@ -107,17 +94,24 @@ public actor SavedSearchRelayAlerts {
     /// Creates the alerts.
     ///
     /// - Parameters:
-    ///   - registrar: The registrar of the matcher's watches.
-    ///   - indexing: How the marketplace files its listings.
-    ///   - store: Where the registrations are kept.
+    ///   - registrar: The registrar of the matcher's watches, with the marketplace's label namespace, the format's
+    ///     `ListingEventFormat/labelNamespace`, and a key of the watches' own, so the matcher can't tie them to what
+    ///     the person posts.
+    ///   - indexing: How the marketplace files its listings: the one its service is configured with.
+    ///   - store: Where the registrations are kept: give the alerts a store only the app can read.
     ///   - storeKey: The key they're kept under.
-    ///   - kind: The listings' kind.
-    ///   - regions: The cells of a region a search names by its code.
+    ///   - kind: The listings' kind: the format's `ListingEventFormat/kind`, a classified listing (30402) by default.
+    ///   - regions: The cells of a region a search names by its code: the code's own cell when it's a geohash, by
+    ///     default, and nil, which no matcher watches, when it isn't.
     ///   - policy: How watches are made and kept.
-    ///   - clock: The clock renewals are timed on.
-    ///   - now: The device's time.
-    ///   - log: Where to write what happens.
-    ///   - pushPass: The sealed push pass for a search's watch.
+    ///   - clock: The clock renewals and tries again wait on.
+    ///   - now: The device's time, which watches' ends are dated by.
+    ///   - log: Where the alerts write what happens, under the "listings-nostr.alerts" category.
+    ///   - pushPass: The app's push pass for a search's watch, sealed for its push relay, which the matcher pushes
+    ///     the alerts with. Give the same pass for a search until it has to change, as a pass book that keeps its
+    ///     passes does, such as NamusKitNotifications' `PushPassBook`: each new pass registers the watch again. An
+    ///     error leaves a watch the matcher keeps as it is, and one due to be sent is tried again later.
+    /// - Precondition: `storeKey` isn't empty.
     public init(
         registrar: AreaWatchRegistrar,
         indexing: ListingIndexing,
@@ -153,8 +147,12 @@ public actor SavedSearchRelayAlerts {
         timer?.cancel()
     }
 
-    /// Brings the matcher's watches up to date with `searches`: registers each that alerts and the matcher can watch,
-    /// and unregisters each it watches that's no longer among them, or whose alerts are off.
+    /// Brings the matcher's watches up to date with `searches`, the person's saved searches: registers each that
+    /// alerts and the matcher can watch, and unregisters each it watches that's no longer among them, or whose alerts
+    /// are off. Returns once the requests due are answered.
+    ///
+    /// Call it with every change of the saved searches, and once at launch. A search given twice counts once, as the
+    /// first given; a call while the data wipe's step withdraws the watches is left out.
     public func sync(_ searches: [SavedSearch]) async {
         guard !isWithdrawing else {
             log.notice("Didn't sync: the watches are being withdrawn")

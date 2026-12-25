@@ -77,8 +77,10 @@ The service answers `ListingsError.unsupported` for offers and saved searches, s
 - **Saved searches** stay on the phone: the app keeps them and checks each for new listings when it refreshes in the
   background.
 
-Alerts while the app is closed need a saved-search matcher beside the app's relay, which <doc:RelaySide> describes;
-the service doesn't register searches with one.
+A ``SavedSearchRelayAlerts`` alerts the person sooner, while the app is closed: it keeps a matcher beside the app's
+relay watching each saved search whose alerts are on, with only the areas, categories and price bands the matcher
+needs, as <doc:ListingsOverNostr#Alerts-while-the-app-is-closed> sets up and <doc:RelaySide> describes from the relay's
+side.
 
 Reports, allowances and packages are unsupported too, so their parts of the marketplace stay empty. <doc:RelaySide>
 says what the app's relay and photo host do.
@@ -91,6 +93,11 @@ says what the app's relay and photo host do.
 - ``NostrListingService``
 - ``NostrListingService/Configuration``
 - <doc:RelaySide>
+
+### Alerts while the app is closed
+
+- ``SavedSearchRelayAlerts``
+- ``SavedSearchRelayAlerts/Policy``
 
 ### Events
 

@@ -20,6 +20,7 @@ over it, so they name no backend.
 | `BlossomPhotoHost` | NamusKitMediaNostr | photos on the app's Blossom servers, each upload signed with the person's key |
 | saved listings | NamusKitListingsNostr, over NamusKitNostr's `ListEvent` | the person's private bookmark list (NIP-51), sealed to their own key |
 | moderators' labels | NamusKitListingsNostr | the newest label (NIP-32) one of the app's moderators signed about a listing, as its decision |
+| ``SavedSearchRelayAlerts`` | NamusKitListingsNostr, over NamusKitPlacesNostr's `AreaWatchRegistrar` | the person's saved searches whose alerts are on, each kept as a watch with a matcher beside the relay, so they alert while the app is closed |
 
 One signer, the person's, signs all they send: their listings, their list and their photo uploads, so what they post is
 theirs to take down.
@@ -47,6 +48,7 @@ Each choice that belongs to an app comes in as a parameter, and the kits' defaul
 | the listings' kind and label namespaces, and the relay's limits | ``ListingEventFormat`` | kind 30402, "ugc" and "moderation", 32 KiB |
 | the catalogue | ``ListingEventCodec/categories`` | none: it's required |
 | the photo servers | the `BlossomClient` | none: a marketplace without photos |
+| a matcher that alerts while the app is closed, the watches' key, and the pass it pushes with | a ``SavedSearchRelayAlerts`` and its `AreaWatchRegistrar` | none: saved searches alert only from the app's background refresh |
 
 ### Connect to the relays
 
@@ -101,6 +103,7 @@ let files = DiskFileStore(
     isExcludedFromBackup: true,
     log: log
 )
+let indexing = ListingIndexing(currencyCode: currencyCode)
 let service = NostrListingService(
     pool: pool,
     makeRelay: { url in Relay(url: url, log: log) },
@@ -108,7 +111,7 @@ let service = NostrListingService(
     codec: codec,
     configuration: .init(
         relay: relayURL,
-        indexing: ListingIndexing(currencyCode: currencyCode),
+        indexing: indexing,
         mirrorRelays: [mirrorURL],
         moderators: moderatorKeys
     ),
@@ -129,11 +132,61 @@ deletion still goes everywhere the listing went: make each relay as the pool's a
 
 ### Saved searches and offers
 
-Neither reaches a relay. Saved searches stay on the phone, and the centre checks them for new listings from the app's
-background refresh, as NamusKitListings' Getting Started shows; offers travel in the chat between buyer and seller. The
-service answers both `ListingsError.unsupported`, as it answers reports, allowances and packages. <doc:RelaySide> says
-what the app's relay and photo host do for the marketplace, and how a saved-search matcher beside the relay would alert
-a person while the app is closed.
+Neither reaches the app's relay. Saved searches stay on the phone, and the centre checks them for new listings from the
+app's background refresh, as NamusKitListings' Getting Started shows; offers travel in the chat between buyer and
+seller. The service answers both `ListingsError.unsupported`, as it answers reports, allowances and packages.
+<doc:RelaySide> says what the app's relay and photo host do for the marketplace.
+
+### Alerts while the app is closed
+
+The background refresh runs when the system lets it, so a search whose alerts come as listings do can wait hours. A
+matcher beside the app's relay alerts sooner: it reads each listing as the relay takes it, and pushes to the phone when
+one is what a saved search's watch asks for. A ``SavedSearchRelayAlerts`` keeps the matcher watching each saved search
+whose alerts are on. Make it with an `AreaWatchRegistrar` for the matcher, signing with a key of the watches' own,
+kept in the app's secret store beside the person's, and with the app's push pass for the matcher. Give it the saved
+searches as they change, and add its step to the data wipe:
+
+```swift
+import NamusKitPlacesNostr
+
+let alerts = SavedSearchRelayAlerts(
+    registrar: AreaWatchRegistrar(
+        endpoint: matcherURL,
+        signer: LocalSigner(watchesKey),
+        labelNamespace: codec.format.labelNamespace,
+        log: log
+    ),
+    indexing: indexing,
+    store: UserDefaultsKeyValueStore(log: log),
+    kind: codec.format.kind,
+    policy: .init(schedule: center.policy.alertSchedule),
+    log: log,
+    pushPass: { _ in try await matcherPass() }
+)
+alerts.register(into: &registry)  // withdraws every watch before the wipe erases anything
+
+// In a task that runs as long as the app does:
+for await snapshot in center.snapshots() {
+    await alerts.sync(snapshot.savedSearches)
+}
+```
+
+The alerts take the service's indexing, so a watch asks for what the person's search asks the relay for, and the
+centre's alert schedule, so the matcher alerts no more often than the centre would. The pass comes from the app's pass
+book, such as NamusKitNotifications' `PushPassBook`, which gives the same pass until it makes a new one.
+
+When the matcher's push wakes the app, check the saved searches as the background refresh does, with
+`ListingCenter.checkSavedSearches()`, and tell the person of each alert in the app's own words. The push says only how
+many new listings matched: the matcher never words a notification, and the phone applies the whole search, its words,
+attributes, prices and distance, to what it finds.
+
+The matcher learns, for each device, the areas its person searches, each as the cells covering it: a search around a
+point is covered from the point's cell at the policy's ``SavedSearchRelayAlerts/Policy/snappingLength``, about 1.2 by
+0.6 km by default, so the matcher learns that cell and never the point. It learns too the categories and price bands
+searched, how often each search may alert, and when each watch is registered, renewed and removed. It never learns a
+search's name, words or exact prices, and with a key of the watches' own it can't tie them to what the person posts.
+The push pass is sealed for the app's push relay, so the matcher hands it on unread. That's why only a search whose
+alerts the person turned on is watched.
 
 ### Tests and previews
 
@@ -146,6 +199,7 @@ The service writes under "listings-nostr.saved" and "listings-nostr.moderation",
 "listings.area" for the marketplace, with "media.photos" as photos are prepared; "places-nostr.posts" for the posts,
 with "nostr.transport" as they're sent; and "media-nostr" for the photo host. The relays, the pool, the fetcher and the
 Blossom client write with the log the app gives them, under "nostr.relay", "nostr.pool", "nostr.relay-information" and
-"nostr.blossom", and their connections and requests under NamusKitRealtime's and NamusKitAPI's. Each writes counts and
-codes, and identifiers only redacted: never a listing's words, price or place, a photo's address or hash, a key, or a
-relay's words.
+"nostr.blossom", and their connections and requests under NamusKitRealtime's and NamusKitAPI's. The alerts write under
+"listings-nostr.alerts", and their registrar under "places-nostr.watches", with its requests under "api" and
+"api.signing". Each writes counts and codes, and identifiers only redacted: never a listing's words, price or place, a
+saved search's name, area or prices, a photo's address or hash, a push pass, a key, or a relay's words.
