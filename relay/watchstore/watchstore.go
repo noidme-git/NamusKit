@@ -18,6 +18,9 @@
 // The journal stays about as long as the watches kept: once it holds more than twice their lines, and some, the store
 // compacts it to a line for each watch that hasn't ended.
 //
+// Matching finds the watches a listing matches through an index of the watches by cell, so it reads only those of
+// the cells of the listing's place, and watch.Match decides each.
+//
 // Level: organism.
 package watchstore
 
@@ -30,6 +33,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/journal"
+	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/watch"
 )
 
@@ -100,8 +104,9 @@ type Store struct {
 
 	lock    sync.Mutex
 	watches map[watch.Key]watch.Watch
-	owned   map[string]int // how many watches each owner keeps
-	lines   int            // how many lines the journal holds after its header
+	owned   map[string]int                    // how many watches each owner keeps
+	cells   map[string]map[watch.Key]struct{} // the keys of the watches of each cell
+	lines   int                               // how many lines the journal holds after its header
 }
 
 // compactionSlack is how many lines the journal holds past twice the watches' before the store compacts it, so a
@@ -126,6 +131,7 @@ func Open(o Options) (*Store, error) {
 	s := &Store{
 		journal: j, name: o.Name, now: o.Now, limits: o.Limits, log: o.Log,
 		watches: make(map[watch.Key]watch.Watch), owned: make(map[string]int),
+		cells: make(map[string]map[watch.Key]struct{}),
 	}
 	now := s.now()
 	if err := j.Replay(func(r record) error { s.apply(r, now); s.lines++; return nil }); err != nil {
@@ -196,6 +202,33 @@ func (s *Store) Get(key watch.Key) (watch.Watch, bool) {
 	return clone(w), true
 }
 
+// Matching returns the keys of the watches listing l matches, as watch.Match tells, by owner, then ID: none that has
+// ended, and none when l's cells name no place (watch.Place). It reads only the watches of the cells of l's place.
+func (s *Store) Matching(l nip99.Listing) []watch.Key {
+	place, found := watch.Place(l)
+	if !found {
+		return nil
+	}
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	var candidates []watch.Key // a watch with two of the place's cells comes twice
+	for length := 1; length <= len(place); length++ {
+		for key := range s.cells[place[:length]] {
+			candidates = append(candidates, key)
+		}
+	}
+	sortKeys(candidates)
+	candidates = slices.Compact(candidates)
+	now := s.now()
+	var keys []watch.Key
+	for _, key := range candidates {
+		if w := s.watches[key]; !hasEnded(w, now) && watch.Match(l, w) {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
 // Expire drops the watches that have ended, and returns their keys, by owner, then ID, so the matcher drops what it
 // keeps for them, such as their throttles.
 func (s *Store) Expire() []watch.Key {
@@ -209,9 +242,7 @@ func (s *Store) Expire() []watch.Key {
 			ended = append(ended, key)
 		}
 	}
-	slices.SortFunc(ended, func(a, b watch.Key) int {
-		return cmp.Or(cmp.Compare(a.Owner, b.Owner), cmp.Compare(a.ID, b.ID))
-	})
+	sortKeys(ended)
 	return ended
 }
 
@@ -266,24 +297,52 @@ func (s *Store) logf(format string, values ...any) {
 	}
 }
 
-// keep keeps w under key, counting it for its owner when key had none. The caller holds the lock, or owns s alone.
+// keep keeps w under key, in place of the watch key had, counting it for its owner when key had none, and indexes it
+// by its cells. The caller holds the lock, or owns s alone.
 func (s *Store) keep(key watch.Key, w watch.Watch) {
-	if _, isKept := s.watches[key]; !isKept {
+	if old, isKept := s.watches[key]; isKept {
+		s.unindex(key, old)
+	} else {
 		s.owned[key.Owner]++
 	}
 	s.watches[key] = w
+	for _, cell := range w.Cells {
+		if s.cells[cell] == nil {
+			s.cells[cell] = make(map[watch.Key]struct{})
+		}
+		s.cells[cell][key] = struct{}{}
+	}
 }
 
-// drop removes the watch under key, if there's one, and its count for its owner. The caller holds the lock, or owns
-// s alone.
+// drop removes the watch under key, if there's one, its count for its owner and its place in the index. The caller
+// holds the lock, or owns s alone.
 func (s *Store) drop(key watch.Key) {
-	if _, isKept := s.watches[key]; !isKept {
+	old, isKept := s.watches[key]
+	if !isKept {
 		return
 	}
+	s.unindex(key, old)
 	delete(s.watches, key)
 	if s.owned[key.Owner]--; s.owned[key.Owner] == 0 {
 		delete(s.owned, key.Owner)
 	}
+}
+
+// unindex removes key, whose watch is w, from the index of w's cells. The caller holds the lock, or owns s alone.
+func (s *Store) unindex(key watch.Key, w watch.Watch) {
+	for _, cell := range w.Cells {
+		delete(s.cells[cell], key)
+		if len(s.cells[cell]) == 0 {
+			delete(s.cells, cell)
+		}
+	}
+}
+
+// sortKeys sorts keys by owner, then ID.
+func sortKeys(keys []watch.Key) {
+	slices.SortFunc(keys, func(a, b watch.Key) int {
+		return cmp.Or(cmp.Compare(a.Owner, b.Owner), cmp.Compare(a.ID, b.ID))
+	})
 }
 
 // clone is a copy of w that shares no list and no pass with it.

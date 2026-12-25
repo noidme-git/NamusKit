@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/journal"
+	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/watch"
@@ -398,4 +399,68 @@ func TestACompactionThatFailsIsLogged(t *testing.T) {
 
 	again := open(t, dir, clock)
 	holds(t, again, key, &w)
+}
+
+// matching checks that store finds the watches of want, by their IDs in alice's keys, for l, in their order.
+func matching(t *testing.T, store *watchstore.Store, l nip99.Listing, want ...string) {
+	t.Helper()
+	var keys []watch.Key
+	for _, id := range want {
+		keys = append(keys, watch.Key{Owner: alice, ID: id})
+	}
+	if got := store.Matching(l); !reflect.DeepEqual(got, keys) {
+		t.Errorf("Matching = %v, want %v", got, keys)
+	}
+}
+
+// Matching finds the watches a listing matches, as watch.Match tells, by the cells of the listing's place: none
+// elsewhere, none another field of the listing leaves out, none that has ended; each once, by owner and then ID, as
+// the watches stand after each put, deletion and restart.
+func TestMatching(t *testing.T) {
+	dir, clock := t.TempDir(), testkit.NewManualClock(now)
+	l := nip99.Listing{
+		Address: nostr.Address{Kind: 30402, PubKey: strings.Repeat("5", 64), Identifier: "lamp-1"},
+		Cells:   []string{"tdr", "tdr1", "tdr1v", "tdr1vx"},
+		Topics:  []string{"bikes"},
+	}
+	watches := []struct {
+		id     string
+		cells  []string
+		topics []string
+		ends   time.Duration
+	}{
+		{"in its cell", []string{"tdr1vx"}, []string{"bikes"}, 24 * time.Hour},
+		{"in a coarser cell", []string{"tdr"}, nil, 24 * time.Hour},
+		{"in two of its cells", []string{"tdr", "tdr1v"}, nil, 24 * time.Hour},
+		{"ending soon", []string{"tdr1"}, nil, time.Hour},
+		{"elsewhere", []string{"u4pru"}, nil, 24 * time.Hour},
+		{"in the next cell", []string{"tdr1vy"}, nil, 24 * time.Hour},
+		{"of another topic", []string{"tdr1v"}, []string{"books"}, 24 * time.Hour},
+	}
+	store := open(t, dir, clock)
+	for _, each := range watches {
+		w := sample()
+		w.Cells, w.Topics, w.Labels, w.Expires = each.cells, each.topics, nil, now.Add(each.ends)
+		put(t, store, watch.Key{Owner: alice, ID: each.id}, w)
+	}
+	matching(t, store, l, "ending soon", "in a coarser cell", "in its cell", "in two of its cells")
+
+	clock.Advance(time.Hour)
+	matching(t, store, l, "in a coarser cell", "in its cell", "in two of its cells")
+
+	if err := store.Delete(watch.Key{Owner: alice, ID: "in its cell"}); err != nil {
+		t.Fatalf("Delete = %v", err)
+	}
+	moved := sample()
+	moved.Cells, moved.Labels = []string{"u4pru"}, nil
+	put(t, store, watch.Key{Owner: alice, ID: "in a coarser cell"}, moved)
+	matching(t, store, l, "in two of its cells")
+
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+	again := open(t, dir, clock)
+	matching(t, again, l, "in two of its cells")
+	l.Cells = []string{"tdr1vx", "u4"}
+	matching(t, again, l)
 }
