@@ -104,6 +104,23 @@ struct NostrAreaPostServiceReadingTests {
         #expect(await updates.next() == .endOfStoredPosts(isComplete: false))
     }
 
+    @Test("A read whose consumer stops iterating ends, and closes its subscription on the relays")
+    func stoppedReadClosesItsSubscription() async throws {
+        _ = try await neighbourPosts("Stored")
+        let relays = RelayGroup([relay])
+        let service = harness.service(over: relays)
+
+        let reading = Task {
+            for await update in try await service.updates(in: ServiceSample.cover, matching: AreaPostQuery()) {
+                if case .endOfStoredPosts = update { return }
+            }
+        }
+        try await reading.value
+
+        #expect(relays.subscribed.count == 1)
+        #expect(await eventually { relays.unsubscribed == relays.subscribed })
+    }
+
     @Test("A read for no one has nothing to read, and ends")
     func readForNoOneEnds() async throws {
         let service = harness.service()

@@ -4,6 +4,7 @@ import NamusKitNostr
 import NamusKitPlaces
 import NamusKitPlacesNostr
 import NamusKitTesting
+import Synchronization
 
 /// The people, places and words the service's suites share.
 enum ServiceSample {
@@ -97,12 +98,24 @@ struct ServiceHarness {
 }
 
 /// Relays standing for several in-memory ones, as a pool does: each event goes to those the plan names, every one by
-/// default, and the verdict is the plan's on their answers. It reads from the first.
+/// default, and the verdict is the plan's on their answers. It reads from the first, and records the subscriptions it
+/// opens and closes.
 final class RelayGroup: RelayService {
     let members: [InMemoryRelay]
+    private let subscriptions = Mutex<(opened: [String], closed: [String])>(([], []))
 
     init(_ members: [InMemoryRelay]) {
         self.members = members
+    }
+
+    /// The IDs of the subscriptions opened through the group, in order.
+    var subscribed: [String] {
+        subscriptions.withLock { $0.opened }
+    }
+
+    /// The IDs of the subscriptions closed through the group, in order.
+    var unsubscribed: [String] {
+        subscriptions.withLock { $0.closed }
     }
 
     func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
@@ -151,10 +164,13 @@ final class RelayGroup: RelayService {
     }
 
     func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
-        try await members[0].subscribe(to: filters, on: urls, id: id)
+        let subscription = try await members[0].subscribe(to: filters, on: urls, id: id)
+        subscriptions.withLock { $0.opened.append(subscription.id) }
+        return subscription
     }
 
     func unsubscribe(_ subscription: Subscription) async {
+        subscriptions.withLock { $0.closed.append(subscription.id) }
         await members[0].unsubscribe(subscription)
     }
 
