@@ -58,8 +58,8 @@ func (s Sender) Input(event nostr.Event, now time.Time) policy.Input {
 //     lapses at its expiry (NIP-40), at the time Now gives, and a lapsed version keeps out no other;
 //   - Accept ends the hold of each version of its event's address awaiting a decision older than the event;
 //   - a held event a test marks approved (Held.Approved) is held no more: Held answers false for it, and Approved
-//     reports it; it waits for its import, kept beside a newer version of its address and keeping out an older one,
-//     until Accept takes it, which drops it;
+//     reports it until it lapses; it waits for its import, kept beside a newer version of its address and keeping out
+//     an older one, until Accept takes it, which drops it;
 //   - SetAddress replaces what is kept of an address, and Live counts a key's addresses in a category that no
 //     deletion, sale or takedown freed and that haven't lapsed at the time Now gives, an address lapsing at its
 //     Expires;
@@ -93,9 +93,9 @@ type Held struct {
 	Input policy.Input
 	// Reasons are every hold's reason; the first is the answer its sender got.
 	Reasons []nostr.Reason
-	// Approved reports that a moderator approved it, as a test marks it: Held answers false for it, and Approved true,
-	// and it waits for its import, beside a newer version of its address, until Accept takes it, as the relay imports
-	// it.
+	// Approved reports that a moderator approved it, as a test marks it: Held answers false for it, and Approved true
+	// until it lapses, and it waits for its import, beside a newer version of its address, until Accept takes it, as
+	// the relay imports it.
 	Approved bool
 }
 
@@ -135,10 +135,11 @@ func (f *Facts) Held(id string) (nostr.Reason, bool) {
 	return held.Reasons[0], true
 }
 
-// Approved reports whether the relay keeps an event by id that a moderator approved, which Accept hasn't taken yet.
+// Approved reports whether the relay keeps an event by id that a moderator approved, which Accept hasn't taken yet,
+// and which hasn't lapsed at the time Now gives.
 func (f *Facts) Approved(id string) bool {
 	held, found := f.Holds[id]
-	return found && held.Approved
+	return found && held.Approved && !f.lapsed(held.Input.Event)
 }
 
 // HeldAt reports whether Holds keeps a version of a that Held gives a reason for, or that Approved reports.

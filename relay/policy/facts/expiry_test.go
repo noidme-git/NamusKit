@@ -90,19 +90,25 @@ func TestAHeldEventLapsesAtItsExpiry(t *testing.T) {
 	if _, err := store.Approve(lamp.Event.ID); err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
+	marked := fake.Holds[lamp.Event.ID]
+	marked.Approved = true
+	fake.Holds[lamp.Event.ID] = marked
 	answer := func(f policy.Facts) string {
 		_, bikeHeld := f.Held(bike.Event.ID)
 		_, deskHeld := f.Held(held.Event.ID)
-		return fmt.Sprintf("bike held %v, desk held %v", bikeHeld, deskHeld)
+		return fmt.Sprintf("bike held %v, desk held %v, lamp approved %v, a version of the lamp held %v", bikeHeld,
+			deskHeld, f.Approved(lamp.Event.ID), f.HeldAt(addressOf(alice, "lamp")))
 	}
 	tests := []struct {
-		name         string
-		at           time.Time
-		want         string
-		lampApproved bool
+		name string
+		at   time.Time
+		want string
 	}{
-		{"a nanosecond before the expiry", expires.Add(-time.Nanosecond), "bike held true, desk held true", true},
-		{"at the expiry", expires, "bike held false, desk held true", false},
+		{"a nanosecond before the expiry", expires.Add(-time.Nanosecond),
+			"bike held true, desk held true, lamp approved true, a version of the lamp held true"},
+		// The relay wouldn't serve the approved lamp from its expiry on, so its import would bring nothing.
+		{"at the expiry", expires,
+			"bike held false, desk held true, lamp approved false, a version of the lamp held false"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -112,9 +118,6 @@ func TestAHeldEventLapsesAtItsExpiry(t *testing.T) {
 			}
 			if got := answer(fake); got != test.want {
 				t.Errorf("the contract's fake answers %s, want %s", got, test.want)
-			}
-			if got := store.Approved(lamp.Event.ID); got != test.lampApproved {
-				t.Errorf("the approved lamp approved %v, want %v", got, test.lampApproved)
 			}
 		})
 	}
@@ -160,7 +163,8 @@ func TestAHeldEventLapsesAtItsExpiry(t *testing.T) {
 		t.Fatalf("Close: %v", err)
 	}
 	store = open(t, o)
-	if got, want := answer(store), "bike held false, desk held true"; got != want {
+	if got, want := answer(store),
+		"bike held false, desk held true, lamp approved false, a version of the lamp held false"; got != want {
 		t.Errorf("after a restart the store answers %s, want %s", got, want)
 	}
 }
