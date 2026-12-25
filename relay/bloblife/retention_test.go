@@ -21,11 +21,12 @@ func retaining(orphanAfter, unusedAfter, lifetime time.Duration) bloblife.Option
 	return options
 }
 
-// TestEachClockDeletesABlobAtItsTime: a blob no live event has named since its last upload is deleted, as orphaned,
-// at orphanAfter after that upload; one named, then named no more, as unused, at unusedAfter after it was last named
-// or last uploaded; and any blob, as expired, at its lifetime after it was first stored, however it's named. Each
-// upload, by a new owner or one again, gives its uploader orphanAfter to name the blob. A clock the policy doesn't
-// give deletes nothing.
+// TestEachClockDeletesABlobAtItsTime: a blob no live event has ever named is deleted, as orphaned, at orphanAfter
+// after its last upload; one named, then named no more, as unused, at unusedAfter after it was last named or last
+// uploaded, whichever came later; and any blob, as expired, at its lifetime after it was first stored, however it's
+// named. Each upload, by a new owner or one again, gives its uploader time to name the blob: orphanAfter while no live
+// event has named it, and unusedAfter once one has, so an upload never moves a named blob onto the orphan clock or
+// deletes it sooner. A clock the policy doesn't give deletes nothing.
 func TestEachClockDeletesABlobAtItsTime(t *testing.T) {
 	type step struct {
 		at         time.Duration // after start
@@ -60,11 +61,16 @@ func TestEachClockDeletesABlobAtItsTime(t *testing.T) {
 			{time.Hour, true, "", ""}, {time.Hour + 30*day - time.Minute, false, alice, ""},
 			{time.Hour + 30*day, false, "", ""}, {time.Hour + 60*day - time.Minute - time.Second, false, "", ""},
 			{time.Hour + 60*day - time.Minute, false, "", bloblife.Unused}}},
-		{"an upload of a blob named no more, which gives its uploader the orphan clock",
+		{"an early upload of a blob named no more, which never cuts its unused clock",
+			retaining(2*day, 30*day, 0), []step{
+				{time.Hour, true, "", ""}, {day, false, alice, ""}, {3 * day, false, "", ""},
+				{31*day - time.Second, false, "", ""}, {31 * day, false, "", bloblife.Unused}}},
+		{"a late upload of a blob named no more, which starts its unused clock again, not the orphan clock",
 			retaining(2*day, 30*day, 0), []step{
 				{time.Hour, true, "", ""}, {time.Hour + 30*day - time.Minute, false, alice, ""},
-				{time.Hour + 30*day, false, "", ""}, {time.Hour + 32*day - time.Minute - time.Second, false, "", ""},
-				{time.Hour + 32*day - time.Minute, false, "", bloblife.Orphaned}}},
+				{time.Hour + 30*day, false, "", ""}, {time.Hour + 32*day - time.Minute, false, "", ""},
+				{time.Hour + 60*day - time.Minute - time.Second, false, "", ""},
+				{time.Hour + 60*day - time.Minute, false, "", bloblife.Unused}}},
 		{"an upload where only the unused clock runs, which starts none", retaining(0, 30*day, 0), []step{
 			{day, false, alice, ""}, {3650 * day, false, "", ""}}},
 		{"a lifetime, named or not", retaining(0, 0, 2*day), []step{

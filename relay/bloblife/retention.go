@@ -13,7 +13,7 @@ type Removal string
 
 // The reasons a blob is deleted.
 const (
-	// Orphaned is a blob no live event named within the policy's OrphanAfter of its last upload.
+	// Orphaned is a blob no live event has ever named, within the policy's OrphanAfter of its last upload.
 	Orphaned Removal = "orphaned"
 	// Unused is a blob no live event has named for the policy's UnusedAfter, since one last did or, when that came
 	// later, since its last upload.
@@ -62,15 +62,16 @@ func (l *Lifecycle) Release(record Record, ticket string) Record {
 // Retain decides whether the server keeps the blob now, by its record: never deleted while it's held (IsHeld);
 // otherwise deleted as unowned once no owner is left, and, by the policy's clocks, as expired once its Lifetime has
 // passed since its first upload (Stored); as orphaned once OrphanAfter has passed since its last upload
-// (LastUploaded) with no live event naming it since; and, once one has named it, as unused once UnusedAfter has
-// passed since one last did, or since its last upload, when that came later. Its Effects' Removal says why, and
+// (LastUploaded) while no live event has ever named it; and, once one has, as unused once UnusedAfter has passed
+// since one last did, or since its last upload, when that came later, so an upload, whoever's, never moves a named
+// blob onto the orphan clock or deletes it sooner than its unused clock would. Its Effects' Removal says why, and
 // Purge drops the blob's copies, or both are empty to keep it, as they are for a record of no blob. The server's
 // sweeper asks of each blob, now and then, after it has recorded the references it found.
 func (l *Lifecycle) Retain(record Record) Effects {
 	if record.none() || record.IsHeld() {
 		return Effects{}
 	}
-	now := l.now()
+	now, named := l.now(), !record.Referenced.IsZero()
 	passed := func(after time.Duration, since time.Time) bool {
 		return after > 0 && !since.IsZero() && !now.Before(since.Add(after))
 	}
@@ -79,9 +80,9 @@ func (l *Lifecycle) Retain(record Record) Effects {
 		return removing(Unowned)
 	case passed(l.policy.Lifetime, record.Stored):
 		return removing(Expired)
-	case record.Referenced.Before(record.LastUploaded) && passed(l.policy.OrphanAfter, record.LastUploaded):
+	case !named && passed(l.policy.OrphanAfter, record.LastUploaded):
 		return removing(Orphaned)
-	case !record.Referenced.IsZero() && passed(l.policy.UnusedAfter, later(record.Referenced, record.LastUploaded)):
+	case named && passed(l.policy.UnusedAfter, later(record.Referenced, record.LastUploaded)):
 		return removing(Unused)
 	}
 	return Effects{}
