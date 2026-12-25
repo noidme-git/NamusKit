@@ -23,6 +23,11 @@ const Version = 1
 // to vanish with a long note.
 const MostRequest = 64 << 10
 
+// MostAnswer is the longest an answer may be, in bytes, before its newline: 16 MiB, room for a piece of evidence of
+// some 12 MiB, whose bytes JSON writes in base64. Serve refuses a request whose answer would be longer with
+// AnswerTooLong, and a Client reads no answer longer.
+const MostAnswer = 16 << 20
+
 // MostQueued is the most cases an answer to queue gives: the soonest due, and "more" when there are more.
 const MostQueued = 1000
 
@@ -64,6 +69,8 @@ const (
 	NoValue strict.Problem = "no value: this op needs it"
 	// TooLong is a line longer than MostLine, or a request longer than MostRequest.
 	TooLong strict.Problem = "longer than a request may be"
+	// AnswerTooLong is a request whose answer would be longer than MostAnswer.
+	AnswerTooLong strict.Problem = "longer than an answer may be"
 	// NotAReason is a why that isn't a reason id: 1 to 64 bytes of lowercase letters, digits, "." and "-", as the
 	// ban list writes one (package bans).
 	NotAReason strict.Problem = "not a reason id: 1 to 64 bytes of lowercase letters, digits, . and -"
@@ -266,7 +273,7 @@ type Evidence struct {
 	Sealed []byte `json:"sealed,omitempty"`
 }
 
-// answer is an answer as its line gives it.
+// answer is an answer as its line gives it, and as a client reads one.
 type answer struct {
 	V        int                 `json:"v"`
 	OK       bool                `json:"ok"`
@@ -310,6 +317,9 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, member Member, now 
 		data, err := json.Marshal(a)
 		if err != nil {
 			data, _ = json.Marshal(answer{V: Version, Error: string(Failed)})
+		}
+		if len(data) > MostAnswer {
+			data, _ = json.Marshal(answer{V: Version, Error: string(AnswerTooLong)})
 		}
 		if _, err := out.Write(append(data, '\n')); err != nil {
 			return err

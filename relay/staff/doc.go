@@ -62,14 +62,19 @@
 // The answer is {"v":1,"ok":true}, with what the op gives back: "queue", the cases, the soonest due first, at most
 // MostQueued of them, and "more":true when there are more; "case", one case in full (CaseView); "ticket", a
 // vanishing's case; or "evidence" (Evidence). Or it's {"v":1,"ok":false,"error":"…"}, whose words are the line's or
-// the request's refusals, as "path: problem", for one that breaks a rule; TooLong for a line longer than MostLine; a
-// problem the desk gave (a strict.Problem, or a strict.Errors); or Failed for any other error, so no error's own text,
-// which may name a value, leaves the worker. The queue names each case by its ticket number, and gives its subject's
-// type alone: only show, which names one case, says what it's about.
+// the request's refusals, as "path: problem", for one that breaks a rule; TooLong for a line longer than MostLine;
+// AnswerTooLong for a request whose answer would be longer than MostAnswer; a problem the desk gave (a strict.Problem,
+// or a strict.Errors); or Failed for any other error, so no error's own text, which may name a value, leaves the
+// worker. The queue names each case by its ticket number, and gives its subject's type alone: only show, which names
+// one case, says what it's about.
 //
 // A transport that checks what opens a session, such as the line a worker's bridge opens one with to name its member,
 // refuses one with Refuse, in the same words, before the session's first request. Serve logs nothing: the worker logs
 // and counts what its desk does, never a value.
+//
+// A Client is the member's end: it checks each request with the protocol's own rules, signs it with the member's key
+// (a nostr.Signer, such as a seal.KeyHolder their machine holds), sends it, and reads its answer strictly. A request
+// the protocol refuses it never signs or sends, and a refusal comes back in the worker's words, as a Refusal.
 //
 // Level: molecule.
 package staff

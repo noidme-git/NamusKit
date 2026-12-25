@@ -22,24 +22,25 @@ type request struct {
 	ref       cases.SealedRef
 }
 
-// wireRequest is a request as strict reads its line: a key the line leaves out stays nil.
+// wireRequest is a request as strict reads its line, and as a client writes one: a key the line leaves out stays nil,
+// and a client leaves out each key it leaves nil.
 type wireRequest struct {
 	V         *int                `json:"v"`
 	Op        *Op                 `json:"op"`
-	Ticket    *cases.TicketNumber `json:"ticket"`
-	State     *cases.State        `json:"state"`
-	Class     *string             `json:"class"`
-	Queues    *[]string           `json:"queues"`
-	Why       *string             `json:"why"`
-	BanAuthor *bool               `json:"banAuthor"`
-	Ban       *wireBan            `json:"ban"`
-	Request   *nostr.Event        `json:"request"`
-	To        *cases.State        `json:"to"`
-	Queue     *string             `json:"queue"`
-	Ref       *cases.SealedRef    `json:"ref"`
+	Ticket    *cases.TicketNumber `json:"ticket,omitempty"`
+	State     *cases.State        `json:"state,omitempty"`
+	Class     *string             `json:"class,omitempty"`
+	Queues    *[]string           `json:"queues,omitempty"`
+	Why       *string             `json:"why,omitempty"`
+	BanAuthor *bool               `json:"banAuthor,omitempty"`
+	Ban       *wireBan            `json:"ban,omitempty"`
+	Request   *nostr.Event        `json:"request,omitempty"`
+	To        *cases.State        `json:"to,omitempty"`
+	Queue     *string             `json:"queue,omitempty"`
+	Ref       *cases.SealedRef    `json:"ref,omitempty"`
 }
 
-// wireBan is a ban as strict reads it.
+// wireBan is a ban as strict reads it, and as a client writes one.
 type wireBan struct {
 	Type  *bans.Subject `json:"type"`
 	Value *string       `json:"value"`

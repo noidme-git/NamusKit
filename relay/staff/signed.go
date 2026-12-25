@@ -1,6 +1,8 @@
 package staff
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -78,4 +80,15 @@ func openRequest(line []byte, key string, now time.Time) ([]byte, error) {
 		return nil, strict.Errors{{Path: "$.id", Problem: nostr.WrongID}}
 	}
 	return nil, strict.Errors{{Path: "$.sig", Problem: nostr.BadSignature}}
+}
+
+// signRequest is the line request travels in, without its newline, as the member whose key signer holds signs it at
+// made: an event of RequestKind, with no tags, whose content is request. It returns the signer's error, and no line,
+// when signer can't sign.
+func signRequest(ctx context.Context, signer nostr.Signer, request []byte, made time.Time) ([]byte, error) {
+	event, err := signer.Sign(ctx, nostr.Event{CreatedAt: made.Unix(), Kind: RequestKind, Content: string(request)})
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(event)
 }

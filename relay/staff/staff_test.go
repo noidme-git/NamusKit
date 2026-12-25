@@ -357,6 +357,22 @@ func TestALineTooLongIsRefusedWhole(t *testing.T) {
 	}
 }
 
+// TestAnAnswerTooLongIsRefusedInstead: an answer longer than MostAnswer, which no client reads, isn't written: the
+// request is refused with AnswerTooLong instead, and the session goes on with the line after it.
+func TestAnAnswerTooLongIsRefusedInstead(t *testing.T) {
+	desk := &fakeDesk{evidence: staff.Evidence{Ref: "ref-1", Material: make([]byte, staff.MostAnswer)}}
+	answers := serve(t, desk, filled(`{"v":1,"op":"evidence","ticket":"{ticket}","ref":"ref-1"}`),
+		filled(`{"v":1,"op":"approve","ticket":"{ticket}"}`))
+	want := []string{`{"v":1,"ok":false,"error":"` + string(staff.AnswerTooLong) + `"}`, `{"v":1,"ok":true}`}
+	if len(answers) != 2 || answers[0] != want[0] || answers[1] != want[1] {
+		lengths := make([]int, len(answers))
+		for index, answer := range answers {
+			lengths[index] = len(answer)
+		}
+		t.Errorf("answered lines of %v bytes, want %q", lengths, want)
+	}
+}
+
 // TestARequestIsTheMembersOwnSigned: each line is an event of the staff channel's kind, with no tags, signed by the
 // key of the member the session is for, made within Window of the worker's time, and its content is the request. A
 // line that isn't one is refused, each problem at its path, and never reaches the desk; the session goes on, and the
