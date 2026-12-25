@@ -12,8 +12,8 @@
 //   - Namespaces are one server for several apps: the request's host picks a namespace, with its own profile, its
 //     own store root and, in its profile, its own quotas.
 //
-// Every refusal is a Reason: a stable id, which a client maps to its own words, and the server's words for the
-// X-Reason header (BUD-06). Neither repeats anything from the blob or the request.
+// Every refusal is a Reason: a stable id, which a client maps to its own words, and which the server gives as the rule
+// of its X-Reason header (BUD-06), after words of its own. Neither repeats anything from the blob or the request.
 //
 // Level: atom.
 package blob

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
@@ -12,7 +11,8 @@ import (
 
 // TestEveryRefusalHasItsID pins the id each refusal carries in its X-Reason header. A client maps the id to its own
 // words, so an id stays the same once a client knows it: the ids are written out here, never taken from the
-// constants, and changing one fails this test.
+// constants, and changing one fails this test. A reason's text is its id alone: the words before it and the brackets
+// around it in X-Reason are the server's, which package nostr renders.
 func TestEveryRefusalHasItsID(t *testing.T) {
 	photo := jpegOf(t, 64, 48)
 	digest := blob.Digest(sha256.Sum256(photo))
@@ -65,26 +65,9 @@ func TestEveryRefusalHasItsID(t *testing.T) {
 			if !errors.As(err, &reason) || string(reason) != tc.id {
 				t.Fatalf("refused with %v; want the id %s", err, tc.id)
 			}
-			checkXReason(t, reason, tc.id)
+			if got := reason.Error(); got != tc.id {
+				t.Errorf("the reason reads %q, want its id alone: %q", got, tc.id)
+			}
 		})
-	}
-}
-
-// checkXReason checks the X-Reason header a reason gives: printable ASCII, as a header's value must be, that ends in
-// its id in brackets after its own words, with no bracket in the words, so a client finds the id at the end.
-func checkXReason(t *testing.T, reason blob.Reason, id string) {
-	t.Helper()
-	header := reason.Error()
-	for _, c := range []byte(header) {
-		if c < 0x20 || c > 0x7E {
-			t.Fatalf("X-Reason %q has the byte %#x, which a header's value can't hold", header, c)
-		}
-	}
-	words, found := strings.CutSuffix(header, " ["+id+"]")
-	if !found || words == "" || strings.ContainsAny(words, "[]") {
-		t.Fatalf("X-Reason %q; want its words, then the id in brackets: %q", header, "... ["+id+"]")
-	}
-	if unknown := blob.Reason("blob.unknown").Words(); words == unknown {
-		t.Fatalf("X-Reason %q has the words of a reason the server doesn't know", header)
 	}
 }
