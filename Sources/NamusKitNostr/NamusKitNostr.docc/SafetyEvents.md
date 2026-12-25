@@ -26,10 +26,11 @@ let report = ReportEvent(target: .address(listing), category: .spam, comment: "P
 let unsigned = report.unsigned(author: signer.publicKey, createdAt: .now)
 
 // A report anyone can read:
-_ = await pool.publish(try await unsigned.signed(by: signer))
+_ = await pool.publish(try await unsigned.signed(by: signer), plan: PublishPlan())
 
 // Or one only the moderator can read, as a rumor inside a gift wrap:
-_ = await pool.publish(try await GiftWrapping().wrap(unsigned, for: moderator, sealedBy: signer, at: .now))
+let wrap = try await GiftWrapping().wrap(unsigned, for: moderator, sealedBy: signer, at: .now)
+_ = await pool.publish(wrap, plan: PublishPlan())
 ```
 
 Read a report from either form with `ReportEvent(parsing:)`. A type NIP-56 doesn't name reads as
@@ -47,7 +48,7 @@ moderators':
 ```swift
 let removed = LabelEvent(labels: [.init(namespace: namespace, value: "removed")], targets: [.address(listing)])
 let signed = try await removed.unsigned(author: moderatorSigner.publicKey, createdAt: .now).signed(by: moderatorSigner)
-_ = await pool.publish(signed)
+_ = await pool.publish(signed, plan: PublishPlan())
 
 let filter = Filter(authors: moderators, kinds: [.label], tags: ["a": [listing.tagValue]])
 for await update in try await pool.subscribe(to: [filter]) {
@@ -101,7 +102,8 @@ they mute:
 
 ```swift
 var muted = ListEvent(kind: .muteList, publicItems: [.word("spoiler")], privateItems: [.person(stranger)])
-_ = await pool.publish(try await muted.unsigned(sealedBy: signer, createdAt: .now).signed(by: signer))
+let list = try await muted.unsigned(sealedBy: signer, createdAt: .now).signed(by: signer)
+_ = await pool.publish(list, plan: PublishPlan())
 
 // On another of the person's devices:
 let filter = Filter(authors: [signer.publicKey], kinds: [.muteList])
@@ -145,11 +147,11 @@ every field, so mine an event as it will be signed, by the signer that signs it:
 
 ```swift
 let work = ProofOfWork()   // 8 bits, given up to 2 seconds
-_ = await pool.publish(try await work.mine(unsigned).signed(by: signer))
+_ = await pool.publish(try await work.mine(unsigned).signed(by: signer), plan: PublishPlan())
 
 // A gift wrap is mined on the outside, the one event relays see:
 let wrap = try await GiftWrapping().wrap(unsigned, for: moderator, sealedBy: signer, at: .now, mining: work)
-_ = await pool.publish(wrap)
+_ = await pool.publish(wrap, plan: PublishPlan())
 ```
 
 Mining always returns, so sending never waits long. When ``ProofOfWork/timeLimit`` runs out, it halves the target and
