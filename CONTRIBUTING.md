@@ -34,7 +34,8 @@ so it's safe to run on anyone's pull request. Every job runs on one of GitHub's 
 to a commit, with its tag beside it. `Tools/ci/test_workflow.py` checks all of this: after changing the workflow, run
 `python3 -I -B -m unittest discover -s Tools/ci -p 'test_*.py'`.
 
-- **Tools**, on Linux: the tests of every folder in `Tools` that has them; the publish guard over every tracked file
+- **Tools**, on Linux: the Python tests of every folder in `Tools` that has them (`publish-guard`, `release-gate`,
+  `docs`, `ci`, `nostr-conformance` and `relay-vectors`); the publish guard over every tracked file
   (`python3 -I -B Tools/publish-guard/guard.py tree --checkout .`), which fails on a home folder's path, an email
   address outside the example domains, or a file a machine makes for itself, such as `.DS_Store`; and last, the
   release gate's check that every word is in every language and reviewed
@@ -46,8 +47,11 @@ to a commit, with its tag beside it. `Tools/ci/test_workflow.py` checks all of t
 - **iOS**, on the same image and Xcode, once the macOS job has ended, with the release gate's iPhone simulator: a pull
   request is only built for testing; a push to `main`, the weekly run and a run on demand run the whole suite on the
   simulator, as the release gate does.
-- **Go**, on Linux, once the repository has `relay/go.mod`: `go vet ./...` and `go test ./...` in `relay/`, with Go
-  1.26.
+- **Relay**, on Linux, with the Go that `relay/go.mod` names, from the repository's root, where `go.work` uses the
+  relay module, and with `GOFLAGS=-mod=readonly`, so no step changes `go.mod` or `go.sum`: `gofmt -l relay` must list
+  no file; `go mod download` and `go mod verify` check the dependencies against `go.sum`;
+  `GOWORK=off go -C relay list -deps -test ./...` loads every package and test without the workspace, so a `go.sum`
+  that lacks an entry fails; then `go vet ./relay/...`, and `go test -race ./relay/...` with the race detector.
 
 To run the same checks yourself before you push, on a Mac with Xcode 27, from the repository's root:
 
@@ -55,6 +59,17 @@ To run the same checks yourself before you push, on a Mac with Xcode 27, from th
 Tools/release-gate/run.sh                                     # the word check, then the macOS and iOS jobs' suites
 python3 -I -B Tools/publish-guard/guard.py tree --checkout .  # the Tools job's check of every tracked file
 swift test --package-path Tools/namus                         # the macOS job's last step
+```
+
+For the relay module, run the Relay job's steps from the repository's root, with Go 1.26 or later:
+
+```sh
+export GOFLAGS=-mod=readonly                          # no step changes go.mod or go.sum
+gofmt -l relay                                        # lists nothing when every Go file is as gofmt writes it
+go mod download && go mod verify                      # the dependencies are as go.sum records them
+GOWORK=off go -C relay list -deps -test ./... > /dev/null   # go.sum is whole without go.work
+go vet ./relay/...
+go test -race ./relay/...
 ```
 
 `Tools/release-gate/run.sh` runs its own tests and the word check, then the whole suite with `NAMUSKIT_RELEASE_GATE=1`
