@@ -9,9 +9,9 @@ import SwiftUI
 /// legibility scrim, so they read on any picture; without media, it sits on the frame's background. Hidden chrome
 /// fades in the theme's standard motion, takes no taps, and VoiceOver skips it; shown, each bar is a group VoiceOver
 /// reads in order, the top bar first and the bottom bar last, unless the template has one bar read before the rest, as
-/// a camera's controls are and a stream's header. A top bar taller than the room the bottom bar leaves, as a voice
-/// call's header over two rows of controls at the largest text sizes, scrolls in that room (``TemplateBarRoom``), so
-/// the bottom bar always shows whole.
+/// a camera's controls are and a stream's header. A top bar taller than the room the bottom bar and the content's kept
+/// height leave, as a voice call's header over its notices and two rows of controls at the largest text sizes, scrolls
+/// in that room (``TemplateBarRoom``), so the bottom bar always shows whole.
 ///
 /// Where the chrome can hide, the template gives the stage what it asks the chrome for, and the stage is the one owner
 /// of what asks: a tap anywhere on the stage, to show or hide it: on the content, on a part of it with no tap of its
@@ -28,6 +28,9 @@ struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View 
     var onChromeRequest: (@MainActor (TemplateStageLook.ChromeRequest) -> Void)?
     /// The edges the content reaches past the chrome to, under it.
     var contentBleeds: Edge.Set = []
+    /// The least height the content keeps between the bars, such as a call's notices, which stay as the chrome hides:
+    /// the top bar yields it too. 0, the default, for none.
+    var contentKeeps: CGFloat = 0
     /// The bar VoiceOver reads before the rest of the screen, its media too: the bottom one for a camera's controls,
     /// the top one for a stream's header; nil, the default, for the top bar first and the bottom bar last, in the
     /// screen's order.
@@ -58,7 +61,7 @@ struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View 
             .safeAreaInset(edge: .top, spacing: 0) {
                 // The bar itself, not its parts, under the chrome, so the scrim's white words reach into it.
                 TemplateSlot(top) { _ in
-                    TemplateBarRoom(room: heights.topRoom) {
+                    TemplateBarRoom(room: heights.topRoom(keeping: contentKeeps)) {
                         top
                     }
                     .modifier(
@@ -180,10 +183,10 @@ struct TemplateStageHeights: Hashable {
     /// The bottom bar's height; 0 where it has none.
     var bottom: CGFloat = 0
 
-    /// The room the top bar has: what the bottom bar leaves of the stage, so the controls always show whole; nil until
-    /// the stage is laid out.
-    var topRoom: CGFloat? {
-        stage > 0 ? max(stage - bottom, 0) : nil
+    /// The room the top bar has: what the bottom bar and the content's `kept` height leave of the stage, so the
+    /// controls always show whole; nil until the stage is laid out.
+    func topRoom(keeping kept: CGFloat) -> CGFloat? {
+        stage > 0 ? max(stage - bottom - max(kept, 0), 0) : nil
     }
 }
 

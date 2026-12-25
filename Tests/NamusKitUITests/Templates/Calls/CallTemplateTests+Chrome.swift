@@ -157,4 +157,29 @@ extension CallTemplateTests {
         let foot = pixels.rowSpan(showing: ComponentDirection.red)
         #expect(foot == nil, "the header's foot, squeezed into the room: \(String(describing: foot))")
     }
+
+    /// The header took all the room the controls left, though the notices, which stay as the chrome hides, sat in it
+    /// too: a reconnecting call's "Poor connection" pushed the controls 8 points past a phone's foot at the largest
+    /// text size.
+    @Test("The notices keep their room whole: the header yields it too, so the controls show whole")
+    func noticesKeepTheirRoom() throws {
+        let notice = SRGBColor(red: 0, green: 255, blue: 0)
+        let call = CallTemplate(phase: .reconnecting) {
+            Color(ComponentDirection.blue).frame(height: 300)
+        } header: {
+            Color(ComponentDirection.red).frame(height: 200)
+        } notices: {
+            Color(notice).frame(height: 150)
+        }
+        .frame(width: 390, height: 640)
+        let pixels = try TemplateDrawing.draw(call)
+        let controls = try #require(pixels.rowSpan(showing: ComponentDirection.blue))
+        #expect(controls.count == 300, "the controls, whole: \(controls)")
+        #expect(controls.upperBound < 640, "on the screen: \(controls)")
+        let notices = try #require(pixels.rowSpan(showing: notice))
+        #expect(notices.count == 150, "the notices, whole: \(notices)")
+        #expect(notices.upperBound < controls.lowerBound, "the notices, over the controls: \(notices)")
+        let header = try #require(pixels.rowSpan(showing: ComponentDirection.red))
+        #expect(header.upperBound < notices.lowerBound, "the header, in the room over the notices: \(header)")
+    }
 }
