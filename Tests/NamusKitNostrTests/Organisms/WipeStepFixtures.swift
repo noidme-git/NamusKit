@@ -56,8 +56,13 @@ struct InMemoryRelays: RelayService {
         return PublishResult(eventID: event.id, outcomes: outcomes, verdict: verdict)
     }
 
-    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
-        try await relays[0].subscribe(to: filters, on: urls, id: id)
+    func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?
+    ) async throws(NostrError) -> Subscription {
+        try await relays[0].subscribe(to: filters, on: urls, id: id, resume: cursor)
     }
 
     func unsubscribe(_ subscription: Subscription) async {
@@ -72,6 +77,15 @@ struct InMemoryRelays: RelayService {
             connected.formUnion(await relay.connectedRelays())
         }
         return connected
+    }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        try await relays[0].fetch(filters, on: urls, pageSize: pageSize, after: cursor)
     }
 }
 
@@ -100,14 +114,28 @@ final class LateRelays: RelayService {
         return PublishResult(eventID: event.id, outcomes: [:], verdict: .retry(after: nil))
     }
 
-    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
-        try await InMemoryRelay(url: relayURL).subscribe(to: filters, on: urls, id: id)
+    func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?
+    ) async throws(NostrError) -> Subscription {
+        try await InMemoryRelay(url: relayURL).subscribe(to: filters, on: urls, id: id, resume: cursor)
     }
 
     func unsubscribe(_ subscription: Subscription) async {}
 
     func connectedRelays() async -> Set<URL> {
         []
+    }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        try await InMemoryRelay(url: relayURL).fetch(filters, on: urls, pageSize: pageSize, after: cursor)
     }
 }
 
@@ -131,13 +159,27 @@ final class UnansweringRelays: RelayService {
         return PublishResult(eventID: event.id, outcomes: [:], verdict: .retry(after: nil))
     }
 
-    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
-        try await InMemoryRelay(url: relayURL).subscribe(to: filters, on: urls, id: id)
+    func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?
+    ) async throws(NostrError) -> Subscription {
+        try await InMemoryRelay(url: relayURL).subscribe(to: filters, on: urls, id: id, resume: cursor)
     }
 
     func unsubscribe(_ subscription: Subscription) async {}
 
     func connectedRelays() async -> Set<URL> {
         []
+    }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        try await InMemoryRelay(url: relayURL).fetch(filters, on: urls, pageSize: pageSize, after: cursor)
     }
 }
