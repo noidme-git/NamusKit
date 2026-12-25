@@ -423,6 +423,9 @@ func TestInlineKeys(t *testing.T) {
 		{"a bearer token", `{"v":1,"words":{"a":"` + token + `"}}`, inline("$.words.a")},
 		{"a bearer token after a header's name", `{"v":1,"words":{"a":"Authorization:bearer\t` +
 			strings.Repeat("A1", 8) + `"}}`, inline("$.words.a")},
+		{"bearer only as the end of a longer word", `{"v":1,"words":{"a":"forbearer ` + strings.Repeat("A1", 8) +
+			`","b":"bearerbearer ` + strings.Repeat("A1", 8) + `","c":"xBearerBearer\t` + strings.Repeat("A1", 8) +
+			`"}}`, nil},
 		{"a key-shaped key", `{"v":1,"words":{"` + hex + `":"x"}}`, inline("$.words[?]")},
 		{"a key-shaped value under a key-shaped key", `{"v":1,"words":{"` + hex + `":"` + nostrSecret + `"}}`,
 			inline("$.words[?]", "$.words[?]")},
