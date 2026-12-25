@@ -49,8 +49,9 @@ struct LiveLocationExtendTests {
         #expect(model.shares.first?.phase == .sharing)
         world.clock.advance(by: minute * 15)
         #expect(await eventually { model.shares.first?.phase == .ended(.expired) })
-        // The share shows its end as it queues it: the sender takes it after.
+        // The share shows its end as it queues it: the sender takes it after, and a second end would follow it.
         #expect(await eventually { world.sender.sent.contains(where: \.isEnd) })
+        await settle()
         #expect(world.sender.sent.filter(\.isEnd).map(\.endReason) == [.expired])
     }
 
