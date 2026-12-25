@@ -92,7 +92,8 @@ jobs:
     # relay's write policy as its plugin, on the runner's own network. On demand alone, never on a push, a pull request
     # or the schedule, as building strfry from its source takes the runner a while. Docker is required, so a run that
     # can't reach it fails rather than skips, and no result comes from Go's cache, which doesn't know what Docker held.
-    # It reads no secret and keeps no image.
+    # Go's own time limit outlasts building strfry and the facts' waits on its clock, and ends before the job's, so a
+    # test that hangs fails naming itself. It reads no secret and keeps no image.
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -110,7 +111,7 @@ jobs:
       - name: Show Docker
         run: docker version
       - name: Test against strfry
-        run: go test -tags harness -count=1 ./relay/harness/...
+        run: go test -tags harness -count=1 -timeout 40m ./relay/harness/...
 
   mac:
     name: macOS
