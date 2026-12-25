@@ -8,9 +8,9 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// The block list on the pool an app gets by default, which keeps its relays' health under the standard policy, its
-/// relays pacing their writes as standard: a relay that rests still holds the list back until it sends its copy, and a
-/// relay's write pause holds back a list saved during it.
+/// The block list and reports on the pool an app gets by default, which keeps its relays' health under the standard
+/// policy, its relays pacing their writes as standard: a relay that rests still holds the list back until it sends its
+/// copy, and a relay's write pause holds back a list saved, or a report filed, during it.
 @Suite(.timeLimit(.minutes(1)))
 struct DefaultPoolTests {
     typealias Harness = BlockStoreHarness
@@ -92,5 +92,20 @@ struct DefaultPoolTests {
 
         #expect(Set(try await Harness.opened(event).privateItems) == [.word("spoiler"), .topic("cars"), .word("plot")])
         #expect(ReportHarness.eventCount(on: started.socket) == 2)
+    }
+
+    // MARK: Reports
+
+    @Test("A report filed while the pool pauses writes to the operator's relay waits as rate-limited, for the pause")
+    func aReportFiledDuringAPauseWaitsForIt() async throws {
+        let harness = ReportHarness(setup: .standard)
+        let sockets = try await harness.open()
+        let refused = try await harness.file(try ReportHarness.report(), on: sockets, answering: [Self.slowDown])
+        try #require(refused.outcome == .failure(.rateLimited(retryAfter: nil)))
+
+        let paused = try await harness.file(try ReportHarness.report(id: "report-2"), on: sockets, answering: [])
+
+        #expect(paused.outcome == .failure(.rateLimited(retryAfter: .seconds(60))))
+        #expect(ReportHarness.eventCount(on: sockets.operatorRelay) == 1)
     }
 }

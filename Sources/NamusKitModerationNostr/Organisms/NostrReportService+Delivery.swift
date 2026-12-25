@@ -79,10 +79,11 @@ extension NostrReportService {
     ///   - mayRemake: Whether the event may be made again.
     ///   - isRedatable: Whether making it again gives it a new date, as a gift wrap's is set anew.
     ///   - make: Makes the event, with the work given done on it, and seals or signs it.
-    /// - Throws: ``ModerationError/rateLimited(retryAfter:)`` for a relay that takes no more for now, or work it asks
-    ///   for again after the event was made again; ``ModerationError/unavailable`` for a relay that failed or didn't
-    ///   answer, or found the event too old again; ``ModerationError/refused`` for a relay's refusal, an event no relay
-    ///   is sent because it would refuse it, and a signer that won't seal or sign.
+    /// - Throws: ``ModerationError/rateLimited(retryAfter:)`` for a relay that takes no more for now, one whose writes
+    ///   the pool has paused, or work a relay asks for again after the event was made again;
+    ///   ``ModerationError/unavailable`` for a relay that failed or didn't answer, or found the event too old again;
+    ///   ``ModerationError/refused`` for a relay's refusal, an event no relay is sent because it would refuse it, and a
+    ///   signer that won't seal or sign.
     private func publish(
         under plan: PublishPlan,
         way: String,
@@ -105,7 +106,8 @@ extension NostrReportService {
             log.info("Sent a report \(public: way): \(public: result.verdict)")
         case .retry(let after):
             log.warning("Sending a report \(public: way) came to \(public: result.verdict): it waits")
-            throw Self.isRateLimited(result) ? .rateLimited(retryAfter: after) : .unavailable
+            guard Self.isRateLimited(result) else { throw .unavailable }
+            throw .rateLimited(retryAfter: after ?? result.deferred.values.min())
         case .remake(.moreWork(let bits)) where mayRemake:
             log.notice("Sending a report \(public: way) came to \(public: result.verdict): mined again")
             var more = plan.proofOfWork
@@ -126,13 +128,18 @@ extension NostrReportService {
         }
     }
 
-    /// Whether a relay's answer in `result` means it takes no more for now, as NamusKitNostr's one reading of an
-    /// answer says, rather than that it failed or didn't answer.
+    /// Whether the relays in `result` take no more for now, rather than that one failed or didn't answer: a relay's
+    /// answer says so, as NamusKitNostr's one reading of an answer has it, or the pool deferred the event at relays
+    /// whose writes it paused, as after such an answer, and no relay it was sent to failed or went unanswered.
     private static func isRateLimited(_ result: PublishResult) -> Bool {
-        result.outcomes.values.contains { outcome in
-            guard case .refused(let reason) = outcome else { return false }
-            return reason.meaning(held: nil) == .retrySoon
+        let meanings = result.outcomes.values.map { outcome -> RelayReason.Meaning? in
+            switch outcome {
+            case .refused(let reason): reason.meaning(held: nil)
+            case .failed, .timedOut: .retryLater
+            case .accepted: nil
+            }
         }
+        return meanings.contains(.retrySoon) || (!result.deferred.isEmpty && !meanings.contains(.retryLater))
     }
 
     /// What a signer's failure means for the report: one that can't answer now is tried again later; one that says no,

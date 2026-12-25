@@ -113,11 +113,12 @@ of work, refuses the report. Mining is timed on the clock the service is given.
 ### When a relay doesn't take it
 
 A relay's answer means what NamusKitNostr's `PublishVerdict` says. Accepted, `duplicate:` among it, gives the ticket's
-update in `sent`. `rate-limited:` gives `ModerationError.rateLimited(retryAfter:)` with the wait the relay asks for, and
-a relay that fails or doesn't answer gives `ModerationError.unavailable`: the desk sends the report again later. A
-private report's wrap that a relay finds too old is wrapped again once, with a new date; a public report keeps the date
-the person made it, so a relay that takes only recent events refuses it. Any other refusal gives
-`ModerationError.refused`, and the ticket fails.
+update in `sent`. `rate-limited:` gives `ModerationError.rateLimited(retryAfter:)` with the wait the relay asks for, as
+does a relay whose writes the pool has paused, as after such an answer, with the wait until the pause ends; a relay that
+fails or doesn't answer gives `ModerationError.unavailable`: the desk sends the report again later. A private report's
+wrap that a relay finds too old is wrapped again once, with a new date; a public report keeps the date the person made
+it, so a relay that takes only recent events refuses it. Any other refusal gives `ModerationError.refused`, and the
+ticket fails.
 
 ### The operator's word on a ticket
 

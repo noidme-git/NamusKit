@@ -8,19 +8,22 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// A relay at `url` that a scripted server plays, on a clock that doesn't move unless the test moves it. It sends every
-/// event at once, with no write budget, so a refusal as too many holds back none of those that follow.
+/// A relay at `url` that a scripted server plays, on a clock that doesn't move unless the test moves it.
 struct PlayedRelay {
     let server = ScriptedServer()
     let relay: Relay
 
-    init(url: URL) {
+    /// - Parameters:
+    ///   - url: The relay's URL.
+    ///   - setup: How the relay takes what it answers: isolated, sending every event at once, with no write budget, so
+    ///     a refusal as too many holds back none of those that follow; or standard, pacing its writes as an app's do.
+    init(url: URL, setup: PoolSetup) {
         relay = Relay(
             url: url,
             connector: server,
             networkMonitor: nil,
             configuration: Relay.Configuration(connection: WebSocketConnection.Configuration(pingInterval: nil)),
-            pacing: nil,
+            pacing: setup == .standard ? Relay.Pacing() : nil,
             clock: ManualClock(),
             now: { Samples.now }
         )
@@ -68,8 +71,8 @@ struct ReportHarness {
     )
 
     let catalogueRelay = RelayHarness()
-    let operatorRelay = PlayedRelay(url: operatorURL)
-    let publicRelay = PlayedRelay(url: publicURL)
+    let operatorRelay: PlayedRelay
+    let publicRelay: PlayedRelay
     let pool: RelayPool
     /// Where the one-time keys are kept: in memory, failing when a test says so.
     let secrets = FaultInjectingSecretStore()
@@ -88,16 +91,23 @@ struct ReportHarness {
     ///   - delivery: How the service sends reports.
     ///   - catalogue: The app's own catalogue, which the service files under while the operator's relay holds none.
     ///   - proofOfWork: The work the service does on what it sends.
+    ///   - setup: How the operator's and the public relay and their pool take what the relays answer: isolated by
+    ///     default, so a relay the test has refuse an event as too many still takes the next one.
     ///   - log: Where the service logs.
     init(
         delivery: NostrReportService.Delivery = privately,
         catalogue: ReportCatalogue = fallback,
         proofOfWork: ProofOfWork? = ProofOfWork(),
+        setup: PoolSetup = .isolated,
         log: Log = .disabled
     ) {
-        // The pool keeps no health, so a relay the test has refuse an event as too many still takes the next one.
+        operatorRelay = PlayedRelay(url: Self.operatorURL, setup: setup)
+        publicRelay = PlayedRelay(url: Self.publicURL, setup: setup)
         pool = RelayPool(
-            relays: [operatorRelay.relay, publicRelay.relay], health: nil, clock: ManualClock(), now: { Samples.now }
+            relays: [operatorRelay.relay, publicRelay.relay],
+            health: setup == .standard ? RelayHealthPolicy() : nil,
+            clock: ManualClock(),
+            now: { Samples.now }
         )
         catalogueSource = CatalogueSource(
             pool: catalogueRelay.pool,
