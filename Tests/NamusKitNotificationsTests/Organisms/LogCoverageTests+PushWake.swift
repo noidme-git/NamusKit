@@ -164,9 +164,11 @@ extension LogCoverageTests {
         _ = await fixture.book.renewDue()
 
         let category = Self.passBookCategory
-        #expect(Array(passBookEntries.dropFirst(before).prefix(3)) == [
+        #expect(Array(passBookEntries.dropFirst(before)) == [
             Written(.warning, category, "Refused a pass: the book is leaving the push relay"),
             Written(.debug, category, "Kept no push tokens: the book is leaving the push relay"),
+            Written(.debug, category, "Asking the push relay to take no pass made before now"),
+            Written(.info, category, "The push relay took the withdrawal: no pass made before it counts"),
             Written(.debug, category, "Made no pass again: the book is leaving the push relay")
         ])
         try await expectNothingSecret(fromBook: fixture, audiences: [audience], passes: [pass])

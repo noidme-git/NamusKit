@@ -283,7 +283,9 @@ The passes' first step runs in the wipe's withdraw phase, before anything is era
 key still work, and their second erases the tokens, passes and lines the book saved, however the withdrawal ended; the
 key ring's runs in the finish phase. Under the wipe's `DataWipe.WithdrawRule.mustSucceed`, a relay that can't be
 reached leaves the wipe pending, erasing nothing, until a resume finishes it, and until then the book makes no pass,
-in that launch or a later one.
+in that launch or a later one. Once a wipe has erased the book, that book and its steps do nothing more: an app that
+goes on after a wipe in the same process builds its next book and registers it into a new `Registry` and `DataWipe`,
+or relaunches.
 
 ### Test without the system
 

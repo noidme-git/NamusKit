@@ -29,9 +29,9 @@ public struct PassPolicy: Sendable, Equatable {
     public var requestSpacing: Duration
     /// The most lines one request carries, from 1 to 255.
     public var linesPerRequest: Int
-    /// How long the book goes without an answer from the relay, while its lines matter, before it asks whether the
-    /// relay has started afresh, and so forgotten them. Revoked holders may wake the device for up to this long after
-    /// the relay starts afresh.
+    /// How long the book goes without an answer from the relay, while it holds passes or its lines matter, before it
+    /// asks whether the relay has started afresh, and so forgotten the lines, which also gives the relay's clock.
+    /// Revoked holders may wake the device for up to this long after the relay starts afresh.
     public var freshStartCheckInterval: Duration
 
     /// Creates a policy.
@@ -45,8 +45,8 @@ public struct PassPolicy: Sendable, Equatable {
     ///   - resendBeforeLapse: How long before the relay would drop a line it's sent again; 60 days by default.
     ///   - requestSpacing: The least time between two requests of lines; 5 seconds by default.
     ///   - linesPerRequest: The most lines one request carries, from 1 to 255; 64 by default.
-    ///   - freshStartCheckInterval: How long the book goes without an answer from the relay, while its lines matter,
-    ///     before it asks whether the relay has started afresh; a day by default.
+    ///   - freshStartCheckInterval: How long the book goes without an answer from the relay, while it holds passes or
+    ///     its lines matter, before it asks whether the relay has started afresh; a day by default.
     public init(
         softLife: Duration = .seconds(90 * 86_400),
         passLife: Duration = .seconds(400 * 86_400),

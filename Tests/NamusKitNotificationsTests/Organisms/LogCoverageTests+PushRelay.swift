@@ -95,11 +95,11 @@ extension LogCoverageTests {
     }
 
     @Test func aPushRelayClientLogsTheClockOffsetAndKeyMovesButNeverTheKeys() async {
-        let relay = ScriptedPushRelay(keyIDs: [1, 2], replies: [
-            .answer("clock", time: ScriptedPushRelay.time + 120), .answer("ok"),
-            .answer("rekey"), .answer("ok"),
-            .answer("rekey")
-        ])
+        let relay = ScriptedPushRelay(
+            keyIDs: [1, 2],
+            replies: [.answer("clock"), .answer("ok"), .answer("rekey"), .answer("ok"), .answer("rekey")],
+            time: { ScriptedPushRelay.time + 120 }
+        )
         let client = pushRelayClient(relay)
 
         for _ in 0..<3 {
