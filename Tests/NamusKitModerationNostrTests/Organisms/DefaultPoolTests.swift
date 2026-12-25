@@ -59,14 +59,15 @@ struct DefaultPoolTests {
         try #require(await harness.saveSendingNothing(Harness.snapshot([.word("plot")])))
         #expect(sockets.map(ReportHarness.eventCount(on:)) == sentBefore)
 
-        // The resting relay holds a version another device wrote: it comes in, and the list merges it and saves again.
+        // The resting relay holds a version another device wrote: it comes in, and the list saved goes out built on it.
         let copy = try await Harness.list(private: [.word("spoiler")])
         sockets[1].answer(second.id, with: [copy])
         var iterator = changes.makeAsyncIterator()
         let change = try #require(await iterator.next())
         #expect(Array(change.items.keys) == [.word("spoiler")])
+        let event = try await ReportHarness.nextEvent(on: sockets[0])
+        sockets[0].deliver(ReportHarness.accepted(event))
         try #require(await harness.hasEveryCopy())
-        let event = try await harness.save(Harness.snapshot([.word("spoiler"), .word("plot")]), on: sockets[0])
 
         #expect(Set(try await Harness.opened(event).privateItems) == [.word("spoiler"), .word("plot")])
         #expect(event.createdAt > copy.createdAt)
