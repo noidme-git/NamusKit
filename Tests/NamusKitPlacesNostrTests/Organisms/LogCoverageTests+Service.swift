@@ -193,7 +193,7 @@ extension LogCoverageTests {
         expectEntry(
             .warning,
             Self.posts,
-            "Write \(token(Self.write("unsigned")))'s deletion wasn't signed: AreaPostError.unauthorized"
+            "Write \(token(Self.write("unsigned")))'s deletion wasn't sent: AreaPostError.unauthorized"
         )
         expectEntry(
             .warning,

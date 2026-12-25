@@ -7,8 +7,8 @@ to new ones with ``AreaWatchRegistrar``.
 
 ``NostrAreaPostService`` is NamusKitPlaces' `AreaPostService` for any feed whose body an ``AreaEventCodec`` writes.
 It reads through any NamusKitNostr `RelayService`, an app's `RelayPool` or an `InMemoryRelay` in tests and previews,
-and publishes through a `RelayPoolTransport`, which signs each post when it sends it, and sends the same event again
-until the relays have it, after a relaunch too.
+and publishes through a `RelayPoolTransport`, which signs each post and each deletion when it sends it, and sends the
+same event again until the relays have it, after a relaunch too.
 
 ### A feed in a few lines
 
@@ -49,7 +49,7 @@ The relays' answers mean what NamusKitNostr's `RelayReason` table says, and the 
 | no answer, or `error:` | `unavailable` |
 | any other refusal | `refused` |
 
-A relay that asks for proof of work gets the post mined to it, up to the configuration's
+A relay that asks for proof of work gets the post, or its deletion, mined to it, up to the configuration's
 ``NostrAreaPostService/Configuration/proofOfWork``.
 
 ### Mirrors

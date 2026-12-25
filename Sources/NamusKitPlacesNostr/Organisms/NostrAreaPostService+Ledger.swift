@@ -3,6 +3,7 @@ import Foundation
 import NamusKitCore
 import NamusKitNostr
 import NamusKitPlaces
+import NamusKitSync
 import NamusKitWire
 
 /// Where each of the person's posts went: the relays that may hold it, by its ID or its address, kept in a file store
@@ -140,7 +141,9 @@ extension NostrAreaPostService {
         log.info("Withdrew \(named) of \(targets.count) post(s) in \(requests.count) deletion(s)")
     }
 
-    /// Sends `withdrawal`'s deletion to its relays and the configured ones, and records which have it.
+    /// Sends `withdrawal`'s deletion to its relays, the configured ones and the mirrors, and records which have it. It
+    /// goes through the transport, as posts do: signed as it's sent, mined when a relay asks for proof of work, and the
+    /// same deletion sent again when the write is tried again after a lost answer.
     func send(_ withdrawal: Withdrawal, key: AreaPost<Body>.WriteKey) async throws(AreaPostError) {
         let unsigned: UnsignedEvent
         do throws(NostrError) {
@@ -152,21 +155,28 @@ extension NostrAreaPostService {
             log.error("Write \(redacted: key.rawValue)'s deletion can't be made: \(error)")
             throw .unsupported
         }
-        let event: Event
-        do throws(SignerError) {
-            event = try await unsigned.signed(by: withdrawal.signer)
-        } catch {
-            let failure = AreaPostError(failure: error)
-            log.warning("Write \(redacted: key.rawValue)'s deletion wasn't signed: \(failure)")
-            throw failure
-        }
+        let item = Outbox.Item(
+            id: "\(key.rawValue)/\(withdrawal.signer.publicKey.hexEncodedString())",
+            destination: deletions.destination,
+            event: unsigned,
+            priority: .high
+        )
         let plan = PublishPlan(
             relays: configuration.relays.map { $0.union(configuration.mirrors).union(withdrawal.relays) },
             acceptance: configuration.relays.map { .these($0) } ?? .anyOne,
-            priority: .high,
+            proofOfWork: configuration.proofOfWork,
             heldAnswer: configuration.heldAnswer
         )
-        let result = await relays.publish(event, plan: plan)
+        deletions.begin(SendingDeletions.Deletion(signer: withdrawal.signer, plan: plan), for: item.id)
+        defer { deletions.end(item.id) }
+        let result: PublishResult
+        do {
+            result = try await transport.publish(item)
+        } catch {
+            let failure = AreaPostError(failure: error)
+            log.warning("Write \(redacted: key.rawValue)'s deletion wasn't sent: \(failure)")
+            throw failure
+        }
         let answered = Self.answered(result.outcomes, held: configuration.heldAnswer)
         for name in withdrawal.names {
             unrecord(answered, for: name)
