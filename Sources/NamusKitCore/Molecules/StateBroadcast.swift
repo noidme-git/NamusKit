@@ -26,15 +26,17 @@ package final class StateBroadcast<State: Sendable & Equatable>: Sendable {
     }
 
     /// How many changes a stream keeps for a reader that falls behind: older ones are dropped, the newest kept.
-    package static var bufferSize: Int { 64 }
+    package let bufferSize: Int
 
     private let storage: Mutex<Storage>
     /// Held while a change, or the end, is handed to the streams, so they go one at a time, in the order they're set.
     /// It's never taken under `storage`, nor when a stream ends, so a stream can end while a change is handed to it.
     private let handOut = Mutex(())
 
-    /// Creates a broadcast of `state`.
-    package init(_ state: State) {
+    /// Creates a broadcast of `state`, whose streams each keep up to `bufferSize` changes their reader hasn't taken:
+    /// 64 by default, or 1 for readers that need only the newest state, however far they fall behind.
+    package init(_ state: State, bufferingNewest bufferSize: Int = 64) {
+        self.bufferSize = bufferSize
         storage = Mutex(Storage(state: state))
     }
 
@@ -76,7 +78,7 @@ package final class StateBroadcast<State: Sendable & Equatable>: Sendable {
     package func makeStream() -> AsyncStream<State> {
         let (stream, continuation) = AsyncStream.makeStream(
             of: State.self,
-            bufferingPolicy: .bufferingNewest(Self.bufferSize)
+            bufferingPolicy: .bufferingNewest(bufferSize)
         )
         let id = storage.withLock { storage in
             storage.lastID += 1
