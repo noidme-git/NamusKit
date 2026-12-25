@@ -119,6 +119,16 @@ func (n *Never) Tags(name string, tags [][]string) {
 	}
 }
 
+// Event adds what an event carries: its ID, its signature and its author, as Key does; its tags' values, as Tags
+// does; and its content, as Text does. Each is named by name and what it is, such as "the note's author".
+func (n *Never) Event(name, id, signature, author string, tags [][]string, content string) {
+	n.Key(name+"'s ID", id)
+	n.Key(name+"'s signature", signature)
+	n.Key(name+"'s author", author)
+	n.Tags(name+"'s tags", tags)
+	n.Text(name+"'s content", content)
+}
+
 // isHexKey reports whether value is 64 hex digits, in either case: a key, an event's ID or a hash.
 func isHexKey(value string) bool {
 	if len(value) != 64 {

@@ -16,15 +16,6 @@ import (
 // sessionKinds takes text notes (kind 1), labels (kind 1985) and listings (kind 30402).
 const sessionKinds = `{"rule": "kinds", "options": {"accept": [1, 1985, 30402]}}`
 
-// carried adds to never what event carries: its ID, its signature, its author, its tags' values and its content.
-func carried(never *testkit.Never, name string, event nostr.Event) {
-	never.Key(name+"'s ID", event.ID)
-	never.Key(name+"'s signature", event.Sig)
-	never.Key(name+"'s author", event.PubKey)
-	never.Tags(name+"'s tags", event.Tags)
-	never.Text(name+"'s content", event.Content)
-}
-
 // TestTheLogHoldsNoKeyAddressCellOrWordOfASession runs the program through a session that reaches every line it
 // logs: each rule's refusal, a hold, the facts filling, a line it can't read, a request of another type and one too
 // long, a list file the profile names that breaks and is mended, a ban file with a line that isn't an entry, and the
@@ -57,7 +48,7 @@ func TestTheLogHoldsNoKeyAddressCellOrWordOfASession(t *testing.T) {
 
 	event := func(name, seed string, kind nostr.Kind, second int, tags [][]string, content string) nostr.Event {
 		e := signedEvent(t, seed, kind, clockAt(10, 0, second), tags, content)
-		carried(never, name, e)
+		never.Event(name, e.ID, e.Sig, e.PubKey, e.Tags, e.Content)
 		return e
 	}
 	quokka := event("a note", "alice", 1, 0, nil, "quokka plinth")
@@ -71,7 +62,7 @@ func TestTheLogHoldsNoKeyAddressCellOrWordOfASession(t *testing.T) {
 		{"e", quokka.ID}}, "")
 	fromBanned := event("a banned key's note", "erin", 1, 1, nil, "counterfeit wristwatches")
 	stale := signedEvent(t, "alice", 1, clockAt(8, 0, 0), nil, "stale crumpets")
-	carried(never, "an old note", stale)
+	never.Event("an old note", stale.ID, stale.Sig, stale.PubKey, stale.Tags, stale.Content)
 	reaction := event("a reaction", "alice", 7, 1, [][]string{{"e", quokka.ID}, {"p", key("alice")}}, "+")
 	held := event("a note in the held area", "carol", 1, 2, [][]string{{"g", "u4pruyd"}}, "lighthouse rendezvous")
 	unheld := event("a note held as the facts are full", "grace", 1, 2, [][]string{{"g", "u4pruydqqvj"}},
@@ -118,7 +109,7 @@ func TestTheLogHoldsNoKeyAddressCellOrWordOfASession(t *testing.T) {
 	p.signal(syscall.SIGHUP)
 	teacakes := event("a note as the list is mended", "alice", 1, 4, nil, "teacakes")
 	scones := signedEvent(t, "alice", 1, clockAt(11, 0, 0), nil, "scones")
-	carried(never, "the hour's last note", scones)
+	never.Event("the hour's last note", scones.ID, scones.Sig, scones.PubKey, scones.Tags, scones.Content)
 	talk(t, p, []exchange{
 		{"a note, once the list is mended", newRequest(t, teacakes, clockAt(10, 0, 4), homeAddress),
 			accepted(teacakes)},

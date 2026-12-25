@@ -151,3 +151,28 @@ func TestNeverLooksForNoTextShorterThanAWord(t *testing.T) {
 		t.Errorf("Check reported %q, want nothing for texts of fewer than four characters", r.reported)
 	}
 }
+
+func TestNeverReadsWhatAnEventCarries(t *testing.T) {
+	id := "77b1c8b6f35a1e0d2c4b6a8f0e2d4c6b8a0f2e4d6c8b0a2f4e6d8c0b2a4f6e8d"
+	sig := "5a1e0d2c4b6a8f0e2d4c6b8a0f2e4d6c8b0a2f4e6d8c0b2a4f6e8d77b1c8b6f3" +
+		"0e2d4c6b8a0f2e4d6c8b0a2f4e6d8c0b2a4f6e8d77b1c8b6f35a1e0d2c4b6a8f"
+	author := "3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d"
+	never := &testkit.Never{}
+	never.Event("the listing", id, sig, author, [][]string{{"g", "u4pruydqqvj"}}, "A brass theodolite")
+	tests := []struct{ name, line, holds string }{
+		{"its ID", "about 77b1c8b6f35a1e0d", "the listing's ID"},
+		{"its signature", "signed 5A1E0D2C4B6A8F0E", "the listing's signature"},
+		{"its author", "by 3bf0c63fcb934634", "the listing's author"},
+		{"its tags' cell", "in u4pruy", "the listing's tags"},
+		{"a word of its content", "a theodolite", "the listing's content"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			r := &recorder{TB: t}
+			never.Check(r, test.line)
+			if len(r.reported) != 1 || !strings.Contains(r.reported[0], test.holds) {
+				t.Errorf("Check reported %q, want one report of %s", r.reported, test.holds)
+			}
+		})
+	}
+}
