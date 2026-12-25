@@ -49,7 +49,7 @@ func (c Category) CheckLabels(labels []string) error {
 	}
 	labelled := make(map[string]bool, len(labels))
 	for _, label := range labels {
-		name, value, hasValue := strings.Cut(label, ":")
+		name, value, hasValue := SplitLabel(label)
 		a, found := c.of.attributes[name]
 		if !found || labelled[name] || !a.takes(value, hasValue) {
 			return ErrLabel
@@ -62,6 +62,14 @@ func (c Category) CheckLabels(labels []string) error {
 		}
 	}
 	return nil
+}
+
+// SplitLabel splits a label, as an l tag gives it, into its attribute's name and its value: the name is what comes
+// before the first colon, as no attribute's name holds one, and the value all that comes after it. A label with no
+// colon is a flag's: its name alone, with no value, and hasValue false. Every reader of a label's attribute splits it
+// here, so the format has one owner.
+func SplitLabel(label string) (name, value string, hasValue bool) {
+	return strings.Cut(label, ":")
 }
 
 // takes reports whether a label of the attribute may give value, or no value when hasValue is false.

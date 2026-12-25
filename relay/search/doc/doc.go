@@ -22,9 +22,9 @@ package doc
 import (
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/catalogue"
 	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -43,8 +43,8 @@ const (
 	Content Field = "content"
 	// Location is its location: the place, in its seller's words.
 	Location Field = "location"
-	// Attributes are the values of its labels in the namespace: "cordless" for the label "power:cordless", and a
-	// flag's name, such as "boxed", for a label with no value.
+	// Attributes are the values of its labels in the namespace, as catalogue.SplitLabel splits a label: "cordless" for
+	// the label "power:cordless", and a flag's name, such as "boxed", for a label with no value.
 	Attributes Field = "attributes"
 )
 
@@ -183,7 +183,7 @@ func (b Builder) Doc(event nostr.Event) (Doc, error) {
 			continue
 		}
 		d.Labels = append(d.Labels, label.Value)
-		name, value, hasValue := strings.Cut(label.Value, ":")
+		name, value, hasValue := catalogue.SplitLabel(label.Value)
 		if !hasValue {
 			value = name // a flag's label is its name
 		}
