@@ -45,7 +45,8 @@ type Subject struct {
 	// or the media, as the report's first p tag names them. The reporter's device names them, and nothing checks that
 	// they posted it, except an item's, whose address holds the key.
 	Person string
-	// Address is an item's address, kind:pubkey:d, whose pubkey is Person; empty for the other kinds.
+	// Address is an item's address, kind:pubkey:d, whose pubkey is Person; or the address of the item that holds the
+	// media, such as a listing whose photo it is, when the report names one and no message; empty otherwise.
 	Address string
 	// Event is a message's ID, or the ID of the message that holds the media, when the report names one; empty for
 	// the other kinds. Both are 64 lowercase hex digits.
@@ -132,10 +133,11 @@ type Report struct {
 
 // ParseReport reads event, a NIP-56 report, as an operator does: its subject, its category and the tags the kits
 // add to a report. The first p tag names the person, and the first x, a or e tag, in that order, names the subject; a
-// photo's subject takes the first e tag too, as the message that holds it, and the first server tag that holds an
-// absolute link; a server tag that holds none stays among Tags. The reason, report, on-behalf and contact tags are
-// each given once at most, on-behalf as "true", and links are absolute. A tag holds its value as its second element;
-// elements after the ones it takes are left alone, as NIP-01 leaves them.
+// photo's subject takes what holds it too, the first e tag, as a message, or else the first a tag, as an item, which
+// the person needn't have posted, and the first server tag that holds an absolute link; a server tag that holds none
+// stays among Tags. The reason, report, on-behalf and contact tags are each given once at most, on-behalf as "true",
+// and links are absolute. A tag holds its value as its second element; elements after the ones it takes are left
+// alone, as NIP-01 leaves them.
 //
 // It returns NotAReport for an event of another kind; BadKey for a first p tag that isn't 64 lowercase hex digits,
 // and BadEventID for an e tag it takes that isn't; and Malformed for a report with no p tag, or whose subject's tag,
@@ -232,6 +234,12 @@ func (r *reading) subject(person string) (Subject, []string, error) {
 				return Subject{}, nil, err
 			}
 			media.Event = holder
+		} else if holderTag := r.take("a", nil); holderTag != nil {
+			text, isGiven := valueOf(holderTag)
+			if _, err := nostr.ParseAddress(text); !isGiven || err != nil {
+				return Subject{}, nil, Malformed
+			}
+			media.Address = text
 		}
 		if serverTag := r.take("server", holdsLink); serverTag != nil {
 			media.Server = serverTag[1]
