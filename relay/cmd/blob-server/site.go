@@ -108,7 +108,7 @@ func newSite(p profile, parts siteParts) (*site, error) {
 		return nil, fmt.Errorf("rules: %w", err)
 	}
 	if cap(parts.ruleChecks) == 0 {
-		return nil, errors.New("no room to check uploads against their rules: the server's ruleChecks are owed")
+		return nil, errors.New("no ruleChecks: a site checks uploads against its rules in the server's (newRuleChecks)")
 	}
 	origins := make([]string, 0, len(parts.hosts))
 	for _, host := range parts.hosts {
