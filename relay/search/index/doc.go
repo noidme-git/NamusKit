@@ -17,10 +17,10 @@
 // checks an event's, on the tags a document keeps (t, g and l), so no document meets a condition on another tag; one
 // of the area's cells; a price in the range, both ends included; and a label giving each spec's value, or a whole
 // number in its range. Search gives no more than the filter's limit, from just past the place a query's cursor marks
-// (after:) in its order, and the cursor where its page ended (Page.Next). A cursor marks its document's place as the
-// document scores now, so pages by cursor never repeat or skip a document while the documents held stay the same,
-// and a document put or dropped between pages moves another across the cursor only in relevance order, when it
-// changes the two documents' order or the cursor's own document went, as Search details. Count counts
+// (after:) in its order, and the cursor where its page ended (Page.Next). Pages by cursor never repeat or skip a
+// document while the documents held stay the same; and as a cursor marks its document's place as the document scores
+// now, a document put or dropped between pages moves another across the cursor only in relevance order, when it
+// changes the two documents' order, or when the cursor's own document went, as Search details. Count counts
 // every document found, whatever the limit and the cursor. A document its builder hides, such as a sold listing,
 // stays held, and a query finds it only when it includes its status (include:sold).
 //
