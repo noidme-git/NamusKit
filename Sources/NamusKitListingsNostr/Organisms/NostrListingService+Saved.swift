@@ -15,8 +15,9 @@ extension NostrListingService {
         guard let saved = try await savedList() else { return [] }
         var seen: Set<Listing.ID> = []
         return saved.list.privateItems.compactMap { item in
-            guard let id = listingID(in: item), seen.insert(id).inserted else { return nil }
-            let date = item.values.count >= 3 ? TagText.date(seconds: item.values[2]) : nil
+            let tag = item.tag
+            guard let id = listingID(in: tag), seen.insert(id).inserted else { return nil }
+            let date = tag.values.count >= 3 ? TagText.date(seconds: tag.values[2]) : nil
             return SavedListing(listingID: id, savedDate: date ?? saved.date)
         }
     }
@@ -38,20 +39,20 @@ extension NostrListingService {
         defer { endSavedListingChange() }
         let saved = try await savedList()
         var list = saved?.list ?? ListEvent(kind: .bookmarks)
-        guard list.privateItems.contains(where: { listingID(in: $0) == id }) != isSaved else {
+        guard list.privateItems.contains(where: { listingID(in: $0.tag) == id }) != isSaved else {
             log.debug("The listing \(redacted: id.rawValue) is already \(public: isSaved ? "saved" : "not saved")")
             return
         }
         let date = max(Self.second(of: now()), (saved?.date ?? .distantPast).addingTimeInterval(1))
         if isSaved {
-            list.privateItems.append(Event.Tag("a", [address.tagValue, "", TagText.seconds(date)]))
+            list.privateItems.append(ListEvent.Item(Event.Tag("a", [address.tagValue, "", TagText.seconds(date)])))
         } else {
-            list.privateItems.removeAll { listingID(in: $0) == id }
+            list.privateItems.removeAll { listingID(in: $0.tag) == id }
         }
         let unsigned: UnsignedEvent
-        do {
+        do throws(SignerError) {
             unsigned = try await list.event(sealedBy: signer, createdAt: date)
-        } catch NostrError.invalidPlaintextLength {
+        } catch .malformed(.invalidPlaintextLength) {
             log.warning("The saved listings are too many to seal in one list")
             throw .limitReached
         } catch {
@@ -64,22 +65,29 @@ extension NostrListingService {
 
     // MARK: Working out saved listings
 
-    /// The newest bookmark list of the person's on the app's relay, opened, and its date; nil when there's none.
+    /// The newest bookmark list of the person's on the app's relay, opened, and its date; nil when there's none. A list
+    /// whose private items another client sealed in a form the codec doesn't open counts as one that doesn't open.
     func savedList() async throws(ListingsError) -> (list: ListEvent, date: Date)? {
         let filter = Filter(authors: [signer.publicKey], kinds: [.bookmarks], limit: 1)
         let events = try await relays.events(matching: [filter], on: [configuration.relay]).filter(filter.matches)
         guard let newest = Self.newestFirst(events).first else { return nil }
+        let list: ListEvent
         do {
-            return (try await ListEvent(opening: newest, with: signer), newest.createdAt)
+            list = try await ListEvent(opening: newest, with: signer)
         } catch {
             log.error("The saved listings' list doesn't open, so it's left as it is: \(error)")
             throw .malformed
         }
+        guard list.unreadablePrivateContent == nil else {
+            log.error("The saved listings are sealed in a form this kit can't open, so they're left as they are")
+            throw .malformed
+        }
+        return (list, newest.createdAt)
     }
 
     /// The listing an item of the list names: an `a` tag with the address of one of the codec's listings.
-    private func listingID(in item: Event.Tag) -> Listing.ID? {
-        guard item.name == "a", let id = item.value.flatMap(Listing.ID.init(rawValue:)), codec.address(of: id) != nil
+    private func listingID(in tag: Event.Tag) -> Listing.ID? {
+        guard tag.name == "a", let id = tag.value.flatMap(Listing.ID.init(rawValue:)), codec.address(of: id) != nil
         else { return nil }
         return id
     }
