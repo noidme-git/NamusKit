@@ -16,7 +16,8 @@ enum SheetCloseSource: Hashable, Sendable, CaseIterable {
 ///
 /// A header holds the title, a heading at the leading edge, which VoiceOver reads first, and the close button at the
 /// trailing edge, stacked under the title at accessibility text sizes; or the close button alone. Under it the
-/// content scrolls when it's taller than the sheet, and the owner's bar stays at the bottom. The sheet offers the
+/// content scrolls when it's taller than the sheet, and the owner's bar stays at the bottom; at accessibility text
+/// sizes the header scrolls with the content, so a long title never takes the whole sheet. The sheet offers the
 /// owner's detents, the large one alone at accessibility text sizes, a fitted one as tall as all of it once it's
 /// measured; it stands on the theme's ``SurfaceRole/sheet`` surface, the theme's spacing round its parts, and keeps
 /// the system's corners. Its close button and VoiceOver's escape both close it.
@@ -68,13 +69,22 @@ struct SheetChrome<Content: View, Bar: View>: View {
             fittedHeight: heights.fitted,
             stacksContent: theme.stacksContent
         )
-        VStack(alignment: .leading, spacing: theme.spacing.small) {
-            header
+        // At accessibility text sizes the header scrolls with the content, so large words never take the sheet.
+        let scrollsHeader = theme.stacksContent
+        let parts = VStack(alignment: .leading, spacing: theme.spacing.small) {
+            if !scrollsHeader {
+                header
+            }
             ScrollView {
-                content
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                        measure { $0.content = height }
+                VStack(alignment: .leading, spacing: theme.spacing.small) {
+                    if scrollsHeader {
+                        header
                     }
+                    content
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            measure { $0.content = height }
+                        }
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
@@ -82,28 +92,39 @@ struct SheetChrome<Content: View, Bar: View>: View {
             }
         }
         .padding(theme.spacing.large)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            bar
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.bottom } action: { height in
-            measure { $0.sheet = height }
-        }
-        .viewAccessibility(SheetChromeLook.accessibility) { (source: SheetCloseSource) in
-            close(by: source)
-        }
-        .presentationDetents(
-            Set(offered),
-            selection: Binding(
-                get: { SheetChromeLook.chosen(chosen, in: offered) },
-                set: { chosen = offered.firstIndex(of: $0) }
+        overBar(parts)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.bottom } action: { height in
+                measure { $0.sheet = height }
+            }
+            .viewAccessibility(SheetChromeLook.accessibility) { (source: SheetCloseSource) in
+                close(by: source)
+            }
+            .presentationDetents(
+                Set(offered),
+                selection: Binding(
+                    get: { SheetChromeLook.chosen(chosen, in: offered) },
+                    set: { chosen = offered.firstIndex(of: $0) }
+                )
             )
-        )
-        .sheetSurface()
-        .onAppear {
-            onShown(SheetChromeLook.openingDetent(detents, stacksContent: theme.stacksContent))
-        }
-        .onDisappear {
-            onClosed(closing ?? .elsewhere)
+            .sheetSurface()
+            .onAppear {
+                onShown(SheetChromeLook.openingDetent(detents, stacksContent: theme.stacksContent))
+            }
+            .onDisappear {
+                onClosed(closing ?? .elsewhere)
+            }
+    }
+
+    /// `parts` over the owner's bar, where it gave one. A sheet with none keeps no room at its foot: an empty inset
+    /// there, under the sheet's padding, left its scrolling content drawing nothing where the sheet has no safe area
+    /// at its foot.
+    @ViewBuilder private func overBar(_ parts: some View) -> some View {
+        if Bar.self == EmptyView.self {
+            parts
+        } else {
+            parts.safeAreaInset(edge: .bottom, spacing: 0) {
+                bar
+            }
         }
     }
 

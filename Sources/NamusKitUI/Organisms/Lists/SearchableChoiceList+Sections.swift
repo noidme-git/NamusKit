@@ -101,12 +101,13 @@ extension SearchableChoiceListEvents {
     }
 }
 
-/// The part of a list people search that scrolls: the rows a search found, each group of them under its heading on a
-/// card of its own, then "No results" where nothing was found; and, where two or more groups have an index title,
-/// the ``SectionIndex`` at the trailing edge, which jumps to a group and is at the group topmost on screen.
+/// The part of a list people search that scrolls: what the list puts over the rows to scroll with them, the rows a
+/// search found, each group of them under its heading on a card of its own, then "No results" where nothing was found;
+/// and, where two or more groups have an index title, the ``SectionIndex`` at the trailing edge, which jumps to a group
+/// and is at the group topmost on screen.
 ///
 /// VoiceOver reads each heading as a heading, so its rotor jumps from group to group too.
-struct SearchableChoiceListSections<Option: SearchableOption, Row: View>: View {
+struct SearchableChoiceListSections<Option: SearchableOption, Top: View, Row: View>: View {
     /// The rows a search found, in the app's order.
     let rows: [SearchableChoiceListRow<Option>]
     /// Whether the list says nothing was found.
@@ -117,6 +118,8 @@ struct SearchableChoiceListSections<Option: SearchableOption, Row: View>: View {
     let rowPadding: CGFloat
     /// A jump through the index, to the entry at that place in it.
     let jumped: (Int) -> Void
+    /// What scrolls over the rows, where the list puts anything there.
+    @ViewBuilder let top: Top
     /// Draws a row.
     @ViewBuilder let row: (SearchableChoiceListRow<Option>) -> Row
 
@@ -161,31 +164,36 @@ struct SearchableChoiceListSections<Option: SearchableOption, Row: View>: View {
         }
     }
 
-    /// The sections, each under its heading on a card of its own, then "No results" where nothing was found.
+    /// What the list puts over the rows, then the sections, each under its heading on a card of its own, then "No
+    /// results" where nothing was found. Only the sections are built lazily: a lazy stack sized at its ideal width by
+    /// its first part, the short title over the rows, left the rows no room for their words.
     private func scroll(sections: [SearchableChoiceListSection<Option>]) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: spacing) {
-                ForEach(sections) { section in
-                    VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
-                        if let group = section.group {
-                            SectionHeader(group.title)
-                                .padding(
-                                    .horizontal,
-                                    SearchableChoiceListLook.headingInset(rowPadding: rowPadding, in: theme)
-                                )
+            VStack(alignment: .leading, spacing: spacing) {
+                top
+                LazyVStack(alignment: .leading, spacing: spacing) {
+                    ForEach(sections) { section in
+                        VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
+                            if let group = section.group {
+                                SectionHeader(group.title)
+                                    .padding(
+                                        .horizontal,
+                                        SearchableChoiceListLook.headingInset(rowPadding: rowPadding, in: theme)
+                                    )
+                            }
+                            LazyVStack(spacing: 0) {
+                                SearchableChoiceListRows(rows: section.rows, content: row)
+                            }
+                            .surface(.card)
                         }
-                        LazyVStack(spacing: 0) {
-                            SearchableChoiceListRows(rows: section.rows, content: row)
-                        }
-                        .surface(.card)
+                    }
+                    if findsNothing {
+                        EmptyState(KitWords.nothingFound, systemImage: "magnifyingglass")
+                            .frame(maxWidth: .infinity)
                     }
                 }
-                if findsNothing {
-                    EmptyState(KitWords.nothingFound, systemImage: "magnifyingglass")
-                        .frame(maxWidth: .infinity)
-                }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
         }
     }
 }

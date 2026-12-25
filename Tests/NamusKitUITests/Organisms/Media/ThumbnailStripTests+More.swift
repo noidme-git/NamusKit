@@ -125,7 +125,7 @@ extension ThumbnailStripTests {
         }
         for count in [7, 21, 999] {
             let native = try drawn(count, locale: sample.nativeDigits)
-            #expect(!native.overflows, "\(count)")
+            #expect(!native.overflows, "\(count): \(native.reach)")
             // One digit more: alike only if the count already ended in an ellipsis.
             #expect(ScriptDrawing.differ(native, try drawn(count * 10 + 1, locale: sample.nativeDigits)), "\(count)")
             #expect(ScriptDrawing.differ(native, try drawn(count, locale: sample.latinDigits)), "\(count) digits")

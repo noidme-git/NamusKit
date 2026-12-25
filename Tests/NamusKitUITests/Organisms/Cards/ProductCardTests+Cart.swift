@@ -161,9 +161,30 @@ extension ProductCardTests {
             try ComponentScripts.expectInside(
                 card.productCardStyle(style),
                 textSize: textSize,
-                width: style == .list ? ComponentScripts.narrowWidth : 180,
+                width: Self.narrowPhoneWidth(of: style, at: textSize),
                 "\(style)"
             )
+        }
+    }
+
+    /// How wide a card is on a narrow phone in `style` at `textSize`, in points: a list's row as wide as the phone
+    /// shows content; a tile 180 points, as two share the phone, but at accessibility sizes, where a grid lays out one
+    /// column and a shelf shows one card whole with a share of the next, as wide as those make it.
+    static func narrowPhoneWidth(of style: ProductCardStyle, at textSize: DynamicTypeSize) -> CGFloat {
+        switch style {
+        case .list:
+            return ComponentScripts.narrowWidth
+        case .grid:
+            return textSize.isAccessibilitySize ? ComponentScripts.narrowWidth : 180
+        case .compact:
+            guard textSize.isAccessibilitySize else { return 180 }
+            return ShelfLook.columns(
+                in: ComponentScripts.narrowWidth,
+                layout: ResolvedTheme(theme: .solid, settings: .standard).layout,
+                sizeClass: .compact,
+                stacksContent: true,
+                tokens: ShelfTokens()
+            ).cardWidth
         }
     }
 }

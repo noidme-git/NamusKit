@@ -27,13 +27,25 @@ struct ConversationTemplateTests {
         #expect(ConversationTemplateLook.destination(of: .newest, in: [Int](), unread: nil) == nil)
     }
 
-    @Test("People are at the newest while the timeline's foot shows above the composer, give or take the tolerance")
+    /// The composer's inset came in as a two-item timeline settled at its foot, and in the layout on the way the
+    /// timeline's foot sat past what showed: the template wrote that people had left the newest, which they never had.
+    @Test("People are at the newest while the timeline's foot shows above the composer, near enough, or it all fits")
     func atNewest() {
-        #expect(ConversationTemplateLook.isAtNewest(shownBottom: 1_000, contentHeight: 1_000, tolerance: 24))
-        #expect(ConversationTemplateLook.isAtNewest(shownBottom: 980, contentHeight: 1_000, tolerance: 24))
-        #expect(!ConversationTemplateLook.isAtNewest(shownBottom: 900, contentHeight: 1_000, tolerance: 24))
+        func isAtNewest(shownBottom: CGFloat, contentHeight: CGFloat) -> Bool {
+            ConversationTemplateLook.isAtNewest(
+                shownBottom: shownBottom,
+                contentHeight: contentHeight,
+                room: 781,
+                tolerance: 16
+            )
+        }
+        #expect(isAtNewest(shownBottom: 1_000, contentHeight: 1_000))
+        #expect(isAtNewest(shownBottom: 990, contentHeight: 1_000))
+        #expect(!isAtNewest(shownBottom: 900, contentHeight: 1_000))
         // A timeline shorter than the screen is all in view.
-        #expect(ConversationTemplateLook.isAtNewest(shownBottom: 610, contentHeight: 300, tolerance: 24))
+        #expect(isAtNewest(shownBottom: 610, contentHeight: 300))
+        // And it's at its foot wherever a layout on the way there has it.
+        #expect(isAtNewest(shownBottom: 21, contentHeight: 42))
     }
 
     @Test("The timeline opens at the first unread where it holds it, else at its foot; each jump lands as it should")

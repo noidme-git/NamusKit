@@ -16,9 +16,10 @@ enum MatchListState: PageState {
 
 /// The person's matches as the page shows them at a moment: the new ones, which nobody has written to yet, each
 /// expiring as ``SampleMatch`` says unless someone writes; and the conversations, the newest first. The page draws the
-/// list at each moment of its ``schedule``, with ``at(_:)``. Opening a match marks it seen, and its conversation read.
-/// Each match's conversation is the list's: the page it opens changes it through ``subscript(chat:)``, so a new match
-/// written to becomes a conversation, and every conversation opens again as the person left it.
+/// list at each moment of its ``schedule``, moving ``now`` on to it, and its grid with ``at(_:)``. Opening a match
+/// marks it seen, and its conversation read. Each match's conversation is the list's: the page it opens changes it
+/// through ``subscript(chat:)``, so a new match written to becomes a conversation, and every conversation opens again
+/// as the person left it.
 struct MatchList: Equatable {
     /// The moment the list is looked at.
     var now: Date
@@ -131,8 +132,8 @@ struct MatchList: Equatable {
 /// then the conversations, the one written to last first. A match nobody writes to within a day expires and leaves the
 /// strip at that moment. A tap on a match or a conversation opens the conversation with the match, read.
 ///
-/// It fills the list template, drawn at each moment of the list's ``MomentsSchedule``, with a ``SectionHeader`` and
-/// the matches' cards in the header: each an ``Avatar`` with a progress ``AvatarRing``, the name and a
+/// It fills the list template, drawn again at each moment of the list's ``MomentsSchedule``, with a ``SectionHeader``
+/// and the matches' cards in the header: each an ``Avatar`` with a progress ``AvatarRing``, the name and a
 /// ``CountdownText``; ``ThreadRow``s for the conversations; and ``EmptyState``s for none and for a failure. The grid of
 /// new matches is a ``GridTemplate`` of ``ProfileTile``s. A conversation opens as a ``MatchChatScreen`` over the
 /// list's own.
@@ -150,46 +151,52 @@ struct MatchListPage: View {
     }
 
     var body: some View {
-        TimelineView(list.schedule) { context in
-            let shown = list.at(context.date)
-            ListTemplate(phase: shown.phase) {
-                if !shown.conversations.isEmpty {
-                    Section {
-                        ForEach(shown.conversations) { chat in
-                            ThreadRow(chat.summary()) {
-                                open(chat.id, at: context.date)
-                            }
+        ListTemplate(phase: list.phase) {
+            if !list.conversations.isEmpty {
+                Section {
+                    ForEach(list.conversations) { chat in
+                        ThreadRow(chat.summary()) {
+                            open(chat.id)
                         }
-                    } header: {
-                        Text(verbatim: "Conversations")
                     }
+                } header: {
+                    Text(verbatim: "Conversations")
                 }
-            } header: {
-                if !shown.newMatches.isEmpty {
-                    NewMatchesStrip(list: shown) { match in
-                        open(match.id, at: context.date)
-                    } seeAll: {
-                        showsAll = true
-                    }
+            }
+        } header: {
+            if !list.newMatches.isEmpty {
+                NewMatchesStrip(list: list) { match in
+                    open(match.id)
+                } seeAll: {
+                    showsAll = true
                 }
-            } empty: {
-                EmptyState(
-                    Text(verbatim: "No matches yet"),
-                    systemImage: "heart",
-                    description: Text(verbatim: "When someone you like likes you back, you'll find each other here.")
-                ) {
-                    NavigationLink {
-                        DiscoveryPage(state: .deck)
-                    } label: {
-                        Text(verbatim: "Discover People")
-                    }
+            }
+        } empty: {
+            EmptyState(
+                Text(verbatim: "No matches yet"),
+                systemImage: "heart",
+                description: Text(verbatim: "When someone you like likes you back, you'll find each other here.")
+            ) {
+                NavigationLink {
+                    DiscoveryPage(state: .deck)
+                } label: {
+                    Text(verbatim: "Discover People")
                 }
-            } failure: {
-                EmptyState(
-                    failure: Text(verbatim: "Couldn't load your matches"),
-                    description: Text(verbatim: "Check your connection, then try again.")
-                ) {
-                    list.reload()
+            }
+        } failure: {
+            EmptyState(
+                failure: Text(verbatim: "Couldn't load your matches"),
+                description: Text(verbatim: "Check your connection, then try again.")
+            ) {
+                list.reload()
+            }
+        }
+        .background {
+            // The timeline moves the list on to each moment, and holds none of it: on iOS a `List` drawn inside a
+            // timeline with moments to come loops in layout as its rows' own timelines update.
+            TimelineView(list.schedule) { context in
+                Color.clear.onChange(of: context.date, initial: true) { _, moment in
+                    list.now = moment
                 }
             }
         }
@@ -204,9 +211,8 @@ struct MatchListPage: View {
         }
     }
 
-    /// Opens the conversation with the match `id`, as the list stands at `date`, the moment drawn.
-    private func open(_ id: String, at date: Date) {
-        list.now = date
+    /// Opens the conversation with the match `id`, as the list stands at its moment.
+    private func open(_ id: String) {
         if list.open(id) {
             opened = id
         }

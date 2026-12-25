@@ -41,6 +41,26 @@ struct SettleTests {
         #expect(chain.isDone)
     }
 
+    /// Its loop filtered its turns by the check rather than ending at it, so it asked all 200 times, and a drawn check
+    /// drew 200 times in one turn of the run loop: on iOS, under the release gate's layout loop debugging, a "layout
+    /// feedback loop" that ended the test process (the shop banner's art).
+    @Test("A wait stops asking once what it waits for holds, drawn or not")
+    func stopsOnceDone() async {
+        var asked = 0
+        await settle {
+            asked += 1
+            return asked >= 3
+        }
+        #expect(asked == 3)
+        let drawn = DrawnAccessibility(Color.clear.frame(width: 1, height: 1))
+        var drawnAsked = 0
+        await settle(drawn) {
+            drawnAsked += 1
+            return true
+        }
+        #expect(drawnAsked == 1)
+    }
+
     @Test("The drawn settle window runs a drawing's work, and ends after its turns whatever is still to come")
     func drawnWindow() async {
         let drawn = DrawnAccessibility(Color.clear.frame(width: 1, height: 1))

@@ -43,6 +43,20 @@ struct WindowedViewTests {
         let back: [CGFloat] = [90, 80, 70, 60, 50, 40, 30, 20, 10, 0]
         #expect(offsets.value.map { -$0.rounded() } == there + back, "how far the first page had slid, at each step")
     }
+
+    @Test("A window's wait stops asking once what it waits for holds")
+    func settleStopsOnceDone() {
+        let window = WindowedView(Color.clear)
+        defer { window.close() }
+        var asked = 0
+
+        window.settle(turns: 10) {
+            asked += 1
+            return true
+        }
+
+        #expect(asked == 1)
+    }
 }
 
 /// Two pages side by side in a lazy stack, in a scroll view one page wide, the first telling whether any of it shows

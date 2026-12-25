@@ -94,7 +94,7 @@ struct PaymentMethodRowTests {
     }
 
     @Test(
-        "A name with no logo, at the row's leading edge, shows whole in each script, a ListRow limit in Hindi",
+        "A name with no logo, at the row's leading edge, shows whole in each script, a ListRow limit in Hindi on a Mac",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scriptsWithoutLogo(sample: ScriptSample, textSize: DynamicTypeSize) throws {
@@ -109,7 +109,12 @@ struct PaymentMethodRowTests {
                 width: ComponentScripts.narrowWidth
             )
         } when: {
+            // iOS draws the conjunct inside the row at the default size, and keeps room at its sides as text grows.
+            #if os(macOS)
             sample.language == ScriptSample.hindi.language
+            #else
+            false
+            #endif
         }
     }
 

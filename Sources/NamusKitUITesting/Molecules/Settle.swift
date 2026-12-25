@@ -29,7 +29,8 @@ package func settle() async {
 /// at most 200 turns, so a change that never comes fails the test rather than holding it.
 @MainActor
 package func settle(until isDone: () -> Bool) async {
-    for _ in 0..<DrawnTurns.untilDone where !isDone() {
+    for _ in 0..<DrawnTurns.untilDone {
+        guard !isDone() else { return }
         await Task.yield()
     }
 }
@@ -49,7 +50,8 @@ package func settle(_ drawn: some Redrawable) async {
 /// comes fails the test rather than holding it. Several views, such as two a test compares, are each drawn in turn.
 @MainActor
 package func settle(_ drawn: some Redrawable, until isDone: () -> Bool) async {
-    for _ in 0..<DrawnTurns.untilDone where !isDone() {
+    for _ in 0..<DrawnTurns.untilDone {
+        guard !isDone() else { return }
         await Task.yield()
         drawn.redraw()
     }

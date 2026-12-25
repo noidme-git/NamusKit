@@ -24,8 +24,9 @@ import SwiftUI
 /// ```
 ///
 /// It fills the space it's given, such as a sheet: the title, those chosen and the search stay at its top while the
-/// rows scroll under them, and every part starts at the leading edge, so it mirrors in right-to-left languages. The
-/// sheet's buttons, such as Send or Next, are the app's.
+/// rows scroll under them, or, at accessibility text sizes, scroll with them, so large words never take the screen;
+/// every part starts at the leading edge, so it mirrors in right-to-left languages. The sheet's buttons, such as Send
+/// or Next, are the app's.
 ///
 /// - States: no one, some or as many as the limit chosen; searching; no one found; people who can't be chosen.
 /// - Interactions: typing in the search; a tap on a row chooses or clears its person; the button on a chosen face

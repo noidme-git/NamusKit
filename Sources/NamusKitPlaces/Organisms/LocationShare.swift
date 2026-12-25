@@ -265,6 +265,9 @@ public actor LocationShare {
             finishStart(.failure(.cancelled))
         case .sharing:
             await finish(.stopped)
+        case .ended where isEndOnItsWay:
+            log.debug("The share has ended: waiting for its end to go")
+            await waitForEnd()
         case .ended:
             log.debug("Didn't stop the share: it has ended")
             await waitForEnd()

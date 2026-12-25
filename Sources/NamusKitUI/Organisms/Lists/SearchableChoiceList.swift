@@ -9,6 +9,9 @@ import SwiftUI
 /// the search, the rule for choosing, the refusal at the limit with its haptic and announcement, and the entries each
 /// writes are this list's.
 ///
+/// The title, what follows it and the search stay above the rows as they scroll; at accessibility text sizes they
+/// scroll with the rows, so large words never take the screen.
+///
 /// However long the list, it builds only the rows on screen: each option is one view, its row with the separator above
 /// it, so its stack stays lazy. It folds the options' words once each time they change, or the language does, and
 /// matches each keystroke against them as kept, rather than folding every option's words again. Where an option that
@@ -62,10 +65,13 @@ where Option: SearchableOption, Events: SearchableChoiceListEvents {
         let rows = SearchableChoiceListLook.rows(options, query: search, folded: folded)
         let findsNothing = SearchableChoiceListLook.findsNothing(rows, query: search)
         let unsearchable = SearchableChoiceListLook.unsearchableCount(options)
+        // At accessibility text sizes the title, what follows it and the search scroll with the rows, so large words
+        // never take the screen.
+        let scrollsTop = theme.stacksContent
         VStack(alignment: .leading, spacing: spacing) {
-            header(chosen: chosen)
-            accessory
-            SearchField(Text(KitWords.search), text: $query)
+            if !scrollsTop {
+                top(chosen: chosen)
+            }
             SearchableChoiceListSections(
                 rows: rows,
                 findsNothing: findsNothing,
@@ -73,6 +79,10 @@ where Option: SearchableOption, Events: SearchableChoiceListEvents {
                 rowPadding: padding
             ) { position in
                 Events(log: log).indexJumped(position: position)
+            } top: {
+                if scrollsTop {
+                    top(chosen: chosen)
+                }
             } row: { row in
                 choiceRow(row, isSelected: chosen.contains(row.option.id))
             }
@@ -107,6 +117,15 @@ where Option: SearchableOption, Events: SearchableChoiceListEvents {
             if findsNothing {
                 Events(log: log).nothingFound()
             }
+        }
+    }
+
+    /// What leads the rows: the header, what the list shows between its title and its search, and the search.
+    private func top(chosen: Set<String>) -> some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            header(chosen: chosen)
+            accessory
+            SearchField(Text(KitWords.search), text: $query)
         }
     }
 

@@ -47,6 +47,6 @@ struct SnugColumnLayoutTests {
         }
         let drawn = try ScriptDrawing.draw(column, textSize: .large, width: width)
         #expect(drawn.pixels.isVisible(inside: drawn.frame))
-        #expect(!drawn.overflows)
+        #expect(!drawn.overflows, "drawn outside its frame: \(drawn.reach)")
     }
 }

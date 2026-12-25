@@ -260,6 +260,79 @@ public struct Icon: View {
             .font(textStyle.map(theme.typography.font) ?? surroundingFont)
             .viewAccessibility(accessibility)
     }
+
+    /// The sides `systemImage` draws past its box on, in `direction`, where a view that sets it at its edge keeps room
+    /// so it stays inside: the phone's handset and a recent search's clock arrow reach past the symbol's left side,
+    /// and the identity's shield past its right, by up to about a point and a half at the default text size. A symbol
+    /// isn't mirrored for right-to-left reading, so it passes the same side in both directions, the leading side in
+    /// one and the trailing in the other. None for every other symbol, which stays inside its box at the default text
+    /// size.
+    static func overhang(of systemImage: String, in direction: LayoutDirection) -> Edge.Set {
+        let passesLeft: Bool
+        switch systemImage {
+        case "phone.fill.badge.checkmark", "clock.arrow.circlepath": passesLeft = true
+        case "person.badge.shield.checkmark.fill": passesLeft = false
+        default: return []
+        }
+        return passesLeft == (direction == .leftToRight) ? .leading : .trailing
+    }
+}
+
+/// The room a symbol drawn in a text's type keeps at its sides, where a view sets it at its edge, as words keep
+/// ``TextMarkRoom``'s: the room, grown as words in the text's style grow, at a side it draws past its box on even at
+/// the default size (``Icon/overhang(of:in:)``); what the room has grown by at its other sides, since every symbol's
+/// ink passes its box a little as it grows, as words' side bearings do; and none at a side the view's words follow it
+/// on, where its ink only reaches into the space before them.
+///
+/// ```swift
+/// Icon(systemImage: symbol)
+///     .iconOverhangRoom(symbol, except: .trailing)
+/// ```
+///
+/// It only lays out, and writes nothing to the log.
+///
+/// - Made of: padding of ``TextMarkRoom``'s room at the sides ``Icon/overhang(of:in:)`` names, and of what it has grown
+///   by at the other sides.
+/// - Used by: ``SearchSuggestionRow``'s symbol and ``VerificationBadge``'s.
+struct IconOverhangRoom: ViewModifier {
+    /// The symbol's name.
+    let systemImage: String
+    /// The sides the view's words follow the symbol on, which keep no room.
+    let followed: Edge.Set
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.layoutDirection) private var layoutDirection
+    @TypeScale private var textScale
+
+    /// Room at the sides `systemImage` passes, but those in `followed`, for a symbol drawn in `textStyle`'s type.
+    init(systemImage: String, except followed: Edge.Set, relativeTo textStyle: Font.TextStyle) {
+        self.systemImage = systemImage
+        self.followed = followed
+        _textScale = TypeScale(relativeTo: textStyle)
+    }
+
+    func body(content: Content) -> some View {
+        let spacing = theme.spacing
+        let overhang = Icon.overhang(of: systemImage, in: layoutDirection).subtracting(followed)
+        content
+            .padding(overhang, TextMarkRoom.room(spacing: spacing, textScale: textScale))
+            .padding(
+                Edge.Set.horizontal.subtracting(overhang).subtracting(followed),
+                TextMarkRoom.grownBy(spacing: spacing, textScale: textScale)
+            )
+    }
+}
+
+extension View {
+    /// Keeps room at the sides of `systemImage` but those in `followed`, as words in `textStyle` keep it: the room
+    /// where it draws past its box, and what the room has grown by elsewhere. See ``IconOverhangRoom``.
+    func iconOverhangRoom(
+        _ systemImage: String,
+        except followed: Edge.Set = [],
+        relativeTo textStyle: Font.TextStyle = .body
+    ) -> some View {
+        modifier(IconOverhangRoom(systemImage: systemImage, except: followed, relativeTo: textStyle))
+    }
 }
 
 #Preview {

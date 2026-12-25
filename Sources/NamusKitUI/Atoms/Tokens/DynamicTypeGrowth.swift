@@ -21,7 +21,12 @@ struct DynamicTypeGrowth: Hashable, Sendable {
     /// `length` while text is drawn at `textScale` times its default size, in whole points: grown with larger text,
     /// up to ``maximum``, and kept for smaller text or a scale that isn't a finite number.
     func scaled(_ length: CGFloat, textScale: CGFloat) -> CGFloat {
-        let growth = textScale.isFinite ? min(max(textScale, 1), maximum) : 1
-        return (length * growth).rounded()
+        (length * factor(at: textScale)).rounded()
+    }
+
+    /// How many times its default size a part is while text is drawn at `textScale` times its default size: the
+    /// text's scale, up to ``maximum``, and one for smaller text or a scale that isn't a finite number.
+    func factor(at textScale: CGFloat) -> CGFloat {
+        textScale.isFinite ? min(max(textScale, 1), maximum) : 1
     }
 }

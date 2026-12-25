@@ -31,6 +31,8 @@ struct DecisionTests {
         #expect(even.heartbeatInterval == even.minimumInterval)
     }
 
+    #if os(macOS)
+    // Exit tests run only where a test can start another process.
     @Test("A policy with no heartbeat, a negative interval, distance or age, or no first wait doesn't make")
     func policyRejects() async {
         await #expect(processExitsWith: .failure) { _ = LocationShare.Policy(heartbeatInterval: .zero) }
@@ -44,6 +46,7 @@ struct DecisionTests {
         await #expect(processExitsWith: .failure) { _ = LocationShare.Policy(maximumLocationAge: .seconds(-1)) }
         await #expect(processExitsWith: .failure) { _ = LocationShare.Policy(firstLocationTimeout: .zero) }
     }
+    #endif
 
     @Test("A location goes only after moving more than the minimum distance")
     func movingFarEnough() {

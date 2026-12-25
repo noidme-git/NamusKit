@@ -29,7 +29,8 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``BidHistoryList`` whose bids' words and identifiers are the app's text, as it appears, then as it gains
-    /// a bid and goes, through the seam its showing calls, and returns what it writes.
+    /// a bid, through the seam its showing calls, and as it goes, and returns what it writes. It's held until it goes:
+    /// on iOS a view let go of disappears, and writes so.
     static func driveBidHistoryList(_ log: Log) -> [Written] {
         let bid = BidHistoryList.Bid(
             id: appText,
@@ -39,10 +40,15 @@ extension LogCoverageTests {
         )
         var second = bid
         second.id = "second"
-        _ = Stage(BidHistoryList([bid, second], empty: Text(verbatim: appText)).frame(width: 360).log(log))
-        let events = BidHistoryListEvents(log: log)
-        events.changed(3)
-        events.disappeared()
+        func list(isShown: Bool) -> some View {
+            Shown(isShown: isShown) {
+                BidHistoryList([bid, second], empty: Text(verbatim: appText)).frame(width: 360)
+            }
+            .log(log)
+        }
+        let stage = Stage(list(isShown: true))
+        BidHistoryListEvents(log: log).changed(3)
+        stage.show(list(isShown: false))
         return [
             Written(.debug, "shown count=2"),
             Written(.debug, "changed count=3"),

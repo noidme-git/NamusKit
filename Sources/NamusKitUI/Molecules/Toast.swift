@@ -163,6 +163,7 @@ public struct Toast<Leading: View>: View {
     /// The toast.
     public var body: some View {
         let tokens = theme.components.toast
+        let maximumWidth = TokenSafety.length(tokens.maximumWidth ?? ToastTokens.standardMaximumWidth)
         let shape = theme.corners.shape(for: .floatingControl)
         let padding = theme.density.padding(tokens.padding ?? theme.theme.sizes.controlPadding(.large))
         let layout = theme.sideBySideLayout(spacing: theme.spacing.medium, stackedSpacing: theme.spacing.small)
@@ -202,7 +203,9 @@ public struct Toast<Leading: View>: View {
                 .viewAccessibility(ToastLook.accessibility)
             }
         }
-        .frame(maxWidth: TokenSafety.length(tokens.maximumWidth ?? ToastTokens.standardMaximumWidth))
+        // Where it's offered no width, as at its ideal size, it's measured at the widest it grows, so long words wrap
+        // there rather than measure as one line and draw past its top and bottom.
+        .frame(idealWidth: maximumWidth, maxWidth: maximumWidth)
         .surface(SurfaceRequest(role: .floatingControl, isInteractive: action != nil), in: shape)
     }
 

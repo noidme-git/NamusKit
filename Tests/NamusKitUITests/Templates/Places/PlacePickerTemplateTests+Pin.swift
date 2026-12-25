@@ -111,7 +111,8 @@ extension PlacePickerTemplateTests {
         let log = ComponentLog()
         let kept = KeptPlacePickerProxy()
         let moves = HeldValue(0)
-        _ = Stage(Self.pinnedPicker(kept: kept, moves: moves).log(log.log))
+        // Held to the end: a view let go of disappears, and writes so.
+        let stage = Stage(Self.pinnedPicker(kept: kept, moves: moves).log(log.log))
         let picker = try #require(kept.proxy)
         picker.movePin()
         picker.movePin()
@@ -122,6 +123,7 @@ extension PlacePickerTemplateTests {
             Written(.info, "pinMoved"),
             Written(.info, "pinMoved")
         ])
+        withExtendedLifetime(stage) {}
     }
 
     @Test("While people search, the pin folds away with the map, and VoiceOver skips both")

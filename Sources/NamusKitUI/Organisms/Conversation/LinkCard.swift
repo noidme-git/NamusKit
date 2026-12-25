@@ -24,9 +24,10 @@ import SwiftUI
 /// VoiceOver reads the card as one link: the page's title, then the host, as "A guide, example.com, link", or the host
 /// alone where the page has no title, then the picture's label and state, as the picture would read on its own; once
 /// the picture fails to load, "Try Again" is one of its actions. "Remove Preview" is a button of its own. The question
-/// is the system's dialog, read as the system reads one. The title and the description show at most three lines each;
-/// a host too long for the card loses its start, never its end, which names the site. The space around and between the
-/// parts, the picture's shape and the thumbnail's side come from ``LinkCardTokens``.
+/// is the system's dialog, read as the system reads one. The title and the description show at most three lines each,
+/// and the title whole at accessibility text sizes; a host too long for the card loses its start, never its end, which
+/// names the site. The space around and between the parts, the picture's shape and the thumbnail's side come from
+/// ``LinkCardTokens``.
 ///
 /// It writes to the log under "ui.link-card": at info a tap that asks to open the link, and a preview removed. The
 /// question writes its own entries under "ui.link-confirmation". Never the address, the host or the page's words.
@@ -168,7 +169,7 @@ private struct LinkCardWords: View {
             if let title = link.title {
                 title
                     .textRole(.headline)
-                    .lineLimit(LinkCardLook.titleLineLimit)
+                    .lineLimit(theme.stacksContent ? nil : LinkCardLook.titleLineLimit)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if showsDetail, let detail = link.detail {
@@ -196,7 +197,7 @@ enum LinkCardLook {
     }
 
     /// The most lines a page's title shows: it's someone else's words, of any length, and a card stays a card in a
-    /// conversation.
+    /// conversation. At accessibility text sizes the title shows whole, on as many lines as it takes.
     static let titleLineLimit = 3
 
     /// The most lines a page's description shows: it's the page's own words, read after its title.

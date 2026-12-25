@@ -316,11 +316,12 @@ enum BadgeMetrics {
         growth.scaled(density.length(tokens.minimumSide ?? 18, on: .twoPoint), textScale: textScale)
     }
 
-    /// The space above and below a badge's words: none on one line, where the badge's least side leaves room, and the
-    /// smallest spacing where they wrap, at accessibility text sizes, so the marks Devanagari, Tamil and Telugu draw
-    /// above and below the line stay on the badge's fill.
-    static func verticalPadding(stacksContent: Bool, spacing: Spacing) -> CGFloat {
-        stacksContent ? spacing.xxSmall : 0
+    /// The space above and below a badge's words in `spacing`, while caption type is drawn at `typeScale` times its
+    /// default size (``TypeScale``): none on one line, where the badge's least side leaves room, and where they wrap,
+    /// at accessibility text sizes, the room ``TextMarkRoom`` keeps, grown with the type, so the marks Devanagari,
+    /// Tamil and Telugu draw above and below the line stay on the badge's fill.
+    static func verticalPadding(stacksContent: Bool, spacing: Spacing, typeScale: CGFloat) -> CGFloat {
+        stacksContent ? TextMarkRoom.room(spacing: spacing, textScale: typeScale) : 0
     }
 
     /// How large a count badge grows for a moment as its count changes, unless its tokens say otherwise: a small grow.

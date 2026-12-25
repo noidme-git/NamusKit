@@ -9,7 +9,8 @@ import SwiftUI
 /// a swipe down do. The content scrolls when it's taller than the sheet; the bar, usually an ``ActionBar``, stays at
 /// the bottom and draws its own surface. The sheet stands at the detents the app chooses, opening at the first, and
 /// people drag it between them; at accessibility text sizes it stands at the large one alone, so large words have the
-/// room. It's drawn on the theme's ``SurfaceRole/sheet`` surface, with the theme's spacing round its parts.
+/// room, and its header scrolls with the content. It's drawn on the theme's ``SurfaceRole/sheet`` surface, with the
+/// theme's spacing round its parts.
 ///
 /// ```swift
 /// .sheet(isPresented: $isChoosingDelivery) {

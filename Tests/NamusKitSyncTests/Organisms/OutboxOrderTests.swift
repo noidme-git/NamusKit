@@ -120,6 +120,9 @@ struct OutboxOrderTests {
         await outbox.add(item("1"))
         date.move(by: -3_600)
         await outbox.add(item("2"))
+        // Each first try meets the unreachable server, so both wait for the retry: a first try still under way once
+        // the server is back would send its item, rightly, ahead of one waiting.
+        await outbox.settle()
 
         server.setReachable(true)
         await outbox.retry()

@@ -37,7 +37,8 @@ import SwiftUI
 /// send button's own actions send and cancel. Each button is named by what it does to the recording, "Delete
 /// Recording", "Pause Recording", "Resume Recording", "Send". The buttons go under the status, Delete at the leading
 /// edge and Send at the trailing one, mirrored in right-to-left languages, so they keep their room at the largest
-/// text sizes. Its padding and spacing come from ``RecordingBarTokens``.
+/// text sizes; at accessibility text sizes the hint, the levels or the app's player go under the status too. Its
+/// padding and spacing come from ``RecordingBarTokens``.
 ///
 /// It writes to the log under "ui.recording-bar": at debug its phase as it shows and as the phase changes, and as it
 /// goes; at info each button, Send with the band of the recording's length. Never the recording, its levels or its
@@ -93,8 +94,9 @@ public struct RecordingBar<Preview: View>: View {
             canResume: actions.onResume != nil,
             canSend: actions.onSend != nil
         )
+        let line = theme.sideBySideLayout(spacing: metrics.spacing, stackedSpacing: metrics.spacing)
         VStack(alignment: .leading, spacing: metrics.spacing) {
-            HStack(spacing: metrics.spacing) {
+            line {
                 if case .paused = phase, hasPreview {
                     RecordingPausedMark()
                     preview

@@ -27,7 +27,8 @@ import SwiftUI
 /// in it.
 ///
 /// - Made of: an ``Icon``, its words in a text role, or a ``TimestampText`` for a day, and a button in the kit's text
-///   button style, on the theme's chip surface or its surface over media.
+///   button style, on the theme's chip surface or its surface over media, its padding above and below kept at least
+///   the room for marks past the line (``TextMarkPadding``).
 /// - Used by: ``ParticipantTile``, and an app's conversations and timelines and its call screens over video.
 public struct InlineNotice: View {
     /// How a notice is laid out.
@@ -196,7 +197,7 @@ public struct InlineNotice: View {
         .textLook(TextLook(tokens.resolvedTextRole, coloring: .inherited))
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, padding.vertical)
+        .textMarkPadding(.vertical, padding.vertical)
         .padding(.horizontal, padding.horizontal)
         .frame(maxWidth: style == .band ? .infinity : nil)
         .surface(isOnMedia ? .overlayOnMedia : .chip, in: shape)

@@ -10,6 +10,10 @@ import Testing
 @MainActor
 struct ConversationPageTests {
     private let now = SampleChats.moment
+    /// When a drawing opens the page: now, as the gallery opens it. The kit's timers count on the real clock, so a
+    /// recording begun at the samples' moment drew how long since that moment it had run, hundreds of hours by now,
+    /// too wide for the recording bar at the largest text size.
+    private let drawnNow = Date.now
 
     private func message(_ id: String, in thread: ChatThread) throws -> SampleMessage {
         try #require(thread.messages.first { $0.id == id })
@@ -58,13 +62,13 @@ struct ConversationPageTests {
         arguments: ConversationState.allCases
     )
     func draws(state: ConversationState) throws {
-        try PhoneScreen.expectDraws(ConversationPage(state: state, now: now))
+        try PhoneScreen.expectDraws(ConversationPage(state: state, now: drawnNow))
     }
 
     @Test("At the largest text size the conversation still draws inside a phone's screen, in both directions")
     func largestText() throws {
         try PhoneScreen.expectDraws(
-            ConversationPage(state: .group, now: now).environment(\.dynamicTypeSize, .accessibility5)
+            ConversationPage(state: .group, now: drawnNow).environment(\.dynamicTypeSize, .accessibility5)
         )
     }
 

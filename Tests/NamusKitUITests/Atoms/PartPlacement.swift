@@ -28,15 +28,20 @@ enum PartPlacement: Equatable, CustomStringConvertible {
     /// drawn at the leading edge, start 1 pixel apart right to left and 2 left to right.
     static let textTolerance = 3
 
-    /// How far apart, in pixels at two a point, two parts' words in Devanagari, Tamil and Telugu may start or end and
-    /// still line up: as far as a bare text's ink reaches past its frame (``ScriptDrawing/textOverhang``), since those
-    /// scripts' glyphs start and end their ink at differing distances from it. Stacked right to left, a unit price's
-    /// ink ends 4 pixels past its price's in Hindi, 1 in Telugu and none in Tamil.
-    static let scriptTextTolerance = ScriptDrawing.textOverhang * ScriptDrawing.scale
+    /// How far apart, in pixels at two a point, two parts' words in Devanagari, Tamil and Telugu drawn at `textSize`
+    /// may start or end and still line up: as far as a bare text's ink reaches past its frame at the default size
+    /// (``ScriptDrawing/textOverhang``), grown as the text is drawn larger, since those scripts' glyphs start and end
+    /// their ink at differing distances from it, further in a larger size. Stacked right to left, a unit price's ink
+    /// ends 4 pixels past its price's in Hindi, 1 in Telugu and none in Tamil; at the largest size, which draws body
+    /// text about three times as large, a checkbox's label in Hindi ends 13 pixels past its mark.
+    static func scriptTextTolerance(at textSize: DynamicTypeSize) -> Int {
+        let tolerance = CGFloat(ScriptDrawing.textOverhang * ScriptDrawing.scale)
+        return Int((tolerance * OffscreenDrawing.textScale(at: textSize)).rounded(.up))
+    }
 
     /// Where the part drawn in `colour` sits against the part drawn in `other`, in `pixels` drawn in `direction`.
     /// Edges, or middles, within `tolerance` pixels of each other line up: one by default, for shapes,
-    /// ``textTolerance`` for words, and ``scriptTextTolerance`` for words in Devanagari, Tamil and Telugu.
+    /// ``textTolerance`` for words, and ``scriptTextTolerance(at:)`` for words in Devanagari, Tamil and Telugu.
     static func of(
         _ colour: SRGBColor,
         against other: SRGBColor,

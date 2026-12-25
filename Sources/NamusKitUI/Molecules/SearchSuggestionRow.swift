@@ -41,9 +41,9 @@ import SwiftUI
 /// Don't use it for a search result: that's the app's own row for what was found. Don't search inside it: the matches
 /// come from the app.
 ///
-/// - Made of: an ``Icon`` of its kind, a ``MatchHighlightText`` of its words and the app's scope under them, each with
-///   a ``TextMarkRoom`` above and below, and an ``IconButton`` to fill the field; the kit's edge swipe for a recent
-///   search people can delete.
+/// - Made of: an ``Icon`` of its kind with an ``IconOverhangRoom``, a ``MatchHighlightText`` of its words and the
+///   app's scope under them, each with a ``TextMarkRoom`` above and below, and an ``IconButton`` to fill the field;
+///   the kit's edge swipe for a recent search people can delete.
 /// - Used by: ``photo(_:)``, which leads it with a photo, and an app's search suggestions, recent searches and
 ///   categories under a ``SearchField``.
 public struct SearchSuggestionRow: View {
@@ -204,14 +204,16 @@ struct SearchSuggestionRowLayout<Leading: View>: View {
     }
 }
 
-/// The symbol of a suggestion's kind at the row's leading edge: its tokens', else the kit's.
+/// The symbol of a suggestion's kind at the row's leading edge: its tokens', else the kit's, with room at that edge
+/// where it reaches past its box, as a recent search's clock does left to right, so it stays inside the row.
 struct SearchSuggestionKindSymbol: View {
     let kind: SearchSuggestionRow.Kind
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        Icon(systemImage: SearchSuggestionRowLook.symbol(of: kind, tokens: theme.components.searchSuggestionRow))
+        let symbol = SearchSuggestionRowLook.symbol(of: kind, tokens: theme.components.searchSuggestionRow)
+        Icon(systemImage: symbol).iconOverhangRoom(symbol, except: .trailing)
     }
 }
 

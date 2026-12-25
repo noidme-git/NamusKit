@@ -48,7 +48,8 @@ package final class WindowedView {
     /// Turns the main run loop, a millisecond at a time, until `isDone` or `turns` have passed, ``turns`` by default,
     /// laying the view out between: it appears, runs what it queued and takes the focus it's given.
     package func settle(turns: Int = WindowedView.turns, until isDone: () -> Bool = { false }) {
-        for _ in 0..<turns where !isDone() {
+        for _ in 0..<turns {
+            guard !isDone() else { return }
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.001))
             host.layoutSubtreeIfNeeded()
         }

@@ -97,7 +97,9 @@ struct ComponentRenderingTests {
         let scale = ring.width / 56
         let square = PixelFrame(left: 8, top: 8, width: 40, height: 40).scaled(by: scale)
         #expect(ring.isVisible(inside: square))
-        #expect(!ring.isVisible(outside: square))
+        // The ring meets the square's edge, and a renderer draws a circle by curves that bulge out by a hair: on iOS at
+        // 3x one pixel past the edge is covered at 1 in 255. Under a pixel's worth of ink in all shows nowhere.
+        #expect(ring.ink - ring.ink(inside: square) < 255, "drawn outside the square: \(ring.reach(past: square))")
     }
 
     /// Where `colour` shows in a drawing of `view` in `direction`: how many of its pixels fall in the first third of

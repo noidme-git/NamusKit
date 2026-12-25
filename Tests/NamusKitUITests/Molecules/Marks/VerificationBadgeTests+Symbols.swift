@@ -28,7 +28,8 @@ extension VerificationBadgeTests {
                 let badge = VerificationBadge(kind, showsCaption: showsCaption)
                     .environment(\.layoutDirection, direction)
                 let drawn = try ScriptDrawing.draw(badge, textSize: textSize)
-                #expect(!drawn.overflows, "\(kind), \(showsCaption ? "with" : "without") its words, \(direction)")
+                let words = showsCaption ? "with" : "without"
+                #expect(!drawn.overflows, "\(kind), \(words) its words, \(direction): \(drawn.reach)")
             }
         }
     }

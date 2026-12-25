@@ -56,6 +56,8 @@ struct ListingCenterPhotoRetryTests {
         let draft = try await Photos.emptyDraft(in: fixture)
         let photo = try await fixture.center.addPhoto(Photos.jpeg, contentType: "image/jpeg", to: draft.id)
         #expect(await Photos.uploaded(photo.id, in: draft.id, of: fixture.center))
+        // The draft shows the address first; the upload ends once the outbox has its receipt.
+        #expect(await eventually { await Self.uploadState(photo.id, of: fixture.center) == nil })
 
         try await fixture.center.retryUpload(of: photo.id)
         // A queued upload shows in the snapshot as the retry returns.

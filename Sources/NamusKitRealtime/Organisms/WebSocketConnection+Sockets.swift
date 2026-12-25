@@ -4,13 +4,14 @@ import NamusKitCore
 extension WebSocketConnection {
     // MARK: - Attempts
 
-    /// Starts an attempt to open a socket, in place of any attempt or wait before it.
+    /// Starts an attempt to open a socket, in place of any attempt or wait before it: connecting first, so its socket
+    /// never opens while the state still says the connection waits, as the attempt runs off the actor.
     func beginAttempt() {
         retry?.task.cancel()
         retry = nil
         attempt?.task.cancel()
-        attempt = makeAttempt()
         transition(to: .connecting)
+        attempt = makeAttempt()
     }
 
     /// Opens a socket and authenticates it, then reports back with the attempt's ID.
@@ -81,14 +82,16 @@ extension WebSocketConnection {
         scheduleAttempt(in: delay, after: error)
     }
 
-    /// Waits `delay`, showing when the next attempt comes and why, then starts it.
+    /// Waits `delay`, showing when the next attempt comes and why, then starts it. The wait counts from now, however
+    /// late its task starts, as the connection's other timers do.
     func scheduleAttempt(in delay: Duration, after error: RealtimeError) {
         retry?.task.cancel()
         lastID += 1
         let id = lastID
+        let deadline = stopwatch.elapsed + delay
         let task = Task { [weak self, stopwatch] in
             do {
-                try await stopwatch.sleep(for: delay)
+                try await stopwatch.sleep(until: deadline)
             } catch {
                 return
             }

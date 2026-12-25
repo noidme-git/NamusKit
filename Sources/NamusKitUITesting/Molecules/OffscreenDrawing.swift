@@ -3,6 +3,8 @@ import SwiftUI
 import NamusKitUI
 #if os(macOS)
 import AppKit
+#else
+import UIKit
 #endif
 
 /// Draws a view off screen, at its ideal size, for the tests that look at what the kit's views draw.
@@ -18,28 +20,33 @@ import AppKit
 /// The bitmap AppKit makes for a display cache is in Generic RGB, which can't hold sRGB's most saturated colours: pure
 /// red came back as (255, 37, 0) and the solid family's danger red, #CF001D, as #CF1D1D. So the cache is tagged sRGB
 /// before the view is drawn into it, and every colour comes back as the kit drew it.
+///
+/// On iOS it draws a ``HostedView``, a hosting controller in a window off screen, into an sRGB bitmap. There
+/// `ImageRenderer` drops what sits under glass too, and stops the test process at a part the system draws for SwiftUI,
+/// such as a navigation stack; `drawHierarchy(in:afterScreenUpdates:)` gets nothing back from the render server in a
+/// test process with no app.
 @MainActor
 package enum OffscreenDrawing {
     /// `view` drawn at its ideal size, or nil when it has no size or can't be drawn.
     ///
     /// It's drawn at `scale` pixels to the point, as a Retina display draws at 2, or at the display's own scale when
-    /// `scale` is nil. On the Mac a given scale rounds the size up to whole points first.
+    /// `scale` is nil. The view is laid out in its ideal size rounded up to whole points, so it never has less room
+    /// than it asks for: on the Mac where a scale is given, and the Mac draws that size; on iOS always. Text on iOS
+    /// makes a view's ideal size a fraction of a point, so iOS lays the view out on the drawing's pixels from the
+    /// top-leading corner, and draws its ideal size to the nearest pixel (``HostedView/image()``). A view that changes
+    /// its size as it's laid out is drawn at the size it settles at.
     package static func image(of view: some View, scale: Int? = nil) -> CGImage? {
         #if os(macOS)
         let host = NSHostingView(rootView: view)
-        let size = host.fittingSize
-        host.frame = CGRect(
-            origin: .zero,
-            size: scale == nil ? size : CGSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
-        )
-        host.layoutSubtreeIfNeeded()
+        IdealLayout.laidOut(rounded: scale != nil) {
+            host.fittingSize
+        } layOut: { room in
+            host.frame = CGRect(origin: .zero, size: room)
+            host.layoutSubtreeIfNeeded()
+        }
         return image(of: host, scale: scale)
         #else
-        let renderer = ImageRenderer(content: view)
-        if let scale {
-            renderer.scale = CGFloat(scale)
-        }
-        return renderer.cgImage
+        return HostedView(view, scale: scale).image()
         #endif
     }
 
@@ -52,11 +59,7 @@ package enum OffscreenDrawing {
     /// anchor's end, or a row it scrolls to as it appears.
     package static func settledImage(of view: some View, scale: Int) -> CGImage? {
         let host = NSHostingView(rootView: view)
-        let size = host.fittingSize
-        let windowed = WindowedView(
-            host: host,
-            size: CGSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
-        )
+        let windowed = WindowedView(host: host, size: IdealLayout.wholePoints(host.fittingSize))
         defer { windowed.close() }
         return image(of: host, scale: scale)
     }
@@ -98,6 +101,23 @@ package enum OffscreenDrawing {
             image(of: Text(verbatim: "Aa").font(.body).environment(\.dynamicTypeSize, textSize))?.width
         }
         return (width(.accessibility5) ?? 0) > (width(.large) ?? 0)
+    }
+
+    /// How large body text is drawn here at `textSize`, as a multiple of its size at the default text size: its point
+    /// size over its default one, about three times at the largest on iOS, which draws Dynamic Type; one at every size
+    /// on the Mac, which doesn't. A test holds what grows with the type, such as how far a script's ink reaches past
+    /// its frame, to that much more. A layout metric's scale grows more slowly: 2.8 times at the largest size, for
+    /// type drawn 3.1 times as large.
+    package nonisolated static func textScale(at textSize: DynamicTypeSize) -> CGFloat {
+        #if os(macOS)
+        return 1
+        #else
+        func pointSize(_ size: DynamicTypeSize) -> CGFloat {
+            let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+            return UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).pointSize
+        }
+        return pointSize(textSize) / pointSize(.large)
+        #endif
     }
 }
 
@@ -229,6 +249,21 @@ package struct Pixels: Equatable {
         }
     }
 
+    /// How many pixels past each side of `frame` what's visible reaches: 0 on a side nothing passes. A failed check
+    /// that a view stayed inside its frame says by this which side its drawing passed, and how far.
+    package func reach(past frame: PixelFrame) -> PixelReach {
+        var reach = PixelReach()
+        for row in 0..<height {
+            for column in 0..<width where colour(column: column, row: row).alpha > 0 {
+                reach.left = max(reach.left, frame.left - column)
+                reach.right = max(reach.right, column - (frame.left + frame.width - 1))
+                reach.top = max(reach.top, frame.top - row)
+                reach.bottom = max(reach.bottom, row - (frame.top + frame.height - 1))
+            }
+        }
+        return reach
+    }
+
     /// Whether any pixel in the rows just above and just below `frame`, across its middle half, is not fully
     /// transparent: where a shadow shows, and nothing else a surface draws reaches.
     package func isVisible(justOutside frame: PixelFrame) -> Bool {
@@ -249,6 +284,44 @@ package struct Pixels: Equatable {
                 return mine.colour == theirs.colour && mine.alpha == theirs.alpha
             }
         }
+    }
+}
+
+extension Pixels: CustomStringConvertible, CustomReflectable {
+    /// Its size, as a failed check prints a drawing it read: a line, not its bytes.
+    package var description: String {
+        "\(width) by \(height) pixels"
+    }
+
+    /// Its size alone, as a failed check expands a drawing it read: a phone screen's bytes, a million numbers, would
+    /// fill the test log.
+    package var customMirror: Mirror {
+        Mirror(self, children: ["width": width, "height": height])
+    }
+}
+
+/// How many pixels a drawing reaches past each side of a frame (``Pixels/reach(past:)``): 0 on a side it doesn't.
+package struct PixelReach: Equatable, CustomStringConvertible {
+    package var left = 0
+    package var top = 0
+    package var right = 0
+    package var bottom = 0
+
+    /// Reaching past no side.
+    package init() {}
+
+    /// Reaching `left`, `top`, `right` and `bottom` pixels past those sides.
+    package init(left: Int, top: Int, right: Int, bottom: Int) {
+        self.left = left
+        self.top = top
+        self.right = right
+        self.bottom = bottom
+    }
+
+    /// The sides it passes and by how many pixels, as "4 past the left, 3 past the bottom", or "inside".
+    package var description: String {
+        let passed = [("left", left), ("top", top), ("right", right), ("bottom", bottom)].filter { $0.1 > 0 }
+        return passed.isEmpty ? "inside" : passed.map { "\($0.1) past the \($0.0)" }.joined(separator: ", ")
     }
 }
 

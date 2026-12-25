@@ -48,7 +48,7 @@ extension ScriptRenderingOrganismTests {
         ] {
             let drawn = try ScriptDrawing.draw(view, textSize: textSize, width: ComponentScripts.narrowWidth)
             #expect(drawn.pixels.isVisible(inside: drawn.frame))
-            #expect(!drawn.overflows)
+            #expect(!drawn.overflows, "drawn outside its frame: \(drawn.reach)")
         }
     }
 
@@ -64,7 +64,7 @@ extension ScriptRenderingOrganismTests {
         )
         let native = try ScriptDrawing.draw(strip, textSize: textSize, locale: sample.nativeDigits, width: 200)
         #expect(native.pixels.isVisible(inside: native.frame))
-        #expect(!native.overflows)
+        #expect(!native.overflows, "drawn outside its frame: \(native.reach)")
     }
 
     @Test(

@@ -89,17 +89,20 @@ struct SwatchPickerTileTests {
         #expect(tiles.height > marks.height + 60, "a 72-point photo, with its name and price under it")
     }
 
+    /// A row of tiles is as tall as its tallest, and on iOS the text is large enough that a longer name or price takes
+    /// a second line in its tile: the one tile the row is measured against has the longest of the twelve's.
     @Test("Tiles keep to one row that scrolls, where swatches wrap onto more lines")
     func tilesScroll() throws {
-        func height(_ count: Int, tiles: Bool) throws -> Int {
-            let picker = Self.picker(Self.options(count))
+        func height(_ options: [SwatchPicker.Option], tiles: Bool) throws -> Int {
+            let picker = Self.picker(options)
             let drawn = tiles
                 ? OffscreenDrawing.image(of: picker.swatchStyle(.tile).frame(width: 280))
                 : OffscreenDrawing.image(of: picker.frame(width: 280))
             return try #require(drawn).height
         }
-        #expect(try height(12, tiles: false) > height(1, tiles: false), "swatches wrap")
-        #expect(try height(12, tiles: true) == height(1, tiles: true), "tiles stay in one row")
+        let twelve = Self.options(12)
+        #expect(try height(twelve, tiles: false) > height(Array(twelve.prefix(1)), tiles: false), "swatches wrap")
+        #expect(try height(twelve, tiles: true) == height(Array(twelve.suffix(1)), tiles: true), "tiles keep one row")
     }
 
     @Test(

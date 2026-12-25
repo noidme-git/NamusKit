@@ -77,11 +77,13 @@ enum ConversationTemplateLook {
         return destination
     }
 
-    /// Whether people are at the newest: the timeline's foot, at `contentHeight`, is within `tolerance` of
-    /// `shownBottom`, the bottom of what shows above the insets at the bottom, such as the composer's and the
-    /// keyboard's, which the timeline scrolls under and which never count toward the tolerance.
-    static func isAtNewest(shownBottom: CGFloat, contentHeight: CGFloat, tolerance: CGFloat) -> Bool {
-        shownBottom >= contentHeight - tolerance
+    /// Whether people are at the newest: the timeline, `contentHeight` tall, fits the `room` it shows in above the
+    /// insets at the bottom, so there's nowhere else to scroll to, wherever a layout on the way to its foot has it; or
+    /// its foot is within `tolerance` of `shownBottom`, the bottom of what shows above the insets at the bottom, such
+    /// as the composer's and the keyboard's, which the timeline scrolls under and which never count toward the
+    /// tolerance.
+    static func isAtNewest(shownBottom: CGFloat, contentHeight: CGFloat, room: CGFloat, tolerance: CGFloat) -> Bool {
+        contentHeight <= room || shownBottom >= contentHeight - tolerance
     }
 }
 

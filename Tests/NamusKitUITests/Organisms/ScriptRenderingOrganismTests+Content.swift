@@ -32,7 +32,7 @@ extension ScriptRenderingOrganismTests {
         let tag = textSize.isAccessibilitySize ? sample.title : sample.label
         let whole = try drawn(tag)
         #expect(whole.pixels.isVisible(inside: whole.frame))
-        #expect(!whole.overflows)
+        #expect(!whole.overflows, "drawn outside its frame: \(whole.reach)")
         // A tag cut short ends in an ellipsis whatever follows it, so one more letter would draw nothing more.
         #expect(ScriptDrawing.differ(whole, try drawn(tag + "W")), "a tag is cut short")
     }

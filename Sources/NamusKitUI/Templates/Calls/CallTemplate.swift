@@ -79,6 +79,9 @@ public struct CallTemplate<
     @State private var chrome = CallTemplateLook.Chrome()
     @State private var cornerPlace = ScreenCorner.topTrailing
     @State private var tilePlace = ScreenCorner.bottomTrailing
+    /// How tall the notices are with the space under them, as last laid out: what the stage keeps for them, so the
+    /// header yields it and they stay whole; 0 with none.
+    @State private var noticesRoom: CGFloat = 0
 
     /// Creates a call's screen.
     ///
@@ -169,7 +172,8 @@ public struct CallTemplate<
         TemplateScreen(CallTemplateEvents.self) { arrangement in
             TemplateStage(
                 isChromeShown: chrome.isShown || !chromeHides,
-                onChromeRequest: chromeRequest(hides: chromeHides)
+                onChromeRequest: chromeRequest(hides: chromeHides),
+                contentKeeps: noticesRoom
             ) {
                 background
             } content: {
@@ -208,6 +212,14 @@ public struct CallTemplate<
                     parts
                 }
                 .padding(.horizontal, margin)
+                // Whole, at their own height, never cut short to fit: the stage leaves them their room.
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    noticesRoom = height + theme.spacing.small
+                }
+                .onDisappear {
+                    noticesRoom = 0
+                }
             }
             ZStack {
                 stage

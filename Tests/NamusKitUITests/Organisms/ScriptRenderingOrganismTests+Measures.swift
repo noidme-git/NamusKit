@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -24,12 +25,30 @@ extension ScriptRenderingOrganismTests {
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { step in
             CompletenessCard(value: 0.6, nextStep: step) {}
         }
-        try ComponentScripts.expectNativeDigits(
-            CompletenessCard(value: 0.7, nextStep: Text(verbatim: sample.label)) {},
-            sample: sample,
+        let card = CompletenessCard(value: 0.7, nextStep: Text(verbatim: sample.label)) {}
+        try ComponentScripts.expectInside(
+            card,
             textSize: textSize,
+            locale: sample.nativeDigits,
             width: ComponentScripts.narrowWidth
         )
+        // The ring grows half as large again at most, and its value with the text, so where text grows to the
+        // largest sizes the value no longer fits inside the ring even shrunk, and isn't drawn.
+        let textGrows = OffscreenDrawing.textGrowsWithTextSize
+        try withKnownIssue("""
+            The ring's limit: at accessibility text sizes on iOS its value doesn't fit inside it, so it isn't shown; \
+            VoiceOver still reads it
+            """) {
+            let isNative = try ComponentScripts.drawsNativeDigits(
+                card,
+                sample: sample,
+                textSize: textSize,
+                width: ComponentScripts.narrowWidth
+            )
+            #expect(isNative, "drawn in the script's digits")
+        } when: {
+            textGrows && textSize.isAccessibilitySize
+        }
         // Complete, the kit's "All done" and its checkmark, one part, beside the ring or under it.
         try ComponentScripts.expectInside(
             CompletenessCard(value: 1, nextStep: Text(verbatim: sample.label)) {},

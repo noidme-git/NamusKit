@@ -193,8 +193,10 @@ struct ProfileCardTests {
         // Drawn at two pixels a point, eight points in: the details start under the photos' three fifths.
         #expect(highlight >= (8 + 252) * 2, "\(family): the details start at row \(highlight)")
         #expect(short.rows(showing: ComponentDirection.blue).isEmpty, "\(family): the headline gave way")
+        // Tall on iOS too, whose text is larger than the Mac's: there the roomier families' headline and tags need the
+        // two fifths of a card about 960 points tall.
         let tall = try ComponentDirection.draw(
-            ProfileCard(Self.probed) {}.frame(width: 300, height: 900),
+            ProfileCard(Self.probed) {}.frame(width: 300, height: 1_000),
             in: family,
             direction: .leftToRight
         )

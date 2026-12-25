@@ -97,7 +97,7 @@ extension LiveLocationModel {
     }
 
     /// Ends `run` after an extension that didn't carry it on: the held end goes, saying why, so the recipient learns
-    /// it's over.
+    /// it's over, unless the longer share sent an end of its own.
     private func giveUp(_ run: ShareRun, failure: PlacesUIError) async {
         if failure.isRefusal {
             log.warning("Share \(redacted: run.id) wasn't extended: \(failure)")

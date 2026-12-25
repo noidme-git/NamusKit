@@ -43,7 +43,7 @@ extension StoryViewerTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        let story = Story(id: "s", name: sample.title, items: [Story.Item(id: "1", date: Self.now)])
+        let story = Story(id: "s", name: sample.name, items: [Story.Item(id: "1", date: Self.now)])
         let viewer = StoryViewer([story], position: .constant(Self.at("s"))) { _, _ in
             Color.clear
         } onPauseChange: { _ in

@@ -174,6 +174,22 @@ struct FindBarTests {
         )
     }
 
+    /// On a narrow phone at the largest size the position and its buttons kept to one line, and drew past both sides
+    /// of the bar.
+    @Test(
+        "Where its position and buttons don't fit side by side, the position takes a line of its own above them",
+        .enabled("Only where text grows with the text size, as on iOS") {
+            await OffscreenDrawing.textGrowsWithTextSize
+        }
+    )
+    func positionAboveButtons() throws {
+        let bar = FindBar(text: .constant("station"), current: 0, total: 12) {} onNext: {}
+        let narrow = ComponentScripts.narrowWidth
+        let column = try ComponentScripts.expectInside(bar, textSize: .accessibility5, width: narrow)
+        let row = try ScriptDrawing.draw(bar, textSize: .accessibility5, width: 1_200)
+        #expect(column.frame.height > row.frame.height, "the position on a line of its own")
+    }
+
     @Test(
         "Its field, position and buttons stay inside it on a narrow phone, up to the largest text size",
         arguments: ScriptRenderingTests.textSizes

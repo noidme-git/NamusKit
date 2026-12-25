@@ -222,32 +222,33 @@ struct AutoplayTests {
     /// decisions: a change it reports late, carrying the first, isn't taken for the person's pause.
     @Test("Drawn, it holds the video until it's reported in view, then lets it play, and tells the app each time")
     func drawn() {
-        let log = ComponentLog()
-        let mayPlay = Self.drawn(mayPlay: true, deviceAllows: true, log: log)
-        #expect(log.written == [
+        let drawn = Self.drawn(mayPlay: true, deviceAllows: true)
+        #expect(drawn.written == [
             Written(.debug, "allowed isOn=false reason=outOfView"),
             Written(.debug, "allowed isOn=true")
         ])
-        #expect(mayPlay, "the app is told it may play")
+        #expect(drawn.mayPlay, "the app is told it may play")
     }
 
     @Test("Drawn, it sets the app's binding: on once the video may play, off while a setting holds it")
     func drawnSetsBinding() {
-        #expect(Self.drawn(mayPlay: false, deviceAllows: true, log: ComponentLog()), "held, then allowed")
-        #expect(!Self.drawn(mayPlay: true, deviceAllows: false, log: ComponentLog()), "Low Power Mode holds it")
+        #expect(Self.drawn(mayPlay: false, deviceAllows: true).mayPlay, "held, then allowed")
+        #expect(!Self.drawn(mayPlay: true, deviceAllows: false).mayPlay, "Low Power Mode holds it")
     }
 
     /// The app's binding, holding `mayPlay` at first, once a video is drawn with autoplay on a device whose settings
-    /// allow it or not.
-    private static func drawn(mayPlay: Bool, deviceAllows: Bool, log: ComponentLog) -> Bool {
+    /// allow it or not, and what it wrote, both read while it's drawn: a view let go of goes out of view, and holds
+    /// its video.
+    private static func drawn(mayPlay: Bool, deviceAllows: Bool) -> (mayPlay: Bool, written: [Written]) {
+        let log = ComponentLog()
         let player = HeldValue(mayPlay)
-        _ = Stage(
+        let stage = Stage(
             Text(verbatim: "Video")
                 .autoplaysWhenVisible(player.binding)
                 .environment(\.autoplayDeviceSettings, .fixed(allowing: deviceAllows))
                 .log(log.log)
         )
-        return player.value
+        return withExtendedLifetime(stage) { (player.value, log.written) }
     }
 
     @Test("It adds nothing VoiceOver reads")

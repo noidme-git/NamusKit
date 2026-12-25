@@ -113,7 +113,8 @@ struct MediaViewerTests {
         #expect(drawn.applied.contains(ButtonChromeLook.labelAccessibility), "the X button")
         #expect(drawn.applied.contains(MediaViewerLook.accessibility))
         #expect(drawn.applied.contains(MediaViewerLook.detailsAccessibility), "who sent it and when, as one")
-        try drawn.escape()
+        // The viewer's own escape: iOS draws the page's picture too, whose escape closes the viewer as the picture's.
+        try drawn.escape { $0 == MediaViewerLook.accessibility }
         #expect(closed == 1)
         #expect(log.written.contains(Written(.notice, "dismissed reason=escape")))
     }

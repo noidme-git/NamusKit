@@ -12,8 +12,8 @@ import SwiftUI
 /// It only draws: VoiceOver skips it, since the button around it reads the option's name and price, and it writes
 /// nothing to the log.
 ///
-/// - Made of: a ``Swatch`` at a tile's side, the name in the label role and an ``OptionPriceLine``, inside a
-///   ``TextMarkRoom``.
+/// - Made of: a ``Swatch`` at a tile's side, the name in the label role and an ``OptionPriceLine``, each with a
+///   ``TextMarkGrowth`` above it, inside a ``TextMarkRoom``.
 /// - Used by: ``SwatchPicker``'s tiles.
 struct SwatchTile<Face: View>: View {
     /// The option's name.
@@ -50,6 +50,8 @@ struct SwatchTile<Face: View>: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
+            // The spacing parts each from what's over it at the default size; the marks over the words grow past it.
+            .textMarkGrowth(.top)
         }
         .frame(width: SwatchTileLook.width(baseSide: side, textScale: textScale, swatchSide: metrics.side))
         .textMarkRoom([.bottom, .horizontal])

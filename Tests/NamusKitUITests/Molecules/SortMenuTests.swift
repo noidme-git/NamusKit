@@ -60,7 +60,7 @@ struct SortMenuTests {
     }
 
     @Test(
-        "The order chosen, in each script, shows whole beside the symbol, wrapping at the largest sizes",
+        "The order chosen, in each script, shows whole beside the symbol, and under it at the largest sizes",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {

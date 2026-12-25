@@ -11,11 +11,12 @@ import SwiftUI
 /// secondary before it in the ``SecondaryButtonStyle``; with no summary, they share the bar's width. While the app
 /// works on the primary action, `isLoading` makes its button the kit's busy button (`buttonLoading(_:)`): in its
 /// style's colours, its title kept beside a spinner in its symbol's place, or a spinner alone for words alone, it
-/// waits, and VoiceOver announces "In progress". At accessibility text sizes the summary sits above the buttons. An
-/// action that can't be taken yet, such as "Place order" before an address is chosen, is disabled on its own with
-/// `isEnabled`; `.disabled(_:)` on the bar disables both. Where the app can say why, such as "Return window closed on 2
-/// Dec", it gives the action that `disabledReason`: the bar writes it under its buttons, from its leading edge, in the
-/// secondary text role.
+/// waits, and VoiceOver announces "In progress". At accessibility text sizes the summary sits above the buttons, and
+/// each button takes a row of its own across the bar, the secondary above the primary, so no word of theirs breaks
+/// across lines. An action that can't be taken yet, such as "Place order" before an address is chosen, is disabled on
+/// its own with `isEnabled`; `.disabled(_:)` on the bar disables both. Where the app can say why, such as "Return
+/// window closed on 2 Dec", it gives the action that `disabledReason`: the bar writes it under its buttons, from its
+/// leading edge, in the secondary text role.
 ///
 /// Up to two `leading` actions, such as a shop's Store and Chat, sit before the summary as icon buttons named by their
 /// titles; where the row has no room for them beside the summary and the buttons, or there are more, or one has no
