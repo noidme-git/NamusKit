@@ -54,12 +54,15 @@ const (
 	ErrOptions Error = "removals: options out of range"
 )
 
-// Version is one version of an event, as a removal names it: its address, for a replaceable or an addressable event,
-// or the zero Address for any other; its author's public key; its ID; and when it was made, its created_at.
+// Version is one version of an event, as a removal names it.
 type Version struct {
-	Address   nostr.Address
-	Author    string
-	ID        string
+	// Address is the event's address, for a replaceable or an addressable event; the zero Address for any other.
+	Address nostr.Address
+	// Author is the public key of the event's author, as its pubkey gives it.
+	Author string
+	// ID is the version's event ID.
+	ID string
+	// CreatedAt is when the version was made, its created_at, in seconds since 1970 began.
 	CreatedAt int64
 }
 
