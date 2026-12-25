@@ -33,8 +33,8 @@ const (
 	BadClass strict.Problem = `a class other than lowercase letters, digits, "." and "-"`
 	// RepeatedClass is a class an earlier action names, or the same one does already.
 	RepeatedClass strict.Problem = "a class the rule's actions name twice"
-	// ReservedClass is a class named as one of the rule's own answers is, which a finding of it would answer as: its
-	// refusal of metadata it can't read whole, "metadata", or its hold of an event its screen didn't read whole,
+	// ReservedClass is a class that takes the name of one of the rule's own answers, which a finding of it would answer
+	// as: its refusal of metadata it can't read whole, "metadata", or its hold of an event its screen didn't read whole,
 	// "unscreened".
 	ReservedClass strict.Problem = `a class named as one of the rule's own answers: "metadata" or "unscreened"`
 	// UnknownAction is an action other than reject, shadow, hold and flag, exactly as they're written, or none.

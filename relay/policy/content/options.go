@@ -81,7 +81,7 @@ type KindFields struct {
 // ClassAction is what the rule does with some classes of what the screen finds.
 type ClassAction struct {
 	// Classes are the classes, as the screen's detectors and list entries name them, such as "contact"; no class is in
-	// two entries, and none is named as one of the rule's own answers are (ReservedClass).
+	// two entries, and none takes the name of one of the rule's own answers (ReservedClass).
 	Classes []string `json:"classes"`
 	// Action is what the rule does with what the screen finds of them.
 	Action Action `json:"action"`
@@ -291,8 +291,8 @@ func (r *rule) readActions(o *profile.Options, entries []ClassAction, read map[s
 }
 
 // readClasses records made as what the rule does with classes, a list at path, refusing there an empty list
-// (NoClasses), and, each at its index, a class a rule can't be named for (BadClass), one named as the rule's own
-// answers are (ReservedClass), and one the rule's actions name already (RepeatedClass).
+// (NoClasses), and, each at its index, a class a rule can't be named for (BadClass), one that takes the name of one of
+// the rule's own answers (ReservedClass), and one the rule's actions name already (RepeatedClass).
 func (r *rule) readClasses(o *profile.Options, path string, classes []string, made *classAction) {
 	if len(classes) == 0 {
 		o.Refuse(path, NoClasses)
