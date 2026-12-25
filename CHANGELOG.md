@@ -817,7 +817,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   service keeps its records in the folders "area-listings" and "listing-posts", which a data wipe erases once the app
   adds the service's steps with `register(into:)`. It no longer reads "listing-relays", where it kept the relays each
   listing went to: a listing posted with an earlier version is deleted from the app's relay and the mirrors configured
-  now, and nothing removes that folder, so the app can delete it (ba5be16ef, e04969d8d, 4771e6745, ae20f17ff).
+  now, and nothing removes that folder, so the app can delete it. A deletion still under way when the app upgrades isn't
+  finished, nor are the photos it had still to delete from the photo host: an app that wants it finished deletes the
+  listing again before it removes the folder, or accepts that those copies stay (ba5be16ef, e04969d8d, 4771e6745,
+  ae20f17ff).
 - **NamusKitListingsNostr:** a listing is filed in its place's cells from length 3 to 6 and placed at the centre of the
   finest, about 1.2 by 0.6 km, where `ListingEventFormat` tagged lengths 3 to 5 by default, the finest about 5 km
   across: a listing tells a finer place than before, and the lengths are no longer the app's to set (e04969d8d,
