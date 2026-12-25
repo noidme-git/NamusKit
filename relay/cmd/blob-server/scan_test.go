@@ -116,8 +116,8 @@ func TestReadConfigChecksTheRelay(t *testing.T) {
 	)
 	read := func(relay string) (serverConfig, error) {
 		path := filepath.Join(t.TempDir(), "blob-server.json")
-		writeFile(t, path, `{"v": 1, "listen": ":8080", "namespaces": [{"name": "photos", "hosts": ["`+host+
-			`"], "store": "/srv/blobs/photos", "profile": "photos.json", "bans": "/srv/relay/bans", `+
+		writeSeeded(t, "FuzzReadConfig", path, `{"v": 1, "listen": ":8080", "namespaces": [{"name": "photos", `+
+			`"hosts": ["`+host+`"], "store": "/srv/blobs/photos", "profile": "photos.json", "bans": "/srv/relay/bans", `+
 			`"drafts": "/srv/relay/drafts", "control": "/run/relay/photos.sock", "relay": {`+relay+`}}]}`)
 		return readConfig(path)
 	}

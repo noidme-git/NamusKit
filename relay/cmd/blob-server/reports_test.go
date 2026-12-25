@@ -154,7 +154,7 @@ func TestReadProfileChecksTheReportPace(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "profile.json")
-			writeFile(t, path, `{`+fields+`, `+tc.given+`}`)
+			writeSeeded(t, "FuzzReadProfile", path, `{`+fields+`, `+tc.given+`}`)
 			_, err := readProfile(path)
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || len(refusals) != 1 || refusals[0].Path != tc.path ||
@@ -164,7 +164,8 @@ func TestReadProfileChecksTheReportPace(t *testing.T) {
 		})
 	}
 	path := filepath.Join(t.TempDir(), "profile.json")
-	writeFile(t, path, `{`+fields+`, "reports": true, "reportPace": {"net64": {"burst": 5, "every": "1m"}}}`)
+	writeSeeded(t, "FuzzReadProfile", path,
+		`{`+fields+`, "reports": true, "reportPace": {"net64": {"burst": 5, "every": "1m"}}}`)
 	got, err := readProfile(path)
 	if err != nil {
 		t.Fatalf("readProfile refused a pace for a home's network alone: %v", err)

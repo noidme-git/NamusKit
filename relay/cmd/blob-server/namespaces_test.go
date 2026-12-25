@@ -75,7 +75,7 @@ func TestReadConfigChecksTheNamespaces(t *testing.T) {
 	dir := t.TempDir()
 	write := func(namespaces string) string {
 		path := filepath.Join(dir, "blob-server.json")
-		writeFile(t, path, `{"v": 1, "listen": ":8080", "namespaces": [`+namespaces+`]}`)
+		writeSeeded(t, "FuzzReadConfig", path, `{"v": 1, "listen": ":8080", "namespaces": [`+namespaces+`]}`)
 		return path
 	}
 	space := func(name, host, store string) string {
@@ -122,7 +122,7 @@ func TestReadConfigChecksTheNamespaces(t *testing.T) {
 // maps give, which starts at a random place, shows.
 func TestReadConfigRefusesEachUnnamedFileInItsOrder(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "blob-server.json")
-	writeFile(t, path, `{"v": 1, "listen": ":8080", "namespaces": [{"name": "photos", `+
+	writeSeeded(t, "FuzzReadConfig", path, `{"v": 1, "listen": ":8080", "namespaces": [{"name": "photos", `+
 		`"hosts": ["`+host+`"], "store": "/srv/blobs/photos"}]}`)
 	want := strict.Errors{{Path: "$.namespaces[0].profile", Problem: noFile},
 		{Path: "$.namespaces[0].bans", Problem: noFile}, {Path: "$.namespaces[0].drafts", Problem: noFile},

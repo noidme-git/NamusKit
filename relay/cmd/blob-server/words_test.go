@@ -117,7 +117,7 @@ func TestReadProfileChecksTheWords(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "profile.json")
-			writeFile(t, path, `{`+fields+`, "words": `+tc.words+`}`)
+			writeSeeded(t, "FuzzReadProfile", path, `{`+fields+`, "words": `+tc.words+`}`)
 			_, err := readProfile(path)
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || len(refusals) != 1 || refusals[0].Path != tc.path ||
@@ -127,7 +127,8 @@ func TestReadProfileChecksTheWords(t *testing.T) {
 		})
 	}
 	path := filepath.Join(t.TempDir(), "profile.json")
-	writeFile(t, path, `{`+fields+`, "words": {"blob.size": "a chunk is 4 MiB at most", "blob.banned": "removed"}}`)
+	writeSeeded(t, "FuzzReadProfile", path,
+		`{`+fields+`, "words": {"blob.size": "a chunk is 4 MiB at most", "blob.banned": "removed"}}`)
 	got, err := readProfile(path)
 	if err != nil {
 		t.Fatalf("readProfile refused words for two refusals: %v", err)
