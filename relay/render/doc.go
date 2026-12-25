@@ -24,8 +24,9 @@
 // tags and on a message are strfry's, which are the write policy's where it bounds every kind it takes; its bound on
 // content is the policy's, where it bounds every kind it takes; and its write buckets are those of the policy's rates
 // that pace every event a client sends, from any kind it takes and over IPv4 and IPv6, the stricter of each where two
-// do. An instance that leaves the text out keeps the relay's own document: the render writes none, and leaves
-// strfry's text empty.
+// do: a key's, and a network's only where the instance names its front's client-address header, as without one a
+// network's bucket paces every client together. An instance that leaves the text out keeps the relay's own document:
+// the render writes none, and leaves strfry's text empty.
 //
 // It renders a systemd unit for each module the instance runs, but the write policy, which runs in the relay's:
 // <name>-<module>.service, which runs the module's program as the module's own user, <name>-<module>, with write

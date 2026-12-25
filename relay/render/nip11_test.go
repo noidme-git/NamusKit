@@ -45,8 +45,9 @@ func TestNIP11PublishesTheProfilesNumbers(t *testing.T) {
 		t.Fatalf("gate.ParseProfile: %v", err)
 	}
 	gates := profile.Budget.Limitation()
-	// The private-mailbox template's numbers: its widest window three days back and fifteen minutes ahead, its rate
-	// sixty at once from a network, then three a second.
+	// The private-mailbox template's numbers: its widest window three days back and fifteen minutes ahead. Its rate,
+	// sixty at once from a network, then three a second, is no network's: the sample names no header its front gives
+	// clients' addresses in, so its relay sees them all at the loopback, as one network.
 	want := map[string]any{
 		"max_subscriptions":      float64(gates.MaxSubscriptions),
 		"max_filters":            float64(gates.MaxFilters),
@@ -57,8 +58,6 @@ func TestNIP11PublishesTheProfilesNumbers(t *testing.T) {
 		"created_at_upper_limit": (15 * time.Minute).Seconds(),
 		"max_message_length":     float64(131072),
 		"max_event_tags":         float64(2000),
-		"write_buckets": map[string]any{
-			"network": map[string]any{"burst": float64(60), "refill_per_second": float64(3)}},
 	}
 	checkLimitation(t, limitation, want)
 }
@@ -76,6 +75,9 @@ func checkLimitation(t *testing.T, got, want map[string]any) {
 func TestNIP11Limitation(t *testing.T) {
 	const withText = `{"module":"relay","port":7777,"nip11":{"name":"Mini"}}`
 	withPolicy := withText + `,{"module":"policy","profile":"policy.json"}`
+	// A relay whose front gives each client's address, so it tells one network from another.
+	withAddresses := `{"module":"relay","port":7777,"nip11":{"name":"Mini"},"clientAddressHeader":"x-client-address"}` +
+		`,{"module":"policy","profile":"policy.json"}`
 	strfrys := map[string]any{"max_subscriptions": float64(20), "max_filters": float64(200), "max_limit": float64(500),
 		"default_limit": float64(500), "max_message_length": float64(131072), "max_event_tags": float64(2000),
 		"created_at_upper_limit": float64(900)}
@@ -103,21 +105,28 @@ func TestNIP11Limitation(t *testing.T) {
 		want    map[string]any
 	}{
 		{"no gate and no policy: strfry's own", withText, "", with(nil)},
-		{"a rate that paces every event", withPolicy, policyOf(acceptOneAndSeven +
+		{"a rate that paces every event", withAddresses, policyOf(acceptOneAndSeven +
 			`,{"rule":"rate","options":{"network":{"burst":20,"perSecond":0.5},"key":{"burst":5,"perSecond":0.2}}}`),
 			with(map[string]any{"write_buckets": map[string]any{
 				"key":     map[string]any{"burst": float64(5), "refill_per_second": 0.2},
 				"network": map[string]any{"burst": float64(20), "refill_per_second": 0.5}}})},
-		{"two rates: the stricter of each", withPolicy, policyOf(acceptOneAndSeven +
+		{"a rate that paces every event, behind a front that gives no client's address: the key's bucket alone, as " +
+			"every client is one network to the relay", withPolicy, policyOf(acceptOneAndSeven +
+			`,{"rule":"rate","options":{"network":{"burst":20,"perSecond":0.5},"key":{"burst":5,"perSecond":0.2}}}`),
+			with(map[string]any{"write_buckets": map[string]any{
+				"key": map[string]any{"burst": float64(5), "refill_per_second": 0.2}}})},
+		{"a network's rate alone, behind a front that gives no client's address: no bucket", withPolicy,
+			policyOf(acceptOneAndSeven + `,{"rule":"rate","options":{"network":{"burst":60,"perSecond":3}}}`), with(nil)},
+		{"two rates: the stricter of each", withAddresses, policyOf(acceptOneAndSeven +
 			`,{"rule":"rate","options":{"network":{"burst":20,"perSecond":5}}}` +
 			`,{"rule":"rate","options":{"id":"again","network":{"burst":60,"perSecond":3}}}`),
 			with(map[string]any{"write_buckets": network(20, 3)})},
-		{"a rate of the kinds the policy takes", withPolicy, policyOf(acceptOneAndSeven +
+		{"a rate of the kinds the policy takes", withAddresses, policyOf(acceptOneAndSeven +
 			`,{"rule":"rate","options":{"network":{"burst":20,"perSecond":5},"kinds":[7,1]}}`),
 			with(map[string]any{"write_buckets": network(20, 5)})},
-		{"a rate of some of the kinds: a refusal, not the relay's pace", withPolicy, policyOf(acceptOneAndSeven +
+		{"a rate of some of the kinds: a refusal, not the relay's pace", withAddresses, policyOf(acceptOneAndSeven +
 			`,{"rule":"rate","options":{"network":{"burst":20,"perSecond":5},"kinds":[7]}}`), with(nil)},
-		{"a rate of one source: not the relay's pace", withPolicy, policyOf(acceptOneAndSeven +
+		{"a rate of one source: not the relay's pace", withAddresses, policyOf(acceptOneAndSeven +
 			`,{"rule":"rate","options":{"network":{"burst":20,"perSecond":5},"sources":["IP4"]}}`), with(nil)},
 		{"content bounded for every kind, in either unit: the loosest", withPolicy, policyOf(acceptOneAndSeven +
 			`,{"rule":"size","options":{"limits":[{"kinds":[1],"maxContent":{"codepoints":8000}},` +

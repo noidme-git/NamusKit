@@ -65,7 +65,8 @@ func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 		files = append(files, strfryConf(where, relay, running, caps, events))
 		files = append(files, prunes(where, relay)...)
 		if relay.NIP11 != nil {
-			document, err := nip11Document(where, *relay.NIP11, limitationOf(read.budget, caps, events, read.policy))
+			limits := limitationOf(relay, read.budget, caps, events, read.policy)
+			document, err := nip11Document(where, *relay.NIP11, limits)
 			if err != nil {
 				return nil, err
 			}
