@@ -37,7 +37,8 @@ func fuzzLimits() []int64 {
 }
 
 // FuzzServerRead gives a server's connection any bytes as the frames a client sends, under each of fuzzLimits, and
-// holds it to what Read promises (readAll). Its seeds hold every client's frames a unit table sends.
+// holds it to what Read promises (readAll). Its seeds hold every client's frames the frame and limit tests send; the
+// close and ping tests' frames, which Read takes, aren't among them.
 func FuzzServerRead(f *testing.F) {
 	// Beside the unit tables' frames: a message of empty frames, a close with a reason, and a message as long as a
 	// 16-bit length goes, claimed and cut short.
