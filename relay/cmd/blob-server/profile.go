@@ -48,6 +48,8 @@ type profile struct {
 	Sweep sweepProfile `json:"sweep"`
 	// Words are the namespace's own words for its refusals by a rule, by their id, as "blob.metadata", in place of
 	// the server's; for an id they leave out, the server's.
+	//
+	// Bound: fixed, the profile's, read as the server starts.
 	Words refusalWords `json:"words"`
 }
 
@@ -56,6 +58,8 @@ type safetyProfile struct {
 	// ServePending serves a blob before a classifier finds it clean: for sealed bytes, which no one checks.
 	ServePending bool `json:"servePending"`
 	// Classes names the clock class of a ticket about a blob by its label.
+	//
+	// Bound: fixed, the profile's, read as the server starts.
 	Classes map[string]string `json:"classes"`
 	// DefaultClass is the clock class of a ticket whose label Classes doesn't name.
 	DefaultClass string `json:"defaultClass"`

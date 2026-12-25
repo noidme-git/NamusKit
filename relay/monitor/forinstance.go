@@ -42,6 +42,8 @@ type Setup struct {
 	Blob string
 	// Push holds the push relay's key and labels for each app it serves, by the app's name, from the apps' push
 	// profiles: required for each app of a push relay people reach.
+	//
+	// Bound: fixed, the apps' push profiles, read as the monitor starts.
 	Push map[string]PushApp
 	// Mailbox wraps the alerts of an instance whose alerts go by gift wrap, from the monitor's key, as a GiftWrap
 	// sends them: required then.

@@ -35,6 +35,10 @@ const (
 // and close at once with it. Ping and Close wait until a deadline their caller passes, and a close the connection
 // starts itself waits at most the Options' CloseWait, all on the Options' clock. Read and Write wait on the network
 // with no deadline of their own: a peer that stops reading is dropped only by a Ping or a Close.
+//
+// Bound: pongs holds one channel for each Ping going, which forgets its own as it returns, and a pong forgets
+// the pings it answers, as TestALaterPongAnswersEarlierPings and TestPingDropsAPeerThatNeverAnswersAtTheDeadline
+// show: a peer adds none.
 type Conn struct {
 	netConn net.Conn
 	reader  *bufio.Reader

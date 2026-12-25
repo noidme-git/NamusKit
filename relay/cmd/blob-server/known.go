@@ -43,6 +43,8 @@ func (p knownProfile) given() bool {
 // only, so it reads the stored events again each time it starts; until it has, it knows only the keys of the events
 // read so far, and ready says when it has. It logs nothing of its own: its follower's lines name no event or key.
 // Several goroutines may ask it at once.
+//
+// Bound: knownProfile.MaxKeys, the keys seen least recently forgotten first, as TestKnownAuthors shows.
 type knownAuthors struct {
 	follower *follow.Follower
 	knownFor time.Duration

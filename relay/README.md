@@ -48,6 +48,13 @@ below. The layout tests check this on every run.
   timeouts and its header's size, and limits a request's body with `http.MaxBytesHandler`, whatever each route
   bounds of its own. The layout tests check each server, and refuse net/http's own `ListenAndServe` and `Serve`,
   which bound nothing.
+- **Bounded state.** A map grows with what goes into it, so every map an organism keeps in a struct's field says
+  what bounds it in a note that starts `Bound:`: `fixed` for a set its configuration or its code gives as it starts,
+  or else the bound and the test that shows it kept, the map evicting or its owner refusing past it. The layout
+  tests refuse a map with no note, and a note that names a test its package doesn't declare. A store that grows with
+  what clients send keeps to a bound of its own and refuses past it: the policy facts (`MaxFacts`, `MaxHeldBytes`),
+  a blob namespace (`maxStoredBlobs`), the case journal (`MaxCases`, `MaxTraces`) and the evidence store
+  (`MaxObjects`).
 - **Private control sockets.** Only `control` listens on a Unix socket: the socket is mode 0600 in a mode 0700
   folder, and both belong to the program's own user, so a service and the commands that give it orders refuse a
   socket or a folder another user made, even as root. The layout tests refuse a Unix socket in any other package.

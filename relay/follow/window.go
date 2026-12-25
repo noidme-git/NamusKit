@@ -2,6 +2,8 @@ package follow
 
 // window remembers the IDs of the last events a follower handed on, up to a count, so an event that comes again
 // while its ID is remembered is dropped. When it's full, it forgets the ID it remembered first.
+//
+// Bound: size, the ID remembered first forgotten first, as TestTheWindowDropsDuplicatesAndHoldsItsCount shows.
 type window struct {
 	size int
 	ids  map[string]struct{}

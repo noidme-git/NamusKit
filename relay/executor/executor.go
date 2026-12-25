@@ -108,6 +108,10 @@ type Executor struct {
 }
 
 // book is what a journal's records say of its runs: the last run's number, and the runs that haven't finished.
+//
+// Bound: one run for each case whose last plan hasn't finished, as Run refuses another plan for that case
+// (ErrBusy), and a run leaves once it has finished or failed, as TestARunWaitsForItsCasesLastPlanToFinish and
+// TestResumeReturnsOnceEachRunHasFinishedOrFailed show; the case journal bounds the cases.
 type book struct {
 	last int          // the last run's number, 0 before the first
 	runs map[int]*run // the runs that haven't finished, by number

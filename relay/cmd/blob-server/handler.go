@@ -21,6 +21,8 @@ const (
 // handler answers every namespace's requests. The request's host alone picks the namespace, as the connection gave
 // it: never a header a client or a proxy sets, such as X-Forwarded-Host, so no request reaches another namespace's
 // blobs. Every answer lets any web page read it (BUD-01's CORS).
+//
+// Bound: fixed, the server's own words, which the code gives.
 type handler struct {
 	sites blob.Namespaces[*site]
 	proxy proxy
