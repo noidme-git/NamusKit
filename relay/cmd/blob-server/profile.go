@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
@@ -142,10 +141,9 @@ const (
 	knownForOthers strict.Problem = `known keys for uploaders that don't ask the relay: "known" is for "relayKnown"`
 	// belowZero is a bound below zero.
 	belowZero strict.Problem = "below zero"
+	// noKnownKeys is relayKnown uploaders for a namespace with neither its relay nor known keys of its own.
+	noKnownKeys strict.Problem = `uploaders "relayKnown" need the namespace's relay, to know its keys from`
 )
-
-// errNoKnownKeys refuses relayKnown uploaders for a namespace with neither its relay nor known keys of its own.
-var errNoKnownKeys = errors.New(`uploaders "relayKnown" need the namespace's relay, to know its keys from`)
 
 // UnmarshalText reads the uploaders a profile names, and refuses any other text with badUploaders.
 func (u *uploaders) UnmarshalText(text []byte) error {
@@ -181,7 +179,7 @@ func (u uploaders) build(known contract.KnownKeys) (blobauth.Uploaders, error) {
 		return blobauth.Anyone(), nil
 	case uploadersRelayKnown:
 		if known == nil {
-			return nil, errNoKnownKeys
+			return nil, noKnownKeys
 		}
 		return blobauth.RelayKnown(known), nil
 	}
