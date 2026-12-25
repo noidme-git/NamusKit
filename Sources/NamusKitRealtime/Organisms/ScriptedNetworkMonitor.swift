@@ -8,7 +8,10 @@ import Synchronization
 /// network.setPath(NetworkPath(interface: .cellular))
 /// ```
 ///
-/// Every stream starts with the path set last, so a path set before the connection starts watching isn't missed.
+/// Every stream starts with the path set last, so a path set before the connection starts watching isn't missed. Each
+/// path set is reported, the one reported last too, as the system reports a path again when something else about it
+/// changes. Paths are handed out one at a time, in the order they're set, and outside the lock that holds them, so a
+/// reader can stop watching while a path is on its way to it.
 public final class ScriptedNetworkMonitor: NetworkMonitor {
     private struct State {
         var path: NetworkPath
@@ -17,6 +20,9 @@ public final class ScriptedNetworkMonitor: NetworkMonitor {
     }
 
     private let state: Mutex<State>
+    /// Held while a path is handed to the streams, so they go one at a time, in the order they're set. It's never taken
+    /// under `state`, nor when a stream ends, so a stream can end while a path is handed to it.
+    private let handOut = Mutex(())
 
     /// Creates a monitor that reports `path` until the test sets another.
     ///
@@ -37,9 +43,12 @@ public final class ScriptedNetworkMonitor: NetworkMonitor {
 
     /// Reports `path` to every stream watching, as the system reports a new path.
     public func setPath(_ path: NetworkPath) {
-        state.withLock { state in
-            state.path = path
-            for watcher in state.watchers.values {
+        handOut.withLock { _ in
+            let watchers = state.withLock { state in
+                state.path = path
+                return Array(state.watchers.values)
+            }
+            for watcher in watchers {
                 watcher.yield(path)
             }
         }
