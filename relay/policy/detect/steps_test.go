@@ -71,23 +71,28 @@ func stepShapes() []stepShape {
 }
 
 // screening is a way a screen reads a text: Find reads it as one field, and FindJoined as a title and a description
-// that are both the text. Each gives the steps it took and the folded characters it read.
+// that are both the text, each keeping every finding, or none, so no cap stops it. Each gives the steps it took and
+// the folded characters it read.
 type screening struct {
 	name   string
 	screen func(s *Screen, text string) (steps, characters int)
 }
 
 func screenings() []screening {
-	return []screening{
-		{"Find", func(s *Screen, text string) (int, int) {
-			_, steps := s.find([]Field{{Name: "description", Text: text}})
+	var all []screening
+	for _, keep := range []struct {
+		name string
+		keep Keep
+	}{{"", nil}, {", keeping none", func(string, string) bool { return false }}} {
+		all = append(all, screening{"Find" + keep.name, func(s *Screen, text string) (int, int) {
+			_, steps := s.find(keep.keep, []Field{{Name: "description", Text: text}})
 			return steps, readText(text, s.maxLength).count()
-		}},
-		{"FindJoined", func(s *Screen, text string) (int, int) {
-			_, steps := s.findJoined([]Field{{Name: "title", Text: text}, {Name: "description", Text: text}})
+		}}, screening{"FindJoined" + keep.name, func(s *Screen, text string) (int, int) {
+			_, steps := s.findJoined(keep.keep, []Field{{Name: "title", Text: text}, {Name: "description", Text: text}})
 			return steps, 2*readText(text, s.maxLength).count() + 1
-		}},
+		}})
 	}
+	return all
 }
 
 // Screening takes steps that grow linearly with the text, whatever its shape: eight more blocks of a shape's parts add

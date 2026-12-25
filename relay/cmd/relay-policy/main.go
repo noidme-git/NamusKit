@@ -3,7 +3,7 @@
 // it stores the event or refuses it (package plugin). The plugin decides with the rules of one profile (package
 // profile), on the facts it keeps in its state folder (package facts), one request at a time. A relay runs it as
 //
-//	relay-policy --profile <file> --state <folder> [--bans <file>] [--catalogue <file>]
+//	relay-policy --profile <file> --state <folder> [--bans <file>] [--catalogue <file>] [--drafts <folder>]
 //
 // with these flags:
 //
@@ -22,6 +22,12 @@
 //     answering. As it starts, the plugin takes the file's edition. Without it, a profile with a catalogue or price
 //     rule doesn't build, nor one with a quota's cap that binds only listings that take a slot in a category: a key's
 //     live items in each, an item's edits a day or its renewals.
+//   - --drafts names the spool folder (package spool) the moderation worker reads ticket drafts from, which the plugin
+//     makes when it isn't there, and refuses when others than its owner may write to it. When a content rule flags an
+//     event the chain accepts (package content), the plugin writes the rule's drafts there once the chain has recorded
+//     the event: each names the event, its author, the rule and the field, never the event's text. A draft it can't
+//     write it logs and counts as an error; the event stays accepted. Without it, the plugin takes no drafts, and a
+//     profile whose content rule flags doesn't build.
 //
 // It builds its rules from the profile, the list files the profile names and the catalogue, and builds them again
 // when one of those files changes, appears or goes, as package reload looks at them: at most once a second, on its
@@ -43,10 +49,10 @@
 // keys from one, starts again when the plugin does. It logs counts alone: each hour, how many events it accepted,
 // held and refused, by the rule that refused them, and how many requests it failed to decide on (package counts);
 // besides those, its rules and its ban list log each build that failed, by their file's name and the faults' JSON
-// paths, while one that works writes no line, and its facts and its ban list log what they recover from, none naming a
-// key, an address or an event.
+// paths, while one that works writes no line, its facts and its ban list log what they recover from, and it logs why
+// it couldn't write a ticket draft, none naming a key, an address or an event.
 //
-// The kit gives a profile to start from, in relay/templates/policy:
+// The kit gives profiles to start from, in relay/templates/policy:
 //
 //   - private-mailbox.json, for a relay that keeps private messages: gift wraps (NIP-59, kind 1059) with one
 //     recipient's key in a p tag and at most eight tags, dated up to three days back, as NIP-59 dates them, and
@@ -56,6 +62,11 @@
 //     address only their author's own, with 1 KiB of reason. It asks no proof of work, reads no content, and gives each
 //     refusal's rule in the rules' own words. Last, it lets the clients on one network write 60 events at once, then 3
 //     a second, so an event an earlier rule refuses spends none of a network's tokens.
+//   - public-listings.json, for a relay that keeps public listings (NIP-99, kind 30402) and what goes with them:
+//     profiles (kind 0), deletions (kind 5), requests to vanish (NIP-62, kind 62), moderators' labels (NIP-32, kind
+//     1985), block lists (NIP-51, kind 10000) and the operators' documents (kind 30078). Its notes mark the values a
+//     relay picks for itself, and its lists folder holds the text screen its content rule reads and the key lists its
+//     rules name, to fill in. It runs with --catalogue and --drafts.
 //
 // It exits 0 once the relay closes its input; 1 when it can't start, such as for a profile that doesn't build, whose
 // faults it writes each at its JSON path, and when reading its input, writing its output or closing its facts fails;
@@ -82,7 +93,8 @@ import (
 )
 
 // usage says how the program is run.
-const usage = "usage: relay-policy --profile <file> --state <folder> [--bans <file>] [--catalogue <file>]"
+const usage = "usage: relay-policy --profile <file> --state <folder> [--bans <file>] [--catalogue <file>]" +
+	" [--drafts <folder>]"
 
 // errUsage is a command line the program can't take: its message says what.
 type errUsage string
@@ -91,7 +103,7 @@ func (e errUsage) Error() string { return string(e) }
 
 // options are what the command line gives.
 type options struct {
-	profile, state, bans, catalogue string
+	profile, state, bans, catalogue, drafts string
 	// testClock is when the clock starts for a test, which then follows the requests; the zero Time for the
 	// system's clock.
 	testClock time.Time
@@ -139,7 +151,7 @@ func run(args []string, in io.Reader, out, errs io.Writer, notify func(c chan<- 
 	return 0
 }
 
-// parseOptions reads the command line: --profile and --state, which it needs, and --bans, --catalogue and
+// parseOptions reads the command line: --profile and --state, which it needs, and --bans, --catalogue, --drafts and
 // --test-clock, which it may give.
 func parseOptions(args []string) (options, error) {
 	var o options
@@ -150,6 +162,7 @@ func parseOptions(args []string) (options, error) {
 	set.StringVar(&o.state, "state", "", "the folder of the facts")
 	set.StringVar(&o.bans, "bans", "", "the relay's ban file")
 	set.StringVar(&o.catalogue, "catalogue", "", "the catalogue in force")
+	set.StringVar(&o.drafts, "drafts", "", "the spool folder of ticket drafts")
 	set.StringVar(&testClock, "test-clock", "", "for tests: when the clock starts, in RFC 3339")
 	if err := set.Parse(args); err != nil {
 		return options{}, errUsage(usage)

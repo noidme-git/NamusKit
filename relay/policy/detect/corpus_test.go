@@ -128,7 +128,7 @@ func TestCorpora(t *testing.T) {
 				}
 				screen := mustRead(t, string(c.Document))
 				for _, text := range c.Texts {
-					found := foundIn(text.Text, screen.Find(detect.Field{Text: text.Text}))
+					found := foundIn(text.Text, screen.Find(nil, detect.Field{Text: text.Text}).Findings)
 					want := text.Found
 					if want == nil {
 						want = []string{}

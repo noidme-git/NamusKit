@@ -63,7 +63,8 @@ func TestWords(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			screen := mustRead(t, wordsScreen(test.entries))
-			if got := describe(screen.Find(detect.Field{Text: test.text})); !slices.Equal(got, test.want) {
+			got := describe(screen.Find(nil, detect.Field{Text: test.text}).Findings)
+			if !slices.Equal(got, test.want) {
 				t.Errorf("Find(%q) = %v, want %v", test.text, got, test.want)
 			}
 		})

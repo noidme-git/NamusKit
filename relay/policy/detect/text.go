@@ -37,6 +37,8 @@ type text struct {
 	// whether a word starts there, one for each folded character of a word whose text it reads, and one for each
 	// span it finds.
 	steps int
+	// cut reports that the text goes on past the characters read.
+	cut bool
 }
 
 // word is a run of folded characters that aren't separators, and its folded text.
@@ -45,17 +47,20 @@ type word struct {
 	text       string
 }
 
-// readText reads the first limit characters of s.
+// readText reads the first limit characters of s, and whether s goes on past them.
 func readText(s string, limit int) *text {
 	t := &text{}
+	read := 0 // the bytes of s read
 	for index, piece := range fold.Pieces(s, limit) {
 		t.sources = append(t.sources, piece.Source)
+		read = piece.Source.End
 		for _, character := range piece.Folded {
 			t.characters = append(t.characters, character)
 			t.roles = append(t.roles, roleOf(character))
 			t.pieces = append(t.pieces, index)
 		}
 	}
+	t.cut = read < len(s)
 	t.steps = len(t.sources) + len(t.characters)
 	t.wordAt = make([]int, len(t.characters))
 	start := -1
