@@ -50,12 +50,22 @@ func (l layout) user(module instance.Kind) string {
 
 // unit is the name of module's systemd unit.
 func (l layout) unit(module instance.Kind) string {
-	return l.name + "-" + string(module) + ".service"
+	return l.unitNamed(string(module) + ".service")
+}
+
+// unitNamed is the name of the instance's systemd unit called suffix, such as "prune.timer".
+func (l layout) unitNamed(suffix string) string {
+	return l.name + "-" + suffix
 }
 
 // unitFile is the path of module's systemd unit.
 func (l layout) unitFile(module instance.Kind) string {
-	return "/etc/systemd/system/" + l.unit(module)
+	return l.unitFileNamed(string(module) + ".service")
+}
+
+// unitFileNamed is the path of the instance's systemd unit called suffix.
+func (l layout) unitFileNamed(suffix string) string {
+	return "/etc/systemd/system/" + l.unitNamed(suffix)
 }
 
 // commandConfig is the path of the configuration a module's command reads, in its own format, beside the files the

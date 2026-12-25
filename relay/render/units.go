@@ -152,7 +152,7 @@ func units(where layout, in instance.Instance, running modules) []File {
 			User: where.user(module.Module), Writes: where.data(module.Module), Command: run.command,
 			OpenFiles: defaultOpenFiles, Port: int64(module.Port)}
 		if module.Module == instance.Relay {
-			values.ExecStart = where.program(run.program) + " --config=" + where.strfryConf() + " --verbosity=WARNING relay"
+			values.ExecStart = strfryCommand(where) + " relay"
 			if running.has(instance.Policy) {
 				values.Writes += " " + where.data(instance.Policy)
 			}

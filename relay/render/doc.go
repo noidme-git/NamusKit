@@ -25,6 +25,10 @@
 // deploy step applies (systemd-sysusers, then systemd-tmpfiles --create) before it starts the units. The instance's
 // name must name those users: a lower-case letter, then lower-case letters, digits, "_" and "-", 20 at most.
 //
+// When the relay prunes kinds of event, it renders <name>-prune.service, which has strfry delete, as the relay's user
+// and off the network, the events of each prune's kinds older than its age, one prune after another; and
+// <name>-prune.timer, which starts it each hour. A relay that prunes nothing gets neither.
+//
 // Every instance's files sit in one layout on its host, the render's own, with the instance's name in each path:
 //
 //   - /opt/relay/<name>/bin holds the programs, strfry and these packages' commands, which the build step puts there;
