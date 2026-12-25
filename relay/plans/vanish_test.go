@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
+	"reflect"
 	"strconv"
 	"testing"
 	"time"
@@ -71,33 +71,61 @@ func TestVanishPlan(t *testing.T) {
 	}
 }
 
-func TestVanishKeepsWhatOpenCasesAndOrdersHold(t *testing.T) {
+func TestVanishKeepsAllThatOpenCasesAndOrdersHold(t *testing.T) {
 	request := vanishRequest(t, "ALL_RELAYS")
 	key := request.PubKey
 	address := "30402:" + key + ":desk-2"
-	report := cases.Case{ID: "report-9", Kind: cases.Report, Reason: "fraud",
-		Subject: cases.Subject{Type: cases.SubjectAddress, Value: address}}
-	order := cases.Case{ID: "order-3", Kind: cases.Order, Subject: cases.Subject{Type: cases.SubjectKey, Value: key}}
-	plan, err := plans.Vanish{Case: rightsCase(key), Request: request, Keep: []cases.Case{report, order}}.
-		Plan(vanishInstance())
-	if err != nil {
-		t.Fatalf("Plan: %v", err)
+	ticket := func(id string) string { return cases.TicketNumberOf(id).String() }
+	report := plans.KeptCase{Case: cases.Case{ID: "report-9", Kind: cases.Report, Reason: "fraud",
+		Subject: cases.Subject{Type: cases.SubjectAddress, Value: address}}, Blobs: []string{sampleBlob}}
+	reportSeal := plans.Step{Kind: plans.KindSeal, Ticket: ticket("report-9"), Addresses: []string{address},
+		Blobs: []string{sampleBlob}}
+	order := plans.KeptCase{Case: cases.Case{ID: "order-3", Kind: cases.Order,
+		Subject: cases.Subject{Type: cases.SubjectKey, Value: key}}, Held: []string{heldPostID},
+		Blobs: []string{sampleBlob, otherBlob}}
+	orderSeal := plans.Step{Kind: plans.KindSeal, Ticket: ticket("order-3"), Events: []string{heldPostID},
+		Keys: []string{key}, WrapsTo: []string{key}, Blobs: []string{sampleBlob, otherBlob}}
+	tests := []struct {
+		name string
+		keep []plans.KeptCase
+		want []plans.Step
+	}{
+		{"a report about the key's address: its versions, and the photos they name", []plans.KeptCase{report},
+			[]plans.Step{reportSeal}},
+		{"an order about the key: its events, the gift wraps to it, its held events and every blob it owns",
+			[]plans.KeptCase{order}, []plans.Step{orderSeal}},
+		{"a report about one of the key's events, held: the event once, and its photos",
+			[]plans.KeptCase{{Case: cases.Case{ID: "report-4", Kind: cases.Report, Reason: "fraud",
+				Subject: cases.Subject{Type: cases.SubjectEvent, Value: sampleEventID}},
+				Held: []string{sampleEventID}, Blobs: []string{sampleBlob}}},
+			[]plans.Step{{Kind: plans.KindSeal, Ticket: ticket("report-4"), Events: []string{sampleEventID},
+				Blobs: []string{sampleBlob}}}},
+		{"a report about a blob of the key's, held: the blob once, and the post its hold holds",
+			[]plans.KeptCase{{Case: cases.Case{ID: "report-5", Kind: cases.Report, Reason: "fraud",
+				Subject: cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}},
+				Held: []string{heldPostID}, Blobs: []string{sampleBlob}}},
+			[]plans.Step{{Kind: plans.KindSeal, Ticket: ticket("report-5"), Events: []string{heldPostID},
+				Blobs: []string{sampleBlob}}}},
+		{"a report and an order, each sealed for its own case", []plans.KeptCase{report, order},
+			[]plans.Step{reportSeal, orderSeal}},
 	}
-	want := []plans.Step{
-		{Kind: plans.KindSeal, Ticket: cases.TicketNumberOf("report-9").String(), Addresses: []string{address}},
-		{Kind: plans.KindSeal, Ticket: cases.TicketNumberOf("order-3").String(), Keys: []string{key}},
-	}
-	if len(plan.Steps) < 3 || plan.Steps[0].Kind != plans.KindDeny {
-		t.Fatalf("Plan = %+v; want the vanished ban first", plan.Steps)
-	}
-	for index, step := range want {
-		if got := plan.Steps[1+index]; got.Kind != step.Kind || got.Ticket != step.Ticket ||
-			!slices.Equal(got.Addresses, step.Addresses) || !slices.Equal(got.Keys, step.Keys) {
-			t.Errorf("step %d = %+v; want %+v, sealed for its own case before anything goes", 1+index, got, step)
-		}
-	}
-	if next := plan.Steps[1+len(want)]; next.Kind != plans.KindDeleteEvents {
-		t.Errorf("step %d = %+v; want the key's events deleted once what's held is sealed", 1+len(want), next)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			plan, err := plans.Vanish{Case: rightsCase(key), Request: request, Keep: test.keep}.Plan(vanishInstance())
+			if err != nil {
+				t.Fatalf("Plan: %v", err)
+			}
+			if len(plan.Steps) < 2+len(test.want) || plan.Steps[0].Kind != plans.KindDeny {
+				t.Fatalf("Plan = %+v; want the vanished ban first", plan.Steps)
+			}
+			if got := plan.Steps[1 : 1+len(test.want)]; !reflect.DeepEqual(got, test.want) {
+				t.Errorf("seals = %+v\nwant    %+v", got, test.want)
+			}
+			if next := plan.Steps[1+len(test.want)]; next.Kind != plans.KindDeleteEvents {
+				t.Errorf("step %d = %+v; want the deletions to start once what each case holds is sealed",
+					1+len(test.want), next)
+			}
+		})
 	}
 }
 
@@ -180,16 +208,22 @@ func TestVanishRefusals(t *testing.T) {
 		{"a case with no ID", plans.Vanish{Case: cases.Case{Reason: "rights.vanish"}, Request: request},
 			vanishInstance(), plans.ErrNoID},
 		{"a kept case about another key's address", plans.Vanish{Case: rightsCase(key), Request: request,
-			Keep: []cases.Case{{ID: "r", Subject: cases.Subject{Type: cases.SubjectAddress,
-				Value: "30402:" + someoneElse + ":x"}}}}, vanishInstance(), plans.ErrKeep},
+			Keep: []plans.KeptCase{{Case: cases.Case{ID: "r", Subject: cases.Subject{Type: cases.SubjectAddress,
+				Value: "30402:" + someoneElse + ":x"}}}}}, vanishInstance(), plans.ErrKeep},
 		{"a kept case about another key", plans.Vanish{Case: rightsCase(key), Request: request,
-			Keep: []cases.Case{{ID: "r", Subject: cases.Subject{Type: cases.SubjectKey, Value: someoneElse}}}},
-			vanishInstance(), plans.ErrKeep},
+			Keep: []plans.KeptCase{{Case: cases.Case{ID: "r", Subject: cases.Subject{Type: cases.SubjectKey,
+				Value: someoneElse}}}}}, vanishInstance(), plans.ErrKeep},
 		{"a kept case about nothing", plans.Vanish{Case: rightsCase(key), Request: request,
-			Keep: []cases.Case{{ID: "r"}}}, vanishInstance(), plans.ErrKeep},
+			Keep: []plans.KeptCase{{Case: cases.Case{ID: "r"}}}}, vanishInstance(), plans.ErrKeep},
 		{"a kept case with no ID", plans.Vanish{Case: rightsCase(key), Request: request,
-			Keep: []cases.Case{{Subject: cases.Subject{Type: cases.SubjectKey, Value: key}}}}, vanishInstance(),
-			plans.ErrKeep},
+			Keep: []plans.KeptCase{{Case: cases.Case{Subject: cases.Subject{Type: cases.SubjectKey, Value: key}}}}},
+			vanishInstance(), plans.ErrKeep},
+		{"a kept case's held event that isn't an ID", plans.Vanish{Case: rightsCase(key), Request: request,
+			Keep: []plans.KeptCase{{Case: cases.Case{ID: "r", Subject: cases.Subject{Type: cases.SubjectKey,
+				Value: key}}, Held: []string{"x"}}}}, vanishInstance(), plans.ErrValue},
+		{"a kept case's blob that isn't a hash", plans.Vanish{Case: rightsCase(key), Request: request,
+			Keep: []plans.KeptCase{{Case: cases.Case{ID: "r", Subject: cases.Subject{Type: cases.SubjectKey,
+				Value: key}}, Blobs: []string{"photo.jpg"}}}}, vanishInstance(), plans.ErrValue},
 		{"a relay's link that isn't one", plans.Vanish{Case: rightsCase(key), Request: request},
 			plans.Instance{Relays: []string{"https://relay.example.org"}}, plans.ErrRelay},
 	}

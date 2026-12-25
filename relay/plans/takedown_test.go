@@ -314,10 +314,10 @@ func TestAStepLeftNamingNothingTheInstanceKeepsIsSkipped(t *testing.T) {
 	request := vanishRequest(t, thisRelay)
 	key := request.PubKey
 	address := "30402:" + key + ":desk-2"
-	keptBlob := cases.Case{ID: "report-7", Kind: cases.Report, Reason: "fraud",
-		Subject: cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}}
-	keptAddress := cases.Case{ID: "report-9", Kind: cases.Report, Reason: "fraud",
-		Subject: cases.Subject{Type: cases.SubjectAddress, Value: address}}
+	keptBlob := plans.KeptCase{Case: cases.Case{ID: "report-7", Kind: cases.Report, Reason: "fraud",
+		Subject: cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}}}
+	keptAddress := plans.KeptCase{Case: cases.Case{ID: "report-9", Kind: cases.Report, Reason: "fraud",
+		Subject: cases.Subject{Type: cases.SubjectAddress, Value: address}}, Blobs: []string{otherBlob}}
 	tests := []struct {
 		name    string
 		planner interface {
@@ -329,8 +329,8 @@ func TestAStepLeftNamingNothingTheInstanceKeepsIsSkipped(t *testing.T) {
 			plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}, true),
 				Photos: []plans.Photo{{Hash: sampleBlob, URLs: []string{sampleURL}}}},
 			nil},
-		{"a vanishing seals a kept case's address, and nothing for its blob",
-			plans.Vanish{Case: rightsCase(key), Request: request, Keep: []cases.Case{keptBlob, keptAddress}},
+		{"a vanishing seals a kept case's address, and nothing for its blobs",
+			plans.Vanish{Case: rightsCase(key), Request: request, Keep: []plans.KeptCase{keptBlob, keptAddress}},
 			[]plans.Step{{Kind: plans.KindSeal, Ticket: cases.TicketNumberOf("report-9").String(),
 				Addresses: []string{address}}}},
 	}
