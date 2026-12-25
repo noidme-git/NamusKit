@@ -265,16 +265,18 @@ class MacJobTests(WorkflowTestCase):
     def test_it_runs_on_the_xcode_27_image(self):
         self.assertEqual(value(self.workflow.jobs["mac"].get("runs-on")), "xcode-27")
 
-    def test_it_picks_the_xcode_shows_it_and_the_free_disk_then_builds_and_tests_as_the_release_gate_does(self):
-        # Every test, under the gate's variable, at most eight test cases of a bundle at once: Swift Testing otherwise
-        # starts them all together, and thousands of drawn tests queue on one main thread, on a runner with 3 cores
-        # and 7 GB. The width bounds how many run at once, not which; --parallel or --no-parallel would make Swift
-        # Testing ignore it.
+    def test_it_picks_the_xcode_shows_it_and_the_machine_then_builds_and_tests_as_the_release_gate_does(self):
+        # The machine: its free disk, and what a drawn test inherits from it, the display's scale and the accessibility
+        # settings. Then every test, under the gate's variable, at most eight test cases of a bundle at once: Swift
+        # Testing otherwise starts them all together, and thousands of drawn tests queue on one main thread, on a
+        # runner with 3 cores and 7 GB. The width bounds how many run at once, not which; --parallel or --no-parallel
+        # would make Swift Testing ignore it.
         self.assertRunsInOrder("mac", [
             'python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"',
             "xcodebuild -version",
             "swift --version",
             "df -h .",
+            "osascript -l JavaScript Tools/ci/drawing-settings.js",
             "swift build --build-tests",
             "NAMUSKIT_RELEASE_GATE=1 swift test --skip-build --experimental-maximum-parallelization-width 8",
             "swift test --package-path Tools/namus",

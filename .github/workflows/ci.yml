@@ -77,11 +77,12 @@ jobs:
           persist-credentials: false
       - name: Choose the Xcode
         run: python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"
-      - name: Show the Xcode, its Swift and the free disk
+      - name: Show the Xcode, its Swift, the free disk, the display's scale and the accessibility settings
         run: |
           xcodebuild -version
           swift --version
           df -h .
+          osascript -l JavaScript Tools/ci/drawing-settings.js
       - name: Build
         run: swift build --build-tests
       # Swift Testing starts every test case of a bundle at once unless it's given a width: thousands of drawn tests
