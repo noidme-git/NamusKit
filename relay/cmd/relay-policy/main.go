@@ -42,6 +42,16 @@
 // and the faults' JSON paths, and its facts and its ban list log what they recover from, none naming a key, an address
 // or an event.
 //
+// The kit gives a profile to start from, in relay/templates/policy:
+//
+//   - private-mailbox.json, for a relay that keeps private messages: gift wraps (NIP-59, kind 1059) with one
+//     recipient's key in a p tag and at most eight tags, dated up to three days back, as NIP-59 dates them, and
+//     fifteen minutes ahead; ephemeral gift wraps (kind 21059) with that tag and at most an expiration within five
+//     minutes, nothing else, each tag with one value, with 4 KiB of content, dated within a minute either way; DM relay
+//     lists (NIP-17, kind 10050) of up to twenty tags and 4 KiB; and deletions (NIP-09, kind 5) that name an event, by
+//     address only their author's own, with 1 KiB of reason. It asks no proof of work, reads no content, and gives each
+//     refusal's rule in the rules' own words.
+//
 // It exits 0 once the relay closes its input; 1 when it can't start, such as for a profile that doesn't build, whose
 // faults it writes each at its JSON path, and when reading its input, writing its output or closing its facts fails;
 // and 2 for a command line it can't take.
