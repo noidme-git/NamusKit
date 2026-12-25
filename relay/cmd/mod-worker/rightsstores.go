@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strconv"
 
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/cases"
@@ -109,15 +108,8 @@ func (l relayLabels) About(ctx context.Context, key string) ([]nostr.Event, erro
 	ids, addresses := map[string]bool{}, map[string]bool{}
 	err := eachStored(ctx, l.stored, nostr.Filter{Authors: []string{key}}, func(event nostr.Event) {
 		ids[event.ID] = true
-		switch event.Kind.Class() {
-		case nostr.Replaceable:
-			addresses[addressOf(event, "")] = true
-		case nostr.Addressable:
-			d := ""
-			if values := event.TagValues("d"); len(values) > 0 {
-				d = values[0]
-			}
-			addresses[addressOf(event, d)] = true
+		if at, ok := event.Address(); ok {
+			addresses[at.String()] = true
 		}
 	})
 	if err != nil {
@@ -148,11 +140,6 @@ func (l relayLabels) About(ctx context.Context, key string) ([]nostr.Event, erro
 		return nil, err
 	}
 	return labels, nil
-}
-
-// addressOf is the address of event, a replaceable or addressable one, whose d tag is d.
-func addressOf(event nostr.Event, d string) string {
-	return strconv.Itoa(int(event.Kind)) + ":" + event.PubKey + ":" + d
 }
 
 // eachStored hands each event filter matches that source stores to take, as the read gives it.
