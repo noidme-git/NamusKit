@@ -96,6 +96,35 @@ func TestNeverPassesALogThatHoldsNoneOfItsValues(t *testing.T) {
 	}
 }
 
+func TestNeverReadsAnEventsTagsAsNostrWritesThem(t *testing.T) {
+	bob := "a4ee9f1c4e2b6d1d1e0c9b2f7a1d3c5e7f9b0a2c4e6f8a0b2c4d6e8f0a1b3c5d"
+	listing := "77b1c8b6f35a1e0d2c4b6a8f0e2d4c6b8a0f2e4d6c8b0a2f4e6d8c0b2a4f6e8d"
+	never := &testkit.Never{}
+	never.Tags("the listing's tags", [][]string{{"g", "u4pruydqqvj"}, {"p", bob, "wss://relay.example.org"},
+		{"e", listing}, {"title", "Vintage theodolite"}, {"t"}, {}})
+	tests := []struct{ name, line string }{
+		{"a coarser cell of its g tag", "in u4pruy"},
+		{"the key its p tag names, cut short", "to A4EE9F1C4E2B6D1D"},
+		{"the event its e tag names", "about " + listing},
+		{"a word of its title", "a theodolite"},
+		{"the relay its p tag names", "via wss://relay.example.org"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			r := &recorder{TB: t}
+			never.Check(r, test.line)
+			if len(r.reported) != 1 || !strings.Contains(r.reported[0], "the listing's tags") {
+				t.Errorf("Check reported %q, want one report of the listing's tags", r.reported)
+			}
+		})
+	}
+	r := &recorder{TB: t}
+	never.Check(r, "relay-policy seconds=3600 accepted=1 refused.kinds=0 errors=0\nthe tags g, p, e, title and t")
+	if len(r.reported) > 0 {
+		t.Errorf("Check reported %q for lines that hold only the tags' names, want nothing", r.reported)
+	}
+}
+
 func TestNeverTakesNoEmptyValue(t *testing.T) {
 	r := &recorder{TB: t}
 	never := &testkit.Never{}

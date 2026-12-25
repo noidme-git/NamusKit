@@ -92,6 +92,38 @@ func (n *Never) Text(name, text string) {
 	n.add(name, forms...)
 }
 
+// Tags adds the values of an event's tags, as Nostr writes them: each g tag's cell, as Cell does; each value of 64 hex
+// digits, the key or the event a tag names, as Key does; a link, a value with "://", whole; and any other value as
+// Text does. A tag's name is no value.
+func (n *Never) Tags(name string, tags [][]string) {
+	for _, tag := range tags {
+		if len(tag) < 2 {
+			continue
+		}
+		for index, value := range tag[1:] {
+			switch {
+			case index == 0 && tag[0] == "g":
+				n.Cell(name, value)
+			case isHexKey(value):
+				n.Key(name, value)
+			case strings.Contains(value, "://"):
+				n.add(name, value)
+			default:
+				n.Text(name, value)
+			}
+		}
+	}
+}
+
+// isHexKey reports whether value is 64 hex digits, in either case: a key, an event's ID or a hash.
+func isHexKey(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
 // add keeps the value name names in its forms, leaving out the empty ones.
 func (n *Never) add(name string, forms ...string) {
 	value := neverValue{name: name}
