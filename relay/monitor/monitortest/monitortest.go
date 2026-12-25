@@ -10,6 +10,7 @@
 package monitortest
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -41,8 +42,8 @@ const certificateName = "example.com"
 
 // Relay is a relay in the test's process that answers NIP-01's EVENT, REQ and CLOSE and NIP-42's AUTH, as a relay
 // does, and serves its information document (NIP-11) at the same URL. It verifies each event, keeps those it takes,
-// and gives a REQ the kept events its filter matches, then EOSE. Make one with NewRelay; the test sets its exported
-// fields before it serves.
+// and gives a REQ the kept events its filter matches, as Given says, then EOSE. Make one with NewRelay; the test sets
+// its exported fields before it serves.
 type Relay struct {
 	// URL is the relay's URL, which a login must name: Serve sets it, and a test that serves Handler itself sets it.
 	URL string
@@ -68,6 +69,11 @@ type Relay struct {
 	// Indexes, when not nil, is the relay whose events this one gives a REQ too, as a search relay gives what it
 	// indexed of the relay it follows.
 	Indexes *Relay
+	// Cap, when above zero, is the most events the relay gives one REQ, as a relay's cap on one read.
+	Cap int
+	// Crowd, when not nil, gives the events that arrive right after each event the relay takes from a client, which
+	// it keeps after it: such as other keys' events dated in the same second, which crowd a read of that second.
+	Crowd func(taken nostr.Event) []nostr.Event
 
 	lock   sync.Mutex
 	kept   []nostr.Event
@@ -191,13 +197,16 @@ func (r *Relay) take(conn *ws.Conn, raw json.RawMessage, loggedIn bool) {
 			case r.Kept <- event:
 			default:
 			}
+			if r.Crowd != nil {
+				r.Keep(r.Crowd(event)...)
+			}
 		}
 		send(conn, okMessage(event.ID, true, ""))
 	}
 }
 
-// request answers a REQ with the kept events its first filter matches, and those of the relay it indexes, then EOSE;
-// or with CLOSED when the connection hasn't logged in and the relay asks for logins.
+// request answers a REQ with the events Given gives its first filter, then EOSE; or with CLOSED when the connection
+// hasn't logged in and the relay asks for logins.
 func (r *Relay) request(conn *ws.Conn, values []json.RawMessage, loggedIn bool) {
 	var subscription string
 	if len(values) < 3 || json.Unmarshal(values[1], &subscription) != nil {
@@ -216,17 +225,32 @@ func (r *Relay) request(conn *ws.Conn, values []json.RawMessage, loggedIn bool) 
 	case r.Filters <- filter:
 	default:
 	}
-	given := r.Events()
-	if r.Indexes != nil {
-		given = append(given, r.Indexes.Events()...)
-	}
-	for _, event := range given {
-		if filter.Matches(event) {
-			written, _ := event.MarshalJSON()
-			send(conn, `["EVENT",`+Quoted(subscription)+`,`+string(written)+`]`)
-		}
+	for _, event := range r.Given(filter) {
+		written, _ := event.MarshalJSON()
+		send(conn, `["EVENT",`+Quoted(subscription)+`,`+string(written)+`]`)
 	}
 	send(conn, `["EOSE",`+Quoted(subscription)+`]`)
+}
+
+// Given are the events a REQ with filter is given: those the relay keeps, and those of the relay it indexes, that
+// filter matches, newest first, as a relay gives them, and within one second the last to arrive first; no more than
+// Cap of them when Cap is above zero.
+func (r *Relay) Given(filter nostr.Filter) []nostr.Event {
+	kept := r.Events()
+	if r.Indexes != nil {
+		kept = append(kept, r.Indexes.Events()...)
+	}
+	var given []nostr.Event
+	for _, event := range slices.Backward(kept) {
+		if filter.Matches(event) {
+			given = append(given, event)
+		}
+	}
+	slices.SortStableFunc(given, func(a, b nostr.Event) int { return cmp.Compare(b.CreatedAt, a.CreatedAt) })
+	if r.Cap > 0 && len(given) > r.Cap {
+		given = given[:r.Cap]
+	}
+	return given
 }
 
 // Keep has the relay keep events, as if they had arrived, as a search relay indexes what it follows.
