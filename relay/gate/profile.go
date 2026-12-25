@@ -14,9 +14,6 @@ import (
 // ProfileVersion is the version of the gate's profile that ParseProfile reads: its "v".
 const ProfileVersion = 1
 
-// largestKind is the largest kind there is: NIP-01's kinds run from 0 to 65,535, as package nostr reads them.
-const largestKind = 65535
-
 // What ParseProfile refuses a profile with, beside what strict and package config refuse. Each says what the value
 // must be, and never repeats it.
 const (
@@ -275,7 +272,7 @@ func checkRules[R kindRule](c *strict.Collector, at string, rules []R, checkRule
 		for place, kind := range kinds {
 			kindAt := ruleAt + ".kinds[" + strconv.Itoa(place) + "]"
 			switch {
-			case kind < 0 || kind > largestKind:
+			case !kind.IsValid():
 				c.Refuse(kindAt, nostr.OutOfRange)
 			case !decidedAll && named[kind]:
 				c.Refuse(kindAt, KindNamedBefore)

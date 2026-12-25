@@ -76,7 +76,7 @@ func ParseFilter(raw []byte) (Filter, error) {
 		if refusals.IsFull() {
 			break
 		}
-		if !kind.isValid() {
+		if !kind.IsValid() {
 			refusals.Refuse("$.kinds["+strconv.Itoa(index)+"]", OutOfRange)
 		}
 	}

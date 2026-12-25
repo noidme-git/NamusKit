@@ -42,8 +42,6 @@ const (
 	longestEntry = 255
 	// The entries' types: the ID (nevent) or the d (naddr), a relay, the author and the kind.
 	entrySpecial, entryRelay, entryAuthor, entryKind = 0, 1, 2, 3
-	// largestKind is the largest of NIP-01's kinds.
-	largestKind = 65535
 )
 
 // EventPointer is what an nevent carries: an event's ID and, to help find it, relays it may be on, its author and
@@ -186,8 +184,8 @@ func readKind(value []byte) (nostr.Kind, bool) {
 	if len(value) != 4 {
 		return 0, false
 	}
-	number := binary.BigEndian.Uint32(value)
-	return nostr.Kind(number), number <= largestKind
+	kind := nostr.Kind(binary.BigEndian.Uint32(value))
+	return kind, kind.IsValid()
 }
 
 // entryWriter writes a pointer's entries, and notes a value it can't write.
@@ -246,7 +244,7 @@ func (w *entryWriter) relays(relays []string) {
 
 // kind writes a kind's entry, or notes a kind NIP-01 hasn't.
 func (w *entryWriter) kind(k nostr.Kind) {
-	if k < 0 || k > largestKind {
+	if !k.IsValid() {
 		w.refused = true
 		return
 	}

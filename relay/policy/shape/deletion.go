@@ -148,7 +148,7 @@ func (r *deletion) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool)
 func (r *deletion) refusesKind(value string) bool {
 	number, isInteger := parseInteger(value)
 	switch {
-	case !isInteger || number < 0 || number > int64(largestKind) || nostr.Kind(number) == deletionKind:
+	case !isInteger || !nostr.Kind(number).IsValid() || nostr.Kind(number) == deletionKind:
 		return true
 	case r.targets != nil:
 		return !r.targets[nostr.Kind(number)]

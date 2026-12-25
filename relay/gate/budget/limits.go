@@ -152,7 +152,7 @@ func (l Limits) Check(c *strict.Collector, at string) {
 // its kinds; and each of its rates' faults.
 func (w WriteLimit) check(c *strict.Collector, at string) {
 	for index, kind := range w.Kinds {
-		if kind < 0 || kind > largestKind {
+		if !kind.IsValid() {
 			c.Refuse(at+".kinds["+strconv.Itoa(index)+"]", nostr.OutOfRange)
 		}
 	}
@@ -173,9 +173,6 @@ func (r Rate) check(c *strict.Collector, at string) {
 		c.Refuse(at+".per", NoTimeToRefill)
 	}
 }
-
-// largestKind is the largest kind there is: NIP-01's kinds run from 0 to 65,535, as package nostr reads them.
-const largestKind nostr.Kind = 65535
 
 // writeClass is one class of writes a budget paces: its limit, the class of its buckets and the refusal it gives.
 type writeClass struct {

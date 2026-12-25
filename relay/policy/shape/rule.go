@@ -8,9 +8,6 @@ import (
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
 )
 
-// largestKind is the largest kind NIP-01 has: kinds run from 0 to 65,535.
-const largestKind nostr.Kind = 65535
-
 // unlimited stands for a limit a rule's options leave out.
 const unlimited = -1
 
@@ -31,7 +28,7 @@ func (b byKind[S]) list(o *profile.Options, path string, kinds []nostr.Kind, s S
 		at := path + "[" + strconv.Itoa(index) + "]"
 		_, isListed := b[kind]
 		switch {
-		case kind < 0 || kind > largestKind:
+		case !kind.IsValid():
 			o.Refuse(at, BadKind)
 		case isListed:
 			o.Refuse(at, RepeatedKind)

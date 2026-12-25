@@ -15,9 +15,6 @@ import (
 // Version is the version of the instance file format this package reads, its "v".
 const Version = 1
 
-// The largest event kind, as NIP-01 numbers them.
-const largestKind = 65535
-
 // Instance is one deployment of the relay's modules, as its file gives it.
 type Instance struct {
 	// V is the file format's version: Version.
@@ -131,7 +128,7 @@ func (c *checker) required(path, value string) bool {
 
 // kind refuses a number that isn't an event kind, and reports whether it is one.
 func (c *checker) kind(path string, kind int) bool {
-	if kind < 0 || kind > largestKind {
+	if !nostr.Kind(kind).IsValid() {
 		c.refuse(path, BadKind)
 		return false
 	}
