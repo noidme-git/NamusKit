@@ -23,11 +23,11 @@ extension PushPassBook {
     /// ``NotificationError/installKeyUnavailable`` while the install key can't be read, and succeeds at once when no
     /// pass was ever made.
     ///
-    /// Once the withdraw step begins, the book makes no pass and keeps no token, as ``pass(for:classes:)`` fails with
-    /// ``NotificationError/withdrawn``, and so does the book of a later launch until the wipe has erased what the book
-    /// saved. The erase step removes it, the device's tokens, the passes and the lines, however the withdrawal ended,
-    /// and the book saves and sends nothing from then on; the app's next book starts afresh. The install key's ring
-    /// erases the key later, in the finish phase:
+    /// Once the withdraw step begins, the book makes no pass and keeps no token, as ``pass(for:classes:boundTo:)``
+    /// fails with ``NotificationError/withdrawn``, and so does the book of a later launch until the wipe has erased
+    /// what the book saved. The erase step removes it, the device's tokens, the passes and the lines, however the
+    /// withdrawal ended, and the book saves and sends nothing from then on; the app's next book starts afresh. The
+    /// install key's ring erases the key later, in the finish phase:
     ///
     /// ```swift
     /// passes.register(into: &registry)
