@@ -26,8 +26,10 @@ import NamusKitPlaces
 ///   start, its authors, or anything else the app knows.
 /// - **Each request is signed.** A watch is `PUT` to its ID under the endpoint as JSON, and removed with a `DELETE`
 ///   there, each attempt with a NIP-98 credential (``HTTPAuthorization``) the signer makes afresh. The matcher learns
-///   the signer's key, and lets only that key change or remove the watch: a key for the watches alone, rather than
-///   the person's own, keeps the matcher from tying a watch to the person's posts.
+///   the signer's key, and lets only that key change or remove the watch. A key for the watches alone, rather than
+///   the person's own, keeps them apart from the person's posts by key only: the matcher still sees the device's
+///   network address on each request, as the relay beside it does on each post, unless the requests take a private
+///   network route (the registrar's `route`), and the push relay, which opens the pass, knows the device it reaches.
 /// - **A watch's requests keep their order.** Each reaches the matcher once the one asked before it for the same
 ///   watch is answered, so a removal never overtakes the registration it removes, and each runs to its answer even
 ///   when the task that asked for it is cancelled. Requests for other watches don't wait.
