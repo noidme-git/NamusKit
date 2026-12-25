@@ -7,9 +7,10 @@
 //
 // An operator's profile, a JSON file that ParseProfile reads strictly (Profile), gives the rules, the list files of
 // the keys they name (moderators, operators) and the ban file, the apps whose attestations the relay takes, the
-// words, and the budgets each network, connection, login and device spends (package budget's Limits); an app's values
-// are parameters, and the package's own words are neutral defaults. A kind no rule decides is refused, so a profile
-// that serves or takes every other kind ends with a rule that names no kinds; and a value a rule doesn't name
+// budgets each network, connection, login and device spends (package budget's Limits), and the words of the rules'
+// refusals and of the budget's, which Profile's Reason and BudgetReason send them in; an app's values are parameters,
+// and the package's own words, and package budget's, are neutral defaults. A kind no rule decides is refused, so a
+// profile that serves or takes every other kind ends with a rule that names no kinds; and a value a rule doesn't name
 // refuses, as the strictest one does.
 //
 // Attestation has two halves. A provider, App Attest or another, verifies a proof's signatures and certificates and

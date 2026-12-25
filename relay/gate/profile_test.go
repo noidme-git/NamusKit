@@ -68,11 +68,12 @@ func TestGoldenProfiles(t *testing.T) {
 				},
 				Attest: gate.AttestPolicy{Scope: gate.NewKeys, Apps: []string{"ABCDE12345.org.example.listings"}},
 			},
-			Enforce:    true,
-			RuleRefs:   true,
-			Moderators: config.Target{File: "profiles/lists/moderators"},
-			Operators:  config.Target{File: "profiles/lists/operators"},
-			Bans:       config.Target{File: "profiles/bans"},
+			Enforce:     true,
+			RuleRefs:    true,
+			Moderators:  config.Target{File: "profiles/lists/moderators"},
+			Operators:   config.Target{File: "profiles/lists/operators"},
+			Bans:        config.Target{File: "profiles/bans"},
+			BudgetWords: budget.Words{budget.TooManyValues: "split a long list over several filters"},
 			Budget: budget.Limits{
 				ConnectionsPerNetwork:      30,
 				SubscriptionsPerConnection: 20,
@@ -190,6 +191,14 @@ func TestProfileFaults(t *testing.T) {
 		{"words that end as a rule does", strings.Replace(valid, `"v":1`,
 			`"v":1,"words":{"write.author":"log in [write.author]"}`, 1), profileScope,
 			strict.Errors{{Path: `$.words["write.author"]`, Problem: gate.BadWords}}},
+		{"words for a refusal the budget doesn't give", strings.Replace(valid, `"v":1`,
+			`"v":1,"words":{"budget.values":"split it","budget.everything":"no"}`, 1), profileScope,
+			strict.Errors{{Path: `$.words["budget.everything"]`, Problem: gate.UnknownRefusal}}},
+		{"no words for a budget's refusal", strings.Replace(valid, `"v":1`, `"v":1,"words":{"budget.values":""}`, 1),
+			profileScope, strict.Errors{{Path: `$.words["budget.values"]`, Problem: gate.BadWords}}},
+		{"a budget's refusal in words that end as a rule does", strings.Replace(valid, `"v":1`,
+			`"v":1,"words":{"budget.reads":"slow down [budget.reads retry=5]"}`, 1), profileScope,
+			strict.Errors{{Path: `$.words["budget.reads"]`, Problem: gate.BadWords}}},
 		{"six faults, each with its path", `{"v":2,"read":[{"kinds":[1],"who":"author"},{"kinds":[],"who":"anyone"}],` +
 			`"write":[{"who":"anyone","attest":"log"}],"moderators":"@lists/moderators","words":{"read.none":""},` +
 			`"budget":{"readsPerNetwork":{"count":60}}}`,
@@ -247,4 +256,59 @@ func TestProfileReason(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A budget's decision is sent under the profile as its rules' refusals are: in the profile's words, or else package
+// budget's; naming its rule, and for a pace its wait as the retry, when the profile's refusals name their rules; and
+// with neither when they don't, the text a relay sent before it named its rules, which reads back as it is.
+func TestProfileBudgetReason(t *testing.T) {
+	mailbox, err := gate.ParseProfile(golden(t, "mailbox.json"), profileScope)
+	if err != nil {
+		t.Fatalf("ParseProfile: %v", err)
+	}
+	listings, err := gate.ParseProfile(golden(t, "listings.json"), profileScope)
+	if err != nil {
+		t.Fatalf("ParseProfile: %v", err)
+	}
+	quiet, err := gate.ParseProfile([]byte(`{"v":1,"read":[{"who":"anyone"}],"write":[{"who":"anyone"}],`+
+		`"reasons":{"ruleRefs":false},"words":{"budget.reads":"slow down"},`+
+		`"budget":{"readsPerNetwork":{"count":60,"per":"20s"}}}`), profileScope)
+	if err != nil {
+		t.Fatalf("ParseProfile: %v", err)
+	}
+	tooWide := budget.Decision{Refusal: budget.TooManyValues}
+	tooFast := budget.Decision{Refusal: budget.ReadsTooFast, Retry: 90 * time.Second}
+	tests := []struct {
+		name     string
+		profile  gate.Profile
+		decision budget.Decision
+		want     string // as the gate sends it
+	}{
+		{"in the profile's words, naming its rule", listings, tooWide,
+			"restricted: split a long list over several filters [budget.values]"},
+		{"a pace in the budget's words, naming its rule and retry", listings, tooFast,
+			"rate-limited: reading too fast from this network [budget.reads retry=90]"},
+		{"in the budget's words, with no rule", mailbox, tooWide, "restricted: too many values in one filter"},
+		{"a pace in the budget's words, with no rule or retry", mailbox, tooFast,
+			"rate-limited: reading too fast from this network"},
+		{"a pace in the profile's words, with no rule or retry", quiet, tooFast, "rate-limited: slow down"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			reason := test.profile.BudgetReason(test.decision)
+			if got := reason.String(); got != test.want {
+				t.Errorf("BudgetReason = %q; want %q", got, test.want)
+			}
+			if err := reason.Validate(); err != nil {
+				t.Errorf("BudgetReason doesn't read back: %v", err)
+			}
+		})
+	}
+	t.Run("a decision that refuses nothing", func(t *testing.T) {
+		for _, profile := range []gate.Profile{mailbox, listings} {
+			if got := profile.BudgetReason(budget.Decision{}); got != (nostr.Reason{}) {
+				t.Errorf("BudgetReason = %+v; want none", got)
+			}
+		}
+	})
 }

@@ -14,6 +14,9 @@
   "moderators": "@lists/moderators",
   "attest": { "scope": "new", "apps": ["ABCDE12345.org.example.listings"] },
   "bans": "@bans",
+  "words": {
+    "budget.values": "split a long list over several filters"
+  },
   "budget": {
     "connectionsPerNetwork": 30,
     "subscriptionsPerConnection": 20,

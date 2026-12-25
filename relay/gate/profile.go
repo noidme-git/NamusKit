@@ -45,7 +45,7 @@ const (
 	RuleUnreached strict.Problem = "a rule no kind reaches: an earlier rule names no kinds, so it decides every kind"
 	// NotAListFile is a reference to one of the profile's sets where a list file belongs.
 	NotAListFile strict.Problem = "a set where a list file belongs: name a file beside the profile"
-	// UnknownRefusal is words for a refusal the gate doesn't give.
+	// UnknownRefusal is words for a refusal the gate doesn't give: one neither its rules nor its budget give.
 	UnknownRefusal strict.Problem = "a refusal the gate doesn't give"
 	// BadWords is words a refusal can't hold: none, more than one line, or words that end as a rule's brackets do,
 	// which a client would read as the rule.
@@ -64,7 +64,7 @@ const (
 //	  "attest": {"scope": "new", "apps": ["ABCDE12345.org.example.app"]},
 //	  "bans": "@bans",
 //	  "reasons": {"ruleRefs": true},
-//	  "words": {"write.author": "log in as the author to publish"},
+//	  "words": {"write.author": "log in as the author to publish", "budget.values": "split the list over filters"},
 //	  "budget": {"valuesPerFilter": 64, "maxLimit": 500, "geohashCells": true,
 //	    "wraps": {"kinds": [1059], "perLogin": {"count": 30, "per": "1h"}}}
 //	}
@@ -74,9 +74,9 @@ const (
 // files of the operators' and moderators' keys, beside the profile, and "bans" the ban file (package bans), since a
 // key is never written in a profile. "attest" names the apps whose attestations the relay takes, and which writes the
 // rules' modes ask one of. "enforce", true when left out, says the gate refuses what the rules refuse; "reasons"
-// says whether a refusal names its rule, as it does when left out; "words" word the refusals, by their ids; and
-// "budget" gives what each network, connection, login and device may spend, as package budget's Limits document their
-// form, with every budget it leaves out off.
+// says whether a refusal names its rule, as it does when left out; "words" word the refusals of the rules and of the
+// budget, by their ids; and "budget" gives what each network, connection, login and device may spend, as package
+// budget's Limits document their form, with every budget it leaves out off.
 type Profile struct {
 	// Read is who reads which kinds. Its Moderators are left empty: they're the keys of the Moderators list, which
 	// the gate reads beside the profile and sets here: the one place, since ServeFilter takes them from Read.
@@ -88,11 +88,13 @@ type Profile struct {
 	// connections to log in, and counts what it would refuse, refusing none of it: for a relay moving behind the
 	// gate. Bans hold either way.
 	Enforce bool
-	// RuleRefs says a refusal names its rule, which a client words in its user's language; false keeps the text a
-	// relay sent before it named its rules (Reason).
+	// RuleRefs says a refusal names its rule, which a client words in its user's language, and a pace its retry;
+	// false keeps the text a relay sent before it named its rules, its code and words alone (Reason, BudgetReason).
 	RuleRefs bool
-	// Words word the refusals the profile words; the rest have the package's own.
+	// Words word the refusals of the rules that the profile words; the rest have the package's own.
 	Words Words
+	// BudgetWords word the refusals of the budget that the profile words; the rest have package budget's own.
+	BudgetWords budget.Words
 	// Moderators is the list file of the moderators' keys; zero when the profile names none.
 	Moderators config.Target
 	// Operators is the list file of the operators' keys, whose connections every write rule lets write; zero when
@@ -120,8 +122,23 @@ type profileFile struct {
 	Reasons    *struct {
 		RuleRefs *bool `json:"ruleRefs"`
 	} `json:"reasons"`
-	Words  Words         `json:"words"`
-	Budget budget.Limits `json:"budget"`
+	Words  map[refusalID]string `json:"words"`
+	Budget budget.Limits        `json:"budget"`
+}
+
+// refusalID is the id of a refusal a profile's words word, as a reason gives its rule: one of the rules' (Refusal) or
+// one of the budget's (budget.Refusal).
+type refusalID string
+
+// UnmarshalText reads the id of a refusal the rules or the budget give, and refuses any other with UnknownRefusal.
+func (id *refusalID) UnmarshalText(text []byte) error {
+	var ofRules Refusal
+	var ofBudget budget.Refusal
+	if ofRules.UnmarshalText(text) != nil && ofBudget.UnmarshalText(text) != nil {
+		return UnknownRefusal
+	}
+	*id = refusalID(text)
+	return nil
 }
 
 // ParseProfile reads a gate's profile, the profile's file at scope.Profile, resolving its lists against scope. It
@@ -155,7 +172,6 @@ func (f profileFile) profile(c *strict.Collector, scope config.Scope) Profile {
 		Write:    WritePolicy{Rules: f.Write},
 		Enforce:  f.Enforce == nil || *f.Enforce,
 		RuleRefs: f.Reasons == nil || f.Reasons.RuleRefs == nil || *f.Reasons.RuleRefs,
-		Words:    f.Words,
 	}
 	checkRules(c, "$.read", f.Read, func(at string, rule ReadRule) {
 		switch rule.Who {
@@ -204,14 +220,36 @@ func (f profileFile) profile(c *strict.Collector, scope config.Scope) Profile {
 		profile.Write.Attest = *f.Attest
 	}
 	profile.Bans = listFile(c, "$.bans", f.Bans, scope)
-	for _, r := range slices.Sorted(maps.Keys(f.Words)) {
-		if !fitsReason(r, f.Words[r]) {
-			c.Refuse(`$.words["`+string(r)+`"]`, BadWords)
-		}
-	}
+	profile.Words, profile.BudgetWords = f.words(c)
 	f.Budget.Check(c, "$.budget")
 	profile.Budget = f.Budget
 	return profile
+}
+
+// words gives the file's words for the rules' refusals and for the budget's, each nil when it words none, and refuses
+// in c, at its path, words a refusal can't hold, as the refusal is sent in them: none, more than one line, or words a
+// client would read otherwise with the reason's rule left out, such as words that end as a rule's brackets do.
+func (f profileFile) words(c *strict.Collector) (ofRules Words, ofBudget budget.Words) {
+	for _, id := range slices.Sorted(maps.Keys(f.Words)) {
+		var reason nostr.Reason
+		if _, _, isRules := Refusal(id).wording(); isRules {
+			if ofRules == nil {
+				ofRules = Words{}
+			}
+			ofRules[Refusal(id)] = f.Words[id]
+			reason = ofRules.Reason(Refusal(id))
+		} else {
+			if ofBudget == nil {
+				ofBudget = budget.Words{}
+			}
+			ofBudget[budget.Refusal(id)] = f.Words[id]
+			reason = ofBudget.Reason(budget.Decision{Refusal: budget.Refusal(id)})
+		}
+		if reason.Validate() != nil || withoutReference(reason).Validate() != nil {
+			c.Refuse(`$.words["`+string(id)+`"]`, BadWords)
+		}
+	}
+	return ofRules, ofBudget
 }
 
 // checkRules checks the rules at the path at, in their order: they're given, and each kind is decided by one rule,
@@ -259,12 +297,30 @@ func listFile(c *strict.Collector, at string, ref config.Ref, scope config.Scope
 	return target
 }
 
-// Reason is the refusal r as the gate sends it under the profile: in the profile's words, or else the package's,
-// and naming r as its rule unless the profile keeps the text a relay sent before it named its rules.
+// Reason is the refusal r of the rules as the gate sends it under the profile: in the profile's words, or else the
+// package's, and naming r as its rule unless the profile keeps the text a relay sent before it named its rules.
 func (p Profile) Reason(r Refusal) nostr.Reason {
-	reason := p.Words.Reason(r)
+	return p.shown(p.Words.Reason(r))
+}
+
+// BudgetReason is the budget's decision d as the gate sends it under the profile: in the profile's words, or else
+// package budget's, naming d's refusal as its rule and a pace's wait as its retry, unless the profile keeps the text a
+// relay sent before it named its rules, which has neither. A decision that refuses nothing has no reason.
+func (p Profile) BudgetReason(d budget.Decision) nostr.Reason {
+	return p.shown(p.BudgetWords.Reason(d))
+}
+
+// shown is reason as the gate sends it under the profile: whole when the profile's refusals name their rules, and
+// else without its reference.
+func (p Profile) shown(reason nostr.Reason) nostr.Reason {
 	if !p.RuleRefs {
-		reason.Rule = ""
+		return withoutReference(reason)
 	}
 	return reason
+}
+
+// withoutReference is reason with its code and words alone, the text a relay sent before it named its rules: no
+// brackets, so no rule, and no field or retry, which a reason gives only after a rule.
+func withoutReference(reason nostr.Reason) nostr.Reason {
+	return nostr.Reason{Code: reason.Code, Words: reason.Words}
 }
