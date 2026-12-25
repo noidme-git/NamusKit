@@ -6,6 +6,7 @@ import Testing
 
 /// This kit's output for the conformance check (see `Conformance`): each test builds one fixture, reads it back with
 /// this kit, and writes it for nostr-tools while Tools/nostr-conformance/run.sh runs.
+@Suite(.timeLimit(.minutes(1)))
 struct ConformanceOutputTests {
     @Test func signedEvents() throws {
         var entries: [EventsFixture.Entry] = []

@@ -4,6 +4,7 @@ import Testing
 
 /// Gift wraps sealed and opened through signers for keys in memory: what each layer holds and shows, its dates, and
 /// what an unwrap refuses.
+@Suite(.timeLimit(.minutes(1)))
 struct GiftWrappingTests {
     let wrapping = GiftWrapping()
 
