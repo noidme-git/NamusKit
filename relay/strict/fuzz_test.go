@@ -1,10 +1,8 @@
 package strict_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -79,7 +77,7 @@ func FuzzDecode(f *testing.F) {
 		[]byte(`{"next":{"next":{"leaf":{"a":{"b":{}}}}}}`),
 	)
 	f.Fuzz(func(t *testing.T, doc []byte) {
-		read := readJSON(doc)
+		read := testkit.ReadJSON(doc)
 		for _, each := range fuzzTargets() {
 			got := each.make()
 			var err error
@@ -102,7 +100,7 @@ func FuzzDecode(f *testing.F) {
 				}
 				continue
 			}
-			if !read.isOneValue || read.hasDuplicateKey || read.depth > 128 {
+			if !read.IsOneValue || read.HasDuplicateKey || read.Depth > 128 {
 				t.Errorf("%s: took a document that isn't one JSON value nested at most 128 deep with no key "+
 					"given twice: %+v", each.name, read)
 			}
@@ -111,7 +109,7 @@ func FuzzDecode(f *testing.F) {
 				t.Errorf("%s: read %+v; encoding/json reads %+v (%v)", each.name, got, viaJSON, jsonErr)
 			}
 			if each.options != nil {
-				for _, text := range read.texts {
+				for _, text := range read.Texts {
 					if strings.Contains(text, "hush") || text == "42" {
 						t.Errorf("%s: took text the rule refuses", each.name)
 					}
@@ -119,63 +117,4 @@ func FuzzDecode(f *testing.F) {
 			}
 		}
 	})
-}
-
-// jsonRead is what encoding/json's tokens show of a document, read with nothing of strict's: whether it's one JSON
-// value with nothing after it, whether an object anywhere gives one key twice, how deep its arrays and objects nest,
-// and every key, string and number it holds, as text.
-type jsonRead struct {
-	isOneValue      bool
-	hasDuplicateKey bool
-	depth           int
-	texts           []string
-}
-
-// readJSON reads doc's tokens as jsonRead says.
-func readJSON(doc []byte) jsonRead {
-	decoder := json.NewDecoder(bytes.NewReader(doc))
-	decoder.UseNumber()
-	var read jsonRead
-	if !read.value(decoder, 1) {
-		return read
-	}
-	_, err := decoder.Token()
-	read.isOneValue = err == io.EOF
-	return read
-}
-
-// value reads one value of the document at depth, the depth an array or object it starts would have, and reports
-// whether it is one.
-func (r *jsonRead) value(decoder *json.Decoder, depth int) bool {
-	token, err := decoder.Token()
-	if err != nil {
-		return false
-	}
-	switch token := token.(type) {
-	case json.Delim:
-		r.depth = max(r.depth, depth)
-		keys := map[string]bool{}
-		for decoder.More() {
-			if token == '{' {
-				key, err := decoder.Token()
-				if err != nil {
-					return false
-				}
-				text, _ := key.(string)
-				r.hasDuplicateKey = r.hasDuplicateKey || keys[text]
-				keys[text] = true
-				r.texts = append(r.texts, text)
-			}
-			if !r.value(decoder, depth+1) {
-				return false
-			}
-		}
-		_, err := decoder.Token()
-		return err == nil
-	case string:
-		r.texts = append(r.texts, token)
-	case json.Number:
-		r.texts = append(r.texts, string(token))
-	}
-	return true
 }
