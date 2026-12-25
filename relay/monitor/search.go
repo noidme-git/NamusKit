@@ -34,6 +34,13 @@ func canaryTags() []string {
 	return []string{"d", "t", "title", "expiration"}
 }
 
+// namesCanaryTag reports whether tags name a tag the search canary sets itself.
+func namesCanaryTag(tags [][]string) bool {
+	return slices.ContainsFunc(tags, func(tag []string) bool {
+		return len(tag) > 0 && slices.Contains(canaryTags(), tag[0])
+	})
+}
+
 // Search is a canary of a search relay: it lists a listing in the reserved category on relay, as the monitor's key,
 // with the d tag "canary", so each run's listing replaces the one before; with a title of one word made from the
 // time, which tells this run's listing from the ones before; and expiring after relay's Lifetime (NIP-40). Then it
@@ -44,10 +51,8 @@ func canaryTags() []string {
 // doesn't take.
 func Search(name string, relay, search Relay, listing Listing) (Canary, error) {
 	if checkSocket(name, relay, listing.Kind) != nil || checkSocket(name, search, listing.Kind) != nil ||
-		listing.Kind.Class() != nostr.Addressable || listing.Category == "" ||
-		slices.ContainsFunc(listing.Tags, func(tag []string) bool {
-			return len(tag) == 0 || tag[0] == "" || slices.Contains(canaryTags(), tag[0])
-		}) {
+		listing.Kind.Class() != nostr.Addressable || listing.Category == "" || namesCanaryTag(listing.Tags) ||
+		slices.ContainsFunc(listing.Tags, func(tag []string) bool { return len(tag) == 0 || tag[0] == "" }) {
 		return Canary{}, ErrOptions
 	}
 	extra := cloneTags(listing.Tags)

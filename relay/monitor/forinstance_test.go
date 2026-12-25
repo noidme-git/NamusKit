@@ -252,6 +252,9 @@ func TestForInstanceRefusesCanariesItCantMake(t *testing.T) {
 		{"search with no canary listing",
 			func(inst *instance.Instance, _ *monitor.Setup) { inst.Canaries.Listing = nil },
 			"search runs, and the instance's canaries name no listing for it"},
+		{"a canary listing that names a tag the canary sets itself", func(inst *instance.Instance, _ *monitor.Setup) {
+			inst.Canaries.Listing.Tags = append(inst.Canaries.Listing.Tags, []string{"title", "another"})
+		}, "the instance's canary listing names a tag the canary sets itself: d, t, title or expiration"},
 		{"a blob server with no blob to ask for", func(_ *instance.Instance, setup *monitor.Setup) { setup.Blob = "" },
 			"the blob server runs, and the setup names no blob, by its SHA-256, for it to ask for"},
 		{"a blob that isn't named by its SHA-256",

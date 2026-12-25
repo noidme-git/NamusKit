@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strings"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
@@ -75,8 +76,8 @@ type PushApp struct {
 // A module with no route, which nothing outside its host reaches, has none either: the monitor reaches modules as
 // people do. It returns ErrOptions, with words that say why, for an inst whose canaries are nil, a setup with no
 // signer or no message limit, or a canary inst asks for that setup can't make: a refused kind with no Refusal,
-// kinds for a relay no route reaches, search with no canary listing or no relay to list it on, a blob server with
-// no Blob, or a push app with no PushApp.
+// kinds for a relay no route reaches, search with no canary listing, a listing that names a tag the canary sets
+// itself, or no relay to list it on, a blob server with no Blob, or a push app with no PushApp.
 func ForInstance(inst instance.Instance, setup Setup) ([]Canary, error) {
 	switch {
 	case inst.Canaries == nil:
@@ -282,6 +283,8 @@ func (m canaryMaker) ofSearch(route *instance.Route) ([]Canary, error) {
 		return nil, refuse("search runs, and the instance's canaries name no listing for it")
 	case m.relay == nil:
 		return nil, refuse("search runs, and no route reaches the relay to list its canary on")
+	case namesCanaryTag(listing.Tags):
+		return nil, refuse("the instance's canary listing names a tag the canary sets itself: " + orList(canaryTags()))
 	}
 	return one(Search("search.listing", m.socket(m.relay), m.socket(route),
 		Listing{Kind: nostr.Kind(listing.Kind), Category: listing.Category, Tags: listing.Tags}))
@@ -332,6 +335,14 @@ func relayRoute(inst instance.Instance) *instance.Route {
 // address is the URL of scheme at route's hostname, at route's path with name after it when name isn't empty.
 func address(scheme string, route *instance.Route, name string) string {
 	return (&url.URL{Scheme: scheme, Host: route.Hostname, Path: path.Join(route.Path, name)}).String()
+}
+
+// orList is words as a sentence lists them: "a, b or c".
+func orList(words []string) string {
+	if len(words) < 2 {
+		return strings.Join(words, "")
+	}
+	return strings.Join(words[:len(words)-1], ", ") + " or " + words[len(words)-1]
 }
 
 // one is a canary and its constructor's error, as a list of canaries.
