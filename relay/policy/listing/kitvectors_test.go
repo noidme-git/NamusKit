@@ -29,8 +29,9 @@ const kitCatalogue = `{"v": 1, "version": 1, "namespace": "ugc",
 // address within 128 bytes, its title, when it was published and its status, active or sold; it expires from a day to
 // thirty days after it comes; a deletion names the kinds it deletes, listings alone, and by address only its author's;
 // a listing is filed in one chain of cells from length 3 to 6, with photos on the marketplace's photo host by their
-// hashes, in one leaf of the catalogue, at a price, when it gives one, in a currency the kit's listings use and at any
-// period the kit offers.
+// hashes, in one leaf of the catalogue in force, at a price, when it gives one, in a currency the kit's listings use
+// and at any period the kit offers. As every profile, it names no catalogue of its own: the program gives its rules
+// the one in force.
 const kitMarketplace = `{
   "v": 1,
   "reasons": {"ruleRefs": true},
@@ -47,8 +48,8 @@ const kitMarketplace = `{
     {"rule": "geochain", "options": {"kinds": [30402], "lengths": [3, 6], "all": true}},
     {"rule": "mediaurls", "options": {"kinds": [30402], "prefixes": ["https://media.example.com/"], "max": 12,
      "hashInPath": true}},
-    {"rule": "catalogue", "options": {"kinds": [30402], "file": "@catalogue.json"}},
-    {"rule": "price", "options": {"kinds": [30402], "file": "@catalogue.json", "currencies": ["EUR", "INR"],
+    {"rule": "catalogue", "options": {"kinds": [30402]}},
+    {"rule": "price", "options": {"kinds": [30402], "currencies": ["EUR", "INR"],
      "frequencies": ["hour", "day", "week", "month", "year"]}}
   ]
 }`
@@ -98,11 +99,11 @@ type kitListingCategory struct {
 // rule and the field the design gives its fault. Each event comes as the kit sends it, decided at its own date. The kit
 // has written the area, so a run without it fails.
 func TestListingEventsVectors(t *testing.T) {
-	c := kitPolicy(t)
 	market, err := catalogue.Parse([]byte(kitCatalogue), 0)
 	if err != nil {
 		t.Fatalf("the kit's catalogue: %v", err)
 	}
+	c := kitPolicy(t, market)
 	vectors.Require(t, "listing-events").Run(t, func(t *testing.T, vc vectors.Case) {
 		var input kitEventInput
 		var expect kitEventExpect
@@ -145,20 +146,18 @@ func TestListingEventsVectors(t *testing.T) {
 	})
 }
 
-// kitPolicy builds the kit's marketplace's policy, kitMarketplace beside kitCatalogue, failing t when it can't.
-func kitPolicy(t *testing.T) *chain.Chain {
+// kitPolicy builds the kit's marketplace's policy, kitMarketplace with inForce the catalogue its rules read, as the
+// program gives them the one it has in force, failing t when it can't.
+func kitPolicy(t *testing.T, inForce *catalogue.Catalogue) *chain.Chain {
 	t.Helper()
-	fsys := fstest.MapFS{
-		"marketplace.json": {Data: []byte(kitMarketplace)},
-		"catalogue.json":   {Data: []byte(kitCatalogue)},
-	}
+	fsys := fstest.MapFS{"marketplace.json": {Data: []byte(kitMarketplace)}}
 	loaded, err := profile.Load(fsys, "marketplace.json")
 	if err != nil {
 		t.Fatalf("the marketplace's profile: %v", err)
 	}
 	var rules profile.Registry
 	shape.Register(&rules)
-	listing.Register(&rules, 0)
+	listing.Register(&rules, inForce)
 	c, err := profile.Build(loaded, profile.Deps{Rules: &rules})
 	if err != nil {
 		t.Fatalf("the marketplace's profile didn't build: %v", err)
