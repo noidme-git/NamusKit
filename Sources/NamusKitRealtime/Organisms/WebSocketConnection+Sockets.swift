@@ -85,9 +85,15 @@ extension WebSocketConnection {
 
     /// Starts the next attempt once the stopwatch reads `deadline`, showing when that is and why. The deadline stays
     /// where the caller set it from its one reading of the clock, however late the timer's task starts and however far
-    /// the clock moves meanwhile, as the connection's other timers do.
+    /// the clock moves meanwhile, as the connection's other timers do. The state shows the wait before its timer
+    /// starts, as it shows an attempt before its socket opens, so whoever sees the timer sees the state too.
     func scheduleAttempt(until deadline: Duration, after error: RealtimeError) {
         retry?.task.cancel()
+        // What's left, read with the date it's shown against, so the date is right however far the clock has moved
+        // since the caller read it; the deadline doesn't move with it.
+        let left = max(deadline - stopwatch.elapsed, .zero)
+        note(.debug, "Retrying in \(left)")
+        transition(to: .waitingToRetry(until: Date.now.addingTimeInterval(left / .seconds(1)), after: error))
         lastID += 1
         let id = lastID
         let task = Task { [weak self, stopwatch] in
@@ -99,11 +105,6 @@ extension WebSocketConnection {
             await self?.retryDue(id)
         }
         retry = Scheduled(id: id, task: task)
-        // What's left, read with the date it's shown against, so the date is right however far the clock has moved
-        // since the caller read it; the deadline doesn't move with it.
-        let left = max(deadline - stopwatch.elapsed, .zero)
-        note(.debug, "Retrying in \(left)")
-        transition(to: .waitingToRetry(until: Date.now.addingTimeInterval(left / .seconds(1)), after: error))
     }
 
     func retryDue(_ id: UInt64) {
