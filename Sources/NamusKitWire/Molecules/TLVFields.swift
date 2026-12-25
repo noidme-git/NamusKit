@@ -1,11 +1,13 @@
 import Foundation
 
 extension TLVFormat {
-    /// Tags and lengths both unsigned LEB128 varints: the layout of every run of ``TLVFields``, which fits any record.
+    /// Tags and lengths both unsigned LEB128 varints: the layout ``TLVFields`` reads bytes in and ``TLVFieldWriter``
+    /// encodes, which fits any record.
     package static let leb128 = TLVFormat(tagEncoding: .leb128, lengthPrefix: .leb128)
 }
 
-/// A format's fields, read by tag from a run of TLV records laid out as ``TLVFormat/leb128``.
+/// A format's fields, read by tag from a run of TLV records: bytes laid out as ``TLVFormat/leb128``, or records a
+/// format with a layout of its own has decoded.
 ///
 /// The duplicate-tag rule: two values for one field would be ambiguous, so a field read as one value appears at most
 /// once, and two of them are the format's error, never the first or the last. A field read as a list, with
@@ -127,7 +129,8 @@ package struct TLVFields<Failure: Error>: Sendable {
     }
 }
 
-/// Writes a format's fields as a run of TLV records laid out as ``TLVFormat/leb128``, for ``TLVFields`` to read.
+/// Writes a format's fields as a run of TLV records, for ``TLVFields`` to read: ``encoded()`` lays them out as
+/// ``TLVFormat/leb128``, and a format with a layout of its own encodes ``records``.
 package struct TLVFieldWriter: Sendable {
     /// The records written so far, in order.
     package private(set) var records: [TLVRecord]

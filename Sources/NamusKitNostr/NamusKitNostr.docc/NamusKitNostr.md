@@ -52,27 +52,30 @@ A subscription can read on from where it stopped, with a ``ReadCursor`` kept in 
 (``RelayPool/subscribe(to:on:id:resume:)``): each relay is asked only for the events since the newest it sent before the
 end of its stored events, less an overlap of half an hour by default, and never from further back than a day by default.
 The cursor moves on only at a relay's end of stored events, each relay at its own, and never on an end that may leave
-older events unsent; every new socket, and the next launch, asks from there. An inbox of gift wraps, dated up to two
-days back, reads on with that overlap, ``GiftWrapping/dateSpread``, and no longest look-back. A relay drops an event
-that has expired by the time it comes (NIP-40), unless its ``Relay/Configuration/dropsExpiredEvents`` is off, as for an
-archive; a fetch pages by every event the relays send and leaves such events out of its pages after, so they never end
-it early. A filter's ``Filter/search`` (NIP-50) goes only to the relays that list NIP-50 in their information, while the
-request's other filters go to every relay; a fetch of a search reads one page, the best matches as the relays rank them.
-``RelayPool/count(_:on:)`` asks the relays that list NIP-45 how many stored events match, each answering with a
+older events unsent, as the limits the relay publishes say: no request waits for the pool to read them, and an end that
+comes first waits for them instead. Every new socket, and the next launch, asks from there. An inbox of gift wraps,
+dated up to two days back, reads on with that overlap, ``GiftWrapping/dateSpread``, and no longest look-back. A relay
+drops an event that has expired by the time it comes (NIP-40), unless its ``Relay/Configuration/dropsExpiredEvents`` is
+off, as for an archive; a fetch pages by every event the relays send and leaves such events out of its pages after, so
+they never end it early. A filter's ``Filter/search`` (NIP-50) goes only to the relays that list NIP-50 in their
+information, while the request's other filters go to every relay; a fetch with a search reads one page, the best matches
+as the relays rank them, and its other filters only to that page, so a search is fetched apart from filters that don't
+search. ``RelayPool/count(_:on:)`` asks the relays that list NIP-45 how many stored events match, each answering with a
 ``CountResult``, exact or estimated. The pool logs searches and counts by how many relays they reached, never the words
 searched for or a relay's number.
 
 A relay paces the events it sends, as its ``Relay/Pacing`` says: each first takes a write from a NamusKitAPI
 `WriteBudget`, by default 30 at once and then 1.5 a second, half of what a common relay allows one network address, as
-the devices behind one address spend the same allowance. A plan's ``PublishPlan/priority`` says how urgent an event is:
-`.high` for what a person just did, `.normal`, and `.low` for bulk work and events the app publishes again, which leave
-the last writes for the more urgent, so background work never holds up what a person types. Logins, subscriptions and
-their ends aren't paced, and an event the relay sends again itself, on a new socket or after a login, takes no second
-write. A pool paces each relay no faster than the write buckets it publishes, for its network and for one key, when
-they're stricter, and a `rate-limited:` answer holds every write for the wait the relay asks. A relay isn't trusted: a
-hold lasts at most ``Relay/Pacing/maximumRetryAfter``, one write refills in no longer, and a publish waits at most
-``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by and
-how long it holds its writes.
+the devices behind one address spend the same allowance. A plan's ``PublishPlan/priority`` says how urgent an event is,
+and the most urgent go first: `.high` for what a person just did, `.normal`, and `.low` for bulk work and events the
+app publishes again, which leave the last writes for the more urgent, so background work never holds up what a person
+types. Logins, subscriptions and their ends aren't paced, and an event the relay sends again itself, on a new socket or
+after a login, takes no second write. A pool paces each relay no faster than the write buckets it publishes, for its
+network and for one key, when they're stricter, from the moment it reads them, the writes already spent counted; and a
+`rate-limited:` answer holds every write for the wait the relay asks, or a second when it asks for none. A relay isn't
+trusted: a hold lasts at most ``Relay/Pacing/maximumRetryAfter``, one write refills in no longer, and a publish waits at
+most ``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by
+and how long it holds its writes.
 
 A pool keeps each relay's health, its ``RelayPool/health``, from every answer to a write and every attempt to connect,
 on the pool's own clock and in memory only, so a relaunch starts every relay healthy. A relay that fails 3 times in a

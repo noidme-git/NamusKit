@@ -121,6 +121,21 @@ struct NostrEntityTests {
         #expect(try NostrEntity(bech32: text) == profile)
     }
 
+    @Test func skipsTheRecordsAProfileDoesntHoldHoweverOftenTheyAppear() throws {
+        // NIP-19 gives an author (type 2) and a kind (3) only to events and addresses.
+        let key = try PublicKey(hexEncoded: Self.author)
+        let records = [
+            TLVRecord(tag: 0, value: key.rawRepresentation),
+            TLVRecord(tag: 2, value: key.rawRepresentation),
+            TLVRecord(tag: 3, value: MalformedLink.kind(1)),
+            TLVRecord(tag: 2, value: key.rawRepresentation),
+            TLVRecord(tag: 3, value: MalformedLink.kind(7))
+        ]
+        let text = Bech32.encode(try Bech32.tlv.encode(records), prefix: "nprofile")
+
+        #expect(try NostrEntity(bech32: text) == .profile(key))
+    }
+
     @Test func keepsOnlyWebSocketRelayHints() throws {
         // https://relay.example.com, wss://relay.example.com, "not a relay", ws://relay.example.org:7777/path, wss://
         let text = "nprofile1qqs8ul5ug253hlh3n75jne0a5xmjur4urfxpzst88cnegg6ds6ka7nspr958garswvaz7tmjv4kxz7fwv4uxzmt"
@@ -169,6 +184,25 @@ struct NostrEntityTests {
         #expect(throws: NostrError.identifierTooLong) {
             try NostrEntity.address(longer).bech32
         }
+    }
+
+    @Test func readsBackAnIdentifierThatStartsWithAByteOrderMark() throws {
+        let author = try PublicKey(hexEncoded: Self.author)
+        let marked = try #require(Event.Address(kind: 30402, author: author, identifier: "\u{FEFF}bike"))
+
+        #expect(try NostrEntity(bech32: NostrEntity.address(marked).bech32) == .address(marked))
+    }
+
+    @Test func readsAHintThatStartsWithAByteOrderMarkAsTheBytesSayNotAsTheRelayAfterIt() throws {
+        let key = try PublicKey(hexEncoded: Self.author)
+        let records = [
+            TLVRecord(tag: 0, value: key.rawRepresentation),
+            TLVRecord(tag: 1, value: Data("\u{FEFF}wss://relay.example.com".utf8))
+        ]
+        let text = Bech32.encode(try Bech32.tlv.encode(records), prefix: "nprofile")
+
+        // Not a ws or wss URL as written, so it's dropped like any other.
+        #expect(try NostrEntity(bech32: text) == .profile(key))
     }
 
     @Test(arguments: ["nrelay", "ncryptsec", "nsec", "lnurl", "note2"])
@@ -222,9 +256,11 @@ struct MalformedLink: Sendable, CustomTestStringConvertible {
         self.error = error
     }
 
-    /// The 32 bytes of ``NostrEntityTests/author``'s key and ``NostrEntityTests/eventID``.
-    static let key = bytes(ofHex: NostrEntityTests.author)
-    static let id = bytes(ofHex: NostrEntityTests.eventID)
+    // swiftlint:disable force_try
+    /// The 32 bytes of ``NostrEntityTests/author``'s key and ``NostrEntityTests/eventID``, fixtures known to be hex.
+    static let key = try! Hex.decode(NostrEntityTests.author)
+    static let id = try! Hex.decode(NostrEntityTests.eventID)
+    // swiftlint:enable force_try
     static let bike = Data("bike".utf8)
 
     static let all: [MalformedLink] = [
@@ -248,11 +284,5 @@ struct MalformedLink: Sendable, CustomTestStringConvertible {
     /// `number` as a link's kind record holds it: four bytes, big-endian.
     static func kind(_ number: UInt32) -> Data {
         Data((0..<4).map { UInt8(truncatingIfNeeded: number >> (24 - 8 * $0)) })
-    }
-
-    /// The bytes of a fixture's hex, which is known to be hex.
-    static func bytes(ofHex hex: String) -> Data {
-        let digits = Array(hex)
-        return Data(stride(from: 0, to: digits.count, by: 2).map { UInt8(String(digits[$0...$0 + 1]), radix: 16) ?? 0 })
     }
 }

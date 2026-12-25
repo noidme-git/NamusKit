@@ -6,23 +6,16 @@ import NamusKitRealtime
 extension Relay {
     /// Publishes `event`, and returns the relay's answer: accepted, refused with its reason, or why there was none.
     ///
-    /// The event first takes a write from the relay's write budget, as its ``Pacing`` sizes it: waiting writes go
-    /// from the most urgent to the least, and a priority below `.high` leaves the last writes for more urgent ones.
-    /// It then waits its turn in the connection's queue, and goes out once a socket is open. If the socket drops
-    /// before the relay answers, it's sent again on the next one; relays answer an event they already have with
-    /// `duplicate:`, as accepted. When the relay has credentials, a refusal for want of them waits for the relay's
-    /// verdict on them, and the event goes again once a key is accepted. Sent again, it takes no second write.
+    /// The event first takes a write from the relay's write budget, as its ``Pacing`` says. It then waits its turn in
+    /// the connection's queue, and goes out once a socket is open. If the socket drops before the relay answers, it's
+    /// sent again on the next one; relays answer an event they already have with `duplicate:`, as accepted. When the
+    /// relay has credentials, a refusal for want of them waits for the relay's verdict on them, and the event goes
+    /// again once a key is accepted.
     ///
-    /// The event waits at most the pacing's ``Pacing/maximumWait`` for its write, however slowly the budget refills
-    /// and however many writes wait ahead of it; one that waits longer comes back as ``PublishOutcome/timedOut``, and
-    /// nothing is sent. From the moment the event has its write, the wait, queue included, lasts at most
+    /// From the moment the event has its write, the wait, queue included, lasts at most
     /// ``Configuration/publishTimeout``; a refusal still waiting for credentials then comes back as
     /// ``PublishOutcome/refused(_:)``. A publish whose task is cancelled, or that the relay stops, while it waits for
     /// its write ends at once, and nothing is sent.
-    ///
-    /// When the relay refuses the event as too many (`rate-limited:`), its count is ahead of the client's: the budget
-    /// empties, and every write waits the time the refusal asks for (``RelayReason/retryAfter``), at most the pacing's
-    /// ``Pacing/maximumRetryAfter``, or a second when it asks for none, before the budget starts to refill.
     ///
     /// The relay logs an acceptance as info, a publish whose task was cancelled at debug, and every other outcome, a
     /// closed connection's included, as a warning: it's one relay's answer, which the caller can still make good by
@@ -109,21 +102,17 @@ extension Relay {
     }
 
     /// Paces the relay's events no faster than the write buckets `limits` publish, for the relay's network and for one
-    /// key (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``): the smallest burst and the slowest refill
-    /// of the app's pacing and those buckets, with the app's reserves, a bucket refilling one write in
-    /// ``Pacing/maximumRetryAfter`` at the slowest. Buckets as fast or faster leave the app's pacing as it is, and a
-    /// relay made without pacing stays without.
-    ///
-    /// A new pacing makes a new, full budget, which the writes to come take from; writes already waiting keep their
-    /// place in the budget they wait in.
-    func paceWrites(within limits: RelayLimits) {
-        guard let pacing else { return }
+    /// key (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``), as its ``Pacing`` says. The write budget
+    /// changes its pace where it stands: the writes it has spent stay spent, and the writes waiting go at the new pace.
+    /// A relay made without pacing stays without.
+    func paceWrites(within limits: RelayLimits) async {
+        guard let writeBudget else { return }
         let paced = [limits.writesPerNetwork, limits.writesPerKey]
             .compactMap(\.self)
-            .reduce(pacing) { $0.limited(toBurst: $1.burst, refillPerSecond: $1.refillPerSecond) }
-        guard paced != writeBudget?.pacing else { return }
-        writeBudget = (paced, makeWriteBudget(paced))
-        let which = paced == pacing ? "as the app asks" : "as its published write buckets ask"
+            .reduce(writeBudget.pacing) { $0.limited(toBurst: $1.burst, refillPerSecond: $1.refillPerSecond) }
+        let isChanged = await writeBudget.budget.setPace(burst: paced.burst, refillPerSecond: paced.refillPerSecond)
+        guard isChanged else { return }
+        let which = paced == writeBudget.pacing ? "as the app asks" : "as its published write buckets ask"
         log.notice("""
             Pacing writes to \(redacted: url.absoluteString) \(public: which): \(paced.burst) at once, then \
             \(paced.refillPerSecond) a second

@@ -41,7 +41,8 @@ import NamusKitRealtime
 /// cursor's place, and moves the cursor on to the newest of them as a ``Relay`` does at their end. A fetch reads the
 /// stored events in pages, as a ``RelayPool`` reads them from a relay with that cap. Like a pool's relay that doesn't
 /// list NIP-50, it leaves out each filter with a ``Filter/search``: for filters that all search, a subscription gets
-/// only the end of the stored events, and ends, and a fetch throws ``NostrError/noRelayAnswered``. While the relay is
+/// only the end of the stored events, and ends, and a fetch throws ``NostrError/noRelayAnswered``; a fetch with some
+/// that search reads the others to one page, with no cursor, as a pool's fetch with a search does. While the relay is
 /// unreachable (``setReachable(_:)``) it takes nothing, a subscription gets no stored events, only their end, a fetch
 /// throws that too, and ``connectedRelays()`` is empty, so a reader can tell that nobody answered.
 ///
@@ -165,12 +166,12 @@ public actor InMemoryRelay: RelayService {
         let date = now()
         let filters = cursor?.resumed(read, on: url, now: date) ?? read
         if isReachable {
-            var reading = cursor.map { CursorReading($0, relay: url, filters: filters, limits: limits) }
+            var reading = cursor.map { CursorReading($0, relay: url, filters: filters) }
             for event in storedMatches(of: filters) {
                 reading?.note(event)
                 continuation.yield(.event(event, relay: url))
             }
-            _ = reading?.end(at: date)
+            _ = reading?.end(at: date, within: limits)
         }
         continuation.yield(.endOfStoredEvents)
         subscriptions[id] = OpenSubscription(token: lastToken, filters: filters, continuation: continuation)

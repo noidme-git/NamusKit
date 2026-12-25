@@ -59,8 +59,9 @@ public protocol RelayService: Sendable {
     /// skipped. Keep a page's ``FetchPage/next`` to read on, after a relaunch too, until it's `nil`. A page holds the
     /// events of the relays that answered, so it can lack those only a relay that closed the request, went away or
     /// timed out holds. Events that have expired (NIP-40) are left out of a page once it's cut, so they never end a
-    /// fetch early, and a page can hold fewer events than its size, or none, with a cursor to read on. A fetch whose
-    /// filters search (NIP-50) reads one page, the best matches as the relays rank them, with no cursor.
+    /// fetch early, and a page can hold fewer events than its size, or none, with a cursor to read on. A fetch with any
+    /// filter that searches (NIP-50) reads one page, the best matches as the relays rank them, with no cursor, and its
+    /// other filters only to that page: fetch a search apart from filters that don't search.
     ///
     /// - Parameters:
     ///   - filters: Which events to read: those matching any of them, within their `since` and `until`. Their own

@@ -34,9 +34,9 @@ extension LogCoverageTests {
         var limits = RelayLimits.conservative
         limits.writesPerKey = RelayLimits.WriteBucket(burst: 20, refillPerSecond: 0.2)
 
-        await harness.relay.paceWrites(within: limits)
-        await harness.relay.paceWrites(within: limits)
-        await harness.relay.paceWrites(within: .conservative)
+        await harness.relay.keep(to: limits)
+        await harness.relay.keep(to: limits)
+        await harness.relay.keep(to: .conservative)
 
         let relay = token(relayURL)
         expectEntry(

@@ -39,10 +39,10 @@ struct FetchAnswer: Sendable {
 /// page is cut does it leave such an event out, when every relay that sent it drops expired events, as their
 /// subscriptions would; so a page can hold fewer events than its size, or none, and still read on.
 ///
-/// A fetch whose filters search (NIP-50) isn't paged by date: a relay ranks its matches, best first, and applies a
-/// filter's `limit` to that ranking, so its answer can't be cut at a second. Such a fetch reads one page, the best
-/// matches the relays send, the first of each answer, then the second of each, and so on, and gives no cursor; a
-/// cursor given with one is refused.
+/// A fetch with any filter that searches (NIP-50) isn't paged by date: a relay ranks its matches, best first, and
+/// applies a filter's `limit` to that ranking, so its answer can't be cut at a second. Such a fetch reads one page, its
+/// filters that don't search too, the best matches the relays send, the first of each answer, then the second of each,
+/// and so on, and gives no cursor; a cursor given with one is refused.
 ///
 /// It's a value with no side effects: a relay service asks the relays for ``window``, gives their answers to
 /// ``read(_:at:)``, and asks again after a skipped second, which happens at most once a page.

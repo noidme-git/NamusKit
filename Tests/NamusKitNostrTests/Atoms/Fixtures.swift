@@ -49,16 +49,18 @@ struct RelayHarness {
     let clock = ManualClock()
     let relay: Relay
 
+    /// - Parameter connector: How the relay reaches the server: the server itself, unless the test wraps it.
     init(
         url: URL = relayURL,
         credentials: [PrivateKey] = [],
         configuration: Relay.Configuration = .testing,
         networkMonitor: (any NetworkMonitor)? = nil,
-        log: Log = .disabled
+        log: Log = .disabled,
+        connector: (ScriptedServer) -> any WebSocketConnector = { $0 }
     ) {
         relay = Relay(
             url: url,
-            connector: server,
+            connector: connector(server),
             networkMonitor: networkMonitor,
             credentials: credentials,
             configuration: configuration,

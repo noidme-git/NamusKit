@@ -114,6 +114,59 @@ struct WriteBudgetTests {
         #expect(clock.sleeps.map(milliseconds) == [1_000])
     }
 
+    // MARK: A new pace
+
+    @Test func aNewPaceKeepsTheWritesAlreadySpent() async throws {
+        let clock = ImmediateClock()
+        let budget = WriteBudget(burst: 4, refillPerSecond: 1, clock: clock)
+        try await budget.acquire()
+        // One of four spent: at a burst of two, one is left.
+        #expect(await budget.setPace(burst: 2, refillPerSecond: 0.5))
+        #expect(await budget.setPace(burst: 2, refillPerSecond: 0.5) == false)
+        try await budget.acquire()
+        try await budget.acquire()
+        #expect(clock.sleeps.map(milliseconds) == [2_000])
+        #expect(await budget.burst == 2)
+        #expect(await budget.refillPerSecond == 0.5)
+    }
+
+    @Test func aWriteWaitingWhenThePaceChangesGoesAtTheNewPace() async throws {
+        let clock = ManualClock()
+        let budget = WriteBudget(burst: 1, refillPerSecond: 1, clock: clock)
+        try await budget.acquire()
+        let waiting = Task { try await budget.acquire() }
+        await budget.waitForWaiters(1)
+
+        await budget.setPace(burst: 1, refillPerSecond: 0.25)
+
+        await clock.waitForSleepers(count: 1)
+        #expect(clock.pendingWaits == [.seconds(4)])
+        clock.advance(by: .seconds(4))
+        try await waiting.value
+    }
+
+    @Test func aBiggerBurstAddsItsWritesToThoseLeft() async throws {
+        let clock = ImmediateClock()
+        let budget = WriteBudget(burst: 2, refillPerSecond: 1, clock: clock)
+        try await budget.acquire()
+        // One of two spent: at a burst of three, two are left.
+        await budget.setPace(burst: 3, refillPerSecond: 1)
+        try await budget.acquire()
+        try await budget.acquire()
+        try await budget.acquire()
+        #expect(clock.sleeps.map(milliseconds) == [1_000])
+    }
+
+    @Test func aBiggerBurstWhileWritesAreHeldAddsNothing() async throws {
+        let clock = ImmediateClock()
+        let budget = WriteBudget(burst: 1, refillPerSecond: 1, clock: clock)
+        await budget.exhaust(for: .seconds(5))
+        // The server's count is full: the budget stays empty until the hold ends, then refills.
+        await budget.setPace(burst: 3, refillPerSecond: 1)
+        try await budget.acquire()
+        #expect(clock.sleeps.map(milliseconds) == [5_000, 1_000])
+    }
+
     // MARK: Exhausting
 
     @Test func exhaustingEmptiesTheBudget() async throws {
