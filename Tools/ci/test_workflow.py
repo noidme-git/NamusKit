@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+RELEASE_GATE = ROOT / "Tools" / "release-gate" / "run.sh"
 
 # A key as the workflow writes one: a plain word, then a colon and a space or the line's end. A key in quotes, a flow
 # style mapping, an anchor or an alias isn't one.
@@ -281,6 +282,23 @@ class MacJobTests(WorkflowTestCase):
             "NAMUSKIT_RELEASE_GATE=1 swift test --skip-build --experimental-maximum-parallelization-width 8",
             "swift test --package-path Tools/namus",
         ])
+
+    def test_the_release_gate_runs_the_mac_suite_with_this_jobs_options(self):
+        # A passing gate stands for a passing job only where both run the suite alike: the width decides which races a
+        # run can meet. The job alone skips the build, as it builds in the step before; the gate's caller's options,
+        # such as --scratch-path, come last.
+        prefix = "NAMUSKIT_RELEASE_GATE=1 swift test "
+        job = [command for command in self.workflow.commands("mac") if command.startswith(prefix)]
+        self.assertEqual(len(job), 1)
+        gate = [
+            line.strip() for line in RELEASE_GATE.read_text(encoding="utf-8").splitlines()
+            if line.strip().startswith("NAMUSKIT_RELEASE_GATE=1 $swift test")
+        ]
+        self.assertEqual(len(gate), 1)
+        job_options = [option for option in job[0].split()[3:] if option != "--skip-build"]
+        *gate_options, callers = gate[0].split()[3:]
+        self.assertEqual(callers, '"$@"')
+        self.assertEqual(gate_options, job_options)
 
 
 class IOSJobTests(WorkflowTestCase):
