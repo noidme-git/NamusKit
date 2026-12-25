@@ -28,6 +28,12 @@ type Event struct {
 	Sig string
 }
 
+// IsEventID reports whether text has an event ID's form, as NIP-01 writes it: 64 lowercase hex digits. It checks the
+// form alone: Verify checks that an event's ID is its hash.
+func IsEventID(text string) bool {
+	return isLowercaseHex(text, 64)
+}
+
 // largestExactInteger is 2^53 − 1, the largest integer every JSON reader holds exactly (JavaScript's
 // Number.MAX_SAFE_INTEGER): the latest date an event, a since or an until may give, and the largest limit.
 const largestExactInteger = 1<<53 - 1
@@ -62,7 +68,7 @@ func ParseEvent(raw []byte) (Event, error) {
 		}
 		return isPresent
 	}
-	if present("$.id", wire.ID != nil) && !isLowercaseHex(*wire.ID, 64) {
+	if present("$.id", wire.ID != nil) && !IsEventID(*wire.ID) {
 		refusals.Refuse("$.id", NotLowercaseHex)
 	}
 	if present("$.pubkey", wire.PubKey != nil) && !isLowercaseHex(*wire.PubKey, 64) {
