@@ -63,8 +63,8 @@ type sampleModules struct {
 	relay, search, messages *monitortest.Relay
 	push                    *monitortest.PushRelay
 	heads                   chan string
-	// relayDown, once set, has relay.example.org answer every request with 502, as a tunnel whose origin is down.
-	relayDown atomic.Bool
+	// originDown, once set, has relay.example.org answer every request with 502, as a tunnel whose origin is down.
+	originDown atomic.Bool
 }
 
 // serveSample serves sampleInstance's modules until the test ends, and gives them with the setup that reaches them,
@@ -85,7 +85,7 @@ func serveSample(t *testing.T, c monitor.Clock) (*sampleModules, monitor.Setup) 
 		switch {
 		case r.Host == "messages.example.org":
 			messages.ServeHTTP(w, r)
-		case r.Host == "relay.example.org" && m.relayDown.Load():
+		case r.Host == "relay.example.org" && m.originDown.Load():
 			w.WriteHeader(http.StatusBadGateway)
 		case r.Host == "blobs.example.org":
 			m.heads <- r.Method + " " + r.URL.Path

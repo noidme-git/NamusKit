@@ -141,10 +141,10 @@ func TestAnInstancesAlertsGoByWebhookToTheURLItsSecretHolds(t *testing.T) {
 // the instance's own relay, so it goes while that relay is down, the failure an operator most needs to hear of.
 func TestAnInstancesAlertsGoByGiftWrapToTheOperatorsKeyOnTheRelayItNames(t *testing.T) {
 	tests := []struct {
-		name      string
-		kind      int
-		relayDown bool
-		wantKind  nostr.Kind
+		name       string
+		kind       int
+		originDown bool
+		wantKind   nostr.Kind
 	}{
 		{"in the monitor's own kind of message", 0, false, monitor.DefaultAlertKind},
 		{"in a kind the operator's app reads", 1, false, 1},
@@ -155,7 +155,7 @@ func TestAnInstancesAlertsGoByGiftWrapToTheOperatorsKeyOnTheRelayItNames(t *test
 			operator := contracttest.NewMailbox("operator", nil, start, wrap.Options{})
 			inst, setup, m, _ := alertedInstance(t, instance.Alerts{GiftWrap: &instance.GiftWrapAlerts{
 				To: operatorNPub(t, operator), Relay: "wss://messages.example.org/", Kind: test.kind}})
-			m.relayDown.Store(test.relayDown)
+			m.originDown.Store(test.originDown)
 			notifier, err := monitor.NotifierFor(inst, setup)
 			if err != nil {
 				t.Fatal(err)
