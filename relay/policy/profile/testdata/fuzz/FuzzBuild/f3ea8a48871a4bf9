@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1, \"reasons\": {\"failed\": \"\\t\", \"held\": \"held [hold.x]\"}, \"rules\": [{\"rule\": \"count\"}]}")
