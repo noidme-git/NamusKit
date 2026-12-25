@@ -7,21 +7,31 @@
 //	profile, err := reload.Open(path, readProfile, reload.Options{Now: clock.Now, Signals: profileHangups, Log: log})
 //	rules := profile.Value()
 //
-// Value looks at the file at most once a second, on the clock Options gives, or as often as Options.Every says: it
-// compares the file's size, its modification time and which file it is (a file renamed over it is another), and loads
-// the file again when one has changed. A signal on Options.Signals, such as SIGHUP passed on by signal.Notify, makes
-// the next Value load it whatever they say; each File takes the signals of a channel of its own. The look and the
-// load happen inside the Value that finds them due, so nothing runs between calls: a file that changes while nobody
-// asks is loaded at the next Value. Several goroutines may call Value at once; while one of them loads, the others get
-// the value it's replacing, and none waits.
+// A value made from several files, such as a profile and the list files it names, opens with OpenFiles: its load
+// reads each file through the Files it's given, by its path or in a folder as a file system, and the File watches
+// every file the last load read, as Open's watches its one:
 //
-// A load that fails, because the file is gone, can't be read or its loader refuses it, keeps the last value that
-// loaded, and says so on Options.Log, once for each state the file is in: a file that stays broken is reported again
-// only when it changes or on a signal, and loaded again only then. Open itself fails when the first load does, since
-// there's no good copy yet.
+//	rules, err := reload.OpenFiles("profile.json", func(files *reload.Files) (*Rules, error) {
+//		return buildRules(files.Folder(folder), "profile.json")
+//	}, reload.Options{Now: clock.Now, Signals: rulesHangups, Log: log})
 //
-// A log line names the file by its name, without its folder, and gives the loader's error as its text. Neither ever
-// holds what the file holds, so a loader's errors must not quote it either: this module's readers never do.
+// Value looks at the files at most once a second, on the clock Options gives, or as often as Options.Every says: it
+// compares each file's size, its modification time and which file it is (a file renamed over it is another), and
+// loads the value again when one has changed, or when a file the last load couldn't open is there now, or one it
+// opened is gone. A signal on Options.Signals, such as SIGHUP passed on by signal.Notify, makes the next Value load it
+// whatever they say; each File takes the signals of a channel of its own. The look and the load happen inside the
+// Value that finds them due, so nothing runs between calls: a file that changes while nobody asks is loaded at the
+// next Value. Several goroutines may call Value at once; while one of them loads, the others get the value it's
+// replacing, and none waits.
+//
+// A load that fails, because a file is gone, can't be read or its loader refuses it, keeps the last value that
+// loaded, and says so on Options.Log, once for each state the files are in: files that stay broken are reported again
+// only when one changes or on a signal, and loaded again only then. Open and OpenFiles themselves fail when the first
+// load does, since there's no good copy yet.
+//
+// A log line names the value by its name, a file's without its folder, and gives the loader's error as its text.
+// Neither ever holds what a file holds, so a loader's errors must not quote it either: this module's readers never
+// do.
 //
 // Level: organism.
 package reload
@@ -64,11 +74,10 @@ type Options struct {
 	Log func(line string)
 }
 
-// File is a value loaded from a file and kept current, of type T. Make one with Open.
+// File is a value loaded from files and kept current, of type T. Make one with Open, or OpenFiles.
 type File[T any] struct {
-	path    string
 	name    string
-	load    func(data []byte) (T, error)
+	load    func(files *Files) (T, error)
 	now     func() time.Time
 	every   time.Duration
 	signals <-chan os.Signal
@@ -76,15 +85,28 @@ type File[T any] struct {
 
 	value atomic.Pointer[T] // the last value that loaded
 
-	lock   sync.Mutex  // held by the one goroutine looking at the file
-	due    time.Time   // when the next look is
-	seen   fs.FileInfo // the file as last looked at, loaded or refused; nil when it couldn't be
-	failed bool        // the last look failed, and was reported
+	lock sync.Mutex // held by the one goroutine looking at the files
+	due  time.Time  // when the next look is
+	seen []watched  // the files the last load read, loaded or refused, each as it was then
 }
 
 // Open loads the file at path with load, and keeps the value it gives current, as o says. It returns load's error,
 // or the error reading the file, when the first load fails, and ErrEvery for a time between looks below zero.
 func Open[T any](path string, load func(data []byte) (T, error), o Options) (*File[T], error) {
+	return OpenFiles(filepath.Base(path), func(files *Files) (T, error) {
+		data, err := files.ReadFile(path)
+		if err != nil {
+			var none T
+			return none, err
+		}
+		return load(data)
+	}, o)
+}
+
+// OpenFiles loads a value with load, which reads the files the value is made from through the Files it's given, and
+// keeps the value current, as o says, watching each file the last load read. name names the value in the log. It
+// returns load's error when the first load fails, and ErrEvery for a time between looks below zero.
+func OpenFiles[T any](name string, load func(files *Files) (T, error), o Options) (*File[T], error) {
 	if o.Every < 0 {
 		return nil, ErrEvery
 	}
@@ -94,19 +116,19 @@ func Open[T any](path string, load func(data []byte) (T, error), o Options) (*Fi
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	f := &File[T]{path: path, name: filepath.Base(path), load: load, now: o.Now, every: o.Every,
-		signals: o.Signals, log: o.Log}
-	info, value, err := f.read()
+	f := &File[T]{name: name, load: load, now: o.Now, every: o.Every, signals: o.Signals, log: o.Log}
+	files := &Files{}
+	value, err := load(files)
 	if err != nil {
 		return nil, err
 	}
 	f.value.Store(&value)
-	f.seen, f.due = info, f.now().Add(f.every)
+	f.seen, f.due = files.read, f.now().Add(f.every)
 	return f, nil
 }
 
-// Value is the value the file last loaded. When a look at the file is due, or a signal came, it looks first, and
-// loads the file again if it changed.
+// Value is the value the files last loaded. When a look at the files is due, or a signal came, it looks first, and
+// loads the value again if one changed.
 func (f *File[T]) Value() T {
 	if f.lock.TryLock() {
 		f.look()
@@ -115,7 +137,9 @@ func (f *File[T]) Value() T {
 	return *f.value.Load()
 }
 
-// look loads the file again when it's due and has changed, or a signal came. The caller holds the lock.
+// look loads the value again when a look is due and a file the last load read has changed, or a signal came. A load
+// that fails keeps the last value, and is reported: a load runs only on a change or a signal, so each state the files
+// are in is reported once. The caller holds the lock.
 func (f *File[T]) look() {
 	signalled := f.signalled()
 	now := f.now()
@@ -123,24 +147,17 @@ func (f *File[T]) look() {
 		return
 	}
 	f.due = now.Add(f.every)
-	info, err := os.Stat(f.path)
-	if err != nil {
-		f.fail(nil, err, signalled)
+	if !signalled && !hasChanged(f.seen) {
 		return
 	}
-	if !signalled && f.seen != nil && isSame(f.seen, info) {
-		return
-	}
-	read, value, err := f.read()
-	if read != nil {
-		info = read
-	}
+	files := &Files{}
+	value, err := f.load(files)
+	f.seen = files.read
 	if err != nil {
-		f.fail(info, err, signalled)
+		f.logf("reload %s: kept the last good copy: %v", f.name, describe(err))
 		return
 	}
 	f.value.Store(&value)
-	f.seen, f.failed = info, false
 	f.logf("reload %s: loaded again", f.name)
 }
 
@@ -157,35 +174,75 @@ func (f *File[T]) signalled() bool {
 	}
 }
 
-// read reads the file and loads it: the file as it was when read, and the value. The file as it was is nil when the
-// file couldn't be opened.
-func (f *File[T]) read() (fs.FileInfo, T, error) {
-	var none T
-	file, err := os.Open(f.path)
-	if err != nil {
-		return nil, none, err
-	}
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		return nil, none, err
-	}
-	data, err := io.ReadAll(file)
-	if err != nil {
-		return info, none, err
-	}
-	value, err := f.load(data)
-	return info, value, err
+// Files is what a load reads the files of its value through, as OpenFiles gives it: the File watches each file read
+// through it, by its path or in a folder, whether it opened or not. It's for the one load it's given to, and for that
+// load's goroutine: a file read once the load has returned isn't watched.
+type Files struct {
+	read []watched
 }
 
-// fail keeps the last value after a look that found the file as info (nil when it couldn't be looked at) and failed
-// with err, and reports it, unless the last look failed on the file as it is now and no signal came.
-func (f *File[T]) fail(info fs.FileInfo, err error, signalled bool) {
-	again := f.failed && isSameState(f.seen, info)
-	f.seen, f.failed = info, true
-	if signalled || !again {
-		f.logf("reload %s: kept the last good copy: %v", f.name, describe(err))
+// watched is a file a load read: its path, and the file as it was then, as it showed once opened, or else as a look
+// at its path showed it; nil when that couldn't be looked at either.
+type watched struct {
+	path string
+	info fs.FileInfo
+}
+
+// ReadFile reads the file at path, as os.ReadFile does, and watches it.
+func (f *Files) ReadFile(path string) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		f.watch(path, nil)
+		return nil, err
 	}
+	defer file.Close()
+	f.watch(path, file)
+	return io.ReadAll(file)
+}
+
+// Folder is the folder at dir as a file system, as os.DirFS gives it, which watches each file opened in it.
+func (f *Files) Folder(dir string) fs.FS {
+	return folder{files: f, dir: dir, fsys: os.DirFS(dir)}
+}
+
+// watch watches the file at path, as file, which is open, shows it, or else, with file nil, as a look at its path
+// shows it.
+func (f *Files) watch(path string, file fs.File) {
+	var info fs.FileInfo
+	if file != nil {
+		info, _ = file.Stat()
+	}
+	if info == nil {
+		info, _ = os.Stat(path)
+	}
+	f.read = append(f.read, watched{path: path, info: info})
+}
+
+// folder is a folder whose files a load opens through its Files, which watch each of them.
+type folder struct {
+	files *Files
+	dir   string
+	fsys  fs.FS // the folder, as os.DirFS gives it
+}
+
+// Open opens the file at name in the folder, as os.DirFS does, and watches it, unless name isn't a path in the folder.
+func (d folder) Open(name string) (fs.File, error) {
+	file, err := d.fsys.Open(name)
+	if fs.ValidPath(name) {
+		d.files.watch(filepath.Join(d.dir, filepath.FromSlash(name)), file)
+	}
+	return file, err
+}
+
+// hasChanged reports whether a file of files has changed since a load read it: it's another file, of another size or
+// modification time, or there when it couldn't be looked at, or gone.
+func hasChanged(files []watched) bool {
+	for _, file := range files {
+		if info, _ := os.Stat(file.path); !isSameState(file.info, info) {
+			return true
+		}
+	}
+	return false
 }
 
 // describe is err as a log line gives it: for an error opening or reading the file, what was done and what went
