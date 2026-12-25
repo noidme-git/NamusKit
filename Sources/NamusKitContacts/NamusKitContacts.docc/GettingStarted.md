@@ -13,7 +13,8 @@ import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
 
-let identity = try await IdentityStore(secrets: keychain).loadOrCreate(named: "main")
+let identities = KeyRing<Identity>(secrets: keychain, namespace: "identities")
+let identity = try await identities.loadOrCreate(named: "main")
 let contacts = ContactStore(
     identity: identity,
     profile: try Profile(name: "Ada", appData: mailboxAddress),

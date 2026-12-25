@@ -89,8 +89,8 @@ public actor PushPassBook {
     ///     configuration's labels passes and lines are bound to.
     ///   - installKeys: A ring of the book's own, where it keeps the install key under the name `"install"`.
     ///   - store: Where the book saves its passes, its lines and the device's tokens: give it a store only the app can
-    ///     read. The book's data wipe step erases them, and the book does nothing more after: in the same process, the
-    ///     app's next book goes into a new wipe, as ``register(into:timeLimit:)`` says.
+    ///     read. Its data wipe step erases them; the book then saves, makes and sends nothing, but the step, run again,
+    ///     still erases what `storeKey` holds: give the next book a new wipe, as ``register(into:timeLimit:)`` says.
     ///   - storeKey: The key they're saved under.
     ///   - policy: How passes and lines are timed.
     ///   - clock: The clock the requests of lines are spaced on.

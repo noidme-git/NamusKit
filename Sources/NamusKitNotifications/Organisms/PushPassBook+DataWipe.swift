@@ -34,9 +34,10 @@ extension PushPassBook {
     /// registry.add(installKeys.wipeStep())
     /// ```
     ///
-    /// Once a wipe has erased the book, this book and the steps it registered do nothing more. An app that goes on
-    /// after a wipe in the same process builds its next book and registers it into a new `Registry` and `DataWipe`,
-    /// or relaunches: a step of the old book would erase what the new one saved, and the ring's step its key.
+    /// Once a wipe has erased the book, this book saves, makes and sends nothing more and its withdraw step returns at
+    /// once, but its erase step still removes what is saved under its store key. An app that goes on after a wipe in
+    /// the same process builds its next book and registers it into a new `Registry` and `DataWipe`, or relaunches:
+    /// run again, the old book's erase step would remove what the new one saved, and the ring's step its key.
     ///
     /// - Parameters:
     ///   - registry: The registry to add the steps to.
