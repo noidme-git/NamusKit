@@ -6,13 +6,15 @@
 // A Doc holds a listing's words, as the keys a key function gives (such as relay/fold's), in five fields a ranking
 // weighs: its title, summary, content, location, and the values of its labels in the namespace, its attributes.
 // Beside them it holds what a query's filters and orders read: its facets (its topics, cells and labels), its price,
-// when it was published and when it expires, and its status. It holds no photo, and no text but its words' keys.
-// When it was published is its published_at, never the event's created_at, which each edit moves: a published_at
+// when it was published and when it expires, and its status. It holds no photo, and searches no text but its words'
+// keys. A document made of the bytes the relay stored an event as (Stored) carries those bytes too, as they came,
+// for a search relay to send as they are; nothing here reads them. When it was published is its published_at, never the event's created_at, which each edit moves: a published_at
 // after the created_at is no date at all, so a date in the future gains a listing nothing, edit after edit.
 //
-// It trusts the relay's write policy, but checks a listing's shape again: an event of a kind its Spec doesn't
-// search, or a listing nip99 finds malformed in any field, or with an expiration that isn't one date, is skipped,
-// with a Skip that says why as a Reason, a word a program counts it under, and names fields, never what they hold.
+// It trusts the relay's write policy, but checks a listing's shape again: bytes that aren't an event as
+// nostr.ParseEvent reads one, an event of a kind its Spec doesn't search, or a listing nip99 finds malformed in any
+// field, or with an expiration that isn't one date, is skipped, with a Skip that says why as a Reason, a word a
+// program counts it under, and names fields, never what they hold. It checks no signature: the relay checked it.
 //
 // Pure value code: no I/O, no clock and no logging.
 //
@@ -20,6 +22,7 @@
 package doc
 
 import (
+	"bytes"
 	"slices"
 	"strconv"
 	"time"
@@ -143,6 +146,10 @@ type Doc struct {
 	Labels []string
 	// Words are the keys of each field's words, in the order the field gives them; a field with no words has none.
 	Words map[Field][]string
+	// Event is the event's JSON as the relay stored it, byte for byte, as Stored was given it: what a search relay
+	// sends a client (nostr.StoredEventMessage), never written again. Nothing here reads it, and nothing changes it
+	// once made. It's nil for a document Doc made.
+	Event []byte
 }
 
 // Doc makes the document of event, or skips it with a Skip.
@@ -196,6 +203,22 @@ func (b Builder) Doc(event nostr.Event) (Doc, error) {
 		Location:   {l.Location},
 		Attributes: attributes,
 	})
+	return d, nil
+}
+
+// Stored makes the document of the event whose JSON is raw, as the relay stored it, or skips it with a Skip. It
+// reads the event as nostr.ParseEvent does, and skips bytes it refuses as Malformed; makes the document as Doc does;
+// and keeps a copy of raw as the document's Event, so a reader may fill its buffer with the next event at once.
+func (b Builder) Stored(raw []byte) (Doc, error) {
+	event, err := nostr.ParseEvent(raw)
+	if err != nil {
+		return Doc{}, Skip{Reason: Malformed, Err: err}
+	}
+	d, err := b.Doc(event)
+	if err != nil {
+		return Doc{}, err
+	}
+	d.Event = bytes.Clone(raw)
 	return d, nil
 }
 
