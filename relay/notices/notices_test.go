@@ -13,6 +13,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/notices"
 	"github.com/noidme-git/NamusKit/relay/plans"
+	"github.com/noidme-git/NamusKit/relay/wrap"
 )
 
 // writer is one of the two kinds of notice: Notices.AuthorNotice or Notices.ReporterUpdate.
@@ -29,11 +30,17 @@ type people struct {
 func newPeople() people {
 	calls := &contracttest.Calls{}
 	return people{
-		operator: contracttest.NewMailbox("operator", calls),
-		author:   contracttest.NewMailbox("author", nil),
-		reporter: contracttest.NewMailbox("reporter", nil),
+		operator: testMailbox("operator", calls),
+		author:   testMailbox("author", nil),
+		reporter: testMailbox("reporter", nil),
 		calls:    calls,
 	}
+}
+
+// testMailbox is the mailbox of the key seed works out, recording its calls in calls when it isn't nil, which
+// dates each seal and wrap it makes up to wrap's default spread before at, the moment the tests decide.
+func testMailbox(seed string, calls *contracttest.Calls) *contracttest.Mailbox {
+	return contracttest.NewMailbox(seed, calls, func() time.Time { return at }, wrap.Options{})
 }
 
 // newNotices makes notices from the operator's mailbox with options, failing the test when New refuses them.
