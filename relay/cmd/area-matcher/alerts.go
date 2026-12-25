@@ -3,8 +3,6 @@ package main
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -48,10 +46,10 @@ type alerter struct {
 	watches map[watch.Key]*paced // what the alerter keeps of each watch put or matched since then
 }
 
-// paced is what the alerter keeps of one watch: a digest of the search and quiet period it paces, the time it counts
-// from, and its throttle, from the first listing that matches.
+// paced is what the alerter keeps of one watch: the search it paces (watch.Search), the time it counts from, and its
+// throttle, from the first listing that matches.
 type paced struct {
-	search   [sha256.Size]byte
+	search   watch.Search
 	since    time.Time
 	throttle *watch.Throttle
 }
@@ -70,7 +68,7 @@ func newAlerter(store *watchstore.Store, since time.Time, most func() int, send 
 func (a *alerter) put(key watch.Key, w watch.Watch, now time.Time) {
 	a.lock.Lock()
 	defer a.lock.Unlock()
-	search := searchOf(w)
+	search := w.Search()
 	if p, isKept := a.watches[key]; isKept && p.search == search {
 		return
 	}
@@ -107,7 +105,7 @@ func (a *alerter) add(now time.Time, key watch.Key, l nip99.Listing, v watch.Ver
 	}
 	p := a.pace(key, w, now)
 	if p.throttle == nil {
-		p.throttle = watch.NewThrottle(w.QuietPeriod, a.most(), p.since)
+		p.throttle = watch.NewThrottle(w.QuietPeriod, a.most(), watch.Pace{Since: p.since})
 	}
 	return p.throttle.Add(now, l, v)
 }
@@ -117,7 +115,7 @@ func (a *alerter) add(now time.Time, key watch.Key, l nip99.Listing, v watch.Ver
 // yet to say so; and for a watch the alerter keeps nothing of, put before the matcher started, afresh from the time
 // the alerter counts from.
 func (a *alerter) pace(key watch.Key, w watch.Watch, now time.Time) *paced {
-	search := searchOf(w)
+	search := w.Search()
 	p, isKept := a.watches[key]
 	switch {
 	case !isKept:
@@ -181,15 +179,6 @@ func (a *alerter) run(ctx context.Context, clock follow.Clock) {
 func (a *alerter) alert(due alert) {
 	a.count(countAlerts, 1)
 	a.send(due)
-}
-
-// searchOf is a digest of what w finds and how often it alerts: its cells, topics, labels and kinds, and its quiet
-// period, each string quoted, so a watch put again with any of them changed starts afresh.
-func searchOf(w watch.Watch) [sha256.Size]byte {
-	digest := sha256.New()
-	_, _ = fmt.Fprintf(digest, "%q %q %q %q %d %d", w.Cells, w.Topics, w.LabelNamespace, w.Labels, w.Kinds,
-		w.QuietPeriod) // a hash's Write never fails
-	return [sha256.Size]byte(digest.Sum(nil))
 }
 
 // laterOf is the later of two times.

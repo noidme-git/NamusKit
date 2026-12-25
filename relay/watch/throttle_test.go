@@ -112,7 +112,7 @@ func TestThrottle(t *testing.T) {
 	tests := []struct {
 		name   string
 		period time.Duration
-		since  time.Time // what the throttle counts from; the zero Time for everything
+		pace   watch.Pace // what the throttle carries on from; the zero Pace counts everything, and has no alert
 		steps  []step
 	}{
 		{
@@ -317,7 +317,7 @@ func TestThrottle(t *testing.T) {
 		{
 			name:   "a listing published at or before the time the throttle counts from is new to no one",
 			period: quiet,
-			since:  now.Add(-time.Minute),
+			pace:   watch.Pace{Since: now.Add(-time.Minute)},
 			steps: []step{
 				{at: 0, add: "long-ago", age: time.Hour},
 				{at: 0, add: "at-that-time", age: time.Minute},
@@ -327,7 +327,7 @@ func TestThrottle(t *testing.T) {
 		{
 			name:   "the time the throttle counts from holds back no alert: the first new listing sends at once",
 			period: quiet,
-			since:  now,
+			pace:   watch.Pace{Since: now},
 			steps: []step{
 				{at: time.Minute, add: "a", want: 1},
 				{at: 2 * time.Minute, add: "b", next: time.Minute + quiet},
@@ -335,9 +335,33 @@ func TestThrottle(t *testing.T) {
 			},
 		},
 		{
+			name: "a pace's last alert, as of a run before, holds the next until its quiet period ends, and counts only " +
+				"what was published after it",
+			period: quiet,
+			pace:   watch.Pace{Since: now.Add(-time.Hour), Last: now.Add(-5 * time.Minute)},
+			steps: []step{
+				{at: 0, add: "before-it", age: 6 * time.Minute},
+				{at: 0, add: "at-it", age: 5 * time.Minute},
+				{at: time.Minute, add: "after-it", age: 4 * time.Minute, next: 10 * time.Minute},
+				{at: 2 * time.Minute, add: "new", next: 10 * time.Minute},
+				{at: 10*time.Minute - time.Second, due: true, next: 10 * time.Minute},
+				{at: 10 * time.Minute, due: true, want: 2},
+				{at: 11 * time.Minute, add: "next", next: 25 * time.Minute},
+			},
+		},
+		{
+			name:   "a pace whose last alert's quiet period has run sends the next new listing at once",
+			period: quiet,
+			pace:   watch.Pace{Since: now.Add(-time.Hour), Last: now.Add(-quiet)},
+			steps: []step{
+				{at: 0, add: "a", age: time.Minute, want: 1},
+				{at: time.Minute, add: "b", next: quiet},
+			},
+		},
+		{
 			name:   "an undated listing counts as published when it matches, so after the time counted from",
 			period: quiet,
-			since:  now.Add(time.Minute),
+			pace:   watch.Pace{Since: now.Add(time.Minute)},
 			steps: []step{
 				{at: 2 * time.Minute, add: "undated", undated: true, want: 1},
 			},
@@ -424,7 +448,7 @@ func TestThrottle(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			run(t, watch.NewThrottle(test.period, 8, test.since), test.steps)
+			run(t, watch.NewThrottle(test.period, 8, test.pace), test.steps)
 		})
 	}
 }
@@ -432,7 +456,7 @@ func TestThrottle(t *testing.T) {
 // A throttle counts the listings past the most it tells apart too, but can't tell when one of those comes again or
 // is removed, so the alert may count one more than once: the price of a bound on what one watch holds.
 func TestThrottleCountsPastTheMostItTellsApart(t *testing.T) {
-	run(t, watch.NewThrottle(quiet, 2, time.Time{}), []step{
+	run(t, watch.NewThrottle(quiet, 2, watch.Pace{}), []step{
 		{at: 0, add: "a", want: 1},
 		{at: time.Minute, add: "b", next: quiet},
 		{at: 2 * time.Minute, add: "c", next: quiet},

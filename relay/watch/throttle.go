@@ -20,10 +20,10 @@ import (
 // when the relay held it by then, as when the matcher was behind, and else a later search does, at the next alert or
 // when its person looks; there the device takes it for new only when it was published after the device last looked.
 // A listing that gives no published_at counts as published when it matches. Before the first alert, the listings
-// new to the watch are those published after the time the throttle counts from, which its matcher gives it, such as
-// when the watch was put: its device had just seen what the search found then; the zero Time counts every listing.
-// That time holds back no alert: the first new listing sends at once. The relay must keep a listing's published_at as
-// its first version gave it, or each edit could pass for new.
+// new to the watch are those published after the time it counts from, its Pace's Since, which its matcher gives it,
+// such as when the watch was put: its device had just seen what the search found then; the zero Time counts every
+// listing. That time holds back no alert: the first new listing sends at once. The relay must keep a listing's
+// published_at as its first version gave it, or each edit could pass for new.
 //
 // A listing counts once in an alert, by its address, however often it's published while the alert waits, as when its
 // seller edits it: the throttle keeps the newest version of it that matched, as NIP-01 orders versions (made later,
@@ -36,7 +36,12 @@ import (
 // match: it counts those past the bound too, but can't tell when one of them comes again, ends or is removed.
 //
 // A matcher keeps one Throttle for each watch, in memory, and asks for the alert due (Due) at the time Next gives.
-// A Throttle takes the time as a value, never from a clock, and isn't for several goroutines at once.
+// Beside the watch, where it outlasts the matcher, it keeps the watch's Pace, which an alert moves on to when it was
+// sent; a Throttle made again from the Pace, as when its matcher starts again, carries on as the one before would
+// have: it counts only the listings published after the last alert, so it counts again those that waited for an alert
+// as the matcher reads them again, and none an alert has counted; and it holds its first alert until the quiet period
+// after the last has run. A Throttle takes the time as a value, never from a clock, and isn't for several goroutines
+// at once.
 type Throttle struct {
 	period  time.Duration
 	most    int                       // the most listings counted that it tells apart
@@ -64,11 +69,12 @@ func (v Version) replaces(old Version) bool {
 }
 
 // NewThrottle returns a throttle whose alerts come at most once each period, such as a watch's QuietPeriod, that
-// tells apart at most the most listings while an alert waits, such as the Limits' MaxCounted, and that counts from
-// since: a listing published at or before it is new to no one. A period of zero or below sends each new listing at
-// once; a most of zero or below tells none apart; the zero since counts every listing.
-func NewThrottle(period time.Duration, most int, since time.Time) *Throttle {
-	return &Throttle{period: max(period, 0), most: max(most, 0), since: since,
+// tells apart at most the most listings while an alert waits, such as the Limits' MaxCounted, and that carries on
+// from pace: a listing published at or before its Since or its Last is new to no one, and the first alert waits until
+// the period after its Last has run. A period of zero or below sends each new listing at once; a most of zero or below
+// tells none apart; the zero Pace counts every listing, and sends the first at once.
+func NewThrottle(period time.Duration, most int, pace Pace) *Throttle {
+	return &Throttle{period: max(period, 0), most: max(most, 0), since: pace.Since, last: pace.Last,
 		counted: make(map[nostr.Address]Version)}
 }
 

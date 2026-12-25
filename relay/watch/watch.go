@@ -7,8 +7,10 @@
 //
 // Parse reads a watch's body, as a device sends it, strictly and within the operator's Limits. Match tells
 // whether a listing is one a watch asks for, and Place where a listing is. A Throttle paces a watch's alerts: one at
-// once, then at most one each quiet period, with the count of the new listings that matched meanwhile. A Key is what
-// a watch is kept under: its owner, the key that signs its requests, and its ID.
+// once, then at most one each quiet period, with the count of the new listings that matched meanwhile; a Pace is
+// where they stand, which carries a Throttle on when it's made again, and a Search what a watch finds and how often,
+// which tells a watch put again that keeps its Pace from one that starts afresh. A Key is what a watch is kept under:
+// its owner, the key that signs its requests, and its ID.
 //
 // No I/O, no clock and no logging: the time comes in as a value, and a refusal names a field, never what it holds.
 //
