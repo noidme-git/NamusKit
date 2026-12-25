@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -35,7 +36,6 @@ const (
 	noTemplates     strict.Problem = `no templates: "@" and the push template set's file beside the profile`
 	unknownTemplate strict.Problem = "a template the set doesn't give"
 	templateValues  strict.Problem = "a template whose values aren't one id and one count"
-	notAboveZero    strict.Problem = "not above zero"
 	badServerKey    strict.Problem = "a key no request seals to"
 	emptyLabel      strict.Problem = "an empty label"
 )
@@ -173,10 +173,13 @@ func (p profileFile) check(scope config.Scope, refusals *strict.Collector) {
 	if p.Push.KeyID == nil {
 		refusals.Refuse("$.push.keyID", noKeyID)
 	}
-	for path, secret := range map[string]config.Secret{"$.push.key": p.Push.Key,
-		"$.push.labels.request": p.Push.Labels.Request, "$.push.labels.answer": p.Push.Labels.Answer} {
-		if _, err := scope.SecretPath(secret); err != nil {
-			refusals.Refuse(path, config.UnknownSecret)
+	for _, named := range []struct {
+		path   string
+		secret config.Secret
+	}{{"$.push.key", p.Push.Key}, {"$.push.labels.request", p.Push.Labels.Request},
+		{"$.push.labels.answer", p.Push.Labels.Answer}} {
+		if _, err := scope.SecretPath(named.secret); err != nil {
+			refusals.Refuse(named.path, config.UnknownSecret)
 		}
 	}
 	if scope.Resolve(p.Push.Templates).File == "" {
@@ -219,40 +222,40 @@ func (p pushFile) load(scope config.Scope) (pushTarget, error) {
 	return target, nil
 }
 
-// readLabel reads the label secret names at path: its file's bytes, a newline after them dropped. It refuses an empty
-// label into refusals, and returns the error of a file keyfile refuses, after path.
-func readLabel(scope config.Scope, secret config.Secret, path string, refusals *strict.Collector) ([]byte, error) {
+// readLabel reads the label secret names, at the profile's path at: its file's bytes, a newline after them dropped. It
+// refuses an empty label into refusals, and returns the error of a file keyfile refuses, after at.
+func readLabel(scope config.Scope, secret config.Secret, at string, refusals *strict.Collector) ([]byte, error) {
 	held, err := keyfile.Load(scope, secret)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", at, err)
 	}
 	label := bytes.TrimSuffix(held.Bytes(), []byte("\n"))
 	if len(label) == 0 {
-		refusals.Refuse(path, emptyLabel)
+		refusals.Refuse(at, emptyLabel)
 	}
 	return label, nil
 }
 
 // readTemplate reads the template set ref names beside the profile, and finds the template named name in it, with
 // the keys of its values. It refuses into refusals a name the set doesn't give, and a template whose values aren't one
-// id and one count, which the matcher gives; and returns the error of a set that doesn't read, after its path.
+// id and one count, which the matcher gives; and returns the error of a set that can't be read or that package push
+// refuses, which names the set's file.
 func readTemplate(scope config.Scope, ref config.Ref, name string, refusals *strict.Collector) (alertTemplate,
 	error) {
-	data, err := os.ReadFile(scope.Resolve(ref).File)
-	if err == nil {
-		var set push.TemplateSet
-		if set, err = push.ParseTemplateSet(data); err == nil {
-			found, problem := alertTemplateOf(set, name)
-			if problem != "" {
-				refusals.Refuse("$.push.template", problem)
-			}
-			return found, nil
-		}
+	file := scope.Resolve(ref).File
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return alertTemplate{}, fmt.Errorf("$.push.templates: %w", err)
 	}
-	if pathError, isPath := errors.AsType[*os.PathError](err); isPath {
-		err = fmt.Errorf("%s: %w", pathError.Op, pathError.Err)
+	set, err := push.ParseTemplateSet(data)
+	if err != nil {
+		return alertTemplate{}, fmt.Errorf("$.push.templates: %s: %w", path.Base(file), err)
 	}
-	return alertTemplate{}, fmt.Errorf("$.push.templates: %w", err)
+	found, problem := alertTemplateOf(set, name)
+	if problem != "" {
+		refusals.Refuse("$.push.template", problem)
+	}
+	return found, nil
 }
 
 // alertTemplateOf finds the template named name in set, with the keys of its one id value and its one count value.

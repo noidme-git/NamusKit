@@ -45,7 +45,7 @@ const (
 	noKinds          strict.Problem = "no kinds"
 	notListingKind   strict.Problem = "not an addressable kind: a listing's, from 30000 to 39999"
 	kindTwice        strict.Problem = "a kind given twice"
-	notAboveZeroSize strict.Problem = "not above zero"
+	notAboveZero     strict.Problem = "not above zero"
 	badStoreLimits   strict.Problem = "not 1 or more"
 )
 
@@ -207,11 +207,14 @@ func (c matcherConfig) check(refusals *strict.Collector) {
 
 // check refuses, into refusals at path, a bound of zero: a server without it would wait or hold without end.
 func (l serverLimits) check(path string, refusals *strict.Collector) {
-	for name, value := range map[string]int64{"readHeader": int64(l.ReadHeader), "read": int64(l.Read),
-		"write": int64(l.Write), "idle": int64(l.Idle), "headerBytes": int64(l.HeaderBytes),
-		"bodyBytes": int64(l.BodyBytes), "maxRemembered": int64(l.MaxRemembered)} {
-		if value <= 0 {
-			refusals.Refuse(path+"."+name, notAboveZeroSize)
+	for _, bound := range []struct {
+		name  string
+		value int64
+	}{{"readHeader", int64(l.ReadHeader)}, {"read", int64(l.Read)}, {"write", int64(l.Write)},
+		{"idle", int64(l.Idle)}, {"headerBytes", int64(l.HeaderBytes)}, {"bodyBytes", int64(l.BodyBytes)},
+		{"maxRemembered", int64(l.MaxRemembered)}} {
+		if bound.value <= 0 {
+			refusals.Refuse(path+"."+bound.name, notAboveZero)
 		}
 	}
 }

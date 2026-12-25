@@ -46,11 +46,6 @@ func apiCountNames() []string {
 // and for any other path; 405 for any other method; 413 for a body larger than it takes; 503 while it keeps as many
 // watches as it may; and 500 when its store fails. Several goroutines may use it at once.
 type watchAPI struct {
-	watchAPIParts
-}
-
-// watchAPIParts are what an API is made of.
-type watchAPIParts struct {
 	// store keeps the watches.
 	store *watchstore.Store
 	// profile is the profile as it is now, which each request takes its limits and its credential's window from.
@@ -67,11 +62,6 @@ type watchAPIParts struct {
 	count func(name string)
 	// log takes a line when the store fails, which names no watch or key.
 	log func(line string)
-}
-
-// newWatchAPI makes the API of parts.
-func newWatchAPI(parts watchAPIParts) *watchAPI {
-	return &watchAPI{parts}
 }
 
 // ServeHTTP answers one request, as watchAPI says. It checks what the request is, its path, method and size, before

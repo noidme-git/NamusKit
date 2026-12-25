@@ -106,10 +106,10 @@ func TestReadConfigIsRefused(t *testing.T) {
 		{"no watches for an owner", `"state": "/var/lib/area-matcher",`,
 			`"state": "/var/lib/area-matcher", "store": {"maxPerOwner": 0},`, "$.store.maxPerOwner", badStoreLimits},
 		{"a body of no bytes", `"state": "/var/lib/area-matcher",`,
-			`"state": "/var/lib/area-matcher", "limits": {"bodyBytes": 0},`, "$.limits.bodyBytes", notAboveZeroSize},
+			`"state": "/var/lib/area-matcher", "limits": {"bodyBytes": 0},`, "$.limits.bodyBytes", notAboveZero},
 		{"no wait for a header", `"state": "/var/lib/area-matcher",`,
 			`"state": "/var/lib/area-matcher", "limits": {"readHeader": "0s"},`, "$.limits.readHeader",
-			notAboveZeroSize},
+			notAboveZero},
 		{"a key where a value goes", `"listen": "[::1]:8091"`, `"listen": "` + strings.Repeat("ab", 32) + `"`,
 			"$.listen", config.InlineKey},
 	}

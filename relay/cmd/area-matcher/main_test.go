@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/watch"
@@ -133,4 +134,13 @@ func TestEndedWatchesAreDroppedEachMinute(t *testing.T) {
 	}
 	stop()
 	<-done
+}
+
+// TestTheMatchersCountsHaveNamesCountsTakes: every outcome the matcher counts has a name package counts takes, each
+// once, so the matcher starts.
+func TestTheMatchersCountsHaveNamesCountsTakes(t *testing.T) {
+	clock := testkit.NewManualClock(time.Unix(testStart, 0))
+	if _, err := counts.New("area-matcher", countNames(), clock, func(string) {}); err != nil {
+		t.Errorf("counts refuses the matcher's names %v: %v", countNames(), err)
+	}
 }

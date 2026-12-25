@@ -11,7 +11,19 @@
 // profile names. The profile holds what may change while the matcher runs: the push relay its alerts go to, with the
 // key and labels its secrets' files hold, the push template set beside the profile and the template an alert names,
 // and the limits a watch is read with. The matcher reads the profile again when its file changes, or on SIGHUP; a
-// profile that no longer loads leaves the last one that did in force, and says so in the log.
+// profile that no longer loads leaves the last one that did in force, and says so in the log. A configuration that
+// gives what it must, each bound left out keeping its default:
+//
+//	{"v": 1, "listen": "[::1]:8091", "origin": "https://relay.example.org", "profile": "profile.json",
+//	 "state": "/var/lib/area-matcher",
+//	 "relay": {"url": "ws://[::1]:7777/", "maxMessage": 131072, "scan": ["/usr/local/bin/relay", "scan"]}}
+//
+// and a profile, as testdata/profile.json gives it with each limit at its default:
+//
+//	{"v": 1,
+//	 "push": {"url": "https://push.example.org/push/v1", "keyID": 1, "key": "#secret:push-relay-key",
+//	          "labels": {"request": "#secret:push-request-label", "answer": "#secret:push-answer-label"},
+//	          "templates": "@listings.json", "template": "area.match"}}
 //
 // A device puts a watch with PUT /watch/v1/<id>, its body the watch (package watch), and deletes it with DELETE there,
 // each request with a NIP-98 credential (package httpauth) by the watch's owner, whose key the watch is kept under
@@ -84,6 +96,7 @@ func main() {
 // errUsage is arguments the matcher doesn't take: its message says what.
 type errUsage string
 
+// Error renders the refusal.
 func (e errUsage) Error() string { return string(e) }
 
 // usage says how the matcher is run.
@@ -140,15 +153,15 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	if err != nil {
 		return err
 	}
-	defer store.Close()
+	defer closeLogged(store.Close, "the store", log)
 	tally, err := counts.New("area-matcher", countNames(), clock, log)
 	if err != nil {
 		return err
 	}
 	count := func(name string) { tally.Add(name, 1) }
-	api := newWatchAPI(watchAPIParts{store: store, profile: profiles.Value, origin: c.Origin,
+	api := &watchAPI{store: store, profile: profiles.Value, origin: c.Origin,
 		bodyBytes: int64(c.Limits.BodyBytes), spent: newSpentCredentials(c.Limits.MaxRemembered), now: clock.Now,
-		count: count, log: log})
+		count: count, log: log}
 	live, stored, err := c.Relay.sources(clock)
 	if err != nil {
 		return fmt.Errorf("the relay: %w", err)
@@ -157,7 +170,7 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	if err != nil {
 		return err
 	}
-	defer points.Close()
+	defer closeLogged(points.Close, "the resume journal", log)
 	follower, err := newFollower(live, stored, c.Kinds, points, clock, log)
 	if err != nil {
 		return err
@@ -239,6 +252,13 @@ func expire(ctx context.Context, store *watchstore.Store, clock follow.Clock, en
 		case <-clock.After(expireEvery):
 			ended(store.Expire())
 		}
+	}
+}
+
+// closeLogged closes what, named name, with closeIt, and logs its error.
+func closeLogged(closeIt func() error, name string, log func(line string)) {
+	if err := closeIt(); err != nil {
+		log(name + " didn't close: " + err.Error())
 	}
 }
 

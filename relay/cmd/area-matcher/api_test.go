@@ -65,9 +65,9 @@ func newAPIFixture(t *testing.T, limits watchstore.Limits, profiles func() profi
 		}
 	}
 	f := &apiFixture{store: store, clock: clock}
-	f.api = newWatchAPI(watchAPIParts{store: store, profile: profiles, origin: testOrigin, bodyBytes: 4096,
+	f.api = &watchAPI{store: store, profile: profiles, origin: testOrigin, bodyBytes: 4096,
 		spent: newSpentCredentials(100), now: clock.Now, count: func(name string) { f.counted = append(f.counted, name) },
-		log: func(line string) { t.Errorf("the API logged %q", line) }})
+		log: func(line string) { t.Errorf("the API logged %q", line) }}
 	return f
 }
 
