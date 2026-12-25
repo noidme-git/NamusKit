@@ -74,6 +74,32 @@ struct SheetTemplateTests {
         )
     }
 
+    /// With no bar, the sheet kept an empty inset at its foot, and under its padding its scrolling content drew
+    /// nothing, where there's no safe area at the foot.
+    @Test("Its content draws, with a bar under it or with none")
+    func contentDraws() throws {
+        let red = SRGBColor(red: 255, green: 0, blue: 0)
+        func reds(_ sheet: some View) throws -> Int {
+            let image = OffscreenDrawing.image(of: sheet.frame(width: 320, height: 480), scale: 2)
+            let pixels = try #require(image.flatMap { Pixels($0) })
+            return pixels.count(of: red, inColumns: 0..<pixels.width)
+        }
+        let content = Color(red).frame(width: 100, height: 40)
+        #expect(try reds(SheetTemplate("Delivery") { content }) > 0, "with no bar")
+        #expect(try reds(SheetTemplate("Delivery") { content } bar: { Text(verbatim: "Bar") }) > 0, "with a bar")
+    }
+
+    /// At the largest size a long Telugu title grew the header past the sheet's top and bottom on a narrow phone.
+    @Test("At accessibility text sizes the header scrolls with the content: a title taller than the sheet stays in it")
+    func headerScrollsAtAccessibilitySizes() throws {
+        let title = Array(repeating: "Delivery", count: 300).joined(separator: " ")
+        try ComponentScripts.expectInside(
+            SheetTemplate(title) { Text(verbatim: "Standard") }.frame(height: 480),
+            textSize: .accessibility1,
+            width: ComponentScripts.narrowWidth
+        )
+    }
+
     @Test("Its title and Close keep inside the sheet at the largest text sizes, on a narrow phone, in every script")
     func titleAtLargeSizes() throws {
         for sample in ScriptSample.all {
