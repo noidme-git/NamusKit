@@ -1,12 +1,14 @@
-/// What this kit's logging covers: the public types that log, by category, and those that don't, each with its reason.
+/// What this kit's logging covers: the types that log and their categories, and the public types that don't, each
+/// with why.
 enum LogCoverage {
-    /// The public types that log, and the category each writes under.
-    static let categories: [String: String] = [
-        "BlockList": "moderation.blocks",
-        "FileBlockListStore": "moderation.block-file"
+    /// The public types that log, each with the categories it writes under.
+    static let loggingTypes: [String: Set<String>] = [
+        "ReportDesk": ["moderation.desk", "moderation.transport", "sync"],
+        "BlockList": ["moderation.blocks"],
+        "FileBlockListStore": ["moderation.block-file"]
     ]
 
-    /// The public types, which don't log, and why.
+    /// The public types that don't log, and why.
     static let silentTypes: [String: String] = [
         "ContentID": "A value: an identifier, which code that logs writes only redacted.",
         "ReportSubject": "A value: what a person reports, by identifiers code that logs writes only redacted.",
@@ -21,6 +23,8 @@ enum LogCoverage {
         "DenyList": "A value: what an operator denies, checked by a pure function.",
         "ReportCatalogue": "A value: the operator's reasons, checked and listed by pure functions; its check throws.",
         "TextScreen": "A value: detectors and lists, read and written as a document and matched by pure functions.",
+        "ReportService": "A protocol: the seam to an operator's desk; its adapters log what they send.",
+        "InMemoryReportService": "A stand-in for tests and previews.",
         "BlockListStore": "A seam: where a block list is kept, which its adapters and the list log.",
         "InMemoryBlockListStore": "A stand-in for tests and previews, which doesn't log, as no stand-in does.",
         "ContentVisibility": "A value: whether to show a subject, and why not.",
