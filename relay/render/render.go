@@ -39,10 +39,13 @@ func (e Error) Error() string {
 const ErrPolicyWithoutRelay Error = "render: the instance runs a write policy and no relay to run it"
 
 // Render renders the files that run in on its host, reading the profiles it names from folder, the folder of in's
-// file, by their paths in in. It gives them sorted by path. It refuses an instance that runs a write policy and no
-// relay; one whose name can't name its services' users (ErrNameNotAUser); and a profile it can't read: one folder
-// doesn't hold, or one its package refuses, with that package's error, naming the profile's path in the instance.
+// file, by their paths in in. It gives them sorted by path, and gives the same files, byte for byte, each time it
+// renders an instance from the same profiles, whatever order the instance lists its sets in. It refuses an instance
+// that runs a write policy and no relay; one whose name can't name its services' users (ErrNameNotAUser); and a
+// profile it can't read: one folder doesn't hold, or one its package refuses, with that package's error, naming the
+// profile's path in the instance.
 func Render(in instance.Instance, folder fs.FS) ([]File, error) {
+	in = inOrder(in)
 	running := modulesOf(in)
 	if running.has(instance.Policy) && !running.has(instance.Relay) {
 		return nil, ErrPolicyWithoutRelay

@@ -36,10 +36,11 @@ func TestPruneTakesEachOfTheRelaysPrunes(t *testing.T) {
 		{"one prune of two kinds", `{"module":"relay","port":7777,"retention":{"events":[` +
 			`{"kinds":[1059,1501],"after":"7d"}]}}`,
 			[]string{strfry + `--age=604800 '--filter={"kinds":[1059,1501]}'`}},
-		{"a prune for each age", `{"module":"relay","port":7777,"retention":{"events":[` +
-			`{"kinds":[1059],"after":"7d"},{"kinds":[20001,5],"after":"36h"}]}}`,
-			[]string{strfry + `--age=604800 '--filter={"kinds":[1059]}'`,
-				strfry + `--age=129600 '--filter={"kinds":[20001,5]}'`}},
+		{"a prune for each age, in the render's order: by kinds, each prune's kinds by number",
+			`{"module":"relay","port":7777,"retention":{"events":[` +
+				`{"kinds":[1059],"after":"7d"},{"kinds":[20001,5],"after":"36h"}]}}`,
+			[]string{strfry + `--age=129600 '--filter={"kinds":[5,20001]}'`,
+				strfry + `--age=604800 '--filter={"kinds":[1059]}'`}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

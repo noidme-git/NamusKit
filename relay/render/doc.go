@@ -60,6 +60,12 @@
 // policy has none; a kind's bound is the strictest of those its rules give it. A message may be twice the largest
 // event, as strfry's own sizes have it, and never less than strfry's own. The relay logs no event and no request.
 //
+// A render is the same, byte for byte, each time an instance is rendered from the same profiles, so a dry run that
+// compares it with the files a host runs shows only what changed. It writes no time and follows no map's
+// order, and it writes the instance's sets, lists whose order means nothing, in one order of its own, whatever order
+// the instance's file lists them in: its modules by name, each module's prunes by their kinds and then their age, and
+// each prune's kinds by number.
+//
 // It reads the profiles through the folder it's given, and works on values: no other I/O, no clock and no logging.
 //
 // Level: molecule.
