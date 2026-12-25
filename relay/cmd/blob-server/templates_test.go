@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"image"
+	"image/png"
 	"net/http"
 	"reflect"
 	"testing"
@@ -14,7 +16,62 @@ import (
 )
 
 // The profiles the kit gives to start a namespace from, beside the server that reads them.
-const sealedTransitTemplate = "../../templates/blob/sealed-transit.json"
+const (
+	publicImagesTemplate  = "../../templates/blob/public-images.json"
+	sealedTransitTemplate = "../../templates/blob/sealed-transit.json"
+)
+
+// TestThePublicImagesTemplate: the template for the photos anyone may see reads as this profile, and the server runs
+// it. It takes JPEG alone, up to 2 MiB and 4096 pixels a side, with metadata refused, from the keys its relay knows,
+// those with an event in the last 30 days; it serves none before a classifier finds it clean, with a ticket's default
+// class for a flag; it takes reports; and it deletes a photo no event named within two days of its upload, or none has
+// for 30 days. Its 4 megapixels hold every photo the kit prepares at its default, 2048 pixels a side, and with 4
+// uploads at once across the namespace bound the memory its checks take, about 100 MB each at the worst.
+func TestThePublicImagesTemplate(t *testing.T) {
+	got, err := readProfile(publicImagesTemplate)
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	want := profile{
+		V: 1,
+		Rules: blob.Rules{Types: []blob.Type{blob.JPEG}, MaxBytes: 2 << 20, MaxPixels: 2048 * 2048, MaxSide: 4096,
+			Metadata: blob.RefuseMetadata},
+		Safety: safetyProfile{DefaultClass: "review"},
+		Retention: retentionProfile{OrphanAfter: config.Duration(48 * time.Hour),
+			UnusedAfter: config.Duration(30 * 24 * time.Hour)},
+		Reports:   true,
+		Uploaders: uploadersRelayKnown,
+		Known:     knownProfile{For: config.Duration(30 * 24 * time.Hour)},
+		Auth:      authProfile{MaxLife: config.Duration(10 * time.Minute), ClockAhead: config.Duration(time.Minute)},
+		Quota: quotaProfile{Allowances: []allowanceProfile{
+			{Scope: ratelimit.ScopePublicKey, BytesPerDay: 128 << 20, BlobsPerDay: 100, AtOnce: 2},
+			{Scope: ratelimit.ScopeNetwork64, BytesPerDay: 512 << 20, BlobsPerDay: 1000, AtOnce: 2},
+			{Scope: ratelimit.ScopeNetwork48, BytesPerDay: 2 << 30, BlobsPerDay: 4000},
+			{Scope: ratelimit.ScopeEveryone, AtOnce: 4},
+		}, MaxStoredBytes: 16 << 30},
+		Sweep: sweepProfile{Every: config.Duration(time.Hour)},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("the template reads as\n%+v\nwant\n%+v", got, want)
+	}
+
+	f := newFixture(t, got)
+	f.only().known.Know(alice.PublicKey(), time.Time{})
+	taken := photo(t, 41)
+	if answer := f.upload(alice, taken); answer.StatusCode != http.StatusCreated {
+		t.Fatalf("a known key's photo answered %d (%q), want 201", answer.StatusCode, answer.Header.Get("X-Reason"))
+	}
+	served := f.do(request(http.MethodGet, "/"+hashOf(taken)+".jpg", nil))
+	if served.StatusCode != http.StatusNotFound {
+		t.Errorf("a photo no classifier has found clean is served with %d, want 404", served.StatusCode)
+	}
+	wantRefusal(t, f.upload(bob, photo(t, 42)), http.StatusForbidden, nostr.CodeRestricted, "")
+	var drawn bytes.Buffer
+	if err := png.Encode(&drawn, image.NewGray(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatal(err)
+	}
+	wantRefusal(t, f.upload(alice, drawn.Bytes()), http.StatusUnsupportedMediaType, nostr.CodeInvalid, "blob.type")
+}
 
 // TestTheSealedTransitTemplate: the template for sealed bytes in transit reads as this profile, and the server runs
 // it. It takes application/octet-stream in chunks of up to 4 MiB from any key, unread: no decode, no metadata rule,
