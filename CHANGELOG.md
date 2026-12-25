@@ -511,7 +511,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   outside its tests, a layout test refuses a variable at a package's top level, so a refusal is a constant and what a
   program keeps comes in through its constructors. Its dependencies, and the notices a server built from it carries, are
   in THIRD-PARTY-NOTICES.md (2ea0a8110, 996c7e300, 2839aff67, 09eaa6050, 0e27406f0, 4a4a6f51a, bb987205d, 2d5ec9a75,
-  f30c3cda7).
+  f195d8a27, f30c3cda7).
 - **The relay module:** keys and private mail for a relay's own roles. `seal` signs events in constant time (BIP-340),
   seals and opens NIP-44 version 2 payloads, and reads and writes NIP-19 links, through a `KeyHolder` that never lets a
   secret key out; `wrap` opens and makes NIP-59 gift wraps for one key, refusing what's beyond its stated limits; and
