@@ -49,22 +49,30 @@ func rightsCase(key string) cases.Case {
 		Reason: "rights.vanish", Trail: []cases.Step{{State: cases.Received, At: time.Unix(vanishedAt+60, 0).UTC()}}}
 }
 
-func TestVanishPlan(t *testing.T) {
-	request := vanishRequest(t, thisRelay)
-	key := request.PubKey
-	until := strconv.Itoa(vanishedAt)
-	plan, err := plans.Vanish{Case: rightsCase(key), Request: request}.Plan(vanishInstance())
-	if err != nil {
-		t.Fatalf("Plan: %v", err)
-	}
-	want := planJSON(cases.TicketNumberOf("vanish-1").String(), "rights.vanish",
-		`{"kind":"deny","bans":[{"type":"vanished","value":"`+key+`","at":`+strconv.Itoa(vanishedAt+1)+`}]}`,
+// vanishPlanJSON is the plan, on an instance that runs every module, of the vanishing that rightsCase opened for key,
+// asked at seconds since 1970 and keeping nothing: the vanished ban first, dated a second after the request; then the
+// key's events and the gift wraps to it, and its blobs, up to the request; the policy's memory of the key, its place
+// in search and the push relay's passes bound to it; and the case decided.
+func vanishPlanJSON(key string, at int64) string {
+	until := strconv.FormatInt(at, 10)
+	return planJSON(cases.TicketNumberOf("vanish-1").String(), "rights.vanish",
+		`{"kind":"deny","bans":[{"type":"vanished","value":"`+key+`","at":`+strconv.FormatInt(at+1, 10)+`}]}`,
 		`{"kind":"delete-events","keys":`+list(key)+`,"wrapsTo":`+list(key)+`,"until":`+until+`}`,
 		`{"kind":"delete-blobs","keys":`+list(key)+`,"until":`+until+`}`,
 		`{"kind":"forget","module":"policy","keys":`+list(key)+`}`,
 		`{"kind":"evict","keys":`+list(key)+`}`,
 		`{"kind":"forget","module":"push","keys":`+list(key)+`}`,
 		moveDecided)
+}
+
+func TestVanishPlan(t *testing.T) {
+	request := vanishRequest(t, thisRelay)
+	key := request.PubKey
+	plan, err := plans.Vanish{Case: rightsCase(key), Request: request}.Plan(vanishInstance())
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	want := vanishPlanJSON(key, vanishedAt)
 	written, err := json.Marshal(plan)
 	if err != nil || string(written) != want {
 		t.Errorf("Plan:\n got %s, %v\nwant %s", written, err, want)
