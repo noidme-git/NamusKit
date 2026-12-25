@@ -48,8 +48,8 @@ const (
 	NoValues strict.Problem = "no values"
 	// BadPattern is a value rule's pattern RE2 doesn't read on its own.
 	BadPattern strict.Problem = "not an RE2 pattern"
-	// BadPrefix is a value rule's folder that isn't a URL with a scheme and a host, no user, no query and no
-	// fragment, ending in a slash.
+	// BadPrefix is a value rule's folder that isn't a server's folder (webfolder.Parse): a URL with a scheme and a
+	// host, no user, no query and no fragment, ending in a slash, which a client reads as it's written.
 	BadPrefix strict.Problem = "a prefix that isn't a server's folder, ending in a slash"
 	// DeletionTarget is kind 5 among the kinds a deletion rule lets a deletion delete: a deletion's own kind, whose
 	// deletion NIP-09 gives no effect, so the rule refuses it whatever its options list.

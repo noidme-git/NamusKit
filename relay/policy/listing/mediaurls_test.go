@@ -122,6 +122,56 @@ func TestMediaURLsRefusesPhotosOffItsServers(t *testing.T) {
 	}
 }
 
+// An address that starts with a prefix is in its folder only while a client, which resolves dot segments away and
+// reads a backslash as a slash, keeps it there: a photo that leaves the folder is on no server the rule takes, as
+// its url or as any other address its imeta gives.
+func TestMediaURLsRefusesAnAddressThatLeavesItsFolder(t *testing.T) {
+	photos := server + "photos/"
+	tests := []struct {
+		name    string
+		address string
+		hashes  bool   // whether the rule requires each address to be a hash
+		want    string // the rule, after "mediaurls.", or empty for no objection
+	}{
+		{"a photo in the folder", photos + "a.jpg", false, ""},
+		{"a photo in a folder inside it", photos + "2026/a.jpg", false, ""},
+		{"a dot-dot segment", photos + "../private/a.jpg", false, "host"},
+		{"a dot-dot segment in percents", photos + "%2e%2E/private/a.jpg", false, "host"},
+		{"half a dot-dot segment in percents", photos + ".%2e/private/a.jpg", false, "host"},
+		{"a dot segment", photos + "./a.jpg", false, "host"},
+		{"a backslash, which a browser reads as a slash", photos + `..\private\a.jpg`, false, "host"},
+		{"a dot-dot segment before a hash", photos + "../" + hash, true, "host"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			r, err := listing.NewMediaURLs(listing.MediaURLsConfig{Kinds: []nostr.Kind{listingKind},
+				Prefixes: []string{photos}, Max: 1, HashInPath: test.hashes})
+			if err != nil {
+				t.Fatal(err)
+			}
+			inFolder := photos + "b.jpg"
+			if test.hashes {
+				inFolder = photos + hash
+			}
+			for _, tags := range [][][]string{
+				photo(test.address),
+				{{"imeta", "url " + inFolder, "thumb " + test.address}},
+			} {
+				v, has := check(r, input(listingKind, tags...))
+				if test.want == "" {
+					if has {
+						t.Errorf("%v: got %v, want no objection", tags, v)
+					}
+					continue
+				}
+				if want := refusal(hostWords, "mediaurls."+test.want, tags[0][0]); !has || v != want {
+					t.Errorf("%v: got %v (%v), want %v", tags, v, has, want)
+				}
+			}
+		})
+	}
+}
+
 func TestMediaURLsReadsOnlyItsKindsAndTags(t *testing.T) {
 	if v, has := check(mediaURLs(t), input(1, photo("https://elsewhere.example.net/"+hash)...)); has {
 		t.Errorf("got %v, want no opinion on a kind the rule doesn't read", v)

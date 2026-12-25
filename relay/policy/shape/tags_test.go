@@ -131,6 +131,8 @@ func TestTagsChecksEachValueRule(t *testing.T) {
 		{"url: a dot segment in percents", 6, "https://media.example.org/photos/%2E%2e/other/a.jpg", false},
 		{"url: a dot segment that stays", 6, "https://media.example.org/photos/./a.jpg", false},
 		{"url: a backslash, a slash to a browser", 6, `https://media.example.org/photos/..\other/a.jpg`, false},
+		{"url: a dot segment and a space at the end, which a browser drops", 6,
+			"https://media.example.org/photos/.. ", false},
 		{"set: a value of the profile's set", 7, "north", true},
 		{"set: a value not in it", 7, "east", false},
 		{"set: a line of a list file", 8, "teal", true},

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("https://elsewhere.example.net/photos/a.jpg")
