@@ -54,13 +54,16 @@ public enum NostrError: Error, Sendable, Hashable {
     /// An address's identifier is longer than the 255 bytes of UTF-8 an `naddr` holds (NIP-19), so it has no link.
     case identifierTooLong
 
-    /// An encrypted payload is of a version this kit doesn't read: not NIP-44 version 2.
+    /// An encrypted payload is of a version this kit doesn't read: not NIP-44 version 2, or a key backup that isn't
+    /// NIP-49 version 2.
     case unsupportedVersion
 
-    /// An encrypted payload is too short to be one, isn't base64, or holds text that isn't UTF-8.
+    /// An encrypted payload is too short to be one, isn't base64, or holds text that isn't UTF-8, or a key backup
+    /// (NIP-49) isn't 91 bytes or has a strength of 0.
     case malformedPayload
 
-    /// An encrypted payload didn't open: it was changed, or sealed for another conversation.
+    /// An encrypted payload didn't open: it was changed, or sealed for another conversation; or a key backup didn't:
+    /// the passphrase is wrong, or the backup was changed.
     case authenticationFailed
 
     /// An opened payload's padding is wrong, so it wasn't sealed by a NIP-44 implementation.
@@ -94,12 +97,17 @@ public enum NostrError: Error, Sendable, Hashable {
     /// count, which has an answer for each relay: the relay wasn't connected, or didn't answer in time.
     case noRelayAnswered
 
-    /// The task reading from relays was cancelled, so it gave nothing back: a fetch gives no page, not even one of the
-    /// relays that answered first, and the cursor it was given still holds the place; a count gives no relay's number.
+    /// The task was cancelled before the work finished, so it gave nothing back: a fetch gives no page, not even one of
+    /// the relays that answered first, and the cursor it was given still holds the place; a count gives no relay's
+    /// number; and a key backed up or opened with a passphrase (NIP-49) gives no key and no backup.
     case cancelled
 
     /// A relay doesn't take what was asked of it: it doesn't list the NIP the request needs, such as 45 for a count
     /// or 50 for a count with a search, among those its information supports (NIP-11), or it closed the request. The
     /// NIP is a number, never the request.
     case unsupportedByRelay(nip: Int)
+
+    /// A key backup (NIP-49) was sealed at a higher passphrase strength than opening allows, 2^18 unless the app
+    /// allows more, so it wasn't opened: it would take more memory and time than is safe to give it.
+    case strengthAboveLimit
 }

@@ -7,13 +7,19 @@ import Synchronization
 /// client-data hash it was given.
 ///
 /// ```swift
-/// let service = FakeAppAttest(keyIDs: ["install-key"], attestations: [Data("attested".utf8)])
+/// let service = FakeAppAttest(
+///     keyIDs: ["install-key"], attestations: [Data("attested".utf8)], assertions: [Data("asserted".utf8)]
+/// )
 /// let attestation = InstallAttestation(service: service, secrets: InMemorySecretStore())
 /// let clientData = AttestationClientData.attestation(label: "example-v1", server: server, keyID: "install-key")
 ///
 /// let proof = try await attestation.proof(attestationData: { _ in clientData }, assertionData: assertionData)
-/// #expect(proof == .attestation(keyID: "install-key", data: Data("attested".utf8)))
-/// #expect(service.calls == [.generateKey, .attestKey(keyID: "install-key", clientDataHash: clientData.hash)])
+/// #expect(proof?.attestation == Data("attested".utf8))
+/// #expect(service.calls == [
+///     .generateKey,
+///     .attestKey(keyID: "install-key", clientDataHash: clientData.hash),
+///     .generateAssertion(keyID: "install-key", clientDataHash: assertionData.hash)
+/// ])
 /// ```
 ///
 /// Once the scripted values run out it numbers its own, counting the values of each kind it gave from 1: key IDs

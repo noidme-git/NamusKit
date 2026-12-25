@@ -1,5 +1,7 @@
 import Foundation
 import NamusKitCore
+import NamusKitIdentity
+import NamusKitWire
 
 /// The proof tags a credential's login carries beside NIP-42's own, made for each challenge: a ``RelayCredential``'s
 /// way to prove more than the key, such as that the app is genuine.
@@ -66,6 +68,106 @@ public struct RelayCredential: Sendable {
     /// The key the credential presents: its signer's.
     var publicKey: PublicKey {
         signer.publicKey
+    }
+}
+
+extension RelayCredential {
+    /// A credential whose logins carry a proof that they come from a real install of the app on a real device (App
+    /// Attest), for a relay that checks one: NamusKitIdentity's `InstallAttestation` makes each proof.
+    ///
+    /// ```swift
+    /// let attestation = InstallAttestation(secrets: keychain, key: "relay-attestation.main")
+    /// let credential = RelayCredential.attested(signer: LocalSigner(key), attestation: attestation) { proof in
+    ///     await sentProofs.keep(proof)   // the app's own store, for when the relay answers
+    /// }
+    /// await relay.setCredentials([credential])
+    /// ```
+    ///
+    /// Each login carries the install key's assertion in a tag beside NIP-42's, `[tagName, "assertion", keyID,
+    /// assertion]`, and, while the relay doesn't know the key, the key's attestation in a second tag after it,
+    /// `[tagName, "attestation", keyID, attestation]`. The key ID is App Attest's, and the objects are what App Attest
+    /// made, each in base64url without padding (RFC 4648 section 5), so App Attest's key ID, the base64 of 32 bytes, is
+    /// 43 characters. Each object is over the SHA-256 of client data the relay builds itself, its fields joined by a
+    /// newline, none at the end:
+    ///
+    /// - the assertion's: `label`, `assertion`, the relay's URL, the challenge and the login's public key in hex;
+    /// - the attestation's: `label`, `attestation`, the relay's URL and the key ID, as the tags spell it.
+    ///
+    /// The URL is the one the login's `relay` tag holds. So the assertion holds for this login alone: it names the
+    /// relay, the challenge and the key that logs in, so it can't be copied into another login, and a relay can't pass
+    /// on a challenge another relay sent it to present the proof there. The attestation names no challenge, and proves
+    /// nothing about the login on its own: the relay keeps the install's key from it, then checks the assertion with
+    /// that key.
+    ///
+    /// The login goes without the tags, for the relay to decide, on a device that can't attest, such as a simulator or
+    /// a Mac, and when the proof fails, as when Apple can't be reached or the key is reset while it's being made; the
+    /// relay logs the error by its type. Each challenge makes one assertion, on the device, without a trip to Apple,
+    /// as each makes one signature; the attestation goes to Apple once, and comes again in each login until the relay
+    /// knows the key. Nothing about the proof is logged.
+    ///
+    /// The app tells the attestation what the relay answers, from the relay's own report, such as a message on
+    /// ``Relay/otherFrames``: `serverKnowsKey(_:)` once the relay accepted a login's attestation, after which logins
+    /// carry the assertion alone, and `reset()` when it doesn't know the key. `proofMade` hands the app each proof, for
+    /// the key ID `serverKnowsKey(_:)` takes: keep the latest proof's, as the relay answers the login after it's sent.
+    /// A key that has given way to another since changes nothing. Give the credential only to the relay that checks
+    /// it, with an attestation kept for that relay and account alone: every login shows the key ID, which a relay could
+    /// tie the logins it sees together by, and a reset for one relay that doesn't know the key would leave every other
+    /// relay given the attestation without it. Take the credential off the relay before the attestation's wipe step
+    /// runs, so that no login asks for a proof after it.
+    ///
+    /// - Parameters:
+    ///   - signer: Signs each login. The relay learns its public key.
+    ///   - attestation: Makes each proof, and keeps the install's key and its attestation.
+    ///   - tagName: The name of the tags the proof goes in, which the relay reads: `attest` by default.
+    ///   - label: The name and version of the agreement between the app and the relay, the client data's first field,
+    ///     which keeps one app's proofs from passing as another's: `nostr-attest-v1` by default.
+    ///   - proofMade: Given each proof as its login is made, before the login is signed and sent, so the app can keep
+    ///     its key ID for when the relay answers. It counts towards the login's time, so keep it short. It isn't called
+    ///     when there's no proof.
+    public static func attested(
+        signer: any NostrSigner,
+        attestation: InstallAttestation,
+        tagName: String = "attest",
+        label: String = "nostr-attest-v1",
+        proofMade: @escaping @Sendable (InstallAttestation.Proof) async -> Void
+    ) -> RelayCredential {
+        RelayCredential(signer: signer) { context in
+            let relay = context.relay.absoluteString
+            let proof = try await attestation.proof(
+                attestationData: { keyID in
+                    .attestation(label: label, server: relay, keyID: InstallAttestation.Proof.tagSpelling(of: keyID))
+                },
+                assertionData: .assertion(
+                    label: label,
+                    server: relay,
+                    challenge: context.challenge,
+                    loginKey: context.publicKey.hexEncodedString()
+                )
+            )
+            guard let proof else { return [] }
+            await proofMade(proof)
+            return proof.tags(named: tagName)
+        }
+    }
+}
+
+extension InstallAttestation.Proof {
+    /// The proof as an attested login's tags, each named `name`: the assertion's, then the attestation's while there is
+    /// one, each `[kind, key ID, object]` after the name, the key ID and object in unpadded base64url.
+    fileprivate func tags(named name: String) -> [Event.Tag] {
+        let keyID = Self.tagSpelling(of: keyID)
+        var tags = [Event.Tag(name, ["assertion", keyID, Base64URL.encode(assertion)])]
+        if let attestation {
+            tags.append(Event.Tag(name, ["attestation", keyID, Base64URL.encode(attestation)]))
+        }
+        return tags
+    }
+
+    /// An App Attest key ID, the standard base64 of the key's hash, as an attested login's tags and its attestation's
+    /// client data spell it: the same bytes in unpadded base64url. A key ID that isn't base64, which App Attest never
+    /// gives, goes as it is.
+    fileprivate static func tagSpelling(of keyID: String) -> String {
+        Data(base64Encoded: keyID).map { Base64URL.encode($0) } ?? keyID
     }
 }
 

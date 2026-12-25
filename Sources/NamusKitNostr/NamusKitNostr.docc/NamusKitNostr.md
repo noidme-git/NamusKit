@@ -184,6 +184,23 @@ checks; nothing from nostr-tools ships in the kit.
 - ``LocalSigner``
 - ``SignerError``
 
+### Key backup
+
+Keep a person's ``PrivateKey`` in NamusKitIdentity's `KeyRing`, in a namespace of its own: the ring never makes a new
+key over one it couldn't read, and reads each save back. To carry the key to another device or another Nostr app,
+``PrivateKey/ncryptsec(passphrase:strength:security:)`` backs it up with a passphrase as an `ncryptsec` (NIP-49), text
+a person can keep anywhere, and ``PrivateKey/init(ncryptsec:passphrase:maximumStrength:)`` opens it. A backup is only
+as safe as its passphrase: whoever holds it can guess at the passphrase, each guess taking the strength's work.
+Backing up and opening run off the caller's actor and take 64 MiB at the standard strength, so they never run in a
+notification service extension; opening takes on up to 2^18, 256 MiB, unless the app allows more. A backup carries a ``KeySecurity`` byte in the clear, which says only what the app knows of how the key has
+been handled. Whether to offer a backup, and the words that ask for the passphrase and say what losing it means, are
+the app's choice: the kit has no words of its own. The kit never logs the key, the passphrase or the backup; show the
+bare ``PrivateKey/nsec`` only when the person asks for their key.
+
+- ``PrivateKey/ncryptsec(passphrase:strength:security:)``
+- ``PrivateKey/init(ncryptsec:passphrase:maximumStrength:)``
+- ``KeySecurity``
+
 ### Relays
 
 - ``Relay``
@@ -231,6 +248,28 @@ checks; nothing from nostr-tools ships in the kit.
 
 - ``NostrAddress``
 - ``NostrAddressResolver``
+
+### Attested logins
+
+A relay that serves only real installs of an app checks a proof in each login.
+``RelayCredential/attested(signer:attestation:tagName:label:proofMade:)`` adds one, which NamusKitIdentity's
+`InstallAttestation` makes with App Attest: in each login, the install key's assertion over that login's client data,
+which names the relay's URL, the challenge and the login's key, and, until the relay knows the key, the key's
+attestation beside it. The assertion is what ties the proof to the login: the attestation names no challenge, so it
+can't stand alone, and a relay can't present a proof it was given to another. The key ID and the objects go in
+unpadded base64url. A device that can't attest, or a proof that fails, logs in without one, for the relay to decide.
+
+The tag's name and the label that starts the client data are what the app and its relay agree on, so pass the relay's.
+Tell the attestation what the relay answers, from its own report, such as one on ``Relay/otherFrames``:
+`serverKnowsKey(_:)` once it accepted a login's attestation, and `reset()` when it doesn't know the key. The credential
+hands the app each proof as its login is made, for the key ID `serverKnowsKey(_:)` takes: keep the latest. Give the
+credential only to the relay that checks it, with an attestation kept for that relay and account alone, as every login
+shows the install's key ID. Requiring a proof is the relay's choice, and the kit shows the person nothing. The
+package's `relay-vectors/attest-client-data.json` gives a first login's and a later login's client data, hashes and
+tags, for a relay to check its own side against. A ``Relay`` never logs a login's proof, key ID, challenge or label,
+and the attestation never logs a key ID or a proof.
+
+- ``RelayCredential/attested(signer:attestation:tagName:label:proofMade:)``
 
 ### Blobs
 

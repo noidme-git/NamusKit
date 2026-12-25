@@ -159,7 +159,7 @@ let package = Package(
             exclude: ["Organisms/Goldens", "Organisms/WorkBaseline.json"]
         ),
         .testTarget(name: "NamusKitAppTests", dependencies: ["NamusKitApp", "NamusKitCore", "NamusKitUI", "NamusKitTesting"]),
-        .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitAPI", "NamusKitCore", "NamusKitSync", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitIdentity", "NamusKitAPI", "NamusKitCore", "NamusKitSync", "NamusKitTesting"]),
     ],
     swiftLanguageModes: [.v6]
 )
