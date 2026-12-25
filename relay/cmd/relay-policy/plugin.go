@@ -34,7 +34,8 @@ const (
 	// (chain.BadRuleID), so no rule's counter takes its name.
 	countRefusedOther = "refused.other_rules"
 	// countErrors counts the requests the plugin failed to decide on: a line it can't read, a request of another
-	// type, a rule's failure; and each rule that failed as it recorded what an event teaches.
+	// type, a rule's failure, an event it refused as its facts were full; and each rule that failed as it recorded
+	// what an event teaches.
 	countErrors = "errors"
 )
 
@@ -43,14 +44,17 @@ const (
 const networkClass ratelimit.Class = "source"
 
 // policyPlugin is the plugin, started: the profile it decides with, kept current as its files change, the facts it
-// decides on, and how it names networks and counts what it does.
+// decides on, and how it names networks, counts what it does and logs.
 type policyPlugin struct {
-	rules         *reload.File[*builtProfile]
-	store         *facts.Store
-	keyer         ratelimit.Keyer
-	clock         clock
-	counts        *counts.Counts
+	rules  *reload.File[*builtProfile]
+	store  *facts.Store
+	keyer  ratelimit.Keyer
+	clock  clock
+	counts *counts.Counts
+	log    func(line string)
+	// Bound: fixed, a counter for each rule of the profile's first build.
 	refused       map[string]string // the counter of each rule's refusals, by the rule's ID, from the first build
+	full          [2]bool           // whether the facts were full when last asked, for an event accepted and held
 	stopCounts    context.CancelFunc
 	countsStopped chan struct{}
 }
@@ -76,7 +80,8 @@ func start(o options, log func(line string), notify func(c chan<- os.Signal)) (*
 			return nil, fileFault{flag: "--bans", err: reload.Describe(err)}
 		}
 	}
-	store, err := facts.Open(facts.Options{Dir: o.state, Now: now.Now, Bans: banList, Log: log})
+	store, err := facts.Open(facts.Options{Dir: o.state, Now: now.Now, Bans: banList, Log: log, MaxFacts: o.maxFacts,
+		MaxHeldBytes: o.maxHeldBytes})
 	if err != nil {
 		return nil, fileFault{flag: "--state", err: reload.Describe(err)}
 	}
@@ -91,8 +96,8 @@ func start(o options, log func(line string), notify func(c chan<- os.Signal)) (*
 		store.Close()
 		return nil, err // the names are the plugin's own, and counts.IsName passed each
 	}
-	p := &policyPlugin{rules: rules, store: store, keyer: keyer, clock: now, counts: hourly, refused: refused,
-		countsStopped: make(chan struct{})}
+	p := &policyPlugin{rules: rules, store: store, keyer: keyer, clock: now, counts: hourly, log: log,
+		refused: refused, countsStopped: make(chan struct{})}
 	var running context.Context
 	running, p.stopCounts = context.WithCancel(context.Background())
 	go func() {
@@ -185,8 +190,8 @@ func readLine(lines *bufio.Reader) (line []byte, tooLong bool, err error) {
 
 // answer is the reply to the request line gives, from the profile as its files are at the request's time: the chain's
 // decision about its event, which the chain then records in the facts; the chain's failure, for a line that isn't a
-// request the plugin reads; and nil, for no reply, for a request of another type when the profile leaves those
-// unanswered.
+// request the plugin reads, and for an event the chain accepts or holds while the facts are full for it; and nil,
+// for no reply, for a request of another type when the profile leaves those unanswered.
 func (p *policyPlugin) answer(line []byte) []byte {
 	request, err := plugin.ParseRequest(line)
 	if err != nil {
@@ -202,9 +207,35 @@ func (p *policyPlugin) answer(line []byte) []byte {
 	in := policy.Input{Event: request.Event, Raw: request.Raw, Source: p.source(request),
 		Received: request.Received, Now: p.clock.Now()}
 	decision := current.chain.Decide(in, p.store)
+	if p.isFull(decision) {
+		p.counts.Add(countErrors, 1)
+		return plugin.Reply(request.Event.ID, current.chain.Failure())
+	}
 	failed := current.chain.Commit(in, decision, p.store)
 	p.count(decision, len(failed))
 	return plugin.Reply(request.Event.ID, decision.Verdict)
+}
+
+// isFull reports whether the facts have no room for what the chain would record of decision: an event it accepts or
+// holds, and that the relay doesn't hold already (facts.Store.Full). It logs as the facts fill for the events the
+// chain accepts, or for those it holds, and as they have room for them again.
+func (p *policyPlugin) isFull(decision chain.Decision) bool {
+	if decision.Resent || decision.Action != policy.Accept && decision.Action != policy.Hold {
+		return false
+	}
+	hold, what := 0, "accepts"
+	if decision.Action == policy.Hold {
+		hold, what = 1, "holds"
+	}
+	full := p.store.Full(hold == 1)
+	switch {
+	case full && !p.full[hold]:
+		p.log("relay-policy: the facts are full for the events the chain " + what + ": refusing them")
+	case !full && p.full[hold]:
+		p.log("relay-policy: the facts have room again for the events the chain " + what)
+	}
+	p.full[hold] = full
+	return full
 }
 
 // isOtherType reports whether err, ParseRequest's, refuses a request of a type other than "new".

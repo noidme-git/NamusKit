@@ -3,7 +3,8 @@
 // it stores the event or refuses it (package plugin). The plugin decides with the rules of one profile (package
 // profile), on the facts it keeps in its state folder (package facts), one request at a time. A relay runs it as
 //
-//	relay-policy --profile <file> --state <folder> [--bans <file>] [--catalogue <file>]
+//	relay-policy --profile <file> --state <folder> [--bans <file>] [--catalogue <file>] [--max-facts <count>]
+//		[--max-held-bytes <count>]
 //
 // with these flags:
 //
@@ -22,6 +23,12 @@
 //     answering. As it starts, the plugin takes the file's edition. Without it, a profile with a catalogue or price
 //     rule doesn't build, nor one with a quota's cap that binds only listings that take a slot in a category: a key's
 //     live items in each, an item's edits a day or its renewals.
+//   - --max-facts and --max-held-bytes bound the facts: the most the folder keeps, each key first seen, address kept,
+//     tally and held event counting one, and the most bytes of held events it keeps (facts.Options' MaxFacts and
+//     MaxHeldBytes; without them, facts.DefaultMaxFacts and facts.DefaultMaxHeldBytes). Once the facts are full, the
+//     plugin refuses each event the chain would accept, or hold, with the chain's failure, counted among its errors,
+//     and logs once as they fill and once as they have room again, so every key a writer makes up can't grow them
+//     without end.
 //
 // It builds its rules from the profile, the list files the profile names and the catalogue, and builds them again
 // when one of those files changes, appears or goes, as package reload looks at them: at most once a second, on its
@@ -82,7 +89,8 @@ import (
 )
 
 // usage says how the program is run.
-const usage = "usage: relay-policy --profile <file> --state <folder> [--bans <file>] [--catalogue <file>]"
+const usage = "usage: relay-policy --profile <file> --state <folder> [--bans <file>] [--catalogue <file>] " +
+	"[--max-facts <count>] [--max-held-bytes <count>]"
 
 // errUsage is a command line the program can't take: its message says what.
 type errUsage string
@@ -92,6 +100,9 @@ func (e errUsage) Error() string { return string(e) }
 // options are what the command line gives.
 type options struct {
 	profile, state, bans, catalogue string
+	// maxFacts and maxHeldBytes bound the facts, as facts.Options' MaxFacts and MaxHeldBytes; zero for the
+	// defaults.
+	maxFacts, maxHeldBytes int
 	// testClock is when the clock starts for a test, which then follows the requests; the zero Time for the
 	// system's clock.
 	testClock time.Time
@@ -139,8 +150,8 @@ func run(args []string, in io.Reader, out, errs io.Writer, notify func(c chan<- 
 	return 0
 }
 
-// parseOptions reads the command line: --profile and --state, which it needs, and --bans, --catalogue and
-// --test-clock, which it may give.
+// parseOptions reads the command line: --profile and --state, which it needs, and --bans, --catalogue, --max-facts,
+// --max-held-bytes and --test-clock, which it may give. A bound it gives is a count above zero.
 func parseOptions(args []string) (options, error) {
 	var o options
 	var testClock string
@@ -150,11 +161,18 @@ func parseOptions(args []string) (options, error) {
 	set.StringVar(&o.state, "state", "", "the folder of the facts")
 	set.StringVar(&o.bans, "bans", "", "the relay's ban file")
 	set.StringVar(&o.catalogue, "catalogue", "", "the catalogue in force")
+	set.IntVar(&o.maxFacts, "max-facts", 0, "the most facts the plugin keeps")
+	set.IntVar(&o.maxHeldBytes, "max-held-bytes", 0, "the most bytes of held events the plugin keeps")
 	set.StringVar(&testClock, "test-clock", "", "for tests: when the clock starts, in RFC 3339")
 	if err := set.Parse(args); err != nil {
 		return options{}, errUsage(usage)
 	}
 	if set.NArg() > 0 || o.profile == "" || o.state == "" {
+		return options{}, errUsage(usage)
+	}
+	given := map[string]bool{}
+	set.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	if given["max-facts"] && o.maxFacts <= 0 || given["max-held-bytes"] && o.maxHeldBytes <= 0 {
 		return options{}, errUsage(usage)
 	}
 	if testClock != "" {

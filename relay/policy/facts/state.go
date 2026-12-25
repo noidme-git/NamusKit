@@ -10,12 +10,17 @@ import (
 )
 
 // state is what the store keeps, as its journal's lines build it.
+//
+// Bound: Options.MaxFacts facts, as size counts them, and Options.MaxHeldBytes bytes of held events, past which the
+// store is full (Store.Full) and its relay refuses the events that would add more, as TestTheStoreIsFullAtItsBounds
+// shows; versions indexes the held events alone.
 type state struct {
 	seen      map[string]time.Time                             // when each key was first seen
 	addresses map[string]map[nostr.Address]policy.AddressFacts // what's kept of each address, by its key
 	counted   int                                              // the addresses kept, every key's
 	tallies   map[string]policy.Tally                          // the tallies rules keep, by name
 	holds     map[string]hold                                  // the events held for review, by ID
+	heldBytes int                                              // the bytes of the events held, each one's raw
 	versions  map[nostr.Address][]string                       // the IDs of the versions of each address held
 }
 
@@ -125,8 +130,7 @@ func (st *state) held(id string, now time.Time) (hold, bool) {
 func (st *state) prune(now time.Time) {
 	for id, held := range st.holds {
 		if held.lapsedAt(now) {
-			delete(st.holds, id)
-			st.unindex(id, held)
+			st.forget(id, held)
 		}
 	}
 	for name, t := range st.tallies {
@@ -165,9 +169,11 @@ func (st *state) apply(l line) {
 	if p := l.Held; p != nil {
 		// A snapshot's line holds an approved event with its approval: it never awaits a decision.
 		held := p.hold(l.Approved == p.ID)
-		if _, kept := st.holds[p.ID]; !kept && held.version != nil {
+		earlier, kept := st.holds[p.ID]
+		if !kept && held.version != nil {
 			st.versions[held.version.address] = append(st.versions[held.version.address], p.ID)
 		}
+		st.heldBytes += len(held.raw) - len(earlier.raw)
 		st.holds[p.ID] = held
 	}
 	if held, found := st.holds[l.Approved]; found && l.Approved != "" && !held.approved {
@@ -176,10 +182,16 @@ func (st *state) apply(l line) {
 	}
 	for _, id := range l.Forget {
 		if held, found := st.holds[id]; found {
-			delete(st.holds, id)
-			st.unindex(id, held)
+			st.forget(id, held)
 		}
 	}
+}
+
+// forget lets go of the held event by id, held: its bytes, and its place among its address's versions.
+func (st *state) forget(id string, held hold) {
+	delete(st.holds, id)
+	st.heldBytes -= len(held.raw)
+	st.unindex(id, held)
 }
 
 // unindex takes the held event by id out of its address's versions, if it has an address.
@@ -198,6 +210,12 @@ func (st *state) unindex(id string, held hold) {
 // size is how many lines a snapshot of the state takes: one for each fact.
 func (st *state) size() int {
 	return len(st.seen) + st.counted + len(st.tallies) + len(st.holds)
+}
+
+// full reports whether the state keeps the facts most allows, or, for an event to be held (hold), the bytes of held
+// events mostHeld allows.
+func (st *state) full(most, mostHeld int, hold bool) bool {
+	return st.size() >= most || hold && st.heldBytes >= mostHeld
 }
 
 // snapshot is a line for each fact the state keeps, which replayed in any order build the state again.
