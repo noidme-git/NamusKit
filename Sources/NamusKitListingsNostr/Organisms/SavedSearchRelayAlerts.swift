@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import NamusKitCore
 import NamusKitListings
@@ -66,26 +67,42 @@ public actor SavedSearchRelayAlerts {
         public static let standard = Policy()
     }
 
-    private let registrar: AreaWatchRegistrar
-    private let indexing: ListingIndexing
+    /// What registers and unregisters the watches with the matcher.
+    let registrar: AreaWatchRegistrar
+    /// How the marketplace files its listings: what a search is narrowed by.
+    let indexing: ListingIndexing
+    /// The listings' kind.
     private let kind: Event.Kind
-    private let regions: @Sendable (String) -> AreaCover?
-    private let policy: Policy
+    /// The cells of a region a search names by its code.
+    let regions: @Sendable (String) -> AreaCover?
+    /// How watches are made and kept.
+    let policy: Policy
+    /// Where the registrations are kept, so a relaunch goes on from them.
+    let store: any KeyValueStore
+    /// The key they're kept under.
+    let storeKey: String
     /// The clock renewals and tries again wait on.
     private let stopwatch: Stopwatch
+    /// The device's time, which registrations are dated by.
     private let now: @Sendable () -> Date
-    private let log: Log
+    /// Where the alerts write what happens.
+    let log: Log
+    /// The app's sealed push pass for a search's watch.
     private let pushPass: @Sendable (SavedSearch.ID) async throws -> Data
-    /// The watches the matcher keeps, by search.
-    private var registrations: [SavedSearch.ID: Registration] = [:]
+    /// The watches the matcher keeps, by search, as kept in the store once read.
+    var registrations: [SavedSearch.ID: Registration] = [:]
+    /// Whether the store's registrations have been read: once, by the first pass.
+    var hasRead = false
+    /// Whether the data wipe's step is withdrawing the watches: no pass runs meanwhile.
+    var isWithdrawing = false
     /// The searches the matcher is to watch, as last synced, in order, each with what it's to watch.
-    private var wanted: [(id: SavedSearch.ID, watch: Watch)] = []
+    var wanted: [(id: SavedSearch.ID, watch: Watch)] = []
     /// The searches whose last request failed: how many times in a row, and when each is tried again.
-    private var retries: [SavedSearch.ID: Retry] = [:]
+    var retries: [SavedSearch.ID: Retry] = [:]
     /// The pass under way, or the last one, which the next waits for.
-    private var lastPass: Task<Void, Never>?
+    var lastPass: Task<Void, Never>?
     /// The wait for the next renewal or try again.
-    private var timer: Task<Void, Never>?
+    var timer: Task<Void, Never>?
 
     /// Creates the alerts.
     ///
@@ -116,11 +133,14 @@ public actor SavedSearchRelayAlerts {
         log: Log = .disabled,
         pushPass: @escaping @Sendable (SavedSearch.ID) async throws -> Data
     ) {
+        precondition(!storeKey.isEmpty, "The registrations are kept under a key.")
         self.registrar = registrar
         self.indexing = indexing
         self.kind = kind
         self.regions = regions
         self.policy = policy
+        self.store = store
+        self.storeKey = storeKey
         stopwatch = Stopwatch(clock)
         self.now = now
         var log = log
@@ -136,6 +156,10 @@ public actor SavedSearchRelayAlerts {
     /// Brings the matcher's watches up to date with `searches`: registers each that alerts and the matcher can watch,
     /// and unregisters each it watches that's no longer among them, or whose alerts are off.
     public func sync(_ searches: [SavedSearch]) async {
+        guard !isWithdrawing else {
+            log.notice("Didn't sync: the watches are being withdrawn")
+            return
+        }
         var wanted: [(id: SavedSearch.ID, watch: Watch)] = []
         for search in searches where !wanted.contains(where: { $0.id == search.id }) {
             if let watch = watch(of: search) {
@@ -160,58 +184,77 @@ public actor SavedSearchRelayAlerts {
     }
 
     /// Brings the matcher's watches up to date: unregisters each it keeps that isn't wanted, registers each wanted that
-    /// it doesn't keep, and renews each due for it, leaving any whose last request failed until it's due to be tried
-    /// again; then waits for the next renewal or try again.
+    /// it doesn't keep, has changed, or is due for renewal, leaving any whose last request failed until it's due to be
+    /// tried again; then waits for the next renewal or try again.
     private func reconcile() async {
+        guard !isWithdrawing else { return }
+        readIfNeeded()
         let start = now()
         let wanted = wanted
         let wantedIDs = Set(wanted.map(\.id))
         for id in registrations.keys.sorted(by: { $0.rawValue < $1.rawValue })
-        where !wantedIDs.contains(id) && isDue(id, at: start) {
+        where !wantedIDs.contains(id) && isDue(id, at: start) && !isWithdrawing {
             do throws(AreaPostError) {
                 try await registrar.unregister(id.rawValue)
                 registrations[id] = nil
                 retries[id] = nil
+                save()
             } catch {
                 retry(id, after: error)
             }
         }
-        for (id, watch) in wanted where isDue(id, at: start) && needsRegistering(id, at: start) {
-            do {
-                let pass = try await pushPass(id)
-                try await registrar.register(
-                    id.rawValue,
-                    cover: watch.cover,
-                    query: watch.query,
-                    kinds: [kind],
-                    quietPeriod: watch.quietPeriod,
-                    pushPass: pass,
-                    lifetime: policy.lifetime
-                )
-                let date = now()
-                registrations[id] = Registration(
-                    registered: date,
-                    expires: date.addingTimeInterval(policy.lifetime.timeInterval)
-                )
-                retries[id] = nil
-            } catch {
-                retry(id, after: error)
-            }
+        for (id, watch) in wanted where isDue(id, at: start) && !isWithdrawing {
+            await keepUpToDate(id, watching: watch, at: start)
         }
         retries = retries.filter { wantedIDs.contains($0.key) || registrations[$0.key] != nil }
         scheduleTimer()
     }
 
+    /// Registers the wanted search `id` to watch `watch` when the matcher doesn't keep it as it is now, with the pass
+    /// the app gives now, or it's due for renewal at `date`. A pass the app can't give just now leaves a watch the
+    /// matcher keeps as it is, unless it's due; one it can't give for a watch that is due is tried again later.
+    private func keepUpToDate(_ id: SavedSearch.ID, watching watch: Watch, at date: Date) async {
+        let digest = watch.digest(kind: kind)
+        let registration = registrations[id]
+        let isDue = registration.map { $0.watch != digest || date >= renewalDate(of: $0) } ?? true
+        let pass: Data
+        do {
+            pass = try await pushPass(id)
+        } catch {
+            if isDue {
+                retry(id, after: error)
+            }
+            return
+        }
+        let passDigest = Data(SHA256.hash(data: pass))
+        guard isDue || registration?.pass != passDigest else { return }
+        do throws(AreaPostError) {
+            try await registrar.register(
+                id.rawValue,
+                cover: watch.cover,
+                query: watch.query,
+                kinds: [kind],
+                quietPeriod: watch.quietPeriod,
+                pushPass: pass,
+                lifetime: policy.lifetime
+            )
+            let registered = now()
+            registrations[id] = Registration(
+                watch: digest,
+                pass: passDigest,
+                registered: registered,
+                expires: registered.addingTimeInterval(policy.lifetime.timeInterval)
+            )
+            retries[id] = nil
+            save()
+        } catch {
+            retry(id, after: error)
+        }
+    }
+
     /// Whether the search `id` may be sent at `date`: its last request didn't fail, or it's due to be tried again.
     private func isDue(_ id: SavedSearch.ID, at date: Date) -> Bool {
         retries[id].map { $0.date <= date } ?? true
-    }
-
-    /// Whether the wanted search `id` is to be registered at `date`: the matcher doesn't keep it, it has ended, or it's
-    /// due for renewal.
-    private func needsRegistering(_ id: SavedSearch.ID, at date: Date) -> Bool {
-        guard let registration = registrations[id] else { return true }
-        return date >= renewalDate(of: registration)
     }
 
     /// When `registration` is due for renewal: once the policy's share of its lifetime is left.
@@ -235,6 +278,7 @@ public actor SavedSearchRelayAlerts {
     private func scheduleTimer() {
         timer?.cancel()
         timer = nil
+        guard !isWithdrawing else { return }
         let wantedIDs = Set(wanted.map(\.id))
         let renewals = registrations.compactMap { id, registration in
             wantedIDs.contains(id) && retries[id] == nil ? renewalDate(of: registration) : nil
@@ -252,51 +296,26 @@ public actor SavedSearchRelayAlerts {
         }
     }
 
-    /// What the matcher watches for `search`: its area's cells, the topic and labels a search for it is narrowed by,
-    /// and the least time between two alerts; nil when its alerts are off, or it searches everywhere, which no matcher
-    /// watches.
-    private func watch(of search: SavedSearch) -> Watch? {
-        guard let quietPeriod = policy.schedule.interval(for: search.alerts) else { return nil }
-        let cover: AreaCover
-        switch search.query.area {
-        case .around(let center, let radius):
-            cover = AreaCover(
-                Region(center: center, radius: radius),
-                budget: policy.cellBudget,
-                snappingTo: policy.snappingLength
-            )
-        case .region(let code):
-            cover = regions(code) ?? .everywhere
-        case nil:
-            cover = .everywhere
-        }
-        guard !cover.isEverywhere else { return nil }
-        return Watch(cover: cover, query: indexing.narrowing(of: search.query), quietPeriod: quietPeriod)
+    // MARK: Records
+
+    /// A watch the matcher keeps, as the alerts keep it: digests of what it was sent, never the watch itself, and
+    /// when it was registered and ends.
+    struct Registration: Codable, Sendable, Hashable {
+        /// The SHA-256 of what the watch asked for, but its pass: what tells a changed search.
+        let watch: Data
+        /// The SHA-256 of the pass it carried: what tells a new pass.
+        let pass: Data
+        /// When the matcher took it.
+        let registered: Date
+        /// When the matcher drops it, unless it's renewed.
+        let expires: Date
     }
-}
 
-/// A watch the matcher keeps: when it was registered, and when it ends.
-private struct Registration: Sendable, Hashable {
-    /// When the matcher took it.
-    let registered: Date
-    /// When the matcher drops it, unless it's renewed.
-    let expires: Date
-}
-
-/// A search whose last request failed.
-private struct Retry: Sendable, Hashable {
-    /// How many of its requests in a row have failed.
-    let failures: Int
-    /// When it's tried again.
-    let date: Date
-}
-
-/// What a matcher watches for a saved search, but for the push pass, which the app gives as each watch is sent.
-private struct Watch: Sendable, Hashable {
-    /// The cells a listing must be filed in one of.
-    let cover: AreaCover
-    /// The topics and labels a listing must have one of.
-    let query: AreaPostQuery
-    /// The least time between two alerts.
-    let quietPeriod: Duration
+    /// A search whose last request failed.
+    struct Retry: Sendable, Hashable {
+        /// How many of its requests in a row have failed.
+        let failures: Int
+        /// When it's tried again.
+        let date: Date
+    }
 }
