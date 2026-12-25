@@ -53,8 +53,9 @@ import SwiftUI
 ///   ``SearchField``'s accessories' reasons,
 ///   ``RatingPicker``'s words, ``CheckedField``'s answers, ``SheetTemplate``'s header, ``ListingRow``'s
 ///   provider, ``AddressForm``, ``BidHistoryList``, ``BidPanel``, ``DealCard``, ``OrderRow``, ``ProviderCard``,
-///   ``ReviewComposer``, ``CartRow``'s line of an order, ``LocationCard``'s words and ``CaptureControls``' choice of
-///   photo or video.
+///   ``ReviewComposer``, ``CartRow``'s line of an order, ``LocationCard``'s words, ``CaptureControls``' choice of
+///   photo or video; and through the room's other forms, ``Badge``, ``InlineNotice``, ``ReviewRow`` and
+///   ``StoryViewer``.
 struct TextMarkRoom: ViewModifier {
     /// The edges words may meet.
     let edges: Edge.Set
@@ -121,7 +122,7 @@ extension View {
 /// It only lays out, and writes nothing to the log.
 ///
 /// - Made of: padding of what ``TextMarkRoom``'s room has grown by.
-/// - Used by: ``SwatchTile``'s name and price, and ``ReviewRow``'s header.
+/// - Used by: ``SwatchPicker``'s tiles, for their names and prices, and ``ReviewRow``'s header.
 struct TextMarkGrowth: ViewModifier {
     /// The edges padded.
     let edges: Edge.Set
