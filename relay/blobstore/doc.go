@@ -8,8 +8,9 @@
 //     restart and a crash, and runs each decision on a blob while it holds it, keeping what the decision returns:
 //     the record, or the blob's bytes removed and then its record; and a purge owed for the blob, when the decision
 //     asks for one, until the server has purged it.
-//   - A Sweeper, on the clock, reads the relay's stored events, marks the blobs they name as named now, deletes
-//     those retention no longer keeps, and purges what's owed, trying again until each purge succeeds.
+//   - A Sweeper, on the clock, reads the relay's stored events, through the relay's scan of its database by default,
+//     so no second crowded with events hides one, marks the blobs they name as named now, deletes those retention no
+//     longer keeps, and purges what's owed, trying again until each purge succeeds.
 //
 // A hash is the only name a store takes: the SHA-256 of a blob's bytes, as 64 lowercase hex digits, checked before
 // any file is touched, so no request leads it to a path of the request's choosing.

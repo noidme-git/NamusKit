@@ -42,13 +42,20 @@ type SweeperOptions struct {
 	Purger contract.CachePurger
 	// Origins are the namespace's origins, each a URL's scheme and host, such as "https://blobs.example": an event
 	// names a blob by its URL at one of them, and a purge drops its URLs at each (bloblife.Record's URLs). Required
-	// with a Source or a Purger.
+	// with a Source, a Stored or a Purger.
 	Origins []string
-	// Source is the relay whose stored events name the namespace's blobs, which each sweep reads whole, as a follower
-	// that backfills only (package follow), through Source as it's given: a SocketSource on the relay's own port, or a
-	// ScanSource. Nil for a namespace whose blobs no event names, such as sealed bytes in transit: then a sweep finds
-	// no blob named, so a policy with an OrphanAfter deletes each blob that long after its upload.
+	// Source is the relay whose stored events name the namespace's blobs, as a follower reads it (package follow): a
+	// SocketSource on the relay's own port. Each sweep reads the stored events whole, as a follower that backfills
+	// only, from Stored, or from Source where Stored is nil. Nil, with no Stored, for a namespace whose blobs no event
+	// names, such as sealed bytes in transit: then a sweep finds no blob named, so a policy with an OrphanAfter
+	// deletes each blob that long after its upload.
 	Source follow.Source
+	// Stored is where each sweep reads the relay's stored events, as follow.Options.Stored: the relay's own scan of
+	// its database, a ScanSource, which is the default for a relay that has one, beside Source or alone. A scan reads
+	// a second whole, however many events an author dates into it; a read over the socket gives a second's events
+	// only as far as the relay's cap on a read, so a blob that only an event past the cap names would be deleted while
+	// in use. Nil means Source, for a relay with no scan, or a test.
+	Stored follow.Source
 	// Filter matches the events that may name the namespace's blobs, such as the kinds an app puts photos in; the
 	// zero Filter reads every event the relay stores. It takes no since or until: a sweep reads every stored event it
 	// matches, whatever its date, as only that tells which blobs no event names. Nor does it take a limit or a search,
@@ -67,11 +74,12 @@ type SweeperOptions struct {
 
 // Sweeper deletes the blobs a namespace's retention rules no longer keep (bloblife's Retain), on the clock, and purges
 // what the server owes the cache in front of it. Each sweep reads the relay's stored events through a follower that
-// backfills only, made anew so it reads them all, and finds the blobs they name, by their URLs; it marks each of those
-// the index holds named now (bloblife's Reference), then asks Retain of every blob, and deletes those it doesn't keep,
-// their bytes and then their records, as one pass of the index. Only a whole read tells which blobs no event names:
-// a sweep that can't read the relay whole within its period keeps every blob, and says so. Last, it purges each
-// blob a purge is owed for, its own deletions' and the server's, and tries those that fail again at the next sweep.
+// backfills only, made anew so it reads them all, from the relay's scan by default (SweeperOptions' Stored), and finds
+// the blobs they name, by their URLs; it marks each of those the index holds named now (bloblife's Reference), then
+// asks Retain of every blob, and deletes those it doesn't keep, their bytes and then their records, as one pass of the
+// index. Only a whole read tells which blobs no event names: a sweep that can't read the relay whole within its period
+// keeps every blob, and says so. Last, it purges each blob a purge is owed for, its own deletions' and the server's,
+// and tries those that fail again at the next sweep.
 //
 // The blobs a read finds are bounded by the blobs the index holds, however many URLs the events give. Several
 // goroutines may use a sweeper at once: each pass of the index waits for the one before it, and a purge two of them
@@ -81,7 +89,8 @@ type Sweeper struct {
 	lifecycle *bloblife.Lifecycle
 	purger    contract.CachePurger
 	origins   []string
-	source    follow.Source
+	source    follow.Source // the follower's source: Source, or Stored where there's no Source
+	stored    follow.Source
 	filter    nostr.Filter
 	every     time.Duration
 	clock     follow.Clock
@@ -89,15 +98,15 @@ type Sweeper struct {
 }
 
 // NewSweeper makes a Sweeper, or refuses options that break their rules: with an error that wraps ErrOptions and says
-// which, for no Index or Lifecycle, a Source or a Purger with no Origins, an origin that isn't a URL's scheme and host
-// alone, a Filter with a since or an until, or an Every below zero; and with follow.New's error for a Filter no
-// follower reads.
+// which, for no Index or Lifecycle, a Source, a Stored or a Purger with no Origins, an origin that isn't a URL's
+// scheme and host alone, a Filter with a since or an until, or an Every below zero; and with follow.New's error for a
+// Filter no follower reads.
 func NewSweeper(options SweeperOptions) (*Sweeper, error) {
 	switch {
 	case options.Index == nil || options.Lifecycle == nil:
 		return nil, fmt.Errorf("%w: no Index or no Lifecycle", ErrOptions)
-	case options.Source != nil && len(options.Origins) == 0:
-		return nil, fmt.Errorf("%w: a Source and no Origins to find its blobs' URLs at", ErrOptions)
+	case (options.Source != nil || options.Stored != nil) && len(options.Origins) == 0:
+		return nil, fmt.Errorf("%w: a relay to read and no Origins to find its blobs' URLs at", ErrOptions)
 	case options.Purger != nil && len(options.Origins) == 0:
 		return nil, fmt.Errorf("%w: a Purger and no Origins to purge its blobs' URLs at", ErrOptions)
 	case options.Filter.Since != nil || options.Filter.Until != nil:
@@ -106,7 +115,12 @@ func NewSweeper(options SweeperOptions) (*Sweeper, error) {
 		return nil, fmt.Errorf("%w: an Every below zero", ErrOptions)
 	}
 	s := &Sweeper{index: options.Index, lifecycle: options.Lifecycle, purger: options.Purger,
-		source: options.Source, filter: options.Filter, every: options.Every, clock: options.Clock, log: options.Log}
+		source: options.Source, stored: options.Stored, filter: options.Filter, every: options.Every,
+		clock: options.Clock, log: options.Log}
+	if s.source == nil {
+		// A follower that backfills only reads its source for nothing beside Stored, so a scan alone serves as both.
+		s.source = s.stored
+	}
 	for _, origin := range options.Origins {
 		if !isOrigin(origin) {
 			return nil, fmt.Errorf("%w: an origin that isn't a URL's scheme and host alone", ErrOptions)
@@ -140,11 +154,12 @@ func isOrigin(text string) bool {
 }
 
 // follower makes the follower a sweep reads the relay through: one that backfills only, with no resume point, so it
-// reads every stored event the filter matches. It remembers no more IDs than a page holds, the fewest a follower
-// takes: an event read twice names the same blobs again, which is no harm.
+// reads every stored event the filter matches, from Stored, or from the source where Stored is nil. It remembers no
+// more IDs than a page holds, the fewest a follower takes: an event read twice names the same blobs again, which is
+// no harm.
 func (s *Sweeper) follower() (*follow.Follower, error) {
-	return follow.New(s.source, s.filter, follow.Options{Mode: follow.BackfillOnly, Window: follow.DefaultPage,
-		Clock: s.clock, Log: s.log})
+	return follow.New(s.source, s.filter, follow.Options{Mode: follow.BackfillOnly, Stored: s.stored,
+		Window: follow.DefaultPage, Clock: s.clock, Log: s.log})
 }
 
 // Run sweeps as it starts, and then each time Every passes on the clock, until ctx ends, when it returns ctx's error.
