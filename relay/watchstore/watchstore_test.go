@@ -362,8 +362,8 @@ func (failingRenames) Rename(from, to string) error {
 	return errors.New("rename refused")
 }
 
-// A compaction that fails leaves the journal and the store as they were, and writes a line to the store's log that
-// holds counts, never a watch; the store opened again holds the same watch.
+// A compaction that fails leaves the journal and the store as they were, and writes a line to the store's log, whose
+// privacy TestTheStoreLogsCountsOnly checks; the store opened again holds the same watch.
 func TestACompactionThatFailsIsLogged(t *testing.T) {
 	dir, clock := t.TempDir(), testkit.NewManualClock(now)
 	// A new journal is put in place by a rename too, so it's made first.
@@ -385,13 +385,6 @@ func TestACompactionThatFailsIsLogged(t *testing.T) {
 	holds(t, store, key, &w)
 	if len(lines) == 0 {
 		t.Error("no line logged")
-	}
-	for _, line := range lines {
-		for _, value := range []string{alice, key.ID, w.Cells[0], w.Topics[0], w.Labels[0], w.LabelNamespace} {
-			if strings.Contains(line, value) {
-				t.Errorf("a log line holds a watch's value %q: %q", value, line)
-			}
-		}
 	}
 	if err := store.Close(); err != nil {
 		t.Fatalf("Close = %v", err)
