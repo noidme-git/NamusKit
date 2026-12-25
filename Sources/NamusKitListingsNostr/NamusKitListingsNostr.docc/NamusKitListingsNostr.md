@@ -88,7 +88,8 @@ A photo is public by its hash from its upload until it's deleted, a draft's incl
 The person's saved listings are their private bookmark list (NIP-51, kind 10003) on the app's relay, made with
 NamusKitNostr's `ListEvent`: each listing's address in an `a` tag, dated in its fourth field, sealed to their own key
 through the signer. Each change writes a list dated after the newest one, keeping what it holds beside the kit's
-listings, and a list that doesn't open is never replaced.
+listings, and a list that doesn't open is never replaced, nor one whose private items another client sealed with
+NIP-04.
 
 ### Reading, and moderation
 

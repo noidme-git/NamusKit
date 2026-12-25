@@ -115,4 +115,8 @@ public enum NostrError: Error, Sendable, Hashable {
     /// won't take it as it is, and `retries` didn't answer, couldn't be reached, or asked for it again later. The wipe
     /// stays pending, and resuming it sends the same request again to those relays.
     case requestNotTaken(refusals: Int, retries: Int)
+
+    /// A list (NIP-51) holds private items another client sealed in a form this kit doesn't open, such as NIP-04's,
+    /// and writing it would replace them: a ``ListEvent`` is written over them only when its caller discards them.
+    case unreadableListContent
 }

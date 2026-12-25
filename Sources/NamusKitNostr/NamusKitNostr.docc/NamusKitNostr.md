@@ -123,13 +123,13 @@ for the request's URL, method and body, sent in its `Authorization` header, so a
 An addressable event, such as a listing its author replaces, is known by its ``Event/Address``, `<kind>:<author>:<d>`,
 which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away, and a request to vanish
 (NIP-62) asks the relays it names, or every relay, to forget its author. Both are built as an ``UnsignedEvent``, which
-refuses a request no relay should take, such as a deletion of a deletion, and signed like any other. A
-``ListEvent`` is a list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key
-through the signer. A ``BlossomClient`` keeps blobs such as photos on Blossom servers under their SHA-256: it asks
-whether a server keeps one, uploads, copies to another server, fetches and deletes, with a kind-24242 authorization
-the signer signs for each upload, copy and deletion. The servers it may reach and the signer for each call are the
-app's, and the kit names no server: one client serves the photos a person publishes, signed with their key, as well
-as blobs in transit, each signed with a key made for it alone.
+refuses a request no relay should take, such as a deletion of a deletion, and signed like any other. A ``ListEvent`` is
+a list a person keeps (NIP-51), such as their bookmarks or the people and words they mute, with private items sealed to
+their own key through the signer. A ``BlossomClient`` keeps blobs such as photos on Blossom servers under their SHA-256:
+it asks whether a server keeps one, uploads, copies to another server, fetches and deletes, with a kind-24242
+authorization the signer signs for each upload, copy and deletion. The servers it may reach and the signer for each call
+are the app's, and the kit names no server: one client serves the photos a person publishes, signed with their key, as
+well as blobs in transit, each signed with a key made for it alone.
 
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
 (NIP-19). A ``PrivateKey`` never shows itself in a description or a log. A ``NostrEntity`` is a link people share to a
@@ -138,9 +138,11 @@ an app's people to their keys, so every kit names a key's owner the way the app 
 
 A ``ReportEvent`` reports a person, or something they published, to whoever moderates it (NIP-56), and a
 ``LabelEvent`` labels events, people and addresses in a namespace (NIP-32), as moderators do. An event can carry
-labels about itself, and a ``ContentWarningTag`` (NIP-36). An ``OperatorDocumentSource`` reads a document a service's
-operator signs, such as a catalogue of report reasons, from the keys the app pins, and keeps the newest valid copy for
-when no relay answers. <doc:SafetyEvents> shows them together.
+labels about itself, and a ``ContentWarningTag`` (NIP-36). ``ProofOfWork`` does the work some relays ask of an event
+before they take it (NIP-13), and ``GiftWrapping`` does it on the wrap, the one event they see. An
+``OperatorDocumentSource`` reads a document a service's operator signs, such as a catalogue of report reasons, from
+the keys the app pins, and keeps the newest valid copy for when no relay answers. <doc:SafetyEvents> shows them
+together, with mute lists.
 
 ### Leaving
 

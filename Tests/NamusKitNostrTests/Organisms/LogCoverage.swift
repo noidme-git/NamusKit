@@ -97,8 +97,7 @@ enum LogCoverage {
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
         "VanishScope": "A value: the relays a request to vanish names.",
         "DeletionTarget": "A value: an event or an address a deletion takes down.",
-        "GiftWrapping":
-            "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log.",
+        "GiftWrapping": "Pure cryptography and maths: seals, mines and opens gift wraps, throwing what went wrong.",
         "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
         "RelayLimits": "A value: a relay's limits, read and written as its information document says them.",
         "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups.",
