@@ -10,6 +10,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/httpauth"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // ReadEvent reads the event a Nostr header carries in whichever of the encodings it's given the credential is in,
@@ -56,6 +57,7 @@ func TestReadEvent(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzReadEvent", []byte(test.header))
 			got, err := httpauth.ReadEvent(test.header, test.encodings...)
 			if !errors.Is(err, test.wantErr) {
 				t.Fatalf("ReadEvent: got %v, want %v", err, test.wantErr)
