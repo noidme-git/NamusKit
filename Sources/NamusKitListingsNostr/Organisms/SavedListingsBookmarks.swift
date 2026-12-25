@@ -88,7 +88,7 @@ actor SavedListingsBookmarks: SavedListingsSync {
             log.debug("The listing \(redacted: id.rawValue) is already \(public: isSaved ? "saved" : "not saved")")
             return
         }
-        let date = max(Self.second(of: now()), (saved?.date ?? .distantPast).addingTimeInterval(1))
+        let date = VersionDating.version(after: saved?.date, madeAt: now())
         if isSaved {
             list.privateItems.append(ListEvent.Item(Event.Tag("a", [address.tagValue, "", TagText.seconds(date)])))
         } else {
@@ -203,11 +203,6 @@ actor SavedListingsBookmarks: SavedListingsSync {
         guard tag.name == "a", let id = tag.value.flatMap(Listing.ID.init(rawValue:)), codec.address(of: id) != nil
         else { return nil }
         return id
-    }
-
-    /// `date` to the second below, as events date themselves.
-    private static func second(of date: Date) -> Date {
-        Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
     }
 
     /// Waits until no other change is under way, then starts this one.
