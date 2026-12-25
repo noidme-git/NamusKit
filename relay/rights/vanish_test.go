@@ -319,6 +319,9 @@ func TestARequestToVanishIsCheckedBeforeAnythingIsOpenedOrKept(t *testing.T) {
 			return signed(t, "alice", nostr.Event{CreatedAt: vanishedAt().Unix(), Kind: 1,
 				Tags: [][]string{{"relay", thisRelay}}})
 		}, plans.ErrNotVanish},
+		{"a request dated where a plan can't hold it", func(t *testing.T) nostr.Event {
+			return signed(t, "alice", nostr.Event{CreatedAt: 0, Kind: 62, Tags: [][]string{{"relay", thisRelay}}})
+		}, plans.ErrDate},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

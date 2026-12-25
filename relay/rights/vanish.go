@@ -39,12 +39,12 @@ const vanishPrefix = cases.RightsIDPrefix + "vanish/"
 //
 // A request taken again finds its case: a decided one has been carried out, and Vanish does nothing more; any other
 // runs its plan again, each step of which changes nothing it has done. A request the plan refuses is plans'
-// ErrNotVanish, ErrUnsigned or ErrNotThisRelay, and nothing is opened or kept: taken again, it's refused again. A case
-// under the request's ticket number that isn't the request's is ErrTaken. A case the store opened off the request's
-// period, on a table Clocks didn't make, is ErrPeriod, and nothing runs; taken again, the request goes on with it. An
-// event's ID or a blob's hash Holdings gives that isn't 64 lowercase hex digits is plans' ErrValue, and nothing runs.
-// Another plans.Error is the instance's, which Options gave; any other error is the stores', Holdings' among them, or
-// the executor's, and the request is to be taken again later.
+// ErrNotVanish, ErrDate, ErrUnsigned or ErrNotThisRelay, and nothing is opened or kept: taken again, it's refused
+// again. A case under the request's ticket number that isn't the request's is ErrTaken. A case the store opened off
+// the request's period, on a table Clocks didn't make, is ErrPeriod, and nothing runs; taken again, the request goes
+// on with it. An event's ID or a blob's hash Holdings gives that isn't 64 lowercase hex digits is plans' ErrValue, and
+// nothing runs. Another plans.Error is the instance's, which Options gave; any other error is the stores', Holdings'
+// among them, or the executor's, and the request is to be taken again later.
 func (r *Rights) Vanish(ctx context.Context, request nostr.Event) (cases.TicketNumber, error) {
 	key := request.PubKey
 	asked := cases.Case{ID: vanishPrefix + request.ID, Kind: cases.Rights, Reason: ReasonVanish, Class: Class,
