@@ -9,7 +9,8 @@ import Synchronization
 ///
 /// It dates each event it's given and mines it when a relay asks for proof of work, which moves the event's date on
 /// by the time mining takes, so the date the event goes out with is the one it keeps. An event made again within a
-/// send counts the one made before it as a write, as a relay may hold that one: it's dated after it, and replaces it.
+/// send counts the one made before it as a write, as a relay may hold that one: a version made again is dated after
+/// it, and replaces it.
 ///
 /// It keeps them in memory, so the order holds for the writes made while the service runs: after a relaunch it dates
 /// by the clock again, which a burst of writes at one address can have run a few seconds ahead of.
