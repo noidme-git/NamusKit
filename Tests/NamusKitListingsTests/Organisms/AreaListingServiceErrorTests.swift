@@ -91,9 +91,6 @@ struct AreaListingServiceErrorTests {
         await #expect(throws: ListingsError.unsupported) {
             try await service.send(.respond(.sample("offer-1"), .accept), key: key)
         }
-        await #expect(throws: ListingsError.unsupported) {
-            try await service.report(ListingReport(listingID: .sample("address-1"), reasonID: "spam"), key: key)
-        }
         await #expect(throws: ListingsError.unsupported) { try await service.savedSearches() }
         await #expect(throws: ListingsError.unsupported) { try await service.save(search, key: key) }
         await #expect(throws: ListingsError.unsupported) { try await service.deleteSearch(search.id, key: key) }

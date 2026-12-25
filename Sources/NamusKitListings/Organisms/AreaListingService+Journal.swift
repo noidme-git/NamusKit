@@ -102,7 +102,8 @@ extension AreaListingService {
             "\(folder)/\(name)"
         }
 
-        /// The entry the file `name` holds; nil for none, a newer version or one that can't be read, which is removed.
+        /// The entry the file `name` holds; nil for none, a newer version, or one that can't be read or an older
+        /// version kept that this one doesn't, which is removed.
         private func entry(named name: String) throws -> JournalEntry? {
             guard let bytes = try store.load(path(of: name)) else { return nil }
             switch ListingFiles.decode(JournalEntry.self, from: bytes) {
@@ -110,7 +111,7 @@ extension AreaListingService {
                 return entry
             case .newer:
                 return nil
-            case .malformed:
+            case .malformed, .retired:
                 try store.remove(path(of: name))
                 return nil
             }

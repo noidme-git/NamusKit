@@ -222,8 +222,8 @@ extension AreaListingService.Journal {
         try store.contentsOfDirectory(at: photoFolder).compactMap { name in try photoEntry(named: name) }
     }
 
-    /// The entry the photo file `name` holds; nil for none, a newer version or one that can't be read, which is
-    /// removed.
+    /// The entry the photo file `name` holds; nil for none, a newer version, or one that can't be read or an older
+    /// version kept that this one doesn't, which is removed.
     func photoEntry(named name: String) throws -> AreaListingService.PhotoEntry? {
         let path = photoPath(of: name)
         guard let bytes = try store.load(path) else { return nil }
@@ -232,7 +232,7 @@ extension AreaListingService.Journal {
             return entry
         case .newer:
             return nil
-        case .malformed:
+        case .malformed, .retired:
             try store.remove(path)
             return nil
         }

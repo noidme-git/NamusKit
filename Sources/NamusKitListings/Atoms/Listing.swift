@@ -107,6 +107,16 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
     func isLive(at date: Date) -> Bool {
         state == .live && expirationDate.map { date < $0 } ?? true
     }
+
+    /// The listing as NamusKitModeration names what's reported, labelled or hidden: an item, by the listing's
+    /// identifier, owned by its owner. File a report on it through the report desk, and decide whether to show it with
+    /// a `VisibilityPolicy`.
+    public var reportSubject: ReportSubject {
+        guard let id = ContentID(rawValue: id.rawValue) else {
+            preconditionFailure("A listing's identifier takes 1 to 128 bytes of UTF-8, as a ContentID does.")
+        }
+        return .item(id, owner: owner)
+    }
 }
 
 extension Listing {

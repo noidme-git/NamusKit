@@ -49,8 +49,6 @@ extension InMemoryListingService {
         case markViewed(SavedSearch.ID, key: ListingWrite.ID)
         /// ``InMemoryListingService/setSaved(_:for:key:)``, saving a listing or unsaving it.
         case setSaved(Bool, for: Listing.ID, key: ListingWrite.ID)
-        /// ``InMemoryListingService/report(_:key:)`` of a listing.
-        case report(Listing.ID, key: ListingWrite.ID)
         /// ``InMemoryListingService/redeem(_:)`` of a package, under the order's key.
         case redeem(ListingPackage.ID, key: ListingWrite.ID)
 
@@ -78,7 +76,6 @@ extension InMemoryListingService {
             case .deleteSearch: .deleteSearch
             case .markViewed: .markViewed
             case .setSaved: .setSaved
-            case .report: .report
             case .redeem: .redeem
             }
         }
@@ -88,8 +85,7 @@ extension InMemoryListingService {
             switch self {
             case .upload(_, let key), .deletePhoto(_, let key), .create(_, let key), .update(_, _, let key),
                  .apply(_, _, let key), .delete(_, let key), .send(_, let key), .save(_, let key),
-                 .deleteSearch(_, let key), .markViewed(_, let key), .setSaved(_, _, let key), .report(_, let key),
-                 .redeem(_, let key):
+                 .deleteSearch(_, let key), .markViewed(_, let key), .setSaved(_, _, let key), .redeem(_, let key):
                 key
             case .categories, .options, .packages, .search, .listing, .ownListings, .offers, .savedSearches,
                  .savedListings, .allowances:
@@ -145,8 +141,6 @@ extension InMemoryListingService.Request {
         case markViewed
         /// ``InMemoryListingService/setSaved(_:for:key:)``.
         case setSaved
-        /// ``InMemoryListingService/report(_:key:)``.
-        case report
         /// ``InMemoryListingService/redeem(_:)``.
         case redeem
     }

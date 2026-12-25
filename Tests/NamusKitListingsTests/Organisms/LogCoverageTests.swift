@@ -51,7 +51,7 @@ extension LogCoverageTests {
         await fixture.center.stop()
 
         let viewed = try #require(try fixture.store.load("listings/cache/viewed"))
-        try fixture.store.save(ListingCenterRelaunchTests.inVersion(2, viewed), to: "listings/cache/viewed")
+        try fixture.store.save(ListingCenterRelaunchTests.inVersion(3, viewed), to: "listings/cache/viewed")
         try fixture.store.save(Data([1, 0xFF]), to: "listings/cache/categories")
         try await fixture.relaunched().start()
 
@@ -67,7 +67,7 @@ extension LogCoverageTests {
         expectEntry(.info, category, "The saved listing \(token(listing.id)) has gone")
         expectEntry(.info, category, "Stopped")
         expectEntry(.debug, category, "Asked to stop while stopped: nothing to do")
-        expectEntry(.notice, category, "The cached viewed is in version 2, newer than the kit reads: kept")
+        expectEntry(.notice, category, "The cached viewed is in version 3, newer than the kit reads: kept")
         expectEntry(.warning, category, "Couldn't read the cached categories: removed")
         expectNothingPersonal()
     }
@@ -121,7 +121,7 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
-    @Test("Moves, searches and reports log their kind and redacted identifier, and how each ended")
+    @Test("Moves and searches log their kind and redacted identifier, and how each ended")
     func changes() async throws {
         let own = Self.ownBicycle
         let fixture = makeFixture(listings: [own])
@@ -142,9 +142,6 @@ extension LogCoverageTests {
         #expect(await fixture.center.outcome(of: viewed) == .applied)
         let deleted = try await fixture.center.deleteSearch(Personal.search.id)
         #expect(await fixture.center.outcome(of: deleted) == .applied)
-        let report = ListingReport(listingID: own.id, reasonID: "zebra-reason", details: Personal.reportDetails)
-        let reported = try await fixture.center.report(report)
-        #expect(await fixture.center.outcome(of: reported) == .applied)
         await fixture.center.retry()
 
         let category = "listings"
@@ -154,7 +151,6 @@ extension LogCoverageTests {
         expectEntry(.info, category, "Applied the saved search \(token(saved))")
         expectEntry(.info, category, "Applied the saved search view \(token(viewed))")
         expectEntry(.info, category, "Applied the saved search delete \(token(deleted))")
-        expectEntry(.info, category, "Applied the report \(token(reported))")
         expectEntry(.info, category, "Trying the changes on their way at once")
         expectNothingPersonal()
     }
@@ -320,7 +316,7 @@ enum LogCoverage {
         "ListingQuery": "A value: what the person searches for, which is never logged.",
         "SavedSearch": "A value whose name and query are the person's: the centre logs its identifier, redacted.",
         "SavedListing": "A value: the centre logs its listing's identifier, redacted.",
-        "ListingReport": "A value whose details are the person's: the centre logs only that a report went.",
+        "ListingReport": "A deprecated value nothing takes any more: listings are reported through a report desk.",
         "ListingResults": "A value.",
         "ListingCategory": "A value: the centre logs how many categories it holds.",
         "CategoryTree": "A value: the centre logs how many categories it holds.",

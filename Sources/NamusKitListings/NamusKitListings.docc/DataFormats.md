@@ -7,25 +7,35 @@ another implementation can read them.
 
 The centre keeps everything under one directory of the `FileStore` the app gives it, "listings" unless the app names
 another. What it keeps is the person's data: drafts and their photos, their own listings with their localities, offers,
-saved searches that may hold a coordinate, what each saved search alerted, saved listings, and a report's details while
-it's on its way. Give it a store whose files are protected at least until the device's first unlock and kept out of
-backups. A data wipe (``ListingCenter/register(into:)``, ``ListingCenter/removeAll()``) removes the whole directory. A
+saved searches that may hold a coordinate, what each saved search alerted, and saved listings. Give it a store whose
+files are protected at least until the device's first unlock and kept out of backups. A data wipe (``ListingCenter/register(into:)``, ``ListingCenter/removeAll()``) removes the whole directory. A
 payment proof is never kept.
 
 ### The envelope
 
-Every file starts with its format version as an unsigned LEB128 varint, 1 today, then holds its content to the end:
+Every file starts with its format version as an unsigned LEB128 varint, 2 today, then holds its content to the end:
 JSON for every file but a photo's, and TLV records for a photo's bytes.
 
 - A file in a version newer than the kit reads is left as it is and skipped, with a notice in the log. The centre
   doesn't write over a cache file it left so; a draft or a change it left so makes it keep every photo's file, since
   it can't tell which that one shows.
-- A cache, draft or change file in version 1 that can't be read, or in a version the kit never wrote, is removed as
-  the centre starts, with a warning.
+- A file in version 1 is read as version 2 reads it, with a listing's `moderation` in its first form, below, and is
+  written in version 2 the next time it's written.
+- A change version 1 queued to report a listing, in `writes/` or the outbox, is removed as the centre starts, with a
+  notice, and never sent: a listing is reported through a report desk now, as its ``Listing/reportSubject``.
+- A cache, draft or change file in version 1 or 2 that can't be read otherwise, or in a version the kit never wrote,
+  is removed as the centre starts, with a warning.
 
 The JSON is Foundation's `JSONEncoder` with its default settings: keys are the properties' names, an identifier is
 its text, an amount a number, and a date a number of seconds since 1 January 2001 at 00:00 UTC. An optional value
 that's absent is left out.
+
+A listing's `moderation`, a ``ListingModeration``, is an object with up to three keys: `decision`, NamusKitModeration's
+`ModerationDecision` (its `outcome`, `reasons`, `decisionDate`, `isAutomated`, and when present its `appeal`, with its
+`deadlineDate`, `state` and `outsideRoute`, and its `caseNumber`); `fields`, the fields at fault; and
+`previousCategoryID`, the category an amendment moved the listing from, absent unless one did. Version 1 wrote it
+without `decision`, the decision's own keys beside `fields` and `previousCategoryID`, with `recategorized` where
+version 2 writes `amended` and an appeal's `endDate` where it writes `deadlineDate`; version 2 reads that form too.
 
 ### Files
 
@@ -77,7 +87,7 @@ identifier's text, whose value is an object with up to three keys:
 A photo's file holds TLV records, each a tag and its value's length as unsigned LEB128 varints, then the value: 1 the
 media type, such as `image/jpeg`, as UTF-8, and 2 the encoded image. Neither may appear twice.
 
-The outbox carries each change's request in the same envelope, version 1 around the JSON of its
+The outbox carries each change's request in the same envelope, version 2 around the JSON of its
 ``ListingWrite/Request``, under the change's identifier.
 
 ### A photo's upload

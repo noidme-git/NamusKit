@@ -77,7 +77,7 @@ import NamusKitPlaces
 ///   them on the device.
 ///
 /// Offers travel in the conversation about a listing, not here; options load from the schema; saved searches stay on
-/// the device, with the centre; and there are no packages, allowances or reports: those parts are
+/// the device, with the centre; and there are no packages or allowances: those parts are
 /// ``ListingsError/unsupported``.
 ///
 /// It logs under "listings.area" by counts, sizes, cases and redacted identifiers: never a listing's words, price,

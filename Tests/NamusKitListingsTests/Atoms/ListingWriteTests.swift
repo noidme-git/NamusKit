@@ -29,21 +29,33 @@ struct ListingWriteTests {
             (.viewSearch(search.id, at: Samples.now), .savedSearch(search.id)),
             (.setSaved(true, for: listing), .listing(listing)),
             (.setSaved(false, for: listing), .listing(listing)),
-            (
-                .report(ListingReport(listingID: listing, reasonID: "scam", details: "Asked for a deposit")),
-                .report(listing)
-            ),
             (.uploadPhoto(photo.id), .photo(photo.id)),
             (.deletePhoto(photo), .photo(photo.id))
         ]
     }()
 
-    @Test("A change is about the draft, listing, offer, saved search, reported listing or photo its request names")
+    @Test("A change is about the draft, listing, offer, saved search or photo its request names")
     func target() {
         for (request, target) in Self.requests {
             let write = ListingWrite(request: request, creationDate: Samples.now)
             #expect(write.target == target)
         }
+    }
+
+    @Test("Every request and what it's about come back from their coded form as they were")
+    func requestsAndTargetsRoundTrip() throws {
+        for (request, target) in Self.requests {
+            #expect(try CodableTests.roundTrip(request) == request)
+            #expect(try CodableTests.roundTrip(target) == target)
+        }
+    }
+
+    @Test("A report of a listing is no change any more: neither its request nor what it's about decodes")
+    func reportIsNoChange() {
+        let request = Data(#"{"report":{"_0":{"listingID":"bike-1","reasonID":"scam","details":"Spam"}}}"#.utf8)
+        let target = Data(#"{"report":{"_0":"bike-1"}}"#.utf8)
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(ListingWrite.Request.self, from: request) }
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(ListingWrite.Target.self, from: target) }
     }
 
     @Test("A new change waits to be sent, under a key of its own")

@@ -6,9 +6,10 @@ import NamusKitWire
 /// envelope of ``ListingsFileVersion``, around JSON, or around TLV records for a photo's bytes.
 ///
 /// A file in a newer version than this kit reads comes back as ``Loaded/newer(version:)``, for the caller to leave as
-/// it is; one that can't be read comes back as ``Loaded/malformed``, for the caller to remove. A store's own failure,
-/// such as `CoreError.deviceLocked` before the first unlock, is thrown. It doesn't log: the centre that calls it logs
-/// what each result means.
+/// it is; one that can't be read comes back as ``Loaded/malformed``, for the caller to remove; and a change version 1
+/// queued that this version no longer makes, a report of a listing, comes back as ``Loaded/retired``, for the caller
+/// to remove without sending it. A store's own failure, such as `CoreError.deviceLocked` before the first unlock, is
+/// thrown. It doesn't log: the centre that calls it logs what each result means.
 struct ListingFiles: Sendable {
     /// A folder of the directory, each holding one kind of file.
     enum Folder: String {
@@ -53,6 +54,9 @@ struct ListingFiles: Sendable {
     enum Loaded<Value> {
         /// The value, read.
         case value(Value)
+        /// What an older version kept that this one doesn't: a report of a listing version 1 queued as a change, in a
+        /// change's file or the outbox's item, since a listing is reported through a report desk now.
+        case retired
         /// A version newer than this kit reads, kept as it is for a version that reads it.
         case newer(version: UInt64)
         /// Bytes this kit can't read, nor will a later version.
@@ -166,12 +170,15 @@ struct ListingFiles: Sendable {
         try store.load(path(of: folder, name)).map { Self.decoded($0, read) }
     }
 
-    /// What `bytes` hold, its payload read by `read`.
+    /// What `bytes` hold, its payload read by `read`: a version 1 payload as this version reads it, a listing's
+    /// moderation in its earlier form among it (``ListingModeration``).
     private static func decoded<Value>(_ bytes: Data, _ read: (Data) throws -> Value) -> Loaded<Value> {
         switch try? format.decode(bytes) {
-        case .known(.first, let payload)?:
-            guard let value = try? read(payload) else { return .malformed }
-            return .value(value)
+        case .known(let version, let payload)?:
+            if let value = try? read(payload) {
+                return .value(value)
+            }
+            return version == .first && FirstVersionReport.isReport(payload) ? .retired : .malformed
         case .unknown(let version, _)? where version > UInt64(ListingsFileVersion.newest.rawValue):
             return .newer(version: version)
         case .unknown?, nil:
@@ -185,7 +192,33 @@ struct ListingFiles: Sendable {
 enum ListingsFileVersion: UInt8 {
     /// JSON, or for a photo TLV records: 1 the media type, 2 the bytes.
     case first = 1
+    /// As the first, but a listing's moderation is a ``ListingModeration``, NamusKitModeration's decision beside the
+    /// listing's own fields, and no change reports a listing.
+    case second = 2
 
     /// The newest version this kit reads and writes.
-    static let newest = Self.first
+    static let newest = Self.second
+}
+
+/// A change version 1 queued to report a listing: in a change's file, `{"request":{"report":…},…}`, or in the outbox's
+/// item, `{"report":…}`. The second version makes no such change, since a listing is reported through a report desk.
+private struct FirstVersionReport: Decodable {
+    private enum Key: String, CodingKey {
+        case report
+        case request
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: Key.self)
+        guard !container.contains(.report) else { return }
+        let request = try container.nestedContainer(keyedBy: Key.self, forKey: .request)
+        guard request.contains(.report) else {
+            throw DecodingError.dataCorruptedError(forKey: .request, in: container, debugDescription: "Not a report")
+        }
+    }
+
+    /// Whether `payload`, a file's JSON, holds such a change.
+    static func isReport(_ payload: Data) -> Bool {
+        (try? JSONDecoder().decode(Self.self, from: payload)) != nil
+    }
 }

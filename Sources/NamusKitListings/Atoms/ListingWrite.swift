@@ -29,8 +29,8 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         self.creationDate = creationDate
     }
 
-    /// What the change is about: the draft, listing, offer, saved search, report or photo it changes, so a screen can
-    /// show it's on its way beside that thing. Saving a listing, or unsaving it, is about the listing.
+    /// What the change is about: the draft, listing, offer, saved search or photo it changes, so a screen can show
+    /// it's on its way beside that thing. Saving a listing, or unsaving it, is about the listing.
     public var target: Target {
         switch request {
         case .create(let draftID, _, _): .draft(draftID)
@@ -40,7 +40,6 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         case .offer(let step): .offer(step.offerID)
         case .saveSearch(let search): .savedSearch(search.id)
         case .deleteSearch(let searchID), .viewSearch(let searchID, _): .savedSearch(searchID)
-        case .report(let report): .report(report.listingID)
         case .uploadPhoto(let photoID): .photo(photoID)
         case .deletePhoto(let photo): .photo(photo.id)
         }
@@ -84,8 +83,6 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         case deleteSearch(SavedSearch.ID)
         /// Note that the person looked at a saved search's results at a date.
         case viewSearch(SavedSearch.ID, at: Date)
-        /// Report a listing.
-        case report(ListingReport)
         /// Save a listing among the person's saved listings, or unsave it.
         case setSaved(Bool, for: Listing.ID)
         /// Upload a photo added to a draft on this device, whose bytes the device keeps.
@@ -105,8 +102,6 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         case offer(ListingOffer.ID)
         /// A saved search.
         case savedSearch(SavedSearch.ID)
-        /// A report of a listing.
-        case report(Listing.ID)
         /// A photo added on this device: its upload, and the deletion of its uploaded copy once nothing shows it.
         case photo(Listing.Photo.ID)
     }

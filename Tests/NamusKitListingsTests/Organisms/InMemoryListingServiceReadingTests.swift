@@ -240,9 +240,6 @@ extension InMemoryListingServiceTests {
             try await service.markViewed(search.id, at: Samples.now, key: key)
         }
         await #expect(throws: ListingsError.unsupported) {
-            try await service.report(ListingReport(listingID: Samples.bicycle().id, reasonID: "spam"), key: key)
-        }
-        await #expect(throws: ListingsError.unsupported) {
             try await service.redeem(PackageOrder(packageID: .sample("any"), key: key))
         }
         await #expect(throws: ListingsError.unsupported) { try await service.savedListings() }

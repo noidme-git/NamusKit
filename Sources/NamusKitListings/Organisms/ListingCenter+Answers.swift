@@ -28,9 +28,12 @@ extension ListingCenter {
     }
 
     /// Applies what the transport tells of a change. The answer to a change the centre no longer holds, one made before
-    /// a data wipe, is dropped.
+    /// a data wipe, is dropped, and a report version 1 queued is taken out of the outbox unsent.
     private func handle(_ event: ServiceTransport.Event) async {
         switch event {
+        case .retired(let id, let destination):
+            await outbox.cancel(id.rawValue, to: destination)
+            log.notice("Took a report queued by version 1 out of the outbox: reports go to a report desk")
         case .started(let id):
             mark(id, as: .sending, from: .waiting)
         case .waiting(let id):
@@ -88,8 +91,6 @@ extension ListingCenter {
             save(.savedSearches)
         case .viewedSearch(let searchID, let date):
             noteViewed(searchID, at: date)
-        case .reported:
-            break
         case .savedListing(let listingID, let isSaved):
             confirmSaved(isSaved, for: listingID, by: id)
         case .uploadedPhoto(let copy):
