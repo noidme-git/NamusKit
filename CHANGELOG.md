@@ -788,9 +788,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   write, or ends timed out, unsent (3bb42ec1d, e9a653951, d0eda01ad, 2de1b4cae, d77d1c9e0, 7c3186ff9, 4e86be1a2).
 - **NamusKitNostr:** a pool no longer sends a relay an event it would refuse: one that has expired (NIP-40), or one
   larger than the relay's published message length, 69,632 bytes when it publishes none; under a plan, one about to be
-  older than the window the relay publishes is made again instead. The deprecated `publish(_:to:)` goes through a plan
-  too, and a relay's `replaced:` and `deleted:` answers, new codes in `RelayReason.Code`, are refusals, never a retry
-  (f45020b67, aa9b44e9e, d07ba0fd4).
+  older than the window the relay publishes is made again instead. A relay's `replaced:` and `deleted:` answers, new
+  codes in `RelayReason.Code`, are refusals, never a retry (f45020b67, aa9b44e9e, d07ba0fd4).
 - **NamusKitNostr:** a relay no longer delivers an event that has already expired (NIP-40) as it arrives: set
   `Relay.Configuration.dropsExpiredEvents` to false to keep them, as an archive does (e5ec84eba).
 - **NamusKitNostr:** a relay login belongs to its connection: when the relay moves to a new one, the old connection's
