@@ -42,6 +42,10 @@ below. The layout tests check this on every run.
 - **No app inside.** No host, word list, key or product rule. An app's values are parameters.
 - **Secrets by reference.** A profile or an instance file names a secret's file, never its value, and refuses a value
   shaped like a key.
+- **Bounded servers.** Every HTTP server is an `http.Server` literal that sets its header, read, write and idle
+  timeouts and its header's size, and limits a request's body with `http.MaxBytesHandler`, whatever each route
+  bounds of its own. The layout tests check each server, and refuse net/http's own `ListenAndServe` and `Serve`,
+  which bound nothing.
 - **Private.** Nothing logs personal data or an event's contents.
 - **Documented.** A doc comment on every exported name; `gofmt` and `go vet` clean.
 
