@@ -96,9 +96,11 @@ func (s *Screen) find(fields []Field) ([]Finding, int) {
 
 // FindJoined gives what the screen's detectors find in fields read as one text, each field after a line break, so
 // what a person splits between fields, such as a number half in a title and half in a description, is found. Each
-// field is cut to its first maxLength characters first, and a field with no text adds no line break. A finding that
-// runs across fields is given as one finding in each field it covers, each with the span of its part there, in the
-// fields' order; the findings come in the order Find gives them, at most maxFindings in all.
+// field is cut to its first maxLength characters first, and a field with no text adds no line break. The findings
+// come in the order they start in the joined text, those that start at one place as Find orders them. A finding that
+// runs across fields is given as one finding in each field it covers, each with the span of its part there, all its
+// parts in the fields' order before the next finding, so a part in a later field can come before a finding in an
+// earlier one. At most maxFindings are given in all, the first in that order.
 //
 // Its work grows linearly with the characters it reads, as Find's does.
 func (s *Screen) FindJoined(fields ...Field) []Finding {
