@@ -73,8 +73,11 @@ struct ListingCenterRelaunchTests {
         #expect(await relaunched.snapshot == .empty)
 
         fixture.store.stopFailing()
+        // The relaunch sends the submit again at once: held, so the draft is read before the answer removes it.
+        await fixture.service.hold(.create)
         try await relaunched.start()
         #expect(await relaunched.snapshot.drafts.map(\.id) == [draft.id])
+        await fixture.service.release(.create)
         #expect(await relaunched.outcome(of: write) == .applied)
         #expect(await fixture.service.listings.count == 1)
     }
