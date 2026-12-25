@@ -392,7 +392,7 @@ func TestReadGivesTheStoredEventsTheRelayServesOrItsRefusal(t *testing.T) {
 	}
 }
 
-func TestReadFailsTheTestWhenTheRelayDoesntAnswer(t *testing.T) {
+func TestReadFailsTheTestWithoutAnAnswer(t *testing.T) {
 	_, firstJSON := signed(t, "first")
 	tests := []struct {
 		name    string
