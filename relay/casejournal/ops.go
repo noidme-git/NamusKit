@@ -49,6 +49,13 @@ func (a Actor) isValid() bool {
 	return isPlainName(name, mostName-(len(a)-len(name)))
 }
 
+// IsStaff reports whether the actor is a member of staff by an identity the rule takes: "staff:" and ASCII letters,
+// digits, and - _ . or :, 128 bytes in all at most. A program that names a member itself, as a session for one does,
+// checks the name with it before it gives the store a change by them.
+func (a Actor) IsStaff() bool {
+	return strings.HasPrefix(string(a), staffPrefix) && a.isValid()
+}
+
 // isPlainName reports whether text is 1 to most bytes, each an ASCII letter, a digit, or - _ . or :, so it names
 // something and can't carry an address or a message.
 func isPlainName(text string, most int) bool {
