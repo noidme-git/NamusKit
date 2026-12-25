@@ -37,8 +37,9 @@ import SwiftUI
 /// one button in it: VoiceOver reads the row as one element, so give a row's other actions a context menu or swipe
 /// actions.
 ///
-/// - Made of: the title and subtitle in text roles, the subtitle a `Text` or the caller's view, such as a
-///   ``TimestampText``, with the caller's leading and trailing content, such as an ``Avatar`` and a ``Badge``.
+/// - Made of: the title and subtitle in text roles in a ``TextMarkStack``, the subtitle a `Text` or the caller's view,
+///   such as a ``TimestampText``, with the caller's leading and trailing content, such as an ``Avatar`` and a
+///   ``Badge``.
 /// - Used by: ``BidHistoryList``, ``PaymentMethodRow``, ``PeoplePicker``, ``VerificationList``, and an app's lists and
 ///   settings.
 public struct ListRow<Leading: View, Subtitle: View, Trailing: View>: View {
@@ -84,7 +85,7 @@ public struct ListRow<Leading: View, Subtitle: View, Trailing: View>: View {
                 .environment(\.avatarsNamedAround, true)
                 .viewAccessibility(Self.leadingAccessibility)
             layout {
-                VStack(alignment: .leading, spacing: spacing.xxSmall) {
+                TextMarkStack(spacing: spacing.xxSmall) {
                     title
                         .textRole(.body)
                     if let subtitle {

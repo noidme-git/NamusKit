@@ -68,8 +68,8 @@ import SwiftUI
 /// as replying, goes in the footer.
 ///
 /// - Made of: a ``PageIndicator`` in its segments, filling on the view's clock, an ``Avatar`` with its photo, the name
-///   in a text role, a ``TimestampText``, an ``IconButton`` to close, on the theme's bar surface; the app's item, and
-///   its footer on a bar; moved between people with the theme's motion.
+///   in a text role over a ``TimestampText`` in a ``TextMarkStack``, an ``IconButton`` to close, on the theme's bar
+///   surface; the app's item, and its footer on a bar; moved between people with the theme's motion.
 /// - Used by: an app's viewer of the updates its people post.
 public struct StoryViewer<Content: View, Footer: View>: View {
     private let stories: [Story]

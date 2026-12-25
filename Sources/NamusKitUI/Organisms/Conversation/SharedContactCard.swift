@@ -35,8 +35,8 @@ import SwiftUI
 ///
 /// Don't use it for a person in a list: that's a row. Don't show a contact someone didn't choose to share.
 ///
-/// - Made of: an ``Avatar``, the name and the line under it in text roles, a ``Separator``, and the actions in
-///   ``TextButtonStyle``, from ``SharedContactCardTokens``.
+/// - Made of: an ``Avatar``, the name and the line under it in text roles in a ``TextMarkStack``, a ``Separator``, and
+///   the actions in ``TextButtonStyle``, from ``SharedContactCardTokens``.
 /// - Used by: an app's message bubbles for a shared contact.
 public struct SharedContactCard: View {
     /// Who the shared contact is to the person who sees the card.
@@ -143,7 +143,7 @@ public struct SharedContactCard: View {
         HStack(spacing: tokens.spacing(in: theme)) {
             Avatar(name, image: image, colorSeed: colorSeed, size: tokens.resolvedAvatarSize)
                 .environment(\.avatarsNamedAround, true)
-            VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
+            TextMarkStack(spacing: theme.spacing.xxSmall) {
                 Text(verbatim: name)
                     .textRole(.headline)
                     .fixedSize(horizontal: false, vertical: true)

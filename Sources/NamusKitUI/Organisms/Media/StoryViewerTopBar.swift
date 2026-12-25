@@ -51,7 +51,7 @@ struct StoryViewerTopBar: View {
             .photo(showing.story.photo)
             // The name beside it says who it is.
             .environment(\.avatarsNamedAround, true)
-        VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
+        TextMarkStack(spacing: theme.spacing.xxSmall) {
             Text(verbatim: showing.story.name)
                 .textRole(.headline)
                 .fixedSize(horizontal: false, vertical: true)
