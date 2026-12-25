@@ -7,9 +7,13 @@
 // Each service listens on a Unix socket of its own, in a folder only its owner may use (mode 0700), and the socket is
 // its owner's alone (mode 0600), so only the processes of the user the relay's services run as reach it. Listen
 // makes the folder when there's none, and refuses one that others may use, or a link in its place; a Client refuses
-// a socket, or a folder, that others may use, so no one else can stand in for a service. These checks hold for the
-// processes of that user only: the system lets root past any mode, so a command that serves a socket, or gives orders
-// on one, runs as the services' user, never as root.
+// a socket, or a folder, that others may use, so no one else can stand in for a service. Both refuse a socket or a
+// folder that another user than the program's own owns, as the system lets root past any mode: a socket another user
+// made, in a folder that user made, would reach a program run as root. So a command that serves a socket, or gives
+// orders on one, runs as the services' user: as root, it refuses their sockets.
+//
+// No package of the relay but this one listens on a Unix socket, as the layout tests check, so every control socket
+// keeps these modes.
 //
 // A connection carries one request and its answer, each one line of JSON, at most MaxLineBytes long before its
 // newline:

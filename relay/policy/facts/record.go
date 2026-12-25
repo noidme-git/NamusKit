@@ -9,7 +9,8 @@ import (
 // commit records l, unless it holds no part, and puts it in place, as the chain decided, even when the journal can't
 // take it: then the store logs it, and records it with a later write's snapshot. While the journal is behind after a
 // snapshot failed, l waits in memory with the writes before it, and the store tries no snapshot until the backoff
-// makes one due. Then it compacts the journal when that's due. The caller holds the lock.
+// makes one due. Then it makes room when that's due, and compacts the journal when that's due. The caller holds the
+// lock.
 func (s *Store) commit(l line) {
 	if l.isEmpty() {
 		return
@@ -21,7 +22,26 @@ func (s *Store) commit(l line) {
 		}
 	}
 	s.state.apply(l)
+	s.makeRoomWhenDue()
 	s.compactWhenDue()
+}
+
+// makeRoomWhenDue makes room once the facts Options.MaxFacts bounds pass the store's mark: MaxFacts, or, after making
+// room left more than seven eighths of it, an eighth of MaxFacts more than it left. Making room forgets facts until
+// seven eighths of MaxFacts are left (state.makeRoom), so the store makes room once for each eighth of MaxFacts it
+// takes in, not at each write. When what it may not forget keeps it past MaxFacts, it logs so, with counts alone. The
+// caller holds the lock.
+func (s *Store) makeRoomWhenDue() {
+	if s.state.bounded() <= s.roomAt {
+		return
+	}
+	slack := max(1, s.maxFacts/8)
+	s.state.makeRoom(s.now(), s.maxFacts-slack)
+	kept := s.state.bounded()
+	if kept > s.maxFacts {
+		s.logf("facts: past the bound of %d facts with %d kept, none of which may be forgotten", s.maxFacts, kept)
+	}
+	s.roomAt = max(s.maxFacts, kept+slack)
 }
 
 // decide records l, a moderator's decision, and puts it in place once it's recorded: a decision the disk refused

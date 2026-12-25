@@ -20,6 +20,10 @@ const failureWait = time.Minute
 // safety runs a namespace's safety checks (bloblife's Check and Apply): one at a time for each pending blob, from
 // its upload, or from the server's start for a blob pending then, until a verdict moves it on. A check that reached
 // no verdict waits on the clock for the blob's next try. A namespace with no classifier checks nothing.
+//
+// Bound: one check going for each blob the index holds pending, which the namespace's quota caps; each leaves
+// once a verdict moves its blob on, or the server stops, as TestServesAPublicImageOnlyOnceClean shows, its wait
+// ending once none is left.
 type safety struct {
 	site       *site
 	classifies bool

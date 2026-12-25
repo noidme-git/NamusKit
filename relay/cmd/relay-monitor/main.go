@@ -237,6 +237,8 @@ type pushList struct {
 	// V is the file's version: 1.
 	V int `json:"v"`
 	// Apps holds each app's key and labels.
+	//
+	// Bound: fixed, the push file's, read as the monitor starts.
 	Apps map[string]pushApp `json:"apps"`
 }
 

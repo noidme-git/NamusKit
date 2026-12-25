@@ -75,7 +75,9 @@ func (s Scope) Resolve(r Ref) Target {
 }
 
 // SecretPath finds the path of the file that holds a secret. It refuses with UnknownSecret a secret the instance
-// doesn't name, and the zero Secret.
+// doesn't name, and the zero Secret. Package keyfile alone reads the file, and so alone keeps the path; any other
+// package calls SecretPath only to learn whether the instance names a secret, and drops the path, as the layout
+// tests check.
 func (s Scope) SecretPath(secret Secret) (string, error) {
 	file, isNamed := s.Secrets[secret.name]
 	if secret.name == "" || !isNamed {

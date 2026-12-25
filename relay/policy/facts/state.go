@@ -10,12 +10,22 @@ import (
 )
 
 // state is what the store keeps, as its journal's lines build it.
+//
+// Bound: Options.MaxFacts facts besides the held events, as bounded counts them, past which the store forgets those
+// whose loss makes no rule looser (makeRoom), as TestAStorePastItsBoundForgetsTheKeysItFirstSawLongestAgo,
+// TestMakingRoomForgetsEveryAddressThatHoldsNoSlotFirst and TestMakingRoomForgetsTheTalliesThatNeverLapseLast show;
+// what it may not forget, an address that holds a slot or a tally that will lapse, the rules that write it bound.
+// Options.MaxHeldBytes bytes of held events, past which the store is full (Store.Full) and its relay refuses the
+// events its chain would hold, as TestTheStoreIsFullOnceItHoldsMaxHeldBytes shows; versions indexes the held events
+// alone.
 type state struct {
 	seen      map[string]time.Time                             // when each key was first seen
+	order     []string                                         // seen's keys, in the order the state first saw them
 	addresses map[string]map[nostr.Address]policy.AddressFacts // what's kept of each address, by its key
 	counted   int                                              // the addresses kept, every key's
 	tallies   map[string]policy.Tally                          // the tallies rules keep, by name
 	holds     map[string]hold                                  // the events held for review, by ID
+	heldBytes int                                              // the bytes of the events held, each one's raw
 	versions  map[nostr.Address][]string                       // the IDs of the versions of each address held
 }
 
@@ -125,8 +135,7 @@ func (st *state) held(id string, now time.Time) (hold, bool) {
 func (st *state) prune(now time.Time) {
 	for id, held := range st.holds {
 		if held.lapsedAt(now) {
-			delete(st.holds, id)
-			st.unindex(id, held)
+			st.forget(id, held)
 		}
 	}
 	for name, t := range st.tallies {
@@ -147,6 +156,9 @@ func (st *state) newlySeen(in policy.Input) *seenPart {
 // apply puts what l records in place, as the store does when it writes l and when it replays it.
 func (st *state) apply(l line) {
 	if p := l.Seen; p != nil {
+		if _, known := st.seen[p.Key]; !known {
+			st.order = append(st.order, p.Key)
+		}
 		st.seen[p.Key] = p.At.time()
 	}
 	if p := l.Address; p != nil {
@@ -165,9 +177,11 @@ func (st *state) apply(l line) {
 	if p := l.Held; p != nil {
 		// A snapshot's line holds an approved event with its approval: it never awaits a decision.
 		held := p.hold(l.Approved == p.ID)
-		if _, kept := st.holds[p.ID]; !kept && held.version != nil {
+		earlier, kept := st.holds[p.ID]
+		if !kept && held.version != nil {
 			st.versions[held.version.address] = append(st.versions[held.version.address], p.ID)
 		}
+		st.heldBytes += len(held.raw) - len(earlier.raw)
 		st.holds[p.ID] = held
 	}
 	if held, found := st.holds[l.Approved]; found && l.Approved != "" && !held.approved {
@@ -176,10 +190,16 @@ func (st *state) apply(l line) {
 	}
 	for _, id := range l.Forget {
 		if held, found := st.holds[id]; found {
-			delete(st.holds, id)
-			st.unindex(id, held)
+			st.forget(id, held)
 		}
 	}
+}
+
+// forget lets go of the held event by id, held: its bytes, and its place among its address's versions.
+func (st *state) forget(id string, held hold) {
+	delete(st.holds, id)
+	st.heldBytes -= len(held.raw)
+	st.unindex(id, held)
 }
 
 // unindex takes the held event by id out of its address's versions, if it has an address.
@@ -200,11 +220,59 @@ func (st *state) size() int {
 	return len(st.seen) + st.counted + len(st.tallies) + len(st.holds)
 }
 
-// snapshot is a line for each fact the state keeps, which replayed in any order build the state again.
+// bounded is how many of the state's facts Options.MaxFacts bounds: each key first seen, each address and each tally.
+// The held events are bounded by their bytes instead.
+func (st *state) bounded() int {
+	return len(st.seen) + st.counted + len(st.tallies)
+}
+
+// makeRoom forgets facts until the state keeps target of those Options.MaxFacts bounds, or none is left that it may
+// forget: first what has lapsed at now, as prune does, and every address that holds no slot at now; then the keys it
+// first saw longest ago; and last the tallies that never lapse, in the order of their names. None of these makes a
+// rule's answer looser: a version at an address it forgot starts a new item, as one at a new address does; a key it
+// forgot looks new, as one it never saw does; and a rule keeps a tally that never lapses only where forgetting it
+// makes the rule stricter (policy.FactsWriter.SetTally). It forgets no address that holds a slot, no tally that
+// hasn't lapsed and no held event that hasn't.
+func (st *state) makeRoom(now time.Time, target int) {
+	st.prune(now)
+	for key, kept := range st.addresses {
+		for a, facts := range kept {
+			if !holdsSlot(facts, now) {
+				delete(kept, a)
+				st.counted--
+			}
+		}
+		if len(kept) == 0 {
+			delete(st.addresses, key)
+		}
+	}
+	if forget := min(max(st.bounded()-target, 0), len(st.order)); forget > 0 {
+		for _, key := range st.order[:forget] {
+			delete(st.seen, key)
+		}
+		st.order = slices.Clone(st.order[forget:]) // a copy, so the keys forgotten are let go
+	}
+	if st.bounded() <= target {
+		return
+	}
+	var lasting []string
+	for name, t := range st.tallies {
+		if t.Lapses.IsZero() {
+			lasting = append(lasting, name)
+		}
+	}
+	slices.Sort(lasting)
+	for _, name := range lasting[:min(st.bounded()-target, len(lasting))] {
+		delete(st.tallies, name)
+	}
+}
+
+// snapshot is a line for each fact the state keeps, which replayed build the state again: the keys first seen come in
+// the order the state first saw them, so the state they build forgets them in that order too.
 func (st *state) snapshot() iter.Seq[line] {
 	return func(yield func(line) bool) {
-		for key, at := range st.seen {
-			if !yield(line{Seen: &seenPart{Key: key, At: instantOf(at)}}) {
+		for _, key := range st.order {
+			if !yield(line{Seen: &seenPart{Key: key, At: instantOf(st.seen[key])}}) {
 				return
 			}
 		}

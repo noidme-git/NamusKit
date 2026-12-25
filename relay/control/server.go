@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/contract"
@@ -122,16 +123,21 @@ type Server struct {
 // Listen makes the control socket at path, a Unix socket's path that fits the system's limit (about a hundred
 // bytes), and returns the server that answers on it with mux; until Serve runs, connections wait. It makes path's
 // folder, and any it's in, with mode 0700 when there's none, and refuses with OpenFolder a folder that others than
-// its owner may use, or a link in its place. It replaces a socket at path that no server answers on, as a server
-// that stopped without closing leaves; and refuses with InUse one that a server answers on, and with NotASocket a
-// file that isn't a socket, which it leaves. The socket it makes is its owner's alone (mode 0600). Close the server,
-// or end Serve's context, when done.
+// its owner may use, or a link in its place, and with ForeignOwner one that another user than the program's owns.
+// It replaces a socket at path that no server answers on, as a server that stopped without closing leaves; and
+// refuses with InUse one that a server answers on, and with NotASocket a file that isn't a socket, which it leaves.
+// The socket it makes is its owner's alone (mode 0600). Close the server, or end Serve's context, when done.
 func Listen(path string, mux Mux, opts Options) (*Server, error) {
+	return listen(path, mux, opts, os.Geteuid())
+}
+
+// listen is Listen, with the folder owner's, a user's ID, alone.
+func listen(path string, mux Mux, opts Options, owner int) (*Server, error) {
 	folder := filepath.Dir(path)
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return nil, err
 	}
-	if err := checkFolder(folder); err != nil {
+	if err := checkFolder(folder, owner); err != nil {
 		return nil, err
 	}
 	if err := clearLeftover(path); err != nil {
@@ -156,8 +162,8 @@ func Listen(path string, mux Mux, opts Options) (*Server, error) {
 }
 
 // checkFolder returns OpenFolder for a socket's folder that isn't a folder, as a link isn't, or that others than
-// its owner may use: any mode bit beyond the owner's.
-func checkFolder(folder string) error {
+// its owner may use: any mode bit beyond the owner's; and ForeignOwner for one that owner, a user's ID, doesn't own.
+func checkFolder(folder string, owner int) error {
 	info, err := os.Lstat(folder)
 	if err != nil {
 		return err
@@ -165,12 +171,12 @@ func checkFolder(folder string) error {
 	if !info.IsDir() || info.Mode().Perm()&0o077 != 0 {
 		return OpenFolder
 	}
-	return nil
+	return checkOwner(info, owner)
 }
 
-// checkSocket returns NotASocket for a file at path that isn't a socket, and OpenSocket for a socket that others
-// than its owner may use.
-func checkSocket(path string) error {
+// checkSocket returns NotASocket for a file at path that isn't a socket, OpenSocket for a socket that others than
+// its owner may use, and ForeignOwner for one that owner, a user's ID, doesn't own.
+func checkSocket(path string, owner int) error {
 	info, err := os.Lstat(path)
 	switch {
 	case err != nil:
@@ -179,6 +185,16 @@ func checkSocket(path string) error {
 		return NotASocket
 	case info.Mode().Perm()&0o077 != 0:
 		return OpenSocket
+	}
+	return checkOwner(info, owner)
+}
+
+// checkOwner returns ForeignOwner for a file that owner, a user's ID, doesn't own, or whose owner the system doesn't
+// give. The modes keep a socket and its folder to their owner; this keeps them to the program's own user, so a socket
+// another user made, in a folder that user made, never stands in for a service, even to a program that runs as root.
+func checkOwner(info fs.FileInfo, owner int) error {
+	if stat, given := info.Sys().(*syscall.Stat_t); !given || int64(stat.Uid) != int64(owner) {
+		return ForeignOwner
 	}
 	return nil
 }

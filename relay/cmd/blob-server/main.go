@@ -216,7 +216,8 @@ func serve(ctx context.Context, c serverConfig, list []blob.Namespace[*site], lo
 	if err != nil {
 		return err
 	}
-	server := newHTTPServer(newHandler(sites, c.proxy()), c.Limits, func() { httpErrors.Add("http.errors", 1) })
+	server := newHTTPServer(newHandler(sites, c.proxy()), c.Limits, largestBody(list),
+		func() { httpErrors.Add("http.errors", 1) })
 	running.Go(func() { httpErrors.Run(ctx) })
 	for _, space := range list {
 		running.Go(func() { space.Profile.run(ctx) })

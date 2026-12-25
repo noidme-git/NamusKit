@@ -24,6 +24,8 @@ import (
 )
 
 // site is one namespace as the server runs it: its rules, and the parts that keep its blobs and decide on them.
+//
+// Bound: fixed, the words of the namespace's profile and the server's.
 type site struct {
 	origins []string // "https://" and each of its hosts: its blobs' URLs, the first its descriptors'
 	rules   blob.Rules
@@ -140,7 +142,8 @@ func newSite(p profile, parts siteParts) (*site, error) {
 	if err != nil {
 		return nil, err
 	}
-	allowance, err := quota.New(p.quotaConfig(), keyer, parts.index.Bytes, parts.clock.Now)
+	stored := func() quota.Stored { return quota.Stored{Bytes: parts.index.Bytes(), Blobs: parts.index.Blobs()} }
+	allowance, err := quota.New(p.quotaConfig(), keyer, stored, parts.clock.Now)
 	if err != nil {
 		return nil, err
 	}

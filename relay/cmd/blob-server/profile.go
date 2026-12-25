@@ -48,6 +48,8 @@ type profile struct {
 	Sweep sweepProfile `json:"sweep"`
 	// Words are the namespace's own words for its refusals by a rule, by their id, as "blob.metadata", in place of
 	// the server's; for an id they leave out, the server's.
+	//
+	// Bound: fixed, the profile's, read as the server starts.
 	Words refusalWords `json:"words"`
 }
 
@@ -56,6 +58,8 @@ type safetyProfile struct {
 	// ServePending serves a blob before a classifier finds it clean: for sealed bytes, which no one checks.
 	ServePending bool `json:"servePending"`
 	// Classes names the clock class of a ticket about a blob by its label.
+	//
+	// Bound: fixed, the profile's, read as the server starts.
 	Classes map[string]string `json:"classes"`
 	// DefaultClass is the clock class of a ticket whose label Classes doesn't name.
 	DefaultClass string `json:"defaultClass"`
@@ -91,6 +95,9 @@ type quotaProfile struct {
 	Allowances []allowanceProfile `json:"allowances"`
 	// MaxStoredBytes is the most bytes the namespace stores; zero doesn't cap them.
 	MaxStoredBytes config.Size `json:"maxStoredBytes"`
+	// MaxStoredBlobs is the most blobs the namespace stores, whatever their size, which bounds the record of each
+	// that its index keeps in memory; zero keeps defaultMaxStoredBlobs.
+	MaxStoredBlobs int `json:"maxStoredBlobs"`
 	// MaxEntries is the most daily buckets kept at once; zero keeps ratelimit's default.
 	MaxEntries int `json:"maxEntries"`
 }
@@ -213,13 +220,22 @@ func (p profile) authConfig(hosts []string, known contract.KnownKeys) (blobauth.
 		ClockAhead: time.Duration(p.Auth.ClockAhead), MaxRemembered: p.Auth.MaxRemembered, Uploaders: uploaders}, nil
 }
 
-// quotaConfig is the namespace's quota.
+// defaultMaxStoredBlobs is the most blobs a namespace stores when its profile gives no bound: its index keeps a record
+// of each in memory, a few hundred bytes, so some hundreds of megabytes in all.
+const defaultMaxStoredBlobs = 1_000_000
+
+// quotaConfig is the namespace's quota, which caps the blobs it stores at defaultMaxStoredBlobs when the profile
+// gives no cap.
 func (p profile) quotaConfig() quota.Config {
 	allowances := make([]quota.Allowance, 0, len(p.Quota.Allowances))
 	for _, a := range p.Quota.Allowances {
 		allowances = append(allowances, quota.Allowance{Scope: a.Scope, BytesPerDay: int(a.BytesPerDay),
 			BlobsPerDay: a.BlobsPerDay, AtOnce: a.AtOnce})
 	}
+	maxBlobs := p.Quota.MaxStoredBlobs
+	if maxBlobs == 0 {
+		maxBlobs = defaultMaxStoredBlobs
+	}
 	return quota.Config{Allowances: allowances, MaxStoredBytes: int64(p.Quota.MaxStoredBytes),
-		MaxEntries: p.Quota.MaxEntries}
+		MaxStoredBlobs: maxBlobs, MaxEntries: p.Quota.MaxEntries}
 }

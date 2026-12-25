@@ -41,11 +41,12 @@ func TestTheProgramLogsItsCountsEachHourOnTheRequestsClock(t *testing.T) {
 		{"10:59:59, accepted", newRequest(t, last, clockAt(10, 59, 59), homeAddress), accepted(last)},
 		{"11:00, which ends the first hour, accepted in the second", newRequest(t, next, clockAt(11, 0, 0),
 			homeAddress), accepted(next)},
-		{"13:30, which ends one line for the 150 minutes from 11:00, refused in the next", newRequest(t, later,
+		{"13:30, which ends one line for the hours since 11:00, refused after it", newRequest(t, later,
 			clockAt(13, 30, 0), homeAddress), refused(later, "blocked: kind 7 is not accepted by this relay")},
 	})
 	log, status := p.end()
-	// The hours the requests skipped fold into one line that gives their length, as package counts writes them.
+	// The hours the requests skip fold into one line that gives their length, as relay/counts writes them; the part
+	// hour the program ends in isn't written.
 	want := "relay-policy seconds=3600 accepted=2 held=1 refused.kinds=1 refused.dates=1 refused.hold=0" +
 		" refused.other_rules=1 errors=2\n" +
 		"relay-policy seconds=9000 accepted=1 held=0 refused.kinds=0 refused.dates=0 refused.hold=0" +

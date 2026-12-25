@@ -37,8 +37,14 @@ type Decision func(bloblife.Record) (bloblife.Record, bloblife.Effects, error)
 // decision deletes again, never bytes no record names. When the Effects ask for a purge, the index owes one for the
 // blob, by its hash, type and size, until the server says it's done (Purged), however often it restarts.
 //
-// It compacts its journal as it grows, to the records it holds. Several goroutines may use an index at once, and
-// each decision waits for the one before it.
+// It keeps the blobs each key owns beside their records, so it gives a key's records (Owned) at the cost of that
+// key's blobs, however many the index holds. It compacts its journal as it grows, to the records it holds. Several
+// goroutines may use an index at once, and each decision waits for the one before it.
+//
+// Bound: what it keeps in memory, a record or a purge owed for each blob, and each of a record's owners, at most
+// bloblife.MostOwners a blob, grows with the blobs a server stores (Blobs), which the server caps with its quota
+// (quota.Config's MaxStoredBlobs), as TestTheIndexCountsItsBlobsAndThePurgesItOwes shows; it keeps a key only while a
+// record names it, as TestTheIndexKeepsAKeyOnlyWhileARecordNamesIt shows.
 type Index struct {
 	store Store
 	log   func(line string)
@@ -46,6 +52,7 @@ type Index struct {
 	lock    sync.Mutex
 	journal *journal.Journal[line]
 	records map[string]bloblife.Record
+	owned   map[string]map[string]bool  // the hashes of the blobs each key owns, by the key, as records gives them
 	bytes   int64                       // the size of the blobs records holds, as their records give it
 	owed    map[string]contract.BlobRef // the blobs a purge is owed for, by hash
 	lines   int                         // the journal's lines since it was last compacted
@@ -61,7 +68,7 @@ func OpenIndex(store Store, options journal.Options) (*Index, error) {
 		return nil, err
 	}
 	x := &Index{store: store, log: options.Log, journal: kept, records: map[string]bloblife.Record{},
-		owed: map[string]contract.BlobRef{}}
+		owned: map[string]map[string]bool{}, owed: map[string]contract.BlobRef{}}
 	err = kept.Replay(func(l line) error {
 		x.lines++
 		return x.replay(l)
@@ -87,14 +94,27 @@ func (x *Index) replay(l line) error {
 }
 
 // set keeps record, or none when it's the zero Record, and the purge owed, or none when it's the zero BlobRef, for
-// the blob hash names.
+// the blob hash names, and the blob among those of each key record names, and of no other.
 func (x *Index) set(hash string, record bloblife.Record, owed contract.BlobRef) {
-	x.bytes -= x.records[hash].Blob.Size
+	before := x.records[hash]
+	x.bytes -= before.Blob.Size
+	for _, owner := range before.Owners {
+		delete(x.owned[owner], hash)
+		if len(x.owned[owner]) == 0 {
+			delete(x.owned, owner)
+		}
+	}
 	if record.Blob.Hash == "" {
 		delete(x.records, hash)
 	} else {
 		x.records[hash] = clone(record)
 		x.bytes += record.Blob.Size
+		for _, owner := range record.Owners {
+			if x.owned[owner] == nil {
+				x.owned[owner] = map[string]bool{}
+			}
+			x.owned[owner][hash] = true
+		}
 	}
 	if owed.Hash == "" {
 		delete(x.owed, hash)
@@ -121,12 +141,39 @@ func (x *Index) Records() iter.Seq[bloblife.Record] {
 	return slices.Values(records)
 }
 
+// Owned gives the records of the blobs owner owns as Owned is called, in the order of their hashes. It reads only
+// those records, so it costs what owner's blobs do, however many others the index holds.
+func (x *Index) Owned(owner string) iter.Seq[bloblife.Record] {
+	x.lock.Lock()
+	hashes := slices.Sorted(maps.Keys(x.owned[owner]))
+	records := make([]bloblife.Record, 0, len(hashes))
+	for _, hash := range hashes {
+		records = append(records, clone(x.records[hash]))
+	}
+	x.lock.Unlock()
+	return slices.Values(records)
+}
+
 // Bytes is the size of the blobs the index holds a record of, as their records give it: what a quota counts as
 // stored. It's kept as each record changes, so reading it costs nothing.
 func (x *Index) Bytes() int64 {
 	x.lock.Lock()
 	defer x.lock.Unlock()
 	return x.bytes
+}
+
+// Blobs is how many blobs the index keeps anything of: a record, or a purge owed for a blob it no longer holds. It's
+// what a quota counts as the blobs stored (quota.Stored), so a cap on them bounds what the index keeps in memory.
+func (x *Index) Blobs() int {
+	x.lock.Lock()
+	defer x.lock.Unlock()
+	blobs := len(x.records)
+	for hash := range x.owed {
+		if _, held := x.records[hash]; !held {
+			blobs++
+		}
+	}
+	return blobs
 }
 
 // Update runs decide on the blob hash names, while it holds the index, and keeps what it returns, as Index says: the

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
 	"path/filepath"
 
 	"github.com/noidme-git/NamusKit/relay/contract"
@@ -12,21 +13,23 @@ import (
 
 // Client gives a control socket's ops to the service that listens on it, as the contract seams that do them
 // (Evicter, BlobRemover, Reconciler and HealthReporter), so the code that gives orders takes those seams. Each call
-// checks its values as the seam says, then that the socket and its folder are their owner's alone, and then makes a
-// connection of its own; so a service that isn't running, or that has started again, costs one call an error, and
-// the client nothing. Several goroutines may use a client at once.
+// checks its values as the seam says, then that the socket and its folder are their owner's alone, and that their
+// owner is the program's own user, and then makes a connection of its own; so a service that isn't running, or that
+// has started again, costs one call an error, and the client nothing. Several goroutines may use a client at once.
 //
 // A call returns ctx's error when ctx ends first; an answer that refuses the request or says the service failed as a
 // strict.Problem with the answer's words, which errors.Is finds among UnknownOp, Failed and the problems a service
-// gives; NotAnAnswer for a line that isn't an answer to the request; and an error from the system when it can't
-// reach the socket, as when the service isn't running.
+// gives; NotAnAnswer for a line that isn't an answer to the request; OpenFolder, OpenSocket, NotASocket or
+// ForeignOwner, sending nothing, for a socket it won't trust; and an error from the system when it can't reach the
+// socket, as when the service isn't running.
 type Client struct {
-	path string
+	path  string
+	owner int // the user's ID the socket and its folder must belong to: the program's own
 }
 
-// NewClient makes a client of the control socket at path.
+// NewClient makes a client of the control socket at path, which the program's own user must own.
 func NewClient(path string) *Client {
-	return &Client{path: path}
+	return &Client{path: path, owner: os.Geteuid()}
 }
 
 // Evict asks the service to evict e, as contract.Evicter says. It returns e's refusals, and sends nothing, for an
@@ -82,10 +85,10 @@ func (c *Client) call(ctx context.Context, r request) (response, error) {
 	if err != nil {
 		return response{}, err
 	}
-	if err := checkFolder(filepath.Dir(c.path)); err != nil {
+	if err := checkFolder(filepath.Dir(c.path), c.owner); err != nil {
 		return response{}, err
 	}
-	if err := checkSocket(c.path); err != nil {
+	if err := checkSocket(c.path, c.owner); err != nil {
 		return response{}, err
 	}
 	var dialer net.Dialer

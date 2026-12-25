@@ -87,6 +87,8 @@ func (s signer) signed(l line) (line, error) {
 }
 
 // keyring is the public keys a checkpoint may be signed with: the audit key's, and those of the keys it replaced.
+//
+// Bound: fixed, Options.AuditKey's and Options.Retired's, as Open reads them.
 type keyring struct {
 	audit string                       // the audit key's public half, as hex
 	keys  map[string]ed25519.PublicKey // every key's public half, by its hex

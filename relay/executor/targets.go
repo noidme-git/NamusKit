@@ -47,6 +47,8 @@ type Targets struct {
 	Cases *casejournal.Store
 	// Runners run the steps whose targets the operator's wiring makes, one for each kind: seal, forget, label,
 	// unlabel, notify-author and notify-reporter.
+	//
+	// Bound: fixed, the operator's wiring, one for each kind.
 	Runners map[plans.Kind]Runner
 }
 

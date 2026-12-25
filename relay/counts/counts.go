@@ -71,6 +71,8 @@ func (systemClock) Now() time.Time                         { return time.Now() }
 func (systemClock) After(d time.Duration) <-chan time.Time { return time.After(d) }
 
 // Counts are a program's named counters, written as one line an hour. Several goroutines may add to them at once.
+//
+// Bound: fixed, the names New is given.
 type Counts struct {
 	label  string
 	names  []string

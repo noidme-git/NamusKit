@@ -101,6 +101,9 @@ type Options struct {
 }
 
 // Store is a matcher's watches. Several goroutines may use it at once.
+//
+// Bound: Limits' MaxWatches in all and MaxPerOwner for each owner, past which Put refuses, as
+// TestTheStoreKeepsToItsLimits shows; owned and cells index the watches alone.
 type Store struct {
 	journal *journal.Journal[record]
 	name    string
