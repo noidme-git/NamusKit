@@ -1,6 +1,7 @@
 package casejournal
 
 import (
+	"iter"
 	"slices"
 	"time"
 
@@ -32,9 +33,13 @@ func (f CaseFile) clone() CaseFile {
 }
 
 // index is the cases the journal's lines have opened, as they stand, by ticket number, and by each of their traces.
+//
+// Bound: Options.MaxCases cases and Options.MaxTraces traces, past which the store refuses a line that would add one
+// (ErrFull), as TestTheStoreKeepsToItsBounds shows.
 type index struct {
 	files  map[cases.TicketNumber]CaseFile
 	traced map[trace]map[cases.TicketNumber]bool
+	traces int // each value of each case's traces, once: what traced holds in all
 }
 
 // trace is one value of a case's traces, and its kind.
@@ -165,16 +170,40 @@ func (x *index) has(n cases.TicketNumber) bool {
 // put keeps file in the index, in place of any with its number, under each of its traces.
 func (x *index) put(file CaseFile) {
 	x.files[file.Number] = file
-	for _, kind := range []struct {
-		kind   traceKind
-		values []string
-	}{{traceOwner, file.Traces.Owners}, {traceDevice, file.Traces.Devices}, {traceBlob, file.Traces.Blobs}} {
-		for _, value := range kind.values {
-			at := trace{kind.kind, value}
-			if x.traced[at] == nil {
-				x.traced[at] = map[cases.TicketNumber]bool{}
-			}
+	for at := range traceValues(file.Traces) {
+		if x.traced[at] == nil {
+			x.traced[at] = map[cases.TicketNumber]bool{}
+		}
+		if !x.traced[at][file.Number] {
 			x.traced[at][file.Number] = true
+			x.traces++
+		}
+	}
+}
+
+// added is how many traces file would add to the index: the values of its traces the index doesn't hold for it.
+func (x *index) added(file CaseFile) int {
+	added := 0
+	for at := range traceValues(file.Traces) {
+		if !x.traced[at][file.Number] {
+			added++
+		}
+	}
+	return added
+}
+
+// traceValues gives each value of t, with its kind.
+func traceValues(t Traces) iter.Seq[trace] {
+	return func(yield func(trace) bool) {
+		for _, kind := range []struct {
+			kind   traceKind
+			values []string
+		}{{traceOwner, t.Owners}, {traceDevice, t.Devices}, {traceBlob, t.Blobs}} {
+			for _, value := range kind.values {
+				if !yield(trace{kind.kind, value}) {
+					return
+				}
+			}
 		}
 	}
 }

@@ -37,6 +37,8 @@ const (
 	ErrNoCase Error = "casejournal: no case has the ticket number"
 	// ErrDuplicate is a case whose ticket number a case in the store has already.
 	ErrDuplicate Error = "casejournal: a case whose ticket number another case has"
+	// ErrFull is a case, or a trace, past what the store keeps: Options.MaxCases cases, or Options.MaxTraces traces.
+	ErrFull Error = "casejournal: as many cases, or traces, as the store keeps"
 	// ErrActor is an actor a change can't be by: one that isn't a member of staff or a module, as Actor says, or the
 	// journal's own, which writes the store's own lines alone.
 	ErrActor Error = "casejournal: not an actor: staff or system, a colon, and a name of ASCII letters, digits, " +
@@ -49,6 +51,12 @@ const (
 	ErrNoOp Error = "casejournal: no op"
 )
 
+// DefaultMaxCases is the most cases a store keeps when its options give no other.
+const DefaultMaxCases = 100_000
+
+// DefaultMaxTraces is the most traces a store keeps, every case's together, when its options give no other.
+const DefaultMaxTraces = 1_000_000
+
 // Options say where a store keeps its journal, and what it takes from the program.
 type Options struct {
 	// Dir is the folder the journal is in. It must be there already, and be the program's own.
@@ -59,7 +67,16 @@ type Options struct {
 	// call that would is refused, with cases.BadTime, or for OpenCase with cases.Open's refusal.
 	Now func() time.Time
 	// Table is the clocks a case opens on, by its class (package cases); nil opens every case on no clock.
+	//
+	// Bound: fixed, the classes the operator's table gives.
 	Table cases.Table
+	// MaxCases is the most cases the store keeps, each in its index, in memory, for good: once it keeps that many,
+	// OpenCase refuses another with ErrFull, so an intake flooded with reports stops opening cases rather than the
+	// program running out of memory. A journal that holds more still opens. Zero means DefaultMaxCases.
+	MaxCases int
+	// MaxTraces is the most traces the store keeps, every case's together, each value of each case once: a case's
+	// opening, or a Trace, that would take it past that is refused with ErrFull. Zero means DefaultMaxTraces.
+	MaxTraces int
 	// AuditKey is the key the store signs its checkpoints with, from its key file (package keyfile): an Ed25519
 	// private key, as PKCS #8 in PEM, as `openssl genpkey -algorithm ed25519` writes it. The store won't open without
 	// it.
@@ -85,10 +102,13 @@ type Options struct {
 type Store struct {
 	journal *journal.Journal[line]
 	now     func() time.Time
-	table   cases.Table
-	signer  signer
-	keys    keyring
-	log     func(line string)
+	// Bound: fixed, Options.Table.
+	table     cases.Table
+	maxCases  int
+	maxTraces int
+	signer    signer
+	keys      keyring
+	log       func(line string)
 
 	lock         sync.RWMutex
 	index        *index
@@ -108,6 +128,12 @@ type Store struct {
 func Open(o Options) (*Store, error) {
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	if o.MaxCases <= 0 {
+		o.MaxCases = DefaultMaxCases
+	}
+	if o.MaxTraces <= 0 {
+		o.MaxTraces = DefaultMaxTraces
 	}
 	audit, err := signerOf(o.AuditKey)
 	if err != nil {
@@ -134,13 +160,15 @@ func Open(o Options) (*Store, error) {
 		o.Log("casejournal: lines after the last checkpoint, taken unsigned for the next to sign: " +
 			strconv.Itoa(unsigned))
 	}
-	return &Store{journal: j, now: o.Now, table: o.Table, signer: audit, keys: keys, log: o.Log, index: walk.index,
-		head: walk.report.Last, checkpointed: walk.checkpoint, first: walk.first.At}, nil
+	return &Store{journal: j, now: o.Now, table: o.Table, maxCases: o.MaxCases, maxTraces: o.MaxTraces, signer: audit,
+		keys: keys, log: o.Log, index: walk.index, head: walk.report.Last, checkpointed: walk.checkpoint,
+		first: walk.first.At}, nil
 }
 
 // OpenCase opens c, as cases.Open does at the store's time on its table, writes the line that opens it, by the
 // actor by, and gives the case file it makes. It refuses an actor a change can't be by (ErrActor), a case whose
-// ticket number another case in the store has (ErrDuplicate), and with cases.Open's refusals, a case it can't open.
+// ticket number another case in the store has (ErrDuplicate), a case past Options.MaxCases, or one whose subject's
+// traces would take the store past Options.MaxTraces (ErrFull), and with cases.Open's refusals, a case it can't open.
 func (s *Store) OpenCase(c cases.Case, by Actor) (CaseFile, error) {
 	if !by.mayChange() {
 		return CaseFile{}, ErrActor
@@ -162,8 +190,9 @@ func (s *Store) OpenCase(c cases.Case, by Actor) (CaseFile, error) {
 
 // Apply makes the change op to the case numbered n, at the store's time, by the actor by: it writes the op's line,
 // and gives the case file it makes. It refuses an actor a change can't be by (ErrActor), the zero Op (ErrNoOp), a
-// number no case has (ErrNoCase), and with the case's own refusal, an op the case doesn't allow, such as a move the
-// states don't. A refused op writes nothing.
+// number no case has (ErrNoCase), a Trace whose new values would take the store past Options.MaxTraces (ErrFull), and
+// with the case's own refusal, an op the case doesn't allow, such as a move the states don't. A refused op writes
+// nothing.
 func (s *Store) Apply(n cases.TicketNumber, op Op, by Actor) (CaseFile, error) {
 	if !by.mayChange() {
 		return CaseFile{}, ErrActor
@@ -238,6 +267,10 @@ func (s *Store) write(l line) (CaseFile, error) {
 	file, err := s.index.next(l)
 	if err != nil {
 		return CaseFile{}, err
+	}
+	if !s.index.has(file.Number) && len(s.index.files) >= s.maxCases ||
+		s.index.traces+s.index.added(file) > s.maxTraces {
+		return CaseFile{}, ErrFull
 	}
 	if err := s.appendLine(l); err != nil {
 		return CaseFile{}, err
