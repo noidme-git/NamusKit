@@ -55,8 +55,9 @@ type Options struct {
 //     order, each named as its tag;
 //   - the text each key in Metadata gives in the event's content, a JSON object, in the order Metadata lists them,
 //     each named as its key: each time the object gives the key, and under the key in any case, as a reader may
-//     take any of them, and one folds case, and only a value that is text. Content that isn't a JSON object gives
-//     what it gives before it stops being one.
+//     take any of them, and one folds case, and only a value that is text. The rule refuses an event whose content
+//     isn't one whole JSON object, with nothing before or after it but JSON's white space, as another reader may
+//     read names in it that this one doesn't.
 type KindFields struct {
 	// Kinds are the kinds of the events it reads; no kind is in two entries.
 	Kinds []nostr.Kind `json:"kinds"`
@@ -77,7 +78,7 @@ type KindFields struct {
 // ClassAction is what the rule does with some classes of what the screen finds.
 type ClassAction struct {
 	// Classes are the classes, as the screen's detectors and list entries name them, such as "contact"; no class is in
-	// two entries.
+	// two entries, and none is named as one of the rule's own answers are (ReservedClass).
 	Classes []string `json:"classes"`
 	// Action is what the rule does with what the screen finds of them.
 	Action Action `json:"action"`
@@ -287,8 +288,8 @@ func (r *rule) readActions(o *profile.Options, entries []ClassAction, read map[s
 }
 
 // readClasses records made as what the rule does with classes, a list at path, refusing there an empty list
-// (NoClasses), and, each at its index, a class a rule can't be named for (BadClass) and one the rule's actions name
-// already (RepeatedClass).
+// (NoClasses), and, each at its index, a class a rule can't be named for (BadClass), one named as the rule's own
+// answers are (ReservedClass), and one the rule's actions name already (RepeatedClass).
 func (r *rule) readClasses(o *profile.Options, path string, classes []string, made *classAction) {
 	if len(classes) == 0 {
 		o.Refuse(path, NoClasses)
@@ -299,6 +300,8 @@ func (r *rule) readClasses(o *profile.Options, path string, classes []string, ma
 		switch {
 		case !isRuleName(class):
 			o.Refuse(at, BadClass)
+		case class == metadataReason:
+			o.Refuse(at, ReservedClass)
 		case isNamed:
 			o.Refuse(at, RepeatedClass)
 		default:

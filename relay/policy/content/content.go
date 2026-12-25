@@ -12,6 +12,10 @@ import (
 // draftSource names the part of the relay that writes the rule's drafts: its write policy.
 const draftSource = "policy"
 
+// metadataReason is why the rule refuses an event whose metadata it can't read whole, after its ID in the refusal's
+// rule: "<id>.metadata", at the content. No class takes the name (ReservedClass).
+const metadataReason = "metadata"
+
 // rule is the content rule, made from its options: what it reads of each kind, the screen it reads with, what it does
 // with each class, and where its drafts go.
 type rule struct {
@@ -50,20 +54,25 @@ func (r *rule) ID() string {
 }
 
 // Check reads the fields the rule reads of an event of a kind its options list, and gives the verdict of the first
-// finding whose action refuses, outright or in silence, else of the first whose action holds. It has no opinion on an
-// event that nothing it finds refuses or holds, nor on one of a kind it reads nothing of; what it finds to flag it
-// keeps for Commit, unless a moderator approved the event.
+// finding whose action refuses, outright or in silence, else of the first whose action holds. It refuses, in its own
+// words, an event whose metadata it reads from content that isn't one whole JSON object. It has no opinion on an event
+// that nothing it finds refuses or holds, nor on one of a kind it reads nothing of; what it finds to flag it keeps for
+// Commit, unless a moderator approved the event.
 func (r *rule) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 	r.pending = flagged{}
 	read, isRead := r.reads[in.Event.Kind]
 	if !isRead {
 		return policy.Verdict{}, false
 	}
+	fields, isWhole := read.fields(in.Event)
+	if !isWhole {
+		return r.refusal(policy.Reject, defaultWords, metadataReason, contentField), true
+	}
 	var findings []detect.Finding
 	if read.join {
-		findings = r.screen.FindJoined(read.fields(in.Event)...)
+		findings = r.screen.FindJoined(fields...)
 	} else {
-		findings = r.screen.Find(read.fields(in.Event)...)
+		findings = r.screen.Find(fields...)
 	}
 	held := ""
 	var flags []flag
@@ -74,9 +83,9 @@ func (r *rule) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 		}
 		switch a.action {
 		case Reject:
-			return r.refusal(policy.Reject, a, found), true
+			return r.refusal(policy.Reject, a.words, found.Class, found.Field), true
 		case Shadow:
-			return r.refusal(policy.ShadowReject, a, found), true
+			return r.refusal(policy.ShadowReject, a.words, found.Class, found.Field), true
 		case Hold:
 			if held == "" {
 				held = found.Class
@@ -96,11 +105,11 @@ func (r *rule) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 	return policy.Verdict{}, false
 }
 
-// refusal is the verdict that refuses an event for what the screen found, as action, in a's words: invalid, with the
-// rule "<id>.<class>" and the field it was found in.
-func (r *rule) refusal(action policy.Action, a *classAction, found detect.Finding) policy.Verdict {
-	return policy.Verdict{Action: action, Reason: nostr.Reason{Code: nostr.CodeInvalid, Words: a.words,
-		Rule: r.id + "." + found.Class, Field: found.Field}}
+// refusal is the verdict that refuses an event as action, in words: invalid, with the rule "<id>.<why>", why being
+// the class the screen found or the rule's own reason, and the field.
+func (r *rule) refusal(action policy.Action, words, why, field string) policy.Verdict {
+	return policy.Verdict{Action: action, Reason: nostr.Reason{Code: nostr.CodeInvalid, Words: words,
+		Rule: r.id + "." + why, Field: field}}
 }
 
 // Commit opens a draft for each class and field Check found to flag in the event its chain accepted: about the event,

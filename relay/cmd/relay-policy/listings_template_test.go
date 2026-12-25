@@ -91,9 +91,9 @@ func decideListing(c *chain.Chain, f *policytest.Facts, seed string, event nostr
 // currency where its category needs one, and none where it takes none. Its text is screened: contact details are
 // refused, and a reserved name is a profile's concern alone. A new key's first listing waits for review. A profile
 // may not give contact details, nor a reserved name as any of its names, NIP-24's deprecated ones too, which only the
-// operators' keys may, and a link in its about passes unflagged. A deletion needs its k; labels come only from
-// moderators and documents only from operators, whose lists ship empty; other kinds are refused. No refusal or hold
-// opens a draft.
+// operators' keys may, and a link in its about passes unflagged; metadata that isn't one whole JSON object is
+// refused. A deletion needs its k; labels come only from moderators and documents only from operators, whose lists
+// ship empty; other kinds are refused. No refusal or hold opens a draft.
 func TestThePublicListingsTemplate(t *testing.T) {
 	const held = "restricted: held for review [hold.new-key]"
 	listingOf := func(tags [][]string, content string) nostr.Event {
@@ -166,6 +166,8 @@ func TestThePublicListingsTemplate(t *testing.T) {
 		{"one with a phone number in its about", of(0, `{"name": "bob", "about": "call 98765 43210"}`),
 			"invalid: contact details aren't allowed [content.contact@about]"},
 		{"one with a link in its about", of(0, `{"name": "bob", "about": "see https://example.com/bob"}`), "accept"},
+		{"one whose metadata starts with a byte order mark, which some readers skip", of(0,
+			"\ufeff"+`{"name": "Support"}`), "invalid: this text isn't allowed [content.metadata@content]"},
 		{"a deletion of a listing, with its k", of(5, "", []string{"e", strings.Repeat("cd", 32)},
 			[]string{"k", "30402"}), "accept"},
 		{"one with no k", of(5, "", []string{"e", strings.Repeat("cd", 32)}),

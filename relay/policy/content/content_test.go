@@ -88,6 +88,7 @@ const (
 	refusedReserved = "invalid: this name is kept for the relay's operators [content.reserved-name@name]"
 	heldListed      = "restricted: held for review [hold.content.listed]"
 	hushed          = "invalid: this text isn't allowed [content.hushed@content]"
+	refusedMetadata = "invalid: this text isn't allowed [content.metadata@content]"
 )
 
 // rule is a profile's entry for a content rule with options.

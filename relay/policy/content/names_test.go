@@ -33,12 +33,56 @@ func TestAReservedNameIsRefusedInAProfileFromAKeyThatIsntAnOperators(t *testing.
 			"reject " + refusedReserved},
 		{"one with a letter that folds to the key's", bob, `{"diſplay_name": "support"}`, "reject " + atDisplayName},
 		{"a key that folds to no name the rule reads", bob, `{"named": "support"}`, "accept"},
-		{"metadata that isn't an object", bob, `"support"`, "accept"},
-		{"metadata that isn't JSON", bob, `name: support`, "accept"},
-		{"metadata that stops being JSON after the name", bob, `{"name": "support", "about": `,
-			"reject " + refusedReserved},
 		{"contact details in an operator's about", operator, `{"name": "ops", "about": "call 1234 5678"}`,
 			"reject invalid: contact details aren't allowed [content.contact@about]"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			c := chainOf(t, new(inbox).open, rule(standard))
+			in := test.by.Input(metadata(test.metadata), noon)
+			if got := answer(decide(c, &policytest.Facts{}, in)); got != test.want {
+				t.Errorf("got %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+// TestMetadataThatIsntOneWholeJSONObjectIsRefused: the rule reads a profile's metadata only when its content is one
+// whole JSON object, with nothing before or after it but JSON's white space. Content it can't read so, it refuses in
+// its own words, at the content, from any key: another reader may read it otherwise, as one skips a byte order mark
+// and one reads characters between NULs as UTF-16, and find a name there the rule never saw.
+func TestMetadataThatIsntOneWholeJSONObjectIsRefused(t *testing.T) {
+	// utf16 is text as UTF-16 writes it, each character a NUL and its byte in an order: little-endian, the NUL after.
+	utf16 := func(text string, littleEndian bool) string {
+		var written []byte
+		for _, b := range []byte(text) {
+			if littleEndian {
+				written = append(written, b, 0)
+			} else {
+				written = append(written, 0, b)
+			}
+		}
+		return string(written)
+	}
+	tests := []struct {
+		name     string
+		by       policytest.Sender
+		metadata string
+		want     string
+	}{
+		{"one object, with white space around it", bob, " \t\r\n{\"name\": \"bob\"}\n ", "accept"},
+		{"an empty object", bob, `{}`, "accept"},
+		{"a byte order mark before the object", bob, "\ufeff" + `{"name": "Support"}`, "reject " + refusedMetadata},
+		{"the object in UTF-16, little-endian", bob, utf16(`{"name": "Support"}`, true), "reject " + refusedMetadata},
+		{"the object in UTF-16, big-endian", bob, utf16(`{"name": "Support"}`, false), "reject " + refusedMetadata},
+		{"a second object after it", bob, `{"name": "bob"} {"name": "support"}`, "reject " + refusedMetadata},
+		{"text after it", bob, `{"name": "bob"} support`, "reject " + refusedMetadata},
+		{"metadata that stops being JSON after the name", bob, `{"name": "support", "about": `,
+			"reject " + refusedMetadata},
+		{"metadata that isn't an object", bob, `"support"`, "reject " + refusedMetadata},
+		{"metadata that isn't JSON", bob, `name: support`, "reject " + refusedMetadata},
+		{"no metadata at all", bob, ``, "reject " + refusedMetadata},
+		{"metadata that isn't JSON, from an operator's key", operator, `name: ops`, "reject " + refusedMetadata},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

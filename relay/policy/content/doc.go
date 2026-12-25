@@ -20,6 +20,11 @@
 // the only fields it reads its classes in, such as a profile's names for reserved names, and keys it exempts, such as
 // the operators', whose events it reads as if it weren't there.
 //
+// It reads metadata only from content that is one whole JSON object, with nothing before or after it but JSON's white
+// space. Another reader may read other content otherwise, as one skips a byte order mark and one reads UTF-16, and
+// show a name the rule never saw, so the rule refuses such an event, from any key, in its own words, as in
+// "invalid: this text isn't allowed [content.metadata@content]".
+//
 // Nothing it answers repeats what the event holds, as a reason's words never do (nostr.Reason): a refusal gives its
 // entry's words, or the rule's own, and the rule "<id>.<class>" with the field, as in
 // "invalid: contact details aren't allowed [content.contact@content]"; a hold names the class alone, as in
