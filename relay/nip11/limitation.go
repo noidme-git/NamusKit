@@ -18,7 +18,8 @@ type Limitation struct {
 	MaxLimit int
 	// DefaultLimit is the most stored events one filter is served when it asks for no limit (default_limit).
 	DefaultLimit int
-	// MaxFilters is the most filters one request may hold (max_filters).
+	// MaxFilters is the most filters one request may hold (max_filters, which an earlier NIP-11 named and relays
+	// still publish).
 	MaxFilters int
 	// MaxFilterValues is the most values one filter may hold across all its lists: its IDs, its authors, its kinds
 	// and every tag's values together (the extension max_filter_values).
