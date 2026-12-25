@@ -12,7 +12,8 @@ import NamusKitCore
 /// ```
 ///
 /// A failed operation changes nothing in the store underneath. A failure the test set comes first; without one, the
-/// store underneath applies its own rules, its path rules included. Every call is counted, failed ones too.
+/// store underneath applies its own rules, its path rules included. Every call is counted once it returns, failed ones
+/// too, so a test that waits for a count, such as with `eventually`, then finds what those calls wrote in the store.
 public final class FaultInjectingFileStore: FileStore {
     /// An operation on the store.
     public enum Operation: Sendable, Hashable, CaseIterable {
@@ -53,7 +54,8 @@ public final class FaultInjectingFileStore: FileStore {
         faults.removeAll()
     }
 
-    /// How many times `operation` was called, failed calls included.
+    /// How many calls to `operation` have returned, failed calls included. A call still under way isn't counted until
+    /// it returns, so once a test sees a count, what those calls changed is in the store underneath.
     ///
     /// - Parameter operation: The operation to count.
     public func callCount(of operation: Operation) -> Int {
@@ -64,39 +66,34 @@ public final class FaultInjectingFileStore: FileStore {
     ///
     /// - Throws: The error set for ``Operation/load``, or what the store underneath throws.
     public func load(_ path: String) throws -> Data? {
-        try faults.check(.load)
-        return try base.load(path)
+        try faults.perform(.load) { try base.load(path) }
     }
 
     /// Saves `data` to the file at `path`.
     ///
     /// - Throws: The error set for ``Operation/save``, or what the store underneath throws.
     public func save(_ data: Data, to path: String) throws {
-        try faults.check(.save)
-        try base.save(data, to: path)
+        try faults.perform(.save) { try base.save(data, to: path) }
     }
 
     /// Removes the file or directory at `path`, with everything in it. Does nothing when there's nothing there.
     ///
     /// - Throws: The error set for ``Operation/remove``, or what the store underneath throws.
     public func remove(_ path: String) throws {
-        try faults.check(.remove)
-        try base.remove(path)
+        try faults.perform(.remove) { try base.remove(path) }
     }
 
     /// The names of the files and directories directly inside the directory at `path`, sorted.
     ///
     /// - Throws: The error set for ``Operation/contentsOfDirectory``, or what the store underneath throws.
     public func contentsOfDirectory(at path: String) throws -> [String] {
-        try faults.check(.contentsOfDirectory)
-        return try base.contentsOfDirectory(at: path)
+        try faults.perform(.contentsOfDirectory) { try base.contentsOfDirectory(at: path) }
     }
 
     /// Removes every file and directory in the store.
     ///
     /// - Throws: The error set for ``Operation/removeAll``, or what the store underneath throws.
     public func removeAll() throws {
-        try faults.check(.removeAll)
-        try base.removeAll()
+        try faults.perform(.removeAll) { try base.removeAll() }
     }
 }
