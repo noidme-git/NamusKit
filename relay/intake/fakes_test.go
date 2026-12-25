@@ -14,6 +14,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/testkit"
+	"github.com/noidme-git/NamusKit/relay/wrap"
 )
 
 // errTaken is the fake case store's refusal of a case whose ticket number another case holds, as the case journal's
@@ -124,15 +125,22 @@ var oneReport = []string{intake.ReportMaterial, intake.ReporterMaterial}
 
 // The keys the tests use: the operator's report key, the person who reports, and the seller they report.
 var (
-	reportKey = contracttest.NewMailbox("report key", nil)
-	reporter  = contracttest.NewMailbox("reporter", nil)
-	seller    = contracttest.NewMailbox("seller", nil).PublicKey()
+	reportKey = testMailbox("report key")
+	reporter  = testMailbox("reporter")
+	seller    = testMailbox("seller").PublicKey()
 	// reporterSigner is the reporter's key as a signer, for the reports they publish.
 	reporterSigner = nostrtest.NewSigner("reporter")
 )
 
 // start is when every test's clock starts.
 var start = time.Date(2027, 1, 15, 9, 30, 0, 0, time.UTC)
+
+// testMailbox is the mailbox of the key seed works out, recording no calls, which dates each seal and wrap it makes
+// up to wrap's default spread before start. It seals text of up to 1 MiB, past NIP-44's usual 65,535 bytes, as a
+// reporter's device must to send a report with as much evidence as an intake takes by default.
+func testMailbox(seed string) *contracttest.Mailbox {
+	return contracttest.NewMailbox(seed, nil, func() time.Time { return start }, wrap.Options{MaxSealed: 1 << 20})
+}
 
 // testCatalogue is the operator's catalogue the tests report against: scam, for items and messages, on the standard
 // clock; and harm, for every kind of subject, on the urgent clock.

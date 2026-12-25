@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
-	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
 	"github.com/noidme-git/NamusKit/relay/holds"
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -18,7 +17,7 @@ import (
 )
 
 // oneTimeKey is a key a reporter's device made for one report alone, as it seals a report for an anonymous reason.
-var oneTimeKey = contracttest.NewMailbox("one-time key", nil)
+var oneTimeKey = testMailbox("one-time key")
 
 // withAnonymousReason adds an anonymous reason to an intake's catalogue: unsafe, for every kind of subject, on the
 // urgent clock.

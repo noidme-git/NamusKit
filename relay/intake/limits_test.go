@@ -7,13 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
 // neighbour is another reporter, on another key.
-var neighbour = contracttest.NewMailbox("neighbour", nil)
+var neighbour = testMailbox("neighbour")
 
 // withLimits sets an intake's limits.
 func withLimits(limits intake.Limits) func(*intake.Options) {
