@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/follow"
@@ -169,5 +170,70 @@ func TestASecondThatHoldsAWholePageIsReadWhole(t *testing.T) {
 	}
 	if got, want := wholeSeconds(uncapped.Requests()), []int64{at(-100)}; !slices.Equal(got, want) {
 		t.Errorf("read whole the seconds %v, want %v", got, want)
+	}
+}
+
+// openReads is a relay that counts its stored reads being ranged: those the follower hasn't let go yet.
+type openReads struct {
+	*followtest.Source
+	open atomic.Int32
+}
+
+func (s *openReads) Events(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[nostr.Event, error], error) {
+	events, err := s.Source.Events(ctx, f, live)
+	if err != nil || live {
+		return events, err
+	}
+	return func(yield func(nostr.Event, error) bool) {
+		s.open.Add(1)
+		defer s.open.Add(-1)
+		for e, err := range events {
+			if !yield(e, err) {
+				return
+			}
+		}
+	}, nil
+}
+
+func TestAFollowerTakesAPageWholeBeforeItHandsItsEventsOn(t *testing.T) {
+	tests := []struct {
+		name      string
+		stored    []nostr.Event
+		want      []int // the events handed on
+		whileOpen []int // those handed on while their read was still being ranged
+	}{
+		{"pages of seconds apart", []nostr.Event{event(1, note, at(-500)), event(2, note, at(-400)),
+			event(3, note, at(-300)), event(4, note, at(-200)), event(5, note, at(-100))}, []int{5, 4, 3, 2, 1}, nil},
+		{"a second that holds a whole page, read again whole as it comes", []nostr.Event{event(1, note, at(-100)),
+			event(2, note, at(-100)), event(3, note, at(-100)), event(4, note, at(-200))}, []int{1, 2, 3, 4},
+			[]int{3}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			source := &openReads{Source: fake(test.stored...)}
+			follower, err := follow.New(source, kinds(note), follow.Options{Mode: follow.BackfillOnly, Page: 2,
+				Clock: newWatchedClock()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var handed, whileOpen []int
+			err = follower.Run(t.Context(), func(e nostr.Event) error {
+				n := numbers([]string{e.ID})[0]
+				handed = append(handed, n)
+				if source.open.Load() > 0 {
+					whileOpen = append(whileOpen, n)
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatalf("Run returned %v, want nil once it had backfilled", err)
+			}
+			if !slices.Equal(handed, test.want) {
+				t.Errorf("handed on %v, want %v", handed, test.want)
+			}
+			if !slices.Equal(whileOpen, test.whileOpen) {
+				t.Errorf("handed on %v while their read was open, want %v", whileOpen, test.whileOpen)
+			}
+		})
 	}
 }

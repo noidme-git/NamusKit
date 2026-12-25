@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"iter"
+	"math"
 	"sync"
 	"time"
 
@@ -20,15 +21,26 @@ const DefaultPing = 30 * time.Second
 // serves them all.
 const subscription = "follow"
 
+// subscriptionOverhead is how much longer a relay's message of an event to a read, ["EVENT","follow",e], is than the
+// message the relay took the event in, ["EVENT",e]: the ID, its two quotes and a comma, as JSON writes the ID's plain
+// letters as they are.
+const subscriptionOverhead = int64(len(subscription) + 3)
+
 // SocketOptions say how a socket source reaches its relay.
 type SocketOptions struct {
 	// Dial is how each read's connection opens and waits: MaxMessage, the relay's max_message_length, which it must
-	// give; the clock its waits and pings are timed on, nil meaning the system's; and the TLS and dialer of a wss://
-	// URL.
+	// give, and to which the source adds what its subscription ID adds to each event the relay sends it; the clock
+	// its waits and pings are timed on, nil meaning the system's; Random, which keys each handshake and masks the
+	// frames sent, nil meaning crypto/rand; and the TLS and dialer of a wss:// URL. Reads run at once, each on a
+	// connection of its own that draws on the one clock and Random, so both must be safe for concurrent use, as the
+	// system's clock and crypto/rand are.
 	Dial ws.DialOptions
 	// Ping is how long a read waits between pings, and for each pong, before it takes the relay as one that stopped
-	// answering and ends with ws.ErrNoPong; zero means DefaultPing. A pong is read as the read's events are, so a
-	// handler that holds one event for longer ends the read too, and the follower reads again.
+	// answering and ends with ws.ErrNoPong; zero means DefaultPing. A pong is read only after every message the relay
+	// sent before it, so a reader that takes longer than Ping over those ends the read too. A follower takes each page
+	// whole before it hands any of it on, and its queue takes the live read's events as they come, so handle's time
+	// counts only in a second read whole, whose events it hands on as they come: there, handing on those the relay
+	// sent before a pong must take less than Ping.
 	Ping time.Duration
 }
 
@@ -62,6 +74,8 @@ func NewSocketSource(url string, opts SocketOptions) (*SocketSource, error) {
 	if opts.Dial.MaxMessage <= 0 || opts.Ping < 0 {
 		return nil, ErrOptions
 	}
+	// The relay's max_message_length bounds the messages it takes, ["EVENT",e] among them, not what it sends a read.
+	opts.Dial.MaxMessage += min(subscriptionOverhead, math.MaxInt64-opts.Dial.MaxMessage)
 	if opts.Dial.Clock == nil {
 		opts.Dial.Clock = systemClock{}
 	}

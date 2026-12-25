@@ -217,17 +217,27 @@ func sameFolder(a, b string) bool {
 }
 
 func TestAScanKeepsToWhatItsCommandPrints(t *testing.T) {
-	two := int64(2)
+	two, three := int64(2), int64(3)
 	long := event(3, note, 3)
 	long.Content = strings.Repeat("x", 600)
 	tests := []struct {
 		name    string
 		script  fakeScanScript
+		ids     []string
 		limit   *int64
 		maxLine int
 		want    []int
 		wantErr error
 	}{
+		{name: "a read of IDs its limit can't cut comes in any order, as a relay may look them up by ID",
+			script: fakeScanScript{"out": printed(event(1, note, 1), event(3, note, 3))},
+			ids:    ids(1, 2, 3), limit: &three, want: []int{1, 3}},
+		{name: "a read of IDs with no limit comes in any order too",
+			script: fakeScanScript{"out": printed(event(1, note, 1), event(3, note, 3))},
+			ids:    ids(1, 3), want: []int{1, 3}},
+		{name: "a read of more IDs than its limit must come newest first, as the limit keeps the newest",
+			script: fakeScanScript{"out": printed(event(1, note, 1), event(2, note, 2), event(3, note, 3))},
+			ids:    ids(1, 2, 3), limit: &two, want: []int{1}, wantErr: follow.ErrScanOutput},
 		{name: "it stops at the limit, as the command's newest come first",
 			script: fakeScanScript{"out": printed(event(3, note, 3), event(2, note, 2), event(1, note, 1))},
 			limit:  &two, want: []int{3, 2}},
@@ -256,8 +266,8 @@ func TestAScanKeepsToWhatItsCommandPrints(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			source, _ := scanSource(t, test.script, []string{"scan"}, follow.ScanOptions{MaxLine: test.maxLine})
-			events, err := source.Events(t.Context(), nostr.Filter{Kinds: []nostr.Kind{note}, Limit: test.limit},
-				false)
+			events, err := source.Events(t.Context(), nostr.Filter{IDs: test.ids, Kinds: []nostr.Kind{note},
+				Limit: test.limit}, false)
 			if err != nil {
 				t.Fatal(err)
 			}

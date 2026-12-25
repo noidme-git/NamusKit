@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"iter"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -313,6 +314,66 @@ func TestASocketSourceKeepsToWhatARelaySends(t *testing.T) {
 			if got.err != nil && (strings.Contains(got.err.Error(), "slow down") ||
 				strings.Contains(got.err.Error(), "who are you")) {
 				t.Errorf("the error %q repeats the relay's words", got.err)
+			}
+		})
+	}
+}
+
+func TestASocketSourceReadsAnEventTheRelayTookAtItsLimit(t *testing.T) {
+	const limit = 4096
+	// sized is an event with as much content as makes the message its author publishes, ["EVENT",e], size bytes long.
+	sized := func(size int) nostr.Event {
+		e := event(1, note, at(0))
+		written, _ := e.MarshalJSON()
+		e.Content = strings.Repeat("a", size-len(`["EVENT",`+string(written)+`]`))
+		return e
+	}
+	tests := []struct {
+		name       string
+		maxMessage int64   // the relay's max_message_length, as the socket source is given it
+		published  int     // how long ["EVENT",e] is, as its author published it
+		want       []int   // the events the read gives
+		wantCode   ws.Code // the close code the read ends with; zero: it ends at EOSE
+	}{
+		{"an event the relay took at its limit", limit, limit, []int{1}, 0},
+		{"an event a byte over the limit, which the relay never took", limit, limit + 1, nil, ws.MessageTooBig},
+		{"a limit as large as a message's length can be", math.MaxInt64, limit, []int{1}, 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			e := sized(test.published)
+			url := relayAt(t, func(conn *ws.Conn) {
+				if _, _, err := conn.Read(); err != nil {
+					return
+				}
+				send(conn, eventMessage("follow", e))
+				send(conn, `["EOSE","follow"]`)
+				for {
+					if _, _, err := conn.Read(); err != nil {
+						return
+					}
+				}
+			})
+			opts := socketOptions(testkit.NewManualClock(start()))
+			opts.Dial.MaxMessage = test.maxMessage
+			socket, err := follow.NewSocketSource(url, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			events, err := socket.Events(t.Context(), kinds(note), false)
+			if err != nil {
+				t.Fatalf("a stored read: %v", err)
+			}
+			got := rangeAll(events)
+			if !slices.Equal(got.ids, test.want) {
+				t.Errorf("gave %v, want %v", got.ids, test.want)
+			}
+			var closed ws.CloseError
+			switch {
+			case test.wantCode == 0 && got.err != nil:
+				t.Errorf("ended with %v, want its end at EOSE", got.err)
+			case test.wantCode != 0 && (!errors.As(got.err, &closed) || closed.Code != test.wantCode):
+				t.Errorf("ended with %v, want a close with %d", got.err, test.wantCode)
 			}
 		})
 	}
