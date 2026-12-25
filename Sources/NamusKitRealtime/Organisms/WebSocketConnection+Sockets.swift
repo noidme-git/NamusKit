@@ -82,14 +82,16 @@ extension WebSocketConnection {
         scheduleAttempt(in: delay, after: error)
     }
 
-    /// Waits `delay`, showing when the next attempt comes and why, then starts it.
+    /// Waits `delay`, showing when the next attempt comes and why, then starts it. The wait counts from now, however
+    /// late its task starts, as the connection's other timers do.
     func scheduleAttempt(in delay: Duration, after error: RealtimeError) {
         retry?.task.cancel()
         lastID += 1
         let id = lastID
+        let deadline = stopwatch.elapsed + delay
         let task = Task { [weak self, stopwatch] in
             do {
-                try await stopwatch.sleep(for: delay)
+                try await stopwatch.sleep(until: deadline)
             } catch {
                 return
             }

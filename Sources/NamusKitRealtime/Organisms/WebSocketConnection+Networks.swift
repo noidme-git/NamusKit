@@ -179,9 +179,10 @@ extension WebSocketConnection {
         note(.debug, "Trying the new network again in \(delay)")
         lastID += 1
         let id = lastID
+        let deadline = stopwatch.elapsed + delay
         let task = Task { [weak self, stopwatch] in
             do {
-                try await stopwatch.sleep(for: delay)
+                try await stopwatch.sleep(until: deadline)
             } catch {
                 return
             }
@@ -240,9 +241,10 @@ extension WebSocketConnection {
         link.check = nil
         let id = link.id
         let drainTime = configuration.handoverDrainTime
+        let drainEnd = stopwatch.elapsed + drainTime
         link.drainTimer = Task { [weak self, stopwatch] in
             do {
-                try await stopwatch.sleep(for: drainTime)
+                try await stopwatch.sleep(until: drainEnd)
             } catch {
                 return
             }
