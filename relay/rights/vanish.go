@@ -3,6 +3,7 @@ package rights
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
@@ -26,8 +27,12 @@ const vanishPrefix = "rights/vanish/"
 //     anything goes, so the record holds what the vanishing then forgets.
 //  3. It opens the request's case: a data-rights case about the key, for ReasonVanish, on Class's clock, with the
 //     record as its evidence; and acknowledges it.
-//  4. It runs the vanishing's plan on the executor, keeping what the cases about the key hold, sealed for each
-//     before anything goes: every one that's open, and every order, whatever state it stands in. The plan bans the
+//  4. It asks Holdings what each case it keeps holds beyond its subject: every case about the key that's open, but
+//     data-rights requests, and every order, whatever state it stands in. Each holds the key's events the hold store
+//     holds for it and the blobs the case store traces to it, such as its photos; one about the key itself, every
+//     blob the key owns too.
+//  5. It runs the vanishing's plan on the executor, which seals all each kept case holds for it before anything goes:
+//     what it's about, the gift wraps to the key for one about the key, and what Holdings said. The plan bans the
 //     key's events dated up to the request first, so a copy sent again is refused; then deletes its events and the
 //     gift wraps to it dated up to the request, its blobs, what the policy, search and the push relay keep of it;
 //     and, last, decides the case.
@@ -36,9 +41,10 @@ const vanishPrefix = "rights/vanish/"
 // runs its plan again, each step of which changes nothing it has done. A request the plan refuses is plans'
 // ErrNotVanish, ErrUnsigned or ErrNotThisRelay, and nothing is opened or kept: taken again, it's refused again. A case
 // under the request's ticket number that isn't the request's is ErrTaken. A case the store opened off the request's
-// period, on a table Clocks didn't make, is ErrPeriod, and nothing runs; taken again, the request goes on with it.
-// Another plans.Error is the instance's, which Options gave; any other error is the stores' or the executor's, and the
-// request is to be taken again later.
+// period, on a table Clocks didn't make, is ErrPeriod, and nothing runs; taken again, the request goes on with it. An
+// event's ID or a blob's hash Holdings gives that isn't 64 lowercase hex digits is plans' ErrValue, and nothing runs.
+// Another plans.Error is the instance's, which Options gave; any other error is the stores', Holdings' among them, or
+// the executor's, and the request is to be taken again later.
 func (r *Rights) Vanish(ctx context.Context, request nostr.Event) (cases.TicketNumber, error) {
 	key := request.PubKey
 	asked := cases.Case{ID: vanishPrefix + request.ID, Kind: cases.Rights, Reason: ReasonVanish, Class: Class,
@@ -57,7 +63,11 @@ func (r *Rights) Vanish(ctx context.Context, request nostr.Event) (cases.TicketN
 	if state := c.State(); state == cases.Decided || state == cases.Closed {
 		return cases.TicketNumberOf(c.ID), nil
 	}
-	plan, err := plans.Vanish{Case: c, Request: request, Keep: kept(held, key)}.Plan(r.instance)
+	keep, err := r.keep(ctx, kept(held, key), key)
+	if err != nil {
+		return cases.TicketNumber{}, err
+	}
+	plan, err := plans.Vanish{Case: c, Request: request, Keep: keep}.Plan(r.instance)
 	if err != nil {
 		return cases.TicketNumber{}, err
 	}
@@ -128,7 +138,7 @@ func (r *Rights) keepRecord(ctx context.Context, key string, held []cases.Case, 
 }
 
 // kept is what a vanishing of key keeps of the cases held: those about the key, but data-rights requests, that are
-// open, and every order, whatever state it stands in. A plan seals what each is about for it before anything goes.
+// open, and every order, whatever state it stands in. A plan seals all each holds for it before anything goes (keep).
 func kept(held []cases.Case, key string) []cases.Case {
 	var keep []cases.Case
 	for _, c := range aboutKey(held, key) {
@@ -137,6 +147,37 @@ func kept(held []cases.Case, key string) []cases.Case {
 		}
 	}
 	return keep
+}
+
+// keep is each case of kept, which a vanishing of key keeps, as the vanishing's plan keeps it (plans.KeptCase): with
+// what Holdings says it holds beyond its subject, the key's events the hold store holds for it and the blobs the case
+// store traces to it, and, for a case about the key itself, every blob the key owns, which it asks for once. kept
+// holds no case about another key (aboutKey).
+func (r *Rights) keep(ctx context.Context, kept []cases.Case, key string) ([]plans.KeptCase, error) {
+	aboutTheKey := func(c cases.Case) bool { return c.Subject.Type == cases.SubjectKey }
+	var owned []string
+	if slices.ContainsFunc(kept, aboutTheKey) {
+		var err error
+		if owned, err = r.holdings.Owned(ctx, key); err != nil {
+			return nil, err
+		}
+	}
+	var keep []plans.KeptCase
+	for _, c := range kept {
+		events, err := r.holdings.Held(ctx, c, key)
+		if err != nil {
+			return nil, err
+		}
+		blobs, err := r.holdings.Blobs(ctx, c)
+		if err != nil {
+			return nil, err
+		}
+		if aboutTheKey(c) {
+			blobs = slices.Concat(blobs, owned)
+		}
+		keep = append(keep, plans.KeptCase{Case: c, Held: events, Blobs: blobs})
+	}
+	return keep, nil
 }
 
 // aboutKey is the cases of held whose subject is key's own: the key, one of its addresses, or an event or a blob,

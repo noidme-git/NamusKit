@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -29,19 +30,20 @@ var errNumberTaken = errors.New("fake cases: a ticket number another case holds"
 
 // fakeCases is the operator's case store, in memory: it opens cases on its table at its clock's time, finds them by
 // number and moves them, and finds the cases about a key by the owners each subject gives (a key, an address's
-// author) and those a test traces, as the case journal's index does.
+// author) and those a test traces, as the case journal's index does; and it keeps the blobs traced to each case.
 type fakeCases struct {
-	lock   sync.Mutex
-	table  cases.Table
-	now    func() time.Time
-	held   map[cases.TicketNumber]cases.Case
-	order  []cases.TicketNumber
-	traced map[cases.TicketNumber][]string
+	lock        sync.Mutex
+	table       cases.Table
+	now         func() time.Time
+	held        map[cases.TicketNumber]cases.Case
+	order       []cases.TicketNumber
+	traced      map[cases.TicketNumber][]string
+	tracedBlobs map[cases.TicketNumber][]string
 }
 
 func newFakeCases(table cases.Table, now func() time.Time) *fakeCases {
 	return &fakeCases{table: table, now: now, held: map[cases.TicketNumber]cases.Case{},
-		traced: map[cases.TicketNumber][]string{}}
+		traced: map[cases.TicketNumber][]string{}, tracedBlobs: map[cases.TicketNumber][]string{}}
 }
 
 func (f *fakeCases) Open(ctx context.Context, c cases.Case) (cases.Case, error) {
@@ -127,6 +129,25 @@ func (f *fakeCases) trace(n cases.TicketNumber, key string) {
 	f.traced[n] = append(f.traced[n], key)
 }
 
+// traceBlob adds hash to the blobs the case numbered n holds, as a program traces the photos an event names.
+func (f *fakeCases) traceBlob(n cases.TicketNumber, hash string) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.tracedBlobs[n] = append(f.tracedBlobs[n], hash)
+}
+
+// blobsOf is the blobs the case numbered n holds, as the case journal's index traces them: a blob subject's own, then
+// those a test traced.
+func (f *fakeCases) blobsOf(n cases.TicketNumber) []string {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	var blobs []string
+	if subject := f.held[n].Subject; subject.Type == cases.SubjectBlob {
+		blobs = append(blobs, subject.Value)
+	}
+	return append(blobs, f.tracedBlobs[n]...)
+}
+
 // get is the case numbered n, as the store holds it.
 func (f *fakeCases) get(n cases.TicketNumber) cases.Case {
 	f.lock.Lock()
@@ -135,22 +156,30 @@ func (f *fakeCases) get(n cases.TicketNumber) cases.Case {
 }
 
 // fakeRelay is a relay and the services beside it, in memory, as a vanishing's plan acts on them: the relay's
-// events, the blob server's owners, the policy's first-seen rows and quotas, search, the push relay's passes, the ban
-// file and the evidence store. Its Run runs a plan's steps on them, as each step's kind says (package plans), and
-// moves the plan's case in its case store.
+// events, the blob server's owners, the policy's first-seen rows, quotas and hold store, search, the push relay's
+// passes, the ban file and the evidence store. Its Run runs a plan's steps on them, as each step's kind says (package
+// plans), and moves the plan's case in its case store.
 type fakeRelay struct {
-	lock      sync.Mutex
-	now       func() time.Time
-	cases     *fakeCases
-	events    []nostr.Event
-	blobs     map[string][]upload // by hash
-	firstSeen map[string]time.Time
-	quotas    map[string]int
-	search    map[string]bool
-	passes    map[string]bool
-	banFile   []byte
-	sealed    map[string][]string // the IDs of the events sealed for each ticket
-	ran       []plans.Plan
+	lock        sync.Mutex
+	now         func() time.Time
+	cases       *fakeCases
+	events      []nostr.Event
+	blobs       map[string][]upload // by hash
+	firstSeen   map[string]time.Time
+	quotas      map[string]int
+	held        map[string]heldEvent // the policy's hold store, by the event's ID
+	search      map[string]bool
+	passes      map[string]bool
+	banFile     []byte
+	sealed      map[string][]string // the IDs of the events sealed for each ticket
+	sealedBlobs map[string][]string // the hashes of the blobs sealed for each ticket
+	ran         []plans.Plan
+}
+
+// heldEvent is an event the hold store holds, and the ticket number of the case its hold is for.
+type heldEvent struct {
+	event  nostr.Event
+	ticket string
 }
 
 // upload is a key's ownership of a blob, and when it uploaded it.
@@ -161,7 +190,8 @@ type upload struct {
 
 func newFakeRelay(now func() time.Time, store *fakeCases) *fakeRelay {
 	return &fakeRelay{now: now, cases: store, blobs: map[string][]upload{}, firstSeen: map[string]time.Time{},
-		quotas: map[string]int{}, search: map[string]bool{}, passes: map[string]bool{}, sealed: map[string][]string{}}
+		quotas: map[string]int{}, held: map[string]heldEvent{}, search: map[string]bool{}, passes: map[string]bool{},
+		sealed: map[string][]string{}, sealedBlobs: map[string][]string{}}
 }
 
 // Run runs plan on the relay, step by step, as an executor does.
@@ -193,6 +223,16 @@ func (f *fakeRelay) run(ctx context.Context, plan plans.Plan, step plans.Step) e
 				f.sealed[step.Ticket] = append(f.sealed[step.Ticket], event.ID)
 			}
 		}
+		for _, id := range step.Events {
+			if _, isHeld := f.held[id]; isHeld {
+				f.sealed[step.Ticket] = append(f.sealed[step.Ticket], id)
+			}
+		}
+		for _, hash := range step.Blobs {
+			if _, isKept := f.blobs[hash]; isKept {
+				f.sealedBlobs[step.Ticket] = append(f.sealedBlobs[step.Ticket], hash)
+			}
+		}
 	case plans.KindDeleteEvents:
 		f.events = slices.DeleteFunc(f.events, func(event nostr.Event) bool { return f.names(step, event) })
 	case plans.KindDeleteBlobs:
@@ -212,6 +252,7 @@ func (f *fakeRelay) run(ctx context.Context, plan plans.Plan, step plans.Step) e
 			case plans.ModulePolicy:
 				delete(f.firstSeen, key)
 				delete(f.quotas, key)
+				maps.DeleteFunc(f.held, func(_ string, held heldEvent) bool { return held.event.PubKey == key })
 			case plans.ModulePush:
 				delete(f.passes, key)
 			}
@@ -286,6 +327,49 @@ func (f *fakeRelay) holds(id string) bool {
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	return slices.ContainsFunc(f.events, func(event nostr.Event) bool { return event.ID == id })
+}
+
+// hold puts event in the hold store, held for the case numbered n, as the case's hold leaves it: off the relay.
+func (f *fakeRelay) hold(event nostr.Event, n cases.TicketNumber) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.held[event.ID] = heldEvent{event: event, ticket: n.String()}
+}
+
+// isHeld reports whether the hold store holds the event with the ID id.
+func (f *fakeRelay) isHeld(id string) bool {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	_, isHeld := f.held[id]
+	return isHeld
+}
+
+// heldFor is the IDs of key's events the hold store holds for the case numbered n, in order.
+func (f *fakeRelay) heldFor(n cases.TicketNumber, key string) []string {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	var ids []string
+	for id, held := range f.held {
+		if held.ticket == n.String() && held.event.PubKey == key {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// owned is the hashes of the blobs key owns on the blob server, in order.
+func (f *fakeRelay) owned(key string) []string {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	var hashes []string
+	for hash, owners := range f.blobs {
+		if slices.ContainsFunc(owners, func(u upload) bool { return u.key == key }) {
+			hashes = append(hashes, hash)
+		}
+	}
+	slices.Sort(hashes)
+	return hashes
 }
 
 // plansRun is every plan the relay ran, in order.
@@ -412,6 +496,36 @@ func (f fakeLabels) About(ctx context.Context, key string) ([]nostr.Event, error
 	return f[key], nil
 }
 
+// fakeHoldings answers what a case a vanishing keeps holds from the fakes, as a program's adapter answers from the
+// operator's stores: the events the fake relay's hold store holds for the case, the blobs the fake case store traces
+// to it, and the blobs a key owns on the fake blob server. While failing, every answer is an error.
+type fakeHoldings struct {
+	relay   *fakeRelay
+	cases   *fakeCases
+	failing bool
+}
+
+func (f *fakeHoldings) Held(ctx context.Context, c cases.Case, key string) ([]string, error) {
+	if f.failing {
+		return nil, errors.New("fake holdings: the hold store is down")
+	}
+	return f.relay.heldFor(cases.TicketNumberOf(c.ID), key), nil
+}
+
+func (f *fakeHoldings) Blobs(ctx context.Context, c cases.Case) ([]string, error) {
+	if f.failing {
+		return nil, errors.New("fake holdings: the case store is down")
+	}
+	return f.cases.blobsOf(cases.TicketNumberOf(c.ID)), nil
+}
+
+func (f *fakeHoldings) Owned(ctx context.Context, key string) ([]string, error) {
+	if f.failing {
+		return nil, errors.New("fake holdings: the blob server is down")
+	}
+	return f.relay.owned(key), nil
+}
+
 // world is a relay, its operator's stores and mailbox, and the Rights over them, on a clock a test moves.
 type world struct {
 	clock         *testkit.ManualClock
@@ -420,6 +534,7 @@ type world struct {
 	material      *fakeMaterial
 	registrations *fakeRegistrations
 	labels        fakeLabels
+	holdings      *fakeHoldings
 	operator      *contracttest.Mailbox
 	rights        *rights.Rights
 }
@@ -436,6 +551,7 @@ func newWorld(t *testing.T, start time.Time) *world {
 	w.cases = newFakeCases(table, w.clock.Now)
 	w.relay = newFakeRelay(w.clock.Now, w.cases)
 	w.registrations = &fakeRegistrations{relay: w.relay, devices: map[string][]string{}, last: map[string]time.Time{}}
+	w.holdings = &fakeHoldings{relay: w.relay, cases: w.cases}
 	w.rights, err = rights.New(w.options())
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -449,7 +565,7 @@ func (w *world) options() rights.Options {
 		Instance: plans.Instance{Relays: []string{thisRelay}, Modules: []plans.Module{plans.ModulePolicy,
 			plans.ModuleSearch, plans.ModuleBlob, plans.ModuleCache, plans.ModulePush}},
 		Cases: w.cases, Executor: w.relay, Material: w.material, Registrations: w.registrations,
-		Labels: w.labels, Bans: w.relay.bans, Mailbox: w.operator, Now: w.clock.Now,
+		Labels: w.labels, Holdings: w.holdings, Bans: w.relay.bans, Mailbox: w.operator, Now: w.clock.Now,
 	}
 }
 

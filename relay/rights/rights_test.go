@@ -19,6 +19,7 @@ func TestNewRefusesOptionsItCantWorkWith(t *testing.T) {
 		{"no sealed store", func(o *rights.Options) { o.Material = nil }},
 		{"no registrations", func(o *rights.Options) { o.Registrations = nil }},
 		{"no labels", func(o *rights.Options) { o.Labels = nil }},
+		{"no holdings", func(o *rights.Options) { o.Holdings = nil }},
 		{"no ban list", func(o *rights.Options) { o.Bans = nil }},
 		{"no mailbox", func(o *rights.Options) { o.Mailbox = nil }},
 		{"no clock", func(o *rights.Options) { o.Now = nil }},

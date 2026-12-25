@@ -191,14 +191,92 @@ func TestAVanishingSealsWhatOpenCasesAndOrdersHoldBeforeItDeletes(t *testing.T) 
 		t.Errorf("sealed for the open report about alice's listing: %v; want the listing", got)
 	}
 	if got := w.relay.sealed[ticket("order-1")]; !slices.Equal(got,
-		[]string{w.note.ID, w.listing.ID, w.sameSecond.ID, w.afterwards.ID}) {
-		t.Errorf("sealed for the order about alice, closed: %v; want every event of hers", got)
+		[]string{w.note.ID, w.listing.ID, w.sameSecond.ID, w.afterwards.ID, w.wrapToAlice.ID}) {
+		t.Errorf("sealed for the order about alice, closed: %v; want every event of hers and the gift wrap to her", got)
+	}
+	if got, want := sortedCopy(w.relay.sealedBlobs[ticket("order-1")]),
+		sortedCopy([]string{alicesPhoto, sharedPhoto, alicesNewShot}); !slices.Equal(got, want) {
+		t.Errorf("blobs sealed for the order about alice: %v; want every blob she owns, %v", got, want)
+	}
+	if got, sealed := w.relay.sealedBlobs[ticket("report-9")]; sealed {
+		t.Errorf("blobs sealed for the open report about alice's listing: %v; want none: none is traced to it", got)
 	}
 	for _, notKept := range []string{"report-3", "rights/earlier", "report-5"} {
 		if got, sealed := w.relay.sealed[ticket(notKept)]; sealed {
 			t.Errorf("sealed for %s: %v; want nothing: a closed report, a rights request and a case about bob "+
 				"keep nothing of alice's", notKept, got)
 		}
+		if got, sealed := w.relay.sealedBlobs[ticket(notKept)]; sealed {
+			t.Errorf("blobs sealed for %s: %v; want none", notKept, got)
+		}
+	}
+}
+
+func TestAVanishingSealsAKeptCasesHeldEventsAndPhotosBeforeTheyGo(t *testing.T) {
+	w := newRelayWorld(t)
+	alice := keyOf("alice")
+	// A report about alice's lamp, which a hold took off the relay into the hold store; the case store traces the
+	// photo it names to the case. The hold store keeps an event of bob's for the case too, which isn't alice's.
+	lamp := signed(t, "alice", nostr.Event{CreatedAt: vanishedAt().Unix() - 70, Kind: 30402,
+		Tags: [][]string{{"d", "lamp"}, {"imeta", "x " + alicesPhoto}}})
+	bobsLamp := signed(t, "bob", nostr.Event{CreatedAt: vanishedAt().Unix() - 60, Kind: 1,
+		Tags: [][]string{{"a", "30402:" + alice + ":lamp"}}, Content: "the same lamp"})
+	held := w.cases.put(t, cases.Case{ID: "report-12", Kind: cases.Report, Reason: "fraud",
+		Subject: cases.Subject{Type: cases.SubjectAddress, Value: "30402:" + alice + ":lamp"}},
+		cases.Acknowledged, cases.Held)
+	number := cases.TicketNumberOf(held.ID)
+	w.relay.hold(lamp, number)
+	w.relay.hold(bobsLamp, number)
+	w.cases.traceBlob(number, alicesPhoto)
+
+	if _, err := w.rights.Vanish(context.Background(), vanishRequest(t, thisRelay)); err != nil {
+		t.Fatalf("Vanish: %v", err)
+	}
+	if got := w.relay.sealed[number.String()]; !slices.Equal(got, []string{lamp.ID}) {
+		t.Errorf("sealed for the held report about alice's lamp: %v; want her listing, which the hold store held "+
+			"for it", got)
+	}
+	if got := w.relay.sealedBlobs[number.String()]; !slices.Equal(got, []string{alicesPhoto}) {
+		t.Errorf("blobs sealed for the held report about alice's lamp: %v; want the photo traced to it", got)
+	}
+	if w.relay.isHeld(lamp.ID) {
+		t.Errorf("the hold store still holds alice's listing; want the vanishing to make the policy forget it")
+	}
+	if !w.relay.isHeld(bobsLamp.ID) {
+		t.Errorf("the hold store lost bob's event; want it kept: it isn't alice's")
+	}
+	if _, kept := w.relay.blobs[alicesPhoto]; kept {
+		t.Errorf("the blob server keeps alice's photo; want it gone, sealed first")
+	}
+}
+
+func TestAVanishingStopsWhenWhatAKeptCaseHoldsCantBeRead(t *testing.T) {
+	w := newRelayWorld(t)
+	request := vanishRequest(t, thisRelay)
+	w.holdings.failing = true
+	if _, err := w.rights.Vanish(context.Background(), request); err == nil {
+		t.Fatalf("Vanish while what the kept cases hold can't be read: no error; want the stores'")
+	}
+	if len(w.relay.plansRun()) != 0 {
+		t.Errorf("a plan ran without what the kept cases hold; want none, so nothing goes unsealed")
+	}
+	w.holdings.failing = false
+	if _, err := w.rights.Vanish(context.Background(), request); err != nil {
+		t.Fatalf("Vanish taken again: %v", err)
+	}
+	if got := w.relay.sealedBlobs[ticket("order-1")]; len(got) == 0 {
+		t.Errorf("the request taken again sealed no blob for the order about alice; want every blob she owns")
+	}
+}
+
+func TestAVanishingRefusesWhatAKeptCaseHoldsThatIsntAValue(t *testing.T) {
+	w := newRelayWorld(t)
+	w.cases.traceBlob(cases.TicketNumberOf("report-9"), "listing.jpg")
+	if _, err := w.rights.Vanish(context.Background(), vanishRequest(t, thisRelay)); !errors.Is(err, plans.ErrValue) {
+		t.Errorf("Vanish with a blob traced to a kept case that isn't a hash: %v; want plans.ErrValue", err)
+	}
+	if len(w.relay.plansRun()) != 0 {
+		t.Errorf("a plan ran with a value that isn't one; want none")
 	}
 }
 

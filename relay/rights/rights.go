@@ -85,6 +85,23 @@ type Labels interface {
 	About(ctx context.Context, key string) ([]nostr.Event, error)
 }
 
+// Holdings says what the operator's stores hold for a case beyond what its subject names, through an adapter the
+// program writes: what a vanishing would otherwise take from a case it keeps, which its plan seals for the case first
+// (plans.KeptCase). Each answer names events by ID and blobs by SHA-256, as 64 lowercase hex digits, never their
+// contents.
+type Holdings interface {
+	// Held returns key's events that the write policy's hold store holds for c, held while c is looked at, as its
+	// hold put them there (package holds): the hold store keeps their only copy, which a vanishing of key makes the
+	// policy forget.
+	Held(ctx context.Context, c cases.Case, key string) ([]string, error)
+	// Blobs returns the blobs the case store traces to c, as it keeps a case's traces (package casejournal): such as
+	// the photos its subject's events name.
+	Blobs(ctx context.Context, c cases.Case) ([]string, error)
+	// Owned returns the blobs key owns on the blob server, as its records list an owner's (package bloblife): a
+	// vanishing of key ends its ownership of each, and a blob goes once no key owns it.
+	Owned(ctx context.Context, key string) ([]string, error)
+}
+
 // Options are what a Rights works with. Each is required, but ExportLife.
 type Options struct {
 	// Instance is what a vanishing's plan needs of the instance: the links its relay answers at, one of which a
@@ -100,6 +117,8 @@ type Options struct {
 	Registrations Registrations
 	// Labels gives the operator's labels about a key.
 	Labels Labels
+	// Holdings says what the operator's stores hold for each case a vanishing keeps, beyond what its subject names.
+	Holdings Holdings
 	// Bans gives the ban list as it stands, as package banfile's reader keeps it.
 	Bans func() *bans.List
 	// Mailbox is the operator's mailbox (contract.Mailbox), which seals each export from the operator's key to
@@ -120,6 +139,7 @@ type Rights struct {
 	material      Material
 	registrations Registrations
 	labels        Labels
+	holdings      Holdings
 	bans          func() *bans.List
 	mailbox       contract.Mailbox
 	now           func() time.Time
@@ -143,6 +163,8 @@ func New(o Options) (*Rights, error) {
 		refused = "no registrations"
 	case o.Labels == nil:
 		refused = "no labels"
+	case o.Holdings == nil:
+		refused = "no holdings"
 	case o.Bans == nil:
 		refused = "no ban list"
 	case o.Mailbox == nil:
@@ -160,8 +182,8 @@ func New(o Options) (*Rights, error) {
 		life = DefaultExportLife
 	}
 	return &Rights{instance: o.Instance, cases: o.Cases, executor: o.Executor, material: o.Material,
-		registrations: o.Registrations, labels: o.Labels, bans: o.Bans, mailbox: o.Mailbox, now: o.Now,
-		exportLife: life}, nil
+		registrations: o.Registrations, labels: o.Labels, holdings: o.Holdings, bans: o.Bans, mailbox: o.Mailbox,
+		now: o.Now, exportLife: life}, nil
 }
 
 // openRequest opens c, the case of a data-rights request, in the case store, and returns it as opened: due to be
