@@ -222,6 +222,31 @@ func TestDecideHeldWords(t *testing.T) {
 	}
 }
 
+func TestDecideHoldGivesItsRuleAlone(t *testing.T) {
+	withMore := policy.Verdict{Action: policy.Hold, Reason: nostr.Reason{Code: nostr.CodeRestricted,
+		Words: policy.DefaultHeldWords, Rule: "hold.price", Field: "price", Retry: time.Minute}}
+	alone := nostr.Reason{Code: nostr.CodeRestricted, Words: policy.DefaultHeldWords, Rule: "hold.price"}
+	tests := []struct {
+		name     string
+		ruleRefs bool
+	}{
+		{"with rule references, a hold gives no field and no retry", true},
+		{"without them, a hold gives its rule and no more", false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var calls trace
+			c := newChain(t, rules(&calls, []answer{says(withMore)}), chain.Options{RuleRefs: test.ruleRefs})
+			got := c.Decide(policy.Input{}, &writer{trace: &calls})
+			want := chain.Decision{Verdict: policy.Verdict{Action: policy.Hold, Reason: alone}, By: "a",
+				Holds: []nostr.Reason{alone}}
+			if !equal(got, want) || got.String() != "restricted: held for review [hold.price]" {
+				t.Errorf("got %+v (%q), want %+v", got, got.String(), want)
+			}
+		})
+	}
+}
+
 func TestCommit(t *testing.T) {
 	tests := []struct {
 		name    string

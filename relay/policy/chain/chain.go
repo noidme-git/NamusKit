@@ -1,8 +1,9 @@
 // Package chain is a relay's write policy as one pipeline: a profile's rules, run in the profile's order, deciding
 // about one event at a time. The first rule that refuses, outright or in silence, decides, and the rules after it
 // don't run, so a refused event never spends what a later rule counts, such as a rate's tokens. Holds collect while
-// no rule refuses: an event some rule holds and none refuses is held, with every hold's reason, each in the chain's
-// words for holds. An event no rule objects to is accepted, and only then do the rules that record commit.
+// no rule refuses: an event some rule holds and none refuses is held, with every hold's reason, each restricted, in
+// the chain's words for holds, with its rule alone. An event no rule objects to is accepted, and only then do the
+// rules that record commit.
 //
 // A rule that fails, by panicking or by giving a verdict its sender would misread, refuses that one event with an
 // error, as "error: the relay's write policy failed", and the chain goes on to the next event as before. A failure's
@@ -26,12 +27,13 @@ type Options struct {
 	// RuleRefs gives a refusal's rule, field and retry to its sender, after the words, as in
 	// "invalid: too large [size@content]", so a client words the refusal in its user's language and points at the
 	// field. Without it, a refusal gives the words alone. A hold always gives its rule, which is how a client tells a
-	// hold from a refusal.
+	// hold from a refusal, and never a field or a retry, with it or without.
 	RuleRefs bool
 	// Failed are the words of the error a rule's failure gives; empty for DefaultFailedWords.
 	Failed string
 	// Held are the words of every hold, whichever rule holds and whatever words it gave, so a held event reads the
-	// same whatever held it, and its rule says why; empty for policy.DefaultHeldWords.
+	// same whatever held it, as "restricted: held for review [hold.new-key]", and only its rule says why; empty for
+	// policy.DefaultHeldWords.
 	Held string
 }
 
@@ -123,7 +125,7 @@ func (c *Chain) Decide(in policy.Input, f policy.Facts) Decision {
 		case policy.Reject, policy.ShadowReject:
 			return Decision{Verdict: c.shown(v), By: r.ID()}
 		case policy.Hold:
-			v.Reason.Words = c.heldWords()
+			v.Reason = c.held(v.Reason.Rule)
 			if len(held.Holds) == 0 {
 				held = Decision{Verdict: v, By: r.ID()}
 			}
@@ -158,12 +160,14 @@ func (c *Chain) failure(r policy.Rule) Decision {
 	return Decision{Verdict: c.shown(policy.Verdict{Action: policy.Reject, Reason: reason}), By: r.ID(), Failed: true}
 }
 
-// heldWords are the words of every hold the chain decides.
-func (c *Chain) heldWords() string {
-	if c.options.Held == "" {
-		return policy.DefaultHeldWords
+// held is the reason of a hold by rule, as every hold the chain decides reads: restricted, in the chain's words for
+// holds, with the rule that says why and nothing more, whatever words, field or retry the rule's own reason gave.
+func (c *Chain) held(rule string) nostr.Reason {
+	words := c.options.Held
+	if words == "" {
+		words = policy.DefaultHeldWords
 	}
-	return c.options.Held
+	return nostr.Reason{Code: nostr.CodeRestricted, Words: words, Rule: rule}
 }
 
 // shown is a refusal as its sender reads it: with its rule, field and retry only when the chain gives rule
