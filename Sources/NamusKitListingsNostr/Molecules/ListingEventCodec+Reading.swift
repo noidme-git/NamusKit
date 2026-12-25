@@ -65,7 +65,7 @@ extension ListingEventCodec {
             return nil
         }
         let period = values.count > 2 ? Listing.Pricing.Period(rawValue: values[2]) : nil
-        let isNegotiable = event.tags(named: "l").contains { $0.values == ["negotiable", format.labelNamespace] }
+        let isNegotiable = event.selfLabels.contains(negotiable)
         return Listing.Pricing(
             amount: amount,
             upperAmount: event.tags(named: "price_max").first?.value.flatMap(TagText.decimal),

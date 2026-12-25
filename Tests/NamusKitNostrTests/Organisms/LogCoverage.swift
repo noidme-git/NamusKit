@@ -47,7 +47,8 @@ enum LogCoverage {
         "RelayInformationFetcher": "nostr.relay-information",
         "NostrAddressResolver": "nostr.addresses",
         "RelayPoolTransport": "nostr.transport",
-        "RelayHealth": "nostr.health"
+        "RelayHealth": "nostr.health",
+        "OperatorDocumentSource": "nostr.operator-documents"
     ]
 
     /// The categories the parts a relay is built on write under: its connection's, NamusKitRealtime's own, and its
@@ -103,7 +104,10 @@ enum LogCoverage {
         "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups.",
         "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it.",
         "CurrentEvents": "A value: the latest version of each thing; the code that applies events logs what changed.",
-        "RelayHealthPolicy": "A value: how long relays rest and pause; the health logs each rest and pause it decides."
+        "RelayHealthPolicy": "A value: how long relays rest and pause; the health logs each rest and pause it decides.",
+        "ReportEvent": "A codec: a report read from and written to its event, throwing what went wrong for its caller.",
+        "LabelEvent": "A codec: labels read from and written to their event, throwing what went wrong for its caller.",
+        "ContentWarningTag": "A value: an event's warning that its content may be sensitive, and why."
     ]
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
