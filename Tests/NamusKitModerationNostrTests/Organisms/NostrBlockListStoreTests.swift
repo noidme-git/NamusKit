@@ -184,7 +184,7 @@ struct NostrBlockListStoreTests {
     }
 
     @Test("A list a relay didn't take goes with the next save, after any pause on its writes, and the device keeps it")
-    func aListTheRelayDoesntTakeIsSentAgain() async throws {
+    func aListARelayDidntTakeIsSentAgain() async throws {
         let files = InMemoryFileStore()
         let harness = Harness(files: files)
         let (started, _) = try await harness.started(answering: [])
