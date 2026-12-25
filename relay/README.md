@@ -48,6 +48,9 @@ below. The layout tests check this on every run.
   timeouts and its header's size, and limits a request's body with `http.MaxBytesHandler`, whatever each route
   bounds of its own. The layout tests check each server, and refuse net/http's own `ListenAndServe` and `Serve`,
   which bound nothing.
+- **Private control sockets.** Only `control` listens on a Unix socket: the socket is mode 0600 in a mode 0700
+  folder, and both belong to the program's own user, so a service and the commands that give it orders refuse a
+  socket or a folder another user made, even as root. The layout tests refuse a Unix socket in any other package.
 - **Private.** Nothing logs personal data or an event's contents.
 - **Documented.** A doc comment on every exported name; `gofmt` and `go vet` clean.
 
