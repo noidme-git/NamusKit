@@ -26,8 +26,8 @@ type Facts interface {
 	// or once it lapsed at its expiry (NIP-40).
 	Held(id string) (nostr.Reason, bool)
 	// Approved reports whether a moderator approved the event the relay held for review by id, which the relay hasn't
-	// accepted since. The relay holds it no more: Held answers false for it, and its chain lets it pass every hold, as
-	// it's imported byte for byte.
+	// accepted since, and which hasn't lapsed at its expiry (NIP-40), as a held event lapses. The relay holds it no
+	// more: Held answers false for it, and its chain lets it pass every hold, as it's imported byte for byte.
 	Approved(id string) bool
 	// HeldAt reports whether the relay holds a version of the address a for review, awaiting a moderator's decision
 	// or, once approved, its import, as Held and Approved report it by its ID.
