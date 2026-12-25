@@ -27,11 +27,13 @@ try await blocks.start()         // may throw before the device's first unlock: 
 ```
 
 ``BlockList/start()`` throws ``ModerationError/storeFailed`` when the file can't be read yet, such as before the
-device's first unlock, so register the wipe step first, as the example does: a start that throws never skips it. The
-list then keeps any blocks made meanwhile in memory and saves nothing, so call it again once the file can be read. A
-file that can be read but doesn't parse, such as one cut short, reads as empty: the list starts with the blocks made
-since, and its first save replaces the file. It holds 500 items by default, set by its ``BlockList/Limits``; past
-them a block throws ``ModerationError/listFull``.
+device's first unlock or while a data wipe empties it, so register the wipe step first, as the example does: a start
+that throws never skips it. The list then keeps any blocks made meanwhile in memory and saves nothing, so call it
+again once the file can be read. An entry the app's version doesn't read, such as a person by an identifier it
+refuses, is left out alone, and the rest of the list still blocks. A file that can be read but doesn't parse at all,
+such as one cut short, reads as empty: the list starts with the blocks made since, and its first save replaces the
+file. It holds 500 items by default, set by its ``BlockList/Limits``; past them a block throws
+``ModerationError/listFull``.
 
 A store that keeps the list for the person's other devices too sends their saves through
 ``BlockListStore/remoteChanges()``, and the list merges each, item by item, so a copy restored from elsewhere never
@@ -120,8 +122,8 @@ both, joins them.
 The list writes under "moderation.blocks": each block and unblock by the item's kind only (a person, a word, a topic or
 a subject) with the list's size, a block refused for a full list, its saves and the merges of other devices' copies by
 count, a start a wipe overtook, and what fails, by the error's case. ``FileBlockListStore`` writes under
-"moderation.block-file": a file it can't read, parse, encode, save or remove, and a file in a newer format that it
-leaves untouched. Neither ever writes a word, a topic or an identifier.
+"moderation.block-file": a file it can't read, parse, encode, save or remove, how many entries it left out, and a file
+in a newer format that it leaves untouched. Neither ever writes a word, a topic or an identifier.
 
 ``BlockList/Reader``, ``VisibilityPolicy`` and ``ContentVisibility`` are pure value code and log nothing: the code that
 reads them logs what it does with the answer.

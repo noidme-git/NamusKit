@@ -19,7 +19,8 @@ import NamusKitCore
 /// ``start()`` reads the store and merges what it holds with any blocks made before, then follows the changes other
 /// devices save: each merges as it comes, item by item, so a copy restored from elsewhere never brings back what the
 /// person unblocked since (see ``Snapshot``). Until the list has read its store it never saves to it, so a store it
-/// couldn't read, such as while the device is locked, isn't saved over; call ``start()`` again once it can be.
+/// couldn't read, such as while the device is locked or a wipe empties it, isn't saved over: ``start()`` throws then,
+/// so call it again once the store can be read.
 ///
 /// ``register(into:)`` adds the wipe step that clears the list and removes what its store keeps.
 public actor BlockList {
@@ -42,7 +43,7 @@ public actor BlockList {
     private var lastWrite: Task<Void, Never>?
     /// How many wipes have begun, so a start a wipe overtakes while it reads the store drops what it read.
     private var wipeCount = 0
-    /// How many wipes are under way: the store may still hold what they remove, so a start meanwhile does nothing.
+    /// How many wipes are under way: the store may still hold what they remove, so a start meanwhile throws.
     private var wipesUnderWay = 0
 
     /// Creates a list kept in `store`. It blocks nothing until ``start()`` reads the store.
@@ -105,15 +106,17 @@ public actor BlockList {
     /// store holds.
     ///
     /// A wipe wins over a start it meets: a start while a wipe is under way, or one a wipe overtakes while it reads the
-    /// store, publishes nothing it read, and the list stays cleared until this is called again.
+    /// store, publishes nothing it read and throws, as when the store can't be read, and the list stays cleared until
+    /// this is called again.
     ///
-    /// - Throws: ``ModerationError/storeFailed`` when the store can't be read, such as while the device is locked. The
-    ///   list then keeps the blocks made since in memory, saves nothing, and starts when this is called again.
+    /// - Throws: ``ModerationError/storeFailed`` when the store can't be read now, such as while the device is locked,
+    ///   or a wipe is under way or ran while it was read. The list then keeps the blocks made since in memory, saves
+    ///   nothing, and starts when this is called again.
     public func start() async throws(ModerationError) {
         guard !isStarted else { return }
         guard wipesUnderWay == 0 else {
             log.notice("Didn't start: a wipe is under way")
-            return
+            throw .storeFailed
         }
         let wipes = wipeCount
         // Followed from before the read, so no change another device saves meanwhile is missed.
@@ -129,7 +132,7 @@ public actor BlockList {
         guard !isStarted else { return }
         guard wipeCount == wipes else {
             log.notice("Didn't start: a wipe ran while the store was read, so what it read is dropped")
-            return
+            throw .storeFailed
         }
         let stored = saved ?? .empty
         let merged = stored.merging(snapshot, keepingRemovalsSince: removalCutoff)

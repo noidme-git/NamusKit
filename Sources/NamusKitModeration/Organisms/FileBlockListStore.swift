@@ -15,10 +15,12 @@ import NamusKitWire
 ///
 /// The file is its format's version, as Wire's `EnvelopeFormat` writes it, then the ``BlockList/Snapshot`` as JSON. A
 /// file a newer version wrote loads as nothing and is never saved over, so going back to an older version of the app
-/// loses nothing; saving throws ``ModerationError/storeFailed`` until a wipe removes it. A file that has no version,
-/// or whose snapshot doesn't parse, loads as nothing too, and is logged: the list starts with what's blocked since,
-/// and its first save replaces the file. Every failure of the file store throws ``ModerationError/storeFailed``, and
-/// is logged as it was, so a file that can't be read yet, such as while the device is locked, is never saved over.
+/// loses nothing; saving throws ``ModerationError/storeFailed`` until a wipe removes it. An entry this version doesn't
+/// read, such as a person by an identifier it refuses, is left out alone and counted in the log, and the rest of the
+/// list loads (see ``BlockList/Snapshot``). A file that has no version, or whose snapshot doesn't parse at all, loads
+/// as nothing, and is logged: the list starts with what's blocked since, and its first save replaces the file. Every
+/// failure of the file store throws ``ModerationError/storeFailed``, and is logged as it was, so a file that can't be
+/// read yet, such as while the device is locked, is never saved over.
 public struct FileBlockListStore: BlockListStore {
     /// The versions of the file's format.
     private enum Version: UInt8, Sendable {
@@ -46,7 +48,8 @@ public struct FileBlockListStore: BlockListStore {
         self.log = log
     }
 
-    /// The snapshot in the file; nil when there's no file, the file is in a newer format, or it doesn't parse.
+    /// The snapshot in the file, without the entries this version doesn't read; nil when there's no file, the file is
+    /// in a newer format, or it doesn't parse at all.
     ///
     /// - Throws: ``ModerationError/storeFailed`` when the file can't be read, such as while the device is locked.
     public func load() async throws(ModerationError) -> BlockList.Snapshot? {
@@ -60,12 +63,18 @@ public struct FileBlockListStore: BlockListStore {
         }
         switch envelope {
         case .known(.first, let json):
+            let decoded: BlockList.Snapshot.Decoded
             do {
-                return try JSONDecoder().decode(BlockList.Snapshot.self, from: json)
+                decoded = try JSONDecoder().decode(BlockList.Snapshot.Decoded.self, from: json)
             } catch {
                 log.error("The file doesn't parse: \(error); it reads as empty, and the next save replaces it")
                 return nil
             }
+            if decoded.leftOutCount > 0 {
+                let count = decoded.leftOutCount
+                log.warning("Left out \(count) of the file's entries, which this version doesn't read; the rest loads")
+            }
+            return decoded.snapshot
         case .unknown(let version, _):
             log.notice("The file is in a newer format, version \(version): it reads as empty, and is left untouched")
             return nil

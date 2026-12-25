@@ -14,7 +14,8 @@ import unittest
 from pathlib import Path
 
 RUN = Path(__file__).resolve().with_name("run.sh")
-OLDEST = "macOS 26.0 (25A354)"
+# A system no machine reports, so the area's recorded system always differs from the one running the test.
+OLDEST = "an older system (0A0)"
 
 
 class ManifestTests(unittest.TestCase):
@@ -46,7 +47,7 @@ class ManifestTests(unittest.TestCase):
         first = self.run_script()
         system = json.loads(first)["areas"]["tokens"]["madeOn"]
         self.assertNotEqual(system, OLDEST)
-        # As if both files were made on the oldest system the kits support.
+        # As if both files were made on another, older system.
         made_on_oldest = re.sub(r'"madeOn": "[^"]*"', f'"madeOn": "{OLDEST}"', first)
         (self.vectors / "MANIFEST.json").write_text(made_on_oldest, encoding="utf-8")
 

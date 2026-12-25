@@ -123,15 +123,18 @@ NamusKitModeration's `VisibilityPolicy` decides, for each thing a screen shows, 
 first, from what the person blocks, what the operator denies, its words, and the labels and warnings it carries.
 
 A list or a feed drops what the policy doesn't show from its data before its `ForEach`, so every row is one view and a
-`List` or a lazy stack still builds only the rows on screen. Filter once when the posts or the blocks change, not in
-`body`, and keep only `.show`, so content behind a warning is concealed there as the gate conceals it:
+`List` or a lazy stack still builds only the rows on screen. Filter once when the posts, the blocks, the labels or the
+deny list change, not in `body`, and keep only `.show`, so content behind a warning is concealed there as the gate
+conceals it:
 
 ```swift
 shownPosts = posts.filter { post in
     policy.visibility(
         of: .item(post.address, owner: post.author),
         text: post.text,
-        blocks: blocks.snapshot
+        labels: labels,
+        blocks: blocks.snapshot,
+        deny: deny
     ) == .show
 }
 ```
@@ -153,7 +156,9 @@ VStack(alignment: .leading) {
     PostPhoto(photo)
         .contentGate(policy.visibility(
             of: .media(photo.hash, in: post.address, owner: post.author),
-            blocks: blocks.snapshot
+            labels: labels,
+            blocks: blocks.snapshot,
+            deny: deny
         ))
 }
 ```

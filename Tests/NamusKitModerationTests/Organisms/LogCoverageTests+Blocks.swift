@@ -117,9 +117,9 @@ extension LogCoverageTests {
         await store.hold(.remove)
         let wiping = Task { await wipe.run() }
         #expect(await eventually { await store.waitingCount(of: .remove) == 1 })
-        try await list.start()
+        await #expect(throws: ModerationError.storeFailed) { try await list.start() }
         await store.release(.load)
-        try await starting.value
+        await #expect(throws: ModerationError.storeFailed) { try await starting.value }
         await store.release(.remove)
         #expect(await wiping.value.isComplete)
 
@@ -156,6 +156,11 @@ extension LogCoverageTests {
         try? await store.save(unencodable)
         try files.save(Data([1]) + Data(#"{"items":{"person:alice-secret":"soon"}}"#.utf8), to: "blocks.json")
         _ = try? await store.load()
+        try files.save(
+            Data([1]) + Data(#"{"items":{"person:":1,"person:alice-secret":2},"removals":{},"updatedDate":2}"#.utf8),
+            to: "blocks.json"
+        )
+        _ = try? await store.load()
         try files.save(Data(), to: "blocks.json")
         _ = try? await store.load()
         try files.save(Data([2]), to: "blocks.json")
@@ -168,6 +173,7 @@ extension LogCoverageTests {
             (.error, "Couldn't remove the file: CoreError.permissionDenied"),
             (.error, "Couldn't encode the list: "),
             (.error, "The file doesn't parse: "),
+            (.warning, "Left out 1 of the file's entries, which this version doesn't read; the rest loads"),
             (.error, "The file has no version: WireError.truncated"),
             (.notice, "The file is in a newer format, version 2: it reads as empty, and is left untouched"),
             (.warning, "Didn't save over the file in a newer format, version 2")
