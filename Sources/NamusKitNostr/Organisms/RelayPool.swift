@@ -280,11 +280,18 @@ public actor RelayPool: RelayService {
         resume cursor: ReadCursor?,
         dropsExpiredEvents: Bool
     ) async throws(NostrError) -> Subscription {
-        try await subscribe(to: filters, on: urls, id: id, storedEventsTimeout: configuration.storedEventsTimeout)
+        try await subscribe(
+            to: filters,
+            on: urls,
+            id: id,
+            resume: cursor,
+            dropsExpiredEvents: dropsExpiredEvents,
+            storedEventsTimeout: configuration.storedEventsTimeout
+        )
     }
 
-    /// Subscribes as ``subscribe(to:on:id:)`` does, with the end of stored events waiting for every relay as long as
-    /// `storedEventsTimeout` says, in place of the pool's ``Configuration/storedEventsTimeout``.
+    /// Subscribes as ``subscribe(to:on:id:resume:)`` does, with the end of stored events waiting for every relay as
+    /// long as `storedEventsTimeout` says, in place of the pool's ``Configuration/storedEventsTimeout``.
     ///
     /// With no time limit, the end of stored events comes only once every relay has sent it or closed the
     /// subscription, however long that takes: so code that writes over what the relays hold, such as a person's newest
@@ -304,6 +311,27 @@ public actor RelayPool: RelayService {
         to filters: [Filter],
         on urls: Set<URL>? = nil,
         id: String? = nil,
+        storedEventsTimeout: Duration?
+    ) async throws(NostrError) -> Subscription {
+        try await subscribe(
+            to: filters,
+            on: urls,
+            id: id,
+            resume: nil,
+            dropsExpiredEvents: true,
+            storedEventsTimeout: storedEventsTimeout
+        )
+    }
+
+    /// The subscription every other form makes: each relay asked from where `cursor` has read it to, delivering the
+    /// expired events it sends only when `dropsExpiredEvents` is off or its configuration keeps them, and the end of
+    /// stored events waiting for every relay as long as `storedEventsTimeout` says.
+    private func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?,
+        dropsExpiredEvents: Bool,
         storedEventsTimeout: Duration?
     ) async throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
