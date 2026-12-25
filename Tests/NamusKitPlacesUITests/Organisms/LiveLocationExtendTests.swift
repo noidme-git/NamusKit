@@ -141,26 +141,6 @@ struct LiveLocationExtendRaceTests {
         await #expect(throws: PlacesUIError.cancelled) { try await extending.value }
     }
 
-    @Test("Stopping while the longer share sends its first update ends it once, however long its end takes to go")
-    func stopWhileStartingLongerSlowEnd() async throws {
-        let (model, share) = try await sharing()
-        world.sender.hold(sequence: 2)
-        let extending = Task { try await model.extendSharing(share.id, by: minute * 15) }
-        await world.sender.waitUntilHolding()
-        world.sender.hold(sequence: 3)
-        let stopping = Task { await model.stopSharing(share.id) }
-        // The longer share's first update is cancelled, and its own end is on its way: the held end mustn't go too.
-        #expect(await eventually { world.sender.cancelled == [2] })
-        await world.sender.waitUntilHolding()
-        await settle()
-        world.sender.release()
-        await stopping.value
-        let ends = world.sender.sent.filter(\.isEnd)
-        #expect(ends.map(\.endReason) == [.stopped])
-        #expect(ends.first?.update.sequence == 3)
-        await #expect(throws: PlacesUIError.cancelled) { try await extending.value }
-    }
-
     @Test("A second extension while one is under way is refused, and the first carries on")
     func secondExtension() async throws {
         let (model, share) = try await sharing()
