@@ -99,7 +99,7 @@ func newAuthors(o *profile.Options) policy.Rule {
 		if denies {
 			list, field = given.Deny, ".deny"
 		}
-		keys, isRead := readKeys(o, at+field, list)
+		keys, isRead := ReadKeys(o, at+field, list)
 		if isRead {
 			r.lists = append(r.lists, authorList{kinds: slices.Clone(given.Kinds), keys: keys, allow: allows})
 		}
@@ -135,10 +135,12 @@ func (r *authors) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool) 
 	return policy.Verdict{}, false
 }
 
-// readKeys reads the keys list names, at path under the options: a list file beside the profile, one key a line, or
-// a set of the profile's, which holds none, since a profile refuses a value shaped like a key. It refuses, at path, a
-// list that names nothing (profile.UnknownReference) and one with a value that isn't a key (BadKey).
-func readKeys(o *profile.Options, path string, list config.Ref) (map[string]bool, bool) {
+// ReadKeys reads the keys list names, at path under a rule's options, as every rule that names keys by a list reads
+// them: a list file beside the profile, one public key a line, as 64 lowercase hex digits, a blank line and a line
+// starting with "#" holding none; or a set of the profile's, which holds none, since a profile refuses a value shaped
+// like a key. It gives each key the list holds, and refuses, at path, a list that names nothing
+// (profile.UnknownReference) and one with a value that isn't a key (BadKey), reporting whether it read the list.
+func ReadKeys(o *profile.Options, path string, list config.Ref) (map[string]bool, bool) {
 	found, isFound := o.Reference(path, list)
 	if !isFound {
 		return nil, false
