@@ -11,8 +11,9 @@ import Testing
 /// NamusKitListingsTests' table pins the matcher's own answers, and a test target can't import another's, so each row
 /// here takes its answer from the matcher rather than stating one. The rows pick listings that each part of what the
 /// relays carry decides: the words, the category's path, the attributes with their currencies, the price with its
-/// range and bands, and the place. A region is the one part that doesn't travel: see
-/// ``aSearchByARegionFindsTheListingsItsOwnersPutInIt()``.
+/// range and bands, and the place. A region's code is the one part that doesn't travel, so a search by a region finds
+/// the listings filed in its cell, and one by a region that isn't a cell is unsupported rather than finding none: see
+/// ``aSearchByARegionThatIsntACellIsUnsupportedAsNoListingCarriesItsRegion()``.
 extension NostrListingServiceTests {
     /// A query, and what the seller posts for it: by default ``Samples/content(details:)`` in bicycles.
     struct MatchingRow: Sendable, CustomTestStringConvertible {
@@ -158,7 +159,7 @@ extension NostrListingServiceTests {
         #expect(found == (matches ? [posted.id] : []))
     }
 
-    @Test func aSearchByARegionFindsTheListingsItsOwnersPutInIt() async throws {
+    @Test func aSearchByARegionThatIsntACellIsUnsupportedAsNoListingCarriesItsRegion() async throws {
         let service = market.service()
         var content = Samples.content()
         content.locality?.regionCode = "region-7"
@@ -166,10 +167,21 @@ extension NostrListingServiceTests {
         let query = ListingQuery(area: .region("region-7"))
         try #require(query.matches(posted, in: market.categories, currencyCode: "EUR", locale: nil))
 
-        let found = try await service.search(query, page: nil).listings.map(\.id)
-
-        withKnownIssue("A listing's event carries no region code, so a region that isn't a cell finds nothing") {
-            #expect(found == [posted.id])
+        await #expect(throws: ListingsError.unsupported) {
+            try await service.search(query, page: nil)
         }
+    }
+
+    @Test func aSearchByARegionThatIsACellFindsTheListingsFiledInIt() async throws {
+        let service = market.service()
+        let posted = try await service.create(in: Samples.bicycles, Samples.content(), key: Samples.write)
+        let cell = try #require(Samples.content().locality?.coordinate.map { Geohash($0, length: 5) })
+        let elsewhere = try #require(Geohash(rawValue: "9q8yy"))
+
+        let found = try await service.search(ListingQuery(area: .region(cell.rawValue)), page: nil).listings
+        let none = try await service.search(ListingQuery(area: .region(elsewhere.rawValue)), page: nil).listings
+
+        #expect(found.map(\.id) == [posted.id])
+        #expect(none.isEmpty)
     }
 }

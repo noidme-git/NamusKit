@@ -44,7 +44,7 @@ import NamusKitPlacesNostr
 ///   enough, a page of posts at a time, and matches each listing on the device, as `AreaListingService` searches:
 ///   prices and money attributes in the configuration's currency alone, so a listing priced in another matches no
 ///   price and comes last in price order. A listing's event carries no region code, so a search by a region that
-///   isn't a geohash cell finds nothing.
+///   isn't a geohash cell listings are filed in, of length 3 to 6, is `ListingsError.unsupported`.
 /// - **Endings.** A sale publishes the listing as sold, to the app's relay and the mirrors, for the policy's sold
 ///   lifetime, and no deletion follows it. A deletion (NIP-09) of its address, sent when its owner deletes it, goes to
 ///   the app's relay and to every relay the area service recorded, in the file store, as holding a version of it, so
@@ -217,6 +217,7 @@ public struct NostrListingService: ListingService {
             indexing: configuration.indexing,
             photos: photoHost,
             store: store,
+            listingsCarryRegionCodes: false,
             moderation: moderation,
             savedListings: savedListings,
             policy: configuration.policy,
