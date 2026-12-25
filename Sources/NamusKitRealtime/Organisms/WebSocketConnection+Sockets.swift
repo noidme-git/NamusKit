@@ -4,13 +4,14 @@ import NamusKitCore
 extension WebSocketConnection {
     // MARK: - Attempts
 
-    /// Starts an attempt to open a socket, in place of any attempt or wait before it.
+    /// Starts an attempt to open a socket, in place of any attempt or wait before it: connecting first, so its socket
+    /// never opens while the state still says the connection waits, as the attempt runs off the actor.
     func beginAttempt() {
         retry?.task.cancel()
         retry = nil
         attempt?.task.cancel()
-        attempt = makeAttempt()
         transition(to: .connecting)
+        attempt = makeAttempt()
     }
 
     /// Opens a socket and authenticates it, then reports back with the attempt's ID.
