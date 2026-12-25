@@ -8,8 +8,9 @@
 // Beside them it holds what a query's filters and orders read: its facets (its topics, cells and labels), its price,
 // when it was published and when it expires, and its status. It holds no photo, and searches no text but its words'
 // keys. A document made of the bytes the relay stored an event as (Stored) carries those bytes too, as they came,
-// for a search relay to send as they are; nothing here reads them. When it was published is its published_at, never the event's created_at, which each edit moves: a published_at
-// after the created_at is no date at all, so a date in the future gains a listing nothing, edit after edit.
+// for a search relay to send as they are; nothing here reads them. When it was published is its published_at, never
+// the event's created_at, which each edit moves: a published_at after the created_at is no date at all, so a date in
+// the future gains a listing nothing, edit after edit.
 //
 // It trusts the relay's write policy, but checks a listing's shape again: bytes that aren't an event as
 // nostr.ParseEvent reads one, an event of a kind its Spec doesn't search, or a listing nip99 finds malformed in any

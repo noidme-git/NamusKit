@@ -34,8 +34,8 @@ type Tally struct {
 }
 
 // Search gives a page of what q finds: the scores of the documents, in q's order, the first first, no more than its
-// filter's limit, their stored events, and how many postings it scanned. It refuses with ErrTooCostly, before it scans any, a query whose
-// narrowest lists hold more postings than Limits.Postings.
+// filter's limit, their stored events, and how many postings it scanned. It refuses with ErrTooCostly, before it
+// scans any, a query whose narrowest lists hold more postings than Limits.Postings.
 //
 // When q has a cursor (after:), the page starts just past the place it marks in q's order: the page before gave it
 // as Page.Next. A cursor marks the place of the document it was made at, as that document scores now, while q still
