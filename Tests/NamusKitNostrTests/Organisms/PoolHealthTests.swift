@@ -213,7 +213,7 @@ struct PoolHealthTests {
 
     /// Lets the relay waiting to retry try again.
     func retry(_ harness: RelayHarness) async {
-        await waitUntil { harness.clock.sleeperCount > 0 }
+        #expect(await eventually { harness.clock.sleeperCount > 0 })
         harness.clock.advance(by: .seconds(60))
     }
 
@@ -227,13 +227,13 @@ struct PoolHealthTests {
                 await retry(relay)
             }
         }
-        await waitUntil { await harness.state().restingUntil != nil }
+        #expect(await eventually { await harness.state().restingUntil != nil })
         #expect(await harness.state().restingUntil == fixedNow.addingTimeInterval(60))
 
         await retry(relay)
         try await relay.server.nextSocket().accept()
 
-        await waitUntil { await harness.state().isHealthy }
+        #expect(await eventually { await harness.state().isHealthy })
     }
 
     @Test func aServerThatAnswersButNotAsARelayRestsSixHours() async throws {
@@ -242,7 +242,7 @@ struct PoolHealthTests {
 
         try await failNextAttempt(of: harness.relays[0], with: .handshakeRejected(statusCode: 404, retryAfter: nil))
 
-        await waitUntil { await harness.state().restingUntil != nil }
+        #expect(await eventually { await harness.state().restingUntil != nil })
         #expect(await harness.state().restingUntil == fixedNow.addingTimeInterval(21_600))
     }
 }

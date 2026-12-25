@@ -190,7 +190,7 @@ struct AttestedLoginTests {
         socket.deliver(.challenge("challenge-1"))
         socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice))
 
-        await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
+        #expect(await eventually { await harness.relay.acceptedKeys == [alice.publicKey] })
         #expect(service.calls.isEmpty)
         #expect(made.all.isEmpty)
     }
@@ -205,7 +205,7 @@ struct AttestedLoginTests {
         socket.deliver(.challenge("challenge-1"))
         socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice))
 
-        await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
+        #expect(await eventually { await harness.relay.acceptedKeys == [alice.publicKey] })
         #expect(made.all.isEmpty)
     }
 }

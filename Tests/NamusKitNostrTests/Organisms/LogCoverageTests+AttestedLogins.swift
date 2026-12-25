@@ -35,7 +35,7 @@ extension LogCoverageTests {
         logins.append(try await acceptedLogin(answering: "alice-challenge-2", on: socket))
         service.fail(.generateAssertion, with: .serverUnavailable)
         logins.append(try await acceptedLogin(answering: "alice-challenge-3", on: socket))
-        await waitUntil { entries(saying: " accepted ").count == 3 }
+        #expect(await eventually { entries(saying: " accepted ").count == 3 })
 
         let proofs = logins.map { login in login.tags.filter { $0.name == "alice-proof" }.compactMap(\.values.first) }
         #expect(proofs == [["assertion", "attestation"], ["assertion"], []])
