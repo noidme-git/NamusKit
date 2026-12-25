@@ -44,8 +44,13 @@ func TestStrfryConfOfTheSample(t *testing.T) {
 
 // miniInstance is an instance of one hostname whose modules are modules, a JSON array's items.
 func miniInstance(modules string) []byte {
+	return miniInstanceOn(`"relay.example.org"`, modules)
+}
+
+// miniInstanceOn is an instance on hostnames, a JSON array's items, whose modules are modules.
+func miniInstanceOn(hostnames, modules string) []byte {
 	return []byte(`{"v":1,"name":"mini","host":{"provider":"p","region":"r","size":"s"},` +
-		`"hostnames":["relay.example.org"],"modules":[` + modules + `]}`)
+		`"hostnames":[` + hostnames + `],"modules":[` + modules + `]}`)
 }
 
 // miniFolder is a folder holding miniInstance(modules) as mini.json and each of profiles, by path.

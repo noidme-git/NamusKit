@@ -11,7 +11,8 @@ import (
 // File is one file a render gives: where it goes, its permissions and what it holds.
 type File struct {
 	// Path is where the file goes, with slashes, under the folder a render is written to: host/ and the path it
-	// takes on the instance's host, such as host/opt/relay/<name>/strfry.conf for /opt/relay/<name>/strfry.conf.
+	// takes on the instance's host, such as host/opt/relay/<name>/strfry.conf for /opt/relay/<name>/strfry.conf; or
+	// tunnel/routes.json, the routes the instance's tunnel takes, which the host doesn't hold.
 	Path string
 	// Mode is the file's permissions: 0755 for a file the host runs, 0644 for any other.
 	Mode fs.FileMode
@@ -70,6 +71,9 @@ func Render(in instance.Instance, folder fs.FS) ([]File, error) {
 	}
 	if policy, runs := running[instance.Policy]; runs {
 		files = append(files, policyPlugin(where, policy))
+	}
+	if routes, isReached := tunnelRoutes(in); isReached {
+		files = append(files, routes)
 	}
 	slices.SortFunc(files, func(a, b File) int { return cmp.Compare(a.Path, b.Path) })
 	return files, nil

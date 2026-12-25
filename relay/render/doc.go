@@ -1,7 +1,8 @@
 // Package render renders the files that run an instance (package instance) on its host, from the instance and the
 // profiles it names. Render gives each file with the path it goes to under the folder a render is written to: under
 // host/, the files the instance's host runs it with, each at its own path on the host, so the folder holds what the
-// host's root gains; the render never writes, copies or starts anything itself.
+// host's root gains; and under tunnel/, the routes its tunnel takes. The render never writes, copies or starts
+// anything itself.
 //
 // It renders, for an instance that runs a relay, the relay's configuration, strfry.conf, and, when the instance runs a
 // write policy, the plugin strfry runs it through: a script that runs relay-policy with the policy's profile and its
@@ -28,6 +29,12 @@
 // When the relay prunes kinds of event, it renders <name>-prune.service, which has strfry delete, as the relay's user
 // and off the network, the events of each prune's kinds older than its age, one prune after another; and
 // <name>-prune.timer, which starts it each hour. A relay that prunes nothing gets neither.
+//
+// Beside the host's files it renders tunnel/routes.json, the routes the instance's tunnel takes, as data a tunnel's
+// own configuration is made from: each module the instance routes, by its hostname and path, the blob server on its
+// own hostname among them, and its origin on the host's IPv6 loopback; by hostname, and each hostname's longest path
+// first, so the first route that matches a request is its module's. It names no account, tunnel or token, which are
+// the tunnel's own and its operator's.
 //
 // Every instance's files sit in one layout on its host, the render's own, with the instance's name in each path:
 //
