@@ -30,29 +30,21 @@ extension LoadedImageTests {
         let firstShown = LoadedImageLook.imageAccessibility(label: first.accessibilityLabel)
         let secondShown = LoadedImageLook.imageAccessibility(label: second.accessibilityLabel)
         let loading = try #require(SkeletonAccessibility(isLoading: true).loading)
-        let renderer = ImageRenderer(content: image(first))
-        // The load runs in the image's task, which a yield lets finish; the next drawing shows it.
-        for _ in 0..<20 where !applied.values.contains(firstShown) {
-            await Task.yield()
-            _ = renderer.cgImage
-        }
+        // The load runs in the image's task; the drawing after it ends shows it.
+        let stage = Stage(image(first))
+        await settle(stage) { applied.values.contains(firstShown) }
         try #require(applied.values.contains(firstShown), "the first image loaded")
         // The row is reused for the second image, whose load waits: no update, not even the first, before its load
         // starts, reads the first image as the second.
         let reused = applied.drawings.count
-        renderer.content = image(second)
-        _ = renderer.cgImage
-        await settle()
-        _ = renderer.cgImage
+        stage.show(image(second))
+        await settle(stage) { gate.started == 1 }
         try #require(gate.started == 1, "the second image is loading")
         let sinceReused = applied.drawings.dropFirst(reused)
         #expect(!sinceReused.contains { $0.contains(secondShown) }, "the first image, read as the second's")
         #expect(applied.values.contains(loading))
         gate.open()
-        for _ in 0..<20 where !applied.values.contains(secondShown) {
-            await Task.yield()
-            _ = renderer.cgImage
-        }
+        await settle(stage) { applied.values.contains(secondShown) }
         #expect(applied.values.contains(secondShown), "its own image, once it's there")
     }
 

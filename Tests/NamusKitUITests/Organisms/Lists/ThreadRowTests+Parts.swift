@@ -57,25 +57,18 @@ extension ThreadRowTests {
         var thread = Self.unread
         thread.image = ImageReference(id: "asha-photo")
         let stage = Stage(drawn(thread))
-        for _ in 0..<20 where loader.pixelSizes.isEmpty {
-            await Task.yield()
-            stage.show(drawn(thread))
-        }
+        await settle(stage) { !loader.pixelSizes.isEmpty }
         try #require(loader.pixelSizes.count == 1)
         // Read now: Mark as Read no longer applies, and the row offers nothing.
         thread.unreadCount = 0
         #expect(ThreadRowLook.placement([.markRead], for: thread).menu.isEmpty)
-        for _ in 0..<20 {
-            await Task.yield()
-            stage.show(drawn(thread))
-        }
+        stage.show(drawn(thread))
+        await settle(stage)
         #expect(loader.pixelSizes.count == 1, "the photo it had wasn't loaded again")
-        // The same wait sees a load the row does start: a new photo's.
+        // A load the row does start shows: a new photo's.
         thread.image = ImageReference(id: "asha-new-photo")
-        for _ in 0..<20 where loader.pixelSizes.count == 1 {
-            await Task.yield()
-            stage.show(drawn(thread))
-        }
+        stage.show(drawn(thread))
+        await settle(stage) { loader.pixelSizes.count == 2 }
         #expect(loader.pixelSizes.count == 2)
     }
 }

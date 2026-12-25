@@ -29,15 +29,6 @@ extension PreviewMenuTests {
             .log(log)
     }
 
-    /// Lets what the drawing queued run, and draws it again, as a screen's next updates do: the menu takes a few to
-    /// come up and go, each step's state drawn by the next.
-    static func settleDrawing(_ drawn: DrawnAccessibility) async {
-        for _ in 0..<4 {
-            await settle()
-            drawn.draw()
-        }
-    }
-
     /// Nothing drew the public modifier, so a change that dropped running the chosen action once the menu went, or
     /// that never set `isPresented` back to false, passed every test, and no chosen action would ever run.
     @Test("Held, the menu comes up; an action chosen closes it, sets isPresented to false, and runs once it's gone")
@@ -47,17 +38,18 @@ extension PreviewMenuTests {
         let runs = HeldValue<[String]>([])
         let drawn = DrawnAccessibility(Self.heldNote(holding, runs: runs, log: log.log))
         #expect(!drawn.applied.contains(PreviewMenuLook.accessibility), "nothing over the screen yet")
+        // The menu takes a few updates to come up and to go, each step's state drawn by the next.
         holding.isPresented = true
-        await Self.settleDrawing(drawn)
+        await settle(drawn) { drawn.applied.contains(PreviewMenuLook.accessibility) }
         try #require(drawn.applied.contains(PreviewMenuLook.accessibility), "the menu over the screen")
         let delete = MenuActionButton.accessibility(Self.actions(runs: HeldValue([]))[1])
         try drawn.activate { $0 == delete }
         #expect(runs.value.isEmpty, "not while the menu shows")
-        await Self.settleDrawing(drawn)
+        await settle(drawn) { !runs.value.isEmpty && !drawn.applied.contains(PreviewMenuLook.accessibility) }
         #expect(!holding.isPresented, "the menu set it back to false")
         #expect(!drawn.applied.contains(PreviewMenuLook.accessibility), "the menu has gone")
         #expect(runs.value == ["delete"], "the action ran once the menu had gone")
-        await Self.settleDrawing(drawn)
+        await settle(drawn)
         #expect(runs.value == ["delete"], "once")
         #expect(log.written == [
             Written(.notice, "shown"),
