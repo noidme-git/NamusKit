@@ -113,6 +113,22 @@ extension RelayPool {
         return PublishResult(eventID: event.id, outcomes: outcomes, deferred: deferred, verdict: verdict)
     }
 
+    /// Publishes `event` to the chosen relays at once, and returns each one's answer.
+    ///
+    /// It publishes under a plan of the chosen relays, any one of them enough, as ``publish(_:plan:)`` does, and
+    /// keeps only each relay's answer: so a relay that would refuse the event, as its published limits say, isn't sent
+    /// it, and has no answer here, nor has one the pool's health defers it at.
+    ///
+    /// - Parameters:
+    ///   - event: The event to publish.
+    ///   - urls: The relays to publish to; every relay of the pool by default. URLs the pool has no relay for, and
+    ///     makes none for, are left out of the result.
+    /// - Returns: Each outcome, by the URL of the relay it was sent to.
+    @available(*, deprecated, message: "Use publish(_:plan:), whose result holds each relay's answer and the verdict")
+    public func publish(_ event: Event, to urls: Set<URL>? = nil) async -> [URL: PublishOutcome] {
+        await publish(event, plan: PublishPlan(relays: urls)).outcomes
+    }
+
     /// Those of `relays` the pool's health defers the event with `eventID` at, under `acceptance`, each with the wait
     /// until it takes writes again: none when the pool keeps no health. Every relay is needed for every one to accept
     /// it.

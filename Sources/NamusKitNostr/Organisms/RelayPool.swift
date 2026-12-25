@@ -26,65 +26,6 @@ import NamusKitCore
 ///
 /// It's the ``RelayService`` an app runs, and code that takes the service runs on it unchanged.
 public actor RelayPool: RelayService {
-    /// How a pool merges subscriptions.
-    public struct Configuration: Sendable, Equatable {
-        /// How long a merged subscription waits for every relay to send the end of its stored events before it
-        /// sends ``SubscriptionUpdate/endOfStoredEvents`` anyway, so one slow or unreachable relay doesn't hold it up.
-        public var storedEventsTimeout: Duration
-
-        /// How many event IDs each merged subscription remembers to deliver each event once.
-        public var deduplicationCapacity: Int
-
-        /// How many updates each merged subscription keeps for a reader that hasn't taken them yet.
-        ///
-        /// As for a single relay's ``Relay/Configuration/updateQueueCapacity``: when the reader falls this far
-        /// behind, the oldest updates it hasn't taken are dropped to make room, and the pool logs how many.
-        public var updateQueueCapacity: Int
-
-        /// The most bytes one message to a relay may hold when the relay publishes no limit, as
-        /// ``RelayLimits/maxMessageLength`` gives it: a larger event isn't sent to that relay.
-        public var assumedMessageLength: Int
-
-        /// How long before a relay's present time an event may be dated when the relay publishes no window, as
-        /// ``RelayLimits/oldestAccepted`` gives it: an event about to be older is made again rather than sent to that
-        /// relay. `nil` when an event's age is judged only by a window the relay publishes.
-        public var assumedOldestAccepted: Duration?
-
-        /// Creates a configuration.
-        ///
-        /// - Parameters:
-        ///   - storedEventsTimeout: How long to wait for every relay's end of stored events; 10 seconds by default.
-        ///   - deduplicationCapacity: How many event IDs each merged subscription remembers; 10,000 by default.
-        ///   - updateQueueCapacity: How many updates each merged subscription keeps for its reader; 1,000 by
-        ///     default.
-        ///   - assumedMessageLength: The most bytes one message may hold for a relay that publishes no limit:
-        ///     69,632 by default, which common relays take.
-        ///   - assumedOldestAccepted: How long before a relay's present time an event may be dated for a relay that
-        ///     publishes no window, as the app knows its relays keep to; none by default, so an event of any age goes
-        ///     to such a relay.
-        public init(
-            storedEventsTimeout: Duration = .seconds(10),
-            deduplicationCapacity: Int = 10_000,
-            updateQueueCapacity: Int = 1_000,
-            assumedMessageLength: Int = 69_632,
-            assumedOldestAccepted: Duration? = nil
-        ) {
-            self.storedEventsTimeout = storedEventsTimeout
-            self.deduplicationCapacity = deduplicationCapacity
-            self.updateQueueCapacity = updateQueueCapacity
-            self.assumedMessageLength = assumedMessageLength
-            self.assumedOldestAccepted = assumedOldestAccepted
-        }
-    }
-
-    /// A subscription merged across relays: the token of the subscribe call that made it, the task merging it, and
-    /// each relay's own subscription, by the relay's URL.
-    private struct OpenMerge {
-        let token: UInt64
-        let task: Task<Void, Never>
-        let sources: [(URL, Subscription)]
-    }
-
     let configuration: Configuration
     /// The pool's clock, started when the pool was made: its waits go through it.
     let stopwatch: Stopwatch
@@ -96,7 +37,7 @@ public actor RelayPool: RelayService {
     /// the pool keeps no health.
     public nonisolated let health: RelayHealth?
     /// The tasks that follow each started relay's connection for its health, by URL.
-    private var healthFollowers: [URL: Task<Void, Never>] = [:]
+    var healthFollowers: [URL: Task<Void, Never>] = [:]
     /// Reads what each relay publishes about itself, when the pool was given a fetcher.
     let informationFetcher: RelayInformationFetcher?
     /// Makes a relay for a URL a publish names that the pool has none for, when the pool was given a way to.
@@ -106,9 +47,9 @@ public actor RelayPool: RelayService {
     /// The reads of relays' information under way, by URL.
     var informationReads: [URL: Task<RelayInformation?, Never>] = [:]
     var members: [Relay]
-    private var isStarted = false
+    private(set) var isStarted = false
     /// The subscriptions merged across relays that are open, by ID.
-    private var merges: [String: OpenMerge] = [:]
+    var merges: [String: OpenMerge] = [:]
     private var lastToken: UInt64 = 0
     /// Whether a change to the members or the subscriptions is under way; the others wait their turn, in order.
     private var isChanging = false
@@ -218,76 +159,11 @@ public actor RelayPool: RelayService {
         }
     }
 
-    /// Adds a relay, replacing and stopping any with the same URL, and starts it if the pool is started.
-    ///
-    /// Subscriptions already open stay on the relays they were opened on: the new relay isn't subscribed, and a
-    /// replaced one's part of each closes, as ``remove(_:)`` closes it.
-    public func add(_ relay: Relay) async {
-        await beginChange()
-        defer { endChange() }
-        let replaced = takeMember(relay.url)
-        members.append(relay)
-        log.notice("\(public: replaced == nil ? "Added" : "Replaced") the relay \(redacted: relay.url.absoluteString)")
-        if let replaced {
-            await release(replaced)
-        }
-        if isStarted {
-            followHealth(of: relay)
-            await startReadingInformation(of: relay)
-            await relay.start()
-        }
-    }
-
-    /// Removes and stops the relay with `url`, if the pool has one.
-    ///
-    /// The pool's subscriptions on it close first: each merged subscription's reader is told it closed, with
-    /// ``SubscriptionUpdate/closed(_:relay:)``, and the end of stored events no longer waits for it.
-    public func remove(_ url: URL) async {
-        await beginChange()
-        defer { endChange() }
-        guard let removed = takeMember(url) else {
-            log.debug("No relay \(redacted: url.absoluteString) to remove")
-            return
-        }
-        log.notice("Removed the relay \(redacted: url.absoluteString)")
-        await release(removed)
-    }
-
-    /// Closes the pool's subscriptions on `relay`, which left the pool, so no merged subscription waits for it, and
-    /// stops it.
-    private func release(_ relay: Relay) async {
-        let sources = merges.values.flatMap { merge in
-            merge.sources.compactMap { url, source in url == relay.url ? source : nil }
-        }
-        if !sources.isEmpty {
-            let url = relay.url.absoluteString
-            log.debug("Closing \(sources.count) subscription(s) on \(redacted: url), which left the pool")
-        }
-        for source in sources {
-            await relay.unsubscribe(source)
-        }
-        await relay.stop()
-    }
-
-    /// Removes the relay with `url` from the members, with what the pool read of its information, and returns it.
-    private func takeMember(_ url: URL) -> Relay? {
-        guard let index = members.firstIndex(where: { $0.url == url }) else { return nil }
-        forgetInformation(of: url)
-        healthFollowers.removeValue(forKey: url)?.cancel()
-        return members.remove(at: index)
-    }
-
-    /// Follows `relay`'s connection for its health, from its state now, when the pool keeps its relays' health.
-    private func followHealth(of relay: Relay) {
-        guard let health, healthFollowers[relay.url] == nil else { return }
-        healthFollowers[relay.url] = health.follow(relay.stateUpdates(), of: relay.url)
-    }
-
     /// Waits until no other change to the members or the subscriptions is under way, then starts this one.
     ///
     /// Changes await the relays, which lets other calls into the pool run meanwhile; taking turns keeps two of them
     /// from interleaving, as two subscriptions with one ID, or two relays with one URL.
-    private func beginChange() async {
+    func beginChange() async {
         guard isChanging else {
             isChanging = true
             return
@@ -296,28 +172,12 @@ public actor RelayPool: RelayService {
     }
 
     /// Ends a change, and lets the next waiting one start.
-    private func endChange() {
+    func endChange() {
         if waitingChanges.isEmpty {
             isChanging = false
         } else {
             waitingChanges.removeFirst().resume()
         }
-    }
-
-    /// Publishes `event` to the chosen relays at once, and returns each one's answer.
-    ///
-    /// It publishes under a plan of the chosen relays, any one of them enough, as ``publish(_:plan:)`` does, and
-    /// keeps only each relay's answer: so a relay that would refuse the event, as its published limits say, isn't sent
-    /// it, and has no answer here, nor has one the pool's health defers it at.
-    ///
-    /// - Parameters:
-    ///   - event: The event to publish.
-    ///   - urls: The relays to publish to; every relay of the pool by default. URLs the pool has no relay for, and
-    ///     makes none for, are left out of the result.
-    /// - Returns: Each outcome, by the URL of the relay it was sent to.
-    @available(*, deprecated, message: "Use publish(_:plan:), whose result holds each relay's answer and the verdict")
-    public func publish(_ event: Event, to urls: Set<URL>? = nil) async -> [URL: PublishOutcome] {
-        await publish(event, plan: PublishPlan(relays: urls)).outcomes
     }
 
     /// Subscribes on the chosen relays to the events that match any of `filters`, merged: each event comes once,
