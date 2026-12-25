@@ -19,11 +19,13 @@ read, is that file, unchanged. Neither that repository nor the specification's s
 [`Tools/namus/Sources/NamusSyntax/Atoms/UnicodeTables.swift`](Tools/namus/Sources/NamusSyntax/Atoms/UnicodeTables.swift),
 which only the language's own tools build, holds the data Normalization Form C needs, written by
 `Tools/namus/Scripts/unicode-tables.py` from the Unicode Character Database 16.0.0, under the Unicode License v3.
-[`relay/fold/tables.go`](relay/fold/tables.go) holds the character properties and case foldings the relay parts' fold
-reads, written by `relay/fold/gen/tables.py` from the Unicode Character Database 17.0.0, and
+[`relay/intake/internal/grapheme/tables.go`](relay/intake/internal/grapheme/tables.go) holds the properties that split
+text into grapheme clusters, written by its test, `ucd_test.go`, from the same database and version, under the same
+licence. [`relay/fold/tables.go`](relay/fold/tables.go) holds the character properties and case foldings the relay
+parts' fold reads, written by `relay/fold/gen/tables.py` from the Unicode Character Database 17.0.0, and
 [`relay/fold/digits.go`](relay/fold/digits.go) the numeric values of digits, written by `relay/fold/gen/digits.py`
-from the same version, under the same licence; a server built from `relay/fold` includes them, so whoever ships one
-carries this notice:
+from the same version, under the same licence. A server built from `relay/fold` or `relay/intake` includes their
+tables, so whoever ships one carries this notice:
 
 ```text
 UNICODE LICENSE V3
