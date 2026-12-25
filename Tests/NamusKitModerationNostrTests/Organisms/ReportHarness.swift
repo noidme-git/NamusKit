@@ -8,7 +8,8 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// A relay at `url` that a scripted server plays, on a clock that doesn't move unless the test moves it.
+/// A relay at `url` that a scripted server plays, on a clock that doesn't move unless the test moves it. It sends every
+/// event at once, with no write budget, so a refusal as too many holds back none of those that follow.
 struct PlayedRelay {
     let server = ScriptedServer()
     let relay: Relay
@@ -19,6 +20,7 @@ struct PlayedRelay {
             connector: server,
             networkMonitor: nil,
             configuration: Relay.Configuration(connection: WebSocketConnection.Configuration(pingInterval: nil)),
+            pacing: nil,
             clock: ManualClock(),
             now: { Samples.now }
         )
@@ -93,7 +95,10 @@ struct ReportHarness {
         proofOfWork: ProofOfWork? = ProofOfWork(),
         log: Log = .disabled
     ) {
-        pool = RelayPool(relays: [operatorRelay.relay, publicRelay.relay], clock: ManualClock(), now: { Samples.now })
+        // The pool keeps no health, so a relay the test has refuse an event as too many still takes the next one.
+        pool = RelayPool(
+            relays: [operatorRelay.relay, publicRelay.relay], health: nil, clock: ManualClock(), now: { Samples.now }
+        )
         catalogueSource = CatalogueSource(
             pool: catalogueRelay.pool,
             operators: [Samples.operatorKey.publicKey],

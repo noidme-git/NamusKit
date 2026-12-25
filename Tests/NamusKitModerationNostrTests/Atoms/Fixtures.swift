@@ -60,7 +60,9 @@ extension RawRepresentable where RawValue == String {
     }
 }
 
-/// A pool of relays that scripted servers play, one each, on a clock the test moves: the test plays the relays.
+/// A pool of relays that scripted servers play, one each, on a clock the test moves: the test plays the relays. Each
+/// relay sends every event at once, with no write budget, and the pool keeps no health, so a relay the test has refuse
+/// an event, even as too many, takes the next one.
 struct RelayHarness {
     let clock = ManualClock(startDate: Samples.now)
     /// The pool's relays, in its order, each with the server that plays it.
@@ -80,12 +82,13 @@ struct RelayHarness {
                 connector: server,
                 networkMonitor: nil,
                 configuration: Relay.Configuration(connection: WebSocketConnection.Configuration(pingInterval: nil)),
+                pacing: nil,
                 clock: ManualClock(),
                 now: { Samples.now }
             )
             return (server, relay)
         }
-        pool = RelayPool(relays: relays.map(\.relay), configuration: configuration, clock: ManualClock())
+        pool = RelayPool(relays: relays.map(\.relay), configuration: configuration, health: nil, clock: ManualClock())
     }
 
     /// Starts the pool, and gives the first relay's socket once every relay is open.
