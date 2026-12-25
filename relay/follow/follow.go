@@ -147,11 +147,12 @@ type Options struct {
 	// arrival the relay lets an event's created_at be, its date window's past for the kinds followed, or an event that
 	// arrived while the follower was stopped can be missed. Zero means DefaultMargin.
 	Margin time.Duration
-	// Page is how many events the follower asks for in each read of a backfill; zero means DefaultPage. A second that
-	// holds a whole page the follower reads again whole, with no limit: a source with no cap of its own, such as a
-	// ScanSource, gives all of it, and a relay as many as it gives in a read. Keep it at the relay's limit on a read,
-	// so a second the relay cuts short is logged, as reading it whole gives no more than the page did; a second that
-	// holds just a page is logged too, as the follower can't tell it from one cut short.
+	// Page is how many events the follower asks for in each read of a backfill, and takes whole, holding them, before
+	// it hands any on, so handle's time never holds the read open; zero means DefaultPage. A second that holds a whole
+	// page the follower reads again whole, with no limit, handing its events on as they come: a source with no cap of
+	// its own, such as a ScanSource, gives all of it, and a relay as many as it gives in a read. Keep it at the relay's
+	// limit on a read, so a second the relay cuts short is logged, as reading it whole gives no more than the page did;
+	// a second that holds just a page is logged too, as the follower can't tell it from one cut short.
 	Page int
 	// Queue is how many arriving events the follower holds until it hands them on, while it backfills and while live,
 	// when handle is slower than they arrive; zero means DefaultQueue. When more arrive, the follower has fallen
@@ -418,8 +419,9 @@ type backfillRead struct {
 }
 
 // read hands on the stored events the filter matches from since to until, as many as limit keeps, nil meaning all
-// the source gives, and adds what it did to done. It gives how many events it read that the filter matches, those
-// dropped as handed on already too, and the oldest created_at among them.
+// the source gives, and adds what it did to done. A read with a limit it takes whole before it hands any of its events
+// on; one with none it hands on as they come. It gives how many events it read that the filter matches, those dropped
+// as handed on already too, and the oldest created_at among them.
 func (f *Follower) read(ctx context.Context, since, until, limit *int64, handle func(nostr.Event) error,
 	done *backfillRead) (given int, oldest int64, err error) {
 	page := f.filter
@@ -429,6 +431,11 @@ func (f *Follower) read(ctx context.Context, since, until, limit *int64, handle 
 		return 0, 0, err
 	}
 	done.reads++
+	if limit != nil {
+		if events, err = takeWhole(events, page, *limit); err != nil {
+			return 0, 0, err
+		}
+	}
 	for e, err := range events {
 		if err != nil {
 			return 0, 0, err
@@ -452,6 +459,32 @@ func (f *Follower) read(ctx context.Context, since, until, limit *int64, handle 
 		}
 	}
 	return given, oldest, nil
+}
+
+// takeWhole ranges a read to its end, or until it has given limit events f matches, and gives those events again once
+// the read has ended, or the read's error. So handle's time never holds a read open that its source may end for being
+// slow, as a socket's pings do, and the events held are at most the limit.
+func takeWhole(events iter.Seq2[nostr.Event, error], f nostr.Filter, limit int64) (iter.Seq2[nostr.Event, error],
+	error) {
+	var held []nostr.Event
+	for e, err := range events {
+		if err != nil {
+			return nil, err
+		}
+		if !f.Matches(e) {
+			continue
+		}
+		if held = append(held, e); int64(len(held)) >= limit {
+			break
+		}
+	}
+	return func(yield func(nostr.Event, error) bool) {
+		for _, e := range held {
+			if !yield(e, nil) {
+				return
+			}
+		}
+	}, nil
 }
 
 // handOn hands e on to handle, unless it handed it on already while the window remembers its ID, and reports

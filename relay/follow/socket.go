@@ -33,8 +33,11 @@ type SocketOptions struct {
 	// its waits and pings are timed on, nil meaning the system's; and the TLS and dialer of a wss:// URL.
 	Dial ws.DialOptions
 	// Ping is how long a read waits between pings, and for each pong, before it takes the relay as one that stopped
-	// answering and ends with ws.ErrNoPong; zero means DefaultPing. A pong is read as the read's events are, so a
-	// handler that holds one event for longer ends the read too, and the follower reads again.
+	// answering and ends with ws.ErrNoPong; zero means DefaultPing. A pong is read only after every message the relay
+	// sent before it, so a reader that takes longer than Ping over those ends the read too. A follower takes each page
+	// whole before it hands any of it on, and its queue takes the live read's events as they come, so handle's time
+	// counts only in a second read whole, whose events it hands on as they come: there, handing on those the relay
+	// sent before a pong must take less than Ping.
 	Ping time.Duration
 }
 
