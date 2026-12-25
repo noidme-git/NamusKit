@@ -5,6 +5,9 @@
 // device in clear. The same Limits give what a relay publishes of them in its information document (Limitation, as
 // package nip11 writes it), so it publishes no number it doesn't enforce.
 //
+// An operator's profile gives Limits as a JSON section, in the form Limits documents, which package strict reads; and
+// Check refuses what a budget can't keep, each fault at its path, for a profile and for New alike.
+//
 // A connection's asks go through the Connection that Open gives it, which says, as a Decision, whether each may go
 // on, and if not, the Refusal and how long until the budget can pay. A refused ask spends nothing.
 //
