@@ -9,14 +9,14 @@ import (
 
 // commit records l, unless it holds no part, and puts it in place, as the chain decided, even when the journal can't
 // take it: then the store logs it, and records it with a later write's snapshot. While the journal is behind after a
-// snapshot failed, l waits in memory with the writes before it, and the store tries no snapshot until it's due. Then
-// it compacts the journal when that's due. The caller holds the lock.
+// snapshot failed, l waits in memory with the writes before it, and the store tries no snapshot until the backoff
+// makes one due. Then it compacts the journal when that's due. The caller holds the lock.
 func (s *Store) commit(l line) {
 	if l.isEmpty() {
 		return
 	}
-	s.writes++
-	if !s.behind || s.writes >= s.retryAt {
+	s.backoff.wrote()
+	if !s.behind || s.backoff.due() {
 		if err := s.record(l); err != nil {
 			s.logf("facts: a write couldn't be recorded, and will be with a later one: %v", describe(err))
 		}
@@ -29,7 +29,7 @@ func (s *Store) commit(l line) {
 // changes nothing, and its caller makes it again. A decision doesn't wait for a snapshot's next try: it's rare, and
 // it has to be recorded to count. Then it compacts the journal when it's due. The caller holds the lock.
 func (s *Store) decide(l line) error {
-	s.writes++
+	s.backoff.wrote()
 	if err := s.record(l); err != nil {
 		return err
 	}
@@ -39,10 +39,10 @@ func (s *Store) decide(l line) error {
 }
 
 // record writes l at the journal's end. When the journal is behind, a snapshot of every fact replaces it first, so
-// no line follows one the journal lacks. A line the journal couldn't take leaves it behind, and starts the snapshot
-// tries again, whatever wait the compactions that failed before reached: the next write tries one, and the wait after
-// a try that fails starts from one write, since from then on every write is in memory alone until a snapshot works.
-// The caller holds the lock.
+// no line follows one the journal lacks. A line the journal couldn't take leaves it behind, and resets the backoff,
+// whatever wait the compactions that failed before reached: the next write tries a snapshot, and the wait after a try
+// that fails starts from one write, since from then on every write is in memory alone until a snapshot works. The
+// caller holds the lock.
 func (s *Store) record(l line) error {
 	if s.behind {
 		if err := s.compact(); err != nil {
@@ -50,7 +50,8 @@ func (s *Store) record(l line) error {
 		}
 	}
 	if err := s.journal.Append(l); err != nil {
-		s.behind, s.retryAt, s.wait = true, 0, 0
+		s.behind = true
+		s.backoff.reset()
 		return err
 	}
 	s.lines++
@@ -58,9 +59,10 @@ func (s *Store) record(l line) error {
 }
 
 // compactWhenDue replaces the journal with a snapshot of the facts once it holds the store's bound of lines, and
-// twice the lines the snapshot takes, so it grows with the facts, not with the writes. The caller holds the lock.
+// twice the lines the snapshot takes, so it grows with the facts, not with the writes, and once the backoff makes a
+// try due. The caller holds the lock.
 func (s *Store) compactWhenDue() {
-	if s.behind || s.writes < s.retryAt || s.lines < s.bound || s.lines < 2*s.state.size() {
+	if s.behind || !s.backoff.due() || s.lines < s.bound || s.lines < 2*s.state.size() {
 		return
 	}
 	if err := s.compact(); err != nil {
@@ -69,9 +71,8 @@ func (s *Store) compactWhenDue() {
 }
 
 // compact replaces the journal's lines with a snapshot of the facts, which leaves out the held events that have
-// lapsed. A snapshot costs work and memory in proportion to every fact, so after one fails, the store tries the next
-// at the next write, then two writes on, then four, the wait doubling up to its bound, but for a moderator's
-// decision, which tries at once; a snapshot that works ends the wait. The caller holds the lock.
+// lapsed. A snapshot that fails puts off the next try, as the backoff paces them; one that works resets the backoff,
+// which ends the wait. The caller holds the lock.
 func (s *Store) compact() error {
 	s.state.prune(s.now())
 	written := 0
@@ -84,12 +85,43 @@ func (s *Store) compact() error {
 		}
 	})
 	if err != nil {
-		s.wait = min(max(2*s.wait, 1), s.bound)
-		s.retryAt = s.writes + s.wait
+		s.backoff.failed()
 		return err
 	}
-	s.lines, s.behind, s.retryAt, s.wait = written, false, 0, 0
+	s.lines, s.behind = written, false
+	s.backoff.reset()
 	return nil
+}
+
+// backoff paces a store's snapshot tries after one fails. A snapshot costs work and memory in proportion to every
+// fact, so after a try fails the next is due one write on, then two writes on, then four, the wait doubling up to the
+// bound; a reset ends the wait, so a try is due at once. It counts writes, not time, so the store's clock never
+// changes it.
+type backoff struct {
+	bound  int // the longest wait, in writes
+	wait   int // the writes from the last failed try to the next: 1, doubling to bound; 0 if none failed since a reset
+	waited int // the writes made since the last failed try
+}
+
+// wrote counts a write the store made.
+func (b *backoff) wrote() {
+	b.waited++
+}
+
+// due reports whether a try is due: none failed since the last reset, or the writes made since the last that failed
+// make up its wait.
+func (b *backoff) due() bool {
+	return b.waited >= b.wait
+}
+
+// failed records that a try failed: the next is due after twice the last wait, from one write up to the bound.
+func (b *backoff) failed() {
+	b.wait, b.waited = min(max(2*b.wait, 1), b.bound), 0
+}
+
+// reset ends the wait: a try is due at once, and the wait after the next that fails is one write.
+func (b *backoff) reset() {
+	b.wait, b.waited = 0, 0
 }
 
 // logf writes a line to the store's log, when it has one.

@@ -81,11 +81,9 @@ type Store struct {
 	lock    sync.Mutex
 	journal *journal.Journal[line]
 	state   state
-	lines   int  // the lines the journal holds after its header
-	behind  bool // a write the journal couldn't take is in memory alone, until a snapshot replaces the journal
-	writes  int  // the writes the store made since it opened
-	retryAt int  // after a snapshot failed, the count of writes at which the store tries another
-	wait    int  // the writes from the last failed snapshot to the next try: 1, doubling to bound; 0 once one works
+	lines   int     // the lines the journal holds after its header
+	behind  bool    // a write the journal couldn't take is in memory alone, until a snapshot replaces the journal
+	backoff backoff // when the store next tries a snapshot, after one failed
 }
 
 // Open opens the store o describes, replaying its journal, or making one when there's none. It returns the journal's
@@ -101,7 +99,8 @@ func Open(o Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{now: o.Now, log: o.Log, bans: banListOf(o.Bans), bound: o.Bound, journal: j, state: newState()}
+	s := &Store{now: o.Now, log: o.Log, bans: banListOf(o.Bans), bound: o.Bound, journal: j, state: newState(),
+		backoff: backoff{bound: o.Bound}}
 	err = j.Replay(func(l line) error {
 		s.state.apply(l)
 		s.lines++
