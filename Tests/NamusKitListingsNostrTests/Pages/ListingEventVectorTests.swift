@@ -81,6 +81,7 @@ struct ListingEventVectorTests {
             ),
             store: InMemoryFileStore(),
             photos: nil,
+            moderation: nil,
             now: { clock.date },
             log: .disabled
         )

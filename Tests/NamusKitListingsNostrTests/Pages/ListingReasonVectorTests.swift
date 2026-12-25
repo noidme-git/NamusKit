@@ -93,6 +93,7 @@ struct ListingReasonVectorTests {
             configuration: .init(relay: Marketplace.appURL, indexing: Marketplace.indexing),
             store: InMemoryFileStore(),
             photos: nil,
+            moderation: nil,
             now: { clock.date },
             log: .disabled
         )

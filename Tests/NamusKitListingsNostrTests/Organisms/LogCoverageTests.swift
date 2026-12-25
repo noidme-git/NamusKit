@@ -2,13 +2,14 @@ import Foundation
 import NamusKitCore
 import NamusKitListings
 @testable import NamusKitListingsNostr
+import NamusKitModerationNostr
 import NamusKitNostr
 import NamusKitPlaces
 import NamusKitTesting
 import Testing
 
 /// What the service and its parts log: each under its own category, its saved listings under "listings-nostr.saved"
-/// and its moderators' labels under "listings-nostr.moderation", with changes and listings redacted, and never a
+/// and the operator's decisions under "listings-nostr.moderation", with changes and listings redacted, and never a
 /// listing's words, its place or a key.
 ///
 /// The tests drive the service over relays in memory, so they sit with the organisms. Listings and the relays'
@@ -38,7 +39,11 @@ struct LogCoverageTests {
     }
 
     @Test func theServiceAndItsPartsEachWriteUnderTheirOwnCategory() async throws {
-        let service = market.service(log: log)
+        let feed = OperatorFeed(
+            pool: RelayPool(), operators: [Samples.moderator.publicKey], namespace: OperatorFixture.namespace,
+            keys: .npub, store: InMemoryFileStore()
+        )
+        let service = market.service(moderation: .init(policy: OperatorFixture.policy, feed: feed), log: log)
         let id = try await service.create(in: Samples.bicycles, Samples.content(), key: Samples.write).id
         _ = try await service.listing(id)
         try await service.setSaved(true, for: id, key: .sample("save-1"))
@@ -52,7 +57,7 @@ struct LogCoverageTests {
         ]))
         #expect(written(under: "listings-nostr.moderation") == [
             Written(
-                .debug, "Read the moderators' decisions on 0 of 1 listing(s)", category: "listings-nostr.moderation"
+                .debug, "Read the operator's decisions on 0 of 1 listing(s)", category: "listings-nostr.moderation"
             )
         ])
         #expect(written(under: "listings-nostr.saved").last == Written(
