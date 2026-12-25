@@ -8,8 +8,9 @@
 // Whatever the order, a tie goes to the later published, then to the lower ID, so every order is total and the same
 // on every run.
 //
-// Every parameter a score uses is in Params, from the search profile. There's no paid weight: nothing about a
-// document's author, or what it paid, moves it. A paid placement, if an app ever has one, is a separate labelled slot.
+// Every parameter a score uses is in Params, from the search profile, and Explain gives them as data, so the operator
+// can publish how results are ranked. There's no paid weight: nothing about a document's author, or what it paid,
+// moves it. A paid placement, if an app ever has one, is a separate labelled slot.
 //
 // Pure value code: no I/O, no clock (the time comes in as a value) and no logging.
 //
