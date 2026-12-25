@@ -1,0 +1,183 @@
+package listing_test
+
+import (
+	"encoding/json"
+	"slices"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/catalogue"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/policy"
+	"github.com/noidme-git/NamusKit/relay/policy/chain"
+	"github.com/noidme-git/NamusKit/relay/policy/listing"
+	"github.com/noidme-git/NamusKit/relay/policy/policytest"
+	"github.com/noidme-git/NamusKit/relay/policy/profile"
+	"github.com/noidme-git/NamusKit/relay/policy/shape"
+	"github.com/noidme-git/NamusKit/relay/vectors"
+)
+
+// kitCatalogue is the catalogue of the marketplace the kit's listing events are sent in: bicycles, under vehicles,
+// filed by category and place alone, with no price bands and no labels, in the kit's label namespace.
+const kitCatalogue = `{"v": 1, "version": 1, "namespace": "ugc",
+  "categories": [{"id": "vehicles"}, {"id": "bicycles", "parent": "vehicles"}]}`
+
+// kitMarketplace is a relay's write policy for that marketplace, as the relay's design and the kit's contract with a
+// marketplace's relay give it. It takes deletions and listings; a listing names its key in a d that keeps its
+// address within 128 bytes, its title, when it was published and its status, active or sold; it expires from a day to
+// thirty days after it comes; a deletion names the kinds it deletes, listings alone, and by address only its author's;
+// a listing is filed in one chain of cells from length 3 to 6, with photos on the marketplace's photo host by their
+// hashes, in one leaf of the catalogue, at a price, when it gives one, in a currency the kit's listings use and at any
+// period the kit offers.
+const kitMarketplace = `{
+  "v": 1,
+  "reasons": {"ruleRefs": true},
+  "rules": [
+    {"rule": "kinds", "options": {"accept": [5, 30402]}},
+    {"rule": "tags", "options": {"shapes": [{"kinds": [30402], "tags": [
+      {"name": "d", "required": true, "max": 1, "value": {"re": "[A-Za-z0-9_-]{1,57}"}},
+      {"name": "title", "required": true, "max": 1},
+      {"name": "published_at", "required": true, "max": 1, "value": {"int": [0, 9007199254740991]}},
+      {"name": "status", "required": true, "max": 1, "value": {"enum": ["active", "sold"]}}
+    ]}]}},
+    {"rule": "expiry", "options": {"windows": [{"kinds": [30402], "required": true, "min": "1d", "max": "30d"}]}},
+    {"rule": "deletion", "options": {"targets": [30402], "requireK": true, "ownOnly": true}},
+    {"rule": "geochain", "options": {"kinds": [30402], "lengths": [3, 6], "all": true}},
+    {"rule": "mediaurls", "options": {"kinds": [30402], "prefixes": ["https://media.example.com/"], "max": 12,
+     "hashInPath": true}},
+    {"rule": "catalogue", "options": {"kinds": [30402], "file": "@catalogue.json"}},
+    {"rule": "price", "options": {"kinds": [30402], "file": "@catalogue.json", "currencies": ["EUR", "INR"],
+     "frequencies": ["hour", "day", "week", "month", "year"]}}
+  ]
+}`
+
+// kitRefusals are the refusals the marketplace's policy gives the events the kit refuses to read, each a listing's
+// event with one thing changed, as its case's name says: a kind the marketplace doesn't take is blocked by the kinds
+// rule; a listing with no key misses the d its tags require; cells that are missing, or aren't one place's chain,
+// break GeoChain at g; and a category the catalogue doesn't have breaks Catalogue at t. A refusal's field is the part
+// of the listing's form the kit points at.
+var kitRefusals = map[string]nostr.Reason{
+	"invalid-no-key":                        {Code: nostr.CodeInvalid, Rule: "tags.missing", Field: "d"},
+	"invalid-inactive-kind":                 {Code: nostr.CodeBlocked, Rule: "kinds"},
+	"invalid-no-cells":                      {Code: nostr.CodeInvalid, Rule: "geochain.missing", Field: "g"},
+	"invalid-cells-not-one-chain":           {Code: nostr.CodeInvalid, Rule: "geochain.chain", Field: "g"},
+	"invalid-two-cells-of-one-length":       {Code: nostr.CodeInvalid, Rule: "geochain.chain", Field: "g"},
+	"invalid-category-not-in-the-catalogue": {Code: nostr.CodeInvalid, Rule: "catalogue.category", Field: "t"},
+}
+
+// kitEventInput is an event a marketplace's relay receives from the kit: unsigned, with its ID.
+type kitEventInput struct {
+	Event json.RawMessage `json:"event"`
+}
+
+// kitEventExpect is what the kit reads an event as: a listing, the addresses a deletion takes down, or a refusal.
+type kitEventExpect struct {
+	Listing *kitListingCategory `json:"listing"`
+	Deletes []string            `json:"deletes"`
+	Refused bool                `json:"refused"`
+}
+
+// kitListingCategory is a listing as the kit reads it, of which the rules' test reads its category: relay/nip99's
+// test reads its fields, and relay/search/doc's its state and expiry.
+type kitListingCategory struct {
+	Address    json.RawMessage `json:"address"`
+	Category   string          `json:"category"`
+	State      json.RawMessage `json:"state"`
+	Title      json.RawMessage `json:"title"`
+	Price      json.RawMessage `json:"price"`
+	Photos     json.RawMessage `json:"photos"`
+	Cells      json.RawMessage `json:"cells"`
+	Topics     json.RawMessage `json:"topics"`
+	Expiration json.RawMessage `json:"expiration"`
+}
+
+// The marketplace's policy takes every event the kit sends, each listing in the category the kit reads, each
+// deletion naming the addresses the kit says it takes down; and refuses each event the kit refuses to read, with the
+// rule and the field the design gives its fault. Each event comes as the kit sends it, decided at its own date. The kit
+// has written the area, so a run without it fails.
+func TestListingEventsVectors(t *testing.T) {
+	c := kitPolicy(t)
+	market, err := catalogue.Parse([]byte(kitCatalogue), 0)
+	if err != nil {
+		t.Fatalf("the kit's catalogue: %v", err)
+	}
+	vectors.Require(t, "listing-events").Run(t, func(t *testing.T, vc vectors.Case) {
+		var input kitEventInput
+		var expect kitEventExpect
+		vc.Decode(t, &input, &expect)
+		event, err := nostr.ParseRumor(input.Event)
+		if err != nil {
+			t.Fatalf("its event doesn't read as an unsigned event with its own ID: %v", err)
+		}
+		at := time.Unix(event.CreatedAt, 0)
+		got := c.Decide(policy.Input{Event: event, Raw: event.MarshalRumor(), Received: at, Now: at},
+			&policytest.Facts{}).Verdict
+		switch {
+		case expect.Listing != nil && expect.Deletes == nil && !expect.Refused:
+			if got.Action != policy.Accept {
+				t.Fatalf("the policy answered %q; want the listing accepted", got)
+			}
+			if leaf, isLeaf := market.Leaf(event.TagValues("t")); !isLeaf || leaf.ID != expect.Listing.Category {
+				t.Fatalf("the catalogue reads the topics %q as %q, %v; want %q", event.TagValues("t"), leaf.ID,
+					isLeaf, expect.Listing.Category)
+			}
+		case expect.Listing == nil && expect.Deletes != nil && !expect.Refused:
+			if got.Action != policy.Accept {
+				t.Fatalf("the policy answered %q; want the deletion accepted", got)
+			}
+			checkDeletes(t, event, expect.Deletes)
+		case expect.Listing == nil && expect.Deletes == nil && expect.Refused:
+			want, found := kitRefusals[vc.Name]
+			if !found {
+				t.Fatalf("the kit refuses this case, and kitRefusals doesn't say how the policy refuses it; the "+
+					"policy answered %q", got)
+			}
+			reason := got.Reason
+			if got.Action != policy.Reject || reason.Code != want.Code || reason.Rule != want.Rule ||
+				reason.Field != want.Field {
+				t.Fatalf("the policy answered %q; want a refusal %s [%s@%s]", got, want.Code, want.Rule, want.Field)
+			}
+		default:
+			t.Fatal("its expect gives none or more than one of a listing, a deletion's addresses and a refusal")
+		}
+	})
+}
+
+// kitPolicy builds the kit's marketplace's policy, kitMarketplace beside kitCatalogue, failing t when it can't.
+func kitPolicy(t *testing.T) *chain.Chain {
+	t.Helper()
+	fsys := fstest.MapFS{
+		"marketplace.json": {Data: []byte(kitMarketplace)},
+		"catalogue.json":   {Data: []byte(kitCatalogue)},
+	}
+	loaded, err := profile.Load(fsys, "marketplace.json")
+	if err != nil {
+		t.Fatalf("the marketplace's profile: %v", err)
+	}
+	var rules profile.Registry
+	shape.Register(&rules)
+	listing.Register(&rules, 0)
+	c, err := profile.Build(loaded, profile.Deps{Rules: &rules})
+	if err != nil {
+		t.Fatalf("the marketplace's profile didn't build: %v", err)
+	}
+	return c
+}
+
+// checkDeletes checks that a deletion's a tags, read as addresses, are the addresses the kit says it takes down.
+func checkDeletes(t *testing.T, event nostr.Event, want []string) {
+	t.Helper()
+	var got []string
+	for _, value := range event.TagValues("a") {
+		address, err := nostr.ParseAddress(value)
+		if err != nil {
+			t.Fatalf("the deletion's a tag %q: %v", value, err)
+		}
+		got = append(got, address.String())
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("the deletion takes down %q; the kit says %q", got, want)
+	}
+}
