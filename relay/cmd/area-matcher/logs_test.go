@@ -140,7 +140,7 @@ func TestTheMatchersLogHoldsNoWatchOrListing(t *testing.T) {
 	socket := filepath.Join(socketFolder, "matcher.sock")
 	files := testkit.TempDir(t, map[string]string{
 		"instance.json": instanceFor(t, scope.Secrets),
-		"matcher.json": `{"v": 1, "listen": "127.0.0.1:0", "origin": "https://relay.example.org",
+		"matcher.json": `{"v": 1, "listen": "[::1]:0", "origin": "https://relay.example.org",
 			"profile": "` + scope.Profile + `", "state": "` + filepath.ToSlash(state) + `",
 			"control": "` + filepath.ToSlash(socket) + `",
 			"relay": {"url": "` + quietRelay(t) + `", "maxMessage": 65536,
