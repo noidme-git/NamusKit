@@ -60,4 +60,24 @@ extension LogCoverageTests {
         expectEntry(.notice, category, "Removed the journal")
         expectNothingPersonal()
     }
+
+    @Test("A withdrawal the copies of a post are still to take logs that it waits, never what the listing says")
+    func areaWithdrawalPendingAtTheCopies() async throws {
+        let fixture = AreaListingFixture(log: log)
+        let created = try await fixture.service.create(in: Samples.bicycles, Personal.content, key: .sample("write-1"))
+        await fixture.area.setError(.copiesPending, for: .withdraw)
+        await #expect(throws: ListingsError.serverUnavailable) {
+            try await fixture.service.apply(.pause, to: created.id, closing: nil, key: .sample("write-2"))
+        }
+        await fixture.area.setError(nil, for: .withdraw)
+        _ = try await fixture.service.apply(.pause, to: created.id, closing: nil, key: .sample("write-2"))
+
+        let category = "listings.area"
+        let id = token(created.id)
+        expectEntry(
+            .notice, category, "The area withdrew the listing \(id); copies elsewhere may take the withdrawal later"
+        )
+        expectEntry(.info, category, "Every copy of the listing \(id) has the withdrawal of an earlier move")
+        expectNothingPersonal()
+    }
 }

@@ -83,10 +83,16 @@ extension AreaListingService {
     /// submitting a rejected listing again, publishes it for another ``Policy/lifetime``. The date it was first posted
     /// stays.
     ///
+    /// A withdrawal the area makes while copies of the post elsewhere, such as a mirror's, may take it only later
+    /// stands at once: the journal keeps the listing as the move left it, and the move fails as
+    /// ``ListingsError/serverUnavailable``. Sent again with its key, whatever changes came since, the move sends the
+    /// withdrawal on to them, and once they all have it, answers the listing as the journal keeps it.
+    ///
     /// - Throws: ``ListingsError/unsupported`` for an appeal, which goes to the marketplace's moderators;
     ///   ``ListingsError/notAllowed`` for the moderators' and time's moves, an edit, someone else's listing, or a move
     ///   its state doesn't allow; ``ListingsError/notFound`` for a listing the area doesn't serve and this device
-    ///   didn't post; and as the area answers.
+    ///   didn't post; ``ListingsError/serverUnavailable`` while copies of the post elsewhere may still take its
+    ///   withdrawal; and as the area answers.
     public func apply(
         _ move: Listing.Move,
         to id: Listing.ID,
@@ -98,8 +104,13 @@ extension AreaListingService {
         case .edit, .approve, .reject, .remove, .reinstate, .expire: throw .notAllowed
         case .submit, .pause, .resume, .close, .renew: break
         }
-        if let kept = keptEntry(for: id), kept.lastWrite == key {
-            return kept.listing
+        if let kept = keptEntry(for: id) {
+            if kept.withdrawalsUnderWay.contains(key) {
+                return try await finishWithdrawal(of: id, for: key)
+            }
+            if kept.lastWrite == key {
+                return kept.listing
+            }
         }
         let change = Change(key: key, wipes: wipeCount)
         let entry = try await current(id)
@@ -121,20 +132,25 @@ extension AreaListingService {
     /// uploaded here, with those an older version still showed; one the host doesn't take down waits in the journal.
     /// Deleting a listing that's gone already changes nothing.
     ///
-    /// - Throws: ``ListingsError/notAllowed`` for someone else's listing, and as the area answers.
+    /// A withdrawal the area makes while copies of the post elsewhere, such as a mirror's, may take it only later
+    /// stands at once, as the area serves the listing no more: it's forgotten and its photos come off the host all
+    /// the same, and the delete fails as ``ListingsError/serverUnavailable``. Sent again with its key, it sends the
+    /// withdrawal on to them.
+    ///
+    /// - Throws: ``ListingsError/notAllowed`` for someone else's listing, ``ListingsError/serverUnavailable`` while
+    ///   copies of the post elsewhere may still take its withdrawal, and as the area answers.
     public func delete(_ id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
         let served = try await asking("read a listing") { () async throws(AreaPostError) in
             try await area.posts([.address(Self.address(of: id))])
         }
         guard served.allSatisfy({ $0.author == owner }) else { throw .notAllowed }
-        try await asking("withdraw") { () async throws(AreaPostError) in
-            try await area.withdraw([.address(Self.address(of: id))], key: Self.writeKey(for: key))
-        }
+        let isEverywhere = try await withdrawPost(of: id, key: key)
         let kept = keptEntry(for: id)?.photosShown ?? []
         let shown = kept.union(served.flatMap { post in post.body.content.photos.map(\.id) })
         forget(id)
         log.info("Deleted the listing \(redacted: id)")
         await takeDown(shown)
+        guard isEverywhere else { throw .serverUnavailable }
     }
 
     // MARK: Publishing
@@ -172,10 +188,11 @@ extension AreaListingService {
         return published
     }
 
-    /// Keeps `listing` in the journal at `key` as `change` left it, in place of `previous`, and takes off the photo
-    /// host the photos only older versions showed, those `previous` showed and `listing` doesn't. While the area may
-    /// still serve an older version (`whileOlderIsServed`), they stay on the host instead, kept with the entry until a
-    /// later change leaves the area serving no older version, or the listing is deleted.
+    /// Keeps `listing` in the journal at `key` as `change` left it, in place of `previous`, with the withdrawals under
+    /// way `previous` keeps, and takes off the photo host the photos only older versions showed, those `previous`
+    /// showed and `listing` doesn't. While the area may still serve an older version (`whileOlderIsServed`), they stay
+    /// on the host instead, kept with the entry until a later change leaves the area serving no older version, or the
+    /// listing is deleted.
     private func keep(
         _ listing: Listing,
         at key: String,
@@ -188,7 +205,8 @@ extension AreaListingService {
             key: key,
             listing: listing,
             lastWrite: change.key,
-            photosOfOlderVersions: isOlderServed ? older : []
+            photosOfOlderVersions: isOlderServed ? older : [],
+            withdrawalsUnderWay: previous?.withdrawalsUnderWay ?? []
         )
         keep(entry, for: change)
         if !isOlderServed {
@@ -261,24 +279,68 @@ extension AreaListingService {
                 key: kept?.key ?? served.body.id.rawValue,
                 listing: reconciled(listing, with: kept),
                 lastWrite: nil,
-                photosOfOlderVersions: kept?.photosOfOlderVersions ?? []
+                photosOfOlderVersions: kept?.photosOfOlderVersions ?? [],
+                withdrawalsUnderWay: kept?.withdrawalsUnderWay ?? []
             )
         }
     }
 
     /// Withdraws the listing's post once for `change`, keeps `listing` in the journal as the change left it, and
     /// returns it. The area serves no version of it any more, so the photos only older versions showed come off the
-    /// photo host.
+    /// photo host. While copies of the post elsewhere may take the withdrawal only later, the entry keeps the change
+    /// among its withdrawals under way, so the change sent again sends it on to them.
+    ///
+    /// - Throws: ``ListingsError/serverUnavailable`` once the journal keeps the listing, while copies of the post
+    ///   elsewhere may take the withdrawal only later, and as the area answers.
     private func withdraw(
         _ listing: Listing,
         for change: Change,
         from entry: JournalEntry
     ) async throws(ListingsError) -> Listing {
-        try await asking("withdraw") { () async throws(AreaPostError) in
-            try await area.withdraw([.address(Self.address(of: listing.id))], key: Self.writeKey(for: change.key))
+        let isEverywhere = try await withdrawPost(of: listing.id, key: change.key)
+        var replaced = entry
+        if !isEverywhere {
+            replaced.withdrawalsUnderWay.insert(change.key)
         }
-        await keep(listing, at: entry.key, replacing: entry, whileOlderIsServed: false, for: change)
+        await keep(listing, at: entry.key, replacing: replaced, whileOlderIsServed: false, for: change)
+        guard isEverywhere else { throw .serverUnavailable }
         return listing
+    }
+
+    /// Withdraws the listing's post once for `key`: true once every copy of it has the withdrawal, and false when the
+    /// area serves it no more while copies of it elsewhere, such as a mirror's, may take the withdrawal only later,
+    /// when the change is to be sent again.
+    ///
+    /// - Throws: As the area answers.
+    private func withdrawPost(of id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) -> Bool {
+        let isEverywhere = try await asking("withdraw") { () async throws(AreaPostError) -> Bool in
+            do throws(AreaPostError) {
+                try await area.withdraw([.address(Self.address(of: id))], key: Self.writeKey(for: key))
+                return true
+            } catch .copiesPending {
+                return false
+            }
+        }
+        if !isEverywhere {
+            log.notice("The area withdrew the listing \(redacted: id); copies elsewhere may take the withdrawal later")
+        }
+        return isEverywhere
+    }
+
+    /// Sends the withdrawal the change `key` made on to the copies of the post still to take it, and once they all
+    /// have it, drops the change from the journal entry's withdrawals under way and returns the listing as the entry
+    /// keeps it, with the changes made since.
+    ///
+    /// - Throws: ``ListingsError/serverUnavailable`` while a copy may still take it later, ``ListingsError/notFound``
+    ///   once the listing is forgotten here, and as the area answers.
+    private func finishWithdrawal(of id: Listing.ID, for key: ListingWrite.ID) async throws(ListingsError) -> Listing {
+        let change = Change(key: key, wipes: wipeCount)
+        guard try await withdrawPost(of: id, key: key) else { throw .serverUnavailable }
+        guard var entry = keptEntry(for: id) else { throw .notFound }
+        entry.withdrawalsUnderWay.remove(key)
+        keep(entry, for: change)
+        log.info("Every copy of the listing \(redacted: id) has the withdrawal of an earlier move")
+        return entry.listing
     }
 
     /// The state `listing` is in at `date`, with the marketplace's decision on it: rejected or removed when the

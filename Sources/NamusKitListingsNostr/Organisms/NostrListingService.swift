@@ -47,13 +47,14 @@ import NamusKitPlacesNostr
 ///   price and comes last in price order. A listing's event carries no region code, so a search by a region that
 ///   isn't a geohash cell finds nothing.
 /// - **Endings.** A sale publishes the listing as sold, to the app's relay and the mirrors, for the policy's sold
-///   lifetime, and no deletion follows it. A deletion (NIP-09) of its address, sent when its owner deletes it, goes to
-///   the app's relay and to every relay the area service recorded, in the file store, as holding a version of it, so
-///   it reaches a mirror the app has since dropped, after a relaunch too; a mirror that never took the listing isn't
-///   sent it. While one that took it may take the deletion when it's sent again, as when the pool defers it there for
-///   the relay's health or the relay fails, the delete fails in a way the centre's outbox sends again, rate-limited
-///   for the wait given or unavailable, until the mirror has it or refuses it for good. The pool reaches a relay it
-///   has none for through one its `makeRelay` makes.
+///   lifetime, and no deletion follows it. A deletion (NIP-09) of its address, sent when its owner deletes it, pauses
+///   it or closes it without a deal, goes to the app's relay and to every relay the area service recorded, in the file
+///   store, as holding a version of it, so it reaches a mirror the app has since dropped, after a relaunch too; a
+///   mirror that never took the listing isn't sent it. While one that took it may take the deletion when it's sent
+///   again, as when the pool defers it there for the relay's health or the relay fails, the change stands, as the
+///   app's relay has the deletion, and fails as `ListingsError.serverUnavailable`, which the centre's outbox sends
+///   again for that change alone: sent again, the same deletion goes to the relays still to take it, until each has
+///   it or refuses it for good. The pool reaches a relay it has none for through one its `makeRelay` makes.
 /// - **Photos** go to the first of the `BlossomClient`'s servers, prepared on the device first, and come off them
 ///   when no listing shows them any more, as `AreaListingService` says.
 /// - **Saved listings** are the person's private bookmark list (NIP-51, kind 10003) on the app's relay, sealed to their

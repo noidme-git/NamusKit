@@ -9,7 +9,8 @@ import Testing
 
 /// The service on a real pool whose health defers a write at a relay, a mirror resting or with its writes paused, or
 /// the app's relay with its writes paused: that relay isn't done with the change, which fails in a way that's sent
-/// again, and reaches it once the pool's clock ends the wait.
+/// again, and reaches it once the pool's clock ends the wait. A withdrawal the app's relay took stands at once, as a
+/// delete, a pause or a close without a deal, whose change then waits for the mirror alone.
 @Suite(.timeLimit(.minutes(1)))
 struct DeferredRelaysTests {
     let clock = ManualClock()
@@ -24,8 +25,9 @@ struct DeferredRelaysTests {
         categories = try Samples.categories()
     }
 
-    /// A service over a pool of `relays`, the app's first, copying listings to the others, on the test's clock.
-    func service(over relays: [PlayedRelay]) -> (NostrListingService, RelayPool) {
+    /// A service over a pool of `relays`, the app's first, copying listings to the others, with photos on `photos`, on
+    /// the test's clock.
+    func service(over relays: [PlayedRelay], photos: BlossomClient? = nil) -> (NostrListingService, RelayPool) {
         let pool = RelayPool(relays: relays.map(\.relay), clock: clock, now: { Samples.now })
         let service = NostrListingService(
             pool: pool,
@@ -37,6 +39,7 @@ struct DeferredRelaysTests {
                 mirrorRelays: Set(relays.dropFirst().map(\.url))
             ),
             store: store,
+            photos: photos,
             now: { Samples.now }
         )
         return (service, pool)
@@ -72,6 +75,60 @@ struct DeferredRelaysTests {
         clock.advance(by: .seconds(60))
         try await service.delete(listing, key: .sample("delete-1"))
 
+        #expect(await mirror.received.last?.kind == .deletion)
+        await pool.stop()
+        serving.forEach { $0.cancel() }
+    }
+
+    /// The mirror takes the listing, then its writes are paused after a rate limit, while the app's relay takes the
+    /// deletion a pause or a close without a deal sends.
+    @Test(arguments: [Listing.Move.pause, .close])
+    func aMoveThatWithdrawsWaitsForAMirrorThePoolDefersAt(move: Listing.Move) async throws {
+        let (service, pool) = service(over: [app, mirror])
+        let serving = try await start(pool, serving: [app, mirror])
+        let listing = try await service.create(in: Samples.bicycles, Samples.content(), key: .sample("write-0")).id
+        await mirror.answer("rate-limited: slow down")
+        _ = try await service.create(in: Samples.bicycles, Samples.content(), key: .sample("write-1"))
+
+        await #expect(throws: ListingsError.serverUnavailable) {
+            try await service.apply(move, to: listing, closing: nil, key: .sample("move-1"))
+        }
+        #expect(await mirror.received.map(\.kind).contains(.deletion) == false)
+
+        clock.advance(by: .seconds(60))
+        let moved = try await service.apply(move, to: listing, closing: nil, key: .sample("move-1"))
+
+        #expect(moved.state == (move == .pause ? .paused : .closed))
+        #expect(await mirror.received.last?.kind == .deletion)
+        #expect(await app.received.filter { $0.kind == .deletion }.count == 1)
+        await pool.stop()
+        serving.forEach { $0.cancel() }
+    }
+
+    @Test func aDeleteAMirrorThePoolDefersAtTakesThePhotosDownAtOnceAndReachesTheMirrorLater() async throws {
+        let server = DeletionTests.blossomServer()
+        let photos = BlossomClient(
+            servers: [server.baseURL], route: server.makeRoute(), retryPolicy: .never, timeout: nil,
+            clock: ImmediateClock(), now: { Samples.now }
+        )
+        let (service, pool) = service(over: [app, mirror], photos: photos)
+        let serving = try await start(pool, serving: [app, mirror])
+        let photo = try await service.upload(DeletionTests.pickedPhoto(), key: .sample("upload-1"))
+        var content = Samples.content()
+        content.photos = [photo]
+        let listing = try await service.create(in: Samples.bicycles, content, key: .sample("write-0")).id
+        await mirror.answer("rate-limited: slow down")
+        content.photos = []
+        _ = try await service.create(in: Samples.bicycles, content, key: .sample("write-1"))
+
+        await #expect(throws: ListingsError.serverUnavailable) {
+            try await service.delete(listing, key: .sample("delete-1"))
+        }
+
+        let url = try #require(photo.url)
+        #expect(DeletionTests.deletedFiles(on: server).contains(url.lastPathComponent))
+        clock.advance(by: .seconds(60))
+        try await service.delete(listing, key: .sample("delete-1"))
         #expect(await mirror.received.last?.kind == .deletion)
         await pool.stop()
         serving.forEach { $0.cancel() }

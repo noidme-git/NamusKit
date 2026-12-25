@@ -36,7 +36,10 @@ import NamusKitPlaces
 ///   for ``Policy/soldLifetime``, and closing without one withdraws it; renewing publishes it for another
 ///   ``Policy/lifetime``. An edit or a move keeps the date it was first posted, and an edit its expiry. Appeals go to
 ///   the marketplace's moderators rather than to the area, so they're ``ListingsError/unsupported`` here, and the
-///   moderators' own moves ``ListingsError/notAllowed``.
+///   moderators' own moves ``ListingsError/notAllowed``. A withdrawal the area makes while copies of the post
+///   elsewhere, such as a mirror's, may take it only later (`AreaPostError.copiesPending`) stands here at once: the
+///   move or the delete is kept, and fails as ``ListingsError/serverUnavailable``, so its change is sent again, which
+///   sends the withdrawal on to them whatever changes came since.
 /// - **The journal.** The device keeps, in its file store, each listing its owner posted or changed here, as last
 ///   published or changed: the area no longer serves one paused, closed without a deal, or past its post's expiry,
 ///   sold or not, nor yet one held for review, so the person's own listings merge them in. Its data wipe step
@@ -48,7 +51,8 @@ import NamusKitPlaces
 ///   ``ListingProblem`` on that field, when it's "category", "title", "details", "price", "photos" or "locality"; a
 ///   post too large is a problem with the photos; a refusal by the area's rules is ``ListingsError/notAllowed``; its
 ///   limits, waits and sign-ins are the kit's; an area that can't be reached is
-///   ``ListingsError/networkUnavailable``, which the centre's outbox waits on.
+///   ``ListingsError/networkUnavailable``, and a withdrawal other copies are still to take
+///   ``ListingsError/serverUnavailable``, which the centre's outbox waits on for that change alone.
 /// - **Photos** go to the `PhotoHost` it's given, where anyone with their address can fetch them, so the service
 ///   prepares each itself first, with NamusKitMedia's `PhotoProcessor` and ``Policy/photoSettings``: upright,
 ///   downscaled, re-encoded and stripped of all metadata, location included, with a thumbnail beside it. The host
