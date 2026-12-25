@@ -152,7 +152,8 @@ func configString(s string) string {
 }
 
 // policyPlugin renders the program strfry runs as its write-policy plugin, which runs the instance's write policy,
-// relay-policy, with policy's profile and its state folder: strfry runs a plugin by its path alone.
+// relay-policy, with policy's profile and its state folder: strfry runs a plugin by its path alone. It names no ban
+// file and no catalogue, which the instance doesn't name yet.
 func policyPlugin(where layout, policy instance.Module) File {
 	script := "#!/bin/sh\n" +
 		"# The relay's write-policy plugin, rendered from the instance.\n" +

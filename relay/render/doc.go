@@ -6,9 +6,15 @@
 //
 // It renders, for an instance that runs a relay, the relay's configuration, strfry.conf, and, when the instance runs a
 // write policy, the plugin strfry runs it through: a script that runs relay-policy with the policy's profile and its
-// state folder, as strfry runs a plugin by its path alone. Each module listens on its port on the host's IPv6
-// loopback alone, where the tunnel's routes reach it: strfry.conf binds the relay there, and each command's
-// configuration binds the command there too.
+// state folder, as strfry runs a plugin by its path alone. It gives relay-policy no ban file and no catalogue, which
+// the instance doesn't name yet: a bans rule reads an empty list, and a profile with a catalogue or price rule, or a
+// quota's cap that binds listings in a category, doesn't build, so relay-policy can't start and strfry refuses every
+// event a client sends.
+//
+// Each module listens on its port on the host's IPv6 loopback alone, where the tunnel's routes reach it. strfry.conf
+// binds the relay there. Each command's configuration must bind the command there too, on [::1]:<port>: the render
+// doesn't write those configurations yet, so that's a contract they keep, as they keep the path each unit's -config
+// names. A unit lets its command bind its own port alone, but on any address.
 //
 // So every client reaches the relay from the host's loopback, through its front: the gate, or the tunnel where the
 // relay has a route. strfry gives its write policy each event's client address, by which the policy counts a
