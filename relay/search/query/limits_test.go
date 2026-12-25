@@ -84,6 +84,7 @@ func TestParseKeepsTheLimits(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", []byte(test.search))
 			_, err := newParser(t, test.limits).Parse(searching(test.search))
 			if !errors.Is(err, test.want) || test.want == nil && err != nil {
 				t.Errorf("Parse = %v, want %v", err, test.want)
@@ -95,6 +96,7 @@ func TestParseKeepsTheLimits(t *testing.T) {
 // An extension Parse doesn't know is ignored: the query is the one without it.
 func TestParseIgnoresUnknownExtensions(t *testing.T) {
 	parser := newParser(t, query.Limits{})
+	testkit.CheckSeeds(t, "FuzzParse", []byte("red bike sort:new near:tdr1wx"))
 	plain, err := parser.Parse(searching("red bike sort:new near:tdr1wx"))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)

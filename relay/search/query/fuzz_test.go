@@ -244,10 +244,9 @@ func expectQuery(rules docRules, limits query.Limits, filter nostr.Filter, read 
 // expectQuery read the text as the doc gives it, and Parse gives the query they expect when the doc names no refusal
 // of it, and else one of the refusals it names, rendered with the extension's key and never its value
 // (checkRefusal). A query it gives shows as counts alone (checkShown), and an extension it doesn't know changes
-// nothing. Its seeds hold every text the unit tables read, and hand-made ones at the limits.
+// nothing. Its seeds hold every text the unit tests read, and hand-made ones at the limits.
 func FuzzParse(f *testing.F) {
-	testkit.CheckSeeds(f, f.Name(), []byte(numbered("w", 17)), []byte(numbered("include:s", 17)),
-		[]byte(numbered("lang:x", 16)+" w"), []byte(chained(9)), []byte(`"a b" "b a" "a a" "b b" "a a b" "a b a" a b`),
+	testkit.CheckSeeds(f, f.Name(), []byte(numbered("lang:x", 16)+" w"),
 		[]byte("near:tdr1wx within:99999999999999999999999999999999"), []byte("spec:a=b=c spec:é=1 \u00a0sort:new"))
 	parser, err := query.NewParser(lowerWords, query.Limits{})
 	if err != nil {

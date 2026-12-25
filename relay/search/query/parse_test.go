@@ -128,6 +128,7 @@ func fields(q query.Query) []any {
 // within: becomes the cells of the finest length that cover its circle under the limits, the centre's own first.
 func TestParseCoversWithin(t *testing.T) {
 	parser := newParser(t, query.Limits{})
+	testkit.CheckSeeds(t, "FuzzParse", []byte("near:tdr1wx within:2.5"))
 	got, err := parser.Parse(searching("near:tdr1wx within:2.5"))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
@@ -153,6 +154,7 @@ func TestParseKeepsTheFilter(t *testing.T) {
 		Limit:   &limit,
 		Search:  &search,
 	}
+	testkit.CheckSeeds(t, "FuzzParse", []byte(search))
 	got, err := newParser(t, query.Limits{}).Parse(filter)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
@@ -264,6 +266,7 @@ func TestAForgedCursorOnlyMovesThePage(t *testing.T) {
 		return nostr.Filter{Kinds: []nostr.Kind{30402}, Limit: &limit, Search: &search}
 	}
 	parser := newParser(t, query.Limits{})
+	testkit.CheckSeeds(t, "FuzzParse", []byte("bike sort:new"))
 	plain, err := parser.Parse(request("bike sort:new"))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
