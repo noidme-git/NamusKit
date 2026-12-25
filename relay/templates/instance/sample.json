@@ -59,9 +59,18 @@
     "target": "https://backups.example.org/sample",
     "credentials": "#secret:backup-credentials"
   },
-  "canaries": { "every": "5m", "accepted": 1, "refused": 4 },
+  "canaries": {
+    "every": "5m",
+    "accepted": 1,
+    "refused": 4,
+    "listing": { "kind": 30402, "category": "canary-reserved", "tags": [["g", "u4pruy"]] },
+    "key": "#secret:monitor-key",
+    "alerts": { "webhook": { "url": "#secret:alerts-webhook" } }
+  },
   "secrets": {
     "backup-credentials": "/etc/relay/secrets/backup-credentials",
-    "push-signing-key": "/etc/relay/secrets/push-signing.key"
+    "push-signing-key": "/etc/relay/secrets/push-signing.key",
+    "monitor-key": "/etc/relay/secrets/monitor.key",
+    "alerts-webhook": "/etc/relay/secrets/alerts-webhook"
   }
 }
