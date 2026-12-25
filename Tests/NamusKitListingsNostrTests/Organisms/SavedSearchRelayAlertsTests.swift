@@ -12,7 +12,8 @@ import Testing
 /// holds, when it's renewed or tried again, what a relaunch remembers, and what a data wipe withdraws.
 ///
 /// The registrar answers on an immediate clock, so the client's own retries take no time; the alerts' own timer runs
-/// on a manual clock the tests move, whose date is the date the alerts and the registrar go by.
+/// on a manual clock the tests move, whose date is the date the alerts and the registrar go by. The matcher's late
+/// answers come on a manual clock of their own.
 @Suite(.timeLimit(.minutes(1)))
 struct SavedSearchRelayAlertsTests {
     /// The watches' key: a test key, which protects nothing.
@@ -25,8 +26,16 @@ struct SavedSearchRelayAlertsTests {
     static let day = 86_400
 
     let clock = ManualClock(startDate: Samples.now)
-    let matcher = StubMatcher()
+    /// The clock the matcher's late answers wait on: a test moves it to let them come.
+    let answerClock: ManualClock
+    let matcher: StubMatcher
     let store = InMemoryKeyValueStore()
+
+    init() {
+        let answerClock = ManualClock()
+        self.answerClock = answerClock
+        matcher = StubMatcher(answeringOn: answerClock)
+    }
 
     /// Alerts kept on the stub matcher, in `store`, the test's by default.
     func alerts(

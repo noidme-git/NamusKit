@@ -117,6 +117,17 @@ extension LogCoverageTests {
         ])
     }
 
+    @Test func aWithdrawalStoppedPastItsTimeLimitIsLoggedWithHowManyAreLeft() async throws {
+        let rig = SavedSearchRelayAlertsTests()
+        let alerts = rig.alerts(log: log)
+        await alerts.sync([SavedSearchRelayAlertsTests.search("bikes"), SavedSearchRelayAlertsTests.search("cars")])
+
+        _ = await rig.eraseAnywayPastTheWithdrawalsTimeLimit(alerts, loggingTo: sink)
+
+        let stopped = alertsWrote(.warning, "Stopped withdrawing the watches when cancelled, with 1 of 2 left")
+        #expect(await eventually { written(under: Self.alerts).last == stopped })
+    }
+
     @Test("A sync while the watches are being withdrawn is left out, and the log says so")
     func aSyncDuringAWithdrawalIsLeftOut() async throws {
         let rig = SavedSearchRelayAlertsTests()

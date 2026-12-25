@@ -3,15 +3,16 @@ import NamusKitTesting
 import Synchronization
 
 /// A stub matcher: it answers each request 204 while it's up and 503 while it's down, unless a test queues another
-/// answer.
+/// answer, which may come late.
 final class StubMatcher: Sendable {
     let server: StubServer
     private let state: State
 
-    init() {
+    /// A matcher whose late answers wait on `clock`.
+    init(answeringOn clock: some Clock<Duration> = ImmediateClock()) {
         let state = State()
         self.state = state
-        server = StubServer { _ in state.isDown.withLock { $0 } ? .status(503) : .status(204) }
+        server = StubServer(clock: clock) { _ in state.isDown.withLock { $0 } ? .status(503) : .status(204) }
     }
 
     /// Takes the matcher down, so it answers 503, or brings it back up.

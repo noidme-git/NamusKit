@@ -165,4 +165,51 @@ extension SavedSearchRelayAlertsTests {
         #expect(await relaunched.resume().isComplete)
         #expect(requests().last == "DELETE /watch/v1/bikes")
     }
+
+    /// Runs a data wipe that erases anyway, with a step that erases the alerts' store, while the matcher answers each
+    /// removal a minute late: the alerts' step passes its 30-second time limit during the first removal, and the wipe
+    /// goes on without it and erases. Then the matcher answers that removal; this returns once the registrar has the
+    /// answer, as `sink` shows, with the wipe's report.
+    func eraseAnywayPastTheWithdrawalsTimeLimit(
+        _ alerts: SavedSearchRelayAlerts,
+        loggingTo sink: InMemoryLogSink
+    ) async -> DataWipe.Report {
+        var registry = Registry()
+        alerts.register(into: &registry, timeLimit: .seconds(30))
+        let store = store
+        registry.add(DataWipe.Step("settings") { store.remove("listings-nostr.saved-search-alerts") })
+        let wipeClock = ManualClock()
+        let wipe = DataWipe(
+            steps: registry.entries(of: DataWipe.Step.self),
+            journal: InMemoryKeyValueStore(),
+            clock: wipeClock
+        )
+        let sent = matcher.server.requests.count
+        matcher.server.enqueue(.status(204).delayed(by: .seconds(60)))
+        matcher.server.enqueue(.status(204).delayed(by: .seconds(60)))
+
+        async let report = wipe.run(withdrawing: .skipFailed)
+        await matcher.server.waitForRequests(count: sent + 1)
+        await wipeClock.waitForSleepers(count: 1)
+        wipeClock.advance(by: .seconds(30))
+        let erased = await report
+        await answerClock.waitForSleepers(count: 1)
+        answerClock.advance(by: .seconds(60))
+        _ = await eventually { sink.entries.contains { $0.message.hasPrefix("Unregistered watch") } }
+        return erased
+    }
+
+    @Test("A withdrawal left behind past its time limit stops: it sends no more removals and keeps nothing once erased")
+    func aWithdrawalPastItsTimeLimitStops() async throws {
+        let sink = InMemoryLogSink()
+        let alerts = alerts(log: Log(category: "app", sink: sink, minimumLevel: .debug, now: { .distantPast }))
+        await alerts.sync([Self.search("bikes"), Self.search("cars")])
+
+        let report = await eraseAnywayPastTheWithdrawalsTimeLimit(alerts, loggingTo: sink)
+        await settle()
+
+        #expect(report.skippedWithdrawals.count == 1)
+        #expect(requests(from: 2) == ["DELETE /watch/v1/bikes"])
+        #expect(store.load("listings-nostr.saved-search-alerts") == nil)
+    }
 }
