@@ -248,6 +248,16 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   when the app asks, a takedown from every server, and the servers' answers mapped onto the Media kit's host errors,
   with a rate limit's wait. The servers, the number of copies and the signer are the app's, and the log carries sizes
   and outcomes, never a hash, an address or a server.
+- **NamusKitTrust** (Domain): how far to trust a person, with no backend and no screens of its own, and apart from
+  NamusKitSafety's SOS and check-ins: verification marks that say what an issuer checked about a person (a phone
+  number, an email address, an identity document, a business, a photo, a purchase, or a kind of the issuer's own), in
+  the issuer's words and never as a claim that someone is genuine, with when each stops holding; the signals the
+  app's sources know of a person (when they were first seen, their marks, how far they are through contacts and how
+  many contacts they share), merged across sources; and a policy that weighs them into where the person stands (the
+  person using the app, an operator, someone known, someone checked, or a stranger), with the marks that count, from
+  the issuers the app trusts and while they hold, and whether the account is new. A graph of who knows whom gives the
+  distance and the shared contacts, and the app hands in what it knows through a source seam, so the kit imports no
+  contacts kit.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,

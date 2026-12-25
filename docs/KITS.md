@@ -1,6 +1,6 @@
 # The NamusKit map
 
-NamusKit is a family of 46 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+NamusKit is a family of 47 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
 Every kit is one library product in one package, with one version for all of them, but for two made only for the
 package itself: NamusKitUI's gallery and the harness its tests share, which no app links.
 
@@ -16,7 +16,7 @@ kit has one row in [The kits](#the-kits), in the layer this table gives it.
 | Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting, UITesting |
 | Screens | ChatUI, ChatsUI, ChatMessaging, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI, ListingsUI |
 | Design | UI |
-| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, PlacesNostr, Safety, AI, Purchases, Listings, ListingsNostr, Moderation, MediaNostr |
+| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, PlacesNostr, Safety, AI, Purchases, Listings, ListingsNostr, Moderation, MediaNostr, Trust |
 | Network | API, Realtime, Nostr, Mesh, Tor, RTC, Sync |
 | Identity | Identity, Language |
 | Base | Core, Wire |
@@ -88,6 +88,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 44 | NamusKitModeration | Domain | reports and their tickets, a report desk over Sync's outbox, moderation decisions, blocks, what to show or hide, and text screens; no backend and no screens | 8 |
 | 45 | NamusKitMediaNostr | Domain | wiring: NamusKitMedia's photo host seam on Blossom servers through NamusKitNostr's client: each file sent once, after a preflight (BUD-06), with a kind-24242 authorization the app's signer signs, its answer checked against the bytes, copies on more servers (BUD-04), takedowns from every server, and the servers' answers mapped onto Media's host errors; the servers and the signer are the app's | 8 |
 | 46 | NamusKitPlacesNostr | Domain | wiring: NamusKitPlaces' area posts over Nostr relays, for any feed tied to a place: a feed's codec for its own body, and the rest of the event written and read back checked: the scope's chain of geohash cells, topics, labels (NIP-32) under the app's namespace, a replaceable post's address and its expiry (NIP-40); the filters that read an area for a query, split to a relay's published limit on values; people through NamusKitNostr's `PersonKeys`; one signer, or one for each cell; and the service over relays, which publishes through NamusKitNostr's transport, copies posts to mirrors, keeps where each went for its deletions, and reads live updates and pages; and the registrar of watches with a matcher beside the relay, so a saved search alerts while the app is closed | 9 |
+| 47 | NamusKitTrust | Domain | verification marks, trust signals and a policy that weighs them; no backend and no screens | 8 |
 
 ## Naming and API design
 
