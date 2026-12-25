@@ -22,15 +22,21 @@ import (
 // module's fakes and the kit's store-rules vectors stand in for a relay, so a fake or a vector that disagrees with the
 // real relay fails a test here. It reads
 //
-//	{"v": 1, "strfry": {"version": "1.1.3", "commit": "<its full ID>"}, "facts": {"<id>": <its answer, or null>}}
+//	{"v": 1, "strfry": {"version": "1.1.3", "commit": "<its full ID>"},
+//	 "facts": {"<id>": {"from": "source", "note": "<where it was read>", "answer": <its answer>}, "<id>": null}}
 //
 // strfry names the release the facts were recorded from, which is the one Dockerfile.strfry pins (Pinned), so a new
-// release can't carry an old one's facts. facts gives every fact the harness pins, by its ID, each once: null until a
-// run of its tagged test records its answer, which each run after checks. A store fact's answer is strfry's outcome of
-// each store-rules case it names, by the case's name: its answer to each step's event, in order, and the steps whose
-// events it serves at the case's date, each by its index in the case's steps (the first step that sent the event), in
-// the order it serves them; so an outcome recorded from events dated afresh, as a relay that reads its own clock
-// needs, still names the case's steps. Any other fact's answer is an object of its own, every key of it given.
+// release can't carry an old one's facts. facts gives every fact the harness pins, by its ID, each once: null while its
+// answer is unknown, or else its record, which says how its answer was found. "from" is "source" for an answer read
+// from strfry's source at the release's commit, whose note names each file and line it was read from, or "run" for an
+// answer a run of the fact's tagged test observed, whose note names the run. Each run of a fact's tagged test checks
+// the record, and fails, giving what it observed, while the fact is unknown or the run disagrees (judge).
+//
+// A store fact's answer is strfry's outcome of each store-rules case it names, by the case's name: its answer to each
+// step's event, in order, and the steps whose events it serves at the case's date, each by its index in the case's
+// steps (the first step that sent the event), in the order it serves them; so an outcome recorded from events dated
+// afresh, as a relay that reads its own clock needs, still names the case's steps. Any other fact's answer is an
+// object of its own, every key of it given.
 
 // factsPath is the facts file, from the package's folder, where its tests run.
 const factsPath = "testdata/strfry-facts.json"
@@ -82,11 +88,13 @@ func pinnedFacts() []fact {
 		{id: "expiry", cases: []string{
 			"an-expired-event-is-refused", "an-event-is-served-until-its-expiry", "an-event-leaves-at-its-expiry",
 			"an-expired-version-gives-way-to-an-older-one"}},
-		// Whether strfry deletes an expired event from its database by itself, and how soon after its expiry.
+		// Whether strfry deletes an expired event from its database by itself, how soon after its expiry, and whether
+		// it keeps the event written last.
 		{id: "expired-deletion", newAnswer: func() valueAnswer { return &expiredDeletion{} }},
 		// What a deletion (NIP-09) that names an address, in an a tag, takes down.
 		{id: "deletion-by-address", cases: []string{"a-deletion-by-address-takes-the-versions-up-to-its-date"}},
-		// Whether strfry delete --filter, given an address's kind, author and d tag, deletes the address's versions.
+		// Whether strfry delete --filter, given an address's kind, author and d tag, deletes the address's versions,
+		// and whether it keeps them out after.
 		{id: "delete-filter-by-address", newAnswer: func() valueAnswer { return &filterDelete{} }},
 		// Whether strfry import takes an event dated before the window strfry.conf's rejectEventsOlderThanSeconds
 		// gives.
@@ -94,7 +102,7 @@ func pinnedFacts() []fact {
 		// What strfry.conf's maxReqFilterSize counts, a request's filters or the values they hold, and the most of
 		// them a request may hold under the configuration the harness renders.
 		{id: "filters-per-request", newAnswer: func() valueAnswer { return &requestFilters{} }},
-		// Whether strfry caps the values a request's filters hold all together, and at how many.
+		// Whether strfry caps the values a request's filters hold, what the cap bounds, and at how many bytes.
 		{id: "filter-items", newAnswer: func() valueAnswer { return &filterItems{} }},
 	}
 }
@@ -124,9 +132,12 @@ func (a *pluginCall) check(refusals *strict.Collector, at string) {
 type expiredDeletion struct {
 	// Deletes is whether strfry deletes an expired event from its database by itself.
 	Deletes *bool `json:"deletes"`
-	// WithinSeconds is how many seconds after its expiry the run found the event gone, when strfry deletes one; 0
-	// when it doesn't.
+	// WithinSeconds is the most whole seconds past its expiry strfry keeps an expired event it deletes, one that isn't
+	// the event written last, when it deletes them; 0 when it doesn't.
 	WithinSeconds *int64 `json:"withinSeconds"`
+	// KeepsTheLastWritten is whether strfry keeps the event written to its database last, though it has expired, when
+	// it deletes expired events; false when it doesn't delete them.
+	KeepsTheLastWritten *bool `json:"keepsTheLastWritten"`
 }
 
 func (a *expiredDeletion) check(refusals *strict.Collector, at string) {
@@ -135,16 +146,25 @@ func (a *expiredDeletion) check(refusals *strict.Collector, at string) {
 		!isCount(*a.Deletes, *a.WithinSeconds) {
 		refusals.Refuse(at+".withinSeconds", badValue)
 	}
+	if required(refusals, at+".keepsTheLastWritten", a.KeepsTheLastWritten != nil) && deletes && !*a.Deletes &&
+		*a.KeepsTheLastWritten {
+		refusals.Refuse(at+".keepsTheLastWritten", badValue)
+	}
 }
 
 // filterDelete answers delete-filter-by-address.
 type filterDelete struct {
 	// Deletes is whether strfry delete --filter, given an address's kind, author and d tag, deletes its versions.
 	Deletes *bool `json:"deletes"`
+	// KeepsOut is whether strfry refuses an event it deleted so when it's sent again; false when it deletes none.
+	KeepsOut *bool `json:"keepsOut"`
 }
 
 func (a *filterDelete) check(refusals *strict.Collector, at string) {
-	required(refusals, at+".deletes", a.Deletes != nil)
+	deletes := required(refusals, at+".deletes", a.Deletes != nil)
+	if required(refusals, at+".keepsOut", a.KeepsOut != nil) && deletes && !*a.Deletes && *a.KeepsOut {
+		refusals.Refuse(at+".keepsOut", badValue)
+	}
 }
 
 // olderImport answers import-older-than-the-window.
@@ -176,16 +196,31 @@ func (a *requestFilters) check(refusals *strict.Collector, at string) {
 
 // filterItems answers filter-items.
 type filterItems struct {
-	// Capped is whether strfry caps the values a request's filters hold all together.
+	// Capped is whether strfry caps the values a request's filters hold.
 	Capped *bool `json:"capped"`
-	// Most is the most values a request it serves may hold, when it caps them: at least 1; 0 when it doesn't.
-	Most *int64 `json:"most"`
+	// Per is what the cap bounds, when strfry caps values (capScopes); "" when it doesn't.
+	Per *string `json:"per"`
+	// Bytes is the most bytes of distinct values the cap lets through, when strfry caps values: at least 1; 0 when it
+	// doesn't.
+	Bytes *int64 `json:"bytes"`
+}
+
+// capScopes are what a cap on a request's values may bound, as filter-items' per names them: each of a filter's
+// lists apart (its ids, its authors and each of its tags); a filter's lists together; or a request's filters
+// together.
+func capScopes() []string {
+	return []string{"field", "filter", "request"}
 }
 
 func (a *filterItems) check(refusals *strict.Collector, at string) {
 	capped := required(refusals, at+".capped", a.Capped != nil)
-	if required(refusals, at+".most", a.Most != nil) && capped && !isCount(*a.Capped, *a.Most) {
-		refusals.Refuse(at+".most", badValue)
+	if required(refusals, at+".per", a.Per != nil) && capped {
+		if *a.Capped && !slices.Contains(capScopes(), *a.Per) || !*a.Capped && *a.Per != "" {
+			refusals.Refuse(at+".per", badValue)
+		}
+	}
+	if required(refusals, at+".bytes", a.Bytes != nil) && capped && !isCount(*a.Capped, *a.Bytes) {
+		refusals.Refuse(at+".bytes", badValue)
 	}
 }
 
@@ -209,6 +244,26 @@ type factsFile struct {
 	Facts  map[string]json.RawMessage `json:"facts"`
 }
 
+// How a recorded answer was found, as a record's "from" names it.
+const (
+	// fromSource is an answer read from strfry's source at the release's commit.
+	fromSource = "source"
+	// fromRun is an answer a run of the fact's tagged test observed.
+	fromRun = "run"
+)
+
+// factRecord is a fact's record, as the facts file gives it: how its answer was found, where, and the answer.
+type factRecord struct {
+	From   *string         `json:"from"`
+	Note   *string         `json:"note"`
+	Answer json.RawMessage `json:"answer"`
+}
+
+// provenance is how a recorded answer was found, as its record says: from strfry's source or a run, and where.
+type provenance struct {
+	from, note string
+}
+
 // storeRecord is strfry's outcome of a store-rules case, as the facts file gives it.
 type storeRecord struct {
 	Answers []storeReply `json:"answers"`
@@ -229,17 +284,20 @@ type storeOutcome struct {
 }
 
 // recordedFacts are the answers a facts file records, read and checked: the outcome of each store-rules case a store
-// fact records, by the case's name, and each other fact's answer, by its ID.
+// fact records, by the case's name; each other fact's answer, by its ID; and how each recorded fact's answer was
+// found, by its ID, which holds every fact the file records and none it doesn't.
 type recordedFacts struct {
-	stores map[string]storeOutcome
-	values map[string]valueAnswer
+	stores  map[string]storeOutcome
+	values  map[string]valueAnswer
+	records map[string]provenance
 }
 
 // readFacts reads a facts file strictly, for the facts the harness pins on pinned, the release Dockerfile.strfry pins.
 // It refuses, with strict.Errors listing every refusal at its JSON path, a file strict refuses; one of another
-// version or another release; one that leaves out a fact the harness pins, or gives one it doesn't; a store fact's
-// answer that leaves out a case of the fact's, gives another, or names a step its case's answers don't; and any other
-// fact's answer that leaves out a key or gives a value it can't take.
+// version or another release; one that leaves out a fact the harness pins, or gives one it doesn't; a record that
+// doesn't say how its answer was found, from strfry's source or a run, gives no note of where, or gives no answer; a
+// store fact's answer that leaves out a case of the fact's, gives another, or names a step its case's answers don't;
+// and any other fact's answer that leaves out a key or gives a value it can't take.
 func readFacts(data []byte, pinned Release) (recordedFacts, error) {
 	var file factsFile
 	if err := strict.DecodeFile(data, &file); err != nil {
@@ -255,7 +313,8 @@ func readFacts(data []byte, pinned Release) (recordedFacts, error) {
 	case *file.Strfry != pinned:
 		refusals.Refuse("$.strfry", anotherRelease)
 	}
-	recorded := recordedFacts{stores: map[string]storeOutcome{}, values: map[string]valueAnswer{}}
+	recorded := recordedFacts{stores: map[string]storeOutcome{}, values: map[string]valueAnswer{},
+		records: map[string]provenance{}}
 	facts := pinnedFacts()
 	if file.Facts == nil {
 		refusals.Refuse("$.facts", missing)
@@ -272,7 +331,7 @@ func readFacts(data []byte, pinned Release) (recordedFacts, error) {
 		case !given:
 			refusals.Refuse(factPath(f.id), missing)
 		case string(answer) != "null":
-			f.read(answer, &refusals, &recorded)
+			f.readRecord(answer, &refusals, &recorded)
 		}
 	}
 	if err := refusals.Err(); err != nil {
@@ -281,9 +340,38 @@ func readFacts(data []byte, pinned Release) (recordedFacts, error) {
 	return recorded, nil
 }
 
-// read reads the fact's answer into recorded, or records its refusals at the fact's path.
-func (f fact) read(answer json.RawMessage, refusals *strict.Collector, recorded *recordedFacts) {
+// readRecord reads the fact's record into recorded, or records its refusals at the fact's path.
+func (f fact) readRecord(raw json.RawMessage, refusals *strict.Collector, recorded *recordedFacts) {
 	at := factPath(f.id)
+	var record factRecord
+	if err := strict.Decode(raw, &record); err != nil {
+		refuseUnder(refusals, at, err)
+		return
+	}
+	switch {
+	case record.From == nil:
+		refusals.Refuse(at+".from", missing)
+	case *record.From != fromSource && *record.From != fromRun:
+		refusals.Refuse(at+".from", badValue)
+	}
+	switch {
+	case record.Note == nil:
+		refusals.Refuse(at+".note", missing)
+	case strings.TrimSpace(*record.Note) == "":
+		refusals.Refuse(at+".note", badValue)
+	}
+	if len(record.Answer) == 0 || string(record.Answer) == "null" {
+		refusals.Refuse(at+".answer", missing)
+		return
+	}
+	f.read(record.Answer, refusals, recorded, at+".answer")
+	if record.From != nil && record.Note != nil {
+		recorded.records[f.id] = provenance{from: *record.From, note: *record.Note}
+	}
+}
+
+// read reads the fact's answer, at its path, into recorded, or records its refusals there.
+func (f fact) read(answer json.RawMessage, refusals *strict.Collector, recorded *recordedFacts, at string) {
 	if f.cases == nil {
 		value := f.newAnswer()
 		if err := strict.Decode(answer, value); err != nil {
@@ -518,6 +606,20 @@ func TestFakeProblemsNamesEachCaseTheFakeDisagreesOn(t *testing.T) {
 // leftOut is a key a fixture leaves out of the facts file.
 type leftOut struct{}
 
+// recordOf is a fact's record, as the facts file gives it, of answer read from strfry's source.
+func recordOf(answer any) map[string]any {
+	return map[string]any{"from": "source", "note": "src/example.cpp:1", "answer": answer}
+}
+
+// recordsOf gives each answer of answers, by its fact's ID, as recordOf records it.
+func recordsOf(answers map[string]any) map[string]any {
+	records := map[string]any{}
+	for id, answer := range answers {
+		records[id] = recordOf(answer)
+	}
+	return records
+}
+
 func TestReadFactsTakesWhatTheSchemaGivesAndNothingElse(t *testing.T) {
 	pinned := Release{Version: "1.1.3", Commit: "16c00df04e264f4d68db5e10a48127f015c7824b"}
 	twoSteps := map[string]any{"answers": []any{map[string]any{"accepted": true, "message": ""},
@@ -533,17 +635,27 @@ func TestReadFactsTakesWhatTheSchemaGivesAndNothingElse(t *testing.T) {
 		} else {
 			answer[name] = record
 		}
-		return answer
+		return recordOf(answer)
+	}
+	withKey := func(key string, value any) map[string]any {
+		record := recordOf(map[string]any{"imported": true})
+		if _, isLeftOut := value.(leftOut); isLeftOut {
+			delete(record, key)
+		} else {
+			record[key] = value
+		}
+		return map[string]any{"import-older-than-the-window": record}
 	}
 	values := map[string]any{
 		"import-calls-the-plugin":      map[string]any{"called": true, "sourceType": "Import"},
-		"expired-deletion":             map[string]any{"deletes": true, "withinSeconds": 3600},
-		"delete-filter-by-address":     map[string]any{"deletes": false},
+		"expired-deletion":             map[string]any{"deletes": true, "withinSeconds": 9, "keepsTheLastWritten": true},
+		"delete-filter-by-address":     map[string]any{"deletes": true, "keepsOut": false},
 		"import-older-than-the-window": map[string]any{"imported": true},
 		"filters-per-request":          map[string]any{"counts": "filters", "most": 200},
-		"filter-items":                 map[string]any{"capped": false, "most": 0},
+		"filter-items":                 map[string]any{"capped": true, "per": "field", "bytes": 65535},
 	}
-	const olderPath = `$.facts["older-version"]["replaceable-keeps-the-newest"]`
+	const olderPath = `$.facts["older-version"].answer["replaceable-keeps-the-newest"]`
+	const windowPath = `$.facts["import-older-than-the-window"]`
 	tests := []struct {
 		name     string
 		top      map[string]any // keys of the file's top level to set, or leave out
@@ -553,10 +665,28 @@ func TestReadFactsTakesWhatTheSchemaGivesAndNothingElse(t *testing.T) {
 		want     strict.Problem
 	}{
 		{"every fact unknown", nil, nil, "", "", ""},
-		{"an older version recorded", nil, map[string]any{"older-version": olderVersion}, "", "", ""},
-		{"every other fact recorded", nil, values, "", "", ""},
-		{"a plugin strfry doesn't call", nil, map[string]any{
-			"import-calls-the-plugin": map[string]any{"called": false, "sourceType": ""}}, "", "", ""},
+		{"an older version recorded", nil, map[string]any{"older-version": recordOf(olderVersion)}, "", "", ""},
+		{"every other fact recorded", nil, recordsOf(values), "", "", ""},
+		{"a plugin strfry doesn't call", nil, recordsOf(map[string]any{
+			"import-calls-the-plugin": map[string]any{"called": false, "sourceType": ""}}), "", "", ""},
+		{"an answer a run observed", nil, withKey("from", "run"), "", "", ""},
+		{"strfry deleting no expired event, so keeping every one", nil, recordsOf(map[string]any{
+			"expired-deletion": map[string]any{"deletes": false, "withinSeconds": 0, "keepsTheLastWritten": false}}),
+			"", "", ""},
+		{"no cap on a request's values", nil, recordsOf(map[string]any{
+			"filter-items": map[string]any{"capped": false, "per": "", "bytes": 0}}), "", "", ""},
+		{"a record that doesn't say how its answer was found", nil, withKey("from", leftOut{}), "", windowPath + ".from",
+			missing},
+		{"an answer found another way", nil, withKey("from", "guess"), "", windowPath + ".from", badValue},
+		{"a record without its note", nil, withKey("note", leftOut{}), "", windowPath + ".note", missing},
+		{"a record whose note says nothing", nil, withKey("note", " "), "", windowPath + ".note", badValue},
+		{"a record without its answer", nil, withKey("answer", leftOut{}), "", windowPath + ".answer", missing},
+		{"a record whose answer is null", nil, withKey("answer", nil), "", windowPath + ".answer", missing},
+		{"a record with a key it doesn't have", nil, withKey("recordedAt", "noon"), "", windowPath + ".recordedAt",
+			strict.UnknownKey},
+		{"an answer without the record around it", nil, map[string]any{
+			"import-older-than-the-window": map[string]any{"imported": true}}, "", windowPath + ".imported",
+			strict.UnknownKey},
 		{"no v", map[string]any{"v": leftOut{}}, nil, "", "$", strict.MissingVersion},
 		{"another version", map[string]any{"v": 2}, nil, "", "$.v", unsupportedVersion},
 		{"a key the file doesn't have", map[string]any{"recordedBy": "a run"}, nil, "", "$.recordedBy",
@@ -574,7 +704,7 @@ func TestReadFactsTakesWhatTheSchemaGivesAndNothingElse(t *testing.T) {
 			"older-version": withCase("replaceable-keeps-the-newest", leftOut{})}, "", olderPath, missing},
 		{"a store fact with a case of another fact's", nil, map[string]any{
 			"older-version": withCase("an-expired-event-is-refused", twoSteps)}, "",
-			`$.facts["older-version"]["an-expired-event-is-refused"]`, unknownCase},
+			`$.facts["older-version"].answer["an-expired-event-is-refused"]`, unknownCase},
 		{"a case with no answers", nil, map[string]any{"older-version": withCase("replaceable-keeps-the-newest",
 			map[string]any{"answers": []any{}, "stored": []int{}})}, "", olderPath + ".answers", missing},
 		{"an answer without its message", nil, map[string]any{"older-version": withCase("replaceable-keeps-the-newest",
@@ -588,28 +718,47 @@ func TestReadFactsTakesWhatTheSchemaGivesAndNothingElse(t *testing.T) {
 		{"a step served twice", nil, map[string]any{"older-version": withCase("replaceable-keeps-the-newest",
 			map[string]any{"answers": twoSteps["answers"], "stored": []int{1, 1}})}, "", olderPath + ".stored[1]",
 			repeatedStep},
-		{"an answer with a key it doesn't have", nil, map[string]any{
-			"filter-items": map[string]any{"capped": false, "most": 0, "tried": 400}}, "",
-			`$.facts["filter-items"].tried`, strict.UnknownKey},
-		{"an answer of the wrong type", nil, map[string]any{
-			"import-older-than-the-window": map[string]any{"imported": "yes"}}, "",
-			`$.facts["import-older-than-the-window"].imported`, strict.WrongType},
-		{"an answer without one of its keys", nil, map[string]any{"delete-filter-by-address": map[string]any{}}, "",
-			`$.facts["delete-filter-by-address"].deletes`, missing},
-		{"a source type for a plugin strfry doesn't call", nil, map[string]any{
-			"import-calls-the-plugin": map[string]any{"called": false, "sourceType": "Import"}}, "",
-			`$.facts["import-calls-the-plugin"].sourceType`, badValue},
-		{"a source type the protocol doesn't name", nil, map[string]any{
-			"import-calls-the-plugin": map[string]any{"called": true, "sourceType": "import"}}, "",
-			`$.facts["import-calls-the-plugin"].sourceType`, badValue},
-		{"a deletion found within no time", nil, map[string]any{
-			"expired-deletion": map[string]any{"deletes": true, "withinSeconds": 0}}, "",
-			`$.facts["expired-deletion"].withinSeconds`, badValue},
-		{"a count of what maxReqFilterSize doesn't count", nil, map[string]any{
-			"filters-per-request": map[string]any{"counts": "bytes", "most": 200}}, "",
-			`$.facts["filters-per-request"].counts`, badValue},
-		{"a cap on no values", nil, map[string]any{"filter-items": map[string]any{"capped": true, "most": 0}}, "",
-			`$.facts["filter-items"].most`, badValue},
+		{"an answer with a key it doesn't have", nil, recordsOf(map[string]any{
+			"filter-items": map[string]any{"capped": false, "per": "", "bytes": 0, "tried": 400}}), "",
+			`$.facts["filter-items"].answer.tried`, strict.UnknownKey},
+		{"an answer of the wrong type", nil, withKey("answer", map[string]any{"imported": "yes"}), "",
+			windowPath + ".answer.imported", strict.WrongType},
+		{"an answer without one of its keys", nil, recordsOf(map[string]any{
+			"delete-filter-by-address": map[string]any{"deletes": true}}), "",
+			`$.facts["delete-filter-by-address"].answer.keepsOut`, missing},
+		{"a source type for a plugin strfry doesn't call", nil, recordsOf(map[string]any{
+			"import-calls-the-plugin": map[string]any{"called": false, "sourceType": "Import"}}), "",
+			`$.facts["import-calls-the-plugin"].answer.sourceType`, badValue},
+		{"a source type the protocol doesn't name", nil, recordsOf(map[string]any{
+			"import-calls-the-plugin": map[string]any{"called": true, "sourceType": "import"}}), "",
+			`$.facts["import-calls-the-plugin"].answer.sourceType`, badValue},
+		{"a deletion found within no time", nil, recordsOf(map[string]any{
+			"expired-deletion": map[string]any{"deletes": true, "withinSeconds": 0, "keepsTheLastWritten": true}}), "",
+			`$.facts["expired-deletion"].answer.withinSeconds`, badValue},
+		{"a sweep's keeping told of where strfry deletes nothing", nil, recordsOf(map[string]any{
+			"expired-deletion": map[string]any{"deletes": false, "withinSeconds": 0, "keepsTheLastWritten": true}}), "",
+			`$.facts["expired-deletion"].answer.keepsTheLastWritten`, badValue},
+		{"a deletion without whether strfry keeps the last written", nil, recordsOf(map[string]any{
+			"expired-deletion": map[string]any{"deletes": true, "withinSeconds": 9}}), "",
+			`$.facts["expired-deletion"].answer.keepsTheLastWritten`, missing},
+		{"a deleted address kept out where nothing is deleted", nil, recordsOf(map[string]any{
+			"delete-filter-by-address": map[string]any{"deletes": false, "keepsOut": true}}), "",
+			`$.facts["delete-filter-by-address"].answer.keepsOut`, badValue},
+		{"a count of what maxReqFilterSize doesn't count", nil, recordsOf(map[string]any{
+			"filters-per-request": map[string]any{"counts": "bytes", "most": 200}}), "",
+			`$.facts["filters-per-request"].answer.counts`, badValue},
+		{"a cap on no bytes", nil, recordsOf(map[string]any{
+			"filter-items": map[string]any{"capped": true, "per": "field", "bytes": 0}}), "",
+			`$.facts["filter-items"].answer.bytes`, badValue},
+		{"a cap that bounds nothing", nil, recordsOf(map[string]any{
+			"filter-items": map[string]any{"capped": true, "per": "", "bytes": 65535}}), "",
+			`$.facts["filter-items"].answer.per`, badValue},
+		{"a cap on what a request doesn't hold", nil, recordsOf(map[string]any{
+			"filter-items": map[string]any{"capped": true, "per": "subscription", "bytes": 65535}}), "",
+			`$.facts["filter-items"].answer.per`, badValue},
+		{"what no cap bounds", nil, recordsOf(map[string]any{
+			"filter-items": map[string]any{"capped": false, "per": "field", "bytes": 0}}), "",
+			`$.facts["filter-items"].answer.per`, badValue},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
