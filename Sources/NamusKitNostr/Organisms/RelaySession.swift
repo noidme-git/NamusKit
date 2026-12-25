@@ -322,6 +322,9 @@ struct RelaySocketSetup: SocketAuthenticator {
 
     /// The next message on `socket`, or `nil` when none comes before the stopwatch reads `deadline`. A message that
     /// comes just as the time runs out is still returned, never lost.
+    ///
+    /// - Throws: ``RealtimeError/cancelled`` when the connection gives up on the setup first, so a wait given up on
+    ///   never reads as one whose time ran out; and the error the socket fails with.
     func receive(
         on socket: PendingSocket,
         until deadline: Duration
@@ -330,6 +333,8 @@ struct RelaySocketSetup: SocketAuthenticator {
             case message(SocketMessage)
             case failure(RealtimeError)
             case timeUp
+            /// The timer was cancelled before the time ran out.
+            case cancelled
         }
         let outcome = await withTaskGroup(of: Outcome.self) { group in
             group.addTask {
@@ -340,7 +345,7 @@ struct RelaySocketSetup: SocketAuthenticator {
                 }
             }
             group.addTask { [stopwatch] in
-                try? await stopwatch.sleep(until: deadline)
+                guard (try? await stopwatch.sleep(until: deadline)) != nil else { return .cancelled }
                 return .timeUp
             }
             var outcome = await group.next() ?? .timeUp
@@ -357,6 +362,7 @@ struct RelaySocketSetup: SocketAuthenticator {
         case .message(let message): return message
         case .failure(let error): throw error
         case .timeUp: return nil
+        case .cancelled: throw .cancelled
         }
     }
 }

@@ -267,7 +267,12 @@ struct HandoverHarness {
     var relay: Relay { harness.relay }
     var clock: ManualClock { harness.clock }
 
-    init(credentials: [PrivateKey] = [alice], log: Log = .disabled) {
+    /// - Parameter connector: How the relay reaches the server: the server itself, unless the test wraps it.
+    init(
+        credentials: [PrivateKey] = [alice],
+        log: Log = .disabled,
+        connector: (ScriptedServer) -> any WebSocketConnector = { $0 }
+    ) {
         harness = RelayHarness(
             credentials: credentials,
             configuration: Relay.Configuration(
@@ -275,7 +280,8 @@ struct HandoverHarness {
                 challengeTimeout: Self.challengeWait
             ),
             networkMonitor: network,
-            log: log
+            log: log,
+            connector: connector
         )
     }
 
