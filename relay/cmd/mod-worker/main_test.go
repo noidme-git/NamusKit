@@ -37,9 +37,11 @@ func TestTheCommandTakesOneConfiguration(t *testing.T) {
 // instance names are each refused when they break their rules, saying where: a version the worker doesn't read, a
 // file the configuration doesn't name, a store command on a relative path, an instance with no moderation module, a
 // profile with no catalogue, a time zone that isn't one, alerts that name no webhook or no rota, so no clock is
-// missed with no one told, a relay with no way to read its stored events, and a staff channel's socket on a relative
-// path, which its bridge wouldn't find.
+// missed with no one told, a relay with no way to read its stored events, a staff channel's socket on a relative
+// path, which its bridge wouldn't find, and a staff channel that lists no member, a member by an identity the case
+// journal's rule doesn't take, or a member's key that isn't an npub, each refused without naming the member.
 func TestTheSettingIsReadStrictly(t *testing.T) {
+	npub := npubOf(t, staffSeed)
 	tests := []struct {
 		name    string
 		edit    edit
@@ -64,9 +66,13 @@ func TestTheSettingIsReadStrictly(t *testing.T) {
 			noPath},
 		{"a relay with no way to read its stored events", edit{"mod-worker.json",
 			[]string{`, "socketOnly": true}`, `}`}}, "$.relay.scan", relaylink.NoScan},
-		{"a staff channel's socket on a relative path", edit{"mod-worker.json",
-			[]string{`"drafts": `, `"control": {"socket": "staff.sock"}, "drafts": `}}, "$.control.socket",
-			socketNotAbsolute},
+		{"a staff channel's socket on a relative path", controlWith(`"staff.sock"`, `{"7f3a": "`+npub+`"}`),
+			"$.control.socket", socketNotAbsolute},
+		{"a staff channel with no member", controlWith(`"/run/mw/s.sock"`, `{}`), "$.control.members", noMembers},
+		{"a member by an identity that isn't one", controlWith(`"/run/mw/s.sock"`, `{"7f 3a": "`+npub+`"}`),
+			"$.control.members", notAMember},
+		{"a member's key that isn't an npub", controlWith(`"/run/mw/s.sock"`, `{"7f3a": "npub1x"}`),
+			"$.control.members", notAnNPub},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -87,4 +93,11 @@ func TestTheSettingIsReadStrictly(t *testing.T) {
 			}
 		})
 	}
+}
+
+// controlWith is the edit that serves a staff channel on socket, to members, each as the configuration's JSON gives
+// them.
+func controlWith(socket, members string) edit {
+	return edit{"mod-worker.json", []string{`"drafts": `, `"control": {"socket": ` + socket + `, "members": ` +
+		members + `}, "drafts": `}}
 }

@@ -40,12 +40,13 @@
 //
 // It serves the staff channel on a Unix socket in a folder only its own user may use, so the channel needs no
 // listening port: each connection is a member of staff's session, whose orders (package staff) it carries out as that
-// member, recording each before it acts. With -control, the command is that session's bridge instead: it carries
-// the session between its standard input and output and the socket, for the member -staff names, until the input
-// ends, and starts no worker. The operator's SSH runs it as the forced command of each member's key, so SSH carries
-// the session and its configuration says whose it is. That holds only while the key reaches nothing but the bridge:
-// a key that may forward a port or a socket reaches the worker's socket itself, and opens a session that names any
-// member. So each member's line in the authorized_keys file of the account the worker runs under must be
+// member, recording each before it acts, and only those signed by the member's own key, whose npub the
+// configuration lists under the member's identity. With -control, the command is that session's bridge instead: it
+// carries the session between its standard input and output and the socket, for the member -staff names, until the
+// input ends, and starts no worker. The operator's SSH runs it as the forced command of each member's SSH key, so SSH
+// carries the session and its configuration says whose it is. A key that may forward a port or a socket reaches the
+// worker's socket itself, and opens a session that names any member, though it signs as none of them. So each
+// member's line in the authorized_keys file of the account the worker runs under must still be
 //
 //	restrict,command="mod-worker -config <file> -control -staff <member>" <key>
 //

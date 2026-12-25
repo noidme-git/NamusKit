@@ -59,7 +59,7 @@ func namesNone(t *testing.T, logged, values []string) {
 func TestAWorkerAtItsWorkLogsItsCountsAlone(t *testing.T) {
 	h := newHookService(t)
 	socket := shortSocket(t)
-	r := openTestWorker(t, h.edit(), warnAndPage, withControl(socket))
+	r := openTestWorker(t, h.edit(), warnAndPage, withControl(t, socket))
 	draft := r.openDraftCase(t, "photo")
 	r.start()
 	ctx := context.Background()
@@ -72,10 +72,9 @@ func TestAWorkerAtItsWorkLogsItsCountsAlone(t *testing.T) {
 	r.source.Publish(report)
 	r.waitForDelete(t)
 	ticket, seller := cases.TicketNumberOf(reportID).String(), nostrtestKey("seller")
-	orders := strings.Join([]string{`{"v":1,"op":"queue"}`, `{"v":1,"op":"show","ticket":"` + ticket + `"}`,
-		`{"v":1,"op":"ticket","ticket":"` + ticket + `","to":"reviewing"}`,
-		`{"v":1,"op":"ban","ticket":"` + ticket + `","why":"scam","ban":{"type":"key","value":"` + seller + `"}}`,
-	}, "\n") + "\n"
+	orders := staffLines(t, r, `{"v":1,"op":"queue"}`, `{"v":1,"op":"show","ticket":"`+ticket+`"}`,
+		`{"v":1,"op":"ticket","ticket":"`+ticket+`","to":"reviewing"}`,
+		`{"v":1,"op":"ban","ticket":"`+ticket+`","why":"scam","ban":{"type":"key","value":"`+seller+`"}}`)
 	var answers strings.Builder
 	if err := bridge(ctx, socket, "7f3a", strings.NewReader(orders), &answers); err != nil {
 		t.Fatalf("bridge: %v", err)
@@ -115,7 +114,7 @@ func TestAWorkersFailuresAreLoggedWithNoValue(t *testing.T) {
 	h := newHookService(t)
 	h.status.Store(http.StatusInternalServerError)
 	socket := shortSocket(t)
-	r := openTestWorker(t, h.edit(), warnAndPage, withControl(socket))
+	r := openTestWorker(t, h.edit(), warnAndPage, withControl(t, socket))
 	draft := r.openDraftCase(t, "photo").String()
 	r.source.Fail(errors.New("the relay refused the read"))
 	r.start()
@@ -132,8 +131,8 @@ func TestAWorkersFailuresAreLoggedWithNoValue(t *testing.T) {
 	}
 	seller := nostrtestKey("seller")
 	var answers strings.Builder
-	if err := bridge(ctx, socket, "7f3a", strings.NewReader(`{"v":1,"op":"ban","ticket":"`+draft+
-		`","why":"harassment","ban":{"type":"key","value":"`+seller+`"}}`+"\n"), &answers); err != nil ||
+	if err := bridge(ctx, socket, "7f3a", strings.NewReader(staffLines(t, r, `{"v":1,"op":"ban","ticket":"`+draft+
+		`","why":"harassment","ban":{"type":"key","value":"`+seller+`"}}`)), &answers); err != nil ||
 		!strings.Contains(answers.String(), `"ok":false`) {
 		t.Fatalf("an order for a reason the catalogue doesn't give was answered %q (%v), want its refusal",
 			answers.String(), err)

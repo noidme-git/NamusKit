@@ -15,6 +15,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/casejournal"
 	"github.com/noidme-git/NamusKit/relay/control"
+	"github.com/noidme-git/NamusKit/relay/seal"
 	"github.com/noidme-git/NamusKit/relay/staff"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
@@ -25,23 +26,57 @@ import (
 // forced command of that member's key: SSH carries the session, and its configuration says whose it is. A key that
 // may forward reaches the socket itself and may name any member, so each member's authorized_keys line, in the
 // account the worker runs under, is restrict,command="mod-worker -config <file> -control -staff <member>" <key>, as
-// the command's doc gives it (restrict, or no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty).
+// the command's doc gives it (restrict, or no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty). Each
+// request a session gives is signed by the member's own key, which Members gives the public half of, so a key that
+// reaches the socket past its command names a member but can't sign as one.
 type controlConfig struct {
 	// Socket is the socket's absolute path, such as "/run/mod-worker/staff.sock".
 	Socket string `json:"socket"`
+	// Members are the members of staff the channel serves: each by their identity, as their bridge's -staff names
+	// them, mapped to the npub of the key that signs their requests, which their own machine holds.
+	Members map[string]string `json:"members"`
 }
 
-// What the staff channel's configuration, and a session's first line, are refused with.
+// What the staff channel's configuration, and a session's first line, are refused with. None names the member.
 const (
 	socketNotAbsolute strict.Problem = "not an absolute path: the worker and its bridge each find the socket by it"
 	notAMember        strict.Problem = "not a member of staff: an identity of ASCII letters, digits, and - _ . or :"
+	noMembers         strict.Problem = "no members: name each member of staff, mapped to the npub of their key"
+	notAnNPub         strict.Problem = "not an npub: a member's key is the npub of the key that signs their requests"
+	notListed         strict.Problem = "not a member the staff channel lists: the configuration gives no key for them"
 )
 
-// check records the refusals of the staff channel's configuration, at path.
+// check records the refusals of the staff channel's configuration, at path: each once, naming no member.
 func (c controlConfig) check(path string, refusals *strict.Collector) {
 	if !filepath.IsAbs(c.Socket) {
 		refusals.Refuse(path+".socket", socketNotAbsolute)
 	}
+	if len(c.Members) == 0 {
+		refusals.Refuse(path+".members", noMembers)
+	}
+	isEachMember, isEachNPub := true, true
+	for identity, npub := range c.Members {
+		isEachMember = isEachMember && isMember(identity)
+		_, err := seal.DecodeNPub(npub)
+		isEachNPub = isEachNPub && err == nil
+	}
+	if !isEachMember {
+		refusals.Refuse(path+".members", notAMember)
+	}
+	if !isEachNPub {
+		refusals.Refuse(path+".members", notAnNPub)
+	}
+}
+
+// keys are the keys of the members the channel serves, as 64 lowercase hex digits, each under the member as the
+// stores name them: "staff:" and their identity. It reads a configuration that check has passed.
+func (c controlConfig) keys() map[string]string {
+	keys := make(map[string]string, len(c.Members))
+	for identity, npub := range c.Members {
+		key, _ := seal.DecodeNPub(npub)
+		keys["staff:"+identity] = key
+	}
+	return keys
 }
 
 // errNoChannel is a configuration a bridge is run with that serves no staff channel.
@@ -113,9 +148,9 @@ func (o *opened) serveStaff(ctx context.Context, log func(line string)) {
 }
 
 // session runs the session conn carries: its first line opens it for a member of staff, and the desk serves its
-// requests, for that member, until the bridge ends it or ctx ends. A connection whose first line doesn't come within
-// sessionWait, or doesn't open a session for a member, by an identity the case journal's rule takes, it answers with
-// its refusal, and serves nothing.
+// requests, each signed by the member's key, for that member, until the bridge ends it or ctx ends. A connection
+// whose first line doesn't come within sessionWait, or doesn't open a session for a member, by an identity the case
+// journal's rule takes and the configuration lists with their key, it answers with its refusal, and serves nothing.
 func (o *opened) session(ctx context.Context, conn net.Conn, desk *desk) {
 	lines := bufio.NewReaderSize(conn, mostSessionLine)
 	_ = conn.SetReadDeadline(time.Now().Add(sessionWait))
@@ -124,9 +159,15 @@ func (o *opened) session(ctx context.Context, conn net.Conn, desk *desk) {
 		_ = staff.Refuse(conn, err)
 		return
 	}
+	key, isListed := o.members[by]
+	if !isListed {
+		_ = staff.Refuse(conn, notListed)
+		return
+	}
 	_ = conn.SetReadDeadline(time.Time{})
 	o.worker.tally.Add("staff.sessions", 1)
-	_ = staff.Serve(ctx, lines, conn, by, desk) // it ends with the connection, or ctx, and logs nothing
+	// Serve ends with the connection, or ctx, and logs nothing.
+	_ = staff.Serve(ctx, lines, conn, staff.Member{By: by, Key: key}, o.worker.clock.Now, desk)
 }
 
 // openSession reads a session's first line from lines and gives the member of staff it opens the session for, as the

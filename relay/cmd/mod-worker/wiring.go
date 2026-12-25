@@ -64,9 +64,11 @@ type opened struct {
 	reasons  []string                // the reasons the operator's catalogue gives, by ID
 	orders   *journal.Journal[order] // the record of the staff's orders
 	// staff is the staff channel's socket, when the configuration gives one, and closeStaff closes it, once however
-	// often it's called: as the worker stops serving it, or as close closes what openWorker opened.
+	// often it's called: as the worker stops serving it, or as close closes what openWorker opened. members are the
+	// keys that sign the requests of the members it serves, each under the member as the stores name them.
 	staff      *net.UnixListener
 	closeStaff func() error
+	members    map[string]string
 	closers    []func() error // the last opened first
 }
 
@@ -247,6 +249,7 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 		}
 		o.closeStaff = sync.OnceValue(o.staff.Close)
 		o.closers = slices.Insert(o.closers, 0, o.closeStaff)
+		o.members = c.keys()
 	}
 	o.worker = &worker{intake: in, notices: words, publisher: p.publisher, cases: book, drafts: drafts,
 		instance: instance, stored: stored, executor: o.executor, relay: p.store, clock: p.clock, tally: p.tally}

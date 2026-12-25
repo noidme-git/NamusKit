@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,6 +13,9 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/control"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/seal"
 	"github.com/noidme-git/NamusKit/relay/staff"
 	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
@@ -29,9 +33,50 @@ func shortSocket(t *testing.T) string {
 	return filepath.Join(dir, "staff", "s.sock")
 }
 
-// withControl serves the staff channel on socket.
-func withControl(socket string) edit {
-	return edit{"mod-worker.json", []string{`"drafts": `, `"control": {"socket": "` + socket + `"}, "drafts": `}}
+// staffSeed works out the key that signs the requests of the member the tests' sessions are for, 7f3a.
+const staffSeed = "staff member"
+
+// npubOf is the npub of the key seed works out, as the staff channel's configuration names a member's key.
+func npubOf(t *testing.T, seed string) string {
+	t.Helper()
+	npub, err := seal.EncodeNPub(nostrtest.NewSigner(seed).PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return npub
+}
+
+// withControl serves the staff channel on socket, to one member, 7f3a, whose requests staffSeed's key signs.
+func withControl(t *testing.T, socket string) edit {
+	t.Helper()
+	return edit{"mod-worker.json", []string{`"drafts": `, `"control": {"socket": "` + socket +
+		`", "members": {"7f3a": "` + npubOf(t, staffSeed) + `"}}, "drafts": `}}
+}
+
+// signedBy is request as a line of the staff channel gives it: the content of an event of the channel's kind, made at
+// the worker's time, signed by the key seed works out.
+func signedBy(t *testing.T, r *running, seed, request string) string {
+	t.Helper()
+	event, err := nostrtest.NewSigner(seed).Sign(t.Context(), nostr.Event{CreatedAt: r.clock.Now().Unix(),
+		Kind: staff.RequestKind, Content: request})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+// staffLines are requests as the member 7f3a sends them on the staff channel: each signed by their key, a line each.
+func staffLines(t *testing.T, r *running, requests ...string) string {
+	t.Helper()
+	var lines strings.Builder
+	for _, request := range requests {
+		lines.WriteString(signedBy(t, r, staffSeed, request) + "\n")
+	}
+	return lines.String()
 }
 
 // TestAMembersSessionCarriesTheirOrdersOverTheChannel: the bridge opens a session for the member it names on the
@@ -40,12 +85,12 @@ func withControl(socket string) edit {
 // the case as it then stands. The session is counted.
 func TestAMembersSessionCarriesTheirOrdersOverTheChannel(t *testing.T) {
 	socket := shortSocket(t)
-	r := openTestWorker(t, withControl(socket))
+	r := openTestWorker(t, withControl(t, socket))
 	file := openCase(t, r, report(t, r, "report-session", listing()), cases.Acknowledged)
 	r.start()
 	ticket := file.Number.String()
-	requests := `{"v":1,"op":"queue"}` + "\n" + `{"v":1,"op":"ticket","ticket":"` + ticket + `","to":"reviewing"}` + "\n" +
-		`{"v":1,"op":"show","ticket":"` + ticket + `"}` + "\n"
+	requests := staffLines(t, r, `{"v":1,"op":"queue"}`, `{"v":1,"op":"ticket","ticket":"`+ticket+`","to":"reviewing"}`,
+		`{"v":1,"op":"show","ticket":"`+ticket+`"}`)
 	var out strings.Builder
 	if err := bridge(t.Context(), socket, "7f3a", strings.NewReader(requests), &out); err != nil {
 		t.Fatalf("bridge: %v", err)
@@ -64,17 +109,43 @@ func TestAMembersSessionCarriesTheirOrdersOverTheChannel(t *testing.T) {
 	}
 }
 
+// TestAMemberSignsTheirOwnRequests: the worker carries out a member's request only when the key the staff channel's
+// configuration gives for them signed it: one signed by another key, even another member's, is refused, in words,
+// and the session goes on.
+func TestAMemberSignsTheirOwnRequests(t *testing.T) {
+	socket := shortSocket(t)
+	r := openTestWorker(t, withControl(t, socket))
+	file := openCase(t, r, report(t, r, "report-signed", listing()), cases.Acknowledged)
+	r.start()
+	move := `{"v":1,"op":"ticket","ticket":"` + file.Number.String() + `","to":"reviewing"}`
+	requests := signedBy(t, r, "another member", move) + "\n" + staffLines(t, r, `{"v":1,"op":"queue"}`)
+	var out strings.Builder
+	if err := bridge(t.Context(), socket, "7f3a", strings.NewReader(requests), &out); err != nil {
+		t.Fatalf("bridge: %v", err)
+	}
+	answers := strings.Split(strings.TrimSpace(out.String()), "\n")
+	refused := `{"v":1,"ok":false,"error":"$.pubkey: ` + string(staff.NotTheMembers) + `"}`
+	if len(answers) != 2 || answers[0] != refused || !strings.HasPrefix(answers[1], `{"v":1,"ok":true`) {
+		t.Fatalf("answered %q; want the move refused, then the queue", answers)
+	}
+	if got, _ := r.opened.book.Get(file.Number); got.Case.State() != cases.Acknowledged {
+		t.Errorf("the case stands %s, want acknowledged: the move signed by another key ran", got.Case.State())
+	}
+}
+
 // TestASessionForNoMemberIsRefused: a connection whose first line doesn't open a session for a member of staff, by
-// an identity the case journal's rule takes, is answered with its refusal and closed, before any request is read.
+// an identity the case journal's rule takes and the staff channel's configuration lists, is answered with its refusal
+// and closed, before any request is read.
 func TestASessionForNoMemberIsRefused(t *testing.T) {
 	socket := shortSocket(t)
-	r := openTestWorker(t, withControl(socket))
+	r := openTestWorker(t, withControl(t, socket))
 	r.start()
 	tests := []struct {
 		opening string
 		want    string
 	}{
 		{`{"v":1,"staff":"7f 3a"}`, string(notAMember)},
+		{`{"v":1,"staff":"9b2c"}`, string(notListed)},
 		{`{"v":1,"staff":""}`, string(notAMember)},
 		{`{"v":1}`, string(notAMember)},
 		{`{"v":2,"staff":"7f3a"}`, "$.v: " + string(staff.UnsupportedVersion)},
@@ -113,11 +184,11 @@ func TestASessionForNoMemberIsRefused(t *testing.T) {
 // channel stops it, exit 1, saying why.
 func TestTheCommandBridgesASessionForAMember(t *testing.T) {
 	socket := shortSocket(t)
-	r := openTestWorker(t, withControl(socket))
+	r := openTestWorker(t, withControl(t, socket))
 	r.start()
 	var stdout, stderr strings.Builder
 	if code := run(t.Context(), []string{"-config", r.path, "-control", "-staff", "7f3a"},
-		strings.NewReader(`{"v":1,"op":"queue"}`+"\n"), &stdout, &stderr); code != 0 ||
+		strings.NewReader(staffLines(t, r, `{"v":1,"op":"queue"}`)), &stdout, &stderr); code != 0 ||
 		stdout.String() != `{"v":1,"ok":true}`+"\n" {
 		t.Errorf("run = %d, wrote %q (%q); want 0 and the empty queue", code, stdout.String(), stderr.String())
 	}
@@ -141,14 +212,14 @@ func TestTheCommandBridgesASessionForAMember(t *testing.T) {
 // and the worker closes its stores.
 func TestAWorkerThatStopsEndsItsSessions(t *testing.T) {
 	socket := shortSocket(t)
-	r := openTestWorker(t, withControl(socket))
+	r := openTestWorker(t, withControl(t, socket))
 	r.start()
 	in, feed := io.Pipe()
 	answers, written := io.Pipe()
 	defer feed.Close()
 	ended := make(chan error, 1)
 	go func() { ended <- bridge(context.Background(), socket, "7f3a", in, written) }()
-	if _, err := feed.Write([]byte(`{"v":1,"op":"queue"}` + "\n")); err != nil {
+	if _, err := feed.Write([]byte(staffLines(t, r, `{"v":1,"op":"queue"}`))); err != nil {
 		t.Fatal(err)
 	}
 	if line, err := bufio.NewReader(answers).ReadString('\n'); err != nil || line != `{"v":1,"ok":true}`+"\n" {

@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -19,6 +20,41 @@ import (
 
 // member is who the tests' sessions are for, as the operator's stores name a member of staff.
 const member = "staff:7f3a"
+
+// memberSeed works out the key that signs the member's requests, as nostrtest works keys out.
+const memberSeed = "member"
+
+// now is the worker's time in the tests.
+func now() time.Time {
+	return time.Unix(1800000000, 0)
+}
+
+// session is the member the tests' sessions are for, with their key.
+func session() staff.Member {
+	return staff.Member{By: member, Key: nostrtest.NewSigner(memberSeed).PublicKey()}
+}
+
+// signedBy is request, one line of JSON, as a request's line gives it: the content of an event of the staff channel's
+// kind, made at made, signed by the key seed works out.
+func signedBy(t *testing.T, seed string, made time.Time, request string) string {
+	t.Helper()
+	event, err := nostrtest.NewSigner(seed).Sign(t.Context(), nostr.Event{CreatedAt: made.Unix(),
+		Kind: staff.RequestKind, Content: request})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+// signed is request as the member signs it, at the worker's time.
+func signed(t *testing.T, request string) string {
+	t.Helper()
+	return signedBy(t, memberSeed, now(), request)
+}
 
 // fakeDesk stands in for a moderation worker's desk: it records each call, as its op and then its values, and gives
 // what the test set, or err.
@@ -81,11 +117,23 @@ func (d *fakeDesk) Evidence(_ context.Context, by string, n cases.TicketNumber, 
 	return d.evidence, d.err
 }
 
-// serve runs a session of lines against desk, for member, and returns what it answered, line by line.
-func serve(t *testing.T, desk staff.Desk, lines ...string) []string {
+// serve runs a session of requests against desk, for member, each signed by them, and returns what it answered, line
+// by line.
+func serve(t *testing.T, desk staff.Desk, requests ...string) []string {
+	t.Helper()
+	lines := make([]string, len(requests))
+	for index, request := range requests {
+		lines[index] = signed(t, request)
+	}
+	return serveLines(t, desk, lines...)
+}
+
+// serveLines runs a session of lines, as they are, against desk, for member, and returns what it answered, line by
+// line.
+func serveLines(t *testing.T, desk staff.Desk, lines ...string) []string {
 	t.Helper()
 	var out strings.Builder
-	if err := staff.Serve(t.Context(), strings.NewReader(strings.Join(lines, "\n")+"\n"), &out, member,
+	if err := staff.Serve(t.Context(), strings.NewReader(strings.Join(lines, "\n")+"\n"), &out, session(), now,
 		desk); err != nil {
 		t.Fatalf("Serve: %v", err)
 	}
@@ -292,18 +340,111 @@ func TestARequestTheProtocolDoesntTakeIsRefused(t *testing.T) {
 	}
 }
 
-// TestALineTooLongIsRefusedWhole: a request longer than MostRequest is refused as too long, unread, and the session
-// goes on with the line after it.
+// TestALineTooLongIsRefusedWhole: a line longer than MostLine, or a request longer than MostRequest within a line
+// that isn't, is refused as too long, unread, and the session goes on with the line after it.
 func TestALineTooLongIsRefusedWhole(t *testing.T) {
 	desk := &fakeDesk{}
-	long := `{"v":1,"op":"queue","class":"` + strings.Repeat("x", staff.MostRequest) + `"}`
-	answers := serve(t, desk, long, `{"v":1,"op":"queue"}`)
-	want := []string{`{"v":1,"ok":false,"error":"` + string(staff.TooLong) + `"}`, `{"v":1,"ok":true}`}
-	if len(answers) != 2 || answers[0] != want[0] || answers[1] != want[1] {
+	longLine := `{"v":1,"op":"queue","class":"` + strings.Repeat("x", staff.MostLine) + `"}`
+	longRequest := signed(t, `{"v":1,"op":"queue","class":"`+strings.Repeat("x", staff.MostRequest)+`"}`)
+	answers := serveLines(t, desk, longLine, longRequest, signed(t, `{"v":1,"op":"queue"}`))
+	want := []string{`{"v":1,"ok":false,"error":"` + string(staff.TooLong) + `"}`,
+		`{"v":1,"ok":false,"error":"$.content: ` + string(staff.TooLong) + `"}`, `{"v":1,"ok":true}`}
+	if len(answers) != 3 || answers[0] != want[0] || answers[1] != want[1] || answers[2] != want[2] {
 		t.Errorf("answered %q, want %q", answers, want)
 	}
 	if len(desk.calls) != 1 {
-		t.Errorf("the desk was called %q, want the second queue alone", desk.calls)
+		t.Errorf("the desk was called %q, want the last queue alone", desk.calls)
+	}
+}
+
+// TestARequestIsTheMembersOwnSigned: each line is an event of the staff channel's kind, with no tags, signed by the
+// key of the member the session is for, made within Window of the worker's time, and its content is the request. A
+// line that isn't one is refused, each problem at its path, and never reaches the desk; the session goes on, and the
+// next request is answered.
+func TestARequestIsTheMembersOwnSigned(t *testing.T) {
+	approve := filled(`{"v":1,"op":"approve","ticket":"{ticket}"}`)
+	event := func(change func(*nostr.Event)) string {
+		var e nostr.Event
+		if err := json.Unmarshal([]byte(signed(t, approve)), &e); err != nil {
+			t.Fatal(err)
+		}
+		change(&e)
+		raw, err := json.Marshal(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	resigned := func(change func(*nostr.Event)) string {
+		e := nostr.Event{CreatedAt: now().Unix(), Kind: staff.RequestKind, Content: approve}
+		change(&e)
+		signedEvent, err := nostrtest.NewSigner(memberSeed).Sign(t.Context(), e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(signedEvent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	tests := []struct {
+		name  string
+		line  string
+		error string
+	}{
+		{"the request itself, unsigned", approve, "$.v: " + string(strict.UnknownKey)},
+		{"a request signed by another key", signedBy(t, "intruder", now(), approve),
+			"$.pubkey: " + string(staff.NotTheMembers)},
+		{"an event of another kind", resigned(func(e *nostr.Event) { e.Kind = 1 }),
+			"$.kind: " + string(staff.NotARequest)},
+		{"an event with tags", resigned(func(e *nostr.Event) { e.Tags = [][]string{{"p", key}} }),
+			"$.tags: " + string(staff.NoTags)},
+		{"a request made too long ago", signedBy(t, memberSeed, now().Add(-staff.Window-time.Second), approve),
+			"$.created_at: " + string(staff.OutsideWindow)},
+		{"a request made too far ahead", signedBy(t, memberSeed, now().Add(staff.Window+time.Second), approve),
+			"$.created_at: " + string(staff.OutsideWindow)},
+		{"a request changed after it was signed",
+			event(func(e *nostr.Event) { e.Content = filled(`{"v":1,"op":"reject","ticket":"{ticket}","why":"scam"}`) }),
+			"$.id: " + string(nostr.WrongID)},
+		{"a request with another's signature", event(func(e *nostr.Event) {
+			var other nostr.Event
+			if err := json.Unmarshal([]byte(signed(t, `{"v":1,"op":"queue"}`)), &other); err != nil {
+				t.Fatal(err)
+			}
+			e.Sig = other.Sig
+		}), "$.sig: " + string(nostr.BadSignature)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			desk := &fakeDesk{}
+			answers := serveLines(t, desk, test.line, signed(t, `{"v":1,"op":"queue"}`))
+			if len(answers) != 2 {
+				t.Fatalf("answered %q, want the refusal, then the next request's answer", answers)
+			}
+			var answer struct {
+				V     int    `json:"v"`
+				OK    bool   `json:"ok"`
+				Error string `json:"error"`
+			}
+			if err := strict.Decode([]byte(answers[0]), &answer); err != nil {
+				t.Fatalf("the refusal %q doesn't read: %v", answers[0], err)
+			}
+			if answer.V != 1 || answer.OK || !strings.Contains(answer.Error, test.error) {
+				t.Errorf("answered %q, want a refusal holding %q", answers[0], test.error)
+			}
+			if len(desk.calls) != 1 || !strings.HasPrefix(desk.calls[0], "queue ") || answers[1] != `{"v":1,"ok":true}` {
+				t.Errorf("the desk was called %q and the next request answered %q; want the queue alone",
+					desk.calls, answers[1])
+			}
+		})
+	}
+	desk := &fakeDesk{}
+	edge := []string{signedBy(t, memberSeed, now().Add(-staff.Window), approve),
+		signedBy(t, memberSeed, now().Add(staff.Window), approve)}
+	if answers := serveLines(t, desk, edge...); len(answers) != 2 || answers[0] != `{"v":1,"ok":true}` ||
+		answers[1] != `{"v":1,"ok":true}` {
+		t.Errorf("requests made Window before and after the worker's time were answered %q, want both done", answers)
 	}
 }
 
@@ -375,14 +516,15 @@ func TestTheQueueIsCutAtMostQueued(t *testing.T) {
 func TestASessionEndsWithItsInput(t *testing.T) {
 	desk := &fakeDesk{}
 	var out strings.Builder
-	in := strings.NewReader("\n" + `{"v":1,"op":"queue"}` + "\n\n" + `{"v":1,"op":"queue"}`)
-	if err := staff.Serve(t.Context(), in, &out, member, desk); err != nil {
+	in := strings.NewReader("\n" + signed(t, `{"v":1,"op":"queue"}`) + "\n\n" + signed(t, `{"v":1,"op":"queue"}`))
+	if err := staff.Serve(t.Context(), in, &out, session(), now, desk); err != nil {
 		t.Fatalf("Serve = %v, want nil at the end of its input", err)
 	}
 	if out.String() != `{"v":1,"ok":true}`+"\n"+`{"v":1,"ok":true}`+"\n" || len(desk.calls) != 2 {
 		t.Errorf("answered %q to %d calls, want two answers to two", out.String(), len(desk.calls))
 	}
-	err := staff.Serve(t.Context(), strings.NewReader(`{"v":1,"op":"queue"}`+"\n"), failingWriter{}, member, desk)
+	err := staff.Serve(t.Context(), strings.NewReader(signed(t, `{"v":1,"op":"queue"}`)+"\n"), failingWriter{},
+		session(), now, desk)
 	if !errors.Is(err, io.ErrClosedPipe) {
 		t.Errorf("Serve to a closed writer = %v, want its error", err)
 	}
@@ -395,8 +537,8 @@ func TestASessionStopsWithItsContext(t *testing.T) {
 	cancel()
 	desk := &fakeDesk{}
 	var out strings.Builder
-	if err := staff.Serve(ctx, strings.NewReader(`{"v":1,"op":"queue"}`+"\n"), &out, member, desk); !errors.Is(err,
-		context.Canceled) {
+	if err := staff.Serve(ctx, strings.NewReader(signed(t, `{"v":1,"op":"queue"}`)+"\n"), &out, session(), now,
+		desk); !errors.Is(err, context.Canceled) {
 		t.Errorf("Serve = %v, want the context's end", err)
 	}
 	if out.Len() != 0 || len(desk.calls) != 0 {

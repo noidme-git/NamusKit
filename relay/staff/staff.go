@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/cases"
@@ -18,8 +19,8 @@ import (
 // Version is the version of the protocol: the "v" every request and answer gives.
 const Version = 1
 
-// MostRequest is the longest a request may be, in bytes, before its newline: 64 KiB, room for a request to vanish
-// with a long note.
+// MostRequest is the longest a request may be, in bytes, as its event's content gives it: 64 KiB, room for a request
+// to vanish with a long note.
 const MostRequest = 64 << 10
 
 // MostQueued is the most cases an answer to queue gives: the soonest due, and "more" when there are more.
@@ -61,7 +62,7 @@ const (
 	NotForThisOp strict.Problem = "a value this op doesn't take"
 	// NoValue is a value a request's op needs that the request doesn't give.
 	NoValue strict.Problem = "no value: this op needs it"
-	// TooLong is a request longer than MostRequest.
+	// TooLong is a line longer than MostLine, or a request longer than MostRequest.
 	TooLong strict.Problem = "longer than a request may be"
 	// NotAReason is a why that isn't a reason id: 1 to 64 bytes of lowercase letters, digits, "." and "-", as the
 	// ban list writes one (package bans).
@@ -277,12 +278,13 @@ type answer struct {
 	Evidence *Evidence           `json:"evidence,omitempty"`
 }
 
-// Serve runs a session: it reads the requests in gives, one a line, and writes each one's answer to out, one a line,
-// in order, giving each request the protocol takes to desk, for the member of staff by. A blank line it passes over;
-// the last line may end with the stream, without its newline. It returns nil once in ends, the error of an answer it
-// can't write or of a stream it can't read, and ctx's error once ctx ends, answering nothing more.
-func Serve(ctx context.Context, in io.Reader, out io.Writer, by string, desk Desk) error {
-	lines := bufio.NewReaderSize(in, MostRequest+1)
+// Serve runs a session for member: it reads the requests in gives, one a line, each signed by the member's key, and
+// writes each one's answer to out, one a line, in order, giving each request the protocol takes to desk, for the
+// member as the stores name them. now is the worker's time, which a request's must be within Window of. A blank line
+// it passes over; the last line may end with the stream, without its newline. It returns nil once in ends, the error
+// of an answer it can't write or of a stream it can't read, and ctx's error once ctx ends, answering nothing more.
+func Serve(ctx context.Context, in io.Reader, out io.Writer, member Member, now func() time.Time, desk Desk) error {
+	lines := bufio.NewReaderSize(in, MostLine+1)
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -300,7 +302,7 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, by string, desk Des
 		case len(bytes.TrimSpace(line)) == 0:
 			continue
 		default:
-			a = respond(ctx, line, by, desk)
+			a = respond(ctx, line, member, now(), desk)
 		}
 		if err := ctx.Err(); err != nil {
 			return err
@@ -327,9 +329,9 @@ func Refuse(out io.Writer, err error) error {
 	return err
 }
 
-// readLine reads one line from lines, a reader whose buffer holds MostRequest bytes and a newline, and returns it
-// without its newline, or a line the stream ends without one: TooLong, having read past it, for a line longer than
-// MostRequest; and io.EOF once the stream has ended.
+// readLine reads one line from lines, a reader whose buffer holds MostLine bytes and a newline, and returns it without
+// its newline, or a line the stream ends without one: TooLong, having read past it, for a line longer than MostLine;
+// and io.EOF once the stream has ended.
 func readLine(lines *bufio.Reader) ([]byte, error) {
 	isTooLong := false
 	for {
@@ -342,20 +344,25 @@ func readLine(lines *bufio.Reader) ([]byte, error) {
 			return nil, err
 		}
 		line := bytes.TrimSuffix(chunk, []byte("\n"))
-		if isTooLong || len(line) > MostRequest {
+		if isTooLong || len(line) > MostLine {
 			return nil, TooLong
 		}
 		return line, nil
 	}
 }
 
-// respond reads line as a request and answers it: once it's read whole and passes the protocol's rules, with what
-// desk gives back for it, on ctx.
-func respond(ctx context.Context, line []byte, by string, desk Desk) answer {
-	r, err := parseRequest(line)
+// respond reads line as a request member signed, at now, and answers it: once it's read whole and passes the
+// protocol's rules, with what desk gives back for it, on ctx.
+func respond(ctx context.Context, line []byte, member Member, now time.Time, desk Desk) answer {
+	request, err := openRequest(line, member.Key, now)
 	if err != nil {
 		return answer{V: Version, Error: err.Error()}
 	}
+	r, err := parseRequest(request)
+	if err != nil {
+		return answer{V: Version, Error: err.Error()}
+	}
+	by := member.By
 	switch r.op {
 	case OpQueue:
 		queue, err := desk.Queue(ctx, by, r.query)
