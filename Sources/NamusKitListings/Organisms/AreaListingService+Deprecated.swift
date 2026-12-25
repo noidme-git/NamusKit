@@ -5,7 +5,8 @@ import NamusKitPlaces
 
 // The hiding closure 0.1.0 took, kept for one minor version as a forwarder onto ListingVisibility.
 extension AreaListingService {
-    /// Creates a marketplace of area posts that keeps the listings `hiding` names out of every search and read.
+    /// Creates a marketplace of area posts that keeps the listings `hiding` names out of every search, and out of every
+    /// read but of the person's own, which show to them as their other listings do.
     ///
     /// - Parameters:
     ///   - owner: The person the service posts as, who must be `area`'s signer.
@@ -17,7 +18,7 @@ extension AreaListingService {
     ///   - directory: The journal's directory in `store`; "area-listings" by default.
     ///   - regions: The cells of a region a search names by its code; a geohash's text is its one cell by default.
     ///   - listingsCarryRegionCodes: Whether the area's listings keep their region codes; true by default.
-    ///   - hiding: Whether a listing is kept out of every search and read.
+    ///   - hiding: Whether a listing is kept out of every search, and out of every read unless it's the person's own.
     ///   - moderation: The marketplace's decisions on the listings with these identifiers; nil for none.
     ///   - savedListings: Where the person's saved listings are kept; nil, the default, leaves them to the device.
     ///   - policy: How listings are read and kept; ``Policy/standard`` by default.

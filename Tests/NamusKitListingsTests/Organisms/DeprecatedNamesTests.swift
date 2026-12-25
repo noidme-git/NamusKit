@@ -57,11 +57,15 @@ struct DeprecatedNamesTests {
     }
 
     @available(*, deprecated, message: "It checks the hiding closure kept for one minor as a forwarder")
-    @Test("An area service given a hiding closure still keeps the listings it names out of searches and reads")
+    @Test("A hiding closure still keeps the listings it names out of searches, and out of reads but the person's own")
     func hidingClosureForwards() async throws {
         let area = InMemoryAreaPostService(
             author: Samples.seller,
-            posts: [AreaListingFixture.post(1), AreaListingFixture.post(2, title: "Hidden bicycle")],
+            posts: [
+                AreaListingFixture.post(1),
+                AreaListingFixture.post(2, title: "Hidden bicycle"),
+                AreaListingFixture.post(3, title: "Hidden trailer", by: Samples.seller)
+            ],
             pageSize: 100
         ) { Samples.now }
         let service = AreaListingService(
@@ -75,9 +79,12 @@ struct DeprecatedNamesTests {
         )
 
         let results = try await service.search(ListingQuery(sort: .newest), page: nil)
+        let own = try await service.listing(.sample("other-address-3"))
 
         #expect(results.listings.map(\.id.rawValue) == ["other-address-1"])
         await #expect(throws: ListingsError.notFound) { try await service.listing(.sample("other-address-2")) }
+        #expect(own.owner == Samples.seller)
+        #expect(own.content.title == "Hidden trailer")
     }
 
     @available(*, deprecated, message: "It checks the report path kept for one minor, which reports nothing")
