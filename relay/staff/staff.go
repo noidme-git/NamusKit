@@ -315,6 +315,18 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, by string, desk Des
 	}
 }
 
+// Refuse writes to out the one answer that refuses a whole session, before its first request, in err's words as Serve
+// gives a desk's refusal: for a transport that checks what opens a session, such as the line a worker's bridge opens
+// one with, naming its member. It returns the error of an answer it can't write.
+func Refuse(out io.Writer, err error) error {
+	data, marshalErr := json.Marshal(failed(err))
+	if marshalErr != nil {
+		data, _ = json.Marshal(answer{V: Version, Error: string(Failed)})
+	}
+	_, err = out.Write(append(data, '\n'))
+	return err
+}
+
 // readLine reads one line from lines, a reader whose buffer holds MostRequest bytes and a newline, and returns it
 // without its newline, or a line the stream ends without one: TooLong, having read past it, for a line longer than
 // MostRequest; and io.EOF once the stream has ended.

@@ -47,7 +47,9 @@
 // may name a value, leaves the worker. The queue names each case by its ticket number, and gives its subject's type
 // alone: only show, which names one case, says what it's about.
 //
-// Serve logs nothing: the worker logs and counts what its desk does, never a value.
+// A transport that checks what opens a session, such as the line a worker's bridge opens one with to name its member,
+// refuses one with Refuse, in the same words, before the session's first request. Serve logs nothing: the worker logs
+// and counts what its desk does, never a value.
 //
 // Level: molecule.
 package staff

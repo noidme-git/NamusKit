@@ -404,3 +404,28 @@ type failingWriter struct{}
 func (failingWriter) Write([]byte) (int, error) {
 	return 0, io.ErrClosedPipe
 }
+
+// TestRefuseAnswersAWholeSession: Refuse writes the one answer that refuses a session before its first request, in
+// the words Serve gives a desk's refusal, so a transport that checks what opens a session answers in the protocol.
+func TestRefuseAnswersAWholeSession(t *testing.T) {
+	const notAMember strict.Problem = "not a member of staff"
+	tests := []struct {
+		err  error
+		want string
+	}{
+		{notAMember, `{"v":1,"ok":false,"error":"not a member of staff"}` + "\n"},
+		{strict.Errors{{Path: "$.v", Problem: staff.UnsupportedVersion}},
+			`{"v":1,"ok":false,"error":` + quoted(t, "$.v: "+string(staff.UnsupportedVersion)) + "}\n"},
+		{errors.New("read unix /run/" + key + ": reset"), `{"v":1,"ok":false,"error":"` + string(staff.Failed) +
+			`"}` + "\n"},
+	}
+	for _, test := range tests {
+		var out strings.Builder
+		if err := staff.Refuse(&out, test.err); err != nil || out.String() != test.want {
+			t.Errorf("Refuse(%v) wrote %q (%v), want %q", test.err, out.String(), err, test.want)
+		}
+	}
+	if err := staff.Refuse(failingWriter{}, notAMember); !errors.Is(err, io.ErrClosedPipe) {
+		t.Errorf("Refuse to a closed writer = %v, want its error", err)
+	}
+}
