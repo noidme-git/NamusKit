@@ -4,13 +4,18 @@ import NamusKitCoreTesting
 import Testing
 @testable import NamusKitNotifications
 
-// The log coverage of the public pass: made, given, made again, left out of the blocks and revoked as any pass is, and
-// woken through with a proof, as counts and outcomes. Never its bound key, the app's ID, the audience it carries, or a
-// push's proof.
+// The log coverage of the public pass: made, given, bound to another key, made again, left out of the blocks, revoked
+// and withdrawn as any pass is, and woken through with a proof, as counts and outcomes. A push through it shows the
+// relay its key and the device's token together, so the log writes neither, not even redacted; nor the app's ID, the
+// audience it carries, or a push's proof.
 
 extension LogCoverageTests {
     /// The key the public passes here are bound to: 32 bytes no one uses.
     static let publicBoundKey = Data(repeating: 0xC0, count: 32)
+    /// Another key a public pass here is bound to: 32 bytes no one uses.
+    static let otherBoundKey = Data(repeating: 0xD0, count: 32)
+    /// The device's alert token once it changes, in hex as a push registration gives it.
+    static let otherAlertToken = String(repeating: "e0", count: 32)
     /// The classes the public passes here allow.
     static let publicClasses = PushClasses(rawValue: 1 << 4)
 
@@ -60,6 +65,54 @@ extension LogCoverageTests {
             passes: [pass],
             words: [ScriptedPushRelay.appID],
             data: [Self.publicBoundKey]
+        )
+    }
+
+    @Test func aPushPassBookLogsThePublicPassRenewedAndWithdrawnAsCountsAndNeverItsKeysOrTheDevice() async throws {
+        let fixture = passBookFixture(policy: PassPolicy(requestSpacing: .zero))
+        await fixture.giveTokens()
+        let first = try await publicPass(of: fixture)
+        let rebound = try await fixture.book.pass(
+            for: .everyone,
+            classes: Self.publicClasses,
+            boundTo: Self.otherBoundKey
+        )
+        fixture.advance(days: 90)
+        let renewed = try #require(await fixture.book.renewDue()[.everyone])
+        let moved = try #require(await fixture.book.tokensChanged(alert: Self.otherAlertToken, voip: nil)[.everyone])
+        let carried = try #require(PassAudience(bytes: fixture.open(moved).audience))
+
+        _ = await withdrawal(of: fixture.book).run()
+
+        let category = Self.passBookCategory
+        let changed = Written(.info, category, "The device's push tokens changed: every pass is due")
+        let made = Written(.info, category, "Made a pass")
+        let madeAgain = Written(.info, category, "Made 1 passes again")
+        #expect(passBookEntries == [
+            changed,
+            Written(.debug, category, "No pass is due"),
+            made,
+            made,
+            Written(.debug, category, "Asking the push relay whether it started afresh"),
+            madeAgain,
+            changed,
+            madeAgain,
+            Written(.info, category, "Withdrawing from the push relay"),
+            Written(.debug, category, "Asking the push relay to take no pass made before now"),
+            Written(.info, category, "The push relay took the withdrawal: no pass made before it counts"),
+            Written(.info, category, "Releasing 0 lines, and 1 deny the passes dated from the withdrawal on"),
+            Written(.debug, category, "Sending 1 lines"),
+            Written(.info, category, "The push relay took 1 lines"),
+            Written(.info, category, "Withdrew from the push relay"),
+            Written(.info, category, "Erased the push tokens, passes and lines the book kept")
+        ])
+        try await expectNothingSecret(
+            fromBook: fixture,
+            audiences: [carried],
+            passes: [first, rebound, renewed, moved],
+            tokens: [PushPassBookFixture.alertToken, PushPassBookFixture.voipToken, Self.otherAlertToken],
+            words: [ScriptedPushRelay.appID],
+            data: [Self.publicBoundKey, Self.otherBoundKey]
         )
     }
 
