@@ -118,7 +118,7 @@ for await case .event(let wrap, _) in try await pool.subscribe(to: [inbox], resu
 }
 ```
 
-``GiftWrapping/unwrap(_:with:)`` checks that the rumor's author is the key that signed the seal, so the sender can
+``GiftWrapping/unwrap(_:with:)-(_,NostrSigner)`` checks that the rumor's author is the seal's signer, so the sender can
 be trusted. The cursor asks each relay only for the wraps since the newest it sent, less the overlap, on every new
 socket and at the next launch, and moves on only once a relay has sent all it holds; the subscription still delivers
 each wrap once.

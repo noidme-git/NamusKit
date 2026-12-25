@@ -70,7 +70,8 @@ extension Event {
             Tag("k", [String(kind.rawValue)])
         }
 
-        /// An `expiration` tag (NIP-40): relays may delete the event after `date`, and clients should ignore it then.
+        /// An `expiration` tag (NIP-40): relays may delete the event from `date` on, and clients should ignore it
+        /// from then.
         ///
         /// The date is written in whole seconds, rounded down and kept within the range event dates have.
         public static func expiration(_ date: Date) -> Tag {

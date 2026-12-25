@@ -13,7 +13,9 @@ import NamusKitCore
 /// offset, which a client adds to its own time to date events as the relay judges them.
 ///
 /// Each relay's answer is kept for `lifetime`, a day by default, timed on the clock the fetcher is given, so asking
-/// again within it sends nothing; a failure isn't kept, so the next ask tries again.
+/// again within it sends nothing; a failure isn't kept, so the next ask tries again. The clock offset of a kept answer
+/// is worked out again at each ask, from the relay's time as it answered and the time since on that clock, so it
+/// follows the device's time when someone sets it.
 ///
 /// ```swift
 /// let relays = RelayInformationFetcher(route: network.route, log: log)
@@ -25,11 +27,10 @@ public actor RelayInformationFetcher {
     /// read without end.
     static let maximumDocumentBytes = 256 * 1024
 
-    /// What a relay answered: what its document says, if it can be read, and when it was, by both clocks.
+    /// What a relay answered: what its document says, if it can be read, and its time as it answered.
     private struct Answer: Sendable {
         let information: RelayInformation?
         let serverDate: Date?
-        let receivedDate: Date
     }
 
     /// Makes a client for one relay's HTTP form, on the route, clock and log the fetcher was given.
@@ -38,7 +39,8 @@ public actor RelayInformationFetcher {
     private let stopwatch: Stopwatch
     private let now: @Sendable () -> Date
     private let log: Log
-    /// Each relay's information, by the URL it was read at, and the time on the clock it was read.
+    /// Each relay's information, with the relay's time as it answered but no clock offset, by the URL it was read at,
+    /// and the time on the clock it was read.
     private var kept: [URL: (information: RelayInformation, readAt: Duration)] = [:]
 
     /// Creates a fetcher.
@@ -82,12 +84,11 @@ public actor RelayInformationFetcher {
         }
         if let entry = kept[address], stopwatch.elapsed - entry.readAt < lifetime {
             log.debug("\(redacted: relay.absoluteString)'s information came from the cache")
-            return entry.information
+            return withClockOffset(entry.information, readAt: entry.readAt)
         }
-        let now = now
         var endpoint = Endpoint<Answer>(path: "", headers: ["Accept": "application/nostr+json"]) { body, response in
             let date = response.value(forHTTPHeaderField: "Date").flatMap { try? Date.HTTPFormatStyle().parse($0) }
-            return Answer(information: RelayInformation(document: body), serverDate: date, receivedDate: now())
+            return Answer(information: RelayInformation(document: body), serverDate: date)
         }
         endpoint.maximumResponseBytes = Self.maximumDocumentBytes
         let answer: Answer
@@ -107,8 +108,19 @@ public actor RelayInformationFetcher {
             log.info("Read \(redacted: relay.absoluteString)'s information: \(information.supportedNIPs.count) NIP(s)")
         }
         information.serverDate = answer.serverDate
-        information.clockOffset = answer.serverDate.map { .seconds($0.timeIntervalSince(answer.receivedDate)) }
-        kept[address] = (information, stopwatch.elapsed)
+        let readAt = stopwatch.elapsed
+        kept[address] = (information, readAt)
+        return withClockOffset(information, readAt: readAt)
+    }
+
+    /// `information`, read at `readAt` on the fetcher's clock, with the relay's clock offset as it is now: the relay's
+    /// time as it answered, moved on by the time since on that clock, less the device's time. The fetcher's clock goes
+    /// on however someone sets the device's time, so the offset follows that time.
+    private func withClockOffset(_ information: RelayInformation, readAt: Duration) -> RelayInformation {
+        var information = information
+        information.clockOffset = information.serverDate.map { serverDate in
+            .seconds(serverDate.timeIntervalSince(now())) + (stopwatch.elapsed - readAt)
+        }
         return information
     }
 

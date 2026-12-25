@@ -3,6 +3,8 @@ import NamusKitAPI
 import NamusKitCore
 import NamusKitNostr
 import NamusKitTesting
+import NamusKitWire
+import Synchronization
 import Testing
 
 /// Names looked up (NIP-05) from a stub domain: the key and relays a match gives, a name the domain doesn't list or
@@ -124,5 +126,50 @@ struct NostrAddressResolverTests {
         _ = try await resolver(server).resolve(lighthouse)
         _ = try await resolver(server).resolve(lighthouse)
         #expect(server.requests.count == 2)
+    }
+
+    @Test func theNamesFoundAreKeptUnderOneKeyAndEachSaveDropsThosePastTheirLifetime() async throws {
+        let store = InspectableStore()
+        let first = Self.domainListingNames()
+        let second = Self.domainListingNames()
+        let clock = clock
+        let resolver = NostrAddressResolver(route: first.makeRoute(), cache: store, clock: clock, now: { clock.date })
+        _ = try await resolver.resolve(address("harbour", at: first))
+        _ = try await resolver.resolve(address("pier", at: first))
+        #expect(try store.addressesKept() == ["harbour@\(first.host)", "pier@\(first.host)"])
+
+        clock.advance(by: .seconds(24 * 60 * 60))
+        _ = try await resolver.resolve(address("harbour", at: second))
+
+        #expect(try store.addressesKept() == ["harbour@\(second.host)"])
+    }
+}
+
+/// A settings store a test can see into: it tells every key it holds, as an app's own store can't.
+private final class InspectableStore: KeyValueStore {
+    private let values = Mutex<[String: Data]>([:])
+
+    /// The addresses in the resolver's one entry, having checked that the store holds nothing else.
+    func addressesKept(sourceLocation: SourceLocation = #_sourceLocation) throws -> Set<String> {
+        let values = values.withLock { $0 }
+        #expect(Set(values.keys) == ["nostr.addresses"], sourceLocation: sourceLocation)
+        let kept = try #require(values["nostr.addresses"], sourceLocation: sourceLocation)
+        guard case .object(let addresses) = try JSONValue(parsing: kept) else {
+            Issue.record("The addresses kept aren't a JSON object", sourceLocation: sourceLocation)
+            return []
+        }
+        return Set(addresses.keys)
+    }
+
+    func load(_ key: String) -> Data? {
+        values.withLock { $0[key] }
+    }
+
+    func save(_ data: Data, to key: String) {
+        values.withLock { $0[key] = data }
+    }
+
+    func remove(_ key: String) {
+        values.withLock { $0[key] = nil }
     }
 }

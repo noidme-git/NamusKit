@@ -112,4 +112,42 @@ struct GiftWrappingSignerTests {
             try await twoByteOnly.unwrap(wrap, with: LocalSigner(bob))
         }
     }
+
+    /// A rumor that fits the limits whose seal doesn't: at the default limits, the seal of a 60,000-character rumor
+    /// takes about 80,000 bytes. A signer that asks the person would ask twice for a wrap that's never made.
+    @Test func aRumorWhoseSealWouldBeTooLongIsNeverHandedToTheSigner() async {
+        let sender = FakeSigner(alice)
+        let rumor = message(String(repeating: "a", count: 60_000))
+
+        await #expect(throws: SignerError.malformed(.invalidPlaintextLength)) {
+            try await wrapping.wrap(rumor, for: bob.publicKey, sealedBy: sender, at: fixedNow)
+        }
+        #expect(sender.requests.isEmpty)
+    }
+
+    /// The seal's length is known to the byte before the signer is asked: limits as long as a real seal of the rumor
+    /// wrap it, and a byte shorter refuse it unasked. The longer rumor is sealed with NIP-44's six-byte length.
+    @Test(arguments: [16, 70_000])
+    func theSignerIsAskedOnlyWhenTheSealFitsToTheByte(textLength: Int) async throws {
+        let rumor = message(String(repeating: "a", count: textLength))
+        let roomy = GiftWrapping(dateSpread: .zero, limits: .init(maximumSealedLength: 200_000))
+        let measured = try await roomy.wrap(
+            rumor, for: bob.publicKey, sealedBy: LocalSigner(alice, limits: roomy.limits), at: fixedNow
+        )
+        let sealJSON = try ConversationKey(privateKey: bob, publicKey: measured.author).open(measured.content)
+
+        let exact = ConversationKey.Limits(maximumSealedLength: sealJSON.utf8.count)
+        let fitting = GiftWrapping(dateSpread: .zero, limits: exact)
+        let wrap = try await fitting.wrap(
+            rumor, for: bob.publicKey, sealedBy: LocalSigner(alice, limits: exact), at: fixedNow
+        )
+        #expect(try await fitting.unwrap(wrap, with: LocalSigner(bob)) == rumor)
+
+        let sender = FakeSigner(alice)
+        let byteShort = GiftWrapping(dateSpread: .zero, limits: .init(maximumSealedLength: sealJSON.utf8.count - 1))
+        await #expect(throws: SignerError.malformed(.invalidPlaintextLength)) {
+            try await byteShort.wrap(rumor, for: bob.publicKey, sealedBy: sender, at: fixedNow)
+        }
+        #expect(sender.requests.isEmpty)
+    }
 }

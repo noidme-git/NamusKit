@@ -201,8 +201,8 @@ extension RelayCredential {
     ///
     /// Cancelling it ends it at once: the logins still being made fail with ``SignerError/cancelled``, and their
     /// signers and login tags are cancelled, or never asked. Those are code an app passes in, such as a bridge to a
-    /// person who never answers, so one that ignores its cancellation is left to end on its own, on `stopwatch`'s
-    /// clock, and what it makes then is dropped.
+    /// person who never answers, so one that ignores its cancellation is left to end on its own, and what it makes then
+    /// is dropped.
     static func logIn( // swiftlint:disable:this function_parameter_count - a challenge, its clock, and where logins go
         _ credentials: [RelayCredential],
         to relay: URL,
@@ -224,6 +224,11 @@ extension RelayCredential {
     /// failed with ``SignerError/cancelled`` at once when the caller is cancelled, whatever its signer and login tags
     /// do then.
     private func login(to relay: URL, challenge: String, at date: Date, on stopwatch: Stopwatch) async -> Login {
+        // A login no longer wanted makes no tags and asks no signer. The work below runs on a task of its own, which
+        // isn't cancelled until the wait for it is given up, so a caller already cancelled never starts it.
+        guard !Task.isCancelled else {
+            return Login(publicKey: publicKey, response: .failure(.cancelled), tagsFailure: nil)
+        }
         do throws(SignerError) {
             return try await Deadline.run(
                 within: nil,

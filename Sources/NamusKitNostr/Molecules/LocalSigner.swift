@@ -86,10 +86,7 @@ public struct LocalSigner: NostrSigner {
     ///
     /// - Throws: ``NostrError/authorMismatch`` when the event's author isn't the signer's key.
     package func signedReproducibly(_ event: UnsignedEvent) throws(NostrError) -> Event {
-        guard event.author == key.publicKey else { throw .authorMismatch }
-        let id = event.id
-        let signature = key.signature(for: id.rawRepresentation, auxiliaryRandomness: Self.fixedAuxiliaryRandomness)
-        return Event(verified: event, id: id, signature: signature)
+        try event.signed(with: key, auxiliaryRandomness: Self.fixedAuxiliaryRandomness)
     }
 
     /// The auxiliary randomness of ``signedReproducibly(_:)``: BIP-340's first test vector's.
