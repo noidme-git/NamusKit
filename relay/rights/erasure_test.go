@@ -13,6 +13,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/rights"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // receiver is the name the relay's operator gives the rights system to sign its orders for.
@@ -116,6 +117,7 @@ func TestAnErasureOrderDatedOutsideTheWindowIsRefused(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			order := orderAt(test.at)
+			testkit.CheckSeeds(t, "FuzzVerify", order)
 			_, err := erasures(t).Verify(order, signOrder(testKey("rights system"), receiver, order), now)
 			if test.take && err != nil || !test.take && !errors.Is(err, rights.OutsideWindow) {
 				t.Errorf("Verify: %v; taken %v", err, test.take)
@@ -148,6 +150,7 @@ func TestASignedOrderThatIsntOneIsRefusedAtItsPath(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			order := []byte(test.order)
+			testkit.CheckSeeds(t, "FuzzVerify", order)
 			_, err := erasures(t).Verify(order, signOrder(testKey("rights system"), receiver, order), now)
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) || len(refusals) != 1 || refusals[0].Path != test.path ||
