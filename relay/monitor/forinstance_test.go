@@ -228,7 +228,7 @@ func TestAModuleWithNoRouteHasNoCanary(t *testing.T) {
 }
 
 func TestForInstanceRefusesCanariesItCantMake(t *testing.T) {
-	removing := func(kind instance.Kind) func(*instance.Instance, *monitor.Setup) {
+	removing := func(kind instance.ModuleKind) func(*instance.Instance, *monitor.Setup) {
 		return func(inst *instance.Instance, _ *monitor.Setup) {
 			inst.Modules = slices.DeleteFunc(inst.Modules, func(m instance.Module) bool { return m.Module == kind })
 		}
