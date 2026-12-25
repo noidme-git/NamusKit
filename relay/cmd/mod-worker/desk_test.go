@@ -36,6 +36,12 @@ func withPolicy() edit {
 		`"modules": [{"module": "policy", "data": "/srv/relay/policy", "profile": "policy.json"}, `}}
 }
 
+// withSearch runs the search relay beside the worker, which a takedown evicts what it removes from.
+func withSearch() edit {
+	return edit{"instance.json", []string{`"modules": [`,
+		`"modules": [{"module": "search", "data": "/srv/relay/search", "profile": "search.json", "port": 7780}, `}}
+}
+
 // fakePlans stands in for the worker's executor as the desk uses it: it records each plan it's given to run, gives
 // the runs a test set for a case, and, while release is set, holds each run until release is closed, sending its
 // context on running first.
@@ -148,7 +154,7 @@ func report(t *testing.T, r *running, id string, subject cases.Subject) cases.Ca
 	if err != nil {
 		t.Fatal(err)
 	}
-	contact, err := r.opened.material.Put(intake.ReporterMaterial, []byte(`{"to":"`+nostrtestKey("reporter")+`"}`))
+	contact, err := r.opened.material.Put(intake.ReporterMaterial, []byte(`{"key":"`+nostrtestKey("reporter")+`"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -645,10 +651,10 @@ func TestAPlanOutlastsTheSessionThatOrderedIt(t *testing.T) {
 }
 
 // TestAnOrderTheWorkerCantCarryOutYetRunsNothing: a takedown whose plan needs a service the worker has no way to reach
-// yet, as the runner that tells the reporter, is refused whole by the executor, in words: nothing runs, and the case
-// stands as it did.
+// yet, as the search relay's control socket, which its evict step acts on, is refused whole by the executor, in
+// words: nothing runs, and the case stands as it did.
 func TestAnOrderTheWorkerCantCarryOutYetRunsNothing(t *testing.T) {
-	r := openTestWorker(t)
+	r := openTestWorker(t, withSearch())
 	d, _ := deskOf(t, r, nil)
 	file := openCase(t, r, report(t, r, "report-unreachable", listing()), cases.Acknowledged)
 	if err := d.Takedown(t.Context(), member, file.Number, "", false); !errors.Is(err, noTarget) {

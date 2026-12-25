@@ -16,6 +16,13 @@
 // public half of its evidence key. A key file others than its owner may read is refused. It names the rota too, and
 // the secrets of the webhook the clocks' alerts are posted to.
 //
+// It runs each plan, a hold's or a staff order's, step by step on its executor: it bans through the ban list,
+// deletes from the relay's store and moves the case itself; seals what a plan removes into the sealed store, for the
+// law, sealed to the evidence key, and adds it to the case's evidence; publishes the operator's labels, and the
+// deletions that withdraw them; and tells authors and reporters, privately, from the operator's key. A plan that
+// needs a service it can't reach yet, the write policy's hold store, the blob server, search, the cache or the push
+// relay, the executor refuses whole, before anything of it runs, and staff read so in fixed words.
+//
 // It follows the gift wraps made for the report key, the stored ones through the relay's scan, and takes each into
 // its case with package intake: it answers the reporter at once from the operator's key, moves the case to
 // acknowledged, runs the case's automatic hold with the executor, and last deletes the wrap from the relay's store. It

@@ -55,6 +55,7 @@ type opened struct {
 	reports  *follow.Follower
 	clocks   *keeper // keeps the cases' clocks, and tells the staff
 	executor *executor.Executor
+	steps    steps // the steps the worker carries out for its executor
 	rights   *rights.Rights
 	book     *casejournal.Store      // the case journal, which keep signs, and records shredded cases in
 	material *sealed.Store           // the sealed store, which keep sweeps
@@ -158,6 +159,7 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 		{Name: intake.ReporterMaterial, Class: sealed.Online, Retention: s.cases},
 		{Name: rights.ExportMaterial, Class: sealed.Online, Retention: exportLife},
 		{Name: rights.RegistrationRecord, Class: sealed.Offline, Retention: s.evidence},
+		{Name: eventsMaterial, Class: sealed.Offline, Retention: s.evidence},
 	}, MasterKey: keys.master, EvidenceKey: keys.evidence, Now: p.clock.Now, Log: p.log})
 	if err != nil {
 		return nil, err
@@ -190,7 +192,11 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 		return nil, err
 	}
 	o.closers = slices.Insert(o.closers, 0, drafts.Close)
-	targets := executor.Targets{Relay: p.store, Bans: banfile.NewWriter(s.config.Bans, p.log), Cases: book}
+	o.steps = steps{cases: book, material: material, notices: words, operator: keys.operator,
+		publisher: p.publisher, read: p.link.storedReader(follow.Options{Clock: p.clock, Random: p.random,
+			Log: p.log}), stored: stored, tally: p.tally}
+	targets := executor.Targets{Relay: p.store, Bans: banfile.NewWriter(s.config.Bans, p.log), Cases: book,
+		Runners: o.steps.runners()}
 	o.executor, err = executor.Open(executor.Options{Dir: folders[executorFolder], Name: plansFile, Targets: targets,
 		Now: p.clock.Now, After: p.clock.After, Random: p.random, Log: p.log})
 	if err != nil {
@@ -333,24 +339,24 @@ func (r records) Areas(ctx context.Context, subject cases.Subject) ([]string, er
 	return areas, nil
 }
 
-// subjectFilter is the filter of the events subject names that the relay may store: an event by its ID, and every
-// version of an address; false for a blob or a key, which name no one event.
+// subjectFilter is the filter of the events subject names that the relay may store, as a step naming it selects them
+// (plans.Step.Filters): an event by its ID, and every version of an address; false for a blob or a key, which name
+// no one event, and for a value that isn't one of its type.
 func subjectFilter(subject cases.Subject) (nostr.Filter, bool) {
+	var names plans.Step
 	switch subject.Type {
 	case cases.SubjectEvent:
-		return nostr.Filter{IDs: []string{subject.Value}}, true
+		names.Events = []string{subject.Value}
 	case cases.SubjectAddress:
-		address, err := nostr.ParseAddress(subject.Value)
-		if err != nil {
-			return nostr.Filter{}, false
-		}
-		filter := nostr.Filter{Kinds: []nostr.Kind{address.Kind}, Authors: []string{address.PubKey}}
-		if address.Kind.Class() == nostr.Addressable {
-			filter.Tags = map[string][]string{"d": {address.Identifier}}
-		}
-		return filter, true
+		names.Addresses = []string{subject.Value}
+	default:
+		return nostr.Filter{}, false
 	}
-	return nostr.Filter{}, false
+	filters, err := names.Filters()
+	if err != nil || len(filters) != 1 {
+		return nostr.Filter{}, false
+	}
+	return filters[0], true
 }
 
 // errStoredRead is a stored read that gave more events than one subject has.

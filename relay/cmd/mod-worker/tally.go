@@ -20,6 +20,7 @@ func countNames() []string {
 		"reports.opened", "reports.joined", "reports.repeated", "reports.refused", "reports.later",
 		"drafts.opened", "drafts.joined", "drafts.refused", "drafts.damaged",
 		"updates.sent", "updates.failed.unsent", "holds.run", "wraps.deleted", "steps.stuck", "steps.failed",
+		"evidence.sealed", "labels.published", "labels.withdrawn", "notices.sent",
 		"exports.made", "exports.downloaded", "exports.limited", "exports.failed", "exports.broken",
 		"alerts.warn", "alerts.page", "alerts.missed", "alerts.unrouted", "alerts.failed",
 		"staff.sessions", "staff.orders", "staff.failed",

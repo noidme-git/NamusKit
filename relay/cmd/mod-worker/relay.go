@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"path/filepath"
 
 	"github.com/noidme-git/NamusKit/relay/config"
@@ -95,6 +96,20 @@ type relayLink struct {
 func (l relayLink) follower(filter nostr.Filter, o follow.Options) (*follow.Follower, error) {
 	o.Stored = l.stored
 	return follow.New(l.live, filter, o)
+}
+
+// storedReader reads, with options o, every event a filter matches that the relay stores, by pages, as a follower that
+// backfills only reads them (follow.BackfillOnly), through the link's stored source: so a relay that caps a read
+// misses none. It reads again after a failure of the source, as a follower does, until ctx ends.
+func (l relayLink) storedReader(o follow.Options) storedReader {
+	o.Mode = follow.BackfillOnly
+	return func(ctx context.Context, filter nostr.Filter, take func(nostr.Event) error) error {
+		reader, err := l.follower(filter, o)
+		if err != nil {
+			return err
+		}
+		return reader.Run(ctx, take)
+	}
 }
 
 // giftWrap is the kind of a gift wrap (NIP-59).
