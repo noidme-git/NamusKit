@@ -19,6 +19,7 @@
 package watchstore
 
 import (
+	"bytes"
 	"cmp"
 	"slices"
 	"sync"
@@ -123,13 +124,14 @@ func Open(o Options) (*Store, error) {
 	return s, nil
 }
 
-// Put keeps w under key, in place of the watch key had, once the journal has it. It returns watch.ErrKey for a key
-// that isn't a watch's; for a key with no watch, ErrTooMany when its owner keeps as many as the limits let it, and
-// ErrFull when the store does; and the journal's error when it can't keep the line.
+// Put keeps a copy of w under key, in place of the watch key had, once the journal has it. It returns watch.ErrKey
+// for a key that isn't a watch's; for a key with no watch, ErrTooMany when its owner keeps as many as the limits let
+// it, and ErrFull when the store does; and the journal's error when it can't keep the line.
 func (s *Store) Put(key watch.Key, w watch.Watch) error {
 	if err := key.Check(); err != nil {
 		return err
 	}
+	w = clone(w)
 	line := stored(w)
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -167,7 +169,7 @@ func (s *Store) Delete(key watch.Key) error {
 	return nil
 }
 
-// Get returns the watch under key, and false when there's none, as when it has ended.
+// Get returns a copy of the watch under key, and false when there's none, as when it has ended.
 func (s *Store) Get(key watch.Key) (watch.Watch, bool) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -175,7 +177,7 @@ func (s *Store) Get(key watch.Key) (watch.Watch, bool) {
 	if !found || hasEnded(w, s.now()) {
 		return watch.Watch{}, false
 	}
-	return w, true
+	return clone(w), true
 }
 
 // Expire drops the watches that have ended, and returns their keys, by owner, then ID, so the matcher drops what it
@@ -231,6 +233,16 @@ func (s *Store) drop(key watch.Key) {
 	if s.owned[key.Owner]--; s.owned[key.Owner] == 0 {
 		delete(s.owned, key.Owner)
 	}
+}
+
+// clone is a copy of w that shares no list and no pass with it.
+func clone(w watch.Watch) watch.Watch {
+	w.Cells = slices.Clone(w.Cells)
+	w.Topics = slices.Clone(w.Topics)
+	w.Labels = slices.Clone(w.Labels)
+	w.Kinds = slices.Clone(w.Kinds)
+	w.Pass = bytes.Clone(w.Pass)
+	return w
 }
 
 // hasEnded reports whether w has ended by now: it ends at its Expires.

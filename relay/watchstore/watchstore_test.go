@@ -290,3 +290,16 @@ func TestLimits(t *testing.T) {
 		})
 	}
 }
+
+// A watch put is the store's own: what the caller does afterwards with the lists and the pass it put, or with those
+// of a watch Get returned, changes nothing the store holds.
+func TestTheStoreKeepsItsOwnCopy(t *testing.T) {
+	store := open(t, t.TempDir(), testkit.NewManualClock(now))
+	key, w := watch.Key{Owner: alice, ID: "bikes"}, sample()
+	put(t, store, key, w)
+	w.Cells[0], w.Topics[0], w.Labels[0], w.Kinds[0], w.Pass[0] = "zzzzz", "z", "z", 1, 0x7f
+	got, _ := store.Get(key)
+	got.Cells[1], got.Pass[1] = "yyyyy", 0x01
+	want := sample()
+	holds(t, store, key, &want)
+}
