@@ -12,7 +12,8 @@
 //
 // A Notifier tells the operator, on a channel the operator picks: Webhook posts the alerts to a service that passes
 // them on, as an email or a chat message; GiftWrap sends them to the operator's key as a private message, from a
-// mailbox that keeps the monitor's key wherever the operator keeps it.
+// mailbox that keeps the monitor's key wherever the operator keeps it. NotifierFor makes the one an instance's file
+// names, with the secrets that hold a webhook's URL and credential.
 //
 // A canary's error says why it failed in fixed words, which alerts carry as they are, so an alert never holds a
 // module's own text, a URL, a key or what an event holds. Logs hold canaries' names, states, counts and fixed words.
