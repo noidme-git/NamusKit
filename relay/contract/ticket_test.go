@@ -12,6 +12,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // The IDs, keys and hashes the draft tests use, made up for them.
@@ -72,6 +73,7 @@ func TestTicketDraftsRoundTrip(t *testing.T) {
 			if string(written) != test.want {
 				t.Errorf("wrote\n%s\nwant\n%s", written, test.want)
 			}
+			testkit.CheckSeeds(t, "FuzzParseTicketDraft", written)
 			read, err := contract.ParseTicketDraft(written)
 			if err != nil {
 				t.Fatal(err)
@@ -146,6 +148,7 @@ func TestTicketDraftsAreReadStrictly(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParseTicketDraft", []byte(test.raw))
 			_, err := contract.ParseTicketDraft([]byte(test.raw))
 			refusals, isErrors := errors.AsType[strict.Errors](err)
 			if !isErrors || !slices.Equal(refusals, test.want) {
