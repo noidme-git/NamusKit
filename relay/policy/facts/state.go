@@ -223,8 +223,21 @@ func (st *state) bounded() int {
 }
 
 // makeRoom forgets facts until the state keeps target of those Options.MaxFacts bounds, or none is left that it may
-// forget: the keys it first saw longest ago.
-func (st *state) makeRoom(target int) {
+// forget: first every address that holds no slot at now, then the keys it first saw longest ago. A version at an
+// address it forgot starts a new item, as one at a new address does; a key it forgot looks new, as one it never saw
+// does; so no rule's answer gets looser. It forgets no address that holds a slot.
+func (st *state) makeRoom(now time.Time, target int) {
+	for key, kept := range st.addresses {
+		for a, facts := range kept {
+			if !holdsSlot(facts, now) {
+				delete(kept, a)
+				st.counted--
+			}
+		}
+		if len(kept) == 0 {
+			delete(st.addresses, key)
+		}
+	}
 	forget := min(max(st.bounded()-target, 0), len(st.order))
 	for _, key := range st.order[:forget] {
 		delete(st.seen, key)

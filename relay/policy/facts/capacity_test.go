@@ -113,6 +113,46 @@ func TestAStoreOpenedPastItsBoundMakesRoomAsItReplays(t *testing.T) {
 	checkForgotten(t, "opened with a bound of sixteen", open(t, o), senders, 0, 1, 2, 3, 4, 5)
 }
 
+// TestMakingRoomForgetsEveryAddressThatHoldsNoSlotFirst: making room, a store forgets every address that holds no slot
+// before it forgets a key: one a deletion or a takedown freed, one that has lapsed, and one in no category, as a sold
+// item's is. A version at an address it forgot starts a new item, as one at a new address does, so no cap loosens. It
+// keeps every address that holds a slot.
+func TestMakingRoomForgetsEveryAddressThatHoldsNoSlotFirst(t *testing.T) {
+	clock := testkit.NewManualClock(start)
+	o := options(t.TempDir(), clock)
+	o.MaxFacts = 8
+	store := open(t, o)
+	addresses := []struct {
+		d     string
+		facts policy.AddressFacts
+		kept  bool // whether the store keeps it as it makes room, an hour on
+	}{
+		{"phone", policy.AddressFacts{Category: "phones", Published: start}, true},
+		{"case", policy.AddressFacts{Category: "phones", Published: start, Expires: start.Add(2 * time.Hour)}, true},
+		{"car", policy.AddressFacts{Category: "cars", Published: start, Expires: start.Add(time.Hour)}, false},
+		{"bike", policy.AddressFacts{Category: "bikes", Published: start, Freed: true}, false},
+		{"lamp", policy.AddressFacts{Published: start}, false},
+	}
+	for _, each := range addresses {
+		store.SetAddress(addressOf(alice, each.d), each.facts)
+	}
+	senders := madeUpKeys(4)
+	for index := range 3 {
+		acceptNote(store, senders[index], index)
+	}
+	clock.Advance(time.Hour) // the car lapses
+	acceptNote(store, senders[3], 60)
+	for _, each := range addresses {
+		if _, found := store.Address(addressOf(alice, each.d)); found != each.kept {
+			t.Errorf("alice's %s kept: %v, want %v", each.d, found, each.kept)
+		}
+	}
+	checkForgotten(t, "once it made room", store, senders)
+	if live := store.Live(alice.Signer.PublicKey(), "phones"); live != 2 {
+		t.Errorf("alice has %d live in phones, want 2", live)
+	}
+}
+
 // TestTheStoreIsFullAtItsBounds: a store is full for any event once it keeps MaxFacts facts, as a snapshot counts
 // them, and for an event it would hold once it keeps MaxHeldBytes bytes of held events; a store opened again counts
 // what it replays; and a held event a moderator refuses, or one that lapses, makes room again.

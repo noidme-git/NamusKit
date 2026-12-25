@@ -34,7 +34,7 @@ func (s *Store) makeRoomWhenDue() {
 		return
 	}
 	slack := max(1, s.maxFacts/8)
-	s.state.makeRoom(s.maxFacts - slack)
+	s.state.makeRoom(s.now(), s.maxFacts-slack)
 	s.roomAt = max(s.maxFacts, s.state.bounded()+slack)
 }
 

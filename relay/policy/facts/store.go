@@ -195,11 +195,17 @@ func (s *Store) Live(key, category string) int {
 	defer s.lock.Unlock()
 	live := 0
 	for _, kept := range s.state.addresses[key] {
-		if category != "" && kept.Category == category && !kept.Freed && !lapsed(kept.Expires, now) {
+		if category != "" && kept.Category == category && holdsSlot(kept, now) {
 			live++
 		}
 	}
 	return live
+}
+
+// holdsSlot reports whether the address kept tells of holds a slot in its category at now: it has one, no deletion,
+// sale or takedown freed it, and it hasn't lapsed.
+func holdsSlot(kept policy.AddressFacts, now time.Time) bool {
+	return kept.Category != "" && !kept.Freed && !lapsed(kept.Expires, now)
 }
 
 // lapsed reports whether something that expires at expires has lapsed at now: it has an expiry, and now is at it or
