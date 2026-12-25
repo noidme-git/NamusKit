@@ -46,8 +46,8 @@ struct TypeScale: DynamicProperty {
 
 #if os(iOS)
 extension UIFont.TextStyle {
-    /// The platform's style for `style`: body for one the platform has no other for.
-    fileprivate init(_ style: Font.TextStyle) {
+    /// The platform's style for `style`: body for one the platform has no other for. Each is spelled out, one a case.
+    fileprivate init(_ style: Font.TextStyle) { // swiftlint:disable:this cyclomatic_complexity
         switch style {
         case .largeTitle: self = .largeTitle
         case .title: self = .title1
