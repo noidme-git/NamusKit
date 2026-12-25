@@ -83,11 +83,28 @@ package enum TextFolding {
     /// code rather than letter by letter, so a word typed part-way through a joined letter, such as "हिन्" before the
     /// "द" that joins it, finds "हिन्दी", which folds to "हिंदी" (see ``anusvaraForm(ofPrefix:)``).
     package static func finds(_ typedWord: String, in foldedText: String) -> Bool {
-        if foldedText.unicodeScalars.firstRange(of: typedWord.unicodeScalars) != nil {
-            return true
+        forms(ofTyped: typedWord).contains { foldedText.unicodeScalars.firstRange(of: $0.unicodeScalars) != nil }
+    }
+
+    /// Whether a folded text holds a folded word a person typed where a word of the text starts, matched as
+    /// ``finds(_:in:)`` matches it: "bike" is found in "e-bike", but "cycle" isn't found in "bicycle".
+    ///
+    /// A word starts at the text's start, after a character that's no part of a word, and at a character that's a
+    /// word of its own (see ``WordRole``). So in a script written without spaces between words, such as Chinese,
+    /// Japanese or Thai, a word is found anywhere in a sentence, and an emoji right after a word is found too.
+    package static func findsAtWordStart(_ typedWord: String, in foldedText: String) -> Bool {
+        let forms = forms(ofTyped: typedWord)
+        let scalars = foldedText.unicodeScalars
+        var before: WordRole?
+        for index in foldedText.indices {
+            let role = wordRole(of: scalars[index])
+            if before != .part || role == .alone,
+               forms.contains(where: { scalars[index...].starts(with: $0.unicodeScalars) }) {
+                return true
+            }
+            before = role
         }
-        guard let joined = anusvaraForm(ofPrefix: typedWord) else { return false }
-        return foldedText.unicodeScalars.firstRange(of: joined.unicodeScalars) != nil
+        return false
     }
 
     /// The start of a typed word as it's folded once the word goes on with another consonant: a final Devanagari
@@ -106,6 +123,65 @@ package enum TextFolding {
         var form = String.UnicodeScalarView()
         form.append(contentsOf: scalars)
         return String(form)
+    }
+
+    // MARK: Words
+
+    /// What a character is to the words of a text: the kits' one rule of what a word is, for an index that reads
+    /// text as words and for a search at the start of a word.
+    package enum WordRole: Sendable {
+        /// Part of a word, which runs on through the parts of words after it: a letter, a digit or a private-use
+        /// character, with the marks written on it.
+        case part
+        /// A word of its own: an emoji, or a letter of a script written without spaces between words (Chinese,
+        /// Japanese, Thai, Lao, Khmer and Myanmar), so such a script is read a character at a time.
+        case alone
+        /// Between words: spaces, punctuation, and symbols other than emoji.
+        case between
+    }
+
+    /// The role in a text's words of a character that starts with `scalar`, the first of its character codes that
+    /// isn't invisible formatting.
+    package static func wordRole(of scalar: Unicode.Scalar) -> WordRole {
+        let properties = scalar.properties
+        // Unicode counts digits, "#" and "*" as emoji too, as keycaps start with them; they're read as what they are.
+        if !scalar.isASCII, properties.isEmoji {
+            return .alone
+        }
+        switch properties.generalCategory {
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter:
+            return isWrittenWithoutSpaces(scalar) ? .alone : .part
+        case .decimalNumber, .letterNumber, .otherNumber, .privateUse:
+            return .part
+        default:
+            return .between
+        }
+    }
+
+    /// A typed word as it's looked for: as it is, and with a final Devanagari nasal written as an anusvara when it
+    /// ends in one (see ``anusvaraForm(ofPrefix:)``).
+    private static func forms(ofTyped typedWord: String) -> [String] {
+        [typedWord] + [anusvaraForm(ofPrefix: typedWord)].compactMap { $0 }
+    }
+
+    /// Whether a letter belongs to a script written without spaces between words.
+    private static func isWrittenWithoutSpaces(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x0E00...0x0EFF, // Thai and Lao
+             0x1000...0x109F, // Myanmar
+             0x1780...0x17FF, // Khmer
+             0x3005...0x3007, // 々, 〆 and 〇
+             0x3040...0x30FF, // Hiragana and Katakana
+             0x31F0...0x31FF, // Katakana's small letters for Ainu
+             0x3400...0x4DBF, // CJK ideographs, extension A
+             0x4E00...0x9FFF, // CJK ideographs
+             0xF900...0xFAFF, // CJK compatibility ideographs
+             0xFF66...0xFF9F, // halfwidth Katakana
+             0x20000...0x3FFFF: // CJK ideographs, extensions B and on
+            return true
+        default:
+            return false
+        }
     }
 
     // MARK: Internals

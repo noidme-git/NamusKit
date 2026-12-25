@@ -321,6 +321,7 @@ enum LogCoverage {
         "ListingResults": "A value.",
         "ListingCategory": "A value: the centre logs how many categories it holds.",
         "CategoryTree": "A value: the centre logs how many categories it holds.",
+        "ListingIndexing": "A value: its topics and labels are pure, and the adapter that sends them logs their count.",
         "ListingSchema": "A value: its checks return problems, which the centre logs by their count.",
         "ListingAttribute": "A value.",
         "AttributeValue": "A value: what the person chose, which is never logged.",

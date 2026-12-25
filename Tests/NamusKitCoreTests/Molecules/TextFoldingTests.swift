@@ -114,4 +114,38 @@ struct TextFoldingTests {
         #expect(TextFolding.anusvaraForm(ofPrefix: "न") == nil, "a nasal with no letter before it")
         #expect(TextFolding.anusvaraForm(ofPrefix: "gate") == nil)
     }
+
+    // MARK: Word starts
+
+    /// Typed words, each with a text where it starts a word.
+    static let wordStarts: [(typed: String, text: String)] = [
+        ("gate", "North Gate"),
+        ("bike", "Folding e-bike"),
+        ("自行车", "二手自行车"),
+        ("自転車", "中古の自転車"),
+        ("จักรยาน", "ขายจักรยานมือสอง"),
+        ("bike", "二手bike"),
+        ("🎉", "Bicycle party🎉"),
+        ("party", "🎉party"),
+        ("हिन्", "हिन्दी किताबें"),
+        ("किताब", "हिन्दी किताबें")
+    ]
+
+    /// Typed words, each with a text that holds it only inside a word.
+    static let insideWords: [(typed: String, text: String)] = [
+        ("ate", "North Gate"),
+        ("cycle", "Road bicycle"),
+        ("ताबें", "हिन्दी किताबें")
+    ]
+
+    @Test(arguments: wordStarts)
+    func aTypedWordIsFoundWhereAWordStarts(_ typed: String, _ text: String) {
+        #expect(TextFolding.findsAtWordStart(fold(typed), in: fold(text)))
+    }
+
+    @Test(arguments: insideWords)
+    func aTypedWordInsideAWordIsNotFoundAtAWordStart(_ typed: String, _ text: String) {
+        #expect(TextFolding.finds(fold(typed), in: fold(text)), "the text holds it")
+        #expect(!TextFolding.findsAtWordStart(fold(typed), in: fold(text)))
+    }
 }

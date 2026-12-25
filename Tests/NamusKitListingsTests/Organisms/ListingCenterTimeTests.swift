@@ -50,6 +50,49 @@ struct ListingCenterTimeTests {
         #expect(ended.isSponsored(at: fixture.clock.date) == false)
     }
 
+    @Test("A listing whose paid placement starts later becomes sponsored then, in a new snapshot")
+    func sponsoredStarts() async throws {
+        let listing = Samples.bicycle(placements: [Samples.placement(startDate: Samples.hour(1))])
+        let fixture = CenterFixture(listings: [listing])
+        try await fixture.start()
+        var snapshots = fixture.center.snapshots().makeAsyncIterator()
+        let before = try #require(await snapshots.next()?.ownListings.first)
+        #expect(before.isSponsored(at: fixture.clock.date) == false)
+
+        await fixture.clock.waitForSleepers(count: 1)
+        fixture.clock.advance(by: .seconds(3_600))
+        let started = try #require(await snapshots.next()?.ownListings.first)
+        #expect(started.isSponsored(at: fixture.clock.date))
+    }
+
+    @Test("""
+        An answer to a counter dated further ahead than two clocks may differ is offered once this phone's clock \
+        reaches it, in a new snapshot
+        """)
+    func answersComeWhenAllowed() async throws {
+        let offerID = ListingOffer.ID.sample("offer-1")
+        let make = ListingOffer.Step.make(offerID, listing: Samples.bicycle().id, amount: 400, currencyCode: "EUR")
+        let fixture = CenterFixture(account: Samples.buyer, listings: [Samples.bicycle()])
+        try await fixture.start()
+        try await fixture.center.receive(make, from: Samples.buyer, at: Samples.hour(-3))
+        // The seller's phone runs 6 minutes ahead: its counter is dated a minute past what the clocks may differ by.
+        let countered = try await fixture.center.receive(
+            .respond(offerID, .counter(430)), from: Samples.seller, at: Samples.now.addingTimeInterval(6 * 60)
+        )
+        let negotiation = ListingOffer.Negotiation.standard
+        #expect(negotiation.responses(to: countered, by: Samples.buyer, at: fixture.clock.date).isEmpty)
+
+        var snapshots = fixture.center.snapshots().makeAsyncIterator()
+        _ = await snapshots.next()
+        await fixture.clock.waitForSleepers(count: 1)
+        #expect(fixture.clock.pendingWaits == [.seconds(60)])
+        fixture.clock.advance(by: .seconds(60))
+        let offer = try #require(await snapshots.next()?.offers.first)
+        #expect(negotiation.responses(to: offer, by: Samples.buyer, at: fixture.clock.date) == [
+            .counter, .accept, .decline
+        ])
+    }
+
     @Test("A live listing expires when its date comes, and a renewal is then among its owner's moves")
     func listingExpires() async throws {
         let listing = Samples.bicycle(expirationDate: Samples.day(1))

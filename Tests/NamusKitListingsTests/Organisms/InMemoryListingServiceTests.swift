@@ -20,7 +20,8 @@ struct InMemoryListingServiceTests {
         locality: Listing.Locality(name: "Riverside", regionCode: "region-7")
     )
 
-    /// A service for `account` holding the sample bicycle and `listings`, on a clock stopped at ``Samples/now``.
+    /// A service in euros for `account` holding the sample bicycle and `listings`, on a clock stopped at
+    /// ``Samples/now``.
     static func service(
         account: PersonID = Samples.seller,
         listings: [Listing] = [Samples.bicycle()],
@@ -32,6 +33,7 @@ struct InMemoryListingServiceTests {
         InMemoryListingService(
             account: account,
             categories: categories,
+            currencyCode: "EUR",
             listings: listings,
             allowances: allowances,
             packages: packages,

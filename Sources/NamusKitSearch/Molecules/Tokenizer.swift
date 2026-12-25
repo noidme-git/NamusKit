@@ -114,38 +114,11 @@ enum Tokenizer {
             let isSeparating = scalars.contains { separatingFormats.contains($0.value) }
             return isSeparating ? .separator : .formatting
         }
-        let properties = first.properties
-        // Unicode counts digits, "#" and "*" as emoji too, as keycaps start with them; they're read as what they are.
-        if !first.isASCII, properties.isEmoji {
-            return .standalone
-        }
-        switch properties.generalCategory {
-        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter:
-            return isWrittenWithoutSpaces(first) ? .standalone : .wordPart
-        case .decimalNumber, .letterNumber, .otherNumber, .privateUse:
-            return .wordPart
-        default:
-            return .separator
-        }
-    }
-
-    /// Whether a letter belongs to a script written without spaces between words.
-    private static func isWrittenWithoutSpaces(_ scalar: Unicode.Scalar) -> Bool {
-        switch scalar.value {
-        case 0x0E00...0x0EFF, // Thai and Lao
-             0x1000...0x109F, // Myanmar
-             0x1780...0x17FF, // Khmer
-             0x3005...0x3007, // 々, 〆 and 〇
-             0x3040...0x30FF, // Hiragana and Katakana
-             0x31F0...0x31FF, // Katakana's small letters for Ainu
-             0x3400...0x4DBF, // CJK ideographs, extension A
-             0x4E00...0x9FFF, // CJK ideographs
-             0xF900...0xFAFF, // CJK compatibility ideographs
-             0xFF66...0xFF9F, // halfwidth Katakana
-             0x20000...0x3FFFF: // CJK ideographs, extensions B and on
-            return true
-        default:
-            return false
+        // What a word is, the kits' one rule, as a search at the start of a word reads it too.
+        switch TextFolding.wordRole(of: first) {
+        case .part: return .wordPart
+        case .alone: return .standalone
+        case .between: return .separator
         }
     }
 
