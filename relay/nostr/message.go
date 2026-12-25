@@ -75,52 +75,70 @@ type RelayMessage struct {
 // another count of values than its label's, NotASubscription, NotLowercaseHex for an OK's ID, or ParseEvent's
 // refusals at their paths under the event's, as in $[2].kind.
 func ParseRelayMessage(raw []byte) (RelayMessage, error) {
-	var values []json.RawMessage
+	message, _, err := parseRelayMessage(raw)
+	return message, err
+}
+
+// ParseRelayMessageStored reads raw as ParseRelayMessage does, and gives an EVENT's event as the relay sent it as
+// well: its JSON, byte for byte, which may differ from what the event's MarshalJSON writes in its spaces, its keys'
+// order and its escapes, and which a relay that keeps what it reads serves again as it is (StoredEventMessage). The
+// bytes are a copy, which raw's buffer may be filled again under. It gives none for a message of another label, or
+// one it refuses.
+func ParseRelayMessageStored(raw []byte) (RelayMessage, []byte, error) {
+	return parseRelayMessage(raw)
+}
+
+// parseRelayMessage reads raw as ParseRelayMessage does, and gives an EVENT's event as the relay sent it, as
+// ParseRelayMessageStored says.
+func parseRelayMessage(raw []byte) (RelayMessage, []byte, error) {
+	var values []json.RawMessage // strict.Decode copies each value's bytes as they're written
 	if err := strict.Decode(raw, &values); err != nil {
-		return RelayMessage{}, err
+		return RelayMessage{}, nil, err
 	}
 	var refusals strict.Collector
 	if len(values) == 0 {
 		refusals.Refuse("$", NotAMessage)
-		return RelayMessage{}, refusals.Err()
+		return RelayMessage{}, nil, refusals.Err()
 	}
 	var message RelayMessage
 	if !readText(values[0], "$[0]", (*string)(&message.Type), &refusals) {
-		return RelayMessage{}, refusals.Err()
+		return RelayMessage{}, nil, refusals.Err()
 	}
 	count, isRead := message.Type.valueCount()
 	switch {
 	case !isRead:
-		return RelayMessage{Type: message.Type}, nil
+		return RelayMessage{Type: message.Type}, nil, nil
 	case len(values) != count:
 		refusals.Refuse("$", NotAMessage)
-		return RelayMessage{}, refusals.Err()
+		return RelayMessage{}, nil, refusals.Err()
 	case message.Type == MessageNotice:
 		readText(values[1], "$[1]", &message.Text, &refusals)
-		return message, refusals.Err()
+		return message, nil, refusals.Err()
 	case message.Type == MessageChallenge:
 		if !readText(values[1], "$[1]", &message.Challenge, &refusals) {
-			return RelayMessage{}, refusals.Err()
+			return RelayMessage{}, nil, refusals.Err()
 		}
-		return message, nil
+		return message, nil, nil
 	case message.Type == MessageOK:
-		return readOK(values, message, &refusals)
+		message, err := readOK(values, message, &refusals)
+		return message, nil, err
 	}
 	if readText(values[1], "$[1]", &message.Subscription, &refusals) && !isSubscription(message.Subscription) {
 		refusals.Refuse("$[1]", NotASubscription)
 	}
+	var stored []byte
 	switch message.Type {
 	case MessageEvent:
 		event, err := ParseEvent(values[2])
 		refuseUnder("$[2]", err, &refusals)
-		message.Event = event
+		message.Event, stored = event, values[2]
 	case MessageClosed:
 		readText(values[2], "$[2]", &message.Text, &refusals)
 	}
 	if err := refusals.Err(); err != nil {
-		return RelayMessage{}, err
+		return RelayMessage{}, nil, err
 	}
-	return message, nil
+	return message, stored, nil
 }
 
 // readOK reads the rest of an OK, whose four values are values: the ID of the event it answers, true or false, and
