@@ -181,8 +181,8 @@ func padded(text string) []byte {
 
 // Encrypt is text encrypted for this conversation, with a nonce of 32 bytes read from random, as a NIP-44 version 2
 // payload. It returns PlaintextLength for text that is empty or longer than the key's MaxEncrypted, NotText for text
-// that isn't UTF-8, NoRandomness when random can't give the nonce, and NoConversationKey for the zero key. Never
-// reuse a nonce with one key: random is crypto/rand's Reader in a command, a fixed reader in a test.
+// that isn't UTF-8, NoRandomness when random is nil or can't give the nonce, and NoConversationKey for the zero key.
+// Never reuse a nonce with one key: random is crypto/rand's Reader in a command, a fixed reader in a test.
 func (k ConversationKey) Encrypt(text string, random io.Reader) (string, error) {
 	switch {
 	case k.key == nil:
@@ -191,6 +191,8 @@ func (k ConversationKey) Encrypt(text string, random io.Reader) (string, error) 
 		return "", PlaintextLength
 	case !utf8.ValidString(text):
 		return "", NotText
+	case random == nil:
+		return "", NoRandomness
 	}
 	var nonce [32]byte
 	if _, err := io.ReadFull(random, nonce[:]); err != nil {
