@@ -77,6 +77,14 @@ func TestRelayKnownByDefault(t *testing.T) {
 	wantRefusal(t, f.upload(bob, photo(t, 33)), http.StatusForbidden, nostr.CodeRestricted, "")
 }
 
+// TestRelayKnownUploadersNeedAKeySource: relayKnown uploaders are refused for a namespace with neither its relay nor
+// known keys of its own, which nothing could know a key from.
+func TestRelayKnownUploadersNeedAKeySource(t *testing.T) {
+	if _, err := uploadersRelayKnown.build(nil); !errors.Is(err, noKnownKeys) {
+		t.Errorf("relayKnown uploaders with no keys known built with %v, want %q", err, noKnownKeys)
+	}
+}
+
 // TestReadProfileChecksTheUploaders: a profile names its uploaders, "any" or "relayKnown"; it gives known keys only
 // to relayKnown, which alone asks the relay, and no bound on them below zero.
 func TestReadProfileChecksTheUploaders(t *testing.T) {
