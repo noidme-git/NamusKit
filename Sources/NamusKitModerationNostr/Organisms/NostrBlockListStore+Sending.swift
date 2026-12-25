@@ -76,7 +76,9 @@ extension NostrBlockListStore {
         let wiped = wipes
         let event: Event
         do throws(SignerError) {
-            let unsigned = try await list.event(sealedBy: signer, createdAt: date, discardingUnreadable: isDiscarding)
+            let unsigned = try await list.unsigned(
+                sealedBy: signer, createdAt: date, discardingUnreadable: isDiscarding
+            )
             event = try await unsigned.signed(by: signer)
         } catch .malformed(.invalidPlaintextLength) {
             log.error("The list is too long to seal: it stays on the device")
