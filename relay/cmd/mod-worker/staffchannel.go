@@ -22,7 +22,10 @@ import (
 // controlConfig is where the worker serves its staff channel (package staff): a Unix socket, in a folder only the
 // services' user may use, which the worker makes, so the channel needs no listening port. A member of staff reaches
 // it through the bridge, "mod-worker -config <file> -control -staff <member>", which the operator's SSH runs as the
-// forced command of that member's key: SSH carries the session, and its configuration says whose it is.
+// forced command of that member's key: SSH carries the session, and its configuration says whose it is. A key that
+// may forward reaches the socket itself and may name any member, so each member's authorized_keys line, in the
+// account the worker runs under, is restrict,command="mod-worker -config <file> -control -staff <member>" <key>, as
+// the command's doc gives it (restrict, or no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty).
 type controlConfig struct {
 	// Socket is the socket's absolute path, such as "/run/mod-worker/staff.sock".
 	Socket string `json:"socket"`

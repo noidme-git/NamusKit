@@ -31,7 +31,20 @@
 // member, recording each before it acts. With -control, the command is that session's bridge instead: it carries
 // the session between its standard input and output and the socket, for the member -staff names, until the input
 // ends, and starts no worker. The operator's SSH runs it as the forced command of each member's key, so SSH carries
-// the session and its configuration says whose it is.
+// the session and its configuration says whose it is. That holds only while the key reaches nothing but the bridge:
+// a key that may forward a port or a socket reaches the worker's socket itself, and opens a session that names any
+// member. So each member's line in the authorized_keys file of the account the worker runs under must be
+//
+//	restrict,command="mod-worker -config <file> -control -staff <member>" <key>
+//
+// such as
+//
+//	restrict,command="mod-worker -config /etc/mod-worker/config.json -control -staff 7f3a" ssh-ed25519 AAAAC3Nza…
+//
+// where restrict turns off every forwarding and the terminal; an SSH older than restrict takes
+// no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty in its place. DisableForwarding yes, in a Match
+// block for that account, turns forwarding off for each of its keys whatever their options say; but not
+// ForceCommand on that account, which replaces each key's command, so every session would name one member.
 //
 // Its counts are all it writes to standard error while its work goes right, an hour's at a time, each a number under a
 // fixed name (package counts), so no line can tell when one person acted. What fails adds a line in words of its own,

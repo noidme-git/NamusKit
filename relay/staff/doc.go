@@ -4,7 +4,14 @@
 // no listening port. Serve reads one request a line, gives each to a Desk, the worker's seam that carries it out, with
 // the member of staff the session is for, and writes one answer a line, in order, until the stream ends. Who the
 // member is, the transport says, as the operator's SSH configuration ties a command to each member's key: no request
-// names who sends it.
+// names who sends it. That holds only while each key reaches nothing but its command: one that may forward a port or
+// a socket reaches the worker's own socket, past the command, and names any member it likes. So each member's line
+// in the authorized_keys file of the worker's account restricts the key to the bridge, as mod-worker's doc gives it:
+//
+//	restrict,command="mod-worker -config /etc/mod-worker/config.json -control -staff 7f3a" ssh-ed25519 AAAAC3Nza…
+//
+// restrict turns off every forwarding and the terminal (no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty
+// on an SSH older than it), and DisableForwarding yes, in a Match block for that account, does so for each of its keys.
 //
 // Each request is one line of JSON, at most MostRequest bytes before its newline, read strictly (package strict):
 //
