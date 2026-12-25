@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"kind\":\"seal\",\"ticket\":\"r7k2m9qxd4hta\",\"events\":[\"eeaf6019d3539958822e623fa80fea5459003a6d9bfbf79014b01fd9bb11d46b\"]}")

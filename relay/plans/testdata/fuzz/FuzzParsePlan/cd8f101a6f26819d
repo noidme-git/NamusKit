@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"why\":\"spam\",\"steps\":[{\"kind\":\"move\",\"to\":\"decided\"}]}")
