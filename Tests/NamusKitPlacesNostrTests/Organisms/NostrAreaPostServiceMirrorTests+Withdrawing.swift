@@ -7,17 +7,17 @@ import NamusKitTesting
 import Testing
 
 /// What a withdrawal makes of the answers of the relays its deletion went to beside the app's: one that may take it
-/// when it's sent again fails the withdrawal in a way that's sent again, for the longest wait any of them asks for, and
-/// the same withdrawal then reaches it; one that has it, or won't take it however often it's sent, is done with it.
+/// when it's sent again leaves the withdrawal pending at the copies, whatever wait it asks for, and the same deletion
+/// then reaches it alone; one that has it, or won't take it however often it's sent, is done with it.
 extension NostrAreaPostServiceMirrorTests {
-    /// A mirror's answers to a deletion that sending it again may change, each with what the withdrawal throws.
-    static let answersThatMayPassLater: [(ScriptedAnswers.Answer, AreaPostError)] = [
-        (.deferral(.seconds(30)), .rateLimited(retryAfter: .seconds(30))),
-        (.outcome(.refused(RelayReason("rate-limited: slow down"))), .rateLimited(retryAfter: nil)),
-        (.outcome(.refused(RelayReason("error: try later"))), .unavailable),
-        (.outcome(.refused(RelayReason("auth-required: who are you"))), .unavailable),
-        (.outcome(.timedOut), .unavailable),
-        (.outcome(.failed(.timedOut)), .unavailable)
+    /// A mirror's answers to a deletion that sending it again may change.
+    static let answersThatMayPassLater: [ScriptedAnswers.Answer] = [
+        .deferral(.seconds(30)),
+        .outcome(.refused(RelayReason("rate-limited: slow down [rate.network retry=40]"))),
+        .outcome(.refused(RelayReason("error: try later"))),
+        .outcome(.refused(RelayReason("auth-required: who are you"))),
+        .outcome(.timedOut),
+        .outcome(.failed(.timedOut))
     ]
 
     /// A mirror's answers to a deletion that say it has it, or that it won't take it however often it's sent.
@@ -44,27 +44,35 @@ extension NostrAreaPostServiceMirrorTests {
         try store.contentsOfDirectory(at: "area-posts/relays")
     }
 
+    /// The deletions `relay` was sent, in order, whether it took them or not.
+    func deletions(sentTo relay: InMemoryRelay) async -> [Event] {
+        await relay.receivedEvents.filter { $0.kind == .deletion }
+    }
+
     @Test(
-        "A mirror that may take a withdrawal later fails it in a way that's sent again, and the same one reaches it",
+        "A mirror that may take a withdrawal later leaves it pending at the copies, and the same deletion reaches it",
         arguments: answersThatMayPassLater
     )
-    func mirrorThatMayTakeItLaterFailsTheWithdrawal(answer: ScriptedAnswers.Answer, error: AreaPostError) async throws {
+    func mirrorThatMayTakeItLaterLeavesTheWithdrawalPending(answer: ScriptedAnswers.Answer) async throws {
         let answers = ScriptedAnswers(relays)
         let service = service(over: answers)
         let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
         let key = ServiceSample.writeKey("withdraw")
         answers.script(answer, at: ServiceSample.mirrorURL)
 
-        await #expect(throws: error) {
+        await #expect(throws: AreaPostError.copiesPending) {
             try await service.withdraw([.post(post.id)], key: key)
         }
         #expect(await harness.relay.storedEvents.map(\.kind) == [.deletion])
         #expect(await mirror.storedEvents.map(\.kind) == [NoticeCodec.stored])
-        #expect(try records().count == 1, "The mirror stays recorded")
+        #expect(try records().count == 1, "The mirror stays recorded, with the deletion it waits for")
 
+        harness.clock.advance(by: .seconds(60))
         try await service.withdraw([.post(post.id)], key: key)
 
-        #expect(await mirror.storedEvents.map(\.kind) == [.deletion])
+        let sent = await deletions(sentTo: harness.relay)
+        #expect(sent.count == 1, "The app's relay has the deletion, so it isn't sent it again")
+        #expect(await mirror.storedEvents.map(\.id) == sent.map(\.id), "The mirror gets the same deletion")
         #expect(try records().isEmpty)
     }
 
@@ -83,19 +91,108 @@ extension NostrAreaPostServiceMirrorTests {
         #expect(try records().isEmpty)
     }
 
-    @Test("Of the mirrors that may take a withdrawal later, the one asking for the longest wait sets the withdrawal's")
-    func withdrawalWaitsAsLongAsTheLongestWait() async throws {
+    @Test("The app's relay's wait is the withdrawal's; a mirror's never is, however long it asks for")
+    func onlyTheAppsRelaysWaitIsTheWithdrawals() async throws {
         let clock = harness.clock
         let second = InMemoryRelay(url: URL(string: "wss://second.example.org")!, now: { clock.date })
         let answers = ScriptedAnswers(RelayGroup([harness.relay, mirror, second]))
         let service = service(over: answers, mirrors: [ServiceSample.mirrorURL, second.url])
         let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
-        answers.script(.deferral(.seconds(10)), at: ServiceSample.mirrorURL)
+        answers.script(.deferral(.seconds(3_600)), at: ServiceSample.mirrorURL)
         let slowDown = RelayReason("rate-limited: slow down [rate.network retry=40]")
         answers.script(.outcome(.refused(slowDown)), at: second.url)
 
-        await #expect(throws: AreaPostError.rateLimited(retryAfter: .seconds(40))) {
+        await #expect(throws: AreaPostError.copiesPending) {
             try await service.withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw"))
         }
+
+        let keys = ServiceSample.draft("Lost: keys")
+        let other = try await service.publish(keys, key: ServiceSample.writeKey("keys")).post
+        await harness.relay.setPolicy { event in event.kind == .deletion ? slowDown : nil }
+        await #expect(throws: AreaPostError.rateLimited(retryAfter: .seconds(40))) {
+            try await service.withdraw([.post(other.id)], key: ServiceSample.writeKey("withdraw keys"))
+        }
+    }
+
+    @Test("The same deletion goes to the relays still to take it after a relaunch, and none is made again")
+    func keptDeletionGoesAgainAfterARelaunch() async throws {
+        let answers = ScriptedAnswers(relays)
+        let post = try await service(over: answers)
+            .publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+        let key = ServiceSample.writeKey("withdraw")
+        answers.script(.outcome(.timedOut), at: ServiceSample.mirrorURL)
+        await #expect(throws: AreaPostError.copiesPending) {
+            try await service(over: answers).withdraw([.post(post.id)], key: key)
+        }
+        harness.clock.advance(by: .seconds(600))
+
+        try await service(over: answers, mirrors: []).withdraw([.post(post.id)], key: key)
+
+        let sent = await deletions(sentTo: harness.relay)
+        #expect(sent.count == 1)
+        #expect(await deletions(sentTo: mirror).map(\.id) == sent.map(\.id))
+        #expect(try records().isEmpty)
+    }
+
+    @Test("Of two signers' deletions, only the one a mirror may take later goes again, and neither is made again")
+    func onlyTheDeletionStillOwedGoesAgain() async throws {
+        let signing = AreaSigning.perCell(length: 5) { cell in
+            FakeSigner(PrivateKey(testSeed: "alice/\(cell.rawValue)"))
+        }
+        let configuration = NostrAreaPostService<NoticeCodec>.Configuration(
+            relays: [ServiceSample.relayURL], mirrors: [ServiceSample.mirrorURL]
+        )
+        let service = harness.service(signing: signing, over: relays, configuration: configuration)
+        let here = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+        let scarf = ServiceSample.draft("Found: a red scarf", in: ServiceSample.scope(ServiceSample.farAway))
+        let there = try await service.publish(scarf, key: ServiceSample.writeKey("scarf")).post
+        let farSigner = PrivateKey(testSeed: "alice/9q8yy").publicKey
+        await mirror.setPolicy { event in
+            event.kind == .deletion && event.author == farSigner ? RelayReason("error: try later") : nil
+        }
+        let key = ServiceSample.writeKey("withdraw")
+        await #expect(throws: AreaPostError.copiesPending) {
+            try await service.withdraw([.post(here.id), .post(there.id)], key: key)
+        }
+        harness.clock.advance(by: .seconds(60))
+        await mirror.setPolicy { _ in nil }
+
+        try await service.withdraw([.post(here.id), .post(there.id)], key: key)
+
+        let sent = await deletions(sentTo: harness.relay)
+        #expect(sent.count == 2, "Each signer's deletion went to the app's relay once")
+        #expect(Set(await deletions(sentTo: mirror).map(\.id)) == Set(sent.map(\.id)))
+        #expect(try records().isEmpty)
+    }
+
+    @Test("A version published at the address while its withdrawal waits outlives the withdrawal sent again")
+    func versionPublishedSinceOutlivesTheWithdrawalSentAgain() async throws {
+        let answers = ScriptedAnswers(relays)
+        let service = service(over: answers)
+        let persistence = AreaPost<Notice>.Persistence.replaceable(ServiceSample.key("bicycle"))
+        let first = try await service.publish(
+            ServiceSample.draft("Bicycle", persistence: persistence), key: ServiceSample.writeKey("bicycle-1")
+        ).post
+        let address = try #require(first.address)
+        let key = ServiceSample.writeKey("withdraw")
+        answers.script(.outcome(.timedOut), at: ServiceSample.mirrorURL)
+        await #expect(throws: AreaPostError.copiesPending) {
+            try await service.withdraw([.address(address)], key: key)
+        }
+        harness.clock.advance(by: .seconds(60))
+        let edited = ServiceSample.draft("Bicycle, new saddle", persistence: persistence)
+        let second = try await service.publish(edited, key: ServiceSample.writeKey("bicycle-2")).post
+
+        try await service.withdraw([.address(address)], key: key)
+
+        for relay in [harness.relay, mirror] {
+            let served = await relay.storedEvents.filter { $0.kind != .deletion }
+            #expect(served.map { $0.id.hexEncodedString() } == [second.id.rawValue])
+        }
+        #expect(await deletions(sentTo: harness.relay).count == 1)
+        #expect(await deletions(sentTo: mirror).isEmpty, "The mirror took the new version, so it's sent no deletion")
+
+        try await service.withdraw([.address(address)], key: ServiceSample.writeKey("withdraw again"))
+        #expect(await mirror.storedEvents.filter { $0.kind != .deletion }.isEmpty, "The mirror stayed recorded")
     }
 }

@@ -64,24 +64,17 @@ struct DeferredRelaysTests {
             _ = try await service.create(in: Samples.bicycles, Samples.content(), key: .sample("write-\(index + 1)"))
         }
 
-        let error = await #expect(throws: ListingsError.self) {
+        await #expect(throws: ListingsError.serverUnavailable) {
             try await service.delete(listing, key: .sample("delete-1"))
         }
-        let wait = try #require(Self.wait(of: error), "The delete waits for the mirror: \(String(describing: error))")
         #expect(await mirror.received.map(\.kind).contains(.deletion) == false)
 
-        clock.advance(by: wait)
+        clock.advance(by: .seconds(60))
         try await service.delete(listing, key: .sample("delete-1"))
 
         #expect(await mirror.received.last?.kind == .deletion)
         await pool.stop()
         serving.forEach { $0.cancel() }
-    }
-
-    /// The wait a rate-limited change was given, nil for any other error or none.
-    static func wait(of error: ListingsError?) -> Duration? {
-        guard case .rateLimited(let wait)? = error else { return nil }
-        return wait
     }
 
     @Test func aChangeThePoolDefersAtTheAppsRelayIsSentAgainOnceItsWaitEnds() async throws {

@@ -133,14 +133,14 @@ struct NostrAreaPostServiceMirrorTests {
         #expect(await mirror.storedEvents.filter { $0.kind != .deletion }.isEmpty)
     }
 
-    @Test("A mirror the withdrawal didn't reach leaves it unavailable, and the same withdrawal sent again reaches it")
+    @Test("A mirror the withdrawal didn't reach leaves it pending at the copies, and the same key then reaches it")
     func unreachedMirrorGetsTheSameWithdrawalAgain() async throws {
         let service = service()
         let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
         let key = ServiceSample.writeKey("withdraw")
         await mirror.setReachable(false)
 
-        await #expect(throws: AreaPostError.unavailable) {
+        await #expect(throws: AreaPostError.copiesPending) {
             try await service.withdraw([.post(post.id)], key: key)
         }
         #expect(await mirror.storedEvents.map(\.kind) == [NoticeCodec.stored])

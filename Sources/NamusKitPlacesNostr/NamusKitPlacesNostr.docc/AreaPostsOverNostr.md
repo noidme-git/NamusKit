@@ -48,6 +48,7 @@ The relays' answers mean what NamusKitNostr's `RelayReason` table says, and the 
 | `rate-limited:` | `rateLimited(retryAfter:)`, with the wait the relay asks for |
 | no answer, or `error:` | `unavailable` |
 | any other refusal | `refused` |
+| to a withdrawal: OK from the configured relays, while another relay may take it later | `copiesPending` |
 
 A relay that asks for proof of work gets the post, or its deletion, mined to it, up to the configuration's
 ``NostrAreaPostService/Configuration/proofOfWork``.
@@ -75,11 +76,14 @@ mirror, so its deletion goes to every one. A relay that answers the deletion for
 refusing it in a way sending it again won't change, is no longer recorded. The withdrawal is done once each
 configured relay has the deletion and no other relay it went to may take it when it's sent again. While one may, as
 when the relay service deferred it there for the relay's health, or the relay failed, didn't answer in time, was
-rate-limited, erred or wants credentials, the withdrawal gives `rateLimited` with the longest wait given, or
-`unavailable` when none was, so the same withdrawal is sent again and reaches the relays still recorded, after a
-relaunch too. A withdrawal that can't read where its posts went, such as while the device is locked, sends nothing and
-gives `unavailable`, so it can be tried again. The app's data wipe erases the record, and the events being sent,
-through ``NostrAreaPostService/register(into:)``.
+rate-limited, erred or wants credentials, the withdrawal gives `copiesPending`: the configured relays have it, so what
+follows a withdrawal can go ahead, and a wait such a relay asks for holds back nothing else. The record keeps the
+signed deletion until the withdrawal is done, so the same withdrawal sent again, after a relaunch too, sends that
+deletion to the relays still to take it, and to no other: a version published at an address since stays where it
+went, and a relay that took such a version no longer waits for the deletion of the one it replaced. A withdrawal that
+can't read where its posts went, such as while the device is locked, sends nothing and gives `unavailable`, so it can
+be tried again. The app's data wipe erases the record, and the events being sent, through
+``NostrAreaPostService/register(into:)``.
 
 ### Reading
 
