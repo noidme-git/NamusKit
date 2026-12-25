@@ -47,7 +47,9 @@
 // a service beside the relay reads the relay's own port on loopback, without the gate in front of it. A ScanSource
 // runs a command that prints stored events as JSON lines, such as the relay's own scan of its database, never
 // through a shell; it reads no live event, so a follower takes it as Options.Stored, for its backfill, beside a
-// SocketSource for what arrives.
+// SocketSource for what arrives. Both are RawSources, which give each event's JSON as their relay sent it too, and
+// RunRaw hands it on beside the event, for a service that serves the events again as they are, such as a search
+// relay.
 //
 // Every bound is a count: the events a page asks for, which it takes whole before it hands any on, so handle's time
 // never holds a read open; the arriving events held until it hands them on; the IDs it remembers; and the IDs each of

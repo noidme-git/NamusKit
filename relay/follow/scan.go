@@ -2,6 +2,7 @@ package follow
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -41,7 +42,8 @@ type ScanOptions struct {
 // first, so a command that prints in another order fails a read, rather than the limit cutting off newer events, when
 // the fault comes before the limit. It ends with ErrScanFailed when the command fails; its errors never repeat a line.
 // It reads no live event: a live read returns ErrScanLive, and New refuses it as the source of a follower that reads
-// live, which takes it as Options.Stored, beside a source that reads live. Several goroutines may use it at once.
+// live, which takes it as Options.Stored, beside a source that reads live. It's a RawSource: RawEvents gives each
+// event's JSON as the command printed it. Several goroutines may use it at once.
 type ScanSource struct {
 	command []string
 	opts    ScanOptions
@@ -73,6 +75,12 @@ func NewScanSource(command []string, opts ScanOptions) (*ScanSource, error) {
 
 // Events reads the stored events f matches, as Source says, by running the command once, as the sequence is ranged.
 func (s *ScanSource) Events(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[nostr.Event, error], error) {
+	return eventsOf(s.RawEvents(ctx, f, live))
+}
+
+// RawEvents reads the stored events f matches as Events does, and gives each with its JSON as the command printed
+// it, the line without its end.
+func (s *ScanSource) RawEvents(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[Raw, error], error) {
 	if live {
 		return nil, ErrScanLive
 	}
@@ -80,7 +88,7 @@ func (s *ScanSource) Events(ctx context.Context, f nostr.Filter, live bool) (ite
 	if err != nil {
 		return nil, err
 	}
-	return func(yield func(nostr.Event, error) bool) {
+	return func(yield func(Raw, error) bool) {
 		running, kill := context.WithCancel(ctx)
 		defer kill()
 		scan := exec.CommandContext(running, s.command[0], append(slices.Clone(s.command[1:]), string(filter))...)
@@ -90,7 +98,7 @@ func (s *ScanSource) Events(ctx context.Context, f nostr.Filter, live bool) (ite
 			err = scan.Start()
 		}
 		if err != nil {
-			yield(nostr.Event{}, fmt.Errorf("%w: %w", ErrScanFailed, err))
+			yield(Raw{}, fmt.Errorf("%w: %w", ErrScanFailed, err))
 			return
 		}
 		// Killing the command doesn't end its output while a process it started holds it, so the read closes it.
@@ -106,12 +114,12 @@ func (s *ScanSource) Events(ctx context.Context, f nostr.Filter, live bool) (ite
 		switch {
 		case ended == errStopped:
 		case ctx.Err() != nil:
-			yield(nostr.Event{}, ctx.Err())
+			yield(Raw{}, ctx.Err())
 		case ended == errLimit:
 		case ended != nil:
-			yield(nostr.Event{}, ended)
+			yield(Raw{}, ended)
 		case failed != nil:
-			yield(nostr.Event{}, fmt.Errorf("%w: %w", ErrScanFailed, failed))
+			yield(Raw{}, fmt.Errorf("%w: %w", ErrScanFailed, failed))
 		}
 	}, nil
 }
@@ -133,10 +141,10 @@ func newestFirst(f nostr.Filter) bool {
 	return f.IDs == nil || f.Limit != nil && int64(len(f.IDs)) > *f.Limit
 }
 
-// give reads the events the command prints and gives them to yield, up to limit, each dated no later than the one
-// before it when ordered, and returns how the read ended before the command's output did, or nil once it read all of
-// it.
-func (s *ScanSource) give(out io.Reader, limit *int64, ordered bool, yield func(nostr.Event, error) bool) error {
+// give reads the events the command prints and gives them to yield, each with a copy of its line, as the scanner
+// fills its buffer again, up to limit, each dated no later than the one before it when ordered, and returns how the
+// read ended before the command's output did, or nil once it read all of it.
+func (s *ScanSource) give(out io.Reader, limit *int64, ordered bool, yield func(Raw, error) bool) error {
 	// A scanner takes a line shorter than its largest buffer, so the buffer may grow to one byte past the limit.
 	largest := s.opts.MaxLine
 	if largest < math.MaxInt {
@@ -160,7 +168,7 @@ func (s *ScanSource) give(out io.Reader, limit *int64, ordered bool, yield func(
 			return fmt.Errorf("%w: %w", ErrScanOutput, errOrder)
 		}
 		before = e.CreatedAt
-		if !yield(e, nil) {
+		if !yield(Raw{Event: e, JSON: bytes.Clone(lines.Bytes())}, nil) {
 			return errStopped
 		}
 	}
