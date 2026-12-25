@@ -6,8 +6,8 @@
 //	area-matcher -config /etc/area-matcher/area-matcher.json -instance /etc/relay/instance.json
 //
 // The configuration is read once, as the matcher starts, strictly: where the API listens, the origin devices reach it
-// at, the profile's file, the folder of its state, the kinds of listing it reads (NIP-99's 30402 when it names none),
-// the relay it reads them from, and its bounds. The instance file (package instance) gives the paths of the secrets the
+// at, the profile's file, the folder of its state, its control socket, the kinds of listing it reads (NIP-99's 30402
+// when it names none), the relay it reads them from, and its bounds. The instance file (package instance) gives the paths of the secrets the
 // profile names. The profile holds what may change while the matcher runs: the push relay its alerts go to, with the
 // key and labels its secrets' files hold, the push template set beside the profile and the template an alert names,
 // and the limits a watch is read with. The matcher reads the profile again when its file changes, or on SIGHUP; a
@@ -15,7 +15,7 @@
 // gives what it must, each bound left out keeping its default:
 //
 //	{"v": 1, "listen": "[::1]:8091", "origin": "https://relay.example.org", "profile": "profile.json",
-//	 "state": "/var/lib/area-matcher",
+//	 "state": "/var/lib/area-matcher", "control": "/run/area-matcher/control.sock",
 //	 "relay": {"url": "ws://[::1]:7777/", "maxMessage": 131072, "scan": ["/usr/local/bin/relay", "scan"]}}
 //
 // and a profile, as testdata/profile.json gives it with each limit at its default:
@@ -36,9 +36,11 @@
 // over the relay's socket; a relay with no scan is read over its socket alone, where the configuration says so. Once
 // started again, it carries on from the resume point it keeps in its state folder. It reads each listing through
 // package nip99, and finds the watches it matches through the store's index of their cells. It reads the requests to
-// delete events (NIP-09) beside the listings, and remembers each removal (package removals), so a listing removed by
-// its own author never alerts: it's dropped from the alerts waiting, and a version of it that comes later is kept out.
-// A listing that ends, as its expiration (NIP-40) says, is dropped from them too.
+// delete events (NIP-09) beside the listings, and takes the evictions the relay's moderation sends on its control
+// socket (package control), as a takedown or a request to vanish asks; it remembers each removal (package removals),
+// so a listing its own author deleted, or an eviction named, never alerts: it's dropped from the alerts waiting, and
+// a version of it that comes later is kept out. A listing that ends, as its expiration (NIP-40) says, is dropped
+// from them too.
 //
 // Each watch's alerts are paced by a throttle of its own (package watch): the first listing new to it goes at once, as
 // an alert of one, and those that match within its quiet period after it go together at the period's end, as one
@@ -76,6 +78,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/control"
 	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/instance"
@@ -141,8 +144,9 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 	return 0
 }
 
-// start reads the files args name and runs the matcher until ctx ends: its API, the expiry of its watches, and the
-// follower of the relay's listings, which hands each on to the intake.
+// start reads the files args name and runs the matcher until ctx ends: its API, the expiry of its watches, the
+// follower of the relay's listings, which hands each on to the intake, the alerts and their pushers, and the control
+// socket.
 func start(ctx context.Context, args []string, log func(line string)) error {
 	configPath, instancePath, err := readFlags(args)
 	if err != nil {
@@ -203,6 +207,11 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	}
 	removed := newListingRemovals(memory, alerts, tally.Add)
 	listings := intake{store: store, alerts: alerts, removals: removed, now: clock.Now, count: tally.Add}
+	socket, err := control.Listen(c.Control, control.Mux{Evicter: removed}, control.Options{})
+	if err != nil {
+		return fmt.Errorf("the control socket: %w", err)
+	}
+	defer closeLogged(socket.Close, "the control socket", log)
 	listener, err := net.Listen("tcp", c.Listen)
 	if err != nil {
 		return err
@@ -211,11 +220,17 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	defer running.Wait()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stopped := make(chan error, 1)
+	stopped := make(chan error, 2)
 	running.Go(func() {
 		// The intake takes every listing, so the follower stops only as ctx ends.
 		if err := follower.Run(ctx, listings.handle); ctx.Err() == nil {
 			stopped <- fmt.Errorf("the follower stopped: %w", err)
+			cancel()
+		}
+	})
+	running.Go(func() {
+		if err := socket.Serve(ctx); ctx.Err() == nil {
+			stopped <- fmt.Errorf("the control socket stopped: %w", err)
 			cancel()
 		}
 	})

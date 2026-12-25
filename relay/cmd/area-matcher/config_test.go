@@ -24,7 +24,7 @@ const (
 
 // minimalConfig is the smallest configuration the matcher takes: every other value keeps its default.
 const minimalConfig = `{"v": 1, "listen": "[::1]:8091", "origin": "https://relay.example.org",
-	"profile": "profile.json", "state": "/var/lib/area-matcher",
+	"profile": "profile.json", "state": "/var/lib/area-matcher", "control": "/run/area-matcher/control.sock",
 	"relay": {` + reachedRelay + `, ` + relayScan + `}}`
 
 // readConfigText writes text as a configuration file in a new folder and reads it, as the matcher does; it returns
@@ -45,7 +45,8 @@ func TestReadConfigKeepsTheDefaults(t *testing.T) {
 	}
 	defaults := watchstore.DefaultLimits()
 	want := matcherConfig{V: 1, Listen: "[::1]:8091", Origin: "https://relay.example.org",
-		Profile: filepath.Join(dir, "profile.json"), State: "/var/lib/area-matcher", Kinds: []nostr.Kind{30402},
+		Profile: filepath.Join(dir, "profile.json"), State: "/var/lib/area-matcher",
+		Control: "/run/area-matcher/control.sock", Kinds: []nostr.Kind{30402},
 		Relay: relayConfig{URL: "ws://[::1]:7777/", MaxMessage: 131072,
 			Scan: []string{"/usr/local/bin/relay", "--config=/etc/relay/relay.conf", "scan"}},
 		Store: storeConfig{MaxPerOwner: defaults.MaxPerOwner, MaxWatches: defaults.MaxWatches},
@@ -61,7 +62,8 @@ func TestReadConfigKeepsTheDefaults(t *testing.T) {
 // kept as it is.
 func TestReadConfigTakesEachValue(t *testing.T) {
 	got, _, err := readConfigText(t, `{"v": 1, "listen": ":8091", "origin": "https://watch.example.org:8443",
-		"profile": "/etc/area-matcher/profile.json", "state": "/srv/area-matcher", "kinds": [30402, 30403],
+		"profile": "/etc/area-matcher/profile.json", "state": "/srv/area-matcher",
+		"control": "/srv/area-matcher/control/socket", "kinds": [30402, 30403],
 		"relay": {`+reachedRelay+`, "socketOnly": true},
 		"store": {"maxPerOwner": 4, "maxWatches": 50},
 		"limits": {"readHeader": "5s", "read": "20s", "write": "15s", "idle": "1m", "headerBytes": 8192,
@@ -70,7 +72,8 @@ func TestReadConfigTakesEachValue(t *testing.T) {
 		t.Fatalf("readConfig refused the configuration: %v", err)
 	}
 	want := matcherConfig{V: 1, Listen: ":8091", Origin: "https://watch.example.org:8443",
-		Profile: "/etc/area-matcher/profile.json", State: "/srv/area-matcher", Kinds: []nostr.Kind{30402, 30403},
+		Profile: "/etc/area-matcher/profile.json", State: "/srv/area-matcher",
+		Control: "/srv/area-matcher/control/socket", Kinds: []nostr.Kind{30402, 30403},
 		Relay: relayConfig{URL: "ws://[::1]:7777/", MaxMessage: 131072, SocketOnly: true},
 		Store: storeConfig{MaxPerOwner: 4, MaxWatches: 50},
 		Limits: serverLimits{ReadHeader: config.Duration(5 * time.Second), Read: config.Duration(20 * time.Second),
@@ -97,6 +100,9 @@ func TestReadConfigIsRefused(t *testing.T) {
 			badOrigin},
 		{"no profile", `"profile": "profile.json",`, ``, "$.profile", noProfile},
 		{"a state folder by a relative path", `"/var/lib/area-matcher"`, `"state"`, "$.state", stateNotAbsolute},
+		{"no control socket", `"control": "/run/area-matcher/control.sock",`, ``, "$.control", controlNotAbsolute},
+		{"a control socket by a relative path", `"/run/area-matcher/control.sock"`, `"control.sock"`, "$.control",
+			controlNotAbsolute},
 		{"no kinds", `"state": "/var/lib/area-matcher",`, `"state": "/var/lib/area-matcher", "kinds": [],`,
 			"$.kinds", noKinds},
 		{"a kind that isn't a listing's", `"state": "/var/lib/area-matcher",`,

@@ -41,7 +41,8 @@ func TestRunRefusesWhatItCantRun(t *testing.T) {
 		"instance.json": instanceFor(t, scope.Secrets),
 		"matcher.json": `{"v": 1, "listen": "[::1]:0", "origin": "https://relay.example.org",
 			"profile": "` + filepath.ToSlash(filepath.Join(folder, "profile.json")) + `", "state": "` +
-			filepath.ToSlash(t.TempDir()) + `", "relay": {` + reachedRelay + `, ` + relayScan + `}}`,
+			filepath.ToSlash(t.TempDir()) + `", "control": "/run/area-matcher/control.sock",
+			"relay": {` + reachedRelay + `, ` + relayScan + `}}`,
 	})
 	configFile, refused := filepath.Join(dir, "matcher.json"), filepath.Join(dir, "refused.json")
 	instance := filepath.Join(dir, "instance.json")

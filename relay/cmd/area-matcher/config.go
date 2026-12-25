@@ -37,16 +37,18 @@ const (
 
 // What a configuration or a profile is refused with, beside its values' own refusals.
 const (
-	unknownVersion   strict.Problem = "a version this matcher doesn't read"
-	noListen         strict.Problem = "no address to listen on"
-	badOrigin        strict.Problem = "not an origin: https and a host, with no user, path, query or fragment"
-	noProfile        strict.Problem = "no profile: its file, beside the configuration or by an absolute path"
-	stateNotAbsolute strict.Problem = "not an absolute path: the folder the matcher keeps its state in"
-	noKinds          strict.Problem = "no kinds"
-	notListingKind   strict.Problem = "not an addressable kind: a listing's, from 30000 to 39999"
-	kindTwice        strict.Problem = "a kind given twice"
-	notAboveZero     strict.Problem = "not above zero"
-	badStoreLimits   strict.Problem = "not 1 or more"
+	unknownVersion     strict.Problem = "a version this matcher doesn't read"
+	noListen           strict.Problem = "no address to listen on"
+	badOrigin          strict.Problem = "not an origin: https and a host, with no user, path, query or fragment"
+	noProfile          strict.Problem = "no profile: its file, beside the configuration or by an absolute path"
+	stateNotAbsolute   strict.Problem = "not an absolute path: the folder the matcher keeps its state in"
+	controlNotAbsolute strict.Problem = "not an absolute path: the control socket the relay's moderation evicts " +
+		"through"
+	noKinds        strict.Problem = "no kinds"
+	notListingKind strict.Problem = "not an addressable kind: a listing's, from 30000 to 39999"
+	kindTwice      strict.Problem = "a kind given twice"
+	notAboveZero   strict.Problem = "not above zero"
+	badStoreLimits strict.Problem = "not 1 or more"
 )
 
 // What the relay the matcher reads is refused with.
@@ -59,7 +61,8 @@ const (
 )
 
 // matcherConfig is the matcher's configuration, read once as it starts: where the API listens and is reached, the
-// profile's file, the folder of its state, the listings it reads and the relay it reads them from, and its bounds.
+// profile's file, the folder of its state, its control socket, the listings it reads and the relay it reads them
+// from, and its bounds.
 // What may change while it runs is in the profile.
 type matcherConfig struct {
 	// V is the format's version: configVersion.
@@ -76,6 +79,9 @@ type matcherConfig struct {
 	// State is the folder the matcher keeps its watches and its resume point in, by an absolute path; it must be
 	// there.
 	State string `json:"state"`
+	// Control is the control socket the relay's moderation evicts listings through (package control), by an absolute
+	// path: what an eviction names never alerts again. Its folder is made, its owner's alone, when it's not there.
+	Control string `json:"control"`
 	// Kinds are the kinds of listing the matcher reads, each addressable; left out, NIP-99's 30402 alone.
 	Kinds []nostr.Kind `json:"kinds"`
 	// Relay is the relay the matcher reads the listings from.
@@ -183,6 +189,9 @@ func (c matcherConfig) check(refusals *strict.Collector) {
 	}
 	if !config.IsAbsolutePath(c.State) {
 		refusals.Refuse("$.state", stateNotAbsolute)
+	}
+	if !config.IsAbsolutePath(c.Control) {
+		refusals.Refuse("$.control", controlNotAbsolute)
 	}
 	if len(c.Kinds) == 0 {
 		refusals.Refuse("$.kinds", noKinds)
