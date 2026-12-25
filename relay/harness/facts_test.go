@@ -283,6 +283,15 @@ type storeOutcome struct {
 	stored  []int
 }
 
+// MarshalJSON writes the outcome as the facts file records it, a storeRecord, with an empty list as [].
+func (o storeOutcome) MarshalJSON() ([]byte, error) {
+	record := storeRecord{Answers: []storeReply{}, Stored: append([]int{}, o.stored...)}
+	for _, answer := range o.answers {
+		record.Answers = append(record.Answers, storeReply{Accepted: &answer.Accepted, Message: &answer.Message})
+	}
+	return json.Marshal(record)
+}
+
 // recordedFacts are the answers a facts file records, read and checked: the outcome of each store-rules case a store
 // fact records, by the case's name; each other fact's answer, by its ID; and how each recorded fact's answer was
 // found, by its ID, which holds every fact the file records and none it doesn't.
