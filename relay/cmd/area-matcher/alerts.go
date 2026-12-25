@@ -88,8 +88,10 @@ func (a *alerter) matched(now time.Time, key watch.Key, l nip99.Listing, v watch
 }
 
 // add counts l, in version v, in the throttle of the watch under key at now, and returns the count of the alert the
-// throttle sends now: zero for none, or for a watch the store no longer keeps. Its caller holds the lock while add
-// reads the store, so a watch deleted meanwhile is dropped after it, never kept again.
+// throttle sends now: zero for none, or for a watch the store no longer keeps. It makes the throttle from the pace
+// the store keeps when the alerter has none for that pace: at the watch's first match since the matcher started, or
+// since the store started the watch afresh. Its caller holds the lock while add reads the store, so a watch deleted
+// meanwhile is dropped after it, never kept again.
 func (a *alerter) add(now time.Time, key watch.Key, l nip99.Listing, v watch.Version) int {
 	w, pace, isKept := a.store.Get(key)
 	if !isKept {
