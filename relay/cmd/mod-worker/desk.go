@@ -46,7 +46,9 @@ const (
 
 // planBook runs the plans of the staff's decisions, and keeps the record of the runs: the operator's executor.
 type planBook interface {
-	planRunner
+	// RunBy runs plan, which by, a member of staff, ordered, to its end, as the executor's RunBy does: the case
+	// journal records its move, the decision, as theirs.
+	RunBy(ctx context.Context, plan plans.Plan, by casejournal.Actor) error
 	// Times gives the runs of the case numbered n, the first first, each with when its steps started, and were done
 	// or failed.
 	Times(n cases.TicketNumber) ([]executor.RunTimes, error)
@@ -203,7 +205,7 @@ func (d *desk) approve(ctx context.Context, by string, n cases.TicketNumber) err
 	if err != nil {
 		return err
 	}
-	return d.run(ctx, plan)
+	return d.run(ctx, by, plan)
 }
 
 // Reject refuses the events held for the case numbered n, which must stand held, for why, a reason the operator's
@@ -261,7 +263,7 @@ func (d *desk) takedown(ctx context.Context, o order, n cases.TicketNumber) erro
 	if err != nil {
 		return err
 	}
-	return d.run(ctx, plan)
+	return d.run(ctx, o.By, plan)
 }
 
 // Ban bans ban's value for the case numbered n, for why, a reason the operator's catalogue gives, or the case's own
@@ -285,7 +287,7 @@ func (d *desk) ban(ctx context.Context, by string, n cases.TicketNumber, why str
 	case !slices.Contains(d.reasons, why):
 		return notCatalogued
 	}
-	return d.run(ctx, plans.Plan{Ticket: n.String(), Why: why,
+	return d.run(ctx, by, plans.Plan{Ticket: n.String(), Why: why,
 		Steps: []plans.Step{{Kind: plans.KindDeny, Bans: []plans.Ban{{Type: ban.Type, Value: ban.Value}}}}})
 }
 
@@ -469,11 +471,11 @@ func (d *desk) subjectOf(ctx context.Context, file casejournal.CaseFile) (author
 	return "", "", nil
 }
 
-// run runs plan on the executor, on the worker's own context, and returns once it has run, or once ctx, the
-// session's, ends first, while the plan goes on.
-func (d *desk) run(ctx context.Context, plan plans.Plan) error {
+// run runs plan, which by, a member of staff, ordered, on the executor, as theirs, on the worker's own context, and
+// returns once it has run, or once ctx, the session's, ends first, while the plan goes on.
+func (d *desk) run(ctx context.Context, by string, plan plans.Plan) error {
 	_, err := carry(ctx, d, func(work context.Context) (struct{}, error) {
-		return struct{}{}, d.plans.Run(work, plan)
+		return struct{}{}, d.plans.RunBy(work, plan, casejournal.Actor(by))
 	})
 	return err
 }

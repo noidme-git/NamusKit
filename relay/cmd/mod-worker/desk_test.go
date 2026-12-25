@@ -43,15 +43,17 @@ type fakePlans struct {
 	lock    sync.Mutex
 	runs    []executor.RunTimes
 	ran     []plans.Plan
+	by      []casejournal.Actor // who ordered each plan ran, in order
 	err     error
 	release chan struct{}
 	running chan context.Context
 }
 
-// Run records plan, and returns err once release, when set, is closed.
-func (f *fakePlans) Run(ctx context.Context, plan plans.Plan) error {
+// RunBy records plan and by, and returns err once release, when set, is closed.
+func (f *fakePlans) RunBy(ctx context.Context, plan plans.Plan, by casejournal.Actor) error {
 	f.lock.Lock()
 	f.ran = append(f.ran, plan)
+	f.by = append(f.by, by)
 	release, running, err := f.release, f.running, f.err
 	f.lock.Unlock()
 	if running != nil {
@@ -85,6 +87,13 @@ func (f *fakePlans) plans() []plans.Plan {
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	return slices.Clone(f.ran)
+}
+
+// orderedBy is who ordered each plan run, in order.
+func (f *fakePlans) orderedBy() []casejournal.Actor {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return slices.Clone(f.by)
 }
 
 // fakeVanisher stands in for the worker's rights as the desk carries out a request to vanish: it records each
@@ -426,6 +435,9 @@ func TestTakedownTakesDownWhatTheCaseIsAbout(t *testing.T) {
 	ran := book.plans()
 	if len(ran) != 1 {
 		t.Fatalf("%d plans ran, want the takedown's alone", len(ran))
+	}
+	if by := book.orderedBy(); !slices.Equal(by, []casejournal.Actor{member}) {
+		t.Errorf("the takedown ran as ordered by %q, want the member's", by)
 	}
 	plan, seller := ran[0], nostrtestKey("seller")
 	deny, _ := stepOf(plan, plans.KindDeny)
