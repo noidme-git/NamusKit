@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // Refusal is why the budget refuses what a connection asks: the rule that refused, by the id a client reads in a
@@ -53,10 +54,15 @@ type Decision struct {
 	Retry time.Duration
 }
 
-// Reason is the decision as a relay sends it: the refusal's code and words, the refusal as its rule, and for a pace,
-// the wait as its retry hint. A refusal no wait lifts is restricted, and a pace is rate-limited (NIP-01). A refusal
-// the package doesn't give is restricted, with no rule; a decision that refuses nothing has no reason.
-func (d Decision) Reason() nostr.Reason {
+// Words are the words of the budget's refusals, by the refusal they word, as an operator's profile gives them: words
+// a person reads, never what a connection sent. A refusal they don't word has the package's own, neutral words.
+type Words map[Refusal]string
+
+// Reason is the decision d as a relay sends it: the refusal's code, its words in w or else the package's, the refusal
+// as its rule, which a client maps to words of its own, and for a pace, the wait as its retry hint. A refusal no wait
+// lifts is restricted, and a pace is rate-limited (NIP-01). A refusal the package doesn't give is restricted, with no
+// rule; a decision that refuses nothing has no reason.
+func (w Words) Reason(d Decision) nostr.Reason {
 	if d.Refusal == "" {
 		return nostr.Reason{}
 	}
@@ -64,11 +70,27 @@ func (d Decision) Reason() nostr.Reason {
 	if !known {
 		return nostr.Reason{Code: nostr.CodeRestricted, Words: "refused"}
 	}
+	if given, found := w[d.Refusal]; found {
+		words = given
+	}
 	reason := nostr.Reason{Code: code, Words: words, Rule: string(d.Refusal)}
 	if code == nostr.CodeRateLimited {
 		reason.Retry = d.Retry
 	}
 	return reason
+}
+
+// UnknownRefusal is an id that names no refusal the budget gives, as Refusal's UnmarshalText reads one.
+const UnknownRefusal strict.Problem = "a refusal the budget doesn't give"
+
+// UnmarshalText reads a refusal the budget gives, by its id, as a profile's words name it, and refuses any other with
+// UnknownRefusal.
+func (r *Refusal) UnmarshalText(text []byte) error {
+	if _, _, known := Refusal(text).wording(); !known {
+		return UnknownRefusal
+	}
+	*r = Refusal(text)
+	return nil
 }
 
 // wording is the code of r and the package's own words for it; false for a refusal the package doesn't give.

@@ -9,7 +9,9 @@
 // Check refuses what a budget can't keep, each fault at its path, for a profile and for New alike.
 //
 // A connection's asks go through the Connection that Open gives it, which says, as a Decision, whether each may go
-// on, and if not, the Refusal and how long until the budget can pay. A refused ask spends nothing.
+// on, and if not, the Refusal and how long until the budget can pay. A refused ask spends nothing. Words give a
+// decision the code and words a relay sends it with, as package nostr's Reason writes them: an operator's profile
+// words the refusals, by their ids, and the package's own words are neutral defaults.
 //
 // It works on values and the time it's given: no I/O and no logging.
 //
