@@ -10,6 +10,13 @@
 // loopback alone, where the tunnel's routes reach it: strfry.conf binds the relay there, and each command's
 // configuration binds the command there too.
 //
+// So every client reaches the relay from the host's loopback, through its front: the gate, or the tunnel where the
+// relay has a route. strfry gives its write policy each event's client address, by which the policy counts a
+// network's writes, and reads it from the header the relay module names as the one its front gives it in
+// (instance.Module.ClientAddressHeader), which strfry.conf names. An instance that names none has every client at the
+// loopback, so its write policy counts every client behind the front as one network: a network's bucket paces them
+// all together.
+//
 // When the instance gives the relay's NIP-11 text, it renders the relay's NIP-11 document,
 // /opt/relay/<name>/nip11.json, through package nip11, for the gate to serve in front of strfry: the text, and the
 // limitation the relay keeps, from the same values that set strfry.conf. Its caps on a read are the gate budget's, as

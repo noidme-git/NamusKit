@@ -40,7 +40,9 @@ relay {
     port = {{.Port}}
     # The relay's service sets how many files it may hold open.
     nofiles = 0
-    realIpHeader = ""
+    # The header the relay's front gives each client's address in, by which the write policy counts a network's
+    # writes. With none, every client is at the host's loopback, so the policy counts them all as one network.
+    realIpHeader = {{.ClientAddressHeader}}
 
     # NIP-11's text, from the instance's relay module; empty where the instance gives none.
     info {
@@ -98,6 +100,7 @@ relay {
 // strfryValues are the values strfryTemplate takes: its strings written as the configuration's strings.
 type strfryValues struct {
 	Bind, Database, Name, Description, Contact, Plugin string
+	ClientAddressHeader                                string
 	Port                                               int
 	EventBytes, NewerThan, OlderThan, Tags             int64
 	EphemeralOlderThan, TagValueBytes, MessageBytes    int64
@@ -109,7 +112,8 @@ type strfryValues struct {
 func strfryConf(where layout, relay instance.Module, running modules, caps readCaps, events eventLimits) File {
 	values := strfryValues{
 		Bind: configString(loopback), Database: configString(where.database() + "/"), Port: relay.Port,
-		Name: configString(""), Description: configString(""), Contact: configString(""), Plugin: configString(""),
+		ClientAddressHeader: configString(relay.ClientAddressHeader), Name: configString(""),
+		Description: configString(""), Contact: configString(""), Plugin: configString(""),
 		EventBytes: events.eventBytes, NewerThan: events.newerThan, OlderThan: events.olderThan,
 		EphemeralOlderThan: events.ephemeralOlderThan, Tags: events.tags, TagValueBytes: events.tagValueBytes,
 		MessageBytes:      events.messageBytes,

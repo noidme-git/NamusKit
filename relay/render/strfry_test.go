@@ -142,6 +142,27 @@ func TestStrfryConfLimits(t *testing.T) {
 	}
 }
 
+func TestStrfryConfReadsClientsAddressesFromTheHeaderTheInstanceNames(t *testing.T) {
+	tests := []struct {
+		name, relay, want string
+	}{
+		{"a front that gives no client's address: none, so strfry sees each client at the loopback", relayOnly,
+			`realIpHeader = ""`},
+		{"the header the front gives each client's address in",
+			`{"module":"relay","port":7777,"clientAddressHeader":"x-client-address"}`,
+			`realIpHeader = "x-client-address"`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			folder := miniFolder(test.relay, nil)
+			conf := string(rendered(t, parsed(t, folder, "mini.json"), folder)["host/opt/relay/mini/strfry.conf"].Data)
+			if !hasLine(conf, test.want) {
+				t.Errorf("strfry.conf has no line %q:\n%s", test.want, conf)
+			}
+		})
+	}
+}
+
 func TestStrfryConfWritesTheInstancesTextAsStrings(t *testing.T) {
 	// NIP-11's text is the operator's, any string: each stays one string on its own line, whatever it holds.
 	folder := miniFolder(`{"module":"relay","port":7777,"nip11":{"name":"a \"b\" \\ c",`+
