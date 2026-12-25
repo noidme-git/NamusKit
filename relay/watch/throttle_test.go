@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/watch"
 )
@@ -19,28 +20,40 @@ func listingAt(d string) nostr.Address {
 // step is one thing a matcher does with a watch's throttle, at a time after now, and what the throttle must answer.
 // A step adds a listing that matched the watch, removes one, or asks for the alert due.
 type step struct {
-	at     time.Duration // when, after now
-	add    string        // the d of a listing that matched the watch, or
-	ends   time.Duration // when the listing added ends (NIP-40), after now; 0 for never
-	remove string        // the d of a listing deleted or taken down, or
-	due    bool          // whether the matcher asks for the alert due
-	want   int           // how many listings the alert sent then counts; 0 for no alert
-	next   time.Duration // when the next alert is due once the step is done, after now; 0 for none
+	at      time.Duration // when, after now
+	add     string        // the d of a listing that matched the watch, or
+	age     time.Duration // how long before it was first added the listing was published; 0 for then
+	undated bool          // whether the listing added gives no published_at
+	ends    time.Duration // when the listing added ends (NIP-40), after now; 0 for never
+	remove  string        // the d of a listing deleted or taken down, or
+	due     bool          // whether the matcher asks for the alert due
+	want    int           // how many listings the alert sent then counts; 0 for no alert
+	next    time.Duration // when the next alert is due once the step is done, after now; 0 for none
 }
 
-// run takes throttle through steps, checking each one's alert and when the next is due.
+// run takes throttle through steps, checking each one's alert and when the next is due. A listing added again is a
+// new version of it, as when its seller edits it, which keeps the published_at its first version gave, as a relay
+// keeps it.
 func run(t *testing.T, throttle *watch.Throttle, steps []step) {
 	t.Helper()
+	published := make(map[string]time.Time) // each listing's published_at, as its first version gave it
 	for index, step := range steps {
 		at := now.Add(step.at)
 		got := 0
 		switch {
 		case step.add != "":
+			if _, isKnown := published[step.add]; !isKnown {
+				published[step.add] = at.Add(-step.age)
+			}
+			l := nip99.Listing{Address: listingAt(step.add), Published: published[step.add]}
+			if step.undated {
+				l.Published = time.Time{}
+			}
 			ends := time.Time{}
 			if step.ends != 0 {
 				ends = now.Add(step.ends)
 			}
-			got = throttle.Add(at, listingAt(step.add), ends)
+			got = throttle.Add(at, l, ends)
 		case step.remove != "":
 			throttle.Remove(listingAt(step.remove))
 		case step.due:
@@ -127,12 +140,64 @@ func TestThrottle(t *testing.T) {
 			},
 		},
 		{
-			name:   "a listing published again after its alert went counts in the next",
+			name:   "an edit of a listing that has alerted, as when its seller bumps it or marks it sold, alerts no more",
 			period: quiet,
 			steps: []step{
 				{at: 0, add: "a", want: 1},
-				{at: time.Minute, add: "a", next: quiet},
+				{at: time.Minute, add: "a"},
+				{at: quiet, due: true},
+				{at: quiet + time.Minute, add: "a"},
+			},
+		},
+		{
+			name:   "an edit of a listing counted in an alert that has gone alerts no more",
+			period: quiet,
+			steps: []step{
+				{at: 0, add: "a", want: 1},
+				{at: time.Minute, add: "b", next: quiet},
 				{at: quiet, due: true, want: 1},
+				{at: quiet + time.Minute, add: "b"},
+				{at: 2 * quiet, due: true},
+			},
+		},
+		{
+			name:   "a listing first published after the last alert counts, whatever was edited meanwhile",
+			period: quiet,
+			steps: []step{
+				{at: 0, add: "a", want: 1},
+				{at: time.Minute, add: "a"},
+				{at: 2 * time.Minute, add: "b", next: quiet},
+				{at: 3 * time.Minute, add: "a", next: quiet},
+				{at: quiet, due: true, want: 1},
+			},
+		},
+		{
+			name:   "a listing published by the last alert, matching only after it, is left to the device's search",
+			period: quiet,
+			steps: []step{
+				{at: 0, add: "a", want: 1},
+				{at: time.Minute, add: "late", age: 2 * time.Minute},
+				{at: 2 * time.Minute, add: "same-second", age: 2 * time.Minute},
+				{at: quiet, due: true},
+			},
+		},
+		{
+			name:   "before the first alert, a listing counts however long ago it was published",
+			period: quiet,
+			steps: []step{
+				{at: 0, add: "old", age: 365 * day, want: 1},
+			},
+		},
+		{
+			name:   "a listing that gives no published_at counts as published when it matches",
+			period: quiet,
+			steps: []step{
+				{at: 0, add: "a", want: 1},
+				{at: time.Minute, add: "undated", undated: true, next: quiet},
+				{at: 2 * time.Minute, add: "undated", undated: true, next: quiet},
+				{at: quiet, due: true, want: 1},
+				{at: quiet + time.Minute, add: "undated", undated: true, next: 2 * quiet},
+				{at: 2 * quiet, due: true, want: 1},
 			},
 		},
 		{
@@ -213,12 +278,14 @@ func TestThrottle(t *testing.T) {
 			},
 		},
 		{
-			name:   "no quiet period sends each match at once",
+			name:   "no quiet period sends each new listing at once",
 			period: 0,
 			steps: []step{
 				{at: 0, add: "a", want: 1},
-				{at: 0, add: "b", want: 1},
-				{at: 0, due: true},
+				{at: time.Second, add: "b", want: 1},
+				{at: 2 * time.Second, add: "c", want: 1},
+				{at: 3 * time.Second, add: "b"},
+				{at: 3 * time.Second, due: true},
 			},
 		},
 		{
