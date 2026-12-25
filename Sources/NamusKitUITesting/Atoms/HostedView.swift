@@ -16,8 +16,10 @@ import UIKit
 /// It's laid out as the Mac lays a view out, whatever device the tests run on: with no safe area, which on a phone
 /// takes in the status bar and the home indicator; in the regular size classes, where a phone's are compact whatever
 /// the width, so the width a view is given chooses its layout; and on the pixels it's drawn in, so its edges fall on
-/// them. No time passes in a test, so it's drawn where its animations end, as the Mac draws it: a window draws an
-/// animation where it stands, and a test that never waits would draw it there.
+/// them. No time passes in a test, and a window draws an animation where it stands: what a view plays as it appears
+/// is drawn where it starts, as a screen shows it the moment it appears, and as the Mac draws a view before it
+/// appears; a change after that, such as new content shown or a clock moved on, is drawn where it ends, as the Mac
+/// draws a view's new state.
 @MainActor
 package final class HostedView<Content: View> {
     private let controller: UIHostingController<TopLeading<Content>>
@@ -28,7 +30,7 @@ package final class HostedView<Content: View> {
     /// the display where `scale` is nil.
     package init(_ content: Content, scale: Int? = nil) {
         self.scale = scale
-        controller = UIHostingController(rootView: TopLeading(content: content))
+        controller = UIHostingController(rootView: TopLeading(content: content, animates: true))
         controller.sizingOptions = .intrinsicContentSize
         controller.safeAreaRegions = []
         controller.traitOverrides.horizontalSizeClass = .regular
@@ -39,7 +41,11 @@ package final class HostedView<Content: View> {
         controller.view.backgroundColor = .clear
         window.rootViewController = controller
         window.isHidden = false
+        // It appears with its animations, and lays out again for what it changes as it appears: what it plays then
+        // starts, and stays where it starts. Every change after is drawn where it ends.
         layOut()
+        layOut()
+        controller.rootView = TopLeading(content: content, animates: false)
     }
 
     isolated deinit {
@@ -49,7 +55,7 @@ package final class HostedView<Content: View> {
 
     /// Hosts `content` in place of what was hosted, as one view whose state carries over, and lays it out.
     package func show(_ content: Content) {
-        controller.rootView = TopLeading(content: content)
+        controller.rootView = TopLeading(content: content, animates: false)
         layOut()
     }
 
@@ -90,15 +96,17 @@ package final class HostedView<Content: View> {
     }
 }
 
-/// `content` at the top-leading corner of the room it's given, where a drawing's edges are read, with its animations
-/// turned off.
+/// `content` at the top-leading corner of the room it's given, where a drawing's edges are read, with its animations,
+/// where it `animates`, or with them turned off.
 private struct TopLeading<Content: View>: View {
     let content: Content
+    let animates: Bool
 
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .transaction { transaction in
+                guard !animates else { return }
                 transaction.disablesAnimations = true
                 transaction.animation = nil
             }

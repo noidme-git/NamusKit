@@ -25,7 +25,7 @@ struct StageTests {
 
     /// No time passes in a test, and on iOS a window draws an animation where it stands: a call's controls, faded away
     /// as they idled, were still drawn whole.
-    @Test("A stage draws a view where its animations end, as no time passes in a test")
+    @Test("A stage draws a change to its view where its animation ends, as no time passes in a test")
     func drawsWhereAnimationsEnd() throws {
         func square(isShown: Bool) -> some View {
             Color(ComponentDirection.red)

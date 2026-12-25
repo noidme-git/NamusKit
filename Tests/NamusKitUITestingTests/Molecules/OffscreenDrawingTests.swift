@@ -103,6 +103,14 @@ struct OffscreenDrawingTests {
     }
     #endif
 
+    /// On iOS every animation was drawn where it ends, and a celebration's sparkle, which bursts and fades as it shows,
+    /// was never drawn: the Mac draws a view as it's laid out, before it appears.
+    @Test("A view is drawn as it shows: what it plays as it appears is drawn where it starts")
+    func drawnAsItShows() throws {
+        let pixels = try #require(OffscreenDrawing.image(of: FadesAsItAppears(), scale: 1).flatMap { Pixels($0) })
+        #expect(pixels.count(of: Self.red, inColumns: 0..<pixels.width) > 0, "still there as it shows")
+    }
+
     /// Words cut to a few lines add Read More once they've measured themselves, after their first layout: drawn at
     /// the size it had before, an answer card spilled out of its drawing, above and below.
     @Test("A view that changes its size as it's laid out is drawn whole, at the size it settles at")
@@ -176,6 +184,22 @@ private struct GrowsOnceMeasured: View {
                 Color(ComponentDirection.blue).frame(width: 10, height: 10)
             }
         }
+    }
+}
+
+/// A red square that fades away over a minute as it appears.
+private struct FadesAsItAppears: View {
+    @State private var isGone = false
+
+    var body: some View {
+        Color(ComponentDirection.red)
+            .frame(width: 10, height: 10)
+            .opacity(isGone ? 0 : 1)
+            .onAppear {
+                withAnimation(.linear(duration: 60)) {
+                    isGone = true
+                }
+            }
     }
 }
 
