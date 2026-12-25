@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"region\":\"region-1\",\"access_key_id\":\"TESTKEYID\",\"secret_access_key\":\"test/secret+key\"}\n")
