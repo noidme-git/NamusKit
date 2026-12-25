@@ -23,8 +23,9 @@ private struct NumberedKey: StoredKey {
     }
 }
 
-/// A store that can't be read never costs a key, a save that doesn't read back fails, and a stored key opens only in
-/// its own format.
+/// A store that can't be read or refuses a write never costs a key, nor does a rotation it stops part way; a save that
+/// doesn't read back fails; a list of names it can't read fails only the calls that need it; and a stored key opens
+/// only in its own format.
 @Suite(.timeLimit(.minutes(1)))
 struct KeyRingLockedTests {
     // MARK: A store that can't be read
@@ -78,6 +79,35 @@ struct KeyRingLockedTests {
         secrets.stopFailing()
         #expect(try await ring.load(named: "main")?.verifyingKey == original.verifyingKey)
         #expect(try await ring.load(named: "previous") == nil)
+    }
+
+    @Test("A create whose writes the secret store refuses throws and leaves no key")
+    func refusedCreateLeavesNoKey() async throws {
+        let secrets = TestSecretStore()
+        let ring = KeyRing<Identity>(secrets: secrets, namespace: "identities")
+        secrets.refusesWrites = true
+        await #expect(throws: TestSecretStore.Unavailable()) { try await ring.create(named: "main") }
+        secrets.refusesWrites = false
+        #expect(try await ring.load(named: "main") == nil)
+    }
+
+    @Test("A rotation stopped after keeping the previous key loses nothing, and finishes when called again")
+    func stoppedRotationLosesNothingAndFinishesWhenCalledAgain() async throws {
+        let secrets = TestSecretStore()
+        let ring = KeyRing<Identity>(secrets: secrets, namespace: "identities")
+        let original = try await ring.create(named: "main")
+        secrets.refusedKeys = ["identities/main"]
+        await #expect(throws: TestSecretStore.Unavailable()) {
+            try await ring.rotate(named: "main", keepingPreviousAs: "previous")
+        }
+        expectSameKeys(try #require(try await ring.load(named: "main")), original)
+        expectSameKeys(try #require(try await ring.load(named: "previous")), original)
+
+        secrets.refusedKeys = []
+        let rotation = try await ring.rotate(named: "main", keepingPreviousAs: "previous")
+        expectSameKeys(rotation.previous, original)
+        expectSameKeys(try #require(try await ring.load(named: "main")), rotation.current)
+        expectSameKeys(try #require(try await ring.load(named: "previous")), original)
     }
 
     // MARK: Every save is read back
@@ -148,6 +178,15 @@ struct KeyRingLockedTests {
         expectSameKeys(try await ring.loadOrCreate(named: "main"), try knownIdentity())
     }
 
+    @Test("A key another process created at the same moment is the one create hands out")
+    func createdKeyRacedByAnotherProcessIsTheirs() async throws {
+        let secrets = TestSecretStore()
+        let ring = KeyRing<Identity>(secrets: secrets, namespace: "identities")
+        let theirs = try Data(hex: StoredKeyTests.pinnedIdentityRecord)
+        secrets.writeFromAnotherProcess(theirs, afterNextWriteTo: "identities/main")
+        expectSameKeys(try await ring.create(named: "main"), try knownIdentity())
+    }
+
     @Test("A rotation whose new key doesn't read back fails, and the previous key stays kept")
     func rotationThatIsNotKeptKeepsThePreviousKey() async throws {
         let secrets = TestSecretStore()
@@ -158,6 +197,36 @@ struct KeyRingLockedTests {
             try await ring.rotate(named: "main", keepingPreviousAs: "previous")
         }
         #expect(try await ring.load(named: "previous")?.verifyingKey == original.verifyingKey)
+    }
+
+    // MARK: A list of names it can't read
+
+    @Test("A list of names it can't read fails only the calls that need it, and stays as it was")
+    func unreadableListFailsOnlyTheCallsThatNeedIt() async throws {
+        let secrets = TestSecretStore()
+        let ring = KeyRing<Identity>(secrets: secrets, namespace: "identities")
+        let original = try await ring.create(named: "main")
+        let damaged = Data("not a list".utf8)
+        try secrets.save(damaged, to: "identities")
+        await #expect(throws: IdentityError.malformedStoredData) { try await ring.names() }
+        await #expect(throws: IdentityError.malformedStoredData) { try await ring.create(named: "work") }
+        await #expect(throws: IdentityError.malformedStoredData) { try await ring.save(Identity(), named: "work") }
+        expectSameKeys(try #require(try await ring.load(named: "main")), original)
+        expectSameKeys(try await ring.loadOrCreate(named: "main"), original)
+        #expect(try await ring.load(named: "work") == nil)
+        #expect(try secrets.load("identities") == damaged)
+    }
+
+    @Test("Removing with a list of names it can't read removes the key and leaves the list")
+    func removingOverAnUnreadableListRemovesTheKeyAndLeavesTheList() async throws {
+        let secrets = TestSecretStore()
+        let ring = KeyRing<Identity>(secrets: secrets, namespace: "identities")
+        _ = try await ring.create(named: "main")
+        let damaged = Data("not a list".utf8)
+        try secrets.save(damaged, to: "identities")
+        try await ring.remove(named: "main")
+        #expect(try await ring.load(named: "main") == nil)
+        #expect(try secrets.load("identities") == damaged)
     }
 
     // MARK: The format byte

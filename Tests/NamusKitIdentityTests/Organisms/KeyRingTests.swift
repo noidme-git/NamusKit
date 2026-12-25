@@ -123,6 +123,17 @@ struct KeyRingTests {
         #expect(try await ring.load(named: "previous")?.verifyingKey == older.verifyingKey)
     }
 
+    @Test("Rotating again into the second name of a finished rotation refuses, and keeps the first previous key")
+    func secondRotationIntoTheSameNameKeepsTheFirstPreviousKey() async throws {
+        let ring = identities()
+        let original = try await ring.create(named: "main")
+        _ = try await ring.rotate(named: "main", keepingPreviousAs: "previous")
+        await #expect(throws: IdentityError.alreadyExists) {
+            try await ring.rotate(named: "main", keepingPreviousAs: "previous")
+        }
+        expectSameKeys(try #require(try await ring.load(named: "previous")), original)
+    }
+
     // MARK: Removing, names and namespaces
 
     @Test("Removing deletes the key and its name, and removing again does nothing")
@@ -162,6 +173,14 @@ struct KeyRingTests {
             #expect(secrets.load(key) == nil)
         }
         try await ring.removeAll()
+    }
+
+    @Test("Remove all clears a listed name whose key was never written")
+    func removeAllClearsANameThatHoldsNoKey() async throws {
+        secrets.save(Data(#"["main"]"#.utf8), to: "identities")
+        try await identities().removeAll()
+        #expect(secrets.load("identities") == nil)
+        #expect(secrets.load("identities/main") == nil)
     }
 
     @Test("Rings of two key types in one secret store keep their keys apart")
