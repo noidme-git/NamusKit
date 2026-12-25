@@ -24,11 +24,13 @@ func (r *recorder) Errorf(format string, values ...any) {
 	r.reported = append(r.reported, fmt.Sprintf(format, values...))
 }
 
-// sessionValues is what one test's session carried: a key, an IPv6 and an IPv4 client, a cell and a note.
+// sessionValues is what one test's session carried: a key, two IPv6 clients, one of them in networks whose groups
+// end in zeros, and an IPv4 client, a cell and a note.
 func sessionValues() *testkit.Never {
 	never := &testkit.Never{}
 	never.Key("alice's key", "3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d")
 	never.Address("a phone's address", netip.MustParseAddr("2001:db8:12:34:5:6:7:8"))
+	never.Address("a laptop's address", netip.MustParseAddr("2001:db8::1"))
 	never.Address("a shop's address", netip.MustParseAddr("203.0.113.7"))
 	never.Cell("the listing's cell", "u4pruydqqvj")
 	never.Text("the note", "A quokka on the plinth")
@@ -52,6 +54,10 @@ func TestNeverFindsEachValueInTheFormsALogLineMightGiveIt(t *testing.T) {
 		{"its /48", "site 2001:db8:12::/48", "a phone's address"},
 		{"its /48 written out", "site 2001:0db8:0012", "a phone's address"},
 		{"its /48 as hex", "site 20010db80012", "a phone's address"},
+		{"an address whose groups end in zeros", "from 2001:db8::1", "a laptop's address"},
+		{"its /64, as RFC 5952 writes a run of zero groups", "network 2001:db8::/64", "a laptop's address"},
+		{"its /48, the same", "site 2001:db8::/48", "a laptop's address"},
+		{"its /64's first address", "network 2001:db8:: and its neighbours", "a laptop's address"},
 		{"an IPv4 address", "from 203.0.113.7:41000", "a shop's address"},
 		{"an IPv4 address mapped into IPv6", "from ::ffff:203.0.113.7", "a shop's address"},
 		{"its /24", "from 203.0.113.0/24", "a shop's address"},

@@ -46,8 +46,9 @@ func (n *Never) Key(name, hexDigits string) {
 
 // Address adds a client's address and the networks the relay counts it in, as a log line might write each: an IPv4
 // address dotted and in hex, and its /24; an IPv6 address as RFC 5952 writes it and written out, and its /64 and its
-// /48, each written as its groups, written out and in hex. An IPv4 address mapped into IPv6 counts as the IPv4
-// address it maps.
+// /48, each as RFC 5952 writes the network's first address, as in 2001:db8:: for 2001:db8::1's, which starts the
+// network written as a prefix (2001:db8::/64), and as its groups, written out and in hex. An IPv4 address mapped into
+// IPv6 counts as the IPv4 address it maps.
 func (n *Never) Address(name string, address netip.Addr) {
 	address = address.Unmap().WithZone("")
 	raw := address.AsSlice()
@@ -62,7 +63,9 @@ func (n *Never) Address(name string, address netip.Addr) {
 			group := uint16(raw[2*index])<<8 | uint16(raw[2*index+1])
 			short[index], long[index] = fmt.Sprintf("%x", group), fmt.Sprintf("%04x", group)
 		}
-		forms = append(forms, strings.Join(short, ":"), strings.Join(long, ":"), hex.EncodeToString(raw[:2*groups]))
+		network := netip.PrefixFrom(address, 16*groups).Masked().Addr()
+		forms = append(forms, network.String(), strings.Join(short, ":"), strings.Join(long, ":"),
+			hex.EncodeToString(raw[:2*groups]))
 	}
 	n.add(name, forms...)
 }
