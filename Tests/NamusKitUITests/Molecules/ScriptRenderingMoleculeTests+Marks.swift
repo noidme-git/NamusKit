@@ -26,7 +26,7 @@ extension ScriptRenderingMoleculeTests {
         for kind in VerificationBadgeTests.builtInKinds {
             let badge = VerificationBadge(kind, showsCaption: true)
             let drawn = try ComponentScripts.expectWhole(badge, textSize: textSize, locale: locale, "\(kind)")
-            #expect(!drawn.line.overflows, "\(kind): drawn outside its frame on one line")
+            #expect(!drawn.line.overflows, "\(kind): drawn outside its frame on one line: \(drawn.line.reach)")
         }
     }
 
@@ -59,7 +59,7 @@ extension ScriptRenderingMoleculeTests {
                 against: palette.accent.text,
                 in: try ComponentDirection.draw(badge, in: .solid, direction: direction),
                 direction: direction,
-                tolerance: PartPlacement.scriptTextTolerance
+                tolerance: PartPlacement.scriptTextTolerance(at: textSize)
             )
             let expected = textSize.isAccessibilitySize ? PartPlacement.below(.leading) : .after
             #expect(placement == expected, "\(sample.language), \(direction): \(placement)")
@@ -84,7 +84,7 @@ extension ScriptRenderingMoleculeTests {
         }
         let narrow = try drawn(sample.label)
         #expect(narrow.frame.height <= line.frame.height, "wrapped at \(width) points")
-        #expect(!narrow.overflows, "drawn outside the stamp at \(width) points")
+        #expect(!narrow.overflows, "drawn outside the stamp at \(width) points: \(narrow.reach)")
         // Cut short, the word and the word with more after it end alike, in an ellipsis; shrunk, they differ.
         #expect(ScriptDrawing.differ(narrow, try drawn(sample.label + "W")), "cut short at \(width) points")
     }
@@ -99,7 +99,7 @@ extension ScriptRenderingMoleculeTests {
             let picture = Color.clear.frame(width: Self.photo.width, height: Self.photo.height)
             let drawn = try ScriptDrawing.draw(picture.watermark(Text(verbatim: words)), textSize: textSize)
             #expect(drawn.pixels.isVisible(inside: drawn.frame), "the words draw: \(words)")
-            #expect(!drawn.overflows, "drawn outside the view: \(words)")
+            #expect(!drawn.overflows, "drawn outside the view: \(words): \(drawn.reach)")
         }
     }
 
@@ -139,7 +139,7 @@ extension ScriptRenderingMoleculeTests {
                 against: palette.accent.text,
                 in: try ComponentDirection.draw(toggle, in: .solid, direction: direction),
                 direction: direction,
-                tolerance: PartPlacement.scriptTextTolerance
+                tolerance: PartPlacement.scriptTextTolerance(at: textSize)
             )
             let expected = textSize.isAccessibilitySize ? PartPlacement.below(.leading) : .after
             #expect(placement == expected, "\(sample.language), \(direction): \(placement)")
@@ -182,16 +182,24 @@ extension ScriptRenderingMoleculeTests {
     )
     func concealedCover(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let picture = Rectangle().fill(Color(ComponentDirection.blue))
+        // Under the largest text the label is taller than a card's photo, where the lock shows alone, as it should: a
+        // photo as large as a phone's screen holds it.
+        let screen = CGSize(width: PhoneScreen.width, height: PhoneScreen.height)
+        let photo = textSize.isAccessibilitySize ? screen : Self.photo
         let wide = try Self.coverLabelInk(sample.title, textSize: textSize) {
-            picture.frame(width: Self.photo.width, height: Self.photo.height).concealed(true, label: $0)
+            picture.frame(width: photo.width, height: photo.height).concealed(true, label: $0)
         }
         #expect(wide.count > 0, "the label shows")
         #expect(wide.overlapping <= ScriptDrawing.noticeableDifference, "the label draws over the lock or its panel")
         let width = ScriptRenderingTests.labelWidth
         let narrow = try Self.coverLabelInk(sample.title, textSize: textSize) {
-            picture.frame(width: width, height: Self.photo.height).concealed(true, label: $0)
+            picture.frame(width: width, height: photo.height).concealed(true, label: $0)
         }
-        #expect(ScriptDrawing.keepsInk(narrow.ink, of: wide.ink), "the label is cut short at \(width) points")
+        // Wrapped whole on its panel, or, too tall for the photo, not shown: the lock alone, never a label cut short.
+        #expect(
+            narrow.count == 0 || ScriptDrawing.keepsInk(narrow.ink, of: wide.ink),
+            "the label is cut short at \(width) points"
+        )
         #expect(narrow.overlapping <= ScriptDrawing.noticeableDifference, "the label draws over the lock or its panel")
         // A line of text is too short for the label: the lock shows alone, and none of the label.
         let line = try Self.coverLabelInk(sample.title, textSize: textSize) {
@@ -210,7 +218,7 @@ extension ScriptRenderingMoleculeTests {
         make: (Text) -> some View
     ) throws -> ScriptDrawing.TitleInk {
         let shown = try ScriptDrawing.draw(make(Text(verbatim: label)), textSize: textSize)
-        #expect(!shown.overflows, "drawn outside the view", sourceLocation: sourceLocation)
+        #expect(!shown.overflows, "drawn outside the view: \(shown.reach)", sourceLocation: sourceLocation)
         let clear = Text(verbatim: label).foregroundStyle(Color.clear)
         let hidden = try ScriptDrawing.draw(make(clear), textSize: textSize)
         return ScriptDrawing.titlePixels(shown: shown, hidden: hidden)

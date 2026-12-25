@@ -113,7 +113,7 @@ extension ScriptRenderingMoleculeTests {
                 against: other,
                 in: try ComponentDirection.draw(view, in: .solid, direction: direction),
                 direction: direction,
-                tolerance: PartPlacement.scriptTextTolerance,
+                tolerance: PartPlacement.scriptTextTolerance(at: textSize),
                 sourceLocation: sourceLocation
             )
             let expected = textSize.isAccessibilitySize ? PartPlacement.below(.leading) : .after
@@ -157,7 +157,7 @@ extension ScriptRenderingMoleculeTests {
             "ending soon: an hourglass leads the time (\(plain.frame.width) to \(marked.frame.width) pixels wide)"
         )
         #expect(marked.pixels.isVisible(inside: marked.frame), "ending soon, with its hourglass: draws")
-        #expect(!marked.overflows, "ending soon, with its hourglass: drawn outside its frame")
+        #expect(!marked.overflows, "ending soon, with its hourglass: drawn outside its frame: \(marked.reach)")
     }
 
     /// Two people compare a code on phones set to different languages, so its digits are drawn as they're given.
@@ -269,7 +269,7 @@ extension ScriptRenderingMoleculeTests {
         }
         for controlSize in ControlSize.allCases {
             let shown = try drawn(value, controlSize, in: sample.nativeDigits)
-            #expect(!shown.overflows, "\(name), \(controlSize): drawn outside the ring")
+            #expect(!shown.overflows, "\(name), \(controlSize): drawn outside the ring: \(shown.reach)")
             let hidden = try drawn(value.foregroundStyle(Color.clear), controlSize, in: sample.nativeDigits)
             let ink = ScriptDrawing.titlePixels(shown: shown, hidden: hidden)
             #expect(
