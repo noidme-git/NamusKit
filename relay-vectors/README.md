@@ -54,10 +54,11 @@ which keep the cover's order; the cells, the kinds and the pass are never empty.
 days past its own time and the skew it allows a credential's date (NIP-98 suggests a minute), as the device's clock may
 run ahead of its own. A post is what a watch asks for when it's filed in one of its cells, is of one of its kinds, and
 has one of its topics and one of its labels under its namespace, where no topics or no labels take any. Each request
-carries an `http-auth` credential by the watches' owner, who alone may change or remove them. A matcher answers `2xx`
-when it's done, `400` for a body it can't take, `401` for a credential missing or wrong, `403` for an owner it refuses,
-`404` for a watch it doesn't have (a removal of one is done), `413` for a body too large, and `429` with a `Retry-After`
-to ask for a wait.
+carries an `http-auth` credential by the watches' owner, who alone may change or remove them. A matcher keeps each watch
+under its owner's key and its ID, so two owners' IDs never collide, and answers another key's request for an ID as it
+would for a watch it doesn't have. It answers `2xx` when it's done, `400` for a body it can't take, `401` for a
+credential missing or wrong, `403` for an owner it refuses, `404` for a watch it doesn't have (a removal of one is
+done), `413` for a body too large, and `429` with a `Retry-After` to ask for a wait.
 
 In `geohash`, neighbours run north, north-east, east, south-east, south, south-west, west, north-west, leaving out any
 across a pole. A covering holds the cells whose nearest point is within the radius and a metre more, measured on a

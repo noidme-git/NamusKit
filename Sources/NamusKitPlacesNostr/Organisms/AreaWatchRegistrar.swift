@@ -95,7 +95,8 @@ public actor AreaWatchRegistrar {
     /// that `query` and `kinds` ask for, at most once each `quietPeriod`, until `lifetime` has passed.
     ///
     /// - Parameters:
-    ///   - id: The watch's ID, the app's own, such as its saved search's: 1 to 128 bytes of UTF-8.
+    ///   - id: The watch's ID, the app's own, such as its saved search's: 1 to 128 bytes of UTF-8. It only has to be
+    ///     unique among the signer's watches, as the matcher keeps each watch under its owner's key and its ID.
     ///   - cover: The cells a post must be filed in one of; not ``AreaCover/everywhere``, which no matcher watches.
     ///   - query: The topics and labels a post must have one of. Its start and whether it reads stored posts don't
     ///     go, as a watch is of posts still to come; a query of some people's posts isn't watched.
