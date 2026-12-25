@@ -7,8 +7,8 @@ to new ones with ``AreaWatchRegistrar``.
 
 ``NostrAreaPostService`` is NamusKitPlaces' `AreaPostService` for any feed whose body an ``AreaEventCodec`` writes.
 It reads through any NamusKitNostr `RelayService`, an app's `RelayPool` or an `InMemoryRelay` in tests and previews,
-and publishes through a `RelayPoolTransport`, which signs each post when it sends it, and sends the same event again
-until the relays have it, after a relaunch too.
+and publishes through a `RelayPoolTransport`, which signs each post and each deletion when it sends it, and sends the
+same event again until the relays have it, after a relaunch too.
 
 ### A feed in a few lines
 
@@ -49,26 +49,32 @@ The relays' answers mean what NamusKitNostr's `RelayReason` table says, and the 
 | no answer, or `error:` | `unavailable` |
 | any other refusal | `refused` |
 
-A relay that asks for proof of work gets the post mined to it, up to the configuration's
+A relay that asks for proof of work gets the post, or its deletion, mined to it, up to the configuration's
 ``NostrAreaPostService/Configuration/proofOfWork``.
 
 ### Mirrors
 
 A post can be copied to more relays than the app's own, such as public relays, so people who read there find it.
 Name them as ``NostrAreaPostService/Configuration/mirrors``, beside the relays a post is published to. A post goes to
-the mirrors only once the relays have it, and never while it's held for review. A mirror's answer never decides a
-write: one that refuses or doesn't answer is logged and left. A copy on a relay the app doesn't run may stay there
-when the post is withdrawn, if that relay keeps no deletions.
+the mirrors only once the relays have it. One held for review isn't copied, then or later, as nothing tells the
+service when the relay approves it: a replaceable post's next version, published once it's approved, goes to the
+mirrors, and a stored post stays on the app's relays. A mirror's answer never decides a write: one that refuses or
+doesn't answer is logged and left. A copy on a relay the app doesn't run may stay there when the post is withdrawn,
+if that relay keeps no deletions.
 
 ### Where each post went
 
 The service keeps, in the store it's given, the relays that took each of the person's posts, by its ID or its
-address, with its kind and the cell its signer was chosen for: no content. A withdrawal sends a deletion (NIP-09),
-with an `e` tag for each ID, an `a` tag for each address and a `k` tag for each kind, never a deletion's, to every
-relay recorded for the posts and every configured one, so it reaches a mirror the app no longer names. It's done once
-each configured relay has the deletion; a relay that didn't answer stays recorded, and the next withdrawal of the post
-tries it again. The app's data wipe erases the record, and the events being sent, through
-``NostrAreaPostService/register(into:)``.
+address, with its kind, and under signing for each cell the cell its signer was chosen for, at the signing length:
+no content, and no finer place. A withdrawal sends a deletion (NIP-09), with an `e` tag for each ID, an `a` tag for
+each address and a `k` tag for each kind, never a deletion's, to every configured relay and every relay recorded for
+the posts, so it reaches a mirror the app no longer names, as long as the `RelayService` the service was given still
+holds it: a relay removed from the app's pool isn't sent the deletion, and the record keeps it until a withdrawal
+reaches it. A post with no record, as when it couldn't be kept or the post was published elsewhere, may be on any
+mirror, so its deletion goes to every one. It's done once each configured relay has the deletion; a relay that didn't
+answer stays recorded, and the next withdrawal of the post tries it again. A withdrawal that can't read where its
+posts went, such as while the device is locked, sends nothing and gives `unavailable`, so it can be tried again. The
+app's data wipe erases the record, and the events being sent, through ``NostrAreaPostService/register(into:)``.
 
 ### Reading
 
@@ -115,7 +121,8 @@ watch only when the person turns its alerts on. Every request carries a NIP-98 c
 | `429` | `rateLimited(retryAfter:)`, with the wait its `Retry-After` asks for |
 | anything else, or no answer | `unavailable` |
 
-A lifetime past 30 days, a cover of everywhere, or a query of some people's posts is refused before anything is sent.
+A lifetime past 30 days, no kinds, an empty push pass, a cover of everywhere, or a query of some people's posts is
+refused before anything is sent.
 
 ### Logs
 

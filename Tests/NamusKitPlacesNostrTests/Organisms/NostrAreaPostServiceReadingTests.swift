@@ -54,6 +54,20 @@ struct NostrAreaPostServiceReadingTests {
         #expect(await updates.next() == .post(live))
     }
 
+    @Test("A read and a page hand on only the posts in the cover that match the query, though the relay sends others")
+    func readsCheckWhatTheRelaySends() async throws {
+        let match = try await neighbourPosts("Bikes", topics: ["bikes"])
+        _ = try await neighbourPosts("Far", in: ServiceSample.scope(ServiceSample.farAway), topics: ["bikes"])
+        _ = try await neighbourPosts("Books", topics: ["books"])
+        let service = harness.service(over: FilterIgnoringRelay(relay))
+        let query = AreaPostQuery(topics: ["bikes"])
+
+        var updates = try await service.updates(in: ServiceSample.cover, matching: query).makeAsyncIterator()
+        #expect(await updates.next() == .post(match))
+        #expect(await updates.next() == .endOfStoredPosts(isComplete: true))
+        #expect(try await service.page(in: ServiceSample.cover, matching: query, after: nil).posts == [match])
+    }
+
     @Test("A read that leaves out the stored posts starts at their end")
     func withoutStoredStartsAtTheEnd() async throws {
         _ = try await neighbourPosts("Stored")
@@ -102,6 +116,23 @@ struct NostrAreaPostServiceReadingTests {
         var updates = try await service.updates(in: ServiceSample.cover, matching: AreaPostQuery()).makeAsyncIterator()
 
         #expect(await updates.next() == .endOfStoredPosts(isComplete: false))
+    }
+
+    @Test("A read whose consumer stops iterating ends, and closes its subscription on the relays")
+    func stoppedReadClosesItsSubscription() async throws {
+        _ = try await neighbourPosts("Stored")
+        let relays = RelayGroup([relay])
+        let service = harness.service(over: relays)
+
+        let reading = Task {
+            for await update in try await service.updates(in: ServiceSample.cover, matching: AreaPostQuery()) {
+                if case .endOfStoredPosts = update { return }
+            }
+        }
+        try await reading.value
+
+        #expect(relays.subscribed.count == 1)
+        #expect(await eventually { relays.unsubscribed == relays.subscribed })
     }
 
     @Test("A read for no one has nothing to read, and ends")

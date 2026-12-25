@@ -30,8 +30,25 @@ public enum AreaSigning: Sendable {
         case .single(let signer):
             return signer
         case .perCell(let length, let signer):
-            let cellLength = min(max(length, 1), scope.cell.length)
-            return try await signer(scope.cell.chain(lengths: cellLength...cellLength).first ?? scope.cell)
+            return try await signer(Self.cell(of: scope, at: length))
         }
+    }
+
+    /// The cell a post filed under `scope` is signed for: under ``perCell(length:signer:)``, the one its signer is
+    /// derived for; nil under ``single(_:)``, where no cell chooses the signer.
+    func cell(for scope: AreaScope) -> Geohash? {
+        switch self {
+        case .single:
+            nil
+        case .perCell(let length, _):
+            Self.cell(of: scope, at: length)
+        }
+    }
+
+    /// The cell `scope`'s finest cell is in at `length`, or that finest cell when it's coarser; a `length` below 1
+    /// counts as 1.
+    private static func cell(of scope: AreaScope, at length: Int) -> Geohash {
+        let length = min(max(length, 1), scope.cell.length)
+        return scope.cell.chain(lengths: length...length).first ?? scope.cell
     }
 }

@@ -3,17 +3,20 @@ import Foundation
 import NamusKitCore
 import NamusKitNostr
 import NamusKitPlaces
+import NamusKitSync
 import NamusKitWire
 
 /// Where each of the person's posts went: the relays that may hold it, by its ID or its address, kept in a file store
-/// so its withdrawal reaches each of them after a relaunch too, even a relay the app has since dropped; with its kind,
-/// for the withdrawal's `k` tag, and the cell its signer was chosen for.
+/// so its withdrawal reaches each of them after a relaunch too, even a relay the app no longer names, while its relay
+/// service still holds it; with its kind, for the withdrawal's `k` tag, and under signing for each cell, the cell its
+/// signer was chosen for.
 ///
 /// Each post has a file of its own, named by the SHA-256 of its name, in a NamusKitWire envelope whose form number
 /// comes before the record as JSON. A file in a newer form than this version of the kit reads can't be read, so it's
 /// left as it is and read as no record; one that's damaged reads as no record, and the next save replaces it.
 ///
-/// It's on the device only, for the person's own posts, and holds no content: relays' URLs, a kind and a cell.
+/// It's on the device only, for the person's own posts, and holds no content: relays' URLs, a kind, and a cell only
+/// where one chose the signer, no finer than the signing length.
 struct RelayLedger: Sendable {
     /// What's kept about one post.
     struct Record: Codable, Hashable, Sendable {
@@ -21,7 +24,8 @@ struct RelayLedger: Sendable {
         var relays: Set<URL> = []
         /// The post's kind, by number.
         var kind: Int?
-        /// The cell its signer was chosen for: its scope's finest cell.
+        /// Under signing for each cell, the cell its signer was chosen for, at the signing length; nil under one
+        /// signer, where the post's cells say nothing about who withdraws it.
         var cell: String?
     }
 
@@ -101,28 +105,34 @@ extension NostrAreaPostService {
             log.error("Couldn't erase where each post went: \(error)")
             throw error
         }
-        publications = [:]
-        withdrawals = []
+        writes.forgetAnswers()
         ephemeralIDs = []
         log.notice("Erased where each post went")
     }
 
     // MARK: Withdrawing
 
-    /// Withdraws `targets`, once for `key`: a deletion (NIP-09) of each, by the key that signed it, to every relay it
-    /// was recorded on and every configured one. Done once each configured relay has the deletion; a mirror that
-    /// failed or didn't answer stays recorded, so a later withdrawal of the post tries it again. Someone else's posts
-    /// are left out.
+    /// Withdraws `targets`, once for `key`: a deletion (NIP-09) of each, by the key that signed it, to every configured
+    /// relay and every relay it was recorded on, or every mirror when no record of it was kept, as it may be on any of
+    /// them. Done once each configured relay has the deletion; a mirror that failed or didn't answer stays recorded, so
+    /// a later withdrawal of the post tries it again, and so does a recorded relay the relay service no longer holds,
+    /// which isn't sent it. Someone else's posts are left out. Sent again with `key` while the first is being sent, it
+    /// waits for that one's answer; a withdrawal runs to its answer even when the task that asked for it is cancelled.
     ///
-    /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, and what the relays' answers mean.
+    /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, ``AreaPostError/unavailable`` when
+    ///   where a post went can't be read now, before anything is sent, and what the relays' answers mean.
     public func withdraw(
         _ targets: Set<AreaPost<Body>.Target>,
         key: AreaPost<Body>.WriteKey
     ) async throws(AreaPostError) {
-        if withdrawals.contains(key) {
-            log.debug("Write \(redacted: key.rawValue) is answered already")
-            return
-        }
+        try await once(key, in: \.withdrawals) { try await self.sendDeletions(of: targets, key: key) }
+    }
+
+    /// Withdraws `targets` as ``withdraw(_:key:)`` says, for its first call with `key`.
+    func sendDeletions(
+        of targets: Set<AreaPost<Body>.Target>,
+        key: AreaPost<Body>.WriteKey
+    ) async throws(AreaPostError) {
         for case .post(let id) in targets where ephemeralIDs.contains(id) {
             log.warning("Write \(redacted: key.rawValue) names an ephemeral post, which can't be withdrawn")
             throw .unsupported
@@ -133,10 +143,11 @@ extension NostrAreaPostService {
         }
         let named = requests.reduce(0) { $0 + $1.ids.count + $1.addresses.count }
         log.info("Withdrew \(named) of \(targets.count) post(s) in \(requests.count) deletion(s)")
-        withdrawals.insert(key)
     }
 
-    /// Sends `withdrawal`'s deletion to its relays and the configured ones, and records which have it.
+    /// Sends `withdrawal`'s deletion to its relays and the configured ones, and records which have it. It goes
+    /// through the transport, as posts do: signed as it's sent, mined when a relay asks for proof of work, and the same
+    /// deletion sent again when the write is tried again after a lost answer.
     func send(_ withdrawal: Withdrawal, key: AreaPost<Body>.WriteKey) async throws(AreaPostError) {
         let unsigned: UnsignedEvent
         do throws(NostrError) {
@@ -148,21 +159,28 @@ extension NostrAreaPostService {
             log.error("Write \(redacted: key.rawValue)'s deletion can't be made: \(error)")
             throw .unsupported
         }
-        let event: Event
-        do throws(SignerError) {
-            event = try await unsigned.signed(by: withdrawal.signer)
-        } catch {
-            let failure = AreaPostError(failure: error)
-            log.warning("Write \(redacted: key.rawValue)'s deletion wasn't signed: \(failure)")
-            throw failure
-        }
+        let item = Outbox.Item(
+            id: "\(key.rawValue)/\(withdrawal.signer.publicKey.hexEncodedString())",
+            destination: deletions.destination,
+            event: unsigned,
+            priority: .high
+        )
         let plan = PublishPlan(
             relays: configuration.relays.map { $0.union(withdrawal.relays) },
             acceptance: configuration.relays.map { .these($0) } ?? .anyOne,
-            priority: .high,
+            proofOfWork: configuration.proofOfWork,
             heldAnswer: configuration.heldAnswer
         )
-        let result = await relays.publish(event, plan: plan)
+        deletions.begin(SendingDeletions.Deletion(signer: withdrawal.signer, plan: plan), for: item.id)
+        defer { deletions.end(item.id) }
+        let result: PublishResult
+        do {
+            result = try await transport.publish(item)
+        } catch {
+            let failure = AreaPostError(failure: error)
+            log.warning("Write \(redacted: key.rawValue)'s deletion wasn't sent: \(failure)")
+            throw failure
+        }
         let answered = Self.answered(result.outcomes, held: configuration.heldAnswer)
         for name in withdrawal.names {
             unrecord(answered, for: name)
@@ -174,7 +192,7 @@ extension NostrAreaPostService {
     }
 
     /// A deletion to send, of posts one key signed: the signer, the posts by ID and by address with their kinds, the
-    /// relays recorded for them, and the names of their records.
+    /// relays they may be on, and the names of their records.
     struct Withdrawal {
         let signer: any NostrSigner
         var ids: [Event.ID] = []
@@ -184,13 +202,18 @@ extension NostrAreaPostService {
         var names: [String] = []
     }
 
-    /// The withdrawals of `targets`, one for each key that signed them: each post's kind and signer from its record, or
-    /// for a post with none, as the service signs and the feed keeps posts. Someone else's posts are left out.
+    /// The withdrawals of `targets`, one for each key that signed them: each post's kind, signer and relays from its
+    /// record, or for a post with none, as the service signs and the feed keeps posts, and every mirror, as a post
+    /// whose record couldn't be kept, or that was published elsewhere, may be on any of them. Someone else's posts are
+    /// left out.
+    ///
+    /// - Throws: ``AreaPostError/unavailable`` when a post's record can't be read now, as the relays it names would be
+    ///   missed, and what finding a post's signer throws.
     func withdrawals(of targets: Set<AreaPost<Body>.Target>) async throws(AreaPostError) -> [Withdrawal] {
         var byAuthor: [PublicKey: Withdrawal] = [:]
         for target in targets.sorted(by: { Self.name(of: $0) < Self.name(of: $1) }) {
             let name = Self.name(of: target)
-            let record = loadRecord(name)
+            let record = try loadRecord(name)
             guard let signer = try await signer(for: target, record: record) else { continue }
             var withdrawal = byAuthor[signer.publicKey] ?? Withdrawal(signer: signer)
             switch target {
@@ -203,7 +226,7 @@ extension NostrAreaPostService {
                       address.author == signer.publicKey else { continue }
                 withdrawal.addresses.append(address)
             }
-            withdrawal.relays.formUnion(record?.relays ?? [])
+            withdrawal.relays.formUnion(record?.relays ?? configuration.mirrors)
             withdrawal.names.append(name)
             byAuthor[signer.publicKey] = withdrawal
         }
@@ -235,28 +258,30 @@ extension NostrAreaPostService {
 
     // MARK: Ledger
 
-    /// The record kept under `name`; nil when there's none or it can't be read now.
-    func loadRecord(_ name: String) -> RelayLedger.Record? {
+    /// The record kept under `name`; nil when there's none.
+    ///
+    /// - Throws: ``AreaPostError/unavailable`` when the store can't read it now, such as while the device is locked.
+    func loadRecord(_ name: String) throws(AreaPostError) -> RelayLedger.Record? {
         do {
             return try ledger.load(name)
         } catch {
             log.warning("Couldn't read where a post went: \(error)")
-            return nil
+            throw .unavailable
         }
     }
 
-    /// Adds `relays` to the record under `name`, with the post's kind and cell.
-    func record(_ relays: Set<URL>, kind: Event.Kind, cell: Geohash, for name: String) {
-        var record = loadRecord(name) ?? RelayLedger.Record()
+    /// Adds `relays` to the record under `name`, with the post's kind and the cell it was signed for, if any.
+    func record(_ relays: Set<URL>, kind: Event.Kind, cell: Geohash?, for name: String) {
+        var record = (try? loadRecord(name)) ?? RelayLedger.Record()
         record.relays.formUnion(relays)
         record.kind = kind.rawValue
-        record.cell = cell.rawValue
+        record.cell = cell?.rawValue
         save(record, as: name)
     }
 
     /// Drops `relays` from the record under `name`: they've answered its withdrawal.
     func unrecord(_ relays: Set<URL>, for name: String) {
-        guard var record = loadRecord(name) else { return }
+        guard var record = try? loadRecord(name) else { return }
         record.relays.subtract(relays)
         save(record, as: name)
     }
