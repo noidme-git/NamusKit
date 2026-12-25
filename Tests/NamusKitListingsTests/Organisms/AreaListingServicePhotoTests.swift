@@ -307,7 +307,7 @@ struct AreaListingServicePhotoTests {
     }
 }
 
-// MARK: - Versions with one date
+// MARK: - Edits in the second of the version before
 
 extension AreaListingServicePhotoTests {
     @Test("An edit made in the second of the version it changes leaves on the host every photo the area serves")
