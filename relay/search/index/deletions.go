@@ -30,8 +30,13 @@ func (x *Index) Delete(request nostr.Event) error {
 		if !nostr.IsEventID(eventID) {
 			continue
 		}
-		x.tombstones.keepDeletion(authored{id: eventID, key: request.PubKey})
-		if e := x.byID[eventID]; e != nil && e.doc.Address.PubKey == request.PubKey {
+		// An event the index doesn't hold may come later, so the request is kept until it does. One it holds goes
+		// now when the request's author made it, and leave keeps its version, which keeps it out from then on; one
+		// another key made, the request never deletes, as an event's ID fixes its author. Neither keeps the request.
+		switch e := x.byID[eventID]; {
+		case e == nil:
+			x.tombstones.keepDeletion(authored{id: eventID, key: request.PubKey})
+		case e.doc.Address.PubKey == request.PubKey:
 			x.leave(e)
 		}
 	}

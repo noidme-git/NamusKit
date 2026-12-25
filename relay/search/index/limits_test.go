@@ -119,6 +119,51 @@ func TestTheIndexForgetsItsOldestTombstonesPastItsLimit(t *testing.T) {
 	}
 }
 
+func TestARequestToDeleteAnEventIsATombstoneOnlyUntilItsEventComes(t *testing.T) {
+	hour := start.Add(time.Hour)
+	older := func(n int) nostr.Event { return version(listing(n, "drill"), 10*n, start.Add(-time.Hour)) }
+	tests := []struct {
+		name       string
+		tombstones int
+		act        func(w *world) // what happens first
+		puts       []nostr.Event  // then these, in turn
+		want       []index.Outcome
+	}{
+		{"two listings held, deleted by ID: a tombstone each, its version", 2, func(w *world) {
+			w.put(listing(1, "drill"))
+			w.put(listing(2, "drill"))
+			w.mustDelete(deletion(seller, hour, []string{"e", id(1)}))
+			w.mustDelete(deletion(seller, hour, []string{"e", id(2)}))
+		}, []nostr.Event{older(1), older(2), listing(1, "drill")},
+			[]index.Outcome{index.Unchanged, index.Unchanged, index.Unchanged}},
+		{"a request naming another key's listing held: none, as it can never delete it", 1, func(w *world) {
+			w.put(listing(1, "drill"))
+			w.put(madeBy(listing(3, "drill"), key(2)))
+			w.mustDelete(deletion(seller, hour, []string{"a", address(1, seller)}))
+			w.mustDelete(deletion(seller, hour, []string{"e", id(3)}))
+		}, []nostr.Event{older(1)}, []index.Outcome{index.Unchanged}},
+		{"a request whose event comes: the event's version takes its place", 2, func(w *world) {
+			w.put(listing(9, "drill"))
+			w.mustDelete(deletion(seller, hour, []string{"a", address(9, seller)}))
+			w.mustDelete(deletion(seller, hour, []string{"e", id(1)}))
+		}, []nostr.Event{listing(1, "drill"), older(9), listing(1, "drill")},
+			[]index.Outcome{index.Deleted, index.Unchanged, index.Unchanged}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			limits := roomy()
+			limits.Tombstones = test.tombstones
+			w := newWorldWith(t, limits)
+			test.act(w)
+			for n, event := range test.puts {
+				if got := w.put(event); got != test.want[n] {
+					t.Errorf("put %d, %s: Put = %q, want %q", n+1, event.ID[60:], got, test.want[n])
+				}
+			}
+		})
+	}
+}
+
 func TestASearchReportsThePostingsItScannedAndStopsAtTheLimit(t *testing.T) {
 	limits := roomy()
 	limits.Postings = 4

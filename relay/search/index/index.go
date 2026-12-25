@@ -117,6 +117,9 @@ func (x *Index) Put(d doc.Doc) Outcome {
 		x.drop(older)
 	}
 	if refusal != "" {
+		// Its version, its address's tombstone now, keeps it out from here on, so its author's request to delete it,
+		// if one is kept, goes first, and leaves its room.
+		x.tombstones.clearDeletion(authored{id: d.ID, key: d.Address.PubKey})
 		x.tombstones.keepVersion(d.Address, versionOf(d))
 		return refusal
 	}

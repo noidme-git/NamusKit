@@ -7,8 +7,8 @@ import (
 )
 
 // tombstone is one thing an index remembers of a document it doesn't hold, so the document isn't taken again: an
-// address that holds no document, whose newest version the tombstones keep, or a key's request to delete an event.
-// One of its two fields is set, and the other is zero.
+// address that holds no document, whose newest version the tombstones keep, or a key's request to delete an event the
+// index doesn't hold. One of its two fields is set, and the other is zero.
 type tombstone struct {
 	address  nostr.Address
 	deletion authored
@@ -16,7 +16,7 @@ type tombstone struct {
 
 // tombstones are an index's tombstones, no more than its limit: past it, they forget the oldest first, the one made
 // or renewed longest ago. They own every version the index keeps of an address that holds no document, and every
-// request to delete an event.
+// request it keeps to delete an event it doesn't hold.
 type tombstones struct {
 	limit    int
 	order    list.List                   // every tombstone, the oldest first
@@ -54,7 +54,17 @@ func (s *tombstones) keepDeletion(request authored) {
 
 // clear takes address's tombstone out, if it has one: the address holds a document now, which carries its version.
 func (s *tombstones) clear(address nostr.Address) {
-	t := tombstone{address: address}
+	s.takeOut(tombstone{address: address})
+}
+
+// clearDeletion takes request, a key's request to delete an event, out, if it's kept: the event came, and its
+// version keeps it out now.
+func (s *tombstones) clearDeletion(request authored) {
+	s.takeOut(tombstone{deletion: request})
+}
+
+// takeOut takes t out, if it's kept.
+func (s *tombstones) takeOut(t tombstone) {
 	if place, isKept := s.places[t]; isKept {
 		s.forget(place)
 	}
