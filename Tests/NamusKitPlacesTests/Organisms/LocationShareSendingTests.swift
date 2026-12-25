@@ -40,6 +40,29 @@ struct LocationShareSendingTests {
         gated.sender.releaseOne()
     }
 
+    @Test("Stopping a share that has ended, its end still on its way, returns once the end has gone")
+    func stopWhileTheEndGoes() async throws {
+        let gated = GatedShareHarness()
+        let (share, sender) = (gated.share, gated.sender)
+        gated.source.report(gated.here())
+        let starting = Task { try await share.start() }
+        await sender.waitForStarts(count: 1)
+        let stopping = Task { await share.stop() }
+        await #expect(throws: PlacesError.cancelled) { try await starting.value }
+
+        // The share has ended, its end waiting behind the first update: stopping it again waits for that end too.
+        let again = Task { () -> [Int] in
+            await share.stop()
+            return sender.finished
+        }
+        await settle()
+        sender.releaseOne()
+        await sender.waitForStarts(count: 2)
+        sender.releaseOne()
+        #expect(await again.value == [0, 1])
+        await stopping.value
+    }
+
     @Test("A move that comes while the first update is on its way is weighed once the first has gone")
     func moveWhileTheFirstUpdateGoes() async throws {
         let gated = GatedShareHarness()

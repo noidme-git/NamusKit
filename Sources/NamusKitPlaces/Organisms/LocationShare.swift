@@ -244,7 +244,8 @@ public actor LocationShare {
     }
 
     /// Ends the share, and returns once its end has been handed to the sender. A share that's starting ends without
-    /// sending anything, and one made but not started ends at once; stopping one that has ended does nothing.
+    /// sending anything, and one made but not started ends at once; stopping one that has ended does nothing, but
+    /// return once its end has been handed over, when that's still on its way.
     ///
     /// An update still on its way to the sender is cancelled, and the end goes once the sender has returned from it.
     public func stop() async {
@@ -264,6 +265,9 @@ public actor LocationShare {
             finishStart(.failure(.cancelled))
         case .sharing:
             await finish(.stopped)
+        case .ended where isEndOnItsWay:
+            log.debug("The share has ended: waiting for its end to go")
+            await waitForEnd()
         case .ended:
             log.debug("Didn't stop the share: it has ended")
         }
