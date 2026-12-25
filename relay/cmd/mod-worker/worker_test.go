@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/sealed"
 	"github.com/noidme-git/NamusKit/relay/spool"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/wrap"
@@ -433,4 +435,82 @@ func TestEachClassTheCatalogueNamesHasAClock(t *testing.T) {
 	if !errors.Is(err, errNoClock) || !strings.HasSuffix(err.Error(), ": "+standard) {
 		t.Fatalf("openWorker = %v, want errNoClock naming %s", err, standard)
 	}
+}
+
+// TestTheStoresKeepNoMaterialPastItsRetention: each round of upkeep leaves the case journal's lines signed; once the
+// instance's retention for cases has passed, it shreds a case's material, and the journal records the case as
+// shredded, so it names none of it; and material a legal hold keeps longer is kept, its case still naming it, until
+// the hold ends, when its case is recorded shredded too.
+func TestTheStoresKeepNoMaterialPastItsRetention(t *testing.T) {
+	r := openTestWorker(t)
+	ctx := context.Background()
+	var numbers []cases.TicketNumber
+	for _, seed := range []string{"reporter", "second-reporter"} {
+		reporter := contracttest.NewMailbox(seed, nil, r.clock.Now, wrap.Options{})
+		id := "report-by-" + seed
+		report, err := reporter.Wrap(ctx, itemReport(id), r.reportKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.opened.worker.takeWrap(ctx, report); err != nil {
+			t.Fatalf("takeWrap: %v", err)
+		}
+		numbers = append(numbers, cases.TicketNumberOf(id))
+	}
+	book, material := r.opened.worker.cases, r.opened.material
+	held, found := book.Get(numbers[1])
+	if !found || len(held.Case.Evidence) != 1 || held.Case.Reporter == "" {
+		t.Fatalf("the case: found %t, naming %d pieces of evidence and reporter %t; want one, and the reporter's "+
+			"contact", found, len(held.Case.Evidence), held.Case.Reporter != "")
+	}
+	evidence := sealed.Ref(held.Case.Evidence[0])
+	if err := material.Hold(evidence, start.Add(60*24*time.Hour), "staff:counsel", readReason(numbers[1])); err != nil {
+		t.Fatal(err)
+	}
+	journalPath := filepath.Join(r.dir, "data", casesFolder, casesFile)
+
+	for _, round := range []struct {
+		after    time.Duration // since the start
+		shredded []bool        // whether each case stands shredded
+	}{{0, []bool{false, false}}, {30 * 24 * time.Hour, []bool{true, false}}, {60 * 24 * time.Hour, []bool{true, true}}} {
+		r.clock.Advance(start.Add(round.after).Sub(r.clock.Now()))
+		if err := r.opened.keep(); err != nil {
+			t.Fatalf("after %s, keep: %v", round.after, err)
+		}
+		for index, number := range numbers {
+			file, _ := book.Get(number)
+			isShredded := !file.Shredded.IsZero() && file.Case.Reporter == "" && file.Case.Evidence == nil
+			if isShredded != round.shredded[index] || !isShredded && (file.Case.Reporter == "" ||
+				len(file.Case.Evidence) != 1) {
+				t.Errorf("after %s, case %d stands shredded %t, naming %d pieces of evidence and reporter %t; "+
+					"want shredded %t", round.after, index, isShredded, len(file.Case.Evidence),
+					file.Case.Reporter != "", round.shredded[index])
+			}
+		}
+		if _, err := material.Get(evidence, "staff:counsel", readReason(numbers[1])); errors.Is(err, sealed.ErrShredded) !=
+			round.shredded[1] {
+			t.Errorf("after %s, reading the held evidence gives %v", round.after, err)
+		}
+		if op := lastOp(t, journalPath); op != "checkpoint" {
+			t.Errorf("after %s, the journal's last line is a %q, want the checkpoint that signs those before it",
+				round.after, op)
+		}
+	}
+}
+
+// lastOp is the op of the last line of the journal at path.
+func lastOp(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written := strings.Split(strings.TrimSpace(string(data)), "\n")
+	var line struct {
+		Op string `json:"op"`
+	}
+	if err := json.Unmarshal([]byte(written[len(written)-1]), &line); err != nil {
+		t.Fatal(err)
+	}
+	return line.Op
 }

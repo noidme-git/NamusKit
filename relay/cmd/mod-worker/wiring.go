@@ -50,7 +50,9 @@ type opened struct {
 	reports  *follow.Follower
 	executor *executor.Executor
 	rights   *rights.Rights
-	closers  []func() error // the last opened first
+	book     *casejournal.Store // the case journal, which keep signs, and records shredded cases in
+	material *sealed.Store      // the sealed store, which keep sweeps
+	closers  []func() error     // the last opened first
 }
 
 // close closes what openWorker opened, the last opened first, and returns the first error.
@@ -116,6 +118,7 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	if err != nil {
 		return nil, err
 	}
+	o.book = book
 	o.closers = slices.Insert(o.closers, 0, book.Close)
 	exportLife := time.Duration(s.profile.ExportLife)
 	if exportLife == 0 {
@@ -130,6 +133,7 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	if err != nil {
 		return nil, err
 	}
+	o.material = material
 	o.closers = slices.Insert(o.closers, 0, material.Close)
 	reportBox := wrap.NewMailbox(keys.report, p.random, p.clock.Now, wrap.Options{})
 	operatorBox := wrap.NewMailbox(keys.operator, p.random, p.clock.Now, wrap.Options{})

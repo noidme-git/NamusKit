@@ -17,13 +17,17 @@ const (
 	firstWait = time.Second
 	// lastWait is the longest a loop waits before it tries again.
 	lastWait = 5 * time.Minute
+	// keepEvery is how long the worker waits between its rounds of upkeep of its stores (keep): an hour, so the case
+	// journal signs its last lines within one.
+	keepEvery = time.Hour
 )
 
 // run runs the worker until ctx ends, and then returns ctx's error: it resumes the plans a stop cut short, beside
 // its other work, as a plan may wait long on a service that's down; it follows the reports wrapped to the report
-// key; it takes the drafts the relay's services write, a pass each draftsEvery; and it takes each report refused as
-// rate-limited again once it's due. A loop that fails tries again after a wait that grows while its failures follow
-// one another, and logs a line that says which loop failed, never what it read.
+// key; it takes the drafts the relay's services write, a pass each draftsEvery; it takes each report refused as
+// rate-limited again once it's due; and it keeps its stores as it starts, and then each keepEvery. A loop that fails
+// tries again after a wait that grows while its failures follow one another, and logs a line that says which loop
+// failed, never what it read.
 func (o *opened) run(ctx context.Context, log func(line string)) error {
 	var group sync.WaitGroup
 	group.Go(func() {
@@ -53,6 +57,20 @@ func (o *opened) run(ctx context.Context, log func(line string)) error {
 	group.Go(func() {
 		o.retry(ctx, "taking the reports refused for their rate again", log, func() error {
 			return o.worker.retakeLater(ctx)
+		})
+	})
+	group.Go(func() {
+		o.retry(ctx, "keeping the stores", log, func() error {
+			for {
+				if err := o.keep(); err != nil {
+					return err
+				}
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-o.worker.clock.After(keepEvery):
+				}
+			}
 		})
 	})
 	group.Wait()
