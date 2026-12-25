@@ -8,15 +8,14 @@ package enum AppliedAccessibilityReading {
     /// Every value `view`'s views applied when drawn under `theme`, inner views first.
     package static func values(in view: some View, theme: Theme = .glass) -> [ViewAccessibility] {
         let recording = Recording()
-        let renderer = ImageRenderer(
-            content: view
+        _ = Stage(
+            view
                 .theme(theme)
                 .overlayPreferenceValue(AppliedAccessibility.self) { values -> Color in
                     recording.values = values
                     return Color.clear
                 }
         )
-        _ = renderer.cgImage
         return recording.values
     }
 
@@ -42,7 +41,7 @@ package final class DrawnAccessibility {
         case escape
     }
 
-    private let renderer: ImageRenderer<AnyView>
+    private let stage: Stage<AnyView>
     private let recording: Recording
     private let theme: Theme
     /// The view as the test gave it, drawn while ``isShown``.
@@ -63,8 +62,8 @@ package final class DrawnAccessibility {
         self.recording = recording
         self.theme = theme
         self.view = AnyView(view)
-        renderer = ImageRenderer(content: Self.recorded(AnyView(view), isShown: true, theme: theme, into: recording))
-        render()
+        stage = Stage(Self.recorded(AnyView(view), isShown: true, theme: theme, into: recording))
+        noteHaptics()
     }
 
     /// Draws `view` in place of what was drawn, as one view whose state carries over: what a test calls with the
@@ -85,7 +84,9 @@ package final class DrawnAccessibility {
     /// state changed, such as after one of its actions ran or its clock moved, before it reads what the view applies.
     @discardableResult
     package func draw() -> CGImage? {
-        render()
+        let image = stage.draw()
+        noteHaptics()
+        return image
     }
 
     /// Every value the drawn views applied, inner views first.
@@ -101,13 +102,14 @@ package final class DrawnAccessibility {
     /// Draws the view again, as a screen's next update does: after its tasks have changed its state, such as an
     /// image's load that finished.
     package func redraw() {
-        render()
+        stage.update()
+        noteHaptics()
     }
 
     /// Draws the view as the test now gives it, shown or taken away.
     private func redrawContent() {
-        renderer.content = Self.recorded(view, isShown: isShown, theme: theme, into: recording)
-        render()
+        stage.show(Self.recorded(view, isShown: isShown, theme: theme, into: recording))
+        noteHaptics()
     }
 
     /// `view` under `theme` while `isShown`, else a clear space that applies nothing, leaving what it applies in
@@ -128,16 +130,13 @@ package final class DrawnAccessibility {
         )
     }
 
-    /// Draws the view as it stands, and adds the haptics that played since the last drawing to ``playedHaptics``.
-    @discardableResult
-    private func render() -> CGImage? {
-        let image = renderer.cgImage
+    /// Adds the haptics that played since the last drawing to ``playedHaptics``.
+    private func noteHaptics() {
         let haptics = recording.haptics
         if haptics.count == lastHaptics.count {
             playedHaptics += zip(lastHaptics, haptics).filter { $0.plays(as: $1) }.map(\.1.event)
         }
         lastHaptics = haptics
-        return image
     }
 
     /// Swipes up, for `.increment`, or down on the first adjustable element whose value `matches`.
