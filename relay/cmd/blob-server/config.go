@@ -17,7 +17,10 @@ import (
 const configVersion = 1
 
 // serverConfig is the server's configuration file, which -config names: where it listens, the proxy it trusts, and
-// its namespaces. Paths are the deployment's; every app's own choices are in its namespace's profile.
+// its namespaces. Paths are the deployment's; every app's own choices are in its namespace's profile. It names no
+// cache purger yet, so each namespace purges with purge.NoCache: no shared cache, such as a CDN, may stand in front of
+// the server until one is configured, or a blob taken down or quarantined stays served from the cache's copy for up to
+// a year.
 type serverConfig struct {
 	// V is the configuration format's version.
 	V int `json:"v"`

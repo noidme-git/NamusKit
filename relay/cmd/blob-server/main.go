@@ -2,8 +2,8 @@
 // request's host picks its namespace, with that namespace's own profile, store and quotas.
 //
 //   - GET and HEAD /<sha256>[.ext] serve a blob the namespace serves, with ranges, its stored type as its
-//     Content-Type, and X-Content-Type-Options: nosniff. At one of its own URLs, which a purge drops, a cache may
-//     keep it a year; anywhere else, nothing.
+//     Content-Type, and X-Content-Type-Options: nosniff. At one of its own URLs a cache may keep it a year, which a
+//     purge drops once a purger is configured (see below); anywhere else, nothing.
 //   - PUT /upload takes a blob from a key its authorization proves, within the quota, hashed as it arrives, and then
 //     checked against the namespace's rules, a few uploads at once across the server, so a client on a slow network
 //     holds no check; HEAD /upload answers the same checks from what the request declares, before any byte is sent
@@ -16,6 +16,11 @@
 //     are the authors of its events. The server reads the events the relay holds through the relay's own scan of its
 //     database, which gives every event of a second, however many an author dates into it, and those that arrive over
 //     the relay's socket; a relay with no scan is read over its socket alone, where the configuration says so.
+//
+// The command configures no cache purger yet: each namespace purges with purge.NoCache, the purger of a server no
+// cache stands in front of. So no shared cache, such as a CDN, may stand in front of the server until a purger for it
+// is configured: a blob taken down or quarantined would stay served from the cache's copy for up to a year, as the
+// year-long Cache-Control at its own URLs lets it.
 //
 // Every refusal carries X-Reason, a reason as package nostr writes one, in fixed words that never repeat what the
 // request held: a refusal by a namespace's rules or its policy gives its id as the rule, after the words its profile

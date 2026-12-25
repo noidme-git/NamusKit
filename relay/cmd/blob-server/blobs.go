@@ -16,7 +16,8 @@ import (
 )
 
 // yearLongCache is the Cache-Control of a blob at one of its own URLs: its bytes never change at its hash, and a
-// purge drops a cache's copy of each of those URLs once the namespace stops serving it.
+// purge drops a cache's copy of each of those URLs once the namespace stops serving it, where a purger is configured.
+// The command configures none yet (purge.NoCache), so no shared cache may stand in front of it until one is.
 const yearLongCache = "public, max-age=31536000, immutable"
 
 // mostListed is the most descriptors one page of a list gives.
