@@ -76,7 +76,7 @@ extension NostrBlockListStore {
             log.debug("The relays hold the list already")
             return .done
         }
-        let date = max(Self.second(of: now()), current.map { $0.event.createdAt.addingTimeInterval(1) } ?? .distantPast)
+        let date = VersionDating.version(after: current?.event.createdAt, madeAt: now())
         let wiped = wipes
         let event: Event
         do throws(SignerError) {
@@ -133,10 +133,5 @@ extension NostrBlockListStore {
             log.error("The relays refused the list: \(public: result.verdict)")
             return .done
         }
-    }
-
-    /// `date` to the whole second before it, as an event's date is.
-    private static func second(of date: Date) -> Date {
-        Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
     }
 }

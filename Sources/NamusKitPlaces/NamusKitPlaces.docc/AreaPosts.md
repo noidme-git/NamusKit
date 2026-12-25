@@ -64,6 +64,12 @@ Withdraw a post by its ``AreaPost/Target``: one version by its ID, or every vers
 withdrawal as an ``AreaPost/Deletion``, which removes only its own author's posts. A version published at the address
 after the withdrawal is served again.
 
+A replaceable post's writes take effect in the order they're made, however soon one follows another, such as an edit
+made in the second the post went up. A reader keeps the lower ID of two versions with one date, and a withdrawal takes
+what's dated up to it, so the service dates a new version after the last version and withdrawal it wrote at the
+address, a second on when the clock hasn't moved that far, and a withdrawal no earlier than the last version it wrote
+there.
+
 ### Reading an area
 
 ```swift

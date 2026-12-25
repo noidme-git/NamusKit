@@ -233,6 +233,7 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/Address``
 - ``UnsignedEvent/deletion(of:kinds:addresses:by:reason:createdAt:)``
 - ``Event/deletionTargets``
+- ``UnsignedEvent/deletionTargets``
 - ``UnsignedEvent/requestToVanish(from:by:reason:createdAt:)``
 - ``VanishScope``
 - ``CurrentEvents``

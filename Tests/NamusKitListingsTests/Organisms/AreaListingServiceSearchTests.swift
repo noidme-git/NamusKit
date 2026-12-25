@@ -209,6 +209,23 @@ extension AreaListingServiceSearchTests {
         #expect(reads.map(\.cover) == [.everywhere, .everywhere])
     }
 
+    @Test("Where listings keep no region code, a region with no cells they're filed in is unsupported, and isn't read")
+    func aRegionTheDeviceCantCheckIsUnsupported() async throws {
+        let fixture = AreaListingFixture(posts: [AreaListingFixture.post(1)], listingsCarryRegionCodes: false)
+        let cell = Geohash(AreaListingFixture.town, length: 5)
+        let codes = ["Not a cell"] + [2, 7].map { Geohash(AreaListingFixture.town, length: $0).rawValue }
+
+        for code in codes {
+            await #expect(throws: ListingsError.unsupported, "\(code)") {
+                try await fixture.service.search(ListingQuery(area: .region(code)), page: nil)
+            }
+        }
+        let results = try await fixture.service.search(ListingQuery(area: .region(cell.rawValue)), page: nil)
+
+        #expect(results.listings.map(\.id.rawValue) == Self.ids(1))
+        #expect(await Self.pageReads(of: fixture.area).map(\.cover) == [AreaCover(cells: [cell])])
+    }
+
     @Test("A region the app knows finds the listings filed in its cells, whatever region they name")
     func knownRegionFindsItsCells() async throws {
         let cell = Geohash(AreaListingFixture.town, length: 5)

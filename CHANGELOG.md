@@ -92,6 +92,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   kept as soon as it's signed so the wipe sends the same one when it runs again, and a relay the pool has none for, such
   as one the app has since dropped, is reached through the pool's `makeRelay` (8c2b6fa3b, baf80b7c8, 03e75ad9c,
   01518b5a4, fccebfe1c, ca1f31539).
+- **NamusKitNostr:** `UnsignedEvent.deletionTargets`, what a deletion request takes, read before it's signed, as
+  `Event.deletionTargets` reads it after (e007072e7).
 - **NamusKitNostr:** relay logins (NIP-42) through any signer, including one kept outside the app that takes a while or
   asks the person: `RelayCredential(signer:loginTags:)`, for `Relay`'s `credentials:` and `setCredentials(_:)`, with
   extra proof tags made for each challenge from its `LoginContext` (`LoginTags`).

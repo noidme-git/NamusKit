@@ -75,25 +75,63 @@ struct ServiceHarness {
     }
 
     /// The service of the notice feed, written through `mapping`, signed by `key` unless `signing` is given, over
-    /// `relays`, the app relay by default, publishing to the app relay.
+    /// `relays`, the app relay by default, publishing to the app relay, and mining on `miningClock`, the test's clock
+    /// by default.
     func service(
         mapping: AreaEventMapping<NoticeCodec> = AreaEventMapping(codec: NoticeCodec()),
         signedBy key: PrivateKey = ServiceSample.alice,
         signing: AreaSigning? = nil,
         over relays: (any RelayService)? = nil,
         configuration: NostrAreaPostService<NoticeCodec>.Configuration = .init(relays: [ServiceSample.relayURL]),
+        miningOn miningClock: (any Clock<Duration>)? = nil,
         log: Log = .disabled
     ) -> NostrAreaPostService<NoticeCodec> {
-        NostrAreaPostService(
+        let miningClock: any Clock<Duration> = miningClock ?? clock
+        return NostrAreaPostService(
             mapping: mapping,
             relays: relays ?? relay,
             signing: signing ?? .single(FakeSigner(key)),
             store: store,
             configuration: configuration,
-            clock: clock,
+            clock: miningClock,
             now: { [clock] in clock.date },
             log: log
         )
+    }
+}
+
+/// Mining's clock over a test's: the first time mining reads it after it starts, at the end of its first round of
+/// tries, the test's clock moves on by `duration`, as on a phone that takes that long to mine, so the service and the
+/// relay see the time pass too. Later readings, a second run's among them, read the test's clock as it is.
+final class MiningClock: Clock, Sendable {
+    typealias Instant = TestInstant
+
+    let clock: ManualClock
+    let duration: Duration
+    private let readings = Mutex(0)
+
+    init(over clock: ManualClock, taking duration: Duration) {
+        self.clock = clock
+        self.duration = duration
+    }
+
+    var now: TestInstant {
+        let reading = readings.withLock { count in
+            count += 1
+            return count
+        }
+        if reading == 2 {
+            clock.advance(by: duration)
+        }
+        return clock.now
+    }
+
+    var minimumResolution: Duration {
+        .zero
+    }
+
+    func sleep(until deadline: TestInstant, tolerance: Duration? = nil) async throws {
+        try await clock.sleep(until: deadline, tolerance: tolerance)
     }
 }
 

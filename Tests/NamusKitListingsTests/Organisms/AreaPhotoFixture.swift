@@ -89,11 +89,10 @@ struct AreaPhotoFixture {
         return try await service.create(in: AreaListingFixture.bicycles.id, content, key: .sample("write-1"))
     }
 
-    /// The seller's edit of `listing` to `content` under the change `key`, a second after the change before, so the
-    /// area dates the new version after the one it replaces: of two versions with one date, an area keeps the first.
+    /// The seller's edit of `listing` to `content` under the change `key`, made at once: in the second of the change
+    /// before, as the area dates the new version after the one it replaces however soon it comes.
     func edited(_ listing: Listing, to content: ListingContent, key: String) async throws -> Listing {
-        clock.advance(by: .seconds(1))
-        return try await service.update(
+        try await service.update(
             listing.id, in: listing.categoryID, to: content, baseRevision: listing.revision, key: .sample(key)
         )
     }

@@ -6,8 +6,8 @@ import Testing
 
 /// The contract every ``AreaPostService`` keeps, as its documentation writes it, checked on the in-memory service:
 /// the author is the signer, reads keep to the cover and the query, ephemeral posts are never stored, expired posts
-/// are never served, a withdrawn address serves nothing up to the withdrawal, a write is answered once for its key,
-/// and a stream ends with its last update.
+/// are never served, a withdrawn address serves nothing up to the withdrawal, a replaceable post's writes take effect
+/// in the order they're made, a write is answered once for its key, and a stream ends with its last update.
 @Suite("In-memory area posts keep the area post service's contract", .timeLimit(.minutes(1)))
 struct InMemoryAreaPostServiceContractTests {
     /// The test's clock, whose date is the service's.
@@ -314,5 +314,53 @@ extension InMemoryAreaPostServiceContractTests {
             }
         }
         #expect(await eventually { service.watcherCount == 0 })
+    }
+}
+
+// MARK: Writes at an address in one second
+
+extension InMemoryAreaPostServiceContractTests {
+    @Test("A replaceable post's new version made in the second of the one before is dated after it, and is served")
+    func newVersionInTheSameSecondIsServed() async throws {
+        let service = makeService()
+        var draft = AreaSample.draft("Bicycle", persistence: .replaceable(AreaSample.key("bicycle")))
+        let first = try #require(try await service.publish(draft, key: AreaSample.writeKey("first")).posted)
+        draft.body = "Bicycle, with lights"
+        let second = try #require(try await service.publish(draft, key: AreaSample.writeKey("second")).posted)
+        let address = try #require(first.address)
+
+        #expect(second.creationDate > first.creationDate)
+        #expect(await service.posts == [second])
+        #expect(try await service.posts([.address(address)]) == [second])
+    }
+
+    @Test("A withdrawal made in the second of a version dated ahead of the clock still takes it")
+    func withdrawalTakesAVersionDatedAhead() async throws {
+        let service = makeService()
+        let draft = AreaSample.draft("Bicycle", persistence: .replaceable(AreaSample.key("bicycle")))
+        _ = try await service.publish(draft, key: AreaSample.writeKey("first"))
+        let second = try #require(try await service.publish(draft, key: AreaSample.writeKey("second")).posted)
+        let address = try #require(second.address)
+        try #require(second.creationDate > clock.date)
+
+        try await service.withdraw([.address(address)], key: AreaSample.writeKey("withdraw"))
+
+        #expect(await service.posts.isEmpty)
+        #expect(try await service.posts([.address(address)]).isEmpty)
+    }
+
+    @Test("A version published in the second its address was withdrawn is dated after the withdrawal, and is served")
+    func versionAfterAWithdrawalInTheSameSecondIsServed() async throws {
+        let service = makeService()
+        let draft = AreaSample.draft("Bicycle", persistence: .replaceable(AreaSample.key("bicycle")))
+        let first = try #require(try await service.publish(draft, key: AreaSample.writeKey("first")).posted)
+        let address = try #require(first.address)
+        try await service.withdraw([.address(address)], key: AreaSample.writeKey("withdraw"))
+
+        let again = try #require(try await service.publish(draft, key: AreaSample.writeKey("again")).posted)
+
+        #expect(again.creationDate > first.creationDate)
+        #expect(await service.posts == [again])
+        #expect(try await service.posts([.address(address)]) == [again])
     }
 }

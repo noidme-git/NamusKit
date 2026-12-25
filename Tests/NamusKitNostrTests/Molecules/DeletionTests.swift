@@ -108,6 +108,19 @@ struct DeletionTests {
         #expect(targets.addresses.isEmpty)
     }
 
+    @Test func anUnsignedDeletionNamesItsTargetsBeforeItsSigned() throws {
+        let note = try makeEvent("old words")
+        let unsigned = try UnsignedEvent.deletion(
+            of: [note.id], kinds: [.textNote], addresses: [listing], by: alice.publicKey, createdAt: fixedNow
+        )
+
+        let targets = try #require(unsigned.deletionTargets)
+        #expect(targets.ids == [note.id])
+        #expect(targets.addresses == [listing])
+        #expect(try unsigned.signed(with: alice).deletionTargets?.addresses == targets.addresses)
+        #expect(UnsignedEvent(author: alice.publicKey, kind: .textNote, createdAt: fixedNow).deletionTargets == nil)
+    }
+
     @Test func anEventOfAnotherKindNamesNoTargets() throws {
         let note = try makeEvent("old words")
         let reply = try makeEvent("a reply", tags: [.event(note.id), .address(listing)])

@@ -31,7 +31,9 @@ import NamusKitPlaces
 ///   bands it reaches when there are few enough, until a page holds ``Policy/pageSize`` matches,
 ///   ``Policy/scanLimit`` posts were read or the area gave an empty page, and checks each listing on the device with
 ///   ``ListingQuery/matches(_:in:currencyCode:locale:areaTolerance:)``. A page holds every match of the posts it read,
-///   so at least ``Policy/pageSize`` of them, or all there were until the scan stopped; there's no total count.
+///   so at least ``Policy/pageSize`` of them, or all there were until the scan stopped; there's no total count. A
+///   region with no cells listings are filed in is read everywhere, each listing's region code checked on the device,
+///   unless the area's listings keep no region code, as on relays, when its search is ``ListingsError/unsupported``.
 /// - **Moves.** Pausing withdraws the post, and resuming publishes it again; closing with a deal publishes it as sold
 ///   for ``Policy/soldLifetime``, and closing without one withdraws it; renewing publishes it for another
 ///   ``Policy/lifetime``. An edit or a move keeps the date it was first posted, and an edit its expiry. Appeals go to
@@ -153,6 +155,8 @@ public actor AreaListingService: ListingService {
     let journal: Journal
     /// The cells of a region a search names.
     let regions: @Sendable (String) -> AreaCover?
+    /// Whether the area's listings keep their region codes, so the device can check a listing's region.
+    let listingsCarryRegionCodes: Bool
     /// Whether a listing is kept out of the results.
     let hiding: @Sendable (Listing) -> Bool
     /// The marketplace's decisions on listings.
@@ -186,6 +190,8 @@ public actor AreaListingService: ListingService {
     ///     listing's region on the device; by default a geohash's text is its one cell
     ///     (``ListingIndexing/cells(ofRegion:)``). A search reads only those of a region's cells that listings are
     ///     filed in, of length 3 to 6.
+    ///   - listingsCarryRegionCodes: Whether the area's listings keep their region codes; true by default. When false,
+    ///     a search by a region with no cells listings are filed in is ``ListingsError/unsupported``.
     ///   - hiding: Whether a listing is kept out of every search and read; none is by default.
     ///   - moderation: The marketplace's decisions on the listings with these identifiers; nil for none.
     ///   - savedListings: Where the person's saved listings are kept, across their devices; nil, the default, leaves
@@ -202,6 +208,7 @@ public actor AreaListingService: ListingService {
         store: some FileStore,
         directory: String = "area-listings",
         regions: @escaping @Sendable (String) -> AreaCover? = ListingIndexing.cells(ofRegion:),
+        listingsCarryRegionCodes: Bool = true,
         hiding: @escaping @Sendable (Listing) -> Bool = { _ in false },
         moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? = nil,
         savedListings: (any SavedListingsSync)? = nil,
@@ -218,6 +225,7 @@ public actor AreaListingService: ListingService {
         self.indexing = indexing
         self.journal = Journal(store: store, directory: directory)
         self.regions = regions
+        self.listingsCarryRegionCodes = listingsCarryRegionCodes
         self.hiding = hiding
         self.moderation = moderation
         self.savedListingsSync = savedListings

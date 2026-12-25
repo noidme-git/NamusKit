@@ -13,10 +13,12 @@ extension AreaListingService {
     /// ``ListingQuery/Sort/relevance``, which the area doesn't rank; the prices and the distance from a search's point
     /// order the page read. A listing the app hides is never among them.
     ///
-    /// - Throws: ``ListingsError/malformed`` for a page mark the area didn't give, and as the area answers.
+    /// - Throws: ``ListingsError/malformed`` for a page mark the area didn't give; ``ListingsError/unsupported`` for a
+    ///   region with no cells listings are filed in when the area's listings keep no region code, before reading
+    ///   anything; and as the area answers.
     public func search(_ query: ListingQuery, page: String?) async throws(ListingsError) -> ListingResults {
         var cursor = try Self.cursor(page)
-        let (cover, check) = reading(query)
+        let (cover, check) = try reading(query)
         let narrowing = indexing.narrowing(of: query)
         var read = AreaFeedState<Listing>(policy: AreaFeedState.Policy(capacity: nil))
         var scanned = 0
@@ -108,11 +110,19 @@ extension AreaListingService {
     /// listings the device checks by distance; a region's own cells, which are the region, so its listings need no
     /// region code; or everywhere, for a region with no cells listings are filed in, whose code the device checks, or
     /// no area at all.
-    private func reading(_ query: ListingQuery) -> (cover: AreaCover, check: ListingQuery) {
+    ///
+    /// - Throws: ``ListingsError/unsupported`` for a region with no cells listings are filed in when the area's
+    ///   listings keep no region code, so the device couldn't check one.
+    private func reading(_ query: ListingQuery) throws(ListingsError) -> (cover: AreaCover, check: ListingQuery) {
         let cover = indexing.cover(of: query, budget: policy.cellBudget, regions: regions)
         var check = query
-        if case .region = query.area, !cover.isEverywhere {
-            check.area = nil
+        if case .region = query.area {
+            if !cover.isEverywhere {
+                check.area = nil
+            } else if !listingsCarryRegionCodes {
+                log.notice("Can't search a region with no cells: the area's listings keep no region code")
+                throw .unsupported
+            }
         }
         return (cover, check)
     }
