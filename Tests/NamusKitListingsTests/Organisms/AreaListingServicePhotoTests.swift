@@ -218,7 +218,7 @@ struct AreaListingServicePhotoTests {
         #expect(await fixture.host.files.count == 2)
     }
 
-    @Test("Deleting a listing whose edit the area holds takes down the photos of both versions")
+    @Test("Deleting a listing whose edit the area held takes down the photos of both versions, served or not")
     func deleteTakesDownWhatAHeldEditDropped() async throws {
         let fixture = AreaPhotoFixture()
         let listing = try await fixture.posted(photos: [1, 2])
@@ -226,6 +226,9 @@ struct AreaListingServicePhotoTests {
         content.photos.removeLast()
         await fixture.area.setHoldsForReview(true)
         _ = try await fixture.edited(listing, to: content, key: "write-2")
+        // Once the post's lifetime is over the area serves no version, so only the journal knows the dropped photo.
+        fixture.clock.advance(by: AreaListingService.Policy.standard.lifetime)
+        #expect(await fixture.servedPhotos(of: listing).isEmpty)
 
         try await fixture.service.delete(listing.id, key: .sample("write-3"))
 
