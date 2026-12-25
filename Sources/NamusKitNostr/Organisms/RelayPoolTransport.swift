@@ -36,8 +36,9 @@ import NamusKitSync
 ///   for is `.rateLimited(retryAfter:)`; no answer, one with no wait, and a relay the pool defers the event at for its
 ///   health, which leaves only that item for later, are `.unavailable`; a refusal, an event the pool kept back as
 ///   expired or too large, and one still too old or short of work once made again are `.refused`. An event that can't
-///   be made because its signer or the store can't answer now, or the send was cancelled, is unavailable; one the
-///   signer refuses, or whose payload `makeEvent` can't read, is refused.
+///   be made because its signer can't answer now, a store is locked, full or slow, or the send was cancelled, is
+///   unavailable; one the signer refuses, whose payload `makeEvent` can't read, or whose store fails in a way that
+///   stays, such as a missing entitlement, is refused, so the outbox gives up on it after its attempts.
 ///
 /// It sends each item under the plan its `plan` gives, at the priority the outbox sends it at.
 ///
@@ -54,8 +55,10 @@ public actor RelayPoolTransport: Outbox.Transport {
     ///     beyond what the app always does.
     /// - Returns: The event, signed.
     /// - Throws: Why the event can't be made, such as a signer's ``SignerError``. A signer that can't be reached,
-    ///   didn't answer in time or was cancelled, a `CancellationError` and a NamusKitCore `CoreError`, such as a
-    ///   store that's locked, leave the item for later; any other error refuses this try.
+    ///   didn't answer in time or was cancelled, a `CancellationError`, and a NamusKitCore `CoreError` that passes
+    ///   with the device's state, `deviceLocked`, `outOfSpace` or `timedOut`, leave the item for later; any other
+    ///   error refuses this try, as does a `CoreError` that stays, such as `missingEntitlement` for a key store the
+    ///   app isn't entitled to.
     public typealias MakeEvent = @Sendable (_ item: Outbox.Item, _ date: Date, _ work: ProofOfWork?) async throws
         -> Event
 
@@ -265,11 +268,13 @@ public actor RelayPoolTransport: Outbox.Transport {
         }
     }
 
-    /// What a failure to make or find an item's event means for the outbox: a signer or a store that can't answer now
-    /// leaves the item for later, and anything else refuses this try.
+    /// What a failure to make or find an item's event means for the outbox: a signer that can't answer now, a send
+    /// that was cancelled, and a store that fails only while the device is locked, full or slow leave the item for
+    /// later; anything else, such as a store the app isn't entitled to, refuses this try.
     static func outcome(ofFailure error: any Error) -> Outbox.SendOutcome {
         switch error {
-        case SignerError.unavailable, SignerError.timedOut, SignerError.cancelled, is CancellationError, is CoreError:
+        case SignerError.unavailable, SignerError.timedOut, SignerError.cancelled, is CancellationError,
+             CoreError.deviceLocked, CoreError.outOfSpace, CoreError.timedOut:
             .unavailable
         default:
             .refused

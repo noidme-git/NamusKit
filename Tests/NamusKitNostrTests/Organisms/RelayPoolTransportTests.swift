@@ -93,6 +93,26 @@ struct RelayPoolTransportTests {
         #expect(await transport.send(Self.item) == outcome)
     }
 
+    /// A store the event is made with that fails as the device is now leaves the item for later; one that fails as it
+    /// always will, such as a build without the keychain entitlement, refuses the try, so the outbox gives up on the
+    /// item after its attempts instead of trying it until it expires.
+    @Test(arguments: [
+        (CoreError.deviceLocked, Outbox.SendOutcome.unavailable),
+        (.timedOut, .unavailable),
+        (.outOfSpace, .unavailable),
+        (.missingEntitlement, .refused),
+        (.permissionDenied, .refused),
+        (.invalidPath("signed-events/"), .refused),
+        (.pathConflict("signed-events"), .refused),
+        (.unexpected(domain: "NSOSStatusErrorDomain", code: -34_018), .refused)
+    ])
+    func eachCoreErrorTellsTheOutboxWhatToDo(error: CoreError, outcome: Outbox.SendOutcome) async {
+        let transport = RelayPoolTransport(relays: relay, store: InMemoryFileStore()) { _, _, _ in throw error }
+
+        #expect(await transport.send(Self.item) == outcome)
+        #expect(await relay.receivedEvents.isEmpty)
+    }
+
     @Test func anEventTheRelayHoldsBackIsAccepted() async {
         await relay.setPolicy { _ in RelayReason("restricted: held for review") }
         let held = RelayReason.Pattern(code: .restricted, wordsStartingWith: "held")
