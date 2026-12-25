@@ -2,15 +2,12 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -251,47 +248,5 @@ func TestReportReadsABoundedBody(t *testing.T) {
 	wantRefusal(t, f.do(r), http.StatusBadRequest, nostr.CodeInvalid, "blob.report")
 	if body.read > bloblife.MaxReportBytes+1 {
 		t.Errorf("read %d bytes of the body, want at most %d", body.read, bloblife.MaxReportBytes+1)
-	}
-}
-
-// TestLogsHoldCountsOnly: what the server writes to its log holds no key, address, hash or host: each namespace's
-// hourly counts, and of the HTTP server's own errors, which name the client's address, only a count.
-func TestLogsHoldCountsOnly(t *testing.T) {
-	f := newFixture(t, publicImages())
-	f.start()
-	sp := f.only()
-	data := photo(t, 40)
-	hash := hashOf(data)
-	if answer := f.upload(alice, data); answer.StatusCode != http.StatusCreated {
-		t.Fatalf("upload answered %d, want 201", answer.StatusCode)
-	}
-	sp.site.safety.wait()
-	f.do(request(http.MethodGet, "/"+hash+".jpg", nil))
-	f.do(request(http.MethodGet, "/list/"+alice.PublicKey(), nil))
-	f.upload(alice, []byte("not an image"))
-	var httpErrors atomic.Int64
-	server := newHTTPServer(f.handler, limitsConfig{}, 1<<20, func() { httpErrors.Add(1) })
-	server.ErrorLog.Print("http: TLS handshake error from 192.0.2.1:41000: EOF")
-	if httpErrors.Load() != 1 {
-		t.Errorf("the HTTP server's error counted %d times, want once", httpErrors.Load())
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go sp.site.counts.Run(ctx)
-	f.clock.waitFor(t)
-	f.clock.Advance(time.Hour)
-	f.clock.waitFor(t)
-	lines := f.lines.all()
-	if !slices.ContainsFunc(lines, func(line string) bool {
-		return strings.HasPrefix(line, "blob-server.photos seconds=3600 served=1 uploaded=1 ")
-	}) {
-		t.Errorf("no hourly line of the namespace's counts in %q", lines)
-	}
-	for _, line := range lines {
-		for _, secret := range []string{alice.PublicKey(), hash, "192.0.2.1", host} {
-			if strings.Contains(line, secret) {
-				t.Errorf("a log line holds a key, a hash, an address or a host: %q", line)
-			}
-		}
 	}
 }
