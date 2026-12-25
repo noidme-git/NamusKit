@@ -97,6 +97,7 @@ func TestCaseRoundTripsStrictly(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Marshal: %v", err)
 			}
+			testkit.CheckSeeds(t, "FuzzParseCase", data)
 			got, err := cases.ParseCase(data)
 			if err != nil {
 				t.Fatalf("ParseCase(%s): %v", data, err)

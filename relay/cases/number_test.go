@@ -33,6 +33,7 @@ func TestATicketNumberIsWorkedOutFromTheID(t *testing.T) {
 func TestATicketNumberReadsBackFromItsText(t *testing.T) {
 	for _, example := range ticketNumbers {
 		number := cases.TicketNumberOf(example.id)
+		testkit.CheckSeeds(t, "FuzzParseTicketNumber", []byte(number.String()))
 		read, err := cases.ParseTicketNumber(number.String())
 		if err != nil || read != number {
 			t.Errorf("ParseTicketNumber(%s) = %v, %v; want %v", number, read, err, number)

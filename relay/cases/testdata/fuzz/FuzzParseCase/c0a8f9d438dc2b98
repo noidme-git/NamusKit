@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"g-1\",\"kind\":\"grievance\",\"trail\":[{\"state\":\"received\",\"at\":1800000000},{\"state\":\"acknowledged\",\"at\":1800000060},{\"state\":\"decided\",\"at\":1800000120},{\"state\":\"reviewing\",\"at\":1800000180},{\"state\":\"decided\",\"at\":1800000240},{\"state\":\"closed\",\"at\":1800000300}]}")
