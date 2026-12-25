@@ -114,11 +114,12 @@ type opener struct {
 	now   func() time.Time
 }
 
-// load reads data, the profile at the opener's scope, as the relay serves by it. It refuses, with strict.Errors listing every refusal at its JSON path, a file strict refuses, a value shaped like a
-// key wherever it stands (config.InlineKey), and a profile that breaks one of the format's rules, each section as
-// its own package checks it, at their paths under the section's: the catalogue's (catalogue.Parse), the documents'
-// (doc.NewBuilder), the ranking's (rank.New), and the budget's (budget.Limits.Check). The format's rules are checked
-// once strict takes the file, so a file strict refuses gives strict's refusals alone.
+// load reads data, the profile at the opener's scope, as the relay serves by it. It refuses, with strict.Errors
+// listing every refusal at its JSON path, a file strict refuses, a value shaped like a key wherever it stands
+// (config.InlineKey), and a profile that breaks one of the format's rules, each section as its own package checks
+// it, at their paths under the section's: the catalogue's (catalogue.Parse), the documents' (doc.NewBuilder), the
+// ranking's (rank.New), and the budget's (budget.Limits.Check). The format's rules are checked once strict takes the
+// file, so a file strict refuses gives strict's refusals alone.
 func (o opener) load(data []byte) (*profile, error) {
 	var file profileFile
 	if err := strict.DecodeFile(data, &file, config.RefuseInlineKeys()); err != nil {

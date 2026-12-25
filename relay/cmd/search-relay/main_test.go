@@ -2,27 +2,86 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"syscall"
 	"testing"
+	"time"
 
+	"github.com/noidme-git/NamusKit/relay/contract"
+	"github.com/noidme-git/NamusKit/relay/control"
+	"github.com/noidme-git/NamusKit/relay/follow"
+	"github.com/noidme-git/NamusKit/relay/follow/followtest"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
+
+// fakeScanFlag, as the test binary's first argument, has the binary act as a relay's scan (TestMain): it prints the
+// events in the file the rest of the argument names that the filter, its next argument, matches.
+const fakeScanFlag = "-fake-scan="
+
+// TestMain runs the tests, or acts as a relay's scan when a test's command runs the binary as one.
+func TestMain(m *testing.M) {
+	if len(os.Args) == 3 && strings.HasPrefix(os.Args[1], fakeScanFlag) {
+		os.Exit(fakeScan(strings.TrimPrefix(os.Args[1], fakeScanFlag), os.Args[2]))
+	}
+	os.Exit(m.Run())
+}
+
+// fakeScan prints the events in the file at path, one event's JSON on each line, newest first, as a relay's scan
+// prints the events it stores: those filter, the JSON its command is given, matches, as many as its limit keeps. It
+// returns its exit code, 1 when it can't.
+func fakeScan(path, filter string) int {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 1
+	}
+	f, err := nostr.ParseFilter([]byte(filter))
+	if err != nil {
+		return 1
+	}
+	var printed int64
+	for line := range bytes.Lines(data) {
+		if f.Limit != nil && printed >= *f.Limit {
+			break
+		}
+		e, err := nostr.ParseEvent(bytes.TrimSuffix(line, []byte("\n")))
+		if err != nil {
+			return 1
+		}
+		if !f.Matches(e) {
+			continue
+		}
+		if _, err := os.Stdout.Write(line); err != nil {
+			return 1
+		}
+		printed++
+	}
+	return 0
+}
 
 // searchModule is the tests' instance's search relay: the test profile, in profiles/, on port 7779 at /search, with
 // the instance's account of it, as the tests' opener gives it.
 const searchModule = `{"module":"search","data":"/var/lib/sample/search","profile":"profiles/search.json",
  "port":7779,"route":{"hostname":"relay.example.org","path":"/search"},
  "nip11":{"name":"Search","description":"Finds listings.","contact":"mailto:operator@example.org"}}`
+
+// relayModule is the tests' instance's relay, on port on loopback.
+func relayModule(port int) string {
+	return `{"module":"relay","data":"/var/lib/sample/relay","port":` + strconv.Itoa(port) + `}`
+}
 
 // writeInstance writes an instance file running modules, a JSON list's items, in a folder of its own, with the test
 // profile and its catalogue in profiles/ beside it, and gives the instance file's path.
@@ -73,77 +132,367 @@ func information(t *testing.T, address string) []byte {
 	return body
 }
 
-func TestTheCommandServesItsInstancesSearchRelayUntilStopped(t *testing.T) {
-	path := writeInstance(t, searchModule)
-	hangups := make(chan os.Signal, 1)
-	listening := make(chan net.Listener, 1)
-	h := host{clock: testkit.NewManualClock(start), hangups: hangups,
-		listen: func(network, address string) (net.Listener, error) {
-			if network != "tcp" || address != loopback(7779) {
-				return nil, fmt.Errorf("listening on %s %s, not on port 7779 on loopback", network, address)
-			}
-			listener, err := net.Listen("tcp", loopback(0))
-			if err == nil {
-				listening <- listener
-			}
-			return listener, err
-		}}
-	ctx, cancel := context.WithCancel(t.Context())
+// serveSocket serves relay over WebSocket on loopback, as a relay serves its own port there, for the command to
+// follow, until the test ends, and gives its port.
+func serveSocket(t *testing.T, relay rawRelay) int {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := ws.Accept(w, r, ws.Options{MaxMessage: 1 << 20, Clock: testkit.NewManualClock(start)})
+		if err != nil {
+			return
+		}
+		relay.serve(conn)
+	}))
+	t.Cleanup(server.Close)
+	return server.Listener.Addr().(*net.TCPAddr).Port
+}
+
+// serve answers one connection's messages as a relay does (NIP-01) until it ends: a REQ with its stored events, as
+// the relay gives them, then EOSE; one with a limit of 0, as a follower's live read sends, with EOSE, then the events
+// that arrive, until a CLOSE or another REQ of its subscription.
+func (r rawRelay) serve(conn *ws.Conn) {
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	var stderr bytes.Buffer // read once run has returned
-	exited := make(chan int, 1)
-	go func() { exited <- run(ctx, []string{"-instance", path}, &stderr, h) }()
-	var address string
+	reads := map[string]context.CancelFunc{}
+	sendEvent := func(subscription string, e follow.Raw) {
+		if message, err := nostr.StoredEventMessage(subscription, e.JSON); err == nil {
+			_ = conn.Write(ws.Text, message)
+		}
+	}
+	for {
+		_, data, err := conn.Read()
+		if err != nil {
+			return
+		}
+		message, err := nostr.ParseClientMessage(data)
+		if err != nil {
+			return
+		}
+		if stop, open := reads[message.Subscription]; open {
+			stop()
+		}
+		if message.Type != nostr.MessageRequest {
+			continue
+		}
+		read, stop := context.WithCancel(ctx)
+		reads[message.Subscription] = stop
+		filter := message.Filters[0]
+		live := filter.Limit != nil && *filter.Limit == 0
+		if live {
+			filter.Limit = nil
+		}
+		events, err := r.RawEvents(read, filter, live)
+		if err != nil {
+			return
+		}
+		if !live {
+			for e, err := range events {
+				if err != nil {
+					break
+				}
+				sendEvent(message.Subscription, e)
+			}
+		}
+		if end, err := nostr.EndOfStoredMessage(message.Subscription); err == nil {
+			_ = conn.Write(ws.Text, end)
+		}
+		if live {
+			go func() {
+				for e, err := range events {
+					if err != nil {
+						return
+					}
+					sendEvent(message.Subscription, e)
+				}
+			}()
+		}
+	}
+}
+
+// command is what the command is run with in a test: an instance whose relay is relay, served on loopback, beside
+// the search relay, with the test profile, a ban list, a control socket in a short folder, and a scan that prints the
+// events in a file.
+type command struct {
+	t       *testing.T
+	path    string // the instance file
+	relay   rawRelay
+	scanned string // the file the scan prints
+	bans    string
+	control string
+}
+
+// newCommand is a command whose relay is relay, and whose scan prints scanned, each an event's bytes, newest first.
+func newCommand(t *testing.T, relay rawRelay, scanned ...[]byte) *command {
+	t.Helper()
+	c := &command{t: t, path: writeInstance(t, relayModule(serveSocket(t, relay))+","+searchModule), relay: relay,
+		control: filepath.Join(shortFolder(t), "search.sock")}
+	dir := filepath.Dir(c.path)
+	c.scanned, c.bans = filepath.Join(dir, "events.jsonl"), filepath.Join(dir, "bans")
+	c.scan(scanned...)
+	writeFile(t, c.bans, nil)
+	return c
+}
+
+// scan has the scan print events from now on, each an event's bytes, newest first.
+func (c *command) scan(events ...[]byte) {
+	c.t.Helper()
+	newestFirst := slices.Clone(events)
+	slices.SortStableFunc(newestFirst, func(a, b []byte) int {
+		return cmp.Compare(rawOf(c.t, b).CreatedAt, rawOf(c.t, a).CreatedAt)
+	})
+	writeFile(c.t, c.scanned, append(bytes.Join(newestFirst, []byte("\n")), '\n'))
+}
+
+// profile writes the instance's search profile.
+func (c *command) profile(edited map[string]any) {
+	c.t.Helper()
+	writeFile(c.t, filepath.Join(filepath.Dir(c.path), "profiles", "search.json"), written(c.t, edited))
+}
+
+// args are the command's arguments: the instance, its control socket, ban list and relay's message limit, then its
+// relay's scan, the test binary as a fake one, unless extra gives -socket-only; then extra.
+func (c *command) args(extra ...string) []string {
+	c.t.Helper()
+	args := []string{"-instance", c.path, "-control", c.control, "-bans", c.bans, "-relay-max-message", "1048576"}
+	if !slices.Contains(extra, "-socket-only") {
+		binary, err := os.Executable()
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		args = append(args, "-scan", string(written(c.t, []string{binary, fakeScanFlag + c.scanned})))
+	}
+	return append(args, extra...)
+}
+
+// running is the command running on its own goroutine, serving on a loopback port of the test's.
+type running struct {
+	address string // where it serves
+	stderr  *bytes.Buffer
+	cancel  context.CancelFunc
+	done    chan struct{} // closed once run returns
+	code    int           // what run returned, once done is closed
+}
+
+// wait waits for run to return, and gives what it returned.
+func (r *running) wait() int {
+	<-r.done
+	return r.code
+}
+
+// start runs the command with args until the test stops it, on clock, its hangups from hangups, and waits for it to
+// listen, which it does once it has read every listing its relay holds, failing the test when it exits first.
+func (c *command) start(args []string, clock *testkit.ManualClock, hangups chan os.Signal) *running {
+	c.t.Helper()
+	listening := make(chan net.Listener, 1)
+	h := host{clock: clock, hangups: hangups, listen: func(network, address string) (net.Listener, error) {
+		if network != "tcp" || address != loopback(7779) {
+			return nil, fmt.Errorf("listening on %s %s, not on port 7779 on loopback", network, address)
+		}
+		listener, err := net.Listen("tcp", loopback(0))
+		if err == nil {
+			listening <- listener
+		}
+		return listener, err
+	}}
+	ctx, cancel := context.WithCancel(c.t.Context())
+	r := &running{stderr: &bytes.Buffer{}, cancel: cancel, done: make(chan struct{})}
+	go func() {
+		r.code = run(ctx, args, r.stderr, h)
+		close(r.done)
+	}()
+	c.t.Cleanup(func() {
+		cancel()
+		r.wait()
+	})
 	select {
 	case listener := <-listening:
-		address = listener.Addr().String()
-	case code := <-exited:
-		t.Fatalf("exited %d:\n%s", code, stderr.String())
+		r.address = listener.Addr().String()
+	case <-r.done:
+		c.t.Fatalf("exited %d:\n%s", r.code, r.stderr.String()) // read once run has returned
 	}
-	if got, want := information(t, address), bytes.TrimSpace(readTestdata(t, "nip11.json")); !bytes.Equal(got, want) {
-		t.Errorf("the document is\n%s\nwant\n%s", got, want)
-	}
-	// The index starts empty: the command doesn't follow its relay yet.
-	conn, err := ws.Dial(t.Context(), "ws://"+address+"/search", ws.DialOptions{Options: ws.Options{MaxMessage: 1 << 20}})
+	return r
+}
+
+// dial opens a client's connection to the running command. The client ends it when the test ends, before the
+// command stops, so that the relay's close as going away, which waits on the test's clock for the client's answer,
+// doesn't wait for a client that no longer reads.
+func (r *running) dial(t *testing.T) *ws.Conn {
+	t.Helper()
+	conn, err := ws.Dial(t.Context(), "ws://"+r.address+"/search",
+		ws.DialOptions{Options: ws.Options{MaxMessage: 1 << 20}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	send(t, conn, ws.Text, `["COUNT","c1",{"search":"drill"}]`)
-	if got, want := receive(t, conn, 1), []string{`["COUNT","c1",{"count":0}]`}; !slices.Equal(got, want) {
+	t.Cleanup(func() { _ = conn.Close(ws.NormalClosure, "", time.Now().Add(ws.DefaultCloseWait)) })
+	return conn
+}
+
+// ask sends message on conn, and gives the relay's next count replies.
+func ask(t *testing.T, conn *ws.Conn, message string, count int) []string {
+	t.Helper()
+	send(t, conn, ws.Text, message)
+	return receive(t, conn, count)
+}
+
+// ownLines are the lines the command wrote, but those its follower wrote, which package follow words.
+func ownLines(stderr string) string {
+	var own strings.Builder
+	for line := range strings.Lines(stderr) {
+		if !strings.HasPrefix(line, "search-relay: follow: ") {
+			own.WriteString(line)
+		}
+	}
+	return own.String()
+}
+
+// testEvents are the bytes of every event in testdata/events.
+func testEvents(t *testing.T) [][]byte {
+	t.Helper()
+	entries, err := os.ReadDir("testdata/events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var events [][]byte
+	for _, entry := range entries {
+		events = append(events, bytes.TrimSuffix(readTestdata(t, "events/"+entry.Name()), []byte("\n")))
+	}
+	return events
+}
+
+// storedReads are the reads of stored events the relay was asked for over its socket.
+func storedReads(relay rawRelay) []followtest.Request {
+	var reads []followtest.Request
+	for _, read := range relay.Requests() {
+		if !read.Live {
+			reads = append(reads, read)
+		}
+	}
+	return reads
+}
+
+func TestTheCommandServesItsInstancesSearchRelayUntilStopped(t *testing.T) {
+	c := newCommand(t, newRawRelay(0), testEvents(t)...)
+	hangups := make(chan os.Signal, 1)
+	r := c.start(c.args(), testkit.NewManualClock(start), hangups)
+	if got, want := information(t, r.address), bytes.TrimSpace(readTestdata(t, "nip11.json")); !bytes.Equal(got,
+		want) {
+		t.Errorf("the document is\n%s\nwant\n%s", got, want)
+	}
+	// It listens once it has read every listing its relay holds, through its scan.
+	conn := r.dial(t)
+	if got, want := ask(t, conn, `["COUNT","c1",{"search":"drill"}]`, 1),
+		[]string{`["COUNT","c1",{"count":3}]`}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+	if reads := storedReads(c.relay); len(reads) > 0 {
+		t.Errorf("the relay's stored events were read over its socket, past its scan: %+v", reads)
+	}
+	if health, err := control.NewClient(c.control).Health(t.Context()); err != nil ||
+		health != (contract.Health{Ready: true, State: "live"}) {
+		t.Errorf("Health = %+v, %v; want ready and live", health, err)
 	}
 	// A hangup loads the profile again: here one that serves each filter at most two events.
 	edited := testProfile(t)
 	edited["budget"] = map[string]any{"maxLimit": 2}
-	writeFile(t, filepath.Join(filepath.Dir(path), "profiles", "search.json"), written(t, edited))
+	c.profile(edited)
 	hangups <- syscall.SIGHUP
-	if got := information(t, address); !bytes.Contains(got, []byte(`"default_limit":2,"max_limit":2,`)) {
+	if got := information(t, r.address); !bytes.Contains(got, []byte(`"default_limit":2,"max_limit":2,`)) {
 		t.Errorf("the document loaded again is\n%s", got)
 	}
 	// SIGINT or SIGTERM ends ctx: the relay closes its connections as going away, and the command exits 0.
-	cancel()
+	r.cancel()
 	if _, _, err := conn.Read(); !isClose(err, ws.GoingAway) {
 		t.Errorf("got %v, want a close going away", err)
 	}
-	if code := <-exited; code != 0 {
+	if code := r.wait(); code != 0 {
 		t.Errorf("exited %d", code)
 	}
 	want := "search-relay: serving\n" +
 		"search-relay: reload search.json: loaded again\n" +
-		"search-relay: the index is rebuilt by the profile loaded again: 0 documents taken, 0 left out\n" +
+		"search-relay: the index is rebuilt by the profile loaded again: 6 documents taken, 0 left out\n" +
 		"search-relay: stopped\n"
-	if got := stderr.String(); got != want {
+	if got := ownLines(r.stderr.String()); got != want {
 		t.Errorf("wrote\n%s\nwant\n%s", got, want)
 	}
 }
 
+// TestTheCommandReadsACrowdedSecondWholeThroughItsScan: the command reads its relay's stored events through the
+// relay's scan, so a second an author dated more listings into than a read over the relay's socket gives is read
+// whole. Its control socket evicts what the moderation names, and reconciles what it holds with what the relay's
+// store holds.
+func TestTheCommandReadsACrowdedSecondWholeThroughItsScan(t *testing.T) {
+	socket := newRawRelay(follow.DefaultPage)
+	events := testEvents(t)
+	for n := range follow.DefaultPage + 2 {
+		events = append(events, listing(1000+n, seller, later, "crowd-"+strconv.Itoa(n), "Crowded "+strconv.Itoa(n)))
+	}
+	socket.storeJSON(t, events...)
+	c := newCommand(t, socket, events...)
+	edited := testProfile(t)
+	edited["index"] = map[string]any{"docs": 1000, "tombstones": 1000, "postings": 1000}
+	edited["budget"] = map[string]any{"maxLimit": 1000}
+	c.profile(edited)
+	r := c.start(c.args(), testkit.NewManualClock(start), nil)
+	conn := r.dial(t)
+	count := `["COUNT","c",{"search":"crowded"}]`
+	if got, want := ask(t, conn, count, 1), []string{`["COUNT","c",{"count":502}]`}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if reads := storedReads(socket); len(reads) > 0 {
+		t.Errorf("the relay's stored events were read over its socket, past its scan: %+v", reads)
+	}
+	client := control.NewClient(c.control)
+	if err := client.Evict(t.Context(), contract.Eviction{IDs: []string{fmt.Sprintf("%064x", 1000)}}); err != nil {
+		t.Fatalf("Evict: %v", err)
+	}
+	if got, want := ask(t, conn, count, 1), []string{`["COUNT","c",{"count":501}]`}; !slices.Equal(got, want) {
+		t.Errorf("after an eviction: got %q, want %q", got, want)
+	}
+	c.scan(slices.Delete(slices.Clone(events), len(events)-1, len(events))...) // the last crowded listing deleted
+	if err := client.Reconcile(t.Context()); err != nil {
+		t.Fatalf("Reconcile: %v", err)
+	}
+	if got, want := ask(t, conn, count, 1), []string{`["COUNT","c",{"count":500}]`}; !slices.Equal(got, want) {
+		t.Errorf("after a reconcile: got %q, want %q", got, want)
+	}
+}
+
+func TestTheCommandReadsARelayWithNoScanOverItsSocket(t *testing.T) {
+	socket := newRawRelay(0)
+	socket.storeJSON(t, testEvents(t)...)
+	c := newCommand(t, socket)
+	r := c.start(c.args("-socket-only"), testkit.NewManualClock(start), nil)
+	if got, want := ask(t, r.dial(t), `["COUNT","c1",{"search":"drill"}]`, 1),
+		[]string{`["COUNT","c1",{"count":3}]`}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if len(storedReads(socket)) == 0 {
+		t.Error("the relay's stored events weren't read over its socket")
+	}
+}
+
 func TestTheCommandRefusesWhatItCantRun(t *testing.T) {
-	path := writeInstance(t, searchModule)
+	c := newCommand(t, newRawRelay(0), testEvents(t)...)
 	noSearch := writeInstance(t, `{"module":"policy","data":"/var/lib/sample/policy","profile":"profiles/policy.json"}`)
-	refusedProfile := writeInstance(t, searchModule)
+	noRelay := writeInstance(t, searchModule)
+	refusedProfile := newCommand(t, newRawRelay(0), testEvents(t)...)
 	edited := testProfile(t)
 	edited["v"] = 2
-	writeFile(t, filepath.Join(filepath.Dir(refusedProfile), "profiles", "search.json"), written(t, edited))
+	refusedProfile.profile(edited)
+	tooSmall := newCommand(t, newRawRelay(0), testEvents(t)...)
+	edited = testProfile(t)
+	edited["index"] = map[string]any{"docs": 3, "tombstones": 100, "postings": 5}
+	tooSmall.profile(edited)
+	without := func(flag string) []string {
+		args := c.args()
+		at := slices.Index(args, flag)
+		return slices.Delete(args, at, at+2)
+	}
+	with := func(flag, value string) []string {
+		args := c.args()
+		args[slices.Index(args, flag)+1] = value
+		return args
+	}
 	tests := []struct {
 		name  string
 		args  []string
@@ -151,18 +500,36 @@ func TestTheCommandRefusesWhatItCantRun(t *testing.T) {
 		code  int
 		wrote string
 	}{
-		{"no instance", nil, false, 2, "search-relay: -instance is required\n" + usage + "\n"},
-		{"an argument that isn't a flag", []string{"-instance", path, "more"}, false, 2,
+		{"no instance", without("-instance"), false, 2, "search-relay: -instance is required\n" + usage + "\n"},
+		{"no control socket", without("-control"), false, 2, "search-relay: -control is required\n" + usage + "\n"},
+		{"no ban list", without("-bans"), false, 2, "search-relay: -bans is required\n" + usage + "\n"},
+		{"no message limit", without("-relay-max-message"), false, 2, "search-relay: -relay-max-message is " +
+			"required: the relay's max_message_length, in bytes\n" + usage + "\n"},
+		{"neither a scan nor -socket-only", without("-scan"), false, 2, "search-relay: -scan is required, unless " +
+			"-socket-only says the relay has none\n" + usage + "\n"},
+		{"a scan and -socket-only", append(c.args(), "-socket-only"), false, 2, "search-relay: -scan and " +
+			"-socket-only together: a relay with a scan is read through it\n" + usage + "\n"},
+		{"a scan that isn't a JSON list", with("-scan", "/usr/local/bin/relay scan"), false, 2, "search-relay: " +
+			"-scan is a JSON list: the scan's binary, by its absolute path, then its arguments\n" + usage + "\n"},
+		{"a scan's binary on a relative path", with("-scan", `["relay","scan"]`), false, 2, "search-relay: -scan " +
+			"is a JSON list: the scan's binary, by its absolute path, then its arguments\n" + usage + "\n"},
+		{"an argument that isn't a flag", append(c.args(), "more"), false, 2,
 			"search-relay: an argument that isn't a flag\n" + usage + "\n"},
-		{"a flag it doesn't take", []string{"-config", path}, false, 2,
+		{"a flag it doesn't take", append(c.args(), "-config", c.path), false, 2,
 			"search-relay: flag provided but not defined: -config\n" + usage + "\n"},
-		{"an instance that isn't there", []string{"-instance", path + ".gone"}, false, 1,
-			"search-relay: open " + path + ".gone: no such file or directory\n"},
-		{"an instance that runs no search relay", []string{"-instance", noSearch}, false, 1,
+		{"an instance that isn't there", with("-instance", c.path+".gone"), false, 1,
+			"search-relay: open " + c.path + ".gone: no such file or directory\n"},
+		{"an instance that runs no search relay", with("-instance", noSearch), false, 1,
 			"search-relay: the instance runs no search relay\n"},
-		{"a profile it refuses", []string{"-instance", refusedProfile}, false, 1,
+		{"an instance that runs no relay", with("-instance", noRelay), false, 1,
+			"search-relay: the instance runs no relay for its search relay to follow\n"},
+		{"a profile it refuses", refusedProfile.args(), false, 1,
 			"search-relay: the profile is refused: $.v: " + string(unknownVersion) + "\n"},
-		{"a port it can't listen on", []string{"-instance", path}, true, 1, "search-relay: the port is taken\n"},
+		{"a ban list that isn't there", with("-bans", c.bans+".gone"), false, 1,
+			"search-relay: the ban list is refused: open " + c.bans + ".gone: no such file or directory\n"},
+		{"an index that can't hold every listing its relay holds", tooSmall.args(), false, 1,
+			"search-relay: " + string(errFull) + "\n"},
+		{"a port it can't listen on", c.args(), true, 1, "search-relay: the port is taken\n"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -177,7 +544,7 @@ func TestTheCommandRefusesWhatItCantRun(t *testing.T) {
 			if code != test.code {
 				t.Errorf("exited %d, want %d", code, test.code)
 			}
-			if got := stderr.String(); got != test.wrote {
+			if got := ownLines(stderr.String()); got != test.wrote {
 				t.Errorf("wrote\n%s\nwant\n%s", got, test.wrote)
 			}
 		})

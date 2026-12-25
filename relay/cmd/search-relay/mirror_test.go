@@ -118,8 +118,11 @@ func newTally() *tally {
 	return &tally{counts: map[string]int{}, added: make(chan struct{}, 1)}
 }
 
-// add counts n under name.
+// add counts n under name, and panics on a name counterNames doesn't give, as package counts does.
 func (c *tally) add(name string, n int) {
+	if !slices.Contains(counterNames(), name) {
+		panic("a count the relay doesn't name: " + name)
+	}
 	c.lock.Lock()
 	c.counts[name] += n
 	c.lock.Unlock()
