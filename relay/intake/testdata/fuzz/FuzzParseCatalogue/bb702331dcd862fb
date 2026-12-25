@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1, \"version\": 3, \"issuedDate\": 1800000000,\n \"languages\": [\"en\"], \"later\": {\"anything\": [1, 2]},\n \"reasons\": [{\"id\": \"spam\", \"title\": {\"en\": \"Spam\", \"fr\": 7}, \"subjects\": [\"item\"], \"colour\": \"red\"}],\n \"clocks\": [{\"id\": \"standard\", \"acknowledgeWithin\": 60, \"escalateWithin\": 120}],\n \"contact\": {\"title\": {\"en\": \"Help\"}, \"hours\": \"always\"}}")
