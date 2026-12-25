@@ -13,24 +13,23 @@ import (
 
 // Index holds a search relay's documents and finds those a query asks for. Make one with New.
 type Index struct {
-	ranker   rank.Ranker
-	limits   Limits
-	now      func() time.Time
-	lock     sync.Mutex
-	next     int                       // the slot of the next document taken
-	held     map[nostr.Address]*entry  // the document held at each address
-	versions map[nostr.Address]version // the newest version seen at each address, whether it's held or gone
-	byID     map[string]*entry         // the documents held, by their events' IDs
-	deleted  map[authored]struct{}     // the events keys asked to delete (NIP-09), whoever made them
-	evicted  evictions                 // what evictions named, kept out for good
-	all      postings                  // every document held
-	words    map[string]postings       // the documents whose fields hold each word key, in any field
-	lengths  map[doc.Field]int         // how many words each field holds, over every document held
-	topics   map[string]postings       // the documents with each topic (t): a category, or one of its ancestors
-	cells    map[string]postings       // the documents with each cell (g), at every length they give
-	labels   map[label]postings        // the documents with each label in the namespace (l)
-	prices   []*entry                  // the documents with a price, as byPrice orders them
-	expiries expiries                  // the documents that expire, the first to expire on top
+	ranker     rank.Ranker
+	limits     Limits
+	now        func() time.Time
+	lock       sync.Mutex
+	next       int                      // the slot of the next document taken
+	held       map[nostr.Address]*entry // the document held at each address
+	byID       map[string]*entry        // the documents held, by their events' IDs
+	tombstones tombstones               // what it remembers of documents it doesn't hold, up to its limit
+	evicted    evictions                // what evictions named, kept out for good
+	all        postings                 // every document held
+	words      map[string]postings      // the documents whose fields hold each word key, in any field
+	lengths    map[doc.Field]int        // how many words each field holds, over every document held
+	topics     map[string]postings      // the documents with each topic (t): a category, or one of its ancestors
+	cells      map[string]postings      // the documents with each cell (g), at every length they give
+	labels     map[label]postings       // the documents with each label in the namespace (l)
+	prices     []*entry                 // the documents with a price, as byPrice orders them
+	expiries   expiries                 // the documents that expire, the first to expire on top
 }
 
 // entry is one document the index holds.
@@ -52,19 +51,18 @@ func New(ranker rank.Ranker, limits Limits, now func() time.Time) (*Index, error
 		return nil, ErrLimits
 	}
 	return &Index{
-		ranker:   ranker,
-		limits:   limits,
-		now:      now,
-		held:     map[nostr.Address]*entry{},
-		versions: map[nostr.Address]version{},
-		byID:     map[string]*entry{},
-		deleted:  map[authored]struct{}{},
-		evicted:  newEvictions(),
-		words:    map[string]postings{},
-		lengths:  map[doc.Field]int{},
-		topics:   map[string]postings{},
-		cells:    map[string]postings{},
-		labels:   map[label]postings{},
+		ranker:     ranker,
+		limits:     limits,
+		now:        now,
+		held:       map[nostr.Address]*entry{},
+		byID:       map[string]*entry{},
+		tombstones: newTombstones(limits.Tombstones),
+		evicted:    newEvictions(),
+		words:      map[string]postings{},
+		lengths:    map[doc.Field]int{},
+		topics:     map[string]postings{},
+		cells:      map[string]postings{},
+		labels:     map[label]postings{},
 	}, nil
 }
 
@@ -108,7 +106,7 @@ func (x *Index) Put(d doc.Doc) Outcome {
 	defer x.lock.Unlock()
 	now := x.now()
 	x.sweep(now)
-	if seen, isSeen := x.versions[d.Address]; isSeen && !versionOf(d).replaces(seen) {
+	if seen, isSeen := x.seen(d.Address); isSeen && !versionOf(d).replaces(seen) {
 		return Unchanged
 	}
 	older := x.held[d.Address]
@@ -116,11 +114,11 @@ func (x *Index) Put(d doc.Doc) Outcome {
 	if refusal == "" && older == nil && len(x.held) >= x.limits.Docs {
 		return Full
 	}
-	x.versions[d.Address] = versionOf(d)
 	if older != nil {
 		x.drop(older)
 	}
 	if refusal != "" {
+		x.tombstones.keepVersion(d.Address, versionOf(d))
 		return refusal
 	}
 	x.hold(d)
@@ -173,13 +171,15 @@ func (x *Index) Count(q query.Query) int {
 	return len(x.find(q))
 }
 
-// hold takes d into every list it belongs in, after every document held before it.
+// hold takes d into every list it belongs in, after every document held before it; its address's tombstone, if it
+// has one, goes, as d carries the address's version now.
 func (x *Index) hold(d doc.Doc) {
 	e := &entry{slot: x.next, doc: d, expiring: notExpiring}
 	e.price, e.priced = amount(d.Price)
 	x.next++
 	x.held[d.Address] = e
 	x.byID[d.ID] = e
+	x.tombstones.clear(d.Address)
 	x.all = x.all.with(e)
 	for _, key := range keysOf(d) {
 		x.words[key] = x.words[key].with(e)
@@ -201,6 +201,21 @@ func (x *Index) hold(d doc.Doc) {
 		x.prices = slices.Insert(x.prices, at, e)
 	}
 	x.expire(e)
+}
+
+// leave drops e, and keeps its version as its address's tombstone, so no older version comes back.
+func (x *Index) leave(e *entry) {
+	x.drop(e)
+	x.tombstones.keepVersion(e.doc.Address, versionOf(e.doc))
+}
+
+// seen gives the newest version the index knows at address: the document's it holds there, or the one the
+// address's tombstone keeps.
+func (x *Index) seen(address nostr.Address) (version, bool) {
+	if e := x.held[address]; e != nil {
+		return versionOf(e.doc), true
+	}
+	return x.tombstones.version(address)
 }
 
 // drop takes e out of every list hold put it in.

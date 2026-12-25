@@ -56,10 +56,10 @@ func expired(d doc.Doc, now time.Time) bool {
 	return !d.Expires.IsZero() && !now.Before(d.Expires)
 }
 
-// sweep drops every document held that has expired at now.
+// sweep drops every document held that has expired at now, keeping each one's version as its address's tombstone.
 func (x *Index) sweep(now time.Time) {
 	for len(x.expiries) > 0 && expired(x.expiries[0].doc, now) {
-		x.drop(x.expiries[0])
+		x.leave(x.expiries[0])
 	}
 }
 

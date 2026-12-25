@@ -48,7 +48,7 @@ func (x *Index) Evict(eviction Eviction) {
 	}
 	for _, e := range slices.Clone(x.all) {
 		if x.evicted.name(e.doc) {
-			x.drop(e)
+			x.leave(e)
 		}
 	}
 }

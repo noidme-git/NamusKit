@@ -21,13 +21,13 @@
 //
 // It holds one document at each address, its newest version, as NIP-01 orders them (nostr.Event.Replaces): made
 // later, or in the same second with the lower ID. It remembers the newest version it has seen at each address after
-// that version goes, so an older one that arrives late, as a follower's backfill gives them newest first, never comes
-// back.
+// that version goes, as a tombstone, so an older one that arrives late, as a follower's backfill gives them newest
+// first, doesn't come back.
 //
 // Delete applies a request to delete events (NIP-09, kind 5) to its author's own documents only: an event named by
 // its ID goes, and an address's versions made up to the request's created_at go; another key's request for them
 // changes nothing, so no key hides another's listing. What a request named stays out when it comes later, as a
-// follower's backfill gives a deletion before the listing it deletes.
+// follower's backfill gives a deletion before the listing it deletes: the request is a tombstone too.
 //
 // Evict drops what a relay's moderation names, whoever made it, as a takedown or a request to vanish asks: events by
 // ID, every version at an address, every event by a key. What an eviction named stays out for good, at any version
@@ -38,9 +38,10 @@
 // expire sit in a min-heap, the first to expire on top, and each call first drops those whose time has come, at it
 // or after. Put doesn't take a document that has expired already.
 //
-// It holds no more documents than its Limits allow, so it stays within the memory its operator gives it: Put refuses
-// a document at an address that holds none while it holds Limits.Docs (Full), and a search relay that rebuilds the
-// index at start refuses to start when a rebuild meets that limit.
+// It holds no more than its Limits allow, so it stays within the memory its operator gives it. Put refuses a document
+// at an address that holds none while it holds Limits.Docs (Full), and a search relay that rebuilds the index at
+// start refuses to start when a rebuild meets that limit. Past Limits.Tombstones, it forgets the oldest tombstone
+// first, and what a forgotten one kept out is taken if it's given again; what evictions name is no tombstone.
 //
 // It works in memory, with no I/O and no logging, and takes the time from the clock it's made with. Goroutines may
 // share an Index: each call holds it alone while it runs.

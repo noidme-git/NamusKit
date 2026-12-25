@@ -30,9 +30,9 @@ func (x *Index) Delete(request nostr.Event) error {
 		if !nostr.IsEventID(eventID) {
 			continue
 		}
-		x.deleted[authored{id: eventID, key: request.PubKey}] = struct{}{}
+		x.tombstones.keepDeletion(authored{id: eventID, key: request.PubKey})
 		if e := x.byID[eventID]; e != nil && e.doc.Address.PubKey == request.PubKey {
-			x.drop(e)
+			x.leave(e)
 		}
 	}
 	for _, text := range request.TagValues("a") {
@@ -43,20 +43,19 @@ func (x *Index) Delete(request nostr.Event) error {
 	return nil
 }
 
-// end ends every version at address made up to upTo, a version with no ID: the document held there goes when it's
-// no newer, and so does any such version that comes later.
+// end ends every version at address made up to upTo, a version with no ID, which the address's tombstone keeps: the
+// document held there goes when it's no newer, and so does any such version that comes later.
 func (x *Index) end(address nostr.Address, upTo version) {
-	if seen, isSeen := x.versions[address]; isSeen && !upTo.replaces(seen) {
+	if seen, isSeen := x.seen(address); isSeen && !upTo.replaces(seen) {
 		return
 	}
-	x.versions[address] = upTo
 	if e := x.held[address]; e != nil {
 		x.drop(e)
 	}
+	x.tombstones.keepVersion(address, upTo)
 }
 
-// isDeleted reports whether d's author asked to delete its event.
+// isDeleted reports whether d's author asked to delete its event, and the request is kept.
 func (x *Index) isDeleted(d doc.Doc) bool {
-	_, isDeleted := x.deleted[authored{id: d.ID, key: d.Address.PubKey}]
-	return isDeleted
+	return x.tombstones.isDeleted(authored{id: d.ID, key: d.Address.PubKey})
 }

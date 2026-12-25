@@ -128,7 +128,7 @@ type world struct {
 
 // roomy are limits no test's index meets, but those that test a limit.
 func roomy() index.Limits {
-	return index.Limits{Docs: 1000}
+	return index.Limits{Docs: 1000, Tombstones: 1000}
 }
 
 // newWorld makes an empty index with roomy limits, as newWorldWith makes one.
