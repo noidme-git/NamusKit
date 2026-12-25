@@ -21,6 +21,7 @@
       {"kinds": [10050], "maxContent": {"bytes": 4096}, "maxTags": 20},
       {"kinds": [5], "maxContent": {"bytes": 1024}}
     ]}},
-    {"rule": "deletion", "options": {"ownOnly": true}}
+    {"rule": "deletion", "options": {"ownOnly": true}},
+    {"rule": "rate", "options": {"network": {"burst": 60, "perSecond": 3}}}
   ]
 }

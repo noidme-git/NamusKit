@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -8,6 +10,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // privateMailboxTemplate is the profile the kit gives for a relay that keeps private messages, beside the plugin that
@@ -31,7 +34,7 @@ func expiration(at time.Time) []string {
 // minutes, nothing else, each tag with one value, 4 KiB of content and dated within a minute either way; DM relay lists
 // (kind 10050) of up to twenty tags and 4 KiB; and deletions (kind 5) that name an event, by address only their
 // author's own, with 1 KiB of reason. It asks no proof of work and reads no content, and it gives each refusal's rule,
-// in the rules' own neutral words.
+// in the rules' own neutral words. Its rate, last, is TestABurstOverTheMailboxsBucketIsRateLimited's.
 func TestThePrivateMailboxTemplate(t *testing.T) {
 	now := clockAt(10, 0, 0)
 	bob := nostrtest.NewSigner("bob").PublicKey()
@@ -126,4 +129,74 @@ func TestThePrivateMailboxTemplate(t *testing.T) {
 		talk(t, p, []exchange{{each.name, newRequest(t, each.event, now, homeAddress), want}})
 	}
 	endQuietly(t, p)
+}
+
+// TestABurstOverTheMailboxsBucketIsRateLimited: under the private mailbox's template, the clients on one network may
+// write 60 events at once, then 3 a second. The rate runs after every other rule, so events an earlier rule refuses,
+// however many, spend none of a network's tokens. The refusal past the bucket is rate-limited, and gives its rule and
+// how long to wait before trying again only when the profile gives rule references, as the template does.
+func TestABurstOverTheMailboxsBucketIsRateLimited(t *testing.T) {
+	template, err := os.ReadFile(privateMailboxTemplate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const ruleRefsOn = `"ruleRefs": true`
+	if strings.Count(string(template), ruleRefsOn) != 1 {
+		t.Fatalf("the template gives %s other than once", ruleRefsOn)
+	}
+	withoutRuleRefs := testkit.TempDir(t, map[string]string{
+		"profile.json": strings.Replace(string(template), ruleRefsOn, `"ruleRefs": false`, 1),
+	})
+	bob := nostrtest.NewSigner("bob").PublicKey()
+	wraps := func(name string, count int, made time.Time, tags ...[]string) []nostr.Event {
+		events := make([]nostr.Event, count)
+		for index := range events {
+			events[index] = signedEvent(t, "wrap", 1059, made, tags, name+" "+strconv.Itoa(index))
+		}
+		return events
+	}
+	unaddressed := wraps("unaddressed", 70, clockAt(10, 0, 0))
+	burst := wraps("sealed", 61, clockAt(10, 0, 0), []string{"p", bob})
+	next := wraps("next", 4, clockAt(10, 0, 0), []string{"p", bob})
+	fromAnotherNetwork := wraps("elsewhere", 1, clockAt(10, 0, 0), []string{"p", bob})[0]
+	for _, each := range []struct {
+		name    string
+		profile string
+		limited string // the refusal past the bucket
+	}{
+		{"the template, which gives rule references", privateMailboxTemplate,
+			"rate-limited: too many events, try again later [rate.network retry=1]"},
+		{"the template without them", filepath.Join(withoutRuleRefs, "profile.json"),
+			"rate-limited: too many events, try again later"},
+	} {
+		t.Run(each.name, func(t *testing.T) {
+			p := startPolicy(t, "--profile", each.profile, "--state", t.TempDir())
+			var exchanges []exchange
+			missing := "invalid: a required tag is missing [tags.missing@p]"
+			if each.profile != privateMailboxTemplate {
+				missing = "invalid: a required tag is missing"
+			}
+			for index, event := range unaddressed {
+				exchanges = append(exchanges, exchange{"refused gift wrap " + strconv.Itoa(index),
+					newRequest(t, event, clockAt(10, 0, 0), homeAddress), refused(event, missing)})
+			}
+			for index, event := range burst[:60] {
+				exchanges = append(exchanges, exchange{"gift wrap " + strconv.Itoa(index) + " of the burst",
+					newRequest(t, event, clockAt(10, 0, 0), neighbourAddress), accepted(event)})
+			}
+			exchanges = append(exchanges,
+				exchange{"the 61st", newRequest(t, burst[60], clockAt(10, 0, 0), homeAddress),
+					refused(burst[60], each.limited)},
+				exchange{"one from another network at once", newRequest(t, fromAnotherNetwork, clockAt(10, 0, 0),
+					otherAddress), accepted(fromAnotherNetwork)})
+			for index, event := range next[:3] {
+				exchanges = append(exchanges, exchange{"gift wrap " + strconv.Itoa(index) + " a second on",
+					newRequest(t, event, clockAt(10, 0, 1), homeAddress), accepted(event)})
+			}
+			exchanges = append(exchanges, exchange{"the fourth a second on", newRequest(t, next[3], clockAt(10, 0, 1),
+				homeAddress), refused(next[3], each.limited)})
+			talk(t, p, exchanges)
+			endQuietly(t, p)
+		})
+	}
 }

@@ -50,7 +50,8 @@
 //     minutes, nothing else, each tag with one value, with 4 KiB of content, dated within a minute either way; DM relay
 //     lists (NIP-17, kind 10050) of up to twenty tags and 4 KiB; and deletions (NIP-09, kind 5) that name an event, by
 //     address only their author's own, with 1 KiB of reason. It asks no proof of work, reads no content, and gives each
-//     refusal's rule in the rules' own words.
+//     refusal's rule in the rules' own words. Last, it lets the clients on one network write 60 events at once, then 3
+//     a second, so an event an earlier rule refuses spends none of a network's tokens.
 //
 // It exits 0 once the relay closes its input; 1 when it can't start, such as for a profile that doesn't build, whose
 // faults it writes each at its JSON path, and when reading its input, writing its output or closing its facts fails;
