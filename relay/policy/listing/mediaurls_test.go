@@ -70,6 +70,21 @@ func TestMediaURLsTakesPhotosOnItsServers(t *testing.T) {
 	}
 }
 
+func TestMediaURLsTakesAPhotoByItsHashInAnyOfItsFolders(t *testing.T) {
+	r, err := listing.NewMediaURLs(listing.MediaURLsConfig{Kinds: []nostr.Kind{listingKind},
+		Prefixes: []string{server, server + "thumbs/"}, Max: 1, HashInPath: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, has := check(r, input(listingKind, photo(server+"thumbs/"+hash)...)); has {
+		t.Errorf("got %v, want no objection to a photo named by its hash in the folder of the second prefix", v)
+	}
+	if v, want := first(check(r, input(listingKind, photo(server+"other/"+hash)...))),
+		refusal(hashWords, "mediaurls.hash", "image"); v != want {
+		t.Errorf("got %v, want %v: a folder no prefix names", v, want)
+	}
+}
+
 func TestMediaURLsRefusesPhotosOffItsServers(t *testing.T) {
 	var four [][]string
 	for _, digit := range []string{"1", "2", "3", "4"} {
@@ -123,6 +138,49 @@ func TestMediaURLsReadsOnlyItsKindsAndTags(t *testing.T) {
 	in = input(listingKind, []string{"image", server + hash}, []string{"image", server + "other"})
 	if v, want := first(check(r, in)), refusal("one photo", "photos.max", "image"); v != want {
 		t.Errorf("got %v, want %v", v, want)
+	}
+}
+
+func TestMediaURLsChecksEveryAddressOfAPhoto(t *testing.T) {
+	foreign := "https://elsewhere.example.net/" + hash
+	thumb := server + strings.Repeat("1", 64) + ".jpg"
+	tests := []struct {
+		name   string
+		hashes bool     // whether the rule requires each address to be a hash
+		imeta  []string // the photo's imeta fields, after its url
+		want   string   // the rule, after "mediaurls.", or empty for no objection
+	}{
+		{"its other addresses on the server", true, []string{"x " + hash, "thumb " + thumb,
+			"image " + photoNumbered("2"), "fallback " + server + hash + ".jpg"}, ""},
+		{"a foreign fallback", true, []string{"fallback " + foreign}, "host"},
+		{"a foreign thumb", true, []string{"thumb " + foreign}, "host"},
+		{"a foreign preview", true, []string{"image " + foreign}, "host"},
+		{"a foreign fallback with no hashes required", false, []string{"fallback " + foreign}, "host"},
+		{"a thumb not named by a hash", true, []string{"thumb " + server + "thumb.jpg"}, "hash"},
+		{"an x that isn't the url's hash", true, []string{"x " + strings.Repeat("0", 64)}, "hash"},
+		{"an x in capitals", true, []string{"x " + strings.ToUpper(hash)}, "hash"},
+		{"an x with no hashes required", false, []string{"x " + strings.Repeat("0", 64)}, ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			r, err := listing.NewMediaURLs(listing.MediaURLsConfig{Kinds: []nostr.Kind{listingKind},
+				Prefixes: []string{server}, Max: 1, HashInPath: test.hashes})
+			if err != nil {
+				t.Fatal(err)
+			}
+			imeta := append([]string{"imeta", "url " + server + hash}, test.imeta...)
+			v, has := check(r, input(listingKind, []string{"image", server + hash}, imeta))
+			if test.want == "" {
+				if has {
+					t.Errorf("got %v, want no objection: a photo's other addresses are the same photo", v)
+				}
+				return
+			}
+			words := map[string]string{"host": hostWords, "hash": hashWords}[test.want]
+			if want := refusal(words, "mediaurls."+test.want, "imeta"); !has || v != want {
+				t.Errorf("got %v (%v), want %v", v, has, want)
+			}
+		})
 	}
 }
 

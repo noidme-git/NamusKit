@@ -34,8 +34,9 @@ const (
 	NotACell Problem = "not a geohash cell"
 	// NotAURL is an image that isn't an http or https URL with a host and no user.
 	NotAURL Problem = "not an http or https URL"
-	// NotMediaInfo is an imeta that isn't one url and fields, each a name and a value.
-	NotMediaInfo Problem = "not one url and fields, each a name and a value"
+	// NotMediaInfo is an imeta that isn't fields, each a name and a value, with one url and at most one x, and every
+	// address a URL.
+	NotMediaInfo Problem = "not fields each a name and a value, with one url, at most one x, and URLs for addresses"
 )
 
 // FieldError is one field of a listing that isn't as NIP-99 gives it.

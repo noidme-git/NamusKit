@@ -43,7 +43,8 @@ const listingsProfile = `{
     {"rule": "mediaurls", "options": {"kinds": [30402], "prefixes": ["https://blobs.example.org/"], "max": 3}},
     {"rule": "catalogue", "options": {"kinds": [30402], "file": "@catalogue.json"}},
     {"rule": "price", "options": {"kinds": [30402], "file": "@catalogue.json", "currencies": ["XYZ"],
-     "frequencies": ["month"], "maxDigits": 2, "outside": "hold", "words": {"missing": "add a price"}}}
+     "frequencies": ["month"], "maxDigits": 10, "maxDecimals": 2, "outside": "hold",
+     "words": {"missing": "add a price"}}}
   ]
 }`
 
@@ -66,6 +67,10 @@ func TestRegisterMakesTheRulesAProfileNames(t *testing.T) {
 		{"a chain with a gap", listed([]string{"t", "drums"}, price("120", "XYZ")),
 			"invalid: not one category and its parents [catalogue.category@t]"},
 		{"no price, in the profile's words", listed(drums), "invalid: add a price [price.missing@price]"},
+		{"a price with more digits than the profile takes", listed(drums, price("10000000000", "XYZ")),
+			"invalid: a price has more digits than accepted [price.digits@price]"},
+		{"a price with more decimals than the profile takes", listed(drums, price("120.001", "XYZ")),
+			"invalid: a price has more decimals than accepted [price.decimals@price]"},
 		{"a price below its band, in the profile's words for a hold", listed(drums, price("1", "XYZ")),
 			"restricted: waiting for a moderator [hold.price]"},
 	}
@@ -103,13 +108,14 @@ func TestRegisterRefusesEachFaultAtItsPath(t *testing.T) {
 		{"the catalogue written in", `{"rule": "catalogue", "options": {"kinds": [30402], "catalogue": {}}}`, 0,
 			strict.Errors{{Path: "$.rules[0].options.catalogue", Problem: strict.UnknownKey}}},
 		{"every fault of a price at once",
-			`{"rule": "price", "options": {"maxDigits": -1, "words": {"form": "two\nlines"}}}`, 0,
+			`{"rule": "price", "options": {"maxDigits": 0, "maxDecimals": -1, "words": {"form": "two\nlines"}}}`, 0,
 			strict.Errors{
 				{Path: "$.rules[0].options.words.form", Problem: profile.BadWords},
 				{Path: "$.rules[0].options.kinds", Problem: listing.NoKinds},
 				{Path: "$.rules[0].options.file", Problem: listing.NoCatalogue},
 				{Path: "$.rules[0].options.currencies", Problem: listing.NoCurrencies},
 				{Path: "$.rules[0].options.maxDigits", Problem: listing.BadMaxDigits},
+				{Path: "$.rules[0].options.maxDecimals", Problem: listing.BadMaxDecimals},
 			}},
 		{"a catalogue rule's words", `{"rule": "catalogue", "options": {"kinds": [30402], "file": "@catalogue.json",
 			"words": {"label": "a label [catalogue.label]"}}}`, 0,

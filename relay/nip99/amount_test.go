@@ -85,3 +85,28 @@ func TestAmountDecimalsAreTheDigitsAfterItsPointAsWritten(t *testing.T) {
 		t.Error("the zero Amount has no decimals")
 	}
 }
+
+func TestAmountWholeDigitsAreTheDigitsBeforeItsPoint(t *testing.T) {
+	tests := []struct {
+		text string
+		want int
+	}{
+		{"0", 1},
+		{"0.05", 1},
+		{"7", 1},
+		{"1500", 4},
+		{"1500.50", 4},
+		{"9999999999.99", 10},
+		{"10000000000", 11},
+		{strings.Repeat("9", 32), 32},
+	}
+	for _, test := range tests {
+		if got := mustAmount(t, test.text).WholeDigits(); got != test.want {
+			t.Errorf("%s: got %d digits before the point, want %d", test.text, got, test.want)
+		}
+	}
+	var none nip99.Amount
+	if none.WholeDigits() != 0 {
+		t.Error("the zero Amount has no digits")
+	}
+}
