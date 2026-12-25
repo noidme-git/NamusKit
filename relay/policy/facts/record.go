@@ -39,7 +39,8 @@ func (s *Store) decide(l line) error {
 }
 
 // record writes l at the journal's end. When the journal is behind, a snapshot of every fact replaces it first, so
-// no line follows one the journal lacks. A line the journal couldn't take leaves it behind. The caller holds the lock.
+// no line follows one the journal lacks. A line the journal couldn't take leaves it behind, and the next write tries
+// a snapshot. The caller holds the lock.
 func (s *Store) record(l line) error {
 	if s.behind {
 		if err := s.compact(); err != nil {
@@ -47,7 +48,7 @@ func (s *Store) record(l line) error {
 		}
 	}
 	if err := s.journal.Append(l); err != nil {
-		s.behind = true
+		s.behind, s.retryAt = true, 0
 		return err
 	}
 	s.lines++
@@ -67,7 +68,8 @@ func (s *Store) compactWhenDue() {
 
 // compact replaces the journal's lines with a snapshot of the facts, which leaves out the held events that have
 // lapsed. A snapshot costs work and memory in proportion to every fact, so after one fails, the store tries the next
-// once the bound's number of writes has gone by, but for a moderator's decision. The caller holds the lock.
+// at the next write, then two writes on, then four, the wait doubling up to its bound, but for a moderator's
+// decision, which tries at once; a snapshot that works ends the wait. The caller holds the lock.
 func (s *Store) compact() error {
 	s.state.prune(s.now())
 	written := 0
@@ -80,10 +82,11 @@ func (s *Store) compact() error {
 		}
 	})
 	if err != nil {
-		s.retryAt = s.writes + s.bound
+		s.wait = min(max(2*s.wait, 1), s.bound)
+		s.retryAt = s.writes + s.wait
 		return err
 	}
-	s.lines, s.behind, s.retryAt = written, false, 0
+	s.lines, s.behind, s.retryAt, s.wait = written, false, 0, 0
 	return nil
 }
 

@@ -19,11 +19,12 @@
 // the write before.
 //
 // A write the disk refuses is still answered from memory, as the chain decided, and the journal is behind until a later
-// write puts a snapshot of every fact in its place: the next write, or, once a snapshot fails too, the first after
-// Options.Bound more writes, so a disk that keeps refusing costs one snapshot for each Options.Bound writes, not one
-// for each write. A moderator's decision tries a snapshot at once. A journal that holds Options.Bound lines, and twice
-// the lines a snapshot of the facts takes, is compacted to that snapshot, so it grows with the facts, not with the
-// writes.
+// write puts a snapshot of every fact in its place. The next write tries one; after a snapshot fails, the store tries
+// again at the next write, then two writes on, then four, the wait doubling up to Options.Bound writes, and a snapshot
+// that works ends the wait. So once the disk takes writes again, the journal soon catches up, and a disk that keeps
+// refusing costs one snapshot for each Options.Bound writes, not one for each write. A moderator's decision tries a
+// snapshot at once. A journal that holds Options.Bound lines, and twice the lines a snapshot of the facts takes, is
+// compacted to that snapshot, so it grows with the facts, not with the writes.
 //
 // It logs nothing but what it recovers from, through Options.Log, and never a key, an ID, an address or what an event
 // holds.
@@ -55,8 +56,9 @@ type Options struct {
 	// Now is the store's clock, which its answers about what has lapsed are as of; nil means the system's.
 	Now func() time.Time
 	// Bound is how many lines the journal holds before it's compacted: once it holds Bound lines, and twice the
-	// lines a snapshot of the facts takes, the snapshot replaces them. After a snapshot fails, it's also how many
-	// writes the store makes before it tries another. Zero means DefaultBound.
+	// lines a snapshot of the facts takes, the snapshot replaces them. It's also the longest wait between tries of a
+	// snapshot that fails: the store tries again at the next write, then two writes on, then four, the wait doubling
+	// up to Bound writes. Zero means DefaultBound.
 	Bound int
 	// Files are where the journal is kept; nil means the system's (journal.SystemFiles).
 	Files journal.Files
@@ -82,7 +84,8 @@ type Store struct {
 	lines   int  // the lines the journal holds after its header
 	behind  bool // a write the journal couldn't take is in memory alone, until a snapshot replaces the journal
 	writes  int  // the writes the store made since it opened
-	retryAt int  // after a snapshot failed, the writes the store makes before it tries another
+	retryAt int  // after a snapshot failed, the count of writes at which the store tries another
+	wait    int  // the writes from the last failed snapshot to the next try: 1, doubling to bound; 0 once one works
 }
 
 // Open opens the store o describes, replaying its journal, or making one when there's none. It returns the journal's

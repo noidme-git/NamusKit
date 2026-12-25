@@ -186,7 +186,7 @@ func TestAWriteTheDiskRefusedIsRecordedWithTheNext(t *testing.T) {
 	checkLogGivesNoFact(t, logged, o.Dir)
 }
 
-func TestWhileTheDiskRefusesASnapshotIsTriedOnceABound(t *testing.T) {
+func TestWhileTheDiskRefusesSnapshotTriesBackOffToTheBound(t *testing.T) {
 	clock := testkit.NewManualClock(noon)
 	o := options(t.TempDir(), clock)
 	o.Bound = 5
@@ -201,30 +201,31 @@ func TestWhileTheDiskRefusesASnapshotIsTriedOnceABound(t *testing.T) {
 			store.SetAddress(addressOf(carol, strconv.Itoa(index)), policy.AddressFacts{Category: "homes"})
 		}
 	}
-	// Twelve writes the disk refuses. The first leaves the journal behind, the second tries a snapshot, and once that
-	// fails, the store tries the next after five more writes, the bound: at the seventh and the twelfth. Each try
-	// costs work in proportion to every fact, so one a write would hold up every write after it.
+	// Twelve writes the disk refuses. The first leaves the journal behind, and the second tries a snapshot. Each try
+	// that fails doubles the writes before the next, from one up to the bound of five: tries at the second, third,
+	// fifth and ninth writes. Each try costs work in proportion to every fact, so one a write would hold up every
+	// write after it.
 	disk.failing = true
 	carols(0, 12)
-	if disk.refused != 4 {
-		t.Errorf("the disk was asked %d times, want 4: the first write, then a snapshot at once and each five writes",
+	if disk.refused != 5 {
+		t.Errorf("the disk was asked %d times, want 5: the first write, then snapshots at the 2nd, 3rd, 5th and 9th",
 			disk.refused)
 	}
-	if len(logged) != 4 {
+	if len(logged) != 5 {
 		t.Errorf("logged %d lines, want one for each time the disk refused: %q", len(logged), logged)
 	}
 	if live := store.Live(carol.Signer.PublicKey(), "homes"); live != 12 {
 		t.Errorf("%d of the writes the disk refused are answered, want all 12, from memory", live)
 	}
 
-	// The disk takes writes again: the try five writes after the last records every write it missed.
-	disk.failing = false
-	carols(12, 16)
-	if disk.refused != 4 || len(logged) != 4 {
-		t.Errorf("the disk was asked %d times, and %d lines logged, before the next try: want 4 and 4",
-			disk.refused, len(logged))
+	// The wait stops growing at the bound: the try after the ninth write's is five writes on, at the fourteenth.
+	carols(12, 13)
+	if disk.refused != 5 {
+		t.Errorf("by the 13th write the disk was asked %d times, want 5: the next try waits the bound", disk.refused)
 	}
-	carols(16, 17)
+	// The disk takes writes again: that try records every write the journal missed.
+	disk.failing = false
+	carols(13, 14)
 	want := answers(store)
 	if err := store.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
@@ -233,10 +234,75 @@ func TestWhileTheDiskRefusesASnapshotIsTriedOnceABound(t *testing.T) {
 	if got := answers(again); !slices.Equal(got, want) {
 		t.Errorf("once a snapshot succeeded, the store opened again answers\n%s\nwant\n%s", lines(got), lines(want))
 	}
-	if live := again.Live(carol.Signer.PublicKey(), "homes"); live != 17 {
-		t.Errorf("after a restart %d of carol's writes are kept, want 17", live)
+	if live := again.Live(carol.Signer.PublicKey(), "homes"); live != 14 {
+		t.Errorf("after a restart %d of carol's writes are kept, want 14: the try at the 14th records them", live)
+	}
+	if len(logged) != 5 {
+		t.Errorf("logged %d lines, want 5: a snapshot that succeeds logs nothing", len(logged))
 	}
 	checkLogGivesNoFact(t, logged, o.Dir)
+}
+
+func TestWritesAfterTheDiskTakesWritesAgainOutlastARestart(t *testing.T) {
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock) // the default bound
+	disk := &failingFiles{Files: journal.SystemFiles()}
+	o.Files = disk
+	store := open(t, o)
+	commitMorning(store)
+	// The disk refuses a write, and the snapshot the next write tries, then takes writes again.
+	disk.failing = true
+	store.SetAddress(addressOf(carol, "refused"), policy.AddressFacts{Category: "homes"})
+	store.SetAddress(addressOf(carol, "refused too"), policy.AddressFacts{Category: "homes"})
+	disk.failing = false
+	store.Hold(carol.Input(desk, noon), heldReasons)
+	for index := range 100 {
+		store.SetAddress(addressOf(carol, strconv.Itoa(index)), policy.AddressFacts{Category: "homes"})
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	again := open(t, options(o.Dir, clock))
+	if live := again.Live(carol.Signer.PublicKey(), "homes"); live != 102 {
+		t.Errorf("after a restart %d of carol's addresses are kept, want all 102", live)
+	}
+	if _, held := again.Held(idOf(carol, desk)); !held {
+		t.Error("after a restart the desk isn't held: the hold made once the disk took writes again was lost")
+	}
+}
+
+func TestAWriteRefusedAfterCompactionsFailedIsRecordedWithTheNext(t *testing.T) {
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock)
+	o.Bound = 4
+	disk := &failingFiles{Files: journal.SystemFiles()}
+	o.Files = disk
+	store := open(t, o)
+	// The folder refuses renames, so each compaction fails, and the store tries them less often, up to every fourth
+	// write; the journal still takes every write.
+	disk.renamesFail = true
+	for hour := range 20 {
+		store.SetAddress(addressOf(alice, "phone"), policy.AddressFacts{Category: "phones",
+			Expires: start.Add(time.Duration(hour+1) * time.Hour)})
+	}
+	// Then the disk refuses a write, and takes the next: that one puts a snapshot in place, whatever the wait between
+	// compactions.
+	disk.renamesFail, disk.failing = false, true
+	store.SetAddress(addressOf(carol, "refused"), policy.AddressFacts{Category: "homes"})
+	disk.failing = false
+	store.SetAddress(addressOf(carol, "next"), policy.AddressFacts{Category: "homes"})
+	want := answers(store)
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	again := open(t, options(o.Dir, clock))
+	if got := answers(again); !slices.Equal(got, want) {
+		t.Errorf("after a restart the store answers\n%s\nwant\n%s", lines(got), lines(want))
+	}
+	if live := again.Live(carol.Signer.PublicKey(), "homes"); live != 2 {
+		t.Errorf("after a restart %d of carol's addresses are kept, want both: the write after the refused one "+
+			"waited for the compactions' next try", live)
+	}
 }
 
 func TestARenameTheDiskRefusedIsLoggedWithoutItsFolder(t *testing.T) {
