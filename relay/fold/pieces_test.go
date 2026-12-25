@@ -74,7 +74,7 @@ func TestDigit(t *testing.T) {
 		{"a negative circled digit", '❶', 1, true},
 		{"a double circled digit", '⓽', 9, true},
 		{"a circled digit, which the fold makes its digit anyway", '③', 3, true},
-		{"a superscript digit", '²', 2, true},
+		{"a superscript digit, which the fold makes its digit anyway", '²', 2, true},
 		{"a Han numeral", '五', 5, true},
 		{"the ideographic zero", '〇', 0, true},
 		{"a Han numeral for accounts", '壹', 1, true},

@@ -6,7 +6,8 @@ const digitRecord = 13
 
 // Digit gives the digit, 0 to 9, that a code point stands for: its numeric value in Unicode 17.0.0, the values
 // Unihan gives Han characters included, when that's a whole number from 0 to 9. So "7", "५" and "௨" are digits, as
-// are "❶", "²", "Ⅰ" and "五", which no fold makes a decimal digit; "⑩" and "½" aren't.
+// are "❶", "Ⅰ" and "五", which no fold makes a decimal digit, and "²" and "③", which the fold already makes one; "⑩"
+// and "½" aren't.
 func Digit(r rune) (int, bool) {
 	if '0' <= r && r <= '9' {
 		return int(r - '0'), true
