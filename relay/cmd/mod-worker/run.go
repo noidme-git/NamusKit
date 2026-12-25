@@ -57,7 +57,7 @@ func (o *opened) run(ctx context.Context, log func(line string)) error {
 	})
 	group.Go(func() {
 		o.retry(ctx, "taking the reports refused for their rate again", log, func() error {
-			return o.worker.retakeLater(ctx)
+			return o.worker.later.retake(ctx, o.worker.clock, o.worker.takeWrap)
 		})
 	})
 	group.Go(func() {

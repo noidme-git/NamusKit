@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"sync"
 	"time"
 
@@ -66,7 +67,7 @@ func (s stuck) Unwrap() error {
 // takeWrap takes wrap, a gift wrap made for the report key, as the worker's follower hands it on, and carries out
 // what its case asks next. It returns an error only for a failure trying again may mend, such as a store or the
 // relay that failed, which stops the follower, so it reads the wrap again after a wait; a wrap refused as
-// rate-limited it takes again once its RetryAfter has passed.
+// rate-limited it holds (later), to take again once its RetryAfter has passed.
 func (w *worker) takeWrap(ctx context.Context, wrap nostr.Event) error {
 	result, err := w.intake.Wrap(ctx, wrap, intake.Origin{})
 	if err != nil {
@@ -289,10 +290,13 @@ func (w *worker) deleteWrap(ctx context.Context, step plans.Step) error {
 }
 
 // later holds the wraps intake refused as rate-limited, each until it may be taken again, at most mostLater of them:
-// past that, it lets the latest go, which stays on the relay for the worker's next backfill, after a restart.
+// past that, it lets each new one go. It's the worker's memory alone. A wrap it lets go, and those it holds when the
+// worker stops, stay on the relay, as nothing deleted them; but the reports' follower moved past each once the worker
+// took it, so it reads one again only when its next read, from its resume point less its margin (package follow),
+// still reaches the wrap's date, which isn't certain: until then, the report gets no answer and opens no case.
 type later struct {
 	lock  sync.Mutex
-	held  []delayed     // the earliest first
+	held  []delayed     // the earliest first, and of those held until the same time, the first held first
 	wake  chan struct{} // holds a signal when held has changed
 	count int           // the most it holds; zero means mostLater
 }
@@ -306,7 +310,7 @@ type delayed struct {
 // mostLater is how many rate-limited wraps the worker holds at most.
 const mostLater = 10_000
 
-// put holds wrap until until, unless it holds as many as it may.
+// put holds wrap until until, after those held until then or before, unless it holds as many as it may.
 func (l *later) put(wrap nostr.Event, until time.Time) {
 	l.lock.Lock()
 	defer l.lock.Unlock()
@@ -317,8 +321,30 @@ func (l *later) put(wrap nostr.Event, until time.Time) {
 	if len(l.held) >= most {
 		return
 	}
-	at, _ := slices.BinarySearchFunc(l.held, until, func(d delayed, t time.Time) int { return d.until.Compare(t) })
+	at := sort.Search(len(l.held), func(i int) bool { return l.held[i].until.After(until) })
 	l.held = slices.Insert(l.held, at, delayed{wrap: wrap, until: until})
+	l.changed()
+}
+
+// restore holds wraps again, in order, until until, a time due gave them for, before those held until then or later:
+// it takes back the wraps due gave that weren't taken. It holds them whatever its count, as it held them before.
+func (l *later) restore(wraps []nostr.Event, until time.Time) {
+	if len(wraps) == 0 {
+		return
+	}
+	l.lock.Lock()
+	defer l.lock.Unlock()
+	back := make([]delayed, 0, len(wraps)+len(l.held))
+	for _, wrap := range wraps {
+		back = append(back, delayed{wrap: wrap, until: until})
+	}
+	l.held = append(back, l.held...)
+	slices.SortStableFunc(l.held, func(a, b delayed) int { return a.until.Compare(b.until) })
+	l.changed()
+}
+
+// changed signals wake that what's held has changed. The caller holds lock.
+func (l *later) changed() {
 	if l.wake == nil {
 		l.wake = make(chan struct{}, 1)
 	}
@@ -348,13 +374,16 @@ func (l *later) due(now time.Time) ([]nostr.Event, time.Time, <-chan struct{}) {
 	return taken, next, l.wake
 }
 
-// retakeLater takes the rate-limited wraps again as each is due, on the worker's clock, until ctx ends or a take
-// fails with an error trying again may mend, which it returns.
-func (w *worker) retakeLater(ctx context.Context) error {
+// retake gives each wrap held to take as it's due, on clock, the earliest first, until ctx ends or a take fails
+// with an error trying again may mend. It then holds that wrap again, with the due wraps after it, ahead of those
+// due later, and returns the error, so its caller's next retake takes them.
+func (l *later) retake(ctx context.Context, clock follow.Clock, take func(context.Context, nostr.Event) error) error {
 	for {
-		taken, next, wake := w.later.due(w.clock.Now())
-		for _, wrap := range taken {
-			if err := w.takeWrap(ctx, wrap); err != nil {
+		now := clock.Now()
+		taken, next, wake := l.due(now)
+		for i, wrap := range taken {
+			if err := take(ctx, wrap); err != nil {
+				l.restore(taken[i:], now)
 				return err
 			}
 		}
@@ -363,7 +392,7 @@ func (w *worker) retakeLater(ctx context.Context) error {
 		}
 		var timer <-chan time.Time
 		if !next.IsZero() {
-			timer = w.clock.After(next.Sub(w.clock.Now()))
+			timer = clock.After(next.Sub(clock.Now()))
 		}
 		select {
 		case <-ctx.Done():
