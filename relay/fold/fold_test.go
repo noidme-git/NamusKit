@@ -79,7 +79,9 @@ func TestScriptSteps(t *testing.T) {
 	}
 }
 
-// Each step of the fold, in order, on cases the vectors don't hold, with the kit's fold's own results.
+// Each step of the fold, in order, on cases the vectors don't hold, with the kit's fold's own results, but for the
+// difference the package doc chooses: a character beyond the Basic Multilingual Plane and a mark after it, which the
+// kit's platform composes as the character of its low 16 bits would, fold as any other pair.
 func TestFoldSteps(t *testing.T) {
 	tests := []struct {
 		name, text, want string
@@ -108,6 +110,8 @@ func TestFoldSteps(t *testing.T) {
 			"\U0001f469\U0001f4bb"},
 		{"a subdivision flag's tags go", "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f",
 			"\U0001f3f4"},
+		{"a tag letter and an accent go, not composed as the kit's platform composes a g and an accent",
+			"\U000e0067\u0301", ""},
 		{"a keycap leaves its digit", "#\ufe0f\u20e3", "#"},
 		{"a word joiner and a byte order mark go", "\ufeffword\u2060s", "words"},
 		{"a byte that isn't UTF-8 reads as the replacement character", "caf\xe9", "caf\ufffd"},

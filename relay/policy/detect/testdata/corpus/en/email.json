@@ -8,7 +8,7 @@
     {"text": "zorb at example.com", "found": ["email/contact: zorb at example.com"]},
     {"text": "zorb (at) example.net", "found": ["email/contact: zorb (at) example.net"]},
     {"text": "zorb at the rate example.org", "found": ["email/contact: zorb at the rate example.org"]},
-    {"text": "stay-at-home.com", "found": []},
+    {"text": "stay-at-home.test", "found": []},
     {"text": "@example.com", "found": []},
     {"text": "zorb@localhost", "found": []}
   ]

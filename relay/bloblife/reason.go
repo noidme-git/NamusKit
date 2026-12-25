@@ -8,9 +8,9 @@ type Reason string
 const (
 	// Banned is an upload of a hash the relay's ban list bans. The server answers it with 403 Forbidden.
 	Banned Reason = "blob.banned"
-	// BannedKey is a request by a key the relay's ban list bans, which is refused everywhere: an upload by the key
-	// the request's auth proved, or a report its signature proves the key sent. The server answers it with 403
-	// Forbidden.
+	// BannedKey is a request by a key the relay's ban list bans, which is refused everywhere: an upload or a delete
+	// by the key the request's auth proved, or a report its signature proves the key sent. The server answers it with
+	// 403 Forbidden.
 	BannedKey Reason = "blob.key.banned"
 	// OwnersFull is an upload by a new uploader of a blob that has as many owners as its policy keeps. The server
 	// answers it with 403 Forbidden.

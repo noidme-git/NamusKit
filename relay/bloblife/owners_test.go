@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/bloblife"
 	"github.com/noidme-git/NamusKit/relay/contract"
 )
@@ -34,6 +35,65 @@ func TestAnOwnersDeleteRemovesThatOwner(t *testing.T) {
 	}
 	if _, effects, err := life.Delete(bobs, bob); err != nil || effects.Removal != bloblife.Unowned {
 		t.Fatalf("the last owner's delete: %+v, %v; want removal %q", effects, err, bloblife.Unowned)
+	}
+}
+
+// TestABannedKeysDeleteIsRefused: a key the ban list bans at now is refused everywhere, so its delete is refused with
+// BannedKey, of a blob it owns or one it doesn't, which it learns before NotOwner, and the record comes back as it
+// was, with no effects; a lifted ban, a ban that lapsed at now, or a ban of another key refuses nothing. Another
+// owner's delete goes on as before, whoever the list bans.
+func TestABannedKeysDeleteIsRefused(t *testing.T) {
+	ban := bans.Entry{Subject: bans.Key, Value: alice, Why: "spam.uploads", Ticket: "T-6", At: start.Add(-time.Hour)}
+	lifted := ban
+	lifted.Lift, lifted.Why, lifted.At = true, "appeal.upheld", start.Add(-time.Minute)
+	lapsed := ban
+	lapsed.Until = start
+	other := ban
+	other.Value = carol
+	plain, _ := lifecycle(t, sealedOptions())
+	shared := upload(t, plain, alice, sealed, heldBy(t, bob, sealed))
+	bobs := heldBy(t, bob, photo)
+	tests := []struct {
+		name    string
+		entries []bans.Entry
+		refused bool
+	}{
+		{"a ban of the key", []bans.Entry{ban}, true},
+		{"a ban lifted", []bans.Entry{ban, lifted}, false},
+		{"a ban that lapsed at now", []bans.Entry{lapsed}, false},
+		{"a ban of another key", []bans.Entry{other}, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			options := sealedOptions()
+			options.Bans = banList(t, tc.entries...)
+			life, _ := lifecycle(t, options)
+
+			record, effects, err := life.Delete(shared, alice)
+			switch {
+			case !tc.refused && (err != nil || !slices.Equal(record.Owners, []string{bob})):
+				t.Fatalf("alice's delete: %v, owners %v; want it taken, bob the only owner", err, record.Owners)
+			case tc.refused && !errors.Is(err, bloblife.BannedKey):
+				t.Fatalf("alice's delete: %v; want %v", err, bloblife.BannedKey)
+			case tc.refused && (!slices.Equal(record.Owners, shared.Owners) || effects != bloblife.Effects{}):
+				t.Fatalf("a refused delete: owners %v, %+v; want the record as it was, and no effects",
+					record.Owners, effects)
+			case tc.refused && (!strings.HasSuffix(err.Error(), " [blob.key.banned]") ||
+				strings.Contains(err.Error(), alice)):
+				t.Fatalf("X-Reason %q; want words and [blob.key.banned], and never the key", err.Error())
+			}
+
+			want := bloblife.NotOwner
+			if tc.refused {
+				want = bloblife.BannedKey
+			}
+			if _, _, err := life.Delete(bobs, alice); !errors.Is(err, want) {
+				t.Fatalf("alice's delete of a blob she doesn't own: %v; want %v", err, want)
+			}
+			if record, _, err := life.Delete(shared, bob); err != nil || !slices.Equal(record.Owners, []string{alice}) {
+				t.Fatalf("bob's delete: %v, owners %v; want it taken, alice the only owner", err, record.Owners)
+			}
+		})
 	}
 }
 

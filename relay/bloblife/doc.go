@@ -29,7 +29,8 @@
 //     blob past its Lifetime from its first upload, by its record and the time; never one a ticket holds, or one
 //     quarantined for a moderator.
 //   - An owner's delete (BUD-12) removes that owner: the blob goes once no owner is left, unless something holds it,
-//     and a moderator's Takedown deletes it at once, whoever owns it. List gives an owner's blobs.
+//     and a moderator's Takedown deletes it at once, whoever owns it. A delete by a key the ban list bans is refused
+//     with BannedKey, so a banned key removes nothing it uploaded. List gives an owner's blobs.
 //   - Each decision after which the server no longer serves a blob it may have served, a deletion or a quarantine,
 //     asks it to purge the copies a cache in front of it keeps of the blob's URLs (Record.URLs).
 //

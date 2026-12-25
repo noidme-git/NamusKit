@@ -36,7 +36,7 @@ func TestEmail(t *testing.T) {
 		{"the at sign spelled out in three words", email, "name at the rate example.com",
 			[]string{"email/contact @0-28"}},
 		{"the at sign spelled out in Hindi", email, "name एट example.com", []string{"email/contact @0-23"}},
-		{"an at inside a name isn't an at sign", email, "stay-at-home.com", nil},
+		{"an at inside a name isn't an at sign", email, "stay-at-home.test", nil},
 		{"a spelled-out at sign with no name", email, "at example.com", nil},
 		{"a spelled-out at sign with no domain", email, "name at example and name at", nil},
 		{"a spelled-out at sign isn't looked for without its lists", `{"v": 1, "detectors": [{"id": "e",

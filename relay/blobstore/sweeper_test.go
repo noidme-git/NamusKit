@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"iter"
 	"reflect"
 	"slices"
 	"strings"
@@ -73,8 +74,9 @@ type namespace struct {
 	sweeper *blobstore.Sweeper
 }
 
-// newNamespace makes a namespace of public images, read from a relay of kind 1 events.
-func newNamespace(t *testing.T) *namespace {
+// newNamespace makes a namespace of public images, read from a relay of kind 1 events, with its sweeper's options as
+// each of changes changes them.
+func newNamespace(t *testing.T, changes ...func(*blobstore.SweeperOptions)) *namespace {
 	t.Helper()
 	n := &namespace{clock: newWatchedClock(), store: &blobstoretest.Store{}, relay: followtest.NewSource(),
 		purger: &contracttest.CachePurger{}}
@@ -88,7 +90,7 @@ func newNamespace(t *testing.T) *namespace {
 		t.Fatal(err)
 	}
 	n.life = life
-	n.sweeper, err = blobstore.NewSweeper(blobstore.SweeperOptions{
+	options := blobstore.SweeperOptions{
 		Index:     n.index,
 		Lifecycle: n.life,
 		Purger:    n.purger,
@@ -97,7 +99,11 @@ func newNamespace(t *testing.T) *namespace {
 		Filter:    nostr.Filter{Kinds: []nostr.Kind{1}},
 		Every:     every,
 		Clock:     n.clock,
-	})
+	}
+	for _, change := range changes {
+		change(&options)
+	}
+	n.sweeper, err = blobstore.NewSweeper(options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,6 +262,67 @@ func TestABlobNamedOnlyWhileItsEventIsStored(t *testing.T) {
 	}
 }
 
+// cappedRelay is a relay read over its socket, which gives at most cap events in a stored read, whatever limit the
+// read asks for, as a relay caps the limit a read may ask.
+type cappedRelay struct {
+	*followtest.Source
+	cap int64
+}
+
+// Events reads as the relay does, with a stored read held to the relay's cap.
+func (c cappedRelay) Events(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[nostr.Event, error], error) {
+	if !live && (f.Limit == nil || *f.Limit > c.cap) {
+		f.Limit = &c.cap
+	}
+	return c.Source.Events(ctx, f, live)
+}
+
+// TestACrowdedSecondHidesNoBlobFromTheScan: an author may date more events into one second than a relay gives in a
+// read, so a read over the relay's socket gives that second's events only up to the relay's cap, and a blob that only
+// an event past the cap names would be deleted while in use. Read through the relay's scan, given as Stored, beside
+// the socket or alone, a sweep reads the second whole, finds every blob its events name and deletes none of them, and
+// reads no stored event over the socket.
+func TestACrowdedSecondHidesNoBlobFromTheScan(t *testing.T) {
+	tests := []struct {
+		name   string
+		socket bool // whether the sweeper has the relay's socket as its Source too
+	}{
+		{"the scan as Stored, beside the relay's socket", true},
+		{"the scan alone, as Stored", false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			socket := cappedRelay{Source: followtest.NewSource(), cap: follow.DefaultPage}
+			n := newNamespace(t, func(o *blobstore.SweeperOptions) {
+				o.Source, o.Stored = nil, o.Source
+				if tc.socket {
+					o.Source = socket
+				}
+			})
+			first, past := n.upload(t, "named first in the second"), n.upload(t, "named past the relay's cap")
+			crowd := make([]nostr.Event, follow.DefaultPage+2)
+			for index := range crowd {
+				crowd[index] = note(index+1, "")
+			}
+			crowd[0].Tags = [][]string{{"image", origin + "/" + first + ".jpg"}}
+			crowd[len(crowd)-1].Tags = [][]string{{"image", origin + "/" + past + ".jpg"}}
+			n.relay.Store(crowd...)
+			socket.Store(crowd...)
+
+			n.clock.Advance(orphanAfter)
+			n.sweep(t)
+			if keptFirst, keptPast := n.held(t, first), n.held(t, past); !keptFirst || !keptPast {
+				t.Fatalf("after the orphan clock, the blob named first is held: %v, and the one named past the "+
+					"relay's cap: %v; want both", keptFirst, keptPast)
+			}
+			if reads := socket.Requests(); len(reads) != 0 {
+				t.Fatalf("the sweep read the socket %d times; want none, as it reads stored events from the scan",
+					len(reads))
+			}
+		})
+	}
+}
+
 // TestASweepThatCantReadTheRelayDeletesNothing: a relay that can't be read for a whole sweep's time ends the read,
 // and the sweep deletes nothing by the clocks that need it, since it can't tell which blobs are named.
 func TestASweepThatCantReadTheRelayDeletesNothing(t *testing.T) {
@@ -372,6 +439,9 @@ func TestNewSweeperRefusesOptionsItCantSweepWith(t *testing.T) {
 		{"a filter with an until", func(o *blobstore.SweeperOptions) { o.Filter.Until = &until }, blobstore.ErrOptions},
 		{"a cache and no origin", func(o *blobstore.SweeperOptions) {
 			o.Source, o.Origins, o.Purger = nil, nil, n.purger
+		}, blobstore.ErrOptions},
+		{"a scan and no origin", func(o *blobstore.SweeperOptions) {
+			o.Source, o.Stored, o.Origins = nil, n.relay, nil
 		}, blobstore.ErrOptions},
 	}
 	for _, test := range tests {
