@@ -1,12 +1,14 @@
 package main
 
 import (
+	"slices"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/removals"
 	"github.com/noidme-git/NamusKit/relay/watch"
 	"github.com/noidme-git/NamusKit/relay/watchstore"
 )
@@ -26,31 +28,42 @@ func intakeCountNames() []string {
 	return []string{countListings, countMalformed, countMatches}
 }
 
-// alerts is where the intake tells of each listing that matches a watch.
+// alerts is where the intake tells of each listing that matches a watch, and the removals of each listing removed.
 type alerts interface {
 	// matched tells of listing l, in version v, which matched the watch kept under key at now. It runs on the
 	// follower's goroutine, one listing at a time.
 	matched(now time.Time, key watch.Key, l nip99.Listing, v watch.Version)
+	// removed tells of the listings removed, which drop reports, given a listing's address and the version of it
+	// counted: none of them alerts.
+	removed(drop func(listing nostr.Address, v watch.Version) bool)
 }
 
-// intake hands on each listing the follower reads to the watches it matches.
+// intake hands on each listing the follower reads to the watches it matches, and each request to delete listings to
+// the removals.
 type intake struct {
 	// store keeps the watches.
 	store *watchstore.Store
 	// alerts are told of each match.
 	alerts alerts
+	// removals keep the listings removed out of the alerts.
+	removals *listingRemovals
 	// now is the matcher's clock.
 	now func() time.Time
 	// count adds n to one of the outcomes intakeCountNames gives.
 	count func(name string, n int)
 }
 
-// handle reads event as a listing, through package nip99, the reader every part of the relay shares, and tells alerts
-// of each watch it matches, with the version the event gives: its ID, when it was made, and when the listing ends, as
-// its expiration (NIP-40) says. A listing nip99 finds malformed, or whose expiration doesn't read, is counted and
-// matches none, as it reads differently from what its author meant. handle never fails, so no listing stops the
-// follower.
+// handle hands a request to delete events (NIP-09) on to the removals; and reads any other event as a listing, through
+// package nip99, the reader every part of the relay shares, and tells alerts of each watch it matches, with the
+// version the event gives: its ID, when it was made, and when the listing ends, as its expiration (NIP-40) says. A
+// listing a removal removed is kept out. A listing nip99 finds malformed, or whose expiration doesn't read, is
+// counted and matches none, as it reads differently from what its author meant. handle never fails, so no event
+// stops the follower.
 func (in intake) handle(event nostr.Event) error {
+	if event.Kind == removals.DeletionKind {
+		in.removals.delete(event)
+		return nil
+	}
 	in.count(countListings, 1)
 	listing, err := nip99.Read(event)
 	expiration, expires, expirationErr := event.Expiration()
@@ -62,12 +75,14 @@ func (in intake) handle(event nostr.Event) error {
 	if expires {
 		version.Ends = time.Unix(expiration, 0)
 	}
-	now := in.now()
-	keys := in.store.Matching(listing)
-	in.count(countMatches, len(keys))
-	for _, key := range keys {
-		in.alerts.matched(now, key, listing, version)
-	}
+	in.removals.admit(event, func() {
+		now := in.now()
+		keys := in.store.Matching(listing)
+		in.count(countMatches, len(keys))
+		for _, key := range keys {
+			in.alerts.matched(now, key, listing, version)
+		}
+	})
 	return nil
 }
 
@@ -76,11 +91,13 @@ func openResume(dir string, log func(line string)) (*journal.Journal[follow.Resu
 	return journal.Open[follow.ResumePoint](journal.Options{Dir: dir, Name: resumeJournal, Log: log})
 }
 
-// newFollower makes the follower of the listings of kinds: it reads those the relay holds from stored, the relay's
-// scan, or from live when stored is nil; then those that arrive, from live; and carries on, once started again, from
-// the resume point it keeps in points, on clock. Its log names no listing.
+// newFollower makes the follower of the listings of kinds, and of the requests to delete events (NIP-09), which
+// remove them: it reads those the relay holds from stored, the relay's scan, or from live when stored is nil; then
+// those that arrive, from live; and carries on, once started again, from the resume point it keeps in points, on
+// clock. Its log names no listing.
 func newFollower(live, stored follow.Source, kinds []nostr.Kind, points *journal.Journal[follow.ResumePoint],
 	clock follow.Clock, log func(line string)) (*follow.Follower, error) {
-	return follow.New(live, nostr.Filter{Kinds: kinds}, follow.Options{Stored: stored, Resume: points, Clock: clock,
+	read := append(slices.Clone(kinds), removals.DeletionKind)
+	return follow.New(live, nostr.Filter{Kinds: read}, follow.Options{Stored: stored, Resume: points, Clock: clock,
 		Log: log})
 }

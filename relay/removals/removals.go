@@ -37,8 +37,9 @@ import (
 // DefaultLimit is how many deletions a Memory remembers when its Options don't say.
 const DefaultLimit = 10_000
 
-// deletionKind is the kind of a request to delete events (NIP-09).
-const deletionKind nostr.Kind = 5
+// DeletionKind is the kind of a request to delete events (NIP-09), which a service follows beside the kinds it keeps,
+// so its memory hears of each deletion.
+const DeletionKind nostr.Kind = 5
 
 // Error is a refusal of the package's.
 type Error string
@@ -148,7 +149,7 @@ func (m *Memory) Removes(v Version) bool {
 // or address, and the e tags of a request whose k tags name only kinds the owner doesn't follow. It refuses an event
 // of another kind with ErrNotDeletion.
 func (m *Memory) Delete(request nostr.Event) (Removal, error) {
-	if request.Kind != deletionKind {
+	if request.Kind != DeletionKind {
 		return Removal{}, ErrNotDeletion
 	}
 	removal := newRemoval()

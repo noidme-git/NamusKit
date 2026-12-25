@@ -35,7 +35,10 @@
 // database, which gives every listing of a second however many their authors date into it, then those that arrive
 // over the relay's socket; a relay with no scan is read over its socket alone, where the configuration says so. Once
 // started again, it carries on from the resume point it keeps in its state folder. It reads each listing through
-// package nip99, and finds the watches it matches through the store's index of their cells.
+// package nip99, and finds the watches it matches through the store's index of their cells. It reads the requests to
+// delete events (NIP-09) beside the listings, and remembers each removal (package removals), so a listing removed by
+// its own author never alerts: it's dropped from the alerts waiting, and a version of it that comes later is kept out.
+// A listing that ends, as its expiration (NIP-40) says, is dropped from them too.
 //
 // Each watch's alerts are paced by a throttle of its own (package watch): the first listing new to it goes at once, as
 // an alert of one, and those that match within its quiet period after it go together at the period's end, as one
@@ -78,6 +81,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/instance"
 	"github.com/noidme-git/NamusKit/relay/pushclient"
 	"github.com/noidme-git/NamusKit/relay/reload"
+	"github.com/noidme-git/NamusKit/relay/removals"
 	"github.com/noidme-git/NamusKit/relay/watch"
 	"github.com/noidme-git/NamusKit/relay/watchstore"
 )
@@ -96,8 +100,8 @@ const (
 
 // countNames are the names of everything the matcher counts, which its hourly line gives.
 func countNames() []string {
-	return slices.Concat(apiCountNames(), intakeCountNames(), alertCountNames(), pushCountNames(),
-		[]string{countHTTPErrors, countEnded})
+	return slices.Concat(apiCountNames(), intakeCountNames(), removalCountNames(), alertCountNames(),
+		pushCountNames(), []string{countHTTPErrors, countEnded})
 }
 
 func main() {
@@ -193,7 +197,12 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	api := &watchAPI{store: store, profile: profiles.Value, origin: c.Origin,
 		bodyBytes: int64(c.Limits.BodyBytes), spent: newSpentCredentials(c.Limits.MaxRemembered), events: alerts,
 		now: clock.Now, count: count, log: log}
-	listings := intake{store: store, alerts: alerts, now: clock.Now, count: tally.Add}
+	memory, err := removals.New(removals.Options{Kinds: c.Kinds})
+	if err != nil {
+		return err
+	}
+	removed := newListingRemovals(memory, alerts, tally.Add)
+	listings := intake{store: store, alerts: alerts, removals: removed, now: clock.Now, count: tally.Add}
 	listener, err := net.Listen("tcp", c.Listen)
 	if err != nil {
 		return err

@@ -16,12 +16,14 @@ import (
 const quiet = 15 * time.Minute
 
 // alertFixture is a matcher from its intake to a fake push relay: the intake hands each listing that matches on to
-// an alerter, which hands each alert straight to a pusher, so a test reads the push relay's requests as soon as the
+// an alerter, and each request to delete listings to the removals, which drop what it removes from the alerter's
+// counts; the alerter hands each alert straight to a pusher, so a test reads the push relay's requests as soon as the
 // call that sends one returns. Its store keeps alice's watch of lamps in tdr1v, put before the matcher started,
 // with a quiet period.
 type alertFixture struct {
 	*pushFixture
 	alerter  *alerter
+	removals *listingRemovals
 	listings intake
 }
 
@@ -32,7 +34,8 @@ func newAlertFixture(t *testing.T, since time.Time) *alertFixture {
 	f := &alertFixture{pushFixture: newPushFixture(t, taken)}
 	f.alerter = newAlerter(f.store, since, func() int { return 8 },
 		func(a alert) { f.pusher.push(context.Background(), a) }, f.count)
-	f.listings = intake{store: f.store, alerts: f.alerter, now: f.clock.Now, count: f.count}
+	f.removals = newListingRemovals(newMemory(t), f.alerter, f.count)
+	f.listings = intake{store: f.store, alerts: f.alerter, removals: f.removals, now: f.clock.Now, count: f.count}
 	f.putBefore(lamps(), "lamps")
 	return f
 }

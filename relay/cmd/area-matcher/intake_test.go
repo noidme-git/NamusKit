@@ -17,6 +17,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/removals"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/watch"
 	"github.com/noidme-git/NamusKit/relay/watchstore"
@@ -53,6 +54,9 @@ type recordedAlerts struct {
 func newRecordedAlerts() *recordedAlerts {
 	return &recordedAlerts{told: make(chan match, 1024)}
 }
+
+// removed takes the removals of listings, which the tests of the intake don't read.
+func (r *recordedAlerts) removed(func(nostr.Address, watch.Version) bool) {}
 
 func (r *recordedAlerts) matched(_ time.Time, key watch.Key, l nip99.Listing, v watch.Version) {
 	r.lock.Lock()
@@ -100,8 +104,19 @@ func newIntakeFixture(t *testing.T) *intakeFixture {
 		t.Fatal(err)
 	}
 	f := &intakeFixture{store: store, clock: clock, alerts: newRecordedAlerts(), counted: map[string]int{}}
-	f.intake = intake{store: store, alerts: f.alerts, now: clock.Now, count: f.count}
+	f.intake = intake{store: store, alerts: f.alerts, removals: newListingRemovals(newMemory(t), f.alerts, f.count),
+		now: clock.Now, count: f.count}
 	return f
+}
+
+// newMemory makes the memory of the listings' removals, as the matcher makes it.
+func newMemory(t *testing.T) *removals.Memory {
+	t.Helper()
+	memory, err := removals.New(removals.Options{Kinds: []nostr.Kind{30402}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return memory
 }
 
 // count adds n to the outcome name, as the matcher's hourly count does.
@@ -176,7 +191,7 @@ func (f *intakeFixture) followListings(t *testing.T, live, stored follow.Source,
 }
 
 // TestTheMatcherFollowsTheRelaysListings: the matcher reads the listings the relay holds, then those that arrive
-// while it runs, and matches each.
+// while it runs, and matches each; it reads the requests to delete events beside them, which remove listings.
 func TestTheMatcherFollowsTheRelaysListings(t *testing.T) {
 	f := newIntakeFixture(t)
 	relay := followtest.NewSource()
@@ -191,8 +206,8 @@ func TestTheMatcherFollowsTheRelaysListings(t *testing.T) {
 		t.Fatalf("the next match is of %v, want the listing that arrived", got.listing)
 	}
 	for _, request := range relay.Requests() {
-		if !slices.Equal(request.Filter.Kinds, []nostr.Kind{30402}) {
-			t.Errorf("the follower read %+v, want the listings' kinds", request.Filter)
+		if !slices.Equal(request.Filter.Kinds, []nostr.Kind{30402, 5}) {
+			t.Errorf("the follower read %+v, want the listings' kinds and the deletions'", request.Filter)
 		}
 	}
 }
