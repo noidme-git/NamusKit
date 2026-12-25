@@ -7,12 +7,12 @@
 //
 // The configuration is read once, as the matcher starts, strictly: where the API listens, the origin devices reach it
 // at, the profile's file, the folder of its state, its control socket, the kinds of listing it reads (NIP-99's 30402
-// when it names none), the relay it reads them from, and its bounds. The instance file (package instance) gives the paths of the secrets the
-// profile names. The profile holds what may change while the matcher runs: the push relay its alerts go to, with the
-// key and labels its secrets' files hold, the push template set beside the profile and the template an alert names,
-// and the limits a watch is read with. The matcher reads the profile again when its file changes, or on SIGHUP; a
-// profile that no longer loads leaves the last one that did in force, and says so in the log. A configuration that
-// gives what it must, each bound left out keeping its default:
+// when it names none), the relay it reads them from, and its bounds. The instance file (package instance) gives the
+// paths of the secrets the profile names. The profile holds what may change while the matcher runs: the push relay
+// its alerts go to, with the key and labels its secrets' files hold, the push template set beside the profile and
+// the template an alert names, and the limits a watch is read with. The matcher reads the profile again when its file
+// changes, or on SIGHUP; a profile that no longer loads leaves the last one that did in force, and says so in the
+// log. A configuration that gives what it must, each bound left out keeping its default:
 //
 //	{"v": 1, "listen": "[::1]:8091", "origin": "https://relay.example.org", "profile": "profile.json",
 //	 "state": "/var/lib/area-matcher", "control": "/run/area-matcher/control.sock",
@@ -54,8 +54,8 @@
 // so a newer alert of the watch replaces the older; the device fetches the listings itself. Alerts wait for a few
 // pushers in a bounded queue, which drops and counts one that finds it full.
 //
-// It logs counts, an hour at a time, and what it recovers from, never a key, a watch's ID or values, a pass, a
-// credential or a listing.
+// It logs counts, an hour at a time, and what it recovers from, never a key, a watch's ID, alert ID or values, a pass,
+// a credential or a listing, nor the push relay's URL, labels or key.
 //
 // It exits 0 once it has stopped, on SIGINT or SIGTERM, 1 for a file it refuses or a part that fails, and 2 for
 // arguments it doesn't take.
