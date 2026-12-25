@@ -2,12 +2,14 @@
 enum LogCoverage {
     /// The public types that log, and the category each writes under.
     static let categories: [String: String] = [
+        "AreaWatchRegistrar": "places-nostr.watches",
         "NostrAreaPostService": "places-nostr.posts"
     ]
 
-    /// The categories of the NamusKitNostr types this kit's types write through with the log they're given: the
-    /// transport that sends each post, under its own category.
-    static let underlyingCategories: Set<String> = ["nostr.transport"]
+    /// The categories of the NamusKitNostr and NamusKitAPI types this kit's types write through with the log they're
+    /// given, each under its own category: the transport that sends each post, and the client that sends each watch's
+    /// requests, with the middleware that signs them and the guard that follows their redirects.
+    static let underlyingCategories: Set<String> = ["nostr.transport", "api", "api.signing", "api.redirects"]
 
     /// The public types that don't log, and why. The codec seam, the mapping and the signing are pure value code,
     /// which throw what went wrong, or give nil, for the code that calls them to log by counts and codes.

@@ -152,7 +152,7 @@ extension NostrAreaPostService {
         do throws(SignerError) {
             event = try await unsigned.signed(by: withdrawal.signer)
         } catch {
-            let failure = Self.error(ofFailure: error)
+            let failure = AreaPostError(failure: error)
             log.warning("Write \(redacted: key.rawValue)'s deletion wasn't signed: \(failure)")
             throw failure
         }

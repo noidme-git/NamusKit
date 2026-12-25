@@ -82,6 +82,7 @@ enum LogCoverage {
         "NostrSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
         "SignerError": "A value: why a signer didn't answer, which the caller logs by its case.",
         "LocalSigner": "Pure cryptography: signs, seals and opens with a key in memory, throwing what went wrong.",
+        "HTTPAuthorization": "A value: a request's credential, signed through the signer, which throws for its caller.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
         "VanishScope": "A value: the relays a request to vanish names.",
         "GiftWrapping":
