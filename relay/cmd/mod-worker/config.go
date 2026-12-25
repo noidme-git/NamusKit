@@ -67,6 +67,8 @@ type profile struct {
 	Relays []string `json:"relays"`
 	// ExportLife is how long a data-rights export's link works; zero for package rights' default, 7 days.
 	ExportLife config.Duration `json:"exportLife"`
+	// Alerts are how the staff are told that a case's clock has come to a point: who by the rota, and where.
+	Alerts alertsConfig `json:"alerts"`
 }
 
 // labelsConfig is how the operator labels its moderators' decisions in public (plans.Labels).
@@ -99,6 +101,7 @@ const (
 	noModeration   strict.Problem = "no moderation module: the instance runs the worker as its moderation module"
 	noRetention    strict.Problem = "no retention: the moderation module says how long cases and evidence are kept"
 	noZone         strict.Problem = "not a time zone: an IANA zone's name, such as Asia/Kolkata"
+	noWebhook      strict.Problem = "no webhook: name the secret whose file holds the URL the clocks' alerts go to"
 )
 
 // readConfig reads the worker's configuration file at path, and refuses one that breaks its rules, saying where. The
@@ -220,6 +223,12 @@ func readProfile(path string) (profile, error) {
 	if p.Notices.Templates == "" {
 		refusals.Refuse("$.notices.templates", noPath)
 	}
+	if p.Alerts.Rota == "" {
+		refusals.Refuse("$.alerts.rota", noPath)
+	}
+	if p.Alerts.Webhook.URL == (config.Secret{}) {
+		refusals.Refuse("$.alerts.webhook.url", noWebhook)
+	}
 	if _, err := zoneNamed(p.Notices.Zone); err != nil {
 		refusals.Refuse("$.notices.zone", noZone)
 	}
@@ -228,6 +237,7 @@ func readProfile(path string) (profile, error) {
 	}
 	p.Catalogue = beside(path, p.Catalogue)
 	p.Notices.Templates = beside(path, p.Notices.Templates)
+	p.Alerts.Rota = beside(path, p.Alerts.Rota)
 	return p, nil
 }
 

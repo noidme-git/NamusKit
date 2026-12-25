@@ -100,14 +100,18 @@ func serve(ctx context.Context, path string, clock systemClock, log func(line st
 	if err != nil {
 		return err
 	}
+	alerts, err := notifierFor(s)
+	if err != nil {
+		return err
+	}
 	tally, err := counts.New("mod-worker", countNames(), clock, log)
 	if err != nil {
 		return err
 	}
 	go tally.Run(ctx)
 	o, err := openWorker(s, keys, parts{link: link, publisher: socketPublisher{url: s.config.Relay.URL,
-		dial: s.config.Relay.dialOptions(clock), clock: clock, wait: publishWait}, store: store, clock: clock,
-		random: rand.Reader, tally: tally, log: log})
+		dial: s.config.Relay.dialOptions(clock), clock: clock, wait: publishWait}, store: store, notifier: alerts,
+		clock: clock, random: rand.Reader, tally: tally, log: log})
 	if err != nil {
 		return err
 	}

@@ -33,7 +33,13 @@ const (
 	auditSecret    = "audit-key"
 	masterSecret   = "master-key"
 	evidenceSecret = "evidence-key"
+	// alertWebhookSecret names the file that holds the URL the clocks' alerts are posted to.
+	alertWebhookSecret = "alert-webhook"
 )
+
+// placeholderWebhook is the URL the setting's alerts are posted to until a test points them at its own service: a
+// loopback port nothing listens on, which no test that leaves it posts to.
+const placeholderWebhook = "http://[::1]:9/alerts"
 
 // keyFile is one of the worker's key files as a test writes it: the secret it's named by, and what it holds.
 type keyFile struct {

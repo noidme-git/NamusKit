@@ -31,12 +31,13 @@ import (
 )
 
 // parts are what the worker reaches beyond its own files: the relay, as it follows it and publishes to it; the
-// relay's store, as the executor changes it; the clock; randomness; and where it counts and logs. The program makes
-// them from its configuration, and a test makes fakes.
+// relay's store, as the executor changes it; the channel its clocks' alerts go by; the clock; randomness; and where it
+// counts and logs. The program makes them from its configuration, and a test makes fakes.
 type parts struct {
 	link      relayLink
 	publisher publisher
 	store     executor.Relay
+	notifier  notifier // tells the staff of the alerts the clocks raise
 	clock     follow.Clock
 	random    io.Reader
 	tally     tally
@@ -44,10 +45,12 @@ type parts struct {
 }
 
 // opened is the worker as openWorker made it: the worker, its follower of the reports wrapped to the report key,
-// its executor, the data-rights requests it answers, and the stores it opened, which close closes.
+// the keeper of its cases' clocks, its executor, the data-rights requests it answers, and the stores it opened, which
+// close closes.
 type opened struct {
 	worker   *worker
 	reports  *follow.Follower
+	clocks   *keeper // keeps the cases' clocks, and tells the staff
 	executor *executor.Executor
 	rights   *rights.Rights
 	book     *casejournal.Store // the case journal, which keep signs, and records shredded cases in
@@ -78,7 +81,8 @@ const (
 )
 
 // openWorker opens the worker s sets up, with keys, on parts: its stores in the moderation module's data folder,
-// each made the first time; its mailboxes, one for each of its keys' roles; intake, on the operator's catalogue and
+// each made the first time; the keeper of its cases' clocks, on the operator's rota, with the alerts it told before;
+// its mailboxes, one for each of its keys' roles; intake, on the operator's catalogue and
 // hold rules; the notices, in the profile's words; the spool of drafts; the executor, on the relay's store, its ban
 // list and the case journal; and the follower of the reports wrapped to the report key, which reads the relay's
 // stored events through its scan. On an error it closes what it opened.
@@ -90,7 +94,7 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 		}
 	}()
 	folders := map[string]string{}
-	for _, name := range []string{casesFolder, sealedFolder, executorFolder, followFolder} {
+	for _, name := range []string{casesFolder, sealedFolder, executorFolder, followFolder, clocksFolder} {
 		folders[name] = filepath.Join(s.moderation.Data, name)
 		if err := os.MkdirAll(folders[name], 0o700); err != nil {
 			return nil, err
@@ -113,6 +117,10 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	if err != nil {
 		return nil, err
 	}
+	rota, err := readRota(s.profile.Alerts.Rota)
+	if err != nil {
+		return nil, err
+	}
 	book, err := casejournal.Open(casejournal.Options{Dir: folders[casesFolder], Name: casesFile,
 		Now: p.clock.Now, Table: table, AuditKey: keys.audit, Random: p.random, Log: p.log})
 	if err != nil {
@@ -120,6 +128,12 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	}
 	o.book = book
 	o.closers = slices.Insert(o.closers, 0, book.Close)
+	o.clocks, err = openKeeper(keeper{cases: book, table: table, rota: rota, notifier: p.notifier, now: p.clock.Now,
+		tally: p.tally}, folders[clocksFolder], p)
+	if err != nil {
+		return nil, err
+	}
+	o.closers = slices.Insert(o.closers, 0, o.clocks.told.Close)
 	exportLife := time.Duration(s.profile.ExportLife)
 	if exportLife == 0 {
 		exportLife = rights.DefaultExportLife

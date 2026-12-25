@@ -25,7 +25,8 @@ const (
 // run runs the worker until ctx ends, and then returns ctx's error: it resumes the plans a stop cut short, beside
 // its other work, as a plan may wait long on a service that's down; it follows the reports wrapped to the report
 // key; it takes the drafts the relay's services write, a pass each draftsEvery; it takes each report refused as
-// rate-limited again once it's due; and it keeps its stores as it starts, and then each keepEvery. A loop that fails
+// rate-limited again once it's due; it scans its cases' clocks, and tells the staff, as it starts and then each
+// scanEvery; and it keeps its stores as it starts, and then each keepEvery. A loop that fails
 // tries again after a wait that grows while its failures follow one another, and logs a line that says which loop
 // failed, never what it read.
 func (o *opened) run(ctx context.Context, log func(line string)) error {
@@ -57,6 +58,20 @@ func (o *opened) run(ctx context.Context, log func(line string)) error {
 	group.Go(func() {
 		o.retry(ctx, "taking the reports refused for their rate again", log, func() error {
 			return o.worker.retakeLater(ctx)
+		})
+	})
+	group.Go(func() {
+		o.retry(ctx, "telling the clocks' alerts", log, func() error {
+			for {
+				if err := o.clocks.scan(ctx); err != nil {
+					return err
+				}
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-o.worker.clock.After(scanEvery):
+				}
+			}
 		})
 	})
 	group.Go(func() {

@@ -33,7 +33,8 @@ func TestTheCommandTakesOneConfiguration(t *testing.T) {
 // TestTheSettingIsReadStrictly: the configuration, the instance file it names and the moderation profile the
 // instance names are each refused when they break their rules, saying where: a version the worker doesn't read, a
 // file the configuration doesn't name, a store command on a relative path, an instance with no moderation module, a
-// profile with no catalogue, and a time zone that isn't one.
+// profile with no catalogue, a time zone that isn't one, and alerts that name no webhook or no rota, so no clock is
+// missed with no one told.
 func TestTheSettingIsReadStrictly(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -53,6 +54,10 @@ func TestTheSettingIsReadStrictly(t *testing.T) {
 			"$.catalogue", noPath},
 		{"a time zone that isn't one", edit{"moderation.json",
 			[]string{`"fallback": ["en"]`, `"fallback": ["en"], "zone": "Mars/Olympus"`}}, "$.notices.zone", noZone},
+		{"alerts with no webhook", edit{"moderation.json", []string{`, "webhook": {"url": "#secret:alert-webhook"}`,
+			``}}, "$.alerts.webhook.url", noWebhook},
+		{"alerts with no rota", edit{"moderation.json", []string{`"rota": "rota.json", `, ``}}, "$.alerts.rota",
+			noPath},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

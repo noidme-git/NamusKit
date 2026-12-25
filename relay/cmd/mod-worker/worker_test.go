@@ -169,9 +169,11 @@ const (
 // operator's catalogue, the notices' templates in English, and its key files, and returns the configuration's path.
 func writeSetting(t *testing.T, dir string) string {
 	t.Helper()
-	keys := writeKeyFiles(t, dir, testKeyFiles(), nil)
+	alertFiles := []keyFile{{alertWebhookSecret, []byte(placeholderWebhook + "\n")}}
+	keys := writeKeyFiles(t, dir, append(testKeyFiles(), alertFiles...), nil)
 	secrets := []string{}
-	for _, name := range []string{operatorSecret, reportSecret, auditSecret, masterSecret, evidenceSecret} {
+	for _, name := range []string{operatorSecret, reportSecret, auditSecret, masterSecret, evidenceSecret,
+		alertWebhookSecret} {
 		secrets = append(secrets, `"`+name+`": "`+keys[name]+`"`)
 	}
 	writeFile(t, filepath.Join(dir, "instance.json"), `{"v": 1, "name": "sample",
@@ -185,7 +187,12 @@ func writeSetting(t *testing.T, dir string) string {
 			"master": "#secret:master-key", "evidence": "#secret:evidence-key"},
 		"catalogue": "catalogue.json",
 		"clocks": {"standard": {"acknowledgeWithin": "1d", "resolveWithin": "15d"}},
-		"notices": {"templates": "notices", "fallback": ["en"]}}`)
+		"notices": {"templates": "notices", "fallback": ["en"]},
+		"alerts": {"rota": "rota.json", "webhook": {"url": "#secret:alert-webhook"}}}`)
+	writeFile(t, filepath.Join(dir, "rota.json"), `{"zone": "UTC",
+		"shifts": [{"starts": "00:00", "ends": "00:00", "onCall": ["on-call-1"]}],
+		"routes": {"warn": {"to": ["desk"]}, "page": {"toOnCall": true},
+			"missed": {"to": ["officer"], "toOnCall": true}}}`)
 	writeFile(t, filepath.Join(dir, "catalogue.json"), `{"v": 1, "version": 1, "issuedDate": 1800000000,
 		"languages": ["en"],
 		"reasons": [{"id": "scam", "title": {"en": "Scam or fraud"}, "subjects": ["item", "message"],
@@ -210,6 +217,7 @@ func writeSetting(t *testing.T, dir string) string {
 type running struct {
 	opened    *opened
 	dir       string // where writeSetting wrote its files
+	path      string // the configuration's path
 	clock     *testkit.ManualClock
 	source    *followtest.Source
 	publisher *fakePublisher
@@ -235,11 +243,30 @@ func openEditedWorker(t *testing.T, edits ...edit) (*running, error) {
 	t.Helper()
 	r := &running{dir: testkit.TempDir(t, nil), clock: testkit.NewManualClock(start), source: followtest.NewSource(),
 		publisher: &fakePublisher{}, store: newFakeStore(), tally: newCounted(t), stop: func() {}}
-	path := writeSetting(t, r.dir)
+	r.path = writeSetting(t, r.dir)
 	for _, e := range edits {
 		e.apply(t, r.dir)
 	}
-	s, err := readSetting(path)
+	if err := r.open(t); err != nil {
+		return nil, err
+	}
+	t.Cleanup(func() {
+		r.stop()
+		if r.opened == nil {
+			return
+		}
+		if err := r.opened.close(); err != nil {
+			t.Errorf("close: %v", err)
+		}
+	})
+	return r, nil
+}
+
+// open opens the worker from the setting at r's path, its notifier as the command makes it, on r's fakes of the
+// relay, and returns the error openWorker refuses the setting with.
+func (r *running) open(t *testing.T) error {
+	t.Helper()
+	s, err := readSetting(r.path)
 	if err != nil {
 		t.Fatalf("readSetting: %v", err)
 	}
@@ -247,19 +274,26 @@ func openEditedWorker(t *testing.T, edits ...edit) (*running, error) {
 	if err != nil {
 		t.Fatalf("loadKeys: %v", err)
 	}
+	alerts, err := notifierFor(s)
+	if err != nil {
+		t.Fatalf("notifierFor: %v", err)
+	}
 	r.reportKey = keys.report.PublicKey()
 	r.opened, err = openWorker(s, keys, parts{link: relayLink{live: r.source}, publisher: r.publisher,
-		store: r.store, clock: r.clock, random: testkit.Random("worker"), tally: r.tally, log: (&lines{}).add})
-	if err != nil {
-		return nil, err
+		store: r.store, notifier: alerts, clock: r.clock, random: testkit.Random("worker"), tally: r.tally,
+		log: (&lines{}).add})
+	return err
+}
+
+// reopen stops the worker, closes it, and opens it again from the same setting and folders, as a restart does.
+func (r *running) reopen(t *testing.T) error {
+	t.Helper()
+	r.stop()
+	if err := r.opened.close(); err != nil {
+		return err
 	}
-	t.Cleanup(func() {
-		r.stop()
-		if err := r.opened.close(); err != nil {
-			t.Errorf("close: %v", err)
-		}
-	})
-	return r, nil
+	r.opened = nil
+	return r.open(t)
 }
 
 // start runs the worker until stop, or the test's end.
