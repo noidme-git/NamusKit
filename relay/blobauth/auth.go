@@ -9,6 +9,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/httpauth"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/replay"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
@@ -134,7 +135,14 @@ type Auth struct {
 	clockAhead time.Duration
 	uploaders  Uploaders
 	now        func() time.Time
-	accepted   *memory
+	accepted   *replay.Memory[use] // the uses of the authorizations Accept took, each until it expires
+}
+
+// use is one use of an authorization a server accepted: its ID, and the blob the request it was accepted for names,
+// empty for a request that names none, such as a list. An authorization that names several blobs has a use for each.
+type use struct {
+	id   string
+	blob string
 }
 
 // New makes the check for config on the clock now. It refuses a config with no servers, a server name that isn't a
@@ -176,7 +184,7 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 		clockAhead: config.ClockAhead,
 		uploaders:  config.Uploaders,
 		now:        now,
-		accepted:   newMemory(remembered),
+		accepted:   replay.New[use](remembered),
 	}, nil
 }
 
@@ -195,11 +203,12 @@ func New(config Config, now func() time.Time) (*Auth, error) {
 // It remembers nothing, so it suits a request that only asks whether the server would take another, such as an upload's
 // preflight (BUD-06).
 func (a *Auth) Check(header string, request Request) (nostr.Event, error) {
-	event, _, err := a.verify(header, request, a.now())
+	now := a.now()
+	event, _, err := a.verify(header, request, now)
 	if err != nil {
 		return nostr.Event{}, err
 	}
-	if a.accepted.has(use{id: event.ID, blob: request.Hash}) {
+	if a.accepted.Has(use{id: event.ID, blob: request.Hash}, now) {
 		return nostr.Event{}, Replayed
 	}
 	return event, nil
@@ -223,8 +232,8 @@ func (a *Auth) Accept(header string, request Request) (nostr.Event, error) {
 	if err != nil {
 		return nostr.Event{}, err
 	}
-	if err := a.accepted.remember(use{id: event.ID, blob: request.Hash}, expires, now); err != nil {
-		return nostr.Event{}, err
+	if !a.accepted.Take(use{id: event.ID, blob: request.Hash}, expires, now) {
+		return nostr.Event{}, Replayed
 	}
 	return event, nil
 }
