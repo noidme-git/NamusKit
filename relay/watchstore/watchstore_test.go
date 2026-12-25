@@ -37,10 +37,10 @@ func sample() watch.Watch {
 	}
 }
 
-// open opens a store on clock, failing the test when it can't, and closes the store when the test ends.
-func open(t *testing.T, clock *testkit.ManualClock) *watchstore.Store {
+// open opens the store kept in dir on clock, failing the test when it can't, and closes it when the test ends.
+func open(t *testing.T, dir string, clock *testkit.ManualClock) *watchstore.Store {
 	t.Helper()
-	store, err := watchstore.Open(watchstore.Options{Now: clock.Now})
+	store, err := watchstore.Open(watchstore.Options{Dir: dir, Name: "watches", Now: clock.Now})
 	if err != nil {
 		t.Fatalf("Open = %v", err)
 	}
@@ -71,7 +71,7 @@ func holds(t *testing.T, store *watchstore.Store, key watch.Key, want *watch.Wat
 // A watch is its owner's, the key that signs its requests: another key's delete of its ID is refused, as that key
 // has no watch of the ID, and another key's put of the ID keeps a watch of its own beside the owner's.
 func TestAWatchIsItsOwners(t *testing.T) {
-	store := open(t, testkit.NewManualClock(now))
+	store := open(t, t.TempDir(), testkit.NewManualClock(now))
 	owners, others := watch.Key{Owner: alice, ID: "bikes"}, watch.Key{Owner: bob, ID: "bikes"}
 	mine, theirs := sample(), sample()
 	theirs.Topics = []string{"books"}
@@ -98,7 +98,7 @@ func TestAWatchIsItsOwners(t *testing.T) {
 
 // A key that isn't a watch's, as watch.Key's Check tells, is refused, and nothing is kept under it.
 func TestAKeyThatIsntAWatchsIsRefused(t *testing.T) {
-	store := open(t, testkit.NewManualClock(now))
+	store := open(t, t.TempDir(), testkit.NewManualClock(now))
 	tests := []struct {
 		name string
 		key  watch.Key
@@ -118,4 +118,31 @@ func TestAKeyThatIsntAWatchsIsRefused(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The watches outlast a restart: the store opened again holds each watch put and not deleted, as it was last put,
+// its pass the bytes it was put with.
+func TestReplayAfterARestart(t *testing.T) {
+	dir, clock := t.TempDir(), testkit.NewManualClock(now)
+	kept, deleted, replaced := watch.Key{Owner: alice, ID: "bikes"}, watch.Key{Owner: alice, ID: "books"},
+		watch.Key{Owner: bob, ID: "bikes"}
+	first, newer := sample(), sample()
+	newer.Cells, newer.Topics, newer.Labels, newer.Pass = []string{"tdr"}, nil, []string{}, []byte{0xfe}
+
+	store := open(t, dir, clock)
+	put(t, store, kept, first)
+	put(t, store, deleted, first)
+	put(t, store, replaced, first)
+	put(t, store, replaced, newer)
+	if err := store.Delete(deleted); err != nil {
+		t.Fatalf("Delete = %v", err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+
+	again := open(t, dir, clock)
+	holds(t, again, kept, &first)
+	holds(t, again, deleted, nil)
+	holds(t, again, replaced, &newer)
 }
