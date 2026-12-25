@@ -1,0 +1,45 @@
+# The relay (strfry) of the instance sample, rendered from the instance.
+# Render it again rather than edit it: the next render replaces it.
+
+[Unit]
+Description=sample relay (strfry)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=sample-relay
+Group=sample-relay
+ExecStart=/opt/relay/sample/bin/strfry --config=/opt/relay/sample/strfry.conf --verbosity=WARNING relay
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+UMask=0077
+MemorySwapMax=0
+LimitNOFILE=65536
+LimitCORE=0
+ReadWritePaths=/var/lib/sample/relay /var/lib/sample/policy
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SocketBindDeny=any
+SocketBindAllow=tcp:7777
+
+[Install]
+WantedBy=multi-user.target

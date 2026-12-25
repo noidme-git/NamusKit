@@ -114,6 +114,14 @@ type Module struct {
 	ConnectionLog bool `json:"connectionLog"`
 	// Retention is how long the module's stores keep what they hold.
 	Retention Retention `json:"retention"`
+	// Resources are the most of its host the module's service may take, or nil to leave it unbounded.
+	Resources *Resources `json:"resources"`
+	// ClientAddressHeader names the header in which the relay's front, the gate or the tunnel that brings each client
+	// to it on the host, gives the client's address; or is empty when its front gives none, and the relay then sees
+	// every client at the host's own address. It's an HTTP field's name in lower case, and only the relay takes it.
+	// Name only a header the front sets on every request, in place of any a client sent: one it passes on as a client
+	// wrote it lets each client choose the address the relay counts its writes by.
+	ClientAddressHeader string `json:"clientAddressHeader"`
 }
 
 // App is one app a shared module serves.
@@ -231,6 +239,8 @@ func (m Module) check(c *checker, at string, hostnames []string) {
 		m.Software.check(c, at+".software")
 	}
 	m.checkRetention(c, at)
+	m.checkResources(c, at)
+	m.checkClientAddressHeader(c, at)
 }
 
 // check checks a pinned release gives its version, as a plain name, and its commit's full ID.

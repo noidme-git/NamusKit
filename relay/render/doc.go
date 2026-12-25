@@ -1,0 +1,87 @@
+// Package render renders the files that run an instance (package instance) on its host, from the instance and the
+// profiles it names. Render gives each file with the path it goes to under the folder a render is written to: under
+// host/, the files the instance's host runs it with, each at its own path on the host, so the folder holds what the
+// host's root gains; and under tunnel/, the routes its tunnel takes. The render never writes, copies or starts
+// anything itself.
+//
+// It renders, for an instance that runs a relay, the relay's configuration, strfry.conf, and, when the instance runs a
+// write policy, the plugin strfry runs it through: a script that runs relay-policy with the policy's profile and its
+// state folder, as strfry runs a plugin by its path alone. It gives relay-policy no ban file and no catalogue, which
+// the instance doesn't name yet: a bans rule reads an empty list, and a profile with a catalogue or price rule, or a
+// quota's cap that binds listings in a category, doesn't build, so relay-policy can't start and strfry refuses every
+// event a client sends.
+//
+// Each module listens on its port on the host's IPv6 loopback alone, where the tunnel's routes reach it. strfry.conf
+// binds the relay there. Each command's configuration must bind the command there too, on [::1]:<port>: the render
+// doesn't write those configurations yet, so that's a contract they keep, as they keep the path each unit's -config
+// names. A unit lets its command bind its own port alone, but on any address.
+//
+// So every client reaches the relay from the host's loopback, through its front: the gate, or the tunnel where the
+// relay has a route. strfry gives its write policy each event's client address, by which the policy counts a
+// network's writes, and reads it from the header the relay module names as the one its front gives it in
+// (instance.Module.ClientAddressHeader), which strfry.conf names. An instance that names none has every client at the
+// loopback, so its write policy counts every client behind the front as one network: a network's bucket paces them
+// all together.
+//
+// When the instance gives the relay's NIP-11 text, it renders the relay's NIP-11 document,
+// /opt/relay/<name>/nip11.json, through package nip11, for the gate to serve in front of strfry: the text, and the
+// limitation the relay keeps, from the same values that set strfry.conf. Its caps on a read are the gate budget's, as
+// package budget publishes them, or strfry's own where the budget leaves one off; its bounds on an event's age and
+// tags and on a message are strfry's, which are the write policy's where it bounds every kind it takes; its bound on
+// content is the policy's, where it bounds every kind it takes; and its write buckets are those of the policy's rates
+// that pace every event a client sends, from any kind it takes and over IPv4 and IPv6, the stricter of each where two
+// do: a key's, and a network's only where the instance names its front's client-address header, as without one a
+// network's bucket paces every client together. An instance that leaves the text out keeps the relay's own document:
+// the render writes none, and leaves strfry's text empty.
+//
+// It renders a systemd unit for each module the instance runs, but the write policy, which runs in the relay's:
+// <name>-<module>.service, which runs the module's program as the module's own user, <name>-<module>, with write
+// access to its data folder alone, within the resources the instance gives it, and hardened as a service that only
+// listens on its port and talks to the network. The relay's unit runs strfry; each other's runs one of these packages'
+// commands with -config and its configuration, /opt/relay/<name>/<module>.json, in the command's own format, which
+// the render doesn't write yet. A sysusers.d file makes the users and a tmpfiles.d file their data folders, which the
+// deploy step applies (systemd-sysusers, then systemd-tmpfiles --create) before it starts the units. The instance's
+// name must name those users: a lower-case letter, then lower-case letters, digits, "_" and "-", 20 at most.
+//
+// When the relay prunes kinds of event, it renders <name>-prune.service, which has strfry delete, as the relay's user
+// and off the network, the events of each prune's kinds older than its age, one prune after another; and
+// <name>-prune.timer, which starts it each hour. A relay that prunes nothing gets neither.
+//
+// Beside the host's files it renders tunnel/routes.json, the routes the instance's tunnel takes, as data a tunnel's
+// own configuration is made from: each module the instance routes, by its hostname and path, the blob server on its
+// own hostname among them, and its origin on the host's IPv6 loopback; by hostname, and each hostname's longest path
+// first, so the first route that matches a request is its module's. It names no account, tunnel or token, which are
+// the tunnel's own and its operator's.
+//
+// Every instance's files sit in one layout on its host, the render's own, with the instance's name in each path:
+//
+//   - /opt/relay/<name>/bin holds the programs, strfry and these packages' commands, which the build step puts there;
+//   - /opt/relay/<name> holds the files the render writes for the programs, such as strfry.conf, and the commands'
+//     configurations;
+//   - /etc/systemd/system, /etc/sysusers.d and /etc/tmpfiles.d hold the units, the users and the data folders;
+//   - /etc/relay/<name> is the instance's folder as its operator keeps it: the instance file, its profiles and their
+//     lists, which the deploy step puts there, so a profile sits at /etc/relay/<name>/<its path in the instance>;
+//   - /var/lib/<name>/<module> is each module's data folder; the relay keeps its database in its db folder.
+//
+// The relay keeps no less than its profiles publish, and refuses nothing its write policy takes. So its caps on a read
+// are the gate's budget's (the most events a filter is served, subscriptions a connection holds and filters a request
+// holds), or strfry's own where the instance runs no gate or the budget leaves one off. And its bounds on an event (how
+// old and how far ahead it is dated, its tags, the size of its tag values and its own) are the loosest the write
+// policy gives the kinds it takes, where it bounds every one of them; where it leaves a kind unbounded, the larger of
+// strfry's own bound and the loosest it gives, so the relay refuses no event the policy would take within a bound it
+// gives. strfry bounds how old an ephemeral kind's event is apart from the rest, so each of those two is the bound of
+// the kinds of its class the policy takes. A kind is taken when every kinds rule takes it, and every kind when the
+// policy has none; a kind's bound is the strictest of those its rules give it. A message may be twice the largest
+// event, as strfry's own sizes have it, and never less than strfry's own. The relay logs no event and no request.
+//
+// A render is the same, byte for byte, each time an instance is rendered from the same profiles, so a dry run that
+// compares it with the files a host runs shows only what changed: Diff gives how a render differs from files as they
+// are, as a unified diff for a person to read, and nothing when it doesn't. It writes no time and follows no map's
+// order, and it writes the instance's sets, lists whose order means nothing, in one order of its own, whatever order
+// the instance's file lists them in: its modules by name, each module's prunes by their kinds and then their age, and
+// each prune's kinds by number.
+//
+// It reads the profiles through the folder it's given, and works on values: no other I/O, no clock and no logging.
+//
+// Level: molecule.
+package render
