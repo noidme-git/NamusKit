@@ -41,6 +41,7 @@ struct CodableTests {
         listing.closing = Listing.Closing(outcome: .completed, counterparty: Samples.buyer, closedDate: Samples.now)
         listing.statistics = Listing.Statistics(views: 120, saves: 9, inquiries: 4)
         listing.revision = "7"
+        listing.warning = ContentWarning(reason: "Shows an injury", source: .operator)
         return listing
     }()
 

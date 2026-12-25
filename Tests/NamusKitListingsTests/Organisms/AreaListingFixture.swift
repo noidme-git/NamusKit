@@ -40,7 +40,7 @@ struct AreaListingFixture {
         pageSize: Int = 100,
         policy: AreaListingService.Policy = .standard,
         listingsCarryRegionCodes: Bool = true,
-        hiding: @escaping @Sendable (Listing) -> Bool = { _ in false },
+        visibility: ListingVisibility? = nil,
         moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ListingModeration])? = nil,
         savedListings: (any SavedListingsSync)? = nil,
         log: Log = .disabled
@@ -54,7 +54,7 @@ struct AreaListingFixture {
             indexing: Self.indexing,
             store: store,
             listingsCarryRegionCodes: listingsCarryRegionCodes,
-            hiding: hiding,
+            visibility: visibility,
             moderation: moderation,
             savedListings: savedListings,
             policy: policy,

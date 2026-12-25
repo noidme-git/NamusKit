@@ -46,7 +46,7 @@ extension LogCoverageTests {
         let category = "listings.area"
         let id = token(created.id)
         expectEntry(.info, category, "Posted the listing \(id), live")
-        expectEntry(.debug, category, "Searched 1 posts: 0 matches, none left")
+        expectEntry(.debug, category, "Searched 1 posts: 0 matches, 0 hidden, none left")
         expectEntry(.info, category, "Edited the listing \(id), live")
         expectEntry(.info, category, "Made the move pause on \(id): paused")
         expectEntry(.info, category, "Didn't resume the listing \(id), which expired while it was paused")
@@ -58,6 +58,26 @@ extension LogCoverageTests {
         expectEntry(.warning, category, "Couldn't read the saved listings: ListingsError.limitReached")
         expectEntry(.debug, category, "Added the step that removes the journal to the registry")
         expectEntry(.notice, category, "Removed the journal")
+        expectNothingPersonal()
+    }
+
+    @Test("Listings the person may not see are logged by their count and a redacted identifier, never why")
+    func areaVisibility() async throws {
+        let blockedSeller = PersonID.sample("seller-2")
+        let visibility = try await VisibilityFixture.visibility(blocking: [.person(blockedSeller)])
+        let fixture = AreaListingFixture(
+            posts: [AreaListingFixture.post(1), AreaListingFixture.post(2, by: blockedSeller)],
+            visibility: visibility,
+            log: log
+        )
+        let hidden = Listing.ID.sample("other-address-2")
+
+        _ = try await fixture.service.search(ListingQuery(sort: .newest), page: nil)
+        await #expect(throws: ListingsError.notFound) { try await fixture.service.listing(hidden) }
+
+        let category = "listings.area"
+        expectEntry(.debug, category, "Searched 2 posts: 1 matches, 1 hidden, none left")
+        expectEntry(.debug, category, "Left out the listing \(token(hidden)): the person may not see it")
         expectNothingPersonal()
     }
 

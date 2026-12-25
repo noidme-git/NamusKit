@@ -11,7 +11,8 @@ extension AreaListingService {
     ///
     /// The newest come first, as the area gives them, for ``ListingQuery/Sort/newest`` and for
     /// ``ListingQuery/Sort/relevance``, which the area doesn't rank; the prices and the distance from a search's point
-    /// order the page read. A listing the app hides is never among them.
+    /// order the page read. A listing the person may not see (``ListingVisibility``) is never among them, nor counts
+    /// towards the page; one the visibility warns about comes with its ``Listing/warning``.
     ///
     /// - Throws: ``ListingsError/malformed`` for a page mark the area didn't give; ``ListingsError/unsupported`` for a
     ///   region with no cells listings are filed in when the area's listings keep no region code, before reading
@@ -23,6 +24,7 @@ extension AreaListingService {
         var read = AreaFeedState<Listing>(policy: AreaFeedState.Policy(capacity: nil))
         var scanned = 0
         var matches: [Listing] = []
+        var hiddenCount = 0
         repeat {
             let areaPage = try await asking("read a page") { () async throws(AreaPostError) in
                 try await area.page(in: cover, matching: narrowing, after: cursor)
@@ -35,8 +37,8 @@ extension AreaListingService {
                 _ = read.apply(.post(post), at: date)
             }
             scanned += areaPage.posts.count
-            matches = read.posts.compactMap(listing(from:)).filter { listing in
-                listing.state(at: date) == .live && !hiding(listing) && check.matches(
+            let found = read.posts.compactMap(listing(from:)).filter { listing in
+                listing.state(at: date) == .live && check.matches(
                     listing,
                     in: tree,
                     currencyCode: indexing.currencyCode,
@@ -44,30 +46,37 @@ extension AreaListingService {
                     areaTolerance: policy.areaTolerance
                 )
             }
+            matches = await visible(found)
+            hiddenCount = found.count - matches.count
         } while cursor != nil && matches.count < policy.pageSize && scanned < policy.scanLimit
         let rest = cursor == nil ? "none left" : "more to read"
-        log.debug("Searched \(scanned) posts: \(matches.count) matches, \(public: rest)")
+        log.debug("Searched \(scanned) posts: \(matches.count) matches, \(hiddenCount) hidden, \(public: rest)")
         return ListingResults(listings: sorted(matches, by: query), nextPage: cursor?.rawValue)
     }
 
-    /// The listing at the address `id`, as the area serves it now, with the marketplace's decision on it.
+    /// The listing at the address `id`, as the area serves it now, with the marketplace's decision on it and the
+    /// warning the visibility puts before it.
     ///
-    /// - Throws: ``ListingsError/notFound`` when the area serves none there, or the app hides it, and as the area
-    ///   answers.
+    /// - Throws: ``ListingsError/notFound`` when the area serves none there, or the person may not see it
+    ///   (``ListingVisibility``), and as the area answers.
     public func listing(_ id: Listing.ID) async throws(ListingsError) -> Listing {
         let posts = try await asking("read a listing") { () async throws(AreaPostError) in
             try await area.posts([.address(Self.address(of: id))])
         }
-        guard let listing = posts.lazy.compactMap(listing(from:)).first(where: { $0.id == id }), !hiding(listing) else {
+        guard let listing = posts.lazy.compactMap(listing(from:)).first(where: { $0.id == id }) else {
             throw .notFound
         }
-        return await moderated([listing])[0]
+        guard let shown = await visible([listing]).first else {
+            log.debug("Left out the listing \(redacted: id): the person may not see it")
+            throw .notFound
+        }
+        return await moderated([shown])[0]
     }
 
     /// A page of the person's own listings, wherever they're filed, the newest change first, with the marketplace's
     /// decisions on them: those the area serves, as this device last published them, and on the first page those the
     /// journal keeps that the area doesn't serve: in review, paused, closed without a deal, sold once its post has
-    /// expired, and expired.
+    /// expired, and expired. The ``ListingVisibility`` hides none of them from their owner.
     ///
     /// - Throws: ``ListingsError/malformed`` for a page mark the area didn't give, and as the area answers.
     public func ownListings(page: String?) async throws(ListingsError) -> ListingResults {

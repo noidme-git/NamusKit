@@ -164,9 +164,10 @@ An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's,
 - ``SavedSearchSchedule``
 - ``SavedSearchAlert``
 
-### Moderation and reports
+### Moderation
 
 - ``ListingModeration``
+- ``ListingVisibility``
 - ``ListingReport``
 
 ### Drafts and changes

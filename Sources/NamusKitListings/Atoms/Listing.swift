@@ -36,6 +36,9 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
     /// The marketplace's latest decision about the listing, with the fields at fault and the category it was moved
     /// from; nil when it made none.
     public var moderation: ListingModeration?
+    /// The warning to show before the listing, as the person's ``ListingVisibility`` decided when it was read; nil to
+    /// show it as it is.
+    public var warning: ContentWarning?
     /// The placements that show the listing above others, paid or free, past and present.
     public var placements: [Placement]
     /// How many people viewed, saved and asked about the listing; nil when the backend doesn't say.
@@ -59,6 +62,7 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
     ///   - expirationDate: When it leaves the results unless renewed; nil when it never expires.
     ///   - closing: How it was closed; nil while it's open.
     ///   - moderation: The marketplace's latest decision; nil when it made none.
+    ///   - warning: The warning to show before it; nil, the default, to show it as it is.
     ///   - placements: The placements that show it above others.
     ///   - statistics: Its views, saves and inquiries; nil when unknown.
     ///   - revision: The backend's version of it; nil when the backend keeps none.
@@ -73,6 +77,7 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
         expirationDate: Date? = nil,
         closing: Closing? = nil,
         moderation: ListingModeration? = nil,
+        warning: ContentWarning? = nil,
         placements: [Placement] = [],
         statistics: Statistics? = nil,
         revision: String? = nil
@@ -87,6 +92,7 @@ public struct Listing: Sendable, Hashable, Identifiable, Codable {
         self.expirationDate = expirationDate
         self.closing = closing
         self.moderation = moderation
+        self.warning = warning
         self.placements = placements
         self.statistics = statistics
         self.revision = revision

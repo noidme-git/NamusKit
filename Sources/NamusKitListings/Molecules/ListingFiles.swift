@@ -193,7 +193,7 @@ enum ListingsFileVersion: UInt8 {
     /// JSON, or for a photo TLV records: 1 the media type, 2 the bytes.
     case first = 1
     /// As the first, but a listing's moderation is a ``ListingModeration``, NamusKitModeration's decision beside the
-    /// listing's own fields, and no change reports a listing.
+    /// listing's own fields, a listing may keep the warning shown before it, and no change reports a listing.
     case second = 2
 
     /// The newest version this kit reads and writes.

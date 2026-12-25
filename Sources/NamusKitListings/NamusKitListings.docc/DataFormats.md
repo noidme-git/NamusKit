@@ -36,6 +36,8 @@ A listing's `moderation`, a ``ListingModeration``, is an object with up to three
 `previousCategoryID`, the category an amendment moved the listing from, absent unless one did. Version 1 wrote it
 without `decision`, the decision's own keys beside `fields` and `previousCategoryID`, with `recategorized` where
 version 2 writes `amended` and an appeal's `endDate` where it writes `deadlineDate`; version 2 reads that form too.
+A listing read with a warning before it (``ListingVisibility``) keeps it under `warning`, NamusKitModeration's
+`ContentWarning`: its `source`, `author` or `operator`, and its `reason`, absent when it gives none.
 
 ### Files
 

@@ -3,11 +3,13 @@ import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitListings
 import NamusKitModeration
+import NamusKitPlaces
 import Testing
 
 /// The public names 0.1.0 had that this version replaced, kept for one minor as deprecated forwarders: a listing's
-/// moderation under the kit's own decision's names, and the listing report path, which now reports nothing, since a
-/// listing is reported through NamusKitModeration's report desk. Delete this suite with the forwarders.
+/// moderation under the kit's own decision's names, the area service's hiding closure, and the listing report path,
+/// which now reports nothing, since a listing is reported through NamusKitModeration's report desk. Delete this suite
+/// with the forwarders.
 @Suite(.timeLimit(.minutes(1)))
 struct DeprecatedNamesTests {
     @available(*, deprecated, message: "It checks the moderation names kept for one minor as forwarders")
@@ -52,6 +54,30 @@ struct DeprecatedNamesTests {
         let listing = try await service.listing(Samples.bicycle().id)
         #expect(listing.moderation == ListingModeration(decision: removal))
         #expect(listing.state == .removed)
+    }
+
+    @available(*, deprecated, message: "It checks the hiding closure kept for one minor as a forwarder")
+    @Test("An area service given a hiding closure still keeps the listings it names out of searches and reads")
+    func hidingClosureForwards() async throws {
+        let area = InMemoryAreaPostService(
+            author: Samples.seller,
+            posts: [AreaListingFixture.post(1), AreaListingFixture.post(2, title: "Hidden bicycle")],
+            pageSize: 100
+        ) { Samples.now }
+        let service = AreaListingService(
+            owner: Samples.seller,
+            area: area,
+            categories: AreaListingFixture.tree,
+            indexing: AreaListingFixture.indexing,
+            store: InMemoryFileStore(),
+            hiding: { $0.content.title.hasPrefix("Hidden") },
+            now: { Samples.now }
+        )
+
+        let results = try await service.search(ListingQuery(sort: .newest), page: nil)
+
+        #expect(results.listings.map(\.id.rawValue) == ["other-address-1"])
+        await #expect(throws: ListingsError.notFound) { try await service.listing(.sample("other-address-2")) }
     }
 
     @available(*, deprecated, message: "It checks the report path kept for one minor, which reports nothing")

@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitListings
+import NamusKitModeration
 import NamusKitPlaces
 import Testing
 
@@ -239,20 +240,48 @@ extension AreaListingServiceSearchTests {
         #expect(results.listings.map(\.id.rawValue) == Self.ids(1))
     }
 
-    @Test("A listing the app hides is never in the results")
+    @Test("A listing the person may not see is never in the results, and one behind a warning comes with it")
     func hiddenNeverReturned() async throws {
+        let blockedSeller = PersonID.sample("seller-2")
+        let visibility = try await VisibilityFixture.visibility(
+            blocking: [.person(blockedSeller)],
+            denying: ["other-address-4"],
+            labels: [
+                VisibilityFixture.label("removed", on: "other-address-3"),
+                VisibilityFixture.label("warning", on: "other-address-5"),
+                VisibilityFixture.label("removed", on: "other-address-6", by: Samples.stranger)
+            ]
+        )
         let fixture = AreaListingFixture(
             posts: [
                 AreaListingFixture.post(1),
-                AreaListingFixture.post(2, title: "Hidden bicycle"),
-                AreaListingFixture.post(3)
+                AreaListingFixture.post(2, by: blockedSeller),
+                AreaListingFixture.post(3),
+                AreaListingFixture.post(4),
+                AreaListingFixture.post(5),
+                AreaListingFixture.post(6)
             ],
-            hiding: { $0.content.title.hasPrefix("Hidden") }
+            visibility: visibility
         )
 
         let results = try await fixture.service.search(ListingQuery(sort: .newest), page: nil)
 
-        #expect(results.listings.map(\.id.rawValue) == Self.ids(1, 3))
+        #expect(results.listings.map(\.id.rawValue) == Self.ids(1, 5, 6))
+        #expect(results.listings.map(\.warning) == [nil, ContentWarning(source: .operator), nil])
+    }
+
+    @Test("Listings the person may not see fill no page: the search reads on until a page holds those they may")
+    func hiddenFillNoPage() async throws {
+        let visibility = try await VisibilityFixture.visibility(blocking: [.word("tandem")])
+        let fixture = AreaListingFixture(
+            posts: Self.thirty, pageSize: 5, policy: .init(pageSize: 5), visibility: visibility
+        )
+
+        let results = try await fixture.service.search(ListingQuery(sort: .newest), page: nil)
+
+        #expect(results.listings.map(\.id.rawValue) == Self.ids(1, 2, 4, 5, 7, 8, 10))
+        #expect(results.nextPage != nil)
+        #expect(await Self.pageReads(of: fixture.area).count == 2)
     }
 
     @Test("Prices and distance order the page that was read; the newest keeps the area's order")

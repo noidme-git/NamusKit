@@ -18,16 +18,20 @@ extension AreaListingServiceSearchTests {
         ids.filter { $0.rawValue == id }.reduce(into: [:]) { decisions, id in decisions[id] = decision }
     }
 
-    @Test("A listing is read at its address, unless the app hides it, with the marketplace's decision on it")
-    func listingReadsTheAreaThenHidingThenModeration() async throws {
+    @Test("A listing is read at its address, unless the person may not see it, with the marketplace's decision on it")
+    func listingReadsTheAreaThenVisibilityThenModeration() async throws {
         let removal = ListingModeration(decision: ModerationDecision(outcome: .removed, decisionDate: Samples.now))
+        let visibility = try await VisibilityFixture.visibility(labels: [
+            VisibilityFixture.label("warning", on: "other-address-1"),
+            VisibilityFixture.label("held", on: "other-address-2")
+        ])
         let fixture = AreaListingFixture(
             posts: [
                 AreaListingFixture.post(1),
-                AreaListingFixture.post(2, title: "Hidden bicycle"),
+                AreaListingFixture.post(2),
                 AreaListingFixture.post(3)
             ],
-            hiding: { $0.content.title.hasPrefix("Hidden") },
+            visibility: visibility,
             moderation: { ids in Self.decisions(removal, for: "other-address-3", among: ids) }
         )
 
@@ -36,6 +40,7 @@ extension AreaListingServiceSearchTests {
         #expect(listing.owner == Samples.stranger)
         #expect(listing.revision == "other-post-1")
         #expect(listing.postedDate == Samples.now.addingTimeInterval(-60))
+        #expect(listing.warning == ContentWarning(source: .operator))
         let removed = try await fixture.service.listing(.sample("other-address-3"))
         #expect(removed.state == .removed)
         #expect(removed.moderation == removal)
@@ -43,6 +48,21 @@ extension AreaListingServiceSearchTests {
             try await fixture.service.listing(.sample("other-address-2"))
         }
         await #expect(throws: ListingsError.notFound) { try await fixture.service.listing(.sample("nowhere")) }
+    }
+
+    @Test("The person's own listings show to them whatever the visibility keeps out of searches and reads")
+    func ownListingsShowWhatVisibilityHides() async throws {
+        let visibility = try await VisibilityFixture.visibility(denying: ["other-address-1"])
+        let fixture = AreaListingFixture(
+            posts: [AreaListingFixture.post(1, by: Samples.seller)], visibility: visibility
+        )
+
+        let own = try await fixture.service.ownListings(page: nil)
+        let found = try await fixture.service.search(ListingQuery(sort: .newest), page: nil)
+
+        #expect(own.listings.map(\.id.rawValue) == ["other-address-1"])
+        #expect(found.listings.isEmpty)
+        await #expect(throws: ListingsError.notFound) { try await fixture.service.listing(.sample("other-address-1")) }
     }
 
     @Test("The person's own listings are those the area serves, and those the journal keeps that it doesn't")
