@@ -20,6 +20,10 @@ import (
 //
 // takes labels only from the keys in the list file "moderators" beside the profile, and an app's documents only from
 // those in "operators".
+//
+// The lists are read as the profile is built, so a key added to a list, or taken off it, counts from the relay's
+// next build: package reload watches the profile's own file, so a relay builds again after a list changes only on a
+// hangup signal, or when the profile changes too.
 type AuthorsOptions struct {
 	// ID names the rule in its chain; "authors" when it's empty.
 	ID string `json:"id"`
