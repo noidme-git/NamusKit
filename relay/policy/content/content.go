@@ -68,12 +68,13 @@ func (r *rule) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 	if !isWhole {
 		return r.refusal(policy.Reject, defaultWords, metadataReason, contentField), true
 	}
-	var findings []detect.Finding
+	var screened detect.Screening
 	if read.join {
-		findings = r.screen.FindJoined(fields...)
+		screened = r.screen.FindJoined(nil, fields...)
 	} else {
-		findings = r.screen.Find(fields...)
+		screened = r.screen.Find(nil, fields...)
 	}
+	findings := screened.Findings
 	held := ""
 	var flags []flag
 	for _, found := range findings {

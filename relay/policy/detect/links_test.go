@@ -59,7 +59,7 @@ func TestLinks(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got := describe(mustRead(t, test.document).Find(detect.Field{Text: test.text}))
+			got := describe(mustRead(t, test.document).Find(nil, detect.Field{Text: test.text}).Findings)
 			if !slices.Equal(got, test.want) {
 				t.Errorf("Find(%+q) = %q, want %q", test.text, got, test.want)
 			}
@@ -82,7 +82,7 @@ func TestReservedNames(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got := describe(mustRead(t, reserved).Find(detect.Field{Text: test.text}))
+			got := describe(mustRead(t, reserved).Find(nil, detect.Field{Text: test.text}).Findings)
 			if !slices.Equal(got, test.want) {
 				t.Errorf("Find(%+q) = %q, want %q", test.text, got, test.want)
 			}

@@ -10,6 +10,9 @@
 // A text is read as the format says: each character folded alone (package fold's Pieces), then read as digits, parts
 // of words and separators. Every detector reads it from left to right without backtracking, and only a text's first
 // maxLength characters are read, so a text made to be slow can't hold up the write policy, which the relay waits on.
+// A screening gives only the findings its caller keeps (Keep), at most maxFindings, and says whether it left anything
+// out (Screening.Whole): a field longer than maxLength, or more findings than it gives, so a caller that acts on what
+// it finds can tell a text it read whole from one its limits cut short.
 // Its tests count that work as steps, not time: a text of any shape takes steps that grow linearly with it, at most
 // the format's 4 a character for each detector. The detectors, their lists and their limits are the document's: this
 // package holds no app's numbers, endings, hosts or words, and its test corpora hold only made-up ones.
