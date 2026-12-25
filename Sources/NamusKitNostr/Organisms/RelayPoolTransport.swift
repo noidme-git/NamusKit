@@ -42,7 +42,7 @@ import NamusKitSync
 ///   expired or too large, and one still too old or short of work once made again are `.refused`. An event that can't
 ///   be made because its signer can't answer now, a store is locked, full or slow, or the send was cancelled, is
 ///   unavailable; one the signer refuses, whose payload `makeEvent` can't read, or whose store fails in a way that
-///   stays, such as a missing entitlement, is refused, so the outbox gives up on it after its attempts.
+///   lasts, such as a missing entitlement, is refused, so the outbox gives up on it after its attempts.
 ///
 /// It sends each item under the plan its `plan` gives, at the priority the outbox sends it at.
 ///
@@ -59,10 +59,9 @@ public actor RelayPoolTransport: Outbox.Transport {
     ///     beyond what the app always does.
     /// - Returns: The event, signed.
     /// - Throws: Why the event can't be made, such as a signer's ``SignerError``. A signer that can't be reached,
-    ///   didn't answer in time or was cancelled, a `CancellationError`, and a NamusKitCore `CoreError` that passes
-    ///   with the device's state, `deviceLocked`, `outOfSpace` or `timedOut`, leave the item for later; any other
-    ///   error refuses this try, as does a `CoreError` that stays, such as `missingEntitlement` for a key store the
-    ///   app isn't entitled to.
+    ///   didn't answer in time or was cancelled, a `CancellationError`, and a NamusKitCore `CoreError` that passes,
+    ///   `deviceLocked`, `outOfSpace` or `timedOut`, leave the item for later. Any other error refuses this try, a
+    ///   `CoreError` that lasts included, such as `missingEntitlement` for a key store the app isn't entitled to.
     public typealias MakeEvent = @Sendable (_ item: Outbox.Item, _ date: Date, _ work: ProofOfWork?) async throws
         -> Event
 

@@ -10,9 +10,9 @@ extension RelayPoolTransport {
     /// Removes the events kept for `destination`'s items, so each is made again when it's next sent, sealed as
     /// `makeEvent` seals it then.
     ///
-    /// Call it when the destination's keys change, then the outbox's `Outbox.resend(to:)`: a wrap kept for an item
-    /// the relays haven't taken yet is sealed to the old keys, so it goes, and the item is sealed to the new ones as
-    /// it's sent again.
+    /// Call it when the destination's keys change, then the outbox's `Outbox.resend(to:)`. A wrap kept for an item
+    /// the relays haven't taken yet is sealed to the old keys; once it's removed, the item is made again as it's
+    /// sent, sealed to the new ones.
     ///
     /// ```swift
     /// try await transport.removeKeptEvents(for: contact.id)

@@ -107,7 +107,12 @@ struct RelayPoolTransportTests {
         (.unexpected(domain: "NSOSStatusErrorDomain", code: -34_018), .refused)
     ])
     func eachCoreErrorTellsTheOutboxWhatToDo(error: CoreError, outcome: Outbox.SendOutcome) async {
-        let transport = RelayPoolTransport(relays: relay, store: InMemoryFileStore()) { _, _, _ in throw error }
+        let transport = RelayPoolTransport(
+            relays: relay,
+            store: InMemoryFileStore(),
+            now: { [clock] in clock.date },
+            makeEvent: { _, _, _ in throw error }
+        )
 
         #expect(await transport.send(Self.item) == outcome)
         #expect(await relay.receivedEvents.isEmpty)
