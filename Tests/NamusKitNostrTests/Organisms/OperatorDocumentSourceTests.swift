@@ -100,7 +100,7 @@ struct DocumentHarness {
     func loadUnanswered(on socket: ScriptedSocket) async throws -> TestCatalogue? {
         let loading = Task { await source.load() }
         _ = try await nextRequest(on: socket)
-        await waitUntil { clock.pendingWaits.contains(Self.timeLimit) }
+        #expect(await eventually { clock.pendingWaits.contains(Self.timeLimit) })
         clock.advance(by: Self.timeLimit)
         return await loading.value
     }
