@@ -35,10 +35,10 @@ type MediaURLsConfig struct {
 	// Prefixes are the folders of the blob servers photos are on, each an http or https URL with a host, ending in a
 	// slash, such as "https://blobs.example.org/".
 	Prefixes []string `json:"prefixes"`
-	// Max is the most photos an event may have, counting each address once, from 1.
+	// Max is the most photos an event may have, from 1, counting each url once and none of a photo's other addresses.
 	Max int `json:"max"`
-	// HashInPath requires each photo's address to be its prefix, then the photo's SHA-256 in lowercase hex, and
-	// perhaps an extension, so a ban by hash finds it.
+	// HashInPath requires each of a photo's addresses to be a prefix, then a SHA-256 in lowercase hex, and perhaps an
+	// extension, and its imeta's x, when it gives one, to be its url's, so a ban by hash finds it.
 	HashInPath bool `json:"hashInPath"`
 	// Words are its refusals' words; each left empty is the rule's own.
 	Words MediaURLsWords `json:"words"`
@@ -54,15 +54,17 @@ type MediaURLsWords struct {
 	Max string `json:"max"`
 }
 
-// MediaURLs is the rule that takes an event's photos only on the app's blob servers: each photo's address one of
-// the rule's prefixes, then, when the rule requires it, the photo's SHA-256 in lowercase hex and perhaps an extension
-// of 1 to 8 lowercase ASCII letters and digits ("<hash>.jpg"), with no query, fragment or folder; and at most the
-// rule's most photos, each address counted once, as a photo given by an image and an imeta is one photo. It refuses,
-// as invalid, at the tag that gave the photo:
+// MediaURLs is the rule that takes an event's photos only on the app's blob servers. Every address a client may load
+// for a photo, its url and the thumb, image and fallback its imeta gives (NIP-94), is one of the rule's prefixes,
+// then, when the rule requires it, a SHA-256 in lowercase hex and perhaps an extension of 1 to 8 lowercase ASCII
+// letters and digits ("<hash>.jpg"), with no query, fragment or folder; and then the photo's x, when its imeta gives
+// one, is its url's hash. An event has at most the rule's most photos, each url counted once: a photo given by an
+// image and an imeta is one photo, and its other addresses are no more. It refuses, as invalid, at the tag that gave
+// the photo:
 //
-//   - with "<id>.host": a photo that isn't an http or https URL (as package nip99 reads image and imeta), or isn't on
-//     one of the prefixes;
-//   - with "<id>.hash": a photo whose address after its prefix isn't its hash;
+//   - with "<id>.host": a photo that isn't an http or https URL (as package nip99 reads image and imeta), or with an
+//     address on none of the prefixes;
+//   - with "<id>.hash": a photo with an address that isn't a hash after its prefix, or an x that isn't its url's;
 //   - with "<id>.max": the first photo past the most.
 type MediaURLs struct {
 	rule
@@ -141,17 +143,16 @@ func (r *MediaURLs) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool
 			return r.refuse(r.words.Host, "host", tag)
 		}
 	}
-	var photos []string // each address once
+	var photos []string // each url once
 	for _, image := range l.Images {
 		if !slices.Contains(r.tags, image.Tag) {
 			continue
 		}
-		name, onServer := r.name(image.URL)
-		switch {
-		case !onServer:
-			return r.refuse(r.words.Host, "host", image.Tag)
-		case r.hashInPath && !isHashName(name):
-			return r.refuse(r.words.Hash, "hash", image.Tag)
+		switch why := r.fault(image); {
+		case why == "host":
+			return r.refuse(r.words.Host, why, image.Tag)
+		case why == "hash":
+			return r.refuse(r.words.Hash, why, image.Tag)
 		case slices.Contains(photos, image.URL):
 			continue
 		case len(photos) == r.max:
@@ -162,14 +163,42 @@ func (r *MediaURLs) Check(in policy.Input, _ policy.Facts) (policy.Verdict, bool
 	return policy.Verdict{}, false
 }
 
-// name is what follows the prefix a photo's address starts with, and false when it starts with none.
-func (r *MediaURLs) name(address string) (string, bool) {
-	for _, prefix := range r.prefixes {
-		if name, found := strings.CutPrefix(address, prefix); found {
-			return name, true
+// fault is the first thing that keeps a photo off the rule's servers, in the order of its addresses, its url first:
+// "host" for an address on none of them; "hash", when the rule requires hashes, for one not named by a hash, or an x
+// that isn't its url's hash; empty for none.
+func (r *MediaURLs) fault(image nip99.Image) string {
+	hash, why := r.place(image.URL)
+	for _, alternate := range image.Alternates {
+		if why != "" {
+			return why
 		}
+		_, why = r.place(alternate)
 	}
-	return "", false
+	if why == "" && r.hashInPath && image.Hash != "" && image.Hash != hash {
+		return "hash"
+	}
+	return why
+}
+
+// place reads a photo's address: the hash it's named by, when the rule requires one, and what keeps it off the
+// rule's servers: "host" when it starts with none of the prefixes, "hash" when the rule requires a hash and no prefix
+// it starts with is followed by one, and empty for nothing.
+func (r *MediaURLs) place(address string) (hash, why string) {
+	why = "host"
+	for _, prefix := range r.prefixes {
+		name, found := strings.CutPrefix(address, prefix)
+		switch {
+		case !found:
+			continue
+		case !r.hashInPath:
+			return "", ""
+		case isHashName(name):
+			hash, _, _ = strings.Cut(name, ".")
+			return hash, ""
+		}
+		why = "hash"
+	}
+	return "", why
 }
 
 // isHashName reports whether name is a photo's SHA-256 in lowercase hex, perhaps with an extension of 1 to 8

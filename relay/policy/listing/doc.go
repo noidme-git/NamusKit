@@ -4,8 +4,8 @@
 //   - GeoChain takes a listing's area tags only as one place's cells, a chain from the longest cell's shortest prefix
 //     the profile takes to that cell, so a listing names one place, never fifty, and never one finer than the
 //     profile allows;
-//   - MediaURLs takes photos only on the app's blob servers, each named by its hash, and no more of them than the
-//     profile allows;
+//   - MediaURLs takes photos only on the app's blob servers, every address a client may load for one named by its
+//     hash, and no more of them than the profile allows;
 //   - Catalogue takes a listing only in one leaf of the marketplace's catalogue (package catalogue), with its
 //     ancestors as its topics, and its labels about itself only in the catalogue's namespace, each one the
 //     category takes, with every required one there;
