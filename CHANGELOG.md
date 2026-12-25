@@ -602,6 +602,24 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   status rule and the label format each have one owner, `nip99`'s `ValidStatus` and `catalogue`'s `SplitLabel`, which
   search and the write policy share (aea17c33e, cc96ec0b5, 1b04e8357, aaa8b70b7, d58a9202b, fb18e5942, fef4a2ff0,
   a8c6f7383).
+- **The relay module:** a search relay's index (`search/index`), which holds in memory the documents of the listings the
+  relay follows and answers its queries: it finds the listings whose fields hold each of a query's words, and each
+  phrase's words in a row within one field, in its area and category, with its labels and within its price range, gives
+  them in the query's order (`search/rank`), and counts them, as NIP-45's COUNT asks. It holds each address's newest
+  version, as NIP-01 orders them, and a sold listing stays hidden until a query asks for its status (`include:sold`). A
+  listing leaves at its expiry (NIP-40), at its author's deletion (NIP-09), by ID or by address up to the deletion's
+  date, never at another key's, and at an eviction the relay's moderation names. A tombstone keeps an older version or a
+  deleted listing that arrives late from coming back, and past its limit the index forgets the oldest tombstone first, a
+  deletion by ID costing one. An eviction is for good, at any version and date, for as long as the index lives, and
+  outside its limits: it has no date, so it isn't a request to vanish (NIP-62), and what a ban that lapses or is lifted
+  lets back in, the index takes only once it's rebuilt. Pages by cursor never repeat or skip a listing while the
+  listings held stay the same, and a cursor marks its listing's place as that listing scores now, so a listing put or
+  dropped between pages moves another across it only in relevance order, where it changes their order or the cursor's
+  own listing went. Its `Limits`, each the operator's to give, with no default, bound the listings it holds, refusing
+  one at a new address once it's full, the tombstones it keeps, and the postings one query may read, refusing a query
+  past that cost before reading any; each search and count reports how many postings it read (8c09e510b, 4361419c4,
+  dfc06c51c, fe200c814, afbf69467, 4d391753d, 9a2818f6d, 917a3df31, 9226923e1, 0d34f858f, 2bd8f1b7e, f9ec254f2,
+  24ec5d552, f7a4c9f21, b2ad496dc, b49e95dec).
 - **The relay module:** a blob server's parts. The checks an upload passes, refusing a JPEG or PNG that hides other data
   or keeps metadata (`blob`); Blossom authorizations (BUD-11), one that names several blobs included, and the uploads
   each key, network and everyone may make a day (`blobauth`, `blobauth/quota`); what becomes of each blob, kept until no
