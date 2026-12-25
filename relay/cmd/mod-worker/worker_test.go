@@ -15,6 +15,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
+	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/follow/followtest"
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -80,24 +81,34 @@ func (f *fakeStore) deletes() []nostr.Filter {
 	return slices.Clone(f.filters)
 }
 
-// counted is a tally that counts what a test's worker counts, by name, and fails the test on a name the worker's
-// counts weren't given, as package counts refuses one.
+// counted is a tally that counts what a test's worker counts, by name, for the test to read, and passes each count on
+// to the worker's counts as the command makes them, whose hour's lines go to the worker's log; it fails the test on a
+// name the worker's counts weren't given, as package counts refuses one.
 type counted struct {
 	t      *testing.T
 	lock   sync.Mutex
 	counts map[string]int
+	hourly *counts.Counts // the worker's counts, as the command makes them
 }
 
-// newCounted makes a tally that has counted nothing, failing t on a name that isn't one of countNames.
-func newCounted(t *testing.T) *counted {
-	return &counted{t: t, counts: map[string]int{}}
+// newCounted makes a tally that has counted nothing, failing t on a name that isn't one of countNames, with the
+// worker's counts on clock, which write their hour's lines to log.
+func newCounted(t *testing.T, clock counts.Clock, log func(line string)) *counted {
+	t.Helper()
+	hourly, err := newCounts(clock, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &counted{t: t, counts: map[string]int{}, hourly: hourly}
 }
 
 // Add adds n to the count of name.
 func (c *counted) Add(name string, n int) {
 	if !slices.Contains(countNames(), name) {
 		c.t.Errorf("the worker counted %q, a name its counts weren't given", name)
+		return
 	}
+	c.hourly.Add(name, n)
 	c.lock.Lock()
 	defer c.lock.Unlock()
 	c.counts[name] += n
@@ -110,17 +121,48 @@ func (c *counted) of(name string) int {
 	return c.counts[name]
 }
 
-// lines keeps the lines a test's worker logs.
+// lines keeps the lines a test's worker logs, and tells waitFor of each as it comes.
 type lines struct {
-	lock sync.Mutex
-	kept []string
+	lock  sync.Mutex
+	kept  []string
+	added chan struct{} // holds a token once a line was kept since waitFor last looked
+}
+
+// newLines makes a log that has kept no line.
+func newLines() *lines {
+	return &lines{added: make(chan struct{}, 1)}
 }
 
 // add keeps line.
 func (l *lines) add(line string) {
 	l.lock.Lock()
-	defer l.lock.Unlock()
 	l.kept = append(l.kept, line)
+	l.lock.Unlock()
+	select {
+	case l.added <- struct{}{}:
+	default:
+	}
+}
+
+// all are the lines kept, in order.
+func (l *lines) all() []string {
+	l.lock.Lock()
+	defer l.lock.Unlock()
+	return slices.Clone(l.kept)
+}
+
+// waitFor waits until a line that match takes has been kept, and fails t when none has within ten seconds: what
+// names the line in its failure.
+func (l *lines) waitFor(t *testing.T, what string, match func(line string) bool) {
+	t.Helper()
+	limit := time.After(10 * time.Second)
+	for !slices.ContainsFunc(l.all(), match) {
+		select {
+		case <-l.added:
+		case <-limit:
+			t.Fatalf("the worker never logged %s: %q", what, l.all())
+		}
+	}
 }
 
 // writeFile writes contents to path, making its folder.
@@ -223,6 +265,7 @@ type running struct {
 	publisher *fakePublisher
 	store     *fakeStore
 	tally     *counted
+	log       *lines // what the worker logs: its modules' lines, its own, and its counts' hour's lines
 	reportKey string
 	stop      func() // stops the worker, once start has started it
 }
@@ -242,7 +285,8 @@ func openTestWorker(t *testing.T, edits ...edit) *running {
 func openEditedWorker(t *testing.T, edits ...edit) (*running, error) {
 	t.Helper()
 	r := &running{dir: testkit.TempDir(t, nil), clock: testkit.NewManualClock(start), source: followtest.NewSource(),
-		publisher: &fakePublisher{}, store: newFakeStore(), tally: newCounted(t), stop: func() {}}
+		publisher: &fakePublisher{}, store: newFakeStore(), log: newLines(), stop: func() {}}
+	r.tally = newCounted(t, r.clock, r.log.add)
 	r.path = writeSetting(t, r.dir)
 	for _, e := range edits {
 		e.apply(t, r.dir)
@@ -281,7 +325,7 @@ func (r *running) open(t *testing.T) error {
 	r.reportKey = keys.report.PublicKey()
 	r.opened, err = openWorker(s, keys, parts{link: relayLink{live: r.source}, publisher: r.publisher,
 		store: r.store, notifier: alerts, clock: r.clock, random: testkit.Random("worker"), tally: r.tally,
-		log: (&lines{}).add})
+		log: r.log.add})
 	return err
 }
 
@@ -296,19 +340,17 @@ func (r *running) reopen(t *testing.T) error {
 	return r.open(t)
 }
 
-// start runs the worker until stop, or the test's end.
+// start runs the worker, and its counts beside it, as the command runs them, until stop, or the test's end.
 func (r *running) start() {
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_ = r.opened.run(ctx, (&lines{}).add)
-	}()
+	var group sync.WaitGroup
+	group.Go(func() { _ = r.opened.run(ctx, r.log.add) })
+	group.Go(func() { r.tally.hourly.Run(ctx) })
 	var once sync.Once
 	r.stop = func() {
 		once.Do(func() {
 			cancel()
-			<-done
+			group.Wait()
 		})
 	}
 }
@@ -451,10 +493,10 @@ func TestAStuckHoldStillDeletesTheWrap(t *testing.T) {
 		t.Errorf("the case: found %t, standing %s, in the queue %q; want it acknowledged, in the rule's queue",
 			found, file.Case.State(), file.Queue)
 	}
-	counts := [...]int{r.tally.of("updates.sent"), r.tally.of("steps.stuck"), r.tally.of("holds.run"),
+	tallied := [...]int{r.tally.of("updates.sent"), r.tally.of("steps.stuck"), r.tally.of("holds.run"),
 		r.tally.of("wraps.deleted")}
-	if counts != [...]int{1, 1, 0, 1} {
-		t.Errorf("counted %v updates sent, steps stuck, holds run and wraps deleted; want [1 1 0 1]", counts)
+	if tallied != [...]int{1, 1, 0, 1} {
+		t.Errorf("counted %v updates sent, steps stuck, holds run and wraps deleted; want [1 1 0 1]", tallied)
 	}
 	if deletes := r.store.deletes(); len(deletes) != 1 || !slices.Equal(deletes[0].IDs, []string{report.ID}) {
 		t.Errorf("the store deleted by %d filters; want the report's wrap alone, and nothing of the listing",

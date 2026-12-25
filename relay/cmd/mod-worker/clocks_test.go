@@ -43,12 +43,13 @@ type hookService struct {
 	status atomic.Int32
 	lock   sync.Mutex
 	posts  [][]postedAlert
+	taken  chan struct{} // holds a token once a post was taken since waitForPost last looked
 }
 
 // newHookService starts a webhook service that answers 200, and stops it when the test ends.
 func newHookService(t *testing.T) *hookService {
 	t.Helper()
-	h := &hookService{}
+	h := &hookService{taken: make(chan struct{}, 1)}
 	h.status.Store(http.StatusOK)
 	h.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		data, _ := io.ReadAll(r.Body)
@@ -65,6 +66,10 @@ func newHookService(t *testing.T) *hookService {
 			h.lock.Lock()
 			h.posts = append(h.posts, post.Alerts)
 			h.lock.Unlock()
+			select {
+			case h.taken <- struct{}{}:
+			default:
+			}
 		}
 		w.WriteHeader(status)
 	}))
@@ -75,6 +80,17 @@ func newHookService(t *testing.T) *hookService {
 // edit points the setting's alerts at the service.
 func (h *hookService) edit() edit {
 	return edit{alertWebhookSecret, []string{placeholderWebhook, h.server.URL + "/alerts"}}
+}
+
+// waitForPost waits until the service has taken a post since it was last asked, and fails t when it hasn't within
+// ten seconds.
+func (h *hookService) waitForPost(t *testing.T) {
+	t.Helper()
+	select {
+	case <-h.taken:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the webhook was posted no alert")
+	}
 }
 
 // take gives the posts the service has taken since it was last asked, and forgets them.

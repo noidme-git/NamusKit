@@ -1,29 +1,45 @@
 // Command mod-worker is a relay operator's moderation worker: it takes the reports people send the operator and the
-// drafts the relay's own services write, opens a moderation case for each, answers the reporter, and carries out what
-// each case asks next. It reads one configuration file:
+// drafts the relay's own services write, opens a moderation case for each, answers the reporter, tells the staff as
+// each case's clock comes due, and carries out what each case asks next and what the staff order. It reads one
+// configuration file:
 //
 //	mod-worker -config <file>
+//	mod-worker -config <file> -control -staff <member>
 //
 // The configuration names the instance file, whose moderation module gives the folder the worker keeps its stores
 // in, its moderation profile and how long its cases' material and evidence are kept; the relay it follows and
 // publishes to, on loopback, and the scan its stored events are read through; the command that changes the relay's
-// store; the spool of drafts; the ban list; and, when given, where the data-rights export route listens. The profile
-// names the worker's keys, each by the secret whose file holds it: the operator's key, which signs and wraps its
-// notices; the report key, a key of its own that people's devices wrap reports to; the audit key, which signs the case
-// journal's checkpoints; and the sealed store's master key and the public half of its evidence key. A key file others
-// than its owner may read is refused.
+// store; the spool of drafts; the ban list; and, when given, where the data-rights export route listens and the
+// socket of the staff channel. The profile names the worker's keys, each by the secret whose file holds it: the
+// operator's key, which signs and wraps its notices; the report key, a key of its own that people's devices wrap
+// reports to; the audit key, which signs the case journal's checkpoints; and the sealed store's master key and the
+// public half of its evidence key. A key file others than its owner may read is refused. It names the rota too, and
+// the secrets of the webhook the clocks' alerts are posted to.
 //
 // It follows the gift wraps made for the report key, the stored ones through the relay's scan, and takes each into
 // its case with package intake: it answers the reporter at once from the operator's key, moves the case to
 // acknowledged, runs the case's automatic hold with the executor, and last deletes the wrap from the relay's store. It
-// takes the spool's drafts the same way, a pass every ten seconds. As it starts and then each hour, it shreds the case
-// material whose retention, and any legal hold on it, has ended, records each case whose material is all gone as
-// shredded, and signs the case journal's last lines. It serves the export route on loopback, behind the operator's
-// proxy, which alone reaches it from outside.
+// takes the spool's drafts the same way, a pass every ten seconds. Each minute it scans the clocks of the cases
+// awaiting a decision, and posts each warning, page and missed clock to the webhook, for whom the rota routes it to,
+// journaling each it told, so none is told twice. As it starts and then each hour, it shreds the case material whose
+// retention, and any legal hold on it, has ended, records each case whose material is all gone as shredded, and signs
+// the case journal's last lines. It serves the export route on loopback, behind the operator's proxy, which alone
+// reaches it from outside.
 //
-// It writes counts to standard error, an hour's at a time, and a line for each loop that fails, never an event, a
-// report, a key or an address. It runs until it's interrupted or terminated, then exits 0; it exits 1 when it can't
-// start, and 2 for a command line it doesn't take.
+// It serves the staff channel on a Unix socket in a folder only its own user may use, so the channel needs no
+// listening port: each connection is a member of staff's session, whose orders (package staff) it carries out as that
+// member, recording each before it acts. With -control, the command is that session's bridge instead: it carries
+// the session between its standard input and output and the socket, for the member -staff names, until the input
+// ends, and starts no worker. The operator's SSH runs it as the forced command of each member's key, so SSH carries
+// the session and its configuration says whose it is.
+//
+// Its counts are all it writes to standard error while its work goes right, an hour's at a time, each a number under a
+// fixed name (package counts), so no line can tell when one person acted. What fails adds a line in words of its own,
+// naming the part that failed: a loop, a step of a plan by its kind, a journal it mended. No line holds an event or
+// its ID, a key, a ticket, what a report says, a contact, a member of staff, a client's network address or the
+// webhook's URL; the export route's own errors, which name a client's address, are counted instead. It runs until
+// it's interrupted or terminated, then exits 0; it exits 1 when it can't start, and 2 for a command line it doesn't
+// take.
 //
 // Level: organism.
 package main
@@ -43,7 +59,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/executor"
 )
 
@@ -115,7 +130,7 @@ func serve(ctx context.Context, path string, clock systemClock, log func(line st
 	if err != nil {
 		return err
 	}
-	tally, err := counts.New("mod-worker", countNames(), clock, log)
+	tally, err := newCounts(clock, log)
 	if err != nil {
 		return err
 	}

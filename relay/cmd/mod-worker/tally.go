@@ -1,5 +1,13 @@
 package main
 
+import "github.com/noidme-git/NamusKit/relay/counts"
+
+// newCounts makes the worker's counts, on clock, under the names countNames gives, which write a line an hour to log:
+// the only line the worker writes while nothing fails.
+func newCounts(clock counts.Clock, log func(line string)) (*counts.Counts, error) {
+	return counts.New("mod-worker", countNames(), clock, log)
+}
+
 // tally is where the worker counts what it does, each under one of the names countNames gives.
 type tally interface {
 	// Add adds n to the counter of that name.
