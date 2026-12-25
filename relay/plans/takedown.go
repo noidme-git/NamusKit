@@ -8,7 +8,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
-// Takedown is a decision to take down what a case is about (M-4), with what the operator's tools found of it before
+// Takedown is a decision to take down what a case is about, with what the operator's tools found of it before
 // planning: who made it, its address, the photos its events name, and what of it the hold store holds.
 type Takedown struct {
 	// Case is the case decided: its subject is what goes, its reason is why, its ID gives the ticket, and its

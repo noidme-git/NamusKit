@@ -15,7 +15,7 @@ const vanishKind nostr.Kind = 62
 // allRelays is the relay tag's value that asks every relay at once (NIP-62).
 const allRelays = "ALL_RELAYS"
 
-// Vanish is a request to vanish (NIP-62, M-5), with what the operator's open cases and orders hold of the key's,
+// Vanish is a request to vanish (NIP-62), with what the operator's open cases and orders hold of the key's,
 // which a vanishing keeps.
 type Vanish struct {
 	// Case is the data-rights case the request opened: its reason is why, and its ID gives the ticket. Its subject,
