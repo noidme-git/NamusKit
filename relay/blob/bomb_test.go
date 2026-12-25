@@ -73,6 +73,7 @@ func TestAcceptRefusesABombBeforeDecodingIt(t *testing.T) {
 			if size := len(tc.data); size > int(rules.MaxBytes) {
 				t.Fatalf("the bomb is %d bytes, more than the rules take: it would be refused for its size", size)
 			}
+			testkit.CheckSeeds(t, "FuzzAccept", tc.data)
 			var err error
 			used := testkit.Measure(func() { _, err = rules.Accept(bytes.NewReader(tc.data)) }).Bytes
 			var reason blob.Reason

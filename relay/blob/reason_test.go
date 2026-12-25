@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // TestEveryRefusalHasItsID pins the id each refusal carries in its X-Reason header. A client maps the id to its own
@@ -24,6 +25,7 @@ func TestEveryRefusalHasItsID(t *testing.T) {
 		t.Fatal(err)
 	}
 	accept := func(rules blob.Rules, data []byte) func() error {
+		testkit.CheckSeeds(t, "FuzzAccept", data)
 		return func() error {
 			_, err := rules.Accept(bytes.NewReader(data))
 			return err

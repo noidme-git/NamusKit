@@ -82,6 +82,7 @@ func TestHasherHashesOnlyWhatTheWriterTook(t *testing.T) {
 
 func TestHasherWhileAcceptReads(t *testing.T) {
 	photo := jpegOf(t, 64, 48)
+	testkit.CheckSeeds(t, "FuzzAccept", photo)
 	var file bytes.Buffer
 	hasher := blob.NewHasher(&file)
 	if _, err := jpegOnly().Accept(io.TeeReader(bytes.NewReader(photo), hasher)); err != nil {

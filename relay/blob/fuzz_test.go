@@ -62,7 +62,8 @@ func (c *countingReader) Read(p []byte) (int, error) {
 // an image's header claims costs more memory than the rules allow; an image it takes is one image.DecodeConfig reads
 // as that type, within maxSide and maxPixels; and a taken image with metadata put in it (Exif in an APP1 segment, or
 // a tEXt chunk), or a byte put after its end, is refused, with WithMetadata or Trailing, or as too large. Its seeds
-// hold every blob a unit table reads.
+// hold every blob a unit test reads, but the 64 MiB of zeros TestAcceptReadsAtMostMaxBytesAndOne streams, of which
+// Accept reads maxBytes and one byte.
 func FuzzAccept(f *testing.F) {
 	// Beside the unit tables' blobs: a bomb of 65,536 grey pixels in a few hundred bytes, grey, 16-bit and paletted
 	// pictures, a JPEG whose ICC segment is its identifier alone, and a JPEG with fill bytes before a marker.
