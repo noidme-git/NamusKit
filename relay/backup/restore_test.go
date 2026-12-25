@@ -441,6 +441,94 @@ func TestADryRunChecksAndCountsAndWritesNothing(t *testing.T) {
 	}
 }
 
+func TestTheRefusalOfTheBanListSaysToGiveItsNewPathAsTheBanList(t *testing.T) {
+	listing := event(30402, 1, `[["d","bench"]]`)
+	for _, test := range []struct {
+		name string
+		// differing is the state file that's there and differs from the backup's copy.
+		differing string
+		// banList says whether the refusal says to give the file's new path as the ban list: a restore run again
+		// with the same ban list, once the file is moved aside, checks the import against the backup's copy.
+		banList bool
+	}{
+		{"the ban list", "bans", true},
+		{"another state file", "holds", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			state := t.TempDir()
+			bansPath, holds := filepath.Join(state, "bans"), filepath.Join(state, "holds")
+			there := filepath.Join(state, test.differing)
+			if err := os.WriteFile(there, []byte("written since the backup\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			fake := newFake(t)
+			_, err := backup.Restore(context.Background(), backup.RestoreOptions{
+				Archive: tarOf(t, handMadeArchive{"events.jsonl", tar.TypeReg, lines(listing)},
+					handMadeArchive{"files" + bansPath, tar.TypeReg, ""},
+					handMadeArchive{"files" + holds, tar.TypeReg, ""}),
+				Events: backup.Strfry{Binary: fake.binary}, Files: []string{bansPath, holds}, Bans: bansPath,
+				Now: func() time.Time { return madeAt },
+			})
+			if !errors.Is(err, fs.ErrExist) || !strings.Contains(fmt.Sprint(err), there) {
+				t.Fatalf("Restore: %v, want an error fs.ErrExist matches, naming %s", err, there)
+			}
+			if says := strings.Contains(err.Error(), "give its new path as the ban list"); says != test.banList {
+				t.Errorf("the refusal %q says to give the file's new path as the ban list: %v, want %v", err, says,
+					test.banList)
+			}
+		})
+	}
+}
+
+func TestTheRestoreLogsWhichBanListTheImportWasCheckedAgainst(t *testing.T) {
+	listing := event(30402, 1, `[["d","bench"]]`)
+	bansPath := filepath.Join(t.TempDir(), "bans")
+	elsewhere := filepath.Join(t.TempDir(), "bans")
+	if err := os.WriteFile(elsewhere, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name   string
+		bans   string
+		dryRun bool
+		// against is what the restore's last line says the import was checked against.
+		against string
+	}{
+		{"the backup's copy, in a dry run", bansPath, true, "the backup's copy of the ban list at " + bansPath},
+		{"the backup's copy", bansPath, false, "the backup's copy of the ban list at " + bansPath},
+		{"a list kept elsewhere, in a dry run", elsewhere, true, "the ban list at " + elsewhere},
+		{"a list kept elsewhere", elsewhere, false, "the ban list at " + elsewhere},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			// Each restore finds the machine new, with nothing at the ban list's path.
+			if err := os.Remove(bansPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				t.Fatal(err)
+			}
+			fake := newFake(t)
+			var logged []string
+			_, err := backup.Restore(context.Background(), backup.RestoreOptions{
+				Archive: tarOf(t, handMadeArchive{"events.jsonl", tar.TypeReg, lines(listing)},
+					handMadeArchive{"files" + bansPath, tar.TypeReg, ""}),
+				Events: backup.Strfry{Binary: fake.binary}, Files: []string{bansPath}, Bans: test.bans,
+				Now: func() time.Time { return madeAt }, Log: func(line string) { logged = append(logged, line) },
+				DryRun: test.dryRun,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			last := ""
+			if len(logged) > 0 {
+				last = logged[len(logged)-1]
+			}
+			if !strings.Contains(last, test.against) ||
+				test.bans == elsewhere && strings.Contains(last, "the backup's copy") {
+				t.Errorf("the restore's last line is %q, want it to say the import was checked against %s", last,
+					test.against)
+			}
+		})
+	}
+}
+
 // names are the names of what's in the folder at path.
 func names(t *testing.T, path string) []string {
 	t.Helper()
