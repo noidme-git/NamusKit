@@ -1,3 +1,5 @@
+import Dispatch
+import Synchronization
 import Testing
 @testable import NamusKitCore
 
@@ -92,5 +94,63 @@ struct StateBroadcastTests {
         stream = nil
         #expect(stream == nil)
         #expect(broadcast.watcherCount == 0)
+    }
+
+    @Test func aReaderCanStopWhileAChangeIsHandedToIt() async {
+        let broadcast = StateBroadcast(0)
+        let executor = HookedExecutor()
+        var jobsRun = executor.jobsRun.makeAsyncIterator()
+        let stream = broadcast.makeStream()
+        let reader = Task(executorPreference: executor) {
+            for await _ in stream {}
+        }
+        // The reader has its first state and waits for the next.
+        _ = await jobsRun.next()
+        let stops = Recorder<Bool>()
+        executor.onNextJob {
+            // The change is on its way to the waiting reader, which stops from elsewhere, as when a view goes away.
+            let stopped = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                reader.cancel()
+                stopped.signal()
+            }
+            stops.record(stopped.wait(timeout: .now() + .seconds(10)) == .success)
+        }
+        broadcast.publish(1)
+        #expect(stops.values == [true])
+        await reader.value
+        #expect(broadcast.watcherCount == 0)
+    }
+}
+
+/// Runs the tasks that prefer it on a queue of its own, and runs a test's action as the next job is handed to it,
+/// before that job runs: as a waiting task is resumed, inside whatever resumed it.
+private final class HookedExecutor: TaskExecutor {
+    /// One element each time a job has run as far as it goes: its task has finished, or waits.
+    let jobsRun: AsyncStream<Void>
+    private let jobRan: AsyncStream<Void>.Continuation
+    private let queue = DispatchQueue(label: "HookedExecutor")
+    private let nextAction = Mutex<(@Sendable () -> Void)?>(nil)
+
+    init() {
+        (jobsRun, jobRan) = AsyncStream.makeStream(of: Void.self)
+    }
+
+    /// Runs `action` once, as the next job is handed over.
+    func onNextJob(_ action: @escaping @Sendable () -> Void) {
+        nextAction.withLock { $0 = action }
+    }
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let action = nextAction.withLock { action in
+            defer { action = nil }
+            return action
+        }
+        action?()
+        let job = UnownedJob(job)
+        queue.async { [self] in
+            job.runSynchronously(on: asUnownedTaskExecutor())
+            jobRan.yield()
+        }
     }
 }

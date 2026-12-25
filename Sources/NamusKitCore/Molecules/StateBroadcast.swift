@@ -4,14 +4,17 @@ import Synchronization
 /// without making a reader wait on it.
 ///
 /// Every stream starts with the state at the moment it's made, then gets each change in order. Changes are handed out
-/// under the lock that sets them, so no stream sees an older state after a newer one. A reader that falls more than
-/// ``bufferSize`` changes behind loses the oldest it hasn't read, never the newest.
+/// one at a time, in the order they're set, so no stream sees an older state after a newer one; and outside the lock
+/// that holds the state, so a reader can read it, or stop its stream, while a change is on its way to it. A reader
+/// that falls more than ``bufferSize`` changes behind loses the oldest it hasn't read, never the newest.
 ///
 /// Once the broadcast finishes, as when a service ends for good, or once it's released, every stream ends, and a
 /// stream made after it finished gets the last state and ends. It doesn't log: the type that owns the state logs its
 /// changes.
 package final class StateBroadcast<State: Sendable & Equatable>: Sendable {
     private typealias Waiter = (count: Int, continuation: CheckedContinuation<Void, Never>)
+    /// A change of state: the state it replaced, and the streams to hand the new one.
+    private typealias Change = (previous: State, watchers: [AsyncStream<State>.Continuation])
 
     private struct Storage {
         var state: State
@@ -26,6 +29,9 @@ package final class StateBroadcast<State: Sendable & Equatable>: Sendable {
     package static var bufferSize: Int { 64 }
 
     private let storage: Mutex<Storage>
+    /// Held while a change, or the end, is handed to the streams, so they go one at a time, in the order they're set.
+    /// It's never taken under `storage`, nor when a stream ends, so a stream can end while a change is handed to it.
+    private let handOut = Mutex(())
 
     /// Creates a broadcast of `state`.
     package init(_ state: State) {
@@ -51,14 +57,18 @@ package final class StateBroadcast<State: Sendable & Equatable>: Sendable {
     /// - Returns: The state it replaced, or nil when it was `state` already.
     @discardableResult
     package func publish(_ state: State) -> State? {
-        storage.withLock { storage in
-            guard storage.state != state else { return nil }
-            let previous = storage.state
-            storage.state = state
-            for watcher in storage.watchers.values {
+        handOut.withLock { _ in
+            let change = storage.withLock { storage -> Change? in
+                guard storage.state != state else { return nil }
+                let previous = storage.state
+                storage.state = state
+                return (previous, Array(storage.watchers.values))
+            }
+            guard let change else { return nil }
+            for watcher in change.watchers {
                 watcher.yield(state)
             }
-            return previous
+            return change.previous
         }
     }
 
@@ -76,6 +86,7 @@ package final class StateBroadcast<State: Sendable & Equatable>: Sendable {
             self?.storage.withLock { _ = $0.watchers.removeValue(forKey: id) }
         }
         let (isFinished, ready) = storage.withLock { storage -> (Bool, [Waiter]) in
+            // Under the lock, so a later change comes after it; the stream has no reader yet, so this wakes no one.
             continuation.yield(storage.state)
             guard !storage.isFinished else { return (true, []) }
             storage.watchers[id] = continuation
@@ -94,16 +105,19 @@ package final class StateBroadcast<State: Sendable & Equatable>: Sendable {
 
     /// Ends every stream, and every stream made later after its first state.
     package func finish() {
-        let (watchers, waiters) = storage.withLock { storage in
-            storage.isFinished = true
-            defer {
-                storage.watchers = [:]
-                storage.waiters = []
+        let waiters = handOut.withLock { _ in
+            let (watchers, waiters) = storage.withLock { storage in
+                storage.isFinished = true
+                defer {
+                    storage.watchers = [:]
+                    storage.waiters = []
+                }
+                return (Array(storage.watchers.values), storage.waiters)
             }
-            return (Array(storage.watchers.values), storage.waiters)
-        }
-        for watcher in watchers {
-            watcher.finish()
+            for watcher in watchers {
+                watcher.finish()
+            }
+            return waiters
         }
         for waiter in waiters {
             waiter.continuation.resume()
