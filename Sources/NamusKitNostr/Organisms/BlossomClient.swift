@@ -30,9 +30,7 @@ import NamusKitWire
 /// ```swift
 /// let blossom = BlossomClient(servers: [URL(string: "https://media.example.com/")!, spareServer])
 /// let url = try await blossom.upload(photo, contentType: "image/jpeg", to: blossom.servers[0], signedBy: signer)
-/// if try await !blossom.exists(spareServer.appending(path: url.lastPathComponent)) {
-///     _ = try await blossom.mirror(url, to: spareServer, signedBy: signer)
-/// }
+/// _ = try await blossom.mirror(url, to: spareServer, signedBy: signer)
 /// let bytes = try await blossom.blob(at: url)
 /// try await blossom.delete(url, signedBy: signer)
 /// ```
@@ -155,8 +153,11 @@ public struct BlossomClient: Sendable {
         return data
     }
 
-    /// Whether the server keeps the blob at `url`, asked without fetching its bytes (`HEAD /<sha256>`, BUD-01), such
-    /// as to skip an upload the server has already.
+    /// Whether the server keeps the blob at `url`, asked without fetching its bytes (`HEAD /<sha256>`, BUD-01).
+    ///
+    /// A blob the server keeps may be another key's: a server may keep one blob for several keys and delete it only
+    /// for the keys that uploaded or copied it. So a caller that must be able to delete a blob uploads or mirrors it
+    /// even when the server keeps it, and the server then keeps it for that signer too.
     ///
     /// - Parameter url: The blob's URL on one of ``servers``, perhaps with an extension.
     /// - Returns: True when the server keeps the blob; false when it answers 404 (Not Found).
@@ -220,7 +221,7 @@ public struct BlossomClient: Sendable {
     ///
     /// - Parameters:
     ///   - url: The blob's URL on one of ``servers``, as ``upload(_:contentType:to:signedBy:)`` gave it.
-    ///   - signer: Signs the authorization: the key that uploaded the blob.
+    ///   - signer: Signs the authorization: a key that uploaded or copied the blob.
     /// - Throws: An `APIError`, as the type's documentation lists.
     public func delete(_ url: URL, signedBy signer: some NostrSigner) async throws(APIError) {
         guard let address = blobAddress(url) else {

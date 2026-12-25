@@ -247,12 +247,12 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   (NIP-32) on what's on screen, taken only from its pinned keys, in its namespace and its coarse words, with every
   removal kept in a deny list that hides cached copies and survives a relaunch.
 - **NamusKitMediaNostr** (Domain): the Media kit's photo host seam on Blossom servers, through the Nostr kit's Blossom
-  client: a photo and its thumbnail published only once stripped of all metadata, each file hashed and sent only to a
-  server that doesn't keep it yet, after asking whether the server would take it, with a kind-24242 authorization the
-  app's signer signs for that one file; the server's answer checked against the bytes, copies kept on more servers
-  when the app asks, a takedown from every server, and the servers' answers mapped onto the Media kit's host errors,
-  with a rate limit's wait. The servers, the number of copies and the signer are the app's, and the log carries sizes
-  and outcomes, never a hash, an address or a server.
+  client: a photo and its thumbnail published only once stripped of all metadata, each file hashed and sent, after
+  asking whether the server would take it, even to a server that keeps it already, so it's the signer's to take down,
+  with a kind-24242 authorization the app's signer signs for that one file; the server's answer checked against the
+  bytes, copies kept on more servers when the app asks, a takedown from every server, and the servers' answers mapped
+  onto the Media kit's host errors, with a rate limit's wait. The servers, the number of copies and the signer are the
+  app's, and the log carries sizes and outcomes, never a hash, an address or a server.
 - **NamusKitTrust** (Domain): how far to trust a person, with no backend and no screens of its own, and apart from
   NamusKitSafety's SOS and check-ins: verification marks that say what an issuer checked about a person (a phone
   number, an email address, an identity document, a business, a photo, a purchase, or a kind of the issuer's own), in
