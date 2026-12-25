@@ -186,7 +186,7 @@ func (n *Notices) write(ctx context.Context, notice Notice, to audience) (nostr.
 		return nostr.Event{}, err
 	}
 	languages := n.templates.languagesFor(notice.Language)
-	reasons, err := n.reasonTitles(told, languages)
+	titles, err := n.reasonTitles(told, languages)
 	if err != nil {
 		return nostr.Event{}, err
 	}
@@ -196,28 +196,30 @@ func (n *Notices) write(ctx context.Context, notice Notice, to audience) (nostr.
 		if i > 0 {
 			text.WriteString(languageBreak)
 		}
-		if err := language.write(&text, name, told.fields(reasons[i], n.zone)); err != nil {
+		if err := language.write(&text, name, told.fields(titles[i], n.zone)); err != nil {
 			return nostr.Event{}, err
 		}
 	}
-	rumor := nostr.Event{CreatedAt: notice.At.Unix(), Kind: privateMessage, Tags: told.tags(notice.To, reasons[0]),
-		Content: text.String()}
-	return n.mailbox.Wrap(ctx, rumor, notice.To)
+	if d := told.Decision; d != nil && len(d.Reasons) > 0 {
+		d.Reasons[0].Title = titles[0]
+	}
+	return n.mailbox.Wrap(ctx, told.Rumor(notice.To, text.String()), notice.To)
 }
 
-// reasonTitles are the titles of told's reason in each of languages, in order: empty for an update that gives no
-// reason. It refuses a reason with no title in one of them (ErrReason).
-func (n *Notices) reasonTitles(told update, languages []language) ([]string, error) {
-	reasons := make([]string, len(languages))
-	if told.decision == nil || told.decision.reason == "" {
-		return reasons, nil
+// reasonTitles are the titles of told's reason, the one a notice's decision gives, in each of languages, in order:
+// empty for an update that gives none. It refuses a reason with no title in one of them (ErrReason).
+func (n *Notices) reasonTitles(told TicketUpdate, languages []language) ([]string, error) {
+	titles := make([]string, len(languages))
+	if told.Decision == nil || len(told.Decision.Reasons) == 0 {
+		return titles, nil
 	}
+	reason := told.Decision.Reasons[0].ID
 	for i, language := range languages {
-		if reasons[i] = n.titles[told.decision.reason][language.tag]; reasons[i] == "" {
+		if titles[i] = n.titles[reason][language.tag]; titles[i] == "" {
 			return nil, ErrReason
 		}
 	}
-	return reasons, nil
+	return titles, nil
 }
 
 // templateName names the template that writes a notice of outcome for audience to: such as author-removed, or
@@ -239,62 +241,42 @@ func noticeNames() []string {
 	}
 }
 
-// update is a ticket's update as a notice's tags carry it, in the words a moderation-aware app reads them.
-type update struct {
-	ticket   cases.TicketNumber
-	state    cases.TicketState
-	due      time.Time // when the operator promises to decide by; zero for none
-	digest   string    // the report's digest as recorded; "" for none
-	decision *decision // nil for none
-}
-
-// decision is what an update tells of a decision.
-type decision struct {
-	outcome plans.Outcome
-	decided time.Time
-	reason  string  // the reason's ID; "" for none
-	appeal  *appeal // nil for none
-}
-
-// appeal is the appeal a decision offers: open, until a time, to a route outside the operator.
-type appeal struct {
-	until time.Time
-	route string
-}
-
-// updateOf is the update notice tells audience to, or the refusal of a notice that can't tell one.
-func (n *Notices) updateOf(notice Notice, to audience) (update, error) {
+// updateOf is the update notice tells audience to, dated when the notice is written, with its decision's reason by
+// its ID alone, which write gives its title; or the refusal of a notice that can't tell one.
+func (n *Notices) updateOf(notice Notice, to audience) (TicketUpdate, error) {
 	switch {
 	case notice.Outcome != "" && notice.Outcome != plans.OutcomeRemoved && notice.Outcome != plans.OutcomeHeld &&
 		notice.Outcome != plans.OutcomeApproved:
-		return update{}, ErrOutcome
+		return TicketUpdate{}, ErrOutcome
 	case notice.Digest != "" && !isHex64(notice.Digest):
-		return update{}, ErrDigest
+		return TicketUpdate{}, ErrDigest
 	case !isHex64(notice.To):
-		return update{}, ErrRecipient
+		return TicketUpdate{}, ErrRecipient
 	case !isEventTime(notice.At):
-		return update{}, ErrTime
+		return TicketUpdate{}, ErrTime
 	case notice.Outcome == plans.OutcomeRemoved && notice.Why == "":
-		return update{}, ErrReason
+		return TicketUpdate{}, ErrReason
 	}
 	state, err := toldState(notice.Case, notice.Outcome)
 	if err != nil {
-		return update{}, err
+		return TicketUpdate{}, err
 	}
-	told := update{ticket: cases.TicketNumberOf(notice.Case.ID), state: state, digest: notice.Digest}
+	told := TicketUpdate{Ticket: cases.TicketNumberOf(notice.Case.ID), State: state, Date: notice.At,
+		Digest: notice.Digest}
 	if state == cases.TicketAcknowledged {
-		told.due = notice.Case.Due.Resolve
+		told.Due = notice.Case.Due.Resolve
 	}
 	switch notice.Outcome {
 	case plans.OutcomeRemoved:
-		told.decision = &decision{outcome: notice.Outcome, decided: notice.At, reason: notice.Why}
+		told.Decision = &Decision{Outcome: string(notice.Outcome), Decided: notice.At,
+			Reasons: []Reason{{ID: notice.Why}}}
 	case plans.OutcomeApproved:
-		told.decision = &decision{outcome: notice.Outcome, decided: notice.At}
+		told.Decision = &Decision{Outcome: string(notice.Outcome), Decided: notice.At}
 	}
-	if d := told.decision; d != nil && n.appealWithin > 0 && goesAgainst(d.outcome, to) {
-		d.appeal = &appeal{until: d.decided.Add(n.appealWithin), route: n.appealRoute}
-		if !isEventTime(d.appeal.until) {
-			return update{}, ErrTime
+	if d := told.Decision; d != nil && n.appealWithin > 0 && goesAgainst(notice.Outcome, to) {
+		d.Appeal = &Appeal{State: "open", Until: d.Decided.Add(n.appealWithin), Route: n.appealRoute}
+		if !isEventTime(d.Appeal.Until) {
+			return TicketUpdate{}, ErrTime
 		}
 	}
 	return told, nil
@@ -332,36 +314,12 @@ func toldState(c cases.Case, outcome plans.Outcome) (cases.TicketState, error) {
 
 // fields are what a template writes the update with, reason being its reason's title in the template's language, and
 // its times in zone.
-func (u update) fields(reason string, zone *time.Location) Fields {
-	fields := Fields{Ticket: u.ticket.String(), Reason: reason, Due: u.due.In(zone)}
-	if u.decision != nil && u.decision.appeal != nil {
-		fields.AppealUntil, fields.AppealRoute = u.decision.appeal.until.In(zone), u.decision.appeal.route
+func (u TicketUpdate) fields(reason string, zone *time.Location) Fields {
+	fields := Fields{Ticket: u.Ticket.String(), Reason: reason, Due: u.Due.In(zone)}
+	if u.Decision != nil && u.Decision.Appeal != nil {
+		fields.AppealUntil, fields.AppealRoute = u.Decision.Appeal.Until.In(zone), u.Decision.Appeal.Route
 	}
 	return fields
-}
-
-// tags are the update's tags, to the key to, with reason, its reason's title, in the order a moderation-aware app's
-// ticket-update coding writes them: the recipient, the ticket and its state, its due time and digest when it has
-// them, then its decision's outcome, date and reason, and the appeal it offers, open, with its deadline and route.
-func (u update) tags(to, reason string) [][]string {
-	tags := [][]string{{"p", to}, {"ticket", u.ticket.String()}, {"state", string(u.state)}}
-	if !u.due.IsZero() {
-		tags = append(tags, []string{"due", seconds(u.due)})
-	}
-	if u.digest != "" {
-		tags = append(tags, []string{"digest", u.digest})
-	}
-	if d := u.decision; d != nil {
-		tags = append(tags, []string{"outcome", string(d.outcome)}, []string{"decided", seconds(d.decided)})
-		if d.reason != "" {
-			tags = append(tags, []string{"reason", d.reason, reason})
-		}
-		if a := d.appeal; a != nil {
-			tags = append(tags, []string{"appeal", "open"}, []string{"appeal-until", seconds(a.until)},
-				[]string{"appeal-route", a.route})
-		}
-	}
-	return tags
 }
 
 // seconds is t in whole seconds since 1970, in decimal digits, as a tag gives a time.

@@ -6,7 +6,8 @@
 //     Each is a private chat message (NIP-17, kind 14), gift-wrapped (NIP-59) through the operator's mailbox, with
 //     the ticket's tags a moderation-aware app reads: the ticket and its state, the due time, the record's digest,
 //     and for a decision its outcome, date and reason, and the appeal it offers, with its deadline and the route
-//     outside the operator. Any other app shows its words.
+//     outside the operator. Any other app shows its words. TicketUpdate is the coding those tags follow, the
+//     reporter's device's own: its Rumor writes any update the device reads, such as a failed ticket's.
 //   - Label writes the operator's public label for a plan's label step (NIP-32, kind 1985): removed, held or
 //     warning, in the operator's namespace, on what the step names; and Unlabel the deletion (NIP-09) of those an
 //     unlabel step withdraws.
