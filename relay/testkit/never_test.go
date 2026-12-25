@@ -136,3 +136,16 @@ func TestNeverTakesNoEmptyValue(t *testing.T) {
 		t.Errorf("Check reported %q, want nothing for empty values", r.reported)
 	}
 }
+
+// A text shorter than a word Never looks for, such as a reaction's "+", says nothing a log line could give away, and
+// would stand in any line.
+func TestNeverLooksForNoTextShorterThanAWord(t *testing.T) {
+	r := &recorder{TB: t}
+	never := &testkit.Never{}
+	never.Text("a reaction", "+")
+	never.Text("a greeting", "hi!")
+	never.Check(r, "relay-policy seconds=3600 accepted=1+2 hi!")
+	if len(r.reported) > 0 {
+		t.Errorf("Check reported %q, want nothing for texts of fewer than four characters", r.reported)
+	}
+}

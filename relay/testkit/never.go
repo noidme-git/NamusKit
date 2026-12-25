@@ -80,9 +80,13 @@ func (n *Never) Cell(name, cell string) {
 }
 
 // Text adds what a person wrote, or asked for: whole, and each of its words of four or more letters or digits, in
-// any case.
+// any case. A text of fewer than four characters, such as a reaction's "+", says nothing a log could give away, and
+// adds nothing.
 func (n *Never) Text(name, text string) {
-	forms := []string{text}
+	var forms []string
+	if len([]rune(text)) >= shortestWord {
+		forms = append(forms, text)
+	}
 	isSpace := func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
 	for _, word := range strings.FieldsFunc(text, isSpace) {
 		if len([]rune(word)) >= shortestWord {
