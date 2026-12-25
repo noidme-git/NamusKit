@@ -22,7 +22,9 @@
 // failure read from the resume point less a margin, which must be at least how far behind its arrival the relay lets an
 // event's created_at be: two days by default, for gift wraps. It saves the point when a backfill ends, at most once a
 // minute while live, and as Run returns, and ignores a point saved for another filter. So a pass that must see every
-// stored event, such as one that builds its state again, makes a new follower with no journal.
+// stored event, such as one that builds its state again, makes a new follower with no journal. ResumesFrom says the
+// point a follower read when made, so a service beside it can tell what's new since the last one stopped from what a
+// start reads again.
 //
 // It drops an event it handed on already while it remembers the event's ID, among a bounded count of the last IDs,
 // and an event the read's filter doesn't match. It doesn't verify events: a Source gives them as its relay verified
