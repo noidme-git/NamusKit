@@ -66,6 +66,8 @@ struct ListingCenterRelaunchTests {
         #expect(await eventually { await fixture.service.requests.contains { $0.kind == .create } })
         await fixture.center.stop()
         await fixture.service.setError(nil, for: .create)
+        // Held, so the draft the store gives back is still there to see: the create applied removes it.
+        await fixture.service.hold(.create)
 
         fixture.store.fail(with: CoreError.deviceLocked)
         let relaunched = fixture.relaunched()
@@ -75,6 +77,7 @@ struct ListingCenterRelaunchTests {
         fixture.store.stopFailing()
         try await relaunched.start()
         #expect(await relaunched.snapshot.drafts.map(\.id) == [draft.id])
+        await fixture.service.release(.create)
         #expect(await relaunched.outcome(of: write) == .applied)
         #expect(await fixture.service.listings.count == 1)
     }
