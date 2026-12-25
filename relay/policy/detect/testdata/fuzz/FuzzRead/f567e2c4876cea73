@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\": 1, \"detectors\": [{\"id\": \"l\", \"type\": \"links\", \"class\": \"c\",\n  \"allowedHosts\": [\"example.org/page\"]}]}")

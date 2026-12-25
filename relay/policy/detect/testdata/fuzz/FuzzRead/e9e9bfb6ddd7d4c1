@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"detectors\":[{\"class\":\"contact\",\"id\":\"number\",\"maxGap\":1,\"minRun\":8,\"type\":\"digits\"},\n{\"class\":\"contact\",\"id\":\"links\",\"schemes\":[\"http\",\"https\"],\"tlds\":[\"tlds\"],\"type\":\"links\"},\n{\"class\":\"contact\",\"id\":\"email\",\"type\":\"email\"}],\"limits\":{\"maxFindings\":100,\"maxLength\":20000},\n\"lists\":{\"tlds\":[\"com\",\"net\",\"org\"]},\"v\":1}")
