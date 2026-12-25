@@ -1,6 +1,11 @@
 package instance
 
-import "github.com/noidme-git/NamusKit/relay/strict"
+import (
+	"strings"
+
+	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
 
 // The addressable kinds, as NIP-01 numbers them: an event of one is replaced by the next of its kind, author and d
 // tag.
@@ -17,7 +22,14 @@ const (
 	NotAddressable strict.Problem = "not an addressable kind: 30000 to 39999"
 	// BadTag is a tag that isn't a name, then its values.
 	BadTag strict.Problem = "not a tag: a name, then its values"
+	// OneChannel is alerts that name no channel, or two: they go by webhook or by gift wrap.
+	OneChannel strict.Problem = "not one channel: alerts go by webhook or by gift wrap"
+	// NotNPub is a key alerts go to that isn't written as NIP-19 writes a public key, "npub1" and its characters.
+	NotNPub strict.Problem = "not a public key: NIP-19's npub"
 )
+
+// npubPrefix begins every public key NIP-19 writes.
+const npubPrefix = "npub1"
 
 // CanaryListing is the listing a search canary lists, so the search relay has a listing of the monitor's own to
 // find: of an addressable kind the search relay indexes, in a category reserved for it, which the app never shows
@@ -45,5 +57,66 @@ func (l CanaryListing) check(c *checker, at string) {
 		if len(tag) == 0 || tag[0] == "" {
 			c.refuse(at+".tags"+item(index), BadTag)
 		}
+	}
+}
+
+// Alerts is where the monitor tells an instance's operator of its canaries' changes of state: one channel, a webhook
+// or a gift wrap.
+type Alerts struct {
+	// Webhook posts the alerts to a service the operator picks, which passes them on, as an email or a chat message;
+	// or nil.
+	Webhook *WebhookAlerts `json:"webhook"`
+	// GiftWrap sends the alerts to the operator's key as private messages; or nil.
+	GiftWrap *GiftWrapAlerts `json:"giftWrap"`
+}
+
+// WebhookAlerts is the webhook the monitor posts alerts to, named by the secrets that hold its URL and credential: a
+// webhook's URL often holds the service's credential itself, so neither is ever written in the instance file.
+type WebhookAlerts struct {
+	// URL names the secret that holds the webhook's URL.
+	URL config.Secret `json:"url"`
+	// Authorization names the secret that holds the Authorization header the service asks for, or is zero when it
+	// asks for none.
+	Authorization config.Secret `json:"authorization"`
+}
+
+// GiftWrapAlerts is the key the monitor sends alerts to as private messages (NIP-17), each in a gift wrap (NIP-59)
+// from the monitor's key, published on the instance's relay.
+type GiftWrapAlerts struct {
+	// To is the operator's public key, as NIP-19's npub, which the monitor checks as it starts.
+	To string `json:"to"`
+	// Kind is the kind of the messages, or zero for the monitor's own: NIP-17's private direct message.
+	Kind int `json:"kind"`
+}
+
+// check checks alerts, which stand at path in the instance file: one channel, and the secrets it names among the
+// instance's.
+func (a Alerts) check(c *checker, at string, secrets config.Scope) {
+	if (a.Webhook == nil) == (a.GiftWrap == nil) {
+		c.refuse(at, OneChannel)
+		return
+	}
+	if a.Webhook != nil {
+		if a.Webhook.URL == (config.Secret{}) {
+			c.refuse(at+".webhook.url", Missing)
+		}
+		c.knownSecret(at+".webhook.url", a.Webhook.URL, secrets)
+		c.knownSecret(at+".webhook.authorization", a.Webhook.Authorization, secrets)
+		return
+	}
+	if c.required(at+".giftWrap.to", a.GiftWrap.To) && !strings.HasPrefix(a.GiftWrap.To, npubPrefix) {
+		c.refuse(at+".giftWrap.to", NotNPub)
+	}
+	c.kind(at+".giftWrap.kind", a.GiftWrap.Kind)
+}
+
+// knownSecret refuses, with config.UnknownSecret, a secret given at path that the instance's secrets don't name; a
+// secret not given is no refusal of its.
+func (c *checker) knownSecret(at string, secret config.Secret, secrets config.Scope) {
+	if secret == (config.Secret{}) {
+		return
+	}
+	if _, err := secrets.SecretPath(secret); err != nil {
+		c.refuse(at, config.UnknownSecret)
 	}
 }

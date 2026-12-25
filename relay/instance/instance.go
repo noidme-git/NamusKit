@@ -68,6 +68,12 @@ type Canaries struct {
 	Refused *int `json:"refused"`
 	// Listing is the listing a canary lists on the relay and then looks for on the search relay, or nil.
 	Listing *CanaryListing `json:"listing"`
+	// Key names the secret that holds the monitor's own key, which signs its canaries' events and logins and the
+	// alerts it sends by gift wrap, or is zero; the monitor runs only with one.
+	Key config.Secret `json:"key"`
+	// Alerts is where the monitor tells the instance's operator of its canaries' changes of state, or nil; the
+	// monitor runs only with one.
+	Alerts *Alerts `json:"alerts"`
 }
 
 // Parse reads an instance file. It refuses, with strict.Errors listing every refusal at its JSON path within the
@@ -164,7 +170,7 @@ func (i Instance) check(c *checker) {
 		i.checkBackup(c)
 	}
 	if i.Canaries != nil {
-		i.Canaries.check(c)
+		i.Canaries.check(c, i.Scope("", nil))
 	}
 	i.checkSecrets(c)
 }
@@ -181,8 +187,8 @@ func (i Instance) checkBackup(c *checker) {
 	}
 }
 
-// check checks the monitor's interval and kinds.
-func (k Canaries) check(c *checker) {
+// check checks the monitor's interval, kinds, listing, key and alerts, against the instance's secrets.
+func (k Canaries) check(c *checker, secrets config.Scope) {
 	if k.Listing != nil {
 		k.Listing.check(c, "$.canaries.listing")
 	}
@@ -194,6 +200,10 @@ func (k Canaries) check(c *checker) {
 	}
 	if k.Refused != nil {
 		c.kind("$.canaries.refused", *k.Refused)
+	}
+	c.knownSecret("$.canaries.key", k.Key, secrets)
+	if k.Alerts != nil {
+		k.Alerts.check(c, "$.canaries.alerts", secrets)
 	}
 }
 
