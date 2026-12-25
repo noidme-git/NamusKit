@@ -56,7 +56,7 @@ struct ListingModerationTests {
         #expect(read == ListingModeration(decision: ModerationDecision(outcome: outcome, decisionDate: .referenceDate)))
     }
 
-    @Test("A decision as version 1 kept it keeps its reasons, fields, dates and category, the appeal's end its deadline")
+    @Test("A decision as version 1 kept it keeps its reasons, fields, dates and category, and its appeal's deadline")
     func firstVersionForm() throws {
         let decided = Samples.day(-2).timeIntervalSinceReferenceDate
         let end = Samples.day(5).timeIntervalSinceReferenceDate
