@@ -192,6 +192,41 @@ final class RelayGroup: RelayService {
     }
 }
 
+/// A relay that ignores the filters a read asks with, as a careless or hostile one may: every subscription and every
+/// fetch gets every event the relay underneath holds. It publishes as that relay does.
+struct FilterIgnoringRelay: RelayService {
+    let relay: any RelayService
+
+    init(_ relay: any RelayService) {
+        self.relay = relay
+    }
+
+    func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
+        await relay.publish(event, plan: plan)
+    }
+
+    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
+        try await relay.subscribe(to: [Filter()], on: urls, id: id)
+    }
+
+    func unsubscribe(_ subscription: Subscription) async {
+        await relay.unsubscribe(subscription)
+    }
+
+    func connectedRelays() async -> Set<URL> {
+        await relay.connectedRelays()
+    }
+
+    func fetch(
+        _ filters: [Filter],
+        on urls: Set<URL>?,
+        pageSize: Int,
+        after cursor: FetchCursor?
+    ) async throws(NostrError) -> FetchPage {
+        try await relay.fetch([Filter()], on: urls, pageSize: pageSize, after: cursor)
+    }
+}
+
 extension AreaPost.Publication {
     /// The post, published or held.
     var post: AreaPost {
