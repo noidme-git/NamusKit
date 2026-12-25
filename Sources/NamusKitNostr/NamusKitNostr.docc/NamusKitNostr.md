@@ -100,7 +100,9 @@ An app that sends through NamusKitSync's `Outbox` gives it a ``RelayPoolTranspor
 what to say, an unsigned event or a rumor and its recipient, and the transport makes and signs each item's event only
 when it sends it. It keeps that event in a file store until the relays have it, so a retry after a lost answer, or
 after a relaunch, sends the same event ID; it makes the event again in the same send when the relays find it too old
-for their dates or short of proof of work, and tells the outbox what their answers mean. An item made with
+for their dates or short of proof of work, and tells the outbox what their answers mean. When a destination's keys
+change, the app removes the events kept for its items with ``RelayPoolTransport/removeKeptEvents(for:)`` before it
+asks the outbox to send them again, so each goes sealed to the new keys. An item made with
 `Outbox.Item(id:destination:event:priority:)` says an unsigned event, which `makeEvent` reads back with
 ``UnsignedEvent/init(parsing:)``. When that event has an address, the item is a version of it: an edit made while the
 version it edits still waits, as when the device is offline, goes in that version's place. The transport takes an item
@@ -251,10 +253,11 @@ key over one it couldn't read, and reads each save back. To carry the key to ano
 a person can keep anywhere, and ``PrivateKey/init(ncryptsec:passphrase:maximumStrength:)`` opens it. A backup is only
 as safe as its passphrase: whoever holds it can guess at the passphrase, each guess taking the strength's work.
 Backing up and opening run off the caller's actor and take 64 MiB at the standard strength, so they never run in a
-notification service extension; opening takes on up to 2^18, 256 MiB, unless the app allows more. A backup carries a ``KeySecurity`` byte in the clear, which says only what the app knows of how the key has
-been handled. Whether to offer a backup, and the words that ask for the passphrase and say what losing it means, are
-the app's choice: the kit has no words of its own. The kit never logs the key, the passphrase or the backup; show the
-bare ``PrivateKey/nsec`` only when the person asks for their key.
+notification service extension; opening takes on up to 2^18, 256 MiB, unless the app allows more. A backup carries a
+``KeySecurity`` byte in the clear, which says only what the app knows of how the key has been handled. Whether to offer
+a backup, and the words that ask for the passphrase and say what losing it means, are the app's choice: the kit has no
+words of its own. The kit never logs the key, the passphrase or the backup; show the bare ``PrivateKey/nsec`` only when
+the person asks for their key.
 
 - ``PrivateKey/ncryptsec(passphrase:strength:security:)``
 - ``PrivateKey/init(ncryptsec:passphrase:maximumStrength:)``

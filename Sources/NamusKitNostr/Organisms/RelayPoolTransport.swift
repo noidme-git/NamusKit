@@ -32,12 +32,17 @@ import NamusKitSync
 ///   again sooner than one dated when it was made. One send makes the event again at most once for its age and once
 ///   for its work: an event made in that send that's still too old, or mined and still short of work, ends the try
 ///   refused, and the error is logged, so a relay whose clock or rules can't be met never starts a loop.
+/// - **A destination's new keys.** A wrap kept for an item is sealed to the keys its destination had when it was made,
+///   and goes as it is until the relays have it. When those keys change, call ``removeKeptEvents(for:)``, then the
+///   outbox's `Outbox.resend(to:)`: each of the destination's items is made again as it's sent, sealed to the new
+///   keys, whether the relays took it before or not.
 /// - **What the outbox does next.** Accepted and held are `.accepted`: the relay has the event. A wait the relay asked
 ///   for is `.rateLimited(retryAfter:)`; no answer, one with no wait, and a relay the pool defers the event at for its
 ///   health, which leaves only that item for later, are `.unavailable`; a refusal, an event the pool kept back as
 ///   expired or too large, and one still too old or short of work once made again are `.refused`. An event that can't
-///   be made because its signer or the store can't answer now, or the send was cancelled, is unavailable; one the
-///   signer refuses, or whose payload `makeEvent` can't read, is refused.
+///   be made because its signer can't answer now, a store is locked, full or slow, or the send was cancelled, is
+///   unavailable; one the signer refuses, whose payload `makeEvent` can't read, or whose store fails in a way that
+///   lasts, such as a missing entitlement, is refused, so the outbox gives up on it after its attempts.
 ///
 /// It sends each item under the plan its `plan` gives, at the priority the outbox sends it at.
 ///
@@ -54,8 +59,9 @@ public actor RelayPoolTransport: Outbox.Transport {
     ///     beyond what the app always does.
     /// - Returns: The event, signed.
     /// - Throws: Why the event can't be made, such as a signer's ``SignerError``. A signer that can't be reached,
-    ///   didn't answer in time or was cancelled, a `CancellationError` and a NamusKitCore `CoreError`, such as a
-    ///   store that's locked, leave the item for later; any other error refuses this try.
+    ///   didn't answer in time or was cancelled, a `CancellationError`, and a NamusKitCore `CoreError` that passes,
+    ///   `deviceLocked`, `outOfSpace` or `timedOut`, leave the item for later. Any other error refuses this try, a
+    ///   `CoreError` that lasts included, such as `missingEntitlement` for a key store the app isn't entitled to.
     public typealias MakeEvent = @Sendable (_ item: Outbox.Item, _ date: Date, _ work: ProofOfWork?) async throws
         -> Event
 
@@ -68,6 +74,9 @@ public actor RelayPoolTransport: Outbox.Transport {
     let log: Log
     /// Whether this run has dropped the entries past their retention yet.
     var isPruned = false
+    /// How many times this run removed the events kept for each destination, so an event made while they were
+    /// removed isn't kept.
+    var removals: [String: Int] = [:]
 
     /// Creates a transport over `relays`.
     ///
@@ -210,9 +219,10 @@ public actor RelayPoolTransport: Outbox.Transport {
         return (try await make(item, work: nil), true)
     }
 
-    /// Makes `item`'s event now, with `work`, and keeps it.
+    /// Makes `item`'s event now, with `work`, and keeps it, unless its destination's events were removed meanwhile.
     private func make(_ item: Outbox.Item, work: ProofOfWork?) async throws -> Event {
         let date = now()
+        let removalsBefore = removals[item.destination]
         let event: Event
         do {
             event = try await makeEvent(item, date, work)
@@ -221,6 +231,13 @@ public actor RelayPoolTransport: Outbox.Transport {
             throw error
         }
         let eventID = event.id.hexEncodedString()
+        guard removals[item.destination] == removalsBefore else {
+            log.debug("""
+                Not keeping event \(redacted: eventID) for item \(redacted: item.id): its destination's events were \
+                removed as it was made
+                """)
+            return event
+        }
         do {
             try journal.save(SignedEventJournal.Entry(event: event, madeAt: date), for: item)
         } catch {
@@ -265,11 +282,13 @@ public actor RelayPoolTransport: Outbox.Transport {
         }
     }
 
-    /// What a failure to make or find an item's event means for the outbox: a signer or a store that can't answer now
-    /// leaves the item for later, and anything else refuses this try.
+    /// What a failure to make or find an item's event means for the outbox: a signer that can't answer now, a send
+    /// that was cancelled, and a store that fails only while the device is locked, full or slow leave the item for
+    /// later; anything else, such as a store the app isn't entitled to, refuses this try.
     static func outcome(ofFailure error: any Error) -> Outbox.SendOutcome {
         switch error {
-        case SignerError.unavailable, SignerError.timedOut, SignerError.cancelled, is CancellationError, is CoreError:
+        case SignerError.unavailable, SignerError.timedOut, SignerError.cancelled, is CancellationError,
+             CoreError.deviceLocked, CoreError.outOfSpace, CoreError.timedOut:
             .unavailable
         default:
             .refused

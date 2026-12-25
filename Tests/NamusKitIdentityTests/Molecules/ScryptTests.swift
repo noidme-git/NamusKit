@@ -44,7 +44,28 @@ struct ScryptTests {
                 return checks == 3
             }
         }
-        // N = 256 gives 512 rounds, each checked; it stopped at the third.
+        // It checks once before it starts, then before each of the 512 rounds N = 256 gives; it stopped at the third.
         #expect(checks == 3)
     }
+
+    #if os(macOS)
+    @Test("scrypt checks for cancellation before it takes its memory, so one cancelled first takes none",
+          .timeLimit(.minutes(1)))
+    func stopsBeforeTakingItsMemory() async {
+        // 2^31 blocks of 128 KiB is 256 TiB, more than the address space holds: taking it stops the process, so the
+        // child exits cleanly only if the derivation stops at its first check, before it takes any memory.
+        await #expect(processExitsWith: .success) {
+            var checks = 0
+            do {
+                _ = try Scrypt.deriveKey(from: Data(), salt: Data(), logN: 31, blockSize: 1_024) {
+                    checks += 1
+                    return true
+                }
+            } catch IdentityError.cancelled where checks == 1 {
+                return
+            } catch {}
+            exit(EXIT_FAILURE)
+        }
+    }
+    #endif
 }
