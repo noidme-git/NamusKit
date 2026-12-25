@@ -33,7 +33,8 @@ import Synchronization
 ///   refusal is ``AreaPostError/refused``.
 /// - **Mirrors.** Once the relays have a post, it's copied to the configured mirrors, such as public relays, so people
 ///   who read there find it. A mirror's answer never decides a write: one that refuses or doesn't answer is logged and
-///   left. A post held for review isn't copied.
+///   left. A post held for review isn't copied, then or later, as nothing tells the service when the relay approves
+///   it: a replaceable post's next version, published once it's approved, is copied, and a stored post never is.
 /// - **Where each post went** is kept in the file store, by its ID or address: the relays that took it, mirrors among
 ///   them. Withdrawing sends a deletion (NIP-09), with an `e` tag for each ID, an `a` for each address and a `k` for
 ///   each kind, never a deletion's, to every configured relay and every relay recorded for the posts, or every mirror

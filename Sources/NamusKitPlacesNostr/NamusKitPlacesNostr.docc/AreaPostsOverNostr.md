@@ -56,9 +56,11 @@ A relay that asks for proof of work gets the post, or its deletion, mined to it,
 
 A post can be copied to more relays than the app's own, such as public relays, so people who read there find it.
 Name them as ``NostrAreaPostService/Configuration/mirrors``, beside the relays a post is published to. A post goes to
-the mirrors only once the relays have it, and never while it's held for review. A mirror's answer never decides a
-write: one that refuses or doesn't answer is logged and left. A copy on a relay the app doesn't run may stay there
-when the post is withdrawn, if that relay keeps no deletions.
+the mirrors only once the relays have it. One held for review isn't copied, then or later, as nothing tells the
+service when the relay approves it: a replaceable post's next version, published once it's approved, goes to the
+mirrors, and a stored post stays on the app's relays. A mirror's answer never decides a write: one that refuses or
+doesn't answer is logged and left. A copy on a relay the app doesn't run may stay there when the post is withdrawn,
+if that relay keeps no deletions.
 
 ### Where each post went
 
