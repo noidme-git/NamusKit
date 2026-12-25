@@ -53,23 +53,28 @@ to a commit, with its tag beside it. `Tools/ci/test_workflow.py` checks all of t
   `GOWORK=off go -C relay list -deps -test ./...` loads every package and test without the workspace, so a `go.sum`
   that lacks an entry fails; then `go vet ./relay/...`, and `go test -race ./relay/...` with the race detector.
 
-To run the same checks yourself before you push, on a Mac with Xcode 27, from the repository's root:
+To run the same checks yourself before you push, on a Mac with Xcode 27, from the repository's root: the release gate
+runs the word check, then the macOS and iOS jobs' suites; the publish guard over every tracked file is the Tools job's
+check; and the tests of `Tools/namus` are the macOS job's last step:
 
 ```sh
-Tools/release-gate/run.sh                                     # the word check, then the macOS and iOS jobs' suites
-python3 -I -B Tools/publish-guard/guard.py tree --checkout .  # the Tools job's check of every tracked file
-swift test --package-path Tools/namus                         # the macOS job's last step
+Tools/release-gate/run.sh
+python3 -I -B Tools/publish-guard/guard.py tree --checkout .
+swift test --package-path Tools/namus
 ```
 
 For the relay module, run the Relay job's steps from the repository's root, with Go 1.26 or later. They run in a
-subshell, so `GOFLAGS` is set for them alone, as in the job, and not for the go commands you run after them:
+subshell, so `GOFLAGS` is set for them alone, as in the job, and not for the go commands you run after them. With
+`GOFLAGS=-mod=readonly` no step changes `go.mod` or `go.sum`; `gofmt -l relay` lists nothing when every Go file is as
+gofmt writes it; `go mod download` and `go mod verify` check that the dependencies are as `go.sum` records them; and
+listing every package and test with `GOWORK=off` checks that `go.sum` is whole without `go.work`:
 
 ```sh
 (
-  export GOFLAGS=-mod=readonly                        # no step changes go.mod or go.sum
-  gofmt -l relay                                      # lists nothing when every Go file is as gofmt writes it
-  go mod download && go mod verify                    # the dependencies are as go.sum records them
-  GOWORK=off go -C relay list -deps -test ./... > /dev/null   # go.sum is whole without go.work
+  export GOFLAGS=-mod=readonly
+  gofmt -l relay
+  go mod download && go mod verify
+  GOWORK=off go -C relay list -deps -test ./... > /dev/null
   go vet ./relay/...
   go test -race ./relay/...
 )
@@ -126,11 +131,12 @@ deprecated or removed. When a version is tagged, its lines move under its own he
 
 ## Before a release: the release gate
 
-Before a release is tagged, run the release gate. It isn't part of the everyday `swift test`:
+Before a release is tagged, run the release gate. It isn't part of the everyday `swift test`. It takes `swift test`'s
+options, such as `--scratch-path`, and with `SWIFT="xcrun swift"` it runs on Xcode's toolchain:
 
 ```sh
-Tools/release-gate/run.sh                       # takes swift test's options, such as --scratch-path
-SWIFT="xcrun swift" Tools/release-gate/run.sh   # with Xcode's toolchain
+Tools/release-gate/run.sh
+SWIFT="xcrun swift" Tools/release-gate/run.sh
 ```
 
 It runs its own tests, then fails while any word in any kit's String Catalog (`Sources/<Kit>/Resources/*.xcstrings`) is
@@ -169,10 +175,11 @@ with the release, so what the site documents is what's tagged.
 
 The website, [noidme-git.github.io/NamusKit](https://noidme-git.github.io/NamusKit/), has the DocC documentation of the
 kits, a landing page listing them by layer and naming the commit it was built from, and a gallery of every public
-NamusKitUI component in each built-in theme, light and dark. Build it on a Mac with Xcode 27 or later and `python3`:
+NamusKitUI component in each built-in theme, light and dark. Build it on a Mac with Xcode 27 or later and `python3`,
+into `build/site`, which git ignores, or into a folder you name:
 
 ```sh
-Tools/docs/build-site.sh              # into build/site, which git ignores
+Tools/docs/build-site.sh
 Tools/docs/build-site.sh ~/namuskit-site
 ```
 
@@ -201,11 +208,12 @@ machine it was built on (a path, in any file, text or binary, its long names, or
 identifier) or has an email address at a domain not kept for examples (`example.com`, `.example`, `.invalid`,
 `.test`). Clone into a folder of any name.
 
-To look at the site before it's published, serve the folder under the path it's built for:
+To look at the site before it's published, serve the folder under the path it's built for, then open
+`http://localhost:8000/NamusKit/`:
 
 ```sh
 mkdir -p /tmp/site-preview && ln -sfn "$PWD/build/site" /tmp/site-preview/NamusKit
-python3 -m http.server --directory /tmp/site-preview 8000   # then open http://localhost:8000/NamusKit/
+python3 -m http.server --directory /tmp/site-preview 8000
 ```
 
 The gallery files each sample under the highest level among the components it shows, read from the folders under
