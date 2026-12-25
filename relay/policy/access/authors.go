@@ -22,8 +22,7 @@ import (
 // those in "operators".
 //
 // The lists are read as the profile is built, so a key added to a list, or taken off it, counts from the relay's
-// next build: package reload watches the profile's own file, so a relay builds again after a list changes only on a
-// hangup signal, or when the profile changes too.
+// next build of its profile, not from the list's change.
 type AuthorsOptions struct {
 	// ID names the rule in its chain; "authors" when it's empty.
 	ID string `json:"id"`
