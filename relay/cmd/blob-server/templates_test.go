@@ -11,6 +11,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/blob"
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/follow/followtest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
 )
@@ -23,7 +24,7 @@ const (
 
 // TestThePublicImagesTemplate: the template for the photos anyone may see reads as this profile, and the server runs
 // it. It takes JPEG alone, up to 2 MiB and 4096 pixels a side, with metadata refused, from the keys its relay knows,
-// those with an event in the last 30 days; it serves none before a classifier finds it clean, with a ticket's default
+// those with an accepted event there; it serves none before a classifier finds it clean, with a ticket's default
 // class for a flag; it takes reports; and it deletes a photo no event named within two days of its upload, or none has
 // for 30 days. Its 4 megapixels hold every photo the kit prepares at its default, 2048 pixels a side, and with 4
 // uploads at once across the namespace bound the memory its checks take, about 100 MB each at the worst.
@@ -41,7 +42,6 @@ func TestThePublicImagesTemplate(t *testing.T) {
 			UnusedAfter: config.Duration(30 * 24 * time.Hour)},
 		Reports:   true,
 		Uploaders: uploadersRelayKnown,
-		Known:     knownProfile{For: config.Duration(30 * 24 * time.Hour)},
 		Auth:      authProfile{MaxLife: config.Duration(10 * time.Minute), ClockAhead: config.Duration(time.Minute)},
 		Quota: quotaProfile{Allowances: []allowanceProfile{
 			{Scope: ratelimit.ScopePublicKey, BytesPerDay: 128 << 20, BlobsPerDay: 100, AtOnce: 2},
@@ -71,6 +71,30 @@ func TestThePublicImagesTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantRefusal(t, f.upload(alice, drawn.Bytes()), http.StatusUnsupportedMediaType, nostr.CodeInvalid, "blob.type")
+}
+
+// TestThePublicImagesTemplateKnowsEveryAuthor: under the template for the photos anyone may see, a key its relay knows
+// is one with an accepted event there, however long ago, while the bound on the keys known keeps it: a key back after
+// 35 days, whose photos go up before the event that names them, still uploads them, and a key with no event doesn't.
+func TestThePublicImagesTemplateKnowsEveryAuthor(t *testing.T) {
+	p, err := readProfile(publicImagesTemplate)
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	relay := followtest.NewSource()
+	relay.Store(signed(t, alice, 1, -35*24*time.Hour))
+	f := newFixtureOf(t, spec{name: "photos", hosts: []string{host}, profile: p, relay: relay})
+	f.start()
+	select {
+	case <-f.only().site.authors.ready():
+	case <-time.After(10 * time.Second):
+		t.Fatal("the namespace never read its relay's stored events")
+	}
+	if answer := f.upload(alice, photo(t, 43)); answer.StatusCode != http.StatusCreated {
+		t.Fatalf("a key whose latest event is 35 days old answered %d (%q), want 201", answer.StatusCode,
+			answer.Header.Get("X-Reason"))
+	}
+	wantRefusal(t, f.upload(bob, photo(t, 44)), http.StatusForbidden, nostr.CodeRestricted, "")
 }
 
 // TestTheSealedTransitTemplate: the template for sealed bytes in transit reads as this profile, and the server runs

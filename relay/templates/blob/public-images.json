@@ -11,7 +11,6 @@
   "retention": { "orphanAfter": "2d", "unusedAfter": "30d" },
   "reports": true,
   "uploaders": "relayKnown",
-  "known": { "for": "30d" },
   "auth": { "maxLife": "10m", "clockAhead": "1m" },
   "quota": {
     "allowances": [

@@ -25,9 +25,10 @@
 //
 //   - public-images.json, for photos anyone may see: JPEG of up to 2 MiB and 4096 pixels a side, and 4 megapixels in
 //     all, which bounds the memory each check takes; with no metadata; from the keys its relay knows, those with an
-//     event there in the last 30 days; served only once a classifier finds each clean, so the server opens it only
-//     with a classifier to check them; open to reports; and deleted when no event named it within two days of its
-//     upload, or none has for 30 days. Add image/png to its types to take PNG too.
+//     accepted event there, however long ago, while the bound on the keys known keeps them; served only once a
+//     classifier finds each clean, so the server opens it only with a classifier to check them; open to reports; and
+//     deleted when no event named it within two days of its upload, or none has for 30 days. Add image/png to its
+//     types to take PNG too.
 //   - sealed-transit.json, for files sealed on the phone for the people they're sent to: application/octet-stream in
 //     chunks of up to 4 MiB, taken unread and served at once, and deleted two days after their upload. Any key may
 //     upload, as each such key is made for one file, so its allowances are each network's.
