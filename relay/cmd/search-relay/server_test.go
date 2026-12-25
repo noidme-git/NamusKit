@@ -107,7 +107,7 @@ type live struct {
 // ends.
 func serveWorld(t *testing.T, w *world, clock ws.Clock) *live {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen("tcp", loopback(0))
 	if err != nil {
 		t.Fatal(err)
 	}
