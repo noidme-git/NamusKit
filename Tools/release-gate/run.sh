@@ -6,7 +6,8 @@
 #   1. The gate's own tests.
 #   2. Every word in every kit's String Catalog is in every language the package ships, and marked reviewed.
 #   3. The whole suite on the Mac with NAMUSKIT_RELEASE_GATE=1: the tests that read the built translations, which the
-#      everyday suite skips where the build carried none, run and fail there instead.
+#      everyday suite skips where the build carried none, run and fail there instead. Eight test cases run at a time,
+#      as in CI's macOS job, since how many run at once decides which races a run can meet.
 #   4. The whole suite on an iOS simulator, with the same variable. Text grows with Dynamic Type there, so the tests at
 #      the largest text size run, and so does the code only iOS builds.
 #
@@ -30,7 +31,7 @@ python3 -I -B "$here/catalogs.py" "$root"
 echo "== The whole suite on the Mac"
 cd "$root"
 # $swift is left unquoted on purpose, so SWIFT can hold a command and its arguments.
-NAMUSKIT_RELEASE_GATE=1 $swift test "$@"
+NAMUSKIT_RELEASE_GATE=1 $swift test --experimental-maximum-parallelization-width 8 "$@"
 
 echo "== The whole suite on iOS"
 destination=${IOS_DESTINATION:-$(python3 -I -B "$here/simulator.py")}

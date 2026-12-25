@@ -49,7 +49,7 @@ struct LiveLocationExtendTests {
         #expect(model.shares.first?.phase == .sharing)
         world.clock.advance(by: minute * 15)
         #expect(await eventually { model.shares.first?.phase == .ended(.expired) })
-        // The share shows its end as it queues it: the sender takes it after, and a second end would follow it.
+        // The share shows its end before the sender takes it; a second end would follow within the settle window.
         #expect(await eventually { world.sender.sent.contains(where: \.isEnd) })
         await settle()
         #expect(world.sender.sent.filter(\.isEnd).map(\.endReason) == [.expired])
@@ -123,11 +123,18 @@ struct LiveLocationExtendRaceTests {
     func stopWhileStartingLonger() async throws {
         let (model, share) = try await sharing()
         world.sender.hold(sequence: 2)
+        // Its end is held too, so the extension gives up while that end is still on its way.
+        world.sender.hold(sequence: 3)
         let extending = Task { try await model.extendSharing(share.id, by: minute * 15) }
         await world.sender.waitUntilHolding()
-        await model.stopSharing(share.id)
+        let stopping = Task { await model.stopSharing(share.id) }
+        #expect(await eventually { world.sender.cancelled == [2] })
+        await world.sender.waitUntilHolding()
+        await settle()
+        #expect(world.sender.sent.contains(where: \.isEnd) == false)
+        world.sender.release()
+        await stopping.value
         #expect(model.shares.first?.phase == .ended(.stopped))
-        #expect(world.sender.cancelled == [2])
         let ends = world.sender.sent.filter(\.isEnd)
         #expect(ends.map(\.endReason) == [.stopped])
         #expect(ends.first?.update.sequence == 3)
