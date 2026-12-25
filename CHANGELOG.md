@@ -52,12 +52,13 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   signer is asked (0c02abb91, 85f397954, fef150f8d).
 - **NamusKitNostr:** publishing under a plan. `RelayPool.publish(_:plan:)` takes a `PublishPlan` (the relays, which of
   them must accept, the write's priority, a budget for proof of work, and the answer that means held for review) and
-  gives a `PublishResult`: each relay's answer, the relays the event was deferred at, and one `PublishVerdict`, which is
-  accepted, held, retry after the wait the relay asked for, make it again (too old, or for more work), or refused.
-  `RelayReason` reads what a relay's answer means (`meaning(held:)`), the rule and field it names and the wait it asks
-  for, from the `[rule@field retry=N]` a relay adds, and `RelayPool.Configuration` sets the limits assumed for a relay
-  that publishes none (`assumedMessageLength`, `assumedOldestAccepted`) (a2ea54d5f, f45020b67, aa9b44e9e, a3fc99e48,
-  142c5feac).
+  gives a `PublishResult`: each relay's answer, the relays the event was deferred at, one `PublishVerdict`, which is
+  accepted, held, retry after the wait the relay asked for, make it again (too old, or for more work), or refused, and
+  `rateLimit`, the one reading of whether a retry is a rate limit, from `rate-limited:` answers and the pool's pauses
+  of relays' writes, with how long to wait. `RelayReason` reads what a relay's answer means (`meaning(held:)`), the rule
+  and field it names and the wait it asks for, from the `[rule@field retry=N]` a relay adds, and
+  `RelayPool.Configuration` sets the limits assumed for a relay that publishes none (`assumedMessageLength`,
+  `assumedOldestAccepted`) (a2ea54d5f, f45020b67, aa9b44e9e, a3fc99e48, 142c5feac, 86066b0df).
 - **NamusKitNostr:** `ProofOfWork` (NIP-13), which mines an event toward a number of zero bits, 8 by default, for a time
   limit, then settles for fewer rather than wait; `GiftWrapping` mines the outer wrap when asked (`mining:`), so relays
   that ask for work take a private message (c2aa12b98, b54ab4604).
@@ -187,10 +188,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   other app's posts, a replaceable post's address and its expiry (NIP-40), with a read's filters split to a relay's
   published limit on values. `NostrAreaPostService` publishes through NamusKitNostr's transport, with one signer or one
   for each cell (`AreaSigning`), copies posts to mirror relays, and reads live updates and pages. It keeps where each
-  post went, so withdrawing a post reaches every relay it went to that the pool still has, even after a relaunch; that
-  record keeps no place when one signer signs every post, and only the cell a post was signed for when each cell has its
-  own. `AreaWatchRegistrar` registers a saved search with a matcher beside the relay, so the search alerts while the app
-  is closed: it sends only what the matcher's filter needs, the cells, topics, labels with their namespace, and kinds it
+  post went, so withdrawing a post reaches every relay it went to that the pool still has, and, when the configuration
+  names its relays, those the pool makes through its `makeRelay`, even after a relaunch; that record keeps no place
+  when one signer signs every post, and only the cell a post was signed for when each cell has its own.
+  `AreaWatchRegistrar` registers a saved search with a matcher beside the relay, so the search alerts while the app is
+  closed: it sends only what the matcher's filter needs, the cells, topics, labels with their namespace, and kinds it
   watches, with the quiet period, the sealed push pass and the watch's end, signed with a NIP-98 credential, and the
   matcher keeps the watch under its owner's key. The matcher also sees the device's network address, unless the
   registrar's `route:` is a private one. The article "Area posts over Nostr" sets it up (b200fd6af, 34d9bc7b9,
@@ -252,8 +254,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
     refused, a refusal that names a tag a problem with the field of the listing that carries it, and an `error:` answer,
     or one with no code, no connection (ba5be16ef);
   - a sale republishes the listing as sold until its sold lifetime ends. A deletion (NIP-09) names the listing's address
-    and kind and goes to the app's relay and every relay a version of it went to, those the app has since dropped
-    included, through the pool's `makeRelay`; once the app's relay has taken it, the listing's photos leave the photo
+    and kind and goes to the app's relay and every relay a version of it went to, those the app has since dropped too
+    when its pool was made with `makeRelay`; once the app's relay has taken it, the listing's photos leave the photo
     host, unless another of the person's listings shows them (29668c35b, c0f5b9a00);
   - searches by area ask for the geohash cells that cover it, and prices match in the marketplace's currency on the
     phone. People are named through the app's `PersonKeys` (a key's npub by default), and `NostrListingService.owner` is
@@ -306,9 +308,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
     sealed and gift-wrapped (NIP-59) to the operator's report key on its relay alone, with a report for an anonymous
     reason under a one-time key, never the person's own, even when the catalogue changes before it goes or it's sent
     again; or publicly, when the app chooses (`Delivery`). A report on a listing's photo names the listing and where the
-    photo is kept, a private report filed while the pool pauses writes to the operator's relay is
-    `ModerationError.rateLimited(retryAfter:)` with the pause's wait, and a data wipe removes the one-time keys
-    (9d1e19292, eec56d193, 7b6accc54, dbedd9e09);
+    photo is kept, a report the pool holds back during a write pause is `ModerationError.rateLimited(retryAfter:)` for
+    the time left on the pause, and a data wipe removes the one-time keys (9d1e19292, eec56d193, 7b6accc54, dbedd9e09,
+    86066b0df);
   - `TicketUpdateCoding` reads and writes the operator's word on a ticket as a NIP-17 private chat message (58b4d6dc0);
   - `OperatorFeed` follows the operator's labels (NIP-32) in one subscription: its removals join a deny list kept across
     launches and read page by page after a long time offline, and its labels on what the app shows become
@@ -510,6 +512,20 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   current as an operator changes them (`reload`); journals that outlast a crash (`journal`); and the local sockets a
   relay's moderation orders its services through (`control`) (a79c49219, e9d9499dc, 93be63d16, 7e8e5fbf4, 056b81c23,
   c26496d13, 9a0e30897, 2a02041e2).
+- **The relay module:** a gate's budgets in its profile. The profile's `budget` section gives what each network,
+  connection, login and device may spend, each limit by its name and each rate as a count and a period, read strictly
+  with every fault at its path, so one file gives a gate's rules and its budgets; a class of writes is named by its
+  kinds, each within NIP-01's range. Budgets per site, an IPv6 /48 or an IPv4 address, bound what all of a site's
+  networks spend together on connections, reads and new keys, and are off by default. The profile's `words` word the
+  budget's refusals as well as the rules', and with `"reasons": {"ruleRefs": false}` a refusal goes with its code and
+  words alone, without its rule or a retry (18a37e97c, 349934366, d5a1a4deb, 78d99834f, 94a189c52, e23a7bf84,
+  6de22214c).
+- **The relay module:** published limits. A relay built from the module can publish its limits in its NIP-11
+  information document (`nip11`): NIP-11's own, `default_limit` among them; `max_filters`, which an earlier NIP-11
+  named; and two extensions a client reads in the same object, `max_filter_values` and `write_buckets`, all as
+  NamusKitNostr's `RelayLimits` reads them. A value left at zero is left out, never guessed. A gate's budgets give the
+  limitation they enforce (`Limits.Limitation`), so an app keeps to them instead of being refused (31b7bf292,
+  943d2282f, 0c5830e42, df71864cf, bbd837461).
 - **The relay module:** a blob server's parts. The checks an upload passes, refusing a JPEG or PNG that hides other data
   or keeps metadata (`blob`); Blossom authorizations (BUD-11), one that names several blobs included, and the uploads
   each key, network and everyone may make a day (`blobauth`, `blobauth/quota`); what becomes of each blob, kept until no
@@ -528,6 +544,16 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   cache and search, resuming after a crash and recording when each step began and ended (`plans`, `executor`); an
   evidence store with retention dates and legal holds (`sealed`); and the ban list every part enforces (`bans`,
   `banfile`) (bf5d4fab9, 8edfb57ac, 2924d1ba7, 2d33ce12a, f1a1679d3, 07311074e, 452dcee47, 6ed38d9e1, cda867c31).
+- **The relay module:** what an operator tells people of its moderators' decisions, always from its own key
+  (`notices`). The author of what was decided on gets a notice that it was removed, held or approved, and a reporter an
+  update that their report is acknowledged or what was done: private chat messages (NIP-17), gift-wrapped through the
+  operator's mailbox, with the ticket number, the outcome, a removal's reason and the appeal a decision offers, written
+  from the operator's own templates in the language of what the case is about, or else in its fallback languages. A
+  decision's reason travels only there: a public label (NIP-32) says only removed, held or warning. The operator's
+  reminders of its rules go out as long-form posts (NIP-23). When an author gave the operator a push pass as they
+  posted, their device can be told that a notice waits, with nothing of the decision, one alert for each case, under a
+  collapse ID no reporter can match with their report (084fcb262, f0222d357, 47e68bf4e, 715bf5186, b1dd5c2f9,
+  3bce22120, 27075b64b, c03d7c15d, dffcbf124).
 - **The relay module:** push. The profiles, templates and limits a push relay serves an app's pushes by (`push`), its
   request format from the side that sends (`pushenv`), a client for the services that send through it, such as a saved
   search's matcher (`pushclient`), and the check of the proof a push through a public pass carries (`pushproof`)
@@ -579,12 +605,14 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   `RelayPool(health:)`, a `RelayHealthPolicy` whose `exempt` relays, such as the app's own, never rest or pause (none is
   exempt by default), or pass `nil` for none; `RelayPool.health`, a `RelayHealth`, ranks the relays and changes the
   exempt ones (96b010fe6, 651e41b2b, 6587d7c60, 15a2784be).
-- **NamusKitNostr:** what a relay's health changes. A publish skips a relay that rests or has its writes paused, and
-  lists it in `PublishResult.deferred` with its wait, and `relaysTakingEvents()` leaves it out. A subscription asks a
-  resting relay too, but its end of stored events doesn't wait for it, while one with no time limit,
-  `subscribe(to:on:id:storedEventsTimeout: nil)`, waits for every relay, a resting one too. So in
-  NamusKitModerationNostr, a private report filed during a write pause is rate limited with the pause's wait, and a
-  block list saved during one goes with the first save after it (bebfbb975, 5103f6658, 8fe7d5f68, dbedd9e09).
+- **NamusKitNostr:** what a relay's health changes. A publish skips a relay that has its writes paused, and one that
+  rests when the write doesn't need it and another relay can take it, and lists each in `PublishResult.deferred` with
+  why and its wait (`PublishResult.Deferral`); `relaysTakingEvents()` leaves both out. A subscription asks a resting
+  relay too, but its end of stored events doesn't wait for it unless every relay rests, while one with no time limit,
+  `subscribe(to:on:id:storedEventsTimeout: nil)`, waits for every relay, a resting one too. So a report, an area post or
+  its withdrawal, a listing change and a saved listing that the pool holds back during a write pause are rate limited
+  for the time left on the pause, and in NamusKitModerationNostr a block list saved during one goes with the first save
+  after it (bebfbb975, 5103f6658, 8fe7d5f68, dbedd9e09, 81e545d52, 86066b0df).
 - **NamusKitNostr:** a relay paces the events it sends with a write budget, on by default (`Relay(pacing:)`, a
   `Relay.Pacing`; `nil` sends each at once): 30 at once, then 1.5 a second, with `.normal` writes leaving the last 3 for
   `.high` ones and `.low` ones the last 10, so background work never holds up what a person just typed. A pool paces
@@ -666,7 +694,7 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   (`negotiation:`), so the first moment an offer may be answered counts as a change: pass the rules the app's
   `ListingCenter` applies, its policy's `negotiation` (77c5f0d41).
 - **NamusKitListingsNostr:** it depends on NamusKitPlacesNostr and NamusKitMediaNostr now, for the area posts and the
-  photo host, and no longer on NamusKitAPI.
+  photo host, and no longer on NamusKitAPI (e04969d8d).
 - **NamusKitListingsNostr:** `NostrListingService` is a struct composed from the generic parts, and its initialiser
   takes a `NostrSigner` and the app's `PersonKeys` (`people:`), with no `makeRelay:`. By default it names people by
   their key's npub (`PersonKeys.npub`), no longer by the key in hex: make the app's `ListingCenter` with the service's
@@ -675,9 +703,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   `RelayReason.Pattern`, and takes the marketplace's `policy:`. `ListingEventFormat` takes the relay's published limits
   (`relayLimits:`) in place of `maximumEventBytes:`, and files labels under "ugc" by default, no longer "listing";
   `ListingEventCodec` is an `AreaEventCodec`, which writes a listing's own content and tags with `encode(_:)`. The
-  service keeps its records in the folders "area-listings" and "listing-posts", and no longer reads "listing-relays"; a
-  data wipe erases them once the app adds the service's steps with `register(into:)` (ba5be16ef, e04969d8d, 4771e6745,
-  ae20f17ff).
+  service keeps its records in the folders "area-listings" and "listing-posts", which a data wipe erases once the app
+  adds the service's steps with `register(into:)`. It no longer reads "listing-relays", where it kept the relays each
+  listing went to: a listing posted with an earlier version is deleted from the app's relay and the mirrors configured
+  now, and nothing removes that folder, so the app can delete it (ba5be16ef, e04969d8d, 4771e6745, ae20f17ff).
 - **NamusKitListingsNostr:** a listing is filed in its place's cells from length 3 to 6 and placed at the centre of the
   finest, about 1.2 by 0.6 km, where `ListingEventFormat` tagged lengths 3 to 5 by default, the finest about 5 km
   across: a listing tells a finer place than before, and the lengths are no longer the app's to set (e04969d8d,
@@ -794,10 +823,6 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   store's documentation shows: a wipe left pending by an earlier version runs only the steps it lists (e46358755).
 - **NamusKitNostr:** `RelayPool.publish(_:to:)`: use `publish(_:plan:)`, whose `PublishResult` holds each relay's answer
   and the verdict (9c561a1f6).
-- **NamusKitNostr:** the forms that take a `PrivateKey` where a signer now goes: `GiftWrapping`'s
-  `wrap(_:for:sealedBy:tags:at:)` and `unwrap(_:with:)` with a key, and `Relay`'s initialiser and `setCredentials(_:)`
-  with keys. Pass a `NostrSigner`, such as `LocalSigner(key)`, to the async forms, and a
-  `RelayCredential(signer: LocalSigner(key))` for each key (85f397954, f92c617b9).
 
 ### Removed
 
@@ -805,6 +830,13 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   in memory, wherever an `EventSigner` went, such as `BlossomClient`'s `upload` and `delete`. A Blossom upload or
   deletion cancelled while its signer works ends as `APIError.cancelled`, and a signer's failure comes as
   `APIError.signingFailed` with its `SignerError` (61152f98e).
+- **NamusKitNostr:** the forms that took a `PrivateKey` where a signer goes. In place of `GiftWrapping`'s
+  `wrap(_:for:sealedBy:tags:at:)` and `unwrap(_:with:)` with a key, pass a `NostrSigner`, such as `LocalSigner(key)`,
+  and `await` them: they throw a `SignerError`, with what the wrap itself refuses, such as `NostrError.authorMismatch`,
+  as `.malformed`. An app that gave the wrapping larger `limits` gives its `LocalSigner` the same, as in
+  `LocalSigner(key, limits: wrapping.limits)`, since the signer seals and opens. In place of `Relay`'s `credentials:`
+  and `setCredentials(_:)` with keys, give a `RelayCredential(signer: LocalSigner(key))` for each key (85f397954,
+  f92c617b9, f683a6c82).
 - **NamusKitMessaging:** `Conversation.isMuted`, its initialiser parameters, and `unreadCount(in:includingMuted:)`'s
   `includingMuted`: mute conversations and people with NamusKitNotifications' `MuteList`, which also decides what a
   badge leaves out. A store moving to version 2 drops the column (4a4ee3503).
