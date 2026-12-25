@@ -16,7 +16,7 @@ kit has one row in [The kits](#the-kits), in the layer this table gives it.
 | Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting, UITesting |
 | Screens | ChatUI, ChatsUI, ChatMessaging, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI, ListingsUI |
 | Design | UI |
-| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, PlacesNostr, Safety, AI, Purchases, Listings, ListingsNostr |
+| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, PlacesNostr, Safety, AI, Purchases, Listings, ListingsNostr, MediaNostr |
 | Network | API, Realtime, Nostr, Mesh, Tor, RTC, Sync |
 | Identity | Identity, Language |
 | Base | Core, Wire |
@@ -86,6 +86,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 42 | NamusKitUIGallery | Gallery | no product, for the package itself: NamusKitUI's Pages level, every component's samples in the states worth seeing, the runnable pages that wire templates to state and logs, and their sample data, for the previews, the website gallery and the UI kit's tests | 1 |
 | 43 | NamusKitUITesting | Scaffold | no product, for the package's tests: draws NamusKitUI's views off screen and reads what they draw, what they apply for VoiceOver and touch, the haptics they play and the entries they write, with a phone's screen to draw a screen in | 1 |
 | 44 | NamusKitPlacesNostr | Domain | wiring: NamusKitPlaces' area posts over Nostr relays, for any feed tied to a place: a feed's codec for its own body, and the rest of the event written and read back checked: the scope's chain of geohash cells, topics, labels (NIP-32) under the app's namespace, a replaceable post's address and its expiry (NIP-40); the filters that read an area for a query, split to a relay's published limit on values; people through NamusKitNostr's `PersonKeys`; one signer, or one for each cell; and the service over relays, which publishes through NamusKitNostr's transport, copies posts to mirrors, keeps where each went for its deletions, and reads live updates and pages; and the registrar of watches with a matcher beside the relay, so a saved search alerts while the app is closed | 9 |
+| 45 | NamusKitMediaNostr | Domain | wiring: NamusKitMedia's photo host seam on Blossom servers through NamusKitNostr's client: each file sent after a preflight (BUD-06), even to a server that keeps it, so it's the signer's to take down, with a kind-24242 authorization the app's signer signs, its answer checked against the bytes, copies on more servers (BUD-04), takedowns from every server, and the servers' answers mapped onto Media's host errors; the servers and the signer are the app's | 8 |
 
 ## Naming and API design
 
