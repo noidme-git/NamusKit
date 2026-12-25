@@ -662,14 +662,26 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   the marketplace's currency, which the service takes as `currencyCode:`, "XXX" for none by default, so until it's given
   one a search by price finds nothing; and it finds a listing priced as a range when any part of the range is within the
   prices searched (2f1807dfb, 89506d482, 560ee0d15, 721e3cdbe).
+- **NamusKitListings:** `ListingsSnapshot.nextChange(after:lifecycle:negotiation:)` takes the marketplace's offer rules
+  (`negotiation:`), so the first moment an offer may be answered counts as a change: pass the rules the app's
+  `ListingCenter` applies, its policy's `negotiation` (77c5f0d41).
+- **NamusKitListingsNostr:** it depends on NamusKitPlacesNostr and NamusKitMediaNostr now, for the area posts and the
+  photo host, and no longer on NamusKitAPI.
 - **NamusKitListingsNostr:** `NostrListingService` is a struct composed from the generic parts, and its initialiser
-  takes a `NostrSigner` and the app's `PersonKeys` (`people:`, `.npub` by default), with no `makeRelay:`. Its
-  `Configuration` needs the marketplace's `indexing:` (a `ListingIndexing`, with its currency), reads a held listing by
-  `heldAnswer:`, a `RelayReason.Pattern`, and takes the marketplace's `policy:`. `ListingEventFormat` takes the relay's
-  published limits (`relayLimits:`) in place of `maximumEventBytes:`, and files labels under "ugc" by default, no longer
-  "listing"; `ListingEventCodec` is an `AreaEventCodec`, which writes a listing's own content and tags with
-  `encode(_:)`. The service keeps its records in the folders "area-listings" and "listing-posts", and no longer reads
-  "listing-relays" (ba5be16ef, e04969d8d, 4771e6745, ae20f17ff).
+  takes a `NostrSigner` and the app's `PersonKeys` (`people:`), with no `makeRelay:`. By default it names people by
+  their key's npub (`PersonKeys.npub`), no longer by the key in hex: make the app's `ListingCenter` with the service's
+  `owner` as its account, so the person's own listings stay theirs to change. Its `Configuration` needs the
+  marketplace's `indexing:` (a `ListingIndexing`, with its currency), reads a held listing by `heldAnswer:`, a
+  `RelayReason.Pattern`, and takes the marketplace's `policy:`. `ListingEventFormat` takes the relay's published limits
+  (`relayLimits:`) in place of `maximumEventBytes:`, and files labels under "ugc" by default, no longer "listing";
+  `ListingEventCodec` is an `AreaEventCodec`, which writes a listing's own content and tags with `encode(_:)`. The
+  service keeps its records in the folders "area-listings" and "listing-posts", and no longer reads "listing-relays"; a
+  data wipe erases them once the app adds the service's steps with `register(into:)` (ba5be16ef, e04969d8d, 4771e6745,
+  ae20f17ff).
+- **NamusKitListingsNostr:** a listing is filed in its place's cells from length 3 to 6 and placed at the centre of the
+  finest, about 1.2 by 0.6 km, where `ListingEventFormat` tagged lengths 3 to 5 by default, the finest about 5 km
+  across: a listing tells a finer place than before, and the lengths are no longer the app's to set (e04969d8d,
+  ba5be16ef).
 - **NamusKitContacts:** `ContactStore` keeps no blocks: it asks the app's one block list through its new `isBlocked:`
   parameter, such as NamusKitModeration's `BlockList` reader, and a request waiting with someone blocked ends wherever
   they were blocked, and stays ended once they're unblocked. Its file moves to format 2, without blocks: a format-1 file
