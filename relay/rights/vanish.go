@@ -63,7 +63,7 @@ func (r *Rights) Vanish(ctx context.Context, request nostr.Event) (cases.TicketN
 	if state := c.State(); state == cases.Decided || state == cases.Closed {
 		return cases.TicketNumberOf(c.ID), nil
 	}
-	keep, err := r.keep(ctx, kept(held, key), key)
+	keep, err := r.keep(ctx, held, key)
 	if err != nil {
 		return cases.TicketNumber{}, err
 	}
@@ -149,21 +149,22 @@ func kept(held []cases.Case, key string) []cases.Case {
 	return keep
 }
 
-// keep is each case of kept, which a vanishing of key keeps, as the vanishing's plan keeps it (plans.KeptCase): with
-// what Holdings says it holds beyond its subject, the key's events the hold store holds for it and the blobs the case
-// store traces to it, and, for a case about the key itself, every blob the key owns, which it asks for once. kept
-// holds no case about another key (aboutKey).
-func (r *Rights) keep(ctx context.Context, kept []cases.Case, key string) ([]plans.KeptCase, error) {
+// keep is what a vanishing of key keeps of the cases held, as its plan keeps it (plans.KeptCase): each case kept
+// (kept), with what Holdings says it holds beyond its subject, the key's events the hold store holds for it and the
+// blobs the case store traces to it, and, for a case about the key itself, every blob the key owns, which it asks for
+// once. A case kept about a key is about this one: kept leaves out every case about another (aboutKey).
+func (r *Rights) keep(ctx context.Context, held []cases.Case, key string) ([]plans.KeptCase, error) {
+	keeping := kept(held, key)
 	aboutTheKey := func(c cases.Case) bool { return c.Subject.Type == cases.SubjectKey }
 	var owned []string
-	if slices.ContainsFunc(kept, aboutTheKey) {
+	if slices.ContainsFunc(keeping, aboutTheKey) {
 		var err error
 		if owned, err = r.holdings.Owned(ctx, key); err != nil {
 			return nil, err
 		}
 	}
 	var keep []plans.KeptCase
-	for _, c := range kept {
+	for _, c := range keeping {
 		events, err := r.holdings.Held(ctx, c, key)
 		if err != nil {
 			return nil, err
