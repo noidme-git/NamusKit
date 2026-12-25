@@ -212,3 +212,30 @@ func TestATemplateSetIsReadAsAFile(t *testing.T) {
 		t.Errorf("got %v, want %v among them", got, want)
 	}
 }
+
+// A file's refusals keep strict's bounds, as every relay file's do: at most strict.MaximumRefusals of them, then
+// strict.TooManyRefusals in the place of the next.
+func TestPushRefusalsKeepStrictsBounds(t *testing.T) {
+	twenty := func(item string) string { return strings.TrimSuffix(strings.Repeat(item+",", 20), ",") }
+	for name, parse := range map[string]func() error{
+		"a template set": func() error {
+			_, err := push.ParseTemplateSet([]byte(`{"v": 1, "templates": [` + twenty(`{"name": "Call"}`) +
+				`], "limits": {"buckets": [], "classes": []}}`))
+			return err
+		},
+		"a profile": func() error {
+			_, err := push.ParseAppProfile([]byte(strings.Replace(sampleProfile,
+				`[{"name": "call", "bit": 1}, {"name": "note", "bit": 2}]`, "["+twenty(`{"name": "Flag", "bit": 1}`)+"]",
+				1)), profileScope())
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := refusals(t, parse())
+			if len(got) != strict.MaximumRefusals+1 || got[len(got)-1].Problem != strict.TooManyRefusals {
+				t.Errorf("got %d refusals, want %d, the last %q: %v", len(got), strict.MaximumRefusals+1,
+					strict.TooManyRefusals, got)
+			}
+		})
+	}
+}

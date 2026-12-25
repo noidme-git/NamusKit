@@ -177,8 +177,9 @@ func (r *Rule) UnmarshalText(text []byte) error {
 }
 
 // ParseTemplateSet reads a template set's file. It refuses, with strict.Errors listing every refusal at its JSON
-// path, a file strict refuses (a template with a key it doesn't take, such as a body, among them), a value shaped
-// like a key (config.InlineKey), and a set that breaks one of the format's rules.
+// path within the bounds a strict.Collector keeps, a file strict refuses (a template with a key it doesn't take, such
+// as a body, among them), a value shaped like a key (config.InlineKey), and a set that breaks one of the format's
+// rules.
 func ParseTemplateSet(data []byte) (TemplateSet, error) {
 	var read TemplateSet
 	if err := strict.DecodeFile(data, &read, config.RefuseInlineKeys()); err != nil {
@@ -186,8 +187,8 @@ func ParseTemplateSet(data []byte) (TemplateSet, error) {
 	}
 	var check checker
 	read.check(&check)
-	if len(check.refusals) > 0 {
-		return TemplateSet{}, check.refusals
+	if err := check.refusals.Err(); err != nil {
+		return TemplateSet{}, err
 	}
 	return read, nil
 }
