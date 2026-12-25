@@ -190,5 +190,10 @@ A save never writes over a version of the list the store hasn't read, so it wait
 - When every relay closes the request, the store stops following the list, and keeps saves on the device until the app
   loads the store again.
 
+Each list sent is built on the newest version: the snapshot saved is merged with the change that version came in as,
+item by item, as the block list merges it, so what the version added stays and what it removed stays out, unless the
+snapshot changed that item later. A snapshot the block list took before it merged a newer version, as when it saved
+while that version came in, never undoes what the version did.
+
 The device keeps the list, and the relays' copy it last saw, in files in the store's directory. A data wipe removes
 them and leaves the mute list on the relays: it's the person's, shared with their other devices and apps.

@@ -8,9 +8,10 @@ import NamusKitTesting
 import Testing
 
 /// What a save waits for before it writes the person's list: every relay's copy, however long it takes, and the newest
-/// version opened, so it never writes over what it hasn't read.
+/// version opened, so it never writes over what it hasn't read; and what it's built on: the newest version, whenever
+/// the list took the snapshot it saves.
 extension NostrBlockListStoreTests {
-    @Test("A list saved before the relay's copy waits for it past the pool's time limit, and keeps what it holds")
+    @Test("A list saved before the relay's copy waits for it past the pool's time limit, and goes out built on it")
     func aSaveWaitsForEveryCopy() async throws {
         // The pool's own time limit for the relays' copies has passed at once: it isn't taken for the relay's copy.
         let harness = Harness(pool: RelayPool.Configuration(storedEventsTimeout: .zero))
@@ -18,6 +19,7 @@ extension NostrBlockListStoreTests {
         let started = try await harness.started()
 
         try #require(await harness.saveSendingNothing(Harness.snapshot([.word("plot")])))
+        #expect(ReportHarness.eventCount(on: started.socket) == 0)
 
         let copy = try await Harness.list(
             public: [.other(Harness.petname)], private: [.word("spoiler"), .other(Harness.noteWithRelay)]
@@ -25,17 +27,42 @@ extension NostrBlockListStoreTests {
         started.socket.answer(started.subscription, with: [copy])
         var iterator = changes.makeAsyncIterator()
         let change = try #require(await iterator.next())
-        try #require(await harness.hasEveryCopy())
-        #expect(ReportHarness.eventCount(on: started.socket) == 0)
         #expect(Array(change.items.keys) == [.word("spoiler")])
-
-        // As a block list does, the list merges the relay's copy, and saves again.
-        let event = try await harness.save(Harness.snapshot([.word("spoiler"), .word("plot")]), on: started.socket)
+        let event = try await ReportHarness.nextEvent(on: started.socket)
+        started.socket.deliver(ReportHarness.accepted(event))
+        try #require(await harness.hasEveryCopy())
 
         let list = try await Harness.opened(event)
         #expect(list.publicItems == [.other(Harness.petname)])
         #expect(list.privateItems == [.word("spoiler"), .other(Harness.noteWithRelay), .word("plot")])
         #expect(ReportHarness.eventCount(on: started.socket) == 1)
+    }
+
+    @Test("A save the list took before it merged a newer version goes out built on it: what it changed stays")
+    func aSaveTakenBeforeTheMergeIsBuiltOnTheNewerVersion() async throws {
+        let harness = Harness()
+        let first = try await Harness.list(private: [.word("spoiler"), .word("plot")], age: 120)
+        let (started, _) = try await harness.started(answering: [first])
+        var changes = harness.store.remoteChanges().makeAsyncIterator()
+
+        // Another device's newer version unblocks the plot and blocks cars; it opens, and comes in as a change.
+        let newer = try await Harness.list(private: [.word("spoiler"), .topic("cars")], age: 60)
+        started.socket.deliver(.event(subscriptionID: started.subscription, newer))
+        let change = try #require(await changes.next())
+        try #require(change.removals[.word("plot")] == newer.createdAt)
+
+        // The list saves a new block before it merges that change: its snapshot still blocks the plot, as it did.
+        let mergedBefore = first.createdAt
+        let blockedNow = Samples.now.addingTimeInterval(-30)
+        let taken = BlockList.Snapshot(
+            items: [.word("spoiler"): mergedBefore, .word("plot"): mergedBefore, .word("lamp"): blockedNow],
+            updatedDate: blockedNow
+        )
+        let event = try await harness.save(taken, on: started.socket)
+
+        let list = try await Harness.opened(event)
+        #expect(list.publicItems.isEmpty)
+        #expect(list.privateItems == [.word("spoiler"), .topic("cars"), .word("lamp")])
     }
 
     @Test("A version the signer can't open now holds the list back without asking the person, until it opens")
@@ -55,13 +82,11 @@ extension NostrBlockListStoreTests {
         #expect(ReportHarness.eventCount(on: started.socket) == 0)
         #expect(await harness.store.holdsUnreadableItems == false)
 
-        // The next save opens it: it comes in, so the list merges it and saves again.
-        try #require(await harness.saveSendingNothing(Harness.snapshot([.word("plot")])))
+        // The next save opens it: it comes in, and the list goes out built on it.
+        let event = try await harness.save(Harness.snapshot([.word("plot")]), on: started.socket)
         var iterator = changes.makeAsyncIterator()
         let change = try #require(await iterator.next())
         #expect(Array(change.items.keys) == [.word("spoiler")])
-        #expect(ReportHarness.eventCount(on: started.socket) == 0)
-        let event = try await harness.save(Harness.snapshot([.word("spoiler"), .word("plot")]), on: started.socket)
 
         let list = try await Harness.opened(event)
         #expect(list.publicItems == [.other(Harness.petname)])
@@ -69,7 +94,7 @@ extension NostrBlockListStoreTests {
         #expect(await harness.store.holdsUnreadableItems == false)
     }
 
-    @Test("A save while a newer version is being opened waits for it, and the list goes out built on it")
+    @Test("A save while a newer version is being opened waits for it, and goes out built on it")
     func aSaveWaitsForTheNewerVersion() async throws {
         let clock = ManualClock()
         let harness = Harness(signer: FakeSigner(Harness.owner, delay: .seconds(1), clock: clock))
@@ -88,24 +113,18 @@ extension NostrBlockListStoreTests {
         started.socket.deliver(.event(subscriptionID: started.subscription, newer))
         await clock.waitForSleepers(count: 1)
         // The list, which hasn't seen that version, saves a word meanwhile.
-        let saving = Task { try await store.save(Harness.snapshot([.person(Harness.friend), .word("plot")])) }
+        let saved = Harness.snapshot([.person(Harness.friend), .word("plot")])
+        let saving = Task { try await harness.save(saved, on: started.socket) }
         try #require(await eventually { await store.isPublishing })
-        clock.advance(by: .seconds(1))
-        try await saving.value
-
-        #expect(ReportHarness.eventCount(on: started.socket) == 0)
-        let change = try #require(await changes.next())
-        #expect(change.items.keys.sorted { "\($0)" < "\($1)" } == [.person(Harness.friend), .word("spoiler")])
-
-        // The list merges that version, and saves again: the signer seals the list, then signs it.
-        let merged = Harness.snapshot([.person(Harness.friend), .word("spoiler"), .word("plot")])
-        let sending = Task { try await harness.save(merged, on: started.socket) }
-        for _ in 0..<2 {
+        // The version opens, then the signer seals the list built on it, then signs it.
+        for _ in 0..<3 {
             await clock.waitForSleepers(count: 1)
             clock.advance(by: .seconds(1))
         }
-        let event = try await sending.value
+        let event = try await saving.value
 
+        let change = try #require(await changes.next())
+        #expect(change.items.keys.sorted { "\($0)" < "\($1)" } == [.person(Harness.friend), .word("spoiler")])
         let list = try await Harness.opened(event)
         #expect(list.publicItems == [.person(Samples.seller.publicKey)])
         #expect(list.privateItems == [.word("spoiler"), .other(Harness.noteWithRelay), .word("plot")])
