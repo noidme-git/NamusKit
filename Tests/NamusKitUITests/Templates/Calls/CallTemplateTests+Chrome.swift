@@ -137,4 +137,24 @@ extension CallTemplateTests {
         let header = try #require(pixels.rowSpan(showing: ComponentDirection.red))
         #expect(header.upperBound < controls.lowerBound, "the header, in the room above them: \(header)")
     }
+
+    /// Words that can be cut short let a header squeeze into the room, so it never scrolled, and its words ended in
+    /// an ellipsis, as a voice call's "End-to-end encrypted" did at the largest text size.
+    @Test("A header that would be cut short to fit the room scrolls in it whole: its foot lies past the room")
+    func headerScrollsWhole() throws {
+        let call = CallTemplate(phase: .connected) {
+            Color(ComponentDirection.blue).frame(height: 300)
+        } header: {
+            VStack(spacing: 0) {
+                Text(verbatim: String(repeating: "Asha Rao ", count: 200))
+                Color(ComponentDirection.red).frame(height: 20)
+            }
+        }
+        .frame(width: 390, height: 640)
+        let pixels = try TemplateDrawing.draw(call)
+        let controls = try #require(pixels.rowSpan(showing: ComponentDirection.blue))
+        #expect(controls.count == 300, "the controls, whole: \(controls)")
+        let foot = pixels.rowSpan(showing: ComponentDirection.red)
+        #expect(foot == nil, "the header's foot, squeezed into the room: \(String(describing: foot))")
+    }
 }

@@ -8,8 +8,10 @@ import SwiftUI
 /// a call's header never pushes its controls off the screen. The bar is drawn once, as itself while it fits, so it
 /// keeps its state and its surface reaches into the screen's safe area as before; a bar that outgrows its room is drawn
 /// anew in the scroll view, and reads its height there each time it's laid out, so it comes back out once it fits
-/// again. Drawn anew as it changes form, it's for chrome people don't type in, such as a header: never a bar that holds
-/// a field, as a conversation's composer does, which would lose its draft and its keyboard as the room shrinks.
+/// again. In either form it's laid out at its own height, never squeezed into the room, so words that don't fit are
+/// scrolled to rather than cut short, and a bar that takes whatever height it's offered can't swing between the forms.
+/// Drawn anew as it changes form, it's for chrome people don't type in, such as a header: never a bar that holds a
+/// field, as a conversation's composer does, which would lose its draft and its keyboard as the room shrinks.
 struct TemplateBarRoom<Bar: View>: View {
     private let room: CGFloat?
     private let bar: Bar
@@ -35,11 +37,12 @@ struct TemplateBarRoom<Bar: View>: View {
         }
     }
 
-    /// The bar, reading its height as it's laid out.
+    /// The bar at its own height, reading it as it's laid out.
     private var measured: some View {
-        bar.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-            self.height = height
-        }
+        bar.fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                self.height = height
+            }
     }
 }
 
