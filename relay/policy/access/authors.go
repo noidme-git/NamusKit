@@ -86,9 +86,7 @@ func newAuthors(o *profile.Options) policy.Rule {
 	}}
 	for index, given := range options.Authors {
 		at := "$.authors[" + strconv.Itoa(index) + "]"
-		if len(given.Kinds) == 0 {
-			o.Refuse(at+".kinds", NoKinds)
-		}
+		checkKinds(o, at+".kinds", given.Kinds)
 		allows, denies := given.Allow != config.Ref{}, given.Deny != config.Ref{}
 		if allows == denies {
 			o.Refuse(at, AllowOrDeny)

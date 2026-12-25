@@ -31,7 +31,7 @@ type RateOptions struct {
 	// Key is the bucket each author's key has, from any network. A gift wrap's author is a key made for it, so a
 	// key's bucket paces gift wraps no more than the network's does.
 	Key *Bucket `json:"key"`
-	// Kinds are the kinds it paces; every kind when it's empty.
+	// Kinds are the kinds it paces; every kind when they're left out.
 	Kinds []nostr.Kind `json:"kinds"`
 	// Sources are the sources it paces: ["IP4", "IP6"], every client's, when it's left out.
 	Sources []policy.SourceType `json:"sources"`
@@ -124,6 +124,9 @@ func newRate(o *profile.Options) policy.Rule {
 	}
 	if len(r.paced) == 0 {
 		o.Refuse("$", NoBuckets)
+	}
+	if options.Kinds != nil {
+		checkKinds(o, "$.kinds", options.Kinds)
 	}
 	if len(options.Sources) == 0 {
 		o.Refuse("$.sources", NoSources)

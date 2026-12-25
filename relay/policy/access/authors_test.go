@@ -93,6 +93,8 @@ func TestAuthorsRefuseOptionsAtTheirPaths(t *testing.T) {
 		{"no lists", `{}`, strict.Errors{{Path: at + ".authors", Problem: access.NoAuthors}}},
 		{"a list with no kinds", `{"authors":[{"allow":"@moderators"}]}`,
 			strict.Errors{{Path: at + ".authors[0].kinds", Problem: access.NoKinds}}},
+		{"a kind past NIP-01's 65,535, as a mistyped 30078", `{"authors":[{"kinds":[300780],"allow":"@moderators"}]}`,
+			strict.Errors{{Path: at + ".authors[0].kinds[0]", Problem: nostr.OutOfRange}}},
 		{"a list that neither allows nor denies", `{"authors":[{"kinds":[1]}]}`,
 			strict.Errors{{Path: at + ".authors[0]", Problem: access.AllowOrDeny}}},
 		{"a list that both allows and denies", `{"authors":[{"kinds":[1],"allow":"@moderators","deny":"@moderators"}]}`,
