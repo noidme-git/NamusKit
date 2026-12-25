@@ -7,17 +7,23 @@ import Testing
 
 /// What a pool logs: its relays, its publishes and its merged subscriptions.
 extension LogCoverageTests {
-    /// Two relays in a pool that writes to the test's log, its date at ``fixedNow``, open, with their sockets.
+    /// Two relays in a pool that writes to the test's log, its date at ``fixedNow``, open, with their sockets. It keeps
+    /// no health unless it's given one, so a relay's refusal never leaves it out of the next publish.
     struct LoggedPool {
         let first = RelayHarness(url: relayURL)
         let second = RelayHarness(url: otherRelayURL)
         let clock = ManualClock()
         let pool: RelayPool
 
-        init(log: Log, configuration: RelayPool.Configuration = RelayPool.Configuration()) {
+        init(
+            log: Log,
+            configuration: RelayPool.Configuration = RelayPool.Configuration(),
+            health: RelayHealthPolicy? = nil
+        ) {
             pool = RelayPool(
                 relays: [first.relay, second.relay],
                 configuration: configuration,
+                health: health,
                 clock: clock,
                 now: { fixedNow },
                 log: log

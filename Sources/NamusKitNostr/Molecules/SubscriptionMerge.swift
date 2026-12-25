@@ -2,7 +2,8 @@ import Foundation
 import NamusKitCore
 import Synchronization
 
-/// Merges one subscription's updates from several relays: each event once, the end of stored events once.
+/// Merges one subscription's updates from several relays: each event once, and the end of stored events once, when
+/// every relay it waits for has sent it or closed the subscription.
 final class SubscriptionMerge: Sendable {
     private struct State {
         var seen: RecentEventIDs
@@ -12,24 +13,27 @@ final class SubscriptionMerge: Sendable {
         var droppedUpdates = 0
     }
 
-    private let relayCount: Int
+    /// The relays whose end of stored events, or closing, the merge's end of stored events waits for.
+    private let awaited: Set<URL>
     private let continuation: AsyncStream<SubscriptionUpdate>.Continuation
     private let log: Log
     private let state: Mutex<State>
 
-    /// Creates a merge of `relayCount` relays' updates into `continuation`.
+    /// Creates a merge of relays' updates into `continuation`.
     ///
     /// - Parameters:
+    ///   - awaited: The relays whose end of stored events, or closing, its end of stored events waits for; a relay it
+    ///     merges that isn't here delivers its events, but is never waited for.
     ///   - capacity: How many event IDs it remembers, to deliver each event once.
     ///   - log: Where the merge logs, under the pool's category, "nostr.pool", the copies it drops, a late end of
     ///     stored events, and a reader that falls behind.
     init(
-        relayCount: Int,
+        awaiting awaited: Set<URL>,
         capacity: Int,
         continuation: AsyncStream<SubscriptionUpdate>.Continuation,
         log: Log = .disabled
     ) {
-        self.relayCount = relayCount
+        self.awaited = awaited
         self.continuation = continuation
         var log = log
         log.category = "nostr.pool"
@@ -85,10 +89,10 @@ final class SubscriptionMerge: Sendable {
                 return state.seen.insert(event.id) ? [update] : nil
             case .endOfStoredEvents:
                 state.answered.insert(url)
-                return Self.endIfAnswered(&state, relayCount: relayCount)
+                return Self.endIfAnswered(&state, awaited: awaited)
             case .closed:
                 state.answered.insert(url)
-                return [update] + Self.endIfAnswered(&state, relayCount: relayCount)
+                return [update] + Self.endIfAnswered(&state, awaited: awaited)
             }
         }
         guard let output else {
@@ -136,8 +140,8 @@ final class SubscriptionMerge: Sendable {
         }
     }
 
-    private static func endIfAnswered(_ state: inout State, relayCount: Int) -> [SubscriptionUpdate] {
-        guard !state.hasReachedEnd, state.answered.count >= relayCount else { return [] }
+    private static func endIfAnswered(_ state: inout State, awaited: Set<URL>) -> [SubscriptionUpdate] {
+        guard !state.hasReachedEnd, awaited.isSubset(of: state.answered) else { return [] }
         state.hasReachedEnd = true
         return [.endOfStoredEvents]
     }

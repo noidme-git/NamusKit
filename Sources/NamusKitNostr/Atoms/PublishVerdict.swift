@@ -38,7 +38,8 @@ public enum PublishVerdict: Sendable, Equatable {
     case held(RelayReason)
 
     /// Send the same event again: after the wait a relay asked for, or `nil` when it gave none, as when it failed,
-    /// didn't answer, or wasn't there to send to.
+    /// didn't answer, or wasn't there to send to, or the pool deferred the event at it for its health, as
+    /// ``PublishResult/deferred`` says.
     case retry(after: Duration?)
 
     /// A relay the plan needs won't take the event, however often it's sent.

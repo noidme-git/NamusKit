@@ -8,7 +8,8 @@ import Testing
 /// What a pool logs as it publishes under a plan: each verdict at its level, with the relays' codes only, the events it
 /// doesn't send, and the relay information it keeps to.
 extension LogCoverageTests {
-    /// A pool of one relay on a scripted server, logging to the test's log, its date at ``fixedNow``.
+    /// A pool of one relay on a scripted server, logging to the test's log, its date at ``fixedNow``. It keeps no
+    /// health, so a relay's refusal never leaves it out of the next publish.
     private func loggedPool(
         _ url: URL = relayURL,
         information: RelayInformationFetcher? = nil
@@ -17,6 +18,7 @@ extension LogCoverageTests {
         let pool = RelayPool(
             relays: [relay.relay],
             information: information,
+            health: nil,
             clock: ManualClock(),
             now: { fixedNow },
             log: log

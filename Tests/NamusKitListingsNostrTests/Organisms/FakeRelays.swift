@@ -52,7 +52,7 @@ actor FakeRelays: ListingRelays {
         sent.filter { $0.relay == relay }.map(\.event)
     }
 
-    func publish(_ event: Event, to urls: Set<URL>) async -> [URL: PublishOutcome] {
+    func publish(_ event: Event, to urls: Set<URL>) async -> Publication {
         var outcomes: [URL: PublishOutcome] = [:]
         for url in urls.sorted(by: { $0.absoluteString < $1.absoluteString }) where !unreachable.contains(url) {
             sent.append((url, event))
@@ -64,7 +64,7 @@ actor FakeRelays: ListingRelays {
             }
             outcomes[url] = outcome
         }
-        return outcomes
+        return Publication(outcomes: outcomes)
     }
 
     func events(matching filters: [Filter], on urls: Set<URL>) async throws(ListingsError) -> [Event] {

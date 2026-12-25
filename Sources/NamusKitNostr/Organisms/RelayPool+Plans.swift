@@ -35,6 +35,12 @@ extension RelayPool {
     /// isn't sent there, and the answer is ``PublishOutcome/timedOut``, a retry: a slow relay holds the verdict no
     /// longer than that and its ``Relay/Configuration/publishTimeout``.
     ///
+    /// The pool's ``RelayHealth`` defers the event at a relay whose writes are paused, and at a resting relay the plan
+    /// doesn't need while another relay takes it: the event isn't sent there, the result's
+    /// ``PublishResult/deferred`` names that relay with the wait until it takes writes again, and the verdict counts it
+    /// as a retry with no wait, since the relay didn't ask for one. Every answer a relay gives counts toward its
+    /// health.
+    ///
     /// With ``PublishPlan/Acceptance/anyOne`` the verdict is the most hopeful of the relays' answers: accepted, then
     /// a retry, a remake, held, refused, and refused locally. With ``PublishPlan/Acceptance/all`` and
     /// ``PublishPlan/Acceptance/these(_:)`` it's the least hopeful of the answers of the relays the plan needs:
@@ -47,7 +53,8 @@ extension RelayPool {
     ///   - event: The event to publish.
     ///   - plan: Which relays to send it to, which of them must accept it, how urgent it is, and which answer means
     ///     held.
-    /// - Returns: Each answer, by the URL of the relay it was sent to, and the plan's verdict.
+    /// - Returns: Each answer, by the URL of the relay it was sent to, the relays the event is deferred at, and the
+    ///   plan's verdict.
     public func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
         let needed = plan.acceptance.relays
         let chosen = members.filter { (plan.relays?.contains($0.url) ?? true) || needed.contains($0.url) }
@@ -63,6 +70,11 @@ extension RelayPool {
         for relay in chosen {
             verdicts[relay.url] = localVerdict(on: event, length: length, at: relay.url, now: date)
         }
+        let unrefused = urls.filter { verdicts[$0] == nil }
+        let deferred = await deferrals(of: eventID, on: unrefused, acceptance: plan.acceptance)
+        for url in deferred.keys {
+            verdicts[url] = .retry(after: nil)
+        }
         let sendable = chosen.filter { verdicts[$0.url] == nil }
         var allSendableAccepting = verdicts
         for relay in sendable {
@@ -73,14 +85,18 @@ extension RelayPool {
             log.write("""
                 Didn't send \(redacted: eventID) to any of its \(urls.count) relay(s): \(public: bestCase)
                 """, at: Self.level(of: bestCase))
-            return PublishResult(eventID: event.id, outcomes: [:], verdict: bestCase)
+            return PublishResult(eventID: event.id, outcomes: [:], deferred: deferred, verdict: bestCase)
         }
         let outcomes = await send(event, to: sendable, at: plan.priority)
         let credit = ProofOfWork.credit(of: event)
         for (url, outcome) in outcomes {
             let asked = publishedLimits(of: url).limits.minPowDifficulty
             let moreWork = plan.bitsToMine(asked: asked, credit: credit)
-            verdicts[url] = PublishVerdict(outcome, held: plan.heldAnswer, moreWork: moreWork)
+            let relayVerdict = PublishVerdict(outcome, held: plan.heldAnswer, moreWork: moreWork)
+            verdicts[url] = relayVerdict
+            if let health, let answer = RelayHealth.Answer(outcome, meaning: relayVerdict) {
+                await health.record(answer, from: url)
+            }
         }
         let verdict = Self.verdict(on: verdicts, of: urls, acceptance: plan.acceptance)
         let accepted = outcomes.values.filter(\.isAccepted).count
@@ -88,7 +104,24 @@ extension RelayPool {
             Published \(redacted: eventID) under its plan to \(outcomes.count) relay(s), \(accepted) accepting: \
             \(public: verdict)
             """, at: Self.level(of: verdict))
-        return PublishResult(eventID: event.id, outcomes: outcomes, verdict: verdict)
+        return PublishResult(eventID: event.id, outcomes: outcomes, deferred: deferred, verdict: verdict)
+    }
+
+    /// Those of `relays` the pool's health defers the event with `eventID` at, under `acceptance`, each with the wait
+    /// until it takes writes again: none when the pool keeps no health. Every relay is needed for every one to accept
+    /// it.
+    private func deferrals(
+        of eventID: String,
+        on relays: [URL],
+        acceptance: PublishPlan.Acceptance
+    ) async -> [URL: Duration] {
+        guard let health else { return [:] }
+        let needed = acceptance == .all ? Set(relays) : acceptance.relays
+        let deferred = await health.deferrals(ofWritesTo: relays, needed: needed)
+        if !deferred.isEmpty {
+            log.debug("Deferred \(redacted: eventID) at \(deferred.count) relay(s) for their health")
+        }
+        return deferred
     }
 
     /// Sends `event` to `relays` at once, each taking its write at `priority`, paced no faster than the write buckets

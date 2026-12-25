@@ -6,7 +6,9 @@ import NamusKitCore
 ///
 /// Make each ``Relay`` with its own connector and credentials, and hand them to the pool. Each relay reconnects on
 /// its own; the pool only spreads the work and merges the results. Given a ``RelayInformationFetcher``, it reads
-/// what each relay publishes about itself as it starts, and keeps to those limits as it publishes.
+/// what each relay publishes about itself as it starts, and keeps to those limits as it publishes. It keeps each
+/// relay's ``health`` from its answers and its connections, as its ``RelayHealthPolicy`` says, and leaves a relay that
+/// rests, or whose writes are paused, out of the work it can do without.
 ///
 /// ```swift
 /// let pool = RelayPool(relays: urls.map { Relay(url: $0) }, information: RelayInformationFetcher(route: route))
@@ -79,6 +81,12 @@ public actor RelayPool: RelayService {
     /// The device's time, which the pool judges an event's date and expiry against.
     let now: @Sendable () -> Date
     let log: Log
+    /// How each relay is doing, as the pool keeps it from every answer to a write and every attempt to connect, on the
+    /// pool's clock: rank the relays with it, and set which are exempt, as when a person adds one by hand. `nil` when
+    /// the pool keeps no health.
+    public nonisolated let health: RelayHealth?
+    /// The tasks that follow each started relay's connection for its health, by URL.
+    private var healthFollowers: [URL: Task<Void, Never>] = [:]
     /// Reads what each relay publishes about itself, when the pool was given a fetcher.
     let informationFetcher: RelayInformationFetcher?
     /// What each relay published about itself, as the pool last read it, by URL.
@@ -101,6 +109,10 @@ public actor RelayPool: RelayService {
     ///   - configuration: How the pool merges subscriptions, and the limits it assumes for a relay that publishes none.
     ///   - information: Reads what each relay publishes about itself (NIP-11), on the app's route; none by default,
     ///     and the pool then keeps to ``RelayLimits/conservative`` limits.
+    ///   - health: How the pool's ``health`` treats relays that fail and refuse, and which relays it never rests or
+    ///     pauses, such as the app's own; the standard policy, with no relay exempt, by default. The health runs on
+    ///     the pool's clock, dates on its `now` and logs where it logs. `nil` keeps no health: every relay is used
+    ///     whatever it answers.
     ///   - clock: The clock the pool's waits go through.
     ///   - now: The device's time, which an event's date and expiry are judged against.
     ///   - log: Where the pool logs, under the category "nostr.pool", with URLs and IDs redacted. Silent by default.
@@ -108,6 +120,7 @@ public actor RelayPool: RelayService {
         relays: [Relay] = [],
         configuration: Configuration = Configuration(),
         information: RelayInformationFetcher? = nil,
+        health: RelayHealthPolicy? = RelayHealthPolicy(),
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
@@ -120,11 +133,18 @@ public actor RelayPool: RelayService {
         members = unique
         self.configuration = configuration
         informationFetcher = information
+        self.health = health.map { RelayHealth(policy: $0, clock: clock, now: now, log: log) }
         stopwatch = Stopwatch(clock)
         self.now = now
-        var log = log
-        log.category = "nostr.pool"
-        self.log = log
+        var poolLog = log
+        poolLog.category = "nostr.pool"
+        self.log = poolLog
+    }
+
+    deinit {
+        for follower in healthFollowers.values {
+            follower.cancel()
+        }
     }
 
     /// The pool's relays, in the order they were added.
@@ -143,6 +163,14 @@ public actor RelayPool: RelayService {
         Set(members.filter { $0.state == .open }.map(\.url))
     }
 
+    /// The URLs of the pool's relays that take an event now or once their socket opens: those connected or
+    /// connecting, and neither resting nor with their writes paused, as the pool's ``RelayHealth`` says.
+    public func relaysTakingEvents() async -> Set<URL> {
+        let reachable = members.filter { $0.state == .open || $0.state == .connecting }.map(\.url)
+        guard let health else { return Set(reachable) }
+        return await health.takingWrites(reachable)
+    }
+
     /// Starts every relay connecting, and the relays added later too, and reads what each publishes about itself.
     public func start() async {
         await beginChange()
@@ -150,6 +178,7 @@ public actor RelayPool: RelayService {
         isStarted = true
         log.info("Starting \(members.count) relay(s)")
         for relay in members {
+            followHealth(of: relay)
             readInformation(of: relay.url)
             await relay.start()
         }
@@ -162,6 +191,10 @@ public actor RelayPool: RelayService {
         isStarted = false
         log.info("Stopping \(members.count) relay(s)")
         stopReadingInformation()
+        for follower in healthFollowers.values {
+            follower.cancel()
+        }
+        healthFollowers = [:]
         for relay in members {
             await relay.stop()
         }
@@ -178,6 +211,7 @@ public actor RelayPool: RelayService {
         log.notice("\(public: replaced == nil ? "Added" : "Replaced") the relay \(redacted: relay.url.absoluteString)")
         await replaced?.stop()
         if isStarted {
+            followHealth(of: relay)
             readInformation(of: relay.url)
             await relay.start()
         }
@@ -199,7 +233,14 @@ public actor RelayPool: RelayService {
     private func takeMember(_ url: URL) -> Relay? {
         guard let index = members.firstIndex(where: { $0.url == url }) else { return nil }
         forgetInformation(of: url)
+        healthFollowers.removeValue(forKey: url)?.cancel()
         return members.remove(at: index)
+    }
+
+    /// Follows `relay`'s connection for its health, from its state now, when the pool keeps its relays' health.
+    private func followHealth(of relay: Relay) {
+        guard let health, healthFollowers[relay.url] == nil else { return }
+        healthFollowers[relay.url] = health.follow(relay.stateUpdates(), of: relay.url)
     }
 
     /// Waits until no other change to the members or the subscriptions is under way, then starts this one.
@@ -227,7 +268,7 @@ public actor RelayPool: RelayService {
     ///
     /// It publishes under a plan of the chosen relays, any one of them enough, as ``publish(_:plan:)`` does, and
     /// keeps only each relay's answer: so a relay that would refuse the event, as its published limits say, isn't sent
-    /// it, and has no answer here.
+    /// it, and has no answer here, nor has one the pool's health defers it at.
     ///
     /// - Parameters:
     ///   - event: The event to publish.
@@ -241,7 +282,9 @@ public actor RelayPool: RelayService {
 
     /// Subscribes on the chosen relays to the events that match any of `filters`, merged: each event comes once,
     /// whichever relays send it, and the end of stored events comes once, when every relay has sent it or closed the
-    /// subscription, or after ``Configuration/storedEventsTimeout``.
+    /// subscription, or after ``Configuration/storedEventsTimeout``. A relay the pool's ``health`` says rests when the
+    /// subscription starts is subscribed on too, but the end of stored events doesn't wait for it, unless every chosen
+    /// relay rests: what it sends once it answers again comes as it arrives.
     ///
     /// The subscription has the same ID on every relay. It ends when every relay has closed it, when it's no longer
     /// iterated, or with ``unsubscribe(_:)``. A filter with a ``Filter/search`` goes only to the relays that list
@@ -295,8 +338,10 @@ public actor RelayPool: RelayService {
         }
         lastToken += 1
         let token = lastToken
+        let chosen = readers(of: filters, among: urls)
+        let awaited = await awaitedRelays(of: chosen.map(\.relay), for: id)
         let sources = try await subscribeEach(
-            of: readers(of: filters, among: urls),
+            of: chosen,
             to: filters,
             id: id,
             resume: cursor,
@@ -307,7 +352,7 @@ public actor RelayPool: RelayService {
             bufferingPolicy: .bufferingNewest(max(1, configuration.updateQueueCapacity))
         )
         let merge = SubscriptionMerge(
-            relayCount: sources.count,
+            awaiting: awaited,
             capacity: configuration.deduplicationCapacity,
             continuation: continuation,
             log: log
@@ -351,6 +396,19 @@ public actor RelayPool: RelayService {
             )))
         }
         return sources
+    }
+
+    /// Those of `relays` a subscription with `id` waits for the stored events of: those the pool's health doesn't say
+    /// rest, or every one when they all rest.
+    private func awaitedRelays(of relays: [Relay], for id: String) async -> Set<URL> {
+        let urls = relays.map(\.url)
+        guard let health else { return Set(urls) }
+        let awaited = await health.awaitedByReads(urls)
+        if awaited.count < urls.count {
+            let resting = urls.count - awaited.count
+            log.debug("Not waiting for the stored events of \(resting) resting relay(s) on \(redacted: id)")
+        }
+        return awaited
     }
 
     /// Closes a subscription on every relay it's open on, and ends its sequence. Does nothing for one already

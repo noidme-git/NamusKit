@@ -78,4 +78,15 @@ public protocol RelayService: Sendable {
         pageSize: Int,
         after cursor: FetchCursor?
     ) async throws(NostrError) -> FetchPage
+
+    /// The relays that take an event now or once their socket opens, so a writer can tell whether to send now or wait:
+    /// by default, those connected.
+    func relaysTakingEvents() async -> Set<URL>
+}
+
+extension RelayService {
+    /// The relays connected now, as a service that can't tell a relay connecting from one that isn't names them.
+    public func relaysTakingEvents() async -> Set<URL> {
+        await connectedRelays()
+    }
 }
