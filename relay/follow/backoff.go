@@ -13,7 +13,8 @@ import (
 type Backoff struct {
 	// Initial is the wait after the first failure, before jitter. It's above zero.
 	Initial time.Duration
-	// Max is the longest wait, before jitter: the waits grow up to it and stay there. It's at least Initial.
+	// Max is the longest wait, before jitter: the waits grow up to it and stay there. It's at least Initial. A follower
+	// that was live for as long starts its waits again from Initial when it next fails.
 	Max time.Duration
 	// Multiplier is how much longer each wait is than the one before, from 1.
 	Multiplier float64

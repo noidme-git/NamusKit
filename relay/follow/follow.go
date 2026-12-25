@@ -275,8 +275,9 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 // one before moved it to, as Options.Resume says. It returns the first error handle returns, as it is, and hands
 // nothing on after it. When the source fails, or more events arrive than Options.Queue holds before it hands them on,
 // while it backfills or while live, it waits by its backoff and reads again from its resume point, its waits growing
-// while the failures follow one another, and starting again from the first once it has gone live: once a backfill
-// ends with the live read still open. Run runs once at a time: it returns ErrRunning while it runs.
+// while the failures follow one another. A failure once it was live for at least Backoff.Max, live from when a
+// backfill ends with its live read still open, starts them again from the first, so a source that fails soon after
+// each read again still waits longer each time. Run runs once at a time: it returns ErrRunning while it runs.
 func (f *Follower) Run(ctx context.Context, handle func(nostr.Event) error) error {
 	if !f.running.CompareAndSwap(false, true) {
 		return ErrRunning
@@ -286,7 +287,7 @@ func (f *Follower) Run(ctx context.Context, handle func(nostr.Event) error) erro
 	defer func() { f.save(f.clock.Now()) }()
 	failures := 0
 	for {
-		wentLive, err := f.cycle(ctx, handle)
+		lived, err := f.cycle(ctx, handle)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -296,7 +297,7 @@ func (f *Follower) Run(ctx context.Context, handle func(nostr.Event) error) erro
 		if err == nil {
 			return nil
 		}
-		if wentLive {
+		if lived >= f.backoff.Max {
 			failures = 0
 		}
 		failures++
@@ -319,18 +320,18 @@ type handleError struct {
 // Error renders handle's error.
 func (e handleError) Error() string { return e.err.Error() }
 
-// cycle opens the live read, backfills, then hands on the events that arrive, until a read breaks, and reports
-// whether it went live: whether its live read was still open when the backfill ended. One that had ended by then
-// never went live; cycle hands on what it held, and returns why it ended. It returns nil only for a follower that
-// backfills only, once it has.
-func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (wentLive bool, err error) {
+// cycle opens the live read, backfills, then hands on the events that arrive, until a read breaks, and reports how
+// long it was live, on the clock: from when its backfill ended with its live read still open. One whose live read had
+// ended by then was never live; cycle hands on what it held, and returns why it ended. It returns nil only for a
+// follower that backfills only, once it has.
+func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (lived time.Duration, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var arrivals *queue
 	if f.mode != BackfillOnly {
 		events, err := f.source.Events(ctx, f.filter, true)
 		if err != nil {
-			return false, err
+			return 0, err
 		}
 		arrivals = hold(events, f.queue, f.clock)
 		defer arrivals.let(cancel)
@@ -338,14 +339,14 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (w
 	if f.mode != LiveOnly {
 		f.enter(Backfilling)
 		if err := f.backfill(ctx, handle); err != nil {
-			return false, err
+			return 0, err
 		}
 	}
 	if arrivals == nil {
-		return false, nil
+		return 0, nil
 	}
-	wentLive = !arrivals.ended.Load()
-	if wentLive {
+	live, since := !arrivals.ended.Load(), f.clock.Now()
+	if live {
 		f.enter(Live)
 	}
 	for a := range arrivals.items {
@@ -353,12 +354,15 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (w
 			continue
 		}
 		if _, err := f.handOn(a.event, handle); err != nil {
-			return wentLive, err
+			return 0, err
 		}
 		f.advance(a.event.CreatedAt, a.arrived)
 		f.checkpoint(f.clock.Now())
 	}
-	return wentLive, arrivals.end
+	if !live {
+		return 0, arrivals.end
+	}
+	return f.clock.Now().Sub(since), arrivals.end
 }
 
 // backfill hands on the stored events the filter matches, from the newest back, by pages. Each page asks for the

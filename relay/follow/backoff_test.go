@@ -2,6 +2,7 @@ package follow_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -29,7 +30,9 @@ func TestScriptedDisconnectsGiveTheExpectedWaits(t *testing.T) {
 		name    string
 		backoff follow.Backoff
 		random  io.Reader
-		want    []time.Duration // after each of five failures in a row, then after a live read drops
+		// want is the wait after each of five failures in a row, then after a live read that lasted the longest
+		// wait drops.
+		want []time.Duration
 	}{
 		{"the default, none of it drawn away", follow.Backoff{}, fixed(0),
 			[]time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second,
@@ -53,6 +56,7 @@ func TestScriptedDisconnectsGiveTheExpectedWaits(t *testing.T) {
 			}
 			r.waitFor(t, follow.Live)
 			r.expect(t, 1)
+			clock.Advance(cmp.Or(test.backoff.Max, follow.DefaultBackoff().Max))
 			source.Drop(errDropped)
 			r.waitFor(t, follow.Reconnecting)
 			clock.expectWait(t, test.want[5])
@@ -106,6 +110,37 @@ func TestALiveReadThatEndsDuringTheBackfillDoesntStartTheWaitsAgain(t *testing.T
 		clock.expectWait(t, wait)
 	}
 	r.stop(t)
+}
+
+func TestTheWaitsStartAgainOnceTheFollowerWasLiveForTheLongestWait(t *testing.T) {
+	backoff := follow.Backoff{Initial: time.Second, Max: 5 * time.Second, Multiplier: 2}
+	tests := []struct {
+		name string
+		live time.Duration // how long the follower is live before its live read drops
+		want time.Duration // the wait after the drop
+	}{
+		{"live for less than the longest wait", 4 * time.Second, 4 * time.Second},
+		{"live for the longest wait", 5 * time.Second, time.Second},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			clock := newWatchedClock()
+			source := fake(event(1, note, at(-100)))
+			source.Fail(errDropped, errDropped)
+			r := run(t, source, kinds(note), follow.Options{Backoff: backoff, Random: fixed(0), Clock: clock})
+			for _, wait := range []time.Duration{time.Second, 2 * time.Second} {
+				r.waitFor(t, follow.Reconnecting)
+				clock.expectWait(t, wait)
+			}
+			r.waitFor(t, follow.Live)
+			r.expect(t, 1)
+			clock.Advance(test.live)
+			source.Drop(errDropped)
+			r.waitFor(t, follow.Reconnecting)
+			clock.expectWait(t, test.want)
+			r.stop(t)
+		})
+	}
 }
 
 func TestAFollowerThatFallsBehindReadsAgainAndLosesNothing(t *testing.T) {
