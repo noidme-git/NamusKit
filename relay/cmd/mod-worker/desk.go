@@ -214,11 +214,11 @@ func (d *desk) Reject(ctx context.Context, by string, n cases.TicketNumber, why 
 	return d.outcome(d.takedown(ctx, order{By: by, Op: staff.OpReject, Ticket: n.String(), Why: why}, n))
 }
 
-// Takedown takes down what the case numbered n is about, for why, a reason the operator's catalogue gives, or the
-// case's own when why is empty: its value banned, and its address's, with its author's key when banAuthor says so;
-// what goes sealed for the case, deleted from the relay, released from the hold store when the case stands held,
-// evicted from search and labelled; its author and the reporter told; and the case decided. The case must await a
-// decision: acknowledged, held or under review.
+// Takedown takes down what the case numbered n is about, for why, a reason the operator's catalogue gives, which the
+// order needs: its value banned, and its address's, with its author's key when banAuthor says so; what goes sealed
+// for the case, deleted from the relay, released from the hold store when the case stands held, evicted from search
+// and labelled; its author and the reporter told; and the case decided. The case must await a decision:
+// acknowledged, held or under review.
 func (d *desk) Takedown(ctx context.Context, by string, n cases.TicketNumber, why string, banAuthor bool) error {
 	return d.outcome(d.takedown(ctx, order{By: by, Op: staff.OpTakedown, Ticket: n.String(), Why: why,
 		BanAuthor: banAuthor}, n))
@@ -240,13 +240,11 @@ func (d *desk) takedown(ctx context.Context, o order, n cases.TicketNumber) erro
 	case !cases.CanMove(state, cases.Decided):
 		return notAwaiting
 	}
-	decided := file.Case
-	if o.Why != "" {
-		if !slices.Contains(d.reasons, o.Why) {
-			return notCatalogued
-		}
-		decided.Reason = o.Why // the decision's reason, which a ban and a notice give
+	if !slices.Contains(d.reasons, o.Why) {
+		return notCatalogued
 	}
+	decided := file.Case
+	decided.Reason = o.Why // the decision's reason, which a ban and a notice give
 	author, address, err := d.subjectOf(ctx, file)
 	if err != nil {
 		return err
@@ -266,8 +264,8 @@ func (d *desk) takedown(ctx context.Context, o order, n cases.TicketNumber) erro
 	return d.run(ctx, o.By, plan)
 }
 
-// Ban bans ban's value for the case numbered n, for why, a reason the operator's catalogue gives, or the case's own
-// when why is empty: a plan of one deny step, which the executor records with the case's other runs.
+// Ban bans ban's value for the case numbered n, for why, a reason the operator's catalogue gives, which the order
+// needs: a plan of one deny step, which the executor records with the case's other runs.
 func (d *desk) Ban(ctx context.Context, by string, n cases.TicketNumber, why string, ban staff.Ban) error {
 	return d.outcome(d.ban(ctx, by, n, why, ban))
 }
@@ -277,14 +275,10 @@ func (d *desk) ban(ctx context.Context, by string, n cases.TicketNumber, why str
 	if err := d.record(order{By: by, Op: staff.OpBan, Ticket: n.String(), Why: why, Ban: ban.Type}); err != nil {
 		return err
 	}
-	file, err := d.find(n)
-	if err != nil {
+	if _, err := d.find(n); err != nil {
 		return err
 	}
-	switch {
-	case why == "":
-		why = file.Case.Reason
-	case !slices.Contains(d.reasons, why):
+	if !slices.Contains(d.reasons, why) {
 		return notCatalogued
 	}
 	return d.run(ctx, by, plans.Plan{Ticket: n.String(), Why: why,

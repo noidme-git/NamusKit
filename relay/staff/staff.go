@@ -93,10 +93,10 @@ type Desk interface {
 	Approve(ctx context.Context, by string, n cases.TicketNumber) error
 	// Reject refuses the events held for the case numbered n, for why, a reason id, and decides it.
 	Reject(ctx context.Context, by string, n cases.TicketNumber, why string) error
-	// Takedown takes down what the case numbered n is about, for why, or the case's own reason when why is empty, and
-	// bans its author's key too when banAuthor says so; and decides the case.
+	// Takedown takes down what the case numbered n is about, for why, a reason id, and bans its author's key too when
+	// banAuthor says so; and decides the case.
 	Takedown(ctx context.Context, by string, n cases.TicketNumber, why string, banAuthor bool) error
-	// Ban bans ban's value for the case numbered n, for why, or the case's own reason when why is empty.
+	// Ban bans ban's value for the case numbered n, for why, a reason id.
 	Ban(ctx context.Context, by string, n cases.TicketNumber, why string, ban Ban) error
 	// Vanish carries out request, a request to vanish (NIP-62), and gives the ticket number of its case.
 	Vanish(ctx context.Context, by string, request nostr.Event) (cases.TicketNumber, error)

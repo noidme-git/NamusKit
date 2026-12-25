@@ -112,7 +112,7 @@ func TestATakedownRunsOnTheWorkersOwnSteps(t *testing.T) {
 		Value: listing.ID}), cases.Acknowledged)
 	seller := nostrtestKey("seller")
 
-	if err := d.Takedown(t.Context(), member, file.Number, "", false); err != nil {
+	if err := d.Takedown(t.Context(), member, file.Number, scamReason, false); err != nil {
 		t.Fatalf("Takedown: %v", err)
 	}
 	decided, _ := r.opened.book.Get(file.Number)

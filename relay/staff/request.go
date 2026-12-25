@@ -96,9 +96,9 @@ func fieldsOf(op Op) (takes, needs []string, isOp bool) {
 	case OpReject:
 		return []string{"ticket", "why"}, []string{"ticket", "why"}, true
 	case OpTakedown:
-		return []string{"ticket", "why", "banAuthor"}, []string{"ticket"}, true
+		return []string{"ticket", "why", "banAuthor"}, []string{"ticket", "why"}, true
 	case OpBan:
-		return []string{"ticket", "why", "ban"}, []string{"ticket", "ban"}, true
+		return []string{"ticket", "why", "ban"}, []string{"ticket", "why", "ban"}, true
 	case OpVanish:
 		return []string{"request"}, []string{"request"}, true
 	case OpTicket:

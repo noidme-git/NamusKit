@@ -33,15 +33,19 @@
 //   - show: one case, by "ticket", its ticket number as cases.TicketNumber writes it.
 //   - approve: the events held for a case, by "ticket", put back.
 //   - reject: the events held for a case refused, by "ticket", for "why", a reason id, which it needs.
-//   - takedown: what a case is about taken down, by "ticket", for "why" when it gives one, and "banAuthor", true to
-//     ban its author's key too.
-//   - ban: one value banned for a case, by "ticket", for "why" when it gives one: "ban", its type, one of key,
-//     network, address, event, hash and device, and its value as the ban list writes it. The worker's own plans write
-//     the other types, vanished and held.
+//   - takedown: what a case is about taken down, by "ticket", for "why", a reason id, which it needs, and "banAuthor",
+//     true to ban its author's key too.
+//   - ban: one value banned for a case, by "ticket", for "why", a reason id, which it needs: "ban", its type, one of
+//     key, network, address, event, hash and device, and its value as the ban list writes it. The worker's own plans
+//     write the other types, vanished and held.
 //   - vanish: a request to vanish carried out, by "request", the request itself, an event of kind 62.
 //   - ticket: one change to a case, by "ticket": "to", the state it moves to, one of acknowledged, reviewing, decided
 //     and closed; or "queue", the staff queue it's referred to, "" for the general queue.
 //   - evidence: one piece of a case's evidence, by "ticket" and "ref", its reference in the sealed store.
+//
+// Every order that removes or bans, reject, takedown and ban, gives its reason, so the record a desk keeps of each
+// order holds the reason beside the member who gave it. A vanishing's reason is its request, which the person whose
+// key it is signed.
 //
 // A value an op doesn't take is NotForThisOp, one it needs and isn't given is NoValue, and a request that breaks
 // another rule is refused with that rule's problem, each at its JSON path.

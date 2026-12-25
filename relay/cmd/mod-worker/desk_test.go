@@ -425,8 +425,9 @@ func TestRejectRefusesTheHeldEventsForAReason(t *testing.T) {
 
 // TestTakedownTakesDownWhatTheCaseIsAbout: a takedown of a case about a listing bans its address, and its seller's key
 // when the member asks, deletes every version at the address, tells the seller and the reporter, and decides the
-// case, for the case's own reason when the member gives none. A case not yet acknowledged can't be decided, and a ban
-// of an author whose key isn't known is refused, in words, and nothing runs.
+// case, for the reason the member gives, which it needs. A takedown for no reason, one of a case not yet
+// acknowledged, which can't be decided, and a ban of an author whose key isn't known are refused, in words, and
+// nothing runs.
 func TestTakedownTakesDownWhatTheCaseIsAbout(t *testing.T) {
 	r := openTestWorker(t)
 	book := &fakePlans{}
@@ -435,14 +436,17 @@ func TestTakedownTakesDownWhatTheCaseIsAbout(t *testing.T) {
 	received := openCase(t, r, report(t, r, "report-received", listing()))
 	unknown := openCase(t, r, report(t, r, "report-unknown", anEvent()), cases.Acknowledged)
 
-	if err := d.Takedown(t.Context(), member, received.Number, "", false); !errors.Is(err, notAwaiting) {
+	if err := d.Takedown(t.Context(), member, file.Number, "", true); !errors.Is(err, notCatalogued) {
+		t.Errorf("Takedown for no reason = %v, want %v", err, notCatalogued)
+	}
+	if err := d.Takedown(t.Context(), member, received.Number, scamReason, false); !errors.Is(err, notAwaiting) {
 		t.Errorf("Takedown of a case not yet acknowledged = %v, want %v", err, notAwaiting)
 	}
-	if err := d.Takedown(t.Context(), member, unknown.Number, "", true); err == nil ||
+	if err := d.Takedown(t.Context(), member, unknown.Number, scamReason, true); err == nil ||
 		err.Error() != string(plans.ErrNoAuthor) {
 		t.Errorf("Takedown banning an author whose key isn't known = %v, want %q", err, plans.ErrNoAuthor)
 	}
-	if err := d.Takedown(t.Context(), member, file.Number, "", true); err != nil {
+	if err := d.Takedown(t.Context(), member, file.Number, scamReason, true); err != nil {
 		t.Fatalf("Takedown: %v", err)
 	}
 	ran := book.plans()
@@ -465,8 +469,8 @@ func TestTakedownTakesDownWhatTheCaseIsAbout(t *testing.T) {
 	}
 }
 
-// TestBanBansOneValueForTheCase: a ban is a plan of one step, which bans the value for the case, for the case's own
-// reason when the member gives none; the record of the order names the ban's type, never its value.
+// TestBanBansOneValueForTheCase: a ban is a plan of one step, which bans the value for the case, for the reason the
+// member gives, which it needs; the record of the order names the ban's type and the reason, never its value.
 func TestBanBansOneValueForTheCase(t *testing.T) {
 	r := openTestWorker(t)
 	book := &fakePlans{}
@@ -474,11 +478,13 @@ func TestBanBansOneValueForTheCase(t *testing.T) {
 	file := openCase(t, r, report(t, r, "report-ban", listing()), cases.Acknowledged)
 	seller := nostrtestKey("seller")
 
-	if err := d.Ban(t.Context(), member, file.Number, "fraud.other", staff.Ban{Type: bans.Key, Value: seller}); !errors.Is(
-		err, notCatalogued) {
-		t.Errorf("Ban for a reason the catalogue doesn't give = %v, want %v", err, notCatalogued)
+	for _, why := range []string{"fraud.other", ""} {
+		if err := d.Ban(t.Context(), member, file.Number, why, staff.Ban{Type: bans.Key, Value: seller}); !errors.Is(
+			err, notCatalogued) {
+			t.Errorf("Ban for %q, a reason the catalogue doesn't give = %v, want %v", why, err, notCatalogued)
+		}
 	}
-	if err := d.Ban(t.Context(), member, file.Number, "", staff.Ban{Type: bans.Key, Value: seller}); err != nil {
+	if err := d.Ban(t.Context(), member, file.Number, scamReason, staff.Ban{Type: bans.Key, Value: seller}); err != nil {
 		t.Fatalf("Ban: %v", err)
 	}
 	want := plans.Plan{Ticket: file.Number.String(), Why: scamReason,
@@ -489,10 +495,10 @@ func TestBanBansOneValueForTheCase(t *testing.T) {
 		t.Errorf("the plans run are %+v, want %+v", ran, want)
 	}
 	lines := orderLines(t, r)
-	wantLine := fmt.Sprintf(`{"at":%d,"by":"staff:7f3a","op":"ban","ticket":"%s","ban":"key"}`, r.clock.Now().Unix(),
-		file.Number)
-	if len(lines) != 2 || lines[1] != wantLine || strings.Contains(strings.Join(lines, "\n"), seller) {
-		t.Errorf("the record of orders holds %q, want the second %q, and no key", lines, wantLine)
+	wantLine := fmt.Sprintf(`{"at":%d,"by":"staff:7f3a","op":"ban","ticket":"%s","why":"scam","ban":"key"}`,
+		r.clock.Now().Unix(), file.Number)
+	if len(lines) != 3 || lines[2] != wantLine || strings.Contains(strings.Join(lines, "\n"), seller) {
+		t.Errorf("the record of orders holds %q, want the third %q, and no key", lines, wantLine)
 	}
 }
 
@@ -641,7 +647,7 @@ func TestAPlanOutlastsTheSessionThatOrderedIt(t *testing.T) {
 	file := openCase(t, r, report(t, r, "report-long", listing()), cases.Acknowledged)
 	session, end := context.WithCancel(t.Context())
 	ordered := make(chan error, 1)
-	go func() { ordered <- d.Takedown(session, member, file.Number, "", false) }()
+	go func() { ordered <- d.Takedown(session, member, file.Number, scamReason, false) }()
 	run := <-book.running
 	end()
 	if err := <-ordered; !errors.Is(err, context.Canceled) {
@@ -664,7 +670,7 @@ func TestAnOrderTheWorkerCantCarryOutYetRunsNothing(t *testing.T) {
 	r := openTestWorker(t, withSearch())
 	d, _ := deskOf(t, r, nil)
 	file := openCase(t, r, report(t, r, "report-unreachable", listing()), cases.Acknowledged)
-	if err := d.Takedown(t.Context(), member, file.Number, "", false); !errors.Is(err, noTarget) {
+	if err := d.Takedown(t.Context(), member, file.Number, scamReason, false); !errors.Is(err, noTarget) {
 		t.Fatalf("Takedown = %v, want %v", err, noTarget)
 	}
 	if got, _ := r.opened.book.Get(file.Number); got.Case.State() != cases.Acknowledged {
