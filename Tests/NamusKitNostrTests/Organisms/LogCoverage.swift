@@ -61,20 +61,24 @@ enum LogCoverage {
         "SubscriptionUpdate": "A value: one update on a subscription.",
         "PublishOutcome": "A value: what came of a publish, which the relay and the pool log by its code.",
         "RelayReason": "A value: a relay's code and text; logs carry only the code.",
+        "RelayCredential": "A value: a key to present, and its proof tags; the relay logs what comes of its logins.",
+        "LoginContext": "A value: what one login answers, given to a credential's proof tags.",
+        "OtherFrame": "A value: a relay's message of a type this kit doesn't read, which the relay passes on.",
         "NostrError": "A value: the error this kit throws, which the relay and the pool log as they throw it.",
         "PrivateKey": "A value: a secret key, which signs and never shows itself.",
+        "KeySecurity": "A value: what a key backup says of how its key was handled (NIP-49).",
         "PublicKey": "A value: a public key.",
         "SchnorrSignature": "A value.",
         "ConversationKey": "A value: an encryption key between two people, which seals and opens.",
         "EventAddress": "A value: an addressable event's address, which reads and writes its tag value.",
-        "EventSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
+        "NostrSigner": "A seam: what signs and seals; the caller logs a signer's failure, which it throws.",
+        "SignerError": "A value: why a signer didn't answer, which the caller logs by its case.",
+        "LocalSigner": "Pure cryptography: signs, seals and opens with a key in memory, throwing what went wrong.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
         "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
     ]
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
     /// holds the longest piece of literal text of its line's message, which is how ``LogCall`` knows the line.
-    static let undriven: [String: String] = [
-        #"'s challenge with any credential"#: "Signing a challenge's response fails only with a broken key."
-    ]
+    static let undriven: [String: String] = [:]
 }

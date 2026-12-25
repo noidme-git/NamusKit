@@ -72,9 +72,10 @@ its own name shadows this one.
 ### Install attestation
 
 An ``InstallAttestation`` proves to a server, with App Attest, that requests come from a real install of the app on a
-real device: its first proof attests a new key, it gives that attestation again until the server knows the key, and
-from then on each proof is an assertion. Each proof is over ``AttestationClientData`` the server builds too, under a
-label the app and its server agree on. It takes the device's service through ``AppAttestService``, which throws
+real device. Each proof is the install key's assertion over the request it goes with, and carries the key's
+attestation beside it until the server knows the key: the first proof attests a new key, and the ones after carry
+that attestation again. Both are over ``AttestationClientData`` the server builds too, under a label the app and its
+server agree on. It takes the device's service through ``AppAttestService``, which throws
 ``AppAttestError``, and applies Apple's rules for keys itself: ``SystemAppAttest`` in an app, and NamusKitTesting's
 `FakeAppAttest` in tests. Its ``InstallAttestation/wipeStep()`` adds it to the app's data wipe, which forgets the
 key, so the next proof attests a new one.

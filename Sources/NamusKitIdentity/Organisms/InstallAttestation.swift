@@ -10,36 +10,43 @@ import NamusKitCore
 ///     assertionData: .assertion(label: "example-attest-v1", server: server, challenge: challenge, loginKey: key)
 /// )
 /// // Send the proof, if there is one, with the login. Once the server says it accepted the proof's attestation:
-/// if let proof { try await attestation.serverKnowsKey(proof.keyID) }
+/// if let proof, proof.attestation != nil { try await attestation.serverKnowsKey(proof.keyID) }
 /// ```
 ///
+/// Each proof holds the install key's ``Proof/assertion``, its signature over the client data of the request the proof
+/// goes with, so the proof holds for that request alone. Until the server knows the key, the proof carries Apple's
+/// ``Proof/attestation`` of the key beside it: Apple's statement that the key belongs to this app on a real device,
+/// which the server keeps the key from before it checks the assertion with it. An attestation names no request, so on
+/// its own it would prove nothing about the one it comes with.
+///
 /// The first ``proof(attestationData:assertionData:)`` makes a key in the device's secure hardware, has Apple attest
-/// it, keeps the key's ID and the attestation in the secret store, and gives an ``Proof/attestation(keyID:data:)``:
-/// Apple's statement that the key belongs to this app on a real device. Apple attests a key once, so until the app
-/// calls ``serverKnowsKey(_:)``, once the server has accepted the attestation, each proof gives the kept one again,
-/// with no trip to Apple. From then on each proof is an ``Proof/assertion(keyID:data:)``, the key's signature, which
-/// is quick too. When the server answers that it doesn't know the key, call ``reset()``, and the next proof attests a
-/// new one. The key, its attestation and whether the server knows it are kept in the secret store, so they last from
-/// one launch to the next.
+/// it, and keeps the key's ID and the attestation in the secret store. Apple attests a key once, so until the app
+/// calls ``serverKnowsKey(_:)``, once the server has accepted the attestation, each proof carries the kept one again,
+/// with no trip to Apple. From then on each proof is the assertion alone. An assertion is made on the device, which is
+/// quick. When the server answers that it doesn't know the key, call ``reset()``, and the next proof attests a new one.
+/// The key, its attestation and whether the server knows it are kept in the secret store, so they last from one launch
+/// to the next.
 ///
 /// A proof follows Apple's rules for keys, so the app needs none of DeviceCheck's errors:
 ///
-/// - When the device doesn't hold the key the server knows, as for an app that was deleted and installed again with
-///   its secret store kept, the proof forgets the key, and makes and attests a new one in its place.
+/// - When the device doesn't hold the kept key, as for an app that was deleted and installed again with its secret
+///   store kept, the proof forgets the key, and makes and attests a new one in its place.
 /// - When Apple can't be reached to attest a key, the proof throws ``AppAttestError/serverUnavailable`` and keeps the
 ///   key, so a proof asked for later attests the same key over the same client data.
 /// - When the service calls a kept key invalid as the proof attests it, as for a key Apple attested just before the
 ///   app stopped, the proof makes and attests a new key in its place. A key it made itself isn't replaced again: the
 ///   proof forgets it and throws ``AppAttestError/invalidKey``.
 /// - When attesting fails in any other way, the proof forgets the key and throws the service's error.
-/// - When signing an assertion fails in any other way, the proof throws the service's error and keeps the key.
+/// - When signing an assertion fails in any other way, the proof throws the service's error and keeps the key, with
+///   its attestation if the server doesn't know it yet.
 ///
 /// A kept attestation is over the client data `attestationData` gave for the key then, so give the same client data
 /// for one key each time, as ``AttestationClientData/attestation(label:server:keyID:)`` does. Client data that
-/// changes, such as one with a new challenge in it, can't use the kept attestation: the proof attests a new key.
+/// changes, such as one with a new challenge in it, can't use the kept attestation: the proof attests a new key. What
+/// ties a proof to its request is the assertion, over `assertionData`.
 ///
 /// Attesting goes to Apple's servers and takes a while, so ask for the first proof early, ahead of the login that
-/// needs it: the login's proof is then the kept attestation. A device that can't attest, such as a simulator or a
+/// needs it: the login's proof then carries the kept attestation. A device that can't attest, such as a simulator or a
 /// Mac, gives no proof: the proof is nil, never an error, and the app goes on without one. When the secret store
 /// can't be read, as a keychain before the device's first unlock, a proof throws the secret store's error and never
 /// makes a new key over the one it couldn't read. Proofs asked for at once, while there's no attestation, share one
@@ -56,21 +63,39 @@ import NamusKitCore
 /// can't tie one person's accounts together by their key. So use one attestation for each server and each account on
 /// it, each under its own `key`, such as one that names the server and the login.
 public actor InstallAttestation {
-    /// A proof for a server to check against the client data it builds itself.
-    public enum Proof: Sendable, Equatable {
-        /// An attestation of the key named `keyID`, for a server that doesn't know the key yet: Apple's attestation
-        /// object, which the server checks with Apple's root certificate and then keeps the key from.
-        case attestation(keyID: String, data: Data)
-        /// An assertion by the key named `keyID`, which the server knows: the key's signature over the client data.
-        case assertion(keyID: String, data: Data)
+    /// A proof of this install for one request, for a server to check against the client data it builds itself: the
+    /// install key's assertion over the request's, and Apple's attestation of the key while the server doesn't know it.
+    public struct Proof: Sendable, Equatable {
+        /// The ID of the install's key, as the device's service gave it: for
+        /// ``InstallAttestation/serverKnowsKey(_:)`` once the server accepts the attestation.
+        public let keyID: String
 
-        /// The ID of the key the proof is by, for ``InstallAttestation/serverKnowsKey(_:)`` once the server accepts
-        /// the proof's attestation.
-        public var keyID: String {
-            switch self {
-            case .attestation(let keyID, _), .assertion(let keyID, _): keyID
-            }
+        /// The key's assertion: its signature over the client data of the request this proof goes with, which the
+        /// server checks with the key it keeps.
+        public let assertion: Data
+
+        /// Apple's attestation object for the key, over the attestation's client data, while the server doesn't know
+        /// the key; nil once it does. The server checks it with Apple's root certificate, keeps the key from it, and
+        /// then checks the ``assertion`` beside it.
+        public let attestation: Data?
+
+        /// Creates a proof, such as to test code that sends one.
+        ///
+        /// - Parameters:
+        ///   - keyID: The ID of the key, as the device's service gave it.
+        ///   - assertion: The key's assertion over the request's client data.
+        ///   - attestation: Apple's attestation object for the key, while the server doesn't know it; nil by default.
+        public init(keyID: String, assertion: Data, attestation: Data? = nil) {
+            self.keyID = keyID
+            self.assertion = assertion
+            self.attestation = attestation
         }
+    }
+
+    /// A key Apple attested, and its attestation object.
+    private struct AttestedKey: Sendable {
+        let keyID: String
+        let attestation: Data
     }
 
     private let service: any AppAttestService
@@ -78,7 +103,7 @@ public actor InstallAttestation {
     private let key: String
     private let log: Log
     /// The key being made, attested and kept, which every proof meanwhile waits for, until a reset cancels it.
-    private var attesting: Task<Proof, any Error>?
+    private var attesting: Task<AttestedKey, any Error>?
     /// How many attestations have started, so the one that ends knows whether it's still ``attesting``.
     private var attestingCount = 0
 
@@ -105,13 +130,13 @@ public actor InstallAttestation {
         self.log = log
     }
 
-    /// A proof of this install for a server: an attestation of the key while the server doesn't know it, an
-    /// assertion once it does, or nil on a device that can't attest.
+    /// A proof of this install for one request to a server: the key's assertion over the request's client data, with
+    /// the key's attestation beside it while the server doesn't know the key; or nil on a device that can't attest.
     ///
     /// - Parameters:
     ///   - attestationData: The client data of an attestation of the key with the given ID, for the server: the same
     ///     each time for one key.
-    ///   - assertionData: The client data of an assertion, for this login.
+    ///   - assertionData: The client data of this request, such as a login, which the assertion is over.
     /// - Returns: The proof, or nil if the device can't attest.
     /// - Throws: The secret store's error, ``IdentityError/malformedStoredData`` or
     ///   ``IdentityError/unsupportedVersion`` if the stored record can't be read, an ``AppAttestError`` as Apple's
@@ -133,8 +158,8 @@ public actor InstallAttestation {
         }
     }
 
-    /// Records that the server accepted the attestation of the key named `keyID`, so each proof from now on is an
-    /// assertion by it.
+    /// Records that the server accepted the attestation of the key named `keyID`, so each proof from now on is the
+    /// key's assertion alone.
     ///
     /// Take the ID from the proof the server accepted. A key that has given way to another since, as after a reset
     /// while the login was out, changes nothing, so the next proof is still the new key's attestation.
@@ -205,33 +230,52 @@ public actor InstallAttestation {
             log.debug("Waiting for the key being attested")
             _ = try await attesting.value
         }
-        // Nothing awaits from here until an attestation starts, so the record can't change under the decision.
+        // Nothing awaits from here until an assertion or an attestation starts, so the record can't change under the
+        // decision.
+        let keyID: String
+        let attestation: Data?
         switch try storedRecord() {
-        case .known(let keyID)?:
-            do throws(AppAttestError) {
-                let assertion = try await service.generateAssertion(keyID, clientDataHash: assertionData.hash)
-                log.info("Signed an assertion with the key the server knows")
-                return .assertion(keyID: keyID, data: assertion)
-            } catch .invalidKey {
-                log.warning("The service doesn't hold the key the server knows: attesting a new one")
-                // Another proof may have found it invalid too, and attested a new key meanwhile.
-                guard attesting == nil, case .known(keyID)? = try storedRecord() else {
-                    return try await proofOfThisInstall(attestationData: attestationData, assertionData: assertionData)
-                }
-                return try await attest(.new, over: attestationData)
-            }
-        case .attested(let keyID, let attestation, let clientDataHash)?
-            where attestationData(keyID).hash == clientDataHash:
-            log.info("Gave the kept attestation again: the server doesn't know the key yet")
-            return .attestation(keyID: keyID, data: attestation)
+        case .known(let knownKeyID)?:
+            (keyID, attestation) = (knownKeyID, nil)
+        case .attested(let attestedKeyID, let keptAttestation, let clientDataHash)?
+            where attestationData(attestedKeyID).hash == clientDataHash:
+            (keyID, attestation) = (attestedKeyID, keptAttestation)
         case .attested?:
             log.warning("The kept attestation is over other client data: attesting a new key")
-            return try await attest(.new, over: attestationData)
-        case .made(let keyID)?:
-            return try await attest(.kept(keyID), over: attestationData)
+            return try await attestedProof(of: .new, over: attestationData, asserting: assertionData)
+        case .made(let madeKeyID)?:
+            return try await attestedProof(of: .kept(madeKeyID), over: attestationData, asserting: assertionData)
         case nil:
-            return try await attest(.new, over: attestationData)
+            return try await attestedProof(of: .new, over: attestationData, asserting: assertionData)
         }
+        do throws(AppAttestError) {
+            let assertion = try await service.generateAssertion(keyID, clientDataHash: assertionData.hash)
+            if attestation == nil {
+                log.info("Signed an assertion with the key the server knows")
+            } else {
+                log.info("Gave the kept attestation again: the server doesn't know the key yet")
+            }
+            return Proof(keyID: keyID, assertion: assertion, attestation: attestation)
+        } catch .invalidKey {
+            log.warning("The service doesn't hold the kept key: attesting a new one")
+            // Another proof may have found it invalid too, and attested a new key meanwhile.
+            guard attesting == nil, try storedRecord()?.keyID == keyID else {
+                return try await proofOfThisInstall(attestationData: attestationData, assertionData: assertionData)
+            }
+            return try await attestedProof(of: .new, over: attestationData, asserting: assertionData)
+        }
+    }
+
+    /// Attests the key `start` names and keeps it, then signs `assertionData` with it: the proof of a key the server
+    /// doesn't know yet. An assertion that fails throws, and keeps the key and its attestation for the next proof.
+    private func attestedProof(
+        of start: KeyToAttest,
+        over attestationData: @escaping @Sendable (String) -> AttestationClientData,
+        asserting assertionData: AttestationClientData
+    ) async throws -> Proof {
+        let attested = try await attest(start, over: attestationData)
+        let assertion = try await service.generateAssertion(attested.keyID, clientDataHash: assertionData.hash)
+        return Proof(keyID: attested.keyID, assertion: assertion, attestation: attested.attestation)
     }
 
     // MARK: - Keys
@@ -250,7 +294,7 @@ public actor InstallAttestation {
     private func attest(
         _ start: KeyToAttest,
         over attestationData: @escaping @Sendable (String) -> AttestationClientData
-    ) async throws -> Proof {
+    ) async throws -> AttestedKey {
         attestingCount += 1
         let count = attestingCount
         let task = Task {
@@ -271,7 +315,7 @@ public actor InstallAttestation {
     private func attestAndKeep(
         _ start: KeyToAttest,
         over attestationData: @Sendable (String) -> AttestationClientData
-    ) async throws -> Proof {
+    ) async throws -> AttestedKey {
         var keyID: String
         var isNew = false
         switch start {
@@ -306,7 +350,7 @@ public actor InstallAttestation {
             try Task.checkCancellation()
             try save(.attested(keyID: keyID, attestation: attestation, clientDataHash: clientDataHash))
             log.info("Attested the key")
-            return .attestation(keyID: keyID, data: attestation)
+            return AttestedKey(keyID: keyID, attestation: attestation)
         }
     }
 

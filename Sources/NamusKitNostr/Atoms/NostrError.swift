@@ -45,13 +45,16 @@ public enum NostrError: Error, Sendable, Hashable {
     /// The bech32 text is valid but of another kind than asked for, such as an `nsec` where an `npub` belongs.
     case bech32PrefixMismatch(expected: String, found: String)
 
-    /// An encrypted payload is of a version this kit doesn't read: not NIP-44 version 2.
+    /// An encrypted payload is of a version this kit doesn't read: not NIP-44 version 2, or a key backup that isn't
+    /// NIP-49 version 2.
     case unsupportedVersion
 
-    /// An encrypted payload is too short to be one, isn't base64, or holds text that isn't UTF-8.
+    /// An encrypted payload is too short to be one, isn't base64, or holds text that isn't UTF-8, or a key backup
+    /// (NIP-49) isn't 91 bytes or has a strength of 0.
     case malformedPayload
 
-    /// An encrypted payload didn't open: it was changed, or sealed for another conversation.
+    /// An encrypted payload didn't open: it was changed, or sealed for another conversation; or a key backup didn't:
+    /// the passphrase is wrong, or the backup was changed.
     case authenticationFailed
 
     /// An opened payload's padding is wrong, so it wasn't sealed by a NIP-44 implementation.
@@ -71,4 +74,12 @@ public enum NostrError: Error, Sendable, Hashable {
     /// A deletion request (NIP-09) names nothing to delete, names a deletion, or names an address of another author,
     /// whose events no deletion of this author's can take down.
     case invalidDeletion
+
+    /// A key backup (NIP-49) was sealed at a higher passphrase strength than opening allows, 2^18 unless the app
+    /// allows more, so it wasn't opened: it would take more memory and time than is safe to give it.
+    case strengthAboveLimit
+
+    /// The task was cancelled before the work finished, such as backing a key up with a passphrase, so it stopped and
+    /// gave nothing back.
+    case cancelled
 }

@@ -74,21 +74,18 @@ struct RelayQueueTests {
     }
 
     @Test func aSubscriptionMadeAfterTheSocketsSetupRestoredWhatItHadGoesOutOnceItOpens() async throws {
-        let harness = RelayHarness(
-            credentials: [alice],
-            configuration: Relay.Configuration(
-                connection: WebSocketConnection.Configuration(pingInterval: nil),
-                challengeTimeout: .seconds(5)
-            )
-        )
+        let harness = RelayHarness()
         let early = try await harness.relay.subscribe(to: [Filter(kinds: [.metadata])], id: "early")
         await harness.relay.start()
         let socket = try await harness.server.nextSocket()
+        // The socket holds its writes, so its setup has taken what it restores and is still writing it.
+        socket.setHoldsSends(true)
         socket.accept()
-        // The socket's setup has taken what it restores, and waits for a challenge that doesn't come.
-        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(5)) })
+        let restored = try await socket.nextHeldSend()
+        #expect(try ClientMessage(parsing: #require(restored.text))
+            == .request(subscriptionID: "early", filters: [Filter(kinds: [.metadata])]))
         let late = try await harness.relay.subscribe(to: [Filter(kinds: [.reaction])], id: "late")
-        harness.clock.advance(by: .seconds(5))
+        socket.setHoldsSends(false)
 
         #expect(try await socket.nextClientMessage()
             == .request(subscriptionID: "early", filters: [Filter(kinds: [.metadata])]))

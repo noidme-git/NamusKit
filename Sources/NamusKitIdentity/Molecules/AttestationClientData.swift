@@ -53,7 +53,8 @@ public struct AttestationClientData: Sendable, Equatable {
     /// - Parameters:
     ///   - label: The name and version of the agreement between an app and its server, such as `example-attest-v1`.
     ///   - server: The server the proof is for, as the server names itself, such as a relay's URL.
-    ///   - keyID: The ID of the key being attested, as the device's App Attest service gave it.
+    ///   - keyID: The ID of the key being attested, spelled as the server reads it: as the device's App Attest service
+    ///     gave it, or in another spelling of the same bytes that the app and its server agree on.
     public static func attestation(label: String, server: String, keyID: String) -> Self {
         lines(label, "attestation", server, keyID)
     }

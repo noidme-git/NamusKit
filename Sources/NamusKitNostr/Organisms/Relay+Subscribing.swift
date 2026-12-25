@@ -133,16 +133,18 @@ extension Relay {
     }
 
     func receive(_ message: SocketMessage) {
-        // A handover moves to a new socket without the connection leaving its open state: the old socket's count is
-        // reported once the new socket's first message comes.
+        // A handover moves the traffic to a new socket without the connection leaving its open state: the old
+        // socket's count is reported with the first message once the new socket has taken over.
         if rejectedMessages.unreported > 0, session.withState({ $0.socket }) != rejectedMessages.socket {
             reportRejectedMessages()
         }
+        let text = message.text ?? ""
         let parsed: RelayMessage
         do throws(NostrError) {
-            parsed = try RelayMessage(parsing: message.text ?? "")
-        } catch .unsupportedMessage {
-            log.debug("Ignored a message from \(redacted: url.absoluteString) of a kind this kit doesn't read")
+            parsed = try RelayMessage(parsing: text)
+        } catch .unsupportedMessage(let type) {
+            log.debug("Passed on a message from \(redacted: url.absoluteString) of a kind this kit doesn't read")
+            otherFrameContinuation.yield(OtherFrame(type: type, json: Data(text.utf8)))
             return
         } catch {
             reject("Dropped a message from \(redacted: url.absoluteString): \(error)")
@@ -191,7 +193,8 @@ extension Relay {
 
     /// Logs a message from the relay that failed its checks, without letting the relay fill the log: the first on a
     /// socket is a warning, and the rest are debug lines, counted for a report once the socket ends: when the
-    /// connection leaves it, when the relay stops, or, after a handover, when the next socket's first message comes.
+    /// connection leaves it, when the relay stops, or, after a handover, with the first message once the next socket
+    /// has taken over.
     func reject(_ message: @autoclosure () -> LogMessage) {
         let socket = session.withState { $0.socket }
         if rejectedMessages.socket != socket {
