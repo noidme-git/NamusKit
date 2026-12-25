@@ -218,7 +218,7 @@ struct AreaListingServicePhotoTests {
         #expect(await fixture.host.files.count == 2)
     }
 
-    @Test("Deleting a listing whose edit the area holds takes down the photos of both versions")
+    @Test("Deleting a listing whose edit the area held takes down the photos of both versions, served or not")
     func deleteTakesDownWhatAHeldEditDropped() async throws {
         let fixture = AreaPhotoFixture()
         let listing = try await fixture.posted(photos: [1, 2])
@@ -226,6 +226,9 @@ struct AreaListingServicePhotoTests {
         content.photos.removeLast()
         await fixture.area.setHoldsForReview(true)
         _ = try await fixture.edited(listing, to: content, key: "write-2")
+        // Once the post's lifetime is over the area serves no version, so only the journal knows the dropped photo.
+        fixture.clock.advance(by: AreaListingService.Policy.standard.lifetime)
+        try #require(await fixture.servedPhotos(of: listing).isEmpty)
 
         try await fixture.service.delete(listing.id, key: .sample("write-3"))
 
@@ -301,5 +304,31 @@ struct AreaListingServicePhotoTests {
 
         try await fixture.service.deletePhoto(sameBytes, key: .sample("write-5"))
         #expect(await fixture.host.files.isEmpty)
+    }
+}
+
+// MARK: - Versions with one date
+
+extension AreaListingServicePhotoTests {
+    @Test("An edit made in the second of the version it changes leaves on the host every photo the area serves")
+    func editInTheSameSecondKeepsTheServedPhotos() async throws {
+        let fixture = AreaPhotoFixture()
+        let listing = try await fixture.posted(photos: [1, 2])
+        var content = listing.content
+        content.photos.removeLast()
+
+        // No time passes, unlike `edited(_:to:key:)`, so the area holds two versions with one date.
+        _ = try await fixture.service.update(
+            listing.id, in: listing.categoryID, to: content, baseRevision: listing.revision, key: .sample("write-2")
+        )
+
+        let served = await fixture.area.posts
+            .filter { post in post.address?.rawValue == listing.id.rawValue }
+            .flatMap { post in post.body.content.photos.flatMap { [$0.url, $0.thumbnailURL].compactMap(\.self) } }
+        let files = await fixture.host.files
+        try #require(!served.isEmpty)
+        withKnownIssue("Of two versions with one date the area keeps the lower ID, yet answers the other as posted") {
+            #expect(served.filter { files[$0] == nil }.isEmpty, "the area serves photos the host no longer has")
+        }
     }
 }
