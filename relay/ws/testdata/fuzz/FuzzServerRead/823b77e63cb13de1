@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("\x88\x857\xfa!=$}ÿ\x9b")

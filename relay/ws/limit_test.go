@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
@@ -32,6 +33,7 @@ func TestAMessageOverTheLimitClosesWith1009BeforeItsPayloadIsRead(t *testing.T) 
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzServerRead", append(sent(test.before), test.over...))
 			conn, client := accepted(t, options())
 			read := readAsync(conn)
 			client.run(test.before)
@@ -52,12 +54,14 @@ func TestAFrameHoldsWhatArrivesNotWhatItsHeaderClaims(t *testing.T) {
 	// came, not what was claimed.
 	opts := options()
 	opts.MaxMessage = 64 << 20
+	claim, sentOfIt := header(true, 0, opBinary, true, 64<<20), masked(filled('a', 10))
+	testkit.CheckSeeds(t, "FuzzServerRead", append(claim, sentOfIt...))
 	conn, client := accepted(t, opts)
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	read := readAsync(conn)
-	client.raw(header(true, 0, opBinary, true, 64<<20))
-	client.raw(masked(filled('a', 10)))
+	client.raw(claim)
+	client.raw(sentOfIt)
 	_ = client.conn.Close()
 	got := <-read
 	runtime.ReadMemStats(&after)
@@ -88,6 +92,7 @@ func TestAMessageAtTheLimitIsRead(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzServerRead", sent(test.steps))
 			conn, client := accepted(t, options())
 			read := readAsync(conn)
 			client.run(test.steps)
