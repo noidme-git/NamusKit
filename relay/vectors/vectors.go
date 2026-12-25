@@ -25,6 +25,8 @@
 //
 //	vectors.Require(t, "geohash").Where(t, "operation", "covering", "encode", "bounds", "neighbors", "chain")
 //
+// A test of every area, such as the layout test that checks each is read by a test of its own, names them with Areas.
+//
 // Level: organism.
 // Test support.
 package vectors
@@ -37,6 +39,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -126,6 +129,31 @@ func Require(t testing.TB, area string) Area {
 	return load(t, area, t.Fatalf)
 }
 
+// Areas names the areas the manifest lists, sorted, for a test of every area, such as one that checks each is read by
+// a test of its own. It finds the manifest as Require does, and fails the test, naming the writer, when the repository
+// holds none, or the manifest doesn't read strictly, lists no area or lists a name that isn't an area's. Outside any
+// repository, as when the module is read from a module cache, there are no vectors, and it skips the test.
+func Areas(t testing.TB) []string {
+	t.Helper()
+	_, listed, found := readAbove(t, "the manifest's areas", t.Fatalf)
+	if !found {
+		return nil
+	}
+	if len(listed.Areas) == 0 {
+		t.Fatalf("vectors: %s lists no area; write it again with %s", Manifest, Writer)
+		return nil
+	}
+	areas := slices.Sorted(maps.Keys(listed.Areas))
+	for _, area := range areas {
+		if !isAreaName(area) {
+			t.Fatalf("vectors: %s lists %q, which isn't an area's name: lower-case letters and digits, joined by "+
+				"hyphens; write it again with %s", Manifest, area, Writer)
+			return nil
+		}
+	}
+	return areas
+}
+
 // load reads an area's cases, as Load and Require do, ending the test with missing when its repository's vectors don't
 // hold the area.
 func load(t testing.TB, area string, missing func(format string, args ...any)) Area {
@@ -134,23 +162,8 @@ func load(t testing.TB, area string, missing func(format string, args ...any)) A
 		t.Fatalf("vectors: %q isn't an area's name: lower-case letters and digits, joined by hyphens", area)
 		return Area{}
 	}
-	folder, inRepository, err := findFolder()
-	switch {
-	case err != nil:
-		t.Fatalf("vectors: area %q: %v", area, err)
-		return Area{}
-	case folder == "" && !inRepository:
-		t.Skipf("vectors: area %q skipped: this test's folder is in no repository, so there are no %s to read; the "+
-			"kit writes them with %s", area, Folder, Writer)
-		return Area{}
-	case folder == "":
-		missing("vectors: area %q isn't there: there's no %s/%s above this test's folder in its repository; the kit "+
-			"writes them with %s", area, Folder, Manifest, Writer)
-		return Area{}
-	}
-	listed, err := readManifest(folder)
-	if err != nil {
-		t.Fatalf("vectors: area %q: %v", area, err)
+	folder, listed, found := readAbove(t, fmt.Sprintf("area %q", area), missing)
+	if !found {
 		return Area{}
 	}
 	data, err := os.ReadFile(filepath.Join(folder, area+".json"))
@@ -244,6 +257,33 @@ func (c Case) Decode(t testing.TB, input, expect any) {
 	if err := strict.Decode(c.Expect, expect); err != nil {
 		t.Fatalf("vectors: case %q: its expect: %v", c.Name, err)
 	}
+}
+
+// readAbove finds the vectors above the test's folder, as findFolder does, and reads their manifest, for a test of
+// what, such as an area. It skips the test outside any repository, ends it with missing when its repository holds no
+// manifest, and fails it when the manifest doesn't read; and it reports false when it has ended the test.
+func readAbove(t testing.TB, what string, missing func(format string, args ...any)) (string, manifest, bool) {
+	t.Helper()
+	folder, inRepository, err := findFolder()
+	switch {
+	case err != nil:
+		t.Fatalf("vectors: %s: %v", what, err)
+		return "", manifest{}, false
+	case folder == "" && !inRepository:
+		t.Skipf("vectors: %s skipped: this test's folder is in no repository, so there are no %s to read; the kit "+
+			"writes them with %s", what, Folder, Writer)
+		return "", manifest{}, false
+	case folder == "":
+		missing("vectors: %s isn't there: there's no %s/%s above this test's folder in its repository; the kit writes "+
+			"them with %s", what, Folder, Manifest, Writer)
+		return "", manifest{}, false
+	}
+	listed, err := readManifest(folder)
+	if err != nil {
+		t.Fatalf("vectors: %s: %v", what, err)
+		return "", manifest{}, false
+	}
+	return folder, listed, true
 }
 
 // findFolder walks up from the working folder, where a test runs, to the first holding relay-vectors/MANIFEST.json,

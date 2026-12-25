@@ -201,23 +201,85 @@ func TestLoadRefuses(t *testing.T) {
 	}
 }
 
-// Require reads every area of the repository's own vectors, as the kit's writer made them, so the reader and the
-// writer agree on the manifest's format.
+// areasIn runs Areas for a fake test whose folder is dir, inside a tree of files, and gives the areas it named and how
+// it ended.
+func areasIn(t *testing.T, files map[string]string, dir string) ([]string, outcome) {
+	t.Helper()
+	root := testkit.TempDir(t, files)
+	t.Chdir(filepath.Join(root, filepath.FromSlash(dir)))
+	var areas []string
+	var result outcome
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		areas = vectors.Areas(fakeTest{result: &result})
+	}()
+	<-done
+	return areas, result
+}
+
+// Areas names every area the manifest above the test's folder lists, sorted, found as Require finds it.
+func TestAreasNamesEachAreaTheManifestLists(t *testing.T) {
+	files := sampleTree(sampleLines)
+	files["relay-vectors/MANIFEST.json"] = `{"areas":{"sample":{"cases":2,"madeOn":"macOS 26.0","sha256":"` +
+		digest(sampleLines) + `"},"fold":{"cases":1,"madeOn":"macOS 26.0","sha256":"` + digest("x") + `"}},"v":1}`
+	areas, got := areasIn(t, files, "relay/pkg")
+	if got.failed != "" || got.skipped != "" {
+		t.Fatalf("Areas failed %q, skipped %q", got.failed, got.skipped)
+	}
+	if !slices.Equal(areas, []string{"fold", "sample"}) {
+		t.Errorf("Areas named %q, want fold and sample", areas)
+	}
+}
+
+// Areas fails the test, naming the kit's writer, when the repository holds no manifest, when the manifest doesn't
+// read, lists no area or lists a name that isn't an area's, so a test of every area can't pass over none; outside any
+// repository, as in a module cache, there are no vectors, and it skips the test, as Require does.
+func TestAreasRefuses(t *testing.T) {
+	withManifest := func(text string) map[string]string {
+		files := sampleTree(sampleLines)
+		files["relay-vectors/MANIFEST.json"] = text
+		return files
+	}
+	tests := []struct {
+		name  string
+		files map[string]string
+		skips bool
+		want  []string
+	}{
+		{"no vectors in the repository", map[string]string{".git": "x", "relay/pkg/doc.go": "package pkg\n"},
+			false, []string{vectors.Manifest, vectors.Writer}},
+		{"no repository", map[string]string{"relay/pkg/doc.go": "package pkg\n"}, true, []string{vectors.Writer}},
+		{"a manifest of another version", withManifest(`{"areas":{},"v":2}`), false, []string{`"v" 2`}},
+		{"a manifest that lists no area", withManifest(`{"areas":{},"v":1}`), false,
+			[]string{"no area", vectors.Writer}},
+		{"a name that isn't an area's", withManifest(`{"areas":{"../sample":{"cases":2,"madeOn":"macOS 26.0",` +
+			`"sha256":"` + digest(sampleLines) + `"}},"v":1}`), false, []string{`"../sample"`, vectors.Writer}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			areas, got := areasIn(t, test.files, "relay/pkg")
+			said := got.failed
+			if test.skips {
+				said = got.skipped
+			}
+			if said == "" || areas != nil {
+				t.Fatalf("Areas named %q, failed %q, skipped %q; want it to skip: %t", areas, got.failed, got.skipped,
+					test.skips)
+			}
+			for _, part := range test.want {
+				if !strings.Contains(said, part) {
+					t.Errorf("%q doesn't say %q", said, part)
+				}
+			}
+		})
+	}
+}
+
+// Require reads every area of the repository's own vectors, as the kit's writer made them and Areas names them, so
+// the reader and the writer agree on the manifest's format.
 func TestLoadReadsTheKitsVectors(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", vectors.Folder, vectors.Manifest))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var listed struct {
-		Areas map[string]json.RawMessage `json:"areas"`
-	}
-	if err := json.Unmarshal(data, &listed); err != nil {
-		t.Fatal(err)
-	}
-	if len(listed.Areas) == 0 {
-		t.Fatal("the repository's manifest lists no area")
-	}
-	for area := range listed.Areas {
+	for _, area := range vectors.Areas(t) {
 		t.Run(area, func(t *testing.T) {
 			got := vectors.Require(t, area)
 			if got.Name != area || got.OS == "" || len(got.Cases) == 0 {
