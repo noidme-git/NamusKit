@@ -29,6 +29,11 @@ const sampleBody = `{"cells":["tdr1v","tdr1y"],"expires":1802592000,"kinds":[304
 // samplePass is sampleBody's pass, decoded.
 var samplePass = []byte{0xfb, 0xff, 0x00, 0x01}
 
+// anyTopicBody is a device's body for a watch of any topic and label, of two kinds, asking for an alert for each
+// listing: a quiet period of 0.
+const anyTopicBody = `{"cells":["u4pru"],"expires":1800086400,"kinds":[1,30402],"labelNamespace":"ugc","labels":[],` +
+	`"pass":"+/8AAQ==","quietPeriodSeconds":0,"topics":[]}`
+
 // edited is sampleBody with edit applied to its keys and values, written again as JSON.
 func edited(t *testing.T, edit func(fields map[string]any)) []byte {
 	t.Helper()
@@ -89,16 +94,14 @@ func TestParseAccepts(t *testing.T) {
 			Pass:           samplePass,
 			Expires:        time.Unix(1_802_592_000, 0).UTC(),
 		}},
-		{"any topic and label, two kinds, an alert for each listing",
-			[]byte(`{"cells":["u4pru"],"expires":1800086400,"kinds":[1,30402],"labelNamespace":"ugc","labels":[],` +
-				`"pass":"+/8AAQ==","quietPeriodSeconds":0,"topics":[]}`),
-			watch.Watch{
-				Cells:          []string{"u4pru"},
-				LabelNamespace: "ugc",
-				Kinds:          []nostr.Kind{1, 30402},
-				Pass:           samplePass,
-				Expires:        time.Unix(1_800_086_400, 0).UTC(),
-			}},
+		{"any topic and label, two kinds, alerts as often as the limits let", []byte(anyTopicBody), watch.Watch{
+			Cells:          []string{"u4pru"},
+			LabelNamespace: "ugc",
+			Kinds:          []nostr.Kind{1, 30402},
+			QuietPeriod:    15 * time.Minute,
+			Pass:           samplePass,
+			Expires:        time.Unix(1_800_086_400, 0).UTC(),
+		}},
 		{"cells at the shortest and the longest length, in the device's order",
 			edited(t, set("cells", []any{"u4pruy", "tdr"})), watch.Watch{
 				Cells:          []string{"u4pruy", "tdr"},
@@ -364,6 +367,40 @@ func TestParseKeepsToItsLimits(t *testing.T) {
 	}
 }
 
+// A device's quiet period is the least time it asks for between two alerts, so a watch takes the limits'
+// MinQuietPeriod in place of a shorter one, which keeps the device's promise and the operator's both.
+func TestParseRaisesAQuietPeriodToTheLimitsLeast(t *testing.T) {
+	tests := []struct {
+		name  string
+		body  []byte
+		floor time.Duration
+		want  time.Duration
+	}{
+		{"an alert for each listing, under the default limits: one each 15 minutes", []byte(anyTopicBody),
+			watch.DefaultLimits().MinQuietPeriod, 15 * time.Minute},
+		{"an alert for each listing, with no least", []byte(anyTopicBody), 0, 0},
+		{"a second under the least", edited(t, set("quietPeriodSeconds", 899)), 15 * time.Minute, 15 * time.Minute},
+		{"the least itself", edited(t, set("quietPeriodSeconds", 900)), 15 * time.Minute, 15 * time.Minute},
+		{"a second past the least, the device's own", edited(t, set("quietPeriodSeconds", 901)), 15 * time.Minute,
+			901 * time.Second},
+		{"a least as long as the lifetime: a single alert", edited(t, set("quietPeriodSeconds", 900)), 30 * day,
+			30 * day},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			limits := watch.DefaultLimits()
+			limits.MinQuietPeriod = test.floor
+			got, err := watch.Parse(test.body, now, limits)
+			if err != nil {
+				t.Fatalf("Parse: %v", err)
+			}
+			if got.QuietPeriod != test.want {
+				t.Errorf("QuietPeriod = %v, want %v", got.QuietPeriod, test.want)
+			}
+		})
+	}
+}
+
 func TestLimitsCheck(t *testing.T) {
 	if err := watch.DefaultLimits().Check(); err != nil {
 		t.Fatalf("DefaultLimits().Check() = %v", err)
@@ -385,6 +422,11 @@ func TestLimitsCheck(t *testing.T) {
 			l.MaxLifetime = math.MaxInt64
 			l.Skew = time.Second
 		}},
+		{"a least quiet period below zero", func(l *watch.Limits) { l.MinQuietPeriod = -time.Second }},
+		{"a least quiet period past the lifetime", func(l *watch.Limits) {
+			l.MinQuietPeriod = l.MaxLifetime + time.Second
+		}},
+		{"a least quiet period of 900 nanoseconds, not whole seconds", func(l *watch.Limits) { l.MinQuietPeriod = 900 }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -402,13 +444,14 @@ func TestLimitsCheck(t *testing.T) {
 
 func TestDefaultLimits(t *testing.T) {
 	want := watch.Limits{
-		Lengths:      [2]int{3, 6},
-		MaxValues:    64,
-		MaxWordBytes: 128,
-		MaxPassBytes: 1024,
-		MaxLifetime:  30 * day,
-		Skew:         time.Minute,
-		MaxCounted:   32,
+		Lengths:        [2]int{3, 6},
+		MaxValues:      64,
+		MaxWordBytes:   128,
+		MaxPassBytes:   1024,
+		MaxLifetime:    30 * day,
+		Skew:           time.Minute,
+		MaxCounted:     32,
+		MinQuietPeriod: 15 * time.Minute,
 	}
 	if got := watch.DefaultLimits(); got != want {
 		t.Errorf("DefaultLimits() = %+v, want %+v", got, want)

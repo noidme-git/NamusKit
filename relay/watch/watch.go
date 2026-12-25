@@ -42,7 +42,8 @@ type Watch struct {
 	Labels []string
 	// Kinds are the kinds of event a listing may be.
 	Kinds []nostr.Kind
-	// QuietPeriod is the least time between two alerts, in whole seconds; zero for an alert for each listing.
+	// QuietPeriod is the least time between two alerts, in whole seconds: the device's, or the limits'
+	// MinQuietPeriod when that's longer; zero, when the limits let a device ask for it, for an alert for each listing.
 	QuietPeriod time.Duration
 	// Pass is where the alerts are pushed: a pass sealed for the push relay, which a matcher passes on unread.
 	Pass []byte
@@ -69,20 +70,25 @@ type Limits struct {
 	// MaxCounted is the most listings a watch's Throttle tells apart while an alert waits; it counts those past it
 	// without telling them apart.
 	MaxCounted int
+	// MinQuietPeriod is the least quiet period a watch gets, in whole seconds, from zero to MaxLifetime: Parse gives a
+	// watch this one in place of a shorter one its device asks for, so the watch alerts at most once each
+	// MinQuietPeriod. Zero lets a device ask for an alert for each listing.
+	MinQuietPeriod time.Duration
 }
 
 // DefaultLimits are neutral limits: cells of lengths 3 to 6, at most 64 values in each list, words of at most 128
-// bytes, a pass of at most 1,024 bytes, an end at most 30 days ahead, a minute of skew, as NIP-98 suggests, and 32
-// listings told apart for an alert.
+// bytes, a pass of at most 1,024 bytes, an end at most 30 days ahead, a minute of skew, as NIP-98 suggests, 32
+// listings told apart for an alert, and at least 15 minutes between two alerts.
 func DefaultLimits() Limits {
 	return Limits{
-		Lengths:      [2]int{3, 6},
-		MaxValues:    64,
-		MaxWordBytes: 128,
-		MaxPassBytes: 1024,
-		MaxLifetime:  30 * 24 * time.Hour,
-		Skew:         time.Minute,
-		MaxCounted:   32,
+		Lengths:        [2]int{3, 6},
+		MaxValues:      64,
+		MaxWordBytes:   128,
+		MaxPassBytes:   1024,
+		MaxLifetime:    30 * 24 * time.Hour,
+		Skew:           time.Minute,
+		MaxCounted:     32,
+		MinQuietPeriod: 15 * time.Minute,
 	}
 }
 
@@ -98,8 +104,9 @@ func (e Error) Error() string {
 const ErrLimits Error = "watch: limits refused"
 
 // Check refuses, with ErrLimits, lengths that aren't a cell's, from 1 to 12, the shorter first; a MaxValues,
-// MaxWordBytes, MaxPassBytes or MaxCounted below 1; a MaxLifetime that isn't above zero; a Skew below zero; and a
-// MaxLifetime and Skew that add up past what a time.Duration holds.
+// MaxWordBytes, MaxPassBytes or MaxCounted below 1; a MaxLifetime that isn't above zero; a Skew below zero; a
+// MaxLifetime and Skew that add up past what a time.Duration holds; and a MinQuietPeriod below zero, past MaxLifetime,
+// or not in whole seconds, such as a count of seconds given as nanoseconds.
 func (l Limits) Check() error {
 	problem := ""
 	switch {
@@ -113,6 +120,8 @@ func (l Limits) Check() error {
 		problem = "a skew below zero"
 	case l.MaxLifetime > math.MaxInt64-l.Skew:
 		problem = "a lifetime and a skew past what a duration holds"
+	case l.MinQuietPeriod < 0 || l.MinQuietPeriod > l.MaxLifetime || l.MinQuietPeriod%time.Second != 0:
+		problem = "a least quiet period below zero, past the lifetime, or not in whole seconds"
 	}
 	if problem != "" {
 		return fmt.Errorf("%w: %s", ErrLimits, problem)
@@ -164,7 +173,7 @@ type body struct {
 //   - pass: 1 to MaxPassBytes bytes, as base64 in its standard alphabet, with its padding, on one line (Empty,
 //     NotBase64, TooLong);
 //   - quietPeriodSeconds: the least time between two alerts, in whole seconds, from 0 to MaxLifetime
-//     (nostr.OutOfRange).
+//     (nostr.OutOfRange); the watch gets MinQuietPeriod in place of a shorter one.
 //
 // When the body breaks a rule, the error is a strict.Errors: strict's own refusals, or else this package's and
 // nostr's, in the order of their keys' names, within the bounds a strict.Collector keeps; and the Watch is the zero
@@ -295,13 +304,14 @@ func (c *checker) expires(seconds int64, now time.Time) time.Time {
 	return time.Unix(seconds, 0).UTC()
 }
 
-// quietPeriod reads the least time between two alerts, in seconds, from 0 to the lifetime.
+// quietPeriod reads the least time between two alerts, in seconds, from 0 to the lifetime, and gives the limits'
+// least in place of a shorter one: the device asks for no less, and gets no less than the limits let.
 func (c *checker) quietPeriod(seconds int64) time.Duration {
 	if seconds < 0 || seconds > int64(c.limits.MaxLifetime/time.Second) {
 		c.refusals.Refuse("$.quietPeriodSeconds", nostr.OutOfRange)
 		return 0
 	}
-	return time.Duration(seconds) * time.Second
+	return max(time.Duration(seconds)*time.Second, c.limits.MinQuietPeriod)
 }
 
 // pass reads a pass's base64. It refuses one longer than the limits take before decoding it.
