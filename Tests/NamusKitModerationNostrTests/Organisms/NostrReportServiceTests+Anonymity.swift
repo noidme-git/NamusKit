@@ -21,17 +21,18 @@ extension NostrReportServiceTests {
         let harness = ReportHarness()
         let sockets = try await harness.open()
         let report = try ReportHarness.report("child-safety")
-        let slowDown: @Sendable (Event) -> RelayMessage = {
-            ReportHarness.answer($0, isAccepted: false, "rate-limited: slow down")
+        // Not "rate-limited:", which holds the relay's next writes on its clock, as the pool's pacing says.
+        let notNow: @Sendable (Event) -> RelayMessage = {
+            ReportHarness.answer($0, isAccepted: false, "error: the database is down")
         }
-        let first = try await harness.file(report, on: sockets, answering: [slowDown])
+        let first = try await harness.file(report, on: sockets, answering: [notNow])
         let named = try CatalogueHarness.copy(Self.childSafetyNamed)
 
         let again = try await harness.file(report, copies: [named], on: sockets)
         let newReport = try ReportHarness.report("child-safety", id: "report-2")
         let new = try await harness.file(newReport, copies: [named], on: sockets)
 
-        #expect(first.outcome == .failure(.rateLimited(retryAfter: nil)))
+        #expect(first.outcome == .failure(.unavailable))
         let sealedFirst = try await ReportHarness.rumor(in: try #require(first.events.first)).author
         #expect(sealedFirst != ReportHarness.reporter.publicKey)
         #expect(try again.update().state == .sent)
