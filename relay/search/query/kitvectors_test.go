@@ -1,7 +1,6 @@
 package query_test
 
 import (
-	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -27,36 +26,15 @@ type coveringExpect struct {
 	Cells *[]string `json:"cells"`
 }
 
-// coverings are the geohash area's coverings: each circle's covering at a length, within a limit.
-func coverings(t *testing.T) vectors.Area {
-	t.Helper()
-	area := vectors.Require(t, "geohash")
-	var found []vectors.Case
-	for _, c := range area.Cases {
-		var input struct {
-			Operation string `json:"operation"`
-		}
-		if err := json.Unmarshal(c.Input, &input); err != nil {
-			t.Fatalf("case %q: its operation: %v", c.Name, err)
-		}
-		if input.Operation == "covering" {
-			found = append(found, c)
-		}
-	}
-	if len(found) == 0 {
-		t.Fatal("the geohash area has no coverings")
-	}
-	area.Cases = found
-	return area
-}
-
 // The search area is the server's twin of the kit's covering: at the kit's length and within its limit, NewArea
 // covers each circle with the kit's cells in the kit's order, and refuses as too wide each circle the kit's covering
 // takes past its limit. A query takes each cell a covering makes as near:'s, and looks from a point in it. The kit has
-// written the area, so a run without it fails.
+// written the area, so a run without it fails. The area's other operations are relay/geohash's to check.
 func TestCoveringVectors(t *testing.T) {
 	parser := newParser(t, query.Limits{})
-	coverings(t).Run(t, func(t *testing.T, c vectors.Case) {
+	coverings := vectors.Require(t, "geohash").Where(t, "operation", "covering",
+		"encode", "bounds", "neighbors", "chain")
+	coverings.Run(t, func(t *testing.T, c vectors.Case) {
 		var input coveringInput
 		var expect coveringExpect
 		c.Decode(t, &input, &expect)

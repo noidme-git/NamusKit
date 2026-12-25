@@ -20,6 +20,11 @@
 // an area the kit has written reads it with Require instead, which fails the test there, so the area can't drop out
 // of a run unseen.
 //
+// An area whose cases check different things, as each input's "operation" or "rule" says, is read a part at a time
+// with Where, which names the parts the area's other tests read, so a case of a part no test reads fails the test:
+//
+//	vectors.Require(t, "geohash").Where(t, "operation", "covering", "encode", "bounds", "neighbors", "chain")
+//
 // Level: organism.
 // Test support.
 package vectors
@@ -194,6 +199,38 @@ func (a Area) Run(t *testing.T, check func(t *testing.T, c Case)) {
 			check(t, c)
 		})
 	}
+}
+
+// Where are the area's cases whose input gives key the text value: the "covering" cases of the geohash area, say,
+// whose input's "operation" says what each case checks. The area's other cases are other tests' to read, and others
+// names the values they read: a case whose input gives key none of value and others, or gives it as no text, fails
+// t, naming the case, so a case no test reads can't pass unseen; and so does an area with no case of value. It keeps
+// the cases' order, the area's name and its OS.
+func (a Area) Where(t testing.TB, key, value string, others ...string) Area {
+	t.Helper()
+	values := append([]string{value}, others...)
+	var found []Case
+	for _, c := range a.Cases {
+		var fields map[string]json.RawMessage
+		var given *string
+		if json.Unmarshal(c.Input, &fields) != nil || json.Unmarshal(fields[key], &given) != nil || given == nil {
+			t.Fatalf("vectors: case %q of area %q: its input gives %q as no text", c.Name, a.Name, key)
+			return Area{}
+		}
+		if !slices.Contains(values, *given) {
+			t.Fatalf("vectors: case %q of area %q: its input's %q, %q, is none of %q, so no test reads it", c.Name,
+				a.Name, key, *given, values)
+			return Area{}
+		}
+		if *given == value {
+			found = append(found, c)
+		}
+	}
+	if len(found) == 0 {
+		t.Fatalf("vectors: area %q has no case whose input's %q is %q", a.Name, key, value)
+		return Area{}
+	}
+	return Area{Name: a.Name, OS: a.OS, Cases: found}
 }
 
 // Decode reads the case's input and expect into the test's own types, strictly, as Load reads the case: every key a

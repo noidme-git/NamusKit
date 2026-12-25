@@ -205,36 +205,6 @@ type areaTagsExpect struct {
 	Tags [][]string `json:"tags"`
 }
 
-// casesOf are the cases of the kit's area whose input's operation is operation. others are the area's other
-// operations, which its other tests read: a case of an operation none of these names fails t, naming the case, so a
-// case no test reads can't pass unseen. An area with no case of operation fails t too.
-func casesOf(t *testing.T, area, operation string, others ...string) vectors.Area {
-	t.Helper()
-	read := vectors.Require(t, area)
-	operations := append([]string{operation}, others...)
-	var found []vectors.Case
-	for _, c := range read.Cases {
-		var input struct {
-			Operation string `json:"operation"`
-		}
-		if err := json.Unmarshal(c.Input, &input); err != nil {
-			t.Fatalf("case %q: its operation: %v", c.Name, err)
-		}
-		if !slices.Contains(operations, input.Operation) {
-			t.Fatalf("case %q: its operation %q is none of the %s area's, %q, so no test reads it", c.Name,
-				input.Operation, area, operations)
-		}
-		if input.Operation == operation {
-			found = append(found, c)
-		}
-	}
-	if len(found) == 0 {
-		t.Fatalf("the %s area has no %s cases", area, operation)
-	}
-	read.Cases = found
-	return read
-}
-
 // areaChain is a GeoChain over cells of shortest to longest, requiring all of them, failing t when it can't make it.
 func areaChain(t *testing.T, shortest, longest int) *listing.GeoChain {
 	t.Helper()
@@ -252,7 +222,7 @@ func areaChain(t *testing.T, shortest, longest int) *listing.GeoChain {
 // kit has written the area, so a run without it fails. The area's filters cases are the read budget's to check
 // (relay/gate/budget); a case of any other operation fails the test, as no test would read it.
 func TestAreaTagsVectors(t *testing.T) {
-	casesOf(t, "area-tags", "tags", "filters").Run(t, func(t *testing.T, c vectors.Case) {
+	vectors.Require(t, "area-tags").Where(t, "operation", "tags", "filters").Run(t, func(t *testing.T, c vectors.Case) {
 		var input areaTagsInput
 		var expect areaTagsExpect
 		c.Decode(t, &input, &expect)

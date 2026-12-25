@@ -184,33 +184,19 @@ type coveringExpect struct {
 }
 
 // coveringsWithCells are the geohash area's coverings that make cells: what a watch of an area holds. A covering past
-// its limit makes none, and a device covers its area at a coarser length instead.
+// its limit makes none, and a device covers its area at a coarser length instead. The area's other operations are
+// relay/geohash's to check.
 func coveringsWithCells(t *testing.T) vectors.Area {
 	t.Helper()
-	area := vectors.Require(t, "geohash")
-	var coverings []vectors.Case
-	for _, c := range area.Cases {
-		var input struct {
-			Operation string `json:"operation"`
-		}
+	coverings := vectors.Require(t, "geohash").Where(t, "operation", "covering",
+		"encode", "bounds", "neighbors", "chain")
+	coverings.Cases = slices.DeleteFunc(coverings.Cases, func(c vectors.Case) bool {
 		var expect struct {
 			Cells []string `json:"cells"`
 		}
-		if err := json.Unmarshal(c.Input, &input); err != nil {
-			t.Fatalf("case %q: its operation: %v", c.Name, err)
-		}
-		if err := json.Unmarshal(c.Expect, &expect); err != nil {
-			t.Fatalf("case %q: its cells: %v", c.Name, err)
-		}
-		if input.Operation == "covering" && expect.Cells != nil {
-			coverings = append(coverings, c)
-		}
-	}
-	if len(coverings) == 0 {
-		t.Fatal("the geohash area has no covering that makes cells")
-	}
-	area.Cases = coverings
-	return area
+		return json.Unmarshal(c.Expect, &expect) == nil && expect.Cells == nil
+	})
+	return coverings
 }
 
 // A matcher with its default limits takes a watch of every covering the kit makes, and keeps its cells in the
