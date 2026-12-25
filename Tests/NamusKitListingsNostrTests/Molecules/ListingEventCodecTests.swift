@@ -80,7 +80,7 @@ struct ListingEventCodecTests {
         let id = codec.listingID(for: key, by: Samples.seller.publicKey)
 
         #expect(id == Samples.listingID)
-        let address = EventAddress(kind: 30402, author: Samples.seller.publicKey, identifier: "write-1")
+        let address = Event.Address(kind: 30402, author: Samples.seller.publicKey, identifier: "write-1")
         #expect(codec.address(of: id) == address)
         #expect(codec.address(of: .sample("30403:\(Samples.seller.publicKey.hexEncodedString()):write-1")) == nil)
         #expect(codec.address(of: .sample("write-1")) == nil)
