@@ -146,9 +146,9 @@ type Doc struct {
 	Labels []string
 	// Words are the keys of each field's words, in the order the field gives them; a field with no words has none.
 	Words map[Field][]string
-	// Event is the event's JSON as the relay stored it, byte for byte, as Stored was given it: what a search relay
-	// sends a client (nostr.StoredEventMessage), never written again. Nothing here reads it, and nothing changes it
-	// once made. It's nil for a document Doc made.
+	// Event is the event's JSON as the relay stored it, byte for byte, as Stored or StoredEvent was given it: what a
+	// search relay sends a client (nostr.StoredEventMessage), never written again. Nothing here reads it, and nothing
+	// changes it once made. It's nil for a document Doc made.
 	Event []byte
 }
 
@@ -214,11 +214,19 @@ func (b Builder) Stored(raw []byte) (Doc, error) {
 	if err != nil {
 		return Doc{}, Skip{Reason: Malformed, Err: err}
 	}
+	return b.StoredEvent(event, bytes.Clone(raw))
+}
+
+// StoredEvent makes the document of event as Stored makes that of raw, for a caller that read event from raw already,
+// such as a follower that hands on each event with its JSON (package follow's Raw), so raw isn't read twice. raw is
+// event's own JSON, as the relay stored it, and the document keeps it as its Event as it is, not a copy: the caller
+// writes into it no more.
+func (b Builder) StoredEvent(event nostr.Event, raw []byte) (Doc, error) {
 	d, err := b.Doc(event)
 	if err != nil {
 		return Doc{}, err
 	}
-	d.Event = bytes.Clone(raw)
+	d.Event = raw
 	return d, nil
 }
 

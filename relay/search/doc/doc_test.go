@@ -320,6 +320,42 @@ func TestAStoredEventsDocKeepsItsBytesAsTheyCame(t *testing.T) {
 	}
 }
 
+func TestAnEventReadFromItsBytesMakesTheDocItsBytesMake(t *testing.T) {
+	builder := newBuilder(t)
+	raw := stored(t)
+	event, err := nostr.ParseEvent(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := builder.StoredEvent(event, raw)
+	if err != nil {
+		t.Fatalf("got %v, want a doc", err)
+	}
+	want, err := builder.Stored(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+	other := event
+	other.Kind = 30403
+	if _, err := builder.StoredEvent(other, raw); !isSkipFor(err, doc.OtherKind) {
+		t.Errorf("an event of a kind the Spec doesn't search: got %v, want a doc.Skip for %q", err, doc.OtherKind)
+	}
+	malformed := event
+	malformed.Tags = append(malformed.Tags, []string{"expiration", "soon"})
+	if _, err := builder.StoredEvent(malformed, raw); !isSkipFor(err, doc.Malformed) {
+		t.Errorf("an event whose expiration isn't a date: got %v, want a doc.Skip for %q", err, doc.Malformed)
+	}
+}
+
+// isSkipFor reports whether err is a doc.Skip for reason.
+func isSkipFor(err error, reason doc.Reason) bool {
+	skip, isSkip := errors.AsType[doc.Skip](err)
+	return isSkip && skip.Reason == reason
+}
+
 func TestBytesThatArentAStoredListingAreSkipped(t *testing.T) {
 	draft := listing()
 	draft.Kind = 30403
