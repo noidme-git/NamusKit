@@ -113,6 +113,48 @@ func TestServesNoBlobItDoesntHold(t *testing.T) {
 	}
 }
 
+// TestServesABlobAsTheTypeItStored: GET and HEAD give a blob's stored type as its Content-Type, whatever extension
+// the request names, and X-Content-Type-Options: nosniff, so no browser reads its bytes as another type: a photo as
+// the JPEG its checks found, and sealed bytes, which no check reads, as application/octet-stream, even when they'd
+// read as a page.
+func TestServesABlobAsTheTypeItStored(t *testing.T) {
+	f := newFixtureOf(t, spec{name: "photos", hosts: []string{host}, profile: publicImages()},
+		spec{name: "sealed", hosts: []string{otherHost}, profile: sealedTransit()})
+	jpegHash := f.spaces[0].hold(t, photo(t, 5), "image/jpeg", alice.PublicKey(), nil)
+	page := []byte("<html><script>sealed bytes that read as a page</script></html>")
+	sealedHash := f.spaces[1].hold(t, page, "application/octet-stream", alice.PublicKey(), nil)
+	tests := []struct {
+		name string
+		host string
+		path string
+		want string
+	}{
+		{"a photo", host, "/" + jpegHash + ".jpg", "image/jpeg"},
+		{"a photo named as a page", host, "/" + jpegHash + ".html", "image/jpeg"},
+		{"sealed bytes", otherHost, "/" + sealedHash, "application/octet-stream"},
+		{"sealed bytes named as a photo", otherHost, "/" + sealedHash + ".jpg", "application/octet-stream"},
+		{"sealed bytes named as a page", otherHost, "/" + sealedHash + ".html", "application/octet-stream"},
+	}
+	for _, tc := range tests {
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			t.Run(tc.name+" by "+method, func(t *testing.T) {
+				r := request(method, tc.path, nil)
+				r.Host = tc.host
+				answer := f.do(r)
+				if answer.StatusCode != http.StatusOK {
+					t.Fatalf("status %d, want 200", answer.StatusCode)
+				}
+				if got := answer.Header.Get("Content-Type"); got != tc.want {
+					t.Errorf("Content-Type %q, want %q", got, tc.want)
+				}
+				if got := answer.Header.Get("X-Content-Type-Options"); got != "nosniff" {
+					t.Errorf("X-Content-Type-Options %q, want nosniff", got)
+				}
+			})
+		}
+	}
+}
+
 // TestAnswersCORS: each route answers OPTIONS with its methods, as BUD-01 asks, and a method it doesn't take with
 // 405 and the methods it does.
 func TestAnswersCORS(t *testing.T) {
