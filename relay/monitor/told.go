@@ -1,7 +1,6 @@
 package monitor
 
 import (
-	"cmp"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -62,7 +61,7 @@ func (t *ToldJournal) Load() (map[string]State, error) {
 // Save keeps told, a record for each canary in the order of their names, in place of all the journal held.
 func (t *ToldJournal) Save(told map[string]State) error {
 	return t.journal.Compact(func(yield func(toldRecord) bool) {
-		for _, name := range slices.SortedFunc(maps.Keys(told), cmp.Compare) {
+		for _, name := range slices.Sorted(maps.Keys(told)) {
 			if !yield(toldRecord{Canary: name, State: told[name]}) {
 				return
 			}
