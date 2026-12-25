@@ -70,7 +70,7 @@ struct OutboxReplacementTests {
         var updates = await outbox.updates().makeAsyncIterator()
         try await outbox.start()
         await outbox.add(version("v1"))
-        await waitUntil { server.heldCount == 1 }
+        #expect(await eventually { server.heldCount == 1 })
 
         await outbox.add(version("v2"))
         server.releaseAll(with: .accepted)
@@ -90,7 +90,7 @@ struct OutboxReplacementTests {
         let outbox = makeOutbox([server], clock: clock)
         try await outbox.start()
         await outbox.add(version("v1"))
-        await waitUntil { server.heldCount == 1 }
+        #expect(await eventually { server.heldCount == 1 })
 
         await outbox.add(version("v2"))
         server.releaseAll(with: .unavailable)
