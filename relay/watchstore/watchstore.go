@@ -21,6 +21,10 @@
 // Matching finds the watches a listing matches through an index of the watches by cell, so it reads only those of
 // the cells of the listing's place, and watch.Match decides each.
 //
+// It keeps watches only, and nothing of the listings it matches: neither the store nor its folder holds a listing's
+// text, place, price, photos or address. What it logs, through Options.Log, names its journal and gives counts,
+// never a watch's owner, ID, values or pass.
+//
 // Level: organism.
 package watchstore
 
@@ -203,7 +207,8 @@ func (s *Store) Get(key watch.Key) (watch.Watch, bool) {
 }
 
 // Matching returns the keys of the watches listing l matches, as watch.Match tells, by owner, then ID: none that has
-// ended, and none when l's cells name no place (watch.Place). It reads only the watches of the cells of l's place.
+// ended, and none when l's cells name no place (watch.Place). It reads only the watches of the cells of l's place,
+// and keeps nothing of l.
 func (s *Store) Matching(l nip99.Listing) []watch.Key {
 	place, found := watch.Place(l)
 	if !found {
