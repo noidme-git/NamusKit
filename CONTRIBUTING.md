@@ -41,10 +41,11 @@ to a commit, with its tag beside it. `Tools/ci/test_workflow.py` checks all of t
   (`python3 -I -B Tools/release-gate/catalogs.py .`), which fails while any word awaits review.
 - **macOS**, on the `xcode-27` runner image, the one free image whose Xcode has the Swift that `Package.swift` needs:
   `Tools/ci/xcode.py` picks the newest Xcode 27 with that Swift, a release before a release candidate and never a
-  beta. The job builds, runs the whole suite with `NAMUSKIT_RELEASE_GATE=1` and tests `Tools/namus`.
-- **iOS**, on the same image and Xcode, with the release gate's iPhone simulator: a pull request is only built for
-  testing; a push to `main`, the weekly run and a run on demand run the whole suite on the simulator, as the release
-  gate does.
+  beta. The job prints the display's scale and the accessibility settings drawn tests read, builds, runs the whole
+  suite with `NAMUSKIT_RELEASE_GATE=1`, eight test cases at a time, and tests `Tools/namus`.
+- **iOS**, on the same image and Xcode, once the macOS job has ended, with the release gate's iPhone simulator: a pull
+  request is only built for testing; a push to `main`, the weekly run and a run on demand run the whole suite on the
+  simulator, as the release gate does.
 - **Go**, on Linux, once the repository has `relay/go.mod`: `go vet ./...` and `go test ./...` in `relay/`, with Go
   1.26.
 
@@ -59,8 +60,9 @@ swift test --package-path Tools/namus                         # the macOS job's 
 `Tools/release-gate/run.sh` runs its own tests and the word check, then the whole suite with `NAMUSKIT_RELEASE_GATE=1`
 on the Mac and on an iPhone simulator, which is what the macOS and iOS jobs run on `main`; "Before a release: the
 release gate" below says what each step proves. It stops at the first step that fails, so while a word awaits review
-it stops before the suites; run the Mac suite as the macOS job does, with `NAMUSKIT_RELEASE_GATE=1 swift test`. For a
-tool you changed, run its tests as the Tools job does:
+it stops before the suites; run the Mac suite as the macOS job does, with
+`NAMUSKIT_RELEASE_GATE=1 swift test --experimental-maximum-parallelization-width 8`. For a tool you changed, run its
+tests as the Tools job does:
 `python3 -I -B -m unittest discover -s Tools/<tool> -p 'test_*.py'`.
 
 CI doesn't run the cross-check with nostr-tools, which needs an npm install, or build the documentation website; run
@@ -125,9 +127,10 @@ register, consistency and plural forms, and each change that reviewer proposed w
 before it was applied. No native speaker has reviewed these words yet. If you speak one of these languages, corrections
 are welcome as an issue or a pull request.
 
-Then the gate runs the whole suite with `NAMUSKIT_RELEASE_GATE=1`, on the Mac and then on an iOS simulator. The tests
-that read the compiled translations, which the everyday suite skips where the build compiled no String Catalogs, run
-under the gate and fail there instead: NamusKitUI's words resolve from the built bundle in each language, and the count
+Then the gate runs the whole suite with `NAMUSKIT_RELEASE_GATE=1`, on the Mac, eight test cases at a time as the macOS
+job runs it, and then on an iOS simulator. The tests that read the compiled translations, which the everyday suite skips
+where the build compiled no String Catalogs, run under the gate and fail there instead: NamusKitUI's words resolve from
+the built bundle in each language, and the count
 words its components' tests read take their forms for one and for several in English, Hindi, Tamil and Telugu; the count
 words NamusKitChatsUI's and NamusKitListingsUI's tests read take theirs in English. The everyday tests of those three
 kits check, in each kit's catalogue itself, that every count word it holds has both forms in each language; no other

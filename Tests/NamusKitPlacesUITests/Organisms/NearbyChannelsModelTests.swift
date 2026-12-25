@@ -52,20 +52,45 @@ struct NearbyChannelsModelTests {
         #expect(model.permission == .notDetermined)
     }
 
-    @Test("Asking for permission finds the channels when granted, and says why not when refused")
+    @Test("Asking for permission finds the channels when granted, in one search, and says why not when refused")
     func requestPermission() async {
         let world = World(authorization: .notDetermined)
         world.report(Spot.home)
-        let model = world.channels()
+        let source = HeldAnswerSource(world.source)
+        let model = NearbyChannelsModel(source: source, clock: world.clock, now: world.now, log: world.log)
         await model.start()
-        await model.requestPermission()
+        let asking = Task { await model.requestPermission() }
+        // The permission the model follows takes the grant before the ask has its answer, and leaves the channels to
+        // the ask.
+        let followed = "Location permission changed to whileInUse"
+        #expect(await eventually { world.logged(.notice, "places-ui.channels", followed) })
+        await settle()
+        source.release()
+        await asking.value
         #expect(model.channels.count == 9)
+        #expect(world.channelSearches == 1)
 
         let refusing = World(authorization: .notDetermined, answer: LocationAuthorization(access: .restricted))
         let refused = refusing.channels()
         await refused.requestPermission()
         #expect(refused.locationError == .notAuthorized(.restricted))
         #expect(refused.permission == .restricted)
+    }
+
+    @Test("A permission that changes while the channels are being found leaves them to the search under way")
+    func permissionChangesWhileFinding() async {
+        let model = world.channels()
+        let starting = Task { await model.start() }
+        await world.source.waitForLocationWatchers(count: 1)
+        world.source.setAuthorization(LocationAuthorization(access: .granted(.always)))
+        let changed = "Location permission changed to always"
+        #expect(await eventually { world.logged(.notice, "places-ui.channels", changed) })
+        await settle()
+        world.report(Spot.home)
+        await starting.value
+        #expect(model.channels.count == 9)
+        #expect(world.channelSearches == 1)
+        #expect(world.logged(.debug, "places-ui.channels", "Left finding the channels to the ask or search under way"))
     }
 
     @Test("Taking the permission away takes the channels away")
@@ -123,5 +148,63 @@ struct NearbyChannelsModelTests {
         model.stop()
         #expect(await eventually { world.clock.sleeperCount == 0 })
         #expect(model.channels.count == 9)
+    }
+}
+
+extension World {
+    /// How many times a nearby channels model set out to find the channels.
+    fileprivate var channelSearches: Int {
+        entries("places-ui.channels").count { $0.message.hasPrefix("Finding the channels") }
+    }
+}
+
+/// A scripted source whose answer to a permission request waits, once the permission has changed and gone to its
+/// streams, until the test lets it go: what follows the permission has the answer before the one who asked, as it
+/// can with the system's.
+private final class HeldAnswerSource: LocationSource {
+    private let source: ScriptedLocationSource
+    private let released = AsyncStream.makeStream(of: Void.self)
+
+    init(_ source: ScriptedLocationSource) {
+        self.source = source
+    }
+
+    /// Lets the answer go to the one who asked.
+    func release() {
+        released.continuation.finish()
+    }
+
+    var authorization: LocationAuthorization {
+        get async { await source.authorization }
+    }
+
+    func requestAuthorization(_ scope: LocationAuthorization.Scope) async -> LocationAuthorization {
+        let answer = await source.requestAuthorization(scope)
+        for await _ in released.stream {}
+        return answer
+    }
+
+    func authorizationUpdates() -> AsyncStream<LocationAuthorization> {
+        source.authorizationUpdates()
+    }
+
+    func locationUpdates() -> AsyncStream<LocationUpdate> {
+        source.locationUpdates()
+    }
+
+    func startMonitoring(_ region: Region, identifier: String) async {
+        await source.startMonitoring(region, identifier: identifier)
+    }
+
+    func stopMonitoring(_ identifier: String) async {
+        await source.stopMonitoring(identifier)
+    }
+
+    var monitoredRegions: [String: MonitoredRegion] {
+        get async { await source.monitoredRegions }
+    }
+
+    func regionUpdates() -> AsyncStream<RegionUpdate> {
+        source.regionUpdates()
     }
 }

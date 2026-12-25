@@ -21,6 +21,10 @@ struct InboxModelActionTests {
         }
         let inbox = world.inbox(policy: policy)
         await inbox.start()
+        // Following the service, the inbox takes in its present list once more, on a later turn: taken in after an
+        // action, that list from before it would show the row as it was. Taking it in changes nothing shown, so the
+        // test waits out the settle window before it acts.
+        await settle()
         return (inbox, chats)
     }
 

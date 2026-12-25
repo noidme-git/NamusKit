@@ -28,6 +28,7 @@ extension PagedFeedTemplateTests {
         .environment(\.autoplayDeviceSettings, .fixed(allowing: true))
         .frame(width: 390, height: 844)
         .theme(.solid)
+        .allowingMotion()
         .log(log.log)
         .overlayPreferenceValue(AppliedAccessibilityActions.self) { performers in
             controls.record(performers)

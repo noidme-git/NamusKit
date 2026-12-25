@@ -11,14 +11,15 @@ package final class WindowedView {
     private let window: NSWindow
     private let host: NSView
 
-    /// Puts `view`, in the solid theme, in a window `size` points large, and lets it settle.
+    /// Puts `view`, in the solid theme and allowing motion (`allowingMotion()`), in a window `size` points large, and
+    /// lets it settle.
     package convenience init(_ view: some View, size: CGSize = CGSize(width: 400, height: 120)) {
-        let framed = view.frame(width: size.width, height: size.height).theme(.solid)
+        let framed = view.frame(width: size.width, height: size.height).theme(.solid).allowingMotion()
         self.init(host: NSHostingView(rootView: framed), size: size)
     }
 
     /// Puts `host`, a view the caller has made, such as to draw it once it has settled, in a window `size` points
-    /// large, and lets it settle.
+    /// large, and lets it settle. The caller's root view states the settings it assumes, as `allowingMotion()` does.
     package init(host: NSView, size: CGSize) {
         self.host = host
         window = NSWindow(
