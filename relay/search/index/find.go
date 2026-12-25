@@ -18,9 +18,10 @@ func (x *Index) find(q query.Query) ([]*entry, int, error) {
 	if scanned > x.limits.Postings {
 		return nil, 0, ErrTooCostly
 	}
+	filter := conditionsOf(q.Filter)
 	var found []*entry
 	for _, e := range joined(lists) {
-		if x.matches(e, q, words) {
+		if x.matches(e, q, words, filter) {
 			found = append(found, e)
 		}
 	}
@@ -79,9 +80,9 @@ func (x *Index) tagged(name string, values []string) [][]*entry {
 }
 
 // matches reports whether e meets every condition of q: it isn't hidden, or q includes its status; its fields hold
-// each of words, q's lookups, and each of q's phrases in a row in one field; it meets q's filter; it lies in q's
-// area, its price in q's range, and its labels give what q's specs ask.
-func (x *Index) matches(e *entry, q query.Query, words []string) bool {
+// each of words, q's lookups, and each of q's phrases in a row in one field; it meets filter, q's filter's
+// conditions; it lies in q's area, its price in q's range, and its labels give what q's specs ask.
+func (x *Index) matches(e *entry, q query.Query, words []string, filter conditions) bool {
 	if e.doc.Hidden && !slices.Contains(q.Include, e.doc.Status) {
 		return false
 	}
@@ -95,7 +96,7 @@ func (x *Index) matches(e *entry, q query.Query, words []string) bool {
 			return false
 		}
 	}
-	return meets(e.doc, q.Filter) && inArea(e.doc, q.Area) && inPrice(e, q.Price) && hasSpecs(e.doc, q.Specs)
+	return filter.meet(e.doc) && inArea(e.doc, q.Area) && inPrice(e, q.Price) && hasSpecs(e.doc, q.Specs)
 }
 
 // inPrice reports whether e's price lies in r, or there's no range.
@@ -103,24 +104,56 @@ func inPrice(e *entry, r *query.Range) bool {
 	return r == nil || e.priced && within(e.price, *r)
 }
 
-// meets reports whether d meets filter's conditions, as nostr.Filter.Matches checks an event: its ID, author and
-// kind among the filter's, its version made from Since to Until, and for each tag condition, one of the condition's
+// conditions are a filter's conditions with its lists read once into sets, so checking a document costs no more
+// than its own values, however many the filter lists: what a query costs stays the postings it scans.
+type conditions struct {
+	ids, authors map[string]bool            // nil when the filter lists none
+	kinds        map[nostr.Kind]bool        // nil when the filter lists none
+	tags         map[string]map[string]bool // each tag condition's values, by the tag's name
+	since, until *int64
+}
+
+// conditionsOf reads filter's conditions.
+func conditionsOf(filter nostr.Filter) conditions {
+	c := conditions{ids: setOf(filter.IDs), authors: setOf(filter.Authors), kinds: setOf(filter.Kinds),
+		tags: make(map[string]map[string]bool, len(filter.Tags)), since: filter.Since, until: filter.Until}
+	for name, values := range filter.Tags {
+		c.tags[name] = setOf(values)
+	}
+	return c
+}
+
+// meet reports whether d meets the conditions, as nostr.Filter.Matches checks an event: its ID, author and kind
+// among the filter's, its version made from since to until, and for each tag condition, one of the condition's
 // values among d's tags of its name, as tagValues gives them.
-func meets(d doc.Doc, filter nostr.Filter) bool {
+func (c conditions) meet(d doc.Doc) bool {
 	created := d.Created.Unix()
-	if filter.IDs != nil && !slices.Contains(filter.IDs, d.ID) ||
-		filter.Authors != nil && !slices.Contains(filter.Authors, d.Address.PubKey) ||
-		filter.Kinds != nil && !slices.Contains(filter.Kinds, d.Address.Kind) ||
-		filter.Since != nil && created < *filter.Since ||
-		filter.Until != nil && created > *filter.Until {
+	if c.ids != nil && !c.ids[d.ID] ||
+		c.authors != nil && !c.authors[d.Address.PubKey] ||
+		c.kinds != nil && !c.kinds[d.Address.Kind] ||
+		c.since != nil && created < *c.since ||
+		c.until != nil && created > *c.until {
 		return false
 	}
-	for name, values := range filter.Tags {
-		if !holdsAny(tagValues(d, name), values) {
+	for name, values := range c.tags {
+		if !slices.ContainsFunc(tagValues(d, name), func(value string) bool { return values[value] }) {
 			return false
 		}
 	}
 	return true
+}
+
+// setOf gives values as a set: nil for no list, which is no condition, and an empty set, which holds no value, for an
+// empty one.
+func setOf[T comparable](values []T) map[T]bool {
+	if values == nil {
+		return nil
+	}
+	set := make(map[T]bool, len(values))
+	for _, value := range values {
+		set[value] = true
+	}
+	return set
 }
 
 // holdsAny reports whether held holds one of wanted.

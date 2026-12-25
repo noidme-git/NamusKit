@@ -109,6 +109,15 @@ func TestLabelsInTheNamespaceAreFacetsAndSpecs(t *testing.T) {
 	})
 }
 
+// manyIDs gives n IDs of listings no test puts, from 10,000 on.
+func manyIDs(n int) []string {
+	ids := make([]string, n)
+	for index := range ids {
+		ids[index] = id(10000 + index)
+	}
+	return ids
+}
+
 func TestTheFiltersOtherConditionsApply(t *testing.T) {
 	w := newWorld(t)
 	w.put(listing(1, "drill"))
@@ -123,6 +132,10 @@ func TestTheFiltersOtherConditionsApply(t *testing.T) {
 		{"made since", with(nostr.Filter{Since: &since}, "drill"), []int{2, 3}},
 		{"made until", with(nostr.Filter{Until: &until}, "drill"), []int{2, 1}},
 		{"a tag no document keeps", nostr.Filter{Tags: map[string][]string{"e": {id(1)}}}, nil},
+		{"no IDs listed", with(nostr.Filter{IDs: []string{}}, "drill"), nil},
+		{"no authors listed", with(nostr.Filter{Authors: []string{}}, "drill"), nil},
+		{"no kinds listed", with(nostr.Filter{Kinds: []nostr.Kind{}}, "drill"), nil},
+		{"many IDs, one held", with(nostr.Filter{IDs: append(manyIDs(1000), id(2))}, "drill"), []int{2}},
 		{"a limit keeps the first", with(nostr.Filter{Limit: &one}, "drill"), []int{2}},
 	})
 }

@@ -23,7 +23,8 @@
 //
 // The postings it reads are what a query costs, a count, never a time: Search and Count give how many they scanned,
 // and refuse a query whose lists hold more than Limits.Postings with ErrTooCostly, before they read any. A query with
-// nothing to narrow by reads every document held.
+// nothing to narrow by reads every document held. It reads a filter's lists once, so checking a document costs no
+// more than the document's own values, however long the lists.
 //
 // It holds one document at each address, its newest version, as NIP-01 orders them (nostr.Event.Replaces): made
 // later, or in the same second with the lower ID. It remembers the newest version it has seen at each address after
