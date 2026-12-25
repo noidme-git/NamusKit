@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -52,12 +51,8 @@ type apiFixture struct {
 	told    toldEvents
 }
 
-// toldEvents records the watch events an API tells of, each as what it tells, the watch's ID and, for a put, when.
+// toldEvents records the watch events an API tells of, each as what it tells and the watch's ID.
 type toldEvents []string
-
-func (e *toldEvents) put(key watch.Key, _ watch.Watch, now time.Time) {
-	*e = append(*e, fmt.Sprintf("put %s at %d", key.ID, now.Unix()))
-}
 
 func (e *toldEvents) drop(keys ...watch.Key) {
 	for _, key := range keys {
@@ -132,8 +127,8 @@ func wantStatus(t *testing.T, what string, answer *httptest.ResponseRecorder, wa
 }
 
 // TestAWatchIsPutAndDeleted: a watch put with its owner's credential is kept under the owner's key and its ID, the
-// ID percent-decoded from its one path segment; deleted, it's gone, and a delete again finds none. The alerts are
-// told of the watch kept, and of the watch let go, only once the store has.
+// ID percent-decoded from its one path segment; deleted, it's gone, and a delete again finds none. The alerter is told
+// of the watch let go only once the store has.
 func TestAWatchIsPutAndDeleted(t *testing.T) {
 	f := newAPIFixture(t, watchstore.DefaultLimits(), nil)
 	answer := f.do(f.signed(t, alice(), http.MethodPut, "/watch/v1/saved%2F6%20b", watchBody))
@@ -157,8 +152,7 @@ func TestAWatchIsPutAndDeleted(t *testing.T) {
 	if want := []string{"watches.put", "watches.deleted", "watches.unknown"}; !slices.Equal(f.counted, want) {
 		t.Errorf("counted %v, want %v", f.counted, want)
 	}
-	if want := (toldEvents{fmt.Sprintf("put saved/6 b at %d", testStart), "drop saved/6 b"}); !slices.Equal(f.told,
-		want) {
+	if want := (toldEvents{"drop saved/6 b"}); !slices.Equal(f.told, want) {
 		t.Errorf("told of %v, want %v", f.told, want)
 	}
 }
@@ -362,11 +356,6 @@ func TestTheStoresBoundsAreAnswered(t *testing.T) {
 	want := []string{"watches.put", "watches.put", "refused.owner", "watches.put", "watches.put", "refused.full"}
 	if !slices.Equal(f.counted, want) {
 		t.Errorf("counted %v, want %v", f.counted, want)
-	}
-	told := toldEvents{fmt.Sprintf("put saved-1 at %d", testStart+1), fmt.Sprintf("put saved-2 at %d", testStart+2),
-		fmt.Sprintf("put saved-1 at %d", testStart+4), fmt.Sprintf("put saved-1 at %d", testStart+5)}
-	if !slices.Equal(f.told, told) {
-		t.Errorf("told of %v, want the watches kept, %v", f.told, told)
 	}
 }
 

@@ -81,6 +81,7 @@ func (r *recordedAlerts) next(t *testing.T) match {
 // intakeFixture is a store with one watch, alice's, of lamps in the cell tdr1v, and an intake into it whose matches
 // a recordedAlerts takes.
 type intakeFixture struct {
+	dir     string // the store's folder
 	store   *watchstore.Store
 	clock   *testkit.ManualClock
 	alerts  *recordedAlerts
@@ -91,22 +92,30 @@ type intakeFixture struct {
 
 func newIntakeFixture(t *testing.T) *intakeFixture {
 	t.Helper()
-	clock := testkit.NewManualClock(time.Unix(testStart, 0))
-	store, err := watchstore.Open(watchstore.Options{Dir: t.TempDir(), Name: watchesJournal,
-		Limits: watchstore.DefaultLimits(), Now: clock.Now})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	dir, clock := t.TempDir(), testkit.NewManualClock(time.Unix(testStart, 0))
+	store := openStore(t, dir, clock, nil)
 	lamps := watch.Watch{Cells: []string{"tdr1v"}, Topics: []string{"lamps"}, Kinds: []nostr.Kind{30402},
 		Pass: []byte{1}, Expires: clock.Now().Add(24 * time.Hour)}
 	if err := store.Put(watch.Key{Owner: alice().PublicKey(), ID: "lamps"}, lamps); err != nil {
 		t.Fatal(err)
 	}
-	f := &intakeFixture{store: store, clock: clock, alerts: newRecordedAlerts(), counted: map[string]int{}}
+	f := &intakeFixture{dir: dir, store: store, clock: clock, alerts: newRecordedAlerts(), counted: map[string]int{}}
 	f.intake = intake{store: store, alerts: f.alerts, removals: newListingRemovals(newMemory(t), f.alerts, f.count),
 		now: clock.Now, count: f.count}
 	return f
+}
+
+// openStore opens the store of watches in dir on clock, as the matcher opens it, its journal kept in files, the
+// system's when nil, and closes it as the test ends.
+func openStore(t *testing.T, dir string, clock *testkit.ManualClock, files journal.Files) *watchstore.Store {
+	t.Helper()
+	store, err := watchstore.Open(watchstore.Options{Dir: dir, Name: watchesJournal,
+		Limits: watchstore.DefaultLimits(), Now: clock.Now, Files: files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	return store
 }
 
 // newMemory makes the memory of the listings' removals, as the matcher makes it.
@@ -171,11 +180,12 @@ func TestTheIntakeTellsOfEachWatchAListingMatches(t *testing.T) {
 }
 
 // followListings runs a follower of the listings, made as the matcher makes it, from live and stored, keeping its
-// resume point in points, into f's intake, until the returned stop is called; stop waits for it to return.
+// resume point in points, for the watches f's store keeps, into f's intake, until the returned stop is called; stop
+// waits for it to return.
 func (f *intakeFixture) followListings(t *testing.T, live, stored follow.Source,
 	points *journal.Journal[follow.ResumePoint], log func(string)) (stop func()) {
 	t.Helper()
-	follower, err := newFollower(live, stored, []nostr.Kind{30402}, points, f.clock, log)
+	follower, err := newFollower(live, stored, []nostr.Kind{30402}, points, f.store, f.clock, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,37 +223,58 @@ func TestTheMatcherFollowsTheRelaysListings(t *testing.T) {
 }
 
 // TestTheMatcherResumesFromItsJournal: a matcher started again reads the listings stored from the resume point its
-// journal keeps, less the follower's margin, rather than all the relay holds.
+// journal keeps, rather than all the relay holds, less the follower's margin, the longest quiet period of the watches
+// kept and the time an alert due waits for the alerter, so it reads again each listing an alert waited for.
 func TestTheMatcherResumesFromItsJournal(t *testing.T) {
-	f := newIntakeFixture(t)
-	state := t.TempDir()
-	first := followtest.NewSource()
-	first.Store(listingAt(t, bob(), "lamp-1", testStart-60, "tdr1v", "lamps"))
-	points, err := openResume(state, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stop := f.followListings(t, first, nil, points, nil)
-	f.alerts.next(t)
-	stop()
-	if err := points.Close(); err != nil {
-		t.Fatal(err)
-	}
+	for _, c := range []struct {
+		name  string
+		quiet time.Duration // the quiet period of bob's watch, kept beside alice's, which has none; zero for no watch
+	}{
+		{"no watch with a quiet period", 0},
+		{"a watch quiet for 15 minutes", 15 * time.Minute},
+		{"a watch quiet for a week", 7 * 24 * time.Hour},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newIntakeFixture(t)
+			if c.quiet > 0 {
+				bikes := watch.Watch{Cells: []string{"u4pru"}, Topics: []string{"bikes"}, Kinds: []nostr.Kind{30402},
+					QuietPeriod: c.quiet, Pass: []byte{2}, Expires: f.clock.Now().Add(30 * 24 * time.Hour)}
+				if err := f.store.Put(watch.Key{Owner: bob().PublicKey(), ID: "bikes"}, bikes); err != nil {
+					t.Fatal(err)
+				}
+			}
+			state := t.TempDir()
+			first := followtest.NewSource()
+			first.Store(listingAt(t, bob(), "lamp-1", testStart-60, "tdr1v", "lamps"))
+			points, err := openResume(state, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stop := f.followListings(t, first, nil, points, nil)
+			f.alerts.next(t)
+			stop()
+			if err := points.Close(); err != nil {
+				t.Fatal(err)
+			}
 
-	again := followtest.NewSource()
-	points, err = openResume(state, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer points.Close()
-	logged := make(chan string, 16)
-	stop = f.followListings(t, again, nil, points, logTo(logged))
-	defer stop()
-	waitForLine(t, logged, "follow: backfilled")
-	stored := slices.DeleteFunc(again.Requests(), func(r followtest.Request) bool { return r.Live })
-	want := testStart - 60 - int64(follow.DefaultMargin/time.Second)
-	if len(stored) == 0 || stored[0].Filter.Since == nil || *stored[0].Filter.Since != want {
-		t.Fatalf("the matcher started again read %+v, want its first stored read from %d", stored, want)
+			again := followtest.NewSource()
+			again.Store(listingAt(t, bob(), "lamp-2", testStart-30, "tdr1v", "lamps"))
+			points, err = openResume(state, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer points.Close()
+			stop = f.followListings(t, again, nil, points, nil)
+			defer stop()
+			if got := f.alerts.next(t); got.listing.Identifier != "lamp-2" {
+				t.Fatalf("the matcher started again matched %v first, want the listing stored since", got.listing)
+			}
+			stored := slices.DeleteFunc(again.Requests(), func(r followtest.Request) bool { return r.Live })
+			want := testStart - 60 - int64((follow.DefaultMargin+c.quiet+dueEvery)/time.Second)
+			if len(stored) == 0 || stored[0].Filter.Since == nil || *stored[0].Filter.Since != want {
+				t.Fatalf("the matcher started again read %+v, want its first stored read from %d", stored, want)
+			}
+		})
 	}
 }
 

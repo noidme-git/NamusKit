@@ -57,7 +57,7 @@ type watchAPI struct {
 	// its way can't be sent again while its credential would pass: a delete again can't remove the watch its owner put
 	// back, nor a put again bring back the watch its owner deleted.
 	spent *replay.Memory[string]
-	// events is told of each watch the store keeps or lets go at a device's request.
+	// events is told of each watch the store lets go at a device's request.
 	events watchEvents
 	// now is the matcher's clock.
 	now func() time.Time
@@ -67,11 +67,10 @@ type watchAPI struct {
 	log func(line string)
 }
 
-// watchEvents is told of each watch the API's store keeps or lets go at a device's request, once it has: the alerter,
-// which paces each watch as its device last put it.
+// watchEvents is told of each watch the API's store lets go at a device's request, once it has: the alerter, which
+// forgets the watch's throttle. A watch put needs no word: the alerter reads each watch, with its pace, from the
+// store.
 type watchEvents interface {
-	// put tells of w, which its device put under key at now.
-	put(key watch.Key, w watch.Watch, now time.Time)
 	// drop tells of the watches under keys, which their devices deleted.
 	drop(keys ...watch.Key)
 }
@@ -165,7 +164,6 @@ func (a *watchAPI) put(w http.ResponseWriter, key watch.Key, body []byte, limits
 	}
 	switch err := a.store.Put(key, read); {
 	case err == nil:
-		a.events.put(key, read, now)
 		a.answer(w, http.StatusNoContent, countPut, "")
 	case errors.Is(err, watchstore.ErrTooMany):
 		a.answer(w, http.StatusForbidden, countOwner, "")

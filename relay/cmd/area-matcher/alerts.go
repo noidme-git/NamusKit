@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -19,22 +20,30 @@ import (
 // late.
 const dueEvery = 5 * time.Second
 
-// countAlerts counts the alerts the throttles give, each handed on to be pushed.
-const countAlerts = "alerts"
+// The outcomes the alerter counts.
+const (
+	// countAlerts counts the alerts the throttles give, each handed on to be pushed.
+	countAlerts = "alerts"
+	// countUnrecorded counts the alerts handed on whose time the store couldn't keep: once the matcher starts again,
+	// the watch's throttle carries on from the alert before, and counts this one's listings again.
+	countUnrecorded = "alerts.unrecorded"
+)
 
 // alertCountNames are the names of the outcomes the alerter counts.
 func alertCountNames() []string {
-	return []string{countAlerts}
+	return []string{countAlerts, countUnrecorded}
 }
 
 // alerter paces each watch's alerts with a throttle of its own (watch.Throttle), and hands each alert a throttle
-// gives on to send. It keeps a watch's pace in memory, from the first listing that matches it, and counts the
-// listings new to it since its device last saw what its search finds: since the watch was put, for one put while the
-// matcher runs; or for one put before, since the time the alerter counts from, where the follower resumed reading
-// the listings, or the matcher's start for a follower that reads them all, so a backfill alerts of nothing a device
-// had seen. A watch put again with the same search and quiet period, as its device renews it, keeps its pace and
-// what was counted; one put again with another starts afresh, from when it was put; and one deleted or ended is
-// dropped (drop). Several goroutines may use it at once.
+// gives on to send. The store keeps each watch's pace (watch.Pace) beside it: when its device put its search, which
+// the watch counts the listings new to it from, and when its last alert went, which the alerter records as each alert
+// goes. The alerter makes a watch's throttle from that pace when a listing first matches the watch, and keeps it in
+// memory while the store keeps the pace: a watch put again with the same search, as its device renews it, keeps its
+// throttle and what was counted; one the store starts afresh, put again with another search or in place of one
+// deleted or ended, gets a throttle afresh, and what was counted before goes; and one deleted or ended is dropped
+// (drop). So a watch carries on as it was once the matcher starts again: its throttle counts again each listing that
+// waited for an alert, as the follower reads it again, and none an alert counted, and holds its first alert until
+// the quiet period the last one began has run. Several goroutines may use it at once.
 type alerter struct {
 	store *watchstore.Store
 	most  func() int // the most listings a throttle tells apart, when it's made
@@ -42,37 +51,20 @@ type alerter struct {
 	count func(name string, n int)
 
 	lock    sync.Mutex
-	since   time.Time            // the time the watches put before the matcher started count from
-	watches map[watch.Key]*paced // what the alerter keeps of each watch put or matched since then
+	watches map[watch.Key]*paced // the throttle of each watch matched since the matcher started
 }
 
-// paced is what the alerter keeps of one watch: the search it paces (watch.Search), the time it counts from, and its
-// throttle, from the first listing that matches.
+// paced is the throttle the alerter keeps of one watch, and the time the pace it was made from counts from, which the
+// store sets afresh each time the watch starts afresh.
 type paced struct {
-	search   watch.Search
 	since    time.Time
 	throttle *watch.Throttle
 }
 
-// newAlerter makes an alerter of the watches store keeps, which counts from since those put before the matcher
-// started, makes each throttle to tell apart most() listings, hands each alert on to send, which mustn't wait, and
-// counts with count.
-func newAlerter(store *watchstore.Store, since time.Time, most func() int, send func(alert),
-	count func(name string, n int)) *alerter {
-	return &alerter{store: store, most: most, send: send, count: count, since: since,
-		watches: map[watch.Key]*paced{}}
-}
-
-// put tells the alerter of w, which its device put under key at now: a new watch, or one put again with another
-// search or quiet period, counts the listings published after now; one put again with the same keeps its pace.
-func (a *alerter) put(key watch.Key, w watch.Watch, now time.Time) {
-	a.lock.Lock()
-	defer a.lock.Unlock()
-	search := w.Search()
-	if p, isKept := a.watches[key]; isKept && p.search == search {
-		return
-	}
-	a.watches[key] = &paced{search: search, since: laterOf(a.since, now)}
+// newAlerter makes an alerter of the watches store keeps, with their paces, which makes each throttle to tell apart
+// most() listings, hands each alert on to send, which mustn't wait, and counts with count.
+func newAlerter(store *watchstore.Store, most func() int, send func(alert), count func(name string, n int)) *alerter {
+	return &alerter{store: store, most: most, send: send, count: count, watches: map[watch.Key]*paced{}}
 }
 
 // drop forgets the watches under keys, deleted or ended, with what was counted for them.
@@ -91,7 +83,7 @@ func (a *alerter) matched(now time.Time, key watch.Key, l nip99.Listing, v watch
 	count := a.add(now, key, l, v)
 	a.lock.Unlock()
 	if count > 0 {
-		a.alert(alert{key: key, count: count})
+		a.alert(now, alert{key: key, count: count})
 	}
 }
 
@@ -99,34 +91,16 @@ func (a *alerter) matched(now time.Time, key watch.Key, l nip99.Listing, v watch
 // throttle sends now: zero for none, or for a watch the store no longer keeps. Its caller holds the lock while add
 // reads the store, so a watch deleted meanwhile is dropped after it, never kept again.
 func (a *alerter) add(now time.Time, key watch.Key, l nip99.Listing, v watch.Version) int {
-	w, _, isKept := a.store.Get(key)
+	w, pace, isKept := a.store.Get(key)
 	if !isKept {
 		return 0
 	}
-	p := a.pace(key, w, now)
-	if p.throttle == nil {
-		p.throttle = watch.NewThrottle(w.QuietPeriod, a.most(), watch.Pace{Since: p.since})
+	p, isPaced := a.watches[key]
+	if !isPaced || !p.since.Equal(pace.Since) {
+		p = &paced{since: pace.Since, throttle: watch.NewThrottle(w.QuietPeriod, a.most(), pace)}
+		a.watches[key] = p
 	}
 	return p.throttle.Add(now, l, v)
-}
-
-// pace returns what the alerter keeps of w, the watch under key, at now: what it kept, while w's search is the one it
-// paces; afresh from now when it's another, as when w's device has put it again with another search and the API has
-// yet to say so; and for a watch the alerter keeps nothing of, put before the matcher started, afresh from the time
-// the alerter counts from.
-func (a *alerter) pace(key watch.Key, w watch.Watch, now time.Time) *paced {
-	search := w.Search()
-	p, isKept := a.watches[key]
-	switch {
-	case !isKept:
-		p = &paced{search: search, since: a.since}
-	case p.search != search:
-		p = &paced{search: search, since: laterOf(a.since, now)}
-	default:
-		return p
-	}
-	a.watches[key] = p
-	return p
 }
 
 // removed stops counting, in each watch's throttle, every listing drop reports, given its address and the newest
@@ -135,31 +109,33 @@ func (a *alerter) removed(drop func(listing nostr.Address, v watch.Version) bool
 	a.lock.Lock()
 	defer a.lock.Unlock()
 	for _, p := range a.watches {
-		if p.throttle != nil {
-			p.throttle.Remove(drop)
-		}
+		p.throttle.Remove(drop)
 	}
 }
 
 // due sends the alerts due at now, of the watches whose quiet period has ended with listings counted, by owner, then
-// ID.
+// ID. A throttle whose pace the store no longer keeps, as its watch has gone or started afresh, sends nothing, and
+// goes.
 func (a *alerter) due(now time.Time) {
 	var alerts []alert
 	a.lock.Lock()
 	for key, p := range a.watches {
-		if p.throttle == nil {
+		count := p.throttle.Due(now)
+		if count == 0 {
 			continue
 		}
-		if count := p.throttle.Due(now); count > 0 {
-			alerts = append(alerts, alert{key: key, count: count})
+		if _, pace, isKept := a.store.Get(key); !isKept || !p.since.Equal(pace.Since) {
+			delete(a.watches, key)
+			continue
 		}
+		alerts = append(alerts, alert{key: key, count: count})
 	}
 	a.lock.Unlock()
 	slices.SortFunc(alerts, func(x, y alert) int {
 		return cmp.Or(strings.Compare(x.key.Owner, y.key.Owner), strings.Compare(x.key.ID, y.key.ID))
 	})
 	for _, due := range alerts {
-		a.alert(due)
+		a.alert(now, due)
 	}
 }
 
@@ -175,16 +151,15 @@ func (a *alerter) run(ctx context.Context, clock follow.Clock) {
 	}
 }
 
-// alert counts an alert and sends it.
-func (a *alerter) alert(due alert) {
+// alert counts an alert and sends it, then records now in the store as when its watch's last alert went, so the
+// watch's throttle carries on from it once the matcher starts again. It sends first: an alert the matcher stops
+// before recording, or the store fails to record, which is counted, goes again once the matcher starts again, as the
+// throttle made again counts its listings again, rather than being lost. An alert whose watch has gone meanwhile has
+// no pace to record.
+func (a *alerter) alert(now time.Time, due alert) {
 	a.count(countAlerts, 1)
 	a.send(due)
-}
-
-// laterOf is the later of two times.
-func laterOf(x, y time.Time) time.Time {
-	if x.After(y) {
-		return x
+	if err := a.store.Alerted(due.key, now); err != nil && !errors.Is(err, watchstore.ErrNotFound) {
+		a.count(countUnrecorded, 1)
 	}
-	return y
 }

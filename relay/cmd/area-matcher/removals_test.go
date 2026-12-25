@@ -14,10 +14,10 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 )
 
-// deletionBy is a request signer makes at createdAt to delete what tags name (NIP-09).
+// deletionBy is a request signer makes at createdAt after alertStart to delete what tags name (NIP-09).
 func deletionBy(t *testing.T, signer nostrtest.Signer, createdAt time.Duration, tags ...[]string) nostr.Event {
 	t.Helper()
-	event, err := signer.Sign(context.Background(), nostr.Event{CreatedAt: testStart + int64(createdAt/time.Second),
+	event, err := signer.Sign(context.Background(), nostr.Event{CreatedAt: alertStart + int64(createdAt/time.Second),
 		Kind: 5, Tags: tags})
 	if err != nil {
 		t.Fatal(err)
@@ -35,7 +35,7 @@ func lampAddress(d string) string {
 // is kept out and counted; and a version made after the deletion counts again. An alert whose every listing is
 // deleted isn't sent.
 func TestADeletedListingNeverAlerts(t *testing.T) {
-	f := newAlertFixture(t, time.Unix(testStart, 0).Add(-time.Hour))
+	f := newAlertFixture(t)
 	f.read(t, lamp(t, "lamp-1", 0))
 	f.expectAlerts(t, "the first listing", "lamps:1")
 	f.at(time.Minute)
@@ -49,7 +49,7 @@ func TestADeletedListingNeverAlerts(t *testing.T) {
 	f.expectAlerts(t, "at the quiet period's end, both listings deleted")
 
 	f.at(quiet + time.Minute)
-	f.read(t, listingAt(t, bob(), "lamp-3", testStart+90, "tdr1v", "lamps"), byID)
+	f.read(t, listingAt(t, bob(), "lamp-3", alertStart+90, "tdr1v", "lamps"), byID)
 	f.at(2 * quiet)
 	f.alerter.due(f.clock.Now())
 	f.expectAlerts(t, "versions the deletions removed, come late")
@@ -63,7 +63,7 @@ func TestADeletedListingNeverAlerts(t *testing.T) {
 // TestAnotherKeysDeletionChangesNothing: a request by another key to delete a seller's listing, by its version's ID
 // or by its address, removes nothing, so no key can keep another's listing out of the alerts.
 func TestAnotherKeysDeletionChangesNothing(t *testing.T) {
-	f := newAlertFixture(t, time.Unix(testStart, 0).Add(-time.Hour))
+	f := newAlertFixture(t)
 	f.read(t, lamp(t, "lamp-1", 0))
 	f.expectAlerts(t, "the first listing", "lamps:1")
 	f.at(time.Minute)
@@ -83,12 +83,12 @@ func TestAnotherKeysDeletionChangesNothing(t *testing.T) {
 // TestAnExpiredListingNeverAlerts: a listing that ends, as its expiration says, while its alert waits is dropped from
 // the alert.
 func TestAnExpiredListingNeverAlerts(t *testing.T) {
-	f := newAlertFixture(t, time.Unix(testStart, 0).Add(-time.Hour))
+	f := newAlertFixture(t)
 	f.read(t, lamp(t, "lamp-1", 0))
 	f.expectAlerts(t, "the first listing", "lamps:1")
 	f.at(time.Minute)
-	f.read(t, listingAt(t, bob(), "lamp-2", testStart+60, "tdr1v", "lamps",
-		[]string{"expiration", strconv.Itoa(testStart + 300)}))
+	f.read(t, listingAt(t, bob(), "lamp-2", alertStart+60, "tdr1v", "lamps",
+		[]string{"expiration", strconv.Itoa(alertStart + 300)}))
 	f.at(quiet)
 	f.alerter.due(f.clock.Now())
 	f.expectAlerts(t, "at the quiet period's end, the listing ended")
@@ -98,7 +98,7 @@ func TestAnExpiredListingNeverAlerts(t *testing.T) {
 // socket: what an eviction names is dropped from the alerts waiting, whoever made it, and every version of it that
 // comes later is kept out, for good. An eviction the socket refuses changes nothing.
 func TestAnEvictionThroughTheControlSocketDropsWhatItNames(t *testing.T) {
-	f := newAlertFixture(t, time.Unix(testStart, 0).Add(-time.Hour))
+	f := newAlertFixture(t)
 	dir, err := os.MkdirTemp("", "control")
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +121,7 @@ func TestAnEvictionThroughTheControlSocketDropsWhatItNames(t *testing.T) {
 	f.read(t, lamp(t, "lamp-1", 0))
 	f.expectAlerts(t, "the first listing", "lamps:1")
 	f.at(time.Minute)
-	f.read(t, lamp(t, "lamp-2", time.Minute), listingAt(t, carol(), "lamp-9", testStart+60, "tdr1v", "lamps"))
+	f.read(t, lamp(t, "lamp-2", time.Minute), listingAt(t, carol(), "lamp-9", alertStart+60, "tdr1v", "lamps"))
 	if err := moderation.Evict(ctx, contract.Eviction{Keys: []string{"carol"}}); err == nil {
 		t.Error("an eviction that names no key's shape is taken")
 	}
@@ -135,7 +135,7 @@ func TestAnEvictionThroughTheControlSocketDropsWhatItNames(t *testing.T) {
 
 	f.at(quiet + time.Minute)
 	f.read(t, lamp(t, "lamp-2", quiet+time.Minute),
-		listingAt(t, carol(), "lamp-10", testStart+int64((quiet+time.Minute)/time.Second), "tdr1v", "lamps"))
+		listingAt(t, carol(), "lamp-10", alertStart+int64((quiet+time.Minute)/time.Second), "tdr1v", "lamps"))
 	f.at(2 * quiet)
 	f.alerter.due(f.clock.Now())
 	f.expectAlerts(t, "later versions of what was evicted")

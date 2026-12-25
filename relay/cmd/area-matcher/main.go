@@ -43,16 +43,20 @@
 // from them too.
 //
 // Each watch's alerts are paced by a throttle of its own (package watch): the first listing new to it goes at once, as
-// an alert of one, and those that match within its quiet period after it go together at the period's end, as one
-// alert with their count. A listing is new to a watch when it was published after its device last saw what its
-// search finds: after the watch was put; or, for a watch put before the matcher started, after where the follower
-// resumed, or after the matcher's start when it reads every listing, as the first time, so a backfill alerts of
-// nothing a device saw. A watch put again with the same search keeps its pace, and one put again with another starts
-// afresh. Each alert is pushed through the push relay the profile names (package pushclient), sealed to its key
-// under its labels, as the profile's template, to the pass the watch holds when the alert goes: its values are the
-// watch's alert ID (watch.AlertID) and the count, with the alert ID as its collapse ID when the template takes one,
-// so a newer alert of the watch replaces the older; the device fetches the listings itself. Alerts wait for a few
-// pushers in a bounded queue, which drops and counts one that finds it full.
+// an alert of one, and those that match within its quiet period after it go together at the period's end, as one alert
+// with their count. A listing is new to a watch when it was published after its device last saw what its search finds:
+// after the watch was put with its search, and after its last alert. A watch put again with the same search, as its
+// device renews it, keeps its pace; one put again with another search, or in place of one that has ended, starts
+// afresh. The store keeps each watch's pace beside it (watch.Pace), when its search was put and when its last alert
+// went, so a watch carries on as it was once the matcher starts again: the follower reads again from its resume point
+// less its margin and the longest quiet period of the watches kept, so each listing an alert waited for as the matcher
+// stopped is counted again, and that alert goes at the end of the quiet period the last one began, never before; a
+// listing an alert counted alerts no more. Each alert is pushed through the push relay the profile names (package
+// pushclient), sealed to its key under its labels, as the profile's template, to the pass the watch holds when the
+// alert goes: its values are the watch's alert ID (watch.AlertID) and the count, with the alert ID as its collapse ID
+// when the template takes one, so a newer alert of the watch replaces the older; the device fetches the listings
+// itself. Alerts wait for a few pushers in a bounded queue, which drops and counts one that finds it full; one still
+// waiting when the matcher stops is lost.
 //
 // It logs counts, an hour at a time, and what it recovers from, never a key, a watch's ID, alert ID or values, a pass,
 // a credential or a listing, nor the push relay's URL, labels or key.
@@ -191,14 +195,13 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 		return err
 	}
 	defer closeLogged(points.Close, "the resume journal", log)
-	follower, err := newFollower(live, stored, c.Kinds, points, clock, log)
+	follower, err := newFollower(live, stored, c.Kinds, points, store, clock, log)
 	if err != nil {
 		return err
 	}
 	queue := newPushQueue(pushQueueAlerts, tally.Add)
 	pushes := newPusher(store, profiles.Value, pushclient.Options{Clock: clock, Log: log}, tally.Add)
-	alerts := newAlerter(store, countsFrom(follower, clock), func() int { return profiles.Value().limits.MaxCounted },
-		queue.send, tally.Add)
+	alerts := newAlerter(store, func() int { return profiles.Value().limits.MaxCounted }, queue.send, tally.Add)
 	api := &watchAPI{store: store, profile: profiles.Value, origin: c.Origin,
 		bodyBytes: int64(c.Limits.BodyBytes), spent: replay.New[string](c.Limits.MaxRemembered), events: alerts,
 		now: clock.Now, count: count, log: log}
@@ -257,17 +260,6 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	}
 	log("stopped")
 	return nil
-}
-
-// countsFrom is the time the watches put before the matcher started count the listings new to them from: where the
-// follower resumes, as the listings published after it came while no matcher read them; or, for a follower that
-// reads every listing the relay holds, as when it starts for the first time, the matcher's start, so its backfill
-// alerts of none a device had a chance to see.
-func countsFrom(follower *follow.Follower, clock follow.Clock) time.Time {
-	if point, resumes := follower.ResumesFrom(); resumes {
-		return time.Unix(point, 0)
-	}
-	return clock.Now()
 }
 
 // readFlags reads the files args name: the configuration's and the instance's, both needed.

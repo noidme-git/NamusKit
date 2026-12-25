@@ -137,9 +137,15 @@ func newPushFixture(t *testing.T, r reply) *pushFixture {
 	t.Helper()
 	f := &pushFixture{intakeFixture: newIntakeFixture(t), relay: newFakePushRelay(t, r)}
 	f.current = profileWithPushAt(t, f.relay, nil)
-	f.pusher = newPusher(f.store, f.profile, pushclient.Options{Clock: f.clock, Tries: 1,
-		Random: testkit.Random("area matcher push ids"), Transport: f.relay.server.Client().Transport}, f.count)
+	f.pusher = f.newPusher()
 	return f
+}
+
+// newPusher makes a pusher of the fixture's store to its push relay, through the profile as it is when each alert
+// goes, as the matcher makes it, trying each push once.
+func (f *pushFixture) newPusher() *pusher {
+	return newPusher(f.store, f.profile, pushclient.Options{Clock: f.clock, Tries: 1,
+		Random: testkit.Random("area matcher push ids"), Transport: f.relay.server.Client().Transport}, f.count)
 }
 
 // profile is the profile as it is now.
