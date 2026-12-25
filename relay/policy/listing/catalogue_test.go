@@ -128,7 +128,7 @@ func TestCatalogueAnswersInItsOwnWordsAndID(t *testing.T) {
 }
 
 func TestNewCatalogueRefusesWhatItCantRun(t *testing.T) {
-	want := strict.Errors{{Path: "$.kinds", Problem: listing.NoKinds}, {Path: "$.file", Problem: listing.NoCatalogue}}
+	want := strict.Errors{{Path: "$.kinds", Problem: listing.NoKinds}, {Path: "$", Problem: listing.NoCatalogue}}
 	_, err := listing.NewCatalogue(listing.CatalogueConfig{})
 	if got, _ := errors.AsType[strict.Errors](err); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", err, want)

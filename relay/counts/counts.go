@@ -93,7 +93,7 @@ func New(label string, names []string, clock Clock, write func(line string)) (*C
 	}
 	index := make(map[string]int, len(names))
 	for position, name := range names {
-		if !isWord(name) || name == lengthName {
+		if !IsName(name) {
 			return nil, ErrName
 		}
 		if _, given := index[name]; given {
@@ -162,6 +162,13 @@ func (c *Counts) take(elapsed time.Duration) string {
 		line.WriteString(" " + name + "=" + strconv.FormatInt(c.values[position].Swap(0), 10))
 	}
 	return line.String()
+}
+
+// IsName reports whether New takes text as a counter's name: a word, as ErrName says, and not "seconds". A program
+// that makes its names, such as one for each of its rules, checks each with it, so it counts under another name those
+// New would refuse.
+func IsName(text string) bool {
+	return isWord(text) && text != lengthName
 }
 
 // isWord reports whether text is a word a line may hold: lower-case ASCII letters and digits, starting with a letter,

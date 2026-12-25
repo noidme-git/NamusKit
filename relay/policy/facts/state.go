@@ -120,12 +120,18 @@ func (st *state) held(id string, now time.Time) (hold, bool) {
 }
 
 // prune forgets the held events that have lapsed at now, which no answer gives any more, so neither memory nor a
-// snapshot keeps their bytes.
+// snapshot keeps their bytes; and the tallies that have lapsed at now, which count nothing any more, so the daily
+// tallies of days gone by don't build up.
 func (st *state) prune(now time.Time) {
 	for id, held := range st.holds {
 		if held.lapsedAt(now) {
 			delete(st.holds, id)
 			st.unindex(id, held)
+		}
+	}
+	for name, t := range st.tallies {
+		if lapsed(t.Lapses, now) {
+			delete(st.tallies, name)
 		}
 	}
 }
@@ -187,6 +193,17 @@ func (st *state) unindex(id string, held hold) {
 	} else {
 		delete(st.versions, a)
 	}
+}
+
+// heldAt reports whether the state holds a version of a at now: one awaiting a decision, with a reason to answer it
+// with, or one a moderator approved, awaiting its import; none that has lapsed at now.
+func (st *state) heldAt(a nostr.Address, now time.Time) bool {
+	for _, id := range st.versions[a] {
+		if held, found := st.held(id, now); found && (held.approved || len(held.reasons) > 0) {
+			return true
+		}
+	}
+	return false
 }
 
 // size is how many lines a snapshot of the state takes: one for each fact.

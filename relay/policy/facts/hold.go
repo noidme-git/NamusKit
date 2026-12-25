@@ -78,20 +78,6 @@ func (s *Store) Approved(id string) bool {
 	return found && held.approved
 }
 
-// HeldAt reports whether the relay holds a version of a for review: one awaiting a moderator's decision, which Held
-// gives a reason for, or one a moderator approved, awaiting its import, which Approved reports.
-func (s *Store) HeldAt(a nostr.Address) bool {
-	now := s.now()
-	s.lock.Lock()
-	defer s.lock.Unlock()
-	for _, id := range s.state.versions[a] {
-		if held, found := s.state.held(id, now); found && (held.approved || len(held.reasons) > 0) {
-			return true
-		}
-	}
-	return false
-}
-
 // event is the held event as a moderator gets it: a copy, which changes nothing the store keeps.
 func (h hold) event() HeldEvent {
 	return HeldEvent{Raw: slices.Clone(h.raw), Reasons: slices.Clone(h.reasons), At: h.at}

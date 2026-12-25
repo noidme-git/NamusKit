@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
@@ -145,7 +144,7 @@ const (
 )
 
 // errNoKnownKeys refuses relayKnown uploaders for a namespace with neither its relay nor known keys of its own.
-var errNoKnownKeys = errors.New(`uploaders "relayKnown" need the namespace's relay, to know its keys from`)
+const errNoKnownKeys strict.Problem = `uploaders "relayKnown" need the namespace's relay, to know its keys from`
 
 // UnmarshalText reads the uploaders a profile names, and refuses any other text with badUploaders.
 func (u *uploaders) UnmarshalText(text []byte) error {

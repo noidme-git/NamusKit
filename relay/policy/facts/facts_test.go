@@ -131,6 +131,9 @@ func answers(f policy.Facts) []string {
 // noon is when the tests ask the store about the morning, before any address of it lapses.
 var noon = start.Add(150 * time.Minute)
 
+// midnight is when the day of the morning ends, and its daily tallies lapse.
+var midnight = time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+
 func TestTheStoreAnswersAsTheContractSays(t *testing.T) {
 	clock := testkit.NewManualClock(noon)
 	store := open(t, options(t.TempDir(), clock))
