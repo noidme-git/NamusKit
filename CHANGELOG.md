@@ -774,6 +774,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 
 ### Removed
 
+- **NamusKitNostr:** `EventSigner`, and `PrivateKey` as a signer: use `NostrSigner`, with `LocalSigner(key)` for a key
+  in memory, wherever an `EventSigner` went, such as `BlossomClient`'s `upload` and `delete`. A Blossom upload or
+  deletion cancelled while its signer works ends as `APIError.cancelled`, and a signer's failure comes as
+  `APIError.signingFailed` with its `SignerError` (61152f98e).
 - **NamusKitMessaging:** `Conversation.isMuted`, its initialiser parameters, and `unreadCount(in:includingMuted:)`'s
   `includingMuted`: mute conversations and people with NamusKitNotifications' `MuteList`, which also decides what a
   badge leaves out. A store moving to version 2 drops the column (4a4ee3503).
@@ -784,6 +788,19 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitMessaging:** `removeMessages(sentBefore:in:)` and `loadMessages(in:sentSince:limit:)`: use
   `removeMessages(before:in:)` and `loadMessages(in:since:limit:)`, which go by the history date (605c97090).
 - **NamusKitNotifications:** `MuteList.mute(_:until:)`: use `mute(_:for:)` with a `MuteLength` (717879fdf).
+- **NamusKitMedia:** `PreparedPhoto`'s initialiser, and setting its image, thumbnail and placeholder: get a prepared
+  photo from `PhotoProcessor.prepare(_:settings:)`, so a photo host can trust the metadata it says it kept (191711b13).
+- **NamusKitPlaces:** `Geohash.cells(containing:lengths:)`: use `chain(lengths:)` on the cell at the longest length, as
+  `Geohash(coordinate, length: 5).chain(lengths: 3...5)` (ee44d114f).
+- **NamusKitListingsNostr:** `NostrListingService`'s `makeRelay:`: give it to the pool, `RelayPool(makeRelay:)`, which
+  reaches a relay a publish names that it has none for, such as a mirror the app has since dropped. `Configuration`'s
+  `heldReasonPrefix`, now `heldAnswer`, and its `pageSize` and `lifecycle`: the page size and lifetimes are in `policy`,
+  an `AreaListingService.Policy`, and the standard lifecycle applies. `ListingEventFormat`'s `geohashLengths`,
+  `lifetime` and `soldLifetime`, which the area listing service owns now, and `ListingEventCodec`'s `event(for:)` and
+  `listingID(for:by:)`, now the area post service's (ca1f31539, 73adb53c3, ba5be16ef, e04969d8d).
+- **NamusKitContacts:** `ContactStore`'s `block(_:)`, `unblock(_:)` and `isBlocked(_:)`, `Limits.maximumBlockedIDs`,
+  `Snapshot.blockedIDs` and `ContactsError.blockListFull`: block in NamusKitModeration's `BlockList`, and give the store
+  its reader through `isBlocked:` (f7721291b).
 - **NamusKitUI:** `FilterFacet.RangeFormat`: a range facet takes a `NumberFormat`, with the same case names (`.number`,
   `.currency(code:)`, `.percent`, `.length`), so most code builds unchanged, and code that names the type writes
   `NumberFormat` (1b441ae5b).
@@ -808,6 +825,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitContactsUI:** `MuteStore`, `InMemoryMuteStore`, and `ContactProfileModel`'s `mute(for:)` with a `Duration`
   and `mute(until:)`: give the model NamusKitNotifications' `MuteList`, and use `mute(for:)` with a `MuteLength`
   (0e3159a50).
+- **NamusKitContactsUI:** `ContactProfileModel`'s `ownIdentity:`: the safety number uses the store's own,
+  `ContactStore.ownIdentity` (7b9b9d0d4).
 
 ### Fixed
 
@@ -823,6 +842,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   time (501c6d3fa).
 - **NamusKitRealtime:** the test sample in Getting Started waits for the connection before each step and hands over to
   the new network, instead of waiting forever (fd41ad714).
+- **NamusKitNostr:** a subscription made, or an event sent, while a relay moves to a new connection on another network
+  is no longer lost: the new connection takes over once its setup ends, with what was made meanwhile, and the old
+  connection's challenges and refusals no longer undo its login, so what the old one refused goes again on the new one.
+  A setup given up on while it waits for the relay's challenge no longer logs that no challenge came (83cbd3e69,
+  d33c50231).
 - **NamusKitMessaging:** an event of a kind this version doesn't know, naming a group, is answered only when the group
   admits its sender, so a stranger can't use it to learn that the identity is in use (4ac98eaf4).
 - **NamusKitMessaging:** messages sent in a chat cleared up to a future date are kept and shown (4eb43399f).
@@ -842,6 +866,10 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   character joins the marks on either side of it, so no value can hide length in one long character (ab0438fa0).
 - **NamusKitPurchases:** a purchase that arrives while the app is still handling another unlocks at once instead of
   waiting; purchases are still handled one at a time, in the order they came (d9a47088a).
+- **NamusKitListings:** an offer withdrawn while offline no longer blocks a new offer on the same listing once the phone
+  is back online; an offer from someone whose clock runs a few minutes ahead shows its answer buttons as soon as they're
+  allowed; and a listing's sponsored mark shows when its paid placement starts, without a refresh (4ff10d706,
+  77c5f0d41).
 - **NamusKitUI:** a cart line whose earlier price came through a floating-point value no longer says its price went up
   or dropped while showing the same price (eb30ac484).
 - **NamusKitUI:** choosing a language in the voice search overlay runs that language only, and nothing runs if it's no
