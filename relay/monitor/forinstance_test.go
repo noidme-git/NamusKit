@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/config"
@@ -55,28 +56,37 @@ func sampleSetup(c monitor.Clock, dial ws.DialOptions, transport http.RoundTripp
 
 // sampleModules are sampleInstance's modules, served in the test's process over TLS as the instance's tunnel serves
 // them: relay.example.org's requests go to search or the push relay by their paths, and the rest to the gate in front
-// of the relay, which asks for logins; blobs.example.org's go to the blob server, which keeps canaryBlob.
+// of the relay, which asks for logins; blobs.example.org's go to the blob server, which keeps canaryBlob. Beside them,
+// messages.example.org serves a relay the instance doesn't run, which the operator reads private messages on, and
+// which asks for logins too.
 type sampleModules struct {
-	relay, search *monitortest.Relay
-	push          *monitortest.PushRelay
-	heads         chan string
+	relay, search, messages *monitortest.Relay
+	push                    *monitortest.PushRelay
+	heads                   chan string
+	// relayDown, once set, has relay.example.org answer every request with 502, as a tunnel whose origin is down.
+	relayDown atomic.Bool
 }
 
 // serveSample serves sampleInstance's modules until the test ends, and gives them with the setup that reaches them,
 // whichever host a canary names.
 func serveSample(t *testing.T, c monitor.Clock) (*sampleModules, monitor.Setup) {
 	t.Helper()
-	m := &sampleModules{relay: monitortest.NewRelay(), search: monitortest.NewRelay(),
+	m := &sampleModules{relay: monitortest.NewRelay(), search: monitortest.NewRelay(), messages: monitortest.NewRelay(),
 		push: &monitortest.PushRelay{Status: http.StatusOK, Answer: `{"result":"ok"}`}, heads: make(chan string, 4)}
+	m.messages.Challenge, m.messages.URL = "a challenge", "wss://messages.example.org/"
 	m.relay.Challenge = "a challenge"
 	m.relay.Document = `{"name":"Sample relay"}`
 	m.relay.Refusals[refusedKind] = refusal().String()
 	m.relay.URL = "wss://relay.example.org/"
 	m.search.URL = "wss://relay.example.org/search"
 	m.search.Indexes = m.relay
-	relay, search, push := m.relay.Handler(t), m.search.Handler(t), m.push.Handler()
+	relay, search, push, messages := m.relay.Handler(t), m.search.Handler(t), m.push.Handler(), m.messages.Handler(t)
 	reach, _ := monitortest.ServeTLS(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.Host == "messages.example.org":
+			messages.ServeHTTP(w, r)
+		case r.Host == "relay.example.org" && m.relayDown.Load():
+			w.WriteHeader(http.StatusBadGateway)
 		case r.Host == "blobs.example.org":
 			m.heads <- r.Method + " " + r.URL.Path
 			if r.URL.Path != "/"+canaryBlob {

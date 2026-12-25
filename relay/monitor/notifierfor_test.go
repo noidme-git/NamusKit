@@ -137,20 +137,25 @@ func TestAnInstancesAlertsGoByWebhookToTheURLItsSecretHolds(t *testing.T) {
 	}
 }
 
-func TestAnInstancesAlertsGoByGiftWrapToTheOperatorsKeyOnItsRelay(t *testing.T) {
+// An alert by gift wrap goes on the relay the instance names, which the operator reads private messages on: never on
+// the instance's own relay, so it goes while that relay is down, the failure an operator most needs to hear of.
+func TestAnInstancesAlertsGoByGiftWrapToTheOperatorsKeyOnTheRelayItNames(t *testing.T) {
 	tests := []struct {
-		name     string
-		kind     int
-		wantKind nostr.Kind
+		name      string
+		kind      int
+		relayDown bool
+		wantKind  nostr.Kind
 	}{
-		{"in the monitor's own kind of message", 0, monitor.DefaultAlertKind},
-		{"in a kind the operator's app reads", 1, 1},
+		{"in the monitor's own kind of message", 0, false, monitor.DefaultAlertKind},
+		{"in a kind the operator's app reads", 1, false, 1},
+		{"while the instance's relay is down", 0, true, monitor.DefaultAlertKind},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			operator := contracttest.NewMailbox("operator", nil, start, wrap.Options{})
 			inst, setup, m, _ := alertedInstance(t, instance.Alerts{GiftWrap: &instance.GiftWrapAlerts{
-				To: operatorNPub(t, operator), Kind: test.kind}})
+				To: operatorNPub(t, operator), Relay: "wss://messages.example.org/", Kind: test.kind}})
+			m.relayDown.Store(test.relayDown)
 			notifier, err := monitor.NotifierFor(inst, setup)
 			if err != nil {
 				t.Fatal(err)
@@ -158,10 +163,13 @@ func TestAnInstancesAlertsGoByGiftWrapToTheOperatorsKeyOnItsRelay(t *testing.T) 
 			if err := notifier.Notify(context.Background(), roundsAlerts()); err != nil {
 				t.Fatalf("Notify: %v", err)
 			}
-			kept := m.relay.Events()
+			if kept := m.relay.Events(); len(kept) != 0 {
+				t.Errorf("the instance's relay keeps %d events, want no alert", len(kept))
+			}
+			kept := m.messages.Events()
 			if len(kept) != 1 || kept[0].Kind != 1059 ||
 				!slices.Equal(kept[0].TagValues("p"), []string{operator.PublicKey()}) {
-				t.Fatalf("the relay keeps %+v, want one gift wrap to the operator's key", kept)
+				t.Fatalf("the operator's relay keeps %+v, want one gift wrap to the operator's key", kept)
 			}
 			opened, err := operator.Unwrap(context.Background(), kept[0])
 			if err != nil {
@@ -172,9 +180,9 @@ func TestAnInstancesAlertsGoByGiftWrapToTheOperatorsKeyOnItsRelay(t *testing.T) 
 				t.Errorf("the operator read %+v sealed by %s, want the alerts' text from the monitor's key, of kind %d",
 					opened.Rumor, opened.Seal.PubKey, test.wantKind)
 			}
-			if logins := m.relay.LoggedIn(); len(logins) != 1 ||
-				!slices.Equal(logins[0].TagValues("relay"), []string{"wss://relay.example.org/"}) {
-				t.Errorf("the gate took logins %+v, want one at its own URL", logins)
+			if logins := m.messages.LoggedIn(); len(logins) != 1 ||
+				!slices.Equal(logins[0].TagValues("relay"), []string{"wss://messages.example.org/"}) {
+				t.Errorf("the operator's relay took logins %+v, want one at its own URL", logins)
 			}
 		})
 	}
@@ -215,8 +223,7 @@ func TestNotifierForRefusesAlertsItCantSend(t *testing.T) {
 			inst.Canaries.Alerts, setup.Secret = webhookTo(t, "https://hooks.example.org/alerts",
 				"Bearer hidden-word\nX-Other: hidden-word")
 		}, "the webhook's credential isn't one line of text"},
-		{"a gift wrap and no mailbox", func(t *testing.T, inst *instance.Instance, setup *monitor.Setup) {
-			inst.Canaries.Alerts = &instance.Alerts{GiftWrap: &instance.GiftWrapAlerts{To: operatorNPub(t, operator)}}
+		{"a gift wrap and no mailbox", func(_ *testing.T, _ *instance.Instance, setup *monitor.Setup) {
 			setup.Mailbox = nil
 		}, "the instance's alerts go by gift wrap, and the setup gives no mailbox to wrap them"},
 		{"a gift wrap to a key that isn't one", func(t *testing.T, inst *instance.Instance, _ *monitor.Setup) {
@@ -224,19 +231,20 @@ func TestNotifierForRefusesAlertsItCantSend(t *testing.T) {
 			if strings.HasSuffix(npub, last) {
 				last = "p"
 			}
-			inst.Canaries.Alerts = &instance.Alerts{GiftWrap: &instance.GiftWrapAlerts{To: npub[:len(npub)-1] + last}}
+			inst.Canaries.Alerts.GiftWrap.To = npub[:len(npub)-1] + last
 		}, "the instance's alerts go to a key that isn't an npub"},
-		{"a gift wrap and no route to the relay", func(t *testing.T, inst *instance.Instance, _ *monitor.Setup) {
-			inst.Canaries.Alerts = &instance.Alerts{GiftWrap: &instance.GiftWrapAlerts{To: operatorNPub(t, operator)}}
-			inst.Modules = slices.DeleteFunc(inst.Modules, func(m instance.Module) bool {
-				return m.Module == instance.Gate
-			})
-		}, "the instance's alerts go by gift wrap, and no route reaches its relay to publish them on"},
+		{"a gift wrap on no relay", func(_ *testing.T, inst *instance.Instance, _ *monitor.Setup) {
+			inst.Canaries.Alerts.GiftWrap.Relay = ""
+		}, "the instance's gift wrap names no relay the monitor can publish on: wss://, or ws:// to a loopback address"},
+		{"a gift wrap on a relay over cleartext", func(_ *testing.T, inst *instance.Instance, _ *monitor.Setup) {
+			inst.Canaries.Alerts.GiftWrap.Relay = "ws://messages.example.org/"
+		}, "the instance's gift wrap names no relay the monitor can publish on: wss://, or ws:// to a loopback address"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			inst := sampleInstance()
-			inst.Canaries.Alerts = &instance.Alerts{GiftWrap: &instance.GiftWrapAlerts{To: operatorNPub(t, operator)}}
+			inst.Canaries.Alerts = &instance.Alerts{GiftWrap: &instance.GiftWrapAlerts{To: operatorNPub(t, operator),
+				Relay: "wss://messages.example.org/"}}
 			setup := sampleSetup(newClock(), ws.DialOptions{}, nil)
 			setup.Mailbox = contracttest.NewMailbox("monitor", nil, start, wrap.Options{})
 			test.edit(t, &inst, &setup)

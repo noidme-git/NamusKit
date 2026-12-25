@@ -7,7 +7,8 @@
 // The instance's canaries name the monitor's own key, which signs its canaries' events and logins and the alerts it
 // sends by gift wrap, and the channel its alerts go by: a webhook, at the URL in one of the instance's secrets, with
 // the credential in another when its service asks for one; or a gift wrap to the operator's key, published on the
-// instance's relay. Each secret is read from its file with package keyfile. The flags give what the instance's
+// relay the instance names, which the operator reads private messages on. Each secret is read from its file with
+// package keyfile. The flags give what the instance's
 // profiles and the operator's lists hold, which its file doesn't:
 //   - -refusal: the reason the relay's policy refuses the instance's refused kind with, as a relay writes it, such
 //     as "blocked: not on this relay [kinds]": required when the canaries name a refused kind;

@@ -154,18 +154,21 @@ type webhookPost struct {
 // modules are the fakes of the tests' instance's modules, served over TLS on loopback as its tunnel serves them,
 // whichever host a request names: relay.example.org's requests go to search or the push relay by their paths, and
 // the rest to the gate in front of the relay, which asks for logins; blobs.example.org's go to a blob server that
-// keeps no blob; and hooks.example.org's to the webhook service the alerts may go to.
+// keeps no blob. Beside them, hooks.example.org's go to the webhook service the alerts may go to, and
+// messages.example.org's to a relay the instance doesn't run, which the operator reads private messages on, and
+// which the alerts may go to by gift wrap.
 type modules struct {
-	relay       *monitortest.Relay
-	posts       chan webhookPost
-	address     string
-	certificate *x509.Certificate
+	relay, messages *monitortest.Relay
+	posts           chan webhookPost
+	address         string
+	certificate     *x509.Certificate
 }
 
 // serveModules serves the fakes until the test ends.
 func serveModules(t *testing.T) *modules {
 	t.Helper()
-	m := &modules{relay: monitortest.NewRelay(), posts: make(chan webhookPost, 4)}
+	m := &modules{relay: monitortest.NewRelay(), messages: monitortest.NewRelay(), posts: make(chan webhookPost, 4)}
+	m.messages.URL = "wss://messages.example.org/"
 	search, push := monitortest.NewRelay(), &monitortest.PushRelay{Status: http.StatusOK, Answer: `{"result":"ok"}`}
 	m.relay.Challenge = "a challenge"
 	m.relay.Document = `{"name":"Sample relay"}`
@@ -173,9 +176,11 @@ func serveModules(t *testing.T) *modules {
 	m.relay.URL = "wss://relay.example.org/"
 	search.URL = "wss://relay.example.org/search"
 	search.Indexes = m.relay
-	relaying, searching, pushing := m.relay.Handler(t), search.Handler(t), push.Handler()
+	relaying, searching, pushing, messaging := m.relay.Handler(t), search.Handler(t), push.Handler(), m.messages.Handler(t)
 	reach, certificate := monitortest.ServeTLS(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.Host == "messages.example.org":
+			messaging.ServeHTTP(w, r)
 		case r.Host == "hooks.example.org":
 			body, _ := io.ReadAll(r.Body)
 			select {
@@ -276,16 +281,18 @@ func postedAlert(t *testing.T, m *modules, p *program) string {
 	return ""
 }
 
-// wrappedAlert waits for the alert the relay is given, opens it with the operator's key, checks that the monitor's
-// key sealed it, and gives its text.
+// wrappedAlert waits for the alert the operator's relay is given, opens it with the operator's key, checks that the
+// monitor's key sealed it and that the instance's relay was given none, and gives its text.
 func wrappedAlert(t *testing.T, m *modules, p *program) string {
 	t.Helper()
 	deadline := time.After(patience)
 	for {
 		select {
-		case event := <-m.relay.Kept:
-			if event.Kind != 1059 {
-				continue
+		case event := <-m.messages.Kept:
+			for _, kept := range m.relay.Events() {
+				if kept.Kind == 1059 {
+					t.Error("the instance's relay was given an alert, want the operator's relay alone")
+				}
 			}
 			opened, err := operator().Unwrap(context.Background(), event)
 			if err != nil {
@@ -316,7 +323,8 @@ func TestTheProgramChecksAnInstancesModulesAndAlertsItsOperatorUntilStopped(t *t
 		alert  func(t *testing.T, m *modules, p *program) string
 	}{
 		{"alerts by webhook", webhookAlerts, postedAlert},
-		{"alerts by gift wrap", `{"giftWrap":{"to":"` + npub + `","relay":"wss://relay.example.org/"}}`, wrappedAlert},
+		{"alerts by gift wrap", `{"giftWrap":{"to":"` + npub + `","relay":"wss://messages.example.org/"}}`,
+			wrappedAlert},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

@@ -101,12 +101,14 @@ func ForInstance(inst instance.Instance, setup Setup) ([]Canary, error) {
 //     names one, as its Authorization header; each read with setup's Secret, without the spaces and newlines around
 //     it, and posted over setup's Transport;
 //   - a gift wrap: a GiftWrap from setup's Mailbox to the key inst names, in messages of the kind it names, published
-//     on the instance's relay, which it reaches as the relay's canaries do, logging in with setup's Signer.
+//     on the relay it names, which the operator reads private messages on, over setup's Dial, logging in with setup's
+//     Signer when that relay asks. The instance's own relay may be down when an alert goes, so the gift wrap never
+//     goes there unless inst names it.
 //
 // It returns ErrOptions, with words that say why, and never a secret's value, for an inst whose canaries are nil or
 // don't name one channel for their alerts; a webhook with no Secret to read its secrets with, a secret Secret can't
 // read, a URL NewWebhook doesn't take, or a credential that isn't one line of text; and a gift wrap with no Mailbox,
-// to a key that isn't an npub, with no route that reaches the relay, or with a setup that gives no signer or no
+// to a key that isn't an npub, on a relay whose URL ws.CheckURL refuses, or with a setup that gives no signer or no
 // message limit.
 func NotifierFor(inst instance.Instance, setup Setup) (Notifier, error) {
 	if inst.Canaries == nil {
@@ -119,7 +121,7 @@ func NotifierFor(inst instance.Instance, setup Setup) (Notifier, error) {
 	case alerts.Webhook != nil:
 		return webhookFor(*alerts.Webhook, setup)
 	}
-	return giftWrapFor(inst, *alerts.GiftWrap, setup)
+	return giftWrapFor(*alerts.GiftWrap, setup)
 }
 
 // webhookFor is the Webhook alerts names, with the URL and credential setup's Secret reads.
@@ -149,8 +151,8 @@ func webhookFor(alerts instance.WebhookAlerts, setup Setup) (Notifier, error) {
 	return webhook, nil
 }
 
-// giftWrapFor is the GiftWrap alerts names, from setup's Mailbox, published on inst's relay.
-func giftWrapFor(inst instance.Instance, alerts instance.GiftWrapAlerts, setup Setup) (Notifier, error) {
+// giftWrapFor is the GiftWrap alerts names, from setup's Mailbox, published on the relay alerts names.
+func giftWrapFor(alerts instance.GiftWrapAlerts, setup Setup) (Notifier, error) {
 	switch {
 	case setup.Mailbox == nil:
 		return nil, refuse("the instance's alerts go by gift wrap, and the setup gives no mailbox to wrap them")
@@ -161,11 +163,11 @@ func giftWrapFor(inst instance.Instance, alerts instance.GiftWrapAlerts, setup S
 	if err != nil {
 		return nil, refuse("the instance's alerts go to a key that isn't an npub")
 	}
-	made := canaryMaker{inst: inst, setup: setup, relay: relayRoute(inst)}
-	if made.relay == nil {
-		return nil, refuse("the instance's alerts go by gift wrap, and no route reaches its relay to publish them on")
+	if ws.CheckURL(alerts.Relay) != nil {
+		return nil, refuse("the instance's gift wrap names no relay the monitor can publish on: wss://, or ws:// to a " +
+			"loopback address")
 	}
-	giftWrap, err := NewGiftWrap(setup.Mailbox, to, made.socket(made.relay), nostr.Kind(alerts.Kind))
+	giftWrap, err := NewGiftWrap(setup.Mailbox, to, setup.relayAt(alerts.Relay), nostr.Kind(alerts.Kind))
 	if err != nil {
 		return nil, fmt.Errorf("%w: the instance's gift wrap or the setup's lifetime is out of range", err)
 	}
@@ -196,6 +198,11 @@ func isOneLine(text string) bool {
 // signs reports whether the setup can sign and connect: it has a signer, and a message limit.
 func (s Setup) signs() bool {
 	return s.Signer != nil && s.Dial.MaxMessage > 0
+}
+
+// relayAt is how the setup reaches the relay, or the gate in front of one, at rawURL.
+func (s Setup) relayAt(rawURL string) Relay {
+	return Relay{URL: rawURL, Dial: s.Dial, Signer: s.Signer, Lifetime: s.Lifetime}
 }
 
 // canaryMaker makes an instance's canaries, module by module.
@@ -304,8 +311,7 @@ func (m canaryMaker) ofPush(module instance.Module) ([]Canary, error) {
 
 // socket is how canaries reach the socket at route.
 func (m canaryMaker) socket(route *instance.Route) Relay {
-	return Relay{URL: address("wss", route, ""), Dial: m.setup.Dial, Signer: m.setup.Signer,
-		Lifetime: m.setup.Lifetime}
+	return m.setup.relayAt(address("wss", route, ""))
 }
 
 // relayRoute is the route that reaches inst's relay: its own, or else the gate's in front of it; nil when neither
