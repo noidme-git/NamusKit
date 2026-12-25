@@ -2,7 +2,9 @@ import CoreGraphics
 import Foundation
 import NamusKitContacts
 import Testing
+#if !targetEnvironment(simulator)
 import Vision
+#endif
 
 struct QRCodeTests {
     let link: URL
@@ -40,6 +42,8 @@ struct QRCodeTests {
         }
     }
 
+    // Vision can't make its inference context in the iOS simulator: a code is scanned back on the Mac and a phone.
+    #if !targetEnvironment(simulator)
     /// The text Vision reads from `image`, if it finds a QR code.
     func scannedText(of image: CGImage) throws -> String? {
         let request = VNDetectBarcodesRequest()
@@ -53,6 +57,7 @@ struct QRCodeTests {
         let image = try QRCode(link).image(moduleSize: 8)
         #expect(try scannedText(of: image) == link.absoluteString)
     }
+    #endif
 
     @Test("A code holds the text's UTF-8")
     func payload() {
