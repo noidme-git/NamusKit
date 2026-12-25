@@ -65,10 +65,14 @@ type Limits struct {
 	// Skew is how far ahead of the matcher's clock a device's may run when it dates the watch's end: as far as the
 	// window of the request's credential lets it (package httpauth's Window.After).
 	Skew time.Duration
+	// MaxCounted is the most listings a watch's Throttle tells apart while an alert waits; it counts those past it
+	// without telling them apart.
+	MaxCounted int
 }
 
 // DefaultLimits are neutral limits: cells of lengths 3 to 6, at most 64 values in each list, words of at most 128
-// bytes, a pass of at most 1,024 bytes, an end at most 30 days ahead, and a minute of skew, as NIP-98 suggests.
+// bytes, a pass of at most 1,024 bytes, an end at most 30 days ahead, a minute of skew, as NIP-98 suggests, and 32
+// listings told apart for an alert.
 func DefaultLimits() Limits {
 	return Limits{
 		Lengths:      [2]int{3, 6},
@@ -77,6 +81,7 @@ func DefaultLimits() Limits {
 		MaxPassBytes: 1024,
 		MaxLifetime:  30 * 24 * time.Hour,
 		Skew:         time.Minute,
+		MaxCounted:   32,
 	}
 }
 
@@ -92,14 +97,14 @@ func (e Error) Error() string {
 const ErrLimits Error = "watch: limits refused"
 
 // Check refuses, with ErrLimits, lengths that aren't a cell's, from 1 to 12, the shorter first; a MaxValues,
-// MaxWordBytes or MaxPassBytes below 1; a MaxLifetime that isn't above zero; a Skew below zero; and a MaxLifetime and
-// Skew that add up past what a time.Duration holds.
+// MaxWordBytes, MaxPassBytes or MaxCounted below 1; a MaxLifetime that isn't above zero; a Skew below zero; and a
+// MaxLifetime and Skew that add up past what a time.Duration holds.
 func (l Limits) Check() error {
 	problem := ""
 	switch {
 	case l.Lengths[0] < 1 || l.Lengths[0] > l.Lengths[1] || l.Lengths[1] > geohash.MaxLength:
 		problem = "lengths that aren't a cell's, the shorter first"
-	case l.MaxValues < 1 || l.MaxWordBytes < 1 || l.MaxPassBytes < 1:
+	case l.MaxValues < 1 || l.MaxWordBytes < 1 || l.MaxPassBytes < 1 || l.MaxCounted < 1:
 		problem = "a most below 1"
 	case l.MaxLifetime <= 0:
 		problem = "a lifetime that isn't above zero"

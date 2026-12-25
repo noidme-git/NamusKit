@@ -11,50 +11,89 @@ import (
 // period after it are counted, then sent together, as one alert with their count, when the period ends. That alert
 // starts the next period; a period in which none matched ends with no alert, and the next match sends at once.
 //
+// A listing counts once in an alert, by its address, however often it's published while the alert waits, as when its
+// seller edits it; one published again after its alert went counts in the next. A listing never alerts once it has
+// ended, as its newest version's expiration (NIP-40) says, nor once it's removed, deleted or taken down.
+//
+// It tells apart at most a bound of listings while an alert waits, so what one watch holds stays bounded however many
+// match: it counts those past the bound too, but can't tell when one of them comes again, ends or is removed.
+//
 // A matcher keeps one Throttle for each watch, in memory, and asks for the alert due (Due) at the time Next gives.
 // A Throttle takes the time as a value, never from a clock, and isn't for several goroutines at once.
 type Throttle struct {
 	period  time.Duration
-	quiet   time.Time // when the quiet period after the last alert ends; the zero Time before the first alert
-	counted int       // the listings counted since the last alert
+	most    int                         // the most listings counted that it tells apart
+	quiet   time.Time                   // when the quiet period after the last alert ends; zero before the first
+	counted map[nostr.Address]time.Time // the listings counted since the last alert, each with its end (zero: never)
+	past    int                         // the listings counted past the most it tells apart
 }
 
-// NewThrottle returns a throttle whose alerts come at most once each period, such as a watch's QuietPeriod. A period
-// of zero or below sends each match at once.
-func NewThrottle(period time.Duration) *Throttle {
-	return &Throttle{period: max(period, 0)}
+// NewThrottle returns a throttle whose alerts come at most once each period, such as a watch's QuietPeriod, and that
+// tells apart at most the most listings while an alert waits, such as the Limits' MaxCounted. A period of zero or
+// below sends each match at once; a most of zero or below tells none apart.
+func NewThrottle(period time.Duration, most int) *Throttle {
+	return &Throttle{period: max(period, 0), most: max(most, 0), counted: make(map[nostr.Address]time.Time)}
 }
 
-// Add counts listing, which matched the watch at now, and returns how many listings the alert to send now counts:
-// zero, when the quiet period after the last alert still runs and listing waits for the alert at its end.
-func (t *Throttle) Add(now time.Time, listing nostr.Address) int {
+// Add counts listing, which matched the watch at now and ends at ends, as its expiration says, or never for the zero
+// Time, and returns how many listings the alert to send now counts: zero, when the quiet period after the last alert
+// still runs and listing waits for the alert at its end. A listing that has ended by now isn't counted, and the
+// version of it counted before is dropped, as a listing's newest version says when it ends.
+func (t *Throttle) Add(now time.Time, listing nostr.Address, ends time.Time) int {
+	if hasEnded(ends, now) {
+		delete(t.counted, listing)
+		return 0
+	}
+	if _, isCounted := t.counted[listing]; isCounted || len(t.counted) < t.most {
+		t.counted[listing] = ends
+	} else {
+		t.past++
+	}
 	if now.Before(t.quiet) {
-		t.counted++
 		return 0
 	}
-	count := t.counted + 1
-	t.sent(now)
-	return count
+	return t.send(now)
 }
 
-// Due returns how many listings the alert due at now counts: those counted while the quiet period ran, once it has
-// ended; zero while it runs, or when none were counted.
+// Due returns how many listings the alert due at now counts: those counted while the quiet period ran that haven't
+// ended, once it has ended; zero while it runs, or when there are none.
 func (t *Throttle) Due(now time.Time) int {
-	if now.Before(t.quiet) || t.counted == 0 {
+	if now.Before(t.quiet) {
 		return 0
 	}
-	count := t.counted
-	t.sent(now)
-	return count
+	return t.send(now)
+}
+
+// Remove stops counting listing, deleted or taken down while its alert waits, so it never alerts: an alert whose
+// every listing is removed isn't sent. An alert already sent can't be taken back.
+func (t *Throttle) Remove(listing nostr.Address) {
+	delete(t.counted, listing)
 }
 
 // Next is when the alert of the listings counted is due, the end of the quiet period; false when none are counted.
 func (t *Throttle) Next() (time.Time, bool) {
-	return t.quiet, t.counted > 0
+	return t.quiet, len(t.counted)+t.past > 0
 }
 
-// sent starts the quiet period after an alert sent at now.
-func (t *Throttle) sent(now time.Time) {
-	t.quiet = now.Add(t.period)
-	t.counted = 0
+// send drops the listings counted that have ended by now and, when any are left, sends their alert: it returns their
+// count and starts the quiet period after it.
+func (t *Throttle) send(now time.Time) int {
+	for listing, ends := range t.counted {
+		if hasEnded(ends, now) {
+			delete(t.counted, listing)
+		}
+	}
+	count := len(t.counted) + t.past
+	if count > 0 {
+		t.quiet = now.Add(t.period)
+		clear(t.counted)
+		t.past = 0
+	}
+	return count
+}
+
+// hasEnded reports whether a listing that ends at ends, or never for the zero Time, has ended by now: a relay drops
+// an event after its expiration date (NIP-40), so it's still there at that second.
+func hasEnded(ends, now time.Time) bool {
+	return !ends.IsZero() && now.After(ends)
 }

@@ -378,6 +378,7 @@ func TestLimitsCheck(t *testing.T) {
 		{"no values", func(l *watch.Limits) { l.MaxValues = 0 }},
 		{"no word's bytes", func(l *watch.Limits) { l.MaxWordBytes = 0 }},
 		{"no pass's bytes", func(l *watch.Limits) { l.MaxPassBytes = 0 }},
+		{"no listing told apart", func(l *watch.Limits) { l.MaxCounted = 0 }},
 		{"no lifetime", func(l *watch.Limits) { l.MaxLifetime = 0 }},
 		{"a skew below zero", func(l *watch.Limits) { l.Skew = -time.Second }},
 		{"a lifetime and a skew past what a duration holds", func(l *watch.Limits) {
@@ -407,6 +408,7 @@ func TestDefaultLimits(t *testing.T) {
 		MaxPassBytes: 1024,
 		MaxLifetime:  30 * day,
 		Skew:         time.Minute,
+		MaxCounted:   32,
 	}
 	if got := watch.DefaultLimits(); got != want {
 		t.Errorf("DefaultLimits() = %+v, want %+v", got, want)
