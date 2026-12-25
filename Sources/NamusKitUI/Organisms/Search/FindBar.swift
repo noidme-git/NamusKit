@@ -31,8 +31,9 @@ import SwiftUI
 /// stands without the person moving there: a step at once; what the words found once typing has rested for a second,
 /// on the view's clock, so a person who types hears the count the words settled on, not one for each key; and Return
 /// at once, where there's no match after to go to. At accessibility text sizes the position and the buttons go under
-/// the field. The bar sits on the theme's bar surface, with the theme's spacing, and every part starts at the leading
-/// edge, so it mirrors in right-to-left languages; the up and down symbols don't turn.
+/// the field, and where they don't fit side by side there, the position goes on a line of its own above the buttons.
+/// The bar sits on the theme's bar surface, with the theme's spacing, and every part starts at the leading edge, so it
+/// mirrors in right-to-left languages; the up and down symbols don't turn.
 ///
 /// It writes to the log under "ui.find-bar": at debug, how many matches there are in bands, `none`, `one`, `few` up to
 /// 9, or `many`, or `searching` while the app hasn't counted them, as it appears and as that changes; at info, each
@@ -107,26 +108,24 @@ public struct FindBar: View {
                     }
                 }
             }
-            HStack(spacing: spacing) {
-                if let words = FindBarLook.shownWords(position) {
-                    Text(words)
-                        .textLook(FindBarLook.positionLook)
+            // The position beside the buttons where both fit; under the largest text, above them, on its own line.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: spacing) {
+                    positionWords(position)
                         .fixedSize()
-                        .viewAccessibility(FindBarLook.positionAccessibility(position))
+                    if theme.stacksContent {
+                        Spacer(minLength: 0)
+                    }
+                    buttons(position, events: events)
                 }
-                if theme.stacksContent {
-                    Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: spacing) {
+                    positionWords(position)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: spacing) {
+                        Spacer(minLength: 0)
+                        buttons(position, events: events)
+                    }
                 }
-                IconButton(Text(FindBarLook.previousWords), systemImage: FindBarLook.previousSymbol) {
-                    FindBarLook.previous(position, events: events, onPrevious: onPrevious)
-                }
-                .disabled(!position.hasPrevious)
-                .keyboardShortcut("g", modifiers: [.command, .shift])
-                IconButton(Text(FindBarLook.nextWords), systemImage: FindBarLook.nextSymbol) {
-                    FindBarLook.next(position, source: .button, events: events, onNext: onNext)
-                }
-                .disabled(!position.hasNext)
-                .keyboardShortcut("g", modifiers: .command)
             }
         }
         .padding(spacing)
@@ -147,6 +146,31 @@ public struct FindBar: View {
             awaited = nil
             announce(settled)
         }
+    }
+
+    /// Where the bar stands at `position`, as "2 of 12" or "No results", and nothing while there's nothing to say.
+    @ViewBuilder
+    private func positionWords(_ position: FindBarLook.Position) -> some View {
+        if let words = FindBarLook.shownWords(position) {
+            Text(words)
+                .textLook(FindBarLook.positionLook)
+                .viewAccessibility(FindBarLook.positionAccessibility(position))
+        }
+    }
+
+    /// The buttons to the match before and the match after `position`, each off where there's none that way.
+    @ViewBuilder
+    private func buttons(_ position: FindBarLook.Position, events: FindBarEvents) -> some View {
+        IconButton(Text(FindBarLook.previousWords), systemImage: FindBarLook.previousSymbol) {
+            FindBarLook.previous(position, events: events, onPrevious: onPrevious)
+        }
+        .disabled(!position.hasPrevious)
+        .keyboardShortcut("g", modifiers: [.command, .shift])
+        IconButton(Text(FindBarLook.nextWords), systemImage: FindBarLook.nextSymbol) {
+            FindBarLook.next(position, source: .button, events: events, onNext: onNext)
+        }
+        .disabled(!position.hasNext)
+        .keyboardShortcut("g", modifiers: .command)
     }
 
     /// Announces where the bar stands at `position`, in the reader's language: true where it said anything.
