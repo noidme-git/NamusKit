@@ -3,8 +3,6 @@ import SwiftUI
 import NamusKitUI
 #if os(macOS)
 import AppKit
-#else
-import UIKit
 #endif
 
 /// Draws a view off screen, at its ideal size, for the tests that look at what the kit's views draw.
@@ -21,51 +19,33 @@ import UIKit
 /// red came back as (255, 37, 0) and the solid family's danger red, #CF001D, as #CF1D1D. So the cache is tagged sRGB
 /// before the view is drawn into it, and every colour comes back as the kit drew it.
 ///
-/// On iOS it draws a hosting controller's layer, the controller in a window off screen, into an sRGB bitmap. There
+/// On iOS it draws a ``HostedView``, a hosting controller in a window off screen, into an sRGB bitmap. There
 /// `ImageRenderer` drops what sits under glass too, and stops the test process at a part the system draws for SwiftUI,
-/// such as a navigation stack (SwiftUI's "no current update to enqueue action to"). With no window, a hosting
-/// controller draws only its background, and its views never appear; `drawHierarchy(in:afterScreenUpdates:)` gets
-/// nothing back from the render server in a test process with no app. In a window its layer draws what glass holds
-/// and the system's parts with what they hold, and runs `onAppear`, as on screen.
+/// such as a navigation stack; `drawHierarchy(in:afterScreenUpdates:)` gets nothing back from the render server in a
+/// test process with no app.
 @MainActor
 package enum OffscreenDrawing {
     /// `view` drawn at its ideal size, or nil when it has no size or can't be drawn.
     ///
     /// It's drawn at `scale` pixels to the point, as a Retina display draws at 2, or at the display's own scale when
-    /// `scale` is nil. A given scale rounds the drawing's size up to whole points. The Mac lays the view out in that
-    /// size. iOS, whose text makes a view's ideal size a fraction of a point, keeps the view at its ideal size in the
-    /// drawing's top-leading corner, so its top and leading edges fall on whole pixels, as they do on the Mac.
+    /// `scale` is nil. The view is laid out in its ideal size rounded up to whole points, so it never has less room
+    /// than it asks for: on the Mac where a scale is given, and the Mac draws that size; on iOS always. Text on iOS
+    /// makes a view's ideal size a fraction of a point, so iOS lays the view out from the top-leading corner, and draws
+    /// its ideal size to the nearest pixel (``HostedView/image(scale:)``). A view that changes its size as it's laid
+    /// out is drawn at the size it settles at.
     package static func image(of view: some View, scale: Int? = nil) -> CGImage? {
         #if os(macOS)
         let host = NSHostingView(rootView: view)
-        let size = host.fittingSize
-        host.frame = CGRect(origin: .zero, size: scale == nil ? size : wholePoints(size))
-        host.layoutSubtreeIfNeeded()
+        IdealLayout.laidOut(rounded: scale != nil) {
+            host.fittingSize
+        } layOut: { room in
+            host.frame = CGRect(origin: .zero, size: room)
+            host.layoutSubtreeIfNeeded()
+        }
         return image(of: host, scale: scale)
         #else
-        let controller = UIHostingController(rootView: view)
-        controller.sizingOptions = .intrinsicContentSize
-        // Laid out with no safe area, as on the Mac: a window's takes in the phone's status bar and home indicator.
-        controller.safeAreaRegions = []
-        controller.view.backgroundColor = .clear
-        let size = controller.view.intrinsicContentSize
-        // A test process with no app has no scene, so the window is made without one, which iOS 26 deprecates.
-        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
-        window.rootViewController = controller
-        window.isHidden = false
-        defer {
-            window.isHidden = true
-            window.rootViewController = nil
-        }
-        controller.view.frame = window.bounds
-        controller.view.layoutIfNeeded()
-        return image(of: controller.view, size: scale == nil ? size : wholePoints(size), scale: scale)
+        return HostedView(view).image(scale: scale)
         #endif
-    }
-
-    /// `size` rounded up to whole points.
-    private static func wholePoints(_ size: CGSize) -> CGSize {
-        CGSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
     }
 
     #if os(macOS)
@@ -77,7 +57,7 @@ package enum OffscreenDrawing {
     /// anchor's end, or a row it scrolls to as it appears.
     package static func settledImage(of view: some View, scale: Int) -> CGImage? {
         let host = NSHostingView(rootView: view)
-        let windowed = WindowedView(host: host, size: wholePoints(host.fittingSize))
+        let windowed = WindowedView(host: host, size: IdealLayout.wholePoints(host.fittingSize))
         defer { windowed.close() }
         return image(of: host, scale: scale)
     }
@@ -109,21 +89,6 @@ package enum OffscreenDrawing {
             bytesPerRow: 0,
             bitsPerPixel: 0
         )
-    }
-    #else
-    /// `host` as it draws now, from the top-leading corner of a drawing `size` points large, in sRGB with eight bits
-    /// a channel, or nil when it has no size.
-    private static func image(of host: UIView, size: CGSize, scale: Int?) -> CGImage? {
-        guard !host.bounds.isEmpty else { return nil }
-        let format = UIGraphicsImageRendererFormat.preferred()
-        format.preferredRange = .standard
-        format.opaque = false
-        if let scale {
-            format.scale = CGFloat(scale)
-        }
-        return UIGraphicsImageRenderer(bounds: CGRect(origin: .zero, size: size), format: format).image { context in
-            host.layer.render(in: context.cgContext)
-        }.cgImage
     }
     #endif
 
