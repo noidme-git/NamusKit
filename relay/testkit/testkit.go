@@ -1,7 +1,8 @@
 // Package testkit is test support for the relay's packages: a clock a test moves by hand, a reader of random bytes
-// that are the same on every run, folders of files that go when the test ends, and the conformance files this module
-// and the Swift kits trade, written and read. Only tests and other test support import it, which the layout tests
-// check.
+// that are the same on every run, folders of files that go when the test ends, the conformance files this module and
+// the Swift kits trade, written and read, and what the fuzz tests share: the check that a fuzz test's seed corpus holds
+// a unit table's refusals, the check that a refusal keeps strict's bounds, and the keys a test plants that no refusal
+// may repeat. Only tests and other test support import it, which the layout tests check.
 //
 // Level: organism.
 // Test support.
