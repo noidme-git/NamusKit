@@ -137,12 +137,16 @@ func writeFiles(t *testing.T, canaries string) files {
  "host":{"provider":"example-cloud","region":"region-1","size":"small"},
  "hostnames":["relay.example.org","blobs.example.org"],
  "modules":[
-  {"module":"relay","port":7777,"nip11":{"name":"Sample relay"}},
-  {"module":"gate","profile":"profiles/gate.json","port":7778,"route":`+route("relay.example.org", "/")+`},
-  {"module":"policy","profile":"profiles/policy.json"},
-  {"module":"search","profile":"profiles/search.json","port":7779,"route":`+route("relay.example.org", "/search")+`},
-  {"module":"blob","port":7780,"route":`+route("blobs.example.org", "/")+`,"apps":`+apps+`},
-  {"module":"push","port":7781,"route":`+route("relay.example.org", "/push/v1")+`,"apps":`+apps+`}],
+  {"module":"relay","data":"/var/lib/sample/relay","port":7777,"nip11":{"name":"Sample relay"}},
+  {"module":"gate","data":"/var/lib/sample/gate","profile":"profiles/gate.json","port":7778,
+   "route":`+route("relay.example.org", "/")+`},
+  {"module":"policy","data":"/var/lib/sample/policy","profile":"profiles/policy.json"},
+  {"module":"search","data":"/var/lib/sample/search","profile":"profiles/search.json","port":7779,
+   "route":`+route("relay.example.org", "/search")+`},
+  {"module":"blob","data":"/var/lib/sample/blob","port":7780,"route":`+route("blobs.example.org", "/")+`,
+   "apps":`+apps+`},
+  {"module":"push","data":"/var/lib/sample/push","port":7781,"route":`+route("relay.example.org", "/push/v1")+`,
+   "apps":`+apps+`}],
  `+canaries+`
  "secrets":{"monitor-key":"`+f.key+`","alerts-webhook":"`+f.webhook+`","alerts-token":"`+token+`"}}`, 0o644)
 	return f
