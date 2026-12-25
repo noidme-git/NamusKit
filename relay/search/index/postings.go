@@ -34,3 +34,12 @@ func (p postings) find(e *entry) (int, bool) {
 		return cmp.Compare(held.slot, slot)
 	})
 }
+
+// takeOut takes e out of the list lists keeps under key, and the key out when its list is left empty.
+func takeOut[K comparable](lists map[K]postings, key K, e *entry) {
+	if list := lists[key].without(e); len(list) > 0 {
+		lists[key] = list
+	} else {
+		delete(lists, key)
+	}
+}

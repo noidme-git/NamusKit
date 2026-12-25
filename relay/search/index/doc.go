@@ -18,6 +18,10 @@
 // each spec's value, or a whole number in its range. Search gives no more than the filter's limit; Count counts every
 // document found.
 //
+// A document that gives an expiration (NIP-40) goes at it, on the clock the index is made with: the documents that
+// expire sit in a min-heap, the first to expire on top, and each call first drops those whose time has come, at it
+// or after. Put doesn't take a document that has expired already.
+//
 // It works in memory, with no I/O and no logging, and takes the time from the clock it's made with. Goroutines may
 // share an Index: each call holds it alone while it runs.
 //

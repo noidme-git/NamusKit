@@ -13,26 +13,28 @@ import (
 
 // Index holds a search relay's documents and finds those a query asks for. Make one with New.
 type Index struct {
-	ranker  rank.Ranker
-	now     func() time.Time
-	lock    sync.Mutex
-	next    int                      // the slot of the next document taken
-	held    map[nostr.Address]*entry // the document held at each address
-	all     postings                 // every document held
-	words   map[string]postings      // the documents whose fields hold each word key, in any field
-	lengths map[doc.Field]int        // how many words each field holds, over every document held
-	topics  map[string]postings      // the documents with each topic (t): a category, or one of its ancestors
-	cells   map[string]postings      // the documents with each cell (g), at every length they give
-	labels  map[label]postings       // the documents with each label in the namespace (l)
-	prices  []*entry                 // the documents with a price, as byPrice orders them
+	ranker   rank.Ranker
+	now      func() time.Time
+	lock     sync.Mutex
+	next     int                      // the slot of the next document taken
+	held     map[nostr.Address]*entry // the document held at each address
+	all      postings                 // every document held
+	words    map[string]postings      // the documents whose fields hold each word key, in any field
+	lengths  map[doc.Field]int        // how many words each field holds, over every document held
+	topics   map[string]postings      // the documents with each topic (t): a category, or one of its ancestors
+	cells    map[string]postings      // the documents with each cell (g), at every length they give
+	labels   map[label]postings       // the documents with each label in the namespace (l)
+	prices   []*entry                 // the documents with a price, as byPrice orders them
+	expiries expiries                 // the documents that expire, the first to expire on top
 }
 
 // entry is one document the index holds.
 type entry struct {
-	slot   int // when the index took it, counted from 0: the order every list of documents keeps
-	doc    doc.Doc
-	price  float64 // its price's amount, as a number, when priced
-	priced bool    // whether it has a price
+	slot     int // when the index took it, counted from 0: the order every list of documents keeps
+	doc      doc.Doc
+	price    float64 // its price's amount, as a number, when priced
+	priced   bool    // whether it has a price
+	expiring int     // its place among the expiries, or notExpiring
 }
 
 // New makes an empty index that orders what it finds with ranker, made by rank.New, and takes the time from now. It
@@ -60,17 +62,24 @@ type Outcome string
 const (
 	// Added is a document the index holds now, at an address that held none.
 	Added Outcome = "added"
+	// Expired is a document that has expired (NIP-40), which the index doesn't take.
+	Expired Outcome = "expired"
 )
 
 // Outcomes lists every Outcome, so a program can name a counter for each before it counts.
 func Outcomes() []Outcome {
-	return []Outcome{Added}
+	return []Outcome{Added, Expired}
 }
 
 // Put takes d, a document doc.Builder made, and says what it did with it.
 func (x *Index) Put(d doc.Doc) Outcome {
 	x.lock.Lock()
 	defer x.lock.Unlock()
+	now := x.now()
+	x.sweep(now)
+	if expired(d, now) {
+		return Expired
+	}
 	x.hold(d)
 	return Added
 }
@@ -81,6 +90,7 @@ func (x *Index) Search(q query.Query) []rank.Score {
 	x.lock.Lock()
 	defer x.lock.Unlock()
 	now := x.now()
+	x.sweep(now)
 	request := rank.Request{Words: lookups(q), Order: rank.Order(q.Sort), Centre: q.Near}
 	stats := x.stats(request.Words)
 	found := x.find(q)
@@ -99,12 +109,13 @@ func (x *Index) Search(q query.Query) []rank.Score {
 func (x *Index) Count(q query.Query) int {
 	x.lock.Lock()
 	defer x.lock.Unlock()
+	x.sweep(x.now())
 	return len(x.find(q))
 }
 
 // hold takes d into every list it belongs in, after every document held before it.
 func (x *Index) hold(d doc.Doc) {
-	e := &entry{slot: x.next, doc: d}
+	e := &entry{slot: x.next, doc: d, expiring: notExpiring}
 	e.price, e.priced = amount(d.Price)
 	x.next++
 	x.held[d.Address] = e
@@ -128,6 +139,37 @@ func (x *Index) hold(d doc.Doc) {
 		at, _ := slices.BinarySearchFunc(x.prices, e, byPrice)
 		x.prices = slices.Insert(x.prices, at, e)
 	}
+	x.expire(e)
+}
+
+// drop takes e out of every list hold put it in.
+func (x *Index) drop(e *entry) {
+	d := e.doc
+	delete(x.held, d.Address)
+	x.all = x.all.without(e)
+	for _, key := range keysOf(d) {
+		takeOut(x.words, key, e)
+	}
+	for field, words := range d.Words {
+		if x.lengths[field] -= len(words); x.lengths[field] == 0 {
+			delete(x.lengths, field)
+		}
+	}
+	for _, topic := range distinct(d.Topics) {
+		takeOut(x.topics, topic, e)
+	}
+	for _, cell := range distinct(d.Cells) {
+		takeOut(x.cells, cell, e)
+	}
+	for _, text := range distinct(d.Labels) {
+		takeOut(x.labels, labelOf(text), e)
+	}
+	if e.priced {
+		if at, found := slices.BinarySearchFunc(x.prices, e, byPrice); found {
+			x.prices = slices.Delete(x.prices, at, at+1)
+		}
+	}
+	x.unexpire(e)
 }
 
 // stats are what a ranking knows of the documents held, for the word keys words.
