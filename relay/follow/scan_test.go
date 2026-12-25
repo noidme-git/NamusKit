@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -44,8 +43,9 @@ func TestMain(m *testing.M) {
 // without exec leaves one, handing it the writing end of the pipe lifeline in folder, and records its process ID in
 // holder.json. Then, when folder holds events.json, it prints the events stored there that its last
 // argument, a filter, matches, one JSON line each, as followtest's Source reads them: newest first, as many as the
-// filter's limit keeps; or else it prints out as it is. Then it waits to be killed when folder holds hang, and exits
-// with the status exit gives, or 0.
+// filter's limit keeps; or else it prints out as it is. Then, when folder holds the pipe hang, it waits on it as the
+// holder waits on release (waitOnPipe), until it's killed or the test that made hang ends, so it never outlives the
+// test either. It exits with the status exit gives, or 0.
 func fakeScan(folder string) int {
 	record := func(name string, value any) {
 		written, _ := json.Marshal(value)
@@ -90,10 +90,10 @@ func fakeScan(folder string) int {
 	} else if out, err := os.ReadFile(filepath.Join(folder, "out")); err == nil {
 		_, _ = os.Stdout.Write(out)
 	}
-	if _, err := os.Stat(filepath.Join(folder, "hang")); err == nil {
-		killed := make(chan os.Signal, 1)
-		signal.Notify(killed, syscall.SIGTERM)
-		<-killed
+	if info, err := os.Stat(filepath.Join(folder, "hang")); err == nil {
+		if info.Mode()&os.ModeNamedPipe == 0 || waitOnPipe(filepath.Join(folder, "hang")) != nil {
+			return 9
+		}
 	}
 	if status, err := os.ReadFile(filepath.Join(folder, "exit")); err == nil && len(status) == 1 {
 		return int(status[0] - '0')
@@ -101,20 +101,25 @@ func fakeScan(folder string) int {
 	return 0
 }
 
-// holdOutput is a process a fake scan started, which holds the scan's output open, writing nothing, while the pipe
-// release in folder has a writer: it ends once the test that made release closes its writing end, or at once when
-// none is left as it opens the pipe, as when the test ended before it got there, however it ended, since the kernel
-// closes a dead process's files. Whether or not the scan was killed, it never outlives the test.
+// holdOutput is a process a fake scan started, which holds the scan's output open, writing nothing, while it waits on
+// the pipe release in folder (waitOnPipe). Whether or not the scan was killed, it never outlives the test.
 func holdOutput(folder string) int {
-	release, err := openToRead(filepath.Join(folder, "release"))
-	if err != nil {
-		return 9
-	}
-	defer syscall.Close(release)
-	if readToEnd(release) != nil {
+	if waitOnPipe(filepath.Join(folder, "release")) != nil {
 		return 9
 	}
 	return 0
+}
+
+// waitOnPipe waits while the pipe at path has a writer: it reads the pipe until the test that made it closes its
+// writing end, or ends at once when none is left as it opens the pipe, as when the test ended before it got there,
+// however it ended, since the kernel closes a dead process's files.
+func waitOnPipe(path string) error {
+	fd, err := openToRead(path)
+	if err != nil {
+		return err
+	}
+	defer syscall.Close(fd)
+	return readToEnd(fd)
 }
 
 // fakeScanScript is a fake scan's script: the files fakeScan reads, by name, written into a new folder.
@@ -303,12 +308,15 @@ func TestAScanEndsWhenItsContextDoes(t *testing.T) {
 		{name: "a process its command started still holds its output", held: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			source, folder := scanSource(t, fakeScanScript{"out": printed(event(1, note, 1)), "hang": ""},
-				[]string{"scan"}, follow.ScanOptions{})
+			source, folder := scanSource(t, fakeScanScript{"out": printed(event(1, note, 1))}, []string{"scan"},
+				follow.ScanOptions{})
+			// The test holds hang's writing end until it ends, and the scan waits on hang till it's killed.
+			hang := openPipe(t, folder, "hang")
+			t.Cleanup(func() { _ = hang.Close() })
 			if test.held {
 				holderEnded := watchHolder(t, folder)
 				// The test holds the pipe's writing end until it ends, and the holder the scan's output till then.
-				writer := openRelease(t, folder)
+				writer := openPipe(t, folder, "release")
 				t.Cleanup(func() {
 					_ = writer.Close()
 					holderEnded()
@@ -337,88 +345,99 @@ func TestAScanEndsWhenItsContextDoes(t *testing.T) {
 	}
 }
 
-// holderLimit is how long a test waits for a fake scan's holder to do what it waits for, at most: far longer than it
-// takes, so only a holder that never does it reaches it.
+// holderLimit is how long a test waits for a fake scan, or its holder, to do what it waits for, at most: far longer
+// than it takes, so only one that never does it reaches it.
 const holderLimit = 10 * time.Second
 
-func TestAFakeScansHolderEndsWithTheTestThatMadeIt(t *testing.T) {
-	t.Run("with no writer left it ends at once, as when its test ended before it opened the pipe", func(t *testing.T) {
-		folder := t.TempDir()
-		if err := syscall.Mkfifo(filepath.Join(folder, "release"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		expectHolderEnds(t, startHolder(t, folder))
-	})
-	t.Run("it reads the pipe while its test holds the writing end, and ends once that closes", func(t *testing.T) {
-		folder := t.TempDir()
-		writer := openRelease(t, folder)
-		holder := startHolder(t, folder)
-		// More than a pipe buffers, so the write ends only once the holder has read most of it.
-		written := make(chan error, 1)
-		go func() {
-			_, err := writer.Write(make([]byte, 1<<20))
-			written <- err
-		}()
-		select {
-		case err := <-written:
-			if err != nil {
-				t.Fatalf("writing to the pipe: %v", err)
-			}
-		case <-time.After(holderLimit):
-			_ = writer.Close()
-			_ = holder.Process.Kill()
-			_ = holder.Wait()
-			t.Fatalf("the holder didn't read the pipe while it had a writer")
-		}
-		_ = writer.Close()
-		expectHolderEnds(t, holder)
-	})
+func TestAFakeScanAndItsHolderEndWithTheTestThatMadeThem(t *testing.T) {
+	for _, fake := range []struct {
+		name string // the process that waits on a pipe its test holds
+		flag string // the flag the test binary plays it with
+		pipe string // the pipe in its folder it waits on
+	}{
+		{name: "a holder", flag: holderFlag, pipe: "release"},
+		{name: "a scan that hangs", flag: fakeScanFlag, pipe: "hang"},
+	} {
+		t.Run(fake.name+" with no writer left ends at once, as when its test ended before it opened the pipe",
+			func(t *testing.T) {
+				folder := t.TempDir()
+				if err := syscall.Mkfifo(filepath.Join(folder, fake.pipe), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				expectEnds(t, startFake(t, fake.flag, folder))
+			})
+		t.Run(fake.name+" reads the pipe while its test holds the writing end, and ends once that closes",
+			func(t *testing.T) {
+				folder := t.TempDir()
+				writer := openPipe(t, folder, fake.pipe)
+				process := startFake(t, fake.flag, folder)
+				// More than a pipe buffers, so the write ends only once the process has read most of it.
+				written := make(chan error, 1)
+				go func() {
+					_, err := writer.Write(make([]byte, 1<<20))
+					written <- err
+				}()
+				select {
+				case err := <-written:
+					if err != nil {
+						t.Fatalf("writing to the pipe: %v", err)
+					}
+				case <-time.After(holderLimit):
+					_ = writer.Close()
+					_ = process.Process.Kill()
+					_ = process.Wait()
+					t.Fatalf("it didn't read the pipe while it had a writer")
+				}
+				_ = writer.Close()
+				expectEnds(t, process)
+			})
+	}
 }
 
-// openRelease makes the pipe release in folder and opens it to read and write, so the open waits for no other end:
-// the writing end a test holds for as long as a fake scan's holder there holds the scan's output.
-func openRelease(t *testing.T, folder string) *os.File {
+// openPipe makes the pipe name in folder and opens it to read and write, so the open waits for no other end: the
+// writing end a test holds for as long as a fake scan there waits on hang, or its holder holds the scan's output.
+func openPipe(t *testing.T, folder, name string) *os.File {
 	t.Helper()
-	release := filepath.Join(folder, "release")
-	if err := syscall.Mkfifo(release, 0o600); err != nil {
+	pipe := filepath.Join(folder, name)
+	if err := syscall.Mkfifo(pipe, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	writer, err := os.OpenFile(release, os.O_RDWR, 0)
+	writer, err := os.OpenFile(pipe, os.O_RDWR, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return writer
 }
 
-// startHolder starts the holder a fake scan reading folder starts, as a process of its own.
-func startHolder(t *testing.T, folder string) *exec.Cmd {
+// startFake starts the test binary as the process flag plays, reading folder, as a process of its own.
+func startFake(t *testing.T, flag, folder string) *exec.Cmd {
 	t.Helper()
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	holder := exec.Command(self, holderFlag+folder)
-	if err := holder.Start(); err != nil {
+	process := exec.Command(self, flag+folder)
+	if err := process.Start(); err != nil {
 		t.Fatal(err)
 	}
-	return holder
+	return process
 }
 
-// expectHolderEnds waits for holder to exit, as it does with no writer left on its pipe, and kills it and fails the
-// test when it hasn't within holderLimit, or exits with a failure.
-func expectHolderEnds(t *testing.T, holder *exec.Cmd) {
+// expectEnds waits for process to exit, as it does with no writer left on the pipe it waits on, and kills it and
+// fails the test when it hasn't within holderLimit, or exits with a failure.
+func expectEnds(t *testing.T, process *exec.Cmd) {
 	t.Helper()
 	exited := make(chan error, 1)
-	go func() { exited <- holder.Wait() }()
+	go func() { exited <- process.Wait() }()
 	select {
 	case err := <-exited:
 		if err != nil {
-			t.Errorf("the holder ended with %v, want status 0", err)
+			t.Errorf("it ended with %v, want status 0", err)
 		}
 	case <-time.After(holderLimit):
-		_ = holder.Process.Kill()
+		_ = process.Process.Kill()
 		<-exited
-		t.Errorf("the holder was still running %v after its pipe had no writer left", holderLimit)
+		t.Errorf("it was still running %v after its pipe had no writer left", holderLimit)
 	}
 }
 
