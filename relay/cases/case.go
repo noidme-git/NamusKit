@@ -16,8 +16,8 @@ import (
 // decoder asks.
 type Case struct {
 	// ID is the case's raw identifier: the report's ID as the reporter's device made it, for a report, or one the
-	// operator makes. It's 1 to 128 bytes of UTF-8, compared as it is, and never shown: people quote the ticket
-	// number worked out from it.
+	// operator makes, as one of the relay's own modules does under the prefix reserved for it (IsReservedID). It's 1
+	// to 128 bytes of UTF-8, compared as it is, and never shown: people quote the ticket number worked out from it.
 	ID string
 	// Kind is what the case is.
 	Kind Kind
