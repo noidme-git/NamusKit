@@ -135,6 +135,17 @@ func checkWatch(t *testing.T, input areaWatchInput, expect areaWatchExpect) {
 // body a device that sent it anyway would write, as the kit writes every other.
 func checkRefusedWatch(t *testing.T, input areaWatchInput) {
 	t.Helper()
+	_, err := watch.Parse(bodyOf(t, input), time.Unix(input.Now, 0), kitLimits())
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !slices.Equal(refusals, strict.Errors{at("$.expires", nostr.OutOfRange)}) {
+		t.Fatalf("Parse: %v; want the end refused, out of range", err)
+	}
+}
+
+// bodyOf is the body of a registration as the kit writes it: its end its lifetime from its time, and its quiet
+// period no longer than its lifetime.
+func bodyOf(t *testing.T, input areaWatchInput) []byte {
+	t.Helper()
 	body, err := json.Marshal(map[string]any{
 		"cells":              input.Cells,
 		"expires":            input.Now + input.LifetimeSeconds,
@@ -148,15 +159,76 @@ func checkRefusedWatch(t *testing.T, input areaWatchInput) {
 	if err != nil {
 		t.Fatalf("its body: %v", err)
 	}
-	_, err = watch.Parse(body, time.Unix(input.Now, 0), kitLimits())
-	var refusals strict.Errors
-	if !errors.As(err, &refusals) || !slices.Equal(refusals, strict.Errors{at("$.expires", nostr.OutOfRange)}) {
-		t.Fatalf("Parse: %v; want the end refused, out of range", err)
-	}
+	return body
 }
 
 // sameItems reports whether two lists hold the same items, whatever their order: a watch's topics, labels and kinds
 // are sets, which the kit sends sorted.
 func sameItems[T cmp.Ordered](got, want []T) bool {
 	return slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(want)))
+}
+
+// coveringInput is a circle the kit covers: its centre, its radius in metres, the cells' length and the most cells.
+type coveringInput struct {
+	Operation    string  `json:"operation"`
+	Latitude     float64 `json:"latitude"`
+	Longitude    float64 `json:"longitude"`
+	RadiusMeters float64 `json:"radiusMeters"`
+	Length       int     `json:"length"`
+	Limit        int     `json:"limit"`
+}
+
+// coveringExpect is the cells of the kit's covering, in its order.
+type coveringExpect struct {
+	Cells []string `json:"cells"`
+}
+
+// coveringsWithCells are the geohash area's coverings that make cells: what a watch of an area holds. A covering past
+// its limit makes none, and a device covers its area at a coarser length instead.
+func coveringsWithCells(t *testing.T) vectors.Area {
+	t.Helper()
+	area := vectors.Require(t, "geohash")
+	var coverings []vectors.Case
+	for _, c := range area.Cases {
+		var input struct {
+			Operation string `json:"operation"`
+		}
+		var expect struct {
+			Cells []string `json:"cells"`
+		}
+		if err := json.Unmarshal(c.Input, &input); err != nil {
+			t.Fatalf("case %q: its operation: %v", c.Name, err)
+		}
+		if err := json.Unmarshal(c.Expect, &expect); err != nil {
+			t.Fatalf("case %q: its cells: %v", c.Name, err)
+		}
+		if input.Operation == "covering" && expect.Cells != nil {
+			coverings = append(coverings, c)
+		}
+	}
+	if len(coverings) == 0 {
+		t.Fatal("the geohash area has no covering that makes cells")
+	}
+	area.Cases = coverings
+	return area
+}
+
+// A matcher with its default limits takes a watch of every covering the kit makes, and keeps its cells in the
+// covering's order. The kit has written the area, so a run without it fails.
+func TestCoveringCellsVectors(t *testing.T) {
+	coveringsWithCells(t).Run(t, func(t *testing.T, c vectors.Case) {
+		var input coveringInput
+		var expect coveringExpect
+		c.Decode(t, &input, &expect)
+		registration := areaWatchInput{Cells: expect.Cells, Topics: []string{}, Labels: []string{},
+			LabelNamespace: "ugc", Kinds: []int{30402}, QuietPeriodSeconds: 900, LifetimeSeconds: 86400,
+			Now: 1_800_000_000, Pass: "+/8AAQ=="}
+		got, err := watch.Parse(bodyOf(t, registration), time.Unix(registration.Now, 0), watch.DefaultLimits())
+		if err != nil {
+			t.Fatalf("Parse of a watch of the covering's %d cells: %v", len(expect.Cells), err)
+		}
+		if !slices.Equal(got.Cells, expect.Cells) {
+			t.Fatalf("Cells = %q, want the covering's %q", got.Cells, expect.Cells)
+		}
+	})
 }
