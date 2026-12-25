@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "detectors": [
+    {"id": "phone", "type": "digits", "class": "contact", "minRun": 10, "numberWords": ["numbers.en"]},
+    {"id": "email", "type": "email", "class": "contact", "spelledForms": ["ats.en"]},
+    {"id": "links", "type": "links", "class": "link", "schemes": ["http", "https"], "tlds": ["tlds"],
+      "spelledForms": ["dots.en"], "allowedHosts": ["example.org"]},
+    {"id": "reserved", "type": "reservedNames", "class": "reserved-name", "lists": ["reserved.en"]}
+  ],
+  "lists": {
+    "numbers.en": [
+      {"text": "zero", "value": 0}, {"text": "one", "value": 1}, {"text": "two", "value": 2},
+      {"text": "three", "value": 3}, {"text": "four", "value": 4}, {"text": "five", "value": 5},
+      {"text": "six", "value": 6}, {"text": "seven", "value": 7}, {"text": "eight", "value": 8},
+      {"text": "nine", "value": 9}
+    ],
+    "ats.en": ["at"],
+    "tlds": ["com", "net", "org", "info", "biz", "io"],
+    "dots.en": ["dot com", "dot net", "dot org"],
+    "reserved.en": ["admin", "administrator", "moderator", "support", "help desk", "official", "staff"]
+  }
+}

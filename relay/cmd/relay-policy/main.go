@@ -52,7 +52,7 @@
 // and the faults' JSON paths, its facts and its ban list log what they recover from, and it logs why it couldn't write
 // a ticket draft, none naming a key, an address or an event.
 //
-// The kit gives a profile to start from, in relay/templates/policy:
+// The kit gives profiles to start from, in relay/templates/policy:
 //
 //   - private-mailbox.json, for a relay that keeps private messages: gift wraps (NIP-59, kind 1059) with one
 //     recipient's key in a p tag and at most eight tags, dated up to three days back, as NIP-59 dates them, and
@@ -62,6 +62,11 @@
 //     address only their author's own, with 1 KiB of reason. It asks no proof of work, reads no content, and gives each
 //     refusal's rule in the rules' own words. Last, it lets the clients on one network write 60 events at once, then 3
 //     a second, so an event an earlier rule refuses spends none of a network's tokens.
+//   - public-listings.json, for a relay that keeps public listings (NIP-99, kind 30402) and what goes with them:
+//     profiles (kind 0), deletions (kind 5), requests to vanish (NIP-62, kind 62), moderators' labels (NIP-32, kind
+//     1985), block lists (NIP-51, kind 10000) and the operators' documents (kind 30078). Its notes mark the values a
+//     relay picks for itself, and its lists folder holds the text screen its content rule reads and the key lists its
+//     rules name, to fill in. It runs with --catalogue and --drafts.
 //
 // It exits 0 once the relay closes its input; 1 when it can't start, such as for a profile that doesn't build, whose
 // faults it writes each at its JSON path, and when reading its input, writing its output or closing its facts fails;

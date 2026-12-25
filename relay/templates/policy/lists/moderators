@@ -1,0 +1,3 @@
+# The relay's moderators' public keys, one a line, as 64 lowercase hex digits; a blank line and a line starting
+# with "#" hold none. The public-listings profile takes labels (kind 1985) only from these keys. It ships with
+# none, so no key may until the relay lists its own.
