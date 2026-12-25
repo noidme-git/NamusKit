@@ -4,8 +4,9 @@ import SwiftUI
 /// A menu that chooses how results are ordered: "Sort: Price: low to high".
 ///
 /// Its button shows the sort symbol and the order chosen, in the accent's text colour, and opens the system's menu,
-/// where the orders are listed with a checkmark on the chosen one. The button's words keep room for the marks
-/// Devanagari, Tamil and Telugu draw past their lines. The orders and their words are the app's; the kit does no
+/// where the orders are listed with a checkmark on the chosen one. At accessibility text sizes the order goes under the
+/// symbol, so its words have the button's width. The button's words keep room for the marks Devanagari, Tamil and
+/// Telugu draw past their lines. The orders and their words are the app's; the kit does no
 /// sorting.
 ///
 /// ```swift
@@ -30,7 +31,8 @@ import SwiftUI
 /// Don't use it to filter results: filters narrow what shows, and are chosen with chips or a filter sheet. Don't use
 /// it for actions: that's a menu of buttons.
 ///
-/// - Made of: a system `Menu` holding an inline `Picker`, and an ``Icon`` with the chosen order in a text role,
+/// - Made of: a system `Menu` holding an inline `Picker`, and an ``Icon`` with the chosen order in a text role, side
+///   by side as ``ResolvedTheme/sideBySideLayout(alignment:spacing:stackedSpacing:stackedAlignment:)`` lays them out,
 ///   inside a ``TextMarkRoom``.
 /// - Used by: an app's results and list headers.
 public struct SortMenu: View {
@@ -109,7 +111,8 @@ public struct SortMenu: View {
 }
 
 /// What a sort menu shows before it opens: its symbol, then the order chosen, or "Sort" where none of its options is,
-/// in the accent's colour.
+/// in the accent's colour; at accessibility text sizes the words go under the symbol, as the kit's parts side by side
+/// do, so they have the button's width.
 struct SortMenuLabel: View {
     /// The words of the order chosen; nil where none of the options is chosen.
     let chosen: Text?
@@ -118,7 +121,8 @@ struct SortMenuLabel: View {
 
     var body: some View {
         let tokens = theme.components.sortMenu
-        HStack(spacing: theme.spacing.xSmall) {
+        let layout = theme.sideBySideLayout(spacing: theme.spacing.xSmall, stackedSpacing: theme.spacing.xxSmall)
+        layout {
             Icon(systemImage: tokens.systemImage ?? SortMenuLook.symbol, coloring: .inherited)
             (chosen ?? Text(SortMenuLook.sortWords))
                 .lineLimit(theme.labelLineLimit)
