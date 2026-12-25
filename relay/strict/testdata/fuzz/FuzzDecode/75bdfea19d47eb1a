@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"a\",\"ID\":\"b\",\"kind\":1,\"kind\":2}")
