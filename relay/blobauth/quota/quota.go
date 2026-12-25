@@ -64,7 +64,9 @@ type Upload struct {
 	Key string
 	// From is the address the upload comes from, as the server's listener sees it, or its trusted proxy says.
 	From netip.Addr
-	// Bytes is the blob's size, as the request says it before its bytes arrive. Zero is an empty blob.
+	// Bytes is the blob's size, as the request declares it before its bytes arrive, such as its Content-Length. Zero
+	// is an empty blob. The quota counts this many bytes and no more, so the server reads no more of the body than
+	// this: a body that ran past it would store bytes no allowance and no cap counted.
 	Bytes int
 }
 
