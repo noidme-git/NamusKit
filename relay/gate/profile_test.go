@@ -92,7 +92,7 @@ func TestGoldenProfiles(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.file, func(t *testing.T) {
-			got, err := gate.ParseProfile(golden(t, test.file), profileScope)
+			got, err := parseProfile(t, golden(t, test.file), profileScope)
 			if err != nil {
 				t.Fatalf("ParseProfile: %v", err)
 			}
@@ -216,7 +216,7 @@ func TestProfileFaults(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			profile, err := gate.ParseProfile([]byte(test.profile), test.scope)
+			profile, err := parseProfile(t, []byte(test.profile), test.scope)
 			var got strict.Errors
 			if !errors.As(err, &got) {
 				t.Fatalf("ParseProfile = %+v, %v; want refusals %v", profile, err, test.want)
@@ -232,11 +232,11 @@ func TestProfileFaults(t *testing.T) {
 }
 
 func TestProfileReason(t *testing.T) {
-	mailbox, err := gate.ParseProfile(golden(t, "mailbox.json"), profileScope)
+	mailbox, err := parseProfile(t, golden(t, "mailbox.json"), profileScope)
 	if err != nil {
 		t.Fatalf("ParseProfile: %v", err)
 	}
-	listings, err := gate.ParseProfile(golden(t, "listings.json"), profileScope)
+	listings, err := parseProfile(t, golden(t, "listings.json"), profileScope)
 	if err != nil {
 		t.Fatalf("ParseProfile: %v", err)
 	}
@@ -265,15 +265,15 @@ func TestProfileReason(t *testing.T) {
 // budget's; naming its rule, and for a pace its wait as the retry, when the profile's refusals name their rules; and
 // with neither when they don't, the text a relay sent before it named its rules, which reads back as it is.
 func TestProfileBudgetReason(t *testing.T) {
-	mailbox, err := gate.ParseProfile(golden(t, "mailbox.json"), profileScope)
+	mailbox, err := parseProfile(t, golden(t, "mailbox.json"), profileScope)
 	if err != nil {
 		t.Fatalf("ParseProfile: %v", err)
 	}
-	listings, err := gate.ParseProfile(golden(t, "listings.json"), profileScope)
+	listings, err := parseProfile(t, golden(t, "listings.json"), profileScope)
 	if err != nil {
 		t.Fatalf("ParseProfile: %v", err)
 	}
-	quiet, err := gate.ParseProfile([]byte(`{"v":1,"read":[{"who":"anyone"}],"write":[{"who":"anyone"}],`+
+	quiet, err := parseProfile(t, []byte(`{"v":1,"read":[{"who":"anyone"}],"write":[{"who":"anyone"}],`+
 		`"reasons":{"ruleRefs":false},"words":{"budget.reads":"slow down"},`+
 		`"budget":{"readsPerNetwork":{"count":60,"per":"20s"}}}`), profileScope)
 	if err != nil {
