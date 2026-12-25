@@ -197,7 +197,8 @@ struct LiveLocationModelTests {
         await world.clock.waitForSleepers(count: 2)
         world.clock.advance(by: minute * 15)
         #expect(await eventually { model.shares.first?.phase == .ended(.expired) })
-        #expect(world.sender.sent.last?.endReason == .expired)
+        // The share shows it ended, then sends its end.
+        #expect(await eventually { world.sender.sent.last?.endReason == .expired })
     }
 
     @Test("A share ends when the person takes the permission away")
@@ -205,7 +206,7 @@ struct LiveLocationModelTests {
         let model = try await sharing()
         world.source.setAuthorization(LocationAuthorization(access: .denied))
         #expect(await eventually { model.shares.first?.phase == .ended(.authorizationRevoked) })
-        #expect(world.sender.sent.last?.endReason == .authorizationRevoked)
+        #expect(await eventually { world.sender.sent.last?.endReason == .authorizationRevoked })
     }
 
     @Test("A recipient whose share ended can be shared with again, and the ended one goes")
