@@ -176,6 +176,7 @@ public actor PushPassBook {
             boundKey == nil || client.configuration.appID != nil,
             "A public pass carries the app's ID: name it in the push relay's configuration."
         )
+        let binding = boundKey.flatMap { publicBinding(boundTo: $0) }
         // Checked before the key is read, so leaving the relay makes no key, and again after, so a call that waited for
         // the key while a withdrawal began makes nothing either.
         try refuseWhileWithdrawing()
@@ -189,14 +190,14 @@ public actor PushPassBook {
             throw .audienceRevoked
         }
         let time = relayNow
-        if let given = state.given[carried], given.pass.classes == classes, given.boundKey == boundKey,
+        if let given = state.given[carried], given.pass.classes == classes, given.binding == binding,
            !isDue(given, of: carried, in: state, at: time) {
             log.debug("Gave the pass made before")
             return given.pass
         }
         let pass: PushPass
         do {
-            pass = try make(for: carried, classes: classes, boundTo: boundKey, with: key, in: &state, at: time)
+            pass = try make(for: carried, classes: classes, binding: binding, with: key, in: &state, at: time)
         } catch {
             log.warning("Couldn't make a pass: \(error)")
             throw error
@@ -214,7 +215,8 @@ public actor PushPassBook {
     /// another key is due.
     ///
     /// - Returns: The passes made again, by audience. A pass that couldn't be made again, as before the device has a
-    ///   token, stays due and is made at a later call.
+    ///   token, or the public pass while the client's configuration names no app ID, stays due and is made at a later
+    ///   call.
     public func renewDue() async -> [PassAudience: PushPass] {
         await sendLines()
         await checkForFreshStart()
@@ -229,9 +231,9 @@ public actor PushPassBook {
     /// - Parameters:
     ///   - alert: The device's alert token, as lowercase hex; nil for none.
     ///   - voip: The device's VoIP token, as lowercase hex; nil for none.
-    /// - Returns: The passes made again, by audience, to send again to their holders. A token that isn't hex, or is
-    ///   longer than a pass carries, counts as none. Once the book has begun leaving the relay in a data wipe, it keeps
-    ///   no token and makes nothing.
+    /// - Returns: The passes made again, by audience, to send again to their holders. A pass that couldn't be made
+    ///   again stays due, as ``renewDue()`` says. A token that isn't hex, or is longer than a pass carries, counts as
+    ///   none. Once the book has begun leaving the relay in a data wipe, it keeps no token and makes nothing.
     public func tokensChanged(alert: String?, voip: String?) async -> [PassAudience: PushPass] {
         guard !isWithdrawing else {
             log.debug("Kept no push tokens: the book is leaving the push relay")

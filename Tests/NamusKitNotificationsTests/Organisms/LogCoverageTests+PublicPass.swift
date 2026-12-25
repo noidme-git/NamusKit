@@ -4,10 +4,10 @@ import NamusKitCoreTesting
 import Testing
 @testable import NamusKitNotifications
 
-// The log coverage of the public pass: made, given, bound to another key, made again, left out of the blocks, revoked
-// and withdrawn as any pass is, and woken through with a proof, as counts and outcomes. A push through it shows the
-// relay its key and the device's token together, so the log writes neither, not even redacted; nor the app's ID, the
-// audience it carries, or a push's proof.
+// The log coverage of the public pass: made, given, bound to another key, made again, left due while the configuration
+// names no app ID, left out of the blocks, revoked and withdrawn as any pass is, and woken through with a proof, as
+// counts and outcomes. A push through it shows the relay its key and the device's token together, so the log writes
+// neither, not even redacted; nor the app's ID, the audience it carries, or a push's proof.
 
 extension LogCoverageTests {
     /// The key the public passes here are bound to: 32 bytes no one uses.
@@ -113,6 +113,37 @@ extension LogCoverageTests {
             tokens: [PushPassBookFixture.alertToken, PushPassBookFixture.voipToken, Self.otherAlertToken],
             words: [ScriptedPushRelay.appID],
             data: [Self.publicBoundKey, Self.otherBoundKey]
+        )
+    }
+
+    @Test func aPushPassBookLogsAPublicPassLeftDueAsTheConfigurationNamesNoAppID() async throws {
+        let fixture = passBookFixture()
+        await fixture.giveTokens()
+        let person = PassAudience()
+        let personal = try await fixture.book.pass(for: person, classes: PushClasses(rawValue: 1))
+        let pass = try await publicPass(of: fixture)
+        let carried = try #require(PassAudience(bytes: fixture.open(pass).audience))
+        fixture.advance(days: 51)
+
+        let renewed = await fixture.nextLaunch(appID: nil).renewDue()
+
+        let category = Self.passBookCategory
+        let made = Written(.info, category, "Made a pass")
+        #expect(passBookEntries == [
+            Written(.info, category, "The device's push tokens changed: every pass is due"),
+            Written(.debug, category, "No pass is due"),
+            made,
+            made,
+            Written(.debug, category, "Asking the push relay whether it started afresh"),
+            Written(.warning, category, "Left the public pass due: the push relay's configuration names no app ID"),
+            Written(.info, category, "Made 1 passes again")
+        ])
+        try await expectNothingSecret(
+            fromBook: fixture,
+            audiences: [person, carried],
+            passes: [personal, pass] + renewed.values,
+            words: [ScriptedPushRelay.appID],
+            data: [Self.publicBoundKey]
         )
     }
 

@@ -9,6 +9,8 @@ import Testing
 extension PushPassBookTests {
     /// The key the tests bind public passes to: 32 bytes no one uses.
     static let boundKey = Data(repeating: 0xC0, count: 32)
+    /// The device's alert token once it changes, in hex as a push registration gives it.
+    static let otherAlertToken = String(repeating: "e0", count: 32)
 
     @Test func aPublicPassCarriesItsBoundKeyTheAppsIDAndTheAlertTokenAlone() async throws {
         let fixture = PushPassBookFixture()
@@ -93,6 +95,29 @@ extension PushPassBookTests {
         await #expect(throws: NotificationError.noPushToken) {
             try await fixture.book.pass(for: .everyone, classes: Self.messages, boundTo: Self.boundKey)
         }
+    }
+
+    @Test func aSavedPublicPassStaysDueWhileTheConfigurationNamesNoAppIDAndHoldsBackNoOther() async throws {
+        // An update whose configuration names no app ID, as from an app that stopped publishing without revoking it.
+        let fixture = PushPassBookFixture()
+        await fixture.giveTokens()
+        let person = PassAudience()
+        _ = try await fixture.book.pass(for: person, classes: Self.calls)
+        let first = try await fixture.book.pass(for: .everyone, classes: Self.messages, boundTo: Self.boundKey)
+        fixture.advance(days: 51)
+        let unnamed = fixture.nextLaunch(appID: nil)
+
+        let renewed = await unnamed.renewDue()
+        let moved = await unnamed.tokensChanged(alert: Self.otherAlertToken, voip: PushPassBookFixture.voipToken)
+        let named = await fixture.nextLaunch().renewDue()
+
+        #expect(Set(renewed.keys) == [person])
+        #expect(Set(moved.keys) == [person])
+        let made = try #require(named[.everyone])
+        #expect(named.count == 1)
+        #expect(made != first)
+        #expect(try fixture.open(made).boundKey == Self.boundKey)
+        #expect(try fixture.open(made).appID == Data(ScriptedPushRelay.appID.utf8))
     }
 
     // MARK: Revoking and blocking

@@ -65,6 +65,10 @@ public struct PushRelayConfiguration: Sendable {
     public let labels: Labels
     /// The name the relay knows the app by, which a public pass carries so a relay that serves several apps knows whose
     /// it is; nil for an app that publishes no public pass.
+    ///
+    /// An app that stops publishing its public pass revokes ``PassAudience/everyone``, so the one its holders have
+    /// counts no more. Until it does, a ``PushPassBook`` whose configuration names no app ID leaves that pass due, and
+    /// doesn't make it again.
     public let appID: String?
     /// How long a request waits for its answer before it counts as having none.
     public let requestTimeout: Duration

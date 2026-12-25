@@ -80,14 +80,17 @@ final class ScriptedPushRelay: Sendable {
     /// The app's ID on the relay, which its public passes carry: the tests' own.
     static let appID = "example"
 
-    /// A configuration for this relay: its endpoint, every key it holds in the order of their IDs, its labels and the
-    /// tests' app ID.
-    func configuration(requestTimeout: Duration = .seconds(15)) -> PushRelayConfiguration {
+    /// A configuration for this relay: its endpoint, every key it holds in the order of their IDs, its labels and
+    /// `appID`, the tests' own by default.
+    func configuration(
+        requestTimeout: Duration = .seconds(15),
+        appID: String? = ScriptedPushRelay.appID
+    ) -> PushRelayConfiguration {
         PushRelayConfiguration(
             endpoint: stub.baseURL.appending(path: "push/v1"),
             serverKeys: server.serverKeys,
             labels: server.labels,
-            appID: Self.appID,
+            appID: appID,
             requestTimeout: requestTimeout
         )
     }

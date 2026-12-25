@@ -60,7 +60,7 @@ extension PushPassBook {
         /// ``PassAudience/everyone``'s, and a new one for each public pass made after a revoke, which the revoke's line
         /// doesn't name. Passes and lines are kept under the audiences their passes carry.
         var publicAudience: PassAudience? {
-            given.first { $0.value.boundKey != nil }?.key
+            given.first { $0.value.binding != nil }?.key
         }
 
         private static let format = EnvelopeFormat<StateVersion>()
@@ -94,8 +94,17 @@ extension PushPassBook {
         var latestDate: Int64
         /// The tokens' epoch it was made in.
         var tokenEpoch: Int
-        /// The key a public pass is bound to; nil for a pass made for one person.
-        var boundKey: Data?
+        /// What a public pass is bound to; nil for a pass made for one person.
+        var binding: PublicBinding?
+    }
+
+    /// What the public pass is bound to: the key a push through it proves a write to, and the app the relay takes it
+    /// for.
+    struct PublicBinding: Codable, Equatable {
+        /// The 32 bytes of the key a push through the pass proves a write to.
+        var boundKey: Data
+        /// The app's ID on the relay that the pass carries, as the client's configuration named it.
+        var appID: String
     }
 
     /// An audience's line on the relay.

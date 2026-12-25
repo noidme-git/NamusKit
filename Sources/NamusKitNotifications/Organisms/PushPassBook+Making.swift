@@ -6,7 +6,7 @@ import NamusKitIdentity
 extension PushPassBook {
     /// Makes again every pass that's due, and gives them by audience, the public pass under
     /// ``PassAudience/everyone``. A pass that can't be made, such as the public pass while the device has no alert
-    /// token, stays due and holds back no other.
+    /// token or the client's configuration names no app ID, stays due and holds back no other.
     func renewPasses() async -> [PassAudience: PushPass] {
         let before = currentState()
         let isAnyDue = before.given.contains { isDue($0.value, of: $0.key, in: before, at: relayNow) }
@@ -24,24 +24,35 @@ extension PushPassBook {
         let time = relayNow
         let due = state.given.filter { isDue($0.value, of: $0.key, in: state, at: time) }
         var renewed: [PassAudience: PushPass] = [:]
-        var failure: NotificationError?
+        var failures: [NotificationError] = []
         for (audience, given) in due {
+            let binding: PublicBinding?
+            if let made = given.binding {
+                // Made again for the app's ID the configuration names now: while it names none, the pass stays due.
+                guard let current = publicBinding(boundTo: made.boundKey) else {
+                    log.warning("Left the public pass due: the push relay's configuration names no app ID")
+                    continue
+                }
+                binding = current
+            } else {
+                binding = nil
+            }
             do {
                 let pass = try make(
                     for: audience,
                     classes: given.pass.classes,
-                    boundTo: given.boundKey,
+                    binding: binding,
                     with: key,
                     in: &state,
                     at: time
                 )
-                renewed[given.boundKey == nil ? audience : .everyone] = pass
+                renewed[binding == nil ? audience : .everyone] = pass
             } catch {
-                failure = failure ?? error
+                failures.append(error)
             }
         }
-        if let failure {
-            log.warning("Couldn't make \(due.count - renewed.count) due passes again: \(failure)")
+        if let failure = failures.first {
+            log.warning("Couldn't make \(failures.count) due passes again: \(failure)")
         }
         if !renewed.isEmpty {
             save(state)
@@ -65,24 +76,26 @@ extension PushPassBook {
         return Int64(value % UInt64(policy.renewJitter.components.seconds + 1))
     }
 
-    /// Makes a pass for `audience` allowing `classes` at `time`, the public pass when it's bound to `boundKey`, and
-    /// keeps it in `state`.
+    /// The public pass's binding to `boundKey`, for the app's ID the client's configuration names now; nil while it
+    /// names none.
+    func publicBinding(boundTo boundKey: Data) -> PublicBinding? {
+        client.configuration.appID.map { PublicBinding(boundKey: boundKey, appID: $0) }
+    }
+
+    /// Makes a pass for `audience` allowing `classes` at `time`, the public pass when it has a `binding`, and keeps it
+    /// in `state`.
     func make( // swiftlint:disable:this function_parameter_count - a pass's five inputs and the book it goes in
         for audience: PassAudience,
         classes: PushClasses,
-        boundTo boundKey: Data?,
+        binding: PublicBinding?,
         with key: SigningKey,
         in state: inout State,
         at time: Int64
     ) throws(NotificationError) -> PushPass {
-        let holder: PushPassLayout.Holder
-        if let boundKey {
-            guard let appID = client.configuration.appID else {
-                preconditionFailure("A public pass carries the app's ID: name it in the push relay's configuration.")
-            }
-            holder = .anyone(boundKey: boundKey, appID: Data(appID.utf8))
+        let holder: PushPassLayout.Holder = if let binding {
+            .anyone(boundKey: binding.boundKey, appID: Data(binding.appID.utf8))
         } else {
-            holder = .person(voipToken: state.voipToken ?? Data())
+            .person(voipToken: state.voipToken ?? Data())
         }
         let softEnd = time + policy.softLife.components.seconds
         let contents = PushPassLayout.Contents(
@@ -114,7 +127,7 @@ extension PushPassBook {
             madeAt: time,
             latestDate: latestDate,
             tokenEpoch: state.tokenEpoch,
-            boundKey: boundKey
+            binding: binding
         )
         return pass
     }
