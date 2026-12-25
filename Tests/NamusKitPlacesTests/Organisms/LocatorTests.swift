@@ -229,4 +229,57 @@ struct ScriptedLocationSourceTests {
         asking.report(.outside, for: "home", at: testStartDate.addingTimeInterval(120))
         #expect(await late.next()?.state == .outside)
     }
+
+    @Test("A change goes out with the source free, so a stream's consumer can use the source as it's handed the change")
+    func handingOutLeavesTheSourceFree() async throws {
+        let denied = LocationAuthorization(access: .denied)
+        let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
+        // A permission stream is handed a change before the location streams, so its consumer having the change shows
+        // that the change is going out. The stream stays with its consumer, which is stopped only once the test has
+        // passed: stopping it takes the source's lock, which a source stuck handing out would never let go.
+        let changeWentOut = DispatchSemaphore(value: 0)
+        let watcher = Task {
+            for await authorization in source.authorizationUpdates() where authorization == denied {
+                changeWentOut.signal()
+            }
+        }
+        // A consumer being cancelled has its task's state locked while it stops watching, which takes the source's
+        // lock, and a change handed to it meanwhile waits for that state. Raising the consumer's priority locks its
+        // state the same way while its escalation handler runs, so the handler stands in for that consumer, at a set
+        // moment: it uses the source once the change is going out.
+        let handlerRuns = DispatchSemaphore(value: 0)
+        let consumer = Task(priority: .low) {
+            await withTaskPriorityEscalationHandler {
+                var updates = source.locationUpdates().makeAsyncIterator()
+                return await updates.next()
+            } onPriorityEscalated: { _, _ in
+                handlerRuns.signal()
+                changeWentOut.wait()
+                _ = source.locationWatcherCount
+            }
+        }
+        await source.waitForLocationWatchers(count: 1)
+        await source.waitUntilHandled()
+
+        let (ends, end) = AsyncStream.makeStream(of: Void.self)
+        Thread.detachNewThread {
+            consumer.escalatePriority(to: .high)
+            end.yield()
+        }
+        Thread.detachNewThread {
+            handlerRuns.wait()
+            source.setAuthorization(denied)
+            end.yield()
+        }
+        // Were the change handed out under the source's lock, each thread would wait for the other: neither would end,
+        // and the time limit would stop this wait.
+        var ended = 0
+        for await _ in ends {
+            ended += 1
+            if ended == 2 { break }
+        }
+        try #require(ended == 2)
+        #expect(await consumer.value == .authorizationChanged(denied))
+        watcher.cancel()
+    }
 }
