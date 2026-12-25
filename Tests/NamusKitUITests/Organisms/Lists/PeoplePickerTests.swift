@@ -219,9 +219,11 @@ struct PeoplePickerTests {
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let one = [Person(id: "one", name: sample.name)]
+        // As tall as a sheet on a phone; under the largest text, tall enough to show what scrolls whole.
+        let height: CGFloat = textSize.isAccessibilitySize ? 1_400 : 560
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             PeoplePicker(title, people: one, selection: .constant(["one"]))
-                .frame(height: 560)
+                .frame(height: height)
         }
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { detail in
             PeoplePicker(
@@ -229,7 +231,7 @@ struct PeoplePickerTests {
                 people: [Person(id: "one", name: sample.name, detail: detail)],
                 selection: .constant([])
             )
-            .frame(height: 560)
+            .frame(height: height)
         }
     }
 

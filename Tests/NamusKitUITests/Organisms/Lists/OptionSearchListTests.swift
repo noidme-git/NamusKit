@@ -216,9 +216,11 @@ struct OptionSearchListTests {
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let one = [FilterFacet.Option(id: "one", title: Text(verbatim: "One"))]
+        // As tall as a sheet on a phone; under the largest text, tall enough to show what scrolls whole.
+        let height: CGFloat = textSize.isAccessibilitySize ? 1_400 : 560
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             OptionSearchList(title, options: one, selection: .constant(nil))
-                .frame(height: 560)
+                .frame(height: height)
         }
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             OptionSearchList(
@@ -226,8 +228,20 @@ struct OptionSearchListTests {
                 options: [FilterFacet.Option(id: "one", title: title)],
                 selection: .constant(nil)
             )
-            .frame(height: 560)
+            .frame(height: height)
         }
+    }
+
+    /// At the largest size a long title over the search grew past a phone's sheet, and drew past its top and bottom.
+    @Test("At accessibility text sizes the title and the search scroll with the rows: a title taller than it stays in")
+    func topScrollsAtAccessibilitySizes() throws {
+        let title = Text(verbatim: Array(repeating: "Language", count: 300).joined(separator: " "))
+        let one = [FilterFacet.Option(id: "one", title: Text(verbatim: "One"))]
+        try ComponentScripts.expectInside(
+            OptionSearchList(title, options: one, selection: .constant(nil)).frame(height: 560),
+            textSize: .accessibility1,
+            width: ComponentScripts.narrowWidth
+        )
     }
 
     @Test("Its spacing and each row's padding come from its tokens, over the theme's")

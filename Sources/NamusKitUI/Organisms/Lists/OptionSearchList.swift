@@ -31,7 +31,8 @@ import SwiftUI
 /// that jumps a group at each swipe. A jump is written at debug, with its place in the index.
 ///
 /// It fills the space it's given, such as a sheet: the title and the search stay at its top while the rows scroll
-/// under them, and every part starts at the leading edge, so it mirrors in right-to-left languages.
+/// under them, or, at accessibility text sizes, scroll with them, so large words never take the screen; every part
+/// starts at the leading edge, so it mirrors in right-to-left languages.
 ///
 /// - States: none, one or several chosen; one that stands alone chosen; searching; nothing found; at the limit;
 ///   unavailable options; in groups, with an index or without.
