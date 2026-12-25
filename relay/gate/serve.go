@@ -22,9 +22,10 @@ type ServeFilter struct {
 
 // Drops reports whether the gate drops an EVENT frame of event, as package nostr's ParseEvent read it, on its way to
 // s at now, and the entry it drops it for: the first entry that bans it, in the order package bans' MatchEvent finds
-// them, so a ban comes before a hold. A hold drops it unless s logged in as one of Read's moderators. It costs a map
-// lookup for each of the event's author, address and ID, whatever the list holds. The entry's Value names a key, an
-// address or an event: count drops by its Subject, and never log its Value.
+// them, so a ban comes before a hold. A hold drops it unless s logged in as one of Read's moderators. Its cost doesn't
+// grow with the list: MatchEvent's map lookups, one for each type of entry that can name the event, and for a held
+// event, a look for s's logins among the moderators. The entry's Value names a key, an address or an event: count
+// drops by its Subject, and never log its Value.
 func (f ServeFilter) Drops(s Session, event nostr.Event, now time.Time) (bans.Entry, bool) {
 	if f.List == nil {
 		return bans.Entry{}, false
