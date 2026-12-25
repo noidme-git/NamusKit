@@ -143,7 +143,8 @@ The background refresh runs when the system lets it, so a search whose alerts co
 matcher beside the app's relay alerts sooner: it reads each listing as the relay takes it, and pushes to the phone when
 one is what a saved search's watch asks for. A ``SavedSearchRelayAlerts`` keeps the matcher watching each saved search
 whose alerts are on. Make it with an `AreaWatchRegistrar` for the matcher, signing with a key of the watches' own,
-kept in the app's secret store beside the person's, and with the app's push pass for the matcher. Give it the saved
+kept in the app's secret store beside the person's, and sending through the app's private network route (its
+`route:`) when the app hides the device's address; and with the app's push pass for the matcher. Give it the saved
 searches as they change, and add its step to the data wipe:
 
 ```swift
@@ -184,7 +185,9 @@ The matcher learns, for each device, the areas its person searches, each as the 
 point is covered from the point's cell at the policy's ``SavedSearchRelayAlerts/Policy/snappingLength``, about 1.2 by
 0.6 km by default, so the matcher learns that cell and never the point. It learns too the categories and price bands
 searched, how often each search may alert, and when each watch is registered, renewed and removed. It never learns a
-search's name, words or exact prices, and with a key of the watches' own it can't tie them to what the person posts.
+search's name, words or exact prices. The watches' own key keeps them apart from the person's posts by key only: the
+matcher still sees the device's network address on each request, as the relay beside it does on each post, unless the
+app sends the requests through a private route, and the push relay, which opens the pass, knows the device it reaches.
 The push pass is sealed for the app's push relay, so the matcher hands it on unread. That's why only a search whose
 alerts the person turned on is watched.
 

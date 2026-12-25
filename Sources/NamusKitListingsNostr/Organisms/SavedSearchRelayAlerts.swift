@@ -95,8 +95,8 @@ public actor SavedSearchRelayAlerts {
     ///
     /// - Parameters:
     ///   - registrar: The registrar of the matcher's watches, with the marketplace's label namespace, the format's
-    ///     `ListingEventFormat/labelNamespace`, and a key of the watches' own, so the matcher can't tie them to what
-    ///     the person posts.
+    ///     `ListingEventFormat/labelNamespace`, a key of the watches' own, so they share no key with the person's
+    ///     posts, and the app's private network route when the app hides the device's address.
     ///   - indexing: How the marketplace files its listings: the one its service is configured with.
     ///   - store: Where the registrations are kept: give the alerts a store only the app can read.
     ///   - storeKey: The key they're kept under.

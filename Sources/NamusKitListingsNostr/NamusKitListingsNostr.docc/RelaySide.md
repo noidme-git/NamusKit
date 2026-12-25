@@ -90,8 +90,10 @@ NamusKitPlacesNostr's `AreaWatchRegistrar`. The matcher meets this contract with
   quiet period allows, and its push says how many listings matched and no more: the phone checks the whole search on
   the device and words the notification itself.
 - **What it learns.** For each device, the areas, categories and price bands its person searches, how often each
-  search may alert, and when each watch is put and removed: not a search's name, words or exact prices, nor anything
-  that ties the watches to what the person posts.
+  search may alert, and when each watch is put and removed; not a search's name, words or exact prices. The watches'
+  own key keeps them apart from the person's posts by key only: the matcher still sees the device's network address
+  on each request, as the relay beside it does on each post, unless the app sends the requests through a private
+  route, and the push relay, which opens the pass, knows the device it reaches.
 
 ### Moderation
 
