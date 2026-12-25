@@ -6,7 +6,8 @@ import Testing
 @testable import NamusKitUI
 
 /// The call template's chrome: what shows it, hides it and keeps it, through the rules the template keeps and through
-/// the stage's "Show Controls", activated as Voice Control does.
+/// the stage's "Show Controls", activated as Voice Control does; and the room its header and controls share on a short
+/// screen.
 extension CallTemplateTests {
     @Test("Show Controls brings the chrome back and keeps it, with no wait, until a touch starts the wait again")
     func chromeKeptUntilTouched() {
@@ -117,5 +118,23 @@ extension CallTemplateTests {
         await settle()
         drawn.draw()
         #expect(hiddenBars() == 0, "past the idle time, the header and the controls are still there")
+    }
+
+    /// At the largest text size a voice call's header and its two rows of controls were taller than a phone's screen
+    /// together, so the controls' last row drew past its foot.
+    @Test("A header taller than the room the controls leave scrolls in that room, so the controls show whole")
+    func headerYields() throws {
+        let call = CallTemplate(phase: .connected) {
+            Color(ComponentDirection.blue).frame(height: 300)
+        } header: {
+            Color(ComponentDirection.red).frame(height: 400)
+        }
+        .frame(width: 390, height: 640)
+        let pixels = try TemplateDrawing.draw(call)
+        let controls = try #require(pixels.rowSpan(showing: ComponentDirection.blue))
+        #expect(controls.count == 300, "the controls, whole: \(controls)")
+        #expect(controls.upperBound < 640, "on the screen: \(controls)")
+        let header = try #require(pixels.rowSpan(showing: ComponentDirection.red))
+        #expect(header.upperBound < controls.lowerBound, "the header, in the room above them: \(header)")
     }
 }
