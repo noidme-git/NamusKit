@@ -47,17 +47,25 @@ extension WebSocketConnection.Configuration {
 /// A connection wired to a scripted server, a manual clock and, when given one, a scripted network.
 struct Harness {
     let server = ScriptedServer()
-    let clock = ManualClock()
+    let clock: ManualClock
     let network: ScriptedNetworkMonitor?
     let logs = InMemoryLogSink()
     let connection: WebSocketConnection
 
+    /// - Parameters:
+    ///   - clock: The clock the connection waits on; a new one by default.
+    ///   - alsoLoggingTo: A sink that gets the connection's entries too, after ``logs``, such as one that moves the
+    ///     clock as a line is written.
     init(
         configuration: WebSocketConnection.Configuration = .testing,
         authenticator: (any SocketAuthenticator)? = nil,
-        network: ScriptedNetworkMonitor? = nil
+        network: ScriptedNetworkMonitor? = nil,
+        clock: ManualClock = ManualClock(),
+        alsoLoggingTo extraSink: (any LogSink)? = nil
     ) {
         self.network = network
+        self.clock = clock
+        let sink: any LogSink = if let extraSink { FanOutLogSink([logs, extraSink]) } else { logs }
         connection = WebSocketConnection(
             request: socketRequest,
             connector: server,
@@ -65,7 +73,7 @@ struct Harness {
             networkMonitor: network,
             configuration: configuration,
             clock: clock,
-            log: Log(category: "tests", sink: logs, minimumLevel: .debug)
+            log: Log(category: "tests", sink: sink, minimumLevel: .debug)
         )
     }
 
@@ -125,6 +133,36 @@ extension WebSocketConnection.State {
     /// The date of the next attempt, if the connection waits to retry.
     var retryDate: Date? {
         if case .waitingToRetry(let date, _) = self { date } else { nil }
+    }
+}
+
+/// A log sink that moves a clock on the first time a line is written, as if that much time passed just as the code
+/// under test wrote it: the way to land a move of the clock between two steps of the code's own, which no test can
+/// time from outside.
+final class ClockMovingLogSink: LogSink {
+    private let clock: ManualClock
+    private let step: Duration
+    private let line: String
+    private let hasMoved = Mutex(false)
+
+    /// Moves `clock` on by `step` the first time an entry's message is `line`.
+    init(moving clock: ManualClock, by step: Duration, when line: String) {
+        self.clock = clock
+        self.step = step
+        self.line = line
+    }
+
+    func record(_ entry: LogEntry) {
+        guard entry.message == line else {
+            return
+        }
+        let isFirst = hasMoved.withLock { hasMoved in
+            defer { hasMoved = true }
+            return !hasMoved
+        }
+        if isFirst {
+            clock.advance(by: step)
+        }
     }
 }
 

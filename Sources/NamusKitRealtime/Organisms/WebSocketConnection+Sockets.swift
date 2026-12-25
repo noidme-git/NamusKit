@@ -71,24 +71,25 @@ extension WebSocketConnection {
             shutDown(error)
             return
         }
+        let now = stopwatch.elapsed
         serverWait = configuration.serverRequestedWait(after: error).map { wait in
-            ServerWait(until: stopwatch.elapsed + wait, error: error)
+            ServerWait(until: now + wait, error: error)
         }
         guard network.isAvailable else {
             note(.notice, "No network: waiting for one")
             transition(to: .waitingForNetwork)
             return
         }
-        scheduleAttempt(in: delay, after: error)
+        scheduleAttempt(until: now + delay, after: error)
     }
 
-    /// Waits `delay`, showing when the next attempt comes and why, then starts it. The wait counts from now, however
-    /// late its task starts, as the connection's other timers do.
-    func scheduleAttempt(in delay: Duration, after error: RealtimeError) {
+    /// Starts the next attempt once the stopwatch reads `deadline`, showing when that is and why. The deadline stays
+    /// where the caller set it from its one reading of the clock, however late the timer's task starts and however far
+    /// the clock moves meanwhile, as the connection's other timers do.
+    func scheduleAttempt(until deadline: Duration, after error: RealtimeError) {
         retry?.task.cancel()
         lastID += 1
         let id = lastID
-        let deadline = stopwatch.elapsed + delay
         let task = Task { [weak self, stopwatch] in
             do {
                 try await stopwatch.sleep(until: deadline)
@@ -98,8 +99,11 @@ extension WebSocketConnection {
             await self?.retryDue(id)
         }
         retry = Scheduled(id: id, task: task)
-        note(.debug, "Retrying in \(delay)")
-        transition(to: .waitingToRetry(until: Date.now.addingTimeInterval(delay / .seconds(1)), after: error))
+        // What's left, read with the date it's shown against, so the date is right however far the clock has moved
+        // since the caller read it; the deadline doesn't move with it.
+        let left = max(deadline - stopwatch.elapsed, .zero)
+        note(.debug, "Retrying in \(left)")
+        transition(to: .waitingToRetry(until: Date.now.addingTimeInterval(left / .seconds(1)), after: error))
     }
 
     func retryDue(_ id: UInt64) {
@@ -114,10 +118,9 @@ extension WebSocketConnection {
     /// wait the server asked for.
     func retryWithoutBackoff() {
         failures = 0
-        let now = stopwatch.elapsed
-        if let serverWait, serverWait.until > now {
+        if let serverWait, serverWait.until > stopwatch.elapsed {
             note(.notice, "Waiting out the server's Retry-After")
-            scheduleAttempt(in: serverWait.until - now, after: serverWait.error)
+            scheduleAttempt(until: serverWait.until, after: serverWait.error)
         } else {
             beginAttempt()
         }

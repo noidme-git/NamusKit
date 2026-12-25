@@ -103,12 +103,36 @@ struct NetworkTests {
 
         network.setPath(.cellular)
         await harness.clock.waitForSleepers(count: 2)
+        // The old timer has 49 seconds left too: wait for the one the held change sets.
+        let started = harness.clock.startedSleepCount
         harness.clock.advance(by: .seconds(1))
-        #expect(await eventually { harness.clock.pendingWaits == [.seconds(49)] })
+        await harness.clock.waitForStartedSleeps(count: started + 1)
+        #expect(harness.clock.pendingWaits == [.seconds(49)])
         #expect(harness.connection.state.retryReason == .handshakeRejected(statusCode: 503, retryAfter: .seconds(60)))
         harness.clock.advance(by: .seconds(49))
         _ = try await harness.server.nextSocket()
         #expect(harness.server.sockets.count == 2)
+    }
+
+    @Test func aNetworkChangeDoesNotLengthenAWaitTheServerAskedFor() async throws {
+        // The clock reaches the wait's end at 65 seconds just as the connection writes that it waits it out, after it
+        // has read the clock and before it sets its timer, as on a busy device: the next attempt still comes at 65.
+        let clock = ManualClock()
+        let moving = ClockMovingLogSink(moving: clock, by: .seconds(49), when: "Waiting out the server's Retry-After")
+        let network = ScriptedNetworkMonitor(path: .homeWiFi)
+        let harness = Harness(network: network, clock: clock, alsoLoggingTo: moving)
+        await harness.connection.start()
+        let first = try await harness.server.nextSocket()
+        #expect(await eventually { network.watcherCount == 1 })
+        harness.clock.advance(by: .seconds(5))
+        await harness.fail(first, with: .handshakeRejected(statusCode: 503, retryAfter: .seconds(60)))
+        harness.clock.advance(by: .seconds(10))
+
+        network.setPath(.cellular)
+        await harness.clock.waitForSleepers(count: 2)
+        harness.clock.advance(by: .seconds(1))
+        _ = try await harness.server.nextSocket()
+        #expect(harness.clock.now == TestInstant(offset: .seconds(65)))
     }
 
     @Test func aNetworkComingBackDoesNotCutShortAWaitTheServerAskedFor() async throws {
