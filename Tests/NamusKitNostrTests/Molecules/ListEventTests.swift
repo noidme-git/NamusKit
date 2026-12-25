@@ -1,10 +1,11 @@
 import Foundation
 import NamusKitNostr
+import NamusKitTesting
 import Testing
 
 /// Lists (NIP-51): items of each kind as their tags, public ones in the tags and private ones sealed to the owner's
 /// own key, read and written again without losing a tag, opened only as the owner's own list, and refused when another
-/// key wrote them or their sealed part was changed.
+/// key wrote them or their sealed part was changed; and read without opening, for their public items alone.
 @Suite(.timeLimit(.minutes(1)))
 struct ListEventTests {
     let listing = Event.Address(kind: 30402, author: bob.publicKey, identifier: "bike")!
@@ -15,7 +16,7 @@ struct ListEventTests {
 
     /// `list` sealed and signed by the owner.
     func signed(_ list: ListEvent) async throws -> Event {
-        try await list.event(sealedBy: owner, createdAt: fixedNow).signed(by: owner)
+        try await list.unsigned(sealedBy: owner, createdAt: fixedNow).signed(by: owner)
     }
 
     // MARK: Items
@@ -56,6 +57,54 @@ struct ListEventTests {
         let tag = try Event.Tag(fields: fields)
         #expect(ListEvent.Item(tag) == .other(tag))
         #expect(ListEvent.Item(tag).tag == tag)
+    }
+
+    // MARK: Whom and what an item names
+
+    @Test func aPersonNamesTheirKeyAndAnEventItsID() {
+        #expect(ListEvent.Item.person(bob.publicKey).person == bob.publicKey)
+        #expect(ListEvent.Item.person(bob.publicKey).eventID == nil)
+        #expect(ListEvent.Item.event(thread).eventID == thread)
+        #expect(ListEvent.Item.event(thread).person == nil)
+    }
+
+    @Test(
+        "A p or e tag with more after it, such as a relay and a name, names its person or event and is kept as it is",
+        arguments: [
+            ["p", bob.publicKey.hexEncodedString(), "wss://relay.example.com", "Bob"],
+            ["p", bob.publicKey.hexEncodedString(), ""],
+            ["e", String(repeating: "ab", count: 32), "wss://relay.example.com", "root"],
+            ["e", String(repeating: "ab", count: 32), "", "reply", bob.publicKey.hexEncodedString()]
+        ]
+    )
+    func aTagWithMoreAfterItNamesWhatItBeginsWith(fields: [String]) throws {
+        let tag = try Event.Tag(fields: fields)
+        let item = ListEvent.Item(tag)
+
+        #expect(item == .other(tag))
+        #expect(item.person?.hexEncodedString() == (tag.name == "p" ? fields[1] : nil))
+        #expect(item.eventID?.hexEncodedString() == (tag.name == "e" ? fields[1] : nil))
+    }
+
+    @Test(
+        "A tag that doesn't begin with a person's or an event's own tag names neither",
+        arguments: [
+            ["p", bob.publicKey.hexEncodedString().uppercased(), "wss://relay.example.com"],
+            ["p", "not-a-key", "wss://relay.example.com"],
+            ["p"],
+            ["P", bob.publicKey.hexEncodedString()],
+            ["e", "not-an-id", "wss://relay.example.com"],
+            ["E", String(repeating: "ab", count: 32)],
+            ["q", String(repeating: "ab", count: 32)],
+            ["a", "30402:\(bob.publicKey.hexEncodedString()):bike"],
+            ["word", "free bike"]
+        ]
+    )
+    func aTagThatBeginsWithNoPersonOrEventNamesNeither(fields: [String]) throws {
+        let item = ListEvent.Item(try Event.Tag(fields: fields))
+
+        #expect(item.person == nil)
+        #expect(item.eventID == nil)
     }
 
     @Test func publicAndPrivateItemsOfEveryKindRoundTrip() async throws {
@@ -139,7 +188,7 @@ struct ListEventTests {
 
     @Test func anotherKeysListIsRefused() async throws {
         let list = ListEvent(kind: .bookmarks, privateItems: [.address(listing)])
-        let theirs = try await list.event(sealedBy: stranger, createdAt: fixedNow).signed(by: stranger)
+        let theirs = try await list.unsigned(sealedBy: stranger, createdAt: fixedNow).signed(by: stranger)
         await #expect(throws: SignerError.malformed(.authorMismatch)) {
             try await ListEvent(opening: theirs, with: owner)
         }
@@ -163,7 +212,7 @@ struct ListEventTests {
 
     @Test func aListWhoseSealedPartWasChangedIsRefused() async throws {
         let sealed = try await ListEvent(kind: .bookmarks, privateItems: [.address(listing)])
-            .event(sealedBy: owner, createdAt: fixedNow).content
+            .unsigned(sealedBy: owner, createdAt: fixedNow).content
         var bytes = try #require(Data(base64Encoded: sealed))
         bytes[bytes.count / 2] ^= 0x01
         let tampered = try makeEvent(bytes.base64EncodedString(), kind: .bookmarks)
@@ -202,12 +251,12 @@ struct ListEventTests {
         list.publicItems.append(.word("spoiler"))
 
         await #expect(throws: SignerError.malformed(.unreadableListContent)) {
-            try await list.event(sealedBy: owner, createdAt: fixedNow)
+            try await list.unsigned(sealedBy: owner, createdAt: fixedNow)
         }
 
         let person = PrivateKey().publicKey
         list.privateItems = [.person(person)]
-        let written = try await list.event(sealedBy: owner, createdAt: fixedNow, discardingUnreadable: true)
+        let written = try await list.unsigned(sealedBy: owner, createdAt: fixedNow, discardingUnreadable: true)
             .signed(by: owner)
         #expect(!written.content.contains("?iv="))
         let reopened = try await ListEvent(opening: written, with: owner)
@@ -224,5 +273,48 @@ struct ListEventTests {
                 try await ListEvent(opening: event, with: owner)
             }
         }
+    }
+
+    // MARK: Reading a list without opening it
+
+    @Test func aListReadsUnopenedWhenTheSignerWontOpenIt() async throws {
+        let list = ListEvent(
+            kind: 30000,
+            identifier: "neighbours",
+            publicItems: [.person(bob.publicKey), .word("spoiler")],
+            privateItems: [.address(listing)]
+        )
+        let event = try await signed(list)
+        let refusing = FakeSigner(alice, fallback: .refusal)
+        await #expect(throws: SignerError.refused) {
+            try await ListEvent(opening: event, with: refusing)
+        }
+
+        let unopened = ListEvent(unopened: event)
+
+        #expect(unopened.kind == 30000)
+        #expect(unopened.identifier == "neighbours")
+        #expect(unopened.publicItems == [.person(bob.publicKey), .word("spoiler")])
+        #expect(unopened.privateItems.isEmpty)
+        #expect(unopened.unreadablePrivateContent == event.content)
+    }
+
+    @Test func aListReadUnopenedIsWrittenOnlyWhenItsSealedPartIsDiscarded() async throws {
+        let event = try await signed(
+            ListEvent(kind: .muteList, publicItems: [.word("spoiler")], privateItems: [.person(bob.publicKey)])
+        )
+        var list = ListEvent(unopened: event)
+        list.publicItems.append(.topic("bicycles"))
+
+        await #expect(throws: SignerError.malformed(.unreadableListContent)) {
+            try await list.unsigned(sealedBy: owner, createdAt: fixedNow)
+        }
+    }
+
+    @Test func aListWithNoSealedPartReadsWholeUnopenedWhoeverWroteIt() async throws {
+        let list = ListEvent(kind: .bookmarks, publicItems: [.address(listing), .topic("bicycles")])
+        let theirs = try await list.unsigned(sealedBy: stranger, createdAt: fixedNow).signed(by: stranger)
+
+        #expect(ListEvent(unopened: theirs) == list)
     }
 }

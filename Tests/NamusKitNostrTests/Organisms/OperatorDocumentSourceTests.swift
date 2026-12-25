@@ -235,6 +235,26 @@ struct OperatorDocumentSourceTests {
         #expect(try await harness.loadUnanswered(on: socket) == TestCatalogue(version: 2))
     }
 
+    @Test func anOlderCopyALoadReceivesNeverReplacesTheNewerOneAnOverlappingLoadKept() async throws {
+        let harness = DocumentHarness()
+        let socket = try await harness.open()
+        let older = try DocumentHarness.document(1, age: 120)
+        let newer = try DocumentHarness.document(2, age: 60)
+        let first = Task { await harness.source.load() }
+        let firstRequest = try await harness.nextRequest(on: socket)
+        let second = Task { await harness.source.load() }
+        let secondRequest = try await harness.nextRequest(on: socket)
+
+        socket.deliver(.event(subscriptionID: secondRequest.id, newer))
+        socket.deliver(.endOfStoredEvents(subscriptionID: secondRequest.id))
+        #expect(await second.value == TestCatalogue(version: 2))
+        socket.deliver(.event(subscriptionID: firstRequest.id, older))
+        socket.deliver(.endOfStoredEvents(subscriptionID: firstRequest.id))
+
+        #expect(await first.value == TestCatalogue(version: 2))
+        #expect(try await harness.loadUnanswered(on: socket) == TestCatalogue(version: 2))
+    }
+
     @Test func anInvalidNewerCopyKeepsTheCachedOne() async throws {
         let harness = DocumentHarness()
         let socket = try await harness.open()

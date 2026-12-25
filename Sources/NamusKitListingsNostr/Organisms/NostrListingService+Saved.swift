@@ -51,7 +51,7 @@ extension NostrListingService {
         }
         let unsigned: UnsignedEvent
         do throws(SignerError) {
-            unsigned = try await list.event(sealedBy: signer, createdAt: date)
+            unsigned = try await list.unsigned(sealedBy: signer, createdAt: date)
         } catch .malformed(.invalidPlaintextLength) {
             log.warning("The saved listings are too many to seal in one list")
             throw .limitReached
