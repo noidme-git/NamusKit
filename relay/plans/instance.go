@@ -66,7 +66,7 @@ func (in Instance) only(steps []Step) []Step {
 	for _, step := range steps {
 		if step.Kind == KindSeal && !in.runs(ModuleBlob) {
 			step.Blobs = nil
-			if len(step.Events)+len(step.Addresses)+len(step.Keys) == 0 {
+			if step.namesNothing() {
 				continue
 			}
 		}

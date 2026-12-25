@@ -22,9 +22,9 @@ type Kind string
 // The kinds of step, in the order Kinds lists them.
 const (
 	// KindSeal copies what it names into the evidence store, sealed for its ticket's case: events by ID, every
-	// version at an address, every event by a key, and blobs by hash, from wherever the instance keeps them (the
-	// relay, the hold store or the blob server), so a later step can remove them. A plan names blobs in one only on
-	// an instance with a blob server.
+	// version at an address, every event by a key, every gift wrap (NIP-59) tagged to a key, and blobs by hash, from
+	// wherever the instance keeps them (the relay, the hold store or the blob server), so a later step can remove
+	// them. A plan names blobs in one only on an instance with a blob server.
 	KindSeal Kind = "seal"
 	// KindDeny appends its bans to the ban list: the policy refuses, the gate doesn't serve, the blob server refuses
 	// and search drops what they name, a copy sent again too.
@@ -136,7 +136,7 @@ type Ban struct {
 //
 // Each kind takes these fields, and refuses the others:
 //
-//	seal             ticket, and one or more of events, addresses, keys and blobs
+//	seal             ticket, and one or more of events, addresses, keys, wrapsTo and blobs
 //	deny, undeny     bans
 //	hold, release    events
 //	import           events
@@ -171,7 +171,7 @@ type Step struct {
 	// Keys are public keys, as 64 lowercase hex digits: whose events, blobs or state a step acts on, or whom a
 	// notice goes to.
 	Keys []string
-	// WrapsTo are public keys whose incoming gift wraps a delete-events step deletes.
+	// WrapsTo are public keys whose incoming gift wraps a seal step seals, or a delete-events step deletes.
 	WrapsTo []string
 	// Blobs are blobs, by SHA-256, as 64 lowercase hex digits.
 	Blobs []string
@@ -280,7 +280,7 @@ type shape struct {
 func shapeOf(k Kind) (shape, bool) {
 	switch k {
 	case KindSeal:
-		targets := eventsField | addressesField | keysField | blobsField
+		targets := eventsField | addressesField | keysField | wrapsToField | blobsField
 		return shape{takes: ticketField | targets, needs: ticketField, targets: targets}, true
 	case KindDeny, KindUndeny:
 		return shape{takes: bansField, needs: bansField}, true
@@ -438,7 +438,6 @@ func (w wireStep) check(refusals *strict.Collector, base string) {
 		refusals.Refuse(base+".kind", BadKind)
 		return
 	}
-	var given fields
 	for _, field := range w.fieldList() {
 		if refusals.IsFull() {
 			return
@@ -448,15 +447,37 @@ func (w wireStep) check(refusals *strict.Collector, base string) {
 		case field.isGiven && shape.takes&field.bit == 0:
 			refusals.Refuse(path, NotTaken)
 		case field.isGiven:
-			given |= field.bit
 			field.check(refusals, path)
 		case shape.needs&field.bit != 0:
 			refusals.Refuse(path, NoValue)
 		}
 	}
-	if shape.targets != 0 && given&shape.targets == 0 {
+	if shape.namesNothing(w.given()) {
 		refusals.Refuse(base, NoTarget)
 	}
+}
+
+// given is the fields the step gives, whether its kind takes them or not.
+func (w wireStep) given() fields {
+	var given fields
+	for _, field := range w.fieldList() {
+		if field.isGiven {
+			given |= field.bit
+		}
+	}
+	return given
+}
+
+// namesNothing reports whether a step of the shape that gives the fields given names nothing it acts on, which
+// ParseStep refuses (NoTarget).
+func (s shape) namesNothing(given fields) bool {
+	return s.targets != 0 && given&s.targets == 0
+}
+
+// namesNothing reports whether the step names nothing its kind acts on, as its shape says.
+func (s Step) namesNothing() bool {
+	shape, _ := shapeOf(s.Kind)
+	return shape.namesNothing(wireStepOf(s).given())
 }
 
 // check refuses a ban with no type or value, of a type the ban list doesn't have, or whose value its type doesn't
