@@ -65,6 +65,14 @@ func madeAt(event nostr.Event, t time.Time) nostr.Event {
 	return event
 }
 
+// version is event as another version of its listing, at the same address: one with its own ID, eventID's, made at
+// made.
+func version(event nostr.Event, eventID int, made time.Time) nostr.Event {
+	event.ID = id(eventID)
+	event.CreatedAt = made.Unix()
+	return event
+}
+
 // madeBy is event, made by author.
 func madeBy(event nostr.Event, author string) nostr.Event {
 	event.PubKey = author

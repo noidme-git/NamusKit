@@ -16,16 +16,17 @@ type Index struct {
 	ranker   rank.Ranker
 	now      func() time.Time
 	lock     sync.Mutex
-	next     int                      // the slot of the next document taken
-	held     map[nostr.Address]*entry // the document held at each address
-	all      postings                 // every document held
-	words    map[string]postings      // the documents whose fields hold each word key, in any field
-	lengths  map[doc.Field]int        // how many words each field holds, over every document held
-	topics   map[string]postings      // the documents with each topic (t): a category, or one of its ancestors
-	cells    map[string]postings      // the documents with each cell (g), at every length they give
-	labels   map[label]postings       // the documents with each label in the namespace (l)
-	prices   []*entry                 // the documents with a price, as byPrice orders them
-	expiries expiries                 // the documents that expire, the first to expire on top
+	next     int                       // the slot of the next document taken
+	held     map[nostr.Address]*entry  // the document held at each address
+	versions map[nostr.Address]version // the newest version seen at each address, whether it's held or gone
+	all      postings                  // every document held
+	words    map[string]postings       // the documents whose fields hold each word key, in any field
+	lengths  map[doc.Field]int         // how many words each field holds, over every document held
+	topics   map[string]postings       // the documents with each topic (t): a category, or one of its ancestors
+	cells    map[string]postings       // the documents with each cell (g), at every length they give
+	labels   map[label]postings        // the documents with each label in the namespace (l)
+	prices   []*entry                  // the documents with a price, as byPrice orders them
+	expiries expiries                  // the documents that expire, the first to expire on top
 }
 
 // entry is one document the index holds.
@@ -44,14 +45,15 @@ func New(ranker rank.Ranker, now func() time.Time) (*Index, error) {
 		return nil, ErrClock
 	}
 	return &Index{
-		ranker:  ranker,
-		now:     now,
-		held:    map[nostr.Address]*entry{},
-		words:   map[string]postings{},
-		lengths: map[doc.Field]int{},
-		topics:  map[string]postings{},
-		cells:   map[string]postings{},
-		labels:  map[label]postings{},
+		ranker:   ranker,
+		now:      now,
+		held:     map[nostr.Address]*entry{},
+		versions: map[nostr.Address]version{},
+		words:    map[string]postings{},
+		lengths:  map[doc.Field]int{},
+		topics:   map[string]postings{},
+		cells:    map[string]postings{},
+		labels:   map[label]postings{},
 	}, nil
 }
 
@@ -62,25 +64,44 @@ type Outcome string
 const (
 	// Added is a document the index holds now, at an address that held none.
 	Added Outcome = "added"
+	// Replaced is a document the index holds now in place of an older version at its address.
+	Replaced Outcome = "replaced"
+	// Unchanged is a version the index has seen at its address already, or one older than a version it has seen,
+	// which changes nothing.
+	Unchanged Outcome = "unchanged"
 	// Expired is a document that has expired (NIP-40), which the index doesn't take.
 	Expired Outcome = "expired"
 )
 
 // Outcomes lists every Outcome, so a program can name a counter for each before it counts.
 func Outcomes() []Outcome {
-	return []Outcome{Added, Expired}
+	return []Outcome{Added, Replaced, Unchanged, Expired}
 }
 
-// Put takes d, a document doc.Builder made, and says what it did with it.
+// Put takes d, a document doc.Builder made, and says what it did with it. The newest version at an address wins, as
+// NIP-01 orders them: a document made later than the version held there, or in the same second with the lower ID,
+// replaces it, and any other changes nothing, the version held itself again among them. A newer version ends the one
+// held even when the index doesn't take it, as when it has expired.
 func (x *Index) Put(d doc.Doc) Outcome {
 	x.lock.Lock()
 	defer x.lock.Unlock()
 	now := x.now()
 	x.sweep(now)
+	if seen, isSeen := x.versions[d.Address]; isSeen && !versionOf(d).replaces(seen) {
+		return Unchanged
+	}
+	x.versions[d.Address] = versionOf(d)
+	older := x.held[d.Address]
+	if older != nil {
+		x.drop(older)
+	}
 	if expired(d, now) {
 		return Expired
 	}
 	x.hold(d)
+	if older != nil {
+		return Replaced
+	}
 	return Added
 }
 

@@ -19,6 +19,11 @@
 // document found. A document its builder hides, such as a sold listing, stays held, and a query finds it only when
 // it includes its status (include:sold).
 //
+// It holds one document at each address, its newest version, as NIP-01 orders them (nostr.Event.Replaces): made
+// later, or in the same second with the lower ID. It remembers the newest version it has seen at each address after
+// that version goes, so an older one that arrives late, as a follower's backfill gives them newest first, never comes
+// back.
+//
 // A document that gives an expiration (NIP-40) goes at it, on the clock the index is made with: the documents that
 // expire sit in a min-heap, the first to expire on top, and each call first drops those whose time has come, at it
 // or after. Put doesn't take a document that has expired already.
