@@ -53,8 +53,8 @@ extension SavedSearchRelayAlertsTests {
         withExtendedLifetime(alerts) {}
     }
 
-    @Test("Alerts the app lets go of leave no wait behind")
-    func alertsLetGoLeaveNoWaitBehind() async throws {
+    @Test("Alerts the app releases leave no wait behind")
+    func releasedAlertsLeaveNoWaitBehind() async throws {
         var alerts: SavedSearchRelayAlerts? = alerts()
         await alerts?.sync([Self.search("bikes")])
         await clock.waitForSleepers(count: 1)
