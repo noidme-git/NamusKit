@@ -12,13 +12,14 @@ import NamusKitNostr
 /// `MediaError.metadataNotRemoved` before any request. Then, for the photo and then its thumbnail:
 ///
 /// 1. It hashes the file with `ContentHash`.
-/// 2. It asks the first server whether it keeps the file already (`HEAD /<sha256>`), and sends nothing more when it
-///    does, so a photo published again, or a publish tried again after it failed partway, sends only what's missing.
-/// 3. Otherwise it asks whether the server would take the file (BUD-06), uploads it with an authorization for that
-///    file alone (`t upload`, `x <sha256>` and a short `expiration`), and checks that the server's answer describes
-///    those bytes, refusing the server's copy otherwise.
-/// 4. When it keeps more than one copy, it asks each next server whether it keeps the file, and asks one that doesn't
-///    to copy it from the first (BUD-04).
+/// 2. It asks the first server whether it would take the file (BUD-06), uploads it with an authorization for that file
+///    alone (`t upload`, `x <sha256>` and a short `expiration`), and checks that the server's answer describes those
+///    bytes, refusing the server's copy otherwise.
+/// 3. When it keeps more than one copy, it asks each next server to copy the file from the first (BUD-04).
+///
+/// It sends each file even to a server that keeps it already. A server may keep one file for several keys and take it
+/// down only for the keys that sent it, so sending it makes the file the signer's to take down, and the other keys'
+/// photos stay. A publish tried again after it failed partway sends the photo again, at most its bytes once more.
 ///
 /// The photo's address is its file's on the first server. Taking it down deletes the photo and its thumbnail, by their
 /// hashes, from every one of the host's servers, those past its copies too (`DELETE /<sha256>`, `t delete`), so a copy
@@ -150,30 +151,20 @@ extension BlossomPhotoHost {
         let hash: ContentHash
     }
 
-    /// Makes sure the first server and each next one up to the host's count keep `file`, sending only what one
-    /// doesn't have: the file to the first, and to the others a request to copy it from there.
+    /// Uploads `file` to the first server and has each next one up to the host's count copy it from there, even where
+    /// a server keeps it already, so each keeps it for the signer.
     private func keep(_ file: EncodedImage) async throws(MediaError) -> Kept {
-        let hash = ContentHash(of: file.data)
-        let name = hash.hexEncodedString()
-        let source = servers[0].appending(path: name)
         do throws(APIError) {
-            for (index, server) in servers.prefix(copies).enumerated() {
-                guard try await client.exists(server.appending(path: name)) == false else {
-                    log.debug("A server keeps a file of \(file.data.count) bytes already: not sending it again")
-                    continue
-                }
-                if index == 0 {
-                    _ = try await client.upload(
-                        file.data, contentType: file.format.mimeType, to: server, signedBy: signer
-                    )
-                } else {
-                    _ = try await client.mirror(source, to: server, signedBy: signer)
-                }
+            let source = try await client.upload(
+                file.data, contentType: file.format.mimeType, to: servers[0], signedBy: signer
+            )
+            for server in servers[1..<copies] {
+                _ = try await client.mirror(source, to: server, signedBy: signer)
             }
+            return Kept(url: source, hash: ContentHash(of: file.data))
         } catch {
             throw MediaError(hostFailure: error)
         }
-        return Kept(url: source, hash: hash)
     }
 }
 

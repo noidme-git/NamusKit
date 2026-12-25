@@ -20,6 +20,8 @@ struct BlossomPhotoHostTests {
     static let now = Date(timeIntervalSince1970: 1_700_000_000)
 
     let signer = FakeSigner(PrivateKey(testSeed: "seller"))
+    /// Another seller, who publishes the same bytes.
+    let otherSigner = FakeSigner(PrivateKey(testSeed: "another seller"))
 
     /// A prepared photo of "photo", 1200×800, with its thumbnail of "thumbnail" unless `thumbnail` is false.
     static func photo(metadata: MetadataPolicy = .removeAll, thumbnail: Bool = true) -> PreparedPhoto {
@@ -32,9 +34,9 @@ struct BlossomPhotoHostTests {
         )
     }
 
-    /// A host that publishes to `servers` in order, keeping `copies`, through a client that may reach them all and
-    /// sends each request once.
-    func host(_ servers: [FakeBlossomServer], copies: Int = 1) -> BlossomPhotoHost {
+    /// A host that publishes to `servers` in order, keeping `copies`, signed by `signer` (the seller's by default),
+    /// through a client that may reach them all and sends each request once.
+    func host(_ servers: [FakeBlossomServer], copies: Int = 1, signer: FakeSigner? = nil) -> BlossomPhotoHost {
         let client = BlossomClient(
             servers: servers.map(\.baseURL),
             route: servers[0].stub.makeRoute(),
@@ -43,14 +45,14 @@ struct BlossomPhotoHostTests {
             clock: ImmediateClock(),
             now: { Self.now }
         )
-        return BlossomPhotoHost(client: client, servers: servers.map(\.baseURL), signer: signer, copies: copies)
+        return BlossomPhotoHost(
+            client: client, servers: servers.map(\.baseURL), signer: signer ?? self.signer, copies: copies
+        )
     }
 
     /// The authorization event a request carried, read back from its `Nostr <base64>` header.
     static func authorization(of request: RecordedRequest) throws -> Event {
-        let header = try #require(request.value(forHTTPHeaderField: "Authorization"))
-        let json = try #require(Data(base64Encoded: String(header.dropFirst("Nostr ".count))))
-        return try Event(parsing: json)
+        try #require(FakeBlossomServer.authorization(of: request))
     }
 
     /// Each request as its method and path, such as "HEAD /upload".
@@ -74,10 +76,7 @@ struct BlossomPhotoHostTests {
             mimeType: "image/jpeg",
             byteCount: 5
         ))
-        #expect(Self.lines(server) == [
-            "HEAD /\(Self.imageHash)", "HEAD /upload", "PUT /upload",
-            "HEAD /\(Self.thumbnailHash)", "HEAD /upload", "PUT /upload"
-        ])
+        #expect(Self.lines(server) == ["HEAD /upload", "PUT /upload", "HEAD /upload", "PUT /upload"])
         #expect(server.requests.filter { $0.method == .put }.map(\.body) == [Self.image, Self.thumbnail])
         #expect(server.kept == [Self.imageHash, Self.thumbnailHash])
     }
@@ -89,19 +88,32 @@ struct BlossomPhotoHostTests {
 
         #expect(hosted.thumbnailURL == nil)
         #expect(hosted.thumbnailHash == nil)
-        #expect(Self.lines(server) == ["HEAD /\(Self.imageHash)", "HEAD /upload", "PUT /upload"])
+        #expect(Self.lines(server) == ["HEAD /upload", "PUT /upload"])
     }
 
-    @Test func existingNotSentAgain() async throws {
-        let server = FakeBlossomServer(keeping: [Self.imageHash])
+    /// A file the server keeps already, as another key's, is sent again, so the server keeps it for the signer too.
+    @Test func existingSentAgainSoTheSignerOwnsIt() async throws {
+        let server = FakeBlossomServer(keeping: [Self.imageHash], for: otherSigner.publicKey)
 
         let hosted = try await host([server]).publish(Self.photo())
 
         #expect(hosted.url == server.url(of: Self.imageHash))
-        #expect(Self.lines(server) == [
-            "HEAD /\(Self.imageHash)", "HEAD /\(Self.thumbnailHash)", "HEAD /upload", "PUT /upload"
-        ])
-        #expect(server.requests.filter { $0.method == .put }.map(\.body) == [Self.thumbnail])
+        #expect(Self.lines(server) == ["HEAD /upload", "PUT /upload", "HEAD /upload", "PUT /upload"])
+        #expect(server.owners(of: Self.imageHash) == [otherSigner.publicKey, signer.publicKey])
+    }
+
+    /// A server keeps a file for each key that sent it and takes it down only for those keys, so two sellers who
+    /// publish the same bytes each take their own down, and the other's stays.
+    @Test func twoSignersOfOnePhotoEachTakeTheirOwnDown() async throws {
+        let server = FakeBlossomServer()
+        let hosted = try await host([server]).publish(Self.photo())
+        let same = try await host([server], signer: otherSigner).publish(Self.photo())
+        #expect(same == hosted)
+
+        try await host([server], signer: otherSigner).remove(same)
+        #expect(server.kept == [Self.imageHash, Self.thumbnailHash])
+        try await host([server]).remove(hosted)
+        #expect(server.kept.isEmpty)
     }
 
     @Test func authNamesHashAndExpires() async throws {
@@ -109,8 +121,7 @@ struct BlossomPhotoHostTests {
 
         _ = try await host([server]).publish(Self.photo())
 
-        let signed = try server.requests.filter { $0.method != .head || $0.url.path == "/upload" }
-            .map(Self.authorization)
+        let signed = try server.requests.map(Self.authorization)
         #expect(signed.count == 4)
         let hashes = [Self.imageHash, Self.imageHash, Self.thumbnailHash, Self.thumbnailHash]
         for (authorization, hash) in zip(signed, hashes) {
@@ -121,24 +132,22 @@ struct BlossomPhotoHostTests {
                 ["t", "upload"], ["x", hash], ["expiration", "1700000600"], ["server", server.host]
             ])
         }
-        let asked = server.requests.filter { $0.method == .head && $0.url.path != "/upload" }
-        #expect(asked.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
     }
 
     @Test func wrongHashRefused() async throws {
         let server = FakeBlossomServer(responses: [
-            .status(404), .status(200), FakeBlossomServer.descriptor(hash: Self.otherHash, size: 5)
+            .status(200), FakeBlossomServer.descriptor(hash: Self.otherHash, size: 5)
         ])
 
         await #expect(throws: MediaError.hostRefused) { try await host([server]).publish(Self.photo()) }
-        #expect(Self.lines(server) == ["HEAD /\(Self.imageHash)", "HEAD /upload", "PUT /upload"])
+        #expect(Self.lines(server) == ["HEAD /upload", "PUT /upload"])
     }
 
     @Test func preflightRefusalStops() async throws {
-        let server = FakeBlossomServer(responses: [.status(404), .status(413)])
+        let server = FakeBlossomServer(responses: [.status(413)])
 
         await #expect(throws: MediaError.tooLarge) { try await host([server]).publish(Self.photo()) }
-        #expect(Self.lines(server) == ["HEAD /\(Self.imageHash)", "HEAD /upload"])
+        #expect(Self.lines(server) == ["HEAD /upload"])
         #expect(server.kept.isEmpty)
     }
 
@@ -153,23 +162,26 @@ struct BlossomPhotoHostTests {
         #expect(signer.requests.isEmpty)
     }
 
+    /// A copy server that keeps a file already, as another key's, is asked to copy it all the same, so the signer owns
+    /// each copy the host keeps.
     @Test func copiesAreMirroredFromTheFirstServer() async throws {
         let first = FakeBlossomServer()
-        let second = FakeBlossomServer(keeping: [Self.thumbnailHash])
+        let second = FakeBlossomServer(keeping: [Self.thumbnailHash], for: otherSigner.publicKey)
         let spare = FakeBlossomServer()
 
         let hosted = try await host([first, second, spare], copies: 2).publish(Self.photo())
 
         #expect(hosted.url == first.url(of: Self.imageHash))
         #expect(hosted.thumbnailURL == first.url(of: Self.thumbnailHash))
-        #expect(Self.lines(second) == ["HEAD /\(Self.imageHash)", "PUT /mirror", "HEAD /\(Self.thumbnailHash)"])
-        let mirror = try #require(second.requests.first { $0.method == .put })
-        let body = try JSONDecoder().decode([String: String].self, from: mirror.body)
-        #expect(body == ["url": first.url(of: Self.imageHash).absoluteString])
-        #expect(try Self.authorization(of: mirror).tags.map(\.fields) == [
-            ["t", "upload"], ["x", Self.imageHash], ["expiration", "1700000600"], ["server", second.host]
-        ])
-        #expect(second.kept == [Self.imageHash, Self.thumbnailHash])
+        #expect(Self.lines(second) == ["PUT /mirror", "PUT /mirror"])
+        let sources = try second.requests.map { try JSONDecoder().decode([String: String].self, from: $0.body) }
+        #expect(sources == [Self.imageHash, Self.thumbnailHash].map { ["url": first.url(of: $0).absoluteString] })
+        let tags = try second.requests.map { try Self.authorization(of: $0).tags.map(\.fields) }
+        #expect(tags == [Self.imageHash, Self.thumbnailHash].map { hash in
+            [["t", "upload"], ["x", hash], ["expiration", "1700000600"], ["server", second.host]]
+        })
+        #expect(second.owners(of: Self.imageHash) == [signer.publicKey])
+        #expect(second.owners(of: Self.thumbnailHash) == [otherSigner.publicKey, signer.publicKey])
         #expect(spare.requests.isEmpty)
     }
 
@@ -177,8 +189,8 @@ struct BlossomPhotoHostTests {
 
     /// A host that keeps one copy now still takes down the copy the second server kept while it kept two.
     @Test func deleteSignsDeleteAuth() async throws {
-        let first = FakeBlossomServer(keeping: [Self.imageHash, Self.thumbnailHash])
-        let second = FakeBlossomServer(keeping: [Self.imageHash])
+        let first = FakeBlossomServer(keeping: [Self.imageHash, Self.thumbnailHash], for: signer.publicKey)
+        let second = FakeBlossomServer(keeping: [Self.imageHash], for: signer.publicKey)
         let photoHost = host([first, second], copies: 1)
         let hosted = HostedPhoto(
             url: first.url(of: Self.imageHash),
@@ -231,7 +243,7 @@ struct BlossomPhotoHostTests {
         (.status(415), .hostRefused)
     ] as [(StubResponse, MediaError)])
     func eachRefusalBecomesAHostError(answer: StubResponse, error: MediaError) async throws {
-        let server = FakeBlossomServer(responses: [.status(404), answer])
+        let server = FakeBlossomServer(responses: [answer])
 
         await #expect(throws: error) { try await host([server]).publish(Self.photo()) }
     }

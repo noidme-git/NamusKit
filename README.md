@@ -221,12 +221,12 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   the cells that cover it, the app's moderators' labels (NIP-32) become the listing's decisions, and saved listings
   are the person's private bookmark list (NIP-51).
 - **NamusKitMediaNostr** (Domain): the Media kit's photo host seam on Blossom servers, through the Nostr kit's Blossom
-  client: a photo and its thumbnail published only once stripped of all metadata, each file hashed and sent only to a
-  server that doesn't keep it yet, after asking whether the server would take it, with a kind-24242 authorization the
-  app's signer signs for that one file; the server's answer checked against the bytes, copies kept on more servers
-  when the app asks, a takedown from every server, and the servers' answers mapped onto the Media kit's host errors,
-  with a rate limit's wait. The servers, the number of copies and the signer are the app's, and the log carries sizes
-  and outcomes, never a hash, an address or a server.
+  client: a photo and its thumbnail published only once stripped of all metadata, each file hashed and sent, after
+  asking whether the server would take it, even to a server that keeps it already, so it's the signer's to take down,
+  with a kind-24242 authorization the app's signer signs for that one file; the server's answer checked against the
+  bytes, copies kept on more servers when the app asks, a takedown from every server, and the servers' answers mapped
+  onto the Media kit's host errors, with a rate limit's wait. The servers, the number of copies and the signer are the
+  app's, and the log carries sizes and outcomes, never a hash, an address or a server.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,

@@ -31,8 +31,10 @@ The host takes only a photo `PhotoProcessor` prepared with `MetadataPolicy.remov
 before a request, so nothing it publishes says where it was taken or with what. It publishes the photo and then its
 thumbnail, each as a file of its own:
 
-- A server that keeps a file already isn't sent it again, so publishing a photo again, or trying again after a
-  publish failed partway, sends only what's missing.
+- Each file is sent even to a server that keeps it already. A server may keep one file for several keys and take it
+  down only for the keys that sent it, so sending it makes the file the signer's to take down, and another key's
+  photo of the same bytes stays. Trying again after a publish failed partway sends the photo again, at most its
+  bytes once more.
 - Before an upload, the server is asked whether it would take the file (BUD-06), so bytes it would refuse are never
   sent.
 - Each upload carries a kind-24242 authorization the signer signs for that one file, on that one server, for a short
