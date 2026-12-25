@@ -191,14 +191,16 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   published limit on values. `NostrAreaPostService` publishes through NamusKitNostr's transport, with one signer or one
   for each cell (`AreaSigning`), copies posts to mirror relays, and reads live updates and pages. It keeps where each
   post went, so withdrawing a post reaches every relay it went to that the pool still has, and, when the configuration
-  names its relays, those the pool makes through its `makeRelay`, even after a relaunch; that record keeps no place
-  when one signer signs every post, and only the cell a post was signed for when each cell has its own.
-  `AreaWatchRegistrar` registers a saved search with a matcher beside the relay, so the search alerts while the app is
-  closed: it sends only what the matcher's filter needs, the cells, topics, labels with their namespace, and kinds it
-  watches, with the quiet period, the sealed push pass and the watch's end, signed with a NIP-98 credential, and the
-  matcher keeps the watch under its owner's key. The matcher also sees the device's network address, unless the
-  registrar's `route:` is a private one. The article "Area posts over Nostr" sets it up (b200fd6af, 34d9bc7b9,
-  3850febb7, 17e7d1977, 3cf13305f, fdf32581d, fb71612e6, ef9b2c04f, 183406c36, 20c78705f).
+  names its relays, those the pool makes through its `makeRelay`, even after a relaunch. A withdrawal sent again sends
+  the deletion it kept to the relays still to take it, and the pool makes those it has dropped since through
+  `makeRelay`, whatever the configuration names. The record of where posts went keeps no place when one signer signs
+  every post, and only the cell a post was signed for when each cell has its own. `AreaWatchRegistrar` registers a saved
+  search with a matcher beside the relay, so the search alerts while the app is closed: it sends only what the matcher's
+  filter needs, the cells, topics, labels with their namespace, and kinds it watches, with the quiet period, the sealed
+  push pass and the watch's end, signed with a NIP-98 credential, and the matcher keeps the watch under its owner's key.
+  The matcher also sees the device's network address, unless the registrar's `route:` is a private one. The article
+  "Area posts over Nostr" sets it up (b200fd6af, 34d9bc7b9, 3850febb7, 17e7d1977, 3cf13305f, fdf32581d, fb71612e6,
+  ef9b2c04f, 183406c36, 20c78705f, ad9f6035d, d4dfc6b87).
 - **NamusKitListings,** a new kit for any marketplace's listings, such as things for sale, homes to rent, jobs and
   services, with no interface, no words and no backend of its own:
   - values for listings, prices, photos, localities, placements (a paid one always marks the listing as an ad),
