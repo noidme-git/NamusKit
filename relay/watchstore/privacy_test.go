@@ -164,8 +164,8 @@ func gone() (watch.Key, watch.Watch, []string) {
 
 // A watch deleted or ended leaves the store's folder within one Expire, or as the store closes, even in a quiet store
 // whose journal is far from long, and when the store opens again on a journal that still holds it: neither its owner,
-// ID, cells, topics, labels nor pass stays on disk. The watch the store keeps stays, and is there when the store opens
-// again.
+// ID, cells, topics, labels nor pass stays on disk, nor the line that recorded its last alert. The watch the store
+// keeps stays, and is there when the store opens again.
 func TestAGoneWatchLeavesTheFolder(t *testing.T) {
 	tests := []struct {
 		name string
@@ -211,6 +211,9 @@ func TestAGoneWatchLeavesTheFolder(t *testing.T) {
 			store := open(t, dir, clock)
 			put(t, store, kept, w)
 			put(t, store, goneKey, goneWatch)
+			if err := store.Alerted(goneKey, clock.Now()); err != nil { // a line of its own naming the watch
+				t.Fatalf("Alerted = %v", err)
+			}
 			keepsAll(t, dir, goneValues, "put")
 
 			store = test.goes(t, store, dir, clock)

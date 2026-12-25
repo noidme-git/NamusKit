@@ -1,6 +1,10 @@
 package watch
 
-import "unicode/utf8"
+import (
+	"crypto/sha256"
+	"encoding/base64"
+	"unicode/utf8"
+)
 
 // Key is what a matcher keeps a watch under: its owner and its ID. Each key's watches are apart from every other
 // key's, so a request reaches only the watches of the key that signs it: another key can't replace or delete them, nor
@@ -39,4 +43,16 @@ func isPublicKey(text string) bool {
 		}
 	}
 	return true
+}
+
+// alertIDBytes is how many bytes of the SHA-256 of a watch's ID its alert ID holds: 128 bits, which no two IDs share
+// by chance.
+const alertIDBytes = 16
+
+// AlertID is how an alert names the watch with ID id: the first 16 bytes of the SHA-256 of the ID's bytes, in base64url
+// without padding (RFC 4648, section 5), 22 characters. A push format's ID value takes it whatever the ID holds, and it
+// carries no word of the ID's: the device finds the watch an alert names by the same digest of each of its own IDs.
+func AlertID(id string) string {
+	sum := sha256.Sum256([]byte(id))
+	return base64.RawURLEncoding.EncodeToString(sum[:alertIDBytes])
 }

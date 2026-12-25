@@ -40,3 +40,27 @@ func TestKeyCheck(t *testing.T) {
 		})
 	}
 }
+
+// TestAnAlertNamesItsWatchByADigestOfItsID: an alert names its watch by the first 16 bytes of the SHA-256 of the
+// watch's ID, in base64url without padding, whatever the ID holds; the digests here were worked out apart from the
+// package, from the definition. Each is an ID value the push format takes: 1 to 64 ASCII letters, digits, "-" and "_".
+func TestAnAlertNamesItsWatchByADigestOfItsID(t *testing.T) {
+	const idValueBytes = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+	tests := []struct {
+		id   string
+		want string
+	}{
+		{"lamps", "3-C4H2gJqFqDdhensaEOPg"},
+		{"saved search: été — café", "n2_wfXWrDXkb2MWYDmg-jw"},
+		{strings.Repeat("x", watch.MaxIDBytes), "JNobgdCxbfZCju5zxp_LKg"},
+	}
+	for _, test := range tests {
+		got := watch.AlertID(test.id)
+		if got != test.want {
+			t.Errorf("the alert ID of %q is %q, want %q", test.id, got, test.want)
+		}
+		if len(got) < 1 || len(got) > 64 || strings.Trim(got, idValueBytes) != "" {
+			t.Errorf("the alert ID %q isn't an ID value the push format takes", got)
+		}
+	}
+}
