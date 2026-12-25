@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "reasons": {"ruleRefs": true},
+  "rules": [
+    {"rule": "kinds", "options": {"accept": [1059, 21059, 10050, 5]}},
+    {"rule": "dates", "options": {"windows": [
+      {"kinds": [1059, 10050, 5], "past": "3d", "ahead": "15m"},
+      {"kinds": [21059], "past": "60s", "ahead": "60s"}
+    ]}},
+    {"rule": "tags", "options": {"shapes": [
+      {"kinds": [1059], "tags": [{"name": "p", "required": true, "max": 1, "value": {"hex": 64}}]},
+      {"kinds": [21059], "others": "refuse", "tags": [
+        {"name": "p", "required": true, "max": 1, "value": {"hex": 64}},
+        {"name": "expiration", "max": 1}
+      ]}
+    ]}},
+    {"rule": "expiry", "options": {"windows": [{"kinds": [21059], "max": "5m"}]}},
+    {"rule": "size", "options": {"limits": [
+      {"kinds": [1059], "maxTags": 8},
+      {"kinds": [21059], "maxContent": {"bytes": 4096}, "maxTagValues": 1},
+      {"kinds": [10050], "maxContent": {"bytes": 4096}, "maxTags": 20},
+      {"kinds": [5], "maxContent": {"bytes": 1024}}
+    ]}},
+    {"rule": "deletion", "options": {"ownOnly": true}},
+    {"rule": "rate", "options": {"network": {"burst": 60, "perSecond": 3}}}
+  ]
+}

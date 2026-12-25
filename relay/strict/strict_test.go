@@ -324,3 +324,337 @@ func TestRefuseText(t *testing.T) {
 		t.Errorf("refused text with no option asking it to: %v", err)
 	}
 }
+
+// deep is n arrays, one inside the next, around inner, closed when isClosed.
+func deep(n int, inner string, isClosed bool) string {
+	text := strings.Repeat("[", n) + inner
+	if isClosed {
+		text += strings.Repeat("]", n)
+	}
+	return text
+}
+
+// anything is a document with a field that holds any value.
+type anything struct {
+	Any any `json:"any"`
+}
+
+// A value nested inside more than 128 arrays and objects is refused where it starts, and nothing after it is read, so
+// a document can't make the walk go deeper than that, however deep it is written.
+func TestDecodeStopsPastTheDeepestNesting(t *testing.T) {
+	deepObjects := strings.Repeat(`{"a":`, 129) + "1" + strings.Repeat("}", 129)
+	tests := []struct {
+		name   string
+		input  string
+		target any
+		want   strict.Errors // nil: the document is read
+	}{
+		{"128 arrays", deep(128, "1", true), new(any), nil},
+		{"129 arrays", deep(129, "1", true), new(any),
+			strict.Errors{{Path: "$" + strings.Repeat("[0]", 128), Problem: strict.TooDeep}}},
+		{"129 objects", deepObjects, new(any),
+			strict.Errors{{Path: "$" + strings.Repeat(".a", 128), Problem: strict.TooDeep}}},
+		{"100,000 arrays, never closed: read no further than 128", deep(100_000, "", false), new(any),
+			strict.Errors{{Path: "$" + strings.Repeat("[0]", 128), Problem: strict.TooDeep}}},
+		{"under a field", `{"any":` + deep(128, "", false), new(anything),
+			strict.Errors{{Path: "$.any" + strings.Repeat("[0]", 127), Problem: strict.TooDeep}}},
+		{"in a value that decodes itself", `{"v":1,"extra":` + deep(129, "1", true) + `}`, new(profile),
+			strict.Errors{{Path: "$.extra" + strings.Repeat("[0]", 127), Problem: strict.TooDeep}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := strict.Decode([]byte(test.input), test.target)
+			if test.want == nil {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			var refusals strict.Errors
+			if !errors.As(err, &refusals) {
+				t.Fatalf("got %T, want %d refusals", err, len(test.want))
+			}
+			// A refusal's path can be as long as the nesting, so only its length and problem are shown.
+			if !slices.Equal(refusals, test.want) {
+				for _, refusal := range refusals {
+					t.Errorf("got a path of %d characters: %s", len(refusal.Path), refusal.Problem)
+				}
+				t.Errorf("want a path of %d characters: %s", len(test.want[0].Path), test.want[0].Problem)
+			}
+		})
+	}
+}
+
+// A document that breaks rules many times gives MaximumRefusals refusals and then TooManyRefusals where the next one
+// is, and nothing after that place is read, so its refusals stay few however many rules it breaks.
+func TestDecodeStopsAtTheMostRefusals(t *testing.T) {
+	duplicates := func(n int) string { return `{"a":1` + strings.Repeat(`,"a":1`, n) }
+	most := slices.Repeat(strict.Errors{{Path: "$.a", Problem: strict.DuplicateKey}}, strict.MaximumRefusals)
+	tests := []struct {
+		name  string
+		input string
+		want  strict.Errors
+	}{
+		{"1,000 duplicate keys", duplicates(1000) + "}",
+			append(slices.Clone(most), strict.Error{Path: "$.a", Problem: strict.TooManyRefusals})},
+		{"the most there may be, every one given", duplicates(strict.MaximumRefusals) + "}", most},
+		{"one more, then text that isn't JSON: not read", duplicates(strict.MaximumRefusals+1) + ",]",
+			append(slices.Clone(most), strict.Error{Path: "$.a", Problem: strict.TooManyRefusals})},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := strict.Decode([]byte(test.input), &map[string]int{})
+			var refusals strict.Errors
+			if !errors.As(err, &refusals) {
+				t.Fatalf("got %T, want %d refusals", err, len(test.want))
+			}
+			if !slices.Equal(refusals, test.want) {
+				t.Errorf("got %d refusals, the last %v; want %d, the last %v", len(refusals), refusals[len(refusals)-1],
+					len(test.want), test.want[len(test.want)-1])
+			}
+		})
+	}
+}
+
+// A path is at most LongestPath bytes, whatever the keys: a long key is cut where its quoted text passes 64 bytes, and
+// a long path keeps its first step and as many of its last as fit, with … for the steps between, so a refusal 127
+// objects deep under keys of 65 accented letters (about 50 KB written whole) still names where it starts and ends.
+func TestRefusalPathsStayShort(t *testing.T) {
+	key := strings.Repeat("é", 65)
+	input := strings.Repeat(`{"`+key+`":`, 127) + `{"z":1,"z":1,"z":1}` + strings.Repeat("}", 127)
+	err := strict.Decode([]byte(input), new(any))
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || len(refusals) != 2 {
+		t.Fatalf("got %T with %d refusals, want 2", err, len(refusals))
+	}
+	// The key's quoted text keeps ten of its letters, each written \u00e9, which take 60 bytes: an eleventh would
+	// pass 64.
+	step := `["` + strings.Repeat(`\u00e9`, 10) + `\u2026"]`
+	// "$", the first step and … leave 438 bytes: the last step, .z, and six steps before it.
+	want := "$" + step + "…" + strings.Repeat(step, 6) + ".z"
+	for _, refusal := range refusals {
+		if refusal.Path != want || refusal.Problem != strict.DuplicateKey {
+			t.Errorf("got %s at a path of %d bytes, starting %.24q; want %s at %d bytes, at most %d",
+				refusal.Problem, len(refusal.Path), refusal.Path, strict.DuplicateKey, len(want), strict.LongestPath)
+		}
+	}
+}
+
+// A caller that checks a document's values gathers its refusals with a Collector, which keeps an Errors' bounds
+// whatever paths the caller gives it, and stops where an Errors it passes on stopped.
+func TestCollector(t *testing.T) {
+	var empty strict.Collector
+	if empty.Err() != nil || empty.IsFull() {
+		t.Errorf("an empty collector: %v, full: %v; want nil, not full", empty.Err(), empty.IsFull())
+	}
+	paths := []struct {
+		name string
+		path string
+		want string
+	}{
+		{"a short path, as it is", "$.tags[3]", "$.tags[3]"},
+		{"a long path: its first step, …, and as many of its last as fit", "$" + strings.Repeat("[0]", 200),
+			"$[0]…" + strings.Repeat("[0]", 168)},
+		{"text that isn't a path, taken a character at a time", "$" + strings.Repeat("x", 10_000),
+			"$x…" + strings.Repeat("x", 507)},
+		{"one long step, cut", "$[" + strings.Repeat("1", 10_000) + "]", "$[" + strings.Repeat("1", 70) + "…"},
+	}
+	for _, test := range paths {
+		t.Run(test.name, func(t *testing.T) {
+			var refusals strict.Collector
+			refusals.Refuse(test.path, strict.UnknownKey)
+			want := strict.Errors{{Path: test.want, Problem: strict.UnknownKey}}
+			if got, _ := refusals.Err().(strict.Errors); !slices.Equal(got, want) {
+				t.Errorf("got %.60v, want %.60v", got, want)
+			}
+		})
+	}
+	var passedOn strict.Collector
+	passedOn.Refuse("$.a", strict.TooManyRefusals)
+	passedOn.Refuse("$.b", strict.WrongType)
+	want := strict.Errors{{Path: "$.a", Problem: strict.TooManyRefusals}}
+	if got, _ := passedOn.Err().(strict.Errors); !passedOn.IsFull() || !slices.Equal(got, want) {
+		t.Errorf("after TooManyRefusals: got %v, full: %v; want %v, full", got, passedOn.IsFull(), want)
+	}
+}
+
+// tree is objects inside objects under any keys: any other value in it is WrongType.
+type tree map[string]tree
+
+// treeStrictly is a tree that reads itself with Decode.
+type treeStrictly struct{ value tree }
+
+func (s *treeStrictly) UnmarshalJSON(data []byte) error {
+	return strict.Decode(data, &s.value)
+}
+
+// branch is a document of any depth whose leaf reads itself strictly.
+type branch struct {
+	Next *branch       `json:"next"`
+	Leaf *treeStrictly `json:"leaf"`
+}
+
+// A value that reads itself strictly gives refusals with paths of their own, which strict puts under the value's path.
+// The path that joins them keeps within LongestPath too: the first step, …, and the last steps that fit.
+func TestJoinedRefusalPathsStayShort(t *testing.T) {
+	key := strings.Repeat("é", 65)
+	leaf := strings.Repeat(`{"`+key+`":`, 60) + "1" + strings.Repeat("}", 60)
+	input := strings.Repeat(`{"next":`, 60) + `{"leaf":` + leaf + "}" + strings.Repeat("}", 60)
+	err := strict.Decode([]byte(input), &branch{})
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || len(refusals) != 1 || refusals[0].Problem != strict.WrongType {
+		t.Fatalf("got %v, want one WrongType", refusals)
+	}
+	// The leaf's own path, fitted, is its first step, … and its last six; the joined path keeps .leaf before them.
+	path := refusals[0].Path
+	step := `["` + strings.Repeat(`\u00e9`, 10) + `\u2026"]`
+	if len(path) > strict.LongestPath || !strings.HasPrefix(path, "$.next…") ||
+		!strings.HasSuffix(path, ".leaf"+step+"…"+strings.Repeat(step, 6)) {
+		t.Errorf("got a path of %d bytes: %.40q … %q; want at most %d, from $.next to the leaf's last steps",
+			len(path), path, path[max(0, len(path)-40):], strict.LongestPath)
+	}
+}
+
+// weekday is a day a map's key names by its first three letters, read from text by its own decoder.
+type weekday int
+
+const notADay strict.Problem = "not a day"
+
+func (w *weekday) UnmarshalText(text []byte) error {
+	index := slices.Index([]string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}, string(text))
+	if index < 0 {
+		return notADay
+	}
+	*w = weekday(index)
+	return nil
+}
+
+// keyed holds maps with each kind of key encoding/json reads, and one it doesn't.
+type keyed struct {
+	Ints     map[int]string     `json:"ints"`
+	Small    map[int8]string    `json:"small"`
+	Unsigned map[uint16]string  `json:"unsigned"`
+	Days     map[weekday]string `json:"days"`
+	Names    map[string]string  `json:"names"`
+	Ratios   map[float64]string `json:"ratios"`
+}
+
+// A map's keys are read as encoding/json reads them: an integer of the key type's size, text its own decoder takes,
+// or any text for a string; and a map with keys of any other type is refused, even empty. Each refusal is at the key's
+// path, and an integer given twice is one key, however it's written.
+func TestDecodeReadsMapKeysAsEncodingJSONDoes(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  strict.Errors // nil: read, as encoding/json reads it
+	}{
+		{"every key encoding/json reads", `{"ints":{"-9":"a","+1":"b"},"small":{"-128":"c","127":"d"},` +
+			`"unsigned":{"65535":"e"},"days":{"mon":"f"},"names":{"1.5":"g"}}`, nil},
+		{"a key that isn't an integer", `{"ints":{"one":"a"}}`,
+			strict.Errors{{Path: "$.ints.one", Problem: strict.WrongType}}},
+		{"a key with a fraction", `{"ints":{"1.5":"a"}}`,
+			strict.Errors{{Path: `$.ints["1.5"]`, Problem: strict.BadNumber}}},
+		{"a key past its type's range", `{"small":{"128":"a"}}`,
+			strict.Errors{{Path: `$.small["128"]`, Problem: strict.BadNumber}}},
+		{"a negative key where keys are unsigned", `{"unsigned":{"-1":"a"}}`,
+			strict.Errors{{Path: `$.unsigned["-1"]`, Problem: strict.BadNumber}}},
+		{"a key its own type refuses", `{"days":{"mon":"a","funday":"b"}}`,
+			strict.Errors{{Path: "$.days.funday", Problem: notADay}}},
+		{"one integer given twice, written two ways", `{"ints":{"1":"a","01":"b"}}`,
+			strict.Errors{{Path: `$.ints["01"]`, Problem: strict.DuplicateKey}}},
+		{"keys of a type encoding/json can't read, even none", `{"ratios":{}}`,
+			strict.Errors{{Path: "$.ratios", Problem: strict.WrongType}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var got keyed
+			err := strict.Decode([]byte(test.input), &got)
+			if test.want == nil {
+				var want keyed
+				if jsonErr := json.Unmarshal([]byte(test.input), &want); err != nil || jsonErr != nil ||
+					!reflect.DeepEqual(got, want) {
+					t.Errorf("got %+v, %v; want %+v, as encoding/json reads it (%v)", got, err, want, jsonErr)
+				}
+				return
+			}
+			var refusals strict.Errors
+			if !errors.As(err, &refusals) || !slices.Equal(refusals, test.want) {
+				t.Errorf("got %v, want %v", err, test.want)
+			}
+		})
+	}
+	// A key the caller's rules refuse isn't given to its type's decoder, as a value isn't.
+	const hidden strict.Problem = "hidden text"
+	err := strict.Decode([]byte(`{"days":{"hush":"a"}}`), &keyed{},
+		strict.RefuseText(hidden, func(text string) bool { return text == "hush" }))
+	want := strict.Errors{{Path: "$.days[?]", Problem: hidden}}
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
+		t.Errorf("a key the caller's rules refuse: got %v, want %v", err, want)
+	}
+}
+
+// pointed is a document whose fields hold values their caller may hold too: a pointer, a map, a slice, and a pointer in
+// a field that takes any value.
+type pointed struct {
+	Note *string        `json:"note"`
+	Sets map[string]int `json:"sets"`
+	List []rule         `json:"list"`
+	Any  any            `json:"any"`
+}
+
+// When encoding/json refuses a document strict's own walk passes, such as one with a key the struct a field already
+// points to doesn't have, the document is refused and nothing is stored: not in v, and not in what its pointers, maps
+// and slices hold, which encoding/json writes into as it goes.
+func TestARefusedDocumentWritesNothingItsFieldsHold(t *testing.T) {
+	note := "before"
+	got := pointed{Note: &note, Sets: map[string]int{"a": 1}, List: []rule{{ID: "before"}},
+		Any: &owner{Owner: "before"}}
+	input := `{"note":"after","sets":{"b":2},"list":[{"id":"after"}],"any":{"owner":"after","x":1}}`
+	err := strict.Decode([]byte(input), &got)
+	want := strict.Errors{{Path: "$", Problem: strict.ValueRefused}}
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
+		t.Fatalf("got %v, want %v", err, want)
+	}
+	if note != "before" || *got.Note != "before" || len(got.Sets) != 1 || got.List[0].ID != "before" ||
+		got.Any.(*owner).Owner != "before" {
+		t.Errorf("wrote into what the fields hold: note %q, sets %v, list %+v, any %+v", *got.Note, got.Sets, got.List,
+			got.Any)
+	}
+	if err := strict.Decode([]byte(`{"note":"after","sets":{"b":2}}`), &got); err != nil ||
+		*got.Note != "after" || !reflect.DeepEqual(got.Sets, map[string]int{"a": 1, "b": 2}) ||
+		got.List[0].ID != "before" || got.Any.(*owner).Owner != "before" {
+		t.Errorf("a clean document: got %+v, %v", got, err)
+	}
+}
+
+// pairs is a list a type of its own reads strictly, as a Nostr event or filter does.
+type pairs struct {
+	values []struct {
+		A int `json:"a"`
+	}
+}
+
+func (p *pairs) UnmarshalJSON(data []byte) error {
+	return strict.Decode(data, &p.values)
+}
+
+// A type that decodes itself through strict gives its refusals with their own paths, which strict puts under the
+// value's path, so a caller learns which part of the value is wrong.
+func TestAValueThatDecodesItselfStrictlyKeepsItsPaths(t *testing.T) {
+	var got struct {
+		Pairs []pairs `json:"pairs"`
+	}
+	err := strict.Decode([]byte(`{"pairs":[[{"a":1}],[{"a":1},{"a":"x","b":2}]]}`), &got)
+	want := strict.Errors{
+		{Path: "$.pairs[1][1].a", Problem: strict.WrongType}, {Path: "$.pairs[1][1].b", Problem: strict.UnknownKey},
+	}
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
+		t.Fatalf("got %v, want %v", err, want)
+	}
+	if err := strict.Decode([]byte(`{"pairs":[[{"a":1}],[]]}`), &got); err != nil || len(got.Pairs[0].values) != 1 {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}

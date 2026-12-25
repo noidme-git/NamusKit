@@ -9,17 +9,19 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 )
 
-// The longest key, in characters, a path gives whole; a longer one is shortened, so a refusal stays short.
-const longestKeyInPath = 64
+// maximumDepth is how many arrays and objects strict reads one inside another, as NamusKitWire's JSON reader does. A
+// value inside that many is read, and an array or an object there is refused with TooDeep. The walk goes one level of
+// the stack deeper for each, and json.Decoder's Token keeps one entry for each with no limit of its own, so this cap
+// is all that bounds them.
+const maximumDepth = 128
 
-// decoder walks one document's tokens against the Go type it's decoded into, and collects every refusal.
+// decoder walks one document's tokens against the Go type it's decoded into, and collects its refusals.
 type decoder struct {
 	tokens     *json.Decoder
 	path       []step
-	refusals   Errors
+	refusals   *Collector                               // the document's, shared with each walk inside it
 	keys       map[reflect.Type]map[string]reflect.Type // each struct type's keys, found once per document
 	options    []Option                                 // the caller's rules
 	sawVersion bool                                     // the top-level object gave "v"
@@ -33,17 +35,20 @@ type step struct {
 	isWithheld bool
 }
 
-// newDecoder walks data from a place in a document, sharing the document's keys and the caller's rules.
-func newDecoder(data []byte, path []step, keys map[reflect.Type]map[string]reflect.Type,
-	options []Option) *decoder {
+// newDecoder walks data from a place in a document, sharing the document's keys, the caller's rules and the
+// document's refusals.
+func newDecoder(data []byte, path []step, keys map[reflect.Type]map[string]reflect.Type, options []Option,
+	refusals *Collector) *decoder {
 	tokens := json.NewDecoder(bytes.NewReader(data))
 	tokens.UseNumber()
-	return &decoder{tokens: tokens, path: path, keys: keys, options: options}
+	return &decoder{tokens: tokens, path: path, keys: keys, options: options, refusals: refusals}
 }
 
-// refuse records a problem at the current place.
+// refuse records a problem at the current place, unless the document's refusals are full.
 func (d *decoder) refuse(problem Problem) {
-	d.refusals = append(d.refusals, Error{Path: render(d.path), Problem: problem})
+	if !d.refusals.IsFull() {
+		d.refusals.Refuse(render(d.path), problem)
+	}
 }
 
 // matching lists the problems of the caller's rules that refuse text.
@@ -74,8 +79,8 @@ func (d *decoder) token() (json.Token, bool) {
 	return token, true
 }
 
-// value reads one value for a field of type t, or for any value when t is nil. It returns false when the document
-// stops being JSON, and nothing more can be read.
+// value reads one value for a field of type t, or for any value when t is nil. It returns false when reading stops:
+// the document stops being JSON, nests too deep, or has given as many refusals as an Errors holds.
 func (d *decoder) value(t reflect.Type) bool {
 	if t != nil && t.Kind() == reflect.Interface {
 		t = nil
@@ -93,6 +98,10 @@ func (d *decoder) value(t reflect.Type) bool {
 	}
 	switch token := token.(type) {
 	case json.Delim:
+		if len(d.path) >= maximumDepth {
+			d.refuse(TooDeep)
+			return false
+		}
 		if token == '{' {
 			return d.object(base)
 		}
@@ -112,21 +121,25 @@ func (d *decoder) value(t reflect.Type) bool {
 		d.refuseEach(d.matching(string(token)))
 		d.number(token, base)
 	}
-	return true
+	return !d.refusals.IsFull()
 }
 
-// object reads an object's keys and values, after its opening brace, for a struct, a map or any value.
+// object reads an object's keys and values, after its opening brace, for a struct, a map with keys encoding/json
+// reads, or any value.
 func (d *decoder) object(base reflect.Type) bool {
 	var keys map[string]reflect.Type
-	var element reflect.Type
+	var element, keyType reflect.Type
 	switch {
 	case base == nil:
 	case base.Kind() == reflect.Struct:
 		keys = d.keysOf(base)
-	case base.Kind() == reflect.Map:
-		element = base.Elem()
+	case base.Kind() == reflect.Map && isMapKey(base.Key()):
+		element, keyType = base.Elem(), base.Key()
 	default:
 		d.refuse(WrongType)
+	}
+	if d.refusals.IsFull() {
+		return false
 	}
 	isTop := len(d.path) == 0
 	seen := map[string]bool{}
@@ -139,10 +152,14 @@ func (d *decoder) object(base reflect.Type) bool {
 		refused := d.matching(key)
 		d.path = append(d.path, step{key: key, isKey: true, isWithheld: len(refused) > 0})
 		d.refuseEach(refused)
-		if seen[key] {
+		name := key
+		if keyType != nil && len(refused) == 0 {
+			name = d.mapKey(key, keyType)
+		}
+		if seen[name] {
 			d.refuse(DuplicateKey)
 		}
-		seen[key] = true
+		seen[name] = true
 		field := element
 		if keys != nil {
 			var known bool
@@ -153,13 +170,70 @@ func (d *decoder) object(base reflect.Type) bool {
 		if isTop && key == "v" {
 			d.sawVersion = true
 		}
-		if !d.value(field) {
+		if d.refusals.IsFull() || !d.value(field) {
 			return false
 		}
 		d.path = d.path[:len(d.path)-1]
 	}
 	_, ok := d.token()
 	return ok
+}
+
+// isMapKey reports whether encoding/json reads a map whose keys are of type t: text, an integer, or a type that
+// decodes itself from text.
+func isMapKey(t reflect.Type) bool {
+	return t.Kind() == reflect.String || isSigned(t) || isUnsigned(t) || decodesFromText(t)
+}
+
+// mapKey checks a key at the current place for a map whose keys are of type t, as encoding/json reads it: given to
+// t's own decoder when t decodes itself from text, and else as an integer of t's size, or as text. It returns the key
+// as the map holds it: an integer in decimal, so that 1 and 01 are one key, as encoding/json reads them, and any
+// other key as it is.
+func (d *decoder) mapKey(key string, t reflect.Type) string {
+	switch {
+	case decodesFromText(t):
+		trial := reflect.New(t).Interface()
+		var err error
+		if self, isJSON := trial.(json.Unmarshaler); isJSON {
+			// encoding/json gives a key type that reads JSON the key as JSON text, quoted.
+			quoted, _ := json.Marshal(key)
+			err = self.UnmarshalJSON(quoted)
+		} else {
+			err = trial.(encoding.TextUnmarshaler).UnmarshalText([]byte(key))
+		}
+		if err != nil {
+			d.refuseFrom(err)
+		}
+	case isSigned(t):
+		n, err := strconv.ParseInt(key, 10, t.Bits())
+		if err == nil {
+			return strconv.FormatInt(n, 10)
+		}
+		d.refuse(keyProblem(key, err))
+	case isUnsigned(t):
+		n, err := strconv.ParseUint(key, 10, t.Bits())
+		if err == nil {
+			return strconv.FormatUint(n, 10)
+		}
+		d.refuse(keyProblem(key, err))
+	}
+	return key
+}
+
+// keyProblem says why a key isn't an integer its map holds, as a number value's problem would: BadNumber for a number
+// out of the key type's range, or one with a fraction, an exponent or a sign it can't have, and WrongType for text
+// that isn't a number.
+func keyProblem(key string, err error) Problem {
+	if errors.Is(err, strconv.ErrRange) || isNumber(key) {
+		return BadNumber
+	}
+	return WrongType
+}
+
+// isNumber reports whether text is a number as JSON writes one.
+func isNumber(text string) bool {
+	isDigit := func(c byte) bool { return c >= '0' && c <= '9' }
+	return text != "" && (text[0] == '-' || isDigit(text[0])) && isDigit(text[len(text)-1]) && json.Valid([]byte(text))
 }
 
 // unknown says why a struct has no field for a key: the key names one in another case, or none at all.
@@ -183,6 +257,9 @@ func (d *decoder) array(base reflect.Type) bool {
 	default:
 		d.refuse(WrongType)
 	}
+	if d.refusals.IsFull() {
+		return false
+	}
 	count := 0
 	for ; d.tokens.More(); count++ {
 		d.path = append(d.path, step{index: count})
@@ -193,6 +270,9 @@ func (d *decoder) array(base reflect.Type) bool {
 	}
 	if isList && base.Kind() == reflect.Array && count != base.Len() {
 		d.refuse(WrongType)
+	}
+	if d.refusals.IsFull() {
+		return false
 	}
 	_, ok := d.token()
 	return ok
@@ -217,12 +297,12 @@ func (d *decoder) number(n json.Number, base reflect.Type) {
 		return
 	}
 	var err error
-	switch base.Kind() {
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+	switch {
+	case isSigned(base):
 		_, err = strconv.ParseInt(string(n), 10, base.Bits())
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+	case isUnsigned(base):
 		_, err = strconv.ParseUint(string(n), 10, base.Bits())
-	case reflect.Float32, reflect.Float64:
+	case base.Kind() == reflect.Float32 || base.Kind() == reflect.Float64:
 		_, err = strconv.ParseFloat(string(n), base.Bits())
 	default:
 		d.refuse(WrongType)
@@ -241,35 +321,48 @@ func (d *decoder) selfDecoding(t, base reflect.Type) bool {
 		d.refuse(Syntax)
 		return false
 	}
-	inner := newDecoder(raw, d.path, d.keys, d.options)
+	before := len(d.refusals.refusals)
+	inner := newDecoder(raw, d.path, d.keys, d.options, d.refusals)
 	inner.value(nil)
-	d.refusals = append(d.refusals, inner.refusals...)
 	d.sawVersion = d.sawVersion || inner.sawVersion
-	if len(inner.refusals) > 0 || (t.Kind() == reflect.Pointer && string(raw) == "null") {
-		return true
+	if len(d.refusals.refusals) > before || (t.Kind() == reflect.Pointer && string(raw) == "null") {
+		return !d.refusals.IsFull()
 	}
 	target := reflect.New(base).Interface()
 	if self, isJSON := target.(json.Unmarshaler); isJSON {
 		if err := self.UnmarshalJSON(raw); err != nil {
-			d.refuse(problemOf(err))
+			d.refuseFrom(err)
 		}
-		return true
+		return !d.refusals.IsFull()
 	}
 	var text string
 	if json.Unmarshal(raw, &text) != nil {
 		d.refuse(WrongType)
 	} else if err := target.(encoding.TextUnmarshaler).UnmarshalText([]byte(text)); err != nil {
-		d.refuse(problemOf(err))
+		d.refuseFrom(err)
 	}
-	return true
+	return !d.refusals.IsFull()
 }
 
-// problemOf is the Problem an error from a type that decodes itself names, or ValueRefused when it names none.
-func problemOf(err error) Problem {
-	if problem, isProblem := errors.AsType[Problem](err); isProblem {
-		return problem
+// refuseFrom records what a type that decodes itself refused: each refusal of an Errors, as a type that reads its
+// value with strict returns, at its own path under the value's, as many as the document's refusals take; or else the
+// Problem the error names, or ValueRefused when it names none.
+func (d *decoder) refuseFrom(err error) {
+	if refusals, isErrors := errors.AsType[Errors](err); isErrors && len(refusals) > 0 {
+		at := render(d.path)
+		for _, refusal := range refusals {
+			if d.refusals.IsFull() {
+				return
+			}
+			d.refusals.Refuse(at+strings.TrimPrefix(refusal.Path, "$"), refusal.Problem)
+		}
+		return
 	}
-	return ValueRefused
+	if problem, isProblem := errors.AsType[Problem](err); isProblem {
+		d.refuse(problem)
+		return
+	}
+	d.refuse(ValueRefused)
 }
 
 // keysOf finds a struct type's keys once per document.
@@ -284,9 +377,30 @@ func (d *decoder) keysOf(t reflect.Type) map[string]reflect.Type {
 
 // decodesItself reports whether a type decodes its own JSON or text.
 func decodesItself(t reflect.Type) bool {
-	pointer := reflect.PointerTo(t)
-	return pointer.Implements(reflect.TypeFor[json.Unmarshaler]()) ||
-		pointer.Implements(reflect.TypeFor[encoding.TextUnmarshaler]())
+	return reflect.PointerTo(t).Implements(reflect.TypeFor[json.Unmarshaler]()) || decodesFromText(t)
+}
+
+// decodesFromText reports whether a type decodes itself from text: an encoding.TextUnmarshaler.
+func decodesFromText(t reflect.Type) bool {
+	return reflect.PointerTo(t).Implements(reflect.TypeFor[encoding.TextUnmarshaler]())
+}
+
+// isSigned reports whether a type is a signed integer.
+func isSigned(t reflect.Type) bool {
+	switch t.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return true
+	}
+	return false
+}
+
+// isUnsigned reports whether a type is an unsigned integer.
+func isUnsigned(t reflect.Type) bool {
+	switch t.Kind() {
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return true
+	}
+	return false
 }
 
 // isBytes reports whether a type is a byte slice, which encoding/json reads from base64 text.
@@ -301,46 +415,4 @@ func canBeNull(t reflect.Type) bool {
 		return true
 	}
 	return false
-}
-
-// render writes a path as JSONPath: $ for the document, .key for a plain word, ["key"] quoted in ASCII for any
-// other key, [?] for a key the caller's rules refused, and [index] for an array's value.
-func render(path []step) string {
-	var b strings.Builder
-	b.WriteString("$")
-	for _, s := range path {
-		switch {
-		case !s.isKey:
-			b.WriteString("[" + strconv.Itoa(s.index) + "]")
-		case s.isWithheld:
-			b.WriteString("[?]")
-		case isWord(s.key):
-			b.WriteString("." + s.key)
-		default:
-			b.WriteString("[" + strconv.QuoteToASCII(shortened(s.key)) + "]")
-		}
-	}
-	return b.String()
-}
-
-// isWord reports whether a key is a plain word a path can give after a dot: ASCII letters, digits and underscores,
-// not starting with a digit, and not long.
-func isWord(key string) bool {
-	if key == "" || len(key) > longestKeyInPath || key[0] >= '0' && key[0] <= '9' {
-		return false
-	}
-	for _, c := range []byte(key) {
-		if !(c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
-			return false
-		}
-	}
-	return true
-}
-
-// shortened cuts a long key to its first characters and an ellipsis.
-func shortened(key string) string {
-	if utf8.RuneCountInString(key) <= longestKeyInPath {
-		return key
-	}
-	return string([]rune(key)[:longestKeyInPath]) + "…"
 }
