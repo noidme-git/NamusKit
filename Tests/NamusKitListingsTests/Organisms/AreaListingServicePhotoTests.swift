@@ -228,7 +228,7 @@ struct AreaListingServicePhotoTests {
         _ = try await fixture.edited(listing, to: content, key: "write-2")
         // Once the post's lifetime is over the area serves no version, so only the journal knows the dropped photo.
         fixture.clock.advance(by: AreaListingService.Policy.standard.lifetime)
-        #expect(await fixture.servedPhotos(of: listing).isEmpty)
+        try #require(await fixture.servedPhotos(of: listing).isEmpty)
 
         try await fixture.service.delete(listing.id, key: .sample("write-3"))
 
@@ -326,7 +326,7 @@ extension AreaListingServicePhotoTests {
             .filter { post in post.address?.rawValue == listing.id.rawValue }
             .flatMap { post in post.body.content.photos.flatMap { [$0.url, $0.thumbnailURL].compactMap(\.self) } }
         let files = await fixture.host.files
-        #expect(!served.isEmpty)
+        try #require(!served.isEmpty)
         withKnownIssue("Of two versions with one date the area keeps the lower ID, yet answers the other as posted") {
             #expect(served.filter { files[$0] == nil }.isEmpty, "the area serves photos the host no longer has")
         }

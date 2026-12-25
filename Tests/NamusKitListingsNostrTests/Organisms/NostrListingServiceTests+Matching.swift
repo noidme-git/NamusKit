@@ -164,7 +164,7 @@ extension NostrListingServiceTests {
         content.locality?.regionCode = "region-7"
         let posted = try await service.create(in: Samples.bicycles, content, key: Samples.write)
         let query = ListingQuery(area: .region("region-7"))
-        #expect(query.matches(posted, in: market.categories, currencyCode: "EUR", locale: nil))
+        try #require(query.matches(posted, in: market.categories, currencyCode: "EUR", locale: nil))
 
         let found = try await service.search(query, page: nil).listings.map(\.id)
 
