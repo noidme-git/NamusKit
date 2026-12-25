@@ -105,7 +105,7 @@ func (w *world) putStored() {
 // answer is the relay's replies to message, as text, failing the test on a fault in the relay.
 func (w *world) answer(message string) []string {
 	w.t.Helper()
-	replies, err := w.store.generation().answer([]byte(message), w.spend)
+	replies, _, err := w.store.generation().answer([]byte(message), w.spend)
 	if err != nil {
 		w.t.Fatalf("%s: %v", message, err)
 	}

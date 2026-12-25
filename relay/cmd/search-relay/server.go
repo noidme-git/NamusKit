@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"io"
 	"log"
 	"mime"
 	"net"
@@ -49,7 +48,8 @@ type server struct {
 	route   string
 	clock   ws.Clock // the connections' waits
 	log     func(line string)
-	budgets *budgets // the read budget the connections spend
+	count   func(name string, n int) // counts what the relay serves, under the names counterNames gives
+	budgets *budgets                 // the read budget the connections spend
 	// clientHeader is the header the relay's front gives each client's address in (clientAddress); "" for a front
 	// that gives none.
 	clientHeader string
@@ -120,12 +120,14 @@ func (s *server) connect(w http.ResponseWriter, r *http.Request) {
 		_ = conn.Close(ws.InternalError, "", s.clock.Now().Add(ws.DefaultCloseWait))
 		return
 	case decision.Refusal != "":
+		s.count(refusedCount(string(decision.Refusal)), 1)
 		if notice, err := nostr.NoticeMessage(g.profile.reasons.budget(decision)); err == nil {
 			_ = conn.Write(ws.Text, notice)
 		}
 		_ = conn.Close(ws.PolicyViolation, "", s.clock.Now().Add(ws.DefaultCloseWait))
 		return
 	}
+	s.count(countConnections, 1)
 	defer spend.End()
 	s.session(r.Context(), conn, spend)
 }
@@ -158,18 +160,22 @@ func (s *server) session(ctx context.Context, conn *ws.Conn, spend *budget.Conne
 	}
 }
 
-// reply sends the relay's replies to message, read within spend, from the generation the store serves from now. A
-// binary message is one the relay can't read: NIP-01's messages are text. A reply that can't be sent ends the
-// replies, and the next read says why the connection ended. A fault writing a reply, which is one in the relay
-// itself, closes the connection once the replies before it are sent.
+// reply sends the relay's replies to message, read within spend, from the generation the store serves from now, and
+// counts what the answer did. A binary message is one the relay can't read: NIP-01's messages are text. A reply that
+// can't be sent ends the replies, and the next read says why the connection ended. A fault writing a reply, which is
+// one in the relay itself, closes the connection once the replies before it are sent.
 func (s *server) reply(conn *ws.Conn, kind ws.Kind, message []byte, spend *budget.Connection) {
 	g := s.store.generation()
 	var replies [][]byte
+	var did string
 	var err error
 	if kind == ws.Text {
-		replies, err = g.answer(message, spend)
+		replies, did, err = g.answer(message, spend)
 	} else {
-		replies, err = g.notice(unreadable)
+		replies, did, err = g.notice(unreadable)
+	}
+	if did != "" {
+		s.count(did, 1)
 	}
 	for _, reply := range replies {
 		if conn.Write(ws.Text, reply) != nil {
@@ -177,6 +183,7 @@ func (s *server) reply(conn *ws.Conn, kind ws.Kind, message []byte, spend *budge
 		}
 	}
 	if err != nil {
+		s.count(countReplyFaults, 1)
 		s.log("a reply the relay couldn't write: the connection is closed")
 		_ = conn.Close(ws.InternalError, "", s.clock.Now().Add(ws.DefaultCloseWait))
 	}
@@ -232,7 +239,7 @@ func (s *sessions) wait() {
 // serve answers the relay's clients on listener, as s answers them, until ctx ends. Then it closes each connection as
 // going away, lets the HTTP requests it's answering finish, for up to shutdownWait, waits for every connection to
 // end, and returns nil; or it returns the listener's failure. It logs that it's serving, and that it stopped; the
-// HTTP server's own error log, whose lines name clients' addresses, writes nothing.
+// HTTP server's own error log, whose lines name clients' addresses, is counted, never written.
 func serve(ctx context.Context, listener net.Listener, s *server) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -259,11 +266,12 @@ func serve(ctx context.Context, listener net.Listener, s *server) error {
 	return nil
 }
 
-// newHTTPServer makes the HTTP server that answers with handler, each request's context ending when ctx does, within
-// the relay's bounds on a request. Its own error log, whose lines name clients' addresses, writes nothing.
-func newHTTPServer(ctx context.Context, handler http.Handler) *http.Server {
+// newHTTPServer makes the HTTP server that answers as s does, each request's context ending when ctx does, within the
+// relay's bounds on a request. Its own error log, whose lines name clients' addresses, writes nothing: s counts its
+// lines (countHTTPErrors).
+func newHTTPServer(ctx context.Context, s *server) *http.Server {
 	return &http.Server{
-		Handler:                      handler,
+		Handler:                      s,
 		BaseContext:                  func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout:            headerWait,
 		ReadTimeout:                  requestWait,
@@ -271,6 +279,16 @@ func newHTTPServer(ctx context.Context, handler http.Handler) *http.Server {
 		IdleTimeout:                  idleWait,
 		MaxHeaderBytes:               maxHeaderBytes,
 		DisableGeneralOptionsHandler: true,
-		ErrorLog:                     log.New(io.Discard, "", 0),
+		ErrorLog:                     log.New(lineCounter(func() { s.count(countHTTPErrors, 1) }), "", 0),
 	}
+}
+
+// lineCounter is a writer that counts what's written to it, and keeps none of it: a log.Logger writes each line with
+// one Write.
+type lineCounter func()
+
+// Write counts one line, and drops it.
+func (count lineCounter) Write(line []byte) (int, error) {
+	count()
+	return len(line), nil
 }

@@ -99,6 +99,7 @@ func TestAHandshakeOnceTheRelayStopsIsRefused(t *testing.T) {
 type live struct {
 	*world
 	url     string
+	counted *tally             // what it counted
 	budgets *budgets           // the read budget its connections spend
 	cancel  context.CancelFunc // tells the relay to stop
 	served  func() error       // waits for the relay to stop, and gives what serve returned
@@ -120,12 +121,13 @@ func serveBehind(t *testing.T, w *world, clock ws.Clock, header string) *live {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
-	s := &server{store: w.store, route: route, clock: clock, log: w.log,
+	counted := newTally()
+	s := &server{store: w.store, route: route, clock: clock, log: w.log, count: counted.add,
 		budgets: newBudgets(testKeyer(t), w.clock.Now, header != ""), clientHeader: header}
 	returned := make(chan error, 1)
 	go func() { returned <- serve(ctx, listener, s) }()
-	l := &live{world: w, url: "ws://" + listener.Addr().String() + route, budgets: s.budgets, cancel: cancel,
-		served: sync.OnceValue(func() error { return <-returned })}
+	l := &live{world: w, url: "ws://" + listener.Addr().String() + route, counted: counted, budgets: s.budgets,
+		cancel: cancel, served: sync.OnceValue(func() error { return <-returned })}
 	t.Cleanup(func() {
 		cancel()
 		_ = l.served()

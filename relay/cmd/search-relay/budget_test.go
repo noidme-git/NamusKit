@@ -89,6 +89,13 @@ func TestAReadOverItsBudgetIsRefused(t *testing.T) {
 	askAll(t, conn, []exchange{
 		{message: `["REQ","q5",{"search":"lathe"}]`, replies: []string{`["EOSE","q5"]`}},
 	})
+	// It counts each refusal by its rule, and what it served.
+	for name, want := range map[string]int{"refused.budget.filters": 1, "refused.budget.values": 1,
+		"refused.budget.reads": 2, "requests": 3, "counted": 1, "connections": 2} {
+		if got := l.counted.count(name); got != want {
+			t.Errorf("%s counts %d, want %d", name, got, want)
+		}
+	}
 }
 
 // TestAConnectionOverItsNetworksBudgetIsRefused: a connection from a network that holds as many open as the
@@ -107,6 +114,9 @@ func TestAConnectionOverItsNetworksBudgetIsRefused(t *testing.T) {
 	}
 	if _, _, err := refused.Read(); !isClose(err, ws.PolicyViolation) {
 		t.Errorf("got %v, want a close for a policy violation", err)
+	}
+	if got := l.counted.count("refused.budget.connections"); got != 1 {
+		t.Errorf("refused.budget.connections counts %d, want 1", got)
 	}
 	other := l.dialFrom("2001:db8:1:3::1") // another /64
 	askAll(t, other, []exchange{count})

@@ -200,7 +200,7 @@ func (given setup) serve(ctx context.Context, h host, log func(line string)) err
 	if err != nil {
 		return err
 	}
-	s := &server{store: held, route: "/", clock: h.clock, log: log,
+	s := &server{store: held, route: "/", clock: h.clock, log: log, count: counted.Add,
 		budgets: newBudgets(keyer, h.clock.Now, given.clientHeader != ""), clientHeader: given.clientHeader}
 	if module.Route != nil {
 		s.route = module.Route.Path

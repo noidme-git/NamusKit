@@ -281,7 +281,7 @@ func (r *running) wait() int {
 
 // start runs the command with args until the test stops it, on clock, its hangups from hangups, and waits for it to
 // listen, which it does once it has read every listing its relay holds, failing the test when it exits first.
-func (c *command) start(args []string, clock *testkit.ManualClock, hangups chan os.Signal) *running {
+func (c *command) start(args []string, clock ws.Clock, hangups chan os.Signal) *running {
 	c.t.Helper()
 	listening := make(chan net.Listener, 1)
 	h := host{clock: clock, hangups: hangups, random: testkit.Random("command"), listen: func(network,
@@ -457,6 +457,63 @@ func TestTheCommandReadsACrowdedSecondWholeThroughItsScan(t *testing.T) {
 	}
 	if got, want := ask(t, conn, count, 1), []string{`["COUNT","c",{"count":500}]`}; !slices.Equal(got, want) {
 		t.Errorf("after a reconcile: got %q, want %q", got, want)
+	}
+}
+
+// TestTheCommandLogsCountsAndNothingAClientSent: what the command writes holds what it served, as counts, once an
+// hour, and nothing a client sent: no word, place, key, tag, subscription or event's text of its messages, whether
+// the relay answered them or refused them.
+func TestTheCommandLogsCountsAndNothingAClientSent(t *testing.T) {
+	const (
+		word         = "zanzibarquux"
+		cell         = "u4pru"
+		tag          = "quuxtag"
+		subscription = "subzanzibar"
+		content      = "quuxcontent"
+	)
+	key := strings.Repeat("e7", 32)
+	c := newCommand(t, newRawRelay(0), testEvents(t)...)
+	clock := waits{ManualClock: testkit.NewManualClock(start), set: make(chan time.Duration, 1024)}
+	r := c.start(c.args("-client-address-header", "x-client-address"), clock, nil)
+	clock.waitFor(t, time.Hour) // the counts' first hour has begun
+	conn := r.dial(t)
+	event := strings.Replace(string(testEvents(t)[0]), `"content":"`, `"content":"`+content+` `, 1)
+	for _, message := range []string{
+		`["REQ","` + subscription + `",{"search":"` + word + ` near:` + cell + `","authors":["` + key + `"],` +
+			`"#t":["` + tag + `"]}]`,
+		`["COUNT","` + subscription + `",{"search":"` + word + `"}]`,
+		`["REQ","` + subscription + `",{"search":"` + word + ` one two three four"}]`,
+		`["EVENT",` + event + `]`,
+		`["AUTH","` + word + `"]`,
+	} {
+		ask(t, conn, message, 1)
+	}
+	clock.Advance(time.Hour)
+	clock.waitFor(t, time.Hour) // the hour's line is written, and the next hour begun
+	r.cancel()
+	if _, _, err := conn.Read(); !isClose(err, ws.GoingAway) {
+		t.Errorf("got %v, want a close going away", err)
+	}
+	if code := r.wait(); code != 0 {
+		t.Errorf("exited %d", code)
+	}
+	logged := r.stderr.String()
+	for _, sent := range []string{word, cell, key, tag, subscription, content} {
+		if strings.Contains(logged, sent) {
+			t.Errorf("the log holds %q, which a client sent:\n%s", sent, logged)
+		}
+	}
+	var line string
+	for each := range strings.Lines(logged) {
+		if strings.HasPrefix(each, "search-relay: counts seconds=3600 ") {
+			line = each
+		}
+	}
+	for _, count := range []string{" connections=1 ", " requests=1 ", " counted=1 ", " refused.search.words=1 ",
+		" put.added=6 "} {
+		if !strings.Contains(line, count) {
+			t.Errorf("the hour's counts hold no%s: %q", count, line)
+		}
 	}
 }
 
