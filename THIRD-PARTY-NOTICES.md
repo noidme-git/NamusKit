@@ -185,5 +185,3 @@ module's code, so whoever ships one carries its notices, which come with the mod
 - [github.com/decred/dcrd/dcrec/secp256k1/v4](https://pkg.go.dev/github.com/decred/dcrd/dcrec/secp256k1/v4)
   v4.4.1, under the ISC licence (the btcsuite, Decred and Lightning Network developers): its root package, the
   secp256k1 curve, given to `relay/seal` for keys that sign and open messages.
-- [golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto) v0.48.0, under the 3-clause BSD licence (the Go
-  Authors): its `chacha20` package, given to `relay/seal` for the ChaCha20 cipher of NIP-44's encryption.
