@@ -508,6 +508,16 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   with the kit's own text screen documents (`detect`). A refusal names its rule and field as the kits read them, and a
   post a moderator approved goes live as the relay imports it, unless a rule such as a ban made since refuses it
   (eb33e2c0d, 40a29723a, 1fc986adf, 2a831ee11, fc0423c69, 4f26f9201, cfe763f0f, 4968cb5b0, 8ca207d2a).
+- **The relay module:** the store of the facts a relay's write policy reads and writes (`policy/facts`), which the
+  policy's plugin opens as it starts and gives to its chain: when the relay first took an event by each key; what it
+  keeps of each address, a listing's slot freed at its expiry; its rules' tallies; the events it holds for review, by ID
+  and by address (`HeldAt`), a newer version of an address replacing the older and each lapsing at its expiry, which a
+  moderator's approval or rejection gives back byte for byte; and the ban list in force, as the relay's ban file
+  changes. Each write is synced to a journal before it returns, so the facts outlast a restart and a crash, and the
+  journal is compacted to a snapshot of the facts, so it grows with them rather than with the writes. While the disk
+  refuses writes the store answers from memory, and tries a snapshot again at the next write, then at doubling intervals
+  up to a bound, so the journal catches up once the disk takes writes again (c62bb4797, b61a2c897, 27404cbfc, 7200551a8,
+  fc3754182, b6d7cb1e8, 332a8d057, 4b89ae636, 5ef62d889).
 - **The relay module:** what runs beside a relay. A gate that decides, before a request reaches the relay, who may read
   and write which kinds, and what each network, connection, login and device may spend (`gate`, `gate/budget`), on token
   buckets (`ratelimit`); WebSocket connections on the standard library alone (`ws`); a follower that reads a relay's
@@ -530,6 +540,17 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   NamusKitNostr's `RelayLimits` reads them. A value left at zero is left out, never guessed. A gate's budgets give the
   limitation they enforce (`Limits.Limitation`), so an app keeps to them instead of being refused (31b7bf292,
   943d2282f, 0c5830e42, df71864cf, bbd837461).
+- **The relay module:** a search relay's documents and ranking. `search/doc` makes what an index keeps of a listing from
+  its event, read through `nip99`: its words, as the keys a key function such as `fold`'s gives, in the five fields a
+  ranking weighs (title, summary, content, location and attributes), beside its topics, cells, labels, price, status,
+  expiry and published date, its `published_at`, never the `created_at` that each edit moves. It keeps no photo and no
+  other text, and skips an event of a kind it doesn't search, or a malformed listing, with a reason that names fields,
+  never what they hold. `search/rank` scores what a query finds by BM25 over the weighted fields times a decay on the
+  published date, so an edit never makes a listing newer, or puts the newest, the cheapest, the dearest or the nearest
+  first; every order is total and the same on every run, nothing an author paid moves a result, and `Explain` gives
+  every parameter a score uses as data, so an operator can publish how results are ranked.
+  `templates/search/listings.json` is a listings search profile to start from (aea17c33e, cc96ec0b5, 1b04e8357,
+  aaa8b70b7, d58a9202b, fb18e5942).
 - **The relay module:** a blob server's parts. The checks an upload passes, refusing a JPEG or PNG that hides other data
   or keeps metadata (`blob`); Blossom authorizations (BUD-11), one that names several blobs included, and the uploads
   each key, network and everyone may make a day (`blobauth`, `blobauth/quota`); what becomes of each blob, kept until no
@@ -538,6 +559,23 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   sweeps those its rules let go, reading the relay's stored events through the relay's own scan (`blobstore`); and
   dropping a cache's copies of a blob the server stops serving (`purge`) (9fee86064, 3a404ff3e, d40f210de, 7122aa4aa,
   a955fe5c9, ddb3d1331, b1c49ffd5, ad2f5989f, afe1dfaa9).
+- **The relay module:** the `blob-server` command, a blob server on the routes Blossom's BUDs give, for several apps at
+  once: each request's host picks its namespace, with its own profile, store and quotas. It serves a blob's GET and HEAD
+  with its stored type and `nosniff`; takes uploads from a key its authorization proves, within the quota, checking them
+  against the namespace's rules a few at a time across the server, and answers `HEAD /upload` with the same checks from
+  what a request declares (BUD-06); takes a key off a blob it owns (`DELETE`), lists a key's own blobs, and hands
+  reports of blobs to the moderators (BUD-09), paced by network before a report is read. A namespace with a classifier
+  serves a new blob only once it's found clean; one with a relay deletes the blobs its events no longer name, and may
+  take uploads from the keys its relay knows alone (`relayKnown`), reading the relay's stored events through the relay's
+  own scan. Takedowns and quarantines come over the control socket, each refusal carries `X-Reason` in fixed words, and
+  the server logs counts alone. `templates/blob` has two profiles to start from: `public-images.json`, for photos anyone
+  may see, JPEG with no metadata from the keys the relay knows, each served once a classifier finds it clean and deleted
+  when no event names it within two days of its upload, or none has for 30 days; and `sealed-transit.json`, for files
+  sealed before they're sent, taken unread, served at once and deleted two days after their upload. No shared cache may
+  stand in front of the server until a purger is configured. For the server, `blob` answers a declared size and type
+  (`Rules.Preflight`), and a `Reason` of `blob` or `bloblife` is its id alone, the server giving its words (361019619,
+  42da37478, 34fa71f6a, bf247b18d, 46e0555f5, bebae0454, b6efc6d68, c22b15e90, 4e42688b3, 57fe2c548, bd6ef3260,
+  c3e9714a7, 9683a3274).
 - **The relay module:** moderation for a relay's operator. Cases with ticket numbers and due dates (`cases`), in a
   journal that proves its own history (`casejournal`); intake of reports, sent privately as gift wraps to the report
   key, published as NIP-56 reports, or drafted by the relay's own services (`spool`), which opens one case for each,
@@ -548,6 +586,17 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   cache and search, resuming after a crash and recording when each step began and ended (`plans`, `executor`); an
   evidence store with retention dates and legal holds (`sealed`); and the ban list every part enforces (`bans`,
   `banfile`) (bf5d4fab9, 8edfb57ac, 2924d1ba7, 2d33ce12a, f1a1679d3, 07311074e, 452dcee47, 6ed38d9e1, cda867c31).
+- **The relay module:** data-rights requests to a relay's operator (`rights`), each a case resolved within 30 days, the
+  operator warned a week before and paged a day before, unless the operator publishes a period of its own, of 90 days at
+  most. A request to vanish (NIP-62) keeps the key's registration record, sealed to the evidence key the operator keeps
+  off the server; seals all that each open case and order about the key holds, what it's about, and the key's held
+  events and blobs, which the operator's stores give (`Holdings`); then deletes the key's events, the gift wraps to it,
+  its blobs and what the relay's modules keep of it, and refuses its events dated up to the request from then on. A
+  request for an export, signed with the key (NIP-98), gets a link that works for 7 days to what the relay holds about
+  the key, its cases with no reporter in them, its labels, bans and registration, sealed (NIP-44) to the key. Erasure
+  orders from an outside rights system are taken only when its Ed25519 key signed them for this relay. The case IDs the
+  relay's own modules open, under `draft:` and `rights/`, are reserved in `cases`, and intake refuses a report under
+  either (1e526130f, 634913226, 643ee4ad2, d66f55867, 734d03bac, 40b1e8335, 4a267c4a1, 7fedd360a, 51a3a54e8).
 - **The relay module:** what an operator tells people of its moderators' decisions, always from its own key
   (`notices`). The author of what was decided on gets a notice that it was removed, held or approved, and a reporter an
   update that their report is acknowledged or what was done: private chat messages (NIP-17), gift-wrapped through the
@@ -562,6 +611,17 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   request format from the side that sends (`pushenv`), a client for the services that send through it, such as a saved
   search's matcher (`pushclient`), and the check of the proof a push through a public pass carries (`pushproof`)
   (7e446b63a, 7f39816d7, f6c3b783b, f9979b24b).
+- **The relay module:** a saved search's matcher beside a relay. A watch, the standing search a device leaves so it
+  hears of new listings while its app is closed, holds only what a filter needs: the cells, topics, labels and kinds a
+  listing must have one of, the least time between two alerts, the push pass sealed for the push relay, and its end; a
+  search's words and prices stay on the device (`watch`). Its body is read strictly within the operator's limits, a
+  listing is matched against it through `nip99`, and its alerts are paced, one at once, then at most one each quiet
+  period, which the operator's limits make 15 minutes at least by default, with the count of the listings new to the
+  watch meanwhile. `watchstore` keeps each watch under the key that signs its requests, so another key can neither
+  replace nor delete it, nor tell that it's there, in a journal that outlasts a restart and stays about as long as the
+  watches kept: at most so many for one owner and in all, each gone at its end, found for a listing through an index by
+  cell. It keeps nothing of the listings it matches, and logs counts alone (c928223cf, ee6f8e02f, ec3a88118, f4b1e8b93,
+  62ba6c248, 30acbfea2, 14a4036d1, 0b1d0cdf4, 3596b8702, bddd6160d).
 - **The relay module:** running a relay. Instance files that describe one deployment, with names, folders and hostnames
   under one rule (`instance`, `config`), and a neutral sample instance and push templates for chats and listings to
   start from (`templates/`); the seams the services meet at (`contract`); and backups of a relay's lasting events and
@@ -569,14 +629,28 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   listing that was removed, rejected or deleted (`backup`), through the `relay-backup` command, which restores only with
   `-approved` or as a `-dry-run`, never over a newer state file, and never backs up gift wraps (c650ade8a, c5a285d45,
   0cfb34cd8, b47ccec15, ed755f5cb, 753d82d3f, 0340762ef, 32f242cf5, ee3588e4a, b39a9f861, d429488ae, 0facf5e50).
+- **The relay module:** outside checks of an instance, made as the people who use its modules reach them, which tell its
+  operator when one stops doing what it should, and again when it's back (`monitor`). Each round runs the instance's
+  canaries on the monitor's clock, each within a time limit: a relay's information document (NIP-11), a kind it accepts
+  written with a short expiry and read back, and a kind its policy refuses; a gate's login (NIP-42); a listing of the
+  monitor's own found by the search relay; a blob server's HEAD of a blob; and a push relay's sealed hello. The operator
+  hears once of each change of state, a round's changes in one message, by a webhook or as private messages gift-wrapped
+  to their key, and what it last told outlasts a restart (`ToldJournal`), so a monitor that starts again tells what
+  changed while none ran; alerts and logs carry fixed words, never a module's own text, a URL, a key or what an event
+  holds. The instance file's `canaries` give how often to check, the kinds and the listing to check with, the secret
+  holding the monitor's key and where its alerts go, and the `relay-monitor` command runs the checks from that file. For
+  it, `nostr` reads a relay's OK and AUTH messages and writes a client's EVENT and AUTH, with NIP-42's login event
+  (70cd11fd1, def2fabb2, 01c142281, 80b65ffb3, 0cccc9675, d53f7b422, 5e00efcb9, 373a7ac0f, 676104b00, 9a31750fd,
+  dde16e439).
 - **The relay module:** test support for code built on it, which only tests import: the relay vectors, read strictly
   against their manifest (`vectors`); a clock a test moves by hand, random bytes that are the same on every run and
   folders that go when the test ends (`testkit`); and test doubles beside the packages they stand in for: a signer and a
   key holder worked out from short seeds, the same people as in the kits' test support (`nostrtest`, `sealtest`), a
   relay to follow (`followtest`), a blob store in memory with the rules every store keeps (`blobstoretest`), a fake of
-  each service seam (`contracttest`), a write rule's inputs and the facts a relay keeps (`policytest`), and a push
-  relay's side of its format (`pushenvtest`) (c7248f27f, d78aefdac, 1f30b021a, a1954ec6e, 056b81c23, e55c04c7f,
-  753d82d3f, 063088d5f, 7f39816d7).
+  each service seam (`contracttest`), a write rule's inputs and the facts a relay keeps (`policytest`), the modules a
+  monitor's canaries reach, a relay and a push relay served in the test's process (`monitortest`), and a push relay's
+  side of its format (`pushenvtest`) (c7248f27f, d78aefdac, 1f30b021a, a1954ec6e, 056b81c23, e55c04c7f, 753d82d3f,
+  063088d5f, 7f39816d7, 612118c5b).
 - **Relay vectors:** `relay-vectors/`, what the kits make for the inputs a relay also handles, so a relay's own tests
   check that it does the same: 26 areas and 728 cases, among them geohash cells, folded text and search tokens,
   deletions and requests to vanish, labels, reports and lists, proof of work, NIP-98 and Blossom authorizations, relays'
