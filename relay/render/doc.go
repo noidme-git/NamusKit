@@ -61,7 +61,8 @@
 // event, as strfry's own sizes have it, and never less than strfry's own. The relay logs no event and no request.
 //
 // A render is the same, byte for byte, each time an instance is rendered from the same profiles, so a dry run that
-// compares it with the files a host runs shows only what changed. It writes no time and follows no map's
+// compares it with the files a host runs shows only what changed: Diff gives how a render differs from files as they
+// are, as a unified diff for a person to read, and nothing when it doesn't. It writes no time and follows no map's
 // order, and it writes the instance's sets, lists whose order means nothing, in one order of its own, whatever order
 // the instance's file lists them in: its modules by name, each module's prunes by their kinds and then their age, and
 // each prune's kinds by number.
