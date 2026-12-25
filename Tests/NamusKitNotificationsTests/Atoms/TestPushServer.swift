@@ -116,6 +116,8 @@ extension PushRelayConfiguration.Labels {
     /// Labels no relay uses: the tests' own.
     static let example = PushRelayConfiguration.Labels(
         request: Data("example-push/v1/req".utf8),
-        answer: Data("example-push/v1/resp".utf8)
+        answer: Data("example-push/v1/resp".utf8),
+        pass: Data("example-push/v1/pass".utf8),
+        lines: Data("example-push/v1/set".utf8)
     )
 }

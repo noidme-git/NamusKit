@@ -32,7 +32,9 @@ for it in tests, where it also acts as the person tapping and replying.
 - **A push relay.** ``PushRelayClient`` asks the app's own push relay, such as to wake someone's device: each request
   sealed to a ``PushServerKey`` the app pins and padded to one size, and each answer read only when it was sealed for
   that very request. The relay's address, keys and labels come from the app's ``PushRelayConfiguration``: the kit
-  holds none.
+  holds none. A ``PushPassBook`` makes the ``PushPass`` each person gets to wake this device, one per
+  ``PassAudience``, with the device's tokens sealed to the relay's key. It makes them again before they lapse, when the
+  tokens change and when the relay moves to another key, and revokes them for a person the app no longer lets reach it.
 
 Nothing in the kit is global: make each part once, where the app starts, and pass it on.
 
@@ -175,14 +177,20 @@ func application(_ application: UIApplication, didRegisterForRemoteNotifications
 
 ### Ask the app's push relay
 
-Pin the relay's keys in the order it moves through them, and give the labels its format is bound to:
+Pin the relay's keys in the order it moves through them, and give the labels its format is bound to, its passes'
+and lines' among them:
 
 ```swift
 let relay = PushRelayClient(
     configuration: PushRelayConfiguration(
         endpoint: URL(string: "https://push.example.com/v1")!,
         serverKeys: [PushServerKey(id: 1, key: inUse), PushServerKey(id: 2, key: next)],
-        labels: .init(request: Data("example-push/v1/req".utf8), answer: Data("example-push/v1/resp".utf8))
+        labels: .init(
+            request: Data("example-push/v1/req".utf8),
+            answer: Data("example-push/v1/resp".utf8),
+            pass: Data("example-push/v1/pass".utf8),
+            lines: Data("example-push/v1/set".utf8)
+        )
     ),
     route: route,
     store: settings,
@@ -201,6 +209,33 @@ case .noAnswer(let mayHaveArrived):
 
 Keep one request ID for every try of one push, so the relay can tell a try from a new push. The client follows the
 relay's clock and its move to the next pinned key itself, and asks once more after each; it never retries otherwise.
+
+### Give people a pass to wake this device
+
+Keep a ``PassAudience`` with each person the app lets reach this device, name the app's ``PushClasses``, and give
+the book the device's tokens from both push registrations' uploads:
+
+```swift
+extension PushClasses {
+    static let call = PushClasses(rawValue: 1 << 0)
+    static let message = PushClasses(rawValue: 1 << 4)
+}
+
+let passes = PushPassBook(
+    client: relay,
+    installKeys: KeyRing(secrets: keychain, namespace: "push-install"),
+    store: settings,
+    log: log
+)
+
+send(await passes.tokensChanged(alert: alertToken, voip: voipToken))
+let pass = try await passes.pass(for: person.audience, classes: [.call, .message])
+await passes.revoke(person.audience)     // once they may no longer: every pass made for them stops working
+send(await passes.renewDue())            // when the app opens, and when the relay moves to another key
+```
+
+Each call that makes passes again gives them back by audience: send each to its holder. The book's log counts the
+passes and lines and says what the relay answered; it never writes a token, an audience, a pass or a key.
 
 ### Erase notifications in a data wipe
 
@@ -280,6 +315,11 @@ await scheduler.chooseAction("reply", on: "message-42", text: "On my way")
 - ``PushRelayClient``
 - ``PushRelayConfiguration``
 - ``PushServerKey``
+- ``PushPassBook``
+- ``PushPass``
+- ``PushClasses``
+- ``PassAudience``
+- ``PassPolicy``
 
 ### Schedulers
 

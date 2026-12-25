@@ -157,7 +157,9 @@ struct PushEnvelopeTests {
     @Test func aRequestSealedUnderOtherLabelsDoesntOpen() throws {
         let otherLabels = PushRelayConfiguration.Labels(
             request: Data("other-push/v1/req".utf8),
-            answer: Data("example-push/v1/resp".utf8)
+            answer: Data("example-push/v1/resp".utf8),
+            pass: Data("example-push/v1/pass".utf8),
+            lines: Data("example-push/v1/set".utf8)
         )
         let otherServer = TestPushServer(keys: server.keys, labels: otherLabels)
         let body = try sealed().body
@@ -168,7 +170,9 @@ struct PushEnvelopeTests {
     @Test func anAnswerSealedUnderAnotherAnswerLabelDoesntOpen() throws {
         let otherLabels = PushRelayConfiguration.Labels(
             request: Data("example-push/v1/req".utf8),
-            answer: Data("other-push/v1/resp".utf8)
+            answer: Data("other-push/v1/resp".utf8),
+            pass: Data("example-push/v1/pass".utf8),
+            lines: Data("example-push/v1/set".utf8)
         )
         let otherServer = TestPushServer(keys: server.keys, labels: otherLabels)
         let request = try sealed()
