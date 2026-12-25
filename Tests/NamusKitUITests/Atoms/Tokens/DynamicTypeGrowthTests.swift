@@ -25,6 +25,15 @@ struct DynamicTypeGrowthTests {
         #expect(DynamicTypeGrowth.withText.scaled(2, textScale: textScale) == length)
     }
 
+    @Test("A part grows by the text's scale within the rule's bounds, and not at all for a scale that isn't a number")
+    func factor() {
+        #expect(DynamicTypeGrowth.halfAgain.factor(at: 1.25) == 1.25)
+        #expect(DynamicTypeGrowth.halfAgain.factor(at: 3) == 1.5)
+        #expect(DynamicTypeGrowth.withText.factor(at: 3.1) == 3.1)
+        #expect(DynamicTypeGrowth.withText.factor(at: 0.8) == 1)
+        #expect(DynamicTypeGrowth.withText.factor(at: .nan) == 1)
+    }
+
     @Test("Each control grows by the kit's rule for it")
     func controls() {
         #expect(SliderMetrics.growth == .halfAgain)

@@ -3,8 +3,9 @@ import SwiftUI
 /// How large text is drawn where a view is, as a multiple of its size at the default text size: 1 at the default
 /// size, more at larger ones.
 ///
-/// The one probe the kit's controls and marks read Dynamic Type through. Each sizes itself from it through a
-/// ``DynamicTypeGrowth``, which keeps the growth within its limit:
+/// The one probe the kit's controls and marks read Dynamic Type through, but for what's part of the glyphs, which grows
+/// as the type does: see ``TypeScale``. Each sizes itself from it through a ``DynamicTypeGrowth``, which keeps the
+/// growth within its limit:
 ///
 /// ```swift
 /// @TextScale(relativeTo: .caption) private var textScale
