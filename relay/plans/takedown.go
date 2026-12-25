@@ -23,8 +23,8 @@ type Takedown struct {
 	// Photos are the blobs the subject's events name, with their links; for a blob subject, the blob itself, which
 	// goes whatever else names it.
 	Photos []Photo
-	// Held are the subject's events, by ID, that the hold store holds, held while the case was looked at: they're
-	// released, and their held label withdrawn.
+	// Held are the subject's events, by ID, that the hold store holds, held while the case was looked at: since the
+	// hold store keeps their only copy, they're sealed for the case, then released, and their held label withdrawn.
 	Held []string
 	// BanAuthor bans the author's key too, for a case that's repeated or serious.
 	BanAuthor bool
@@ -52,7 +52,7 @@ type targets struct {
 //
 //  1. deny: ban the event's ID and its address, or the address, the key or the blob, then the hashes of the photos
 //     that go, and the author's key when BanAuthor asks; first, so a copy sent again is refused while the rest runs;
-//  2. seal: copy what goes into the evidence store, for the case;
+//  2. seal: copy what goes into the evidence store, for the case, with the held events the release drops;
 //  3. delete-events: delete the event and every version at its address, or the address's, or every event by the key;
 //  4. release: drop the subject's held events from the hold store;
 //  5. delete-blobs: delete the photos no other live event names, or the blob;
@@ -97,6 +97,8 @@ func (t Takedown) Plan(in Instance) (Plan, error) {
 	}
 	gone := what
 	gone.blobs = hashes
+	sealed := gone
+	sealed.events = union(what.events, t.Held)
 	denied := what.bans()
 	for _, hash := range hashes {
 		denied = append(denied, Ban{Type: bans.Hash, Value: hash})
@@ -104,7 +106,7 @@ func (t Takedown) Plan(in Instance) (Plan, error) {
 	if t.BanAuthor && t.Case.Subject.Type != cases.SubjectKey {
 		denied = append(denied, Ban{Type: bans.Key, Value: author})
 	}
-	steps := []Step{{Kind: KindDeny, Bans: denied}, gone.step(Step{Kind: KindSeal, Ticket: plan.Ticket})}
+	steps := []Step{{Kind: KindDeny, Bans: denied}, sealed.step(Step{Kind: KindSeal, Ticket: plan.Ticket})}
 	if !what.isEmpty() {
 		steps = append(steps, what.step(Step{Kind: KindDeleteEvents}))
 	}

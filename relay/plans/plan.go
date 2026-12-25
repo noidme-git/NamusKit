@@ -2,6 +2,7 @@ package plans
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"time"
 
@@ -158,6 +159,20 @@ func finished(plan Plan, in Instance, steps []Step) (Plan, error) {
 		return Plan{}, err
 	}
 	return plan, nil
+}
+
+// union is the values of lists, each once, in the order they first come, as a list of its own; nil for none, so a
+// step never gives an empty list.
+func union(lists ...[]string) []string {
+	var joined []string
+	for _, list := range lists {
+		for _, value := range list {
+			if !slices.Contains(joined, value) {
+				joined = append(joined, value)
+			}
+		}
+	}
+	return joined
 }
 
 // notices are the steps that tell a decision's outcome: to the author, when their key is known, and to the case's

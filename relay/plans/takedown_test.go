@@ -13,10 +13,12 @@ import (
 	"github.com/noidme-git/NamusKit/relay/plans"
 )
 
-// A second blob, the SHA-256 of "abc", and the links the two blobs are served at.
+// A second blob, the SHA-256 of "abc", and the links the two blobs are served at; and a post's ID, the SHA-256 of
+// "a".
 const (
-	otherBlob = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-	otherURL  = "https://cdn.example.org/" + otherBlob + ".jpg"
+	otherBlob  = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+	otherURL   = "https://cdn.example.org/" + otherBlob + ".jpg"
+	heldPostID = "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
 )
 
 // list is values as a JSON list of strings.
@@ -86,8 +88,8 @@ func TestTakedownPlansForEachKindOfSubject(t *testing.T) {
 			planJSON(ticket, "spam.repeat",
 				`{"kind":"deny","bans":[{"type":"address","value":"`+sampleAddress+`"},{"type":"hash","value":"`+
 					sampleBlob+`"}]}`,
-				`{"kind":"seal","ticket":"`+ticket+`","addresses":`+list(sampleAddress)+`,"blobs":`+
-					list(sampleBlob)+`}`,
+				`{"kind":"seal","ticket":"`+ticket+`","events":`+list(sampleEventID)+`,"addresses":`+
+					list(sampleAddress)+`,"blobs":`+list(sampleBlob)+`}`,
 				`{"kind":"delete-events","addresses":`+list(sampleAddress)+`}`,
 				`{"kind":"release","events":`+list(sampleEventID)+`}`,
 				`{"kind":"delete-blobs","blobs":`+list(sampleBlob)+`}`,
@@ -138,6 +140,44 @@ func TestTakedownPlansForEachKindOfSubject(t *testing.T) {
 			}
 			if string(written) != test.want {
 				t.Errorf("Plan:\n got %s\nwant %s", written, test.want)
+			}
+		})
+	}
+}
+
+func TestATakedownSealsEachHeldEventBeforeItReleasesIt(t *testing.T) {
+	tests := []struct {
+		name     string
+		takedown plans.Takedown
+		sealed   []string
+	}{
+		{"a blob's, the post its hold held, which names the blob",
+			plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}, true),
+				Photos: []plans.Photo{{Hash: sampleBlob, URLs: []string{sampleURL}}}, Held: []string{heldPostID}},
+			[]string{heldPostID}},
+		{"a key's, its events the hold store holds",
+			plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectKey, Value: sampleKey}, true),
+				Held: []string{heldPostID, sampleEventID}},
+			[]string{heldPostID, sampleEventID}},
+		{"an event's, held with another version at its address, the event named once",
+			plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectEvent, Value: sampleEventID}, true),
+				Address: sampleAddress, Held: []string{sampleEventID, heldPostID}},
+			[]string{sampleEventID, heldPostID}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			plan, err := test.takedown.Plan(fullInstance())
+			if err != nil {
+				t.Fatalf("Plan: %v", err)
+			}
+			seal := slices.IndexFunc(plan.Steps, func(s plans.Step) bool { return s.Kind == plans.KindSeal })
+			release := slices.IndexFunc(plan.Steps, func(s plans.Step) bool { return s.Kind == plans.KindRelease })
+			if seal < 0 || release < seal {
+				t.Fatalf("steps = %+v; want a seal, then a release", plan.Steps)
+			}
+			if got := plan.Steps[seal].Events; !slices.Equal(got, test.sealed) {
+				t.Errorf("the seal names events %q, want %q: the hold store keeps a held event's only copy, which "+
+					"the release drops", got, test.sealed)
 			}
 		})
 	}
