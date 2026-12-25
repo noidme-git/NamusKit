@@ -1,0 +1,109 @@
+package testkit_test
+
+import (
+	"fmt"
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/noidme-git/NamusKit/relay/testkit"
+)
+
+// recorder is a test that keeps what it's told to report, so a test can read what Never.Check reported.
+type recorder struct {
+	testing.TB
+	reported []string
+}
+
+// Helper does nothing: a recorder marks no frames.
+func (r *recorder) Helper() {}
+
+// Errorf keeps the report.
+func (r *recorder) Errorf(format string, values ...any) {
+	r.reported = append(r.reported, fmt.Sprintf(format, values...))
+}
+
+// sessionValues is what one test's session carried: a key, an IPv6 and an IPv4 client, a cell and a note.
+func sessionValues() *testkit.Never {
+	never := &testkit.Never{}
+	never.Key("alice's key", "3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d")
+	never.Address("a phone's address", netip.MustParseAddr("2001:db8:12:34:5:6:7:8"))
+	never.Address("a shop's address", netip.MustParseAddr("203.0.113.7"))
+	never.Cell("the listing's cell", "u4pruydqqvj")
+	never.Text("the note", "A quokka on the plinth")
+	return never
+}
+
+func TestNeverFindsEachValueInTheFormsALogLineMightGiveIt(t *testing.T) {
+	tests := []struct {
+		name, line string
+		holds      string // the name of the value the line holds, as Check reports it
+	}{
+		{"a key", "kept 3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d", "alice's key"},
+		{"a key in capitals", "kept 3BF0C63FCB93463407AF97A5E5EE64FA883D107EF9E558472C4EB9AAAEFA459D", "alice's key"},
+		{"a key cut short", "kept 3bf0c63fcb934634…", "alice's key"},
+		{"an IPv6 address", "from 2001:db8:12:34:5:6:7:8", "a phone's address"},
+		{"an IPv6 address written out", "from 2001:0db8:0012:0034:0005:0006:0007:0008", "a phone's address"},
+		{"its /64", "from 2001:db8:12:34::/64", "a phone's address"},
+		{"its /64 written out", "network 2001:0db8:0012:0034", "a phone's address"},
+		{"its /64 as hex", "network 20010db800120034", "a phone's address"},
+		{"its /48", "site 2001:db8:12::/48", "a phone's address"},
+		{"its /48 written out", "site 2001:0db8:0012", "a phone's address"},
+		{"its /48 as hex", "site 20010db80012", "a phone's address"},
+		{"an IPv4 address", "from 203.0.113.7:41000", "a shop's address"},
+		{"an IPv4 address mapped into IPv6", "from ::ffff:203.0.113.7", "a shop's address"},
+		{"its /24", "from 203.0.113.0/24", "a shop's address"},
+		{"an IPv4 address as hex", "network cb007107", "a shop's address"},
+		{"a cell", "in u4pruydqqvj", "the listing's cell"},
+		{"a coarser cell", "in u4pr", "the listing's cell"},
+		{"the note", "said A quokka on the plinth", "the note"},
+		{"a word of it, in another case", "said QUOKKA", "the note"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			r := &recorder{TB: t}
+			sessionValues().Check(r, "a line of counts\n"+test.line+"\nanother line of counts")
+			if len(r.reported) != 1 || !strings.Contains(r.reported[0], test.holds) ||
+				!strings.Contains(r.reported[0], test.line) {
+				t.Errorf("Check reported %q, want one report of %s in %q", r.reported, test.holds, test.line)
+			}
+		})
+	}
+}
+
+func TestNeverReportsALineOnceForEachValueItHolds(t *testing.T) {
+	r := &recorder{TB: t}
+	sessionValues().Check(r, "u4pruydqqvj and its quokka, from 2001:db8:12:34:5:6:7:8, 2001:db8:12:34:5:6:7:8")
+	if len(r.reported) != 3 {
+		t.Errorf("Check reported %q, want one report each of the cell, the note and the address", r.reported)
+	}
+}
+
+func TestNeverPassesALogThatHoldsNoneOfItsValues(t *testing.T) {
+	r := &recorder{TB: t}
+	log := strings.Join([]string{
+		"relay-policy seconds=3600 accepted=2 held=1 refused.kinds=1 errors=0",
+		"reload profile.json: kept the last good copy: --profile: $.rules[0].rule: a rule no package registered",
+		"banfile bans.jsonl: skipped 1 line, and kept 0 lines out of the chain; the first: line 2: not an entry",
+		"follow: reading again in 1s, failure 1 in a row: the relay is starting",
+		// Short runs of a value's characters, which say nothing of it: three of the cell's, two of a word's.
+		"u4p, qu, 203.0, 2001:db8, 3bf0c63f",
+	}, "\n")
+	sessionValues().Check(r, log)
+	if len(r.reported) > 0 {
+		t.Errorf("Check reported %q, want nothing", r.reported)
+	}
+}
+
+func TestNeverTakesNoEmptyValue(t *testing.T) {
+	r := &recorder{TB: t}
+	never := &testkit.Never{}
+	never.Key("no key", "")
+	never.Text("no text", "")
+	never.Cell("no cell", "")
+	never.Check(r, "a line\n\nanother")
+	if !slices.Equal(r.reported, []string(nil)) {
+		t.Errorf("Check reported %q, want nothing for empty values", r.reported)
+	}
+}
