@@ -264,7 +264,8 @@ func (s *Store) Expire() []watch.Key {
 
 // Close compacts the journal when it holds a watch the store no longer keeps, as Expire does, so a gone watch doesn't
 // outlast the store on disk; closes the journal; and lets go of the watches the store holds. Every call after it
-// finds no watch: Get, Matching, Expire and Delete find none, and Put and Close return journal.ErrClosed.
+// finds no watch and compacts nothing: Get, Matching, Expire and Delete find none, and Put and Close return
+// journal.ErrClosed. A compaction that failed is the store's to try again when it opens on the journal.
 func (s *Store) Close() error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
@@ -274,6 +275,7 @@ func (s *Store) Close() error {
 	clear(s.watches)
 	clear(s.owned)
 	clear(s.cells)
+	s.stale = false
 	return s.journal.Close()
 }
 

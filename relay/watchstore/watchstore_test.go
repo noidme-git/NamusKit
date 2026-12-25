@@ -430,6 +430,43 @@ func TestACompactionThatFailsIsLogged(t *testing.T) {
 	holds(t, again, key, &w)
 }
 
+// A closed store tries nothing more: once the compaction Close tries fails, Expire and Close try none, and log
+// nothing, though the journal still holds the watch deleted, which the store opened again finds gone.
+func TestAClosedStoreTriesNoMoreCompactions(t *testing.T) {
+	dir, clock := t.TempDir(), testkit.NewManualClock(now)
+	// A new journal is put in place by a rename too, so it's made first.
+	if err := open(t, dir, clock).Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+	var lines []string
+	store, err := watchstore.Open(watchstore.Options{
+		Dir: dir, Name: "watches", Limits: watchstore.DefaultLimits(), Now: clock.Now,
+		Files: failingRenames{journal.SystemFiles()}, Log: func(line string) { lines = append(lines, line) },
+	})
+	if err != nil {
+		t.Fatalf("Open = %v", err)
+	}
+	key := watch.Key{Owner: alice, ID: "bikes"}
+	put(t, store, key, sample())
+	if err := store.Delete(key); err != nil {
+		t.Fatalf("Delete = %v", err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+	tried := len(lines)
+	if tried == 0 {
+		t.Error("no line logged for the compaction Close tried")
+	}
+
+	store.Expire()
+	store.Close()
+	if len(lines) != tried {
+		t.Errorf("the closed store logged %q", lines[tried:])
+	}
+	holds(t, open(t, dir, clock), key, nil)
+}
+
 // matching checks that store finds the watches of want, by their IDs in alice's keys, for l, in their order.
 func matching(t *testing.T, store *watchstore.Store, l nip99.Listing, want ...string) {
 	t.Helper()
