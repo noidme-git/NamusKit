@@ -13,7 +13,8 @@ type Refusal string
 
 // The budget's refusals of connections.
 const (
-	// TooManyConnections is a connection from a network that holds ConnectionsPerNetwork open already.
+	// TooManyConnections is a connection from a network that holds Limits.ConnectionsPerNetwork open already, or
+	// from a site that holds ConnectionsPerSite.
 	TooManyConnections Refusal = "budget.connections"
 )
 
@@ -27,7 +28,7 @@ const (
 	NotACell Refusal = "budget.cell"
 	// TooManySubscriptions is a read that would open one more subscription than Limits.SubscriptionsPerConnection.
 	TooManySubscriptions Refusal = "budget.subscriptions"
-	// ReadsTooFast is a read from a network that has spent its Limits.ReadsPerNetwork.
+	// ReadsTooFast is a read from a network that has spent its Limits.ReadsPerNetwork, or a site its ReadsPerSite.
 	ReadsTooFast Refusal = "budget.reads"
 )
 
@@ -41,8 +42,8 @@ const (
 
 // The budget's refusals of logins.
 const (
-	// TooManyNewKeys is a login as a new key from a network or a device that has spent its Limits.NewKeysPerNetwork
-	// or NewKeysPerDevice.
+	// TooManyNewKeys is a login as a new key from a network, a site or a device that has spent its
+	// Limits.NewKeysPerNetwork, NewKeysPerSite or NewKeysPerDevice.
 	TooManyNewKeys Refusal = "budget.new-keys"
 )
 

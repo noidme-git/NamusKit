@@ -13,10 +13,12 @@ import (
 // once.
 type Connection struct {
 	budget *Budget
-	// network is the keyed hash of the connection's home network.
+	// network is the keyed hash of the connection's network.
 	network string
-	lock    sync.Mutex
-	ended   bool
+	// site is the keyed hash of the connection's site.
+	site  string
+	lock  sync.Mutex
+	ended bool
 	// subscriptions are the ids of the connection's open subscriptions, while the budget counts them.
 	subscriptions map[string]bool
 }
@@ -28,7 +30,8 @@ type Connection struct {
 // It refuses, in this order, so that a read refused for one spends nothing of the next: a read of more filters than
 // FiltersPerRequest; a filter of more values than ValuesPerFilter, in all its lists together, or under GeohashCells,
 // a #g value that isn't a cell; a read that would open one more subscription than SubscriptionsPerConnection; and a
-// read from a network that has spent its ReadsPerNetwork.
+// read from a network that has spent its ReadsPerNetwork, or a site its ReadsPerSite, which a read pays together or
+// not at all.
 func (c *Connection) Read(id string, filters ...nostr.Filter) Decision {
 	c.lock.Lock()
 	defer c.lock.Unlock()
@@ -59,17 +62,31 @@ func (c *Connection) Count(filters ...nostr.Filter) Decision {
 	return c.payRead()
 }
 
-// payRead spends one of the network's reads, when the budget paces them, and refuses with the wait until it could
-// when the network has none left.
+// payRead spends one of the network's reads and one of the site's, for those the budget paces, and refuses with the
+// wait until it could when either has none left.
 func (c *Connection) payRead() Decision {
-	if !c.budget.limits.ReadsPerNetwork.on() {
+	limits := c.budget.limits
+	keys := c.placeKeys(classRead, limits.ReadsPerNetwork, limits.ReadsPerSite)
+	if len(keys) == 0 {
 		return Decision{}
 	}
-	key := ratelimit.Key{Class: classRead, Scope: ratelimit.ScopeNetwork64, ID: c.network}
-	if wait, paid := c.budget.table.Take(1, key); !paid {
+	if wait, paid := c.budget.table.Take(1, keys...); !paid {
 		return Decision{Refusal: ReadsTooFast, Retry: wait}
 	}
 	return Decision{}
+}
+
+// placeKeys are the buckets of class the connection's network and site pay from: its network's under perNetwork and
+// its site's under perSite, for those that are on.
+func (c *Connection) placeKeys(class ratelimit.Class, perNetwork, perSite Rate) []ratelimit.Key {
+	var keys []ratelimit.Key
+	if perNetwork.on() {
+		keys = append(keys, ratelimit.Key{Class: class, Scope: ratelimit.ScopeNetwork64, ID: c.network})
+	}
+	if perSite.on() {
+		keys = append(keys, ratelimit.Key{Class: class, Scope: ratelimit.ScopeNetwork48, ID: c.site})
+	}
+	return keys
 }
 
 // Write decides a write of event, as package nostr's ParseEvent reads it, from a connection logged in as logins, each
@@ -114,14 +131,11 @@ func (c *Connection) Write(event nostr.Event, logins []string, device string) De
 
 // NewKey decides a login, on this connection, as a key that has never logged in to the relay, from a device as Write
 // takes it: the gate asks it of a key its record of logins hasn't seen. It's paced by the connection's network under
-// NewKeysPerNetwork and by its device under NewKeysPerDevice, together or not at all, and a connection with no device
-// pays nothing per device.
+// NewKeysPerNetwork, by its site under NewKeysPerSite and by its device under NewKeysPerDevice, together or not at
+// all, and a connection with no device pays nothing per device.
 func (c *Connection) NewKey(device string) Decision {
 	limits := c.budget.limits
-	var keys []ratelimit.Key
-	if limits.NewKeysPerNetwork.on() {
-		keys = append(keys, ratelimit.Key{Class: classNewKey, Scope: ratelimit.ScopeNetwork64, ID: c.network})
-	}
+	keys := c.placeKeys(classNewKey, limits.NewKeysPerNetwork, limits.NewKeysPerSite)
 	if limits.NewKeysPerDevice.on() && device != "" {
 		keys = append(keys, c.budget.keyer.Key(classNewKey, scopeDevice, device))
 	}
@@ -142,14 +156,15 @@ func (c *Connection) Close(id string) {
 	delete(c.subscriptions, id)
 }
 
-// End frees the connection's place in its network, once the gate has closed it. Ending it again does nothing.
+// End frees the connection's places in its network and its site, once the gate has closed it. Ending it again does
+// nothing.
 func (c *Connection) End() {
 	c.lock.Lock()
 	ended := c.ended
 	c.ended = true
 	c.lock.Unlock()
 	if !ended {
-		c.budget.end(c.network)
+		c.budget.end(c)
 	}
 }
 

@@ -15,16 +15,21 @@ import (
 // Limits are a relay's budgets, as an operator's profile gives them. Each is off while it's zero, so a budget does
 // nothing until the profile names it.
 //
+// A network is what one home gets: an IPv6 /64, or an IPv4 address. A site is what one site gets: an IPv6 /48, which
+// holds 65,536 networks and which a client can be routed whole, or an IPv4 address, which is its own site. Package
+// ratelimit's Networks gives both. A budget per network alone lets a client spend it once for each network it holds,
+// so the budgets per site bound what all of a site's networks spend together.
+//
 // A profile gives them as a JSON object, each by its name here with a lower-case first letter, and each Rate in its
 // own form, which package strict reads and Check checks:
 //
 //	{
-//	  "connectionsPerNetwork": 30, "subscriptionsPerConnection": 20, "filtersPerRequest": 50,
-//	  "valuesPerFilter": 64, "geohashCells": true, "maxLimit": 500,
-//	  "readsPerNetwork": {"count": 60, "per": "20s"},
+//	  "connectionsPerNetwork": 30, "connectionsPerSite": 120, "subscriptionsPerConnection": 20,
+//	  "filtersPerRequest": 50, "valuesPerFilter": 64, "geohashCells": true, "maxLimit": 500,
+//	  "readsPerNetwork": {"count": 60, "per": "20s"}, "readsPerSite": {"count": 240, "per": "20s"},
 //	  "wraps": {"kinds": [1059], "perLogin": {"count": 30, "per": "1h"}},
 //	  "reports": {"kinds": [1984], "perDevice": {"count": 5, "per": "1d"}},
-//	  "newKeysPerNetwork": {"count": 20, "per": "1d"},
+//	  "newKeysPerNetwork": {"count": 20, "per": "1d"}, "newKeysPerSite": {"count": 80, "per": "1d"},
 //	  "newKeysPerDevice": {"count": 3, "per": "30d"}
 //	}
 //
@@ -32,6 +37,9 @@ import (
 type Limits struct {
 	// ConnectionsPerNetwork is the most connections one network holds open at once: an IPv6 /64, or an IPv4 address.
 	ConnectionsPerNetwork int `json:"connectionsPerNetwork"`
+	// ConnectionsPerSite is the most connections one site holds open at once, from all its networks together: an
+	// IPv6 /48, or an IPv4 address.
+	ConnectionsPerSite int `json:"connectionsPerSite"`
 	// SubscriptionsPerConnection is the most subscriptions one connection holds open at once.
 	SubscriptionsPerConnection int `json:"subscriptionsPerConnection"`
 	// FiltersPerRequest is the most filters one read holds.
@@ -51,6 +59,8 @@ type Limits struct {
 	MaxLimit int `json:"maxLimit"`
 	// ReadsPerNetwork is how often one network reads: REQs and COUNTs, from all its connections together.
 	ReadsPerNetwork Rate `json:"readsPerNetwork"`
+	// ReadsPerSite is how often one site reads, from all its networks together.
+	ReadsPerSite Rate `json:"readsPerSite"`
 	// Wraps paces gift wraps (NIP-59): their kinds, such as 1059, and how often each login and device writes them.
 	Wraps WriteLimit `json:"wraps"`
 	// Reports paces reports: their kinds, such as NIP-56's 1984, the keys a report is sent to in a gift wrap, such as
@@ -59,6 +69,9 @@ type Limits struct {
 	// NewKeysPerNetwork is how often one network makes a key that has never logged in to the relay, from all its
 	// connections together, such as twenty a day.
 	NewKeysPerNetwork Rate `json:"newKeysPerNetwork"`
+	// NewKeysPerSite is how often one site makes a key that has never logged in to the relay, from all its networks
+	// together.
+	NewKeysPerSite Rate `json:"newKeysPerSite"`
 	// NewKeysPerDevice is how often one device makes a key that has never logged in to the relay, on every connection
 	// it makes, such as three in thirty days.
 	NewKeysPerDevice Rate `json:"newKeysPerDevice"`
@@ -115,6 +128,7 @@ func (l Limits) Check(c *strict.Collector, at string) {
 		value int
 	}{
 		{"connectionsPerNetwork", l.ConnectionsPerNetwork},
+		{"connectionsPerSite", l.ConnectionsPerSite},
 		{"subscriptionsPerConnection", l.SubscriptionsPerConnection},
 		{"filtersPerRequest", l.FiltersPerRequest},
 		{"valuesPerFilter", l.ValuesPerFilter},
@@ -126,9 +140,11 @@ func (l Limits) Check(c *strict.Collector, at string) {
 		}
 	}
 	l.ReadsPerNetwork.check(c, at+".readsPerNetwork")
+	l.ReadsPerSite.check(c, at+".readsPerSite")
 	l.Wraps.check(c, at+".wraps")
 	l.Reports.check(c, at+".reports")
 	l.NewKeysPerNetwork.check(c, at+".newKeysPerNetwork")
+	l.NewKeysPerSite.check(c, at+".newKeysPerSite")
 	l.NewKeysPerDevice.check(c, at+".newKeysPerDevice")
 }
 
@@ -188,7 +204,9 @@ type pacedRate struct {
 func (l Limits) rates() []pacedRate {
 	rates := []pacedRate{
 		{l.ReadsPerNetwork, classRead, ratelimit.ScopeNetwork64},
+		{l.ReadsPerSite, classRead, ratelimit.ScopeNetwork48},
 		{l.NewKeysPerNetwork, classNewKey, ratelimit.ScopeNetwork64},
+		{l.NewKeysPerSite, classNewKey, ratelimit.ScopeNetwork48},
 		{l.NewKeysPerDevice, classNewKey, scopeDevice},
 	}
 	for _, class := range l.writeClasses() {

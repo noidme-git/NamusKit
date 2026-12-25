@@ -237,6 +237,37 @@ func TestReadsPerNetwork(t *testing.T) {
 	}
 }
 
+// A site reads at most ReadsPerSite, from all its networks together, beside each network's ReadsPerNetwork: a read
+// pays its network's bucket and its site's together, or neither, and one refused waits for the bucket that refused.
+// Another site reads on its own.
+func TestReadsPerSite(t *testing.T) {
+	feed := nostr.Filter{Kinds: kinds(1)}
+	// Two reads at once for a network, then two a second; three for a site, then three a second.
+	b, _ := newBudget(t, budget.Limits{ReadsPerNetwork: budget.Rate{Count: 2, Per: time.Second},
+		ReadsPerSite: budget.Rate{Count: 3, Per: time.Second}})
+	atHome, nextDoor := open(t, b, home), open(t, b, nextHome)
+	steps := []struct {
+		name string
+		read func() budget.Decision
+		want time.Duration // the retry of a refusal; 0 for a pass
+	}{
+		{"a first read", func() budget.Decision { return atHome.Read("a", feed) }, 0},
+		{"a count", func() budget.Decision { return atHome.Count(feed) }, 0},
+		{"a third from the network: the network's spent", func() budget.Decision { return atHome.Read("b", feed) },
+			500 * time.Millisecond},
+		{"next door: the site's third is still there", func() budget.Decision { return nextDoor.Read("a", feed) }, 0},
+		{"next door again: the site's spent", func() budget.Decision { return nextDoor.Count(feed) }, time.Second / 3},
+		{"from another site", func() budget.Decision { return open(t, b, nextSite).Read("a", feed) }, 0},
+	}
+	for _, step := range steps {
+		got := step.read()
+		if step.want == 0 && got != (budget.Decision{}) ||
+			step.want != 0 && !paced(got, budget.ReadsTooFast, step.want) {
+			t.Errorf("%s: got %+v, want a retry of %v", step.name, got, step.want)
+		}
+	}
+}
+
 // With GeohashCells, each value a filter gives for #g is a geohash cell: 1 to 12 characters of geohash's alphabet, in
 // lower case. A count or a read with another is refused with restricted; a filter with no #g, or another tag, is left
 // alone; and without GeohashCells, any value passes.

@@ -10,14 +10,15 @@ import (
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
-// Budget keeps what each network, connection, login and device has spent of a relay's Limits. Several goroutines may
-// use it at once.
+// Budget keeps what each network, site, connection, login and device has spent of a relay's Limits. Several
+// goroutines may use it at once.
 type Budget struct {
 	limits Limits
 	keyer  ratelimit.Keyer
 	table  *ratelimit.Table
 	lock   sync.Mutex
-	// connections counts each network's open connections, by its keyed hash, while it has one.
+	// connections counts the open connections of each network and site whose connections the budget counts, by its
+	// keyed hash, while it has one: a network's hash and a site's differ, even for an IPv4 address, which is both.
 	connections map[string]int
 }
 
@@ -36,37 +37,64 @@ func New(limits Limits, keyer ratelimit.Keyer, now func() time.Time) (*Budget, e
 	return &Budget{limits: limits, keyer: keyer, table: table, connections: map[string]int{}}, nil
 }
 
-// Open opens a connection from address, which counts in its home network, as package ratelimit's Networks gives it:
-// an IPv6 address's /64, or an IPv4 address; every address that isn't valid counts in one network, the strict
-// reading. It refuses one more than ConnectionsPerNetwork from a network, giving no connection. A connection the
-// budget opens is ended with End, once the gate closes it, or its place stays taken.
+// Open opens a connection from address, which counts in its network and its site, as package ratelimit's Networks
+// gives them: an IPv6 address's /64 and /48, or an IPv4 address, both; every address that isn't valid counts in one
+// network and one site, the strict reading. It refuses one more than ConnectionsPerNetwork from a network, or than
+// ConnectionsPerSite from a site, giving no connection and taking no place in either. A connection the budget opens is
+// ended with End, once the gate closes it, or its places stay taken.
 func (b *Budget) Open(address netip.Addr) (*Connection, Decision) {
-	home, _ := ratelimit.Networks(address)
-	network := b.keyer.Key("", ratelimit.ScopeNetwork64, home.String()).ID
+	home, site := ratelimit.Networks(address)
+	connection := &Connection{budget: b,
+		network: b.keyer.Key("", ratelimit.ScopeNetwork64, home.String()).ID,
+		site:    b.keyer.Key("", ratelimit.ScopeNetwork48, site.String()).ID}
+	places := b.places(connection)
 	b.lock.Lock()
 	defer b.lock.Unlock()
-	if most := b.limits.ConnectionsPerNetwork; most > 0 {
-		if b.connections[network] >= most {
+	for _, place := range places {
+		if b.connections[place.id] >= place.most {
 			return nil, Decision{Refusal: TooManyConnections}
 		}
-		b.connections[network]++
 	}
-	connection := &Connection{budget: b, network: network}
+	for _, place := range places {
+		b.connections[place.id]++
+	}
 	if b.limits.SubscriptionsPerConnection > 0 {
 		connection.subscriptions = map[string]bool{}
 	}
 	return connection, Decision{}
 }
 
-// end frees the place a connection from network held, when the budget counts them.
-func (b *Budget) end(network string) {
-	if b.limits.ConnectionsPerNetwork == 0 {
+// place is a network or a site whose open connections the budget counts: its keyed hash, and the most it holds.
+type place struct {
+	id   string
+	most int
+}
+
+// places are the places of connection whose connections the budget counts: its network, under ConnectionsPerNetwork,
+// and its site, under ConnectionsPerSite, for those that are on.
+func (b *Budget) places(connection *Connection) []place {
+	var places []place
+	if most := b.limits.ConnectionsPerNetwork; most > 0 {
+		places = append(places, place{connection.network, most})
+	}
+	if most := b.limits.ConnectionsPerSite; most > 0 {
+		places = append(places, place{connection.site, most})
+	}
+	return places
+}
+
+// end frees the places connection held, in the networks and sites whose connections the budget counts.
+func (b *Budget) end(connection *Connection) {
+	places := b.places(connection)
+	if len(places) == 0 {
 		return
 	}
 	b.lock.Lock()
 	defer b.lock.Unlock()
-	if b.connections[network]--; b.connections[network] <= 0 {
-		delete(b.connections, network)
+	for _, place := range places {
+		if b.connections[place.id]--; b.connections[place.id] <= 0 {
+			delete(b.connections, place.id)
+		}
 	}
 }
 

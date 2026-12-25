@@ -59,6 +59,8 @@ func TestNewRefusesLimits(t *testing.T) {
 	}{
 		{"connections below zero", budget.Limits{ConnectionsPerNetwork: -1},
 			strict.Errors{{Path: "$.connectionsPerNetwork", Problem: budget.BelowZero}}},
+		{"connections per site below zero", budget.Limits{ConnectionsPerSite: -1},
+			strict.Errors{{Path: "$.connectionsPerSite", Problem: budget.BelowZero}}},
 		{"subscriptions below zero", budget.Limits{SubscriptionsPerConnection: -1},
 			strict.Errors{{Path: "$.subscriptionsPerConnection", Problem: budget.BelowZero}}},
 		{"filters below zero", budget.Limits{FiltersPerRequest: -1},
