@@ -24,9 +24,6 @@ import (
 // longer line is no request of the relay's.
 const maxLine = 1 << 20
 
-// errTooLong is a line longer than maxLine.
-var errTooLong = errors.New("a line longer than the plugin reads")
-
 // The counters of the plugin's hourly line, beside one for the refusals of each of its rules ("refused." and the
 // rule's ID).
 const (
@@ -143,16 +140,16 @@ func (p *policyPlugin) stop() error {
 func (p *policyPlugin) serve(in io.Reader, out io.Writer) error {
 	lines := bufio.NewReaderSize(in, maxLine+1)
 	for {
-		line, err := readLine(lines)
+		line, tooLong, err := readLine(lines)
 		var reply []byte
 		switch {
 		case errors.Is(err, io.EOF):
 			return nil
-		case errors.Is(err, errTooLong):
-			p.counts.Add(countErrors, 1)
-			reply = plugin.Reply("", p.rules.Value().chain.Failure())
 		case err != nil:
 			return err
+		case tooLong:
+			p.counts.Add(countErrors, 1)
+			reply = plugin.Reply("", p.rules.Value().chain.Failure())
 		default:
 			reply = p.answer(line)
 		}
@@ -165,25 +162,25 @@ func (p *policyPlugin) serve(in io.Reader, out io.Writer) error {
 	}
 }
 
-// readLine reads the next line of lines, with its newline. A line longer than maxLine is read to its end and refused
-// with errTooLong; a last line without its newline is a line; io.EOF ends the lines.
-func readLine(lines *bufio.Reader) ([]byte, error) {
-	line, err := lines.ReadSlice('\n')
+// readLine reads the next line of lines, with its newline. A line longer than maxLine is read to its end and given
+// unread, as tooLong; a last line without its newline is a line; io.EOF ends the lines.
+func readLine(lines *bufio.Reader) (line []byte, tooLong bool, err error) {
+	line, err = lines.ReadSlice('\n')
 	switch {
 	case err == nil:
-		return line, nil
+		return line, false, nil
 	case errors.Is(err, bufio.ErrBufferFull):
 		for errors.Is(err, bufio.ErrBufferFull) {
 			_, err = lines.ReadSlice('\n')
 		}
 		if err != nil && !errors.Is(err, io.EOF) {
-			return nil, err
+			return nil, false, err
 		}
-		return nil, errTooLong
+		return nil, true, nil
 	case errors.Is(err, io.EOF) && len(line) > 0:
-		return line, nil
+		return line, false, nil
 	}
-	return nil, err
+	return nil, false, err
 }
 
 // answer is the reply to the request line gives, from the profile as its files are at the request's time: the chain's
