@@ -553,7 +553,69 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 
 ### Changed
 
-- **NamusKitNostr:** it depends on NamusKitAPI now, for `BlossomClient`.
+- **NamusKitCore:** `DataWipe.Phase` has a new case, `.withdraw`, and `KeychainSecretStore.Protection` two,
+  `.whenUnlockedSynced` and `.afterFirstUnlockSynced`, so a `switch` over them that lists every case needs them too
+  (02a59e71b, d6adde2fa).
+- **NamusKitIdentity:** `IdentityError` has new cases, `notSaved`, `cancelled` and `strengthAboveLimit`, so a `switch`
+  that lists every case needs them too (b12728467, dbd332719).
+- **NamusKitAPI:** `WriteBudget`'s `burst` and `refillPerSecond` are read on the budget, with `await`, as a relay now
+  changes its budget's pace to the write buckets the relay publishes (4e86be1a2).
+- **NamusKitNostr:** it depends on NamusKitAPI now, for `BlossomClient`, and on NamusKitIdentity and NamusKitSync, for
+  keys kept in a `KeyRing`, attested logins and the outbox transport.
+- **NamusKitNostr:** a pool keeps each relay's health, on by default. A relay that fails 3 times in a row rests for a
+  minute, twice as long after each later failure up to an hour, and 6 hours after an answer no relay would give; one
+  that refuses writes has them paused, for a minute after `rate-limited:` and 15 minutes after `blocked:`, `restricted:`
+  or a final `pow:`, each pause twice the last up to 6 hours, while reading from it goes on. Set it with
+  `RelayPool(health:)`, a `RelayHealthPolicy` whose `exempt` relays, such as the app's own, never rest or pause (none is
+  exempt by default), or pass `nil` for none; `RelayPool.health`, a `RelayHealth`, ranks the relays and changes the
+  exempt ones (96b010fe6, 651e41b2b, 6587d7c60, 15a2784be).
+- **NamusKitNostr:** what a relay's health changes. A publish skips a relay that rests or has its writes paused, and
+  lists it in `PublishResult.deferred` with its wait, and `relaysTakingEvents()` leaves it out. A subscription asks a
+  resting relay too, but its end of stored events doesn't wait for it, while one with no time limit,
+  `subscribe(to:on:id:storedEventsTimeout: nil)`, waits for every relay, a resting one too. So in
+  NamusKitModerationNostr, a private report filed during a write pause is rate limited with the pause's wait, and a
+  block list saved during one goes with the first save after it (bebfbb975, 5103f6658, 8fe7d5f68, dbedd9e09).
+- **NamusKitNostr:** a relay paces the events it sends with a write budget, on by default (`Relay(pacing:)`, a
+  `Relay.Pacing`; `nil` sends each at once): 30 at once, then 1.5 a second, with `.normal` writes leaving the last 3 for
+  `.high` ones and `.low` ones the last 10, so background work never holds up what a person just typed. A pool paces
+  each relay no faster than the write buckets it publishes (`RelayLimits.writesPerNetwork`, `writesPerKey`), and a
+  plan's priority reaches each relay's write (`Relay.publish(_:priority:)`, `.normal` by default). A `rate-limited:`
+  answer holds every write for the wait the relay asks, a minute at most, and a publish waits at most 2 minutes for its
+  write, or ends timed out, unsent (3bb42ec1d, e9a653951, d0eda01ad, 2de1b4cae, d77d1c9e0, 7c3186ff9, 4e86be1a2).
+- **NamusKitNostr:** a pool no longer sends a relay an event it would refuse: one that has expired (NIP-40), or one
+  larger than the relay's published message length, 69,632 bytes when it publishes none; under a plan, one about to be
+  older than the window the relay publishes is made again instead. The deprecated `publish(_:to:)` goes through a plan
+  too, and a relay's `replaced:` and `deleted:` answers, new codes in `RelayReason.Code`, are refusals, never a retry
+  (f45020b67, aa9b44e9e, d07ba0fd4).
+- **NamusKitNostr:** a relay no longer delivers an event that has already expired (NIP-40) as it arrives: set
+  `Relay.Configuration.dropsExpiredEvents` to false to keep them, as an archive does (e5ec84eba).
+- **NamusKitNostr:** a relay login belongs to its connection: when the relay moves to a new one, the old connection's
+  unfinished login is cancelled and never sent. A signer or proof that fails, or doesn't finish within the credential
+  timeout, counts as a refused key, so what the relay held for the login goes on as refused instead of waiting; and at
+  most 16 keys log in on one connection (`Relay.Configuration.maxCredentialsPerSocket`), the others left out and counted
+  in the log (14b3daea6, 8f69e57f6, e03ad6a17, fe56731ba).
+- **NamusKitNostr:** a relay that leaves a pool, removed or replaced by `add(_:)`, has the pool's subscriptions on it
+  closed before it stops: each subscription's reader gets `.closed` for it, with a reason that has no code, and the end
+  of stored events no longer waits for it (4832eb938).
+- **NamusKitNostr:** `EventAddress` is now `Event.Address`, nested as `Event.ID` is, and an event gives its
+  `identifier`, the value of its `d` tag, and its `address` (d2baa5c3f).
+- **NamusKitNostr:** `ListEvent`'s items are `ListEvent.Item`s (a person, an event, an address, a topic, a word, or any
+  other tag as it is), a set has its `identifier`, and a `p` or `e` tag with more after its key or ID still names that
+  person or event. It writes with `unsigned(sealedBy:createdAt:discardingUnreadable:)`, named as the other codecs'
+  writers are, in place of `event(sealedBy:createdAt:)`, and opening it throws a `SignerError`. Private items another
+  app sealed in the older NIP-04 form, or that don't open, are kept as `unreadablePrivateContent` and never written over
+  unless the writer is told to discard them (`NostrError.unreadableListContent`), and `init(unopened:)` reads a list's
+  public items while the signer can't open the private ones (30cbaa342, e15892d6b, 1278a2ab2).
+- **NamusKitNostr:** the NIP-09 deletion builder also refuses a request that names no kind
+  (`NostrError.invalidDeletion`), as relays that check deletions by kind ask: give the kind of each event `ids` name
+  (e3a1a6258).
+- **NamusKitNostr:** `NostrError` has new cases, `unsupportedEntity(prefix:)`, `identifierTooLong`,
+  `invalidRequestToVanish`, `invalidCursor`, `noRelayAnswered`, `cancelled`, `unsupportedByRelay(nip:)`,
+  `strengthAboveLimit`, `requestNotTaken(refusals:retries:)` and `unreadableListContent`; `RelayReason.Code` has
+  `replaced` and `deleted`; and `ClientMessage` and `RelayMessage` have `count` (NIP-45). A `switch` over them that
+  lists every case needs them too (4047f1af3, d07ba0fd4, 77aa711c2, fd7d75f8e, 01518b5a4, e15892d6b).
+- **NamusKitSync:** the outbox saves its entries in format 2, which holds an item's replacement key. This version still
+  reads format 1, and an earlier one keeps a format-2 entry for a newer version instead of sending it (f7fe8460b).
 - **NamusKitMessaging:** a group's members come from the group itself, NamusKitGroups' store or the app's own
   `GroupMembership`. A member who joins or leaves is messaged, or not, at once, a member who was removed is still taken
   in only during the group's grace period, and sending in a group you're not in throws `MessagingError.notAMember`
@@ -573,8 +635,36 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   it too (b1f302ca7).
 - **NamusKitCallsRTC:** `PeerCallMedia.signals()` documents that a loop waiting for signals keeps the media in memory,
   so cancel the loop's task to release it (c57143364).
+- **NamusKitMedia:** `MediaError` has new cases for photo hosts, `hostUnavailable`, `hostRefused`,
+  `rateLimited(retryAfter:)`, `unauthorized` and `tooLarge`, and `metadataNotRemoved`, for a photo that keeps metadata a
+  host won't publish, so a `switch` that lists every case needs them too (0ceb39f0c).
 - **NamusKitNotifications:** a muted person's notifications and pushes are held back or arrive quietly in every thread,
   as a muted conversation's are (`Notifier`, `PushContentRewriter`; 4c520f77b).
+- **NamusKitNotifications:** it depends on NamusKitAPI and NamusKitIdentity now, for the push relay client and its
+  install key; and `NotificationError` has new cases, `noPushToken`, `installKeyUnavailable`, `audienceRevoked`,
+  `sealingFailed`, `withdrawalUnfinished` and `withdrawn`, which a `switch` that lists every case needs too (2018c5bf6,
+  fdc9ca643, 1914cb116, c5bdddca6).
+- **NamusKitListings:** it depends on NamusKitMedia now, for the photos `AreaListingService` prepares and hosts.
+- **NamusKitListings:** `InMemoryListingService` searches through `ListingQuery.matches`, so each word typed matches at
+  the start of a word in a listing's title or details: "bike" finds "e-bike", but "cycle" no longer finds "bicycle"; a
+  Hindi word matches however its nasal is written, even while it's still being typed, and a Chinese, Japanese or Thai
+  word inside a title is found, as the on-device search index finds it. A search by price finds only listings priced in
+  the marketplace's currency, which the service takes as `currencyCode:`, "XXX" for none by default, so until it's given
+  one a search by price finds nothing; and it finds a listing priced as a range when any part of the range is within the
+  prices searched (2f1807dfb, 89506d482, 560ee0d15, 721e3cdbe).
+- **NamusKitListingsNostr:** `NostrListingService` is a struct composed from the generic parts, and its initialiser
+  takes a `NostrSigner` and the app's `PersonKeys` (`people:`, `.npub` by default), with no `makeRelay:`. Its
+  `Configuration` needs the marketplace's `indexing:` (a `ListingIndexing`, with its currency), reads a held listing by
+  `heldAnswer:`, a `RelayReason.Pattern`, and takes the marketplace's `policy:`. `ListingEventFormat` takes the relay's
+  published limits (`relayLimits:`) in place of `maximumEventBytes:`, and files labels under "ugc" by default, no longer
+  "listing"; `ListingEventCodec` is an `AreaEventCodec`, which writes a listing's own content and tags with
+  `encode(_:)`. The service keeps its records in the folders "area-listings" and "listing-posts", and no longer reads
+  "listing-relays" (ba5be16ef, e04969d8d, 4771e6745, ae20f17ff).
+- **NamusKitContacts:** `ContactStore` keeps no blocks: it asks the app's one block list through its new `isBlocked:`
+  parameter, such as NamusKitModeration's `BlockList` reader, and a request waiting with someone blocked ends wherever
+  they were blocked, and stays ended once they're unblocked. Its file moves to format 2, without blocks: a format-1 file
+  still opens, but the blocks it held aren't carried over, and an earlier version refuses a format-2 file as newer
+  (f7721291b, b41370332).
 - **NamusKitUI:** clear glass over photos and video dims the picture under it to 54%, so white words on it read at 4.5:1
   even on the brightest picture (30de38cd2).
 - **NamusKitUI:** with Button Shapes on, everything a person acts on has at least a thin edge: text buttons are
@@ -637,11 +727,19 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   apart, and a person's checks and highlight come from the app (8454cde29).
 - **NamusKitChatMessaging:** message search rebuilds its index once after the update, so it finds messages again, and
   two people who used the same message ID both show in results.
+- **NamusKitChatMessaging:** `MessengerInbox` takes the app's `BlockList` (`blocks:`): someone blocked anywhere in the
+  app leaves the inbox at once, and comes back when unblocked. The kit depends on NamusKitModeration now (f7721291b).
 - **NamusKitContactsUI:** muting someone from their profile mutes their notifications too: `ContactProfileModel` takes
   the app's `MuteList` (0e3159a50).
 - **NamusKitContactsUI:** someone who isn't a contact shows by the start of their fingerprint in contact requests,
   received invites and cards, with the name they gave kept apart: the inbox's rule, which a calls directory can now
   follow too (`PersonName`; d05833b23).
+- **NamusKitContactsUI:** `ContactListModel` and `ContactProfileModel` take the app's `BlockList` (`blocks:`), and
+  `InviteModel` its reader, so a block made on any screen shows on every other at once and ends a request waiting with
+  that person; `unblock` no longer throws, and a full block list still throws `ContactsUIError.blockListFull`. The kit
+  depends on NamusKitModeration now (f7721291b).
+- **NamusKitListingsUI:** a listing card's cover loads the photo's smaller copy, `Listing.Photo.thumbnailURL`, where the
+  backend keeps one (4823a0706).
 - **NamusKitApp:** when the app gives its mark, the start-up screen is the brand's colour edge to edge, with the mark or
   event art drawn large above an on-colour progress ring; VoiceOver still skips the mark (98ac14180).
 - **NamusKitUIGallery:** sample phone numbers come from the fictional +44 7700 900xxx range, and the calling-code list
@@ -657,6 +755,22 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   `.upToNextMinor(from: "0.1.0")` while the version is 0.x, instead of the `main` branch. From 0.1.0, public API is
   deprecated before it's removed, except in the three kits still marked as a draft (NamusKitLanguage,
   NamusKitRenderer and NamusKitRendererTesting), and the latest minor version gets security fixes.
+- **The repository:** the Nostr conformance check, `Tools/nostr-conformance/run.sh`, also runs both ways against the
+  relay module's Go packages: they open NamusKitNostr's NIP-44 payloads and gift wraps, and write their own events,
+  payloads and gift wraps, which NamusKitNostr verifies, opens and unwraps. It needs Go 1.26 or later, fails when any
+  check is skipped, and runs the publish guard over every fixture it writes (aa2b8d051, e264a5f59, c352c39a2,
+  74db9176c).
+
+### Deprecated
+
+- **NamusKitIdentity:** `IdentityStore`: use `KeyRing<Identity>` with the namespace the store used, "identities" by
+  default, which reads the identities it kept (e46358755).
+- **NamusKitNostr:** `RelayPool.publish(_:to:)`: use `publish(_:plan:)`, whose `PublishResult` holds each relay's answer
+  and the verdict (9c561a1f6).
+- **NamusKitNostr:** the forms that take a `PrivateKey` where a signer now goes: `GiftWrapping`'s
+  `wrap(_:for:sealedBy:tags:at:)` and `unwrap(_:with:)` with a key, and `Relay`'s initialiser and `setCredentials(_:)`
+  with keys. Pass a `NostrSigner`, such as `LocalSigner(key)`, to the async forms, and a
+  `RelayCredential(signer: LocalSigner(key))` for each key (85f397954, f92c617b9).
 
 ### Removed
 
