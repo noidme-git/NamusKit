@@ -66,6 +66,14 @@ func allowedModules() []allowedModule {
 				"module, rather than signing only on the operator's machine; only the curve's own package, " +
 				"since its schnorr package is EC-Schnorr-DCRv0, not BIP-340",
 		},
+		{
+			module:   "golang.org/x/crypto",
+			version:  "v0.48.0",
+			packages: []string{"golang.org/x/crypto/chacha20"},
+			importer: "seal",
+			decision: "decision 2b, option i, its ChaCha20 (23 Dec 2026, kept 24 Dec 2026): ChaCha20 for NIP-44 " +
+				"from the Go team's x/crypto, rather than written here; only the cipher's own package",
+		},
 	}
 }
 
@@ -565,10 +573,12 @@ func TestDependencyRules(t *testing.T) {
 			{"fold/fold.go:5", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4"},
 			{"fold/fold.go:6", ruleOutside, "golang.org/x/text/transform"},
 			{"nostr/nostr.go:5", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4"},
-			{"nostr/nostr.go:6", ruleOutside, "golang.org/x/text/unicode/norm"},
+			{"nostr/nostr.go:6", ruleOutside, "golang.org/x/crypto/chacha20"},
+			{"nostr/nostr.go:7", ruleOutside, "golang.org/x/text/unicode/norm"},
 			{"seal/seal.go:6", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"},
 			{"seal/seal.go:7", ruleOutside, "github.com/decred/dcrd/dcrec/secp256k1/v4/schnorr"},
-			{"seal/seal.go:8", ruleOutside, "golang.org/x/text/unicode/norm"},
+			{"seal/seal.go:9", ruleOutside, "golang.org/x/crypto/chacha20poly1305"},
+			{"seal/seal.go:10", ruleOutside, "golang.org/x/text/unicode/norm"},
 		}},
 		{"test support outside a test, as each package's doc comment says", "testsupport", nil, []problem{
 			{"atom/atom.go:5", ruleTestSupport, "example.com/fixture/fakes"},
@@ -594,14 +604,16 @@ func TestDependencyRules(t *testing.T) {
 }
 
 func TestGrantDecisions(t *testing.T) {
-	// The owner's decisions of 23 Dec 2026 behind the grants: 2a, option i, Normalization Form KC from the Go team's
-	// x/text for the fold; 2b, option i, the secp256k1 curve from decred's module for the package that holds secret
-	// keys. Each is pinned at the version he approved.
+	// The owner's decisions behind the grants: 2a, option i (23 Dec 2026), Normalization Form KC from the Go team's
+	// x/text for the fold; 2b, option i (23 Dec 2026), the secp256k1 curve from decred's module for the package that
+	// holds secret keys, with ChaCha20 from the Go team's x/crypto, the default he kept on 24 Dec 2026 over writing it
+	// here. Each is pinned at the version he approved.
 	tests := []struct {
 		importer, importPath, version, decision string
 	}{
 		{"fold", "golang.org/x/text/unicode/norm", "v0.45.0", "decision 2a, option i"},
 		{"seal", "github.com/decred/dcrd/dcrec/secp256k1/v4", "v4.4.1", "decision 2b, option i"},
+		{"seal", "golang.org/x/crypto/chacha20", "v0.48.0", "decision 2b, option i"},
 	}
 	for _, test := range tests {
 		t.Run(test.importPath, func(t *testing.T) {
