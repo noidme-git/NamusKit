@@ -11,7 +11,8 @@ import Testing
 /// NamusKitListingsTests' table pins the matcher's own answers, and a test target can't import another's, so each row
 /// here takes its answer from the matcher rather than stating one. The rows pick listings that each part of what the
 /// relays carry decides: the words, the category's path, the attributes with their currencies, the price with its
-/// range and bands, and the place.
+/// range and bands, and the place. A region is the one part that doesn't travel: see
+/// ``aSearchByARegionFindsTheListingsItsOwnersPutInIt()``.
 extension NostrListingServiceTests {
     /// A query, and what the seller posts for it: by default ``Samples/content(details:)`` in bicycles.
     struct MatchingRow: Sendable, CustomTestStringConvertible {
@@ -157,4 +158,18 @@ extension NostrListingServiceTests {
         #expect(found == (matches ? [posted.id] : []))
     }
 
+    @Test func aSearchByARegionFindsTheListingsItsOwnersPutInIt() async throws {
+        let service = market.service()
+        var content = Samples.content()
+        content.locality?.regionCode = "region-7"
+        let posted = try await service.create(in: Samples.bicycles, content, key: Samples.write)
+        let query = ListingQuery(area: .region("region-7"))
+        #expect(query.matches(posted, in: market.categories, currencyCode: "EUR", locale: nil))
+
+        let found = try await service.search(query, page: nil).listings.map(\.id)
+
+        withKnownIssue("A listing's event carries no region code, so a region that isn't a cell finds nothing") {
+            #expect(found == [posted.id])
+        }
+    }
 }
