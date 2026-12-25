@@ -508,16 +508,20 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   with the kit's own text screen documents (`detect`). A refusal names its rule and field as the kits read them, and a
   post a moderator approved goes live as the relay imports it, unless a rule such as a ban made since refuses it
   (eb33e2c0d, 40a29723a, 1fc986adf, 2a831ee11, fc0423c69, 4f26f9201, cfe763f0f, 4968cb5b0, 8ca207d2a).
-- **The relay module:** the store of the facts a relay's write policy reads and writes (`policy/facts`), which the
-  policy's plugin opens as it starts and gives to its chain: when the relay first took an event by each key; what it
-  keeps of each address, a listing's slot freed at its expiry; its rules' tallies; the events it holds for review, by ID
-  and by address (`HeldAt`), a newer version of an address replacing the older and each lapsing at its expiry, which a
-  moderator's approval or rejection gives back byte for byte; and the ban list in force, as the relay's ban file
-  changes. Each write is synced to a journal before it returns, so the facts outlast a restart and a crash, and the
-  journal is compacted to a snapshot of the facts, so it grows with them rather than with the writes. While the disk
-  refuses writes the store answers from memory, and tries a snapshot again at the next write, then at doubling intervals
-  up to a bound, so the journal catches up once the disk takes writes again (c62bb4797, b61a2c897, 27404cbfc, 7200551a8,
-  fc3754182, b6d7cb1e8, 332a8d057, 4b89ae636, 5ef62d889).
+- **The relay module:** the store of the facts a relay's write policy counts (`policy/facts`), which its plugin opens as
+  it starts and gives to its chain: when the relay first took an event by each key; every fact a quota records of an
+  address, its slot's category, freed at its expiry, when it was first published, its newest version's date and ID, and
+  its renewals; the tallies its rules count, such as a key's new items today and its first events; the events it holds
+  for review, by ID, and whether a version of an address waits for review (`HeldAt`), a newer version replacing the
+  older and each lapsing at its expiry, which a moderator's approval or rejection gives back byte for byte; and the ban
+  list in force, as the relay's ban file changes. Each write is synced to a journal before it returns, so quotas and
+  holds outlast a restart and a crash, and the journal is compacted to a snapshot of the facts, which leaves out the
+  holds and tallies that have lapsed, so it grows with the facts rather than with the writes. While the disk refuses
+  writes, the store answers from memory and its journal falls behind until a snapshot works: it tries one at the next
+  write, then two writes on, then four, the wait doubling up to a bound, and a moderator's decision tries one at once.
+  So once the disk takes writes again, the journal catches up at the next try that's due; until then, the writes made
+  since it fell behind are in memory alone (c62bb4797, b61a2c897, 27404cbfc, 7200551a8, fc3754182, b6d7cb1e8, 332a8d057,
+  4b89ae636, 5ef62d889, c997f7e76, 148e50ff9).
 - **The relay module:** what runs beside a relay. A gate that decides, before a request reaches the relay, who may read
   and write which kinds, and what each network, connection, login and device may spend (`gate`, `gate/budget`), on token
   buckets (`ratelimit`); WebSocket connections on the standard library alone (`ws`); a follower that reads a relay's
