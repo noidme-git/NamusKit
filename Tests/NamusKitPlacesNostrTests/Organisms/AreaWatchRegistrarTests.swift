@@ -203,7 +203,9 @@ struct AreaWatchRegistrarTests {
         var id = "saved-1"
         var cover = AreaWatchRegistrarTests.cover
         var query = AreaPostQuery(topics: ["bikes"])
+        var kinds: Set<Event.Kind> = [30402]
         var quietPeriod = Duration.seconds(15 * 60)
+        var pushPass = AreaWatchRegistrarTests.pass
         var lifetime = AreaWatchRegistrarTests.month
         let error: AreaPostError
     }
@@ -227,6 +229,12 @@ struct AreaWatchRegistrarTests {
             error: .invalid(field: "id")
         ),
         Refusal(testDescription: "an ID a URL's path can't carry", id: "..", error: .invalid(field: "id")),
+        Refusal(testDescription: "no kinds, which no post is of", kinds: [], error: .invalid(field: "kinds")),
+        Refusal(
+            testDescription: "an empty push pass, which reaches no device",
+            pushPass: Data(),
+            error: .invalid(field: "pushPass")
+        ),
         Refusal(testDescription: "everywhere, which no matcher watches", cover: .everywhere, error: .unsupported),
         Refusal(
             testDescription: "the posts of people, which no matcher watches",
@@ -243,9 +251,9 @@ struct AreaWatchRegistrarTests {
                 refusal.id,
                 cover: refusal.cover,
                 query: refusal.query,
-                kinds: [30402],
+                kinds: refusal.kinds,
                 quietPeriod: refusal.quietPeriod,
-                pushPass: Self.pass,
+                pushPass: refusal.pushPass,
                 lifetime: refusal.lifetime
             )
         }

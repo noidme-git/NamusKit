@@ -50,12 +50,12 @@ list may be longer than a relay's `max_filters`: send it over as many requests a
 In `area-watch`, a registration's body holds `cells`, `expires` (whole seconds since 1970: `now` and the lifetime, at
 most 30 days on), `kinds`, `labelNamespace`, `labels`, `pass`, `quietPeriodSeconds` (the least time between two alerts,
 no longer than the lifetime) and `topics`, its keys sorted, and each list sorted but the cells, which keep the cover's
-order. A post is what a watch asks for when it's filed in one of its cells, is of one of its kinds, and has one of its
-topics and one of its labels under its namespace, where no topics or no labels take any. Each request carries an
-`http-auth` credential by the watches' owner, who alone may change or remove them. A matcher answers `2xx` when it's
-done, `400` for a body it can't take, `401` for a credential missing or wrong, `403` for an owner it refuses, `404` for
-a watch it doesn't have (a removal of one is done), `413` for a body too large, and `429` with a `Retry-After` to ask
-for a wait.
+order; the cells, the kinds and the pass are never empty. A post is what a watch asks for when it's filed in one of its
+cells, is of one of its kinds, and has one of its topics and one of its labels under its namespace, where no topics or
+no labels take any. Each request carries an `http-auth` credential by the watches' owner, who alone may change or remove
+them. A matcher answers `2xx` when it's done, `400` for a body it can't take, `401` for a credential missing or wrong,
+`403` for an owner it refuses, `404` for a watch it doesn't have (a removal of one is done), `413` for a body too large,
+and `429` with a `Retry-After` to ask for a wait.
 
 In `geohash`, neighbours run north, north-east, east, south-east, south, south-west, west, north-west, leaving out any
 across a pole. A covering holds the cells whose nearest point is within the radius and a metre more, measured on a

@@ -99,16 +99,16 @@ public actor AreaWatchRegistrar {
     ///   - cover: The cells a post must be filed in one of; not ``AreaCover/everywhere``, which no matcher watches.
     ///   - query: The topics and labels a post must have one of. Its start and whether it reads stored posts don't
     ///     go, as a watch is of posts still to come; a query of some people's posts isn't watched.
-    ///   - kinds: The kinds of event a post may be.
+    ///   - kinds: The kinds of event a post may be: one at least.
     ///   - quietPeriod: The least time between two alerts, such as 15 minutes; zero for an alert for each post. One as
     ///     long as the lifetime, or longer, means a single alert.
-    ///   - pushPass: Where the matcher sends the alerts: a pass sealed to its push relay, which goes unread.
+    ///   - pushPass: Where the matcher sends the alerts: a pass sealed to its push relay, which goes unread; not empty.
     ///   - lifetime: How long the watch lasts, up to ``maximumLifetime``.
     /// - Throws: Before anything is sent, ``AreaPostError/invalid(field:)`` naming `id` for an ID that isn't 1 to 128
-    ///   bytes or that a URL's path can't carry, such as `..`, `lifetime` for one of zero or past
-    ///   ``maximumLifetime``, or `quietPeriod` for one below zero, and ``AreaPostError/unsupported`` for a cover of
-    ///   everywhere or a query of some people's posts; then what the matcher's answer means, as the type's
-    ///   documentation says.
+    ///   bytes or that a URL's path can't carry, such as `..`, `kinds` for none, `lifetime` for one of zero or past
+    ///   ``maximumLifetime``, `quietPeriod` for one below zero, or `pushPass` for an empty one, and
+    ///   ``AreaPostError/unsupported`` for a cover of everywhere or a query of some people's posts; then what the
+    ///   matcher's answer means, as the type's documentation says.
     public func register( // swiftlint:disable:this function_parameter_count - a watch's parts, each its own
         _ id: String,
         cover: AreaCover,
@@ -259,11 +259,17 @@ private struct Watch: Encodable, Sendable {
         guard !cover.isEverywhere, query.authors == nil else {
             throw .unsupported
         }
+        guard !kinds.isEmpty else {
+            throw .invalid(field: "kinds")
+        }
         guard lifetime > .zero, lifetime <= AreaWatchRegistrar.maximumLifetime else {
             throw .invalid(field: "lifetime")
         }
         guard quietPeriod >= .zero else {
             throw .invalid(field: "quietPeriod")
+        }
+        guard !pushPass.isEmpty else {
+            throw .invalid(field: "pushPass")
         }
         cells = cover.cells.map(\.rawValue)
         expires = Int(now.addingTimeInterval(lifetime.timeInterval).timeIntervalSince1970.rounded(.down))

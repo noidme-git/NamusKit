@@ -121,7 +121,8 @@ watch only when the person turns its alerts on. Every request carries a NIP-98 c
 | `429` | `rateLimited(retryAfter:)`, with the wait its `Retry-After` asks for |
 | anything else, or no answer | `unavailable` |
 
-A lifetime past 30 days, a cover of everywhere, or a query of some people's posts is refused before anything is sent.
+A lifetime past 30 days, no kinds, an empty push pass, a cover of everywhere, or a query of some people's posts is
+refused before anything is sent.
 
 ### Logs
 
