@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/monitor"
+	"github.com/noidme-git/NamusKit/relay/monitor/monitortest"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
@@ -23,9 +24,9 @@ func TestTheGatesCanaryLogsInOverItsChallenge(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			gate := newFakeRelay()
-			gate.challenge, gate.refusesLogins = "a challenge", test.refuses
-			gate.serve(t)
+			gate := monitortest.NewRelay()
+			gate.Challenge, gate.RefusesLogins = "a challenge", test.refuses
+			gate.Serve(t)
 			login, err := monitor.Login("gate.login", relayOf(gate, newClock()))
 			if err != nil {
 				t.Fatal(err)
@@ -37,7 +38,7 @@ func TestTheGatesCanaryLogsInOverItsChallenge(t *testing.T) {
 			if test.refuses {
 				return
 			}
-			logins := gate.loggedIn()
+			logins := gate.LoggedIn()
 			if len(logins) != 1 || logins[0].PubKey != monitorKey().PublicKey() ||
 				logins[0].CreatedAt != start().Unix() {
 				t.Errorf("the gate took %+v, want one login of the monitor's key, dated now", logins)
@@ -60,10 +61,10 @@ func listing() monitor.Listing {
 }
 
 func TestTheSearchCanaryFindsItsListingOnceTheSearchRelayHasIt(t *testing.T) {
-	relay := newFakeRelay()
-	relay.challenge = "a challenge"
-	relay.serve(t)
-	search := newFakeRelay().serve(t)
+	relay := monitortest.NewRelay()
+	relay.Challenge = "a challenge"
+	relay.Serve(t)
+	search := monitortest.NewRelay().Serve(t)
 	c := newClock()
 	canary, err := monitor.Search("search.listing", relayOf(relay, c), relayOf(search, c), listing())
 	if err != nil {
@@ -73,15 +74,15 @@ func TestTheSearchCanaryFindsItsListingOnceTheSearchRelayHasIt(t *testing.T) {
 	go func() { done <- checked(canary) }()
 
 	// The search relay hasn't indexed the listing at the first search; the canary waits, then searches again.
-	first := <-search.filters
+	first := <-search.Filters
 	c.awaitWait(monitor.SearchPoll)
-	search.keep(relay.events()...)
+	search.Keep(relay.Events()...)
 	c.Advance(monitor.SearchPoll)
 	if err := <-done; err != nil {
 		t.Fatalf("the canary failed: %v", err)
 	}
 
-	kept := relay.events()
+	kept := relay.Events()
 	if len(kept) != 1 {
 		t.Fatalf("the relay keeps %d events, want the listing alone", len(kept))
 	}
@@ -109,10 +110,10 @@ func firstOf(values []string) string {
 }
 
 func TestTheSearchCanaryFailsWhenTheRelayRefusesItsListing(t *testing.T) {
-	relay := newFakeRelay()
-	relay.refusals[30402] = "restricted: this category is closed [catalogue@t]"
-	relay.serve(t)
-	search := newFakeRelay().serve(t)
+	relay := monitortest.NewRelay()
+	relay.Refusals[30402] = "restricted: this category is closed [catalogue@t]"
+	relay.Serve(t)
+	search := monitortest.NewRelay().Serve(t)
 	c := newClock()
 	canary, err := monitor.Search("search.listing", relayOf(relay, c), relayOf(search, c), listing())
 	if err != nil {

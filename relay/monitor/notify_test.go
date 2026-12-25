@@ -15,6 +15,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/contract/contracttest"
 	"github.com/noidme-git/NamusKit/relay/monitor"
+	"github.com/noidme-git/NamusKit/relay/monitor/monitortest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/wrap"
@@ -96,7 +97,7 @@ func TestAWebhookPostsARoundsAlertsAsJSON(t *testing.T) {
 		t.Fatal("the service was posted nothing")
 	}
 	want := webhookCall{method: http.MethodPost, path: "/alerts", contentType: "application/json",
-		token: "a test token", body: `{"text":` + quoted(roundsText) + `,"alerts":[` +
+		token: "a test token", body: `{"text":` + monitortest.Quoted(roundsText) + `,"alerts":[` +
 			`{"canary":"relay.nip11","state":"failing","at":"2026-12-24T09:00:00Z",` +
 			`"cause":"the relay's document answered 502"},` +
 			`{"canary":"gate.login","state":"passing","at":"2026-12-24T08:55:00Z"}]}`}
@@ -187,9 +188,9 @@ func TestAGiftWrapCarriesARoundsAlertsToTheOperatorsKey(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			r := newFakeRelay()
-			r.challenge = test.challenge
-			r.serve(t)
+			r := monitortest.NewRelay()
+			r.Challenge = test.challenge
+			r.Serve(t)
 			c := testkit.NewManualClock(start())
 			from, operator := mailboxes(c, 0)
 			notifier, err := monitor.NewGiftWrap(from, operator.PublicKey(), relayOf(r, c), test.kind)
@@ -200,7 +201,7 @@ func TestAGiftWrapCarriesARoundsAlertsToTheOperatorsKey(t *testing.T) {
 				t.Fatalf("Notify: %v", err)
 			}
 
-			kept := r.events()
+			kept := r.Events()
 			if len(kept) != 1 || kept[0].Kind != 1059 ||
 				!slices.Equal(kept[0].TagValues("p"), []string{operator.PublicKey()}) {
 				t.Fatalf("the relay keeps %+v, want one gift wrap to the operator's key", kept)
@@ -235,11 +236,11 @@ func TestAGiftWrapFailsWhenItsAlertDoesntGo(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			r := newFakeRelay()
+			r := monitortest.NewRelay()
 			if test.refusal != "" {
-				r.refusals[1059] = test.refusal
+				r.Refusals[1059] = test.refusal
 			}
-			r.serve(t)
+			r.Serve(t)
 			c := testkit.NewManualClock(start())
 			relay := relayOf(r, c)
 			if test.noRelay {
@@ -253,7 +254,7 @@ func TestAGiftWrapFailsWhenItsAlertDoesntGo(t *testing.T) {
 			if got := wordsOf(notifier.Notify(context.Background(), roundsAlerts())); got != test.wantWords {
 				t.Errorf("got %q, want %q", got, test.wantWords)
 			}
-			if kept := r.events(); len(kept) != 0 {
+			if kept := r.Events(); len(kept) != 0 {
 				t.Errorf("the relay keeps %d events, want none", len(kept))
 			}
 		})

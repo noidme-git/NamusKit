@@ -2,12 +2,9 @@ package monitor_test
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -16,6 +13,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/instance"
 	"github.com/noidme-git/NamusKit/relay/monitor"
+	"github.com/noidme-git/NamusKit/relay/monitor/monitortest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
@@ -51,15 +49,16 @@ func sampleInstance() instance.Instance {
 func sampleSetup(c monitor.Clock, dial ws.DialOptions, transport http.RoundTripper) monitor.Setup {
 	dial.MaxMessage, dial.Clock = maxMessage, c
 	return monitor.Setup{Signer: monitorKey(), Dial: dial, Transport: transport, Refusal: refusal(), Blob: canaryBlob,
-		Push: map[string]monitor.PushApp{"sample": {Key: pushKey().ServerKey(), Labels: pushLabels()}}}
+		Push: map[string]monitor.PushApp{"sample": {Key: monitortest.PushKey().ServerKey(),
+			Labels: monitortest.PushLabels()}}}
 }
 
 // sampleModules are sampleInstance's modules, served in the test's process over TLS as the instance's tunnel serves
 // them: relay.example.org's requests go to search or the push relay by their paths, and the rest to the gate in front
 // of the relay, which asks for logins; blobs.example.org's go to the blob server, which keeps canaryBlob.
 type sampleModules struct {
-	relay, search *fakeRelay
-	push          *fakePushRelay
+	relay, search *monitortest.Relay
+	push          *monitortest.PushRelay
 	heads         chan string
 }
 
@@ -67,16 +66,16 @@ type sampleModules struct {
 // whichever host a canary names.
 func serveSample(t *testing.T, c monitor.Clock) (*sampleModules, monitor.Setup) {
 	t.Helper()
-	m := &sampleModules{relay: newFakeRelay(), search: newFakeRelay(),
-		push: &fakePushRelay{status: http.StatusOK, answer: `{"result":"ok"}`}, heads: make(chan string, 4)}
-	m.relay.challenge = "a challenge"
-	m.relay.document = `{"name":"Sample relay"}`
-	m.relay.refusals[refusedKind] = refusal().String()
-	m.relay.url = "wss://relay.example.org/"
-	m.search.url = "wss://relay.example.org/search"
-	m.search.indexes = m.relay
-	relay, search, push := m.relay.handler(t), m.search.handler(t), m.push.handler()
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	m := &sampleModules{relay: monitortest.NewRelay(), search: monitortest.NewRelay(),
+		push: &monitortest.PushRelay{Status: http.StatusOK, Answer: `{"result":"ok"}`}, heads: make(chan string, 4)}
+	m.relay.Challenge = "a challenge"
+	m.relay.Document = `{"name":"Sample relay"}`
+	m.relay.Refusals[refusedKind] = refusal().String()
+	m.relay.URL = "wss://relay.example.org/"
+	m.search.URL = "wss://relay.example.org/search"
+	m.search.Indexes = m.relay
+	relay, search, push := m.relay.Handler(t), m.search.Handler(t), m.push.Handler()
+	reach, _ := monitortest.ServeTLS(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Host == "blobs.example.org":
 			m.heads <- r.Method + " " + r.URL.Path
@@ -91,19 +90,9 @@ func serveSample(t *testing.T, c monitor.Clock) (*sampleModules, monitor.Setup) 
 			relay.ServeHTTP(w, r)
 		}
 	}))
-	server.StartTLS()
-	t.Cleanup(server.Close)
-
-	roots := x509.NewCertPool()
-	roots.AddCert(server.Certificate())
-	trust := &tls.Config{RootCAs: roots, ServerName: "example.com"} // the name the test server's certificate gives
-	address := server.Listener.Addr().String()
-	dial := func(ctx context.Context, network, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, network, address)
-	}
-	transport := &http.Transport{TLSClientConfig: trust, DialContext: dial}
+	transport := reach.Transport()
 	t.Cleanup(transport.CloseIdleConnections)
-	return m, sampleSetup(c, ws.DialOptions{TLS: trust, NetDial: dial}, transport)
+	return m, sampleSetup(c, ws.DialOptions{TLS: reach.TLS, NetDial: reach.Dial}, transport)
 }
 
 // namesOf are the canaries' names, in order.
@@ -134,13 +123,13 @@ func TestAnInstancesCanariesCheckEachModuleItRunsAtItsRoute(t *testing.T) {
 	}
 
 	var kinds []nostr.Kind
-	for _, event := range m.relay.events() {
+	for _, event := range m.relay.Events() {
 		kinds = append(kinds, event.Kind)
 	}
 	if !slices.Equal(kinds, []nostr.Kind{1, 30402}) {
 		t.Errorf("the relay keeps events of kinds %v, want the accepted kind's canary, then the canary listing", kinds)
 	}
-	for _, login := range m.relay.loggedIn() {
+	for _, login := range m.relay.LoggedIn() {
 		if !slices.Equal(login.TagValues("relay"), []string{"wss://relay.example.org/"}) {
 			t.Errorf("a login names %q, want the gate's URL", login.TagValues("relay"))
 		}
@@ -154,7 +143,7 @@ func TestAnInstancesCanariesCheckEachModuleItRunsAtItsRoute(t *testing.T) {
 		t.Error("the blob server was asked nothing")
 	}
 	select {
-	case op := <-m.push.ops:
+	case op := <-m.push.Ops:
 		if op != "hello" {
 			t.Errorf("the push relay was sent %q, want hello", op)
 		}

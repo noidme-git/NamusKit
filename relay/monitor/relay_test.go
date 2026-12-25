@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/monitor"
+	"github.com/noidme-git/NamusKit/relay/monitor/monitortest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
@@ -23,9 +24,9 @@ func refusal() nostr.Reason {
 }
 
 // relayCanaries are the relay's three canaries, for a relay whose document names wantName.
-func relayCanaries(t *testing.T, r *fakeRelay, c monitor.Clock, wantName string) []monitor.Canary {
+func relayCanaries(t *testing.T, r *monitortest.Relay, c monitor.Clock, wantName string) []monitor.Canary {
 	t.Helper()
-	nip11, err := monitor.NIP11("relay.nip11", r.documentURL, wantName, nil)
+	nip11, err := monitor.NIP11("relay.nip11", r.DocumentURL, wantName, nil)
 	if err != nil {
 		t.Fatalf("NIP11: %v", err)
 	}
@@ -50,10 +51,10 @@ func TestTheRelaysCanariesPassAgainstARelayThatDoesItsJob(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			r := newFakeRelay()
-			r.challenge = test.challenge
-			r.refusals[refusedKind] = refusal().String()
-			r.serve(t)
+			r := monitortest.NewRelay()
+			r.Challenge = test.challenge
+			r.Refusals[refusedKind] = refusal().String()
+			r.Serve(t)
 			c := newClock()
 			for _, canary := range relayCanaries(t, r, c, "Test relay") {
 				if err := checked(canary); err != nil {
@@ -61,7 +62,7 @@ func TestTheRelaysCanariesPassAgainstARelayThatDoesItsJob(t *testing.T) {
 				}
 			}
 
-			kept := r.events()
+			kept := r.Events()
 			if len(kept) != 1 {
 				t.Fatalf("the relay keeps %d events, want the accepted canary's alone", len(kept))
 			}
@@ -74,7 +75,7 @@ func TestTheRelaysCanariesPassAgainstARelayThatDoesItsJob(t *testing.T) {
 				t.Errorf("the canary event is %+v: want kind %d from the monitor's key, dated now, naming its key in "+
 					"its p tag and expiring %v later", canary, acceptedKind, monitor.DefaultLifetime)
 			}
-			if logins := r.loggedIn(); test.challenge != "" && len(logins) == 0 {
+			if logins := r.LoggedIn(); test.challenge != "" && len(logins) == 0 {
 				t.Error("the canaries never logged in")
 			}
 		})
@@ -84,37 +85,37 @@ func TestTheRelaysCanariesPassAgainstARelayThatDoesItsJob(t *testing.T) {
 func TestARelayCanaryFailsWhenTheRelayFailsAtItsJob(t *testing.T) {
 	tests := []struct {
 		name      string
-		set       func(r *fakeRelay)
+		set       func(r *monitortest.Relay)
 		wantName  string
 		canary    int // 0: NIP-11, 1: accepted, 2: refused
 		wantWords string
 	}{
-		{"a document that names another relay", func(*fakeRelay) {}, "Another relay", 0,
+		{"a document that names another relay", func(*monitortest.Relay) {}, "Another relay", 0,
 			"the relay's document names another relay"},
-		{"a document that doesn't answer", func(r *fakeRelay) { r.documentStatus = 502 }, "", 0,
+		{"a document that doesn't answer", func(r *monitortest.Relay) { r.DocumentStatus = 502 }, "", 0,
 			"the relay's document answered 502"},
-		{"a document that isn't a JSON object", func(r *fakeRelay) { r.document = `null` }, "", 0,
+		{"a document that isn't a JSON object", func(r *monitortest.Relay) { r.Document = `null` }, "", 0,
 			"the relay's document isn't a JSON object"},
-		{"the accepted kind refused", func(r *fakeRelay) {
-			r.refusals[acceptedKind] = "blocked: not on this relay [kinds]"
+		{"the accepted kind refused", func(r *monitortest.Relay) {
+			r.Refusals[acceptedKind] = "blocked: not on this relay [kinds]"
 		}, "", 1, "the relay refused the canary event (blocked)"},
-		{"the accepted kind taken but not kept", func(r *fakeRelay) { r.forgets = true }, "", 1,
+		{"the accepted kind taken but not kept", func(r *monitortest.Relay) { r.Forgets = true }, "", 1,
 			"the relay didn't give the canary event back"},
-		{"the refused kind taken", func(r *fakeRelay) { delete(r.refusals, refusedKind) }, "", 2,
+		{"the refused kind taken", func(r *monitortest.Relay) { delete(r.Refusals, refusedKind) }, "", 2,
 			"the relay took a kind its policy refuses"},
-		{"the refused kind refused for another reason", func(r *fakeRelay) {
-			r.refusals[refusedKind] = "invalid: a tag the relay doesn't take [tags@x]"
+		{"the refused kind refused for another reason", func(r *monitortest.Relay) {
+			r.Refusals[refusedKind] = "invalid: a tag the relay doesn't take [tags@x]"
 		}, "", 2, "the relay refused the kind with another reason than its profile's (invalid)"},
-		{"the refused kind refused with no reason a client reads", func(r *fakeRelay) {
-			r.refusals[refusedKind] = "no thanks"
+		{"the refused kind refused with no reason a client reads", func(r *monitortest.Relay) {
+			r.Refusals[refusedKind] = "no thanks"
 		}, "", 2, "the relay refused the kind with another reason than its profile's (no reason a client reads)"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			r := newFakeRelay()
-			r.refusals[refusedKind] = refusal().String()
+			r := monitortest.NewRelay()
+			r.Refusals[refusedKind] = refusal().String()
 			test.set(r)
-			r.serve(t)
+			r.Serve(t)
 			canary := relayCanaries(t, r, newClock(), test.wantName)[test.canary]
 			if err := checked(canary); err == nil || err.Error() != test.wantWords {
 				t.Errorf("%s: got %v, want %q", canary.Name, err, test.wantWords)
@@ -124,7 +125,7 @@ func TestARelayCanaryFailsWhenTheRelayFailsAtItsJob(t *testing.T) {
 }
 
 func TestARelayCanaryFailsWhenNoRelayAnswers(t *testing.T) {
-	r := newFakeRelay().serve(t)
+	r := monitortest.NewRelay().Serve(t)
 	gone := relayOf(r, newClock())
 	gone.URL = "ws://[::1]:1/"
 	accepted, err := monitor.Accepted("relay.accepted", gone, acceptedKind)
