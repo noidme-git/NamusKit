@@ -123,7 +123,8 @@ func TestGoldenProfiles(t *testing.T) {
 }
 
 // faulty registers the test rules, and the faulty ones: "keyed", which names a secret; "unmade", which makes no rule
-// and says nothing of why; and "capital", whose ID isn't a rule's name.
+// and says nothing of why; "panicking", which panics as it reads its options; and "capital", whose ID isn't a rule's
+// name.
 func faulty() *profile.Registry {
 	r := registry(&trace{})
 	r.Add("keyed", func(o *profile.Options) policy.Rule {
@@ -148,6 +149,7 @@ func faulty() *profile.Registry {
 		return note{id: "worded", answer: "refuse", words: options.Words}
 	})
 	r.Add("unmade", func(*profile.Options) policy.Rule { return nil })
+	r.Add("panicking", func(*profile.Options) policy.Rule { panic("cannot read these options") })
 	r.Add("capital", func(*profile.Options) policy.Rule { return note{id: "Capital"} })
 	return r
 }
@@ -245,6 +247,10 @@ func TestProfileFaults(t *testing.T) {
 			strict.Errors{{Path: "$.rules[0].options.key", Problem: config.UnknownSecret}}},
 		{"a rule its package didn't make", `{"v": 1, "rules": [{"rule": "unmade"}]}`,
 			strict.Errors{{Path: "$.rules[0]", Problem: profile.NotMade}}},
+		{"a rule whose constructor panics, and every fault after it",
+			`{"v": 1, "rules": [{"rule": "panicking"}, {"rule": "notes"}]}`,
+			strict.Errors{{Path: "$.rules[0]", Problem: profile.NotMade},
+				{Path: "$.rules[1].rule", Problem: profile.UnknownRule}}},
 		{"a rule whose ID isn't a rule's name", `{"v": 1, "rules": [{"rule": "capital"}]}`,
 			strict.Errors{{Path: "$.rules[0]", Problem: strict.Problem(chain.BadRuleID)}}},
 		{"a rule's words on two lines", `{"v": 1, "rules": [{"rule": "worded", "options": {"words": "not\nhere"}}]}`,
