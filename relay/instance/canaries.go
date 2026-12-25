@@ -4,19 +4,16 @@ import (
 	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
-// The addressable kinds, as NIP-01 numbers them: an event of one is replaced by the next of its kind, author and d
-// tag.
+// What the canaries are refused with, beyond the format's other refusals. Each says what the value must be, never
+// what it was.
 const (
-	firstAddressable = 30000
-	lastAddressable  = 39999
-)
-
-// What a canary listing is refused with, beyond the format's other refusals. Each says what the value must be,
-// never what it was.
-const (
+	// NotStored is an accepted kind relays pass on and never store (NIP-01's ephemeral kinds), so no canary can
+	// read its event back.
+	NotStored strict.Problem = "not a kind relays store: outside 20000 to 29999, which they pass on and never store"
 	// NotAddressable is a canary listing's kind that isn't addressable: each run's listing replaces the last at one
 	// address, so the relay keeps one.
 	NotAddressable strict.Problem = "not an addressable kind: 30000 to 39999"
@@ -48,7 +45,7 @@ type CanaryListing struct {
 
 // check checks a canary listing, which stands at path in the instance file.
 func (l CanaryListing) check(c *checker, at string) {
-	if l.Kind < firstAddressable || l.Kind > lastAddressable {
+	if nostr.Kind(l.Kind).Class() != nostr.Addressable {
 		c.refuse(at+".kind", NotAddressable)
 	}
 	c.required(at+".category", l.Category)

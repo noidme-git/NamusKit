@@ -16,11 +16,15 @@ const largestKind nostr.Kind = 65535
 // names the monitor's key in its one p tag, so a relay that gives such a kind only to its recipient gives it back, and
 // expires after the Relay's Lifetime (NIP-40); publishes it; and reads it back on a new connection, by its ID, kind and
 // p tag. It passes when the relay takes the event and gives it back as it was signed. It logs in when the relay, or a
-// gate in front of it, asks. It returns ErrOptions for no name, a kind out of range, or a Relay it can't reach: no
-// message limit or signer, a lifetime below zero, or a URL ws.CheckURL refuses.
+// gate in front of it, asks. It returns ErrOptions for no name; a kind out of range, or one relays pass on and never
+// store (20000 to 29999, NIP-01), which no relay gives back; or a Relay it can't reach: no message limit or signer, a
+// lifetime below zero, or a URL ws.CheckURL refuses.
 func Accepted(name string, relay Relay, kind nostr.Kind) (Canary, error) {
 	if err := checkSocket(name, relay, kind); err != nil {
 		return Canary{}, err
+	}
+	if kind.Class() == nostr.Ephemeral {
+		return Canary{}, ErrOptions
 	}
 	return Canary{Name: name, Check: func(ctx context.Context) error {
 		event, err := canaryEvent(ctx, relay, kind)
@@ -60,7 +64,8 @@ func holds(events []nostr.Event, event nostr.Event) bool {
 // Refused is a canary of a relay's write policy: it signs an event of kind, a kind the relay's policy refuses, made as
 // Accepted makes its event, and publishes it. It passes when the relay refuses the event with refusal, the reason the
 // policy's profile gives that kind: the same code, words, rule and field, whatever retry it gives. It logs in when the
-// relay asks. It returns ErrOptions as Accepted does, and for a refusal that Validate refuses.
+// relay asks. It reads nothing back, so its kind may be one relays never store. It returns ErrOptions for no name, a
+// kind out of range, a Relay Accepted can't reach, or a refusal that Validate refuses.
 func Refused(name string, relay Relay, kind nostr.Kind, refusal nostr.Reason) (Canary, error) {
 	if err := checkSocket(name, relay, kind); err != nil {
 		return Canary{}, err
@@ -96,7 +101,8 @@ func Refused(name string, relay Relay, kind nostr.Kind, refusal nostr.Reason) (C
 
 // Login is a canary of a gate in front of a relay, which asks each connection to log in (NIP-42): it waits for the
 // gate's challenge and logs in over it with the Relay's signer, and passes when the gate takes the login. A gate that
-// sends no challenge fails it at the monitor's time limit. It returns ErrOptions as Accepted does.
+// sends no challenge fails it at the monitor's time limit. It returns ErrOptions for no name, or a Relay Accepted
+// can't reach.
 func Login(name string, gate Relay) (Canary, error) {
 	if err := checkSocket(name, gate, 0); err != nil {
 		return Canary{}, err

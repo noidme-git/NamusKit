@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
@@ -61,7 +62,8 @@ type Backup struct {
 type Canaries struct {
 	// Every is how often the monitor runs its checks.
 	Every config.Duration `json:"every"`
-	// Accepted is a kind the relay accepts, which a canary writes with a short expiry and reads back, or nil.
+	// Accepted is a kind the relay accepts and stores, which a canary writes with a short expiry and reads back, or
+	// nil: never one relays pass on and never store, 20000 to 29999.
 	Accepted *int `json:"accepted"`
 	// Refused is a kind the relay refuses, which a canary expects its profile's refusal for, or nil.
 	Refused *int `json:"refused"`
@@ -196,6 +198,9 @@ func (k Canaries) check(c *checker, secrets config.Scope) {
 	}
 	if k.Accepted != nil {
 		c.kind("$.canaries.accepted", *k.Accepted)
+		if nostr.Kind(*k.Accepted).Class() == nostr.Ephemeral {
+			c.refuse("$.canaries.accepted", NotStored)
+		}
 	}
 	if k.Refused != nil {
 		c.kind("$.canaries.refused", *k.Refused)

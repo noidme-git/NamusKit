@@ -166,6 +166,9 @@ func TestTheRelaysCanariesRefuseWhatTheyCantRunWith(t *testing.T) {
 		{"a kind out of range", func() (monitor.Canary, error) {
 			return monitor.Accepted("relay.accepted", good, 70000)
 		}},
+		{"an accepted kind relays pass on and never store", func() (monitor.Canary, error) {
+			return monitor.Accepted("relay.accepted", good, 20001)
+		}},
 		{"a refusal no relay gives", func() (monitor.Canary, error) {
 			return monitor.Refused("relay.refused", good, refusedKind, nostr.Reason{Code: "nope", Words: "x"})
 		}},
