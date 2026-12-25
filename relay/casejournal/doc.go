@@ -114,8 +114,9 @@
 //
 // Each case is in a staff queue: the general queue, where it opens, until Refer refers it to one the operator names,
 // such as one only some of its staff see, as an automatic hold names one for the cases it holds. It stays there,
-// whatever its state, until it's referred again, and the queue gives each case with the staff queue it's in
-// (CaseFile.Queue).
+// whatever its state, until it's referred again. The queue gives each case with the staff queue it's in
+// (CaseFile.Queue), and Query.Queues picks the staff queues it gives: none for every one, "" for the general queue
+// alone. The store answers every caller alike, so the program that shows the queue decides which staff see which.
 //
 // # What the journal never holds
 //

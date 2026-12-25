@@ -107,8 +107,7 @@ func Shred() Op {
 // Refer is the op that refers a case to the staff queue named queue, or to the general queue, where every case opens,
 // for an empty name, so the queue gives each case under the staff queue it's in (CaseFile.Queue). A staff queue is the
 // operator's: a name it gives a part of its queue, such as one only some of its staff see, as an automatic hold
-// names one for the cases it holds. The store answers every caller alike: which staff see which queue is for the
-// program that shows the queue to decide. It's refused, with ErrQueue, for a name that isn't empty or 1 to 128 ASCII
+// names one for the cases it holds. It's refused, with ErrQueue, for a name that isn't empty or 1 to 128 ASCII
 // letters, digits, and - _ . or :, so a name can't carry an address or a message; and with ErrInQueue, for the queue
 // the case is in already. A case keeps its staff queue whatever its state, so a decided case appealed comes back to
 // the queue it was in.
