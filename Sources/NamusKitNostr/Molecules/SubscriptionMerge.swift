@@ -39,9 +39,12 @@ final class SubscriptionMerge: Sendable {
 
     /// Forwards the sources' updates until every source has ended, or the task is cancelled, and sends the end of
     /// stored events when `storedEventsTimeout` passes first, on `stopwatch`.
+    ///
+    /// - Parameter storedEventsTimeout: How long the end of stored events waits for every source; nil to wait however
+    ///   long, so it comes only once each has sent it or closed the subscription.
     func run(
         _ sources: [(URL, Subscription)],
-        storedEventsTimeout: Duration,
+        storedEventsTimeout: Duration?,
         stopwatch: Stopwatch
     ) async {
         await withTaskGroup(of: Bool.self) { group in
@@ -53,17 +56,19 @@ final class SubscriptionMerge: Sendable {
                     return true
                 }
             }
-            group.addTask {
-                do {
-                    try await stopwatch.sleep(for: storedEventsTimeout)
-                    if self.endStoredEvents() {
-                        self.log.notice("""
-                            Not every relay sent the end of stored events within \(storedEventsTimeout): sending \
-                            it anyway
-                            """)
-                    }
-                } catch {}
-                return false
+            if let storedEventsTimeout {
+                group.addTask {
+                    do {
+                        try await stopwatch.sleep(for: storedEventsTimeout)
+                        if self.endStoredEvents() {
+                            self.log.notice("""
+                                Not every relay sent the end of stored events within \(storedEventsTimeout): sending \
+                                it anyway
+                                """)
+                        }
+                    } catch {}
+                    return false
+                }
             }
             var endedSources = 0
             while let sourceEnded = await group.next() {

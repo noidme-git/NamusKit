@@ -59,6 +59,19 @@ struct LogCoverageTests {
         ])
     }
 
+    @Test func aChangeThePoolDidntSendToTheAppsRelayIsLoggedAsNotSent() async throws {
+        await relays.makeUnreachable(FakeRelays.app)
+
+        _ = try? await service().create(in: Samples.bicycles, Samples.content(), key: .sample("write-1"))
+
+        #expect(sink.entries.map(Written.init) == [
+            Written(
+                .warning,
+                "The relay didn't take the change \(token("write-1")): not sent to it, ListingsError.notAllowed"
+            )
+        ])
+    }
+
     @Test func theLogShowsNoListingsWordsPlaceOrKeys() async throws {
         let service = service()
         let id = try await service.create(in: Samples.bicycles, Samples.content(), key: .sample("write-1")).id
@@ -97,6 +110,43 @@ struct LogCoverageTests {
             #expect(!message.contains("bicycle"), "\(message)")
             #expect(!message.contains(id.rawValue), "\(message)")
         }
+    }
+
+    @Test func aSignerThatSignsAnotherEventSendsNoChangeAndNoDeletion() async throws {
+        let id = try await service().create(in: Samples.bicycles, Samples.content(), key: .sample("write-1")).id
+        let sent = await relays.sentEvents(to: FakeRelays.app)
+        let moment = moment
+        let service = NostrListingService.testing(
+            relays: relays, store: store, categories: categories,
+            signer: FakeSigner(Samples.seller, fallback: .wrongSignature), now: { moment.now }, log: log
+        )
+
+        await #expect(throws: ListingsError.unexpected) {
+            try await service.apply(.pause, to: id, closing: nil, key: .sample("move-1"))
+        }
+        await #expect(throws: ListingsError.unexpected) {
+            try await service.delete(id, key: .sample("delete-1"))
+        }
+
+        #expect(await relays.sentEvents(to: FakeRelays.app) == sent)
+        #expect(sink.entries.suffix(2).map(Written.init) == [
+            Written(.error, "The signer signed another event than the change \(token("move-1"))"),
+            Written(.error, "The signer signed another event than the deletion of \(token(id.rawValue))")
+        ])
+    }
+
+    @Test func savedListingsSealedInAFormTheKitCantOpenAreLoggedAsLeftAsTheyAre() async throws {
+        let theirs = try UnsignedEvent(
+            author: Samples.seller.publicKey, kind: .bookmarks,
+            content: NostrListingServiceTests.sealedWithNIP04, createdAt: Samples.now
+        ).signed(with: Samples.seller)
+        await relays.store(theirs)
+
+        _ = try? await service().savedListings()
+
+        #expect(sink.entries.map(Written.init) == [
+            Written(.error, "The saved listings are sealed in a form this kit can't open, so they're left as they are")
+        ])
     }
 
     /// An entry as the tests compare it: its level and message, under the kit's category.

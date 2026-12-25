@@ -26,7 +26,7 @@ extension UnsignedEvent {
     public static func deletion(
         of ids: [Event.ID] = [],
         kinds: Set<Event.Kind> = [],
-        addresses: [EventAddress] = [],
+        addresses: [Event.Address] = [],
         by author: PublicKey,
         reason: String = "",
         createdAt: Date

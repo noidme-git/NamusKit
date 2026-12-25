@@ -196,14 +196,13 @@ extension NostrListingService {
     /// call with the same key signed one while this one waited, that one is the change's.
     func signed(_ event: UnsignedEvent, key: ListingWrite.ID) async throws(ListingsError) -> Event {
         let signed: Event
-        do {
-            signed = try await signer.sign(event)
+        do throws(SignerError) {
+            signed = try await event.signed(by: signer)
+        } catch .invalidAnswer {
+            log.error("The signer signed another event than the change \(redacted: key.rawValue)")
+            throw .unexpected
         } catch {
             log.error("The signer didn't sign the change \(redacted: key.rawValue)")
-            throw .unexpected
-        }
-        guard signed.id == event.id else {
-            log.error("The signer signed another event than the change \(redacted: key.rawValue)")
             throw .unexpected
         }
         if let earlier = signedChanges[key] {
@@ -259,7 +258,7 @@ extension NostrListingService {
             if !error.isRetryable {
                 signedChanges.forget(key)
             }
-            let outcome = outcomes[relay].map(String.init(describing:)) ?? "no relay at its URL"
+            let outcome = outcomes[relay].map(String.init(describing:)) ?? "not sent to it"
             log.warning("The relay didn't take the change \(redacted: key.rawValue): \(public: outcome), \(error)")
             throw error
         }

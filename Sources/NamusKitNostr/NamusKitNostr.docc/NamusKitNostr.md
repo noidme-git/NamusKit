@@ -13,21 +13,52 @@ never has to.
 A ``Relay`` is a connection to one relay, on a NamusKitRealtime `WebSocketConnection` that reconnects and moves
 between networks. It publishes events and returns each answer as a ``PublishOutcome``, with the relay's
 ``RelayReason`` for a refusal such as `rate-limited:`. It runs subscriptions, delivering each event that matches once,
-and restores them on every new socket. It presents credentials when the relay asks (NIP-42). A ``RelayPool`` uses several
-relays together: it publishes to the ones you choose and merges subscriptions across them.
+and restores them on every new socket. It presents credentials when the relay asks (NIP-42). A ``RelayPool`` uses
+several relays together: it publishes to the ones you choose and merges subscriptions across them.
 
-A ``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who
-sends what to whom, and when (NIP-59), as private messages need (NIP-17).
+A pool publishes under a ``PublishPlan``, which says which relays must accept an event and which answer means a relay
+holds it back, and gives a ``PublishResult`` with each relay's answer and a ``PublishVerdict``: accepted, held, send
+it again, make it again, or refused. What each answer means comes from one table, ``RelayReason/meaning(held:)``, which
+also reads the rule a relay names in brackets and the wait it asks for (``RelayReason/ruleRef``,
+``RelayReason/retryAfter``). The pool doesn't send an event a relay would refuse for its expiry, its size or its date,
+as the relay publishes its limits, or as the app assumes them for a relay that publishes none
+(``RelayPool/Configuration``). A `pow:` answer means making the event again with more work (NIP-13), when the plan's
+``PublishPlan/proofOfWork`` reaches the difficulty the relay publishes, or to the plan's whole budget from a relay that
+publishes none; without a budget, the answer is final.
 
-An addressable event, such as a listing its author replaces, is known by its ``EventAddress``, `<kind>:<author>:<d>`,
-which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away. An ``EventSigner`` signs
-for a person, and seals and opens text with their key: their ``PrivateKey``, or a signer kept elsewhere. A
-``ListEvent`` is a list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key
-through the signer. A ``BlossomClient`` keeps blobs such as photos on
-Blossom servers under their SHA-256, with a kind-24242 authorization the signer signs for each upload and deletion.
+A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
+day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
+conservative fallback where a guess is safe and unknown where it isn't, such as the dates it accepts, and how far its
+clock is from the device's, so events can be dated as the relay will judge them.
+A ``NostrAddressResolver`` looks up a ``NostrAddress`` such as `harbour@example.com` (NIP-05), on the app's route too:
+the key its domain lists for the name, and the relays for that key. It looks up only what the app asks, and whether an
+app shows or checks these addresses at all is the app's own choice. Both log a relay or a domain only redacted, and
+never a name looked up.
+
+A ``NostrSigner`` signs for a person, and seals and opens text with their key: a ``LocalSigner`` for a ``PrivateKey``
+the app keeps, or a signer that keeps the key elsewhere, such as a signer app that asks the person first and fails
+with a ``SignerError`` when they say no. Code that signs or seals for a person takes a signer, never the key. A
+``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who sends
+what to whom, and when (NIP-59), as private messages need (NIP-17), through the sender's and the recipient's signers.
+
+An addressable event, such as a listing its author replaces, is known by its ``Event/Address``, `<kind>:<author>:<d>`,
+which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away. A ``ListEvent`` is a
+list a person keeps (NIP-51), such as their bookmarks or the people and words they mute, with private items sealed to
+their own key through the signer. A ``BlossomClient`` keeps blobs such as photos on Blossom servers under their
+SHA-256, with a kind-24242 authorization the signer signs for each upload and deletion.
 
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
-(NIP-19). A ``PrivateKey`` never shows itself in a description or a log.
+(NIP-19). A ``PrivateKey`` never shows itself in a description or a log. A ``NostrEntity`` is a link people share to a
+person, an event or an address: an `nprofile`, `nevent` or `naddr`, with relays it may be found on. ``PersonKeys`` maps
+an app's people to their keys, so every kit names a key's owner the way the app does.
+
+A ``ReportEvent`` reports a person, or something they published, to whoever moderates it (NIP-56), and a
+``LabelEvent`` labels events, people and addresses in a namespace (NIP-32), as moderators do. An event can carry
+labels about itself, and a ``ContentWarningTag`` (NIP-36). ``ProofOfWork`` does the work some relays ask of an event
+before they take it (NIP-13), and ``GiftWrapping`` does it on the wrap, the one event they see. An
+``OperatorDocumentSource`` reads a document a service's operator signs, such as a catalogue of report reasons, from
+the keys the app pins, and keeps the newest valid copy for when no relay answers. <doc:SafetyEvents> shows them
+together, with mute lists.
 
 ### Checked against another implementation
 
@@ -59,10 +90,20 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/ID``
 - ``Event/Kind``
 - ``Event/Tag``
-- ``EventAddress``
-- ``EventSigner``
+- ``Event/Address``
+- ``Event/expirationDate``
+- ``Event/isExpired(at:)``
+- ``NostrEntity``
+- ``PersonKeys``
 - ``ListEvent``
+- ``ProofOfWork``
 - ``SchnorrSignature``
+
+### Signing
+
+- ``NostrSigner``
+- ``LocalSigner``
+- ``SignerError``
 
 ### Relays
 
@@ -74,10 +115,33 @@ checks; nothing from nostr-tools ships in the kit.
 - ``SubscriptionUpdate``
 - ``PublishOutcome``
 - ``RelayReason``
+- ``PublishPlan``
+- ``PublishVerdict``
+- ``PublishResult``
+
+### Relay information
+
+- ``RelayInformationFetcher``
+- ``RelayInformation``
+- ``RelayLimits``
+- ``RelayLimits/WriteBucket``
+
+### Names at a domain
+
+- ``NostrAddress``
+- ``NostrAddressResolver``
 
 ### Blobs
 
 - ``BlossomClient``
+
+### Safety
+
+- <doc:SafetyEvents>
+- ``ReportEvent``
+- ``LabelEvent``
+- ``ContentWarningTag``
+- ``OperatorDocumentSource``
 
 ### Encryption
 
