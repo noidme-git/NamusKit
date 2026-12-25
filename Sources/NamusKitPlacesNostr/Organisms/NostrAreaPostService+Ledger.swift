@@ -109,11 +109,12 @@ extension NostrAreaPostService {
 
     // MARK: Withdrawing
 
-    /// Withdraws `targets`, once for `key`: a deletion (NIP-09) of each, by the key that signed it, to every relay it
-    /// was recorded on, every configured one and every mirror. Done once each configured relay has the deletion; a
-    /// mirror that failed or didn't answer stays recorded, so a later withdrawal of the post tries it again. Someone
-    /// else's posts are left out. Sent again with `key` while the first is being sent, it waits for that one's answer;
-    /// a withdrawal runs to its answer even when the task that asked for it is cancelled.
+    /// Withdraws `targets`, once for `key`: a deletion (NIP-09) of each, by the key that signed it, to every configured
+    /// relay and every relay it was recorded on, or every mirror when no record of it was kept, as it may be on any of
+    /// them. Done once each configured relay has the deletion; a mirror that failed or didn't answer stays recorded, so
+    /// a later withdrawal of the post tries it again. Someone else's posts are left out. Sent again with `key` while
+    /// the first is being sent, it waits for that one's answer; a withdrawal runs to its answer even when the task that
+    /// asked for it is cancelled.
     ///
     /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, ``AreaPostError/unavailable`` when
     ///   where a post went can't be read now, before anything is sent, and what the relays' answers mean.
@@ -141,9 +142,9 @@ extension NostrAreaPostService {
         log.info("Withdrew \(named) of \(targets.count) post(s) in \(requests.count) deletion(s)")
     }
 
-    /// Sends `withdrawal`'s deletion to its relays, the configured ones and the mirrors, and records which have it. It
-    /// goes through the transport, as posts do: signed as it's sent, mined when a relay asks for proof of work, and the
-    /// same deletion sent again when the write is tried again after a lost answer.
+    /// Sends `withdrawal`'s deletion to its relays and the configured ones, and records which have it. It goes
+    /// through the transport, as posts do: signed as it's sent, mined when a relay asks for proof of work, and the same
+    /// deletion sent again when the write is tried again after a lost answer.
     func send(_ withdrawal: Withdrawal, key: AreaPost<Body>.WriteKey) async throws(AreaPostError) {
         let unsigned: UnsignedEvent
         do throws(NostrError) {
@@ -162,7 +163,7 @@ extension NostrAreaPostService {
             priority: .high
         )
         let plan = PublishPlan(
-            relays: configuration.relays.map { $0.union(configuration.mirrors).union(withdrawal.relays) },
+            relays: configuration.relays.map { $0.union(withdrawal.relays) },
             acceptance: configuration.relays.map { .these($0) } ?? .anyOne,
             proofOfWork: configuration.proofOfWork,
             heldAnswer: configuration.heldAnswer
@@ -188,7 +189,7 @@ extension NostrAreaPostService {
     }
 
     /// A deletion to send, of posts one key signed: the signer, the posts by ID and by address with their kinds, the
-    /// relays recorded for them, and the names of their records.
+    /// relays they may be on, and the names of their records.
     struct Withdrawal {
         let signer: any NostrSigner
         var ids: [Event.ID] = []
@@ -198,8 +199,10 @@ extension NostrAreaPostService {
         var names: [String] = []
     }
 
-    /// The withdrawals of `targets`, one for each key that signed them: each post's kind and signer from its record, or
-    /// for a post with none, as the service signs and the feed keeps posts. Someone else's posts are left out.
+    /// The withdrawals of `targets`, one for each key that signed them: each post's kind, signer and relays from its
+    /// record, or for a post with none, as the service signs and the feed keeps posts, and every mirror, as a post
+    /// whose record couldn't be kept, or that was published elsewhere, may be on any of them. Someone else's posts are
+    /// left out.
     ///
     /// - Throws: ``AreaPostError/unavailable`` when a post's record can't be read now, as the relays it names would be
     ///   missed, and what finding a post's signer throws.
@@ -220,7 +223,7 @@ extension NostrAreaPostService {
                       address.author == signer.publicKey else { continue }
                 withdrawal.addresses.append(address)
             }
-            withdrawal.relays.formUnion(record?.relays ?? [])
+            withdrawal.relays.formUnion(record?.relays ?? configuration.mirrors)
             withdrawal.names.append(name)
             byAuthor[signer.publicKey] = withdrawal
         }
