@@ -91,8 +91,8 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   challenges (what a relay refused for want of credentials is sent again once it accepts a key, within one
   deadline), relay pools that publish to the relays you choose and merge subscriptions, typed publish outcomes with
   the relay's reason for a refusal, NIP-44 encryption and NIP-59 gift wraps for private messages, addressable
-  events' addresses and NIP-09 deletions, NIP-51 lists with private items sealed to the owner's own key, a signer seam
-  that signs and seals, and a Blossom client over the API kit that keeps blobs such as
+  events' addresses, NIP-09 deletions and NIP-62 requests to vanish, NIP-51 lists with private items sealed to the
+  owner's own key, a signer seam that signs and seals, and a Blossom client over the API kit that keeps blobs such as
   photos under their SHA-256, asks before it uploads, checks what it fetches against its address, and signs a short
   kind-24242 authorization for each upload and deletion.
 - **NamusKitMesh** (Network): a Bluetooth LE mesh: nearby devices link in both roles at once, announce their public
@@ -376,9 +376,9 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, the checks CI runs on every pull request and how to run
 them yourself, the publish guard to turn on before your first push, the release gate, and how NamusKitNostr is checked
-against another Nostr implementation. The vectors a relay's tests read are made again with `Tools/relay-vectors/run.sh`,
-as [relay-vectors/README.md](relay-vectors/README.md) says. To report a vulnerability, follow [SECURITY.md](SECURITY.md)
-instead of opening an issue.
+against another Nostr implementation. The vectors a relay's tests read are made again with
+`Tools/relay-vectors/run.sh`, as [relay-vectors/README.md](relay-vectors/README.md) says. To report a vulnerability,
+follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Licence
 

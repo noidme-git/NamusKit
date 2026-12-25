@@ -19,7 +19,9 @@ import NamusKitCore
 ///     if case .event(let wrap, _) = update { open(wrap) }
 /// }
 /// ```
-public actor RelayPool {
+///
+/// It's the ``RelayService`` an app runs, and code that takes the service runs on it unchanged.
+public actor RelayPool: RelayService {
     /// How a pool merges subscriptions.
     public struct Configuration: Sendable, Equatable {
         /// How long a merged subscription waits for every relay to send the end of its stored events before it
@@ -73,7 +75,7 @@ public actor RelayPool {
 
     let configuration: Configuration
     /// The pool's clock, started when the pool was made: its waits go through it.
-    private let stopwatch: Stopwatch
+    let stopwatch: Stopwatch
     /// The device's time, which the pool judges an event's date and expiry against.
     let now: @Sendable () -> Date
     let log: Log
@@ -135,6 +137,12 @@ public actor RelayPool {
         members.first { $0.url == url }
     }
 
+    /// The URLs of the pool's relays whose connection is open now: none before ``start()`` and after ``stop()``, and
+    /// none of those connecting or waiting to try again.
+    public func connectedRelays() -> Set<URL> {
+        Set(members.filter { $0.state == .open }.map(\.url))
+    }
+
     /// Starts every relay connecting, and the relays added later too, and reads what each publishes about itself.
     public func start() async {
         await beginChange()
@@ -142,7 +150,7 @@ public actor RelayPool {
         isStarted = true
         log.info("Starting \(members.count) relay(s)")
         for relay in members {
-            readInformation(of: relay.url)
+            await startReadingInformation(of: relay)
             await relay.start()
         }
     }
@@ -170,7 +178,7 @@ public actor RelayPool {
         log.notice("\(public: replaced == nil ? "Added" : "Replaced") the relay \(redacted: relay.url.absoluteString)")
         await replaced?.stop()
         if isStarted {
-            readInformation(of: relay.url)
+            await startReadingInformation(of: relay)
             await relay.start()
         }
     }
@@ -231,37 +239,46 @@ public actor RelayPool {
         await publish(event, plan: PublishPlan(relays: urls)).outcomes
     }
 
-    /// Sends `event` to `relays` at once, and returns each one's answer, by URL, each within its own
-    /// ``Relay/Configuration/publishTimeout``.
-    func send(_ event: Event, to relays: [Relay]) async -> [URL: PublishOutcome] {
-        await withTaskGroup(of: (URL, PublishOutcome).self) { group in
-            for relay in relays {
-                group.addTask { (relay.url, await relay.publish(event)) }
-            }
-            var outcomes: [URL: PublishOutcome] = [:]
-            for await (url, outcome) in group {
-                outcomes[url] = outcome
-            }
-            return outcomes
-        }
-    }
-
     /// Subscribes on the chosen relays to the events that match any of `filters`, merged: each event comes once,
     /// whichever relays send it, and the end of stored events comes once, when every relay has sent it or closed the
     /// subscription, or after ``Configuration/storedEventsTimeout``.
     ///
     /// The subscription has the same ID on every relay. It ends when every relay has closed it, when it's no longer
-    /// iterated, or with ``unsubscribe(_:)``.
+    /// iterated, or with ``unsubscribe(_:)``. A filter with a ``Filter/search`` goes only to the relays that list
+    /// NIP-50 in their information, and the others are sent the rest of the filters; the pool first waits for the
+    /// information it hasn't read yet, at most ``Configuration/storedEventsTimeout``, and takes a relay whose
+    /// information hasn't come by then as one that doesn't search.
+    ///
+    /// With a cursor, each relay is asked only for the events since where the cursor has read it to, and the cursor
+    /// moves on at each relay's own end of stored events, as ``ReadCursor`` says: a relay slow to send them, or gone,
+    /// keeps its own place. No request waits for a relay's information: each end is judged by what the relay publishes
+    /// it sends, as the pool has read it when the end comes, and an end that comes before the pool's first read of it
+    /// ends is judged once it does, the cursor staying where it was till then.
     ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
     ///   - urls: The relays to subscribe on; every relay of the pool by default.
     ///   - id: The subscription's ID, at most 64 characters; a random one by default.
+    ///   - cursor: Where to read each relay on from, and to keep how far reading gets; none by default.
     /// - Throws: ``NostrError/invalidSubscriptionID`` for an empty or overlong ID.
     public func subscribe(
         to filters: [Filter],
         on urls: Set<URL>? = nil,
-        id: String? = nil
+        id: String? = nil,
+        resume cursor: ReadCursor? = nil
+    ) async throws(NostrError) -> Subscription {
+        try await subscribe(to: filters, on: urls, id: id, resume: cursor, dropsExpiredEvents: true)
+    }
+
+    /// Subscribes as ``subscribe(to:on:id:resume:)`` does; with `dropsExpiredEvents` off, every relay delivers the
+    /// expired events it sends too, whatever its configuration, as a fetch reads them to judge whether an answer is
+    /// whole.
+    func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?,
+        dropsExpiredEvents: Bool
     ) async throws(NostrError) -> Subscription {
         try await subscribe(to: filters, on: urls, id: id, storedEventsTimeout: configuration.storedEventsTimeout)
     }
@@ -296,6 +313,7 @@ public actor RelayPool {
             log.warning("Refused a subscription whose ID is empty or too long")
             throw error
         }
+        if filters.contains(where: { $0.search != nil }) { await settleInformation(among: urls) }
         await beginChange()
         defer { endChange() }
         if let replaced = merges.removeValue(forKey: id) {
@@ -304,11 +322,13 @@ public actor RelayPool {
         }
         lastToken += 1
         let token = lastToken
-        let chosen = members.filter { urls?.contains($0.url) ?? true }
-        var sources: [(URL, Subscription)] = []
-        for relay in chosen {
-            sources.append((relay.url, try await relay.subscribe(to: filters, id: id)))
-        }
+        let sources = try await subscribeEach(
+            of: readers(of: filters, among: urls),
+            to: filters,
+            id: id,
+            resume: cursor,
+            dropsExpiredEvents: dropsExpiredEvents
+        )
         let (updates, continuation) = AsyncStream.makeStream(
             of: SubscriptionUpdate.self,
             bufferingPolicy: .bufferingNewest(max(1, configuration.updateQueueCapacity))
@@ -334,6 +354,27 @@ public actor RelayPool {
         continuation.onTermination = { _ in task.cancel() }
         merges[id] = (token, task)
         return Subscription(id: id, token: token, updates: updates)
+    }
+
+    /// Subscribes each of `readers` to what it reads of `filters` under `id`, dropping the expired events it sends as
+    /// its configuration says, unless `dropsExpiredEvents` is off; returns each relay's URL with its subscription.
+    private func subscribeEach(
+        of readers: [(relay: Relay, searches: Bool)],
+        to filters: [Filter],
+        id: String,
+        resume cursor: ReadCursor?,
+        dropsExpiredEvents: Bool
+    ) async throws(NostrError) -> [(URL, Subscription)] {
+        var sources: [(URL, Subscription)] = []
+        for (relay, searches) in readers {
+            sources.append((relay.url, try await relay.subscribe(
+                to: Self.filters(filters, readBy: searches) ?? filters,
+                id: id,
+                resume: cursor,
+                dropsExpiredEvents: dropsExpiredEvents && relay.configuration.dropsExpiredEvents
+            )))
+        }
+        return sources
     }
 
     /// Closes a subscription on every relay it's open on, and ends its sequence. Does nothing for one already

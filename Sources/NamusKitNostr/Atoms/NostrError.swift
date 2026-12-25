@@ -32,7 +32,7 @@ public enum NostrError: Error, Sendable, Hashable {
     /// the fields that type needs.
     case malformedMessage
 
-    /// A message whose type this kit doesn't read, such as `COUNT`. The type is a protocol word, never content.
+    /// A message whose type this kit doesn't read, such as `NEG-MSG`. The type is a protocol word, never content.
     case unsupportedMessage(type: String)
 
     /// A subscription ID is empty or longer than 64 characters.
@@ -77,11 +77,33 @@ public enum NostrError: Error, Sendable, Hashable {
     /// A gift-wrapped event names an author other than the key that sealed it, so its author can't be trusted.
     case senderMismatch
 
-    /// A deletion request (NIP-09) names nothing to delete, names a deletion, or names an address of another author,
-    /// whose events no deletion of this author's can take down.
+    /// A deletion request (NIP-09) names nothing to delete, names no kind, names a deletion, or names an address of
+    /// another author, whose events no deletion of this author's can take down.
     case invalidDeletion
 
     /// A list (NIP-51) holds private items another client sealed in a form this kit doesn't open, such as NIP-04's,
     /// and writing it would replace them: a ``ListEvent`` is written over them only when its caller discards them.
     case unreadableListContent
+
+    /// A request to vanish (NIP-62) names no relay, or names something other than a relay's `ws` or `wss` URL: it
+    /// names at least one relay, or every relay.
+    case invalidRequestToVanish
+
+    /// A fetch's cursor isn't one this kit gave for the same events: it's longer than 4 KiB, isn't base64url, its
+    /// records don't read as a cursor's, it's of another version, or a fetch of other events gave it.
+    case invalidCursor
+
+    /// A fetch had no relay to read from: none of the relays it was to read was connected, or every one of them
+    /// closed the request instead of sending its stored events. The cursor it was given still holds the place. For a
+    /// count, which has an answer for each relay: the relay wasn't connected, or didn't answer in time.
+    case noRelayAnswered
+
+    /// The task reading from relays was cancelled, so it gave nothing back: a fetch gives no page, not even one of the
+    /// relays that answered first, and the cursor it was given still holds the place; a count gives no relay's number.
+    case cancelled
+
+    /// A relay doesn't take what was asked of it: it doesn't list the NIP the request needs, such as 45 for a count
+    /// or 50 for a count with a search, among those its information supports (NIP-11), or it closed the request. The
+    /// NIP is a number, never the request.
+    case unsupportedByRelay(nip: Int)
 }

@@ -1,7 +1,7 @@
 import Foundation
 import NamusKitWire
 
-/// A message a client sends a relay (NIP-01, NIP-42).
+/// A message a client sends a relay (NIP-01, NIP-42, NIP-45).
 ///
 /// ``Relay`` sends these for you. Use them directly to talk to a relay some other way, or to play a relay in tests:
 /// ``init(parsing:)`` reads what a client sent, and ``encoded()`` writes the text to send.
@@ -13,6 +13,7 @@ public enum ClientMessage: Sendable, Hashable {
         case .request: "REQ"
         case .close: "CLOSE"
         case .challengeResponse: "AUTH"
+        case .count: "COUNT"
         }
     }
 
@@ -31,9 +32,13 @@ public enum ClientMessage: Sendable, Hashable {
     /// The relay answers with ``RelayMessage/eventResult(eventID:isAccepted:reason:)``.
     case challengeResponse(Event)
 
+    /// `["COUNT", id, filters…]`: ask how many stored events match any of the filters (NIP-45). The relay answers with
+    /// ``RelayMessage/count(subscriptionID:_:)``, or refuses with ``RelayMessage/closed(subscriptionID:reason:)``.
+    case count(subscriptionID: String, filters: [Filter])
+
     /// Reads a message a client sent.
     ///
-    /// - Throws: ``NostrError/unsupportedMessage(type:)`` for a type this kit doesn't read, such as `COUNT`;
+    /// - Throws: ``NostrError/unsupportedMessage(type:)`` for a type this kit doesn't read, such as `NEG-OPEN`;
     ///   ``NostrError/malformedMessage`` for text that isn't a message; ``NostrError/malformedFilter`` for a filter
     ///   that isn't one; ``NostrError/invalidSubscriptionID`` for an empty or overlong subscription ID; and what
     ///   ``Event/init(parsing:)`` throws for an event that isn't authentic.
@@ -44,14 +49,11 @@ public enum ClientMessage: Sendable, Hashable {
             guard fields.count == 1 else { throw .malformedMessage }
             self = .event(try Event(json: fields[0]))
         case "REQ":
-            guard fields.count >= 2 else { throw .malformedMessage }
-            let id = try MessageFields.string(fields[0])
-            try SubscriptionID.validate(id)
-            var filters: [Filter] = []
-            for field in fields.dropFirst() {
-                filters.append(try Filter(json: field))
-            }
+            let (id, filters) = try Self.subscription(fields)
             self = .request(subscriptionID: id, filters: filters)
+        case "COUNT":
+            let (id, filters) = try Self.subscription(fields)
+            self = .count(subscriptionID: id, filters: filters)
         case "CLOSE":
             guard fields.count == 1 else { throw .malformedMessage }
             let id = try MessageFields.string(fields[0])
@@ -65,6 +67,18 @@ public enum ClientMessage: Sendable, Hashable {
         }
     }
 
+    /// A `REQ` or `COUNT` message's fields: its subscription ID, then one filter or more.
+    private static func subscription(_ fields: [JSONValue]) throws(NostrError) -> (String, [Filter]) {
+        guard fields.count >= 2 else { throw .malformedMessage }
+        let id = try MessageFields.string(fields[0])
+        try SubscriptionID.validate(id)
+        var filters: [Filter] = []
+        for field in fields.dropFirst() {
+            filters.append(try Filter(json: field))
+        }
+        return (id, filters)
+    }
+
     /// The message as the JSON text to send.
     public func encoded() -> String {
         let value: JSONValue = switch self {
@@ -76,6 +90,8 @@ public enum ClientMessage: Sendable, Hashable {
             ["CLOSE", .string(id)]
         case .challengeResponse(let event):
             ["AUTH", event.json]
+        case .count(let id, let filters):
+            .array(["COUNT", .string(id)] + filters.map(\.json))
         }
         return JSONValue.canonicalText(value)
     }
