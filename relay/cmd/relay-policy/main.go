@@ -24,9 +24,9 @@
 // clock, as a request comes. A hangup (SIGHUP) has it build its rules, and read its ban file, again at the next
 // request, whether their files changed or not, and never ends it. A build that fails leaves the rules it had
 // answering, and logs why, once for each state the files are in; so an operator who takes a key off a list, or
-// publishes a catalogue's next edition, sees it count within a second of the next request. A new build starts a
-// rate's buckets full again, and its rules' refusals count under the counters named as the plugin started, those of a
-// rule they didn't name with other rules'.
+// publishes a catalogue's next edition, sees it count within a second of the change, or from the next request when
+// none comes sooner. A new build starts a rate's buckets full again, and its rules' refusals count under the counters
+// named as the plugin started, those of a rule they didn't name with other rules'.
 //
 // It answers a line it can't read with a refusal, an error in the profile's failure words, as "error: the relay's
 // write policy failed", and reads the next line as before; a line longer than maxLine it refuses unread. It answers a

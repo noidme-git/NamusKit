@@ -1,6 +1,6 @@
-// Package reload keeps a value read from a file current while a program runs, as an operator changes the file: a
-// profile, a ban list, a list of words. A program opens the file as it starts, and asks for the value each time it
-// needs it:
+// Package reload keeps a value read from files current while a program runs, as an operator changes them: a profile
+// and the lists it names, a ban list, a list of words. A program opens the file as it starts, and asks for the value
+// each time it needs it:
 //
 //	profileHangups := make(chan os.Signal, 1)
 //	signal.Notify(profileHangups, syscall.SIGHUP)
@@ -59,16 +59,16 @@ func (e Error) Error() string {
 // ErrEvery is a time between looks below zero.
 const ErrEvery Error = "reload: a time between looks below zero"
 
-// Options say how often a File looks at its file, what else makes it look, and where it reports.
+// Options say how often a File looks at its files, what else makes it look, and where it reports.
 type Options struct {
 	// Now is the clock looks are timed on; nil means the system's.
 	Now func() time.Time
-	// Every is the least time between two looks at the file; zero means a second.
+	// Every is the least time between two looks at the files; zero means a second.
 	Every time.Duration
-	// Signals make the next Value load the file again, whether it changed or not: give the channel signal.Notify
-	// sends SIGHUP to. Nil means none. Each File needs a channel of its own, with signal.Notify called once for each:
-	// a File takes every signal waiting on its channel, so Files that share one share its signals, and a File whose
-	// signal another took neither tries a broken file again nor loads a change of the same size and time.
+	// Signals make the next Value load the value again, whether its files changed or not: give the channel
+	// signal.Notify sends SIGHUP to. Nil means none. Each File needs a channel of its own, with signal.Notify called
+	// once for each: a File takes every signal waiting on its channel, so Files that share one share its signals, and a
+	// File whose signal another took neither tries broken files again nor loads a change of the same size and time.
 	Signals <-chan os.Signal
 	// Log takes a line for each load after the first, and for each failed one; nil means none.
 	Log func(line string)

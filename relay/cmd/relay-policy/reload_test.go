@@ -152,3 +152,25 @@ func TestABrokenProfileLeavesTheOldRulesAnswering(t *testing.T) {
 		t.Errorf("the program ended with status %d and the log\n%s\nwant 0 and\n%s", status, log, want)
 	}
 }
+
+func TestTheRefusalsOfARuleABuildAddsCountWithOtherRules(t *testing.T) {
+	folder := testkit.TempDir(t, map[string]string{"profile.json": profileJSON("", notesOnly)})
+	profile := filepath.Join(folder, "profile.json")
+	p := startPolicy(t, "--profile", profile, "--state", t.TempDir())
+	hello := note(t, "alice", clockAt(10, 0, 0), "hello")
+	talk(t, p, []exchange{{"a note", newRequest(t, hello, clockAt(10, 0, 0), homeAddress), accepted(hello)}})
+	rewrite(t, profile, profileJSON("", notesOnly, datesRule))
+	old := note(t, "alice", clockAt(8, 0, 0), "made two hours before")
+	next := note(t, "alice", clockAt(11, 0, 0), "the first of the second hour")
+	talk(t, p, []exchange{
+		{"a note the new dates rule refuses", newRequest(t, old, clockAt(10, 0, 1), homeAddress),
+			refused(old, "invalid: dated too far in the past")},
+		{"a note that ends the first hour", newRequest(t, next, clockAt(11, 0, 0), homeAddress), accepted(next)},
+	})
+	log, status := p.end()
+	want := "reload profile.json: loaded again\n" +
+		"relay-policy seconds=3600 accepted=1 held=0 refused.kinds=0 refused.other_rules=1 errors=0\n"
+	if status != 0 || log != want {
+		t.Errorf("the program ended with status %d and the log\n%s\nwant 0 and\n%s", status, log, want)
+	}
+}
