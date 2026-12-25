@@ -36,14 +36,16 @@ struct DiskFileStoreTests {
         #expect(try Data(contentsOf: store.url(for: "dir/a.txt")) == Data("hello".utf8))
     }
 
-    @Test func namesCompareAsTheVolumeDoes() throws {
+    /// The file system's own lookup decides, not what the volume says it supports: the iOS simulator looks names up
+    /// case-sensitively, as an iPhone does, on a Mac volume that reports case-insensitive names.
+    @Test func namesCompareAsTheFileSystemDoes() throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = DiskFileStore(directory: directory)
         try store.save(Data("upper".utf8), to: "Note.txt")
-        let volume = try directory.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
-        let isCaseSensitive = try #require(volume.volumeSupportsCaseSensitiveNames as Bool?)
-        #expect(try store.load("note.txt") == (isCaseSensitive ? nil : Data("upper".utf8)))
+        let otherCase = directory.appending(path: "note.txt").path(percentEncoded: false)
+        let isFoundInOtherCase = FileManager.default.fileExists(atPath: otherCase)
+        #expect(try store.load("note.txt") == (isFoundInOtherCase ? Data("upper".utf8) : nil))
     }
 
     @Test(arguments: [true, false])
