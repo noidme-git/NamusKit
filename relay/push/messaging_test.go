@@ -23,7 +23,7 @@ func readSet(t *testing.T, file string) push.TemplateSet {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := push.ParseTemplateSet(data)
+	set, err := parseSet(t, data)
 	if err != nil {
 		t.Fatal(err)
 	}

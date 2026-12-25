@@ -44,7 +44,7 @@ func refusals(t *testing.T, err error) strict.Errors {
 }
 
 func TestATemplateSetReads(t *testing.T) {
-	got, err := push.ParseTemplateSet([]byte(sampleSet))
+	got, err := parseSet(t, []byte(sampleSet))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestATemplateCarryingContentIsRefused(t *testing.T) {
 	for _, field := range []string{"body", "title", "subtitle"} {
 		t.Run(field, func(t *testing.T) {
 			input := strings.Replace(sampleSet, `"mutableContent": true`, `"mutableContent": true, "`+field+`": "Hi"`, 1)
-			_, err := push.ParseTemplateSet([]byte(input))
+			_, err := parseSet(t, []byte(input))
 			want := strict.Error{Path: "$.templates[1]." + field, Problem: strict.UnknownKey}
 			if got := refusals(t, err); !slices.Contains(got, want) {
 				t.Errorf("got %v, want %v among them", got, want)
@@ -189,7 +189,7 @@ func TestTemplateSetRefusals(t *testing.T) {
 			if input == sampleSet {
 				t.Fatal("the change matched nothing")
 			}
-			_, err := push.ParseTemplateSet([]byte(input))
+			_, err := parseSet(t, []byte(input))
 			if got := refusals(t, err); !slices.Equal(got, test.want) {
 				t.Errorf("got %v\nwant %v", got, test.want)
 			}
@@ -198,7 +198,7 @@ func TestTemplateSetRefusals(t *testing.T) {
 }
 
 func TestATemplateSetWithNoTemplatesIsRefused(t *testing.T) {
-	_, err := push.ParseTemplateSet([]byte(`{"v": 1, "templates": [], "limits": {"buckets": [], "classes": []}}`))
+	_, err := parseSet(t, []byte(`{"v": 1, "templates": [], "limits": {"buckets": [], "classes": []}}`))
 	want := strict.Errors{{Path: "$.templates", Problem: push.Missing}}
 	if got := refusals(t, err); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
@@ -206,7 +206,7 @@ func TestATemplateSetWithNoTemplatesIsRefused(t *testing.T) {
 }
 
 func TestATemplateSetIsReadAsAFile(t *testing.T) {
-	_, err := push.ParseTemplateSet([]byte(strings.Replace(sampleSet, `"v": 1,`, ``, 1)))
+	_, err := parseSet(t, []byte(strings.Replace(sampleSet, `"v": 1,`, ``, 1)))
 	want := strict.Error{Path: "$", Problem: strict.MissingVersion}
 	if got := refusals(t, err); !slices.Contains(got, want) {
 		t.Errorf("got %v, want %v among them", got, want)
@@ -219,12 +219,12 @@ func TestPushRefusalsKeepStrictsBounds(t *testing.T) {
 	twenty := func(item string) string { return strings.TrimSuffix(strings.Repeat(item+",", 20), ",") }
 	for name, parse := range map[string]func() error{
 		"a template set": func() error {
-			_, err := push.ParseTemplateSet([]byte(`{"v": 1, "templates": [` + twenty(`{"name": "Call"}`) +
+			_, err := parseSet(t, []byte(`{"v": 1, "templates": [`+twenty(`{"name": "Call"}`)+
 				`], "limits": {"buckets": [], "classes": []}}`))
 			return err
 		},
 		"a profile": func() error {
-			_, err := push.ParseAppProfile([]byte(strings.Replace(sampleProfile,
+			_, err := parseProfile(t, []byte(strings.Replace(sampleProfile,
 				`[{"name": "call", "bit": 1}, {"name": "note", "bit": 2}]`, "["+twenty(`{"name": "Flag", "bit": 1}`)+"]",
 				1)), profileScope())
 			return err
