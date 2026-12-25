@@ -35,11 +35,12 @@ struct LogCoverageTests {
         })
     }
 
-    /// A store for `identity`, logging to the test's log when `isLogged`.
+    /// A store for `identity`, which asks `blocked` whom its person blocks, logging to the test's log when `isLogged`.
     func store(
         _ identity: Identity,
         files: TestFileStore = TestFileStore(),
         limits: ContactStore.Limits = ContactStore.Limits(),
+        blocked: BlockedPeople = BlockedPeople(),
         isLogged: Bool = true
     ) -> ContactStore {
         ContactStore(
@@ -48,6 +49,7 @@ struct LogCoverageTests {
             files: files,
             limits: limits,
             now: clock.reading,
+            isBlocked: { blocked.contains($0) },
             log: isLogged ? log : .disabled
         )
     }
@@ -221,23 +223,22 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
-    @Test func aStoreLogsTheIdentitiesItBlocksAndUnblocks() async throws {
-        let contacts = store(ada, limits: ContactStore.Limits(maximumBlockedIDs: 1))
-        try await contacts.block(bob.fingerprint)
-        await #expect(throws: ContactsError.blockListFull) { try await contacts.block(cat.fingerprint) }
-        await #expect(throws: ContactsError.ownIdentity) { try await contacts.block(ada.fingerprint) }
+    @Test func aStoreLogsWhatItRefusesIgnoresAndEndsForThePeopleBlocked() async throws {
+        let blocked = BlockedPeople([bob.fingerprint])
+        let contacts = store(ada, blocked: blocked)
         await #expect(throws: ContactsError.blocked) { try await contacts.makeRequest(to: bob.publicIdentity) }
-        try await contacts.unblock(cat.fingerprint)
-        try await contacts.unblock(bob.fingerprint)
+        _ = try await contacts.receive(try await store(bob, isLogged: false).makeRequest(to: ada.publicIdentity).data)
+        _ = try await contacts.receive(try await store(cat, isLogged: false).makeRequest(to: ada.publicIdentity).data)
+        blocked.block(cat.fingerprint)
+        _ = try await contacts.snapshot()
 
         #expect(sink.entries.map(Written.init) == [
             Written(.debug, "contacts", "No contacts file yet: starting empty"),
-            Written(.info, "contacts", "Blocked \(token(bob))"),
-            Written(.warning, "contacts", "Couldn't block \(token(cat)): the block list is full"),
-            Written(.warning, "contacts", "Didn't block your own identity"),
             Written(.warning, "contacts", "Didn't make a request to \(token(bob)): you blocked them"),
-            Written(.debug, "contacts", "Unblocked nothing: \(token(cat)) isn't blocked"),
-            Written(.info, "contacts", "Unblocked \(token(bob))")
+            Written(.debug, "contacts", "Saved nothing: nothing changed"),
+            Written(.debug, "contacts", "Ignored a message from \(token(bob)): blocked"),
+            Written(.info, "contacts", "Received a request from \(token(cat))"),
+            Written(.debug, "contacts", "Ended the requests with people you block")
         ])
         expectNothingPersonal()
     }
@@ -251,7 +252,9 @@ struct LogCoverageTests {
         clock.advance(by: 61)
         _ = try await restarted.snapshot()
         files.refusesWrites = true
-        await #expect(throws: TestFileStore.Unavailable.self) { try await restarted.block(bob.fingerprint) }
+        await #expect(throws: TestFileStore.Unavailable.self) {
+            try await restarted.save(Contact(publicIdentity: bob.publicIdentity, dateAdded: clock.now))
+        }
         await #expect(throws: TestFileStore.Unavailable.self) { try await restarted.removeAll() }
         files.refusesWrites = false
         try await restarted.removeAll()
@@ -272,7 +275,7 @@ struct LogCoverageTests {
             Written(.error, category, "Couldn't decode the contacts file: ContactsError.malformedStoredData")
         ])
         expectEntry(.debug, category, "Ended expired requests, and forgot messages past their time")
-        expectEntry(.info, category, "Removed every contact, request and block")
+        expectEntry(.info, category, "Removed every contact and request")
         expectNothingPersonal()
     }
 

@@ -28,9 +28,6 @@ struct ContactStoreState: Sendable, Hashable {
     /// acceptance of one of them, still unanswered, can make a contact.
     var sent: [MessageKey: SentRequest] = [:]
 
-    /// The blocked IDs, oldest first.
-    var blocked: [Fingerprint] = []
-
     /// One message, whichever copy of it arrives: the other person, what it is, and the request it asks or answers.
     /// Request identifiers are only unique per sender, so one person can't use another's to have their message dropped.
     struct MessageKey: Sendable, Hashable {
@@ -62,11 +59,6 @@ struct ContactStoreState: Sendable, Hashable {
     /// The pending request with `id`'s person going `direction`, if there is one.
     func pendingRequest(with id: Fingerprint, direction: ContactRequest.Direction) -> ContactRequest? {
         requests.first { $0.id == id && $0.direction == direction }
-    }
-
-    /// Whether `id` is blocked.
-    func isBlocked(_ id: Fingerprint) -> Bool {
-        blocked.contains(id)
     }
 
     /// Whether `message` is old news: a copy of an acceptance applied already, or a copy of the newest request applied
@@ -119,6 +111,17 @@ struct ContactStoreState: Sendable, Hashable {
     /// Ends every pending request with `id`'s person.
     mutating func endRequests(with id: Fingerprint) {
         requests.removeAll { $0.id == id }
+    }
+
+    /// Ends every pending request, either way, with someone `isBlocked` says the person blocks.
+    ///
+    /// - Returns: Whether any ended.
+    mutating func endRequests(withBlocked isBlocked: (Fingerprint) -> Bool) -> Bool {
+        let blocked = requests.filter { isBlocked($0.id) }
+        for request in blocked {
+            end(request)
+        }
+        return !blocked.isEmpty
     }
 
     /// Makes the person a contact, or updates the contact they are: a contact keeps your nickname for them and the
@@ -175,13 +178,11 @@ struct ContactStoreState: Sendable, Hashable {
         return self != before
     }
 
-    /// The state as a ``ContactStore/Snapshot``: contacts in the order they were added, requests newest first, and
-    /// blocked IDs in the order they were blocked.
+    /// The state as a ``ContactStore/Snapshot``: contacts in the order they were added, and requests newest first.
     func snapshot(limits: ContactStore.Limits) -> ContactStore.Snapshot {
         ContactStore.Snapshot(
             contacts: contacts.values.sorted { ($0.dateAdded, $0.id) < ($1.dateAdded, $1.id) },
             requests: requests,
-            blockedIDs: blocked,
             nextExpirationDate: requests.map { $0.date.addingTimeInterval(limits.lifetime) }.min()
         )
     }

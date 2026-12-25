@@ -2,6 +2,7 @@ import Foundation
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitModeration
 import NamusKitTesting
 import Testing
 @testable import NamusKitContactsUI
@@ -119,7 +120,7 @@ struct ContactListModelActionTests {
 
     // MARK: People
 
-    @Test("Blocking a contact moves them among the blocked; unblocking brings them back")
+    @Test("Blocking a contact blocks them in the app's list, and shows them among the blocked; unblocking undoes it")
     func blockAndUnblock() async throws {
         try await world.addContact(Cast.ada, name: "Ada")
         let list = world.list()
@@ -128,10 +129,12 @@ struct ContactListModelActionTests {
         try await list.block(Cast.ada.id)
         #expect(list.sections.isEmpty)
         #expect(list.blockedPeople.map(\.id) == [Cast.ada.id])
+        #expect(world.blocks.isBlocked(PersonID(Cast.ada.id)))
 
-        try await list.unblock(Cast.ada.id)
+        await list.unblock(Cast.ada.id)
         #expect(list.blockedPeople.isEmpty)
         #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
+        #expect(world.blocks.isBlocked(PersonID(Cast.ada.id)) == false)
     }
 
     @Test("Blocking someone who sent a request ends it")
@@ -140,6 +143,7 @@ struct ContactListModelActionTests {
         try await list.block(Cast.cleo.id)
         #expect(list.receivedRequests.isEmpty)
         #expect(list.blockedPeople.map(\.id) == [Cast.cleo.id])
+        #expect(try await world.store.snapshot().requests.isEmpty)
     }
 
     @Test("The person can't block themselves")
@@ -147,16 +151,34 @@ struct ContactListModelActionTests {
         let list = world.list()
         await list.start()
         await #expect(throws: ContactsUIError.ownIdentity) { try await list.block(Cast.person.id) }
+        #expect(world.blocks.snapshot.items.isEmpty)
     }
 
-    @Test("A full block list refuses another")
+    @Test("A full block list refuses another, whatever else of the app's filled it")
     func blockListFull() async throws {
-        let world = World(limits: ContactStore.Limits(maximumBlockedIDs: 1))
+        let world = World(blockLimits: BlockList.Limits(maximumItems: 2))
         let list = world.list()
         await list.start()
         try await list.block(Cast.ada.id)
+        try await world.blocks.block(.word("spoilers"))
+
         await #expect(throws: ContactsUIError.blockListFull) { try await list.block(Cast.bob.id) }
         #expect(list.blockedPeople.map(\.id) == [Cast.ada.id])
+        #expect(world.blocks.isBlocked(PersonID(Cast.bob.id)) == false)
+    }
+
+    @Test("Blocking and unblocking work before the list starts, and show their change")
+    func blockBeforeStart() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        let list = world.list()
+
+        try await list.block(Cast.ada.id)
+        #expect(list.blockedPeople.map(\.id) == [Cast.ada.id])
+        #expect(list.sections.isEmpty)
+
+        await list.unblock(Cast.ada.id)
+        #expect(list.blockedPeople.isEmpty)
+        #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
     }
 
     @Test("Removing a contact takes them off the list; removing someone who isn't one is refused")

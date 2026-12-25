@@ -6,7 +6,7 @@ import Synchronization
 ///
 /// ```swift
 /// let delivery = InMemoryContactMessageDelivery()
-/// let list = ContactListModel(contacts: store, delivery: delivery)
+/// let list = ContactListModel(contacts: store, blocks: blocks, delivery: delivery)
 /// try await list.acceptRequest(from: id)
 /// delivery.messages // [the acceptance]
 /// ```

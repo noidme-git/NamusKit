@@ -56,7 +56,8 @@ final class SnapshotFeed {
         }
         apply(snapshot)
         task = Task {
-            for await snapshot in updates {
+            // A stream hands over what it holds even once its reader is cancelled: a stopped feed applies none of it.
+            for await snapshot in updates where !Task.isCancelled {
                 apply(snapshot)
             }
         }

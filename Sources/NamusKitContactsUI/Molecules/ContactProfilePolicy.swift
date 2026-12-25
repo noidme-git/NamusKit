@@ -6,6 +6,7 @@
 ///     id: contact.id,
 ///     ownIdentity: identity.publicIdentity,
 ///     contacts: store,
+///     blocks: blocks,
 ///     delivery: outbox,
 ///     policy: ContactProfilePolicy(sharesUnverifiedContacts: true)
 /// )

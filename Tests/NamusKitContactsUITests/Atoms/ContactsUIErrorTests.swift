@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitContacts
+import NamusKitModeration
 import NamusKitUI
 import Testing
 @testable import NamusKitContactsUI
@@ -10,7 +11,6 @@ struct ContactsUIErrorTests {
         (ContactsError.notFound, ContactsUIError.notFound),
         (.ownIdentity, .ownIdentity),
         (.blocked, .blocked),
-        (.blockListFull, .blockListFull),
         (.notAnInviteLink, .notAnInvite),
         (.expired, .inviteExpired),
         (.malformedInvite, .malformedInvite),
@@ -26,6 +26,12 @@ struct ContactsUIErrorTests {
     func contactsErrors(_ error: ContactsError, _ expected: ContactsUIError) {
         #expect(ContactsUIError(error) == expected)
         #expect(ContactsUIError(error as any Error) == expected)
+    }
+
+    @Test("A full block list says so; NamusKitModeration's other errors are storage failures")
+    func moderationErrors() {
+        #expect(ContactsUIError(ModerationError.listFull) == .blockListFull)
+        #expect(ContactsUIError(ModerationError.storeFailed) == .storageFailed)
     }
 
     @Test("The kit's own error stays as it is")

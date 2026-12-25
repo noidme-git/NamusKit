@@ -252,7 +252,7 @@ struct InviteModelTests {
 
     @Test("Asking someone blocked is refused, and nothing is handed over")
     func sendRequestBlocked() async throws {
-        try await world.store.block(Cast.dev.id)
+        try await world.block(Cast.dev)
         let invites = world.invites()
         try await invites.receive(world.link(from: Cast.dev, name: "Dev"))
         #expect(invites.received?.person.isBlocked == true)

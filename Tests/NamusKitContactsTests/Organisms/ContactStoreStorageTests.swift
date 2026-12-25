@@ -14,7 +14,7 @@ struct ContactStoreStorageTests {
         bob = Device("Bob", clock: clock)
     }
 
-    @Test("Contacts, requests and blocks are there after a restart")
+    @Test("Contacts and requests are there after a restart")
     func survivesRestart() async throws {
         try await ada.store.save(Contact(
             publicIdentity: Identity().publicIdentity,
@@ -26,7 +26,6 @@ struct ContactStoreStorageTests {
         _ = try await ada.store.makeRequest(using: try bob.invite(), inPerson: true)
         let carol = Device("Carol", clock: clock)
         _ = try await ada.store.receive(try await carol.store.makeRequest(to: ada.publicIdentity).data)
-        try await ada.store.block(Identity().fingerprint)
         let before = try await ada.store.snapshot()
 
         let restarted = ada.restarted()
@@ -57,14 +56,37 @@ struct ContactStoreStorageTests {
     func fileLayout() async throws {
         try await ada.store.save(Contact(publicIdentity: Identity().publicIdentity, dateAdded: clock.now))
         let file = try #require(ada.files["contacts"])
-        #expect(file.first == 1)
+        #expect(file.first == 2)
         #expect(try JSONSerialization.jsonObject(with: file.dropFirst()) is [String: Any])
+    }
+
+    @Test("A file the first version wrote opens, and its blocked fingerprints are left behind when it's saved")
+    func firstVersionOpens() async throws {
+        let grace = Contact(
+            publicIdentity: Identity().publicIdentity,
+            profile: Profile(name: "Grace"),
+            dateAdded: clock.now
+        )
+        try await ada.store.save(grace)
+        let file = try #require(ada.files["contacts"])
+        var document = try #require(try JSONSerialization.jsonObject(with: file.dropFirst()) as? [String: Any])
+        document["blocked"] = [Identity().fingerprint.rawRepresentation.base64EncodedString()]
+        ada.files["contacts"] = Data([1]) + (try JSONSerialization.data(withJSONObject: document))
+
+        let restarted = ada.restarted()
+        #expect(try await restarted.store.snapshot().contacts == [grace])
+        try await restarted.store.update(grace.id) { $0.nickname = "G" }
+        let saved = try #require(ada.files["contacts"])
+        #expect(saved.first == 2)
+        let json = try #require(try JSONSerialization.jsonObject(with: saved.dropFirst()) as? [String: Any])
+        #expect(json["blocked"] == nil)
+        #expect(try await ada.restarted().store.load(grace.id)?.nickname == "G")
     }
 
     @Test("A file it can't read is left as it is, and every call throws until it's removed")
     func unreadableFile() async throws {
         // The format's version, then something that isn't its JSON.
-        let damaged = Data([1]) + Data("not a contacts file".utf8)
+        let damaged = Data([2]) + Data("not a contacts file".utf8)
         ada.files["contacts"] = damaged
         await #expect(throws: ContactsError.malformedStoredData) { try await ada.store.snapshot() }
         await #expect(throws: ContactsError.malformedStoredData) {
@@ -80,10 +102,12 @@ struct ContactStoreStorageTests {
 
     @Test("A file a newer version wrote is refused, not overwritten")
     func newerVersion() async throws {
-        let newer = Data([2]) + Data("{}".utf8)
+        let newer = Data([3]) + Data("{}".utf8)
         ada.files["contacts"] = newer
         await #expect(throws: ContactsError.unsupportedVersion) { try await ada.store.snapshot() }
-        await #expect(throws: ContactsError.unsupportedVersion) { try await ada.store.block(Identity().fingerprint) }
+        await #expect(throws: ContactsError.unsupportedVersion) {
+            try await ada.store.save(Contact(publicIdentity: Identity().publicIdentity, dateAdded: clock.now))
+        }
         #expect(ada.files["contacts"] == newer)
     }
 
@@ -99,7 +123,7 @@ struct ContactStoreStorageTests {
 
         ada.files.isLocked = true
         await #expect(throws: TestFileStore.Unavailable()) { try await restarted.store.snapshot() }
-        await #expect(throws: TestFileStore.Unavailable()) { try await restarted.store.block(Identity().fingerprint) }
+        await #expect(throws: TestFileStore.Unavailable()) { try await restarted.store.remove(Identity().fingerprint) }
 
         ada.files.isLocked = false
         #expect(try await restarted.store.load(grace.id) == grace)
@@ -126,7 +150,6 @@ struct ContactStoreStorageTests {
     func noChangeNoWrite() async throws {
         try await ada.store.save(Contact(publicIdentity: Identity().publicIdentity, dateAdded: clock.now))
         let saves = ada.files.saveCount
-        try await ada.store.unblock(Identity().fingerprint)
         try await ada.store.remove(Identity().fingerprint)
         _ = try await ada.store.snapshot()
         #expect(ada.files.saveCount == saves)
@@ -147,13 +170,10 @@ struct ContactStoreStorageTests {
         broken["publicIdentity"] = Data([1, 2, 3]).base64EncodedString()
         contacts.append(broken)
         document["contacts"] = contacts
-        document["blocked"] = [Data([4, 5]).base64EncodedString()]
-        ada.files["contacts"] = Data([1]) + (try JSONSerialization.data(withJSONObject: document))
+        ada.files["contacts"] = Data([2]) + (try JSONSerialization.data(withJSONObject: document))
 
         let restarted = ada.restarted()
-        let snapshot = try await restarted.store.snapshot()
-        #expect(snapshot.contacts == [grace])
-        #expect(snapshot.blockedIDs.isEmpty)
+        #expect(try await restarted.store.snapshot().contacts == [grace])
     }
 
     @Test("Handled messages are forgotten once a copy would be refused as expired anyway")
@@ -166,7 +186,8 @@ struct ContactStoreStorageTests {
         #expect(try StoredContacts.decode(try #require(ada.files["contacts"])).handledRequests.count == 1)
 
         clock.advance(by: 3_600)
-        try await ada.store.block(Identity().fingerprint) // Any change saves the pruned state.
+        // Any change saves the pruned state.
+        try await ada.store.save(Contact(publicIdentity: Identity().publicIdentity, dateAdded: clock.now))
         #expect(try StoredContacts.decode(try #require(ada.files["contacts"])).handledRequests.isEmpty)
         #expect(try await ada.store.receive(message.data).ignoredReason == .expired)
     }

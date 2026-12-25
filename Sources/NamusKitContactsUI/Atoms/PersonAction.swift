@@ -6,7 +6,6 @@ enum PersonAction: String, Sendable, CaseIterable {
     case resendRequest = "ask again"
     case sendRequest = "ask"
     case block = "block"
-    case unblock = "unblock"
     case remove = "remove"
     case markVerified = "mark verified"
     case markUnverified = "mark unverified"

@@ -7,13 +7,15 @@ import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitIdentity
 import NamusKitMessaging
+import NamusKitModeration
 import NamusKitNotifications
 import NamusKitUI
 import SwiftUI
 import Testing
 
 /// The inbox over NamusKitMessaging, NamusKitContacts and a group membership, in memory: rows named by the contacts
-/// and by groups' members, kept in step while it runs, with mutes from the app's `MuteList`.
+/// and by groups' members, kept in step while it runs, with mutes from the app's `MuteList` and blocks from its
+/// `BlockList`.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct MessengerInboxTests {
@@ -21,12 +23,15 @@ struct MessengerInboxTests {
     let chats: Chats
     let contacts: ContactStore
     let mutes: MuteList
+    /// The app's block list, never started, so it keeps its blocks in memory.
+    let blocks: BlockList
     let inbox: MessengerInbox
 
     init() throws {
         chats = try Chats(groups: membership, filing: .perSubject)
         contacts = ContactStore(identity: Cast.you, files: InMemoryFileStore(), now: chats.now.closure)
         mutes = MuteList(store: InMemoryFileStore(), now: chats.now.closure)
+        blocks = BlockList(store: InMemoryBlockListStore(), clock: ManualClock(), now: chats.now.closure)
         inbox = MessengerInbox(
             messenger: chats.messenger,
             store: chats.store,
@@ -34,6 +39,7 @@ struct MessengerInboxTests {
             groups: membership,
             you: Cast.you.fingerprint,
             mutes: mutes,
+            blocks: blocks,
             files: InMemoryFileStore(),
             subject: { subject, _ in
                 subject.rawValue == "item:1" ? ThreadSummary.Subject(Text(verbatim: "Blue bicycle")) : nil
@@ -114,6 +120,37 @@ struct MessengerInboxTests {
         #expect(await eventually { row(zebra.id)?.summary.title == "Zed" })
     }
 
+    @Test("Someone blocked anywhere in the app leaves the inbox at once, and comes back once unblocked")
+    func blockedPeopleHiddenByDirectory() async throws {
+        try await addContact(Cast.zebra, nickname: "Zed")
+        let zebra = try await chats.conversation(with: Cast.zebra)
+        let yak = try await chats.conversation(with: Cast.yak)
+        let run = running()
+        defer { run.cancel() }
+        #expect(await eventually { row(zebra.id) != nil && row(yak.id) != nil })
+
+        try await blocks.block(.person(Cast.person(Cast.zebra)))
+        try await blocks.block(.person(Cast.person(Cast.yak)))
+        #expect(await eventually { row(zebra.id) == nil && row(yak.id) == nil })
+
+        await blocks.unblock(.person(Cast.person(Cast.zebra)))
+        #expect(await eventually { row(zebra.id)?.summary.title == "Zed" })
+        #expect(row(yak.id) == nil)
+    }
+
+    @Test("Someone blocked before the inbox runs is hidden from its first rows")
+    func blockedBeforeRunning() async throws {
+        let zebra = try await chats.conversation(with: Cast.zebra)
+        let yak = try await chats.conversation(with: Cast.yak)
+        try await blocks.block(.person(Cast.person(Cast.zebra)))
+        let run = running()
+        defer { run.cancel() }
+
+        #expect(await eventually { inbox.model.hasLoaded })
+        #expect(row(zebra.id) == nil)
+        #expect(row(yak.id) != nil)
+    }
+
     @Test("A person muted on their profile shows muted when the inbox runs again")
     func muteElsewhereShowsOnTheNextRun() async throws {
         let zebra = try await chats.conversation(with: Cast.zebra)
@@ -153,6 +190,7 @@ struct MessengerInboxTests {
             contacts: ContactStore(identity: Cast.you, files: InMemoryFileStore(), now: chats.now.closure),
             you: Cast.you.fingerprint,
             mutes: MuteList(store: InMemoryFileStore(), now: chats.now.closure),
+            blocks: BlockList(store: InMemoryBlockListStore(), clock: ManualClock(), now: chats.now.closure),
             files: InMemoryFileStore(),
             clock: ManualClock(),
             now: chats.now.closure,

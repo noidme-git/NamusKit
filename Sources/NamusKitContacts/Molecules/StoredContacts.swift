@@ -2,7 +2,7 @@ import Foundation
 import NamusKitIdentity
 import NamusKitWire
 
-/// How a ``ContactStore`` keeps its state in its file: a format version as a LEB128 varint (1), then a JSON document.
+/// How a ``ContactStore`` keeps its state in its file: a format version as a LEB128 varint (2), then a JSON document.
 ///
 /// Readers ignore JSON keys they don't know, so a later version can add fields older ones skip; a change older readers
 /// must not miss takes a new version, which they refuse rather than overwrite. A record whose keys don't parse, for
@@ -11,8 +11,12 @@ import NamusKitWire
 enum StoredContacts {
     /// The versions of the stored format.
     enum Version: UInt8, Sendable {
-        /// The first.
+        /// The first, which also kept the fingerprints the person blocked. It's still read, and they're left behind:
+        /// the app's block list keeps them now.
         case first = 1
+        /// The second, written now: the first without the blocked fingerprints, which a reader of the first can't do
+        /// without, so it refuses this one as newer rather than as damaged.
+        case second = 2
     }
 
     /// The envelope that labels the JSON with its version.
@@ -23,7 +27,7 @@ enum StoredContacts {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let json = try encoder.encode(Document(state))
-        return try envelope.encode(json, version: .first)
+        return try envelope.encode(json, version: .second)
     }
 
     /// The state in a file's bytes.
@@ -37,7 +41,8 @@ enum StoredContacts {
         } catch {
             throw .malformedStoredData
         }
-        guard case .known(.first, let json) = contents else { throw .unsupportedVersion }
+        // The second holds what the first did, but the blocked fingerprints, which go unread.
+        guard case .known(_, let json) = contents else { throw .unsupportedVersion }
         do {
             return try JSONDecoder().decode(Document.self, from: json).state
         } catch {
@@ -51,7 +56,6 @@ enum StoredContacts {
         var requests: [StoredRequest]
         var handled: [StoredMessage]
         var sent: [StoredSentRequest]
-        var blocked: [Data]
 
         init(_ state: ContactStoreState) {
             contacts = state.contacts.values
@@ -70,7 +74,6 @@ enum StoredContacts {
             sent = state.sent
                 .map { StoredSentRequest(key: $0.key, request: $0.value) }
                 .sorted { ($0.messageDate, $0.requestID.uuidString) < ($1.messageDate, $1.requestID.uuidString) }
-            blocked = state.blocked.map(\.rawRepresentation)
         }
 
         /// The state the document holds, leaving out records that don't parse.
@@ -101,9 +104,6 @@ enum StoredContacts {
                 let key = ContactStoreState.MessageKey(person: person, kind: .request, requestID: record.requestID)
                 state.sent[key] = .init(messageDate: record.messageDate, isAnswered: record.isAnswered)
             }
-            var blockedKeys = Set<Fingerprint>()
-            state.blocked = blocked.compactMap { try? Fingerprint(rawRepresentation: $0) }
-                .filter { blockedKeys.insert($0).inserted }
             return state
         }
     }

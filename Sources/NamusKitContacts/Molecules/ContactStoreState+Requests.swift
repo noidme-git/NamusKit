@@ -29,12 +29,14 @@ extension ContactStoreState {
         case requestWaiting(ContactRequest)
     }
 
-    /// Applies `message`, which someone other than `ownIdentity` sent.
+    /// Applies `message`, which someone other than `ownIdentity` sent; one from someone `isBlocked` says the person
+    /// blocks is ignored.
     mutating func apply(
         _ message: MessageContent,
         ownIdentity: PublicIdentity,
         at now: Date,
-        limits: ContactStore.Limits
+        limits: ContactStore.Limits,
+        isBlocked: (Fingerprint) -> Bool
     ) -> Received {
         guard !isBlocked(message.sender.fingerprint) else { return .ignored(.blocked) }
         // The copy's send date is never before the message's own date, so this bounds both.

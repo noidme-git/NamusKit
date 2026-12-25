@@ -1,9 +1,8 @@
 import Foundation
-import NamusKitIdentity
 
 extension ContactStore {
-    /// How many requests and blocked identities a store keeps, how long requests last, and how far ahead of this
-    /// device's clock a message may be dated.
+    /// How many requests a store keeps, how long requests last, and how far ahead of this device's clock a message may
+    /// be dated.
     public struct Limits: Sendable, Hashable {
         /// The most requests from others kept waiting for your answer: when another arrives, the oldest goes. 100 by
         /// default.
@@ -12,10 +11,6 @@ extension ContactStore {
         /// How long requests last. A pending request goes once it's waited this long, and a message dated longer ago
         /// than this, by its sender's clock, is ignored. 30 days by default.
         public var requestLifetime: Duration
-
-        /// The most identities a store blocks. Blocking another throws ``ContactsError/blockListFull`` rather than
-        /// quietly unblocking someone. 1,000 by default.
-        public var maximumBlockedIDs: Int
 
         /// How far ahead of this device's clock a message may be dated, for clocks that are a little wrong. A message
         /// dated further ahead is ignored, so it can't outlast the store's memory of what it already handled. 1 day by
@@ -26,12 +21,10 @@ extension ContactStore {
         public init(
             maximumIncomingRequests: Int = 100,
             requestLifetime: Duration = .seconds(30 * 24 * 60 * 60),
-            maximumBlockedIDs: Int = 1_000,
             maximumClockSkew: Duration = .seconds(24 * 60 * 60)
         ) {
             self.maximumIncomingRequests = maximumIncomingRequests
             self.requestLifetime = requestLifetime
-            self.maximumBlockedIDs = maximumBlockedIDs
             self.maximumClockSkew = maximumClockSkew
         }
     }
@@ -44,9 +37,6 @@ extension ContactStore {
         /// The pending requests, newest first: at most one with each person.
         public let requests: [ContactRequest]
 
-        /// The blocked IDs, in the order they were blocked.
-        public let blockedIDs: [Fingerprint]
-
         /// When the first of the pending requests expires; nil when none is pending.
         ///
         /// A request that has expired goes at the store's next call, not on its own, so until then a snapshot can still
@@ -57,12 +47,10 @@ extension ContactStore {
         public init(
             contacts: [Contact] = [],
             requests: [ContactRequest] = [],
-            blockedIDs: [Fingerprint] = [],
             nextExpirationDate: Date? = nil
         ) {
             self.contacts = contacts
             self.requests = requests
-            self.blockedIDs = blockedIDs
             self.nextExpirationDate = nextExpirationDate
         }
     }
@@ -94,7 +82,7 @@ extension ContactStore {
         /// acceptance of a request that was answered before.
         case duplicate
 
-        /// It's from someone you blocked.
+        /// It's from someone you blocked, by the app's block list the store asks.
         case blocked
 
         /// It's dated longer ago than the request lifetime.

@@ -8,6 +8,7 @@
 /// let invites = InviteModel(
 ///     identity: identity,
 ///     contacts: store,
+///     blocks: blocks.reader,
 ///     format: links,
 ///     delivery: outbox,
 ///     policy: InvitePolicy(linkLifetime: .seconds(24 * 60 * 60))

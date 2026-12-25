@@ -2,6 +2,7 @@ import Foundation
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitModeration
 import NamusKitNotifications
 import NamusKitTesting
 import NamusKitUI
@@ -10,7 +11,8 @@ import Synchronization
 
 /// Everything a model test needs: the person's contact store on a file store that fails on command, a clock moved by
 /// hand, a log over memory, the delivery the models hand things to, the app's mute list on files that fail on command,
-/// and other people with stores of their own who can ask the person, answer them, and open their invites.
+/// the app's block list, and other people with stores of their own who can ask the person, answer them, and open their
+/// invites.
 @MainActor
 final class World {
     let clock: ManualClock
@@ -23,14 +25,18 @@ final class World {
     /// The app's mute list, dated by the world's clock: the one its notifications would follow too.
     let mutes: MuteList
     let format = InviteLinkFormat(scheme: "https", host: "example.com", path: "/invite")
+    /// The app's block list, which the store asks and the models change, dating each block by the world's clock. It's
+    /// never started, so it keeps its blocks in memory, as a list does until it reads its store.
+    let blocks: BlockList
     let store: ContactStore
     /// The other people's stores, by their fingerprints.
     private var others: [Fingerprint: ContactStore] = [:]
 
     /// Creates a world whose store keeps `limits` in `base`, dates by a clock `storeLag` behind the models', and names
-    /// the person "Me".
+    /// the person "Me", and whose block list holds `blockLimits`.
     init(
         limits: ContactStore.Limits = ContactStore.Limits(),
+        blockLimits: BlockList.Limits = BlockList.Limits(),
         storeLag: Duration = .zero,
         base: any FileStore = InMemoryFileStore()
     ) {
@@ -40,13 +46,22 @@ final class World {
         let muteFiles = FaultInjectingFileStore()
         self.muteFiles = muteFiles
         mutes = MuteList(store: muteFiles, now: { clock.date })
+        // A clock of its own for the saves it never makes, so the world's clock waits only for the models.
+        blocks = BlockList(
+            store: InMemoryBlockListStore(),
+            limits: blockLimits,
+            clock: ManualClock(),
+            now: { clock.date }
+        )
+        let blocked = blocks.reader
         let lag = storeLag.timeInterval
         store = ContactStore(
             identity: Cast.person,
             profile: Profile(name: "Me"),
             files: files,
             limits: limits,
-            now: { clock.date - lag }
+            now: { clock.date - lag },
+            isBlocked: { blocked.isBlocked(PersonID($0)) }
         )
     }
 
@@ -76,6 +91,11 @@ final class World {
         )
         others[identity.id] = store
         return store
+    }
+
+    /// Blocks `identity`'s person in the app's block list, as another of the app's screens would.
+    func block(_ identity: Identity) async throws {
+        try await blocks.block(.person(PersonID(identity.id)))
     }
 
     /// Saves `identity`'s person as one of the person's contacts.
@@ -146,6 +166,7 @@ final class World {
     ) -> ContactListModel {
         ContactListModel(
             contacts: store,
+            blocks: blocks,
             delivery: delivery,
             policy: policy,
             clock: clock,
@@ -168,6 +189,7 @@ final class World {
             id: identity.id,
             ownIdentity: Cast.person.publicIdentity,
             contacts: store,
+            blocks: blocks,
             delivery: delivery,
             mutes: keepsMutes ? mutes : nil,
             policy: policy,
@@ -184,6 +206,7 @@ final class World {
             identity: Cast.person,
             profile: Profile(name: "Me"),
             contacts: store,
+            blocks: blocks.reader,
             format: format,
             delivery: delivery,
             policy: policy,

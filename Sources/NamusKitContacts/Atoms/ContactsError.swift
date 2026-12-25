@@ -42,17 +42,12 @@ public enum ContactsError: Error, Sendable, Hashable {
     /// Core Image or Core Graphics couldn't draw the QR code, for example short of memory. Not expected.
     case drawingFailed
 
-    /// The identity is your own: you can't ask, accept, block or add yourself, and a message from yourself means
-    /// nothing.
+    /// The identity is your own: you can't ask, accept or add yourself, and a message from yourself means nothing.
     case ownIdentity
 
-    /// You blocked them. Unblock them before you ask them.
+    /// You blocked them, by the app's block list the store asks. Unblock them before you ask them.
     case blocked
 
     /// There's nothing to act on: no pending request from them, or to them, or no contact with that ID.
     case notFound
-
-    /// The store blocks as many identities as its limit allows. Unblock someone first: the store never makes room by
-    /// quietly unblocking someone else.
-    case blockListFull
 }

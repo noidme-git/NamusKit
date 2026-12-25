@@ -2,6 +2,7 @@ import Foundation
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitModeration
 import NamusKitUI
 import Observation
 
@@ -20,7 +21,14 @@ import Observation
 ///   ``ContactMessageDelivery``.
 ///
 /// ```swift
-/// let invites = InviteModel(identity: identity, profile: profile, contacts: store, format: links, delivery: outbox)
+/// let invites = InviteModel(
+///     identity: identity,
+///     profile: profile,
+///     contacts: store,
+///     blocks: blocks.reader,
+///     format: links,
+///     delivery: outbox
+/// )
 /// let link = try invites.makeLink()
 /// ```
 ///
@@ -72,6 +80,7 @@ public final class InviteModel {
 
     let identity: Identity
     let contacts: ContactStore
+    let blocks: BlockList.Reader
     let handoff: MessageHandoff
     let stopwatch: Stopwatch
     let now: @Sendable () -> Date
@@ -95,7 +104,9 @@ public final class InviteModel {
     /// - Parameters:
     ///   - identity: The person's identity, which signs their invites.
     ///   - profile: What their invites tell people about them; nothing by default. Change it with ``profile``.
-    ///   - contacts: The person's contacts, requests and blocks.
+    ///   - contacts: The person's contacts and requests.
+    ///   - blocks: What the app's block list blocks, which shows whether the person blocked whoever an invite or a card
+    ///     is from, by their fingerprint's `PersonID`: the reader of the list the store's `isBlocked` asks.
     ///   - format: How the app's invite links look.
     ///   - delivery: Where the requests and acceptances the model makes go, for the app to deliver.
     ///   - policy: How long links and codes last, and whether a request with the shown code is accepted at once; by
@@ -108,6 +119,7 @@ public final class InviteModel {
         identity: Identity,
         profile: Profile = Profile(),
         contacts: ContactStore,
+        blocks: BlockList.Reader,
         format: InviteLinkFormat,
         delivery: any ContactMessageDelivery,
         policy: InvitePolicy = InvitePolicy(),
@@ -121,6 +133,7 @@ public final class InviteModel {
         self.identity = identity
         self.profile = profile
         self.contacts = contacts
+        self.blocks = blocks
         self.format = format
         self.policy = policy
         stopwatch = Stopwatch(clock)
@@ -211,11 +224,11 @@ public final class InviteModel {
         }
     }
 
-    /// How a screen shows whoever `card` is about, given the store's contents: a contact already, a request either
-    /// way, or a stranger, warned about when their name is like a contact's.
+    /// How a screen shows whoever `card` is about, given the store's contents and the app's block list: a contact
+    /// already, a request either way, or a stranger, warned about when their name is like a contact's.
     func person(for card: ContactCard, in snapshot: ContactStore.Snapshot) -> PersonSummary {
         let id = card.id
-        let isBlocked = snapshot.blockedIDs.contains(id)
+        let isBlocked = blocks.isBlocked(PersonID(id))
         if let contact = snapshot.contacts.first(where: { $0.id == id }) {
             return PersonSummary(contact, isBlocked: isBlocked, image: image(id))
         }
