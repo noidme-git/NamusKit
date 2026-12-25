@@ -30,6 +30,7 @@ extension SavedSearchRelayAlerts {
     ///
     /// - Throws: What the matcher's answer meant, when it didn't unregister a watch, which stays kept.
     private func withdraw() async throws(AreaPostError) {
+        log.debug("Withdrawing the watches")
         isWithdrawing = true
         defer { isWithdrawing = false }
         wanted = []
@@ -38,19 +39,22 @@ extension SavedSearchRelayAlerts {
         timer = nil
         await lastPass?.value
         readIfNeeded()
-        var failure: AreaPostError?
+        let count = registrations.count
+        var failures: [AreaPostError] = []
         for id in registrations.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
             do throws(AreaPostError) {
                 try await registrar.unregister(id.rawValue)
                 registrations[id] = nil
                 save()
             } catch {
-                failure = failure ?? error
+                failures.append(error)
             }
         }
-        if let failure {
+        if let failure = failures.first {
+            log.error("Couldn't withdraw \(failures.count) of \(count) watch(es): \(failure)")
             throw failure
         }
+        log.info("Withdrew \(count) watch(es)")
     }
 
     /// Reads the registrations the store keeps, the first time it's called: none when it keeps none, or keeps them in
@@ -62,7 +66,7 @@ extension SavedSearchRelayAlerts {
         do {
             registrations = try JSONDecoder().decode([SavedSearch.ID: Registration].self, from: data)
         } catch {
-            registrations = [:]
+            log.warning("The kept registrations can't be read, so each watch is registered afresh: \(error)")
         }
     }
 
@@ -75,7 +79,7 @@ extension SavedSearchRelayAlerts {
         do {
             store.save(try JSONEncoder().encode(registrations), to: storeKey)
         } catch {
-            // Dates and digests always encode; a store that kept the last good copy is left with it.
+            log.error("Couldn't keep the registrations: \(error)")
         }
     }
 }

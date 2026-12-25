@@ -161,10 +161,17 @@ public actor SavedSearchRelayAlerts {
             return
         }
         var wanted: [(id: SavedSearch.ID, watch: Watch)] = []
-        for search in searches where !wanted.contains(where: { $0.id == search.id }) {
+        var seen: Set<SavedSearch.ID> = []
+        var everywhere = 0
+        for search in searches where seen.insert(search.id).inserted {
             if let watch = watch(of: search) {
                 wanted.append((search.id, watch))
+            } else if search.alerts != .off {
+                everywhere += 1
             }
+        }
+        if everywhere > 0 {
+            log.debug("Left out \(everywhere) saved search(es) of everywhere, which no matcher watches")
         }
         self.wanted = wanted
         await runPass()
@@ -192,6 +199,7 @@ public actor SavedSearchRelayAlerts {
         let start = now()
         let wanted = wanted
         let wantedIDs = Set(wanted.map(\.id))
+        var unregistered = 0
         for id in registrations.keys.sorted(by: { $0.rawValue < $1.rawValue })
         where !wantedIDs.contains(id) && isDue(id, at: start) && !isWithdrawing {
             do throws(AreaPostError) {
@@ -199,12 +207,21 @@ public actor SavedSearchRelayAlerts {
                 registrations[id] = nil
                 retries[id] = nil
                 save()
+                unregistered += 1
             } catch {
                 retry(id, after: error)
             }
         }
+        var registered = 0
+        var again = 0
         for (id, watch) in wanted where isDue(id, at: start) && !isWithdrawing {
-            await keepUpToDate(id, watching: watch, at: start)
+            if let taken = await keepUpToDate(id, watching: watch, at: start) {
+                registered += 1
+                again += taken == .again ? 1 : 0
+            }
+        }
+        if registered + unregistered > 0 {
+            log.info("Registered \(registered) watch(es), \(again) of them again, and unregistered \(unregistered)")
         }
         retries = retries.filter { wantedIDs.contains($0.key) || registrations[$0.key] != nil }
         scheduleTimer()
@@ -214,7 +231,9 @@ public actor SavedSearchRelayAlerts {
     /// the app gives now, or it's due for renewal at `date`. A pass the app can't give just now leaves a watch the
     /// matcher keeps as it is, unless it's due; one it can't give for a watch that is due is tried again later. A
     /// watch the matcher keeps as it is owes nothing, so no try again is left waiting for it.
-    private func keepUpToDate(_ id: SavedSearch.ID, watching watch: Watch, at date: Date) async {
+    ///
+    /// - Returns: Which registration of the search the matcher took, or nil when it took none.
+    private func keepUpToDate(_ id: SavedSearch.ID, watching watch: Watch, at date: Date) async -> Taken? {
         let digest = watch.digest(kind: kind)
         let registration = registrations[id]
         let needsSending = registration.map { $0.watch != digest || date >= renewalDate(of: $0) } ?? true
@@ -223,16 +242,17 @@ public actor SavedSearchRelayAlerts {
             pass = try await pushPass(id)
         } catch {
             if needsSending {
-                retry(id, after: error)
+                retry(id, after: error, from: "The app gave no pass for a watch that's due")
             } else {
                 retries[id] = nil
+                log.debug("The app gave no pass, so a watch is kept as it is: \(error)")
             }
-            return
+            return nil
         }
         let passDigest = Data(SHA256.hash(data: pass))
         guard needsSending || registration?.pass != passDigest else {
             retries[id] = nil
-            return
+            return nil
         }
         do throws(AreaPostError) {
             try await registrar.register(
@@ -253,8 +273,10 @@ public actor SavedSearchRelayAlerts {
             )
             retries[id] = nil
             save()
+            return registration == nil ? .first : .again
         } catch {
             retry(id, after: error)
+            return nil
         }
     }
 
@@ -269,15 +291,20 @@ public actor SavedSearchRelayAlerts {
         return registration.expires.addingTimeInterval(-lifetime * policy.lifetimeLeftAtRenewal)
     }
 
-    /// Notes that the request for the search `id` failed with `error`, so it's tried again after the backoff's wait,
-    /// or as long as a matcher that rate-limits it asks, when that's longer.
-    private func retry(_ id: SavedSearch.ID, after error: any Error) {
+    /// Notes that what was due for the search `id` failed with `error`, so it's tried again after the backoff's wait,
+    /// or as long as a matcher that rate-limits it asks, when that's longer, and logs it as `what` failed.
+    private func retry(
+        _ id: SavedSearch.ID,
+        after error: any Error,
+        from what: StaticString = "A request to the matcher failed"
+    ) {
         let failures = (retries[id]?.failures ?? 0) + 1
         var wait = policy.retry.delay(afterFailures: failures, randomUnit: Double.random(in: 0..<1))
         if let error = error as? AreaPostError, case .rateLimited(let asked?) = error {
             wait = max(wait, asked)
         }
         retries[id] = Retry(failures: failures, date: now().addingTimeInterval(wait.timeInterval))
+        log.warning("\(public: what.description): \(error); it's tried again in \(wait)")
     }
 
     /// Waits for the next renewal or try again, then runs a pass; or waits for nothing when none is due.
@@ -303,6 +330,14 @@ public actor SavedSearchRelayAlerts {
     }
 
     // MARK: Records
+
+    /// Which registration of a search the matcher took.
+    enum Taken {
+        /// Its first, of a search it didn't keep.
+        case first
+        /// Another, of a search it kept: a renewal, or a changed watch or pass.
+        case again
+    }
 
     /// A watch the matcher keeps, as the alerts keep it: digests of what it was sent, never the watch itself, and
     /// when it was registered and ends.
