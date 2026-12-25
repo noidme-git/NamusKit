@@ -157,6 +157,17 @@ struct NostrListingServiceTests {
         #expect(await relays.sentEvents(to: FakeRelays.mirror).isEmpty)
     }
 
+    /// The pool sends no event the app's relay would refuse, as its published limits say: the change is refused as
+    /// the relay's own refusal would be, and isn't copied anywhere.
+    @Test func aChangeThePoolDidntSendToTheAppsRelayIsNotAllowedAndNothingIsMirrored() async throws {
+        await relays.makeUnreachable(FakeRelays.app)
+
+        await #expect(throws: ListingsError.notAllowed) {
+            try await service().create(in: Samples.bicycles, Samples.content(), key: Self.key)
+        }
+        #expect(await relays.sentEvents(to: FakeRelays.mirror).isEmpty)
+    }
+
     @Test func aListingTheRelayHoldsIsInReviewAndIsntMirrored() async throws {
         await relays.answer(FakeRelays.app, .refused(RelayReason("restricted: held for review")))
 

@@ -15,7 +15,7 @@ extension Relay {
     /// The relay logs an acceptance as info, a publish whose task was cancelled at debug, and every other outcome, a
     /// closed connection's included, as a warning: it's one relay's answer, which the caller can still make good by
     /// publishing again or to other relays. Whether the publish failed is for the caller to say and log, as a
-    /// ``RelayPool`` does with an error when no relay accepts.
+    /// ``RelayPool`` does with its verdict under a ``PublishPlan``, an error when the event is refused.
     public func publish(_ event: Event) async -> PublishOutcome {
         if case .closed(let reason) = connection.state {
             log.warning("""

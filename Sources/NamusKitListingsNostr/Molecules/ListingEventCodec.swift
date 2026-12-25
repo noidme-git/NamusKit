@@ -59,7 +59,7 @@ public struct ListingEventCodec: Sendable {
         let identifier = key.rawValue.utf8.count <= longest
             ? key.rawValue
             : Hex.encode(SHA256.hash(data: Data(key.rawValue.utf8)).prefix(20))
-        guard let address = EventAddress(kind: format.kind, author: author, identifier: identifier),
+        guard let address = Event.Address(kind: format.kind, author: author, identifier: identifier),
               let id = Listing.ID(rawValue: address.tagValue) else {
             preconditionFailure("A listing's address always fits its identifier.")
         }
@@ -67,8 +67,8 @@ public struct ListingEventCodec: Sendable {
     }
 
     /// The address of the listing `id`; nil when it isn't the address of a listing in this format.
-    public func address(of id: Listing.ID) -> EventAddress? {
-        EventAddress(tagValue: id.rawValue).flatMap { $0.kind == format.kind ? $0 : nil }
+    public func address(of id: Listing.ID) -> Event.Address? {
+        Event.Address(tagValue: id.rawValue).flatMap { $0.kind == format.kind ? $0 : nil }
     }
 
     /// The event that publishes `listing`, ready to sign by its owner, once it's checked.

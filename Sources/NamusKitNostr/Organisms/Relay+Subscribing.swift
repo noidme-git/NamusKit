@@ -187,6 +187,12 @@ extension Relay {
             return
         }
         channels[id] = channel
+        if event.expiration == .unreadable {
+            log.debug("""
+                Kept \(redacted: event.id.hexEncodedString()) as an event that doesn't expire: its expiration isn't a \
+                time
+                """)
+        }
         log.debug("Delivered \(redacted: event.id.hexEncodedString()) on \(redacted: id)")
         yield(.event(event, relay: url), to: id)
     }

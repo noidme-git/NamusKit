@@ -48,24 +48,22 @@ connection with ``Relay/stateUpdates()``.
 
 ## Publish an event
 
-Build an ``UnsignedEvent``, sign it, and publish it:
+Build an ``UnsignedEvent``, sign it, and publish it under a ``PublishPlan``, which says which relays must accept it:
 
 ```swift
 let note = try UnsignedEvent(author: key.publicKey, kind: .textNote, content: "Hello", createdAt: .now)
     .signed(with: key)
 
-let outcomes = await pool.publish(note)
-for (url, outcome) in outcomes {
-    switch outcome {
-    case .accepted: break
-    case .refused(let reason) where reason.code == .rateLimited: retryLater(on: url)
-    case .refused, .failed, .timedOut: report(url, outcome)
-    }
+let result = await pool.publish(note, plan: PublishPlan())
+switch result.verdict {
+case .accepted: break
+case .retry(let after): sendAgain(note, after: after)
+case .held, .remake, .refused, .refusedLocally: report(result.verdict)
 }
 ```
 
-Each relay answers within its ``Relay/Configuration/publishTimeout``. A relay that drops its socket before it answers
-gets the event again on its next socket.
+Each relay answers within its ``Relay/Configuration/publishTimeout``, and ``PublishResult/outcomes`` holds each answer.
+A relay that drops its socket before it answers gets the event again on its next socket.
 
 ## Subscribe
 
@@ -99,7 +97,7 @@ let signer = LocalSigner(key)
 let message = UnsignedEvent.directMessage("See you at eight", from: signer.publicKey, to: [friend], createdAt: .now)
 for recipient in [friend, signer.publicKey] {
     let wrap = try await wrapping.wrap(message, for: recipient, sealedBy: signer, at: .now)
-    _ = await pool.publish(wrap)
+    _ = await pool.publish(wrap, plan: PublishPlan())
 }
 ```
 

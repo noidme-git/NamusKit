@@ -4,7 +4,7 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// Two relays, each on its own scripted server, in one pool with a clock of its own.
+/// Two relays, each on its own scripted server, in one pool with a clock of its own, its date at ``fixedNow``.
 private struct PoolHarness {
     let first = RelayHarness(url: relayURL)
     let second = RelayHarness(url: otherRelayURL)
@@ -12,7 +12,7 @@ private struct PoolHarness {
     let pool: RelayPool
 
     init() {
-        pool = RelayPool(relays: [first.relay, second.relay], clock: clock)
+        pool = RelayPool(relays: [first.relay, second.relay], clock: clock, now: { fixedNow })
     }
 
     /// Starts the pool, and returns both relays' sockets once both are open.
@@ -36,13 +36,13 @@ struct RelayPoolTests {
         let (first, second) = try await harness.open()
         let event = try makeEvent()
 
-        let publishing = Task { await harness.pool.publish(event) }
+        let publishing = Task { await harness.pool.publish(event, plan: PublishPlan()) }
         #expect(try await first.nextClientMessage() == .event(event))
         #expect(try await second.nextClientMessage() == .event(event))
         first.acknowledge(event)
         second.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: RelayReason("rate-limited: wait")))
 
-        let outcomes = await publishing.value
+        let outcomes = await publishing.value.outcomes
         #expect(outcomes == [
             relayURL: .accepted(RelayReason("")),
             otherRelayURL: .refused(RelayReason("rate-limited: wait"))
@@ -55,11 +55,11 @@ struct RelayPoolTests {
         let event = try makeEvent()
         let unknown = URL(string: "wss://unknown.example.com")!
 
-        let publishing = Task { await harness.pool.publish(event, to: [relayURL, unknown]) }
+        let publishing = Task { await harness.pool.publish(event, plan: PublishPlan(relays: [relayURL, unknown])) }
         #expect(try await first.nextClientMessage() == .event(event))
         first.acknowledge(event)
 
-        #expect(await publishing.value == [relayURL: .accepted(RelayReason(""))])
+        #expect(await publishing.value.outcomes == [relayURL: .accepted(RelayReason(""))])
         #expect(harness.second.relay.session.withState { $0.unanswered.isEmpty })
     }
 
@@ -68,14 +68,15 @@ struct RelayPoolTests {
         let (first, second) = try await harness.open()
         let event = try makeEvent()
 
-        let publishing = Task { await harness.pool.publish(event) }
+        let publishing = Task { await harness.pool.publish(event, plan: PublishPlan()) }
         #expect(try await first.nextClientMessage() == .event(event))
         #expect(try await second.nextClientMessage() == .event(event))
         first.acknowledge(event)
         #expect(await eventually { harness.second.clock.pendingWaits.contains(.seconds(10)) })
         harness.second.clock.advance(by: .seconds(10))
 
-        #expect(await publishing.value == [relayURL: .accepted(RelayReason("")), otherRelayURL: .timedOut])
+        let outcomes = await publishing.value.outcomes
+        #expect(outcomes == [relayURL: .accepted(RelayReason("")), otherRelayURL: .timedOut])
     }
 
     @Test func aSubscriptionDeliversEachEventOnceWhicheverRelaySendsIt() async throws {
@@ -176,7 +177,7 @@ struct RelayPoolTests {
         var updates = try await pool.subscribe(to: [Filter()]).makeAsyncIterator()
         #expect(await updates.next() == .endOfStoredEvents)
         #expect(await updates.next() == nil)
-        #expect(await pool.publish(try makeEvent()).isEmpty)
+        #expect(await pool.publish(try makeEvent(), plan: PublishPlan()).outcomes.isEmpty)
     }
 
     @Test func relaysAreKeptOnePerURL() async {
@@ -247,5 +248,38 @@ struct RelayPoolTests {
         let socket = try await harness.server.nextSocket()
         socket.accept()
         await harness.relay.waitUntil { $0 == .open }
+    }
+}
+
+/// The deprecated `publish(_:to:)`, kept for one minor as a forwarder over `publish(_:plan:)`: its dictionary of each
+/// relay's answer, through a plan of the relays it names.
+extension RelayPoolTests {
+    @available(*, deprecated, message: "It checks publish(_:to:), which forwards to publish(_:plan:) for one minor")
+    @Test func theDeprecatedPublishKeepsItsDictionaryOfEachRelaysAnswer() async throws {
+        let harness = PoolHarness()
+        let (first, second) = try await harness.open()
+        let event = try makeEvent()
+        let unknown = try #require(URL(string: "wss://unknown.example.com"))
+
+        let publishing = Task { await harness.pool.publish(event, to: [relayURL, otherRelayURL, unknown]) }
+        #expect(try await first.nextClientMessage() == .event(event))
+        #expect(try await second.nextClientMessage() == .event(event))
+        first.acknowledge(event)
+        second.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: RelayReason("blocked: not here")))
+
+        #expect(await publishing.value == [
+            relayURL: .accepted(RelayReason("")),
+            otherRelayURL: .refused(RelayReason("blocked: not here"))
+        ])
+    }
+
+    @available(*, deprecated, message: "It checks publish(_:to:), which forwards to publish(_:plan:) for one minor")
+    @Test func theDeprecatedPublishSendsNoEventAPlanWouldnt() async throws {
+        // The relay never starts, so an event sent to it fails at once, and one that isn't sent has no answer.
+        let pool = RelayPool(relays: [RelayHarness(url: relayURL).relay], clock: ManualClock(), now: { fixedNow })
+        let expired = try makeEvent(tags: [.expiration(fixedNow.addingTimeInterval(-60))])
+
+        #expect(await pool.publish(expired).isEmpty)
+        #expect(await pool.publish(try makeEvent()) == [relayURL: .failed(.stopped)])
     }
 }
