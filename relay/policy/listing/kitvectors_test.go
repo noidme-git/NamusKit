@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/catalogue"
+	"github.com/noidme-git/NamusKit/relay/geohash"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/chain"
@@ -180,4 +181,96 @@ func checkDeletes(t *testing.T, event nostr.Event, want []string) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("the deletion takes down %q; the kit says %q", got, want)
 	}
+}
+
+// areaPostKind is the kind of the area posts the kit's area tags are written on, a kind whose codec writes no tags
+// of its own. GeoChain reads the cells alone, whatever the kind.
+const areaPostKind nostr.Kind = 1
+
+// areaTagsInput is a post the kit writes area tags for: its cell, the shortest and longest lengths of its chain, its
+// topics, its labels and their namespace, and its key and expiry when it has them.
+type areaTagsInput struct {
+	Operation  string          `json:"operation"`
+	Cell       string          `json:"cell"`
+	Shortest   int             `json:"shortest"`
+	Longest    int             `json:"longest"`
+	Topics     json.RawMessage `json:"topics"`
+	Labels     json.RawMessage `json:"labels"`
+	Namespace  json.RawMessage `json:"namespace"`
+	Key        json.RawMessage `json:"key"`
+	Expiration json.RawMessage `json:"expiration"`
+}
+
+// areaTagsExpect is the post's tags, in the kit's order.
+type areaTagsExpect struct {
+	Tags [][]string `json:"tags"`
+}
+
+// casesOf are the cases of the kit's area whose input's operation is operation, failing t when there are none.
+func casesOf(t *testing.T, area, operation string) vectors.Area {
+	t.Helper()
+	read := vectors.Require(t, area)
+	var found []vectors.Case
+	for _, c := range read.Cases {
+		var input struct {
+			Operation string `json:"operation"`
+		}
+		if err := json.Unmarshal(c.Input, &input); err != nil {
+			t.Fatalf("case %q: its operation: %v", c.Name, err)
+		}
+		if input.Operation == operation {
+			found = append(found, c)
+		}
+	}
+	if len(found) == 0 {
+		t.Fatalf("the %s area has no %s cases", area, operation)
+	}
+	read.Cases = found
+	return read
+}
+
+// areaChain is a GeoChain over cells of shortest to longest, requiring all of them, failing t when it can't make it.
+func areaChain(t *testing.T, shortest, longest int) *listing.GeoChain {
+	t.Helper()
+	r, err := listing.NewGeoChain(listing.GeoChainConfig{Kinds: []nostr.Kind{areaPostKind},
+		Lengths: [2]int{shortest, longest}, All: true})
+	if err != nil {
+		t.Fatalf("NewGeoChain over %d to %d: %v", shortest, longest, err)
+	}
+	return r
+}
+
+// GeoChain takes every chain of cells the kit writes on a post, at the lengths the kit writes it at, each required;
+// and the lengths agree to the one at both ends: a rule that takes one length fewer refuses the chain's cell at that
+// end, and one that requires one length more finds a cell missing, wherever such a rule's lengths are a cell's. The
+// kit has written the area, so a run without it fails.
+func TestAreaTagsVectors(t *testing.T) {
+	casesOf(t, "area-tags", "tags").Run(t, func(t *testing.T, c vectors.Case) {
+		var input areaTagsInput
+		var expect areaTagsExpect
+		c.Decode(t, &input, &expect)
+		post := seller.Input(nostr.Event{CreatedAt: now.Unix(), Kind: areaPostKind, Tags: expect.Tags}, now)
+		if v, has := check(areaChain(t, input.Shortest, input.Longest), post); has {
+			t.Fatalf("GeoChain over %d to %d answered %v; want the chain taken", input.Shortest, input.Longest, v)
+		}
+		outside := refusal(cellWords, "geochain.cell", "g")
+		missing := refusal(missingWords, "geochain.missing", "g")
+		neighbours := []struct {
+			shortest, longest int
+			want              policy.Verdict
+		}{
+			{input.Shortest + 1, input.Longest, outside},
+			{input.Shortest, input.Longest - 1, outside},
+			{input.Shortest - 1, input.Longest, missing},
+			{input.Shortest, input.Longest + 1, missing},
+		}
+		for _, n := range neighbours {
+			if n.shortest < 1 || n.shortest > n.longest || n.longest > geohash.MaxLength {
+				continue
+			}
+			if v, has := check(areaChain(t, n.shortest, n.longest), post); !has || v != n.want {
+				t.Fatalf("GeoChain over %d to %d answered %v, %v; want %v", n.shortest, n.longest, v, has, n.want)
+			}
+		}
+	})
 }

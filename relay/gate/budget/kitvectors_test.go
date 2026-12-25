@@ -2,6 +2,7 @@ package budget_test
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"testing"
 
@@ -25,34 +26,41 @@ type coveringExpect struct {
 	Cells []string `json:"cells"`
 }
 
-// coveringsWithCells are the geohash area's coverings that make cells: what an area read asks for in #g. A covering
-// past its limit makes none, and a client reads at a coarser length instead.
-func coveringsWithCells(t *testing.T) vectors.Area {
+// casesOf are the cases of the kit's area whose input's operation is operation, failing t when there are none.
+func casesOf(t *testing.T, area, operation string) vectors.Area {
 	t.Helper()
-	area := vectors.Require(t, "geohash")
-	var coverings []vectors.Case
-	for _, c := range area.Cases {
+	read := vectors.Require(t, area)
+	var found []vectors.Case
+	for _, c := range read.Cases {
 		var input struct {
 			Operation string `json:"operation"`
-		}
-		var expect struct {
-			Cells []string `json:"cells"`
 		}
 		if err := json.Unmarshal(c.Input, &input); err != nil {
 			t.Fatalf("case %q: its operation: %v", c.Name, err)
 		}
-		if err := json.Unmarshal(c.Expect, &expect); err != nil {
-			t.Fatalf("case %q: its cells: %v", c.Name, err)
-		}
-		if input.Operation == "covering" && expect.Cells != nil {
-			coverings = append(coverings, c)
+		if input.Operation == operation {
+			found = append(found, c)
 		}
 	}
-	if len(coverings) == 0 {
-		t.Fatal("the geohash area has no covering that makes cells")
+	if len(found) == 0 {
+		t.Fatalf("the %s area has no %s cases", area, operation)
 	}
-	area.Cases = coverings
-	return area
+	read.Cases = found
+	return read
+}
+
+// coveringsWithCells are the geohash area's coverings that make cells: what an area read asks for in #g. A covering
+// past its limit makes none, and a client reads at a coarser length instead.
+func coveringsWithCells(t *testing.T) vectors.Area {
+	t.Helper()
+	coverings := casesOf(t, "geohash", "covering")
+	coverings.Cases = slices.DeleteFunc(coverings.Cases, func(c vectors.Case) bool {
+		var expect struct {
+			Cells []string `json:"cells"`
+		}
+		return json.Unmarshal(c.Expect, &expect) == nil && expect.Cells == nil
+	})
+	return coverings
 }
 
 // areaReadLimits are the design's read budget: each #g value a cell, and 64 values a filter, the most a covering's
@@ -79,6 +87,76 @@ func TestCoveringCellsVectors(t *testing.T) {
 		read.Tags = map[string][]string{"g": misspelt}
 		if got := connection.Read("area", read); got.Refusal != budget.NotACell {
 			t.Fatalf("Read with the last cell misspelt = %+v; want %s", got, budget.NotACell)
+		}
+	})
+}
+
+// areaFilterInput is a read of an area the kit makes filters for: the cover's cells, none for everywhere, the kinds,
+// topics and labels, the most values a filter may hold, and the authors, the dates and the limit when the read sets
+// them.
+type areaFilterInput struct {
+	Operation              string   `json:"operation"`
+	Cells                  []string `json:"cells"`
+	Kinds                  []int    `json:"kinds"`
+	Topics                 []string `json:"topics"`
+	Labels                 []string `json:"labels"`
+	MaximumValuesPerFilter int      `json:"maximumValuesPerFilter"`
+	Authors                []string `json:"authors"`
+	Since                  *int64   `json:"since"`
+	Until                  *int64   `json:"until"`
+	Limit                  *int64   `json:"limit"`
+}
+
+// areaFilterExpect is the read's filters, in the kit's order, each as a REQ carries it.
+type areaFilterExpect struct {
+	Filters []json.RawMessage `json:"filters"`
+}
+
+// A read budget that publishes the most values a filter holds as the kit was told it, and checks each #g value as a
+// cell, takes every read the kit makes of an area: each filter as a REQ carries it, which ParseFilter reads, its cells
+// and the values in all its lists within the number. The same read with a cell misspelt, the last cell of its last
+// filter that has cells, is refused as no cell; a read of everywhere has none. The kit's list of filters may be longer
+// than a relay's max_filters, and a client sends it over as many requests as that needs, so the test leaves the
+// filters per request unbounded. The kit has written the area, so a run without it fails.
+func TestAreaFiltersVectors(t *testing.T) {
+	casesOf(t, "area-tags", "filters").Run(t, func(t *testing.T, c vectors.Case) {
+		var input areaFilterInput
+		var expect areaFilterExpect
+		c.Decode(t, &input, &expect)
+		filters := make([]nostr.Filter, len(expect.Filters))
+		for index, raw := range expect.Filters {
+			filter, err := nostr.ParseFilter(raw)
+			if err != nil {
+				t.Fatalf("filter %d: ParseFilter: %v", index, err)
+			}
+			filters[index] = filter
+		}
+		limits := budget.Limits{ValuesPerFilter: input.MaximumValuesPerFilter, GeohashCells: true}
+		if got := limits.Limitation().MaxFilterValues; got != input.MaximumValuesPerFilter {
+			t.Fatalf("the budget publishes %d values a filter; the kit was told %d", got, input.MaximumValuesPerFilter)
+		}
+		b, _ := newBudget(t, limits)
+		connection := open(t, b, home)
+		if got := connection.Read("area", filters...); got != (budget.Decision{}) {
+			t.Fatalf("Read of the kit's %d filters = %+v; want it taken", len(filters), got)
+		}
+		withCells := -1
+		for index, filter := range filters {
+			if len(filter.Tags["g"]) > 0 {
+				withCells = index
+			}
+		}
+		if withCells < 0 {
+			return
+		}
+		cells := slices.Clone(filters[withCells].Tags["g"])
+		last := cells[len(cells)-1]
+		cells[len(cells)-1] = last[:len(last)-1] + "a"
+		misspelt := slices.Clone(filters)
+		misspelt[withCells].Tags = maps.Clone(filters[withCells].Tags)
+		misspelt[withCells].Tags["g"] = cells
+		if got := connection.Read("area", misspelt...); got.Refusal != budget.NotACell {
+			t.Fatalf("Read with a cell misspelt = %+v; want %s", got, budget.NotACell)
 		}
 	})
 }
