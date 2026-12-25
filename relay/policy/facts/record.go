@@ -71,8 +71,8 @@ func (s *Store) compactWhenDue() {
 }
 
 // compact replaces the journal's lines with a snapshot of the facts, which leaves out the held events that have
-// lapsed. A snapshot that fails puts off the next try, as the backoff paces them; one that works resets the backoff,
-// which ends the wait. The caller holds the lock.
+// lapsed. A snapshot that fails tells the backoff, which paces the tries; one that works resets it, which ends the
+// wait. The caller holds the lock.
 func (s *Store) compact() error {
 	s.state.prune(s.now())
 	written := 0
@@ -114,8 +114,13 @@ func (b *backoff) due() bool {
 	return b.waited >= b.wait
 }
 
-// failed records that a try failed: the next is due after twice the last wait, from one write up to the bound.
+// failed records that a try failed: the next is due after twice the last wait, from one write up to the bound. A try
+// made before it was due, as a moderator's decision makes one, leaves the pacing as it was: the writes made since the
+// last try that was due still bring the next.
 func (b *backoff) failed() {
+	if !b.due() {
+		return
+	}
 	b.wait, b.waited = min(max(2*b.wait, 1), b.bound), 0
 }
 

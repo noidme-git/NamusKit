@@ -24,8 +24,9 @@
 // again at the next write, then two writes on, then four, the wait doubling up to Options.Bound writes, and a snapshot
 // that works ends the wait. So once the disk takes writes again, the journal soon catches up, and a disk that keeps
 // refusing costs one snapshot for each Options.Bound writes, not one for each write. A moderator's decision tries a
-// snapshot at once. A journal that holds Options.Bound lines, and twice the lines a snapshot of the facts takes, is
-// compacted to that snapshot, so it grows with the facts, not with the writes.
+// snapshot at once, since it has to be recorded to count; if that try comes before one is due and fails, it puts off
+// no other. A journal that holds Options.Bound lines, and twice the lines a snapshot of the facts takes, is compacted
+// to that snapshot, so it grows with the facts, not with the writes.
 //
 // It logs nothing but what it recovers from, through Options.Log, and never a key, an ID, an address or what an event
 // holds.

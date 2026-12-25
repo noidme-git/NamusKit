@@ -422,3 +422,89 @@ func checkLogGivesNoFact(t *testing.T, logged []string, dir string) {
 		}
 	}
 }
+
+func TestRefusedDecisionsPutOffNoSnapshotTry(t *testing.T) {
+	tests := []struct {
+		name      string
+		bound     int
+		decisions int // the approvals the disk refuses
+		after     int // the writes once the disk takes writes again
+	}{
+		{"bound 64, six approvals refused, eight writes after", 64, 6, 8},
+		// A moderator works through a review queue while the disk is full.
+		{"the default bound, fourteen approvals refused, 300 writes after", facts.DefaultBound, 14, 300},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			clock := testkit.NewManualClock(noon)
+			o := options(t.TempDir(), clock)
+			o.Bound = test.bound
+			disk := &failingFiles{Files: journal.SystemFiles()}
+			o.Files = disk
+			store := open(t, o)
+			var queue []string
+			for index := range test.decisions {
+				in := bob.Input(listing("item "+strconv.Itoa(index), index+1),
+					start.Add(time.Duration(index+1)*time.Minute))
+				store.Hold(in, heldReasons)
+				queue = append(queue, in.Event.ID)
+			}
+			// The disk refuses a write, and then each approval, which tries a snapshot at once, whether or not one is
+			// due: from the refused write on, every write is in memory alone until a snapshot works.
+			disk.failing = true
+			store.SetAddress(addressOf(carol, "refused"), policy.AddressFacts{Category: "homes"})
+			for _, id := range queue {
+				if _, err := store.Approve(id); !errors.Is(err, errDiskFull) {
+					t.Fatalf("an approval on a full disk: %v, want its error", err)
+				}
+			}
+			// The disk takes writes again. The tries the writes were due go on as paced, so one comes within a few
+			// writes and puts every write since the refused one in the journal.
+			disk.failing = false
+			for index := range test.after {
+				store.SetAddress(addressOf(carol, strconv.Itoa(index)), policy.AddressFacts{Category: "homes"})
+			}
+			if err := store.Close(); err != nil {
+				t.Fatalf("Close: %v", err)
+			}
+			again := open(t, options(o.Dir, clock))
+			if kept, made := again.Live(carol.Signer.PublicKey(), "homes"), test.after+1; kept != made {
+				t.Errorf("after a restart %d of carol's %d addresses are kept, want all: each refused approval put "+
+					"off the next snapshot try", kept, made)
+			}
+		})
+	}
+}
+
+func TestADecisionOnceTheDiskTakesWritesAgainIsRecordedAtOnce(t *testing.T) {
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock)
+	o.Bound = 64
+	disk := &failingFiles{Files: journal.SystemFiles()}
+	o.Files = disk
+	store := open(t, o)
+	bike := bob.Input(listing("bike", 1), start.Add(time.Minute))
+	store.Hold(bike, heldReasons)
+	// The disk refuses forty writes: the snapshots tried at the 2nd, 3rd, 5th, 9th, 17th and 33rd fail, and the next
+	// is due 32 writes after the last.
+	disk.failing = true
+	for index := range 40 {
+		store.SetAddress(addressOf(carol, strconv.Itoa(index)), policy.AddressFacts{Category: "homes"})
+	}
+	// The disk takes writes again. A moderator's approval doesn't wait for that try: it has to be recorded to count,
+	// so it tries a snapshot at once, which puts every write before it in the journal.
+	disk.failing = false
+	if _, err := store.Approve(bike.Event.ID); err != nil {
+		t.Fatalf("Approve once the disk takes writes again: %v", err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	again := open(t, options(o.Dir, clock))
+	if !again.Approved(bike.Event.ID) {
+		t.Error("after a restart the approval is gone")
+	}
+	if live := again.Live(carol.Signer.PublicKey(), "homes"); live != 40 {
+		t.Errorf("after a restart %d of carol's 40 addresses are kept, want all", live)
+	}
+}
