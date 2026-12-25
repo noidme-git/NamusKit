@@ -61,15 +61,18 @@ python3 -I -B Tools/publish-guard/guard.py tree --checkout .  # the Tools job's 
 swift test --package-path Tools/namus                         # the macOS job's last step
 ```
 
-For the relay module, run the Relay job's steps from the repository's root, with Go 1.26 or later:
+For the relay module, run the Relay job's steps from the repository's root, with Go 1.26 or later. They run in a
+subshell, so `GOFLAGS` is set for them alone, as in the job, and not for the go commands you run after them:
 
 ```sh
-export GOFLAGS=-mod=readonly                          # no step changes go.mod or go.sum
-gofmt -l relay                                        # lists nothing when every Go file is as gofmt writes it
-go mod download && go mod verify                      # the dependencies are as go.sum records them
-GOWORK=off go -C relay list -deps -test ./... > /dev/null   # go.sum is whole without go.work
-go vet ./relay/...
-go test -race ./relay/...
+(
+  export GOFLAGS=-mod=readonly                        # no step changes go.mod or go.sum
+  gofmt -l relay                                      # lists nothing when every Go file is as gofmt writes it
+  go mod download && go mod verify                    # the dependencies are as go.sum records them
+  GOWORK=off go -C relay list -deps -test ./... > /dev/null   # go.sum is whole without go.work
+  go vet ./relay/...
+  go test -race ./relay/...
+)
 ```
 
 `Tools/release-gate/run.sh` runs its own tests and the word check, then the whole suite with `NAMUSKIT_RELEASE_GATE=1`
