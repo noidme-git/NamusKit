@@ -111,6 +111,37 @@ func TestTheJournalGrowsToTwiceItsFactsBeforeACompaction(t *testing.T) {
 	}
 }
 
+func TestALapsedTallyIsForgottenAtACompaction(t *testing.T) {
+	// alice's new listings today, which lapse at midnight, and bob's listings accepted, which never lapse.
+	aliceToday, bobsFirsts := "quota:new:"+alice.Signer.PublicKey(), "hold:first:"+bob.Signer.PublicKey()
+	midnight := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock)
+	o.Bound = 4
+	store := open(t, o)
+	store.SetTally(aliceToday, policy.Tally{N: 2, Lapses: midnight})
+	store.SetTally(bobsFirsts, policy.Tally{N: 1})
+	clock.Advance(midnight.Sub(noon))
+	// One address written again and again: the journal grows past its bound and twice its facts, and is compacted.
+	for hour := range 8 {
+		store.SetAddress(addressOf(alice, "phone"), policy.AddressFacts{Category: "phones",
+			Expires: midnight.Add(time.Duration(hour+1) * time.Hour)})
+	}
+	if held := journalLines(t, o.Dir); held >= 10 {
+		t.Fatalf("the journal holds %d lines: it was never compacted", held)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	reopened := open(t, o)
+	if got := reopened.Tally(aliceToday); got != (policy.Tally{}) {
+		t.Errorf("after a compaction past its lapse, the day's tally comes back %+v, want none", got)
+	}
+	if got, want := reopened.Tally(bobsFirsts), (policy.Tally{N: 1}); got != want {
+		t.Errorf("a tally that never lapses comes back %+v, want %+v", got, want)
+	}
+}
+
 // failingFiles are the system's files, whose writes fail while failing is set, as a full disk's do, and whose renames
 // fail while renamesFail is set, as in a folder the store may no longer change. Refused counts what they refused.
 type failingFiles struct {

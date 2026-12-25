@@ -26,7 +26,8 @@
 // refusing costs one snapshot for each Options.Bound writes, not one for each write. A moderator's decision tries a
 // snapshot at once, since it has to be recorded to count; if that try comes before one is due and fails, it puts off
 // no other. A journal that holds Options.Bound lines, and twice the lines a snapshot of the facts takes, is compacted
-// to that snapshot, so it grows with the facts, not with the writes.
+// to that snapshot, so it grows with the facts, not with the writes. A snapshot leaves out the tallies that have
+// lapsed, as it does the held events, so the daily tallies of days gone by don't build up.
 //
 // It logs nothing but what it recovers from, through Options.Log, and never a key, an ID, an address or what an event
 // holds.
@@ -158,8 +159,8 @@ func (s *Store) Address(a nostr.Address) (policy.AddressFacts, bool) {
 	return kept, found
 }
 
-// Tally is the tally a rule keeps by name; the zero Tally when the store keeps none. The store keeps a tally, lapsed or
-// not, until a rule records it again.
+// Tally is the tally kept by name, as a rule last set it, lapsed or not; the zero Tally when the store keeps none, as
+// once a compaction forgot it after it lapsed.
 func (s *Store) Tally(name string) policy.Tally {
 	s.lock.Lock()
 	defer s.lock.Unlock()

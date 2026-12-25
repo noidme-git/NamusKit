@@ -266,6 +266,10 @@ func TestProfileFaults(t *testing.T) {
 			`{"v": 1, "reasons": {"failed": "\t", "held": "held [hold.x]"}, "rules": [{"rule": "count"}]}`,
 			strict.Errors{{Path: "$.reasons.failed", Problem: strict.Problem(chain.BadFailedWords)},
 				{Path: "$.reasons.held", Problem: strict.Problem(chain.BadHeldWords)}}},
+		{"other types answered neither way", `{"v": 1, "otherTypes": "ignore", "rules": [{"rule": "count"}]}`,
+			strict.Errors{{Path: "$.otherTypes", Problem: profile.UnknownOtherTypes}}},
+		{"other types answered in another case", `{"v": 1, "otherTypes": "Silent", "rules": [{"rule": "count"}]}`,
+			strict.Errors{{Path: "$.otherTypes", Problem: profile.UnknownOtherTypes}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -292,6 +296,31 @@ func TestProfileBuilds(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			if c, err := build(test.text); c == nil || err != nil {
 				t.Errorf("got %v, %v, want a chain", c, err)
+			}
+		})
+	}
+}
+
+// A profile says how its relay's plugin answers a request of a type other than "new": it refuses it unless the
+// profile says "silent", the instance's choice, when it leaves it unanswered.
+func TestAProfileSaysWhetherItsPluginAnswersOtherTypes(t *testing.T) {
+	tests := []struct {
+		name    string
+		text    string
+		answers bool
+	}{
+		{"left out", `{"v": 1, "rules": [{"rule": "count"}]}`, true},
+		{"refused", `{"v": 1, "otherTypes": "reject", "rules": [{"rule": "count"}]}`, true},
+		{"unanswered", `{"v": 1, "otherTypes": "silent", "rules": [{"rule": "count"}]}`, false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			loaded, err := profile.Load(fstest.MapFS{"p.json": {Data: []byte(test.text)}}, "p.json")
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if got := loaded.AnswersOtherTypes(); got != test.answers {
+				t.Errorf("AnswersOtherTypes gives %v, want %v", got, test.answers)
 			}
 		})
 	}

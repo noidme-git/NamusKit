@@ -11,15 +11,23 @@ import (
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
-// Version is what a Quota reads of one version of an item, through the program's reader: the slot it takes, and when
-// it says its item was first published.
-type Version struct {
-	// Category is the category whose slot the version takes, such as a listing's category in a marketplace's
-	// catalogue; empty when it takes none, as a sold or closed item takes none, so its slot is free.
-	Category string
-	// Published is when the version says its item was first published, as a published_at tag gives it; the zero
-	// Time when it doesn't say.
-	Published time.Time
+// Reader is how a Quota reads the versions of its items: the program's own reader of the events its profile counts,
+// such as its listings' reader and catalogue.
+type Reader struct {
+	// Published is when a version says its item was first published, as a published_at tag gives it; the zero Time
+	// when it doesn't say. It mustn't be nil.
+	Published func(nostr.Event) time.Time
+	// Category is the category whose slot a version takes, such as a listing's category in a marketplace's
+	// catalogue; empty when it takes none, as a sold or closed item takes none, so its slot is free. Nil when the
+	// program names no categories, as one with no catalogue: then no version takes a slot, so a Quota refuses the caps
+	// that bind only versions that take one (NoCategories).
+	Category func(nostr.Event) string
+}
+
+// version is what a Quota reads of one version of an item with its Reader.
+type version struct {
+	category  string    // the category whose slot it takes; empty for none
+	published time.Time // when it says its item was first published; the zero Time when it doesn't say
 }
 
 // QuotaConfig configures a Quota. Its fields' JSON names are its options' in a profile. Each cap is nil for none,
@@ -114,6 +122,9 @@ const (
 	BadAge strict.Problem = "an age that isn't longer than no time"
 	// NoMost is a new key's cap that doesn't say how many new items it takes a day.
 	NoMost strict.Problem = "no most: a new key's cap says how many new items it takes a day"
+	// NoCategories is a cap that binds only versions that take a slot in a category, a key's live items in each, an
+	// item's edits or its renewals, in a quota whose Reader names no categories, so it would bind nothing.
+	NoCategories strict.Problem = "no categories: this cap binds only versions that take a slot in one"
 )
 
 // Quota is the rule that caps what each key may keep and change. It reads the versions of the items of its kinds, and
@@ -155,7 +166,7 @@ const (
 type Quota struct {
 	id       string
 	kinds    []nostr.Kind
-	read     func(nostr.Event) Version
+	read     Reader
 	active   *int
 	fresh    *int          // the day's cap on a new key's new items
 	young    time.Duration // how long a key stays new; with fresh
@@ -190,14 +201,15 @@ type tally struct {
 	tally policy.Tally
 }
 
-// NewQuota makes the Quota c configures, reading the versions of its items with read, which mustn't be nil. It
-// refuses, as a strict.Errors: no kinds (NoKinds, at $.kinds), or one whose events have no address (BadKind, at its
-// path); no cap (NoCaps, at $); a cap below 0 (BadMost, at its path); and a new key's cap with no age (NoAge) or one
-// that isn't longer than no time (BadAge), at $.newKey.youngerThan, or with no most (NoMost) or one below 0
-// (BadMost), at $.newKey.newPerDay.
-func NewQuota(c QuotaConfig, read func(nostr.Event) Version) (*Quota, error) {
-	if read == nil {
-		panic("quota: NewQuota needs a reader")
+// NewQuota makes the Quota c configures, reading the versions of its items with read, whose Published mustn't be nil.
+// It refuses, as a strict.Errors: no kinds (NoKinds, at $.kinds), or one whose events have no address (BadKind, at
+// its path); no cap (NoCaps, at $); a cap below 0 (BadMost, at its path); with a read that names no categories, a cap
+// on a key's live items in each category, an item's edits a day or its renewals (NoCategories, at its path); and a
+// new key's cap with no age (NoAge) or one that isn't longer than no time (BadAge), at $.newKey.youngerThan, or with
+// no most (NoMost) or one below 0 (BadMost), at $.newKey.newPerDay.
+func NewQuota(c QuotaConfig, read Reader) (*Quota, error) {
+	if read.Published == nil {
+		panic("quota: NewQuota needs a reader of published dates")
 	}
 	var refusals strict.Collector
 	if len(c.Kinds) == 0 {
@@ -222,6 +234,19 @@ func NewQuota(c QuotaConfig, read func(nostr.Event) Version) (*Quota, error) {
 	} {
 		if each.most != nil && *each.most < 0 {
 			refusals.Refuse(each.path, BadMost)
+		}
+	}
+	if read.Category == nil { // no version takes a slot, so these caps bind nothing
+		for _, each := range []struct {
+			path string
+			most *int
+		}{
+			{"$.activePerCategory", c.ActivePerCategory}, {"$.editsPerAddressPerDay", c.EditsPerAddressPerDay},
+			{"$.renewalsPerAddress", c.RenewalsPerAddress},
+		} {
+			if each.most != nil {
+				refusals.Refuse(each.path, NoCategories)
+			}
 		}
 	}
 	q := &Quota{id: or(c.ID, "quota"), kinds: slices.Clone(c.Kinds), read: read, active: c.ActivePerCategory,
@@ -328,24 +353,24 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 	if known && !ev.Replaces(kept.Made.Unix(), kept.ID) {
 		return p // a version the relay drops, as it keeps a newer one, or a deletion made after it
 	}
-	v := q.read(ev)
+	v := q.versionOf(ev)
 	edit := known && !kept.Freed // a newer version of the item the relay keeps there, not the first of a new one
-	next := policy.AddressFacts{Category: v.Category, Published: v.Published, Expires: expiry(ev), Made: madeAt(ev),
+	next := policy.AddressFacts{Category: v.category, Published: v.published, Expires: expiry(ev), Made: madeAt(ev),
 		ID: ev.ID}
 	if edit {
 		next.Published, next.Renewals = kept.Published, kept.Renewals
 	}
-	if q.fixed && !v.Published.Equal(next.Published) {
+	if q.fixed && !v.published.Equal(next.Published) {
 		return refuse(p, nostr.Reason{Code: nostr.CodeBlocked, Words: q.words.Published, Rule: q.rule("published"),
 			Field: "published_at"})
 	}
 	holds := edit && kept.Category != "" && !lapsed(kept.Expires, in.Now)
-	takes := v.Category != "" && !(holds && kept.Category == v.Category)
-	if q.active != nil && takes && f.Live(ev.PubKey, v.Category) >= *q.active {
+	takes := v.category != "" && !(holds && kept.Category == v.category)
+	if q.active != nil && takes && f.Live(ev.PubKey, v.category) >= *q.active {
 		return refuse(p, nostr.Reason{Code: nostr.CodeBlocked, Words: q.words.Active, Rule: q.rule("active")})
 	}
 	if edit && !kept.Expires.IsZero() && (next.Expires.IsZero() || next.Expires.After(kept.Expires)) {
-		if q.renewals != nil && v.Category != "" && kept.Renewals >= *q.renewals {
+		if q.renewals != nil && v.category != "" && kept.Renewals >= *q.renewals {
 			return refuse(p, nostr.Reason{Code: nostr.CodeBlocked, Words: q.words.Renewals, Rule: q.rule("renewals")})
 		}
 		next.Renewals++
@@ -359,10 +384,19 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 	return p
 }
 
+// versionOf is what the quota's Reader reads of ev, a version of an item of its kinds: no category when it names none.
+func (q *Quota) versionOf(ev nostr.Event) version {
+	v := version{published: q.read.Published(ev)}
+	if q.read.Category != nil {
+		v.category = q.read.Category(ev)
+	}
+	return v
+}
+
 // countToday is p counting in, a version of an item of the quota's kinds, toward the quota's daily caps, on the facts
 // f, or refusing it, rate-limited, when it's over one: edit says it's a later version of an item the quota counted,
 // which the relay keeps at its address or holds a version of for review, and v is what the quota's reader read of it.
-func (q *Quota) countToday(p plan, in policy.Input, f policy.Facts, edit bool, v Version) plan {
+func (q *Quota) countToday(p plan, in policy.Input, f policy.Facts, edit bool, v version) plan {
 	ev := in.Event
 	if started := q.id + ":started:" + ev.PubKey; q.network != nil && f.Tally(started).N == 0 {
 		if !edit && in.Source.Network != "" { // the key's first item, which its network brings in
@@ -390,7 +424,7 @@ func (q *Quota) countToday(p plan, in policy.Input, f policy.Facts, edit bool, v
 		a, _ := ev.Address()
 		name := "edits:" + a.String()
 		n := q.today(f, name, in.Now)
-		if v.Category != "" && n >= *q.edits { // a version that takes no slot always passes, and counts
+		if v.category != "" && n >= *q.edits { // a version that takes no slot always passes, and counts
 			return q.later(p, in.Now, q.words.Edits, "edits")
 		}
 		q.add(&p, name, n, in.Now)
