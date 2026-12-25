@@ -23,6 +23,22 @@ struct StageTests {
         #expect(applied == [.hidden])
     }
 
+    /// No time passes in a test, and on iOS a window draws an animation where it stands: a call's controls, faded away
+    /// as they idled, were still drawn whole.
+    @Test("A stage draws a view where its animations end, as no time passes in a test")
+    func drawsWhereAnimationsEnd() throws {
+        func square(isShown: Bool) -> some View {
+            Color(ComponentDirection.red)
+                .frame(width: 10, height: 10)
+                .opacity(isShown ? 1 : 0)
+                .animation(.linear(duration: 60), value: isShown)
+        }
+        let stage = Stage(square(isShown: true))
+        stage.show(square(isShown: false))
+        let pixels = try #require(stage.draw().flatMap { Pixels($0) })
+        #expect(pixels.count(of: ComponentDirection.red, inColumns: 0..<pixels.width) == 0, "faded away")
+    }
+
     /// A red square over a navigation stack around a blue one, each running `onAppear` as it appears: what appears
     /// inside the stack is what `ImageRenderer` let go of outside an update.
     private static func withNavigationStack(onAppear: @escaping () -> Void) -> some View {

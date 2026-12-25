@@ -17,7 +17,7 @@ package final class Stage<Content: View> {
     /// Draws `content`.
     package init(_ content: Content) {
         #if os(iOS)
-        host = HostedView(content)
+        host = HostedView(content, scale: 1)
         #else
         renderer = ImageRenderer(content: content)
         update()
@@ -47,7 +47,7 @@ package final class Stage<Content: View> {
     @discardableResult
     package func draw() -> CGImage? {
         #if os(iOS)
-        host.image(scale: 1)
+        host.image()
         #else
         renderer.cgImage
         #endif

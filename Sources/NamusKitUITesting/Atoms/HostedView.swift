@@ -12,17 +12,30 @@ import UIKit
 /// glass holds and the system's parts with what they hold, and each layout runs the view's `onAppear`, `onChange` and
 /// `onDisappear`, as a screen's updates do. A test process has no app, so no scene: the window is made without one,
 /// which iOS 26 deprecates.
+///
+/// It's laid out as the Mac lays a view out, whatever device the tests run on: with no safe area, which on a phone
+/// takes in the status bar and the home indicator; in the regular size classes, where a phone's are compact whatever
+/// the width, so the width a view is given chooses its layout; and on the pixels it's drawn in, so its edges fall on
+/// them. No time passes in a test, so it's drawn where its animations end, as the Mac draws it: a window draws an
+/// animation where it stands, and a test that never waits would draw it there.
 @MainActor
 package final class HostedView<Content: View> {
     private let controller: UIHostingController<TopLeading<Content>>
     private let window = UIWindow(frame: .zero)
+    private let scale: Int?
 
-    /// Hosts `content`, laid out at its ideal size.
-    package init(_ content: Content) {
+    /// Hosts `content`, laid out at its ideal size, on the pixels of a drawing at `scale` pixels to the point, or of
+    /// the display where `scale` is nil.
+    package init(_ content: Content, scale: Int? = nil) {
+        self.scale = scale
         controller = UIHostingController(rootView: TopLeading(content: content))
         controller.sizingOptions = .intrinsicContentSize
-        // Laid out with no safe area, as on the Mac: a window's takes in the phone's status bar and home indicator.
         controller.safeAreaRegions = []
+        controller.traitOverrides.horizontalSizeClass = .regular
+        controller.traitOverrides.verticalSizeClass = .regular
+        if let scale {
+            controller.traitOverrides.displayScale = CGFloat(scale)
+        }
         controller.view.backgroundColor = .clear
         window.rootViewController = controller
         window.isHidden = false
@@ -56,9 +69,9 @@ package final class HostedView<Content: View> {
 
     /// The view as it draws once laid out as its state now stands, or nil when it has no size: from its top-leading
     /// corner, its ideal size to the nearest pixel, so its top and leading edges fall on the drawing's and its trailing
-    /// and bottom ones within half a pixel of them. It's drawn at `scale` pixels to the point, or at the display's own
-    /// scale where `scale` is nil, in sRGB with eight bits a channel.
-    package func image(scale: Int? = nil) -> CGImage? {
+    /// and bottom ones within half a pixel of them. It's drawn at the scale it's laid out for, in sRGB with eight bits
+    /// a channel.
+    package func image() -> CGImage? {
         let size = layOut()
         guard !controller.view.bounds.isEmpty else { return nil }
         let format = UIGraphicsImageRendererFormat.preferred()
@@ -77,12 +90,18 @@ package final class HostedView<Content: View> {
     }
 }
 
-/// `content` at the top-leading corner of the room it's given: where a drawing's edges are read.
+/// `content` at the top-leading corner of the room it's given, where a drawing's edges are read, with its animations
+/// turned off.
 private struct TopLeading<Content: View>: View {
     let content: Content
 
     var body: some View {
-        content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .transaction { transaction in
+                transaction.disablesAnimations = true
+                transaction.animation = nil
+            }
     }
 }
 #endif

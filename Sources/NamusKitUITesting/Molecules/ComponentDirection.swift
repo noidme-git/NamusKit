@@ -147,7 +147,11 @@ package enum ComponentDirection {
             height: height.map { Int($0) * 2 } ?? pixels.height - 2 * margin
         )
         #expect(pixels.isVisible(inside: frame), "\(family), \(direction)", sourceLocation: sourceLocation)
-        #expect(!pixels.isVisible(outside: frame), "\(family), \(direction)", sourceLocation: sourceLocation)
+        #expect(
+            !pixels.isVisible(outside: frame),
+            "\(family), \(direction): \(pixels.reach(past: frame))",
+            sourceLocation: sourceLocation
+        )
     }
 
     /// `view` drawn in `family`, light, in `direction`, and the middle column, from 0 to 1 across it, of its pixels in

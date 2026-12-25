@@ -47,7 +47,11 @@ package enum PhoneScreen {
             )
             let drawn = "\(family), \(direction), \(textSize)"
             #expect(pixels.isVisible(inside: screen), "\(drawn)", sourceLocation: sourceLocation)
-            #expect(!pixels.isVisible(outside: screen), "\(drawn)", sourceLocation: sourceLocation)
+            #expect(
+                !pixels.isVisible(outside: screen),
+                "\(drawn): \(pixels.reach(past: screen))",
+                sourceLocation: sourceLocation
+            )
         }
     }
 }

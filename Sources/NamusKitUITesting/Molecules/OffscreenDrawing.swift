@@ -3,6 +3,8 @@ import SwiftUI
 import NamusKitUI
 #if os(macOS)
 import AppKit
+#else
+import UIKit
 #endif
 
 /// Draws a view off screen, at its ideal size, for the tests that look at what the kit's views draw.
@@ -30,9 +32,9 @@ package enum OffscreenDrawing {
     /// It's drawn at `scale` pixels to the point, as a Retina display draws at 2, or at the display's own scale when
     /// `scale` is nil. The view is laid out in its ideal size rounded up to whole points, so it never has less room
     /// than it asks for: on the Mac where a scale is given, and the Mac draws that size; on iOS always. Text on iOS
-    /// makes a view's ideal size a fraction of a point, so iOS lays the view out from the top-leading corner, and draws
-    /// its ideal size to the nearest pixel (``HostedView/image(scale:)``). A view that changes its size as it's laid
-    /// out is drawn at the size it settles at.
+    /// makes a view's ideal size a fraction of a point, so iOS lays the view out on the drawing's pixels from the
+    /// top-leading corner, and draws its ideal size to the nearest pixel (``HostedView/image()``). A view that changes
+    /// its size as it's laid out is drawn at the size it settles at.
     package static func image(of view: some View, scale: Int? = nil) -> CGImage? {
         #if os(macOS)
         let host = NSHostingView(rootView: view)
@@ -44,7 +46,7 @@ package enum OffscreenDrawing {
         }
         return image(of: host, scale: scale)
         #else
-        return HostedView(view).image(scale: scale)
+        return HostedView(view, scale: scale).image()
         #endif
     }
 
@@ -99,6 +101,23 @@ package enum OffscreenDrawing {
             image(of: Text(verbatim: "Aa").font(.body).environment(\.dynamicTypeSize, textSize))?.width
         }
         return (width(.accessibility5) ?? 0) > (width(.large) ?? 0)
+    }
+
+    /// How large body text is drawn here at `textSize`, as a multiple of its size at the default text size: its point
+    /// size over its default one, about three times at the largest on iOS, which draws Dynamic Type; one at every size
+    /// on the Mac, which doesn't. A test holds what grows with the type, such as how far a script's ink reaches past
+    /// its frame, to that much more. A layout metric's scale grows more slowly: 2.8 times at the largest size, for
+    /// type drawn 3.1 times as large.
+    package nonisolated static func textScale(at textSize: DynamicTypeSize) -> CGFloat {
+        #if os(macOS)
+        return 1
+        #else
+        func pointSize(_ size: DynamicTypeSize) -> CGFloat {
+            let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+            return UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).pointSize
+        }
+        return pointSize(textSize) / pointSize(.large)
+        #endif
     }
 }
 
@@ -230,6 +249,21 @@ package struct Pixels: Equatable {
         }
     }
 
+    /// How many pixels past each side of `frame` what's visible reaches: 0 on a side nothing passes. A failed check
+    /// that a view stayed inside its frame says by this which side its drawing passed, and how far.
+    package func reach(past frame: PixelFrame) -> PixelReach {
+        var reach = PixelReach()
+        for row in 0..<height {
+            for column in 0..<width where colour(column: column, row: row).alpha > 0 {
+                reach.left = max(reach.left, frame.left - column)
+                reach.right = max(reach.right, column - (frame.left + frame.width - 1))
+                reach.top = max(reach.top, frame.top - row)
+                reach.bottom = max(reach.bottom, row - (frame.top + frame.height - 1))
+            }
+        }
+        return reach
+    }
+
     /// Whether any pixel in the rows just above and just below `frame`, across its middle half, is not fully
     /// transparent: where a shadow shows, and nothing else a surface draws reaches.
     package func isVisible(justOutside frame: PixelFrame) -> Bool {
@@ -263,6 +297,31 @@ extension Pixels: CustomStringConvertible, CustomReflectable {
     /// fill the test log.
     package var customMirror: Mirror {
         Mirror(self, children: ["width": width, "height": height])
+    }
+}
+
+/// How many pixels a drawing reaches past each side of a frame (``Pixels/reach(past:)``): 0 on a side it doesn't.
+package struct PixelReach: Equatable, CustomStringConvertible {
+    package var left = 0
+    package var top = 0
+    package var right = 0
+    package var bottom = 0
+
+    /// Reaching past no side.
+    package init() {}
+
+    /// Reaching `left`, `top`, `right` and `bottom` pixels past those sides.
+    package init(left: Int, top: Int, right: Int, bottom: Int) {
+        self.left = left
+        self.top = top
+        self.right = right
+        self.bottom = bottom
+    }
+
+    /// The sides it passes and by how many pixels, as "4 past the left, 3 past the bottom", or "inside".
+    package var description: String {
+        let passed = [("left", left), ("top", top), ("right", right), ("bottom", bottom)].filter { $0.1 > 0 }
+        return passed.isEmpty ? "inside" : passed.map { "\($0.1) past the \($0.0)" }.joined(separator: ", ")
     }
 }
 
