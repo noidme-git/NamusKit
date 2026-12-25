@@ -23,7 +23,9 @@ type Queued struct {
 // opened first, then by number. A decided or closed case awaits no decision, so it's never in the queue; nil when no
 // case is. The queue holds cases alone: an event held for review is in it only once the module that holds it, such
 // as "system:auto-hold", opens a case about it and moves the case to held. So Queue(Query{State: cases.Held}) is the
-// queue of held events, and Queue(Query{Class: class}) a class's queue.
+// queue of held events, Queue(Query{Class: class}) a class's queue, and Queue(Query{Queues: []string{name}}) the queue
+// of the staff queue name, each case with the staff queue it's in. It gives every caller what it asks for: which
+// staff see which staff queue is for the program that shows them the queue to decide.
 //
 // The order depends on the cases alone, never on the time or the table: a case keeps the due times it opened with,
 // so the queue is the same after the journal is replayed or compacted, on any table.
