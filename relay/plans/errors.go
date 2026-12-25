@@ -46,4 +46,7 @@ const (
 	ErrNoHoldStore Error = "plans: a hold or an approval on an instance with no hold store"
 	// ErrNoLink is a photo a takedown removes, given with no link, on an instance whose cache would go on serving it.
 	ErrNoLink Error = "plans: a photo that goes with no link, behind a cache that would go on serving it"
+	// ErrDate is a request to vanish dated where a plan can't hold it: before a second after 1970 began, or so late
+	// that its vanished ban, a second after it, would be dated past 2^53 − 1 seconds.
+	ErrDate Error = "plans: a request to vanish dated outside 1 to 2^53 − 2 seconds after 1970, which a plan holds"
 )

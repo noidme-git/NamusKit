@@ -128,6 +128,32 @@ func TestVanishHonoursOnlyARequestForThisRelay(t *testing.T) {
 	}
 }
 
+func TestVanishRefusesARequestDatedOutsideAPlansTimes(t *testing.T) {
+	tests := []struct {
+		name      string
+		createdAt int64
+		want      error
+	}{
+		{"as 1970 began, before a plan's first second", 0, plans.ErrDate},
+		{"at a plan's first second", 1, nil},
+		{"a second before a plan's last, its ban dated at the last", 1<<53 - 2, nil},
+		{"at a plan's last second, its ban a second after it", 1<<53 - 1, plans.ErrDate},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			request, err := nostrtest.NewSigner("vanishing").Sign(context.Background(),
+				nostr.Event{CreatedAt: test.createdAt, Kind: 62, Tags: [][]string{{"relay", thisRelay}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan, err := plans.Vanish{Case: rightsCase(request.PubKey), Request: request}.Plan(vanishInstance())
+			if !errors.Is(err, test.want) {
+				t.Errorf("Plan = %+v, %v; want %v", plan, err, test.want)
+			}
+		})
+	}
+}
+
 func TestVanishRefusals(t *testing.T) {
 	request := vanishRequest(t, thisRelay)
 	key := request.PubKey

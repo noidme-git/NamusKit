@@ -43,11 +43,12 @@ type Vanish struct {
 //  7. forget: the passes the push relay binds to the key;
 //  8. move: the case is decided.
 //
-// It checks the request itself, since the plan deletes all the key has: an event that isn't of kind 62 is
-// ErrNotVanish; one whose ID or signature doesn't verify, ErrUnsigned; and one that names neither one of the
-// instance's relays nor ALL_RELAYS, ErrNotThisRelay. It refuses too a case with no ID, a reason the ban list can't
-// write, or a subject that isn't the key (ErrSubject); and a kept case with no ID, about nothing, or about another
-// key's address or key (ErrKeep).
+// It refuses only with an Error. It checks the request itself, since the plan deletes all the key has: an event that
+// isn't of kind 62 is ErrNotVanish; one dated before a second after 1970 began, or so late that its vanished ban
+// would be dated past 2^53 − 1 seconds, ErrDate; one whose ID or signature doesn't verify, ErrUnsigned; and one that
+// names neither one of the instance's relays nor ALL_RELAYS, ErrNotThisRelay. It refuses too an instance a plan
+// can't be made for; a case with no ID, a reason the ban list can't write, or a subject that isn't the key
+// (ErrSubject); and a kept case with no ID, about nothing, or about another key's address or key (ErrKeep).
 func (v Vanish) Plan(in Instance) (Plan, error) {
 	plan, err := planFor(v.Case, in)
 	if err != nil {
@@ -56,6 +57,9 @@ func (v Vanish) Plan(in Instance) (Plan, error) {
 	request := v.Request
 	if request.Kind != vanishKind {
 		return Plan{}, ErrNotVanish
+	}
+	if !isTime(request.CreatedAt) || !isTime(request.CreatedAt+1) {
+		return Plan{}, ErrDate
 	}
 	if request.Verify() != nil {
 		return Plan{}, ErrUnsigned
