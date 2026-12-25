@@ -20,6 +20,11 @@
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "86d57acb9150a0b899234d7e48026e7f358af14d0fec3101e6bec77478effdd2"
     },
+    "push-envelope": {
+      "cases": 6,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "9bf9d48533c3b74a4c27c44ef5a24978a4e1a9c496572570997c8327e22a0c3a"
+    },
     "reasons": {
       "cases": 66,
       "madeOn": "macOS 27.2.1 (26B131)",

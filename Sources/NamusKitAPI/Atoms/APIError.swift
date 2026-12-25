@@ -159,8 +159,8 @@ extension APIError {
     }
 
     /// Whether the transfer failed before the request left the device: no connection came up, so the server never
-    /// saw it.
-    var requestWasNeverSent: Bool {
+    /// saw it. NamusKitNotifications' push relay client reads it to say whether a request may have arrived.
+    package var requestWasNeverSent: Bool {
         guard case .connectionFailed(let error) = self else { return false }
         return Self.codesBeforeSending.contains(error.code)
     }

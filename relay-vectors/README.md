@@ -2,8 +2,8 @@
 
 What the kits make for the inputs a relay also handles, so a relay's own tests can check that it does the same. The
 kits' tests write these files and check them on every run; a relay's tests only read them. The data is neutral:
-everyday or made-up words, never a person's name, an app's text, or a real key or address. Keys are test keys, made
-from a seed, and hosts sit under the example domains.
+everyday or made-up words, never a person's name, an app's text, a key anyone uses or a real address. Keys are test
+keys that nothing else holds, made from a seed or from an area's own words, and hosts sit under the example domains.
 
 ## An area's file
 
@@ -19,6 +19,7 @@ Each area is one file, `<area>.json`, in JSON Lines: one case a line, in UTF-8, 
 
 The keys are sorted and nothing is escaped that needn't be, so a file changes only when a case does. Characters are
 written as themselves, the invisible ones too (joiners, direction marks, variation selectors): read them by code point.
+Bytes are written in lowercase hex.
 
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
@@ -26,6 +27,7 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 | `deletions` | NamusKitNostr's deletion requests, NIP-09 (`DeletionVectorTests`) | `author`, `createdAt`, `ids`, `kinds`, `addresses`, `reason` | `event`: the unsigned request, with its `id`, and `targets`: the `ids` and `addresses` read back from it; or `refused`: `true`, for a request whose event, an `e` tag per ID, an `a` per address and a `k` per kind, a relay refuses |
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
 | `proof-of-work` | NamusKitNostr's proof of work, NIP-13 (`ProofOfWorkVectorTests`) | `id`, or `event`: the five fields its ID covers | `leadingZeroBits` the ID begins with; for an event also its `id`, the target its first nonce tag commits in decimal digits alone (`committed`, left out when there's none) and its `credit`, the lower of the two |
+| `push-envelope` | NamusKitNotifications' push relay format (`PushEnvelopeVectorTests`) | `serverKeyID`, `serverPrivateKey`, `requestLabel`, `answerLabel`, `ephemeralPrivateKey`, `requestID`, `request` (JSON text), `answer` (JSON text), `answerNonce` | `envelope`: the request sealed; `answerKey`: its context's export; `sealedAnswer`: the answer sealed under that key and the nonce, the request ID its associated data |
 | `reasons` | NamusKitNostr's reading of a relay's answer, `prefix: words [ruleid@field retry=N]` (`ReasonVectorTests`) | `message`, and `held`, the plan's held pattern (`code`, `wordsPrefix`), when it has one | the `code`, the `words`, the `rule`, its `field`, the `retryAfter` in whole seconds, from 1 to 2^31 − 1 with no leading zero (brackets with any other wait are words), and whether the rule is a quota (`limitReached`), each left out when the message has none; and the `meaning`, as the kit's `RelayReason.Meaning` names it. Each message is its parts put back together |
 | `relay-information` | NamusKitNostr's reading of a relay's information document, NIP-11 (`RelayInformationVectorTests`) | `document`: the document | `limitation`: the limits the kit keeps to, written back in the document's fields, each one not published at its fallback, or left out where the kit assumes none (the message length, the default limit, tags, content length, work, write buckets and dates); `supported_nips`: the NIPs it takes, in order |
 | `store-rules` | NamusKitNostr's in-memory relay, keeping and answering as NIP-01, NIP-09 and NIP-40 say, in the words relays commonly use (`StoreRuleVectorTests`) | `steps`: each a signed `event` and the relay's date as it arrives, `receivedAt`, in seconds; `readAt`, the date the relay is read at | `answers`: for each event, whether the relay says OK (`accepted`) and its `message`; `stored`: the IDs it keeps at `readAt`, newest first and of one date the lower ID first. Dates start at 1 January 2026, and test keys sign with a fixed auxiliary randomness: a relay that can't set its clock moves every date by one amount and signs again with its own keys |
