@@ -20,6 +20,9 @@ import (
 //
 // takes labels only from the keys in the list file "moderators" beside the profile, and an app's documents only from
 // those in "operators".
+//
+// The lists are read as the profile is built, so a key added to a list, or taken off it, counts from the relay's
+// next build of its profile, not from the list's change.
 type AuthorsOptions struct {
 	// ID names the rule in its chain; "authors" when it's empty.
 	ID string `json:"id"`
@@ -86,9 +89,7 @@ func newAuthors(o *profile.Options) policy.Rule {
 	}}
 	for index, given := range options.Authors {
 		at := "$.authors[" + strconv.Itoa(index) + "]"
-		if len(given.Kinds) == 0 {
-			o.Refuse(at+".kinds", NoKinds)
-		}
+		checkKinds(o, at+".kinds", given.Kinds)
 		allows, denies := given.Allow != config.Ref{}, given.Deny != config.Ref{}
 		if allows == denies {
 			o.Refuse(at, AllowOrDeny)

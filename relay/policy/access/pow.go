@@ -86,9 +86,7 @@ func newPow(o *profile.Options) policy.Rule {
 	r := &pow{id: or(options.ID, "pow"), words: or(options.Words, defaultPowWords)}
 	for index, given := range options.Floors {
 		at := "$.floors[" + strconv.Itoa(index) + "]"
-		if len(given.Kinds) == 0 {
-			o.Refuse(at+".kinds", NoKinds)
-		}
+		checkKinds(o, at+".kinds", given.Kinds)
 		if given.MinBits < 1 || given.MinBits > mostBits {
 			o.Refuse(at+".minBits", BadBits)
 		}

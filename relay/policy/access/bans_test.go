@@ -39,10 +39,11 @@ func factsBanning(t *testing.T, entries ...bans.Entry) *policytest.Facts {
 	return &policytest.Facts{BanList: list}
 }
 
-// A blob's hash, and another's, as 64 lowercase hex digits; and a listing's address by alice.
+// A blob's hash, another's, and a device's keyed hash, as 64 lowercase hex digits; and a listing's address by alice.
 var (
 	photo      = strings.Repeat("e5", 32)
 	otherPhoto = strings.Repeat("f6", 32)
+	device     = strings.Repeat("d7", 32)
 	carAddress = nostr.Address{Kind: 30402, PubKey: alice, Identifier: "car"}
 )
 
@@ -60,6 +61,7 @@ func TestBansRefuseWhatTheBanListBans(t *testing.T) {
 	inMixedCase := event(1, sixteenBits, []string{"imeta", "x " + strings.ToUpper(photo[:32]) + photo[32:]})
 	older := event(1, sixteenBits)
 	older.CreatedAt = noon.Add(-3 * time.Hour).Unix()
+	vanishing := event(62, sixteenBits, []string{"relay", "ALL_RELAYS"})
 	tests := []struct {
 		name  string
 		facts []bans.Entry
@@ -68,6 +70,8 @@ func TestBansRefuseWhatTheBanListBans(t *testing.T) {
 	}{
 		{"nothing banned", nil, listing, ""},
 		{"a banned key", []bans.Entry{banned(bans.Key, alice)}, listing, refused + " [bans.key]"},
+		{"a banned key's request to vanish, as a banned key is refused everywhere", []bans.Entry{banned(bans.Key, alice)},
+			vanishing, refused + " [bans.key]"},
 		{"another key's ban", []bans.Entry{banned(bans.Key, bob)}, listing, ""},
 		{"a banned address", []bans.Entry{banned(bans.Address, carAddress.String())}, listing,
 			refused + " [bans.address]"},
@@ -96,6 +100,7 @@ func TestBansRefuseWhatTheBanListBans(t *testing.T) {
 			At: noon.Add(-2 * time.Hour), Until: noon}}, listing, ""},
 		{"a hold, which the hold rule answers", []bans.Entry{banned(bans.Held, sixteenBits)}, listing, ""},
 		{"a network, which the plugin can't see", []bans.Entry{banned(bans.Network, "2001:db8::/32")}, listing, ""},
+		{"a device, which only the gate sees", []bans.Entry{banned(bans.Device, device)}, listing, ""},
 	}
 	c := chainOf(t, nil, step{"bans", `{}`})
 	for _, test := range tests {
