@@ -117,8 +117,10 @@ Relays keep each person's newest list of each kind, so a list written again repl
 and keep the newest that comes, as several relays may answer with copies of different ages.
 A list is opened only as its owner's: another key's is refused, and so is one whose sealed part was changed. Each tag
 reads as the ``ListEvent/Item`` it names, and any other tag is kept as ``ListEvent/Item/other(_:)``, so a list
-another client wrote loses nothing when it's written again. Private items fit within what the signer seals, 65,535
-bytes by default: close to 900 people.
+another client wrote loses nothing when it's written again. That includes a `p` or `e` tag with a relay hint or a
+name after its key or ID, which still names its person or event: ``ListEvent/Item/person`` and
+``ListEvent/Item/eventID`` read whom and what any item names, so reading people through `person` finds one another
+client muted that way. Private items fit within what the signer seals, 65,535 bytes by default: close to 900 people.
 
 Another client may have sealed its private items with the older NIP-04, which this kit doesn't open. They're kept as
 ``ListEvent/unreadablePrivateContent``, and writing the list throws ``SignerError/malformed(_:)`` with

@@ -34,7 +34,8 @@ public struct ListEvent: Sendable, Hashable {
     ///
     /// A tag is one of the named items only when it's exactly that item's tag: its name and one value that names
     /// something of its kind, written as this kit writes it. Any other is ``other(_:)``, such as a `p` tag with a
-    /// relay hint, so every item is written back as the tag it was read from.
+    /// relay hint, so every item is written back as the tag it was read from. A `p` or `e` tag with more after its key
+    /// or ID still names that person or event: ``person`` and ``eventID`` read whom and what any item names.
     public enum Item: Sendable, Hashable {
         /// A person, by their key: `["p", <key in hex>]`.
         case person(PublicKey)
@@ -62,6 +63,20 @@ public struct ListEvent: Sendable, Hashable {
             } else {
                 self = .other(tag)
             }
+        }
+
+        /// The person the item names: a ``person(_:)``'s key, and the key of a `p` tag with more after it, such as a
+        /// relay hint and a petname (NIP-01), which is kept as ``other(_:)``; nil for any other item.
+        public var person: PublicKey? {
+            guard case .person(let key) = Self.named(by: tag) else { return nil }
+            return key
+        }
+
+        /// The event the item names: an ``event(_:)``'s ID, and the ID of an `e` tag with more after it, such as a
+        /// relay hint and a marker (NIP-01, NIP-10), which is kept as ``other(_:)``; nil for any other item.
+        public var eventID: Event.ID? {
+            guard case .event(let id) = Self.named(by: tag) else { return nil }
+            return id
         }
 
         /// The tag the item is written as.

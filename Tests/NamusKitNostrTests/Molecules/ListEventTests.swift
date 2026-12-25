@@ -59,6 +59,54 @@ struct ListEventTests {
         #expect(ListEvent.Item(tag).tag == tag)
     }
 
+    // MARK: Whom and what an item names
+
+    @Test func aPersonNamesTheirKeyAndAnEventItsID() {
+        #expect(ListEvent.Item.person(bob.publicKey).person == bob.publicKey)
+        #expect(ListEvent.Item.person(bob.publicKey).eventID == nil)
+        #expect(ListEvent.Item.event(thread).eventID == thread)
+        #expect(ListEvent.Item.event(thread).person == nil)
+    }
+
+    @Test(
+        "A p or e tag with more after it, such as a relay and a name, names its person or event and is kept as it is",
+        arguments: [
+            ["p", bob.publicKey.hexEncodedString(), "wss://relay.example.com", "Bob"],
+            ["p", bob.publicKey.hexEncodedString(), ""],
+            ["e", String(repeating: "ab", count: 32), "wss://relay.example.com", "root"],
+            ["e", String(repeating: "ab", count: 32), "", "reply", bob.publicKey.hexEncodedString()]
+        ]
+    )
+    func aTagWithMoreAfterItNamesWhatItBeginsWith(fields: [String]) throws {
+        let tag = try Event.Tag(fields: fields)
+        let item = ListEvent.Item(tag)
+
+        #expect(item == .other(tag))
+        #expect(item.person?.hexEncodedString() == (tag.name == "p" ? fields[1] : nil))
+        #expect(item.eventID?.hexEncodedString() == (tag.name == "e" ? fields[1] : nil))
+    }
+
+    @Test(
+        "A tag that doesn't begin with a person's or an event's own tag names neither",
+        arguments: [
+            ["p", bob.publicKey.hexEncodedString().uppercased(), "wss://relay.example.com"],
+            ["p", "not-a-key", "wss://relay.example.com"],
+            ["p"],
+            ["P", bob.publicKey.hexEncodedString()],
+            ["e", "not-an-id", "wss://relay.example.com"],
+            ["E", String(repeating: "ab", count: 32)],
+            ["q", String(repeating: "ab", count: 32)],
+            ["a", "30402:\(bob.publicKey.hexEncodedString()):bike"],
+            ["word", "free bike"]
+        ]
+    )
+    func aTagThatBeginsWithNoPersonOrEventNamesNeither(fields: [String]) throws {
+        let item = ListEvent.Item(try Event.Tag(fields: fields))
+
+        #expect(item.person == nil)
+        #expect(item.eventID == nil)
+    }
+
     @Test func publicAndPrivateItemsOfEveryKindRoundTrip() async throws {
         let list = ListEvent(
             kind: .muteList,
