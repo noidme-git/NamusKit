@@ -127,9 +127,10 @@ func checkSection(section string) error {
 }
 
 // Check refuses each limit a budget can't keep, at its path, all at once: a number or a rate's count below zero; a
-// count with no time to refill it over, at its per; and a rate for a class of writes that names no kinds, since a
-// profile gives no recipients, so that it paces nothing, at the class's kinds. A rate with no count is off, whatever
-// its per, and a class with kinds and no rate paces nothing and is left alone.
+// count with no time to refill it over, at its per; a class's kind NIP-01 doesn't have, outside 0 to 65,535, at its
+// place, paced or not, since no event has it; and a rate for a class of writes that names no kinds, since a profile
+// gives no recipients, so that it paces nothing, at the class's kinds. A rate with no count is off, whatever its per,
+// and a class with kinds and no rate paces nothing and is left alone.
 func TestSectionChecks(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -159,6 +160,16 @@ func TestSectionChecks(t *testing.T) {
 			strict.Errors{{Path: "$.reports.kinds", Problem: budget.PacesNothing}}},
 		{"a class's rate over no time", `{"reports": {"kinds": [1984], "perLogin": {"count": 5}}}`,
 			strict.Errors{{Path: "$.reports.perLogin.per", Problem: budget.NoTimeToRefill}}},
+		{"wraps paced by a kind NIP-01 doesn't have",
+			`{"wraps": {"kinds": [105900], "perLogin": {"count": 30, "per": "1h"}}}`,
+			strict.Errors{{Path: "$.wraps.kinds[0]", Problem: nostr.OutOfRange}}},
+		{"kinds on each side of NIP-01's", `{"wraps": {"kinds": [0, 65535, 65536, -1, 1059],
+			"perDevice": {"count": 60, "per": "1h"}}}`, strict.Errors{
+			{Path: "$.wraps.kinds[2]", Problem: nostr.OutOfRange},
+			{Path: "$.wraps.kinds[3]", Problem: nostr.OutOfRange},
+		}},
+		{"a kind NIP-01 doesn't have, in a class with no rate", `{"reports": {"kinds": [-1984]}}`,
+			strict.Errors{{Path: "$.reports.kinds[0]", Problem: nostr.OutOfRange}}},
 		{"faults in every part, in the section's order", `{"maxLimit": -5, "readsPerNetwork": {"count": 4},
 			"wraps": {"perDevice": {"count": -2, "per": "1h"}}, "newKeysPerDevice": {"count": 3}}`, strict.Errors{
 			{Path: "$.maxLimit", Problem: budget.BelowZero},

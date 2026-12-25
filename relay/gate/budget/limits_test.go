@@ -44,9 +44,9 @@ func TestServedLimit(t *testing.T) {
 }
 
 // New refuses limits it can't keep with the refusals Check gives, each at its path as a profile names it, all at
-// once: a number below zero, and a rate below zero or with a count it refills over no time, or less, and a rate for a
-// class of writes with neither kinds nor recipients. A rate with no count is off, whatever its Per, and a class with
-// recipients and no kinds paces their events.
+// once: a number below zero, and a rate below zero or with a count it refills over no time, or less, a class's kind
+// NIP-01 doesn't have, and a rate for a class of writes with neither kinds nor recipients. A rate with no count is
+// off, whatever its Per, and a class with recipients and no kinds paces their events.
 func TestNewRefusesLimits(t *testing.T) {
 	keyer, err := ratelimit.NewKeyer(testkit.Random("budget"))
 	if err != nil {
@@ -81,6 +81,9 @@ func TestNewRefusesLimits(t *testing.T) {
 		{"wraps paced per device over no time", budget.Limits{Wraps: budget.WriteLimit{Kinds: []nostr.Kind{1059},
 			PerDevice: budget.Rate{Count: 4}}},
 			strict.Errors{{Path: "$.wraps.perDevice.per", Problem: budget.NoTimeToRefill}}},
+		{"wraps paced by a kind NIP-01 doesn't have", budget.Limits{Wraps: budget.WriteLimit{Kinds: []nostr.Kind{-1},
+			PerLogin: budget.Rate{Count: 4, Per: time.Minute}}},
+			strict.Errors{{Path: "$.wraps.kinds[0]", Problem: nostr.OutOfRange}}},
 		{"reports paced with no kinds or recipients", budget.Limits{Reports: budget.WriteLimit{
 			PerDevice: budget.Rate{Count: 4, Per: time.Hour}}},
 			strict.Errors{{Path: "$.reports.kinds", Problem: budget.PacesNothing}}},

@@ -2,6 +2,7 @@ package budget
 
 import (
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
@@ -67,7 +68,7 @@ type Limits struct {
 // author: by the keys a connection logged in as, and by the device its attestation names. An event is in the class
 // when it's of one of Kinds, or when one of its p tags names one of Recipients, whatever its kind.
 type WriteLimit struct {
-	// Kinds are the kinds of the class's events.
+	// Kinds are the kinds of the class's events, each one NIP-01 has: 0 to 65,535.
 	Kinds []nostr.Kind `json:"kinds"`
 	// Recipients are keys whose events are in the class whatever their kind, each as 64 lowercase hex digits: a
 	// report gift-wrapped to a relay's report key is a report. A profile doesn't give them, since it never holds a key.
@@ -104,8 +105,9 @@ const (
 
 // Check refuses, in c, each of the limits a budget can't keep, at its path under at as a profile names it, in the
 // order Limits gives them: a number or a rate's count below zero; a rate with a count above zero and no time to refill
-// it over, at its per; and a rate for a class of writes with neither kinds nor recipients, at the class's kinds, since
-// it would pace nothing. A rate with no count is off, whatever its per. New checks its limits with it at $, and a
+// it over, at its per; a class's kind NIP-01 doesn't have, at its place in the class's kinds, with nostr.OutOfRange,
+// since no event is of it; and a rate for a class of writes with neither kinds nor recipients, at the class's kinds,
+// since it would pace nothing. A rate with no count is off, whatever its per. New checks its limits with it at $, and a
 // profile checks its budget section at the section's path, once strict has read it.
 func (l Limits) Check(c *strict.Collector, at string) {
 	numbers := []struct {
@@ -130,8 +132,14 @@ func (l Limits) Check(c *strict.Collector, at string) {
 	l.NewKeysPerDevice.check(c, at+".newKeysPerDevice")
 }
 
-// check refuses, in c, the limit's rate for no class of events, at its kinds, and each of its rates' faults.
+// check refuses, in c, each of the limit's kinds NIP-01 doesn't have, at its place; its rate for no class of events, at
+// its kinds; and each of its rates' faults.
 func (w WriteLimit) check(c *strict.Collector, at string) {
+	for place, kind := range w.Kinds {
+		if kind < 0 || kind > largestKind {
+			c.Refuse(at+".kinds["+strconv.Itoa(place)+"]", nostr.OutOfRange)
+		}
+	}
 	if w.paces() && len(w.Kinds) == 0 && len(w.Recipients) == 0 {
 		c.Refuse(at+".kinds", PacesNothing)
 	}
@@ -149,6 +157,9 @@ func (r Rate) check(c *strict.Collector, at string) {
 		c.Refuse(at+".per", NoTimeToRefill)
 	}
 }
+
+// largestKind is the largest kind there is: NIP-01's kinds run from 0 to 65,535, as package nostr reads them.
+const largestKind nostr.Kind = 65535
 
 // writeClass is one class of writes a budget paces: its limit, the class of its buckets and the refusal it gives.
 type writeClass struct {
