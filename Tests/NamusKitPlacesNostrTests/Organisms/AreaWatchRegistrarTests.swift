@@ -22,12 +22,14 @@ struct AreaWatchRegistrarTests {
     /// 30 days, the longest a watch lasts.
     static let month = Duration.seconds(30 * 86_400)
 
-    /// A registrar for the watches at `server`'s `/watch/v1/`, signing as `signer`, the owner by default.
+    /// A registrar for the watches at `server`'s `/watch/v1/`, signing as `signer`, the owner by default, on a device
+    /// whose time is `now`.
     static func registrar(
         _ server: StubServer,
         signer: some NostrSigner = FakeSigner(owner),
         clock: some Clock<Duration> = ImmediateClock(),
         timeout: Duration? = nil,
+        now: Date = AreaWatchRegistrarTests.now,
         log: Log = .disabled
     ) -> AreaWatchRegistrar {
         AreaWatchRegistrar(
@@ -93,6 +95,32 @@ struct AreaWatchRegistrarTests {
             {"cells":["tdr1v","tdr1y"],"expires":1802592000,"kinds":[30402],"labelNamespace":"ugc","labels":["free"],\
             "pass":"+/8AAQ==","quietPeriodSeconds":900,"topics":["bikes","books"]}
             """)
+    }
+
+    /// The end a registration's body names, in whole seconds since 1970.
+    struct Ending: Decodable {
+        let expires: Int
+    }
+
+    @Test("A watch for the longest lifetime ends on the whole second at or before 30 days on, never after it")
+    func theLongestLifetimeEndsNoLaterThan30DaysOn() async throws {
+        let server = StubServer(responses: [.status(204)])
+        let registrar = Self.registrar(server, now: Date(timeIntervalSince1970: 1_800_000_000.7))
+
+        try await registrar.register(
+            "saved-1",
+            cover: Self.cover,
+            query: AreaPostQuery(topics: ["bikes"]),
+            kinds: [30402],
+            quietPeriod: .zero,
+            pushPass: Self.pass,
+            lifetime: AreaWatchRegistrar.maximumLifetime
+        )
+
+        // 1,800,000,000.7 and 30 days of 86,400 seconds is 1,802,592,000.7: the end rounds down, so a matcher whose
+        // clock reads the device's time never finds it more than 30 days ahead.
+        let request = try #require(server.requests.first)
+        #expect(try JSONDecoder().decode(Ending.self, from: request.body).expires == 1_802_592_000)
     }
 
     @Test("Each request carries a credential the owner signs, for its URL, its method and its body")
