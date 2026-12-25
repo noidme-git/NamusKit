@@ -108,11 +108,6 @@ extension LocationShare {
         }
     }
 
-    /// Whether the end waits to go or is with the sender now.
-    var isEndOnItsWay: Bool {
-        inFlight?.role == .end || waiting.contains { $0.role == .end }
-    }
-
     /// Returns once the end, if one is waiting to go or with the sender, has been handed over and the sender has
     /// returned; at once when none is.
     func waitForEnd() async {

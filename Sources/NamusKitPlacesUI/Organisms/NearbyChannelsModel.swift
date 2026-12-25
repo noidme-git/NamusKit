@@ -85,9 +85,6 @@ public final class NearbyChannelsModel {
     /// How many ``requestPermission()`` calls are asking, or finding the channels with the answer. The answer reaches
     /// the permission the model follows too, which leaves the channels to the ask: one grant, one search.
     @ObservationIgnored var asking = 0
-    /// How many of the person's requests for permission are under way: each finds the channels itself, so a grant the
-    /// permission's updates report meanwhile doesn't find them again and drop what the request finds.
-    @ObservationIgnored var permissionRequests = 0
 
     /// Creates a model. It reads nothing until ``start()``.
     ///
@@ -172,8 +169,6 @@ public final class NearbyChannelsModel {
         log.info("Asking for location permission")
         asking += 1
         defer { asking -= 1 }
-        permissionRequests += 1
-        defer { permissionRequests -= 1 }
         let authorization = await locator.requestAuthorization(.whileInUse)
         applyPermission(authorization)
         if authorization.allowsUpdates {
@@ -287,10 +282,6 @@ public final class NearbyChannelsModel {
                 return
             }
             guard !couldLocate || channels.isEmpty else { return }
-            guard permissionRequests == 0 else {
-                log.debug("Not finding the channels for the grant again: the request for it finds them")
-                return
-            }
             tasks.run(.refresh, Task { [weak self] in await self?.refresh() })
         } else {
             refreshID += 1
