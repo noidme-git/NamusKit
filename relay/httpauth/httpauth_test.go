@@ -218,6 +218,7 @@ func TestVerifyRefuses(t *testing.T) {
 // past it is read: a header can't make the check's stack or memory grow with its length.
 func TestVerifyStopsAtDeepNesting(t *testing.T) {
 	nested := "Nostr " + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("[", 100_000)))
+	testkit.CheckSeeds(t, "FuzzVerify", []byte(nested))
 	_, err := httpauth.Verify(nested, httpauth.Request{Method: "GET", URL: sampleURL}, window, now)
 	var refusals strict.Errors
 	if !errors.Is(err, httpauth.NotAnEvent) || !errors.As(err, &refusals) || len(refusals) == 0 {

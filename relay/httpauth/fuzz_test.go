@@ -117,7 +117,7 @@ func readByTheDoc(scheme *regexp.Regexp, header string, encodings []*base64.Enco
 // one method tag that is the method, a payload that is the body's hash when there's a body or a payload; then its ID
 // and signature; and an event with none passes as ReadEvent read it. A tag counts as nostr's TagValues reads tags: by
 // its first value, and not at all without one. A refusal's text stays within the bounds a refusal of strict's keeps,
-// and comes with no event. Its seeds hold every header a unit table checks.
+// and comes with no event. Its seeds hold every header a unit test checks.
 func FuzzVerify(f *testing.F) {
 	testkit.CheckSeeds(f, f.Name())
 	requests := []httpauth.Request{
