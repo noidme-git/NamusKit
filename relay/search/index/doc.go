@@ -39,19 +39,22 @@
 // changes nothing, so no key hides another's listing. What a request named stays out when it comes later, as a
 // follower's backfill gives a deletion before the listing it deletes: the request is a tombstone too.
 //
-// Evict drops what a relay's moderation names, whoever made it, as a takedown or a request to vanish asks: events by
-// ID, every version at an address, every event by a key. What an eviction named stays out for good, at any version
-// and made at any time, for as long as the index lives: a program that starts again rebuilds it from a relay that no
-// longer holds those events, beside a ban list that keeps them out.
+// Evict drops what a relay's moderation names, whoever made it, as a takedown asks: events by ID, every version at an
+// address, every event by a key. What an eviction named stays out for good, at any version and made at any time, for
+// as long as the index lives. An eviction has no date and no end, so it isn't a request to vanish (NIP-62), which
+// ends only the events its key made before it; and what a ban that lapses or is lifted lets back in, or an event held
+// for review that a moderator lets through, the index takes only once it's rebuilt, as a program that starts again
+// rebuilds it from its relay.
 //
 // A document that gives an expiration (NIP-40) goes at it, on the clock the index is made with: the documents that
 // expire sit in a min-heap, the first to expire on top, and each call first drops those whose time has come, at it
 // or after. Put doesn't take a document that has expired already.
 //
-// It holds no more than its Limits allow, so it stays within the memory its operator gives it. Put refuses a document
-// at an address that holds none while it holds Limits.Docs (Full), and a search relay that rebuilds the index at
-// start refuses to start when a rebuild meets that limit. Past Limits.Tombstones, it forgets the oldest tombstone
-// first, and what a forgotten one kept out is taken if it's given again; what evictions name is no tombstone.
+// It holds no more than its Limits allow, so it stays within the memory its operator gives it, but for what evictions
+// name, which no limit bounds, as only the relay's moderation names it. Put refuses a document at an address that
+// holds none while it holds Limits.Docs (Full), and a search relay that rebuilds the index at start refuses to start
+// when a rebuild meets that limit. Past Limits.Tombstones, it forgets the oldest tombstone first, and what a forgotten
+// one kept out is taken if it's given again; what evictions name is no tombstone.
 //
 // It works in memory, with no I/O and no logging, and takes the time from the clock it's made with. Goroutines may
 // share an Index: each call holds it alone while it runs.

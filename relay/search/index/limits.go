@@ -13,8 +13,8 @@ type Limits struct {
 	// the index took none there, or a key's request to delete an event the index doesn't hold, kept until the event
 	// comes and is refused, when the event's version takes its place; so a deletion by ID costs one tombstone. Past
 	// the limit, the index forgets the oldest first, the one made or renewed longest ago, and a version or an event
-	// that a forgotten tombstone kept out is taken if it's given again. What evictions name is no tombstone: it's kept
-	// for good. At least 1.
+	// that a forgotten tombstone kept out is taken if it's given again. What evictions name is no tombstone, and no
+	// limit bounds it: it's kept for good, as Evict says. At least 1.
 	Tombstones int `json:"tombstones"`
 	// Postings is the most postings one query may scan: its cost cap. At least 1.
 	Postings int `json:"postings"`

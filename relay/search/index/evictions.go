@@ -7,8 +7,9 @@ import (
 	"github.com/noidme-git/NamusKit/relay/search/doc"
 )
 
-// Eviction names documents an Index drops for good, whoever made them, as a takedown or a request to vanish asks: a
-// relay's moderation names them, as the entries of its ban list do.
+// Eviction names documents an Index drops for good, whoever made them, as a takedown asks: a relay's moderation names
+// them, as the entries of its ban list do. It has no date and no end, so it isn't a request to vanish (NIP-62), which
+// ends only the events its key made before it, nor a ban that lapses or is lifted: see Evict.
 type Eviction struct {
 	// IDs names events by their IDs, each as 64 lowercase hex digits.
 	IDs []string
@@ -32,7 +33,9 @@ func newEvictions() evictions {
 
 // Evict drops what eviction names at once, and keeps it out for good: a document it names that comes later, at any
 // version and made at any time, isn't taken. Naming what the index doesn't hold, or dropped before, keeps that out
-// and changes nothing else.
+// and changes nothing else. Nothing but a new index undoes an eviction: what a ban that lapses or is lifted lets back
+// in, or an event held for review that a moderator lets through, the index takes only once it's rebuilt. It keeps
+// what evictions name beside its tombstones, outside its Limits: as many as the relay's moderation names.
 func (x *Index) Evict(eviction Eviction) {
 	x.lock.Lock()
 	defer x.lock.Unlock()

@@ -34,6 +34,20 @@ func TestAnEvictionDropsWhatABanEntryNames(t *testing.T) {
 	}
 }
 
+func TestEvictionsAreNoTombstonesSoNoLimitForgetsThem(t *testing.T) {
+	limits := roomy()
+	limits.Tombstones = 1
+	w := newWorldWith(t, limits)
+	w.index.Evict(index.Eviction{IDs: []string{id(1), id(2), id(3)}})
+	w.mustDelete(deletion(seller, start, []string{"e", id(7)}, []string{"e", id(8)}, []string{"e", id(9)}))
+	for n := 1; n <= 3; n++ {
+		if got := w.put(listing(n, "drill")); got != index.Evicted {
+			t.Errorf("listing %d, evicted before three tombstones came past a limit of one: Put = %q, want %q", n,
+				got, index.Evicted)
+		}
+	}
+}
+
 func TestWhatAnEvictionNamedIsNeverTakenAgain(t *testing.T) {
 	w := newWorld(t)
 	w.clock.Advance(day)
