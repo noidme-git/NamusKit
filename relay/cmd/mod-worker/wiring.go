@@ -45,17 +45,20 @@ type parts struct {
 }
 
 // opened is the worker as openWorker made it: the worker, its follower of the reports wrapped to the report key,
-// the keeper of its cases' clocks, its executor, the data-rights requests it answers, and the stores it opened, which
-// close closes.
+// the keeper of its cases' clocks, its executor, the data-rights requests it answers, what its desk for the staff's
+// orders works on, and the stores it opened, which close closes.
 type opened struct {
 	worker   *worker
 	reports  *follow.Follower
 	clocks   *keeper // keeps the cases' clocks, and tells the staff
 	executor *executor.Executor
 	rights   *rights.Rights
-	book     *casejournal.Store // the case journal, which keep signs, and records shredded cases in
-	material *sealed.Store      // the sealed store, which keep sweeps
-	closers  []func() error     // the last opened first
+	book     *casejournal.Store      // the case journal, which keep signs, and records shredded cases in
+	material *sealed.Store           // the sealed store, which keep sweeps
+	bans     *banfile.Reader         // the relay's ban list, as it stands
+	reasons  []string                // the reasons the operator's catalogue gives, by ID
+	orders   *journal.Journal[order] // the record of the staff's orders
+	closers  []func() error          // the last opened first
 }
 
 // close closes what openWorker opened, the last opened first, and returns the first error.
@@ -84,8 +87,9 @@ const (
 // each made the first time; the keeper of its cases' clocks, on the operator's rota, with the alerts it told before;
 // its mailboxes, one for each of its keys' roles; intake, on the operator's catalogue and
 // hold rules; the notices, in the profile's words; the spool of drafts; the executor, on the relay's store, its ban
-// list and the case journal; and the follower of the reports wrapped to the report key, which reads the relay's
-// stored events through its scan. On an error it closes what it opened.
+// list and the case journal; the follower of the reports wrapped to the report key, which reads the relay's
+// stored events through its scan; the data-rights requests it answers; and the record of the staff's orders. On an
+// error it closes what it opened.
 func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	o := &opened{} // not the result, which each return of an error sets to nil before the close below reads it
 	defer func() {
@@ -94,7 +98,8 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 		}
 	}()
 	folders := map[string]string{}
-	for _, name := range []string{casesFolder, sealedFolder, executorFolder, followFolder, clocksFolder} {
+	for _, name := range []string{casesFolder, sealedFolder, executorFolder, followFolder, clocksFolder,
+		staffFolder} {
 		folders[name] = filepath.Join(s.moderation.Data, name)
 		if err := os.MkdirAll(folders[name], 0o700); err != nil {
 			return nil, err
@@ -112,6 +117,9 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 		if _, given := s.profile.Clocks[clock.ID]; !given {
 			return nil, fmt.Errorf("%w: %s", errNoClock, clock.ID)
 		}
+	}
+	for _, reason := range catalogue.Reasons {
+		o.reasons = append(o.reasons, reason.ID)
 	}
 	table, err := rights.Clocks(s.profile.Clocks)
 	if err != nil {
@@ -194,17 +202,22 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	}
 	instance := plans.Instance{Relays: s.profile.Relays, Modules: s.modules,
 		Labels: plans.Labels{Namespace: s.profile.Labels.Namespace, Holds: s.profile.Labels.Holds}}
-	banList, err := openBans(s.config.Bans, p)
-	if err != nil {
+	if o.bans, err = openBans(s.config.Bans, p); err != nil {
 		return nil, err
 	}
 	o.rights, err = rights.New(rights.Options{Instance: instance, Cases: rightsCases{journal: book},
 		Executor: o.executor, Material: rightsMaterial{store: material}, Registrations: unrecorded{},
 		Labels: relayLabels{stored: stored, operator: operatorBox.PublicKey()}, Holdings: holdings{journal: book},
-		Bans: banList.List, Mailbox: operatorBox, Now: p.clock.Now, ExportLife: exportLife})
+		Bans: o.bans.List, Mailbox: operatorBox, Now: p.clock.Now, ExportLife: exportLife})
 	if err != nil {
 		return nil, err
 	}
+	o.orders, err = journal.Open[order](journal.Options{Dir: folders[staffFolder], Name: ordersFile,
+		Random: p.random, Log: p.log})
+	if err != nil {
+		return nil, err
+	}
+	o.closers = slices.Insert(o.closers, 0, o.orders.Close)
 	o.worker = &worker{intake: in, notices: words, publisher: p.publisher, cases: book, drafts: drafts,
 		instance: instance, stored: stored, executor: o.executor, relay: p.store, clock: p.clock, tally: p.tally}
 	return o, nil
