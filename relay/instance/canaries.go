@@ -62,21 +62,11 @@ func (l CanaryListing) check(c *checker, at string) {
 // Alerts is where the monitor tells an instance's operator of its canaries' changes of state: one channel, a webhook
 // or a gift wrap.
 type Alerts struct {
-	// Webhook posts the alerts to a service the operator picks, which passes them on, as an email or a chat message;
-	// or nil.
-	Webhook *WebhookAlerts `json:"webhook"`
+	// Webhook posts the alerts to a service the operator picks, which passes them on, as an email or a chat message,
+	// named by the secrets that hold its URL and credential, so neither is ever written in the instance file; or nil.
+	Webhook *config.Webhook `json:"webhook"`
 	// GiftWrap sends the alerts to the operator's key as private messages; or nil.
 	GiftWrap *GiftWrapAlerts `json:"giftWrap"`
-}
-
-// WebhookAlerts is the webhook the monitor posts alerts to, named by the secrets that hold its URL and credential: a
-// webhook's URL often holds the service's credential itself, so neither is ever written in the instance file.
-type WebhookAlerts struct {
-	// URL names the secret that holds the webhook's URL.
-	URL config.Secret `json:"url"`
-	// Authorization names the secret that holds the Authorization header the service asks for, or is zero when it
-	// asks for none.
-	Authorization config.Secret `json:"authorization"`
 }
 
 // GiftWrapAlerts is the key the monitor sends alerts to as private messages (NIP-17), each in a gift wrap (NIP-59)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -33,18 +32,9 @@ type alertsConfig struct {
 	// Rota is the path of the operator's rota (cases.ParseRota): the shifts of its on-call, and a route for each level
 	// of alert; beside the profile when it's relative.
 	Rota string `json:"rota"`
-	// Webhook is the webhook each scan's alerts are posted to, for a service the operator picks to pass on.
-	Webhook webhookConfig `json:"webhook"`
-}
-
-// webhookConfig names the secrets of the webhook the alerts are posted to: its URL, which often holds the service's
-// credential itself, and the Authorization header the service asks for, so neither is ever written in the profile.
-type webhookConfig struct {
-	// URL names the secret whose file holds the webhook's URL: https, or http to a loopback address.
-	URL config.Secret `json:"url"`
-	// Authorization names the secret whose file holds the Authorization header's value, one line; zero when the
-	// service asks for none.
-	Authorization config.Secret `json:"authorization"`
+	// Webhook is the webhook each scan's alerts are posted to, for a service the operator picks to pass on, named by
+	// the secrets whose files hold its URL and the Authorization header the service asks for.
+	Webhook config.Webhook `json:"webhook"`
 }
 
 // notifier tells the operator's staff of the alerts a scan of the clocks raises, each with the recipients the rota
@@ -137,42 +127,17 @@ func (n webhookNotifier) Notify(ctx context.Context, alerts []routed) error {
 	return n.hook.Post(ctx, body)
 }
 
-// errCredential is a webhook's credential, or URL, that isn't one line of text.
-const errCredential problem = "the alerts' webhook: a secret that isn't one line of text"
-
-// notifierFor makes the notifier the profile's alerts name: their webhook, at the URL its secret's file holds, with
-// the Authorization header the other's holds, when the profile names one. It refuses, naming neither, a secret the
-// instance doesn't map or whose file keyfile refuses, one that isn't one line of text, and a URL the webhook doesn't
-// post to (webhook.ErrURL).
+// notifierFor makes the notifier the profile's alerts name: their webhook, as webhook.Open reads it from the secrets
+// the profile names, each from the file the instance maps it to, through package keyfile, which refuses a file others
+// may read. It refuses, naming neither value, a secret the instance doesn't map or whose file keyfile refuses, one
+// that isn't one line of text, and a URL the webhook doesn't post to.
 func notifierFor(s setting) (notifier, error) {
-	read := func(what string, secret config.Secret) (string, error) {
+	hook, err := webhook.Open(s.profile.Alerts.Webhook, func(secret config.Secret) ([]byte, error) {
 		key, err := keyfile.Load(s.scope, secret)
-		if err != nil {
-			return "", fmt.Errorf("the alerts' webhook's %s: %w", what, err)
-		}
-		raw := key.Bytes()
-		defer clear(raw)
-		text := strings.TrimSuffix(string(raw), "\n")
-		if text == "" || strings.ContainsAny(text, "\r\n") {
-			return "", errCredential
-		}
-		return text, nil
-	}
-	address, err := read("URL", s.profile.Alerts.Webhook.URL)
+		return key.Bytes(), err
+	}, webhook.Options{})
 	if err != nil {
-		return nil, err
-	}
-	var header http.Header
-	if secret := s.profile.Alerts.Webhook.Authorization; secret != (config.Secret{}) {
-		credential, err := read("credential", secret)
-		if err != nil {
-			return nil, err
-		}
-		header = http.Header{"Authorization": {credential}}
-	}
-	hook, err := webhook.New(address, webhook.Options{Header: header})
-	if err != nil {
-		return nil, fmt.Errorf("the alerts' webhook: %w", err)
+		return nil, fmt.Errorf("the alerts: %w", err)
 	}
 	return webhookNotifier{hook: hook}, nil
 }

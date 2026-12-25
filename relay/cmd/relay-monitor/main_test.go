@@ -484,7 +484,7 @@ func TestTheProgramStartsOnlyWithWhatItNeeds(t *testing.T) {
 		{"alerts it can't send", canaries(webhookAlerts), func(t *testing.T, f files) []string {
 			writeFile(t, f.webhook, "http://hooks.example.org/alerts?token="+hiddenWord+"\n", 0o600)
 			return args(f, refusal)
-		}, 1, "the webhook's URL isn't one it posts to: https, or http to a loopback address\n"},
+		}, 1, "webhook: not a URL it posts to: https, or http to a loopback address, with no user info or fragment\n"},
 		{"a told journal in a folder that isn't there", canaries(webhookAlerts), func(_ *testing.T, f files) []string {
 			f.state = filepath.Join(filepath.Dir(f.state), "missing", "told")
 			return args(f, refusal)

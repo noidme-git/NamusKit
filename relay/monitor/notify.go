@@ -1,24 +1,15 @@
 package monitor
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
-	"io"
-	"net/http"
-	"net/url"
-	"strconv"
 	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/webhook"
 )
-
-// maxWebhookAnswer is how much of a webhook service's answer a Webhook reads, so its connection can carry the next
-// post, before it lets the rest go.
-const maxWebhookAnswer = 64 << 10
 
 // DefaultAlertKind is the kind of the messages a GiftWrap sends when it isn't given one: NIP-17's private direct
 // message, which a messenger shows in a conversation with the key it comes from.
@@ -33,30 +24,25 @@ func text(alerts []Alert) string {
 	return strings.Join(lines, "\n")
 }
 
-// Webhook is a Notifier that posts each round's alerts to a URL, for a service the operator picks to pass on: as an
-// email, a chat message or a page. It posts one JSON object: "text", the alerts as lines for a person to read
-// (Alert.String), which a chat service's incoming webhook shows as it is; and "alerts", the alerts as values. Make
-// one with NewWebhook.
+// Webhook is a Notifier that posts each round's alerts through a webhook (package webhook), for a service the
+// operator picks to pass on: as an email, a chat message or a page. It posts one JSON object: "text", the alerts as
+// lines for a person to read (Alert.String), which a chat service's incoming webhook shows as it is; and "alerts", the
+// alerts as values. Make one with NewWebhook.
 type Webhook struct {
-	url    string
-	header http.Header
-	client *http.Client
+	hook *webhook.Webhook
 }
 
-// NewWebhook makes a Webhook that posts to webhookURL, an https:// URL, or http:// to a loopback address written as
-// one, with header's headers, such as a credential the service asks for, and its own Content-Type. The URL and the
-// headers may hold the service's credential, so no error a Webhook returns holds either. transport carries its
-// posts, nil meaning http.DefaultTransport; it follows no redirect. It returns ErrOptions for a URL NIP11 doesn't
-// take.
-func NewWebhook(webhookURL string, header http.Header, transport http.RoundTripper) (*Webhook, error) {
-	if checkHTTPURL(webhookURL) != nil {
+// NewWebhook makes a Webhook that posts through hook, which says where, with what credential and over what
+// transport. It returns ErrOptions for no hook.
+func NewWebhook(hook *webhook.Webhook) (*Webhook, error) {
+	if hook == nil {
 		return nil, ErrOptions
 	}
-	return &Webhook{url: webhookURL, header: header.Clone(), client: httpClient(transport)}, nil
+	return &Webhook{hook: hook}, nil
 }
 
-// Notify posts alerts within ctx, and returns nil once the service answers with a 2xx status. It fails in fixed
-// words, as a canary does, over the error that made it fail with the URL taken out.
+// Notify posts alerts within ctx, and returns nil once the service answers with a 2xx status. It fails with the
+// webhook's error, in fixed words that hold neither the URL nor a credential (package webhook).
 func (w *Webhook) Notify(ctx context.Context, alerts []Alert) error {
 	body, err := json.Marshal(struct {
 		Text   string  `json:"text"`
@@ -65,33 +51,7 @@ func (w *Webhook) Notify(ctx context.Context, alerts []Alert) error {
 	if err != nil {
 		return failed("the alerts make no JSON", err)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, w.url, bytes.NewReader(body))
-	if err != nil {
-		return failed("the webhook didn't answer", withoutURL(err))
-	}
-	if w.header != nil {
-		request.Header = w.header.Clone()
-	}
-	request.Header.Set("Content-Type", "application/json")
-	response, err := w.client.Do(request)
-	if err != nil {
-		return failed("the webhook didn't answer", withoutURL(err))
-	}
-	defer response.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, maxWebhookAnswer))
-	if response.StatusCode < 200 || response.StatusCode > 299 {
-		return failed("the webhook answered "+strconv.Itoa(response.StatusCode), nil)
-	}
-	return nil
-}
-
-// withoutURL is err without the URL a *url.Error adds to it, which may hold a webhook's credential.
-func withoutURL(err error) error {
-	var withURL *url.Error
-	if errors.As(err, &withURL) {
-		return withURL.Err
-	}
-	return err
+	return w.hook.Post(ctx, body)
 }
 
 // GiftWrap is a Notifier that sends each round's alerts to a key as a private message (NIP-17): a rumor from the

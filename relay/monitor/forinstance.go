@@ -1,7 +1,6 @@
 package monitor
 
 import (
-	"bytes"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -16,6 +15,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/pushclient"
 	"github.com/noidme-git/NamusKit/relay/pushenv"
 	"github.com/noidme-git/NamusKit/relay/seal"
+	"github.com/noidme-git/NamusKit/relay/webhook"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
@@ -98,19 +98,19 @@ func ForInstance(inst instance.Instance, setup Setup) ([]Canary, error) {
 }
 
 // NotifierFor makes the notifier of inst's alerts, on the channel its canaries name:
-//   - a webhook: a Webhook that posts to the URL in the secret inst names, with the credential in the other, when inst
-//     names one, as its Authorization header; each read with setup's Secret, without the spaces and newlines around
-//     it, and posted over setup's Transport;
+//   - a webhook: a Webhook that posts through the webhook inst names by its secrets, as webhook.Open reads them with
+//     setup's Secret: to the URL in one, with the credential in the other, when inst names one, as its Authorization
+//     header; posted over setup's Transport;
 //   - a gift wrap: a GiftWrap from setup's Mailbox to the key inst names, in messages of the kind it names, published
 //     on the relay it names, which the operator reads private messages on, over setup's Dial, logging in with setup's
 //     Signer when that relay asks. The instance's own relay may be down when an alert goes, so the gift wrap never
 //     goes there unless inst names it.
 //
 // It returns ErrOptions, with words that say why, and never a secret's value, for an inst whose canaries are nil or
-// don't name one channel for their alerts; a webhook with no Secret to read its secrets with, a secret Secret can't
-// read, a URL NewWebhook doesn't take, or a credential that isn't one line of text; and a gift wrap with no Mailbox,
-// to a key that isn't an npub, on a relay whose URL ws.CheckURL refuses, or with a setup that gives no signer or no
-// message limit.
+// don't name one channel for their alerts; a webhook with no Secret to read its secrets with, or one webhook.Open
+// refuses, over its error: a secret Secret can't read, one that isn't one line of text, or a URL it doesn't post to;
+// and a gift wrap with no Mailbox, to a key that isn't an npub, on a relay whose URL ws.CheckURL refuses, or with a
+// setup that gives no signer or no message limit.
 func NotifierFor(inst instance.Instance, setup Setup) (Notifier, error) {
 	if inst.Canaries == nil {
 		return nil, refuse("the instance names no canaries")
@@ -125,31 +125,16 @@ func NotifierFor(inst instance.Instance, setup Setup) (Notifier, error) {
 	return giftWrapFor(*alerts.GiftWrap, setup)
 }
 
-// webhookFor is the Webhook alerts names, with the URL and credential setup's Secret reads.
-func webhookFor(alerts instance.WebhookAlerts, setup Setup) (Notifier, error) {
+// webhookFor is the Webhook named names, opened with setup's Secret, posting over setup's Transport.
+func webhookFor(named config.Webhook, setup Setup) (Notifier, error) {
 	if setup.Secret == nil {
 		return nil, refuse("the instance's alerts go by webhook, and the setup gives no way to read its secrets")
 	}
-	address, err := readSecret(setup.Secret, alerts.URL, "the webhook's URL")
+	hook, err := webhook.Open(named, setup.Secret, webhook.Options{Transport: setup.Transport})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrOptions, err)
 	}
-	var header http.Header
-	if alerts.Authorization != (config.Secret{}) {
-		credential, err := readSecret(setup.Secret, alerts.Authorization, "the webhook's credential")
-		if err != nil {
-			return nil, err
-		}
-		if !isOneLine(credential) {
-			return nil, refuse("the webhook's credential isn't one line of text")
-		}
-		header = http.Header{"Authorization": {credential}}
-	}
-	webhook, err := NewWebhook(address, header, setup.Transport)
-	if err != nil {
-		return nil, refuse("the webhook's URL isn't one it posts to: https, or http to a loopback address")
-	}
-	return webhook, nil
+	return NewWebhook(hook)
 }
 
 // giftWrapFor is the GiftWrap alerts names, from setup's Mailbox, published on the relay alerts names.
@@ -173,27 +158,6 @@ func giftWrapFor(alerts instance.GiftWrapAlerts, setup Setup) (Notifier, error) 
 		return nil, fmt.Errorf("%w: the instance's gift wrap or the setup's lifetime is out of range", err)
 	}
 	return giftWrap, nil
-}
-
-// readSecret reads secret with read, as text without the spaces and newlines around it; a refusal of one it can't
-// read names what the secret is, beside read's error, which holds no value.
-func readSecret(read func(config.Secret) ([]byte, error), secret config.Secret, what string) (string, error) {
-	value, err := read(secret)
-	if err != nil {
-		return "", fmt.Errorf("%w: %s can't be read: %w", ErrOptions, what, err)
-	}
-	return string(bytes.TrimSpace(value)), nil
-}
-
-// isOneLine reports whether text is one line an HTTP header may hold: not empty, with no control character but a
-// tab.
-func isOneLine(text string) bool {
-	for _, c := range []byte(text) {
-		if c < ' ' && c != '\t' || c == 0x7f {
-			return false
-		}
-	}
-	return text != ""
 }
 
 // signs reports whether the setup can sign and connect: it has a signer, and a message limit.
