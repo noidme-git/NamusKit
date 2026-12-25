@@ -84,8 +84,6 @@ public actor OperatorFeed {
     private let stopwatch: Stopwatch
     let now: @Sendable () -> Date
     let log: Log
-    /// The ID of the feed's one subscription, the same each time it asks.
-    private let subscriptionID = "operator-feed-\(UUID().uuidString.lowercased())"
 
     /// What the feed keeps in its file.
     var kept: OperatorFeedArchive.Contents
@@ -101,7 +99,7 @@ public actor OperatorFeed {
     var targets = LabelTargets([], keys: .npub)
     var labelsByID: [ContentID: [ContentLabel]] = [:]
     var isStarted = false
-    /// Counts each subscription the feed asks for, so an answer to an older one is ignored.
+    /// Counts the feed's starts, follows and stops, so the requests and answers of an earlier one are ignored.
     private var generation = 0
     private var current: Subscription?
     private var reading: Task<Void, Never>?
@@ -200,9 +198,10 @@ public actor OperatorFeed {
     /// Follows the labels on `subjects`, the ones the app shows now, in place of those it followed before; the
     /// labels of subjects no longer followed are let go.
     ///
-    /// The feed asks for them by their addresses, event IDs and people, and those of where they sit, in its one
-    /// subscription. A photo's or video's own identifier, or one that's neither an address nor an event ID, such as a
-    /// conversation's, names nothing a label targets, and isn't asked for.
+    /// The feed asks for them by their addresses, event IDs and people, and those of where they sit, beside the
+    /// operator's removals, in a subscription that takes the place of the one before. A photo's or video's own
+    /// identifier, or one that's neither an address nor an event ID, such as a conversation's, names nothing a label
+    /// targets, and isn't asked for.
     ///
     /// - Parameter subjects: The subjects on screen.
     public func follow(_ subjects: Set<ReportSubject>) async {
@@ -298,6 +297,9 @@ public actor OperatorFeed {
     /// The subscription to the feed's filters, for the subscription `asked`: the next page of the operator's removals
     /// since the date they were read up to, then the labels on what's followed. Nil when the feed has stopped or asked
     /// again since.
+    ///
+    /// Each request has an ID of its own, so nothing the relays send for an earlier one, such as the end of its stored
+    /// events, counts for it, and the subscription it replaces is closed.
     private func ask(for asked: Int) async -> Subscription? {
         guard isFollowing(asked) else { return nil }
         let removals = pages.page(of: Filter(
@@ -309,22 +311,25 @@ public actor OperatorFeed {
         let filters = [removals] + targets.filters(authors: operators, namespace: namespace)
         let subscription: Subscription
         do {
-            subscription = try await pool.subscribe(to: filters, id: subscriptionID)
+            subscription = try await pool.subscribe(to: filters)
         } catch {
             log.error("Couldn't follow the operator's labels: \(error)")
             return nil
         }
-        guard asked == generation else {
-            // A later request or a stop came while this one was made: a later request replaced it, a stop didn't.
-            if !isStarted {
-                await pool.unsubscribe(subscription)
-            }
+        guard isFollowing(asked) else {
+            // A later request or a stop came while this one was made: they hold what the feed follows now.
+            await pool.unsubscribe(subscription)
             return nil
         }
+        let replaced = current
         current = subscription
         pages.asked(removals)
         log.debug("Following the operator's labels with \(filters.count) filters")
-        return subscription
+        if let replaced {
+            await pool.unsubscribe(replaced)
+        }
+        // A later request or a stop that came while the replaced one closed took this one over, as it took `current`.
+        return isFollowing(asked) ? subscription : nil
     }
 
     /// Whether the subscription `asked` is the one the feed follows: it's started, and hasn't asked again since.

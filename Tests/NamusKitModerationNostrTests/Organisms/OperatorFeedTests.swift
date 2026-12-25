@@ -122,9 +122,7 @@ struct OperatorFeedTests {
     @Test("What's on screen is followed in one subscription, by its addresses, event IDs and people")
     func followSetsMerged() async throws {
         let harness = FeedHarness()
-        let started = try await harness.started()
-        let socket = started.socket
-        let id = started.id
+        let socket = try await harness.started().socket
         let message = try FeedHarness.messageID()
         let seller = FeedHarness.person(Samples.seller)
         let photo = ContentID.sample(String(repeating: "ab", count: 32))
@@ -135,9 +133,8 @@ struct OperatorFeedTests {
             try #require(.person(seller)),
             .media(photo, in: Samples.contentID(Samples.lamp), owner: seller)
         ])
-        let (followID, filters) = try await harness.relay.nextRequest(on: socket)
+        let filters = try await harness.relay.nextRequest(on: socket).filters
 
-        #expect(followID == id)
         #expect(filters == [
             FeedHarness.removals,
             FeedHarness.labels("a", [Samples.bicycle.tagValue, Samples.lamp.tagValue]),
@@ -146,33 +143,33 @@ struct OperatorFeedTests {
         ])
     }
 
-    @Test("Following again replaces what was followed, in the same subscription")
+    @Test("Following again replaces what was followed: each request has an ID of its own, and closes the one before")
     func followReplaces() async throws {
         let harness = FeedHarness()
         let started = try await harness.started()
         let socket = started.socket
-        let id = started.id
 
         await harness.feed.follow([.item(Samples.contentID(Samples.bicycle), owner: nil)])
-        _ = try await harness.relay.nextRequest(on: socket)
+        let bicycle = try await harness.relay.nextRequest(on: socket)
+        try #require(bicycle.id != started.id)
+        #expect(try await harness.relay.nextClose(on: socket) == started.id)
         await harness.feed.follow([.item(Samples.contentID(Samples.lamp), owner: nil)])
-        let (followID, filters) = try await harness.relay.nextRequest(on: socket)
+        let (lampID, filters) = try await harness.relay.nextRequest(on: socket)
 
-        #expect(followID == id)
+        #expect(![started.id, bicycle.id].contains(lampID))
         #expect(filters == [FeedHarness.removals, FeedHarness.labels("a", [Samples.lamp.tagValue])])
+        #expect(try await harness.relay.nextClose(on: socket) == bicycle.id)
     }
 
     @Test("A label from a key the app doesn't pin is dropped")
     func nonOperatorsLabelDropped() async throws {
         let harness = FeedHarness()
-        let started = try await harness.started()
-        let socket = started.socket
-        let id = started.id
+        let socket = try await harness.started().socket
         let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
         await harness.feed.follow([bicycle])
-        _ = try await harness.relay.nextRequest(on: socket)
+        let following = try await harness.relay.nextRequest(on: socket)
 
-        socket.answer(id, with: [
+        socket.answer(following.id, with: [
             try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], by: Samples.stranger),
             try FeedHarness.label(["warning"], on: [.address(Samples.bicycle)])
         ])
@@ -194,14 +191,12 @@ struct OperatorFeedTests {
     @Test("A value outside removed, held and warning, or a label in another namespace, is ignored")
     func otherValuesIgnored() async throws {
         let harness = FeedHarness()
-        let started = try await harness.started()
-        let socket = started.socket
-        let id = started.id
+        let socket = try await harness.started().socket
         let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
         await harness.feed.follow([bicycle])
-        _ = try await harness.relay.nextRequest(on: socket)
+        let following = try await harness.relay.nextRequest(on: socket)
 
-        socket.answer(id, with: [
+        socket.answer(following.id, with: [
             try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], namespace: "other.moderation"),
             try FeedHarness.label(["approved", "held"], on: [.address(Samples.bicycle)], age: 30)
         ])
@@ -218,7 +213,7 @@ struct OperatorFeedTests {
         let started = try await harness.started()
         let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
         await harness.feed.follow([bicycle])
-        _ = try await harness.relay.nextRequest(on: started.socket)
+        let following = try await harness.relay.nextRequest(on: started.socket)
         var foreign = LabelEvent(
             labels: [LabelEvent.Label(namespace: "other.moderation", value: "removed")],
             targets: [.address(Samples.bicycle)]
@@ -228,7 +223,7 @@ struct OperatorFeedTests {
         // The relay's filter of removals matches it: only the feed's own check of the namespace keeps it out.
         #expect(FeedHarness.removals.matches(signed))
 
-        started.socket.answer(started.id, with: [
+        started.socket.answer(following.id, with: [
             signed, try FeedHarness.label(["warning"], on: [.address(Samples.bicycle)], age: 30)
         ])
 
@@ -253,14 +248,12 @@ struct OperatorFeedTests {
     @Test("A subject's labels include those on where it sits")
     func labelsOnWhereItSits() async throws {
         let harness = FeedHarness()
-        let started = try await harness.started()
-        let socket = started.socket
-        let id = started.id
+        let socket = try await harness.started().socket
         let photo = ReportSubject.media(.sample("photo-1"), in: Samples.contentID(Samples.lamp), owner: nil)
         await harness.feed.follow([photo])
-        _ = try await harness.relay.nextRequest(on: socket)
+        let following = try await harness.relay.nextRequest(on: socket)
 
-        socket.answer(id, with: [try FeedHarness.label(["warning"], on: [.address(Samples.lamp)])])
+        socket.answer(following.id, with: [try FeedHarness.label(["warning"], on: [.address(Samples.lamp)])])
 
         let feed = harness.feed
         #expect(await eventually { await !feed.labels(for: photo).isEmpty })
@@ -275,9 +268,11 @@ struct OperatorFeedTests {
         let started = try await harness.started()
         let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
         await harness.feed.follow([bicycle])
-        _ = try await harness.relay.nextRequest(on: started.socket)
+        let following = try await harness.relay.nextRequest(on: started.socket)
 
-        started.socket.answer(started.id, with: [try FeedHarness.label(["warning"], on: [.address(Samples.bicycle)])])
+        started.socket.answer(following.id, with: [
+            try FeedHarness.label(["warning"], on: [.address(Samples.bicycle)])
+        ])
 
         let feed = harness.feed
         #expect(await eventually { await !feed.labels(for: bicycle).isEmpty })
@@ -291,17 +286,14 @@ struct OperatorFeedTests {
         let harness = FeedHarness()
         let started = try await harness.started()
         let socket = started.socket
-        let id = started.id
-        let filters = started.filters
 
-        socket.deliver(.closed(subscriptionID: id, reason: RelayReason("error: shutting down")))
+        socket.deliver(.closed(subscriptionID: started.id, reason: RelayReason("error: shutting down")))
         let clock = harness.relay.clock
         #expect(await eventually { !clock.pendingWaits.isEmpty })
         clock.advance(by: clock.pendingWaits.max() ?? .zero)
-        let (againID, again) = try await harness.relay.nextRequest(on: socket)
+        let again = try await harness.relay.nextRequest(on: socket).filters
 
-        #expect(againID == id)
-        #expect(again == filters)
+        #expect(again == started.filters)
     }
 
     @Test("While the relays keep closing the subscription, the wait before asking again grows")
@@ -311,14 +303,15 @@ struct OperatorFeedTests {
         let socket = started.socket
         let clock = harness.relay.clock
         var waits: [Duration] = []
+        var id = started.id
 
         for _ in 1...3 {
-            socket.deliver(.closed(subscriptionID: started.id, reason: RelayReason("error: shutting down")))
+            socket.deliver(.closed(subscriptionID: id, reason: RelayReason("error: shutting down")))
             #expect(await eventually { !clock.pendingWaits.isEmpty })
             let wait = clock.pendingWaits.max() ?? .zero
             waits.append(wait)
             clock.advance(by: wait)
-            _ = try await harness.relay.nextRequest(on: socket)
+            id = try await harness.relay.nextRequest(on: socket).id
         }
 
         // The third wait is 20 seconds, less up to half of it for jitter: at least 10, whatever the jitter.

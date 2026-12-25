@@ -64,8 +64,8 @@ extension LogCoverageTests {
             .message(Samples.contentID(message), in: .sample("conversation-1"), author: seller),
             try #require(.person(seller))
         ])
-        _ = try await harness.relay.nextRequest(on: started.socket)
-        started.socket.answer(started.id, with: [
+        let following = try await harness.relay.nextRequest(on: started.socket)
+        started.socket.answer(following.id, with: [
             try FeedHarness.label(["quarantined", "spam"], on: [.address(Samples.bicycle)]),
             try FeedHarness.label(["quarantined"], on: [.event(message)], age: 50),
             try FeedHarness.label(["purged"], on: [.person(Samples.seller.publicKey)], age: 40)

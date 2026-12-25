@@ -20,8 +20,8 @@ extension OperatorFeedStorageTests {
         let started = try await harness.started()
         let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
         await harness.feed.follow([bicycle])
-        _ = try await harness.relay.nextRequest(on: started.socket)
-        started.socket.answer(started.id, with: [
+        let following = try await harness.relay.nextRequest(on: started.socket)
+        started.socket.answer(following.id, with: [
             try FeedHarness.label(["warning"], on: [.address(Samples.bicycle)]),
             try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 30)
         ])
@@ -57,6 +57,30 @@ extension OperatorFeedStorageTests {
 
         #expect(closed == started.id)
         #expect(filters == [FeedHarness.removals])
+    }
+
+    @Test("After a data wipe, a full page in a second a catch-up read whole before it asks for the page before")
+    func dataWipeForgetsWhatACatchUpReadWhole() async throws {
+        let harness = FeedHarness(pageSize: 2)
+        var changes = await harness.feed.updates().makeAsyncIterator()
+        let started = try await harness.started()
+        let socket = started.socket
+        // A catch-up reads its one removal: the second of it was read whole, before the wipe.
+        socket.answer(started.id, with: [try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 60)])
+        #expect(await changes.next() == .denyList)
+
+        _ = await Self.wipe(harness.feed)
+        await harness.feed.start()
+        let restarted = try await harness.relay.nextRequest(on: socket)
+        socket.answer(restarted.id, with: [
+            try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], age: 60),
+            try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 60)
+        ])
+
+        // Nothing read before the wipe counts: that second is read whole again, past the two removals of it.
+        #expect(try await harness.relay.nextRequest(on: socket).filters == [
+            FeedHarness.removals(until: Samples.now.addingTimeInterval(-60), limit: 4)
+        ])
     }
 
     @Test("When the store can't remove the feed's file, the wipe stays pending, and its resume removes it")
