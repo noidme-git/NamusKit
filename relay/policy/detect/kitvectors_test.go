@@ -55,7 +55,7 @@ func TestTextScreenVectors(t *testing.T) {
 			}
 			text := *input.Text
 			var got []kitFinding
-			for _, f := range screen.Find(detect.Field{Name: "text", Text: text}) {
+			for _, f := range screen.Find(nil, detect.Field{Name: "text", Text: text}).Findings {
 				got = append(got, kitFinding{Class: f.Class, Detector: f.Detector, Span: [2]int{
 					utf8.RuneCountInString(text[:f.Span.Start]), utf8.RuneCountInString(text[:f.Span.End]),
 				}})
