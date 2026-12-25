@@ -114,3 +114,72 @@ func TestSectionFaults(t *testing.T) {
 		})
 	}
 }
+
+// checkSection reads a profile's budget section and checks its values, as a profile does, at the section's path, $.
+func checkSection(section string) error {
+	limits, err := readSection(section)
+	if err != nil {
+		return err
+	}
+	var refusals strict.Collector
+	limits.Check(&refusals, "$")
+	return refusals.Err()
+}
+
+// Check refuses each limit a budget can't keep, at its path, all at once: a number or a rate's count below zero; a
+// count with no time to refill it over, at its per; and a rate for a class of writes that names no kinds, since a
+// profile gives no recipients, so that it paces nothing, at the class's kinds. A rate with no count is off, whatever
+// its per, and a class with kinds and no rate paces nothing and is left alone.
+func TestSectionChecks(t *testing.T) {
+	tests := []struct {
+		name    string
+		section string
+		want    strict.Errors // nil for a section Check takes
+	}{
+		{"a number below zero", `{"valuesPerFilter": -1}`,
+			strict.Errors{{Path: "$.valuesPerFilter", Problem: budget.BelowZero}}},
+		{"every number below zero", `{"connectionsPerNetwork": -1, "subscriptionsPerConnection": -1,
+			"filtersPerRequest": -1, "valuesPerFilter": -1, "maxLimit": -1}`, strict.Errors{
+			{Path: "$.connectionsPerNetwork", Problem: budget.BelowZero},
+			{Path: "$.subscriptionsPerConnection", Problem: budget.BelowZero},
+			{Path: "$.filtersPerRequest", Problem: budget.BelowZero},
+			{Path: "$.valuesPerFilter", Problem: budget.BelowZero},
+			{Path: "$.maxLimit", Problem: budget.BelowZero},
+		}},
+		{"a rate's count below zero", `{"readsPerNetwork": {"count": -1, "per": "1s"}}`,
+			strict.Errors{{Path: "$.readsPerNetwork.count", Problem: budget.BelowZero}}},
+		{"a count with no per", `{"newKeysPerDevice": {"count": 3}}`,
+			strict.Errors{{Path: "$.newKeysPerDevice.per", Problem: budget.NoTimeToRefill}}},
+		{"a count over no time", `{"newKeysPerNetwork": {"count": 20, "per": "0s"}}`,
+			strict.Errors{{Path: "$.newKeysPerNetwork.per", Problem: budget.NoTimeToRefill}}},
+		{"wraps paced with no kinds", `{"wraps": {"perLogin": {"count": 30, "per": "1h"}}}`,
+			strict.Errors{{Path: "$.wraps.kinds", Problem: budget.PacesNothing}}},
+		{"reports paced per device with an empty list of kinds",
+			`{"reports": {"kinds": [], "perDevice": {"count": 5, "per": "1d"}}}`,
+			strict.Errors{{Path: "$.reports.kinds", Problem: budget.PacesNothing}}},
+		{"a class's rate over no time", `{"reports": {"kinds": [1984], "perLogin": {"count": 5}}}`,
+			strict.Errors{{Path: "$.reports.perLogin.per", Problem: budget.NoTimeToRefill}}},
+		{"faults in every part, in the section's order", `{"maxLimit": -5, "readsPerNetwork": {"count": 4},
+			"wraps": {"perDevice": {"count": -2, "per": "1h"}}, "newKeysPerDevice": {"count": 3}}`, strict.Errors{
+			{Path: "$.maxLimit", Problem: budget.BelowZero},
+			{Path: "$.readsPerNetwork.per", Problem: budget.NoTimeToRefill},
+			{Path: "$.wraps.perDevice.count", Problem: budget.BelowZero},
+			{Path: "$.newKeysPerDevice.per", Problem: budget.NoTimeToRefill},
+		}},
+		{"a rate with no count, over no time", `{"readsPerNetwork": {"per": "0s"}}`, nil},
+		{"a class with kinds and no rate", `{"wraps": {"kinds": [1059]}}`, nil},
+		{"every limit at zero", `{"connectionsPerNetwork": 0, "maxLimit": 0, "wraps": {"perLogin": {"count": 0}}}`, nil},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := checkSection(test.section)
+			var got strict.Errors
+			if err != nil && !errors.As(err, &got) {
+				t.Fatalf("checking the section: %v; want strict's refusals", err)
+			}
+			if !reflect.DeepEqual(got, test.want) {
+				t.Errorf("checking the section refused\n%v\nwant\n%v", got, test.want)
+			}
+		})
+	}
+}

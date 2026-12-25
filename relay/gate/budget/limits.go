@@ -1,7 +1,6 @@
 package budget
 
 import (
-	"fmt"
 	"slices"
 	"time"
 
@@ -16,7 +15,7 @@ import (
 // nothing until the profile names it.
 //
 // A profile gives them as a JSON object, each by its name here with a lower-case first letter, and each Rate in its
-// own form, which package strict reads:
+// own form, which package strict reads and Check checks:
 //
 //	{
 //	  "connectionsPerNetwork": 30, "subscriptionsPerConnection": 20, "filtersPerRequest": 50,
@@ -86,13 +85,70 @@ func (e Error) Error() string {
 	return string(e)
 }
 
-// ErrLimits is limits New refuses. The error it wraps names the limit and what's wrong with it.
+// ErrLimits is limits New refuses. The error that wraps it also wraps a strict.Errors, as Check gives it: each limit
+// that's wrong, at its path as a profile names it, and what's wrong with it.
 const ErrLimits Error = "budget: limits refused"
 
-// writeClass is one class of writes a budget paces: its name in Limits, its limit, the class of its buckets and the
-// refusal it gives.
+// What Check refuses limits with, each at the limit's path. Each says what the value must be, and never repeats it.
+const (
+	// BelowZero is a number, or a rate's count, below zero.
+	BelowZero strict.Problem = "a number below zero: zero leaves a budget off"
+	// NoTimeToRefill is a rate with a count above zero and no time, or less, to refill it over.
+	NoTimeToRefill strict.Problem = "a count with no time to refill it over: give per"
+	// PacesNothing is a rate for a class of writes that names neither kinds nor recipients, so it paces no event.
+	PacesNothing strict.Problem = "a rate for a class with neither kinds nor recipients, which paces nothing"
+)
+
+// Check refuses, in c, each of the limits a budget can't keep, at its path under at as a profile names it, in the
+// order Limits gives them: a number or a rate's count below zero; a rate with a count above zero and no time to refill
+// it over, at its per; and a rate for a class of writes with neither kinds nor recipients, at the class's kinds, since
+// it would pace nothing. A rate with no count is off, whatever its per. New checks its limits with it at $, and a
+// profile checks its budget section at the section's path, once strict has read it.
+func (l Limits) Check(c *strict.Collector, at string) {
+	numbers := []struct {
+		name  string
+		value int
+	}{
+		{"connectionsPerNetwork", l.ConnectionsPerNetwork},
+		{"subscriptionsPerConnection", l.SubscriptionsPerConnection},
+		{"filtersPerRequest", l.FiltersPerRequest},
+		{"valuesPerFilter", l.ValuesPerFilter},
+		{"maxLimit", l.MaxLimit},
+	}
+	for _, number := range numbers {
+		if number.value < 0 {
+			c.Refuse(at+"."+number.name, BelowZero)
+		}
+	}
+	l.ReadsPerNetwork.check(c, at+".readsPerNetwork")
+	l.Wraps.check(c, at+".wraps")
+	l.Reports.check(c, at+".reports")
+	l.NewKeysPerNetwork.check(c, at+".newKeysPerNetwork")
+	l.NewKeysPerDevice.check(c, at+".newKeysPerDevice")
+}
+
+// check refuses, in c, the limit's rate for no class of events, at its kinds, and each of its rates' faults.
+func (w WriteLimit) check(c *strict.Collector, at string) {
+	if w.paces() && len(w.Kinds) == 0 && len(w.Recipients) == 0 {
+		c.Refuse(at+".kinds", PacesNothing)
+	}
+	w.PerLogin.check(c, at+".perLogin")
+	w.PerDevice.check(c, at+".perDevice")
+}
+
+// check refuses, in c, the rate's count below zero, at its count, or a count above zero with no time to refill it
+// over, at its per.
+func (r Rate) check(c *strict.Collector, at string) {
+	switch {
+	case r.Count < 0:
+		c.Refuse(at+".count", BelowZero)
+	case r.Count > 0 && r.Per <= 0:
+		c.Refuse(at+".per", NoTimeToRefill)
+	}
+}
+
+// writeClass is one class of writes a budget paces: its limit, the class of its buckets and the refusal it gives.
 type writeClass struct {
-	name    string
 	limit   WriteLimit
 	class   ratelimit.Class
 	refusal Refusal
@@ -102,65 +158,29 @@ type writeClass struct {
 // narrower first, so a report gift-wrapped to a report key is refused as a report when both are spent.
 func (l Limits) writeClasses() []writeClass {
 	return []writeClass{
-		{"Reports", l.Reports, classReport, TooManyReports},
-		{"Wraps", l.Wraps, classWrap, TooManyWraps},
+		{l.Reports, classReport, TooManyReports},
+		{l.Wraps, classWrap, TooManyWraps},
 	}
 }
 
-// check refuses limits a budget can't keep, naming the first it finds: a number below zero; a rate with a count
-// below zero, or above zero with no time to refill it over; and a class of writes paced with neither kinds nor
-// recipients. A rate with no count is off, whatever its Per.
-func (l Limits) check() error {
-	numbers := []struct {
-		name  string
-		value int
-	}{
-		{"ConnectionsPerNetwork", l.ConnectionsPerNetwork},
-		{"SubscriptionsPerConnection", l.SubscriptionsPerConnection},
-		{"FiltersPerRequest", l.FiltersPerRequest},
-		{"ValuesPerFilter", l.ValuesPerFilter},
-		{"MaxLimit", l.MaxLimit},
-	}
-	for _, number := range numbers {
-		if number.value < 0 {
-			return fmt.Errorf("%w: %s: a number below zero", ErrLimits, number.name)
-		}
-	}
-	for _, rate := range l.rates() {
-		switch {
-		case rate.rate.Count < 0:
-			return fmt.Errorf("%w: %s: a count below zero", ErrLimits, rate.name)
-		case rate.rate.Count > 0 && rate.rate.Per <= 0:
-			return fmt.Errorf("%w: %s: a count with no time to refill it over", ErrLimits, rate.name)
-		}
-	}
-	for _, class := range l.writeClasses() {
-		if class.limit.paces() && len(class.limit.Kinds) == 0 && len(class.limit.Recipients) == 0 {
-			return fmt.Errorf("%w: %s: neither kinds nor recipients, for a rate that's on", ErrLimits, class.name)
-		}
-	}
-	return nil
-}
-
-// namedRate is one of the limits' rates: its name in Limits, and the bucket it keeps when it's on.
-type namedRate struct {
-	name  string
+// pacedRate is one of the limits' rates, and the bucket it keeps when it's on.
+type pacedRate struct {
 	rate  Rate
 	class ratelimit.Class
 	scope ratelimit.Scope
 }
 
 // rates are every rate the limits give, on or off.
-func (l Limits) rates() []namedRate {
-	rates := []namedRate{
-		{"ReadsPerNetwork", l.ReadsPerNetwork, classRead, ratelimit.ScopeNetwork64},
-		{"NewKeysPerNetwork", l.NewKeysPerNetwork, classNewKey, ratelimit.ScopeNetwork64},
-		{"NewKeysPerDevice", l.NewKeysPerDevice, classNewKey, scopeDevice},
+func (l Limits) rates() []pacedRate {
+	rates := []pacedRate{
+		{l.ReadsPerNetwork, classRead, ratelimit.ScopeNetwork64},
+		{l.NewKeysPerNetwork, classNewKey, ratelimit.ScopeNetwork64},
+		{l.NewKeysPerDevice, classNewKey, scopeDevice},
 	}
 	for _, class := range l.writeClasses() {
 		rates = append(rates,
-			namedRate{class.name + ".PerLogin", class.limit.PerLogin, class.class, ratelimit.ScopePublicKey},
-			namedRate{class.name + ".PerDevice", class.limit.PerDevice, class.class, scopeDevice})
+			pacedRate{class.limit.PerLogin, class.class, ratelimit.ScopePublicKey},
+			pacedRate{class.limit.PerDevice, class.class, scopeDevice})
 	}
 	return rates
 }
@@ -180,7 +200,7 @@ func (l Limits) ServedLimit(filter nostr.Filter) (limit int64, bounded bool) {
 }
 
 // Rate is a budget that refills: Count at once, and Count again over each Per, a little at a time, never holding more
-// than Count. It's off while Count is zero.
+// than Count. It's off while Count is zero, and Check refuses a Count below zero.
 //
 // A profile writes one as {"count": 60, "per": "20s"}, sixty at once and sixty again over each twenty seconds, which
 // is three a second; per is a duration in package config's form: a whole number and s, m, h or d.
@@ -220,9 +240,9 @@ const (
 // scopeDevice is the scope of a bucket kept for each device, by the value the gate knows it by.
 const scopeDevice ratelimit.Scope = "device"
 
-// on reports whether the rate is a budget: whether its Count isn't zero.
+// on reports whether the rate is a budget: whether its Count is above zero. Check refuses one below.
 func (r Rate) on() bool {
-	return r.Count != 0
+	return r.Count > 0
 }
 
 // limit is the bucket of class and scope that paces at the rate.

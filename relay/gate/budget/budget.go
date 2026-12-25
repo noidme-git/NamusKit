@@ -1,11 +1,13 @@
 package budget
 
 import (
+	"fmt"
 	"net/netip"
 	"sync"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
+	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // Budget keeps what each network, connection, login and device has spent of a relay's Limits. Several goroutines may
@@ -20,11 +22,12 @@ type Budget struct {
 }
 
 // New makes a budget of limits on the clock now, whose buckets keyer names, so they hold no address, public key or
-// device in clear. It refuses with ErrLimits limits it can't keep: a number below zero, and a rate with a count below
-// zero, or above zero with no time to refill it over.
+// device in clear. It refuses with ErrLimits limits it can't keep, with every refusal Check gives them.
 func New(limits Limits, keyer ratelimit.Keyer, now func() time.Time) (*Budget, error) {
-	if err := limits.check(); err != nil {
-		return nil, err
+	var refusals strict.Collector
+	limits.Check(&refusals, "$")
+	if err := refusals.Err(); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrLimits, err)
 	}
 	table, err := ratelimit.NewTable(ratelimit.Config{Limits: limits.buckets()}, now)
 	if err != nil {

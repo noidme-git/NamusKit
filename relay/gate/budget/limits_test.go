@@ -2,13 +2,14 @@ package budget_test
 
 import (
 	"errors"
-	"strings"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/gate/budget"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
+	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
@@ -42,8 +43,10 @@ func TestServedLimit(t *testing.T) {
 	}
 }
 
-// New refuses limits it can't keep, naming the one: a number below zero, and a rate below zero or with a count it
-// refills over no time. A rate with no count is off, whatever its Per.
+// New refuses limits it can't keep with the refusals Check gives, each at its path as a profile names it, all at
+// once: a number below zero, and a rate below zero or with a count it refills over no time, or less, and a rate for a
+// class of writes with neither kinds nor recipients. A rate with no count is off, whatever its Per, and a class with
+// recipients and no kinds paces their events.
 func TestNewRefusesLimits(t *testing.T) {
 	keyer, err := ratelimit.NewKeyer(testkit.Random("budget"))
 	if err != nil {
@@ -52,34 +55,49 @@ func TestNewRefusesLimits(t *testing.T) {
 	tests := []struct {
 		name   string
 		limits budget.Limits
-		names  string
+		want   strict.Errors
 	}{
-		{"connections below zero", budget.Limits{ConnectionsPerNetwork: -1}, "ConnectionsPerNetwork"},
-		{"subscriptions below zero", budget.Limits{SubscriptionsPerConnection: -1}, "SubscriptionsPerConnection"},
-		{"filters below zero", budget.Limits{FiltersPerRequest: -1}, "FiltersPerRequest"},
-		{"values below zero", budget.Limits{ValuesPerFilter: -1}, "ValuesPerFilter"},
-		{"a limit below zero", budget.Limits{MaxLimit: -1}, "MaxLimit"},
+		{"connections below zero", budget.Limits{ConnectionsPerNetwork: -1},
+			strict.Errors{{Path: "$.connectionsPerNetwork", Problem: budget.BelowZero}}},
+		{"subscriptions below zero", budget.Limits{SubscriptionsPerConnection: -1},
+			strict.Errors{{Path: "$.subscriptionsPerConnection", Problem: budget.BelowZero}}},
+		{"filters below zero", budget.Limits{FiltersPerRequest: -1},
+			strict.Errors{{Path: "$.filtersPerRequest", Problem: budget.BelowZero}}},
+		{"values below zero", budget.Limits{ValuesPerFilter: -1},
+			strict.Errors{{Path: "$.valuesPerFilter", Problem: budget.BelowZero}}},
+		{"a limit below zero", budget.Limits{MaxLimit: -1},
+			strict.Errors{{Path: "$.maxLimit", Problem: budget.BelowZero}}},
 		{"a rate's count below zero", budget.Limits{ReadsPerNetwork: budget.Rate{Count: -1, Per: time.Second}},
-			"ReadsPerNetwork"},
-		{"a rate over no time", budget.Limits{ReadsPerNetwork: budget.Rate{Count: 4}}, "ReadsPerNetwork"},
+			strict.Errors{{Path: "$.readsPerNetwork.count", Problem: budget.BelowZero}}},
+		{"a rate over no time", budget.Limits{ReadsPerNetwork: budget.Rate{Count: 4}},
+			strict.Errors{{Path: "$.readsPerNetwork.per", Problem: budget.NoTimeToRefill}}},
 		{"a rate over less than no time", budget.Limits{ReadsPerNetwork: budget.Rate{Count: 4, Per: -time.Second}},
-			"ReadsPerNetwork"},
+			strict.Errors{{Path: "$.readsPerNetwork.per", Problem: budget.NoTimeToRefill}}},
 		{"wraps paced over no time", budget.Limits{Wraps: budget.WriteLimit{Kinds: []nostr.Kind{1059},
-			PerLogin: budget.Rate{Count: 4}}}, "Wraps.PerLogin"},
+			PerLogin: budget.Rate{Count: 4}}}, strict.Errors{{Path: "$.wraps.perLogin.per", Problem: budget.NoTimeToRefill}}},
 		{"wraps paced with no kinds", budget.Limits{Wraps: budget.WriteLimit{
-			PerLogin: budget.Rate{Count: 4, Per: time.Minute}}}, "Wraps"},
+			PerLogin: budget.Rate{Count: 4, Per: time.Minute}}},
+			strict.Errors{{Path: "$.wraps.kinds", Problem: budget.PacesNothing}}},
 		{"wraps paced per device over no time", budget.Limits{Wraps: budget.WriteLimit{Kinds: []nostr.Kind{1059},
-			PerDevice: budget.Rate{Count: 4}}}, "Wraps.PerDevice"},
+			PerDevice: budget.Rate{Count: 4}}},
+			strict.Errors{{Path: "$.wraps.perDevice.per", Problem: budget.NoTimeToRefill}}},
 		{"reports paced with no kinds or recipients", budget.Limits{Reports: budget.WriteLimit{
-			PerDevice: budget.Rate{Count: 4, Per: time.Hour}}}, "Reports"},
+			PerDevice: budget.Rate{Count: 4, Per: time.Hour}}},
+			strict.Errors{{Path: "$.reports.kinds", Problem: budget.PacesNothing}}},
 		{"reports paced per login below zero", budget.Limits{Reports: budget.WriteLimit{Kinds: []nostr.Kind{1984},
-			PerLogin: budget.Rate{Count: -1, Per: time.Hour}}}, "Reports.PerLogin"},
+			PerLogin: budget.Rate{Count: -1, Per: time.Hour}}},
+			strict.Errors{{Path: "$.reports.perLogin.count", Problem: budget.BelowZero}}},
 		{"reports paced per device over no time", budget.Limits{Reports: budget.WriteLimit{Kinds: []nostr.Kind{1984},
-			PerDevice: budget.Rate{Count: 4}}}, "Reports.PerDevice"},
+			PerDevice: budget.Rate{Count: 4}}},
+			strict.Errors{{Path: "$.reports.perDevice.per", Problem: budget.NoTimeToRefill}}},
 		{"new keys per device over no time", budget.Limits{NewKeysPerDevice: budget.Rate{Count: 3}},
-			"NewKeysPerDevice"},
+			strict.Errors{{Path: "$.newKeysPerDevice.per", Problem: budget.NoTimeToRefill}}},
 		{"new keys per network below zero", budget.Limits{NewKeysPerNetwork: budget.Rate{Count: -1, Per: time.Hour}},
-			"NewKeysPerNetwork"},
+			strict.Errors{{Path: "$.newKeysPerNetwork.count", Problem: budget.BelowZero}}},
+		{"two at once", budget.Limits{MaxLimit: -1, NewKeysPerDevice: budget.Rate{Count: 3}}, strict.Errors{
+			{Path: "$.maxLimit", Problem: budget.BelowZero},
+			{Path: "$.newKeysPerDevice.per", Problem: budget.NoTimeToRefill},
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -87,15 +105,25 @@ func TestNewRefusesLimits(t *testing.T) {
 			if !errors.Is(err, budget.ErrLimits) || b != nil {
 				t.Fatalf("New = %v, %v; want ErrLimits", b, err)
 			}
-			if !strings.Contains(err.Error(), test.names) {
-				t.Errorf("New's error %q doesn't name %s", err, test.names)
+			var got strict.Errors
+			if !errors.As(err, &got) || !reflect.DeepEqual(got, test.want) {
+				t.Errorf("New refused %v; want %v", err, test.want)
 			}
 		})
 	}
-	t.Run("a rate with no count, over no time", func(t *testing.T) {
-		if _, err := budget.New(budget.Limits{ReadsPerNetwork: budget.Rate{Per: -time.Second}}, keyer,
-			testkit.NewManualClock(start()).Now); err != nil {
-			t.Fatalf("New: %v; want the rate off", err)
-		}
-	})
+	passes := []struct {
+		name   string
+		limits budget.Limits
+	}{
+		{"a rate with no count, over no time", budget.Limits{ReadsPerNetwork: budget.Rate{Per: -time.Second}}},
+		{"reports paced by their recipients alone", budget.Limits{Reports: budget.WriteLimit{
+			Recipients: []string{key(900)}, PerDevice: budget.Rate{Count: 5, Per: 24 * time.Hour}}}},
+	}
+	for _, pass := range passes {
+		t.Run(pass.name, func(t *testing.T) {
+			if _, err := budget.New(pass.limits, keyer, testkit.NewManualClock(start()).Now); err != nil {
+				t.Fatalf("New: %v; want a budget", err)
+			}
+		})
+	}
 }
