@@ -92,13 +92,13 @@ func (o *Options) Reference(path string, r config.Ref) (Reference, bool) {
 	return Reference{}, false
 }
 
-// Secret finds the path of the file that holds secret, at path under the options, among the instance's secrets. It
-// refuses secret at path with config.UnknownSecret when the instance doesn't name it.
-func (o *Options) Secret(path string, secret config.Secret) (string, bool) {
-	file, err := o.scope.SecretPath(secret)
-	if err != nil {
+// Secret reports whether the instance names secret, at path under the options, and refuses it at path with
+// config.UnknownSecret when it doesn't. It gives no path: package keyfile alone reads a secret's file, so a rule
+// keeps the Secret it names, never where its value is.
+func (o *Options) Secret(path string, secret config.Secret) bool {
+	if _, err := o.scope.SecretPath(secret); err != nil {
 		o.Refuse(path, config.UnknownSecret)
-		return "", false
+		return false
 	}
-	return file, true
+	return true
 }

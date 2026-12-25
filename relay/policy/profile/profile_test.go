@@ -134,7 +134,7 @@ func faulty() *profile.Registry {
 		if !o.Decode(&options) {
 			return nil
 		}
-		if _, isNamed := o.Secret("$.key", options.Key); !isNamed {
+		if !o.Secret("$.key", options.Key) {
 			return nil
 		}
 		return note{id: "keyed"}
