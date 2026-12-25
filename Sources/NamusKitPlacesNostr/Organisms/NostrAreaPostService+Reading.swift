@@ -40,7 +40,9 @@ extension NostrAreaPostService {
         )
         let subscription: Subscription
         do throws(NostrError) {
-            subscription = try await relays.subscribe(to: filters + [deletions], on: configuration.relays, id: nil)
+            subscription = try await relays.subscribe(
+                to: filters + [deletions], on: configuration.relays, id: nil, resume: nil
+            )
         } catch {
             log.warning("A read didn't start: \(error)")
             throw .unavailable

@@ -150,8 +150,13 @@ final class RelayGroup: RelayService {
         }
     }
 
-    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
-        try await members[0].subscribe(to: filters, on: urls, id: id)
+    func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?
+    ) async throws(NostrError) -> Subscription {
+        try await members[0].subscribe(to: filters, on: urls, id: id, resume: cursor)
     }
 
     func unsubscribe(_ subscription: Subscription) async {
