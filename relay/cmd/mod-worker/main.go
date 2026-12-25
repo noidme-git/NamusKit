@@ -16,8 +16,10 @@
 // It follows the gift wraps made for the report key, the stored ones through the relay's scan, and takes each into
 // its case with package intake: it answers the reporter at once from the operator's key, moves the case to
 // acknowledged, runs the case's automatic hold with the executor, and last deletes the wrap from the relay's store. It
-// takes the spool's drafts the same way, a pass every ten seconds. It serves the export route on loopback, behind the
-// operator's proxy, which alone reaches it from outside.
+// takes the spool's drafts the same way, a pass every ten seconds. As it starts and then each hour, it shreds the case
+// material whose retention, and any legal hold on it, has ended, records each case whose material is all gone as
+// shredded, and signs the case journal's last lines. It serves the export route on loopback, behind the operator's
+// proxy, which alone reaches it from outside.
 //
 // It writes counts to standard error, an hour's at a time, and a line for each loop that fails, never an event, a
 // report, a key or an address. It runs until it's interrupted or terminated, then exits 0; it exits 1 when it can't
