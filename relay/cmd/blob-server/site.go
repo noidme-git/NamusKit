@@ -59,9 +59,14 @@ type siteParts struct {
 	// known says which keys the namespace's relay knows, for a profile whose uploaders are relayKnown; nil for the
 	// authors of the events source gives, which the site follows while it runs (knownAuthors).
 	known contract.KnownKeys
-	// source is the relay whose events name the namespace's blobs, and whose authors are its known keys by default;
-	// nil where no event names them.
+	// source is the relay whose events name the namespace's blobs, and whose authors are its known keys by default,
+	// read over its socket for the events that arrive; nil where no event names them.
 	source follow.Source
+	// stored is where the namespace reads the relay's stored events, its sweeps and its known keys' follower alike:
+	// the relay's own scan of its database, which a configuration gives by default, as a scan gives a second's events
+	// whole, however many an author dates into it, where a read over the socket gives them only as far as the relay's
+	// cap on a read. Nil reads them from source: for a relay with no scan, and tests.
+	stored follow.Source
 	// bans gives the relay's ban list as it is now.
 	bans func() *bans.List
 	// clock is the time every part reads and waits on.
@@ -70,6 +75,15 @@ type siteParts struct {
 	random io.Reader
 	// log takes the counts' lines and the sweeps'.
 	log func(line string)
+}
+
+// storedEvents is where the namespace reads its relay's stored events: stored, or source for a relay with no scan;
+// nil where it has no relay. A sweep reads no event that arrives, so this is the one source its sweeper reads.
+func (p siteParts) storedEvents() follow.Source {
+	if p.stored != nil {
+		return p.stored
+	}
+	return p.source
 }
 
 // countNames are the counters each site's hourly line gives: what it served, kept and refused, by its fixed names,
@@ -97,8 +111,8 @@ func newSite(p profile, parts siteParts) (*site, error) {
 	}
 	known, authors := parts.known, (*knownAuthors)(nil)
 	if p.Uploaders == uploadersRelayKnown && known == nil && parts.source != nil {
-		authors, err = newKnownAuthors(parts.source, p.Known, follow.Options{Clock: parts.clock,
-			Log: func(line string) { parts.log("known keys: " + line) }})
+		authors, err = newKnownAuthors(parts.source, p.Known, follow.Options{Stored: parts.stored,
+			Clock: parts.clock, Log: func(line string) { parts.log("known keys: " + line) }})
 		if err != nil {
 			return nil, err
 		}
@@ -121,8 +135,9 @@ func newSite(p profile, parts siteParts) (*site, error) {
 		return nil, err
 	}
 	sweeper, err := blobstore.NewSweeper(blobstore.SweeperOptions{Index: parts.index, Lifecycle: life,
-		Purger: parts.purger, Origins: origins, Source: parts.source, Filter: nostr.Filter{Kinds: p.Sweep.Kinds},
-		Every: time.Duration(p.Sweep.Every), Clock: parts.clock, Log: parts.log})
+		Purger: parts.purger, Origins: origins, Source: parts.storedEvents(),
+		Filter: nostr.Filter{Kinds: p.Sweep.Kinds}, Every: time.Duration(p.Sweep.Every), Clock: parts.clock,
+		Log: parts.log})
 	if err != nil {
 		return nil, err
 	}

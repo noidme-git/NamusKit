@@ -33,9 +33,10 @@ func (p knownProfile) given() bool {
 }
 
 // knownAuthors is the keys a namespace's relay knows, as relayKnown uploaders ask by default (contract.KnownKeys):
-// the authors of the events the relay accepted, as a follower reads them from the relay, its stored events and
-// then those that arrive. A key is known from its latest event, or from when that event was read if it's dated
-// later, for the profile's For; at most MaxKeys keys are known, and those seen least recently go first.
+// the authors of the events the relay accepted, as a follower reads them from the relay, its stored events, through
+// the relay's scan where it has one, and then those that arrive. A key is known from its latest event, or from when
+// that event was read if it's dated later, for the profile's For; at most MaxKeys keys are known, and those seen
+// least recently go first.
 //
 // It stands in for the gate's record of logins until that record comes with the gate: so a key that has published
 // nothing on the relay yet, as a new seller before their first listing, isn't known. It keeps the keys in memory
@@ -63,9 +64,10 @@ type knownAuthor struct {
 }
 
 // newKnownAuthors makes the keys source's events make known, by p. The options are its follower's, as package follow
-// takes them, but for its mode, which reads the stored events and then those that arrive, its resume point, which
-// it has none of, and the IDs it remembers, a page's: an event read twice is no harm. It refuses a MaxKeys below zero,
-// and returns follow.New's error for a filter of p's kinds no follower reads.
+// takes them, with the relay's scan as their Stored where it has one, as a scan reads a second's events whole; but for
+// its mode, which reads the stored events and then those that arrive, its resume point, which it has none of, and the
+// IDs it remembers, a page's: an event read twice is no harm. It refuses a MaxKeys below zero, and returns
+// follow.New's error for a filter of p's kinds no follower reads.
 func newKnownAuthors(source follow.Source, p knownProfile, options follow.Options) (*knownAuthors, error) {
 	if p.MaxKeys < 0 {
 		return nil, fmt.Errorf("known keys: maxKeys %w", belowZero)

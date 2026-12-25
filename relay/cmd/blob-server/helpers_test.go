@@ -139,7 +139,7 @@ type space struct {
 	name       string
 	hosts      []string
 	root       string
-	store      *blobstoretest.Store
+	store      blobstore.Store
 	index      *blobstore.Index
 	classifier *contracttest.Classifier
 	purger     *contracttest.CachePurger
@@ -162,12 +162,13 @@ type fixture struct {
 }
 
 // spec is a namespace a fixture serves: its name, hosts and profile, and the relay whose events name its blobs and
-// make its keys known, or none.
+// make its keys known, or none, with where its stored events are read, if not from relay.
 type spec struct {
 	name    string
 	hosts   []string
 	profile profile
 	relay   follow.Source
+	stored  follow.Source
 }
 
 // newFixture serves one namespace, "photos" on host, by p, with a classifier where p serves no pending blob, and the
@@ -212,7 +213,7 @@ func newFixtureOf(t *testing.T, specs ...spec) *fixture {
 			known = sp.known
 		}
 		sp.site, err = newSite(s.profile, siteParts{name: s.name, hosts: s.hosts, store: sp.store, index: index,
-			drafts: drafts, classifier: classifier, purger: sp.purger, known: known, source: s.relay,
+			drafts: drafts, classifier: classifier, purger: sp.purger, known: known, source: s.relay, stored: s.stored,
 			bans: f.banned.Load, clock: f.clock, random: testkit.Random("keyer " + s.name), log: f.lines.write})
 		if err != nil {
 			t.Fatalf("newSite(%s): %v", s.name, err)
