@@ -8,7 +8,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
+	"github.com/noidme-git/NamusKit/relay/fold"
 	"github.com/noidme-git/NamusKit/relay/policy/detect"
 )
 
@@ -76,23 +79,43 @@ func foundIn(text string, findings []detect.Finding) []string {
 	return found
 }
 
-// isExampleHost reports whether a link or an address found is under a host kept for examples, or is spelled out with
-// no dot: example.com, example.net and example.org, and the endings example, test and invalid.
-func isExampleHost(found string) bool {
-	host := strings.ToLower(found)
-	if !strings.Contains(host, ".") {
-		return true
+// hostsIn gives the hosts written in a text, read folded as the screen reads it, so one in full-width letters counts
+// too: each run of labels joined by dots whose last label is two letters or more, without the name before an at sign.
+func hostsIn(text string) []string {
+	var hosts []string
+	words := strings.FieldsFunc(fold.Fold(text).String(), func(r rune) bool {
+		return !fold.IsLetterMarkOrNumber(r) && r != '-' && r != '.' && r != '@'
+	})
+	for _, word := range words {
+		host := strings.Trim(word[strings.LastIndexByte(word, '@')+1:], ".")
+		labels := strings.Split(host, ".")
+		last := labels[len(labels)-1]
+		if len(labels) < 2 || utf8.RuneCountInString(last) < 2 ||
+			strings.ContainsFunc(last, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsMark(r) }) {
+			continue
+		}
+		hosts = append(hosts, host)
 	}
-	for _, kept := range []string{"example.com", "example.net", "example.org", ".example", ".test", ".invalid"} {
-		if strings.HasSuffix(host, kept) {
+	return hosts
+}
+
+// isExampleHost reports whether a host is one kept for examples: example.com, example.net or example.org, or one
+// under them, or one whose last label is example, test or invalid.
+func isExampleHost(host string) bool {
+	for _, kept := range []string{"example.com", "example.net", "example.org"} {
+		if host == kept || strings.HasSuffix(host, "."+kept) {
 			return true
 		}
+	}
+	switch host[strings.LastIndexByte(host, '.')+1:] {
+	case "example", "test", "invalid":
+		return true
 	}
 	return false
 }
 
-// Each detector type has a corpus in each language, and the screen finds in each text what its corpus says, every
-// link and address under a host kept for examples.
+// Each detector type has a corpus in each language, and the screen finds in each text what its corpus says. Every
+// host a text holds, found or not, is one kept for examples.
 func TestCorpora(t *testing.T) {
 	for _, language := range corpusLanguages {
 		for _, detectorType := range detectorTypes {
@@ -113,12 +136,9 @@ func TestCorpora(t *testing.T) {
 					if !slices.Equal(found, want) {
 						t.Errorf("Find(%+q) = %q, want %q", text.Text, found, want)
 					}
-					if detectorType != "links" && detectorType != "email" {
-						continue
-					}
-					for _, f := range found {
-						if _, host, _ := strings.Cut(f, ": "); !isExampleHost(host) {
-							t.Errorf("%+q is found under a host not kept for examples", f)
+					for _, host := range hostsIn(text.Text) {
+						if !isExampleHost(host) {
+							t.Errorf("%+q holds the host %q, which isn't one kept for examples", text.Text, host)
 						}
 					}
 				}
