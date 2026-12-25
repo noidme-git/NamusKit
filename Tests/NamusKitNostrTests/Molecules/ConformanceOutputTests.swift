@@ -77,20 +77,21 @@ struct ConformanceOutputTests {
         )
     }
 
-    @Test func giftWraps() throws {
+    @Test func giftWraps() async throws {
         let wrapping = GiftWrapping(limits: Conformance.sealingLimits)
-        let sender = try Conformance.key("alice")
+        let sender = try LocalSigner(Conformance.key("alice"), limits: Conformance.sealingLimits)
         var wraps: [GiftWrapsFixture.Wrap] = []
         for wrapCase in try Self.wrapCases() {
             let recipient = try Conformance.key(wrapCase.recipient)
-            let wrap = try wrapping.wrap(
+            let wrap = try await wrapping.wrap(
                 wrapCase.rumor,
                 for: recipient.publicKey,
                 sealedBy: sender,
                 tags: wrapCase.tags,
                 at: fixedNow
             )
-            #expect(try wrapping.unwrap(wrap, with: recipient) == wrapCase.rumor, "\(wrapCase.name)")
+            let unwrapped = try await wrapping.unwrap(wrap, with: LocalSigner(recipient))
+            #expect(unwrapped == wrapCase.rumor, "\(wrapCase.name)")
             wraps.append(GiftWrapsFixture.Wrap(
                 name: wrapCase.name,
                 sender: "alice",

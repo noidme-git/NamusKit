@@ -49,7 +49,9 @@ struct RelayHarness {
     let clock = ManualClock()
     let relay: Relay
 
-    /// - Parameter connector: How the relay reaches the server: the server itself, unless the test wraps it.
+    /// - Parameters:
+    ///   - credentials: The keys the relay presents, each through a ``LocalSigner``.
+    ///   - connector: How the relay reaches the server: the server itself, unless the test wraps it.
     init(
         url: URL = relayURL,
         credentials: [PrivateKey] = [],
@@ -62,7 +64,7 @@ struct RelayHarness {
             url: url,
             connector: connector(server),
             networkMonitor: networkMonitor,
-            credentials: credentials,
+            credentials: credentials.map { RelayCredential(signer: LocalSigner($0)) },
             configuration: configuration,
             clock: clock,
             now: { fixedNow },
