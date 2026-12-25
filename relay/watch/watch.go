@@ -51,7 +51,9 @@ type Watch struct {
 	Expires time.Time
 }
 
-// Limits are what a matcher's operator lets one watch hold. DefaultLimits gives neutral ones.
+// Limits are what a matcher's operator lets one watch hold, which Parse applies as it reads a body: a watch keeps
+// what it was read with, so limits changed later reach a watch when its device puts it again, as it does before its
+// end. DefaultLimits gives neutral ones.
 type Limits struct {
 	// Lengths are the shortest and the longest cell a watch may hold, from 1 to 12, the shorter first. A cell of
 	// length 6 is about 1.2 by 0.6 km; one of length 7, about 150 m, can place a home.

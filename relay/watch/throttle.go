@@ -46,8 +46,9 @@ func NewThrottle(period time.Duration, most int) *Throttle {
 // Add counts listing l, which matched the watch at now and ends at ends, as its event's expiration says, or never for
 // the zero Time, and returns how many listings the alert it sends now counts: zero when it sends none, as while the
 // quiet period after the last alert runs, when l waits for the alert at its end. It doesn't count l, and sends
-// nothing, when l was published at or before the last alert, or when l has ended by now; then the version of l
-// counted before is dropped, as a listing's newest version says when it ends.
+// nothing, when l was published at or before the last alert, as its published_at says, or as of now when it gives
+// none. Nor when l has ended by now: then it drops the version of l counted before, as a listing's newest version
+// says when it ends.
 func (t *Throttle) Add(now time.Time, l nip99.Listing, ends time.Time) int {
 	if hasEnded(ends, now) {
 		delete(t.counted, l.Address)
