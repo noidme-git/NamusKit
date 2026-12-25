@@ -46,11 +46,12 @@ import NamusKitPlaces
 ///   published or changed: the area no longer serves one paused, closed without a deal, or past its post's expiry,
 ///   sold or not, nor yet one held for review, so the person's own listings merge them in. Its data wipe step
 ///   removes the journal; the area keeps serving what it serves.
-/// - **Moderation and visibility.** A ``ListingVisibility`` keeps out of every search and every read of one listing
-///   those the person may not see: a seller or a listing they blocked, or a word they blocked in its title or details,
-///   and what the operator denies or labels hidden; one the operator labels with a warning comes with it, in
-///   ``Listing/warning``. The person's own listings, as ``ownListings(page:)`` reads them, show whatever it hides.
-///   `moderation` gives the marketplace's decisions on the listings read one by one and on the person's own.
+/// - **Moderation and visibility.** A ``ListingVisibility`` keeps out of every search, and every read of another
+///   person's listing, those the person may not see: a seller or a listing they blocked, or a word they blocked in its
+///   title or details, and what the operator denies or labels hidden; one the operator labels with a warning comes with
+///   it, in ``Listing/warning``. The person's own listings show to them whatever it hides, as ``ownListings(page:)``
+///   reads them and one by one; a search shows them as it shows everyone's. `moderation` gives the marketplace's
+///   decisions on the listings read one by one and on the person's own.
 /// - **Errors.** What the area refuses or can't do is said as a marketplace would: a field it names as malformed is a
 ///   ``ListingProblem`` on that field, when it's "category", "title", "details", "price", "photos" or "locality"; a
 ///   post too large is a problem with the photos; a refusal by the area's rules is ``ListingsError/notAllowed``; its

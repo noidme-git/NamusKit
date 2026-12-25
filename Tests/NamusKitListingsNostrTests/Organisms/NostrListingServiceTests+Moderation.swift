@@ -10,7 +10,8 @@ import Testing
 
 /// The operator's word on listings, read through NamusKitModerationNostr's operator feed: the coarse word it put on a
 /// listing's address is the listing's decision, with no reason, and with what the person blocks, the policy decides
-/// which listings a search shows. Without moderation, a listing shows as its owner published it.
+/// which listings a search shows, and which of other people's a read by address finds. Without moderation, a listing
+/// shows as its owner published it.
 extension NostrListingServiceTests {
     /// A search for the samples' vehicles around the square, where the seller's bicycle is.
     static var aroundTheSquare: ListingQuery {
@@ -39,18 +40,19 @@ extension NostrListingServiceTests {
         await operatorFeed.stop(serving)
     }
 
-    @Test("A listing behind the operator's warning shows in searches with it, and is restricted, with no reason")
+    @Test("A listing behind the operator's warning shows to others with it, searched and read, and is restricted")
     func operatorsWarningRestrictsTheListing() async throws {
         let operatorFeed = await OperatorFixture(market: market, labels: [
             try OperatorFixture.label("warning", on: Samples.listingID, age: 30)
         ])
         let service = market.service(moderation: operatorFeed.moderation)
+        let buyers = market.service(signer: LocalSigner(Samples.buyer), moderation: operatorFeed.moderation)
         let listing = try await service.create(in: Samples.bicycles, Samples.content(), key: Samples.write)
         let serving = await operatorFeed.start(following: [listing.reportSubject])
         #expect(await eventually { await !operatorFeed.feed.labels(for: listing.reportSubject).isEmpty })
 
-        let found = try await service.search(Self.aroundTheSquare, page: nil).listings
-        let read = try await service.listing(listing.id)
+        let found = try await buyers.search(Self.aroundTheSquare, page: nil).listings
+        let read = try await buyers.listing(listing.id)
 
         #expect(found.map(\.id) == [listing.id])
         #expect(found.first?.warning == ContentWarning(source: .operator))
@@ -79,6 +81,38 @@ extension NostrListingServiceTests {
         #expect(own.map(\.state) == [.live])
         #expect(own.first?.moderation?.decision.outcome == .restricted)
         #expect(own.first?.moderation?.decision.reasons == [])
+        await operatorFeed.stop(serving)
+    }
+
+    @Test(
+        "The person reads their own listing by its address with the operator's word on it, and no warning before it",
+        arguments: [
+            ("removed", Listing.State.removed, ModerationDecision.Outcome.removed),
+            ("held", .live, .restricted),
+            ("warning", .live, .restricted)
+        ]
+    )
+    func ownListingReadWithTheOperatorsWord(
+        _ value: String,
+        _ state: Listing.State,
+        _ outcome: ModerationDecision.Outcome
+    ) async throws {
+        let operatorFeed = await OperatorFixture(market: market, labels: [
+            try OperatorFixture.label(value, on: Samples.listingID)
+        ])
+        let service = market.service(moderation: operatorFeed.moderation)
+        let listing = try await service.create(in: Samples.bicycles, Samples.content(), key: Samples.write)
+        let serving = await operatorFeed.start(following: [listing.reportSubject])
+        #expect(await eventually { await !operatorFeed.feed.labels(for: listing.reportSubject).isEmpty })
+
+        let read = try await service.listing(listing.id)
+
+        #expect(read.id == Samples.listingID)
+        #expect(read.state == state)
+        #expect(read.moderation == ListingModeration(
+            decision: ModerationDecision(outcome: outcome, decisionDate: Samples.now.addingTimeInterval(-60))
+        ))
+        #expect(read.warning == nil)
         await operatorFeed.stop(serving)
     }
 

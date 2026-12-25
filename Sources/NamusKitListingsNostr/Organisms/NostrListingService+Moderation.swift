@@ -24,9 +24,10 @@ extension NostrListingService {
     /// listings it shows, the person's own among them, as their `Listing.reportSubject`, and reads them again when the
     /// feed's labels change. The service only reads the feed.
     ///
-    /// - **Seen.** A search leaves out each listing the policy hides, such as one the person blocked the owner of, one
-    ///   the operator removed or holds, and a read of one listing by its identifier finds none of them; one behind the
-    ///   operator's warning comes with it in `Listing.warning`. The person's own listings all show to them.
+    /// - **Seen.** A search leaves out each listing the policy hides, such as one the person blocked the owner of, or
+    ///   one the operator removed or holds, and a read of another person's listing by its identifier finds none of
+    ///   them; one behind the operator's warning comes with it in `Listing.warning`. The person's own listings all show
+    ///   to them, read by identifier too, with no warning before them.
     /// - **Decided.** The coarse word the operator put on a listing the feed follows is the listing's
     ///   `Listing.moderation`, as ``ListingModerationLabels`` reads it in the policy's namespace from the policy's
     ///   operators, on the person's own listings and each listing read that shows: a removal takes the listing down,

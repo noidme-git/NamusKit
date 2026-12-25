@@ -65,8 +65,8 @@ import NamusKitPlacesNostr
 ///   about 450 listings.
 /// - **Moderation**, when the service is given its ``Moderation``: a search leaves out each listing its
 ///   `VisibilityPolicy` hides, for what the person blocks or what the operator removed or holds, and so does a read of
-///   one listing; one behind the operator's warning comes with it. The coarse word the operator put on a listing
-///   (NIP-32), as the `OperatorFeed` follows it and ``ListingModerationLabels`` reads it, is the listing's
+///   another person's listing; one behind the operator's warning comes with it. The coarse word the operator put on a
+///   listing (NIP-32), as the `OperatorFeed` follows it and ``ListingModerationLabels`` reads it, is the listing's
 ///   `Listing.moderation` on the person's own listings, which all show to them, and on each listing read that shows,
 ///   so one the operator removed is in the removed state. A public label carries no reasons, so the decision has
 ///   none. The relay's answers to a change mean what they always did: one it holds for review is in review, and a

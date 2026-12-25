@@ -54,11 +54,12 @@ extension AreaListingService {
         return ListingResults(listings: sorted(matches, by: query), nextPage: cursor?.rawValue)
     }
 
-    /// The listing at the address `id`, as the area serves it now, with the marketplace's decision on it and the
-    /// warning the visibility puts before it.
+    /// The listing at the address `id`, as the area serves it now, with the marketplace's decision on it. Another
+    /// person's comes as the ``ListingVisibility`` shows it, with the warning it puts before it; the person's own comes
+    /// as it is, as among their own listings, even one the visibility hides, such as one the operator removed.
     ///
-    /// - Throws: ``ListingsError/notFound`` when the area serves none there, or the person may not see it
-    ///   (``ListingVisibility``), and as the area answers.
+    /// - Throws: ``ListingsError/notFound`` when the area serves none there, or it's another person's that the person
+    ///   may not see, and as the area answers.
     public func listing(_ id: Listing.ID) async throws(ListingsError) -> Listing {
         let posts = try await asking("read a listing") { () async throws(AreaPostError) in
             try await area.posts([.address(Self.address(of: id))])
@@ -66,7 +67,8 @@ extension AreaListingService {
         guard let listing = posts.lazy.compactMap(listing(from:)).first(where: { $0.id == id }) else {
             throw .notFound
         }
-        guard let shown = await visible([listing]).first else {
+        let shown = listing.owner == owner ? listing : await visible([listing]).first
+        guard let shown else {
             log.debug("Left out the listing \(redacted: id): the person may not see it")
             throw .notFound
         }
@@ -76,7 +78,7 @@ extension AreaListingService {
     /// A page of the person's own listings, wherever they're filed, the newest change first, with the marketplace's
     /// decisions on them: those the area serves, as this device last published them, and on the first page those the
     /// journal keeps that the area doesn't serve: in review, paused, closed without a deal, sold once its post has
-    /// expired, and expired. The ``ListingVisibility`` hides none of them from their owner.
+    /// expired, and expired. The ``ListingVisibility`` hides none of them from their owner, here or read one by one.
     ///
     /// - Throws: ``ListingsError/malformed`` for a page mark the area didn't give, and as the area answers.
     public func ownListings(page: String?) async throws(ListingsError) -> ListingResults {

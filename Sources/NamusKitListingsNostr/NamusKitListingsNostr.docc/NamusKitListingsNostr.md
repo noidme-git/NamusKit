@@ -79,13 +79,14 @@ tag as its field is that field's problem, as ``ListingEventCodec`` lists.
   sealed with NIP-04.
 - **Moderation.** The service is given the app's ``NostrListingService/Moderation``: NamusKitModeration's
   `VisibilityPolicy`, what the person blocks, and NamusKitModerationNostr's `OperatorFeed`, which the app shares with
-  its other lists. A search leaves out each listing the policy hides, a read of one it hides finds none, and one
-  behind the operator's warning comes with the warning. The coarse word the operator put on a listing (NIP-32), "removed", "held" or
-  "warning", as the feed follows it and ``ListingModerationLabels`` reads it in the operator's namespace, is the
-  listing's `ListingModeration`, on the person's own listings and each listing read that shows: a removal takes the
-  listing down, and held and a warning restrict it. A public label carries no reasons, so the decision has none. The
-  relay's answers to a change keep their meaning: one it holds for review is in review, and a refusal is a
-  `ListingsError` or a `ListingProblem`, never a decision.
+  its other lists. A search leaves out each listing the policy hides, a read of another person's that it hides finds
+  none, and one behind the operator's warning comes with the warning; the person's own listings all show to them. The
+  coarse word the operator put on a listing (NIP-32), "removed", "held" or "warning", as the feed follows it and
+  ``ListingModerationLabels`` reads it in the operator's namespace, is the listing's `ListingModeration`, on the
+  person's own listings and each listing read that shows: a removal takes the listing down, and held and a warning
+  restrict it. A public label carries no reasons, so the decision has none. The relay's answers to a change keep their
+  meaning: one it holds for review is in review, and a refusal is a `ListingsError` or a `ListingProblem`, never a
+  decision.
 - **Reports** go through the app's `ReportDesk` over NamusKitModerationNostr's `NostrReportService`, on a listing's
   `Listing.reportSubject`, `ReportSubject.item` by the listing's address and owned by its owner: none goes through
   the listing service.
