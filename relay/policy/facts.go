@@ -10,16 +10,24 @@ import (
 // Facts are what the relay keeps about the events it decided before, which rules read. A relay keeps them in one
 // store, on its own clock, so its answers about what is live or has lapsed are as of that clock's now. Keys are
 // public keys as 64 lowercase hex digits, and IDs are events' IDs, the same.
+//
+// A relay keeps its facts within a bound, so it may forget some, but only those whose loss makes no rule's answer
+// looser: a key it first saw, an address that holds no slot, and a tally that has lapsed or never lapses, as each
+// method says.
 type Facts interface {
 	// FirstSeen is when the relay first took an event by key, accepting it or holding it for review; false when it
-	// never has.
+	// never has, or has forgotten it, as a relay may: a key it forgot looks new, as a key it never saw does, which a
+	// rule treats as strictly as a key it knows, or more so.
 	FirstSeen(key string) (time.Time, bool)
 	// Live counts key's addresses that hold a slot in category: those whose newest version hasn't lapsed and that
 	// no deletion, sale or takedown has freed.
 	Live(key, category string) int
-	// Tally is the tally a rule keeps by name, such as a key's new items today; the zero Tally when it keeps none.
+	// Tally is the tally a rule keeps by name, such as a key's new items today; the zero Tally when it keeps none, as
+	// once it forgot it (FactsWriter.SetTally).
 	Tally(name string) Tally
-	// Address is what the relay keeps of an address; false when it keeps nothing.
+	// Address is what the relay keeps of an address; false when it keeps nothing, as once it forgot an address that
+	// holds no slot, as a relay may: one a deletion, a sale or a takedown freed, one that has lapsed, or one in no
+	// category. A version at an address it forgot starts a new item, as one at a new address does.
 	Address(a nostr.Address) (AddressFacts, bool)
 	// Held is the reason the relay answered an event it holds for review with, by the event's ID, so a resent held
 	// event gets the same answer; false when it doesn't hold it, as once a newer version of its address replaced it,
@@ -56,7 +64,10 @@ type FactsWriter interface {
 	SetAddress(a nostr.Address, facts AddressFacts)
 	// SetTally records a tally by name, in place of what was kept. A committer calls it as its chain accepts or holds
 	// an event the tally counts. A rule names its tallies starting with its ID and a colon, so no two rules' tallies
-	// meet. A relay may forget a tally once it has lapsed.
+	// meet. A relay may forget a tally once it has lapsed, and one that never lapses (the zero Lapses) once it keeps
+	// more facts than its bound, but never one that will lapse: so a rule keeps a tally that never lapses only where
+	// forgetting it makes the rule stricter, as a mark that a key is new no more, and counts what a loss would loosen
+	// in a tally that lapses.
 	SetTally(name string, t Tally)
 }
 
