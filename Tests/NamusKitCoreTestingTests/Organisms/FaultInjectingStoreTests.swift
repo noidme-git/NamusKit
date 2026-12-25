@@ -136,9 +136,12 @@ import Testing
         _ = try? files.contentsOfDirectory(at: "")
         _ = try? files.contentsOfDirectory(at: "")
         try files.removeAll()
+        // Failed by the store underneath, whose path rules refuse it, rather than by the test.
+        #expect(throws: CoreError.invalidPath("../escape")) { try files.save(Data(), to: "../escape") }
 
         #expect(files.callCount(of: .contentsOfDirectory) == 2)
         #expect(files.callCount(of: .removeAll) == 1)
+        #expect(files.callCount(of: .save) == 1)
         #expect(files.callCount(of: .load) == 0)
     }
 
