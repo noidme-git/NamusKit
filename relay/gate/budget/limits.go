@@ -5,44 +5,61 @@ import (
 	"slices"
 	"time"
 
+	"github.com/noidme-git/NamusKit/relay/config"
 	"github.com/noidme-git/NamusKit/relay/nip11"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
+	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // Limits are a relay's budgets, as an operator's profile gives them. Each is off while it's zero, so a budget does
 // nothing until the profile names it.
+//
+// A profile gives them as a JSON object, each by its name here with a lower-case first letter, and each Rate in its
+// own form, which package strict reads:
+//
+//	{
+//	  "connectionsPerNetwork": 30, "subscriptionsPerConnection": 20, "filtersPerRequest": 50,
+//	  "valuesPerFilter": 64, "geohashCells": true, "maxLimit": 500,
+//	  "readsPerNetwork": {"count": 60, "per": "20s"},
+//	  "wraps": {"kinds": [1059], "perLogin": {"count": 30, "per": "1h"}},
+//	  "reports": {"kinds": [1984], "perDevice": {"count": 5, "per": "1d"}},
+//	  "newKeysPerNetwork": {"count": 20, "per": "1d"},
+//	  "newKeysPerDevice": {"count": 3, "per": "30d"}
+//	}
+//
+// A class of writes' Recipients are keys, which a profile never writes: whoever reads the profile sets them.
 type Limits struct {
 	// ConnectionsPerNetwork is the most connections one network holds open at once: an IPv6 /64, or an IPv4 address.
-	ConnectionsPerNetwork int
+	ConnectionsPerNetwork int `json:"connectionsPerNetwork"`
 	// SubscriptionsPerConnection is the most subscriptions one connection holds open at once.
-	SubscriptionsPerConnection int
+	SubscriptionsPerConnection int `json:"subscriptionsPerConnection"`
 	// FiltersPerRequest is the most filters one read holds.
-	FiltersPerRequest int
+	FiltersPerRequest int `json:"filtersPerRequest"`
 	// ValuesPerFilter is the most values one filter holds across all its lists: its IDs, its authors, its kinds and
 	// every tag's values together, as NIP-11's max_filter_values publishes it (Limitation). A client that has more
 	// splits a list over several filters, which match what the one would.
-	ValuesPerFilter int
+	ValuesPerFilter int `json:"valuesPerFilter"`
 	// GeohashCells says each value a filter gives for #g is a geohash cell, as package geohash reads one: 1 to 12
 	// characters of geohash's alphabet, in lower case, as NIP-52 and NIP-99 write a g tag. False leaves #g alone.
-	GeohashCells bool
+	GeohashCells bool `json:"geohashCells"`
 	// MaxLimit is the most stored events one filter is served (ServedLimit). It isn't a refusal: NIP-11's max_limit
 	// says a relay clamps a filter's limit to it, so the part that serves the events, the relay behind the gate set to
 	// this number or a relay that serves them itself, serves at most this many.
-	MaxLimit int
+	MaxLimit int `json:"maxLimit"`
 	// ReadsPerNetwork is how often one network reads: REQs and COUNTs, from all its connections together.
-	ReadsPerNetwork Rate
+	ReadsPerNetwork Rate `json:"readsPerNetwork"`
 	// Wraps paces gift wraps (NIP-59): their kinds, such as 1059, and how often each login and device writes them.
-	Wraps WriteLimit
+	Wraps WriteLimit `json:"wraps"`
 	// Reports paces reports: their kinds, such as NIP-56's 1984, the keys a report is sent to in a gift wrap, such as
 	// a relay's report key, and how often each login and device sends them.
-	Reports WriteLimit
+	Reports WriteLimit `json:"reports"`
 	// NewKeysPerNetwork is how often one network makes a key that has never logged in to the relay, from all its
 	// connections together, such as twenty a day.
-	NewKeysPerNetwork Rate
+	NewKeysPerNetwork Rate `json:"newKeysPerNetwork"`
 	// NewKeysPerDevice is how often one device makes a key that has never logged in to the relay, on every connection
 	// it makes, such as three in thirty days.
-	NewKeysPerDevice Rate
+	NewKeysPerDevice Rate `json:"newKeysPerDevice"`
 }
 
 // WriteLimit paces the writes of a class of events by who writes them, as the gate knows them, rather than by their
@@ -50,15 +67,15 @@ type Limits struct {
 // when it's of one of Kinds, or when one of its p tags names one of Recipients, whatever its kind.
 type WriteLimit struct {
 	// Kinds are the kinds of the class's events.
-	Kinds []nostr.Kind
+	Kinds []nostr.Kind `json:"kinds"`
 	// Recipients are keys whose events are in the class whatever their kind, each as 64 lowercase hex digits: a
-	// report gift-wrapped to a relay's report key is a report.
-	Recipients []string
+	// report gift-wrapped to a relay's report key is a report. A profile doesn't give them, since it never holds a key.
+	Recipients []string `json:"-"`
 	// PerLogin is how often each key writes them, on every connection that logged in as it: so a gift wrap, whose
 	// author is a one-time key, is paced by the key its writer logged in as.
-	PerLogin Rate
+	PerLogin Rate `json:"perLogin"`
 	// PerDevice is how often each device writes them, whichever keys its connections logged in as.
-	PerDevice Rate
+	PerDevice Rate `json:"perDevice"`
 }
 
 // Error is a refusal of this package's.
@@ -164,11 +181,28 @@ func (l Limits) ServedLimit(filter nostr.Filter) (limit int64, bounded bool) {
 
 // Rate is a budget that refills: Count at once, and Count again over each Per, a little at a time, never holding more
 // than Count. It's off while Count is zero.
+//
+// A profile writes one as {"count": 60, "per": "20s"}, sixty at once and sixty again over each twenty seconds, which
+// is three a second; per is a duration in package config's form: a whole number and s, m, h or d.
 type Rate struct {
 	// Count is how many at once, and how many each Per.
 	Count int
 	// Per is how long the budget takes to refill from empty.
 	Per time.Duration
+}
+
+// UnmarshalJSON reads a rate in a profile's form, {"count": 60, "per": "20s"}, as package strict reads it, so a
+// fault in it is refused at its path.
+func (r *Rate) UnmarshalJSON(data []byte) error {
+	var file struct {
+		Count int             `json:"count"`
+		Per   config.Duration `json:"per"`
+	}
+	if err := strict.Decode(data, &file); err != nil {
+		return err
+	}
+	*r = Rate{Count: file.Count, Per: time.Duration(file.Per)}
+	return nil
 }
 
 // The classes of the buckets a budget keeps, as package ratelimit names them.
