@@ -70,11 +70,20 @@ type Backup struct {
 type Canaries struct {
 	// Every is how often the monitor runs its checks.
 	Every config.Duration `json:"every"`
-	// Accepted is a kind the relay accepts, which a canary writes with a short expiry and reads back, or nil.
+	// Accepted is a kind the relay accepts and stores, which a canary writes with a short expiry and reads back, or
+	// nil: never one relays pass on and never store, 20000 to 29999.
 	Accepted *int `json:"accepted"`
 	// Refused is a kind the relay refuses, which a canary expects its profile's refusal for, or nil. It differs
 	// from Accepted: one kind can't pass both canaries.
 	Refused *int `json:"refused"`
+	// Listing is the listing a canary lists on the relay and then looks for on the search relay, or nil.
+	Listing *CanaryListing `json:"listing"`
+	// Key names the secret that holds the monitor's own key, which signs its canaries' events and logins and the
+	// alerts it sends by gift wrap, or is zero; the monitor runs only with one.
+	Key config.Secret `json:"key"`
+	// Alerts is where the monitor tells the instance's operator of its canaries' changes of state, or nil; the
+	// monitor runs only with one.
+	Alerts *Alerts `json:"alerts"`
 }
 
 // Parse reads an instance file. It refuses, with strict.Errors listing every refusal at its JSON path within the
@@ -173,7 +182,7 @@ func (i Instance) check(c *checker) {
 		i.checkBackup(c)
 	}
 	if i.Canaries != nil {
-		i.Canaries.check(c)
+		i.Canaries.check(c, i.Scope("", nil))
 	}
 	i.checkSecrets(c)
 }
@@ -214,16 +223,27 @@ func (i Instance) checkBackup(c *checker) {
 	}
 }
 
-// check checks the monitor's interval and kinds, and that it doesn't expect one kind both accepted and refused.
-func (k Canaries) check(c *checker) {
+// check checks the monitor's interval, kinds, listing, key and alerts, against the instance's secrets, and that it
+// doesn't expect one kind both accepted and refused.
+func (k Canaries) check(c *checker, secrets config.Scope) {
+	if k.Listing != nil {
+		k.Listing.check(c, "$.canaries.listing")
+	}
 	if k.Every <= 0 {
 		c.refuse("$.canaries.every", Missing)
 	}
 	if k.Accepted != nil {
 		c.kind("$.canaries.accepted", *k.Accepted)
+		if nostr.Kind(*k.Accepted).Class() == nostr.Ephemeral {
+			c.refuse("$.canaries.accepted", NotStored)
+		}
 	}
 	if k.Refused != nil && c.kind("$.canaries.refused", *k.Refused) && k.Accepted != nil && *k.Accepted == *k.Refused {
 		c.refuse("$.canaries.refused", Repeated)
+	}
+	c.knownSecret("$.canaries.key", k.Key, secrets)
+	if k.Alerts != nil {
+		k.Alerts.check(c, "$.canaries.alerts", secrets)
 	}
 }
 
@@ -254,10 +274,13 @@ func item(index int) string {
 // isTarget reports whether text is a backup target: an https link to a host, with no credentials, query or
 // fragment, or an absolute folder (config.IsAbsolutePath).
 func isTarget(text string) bool {
-	if config.IsAbsolutePath(text) {
-		return true
-	}
+	return config.IsAbsolutePath(text) || isLink(text, "https")
+}
+
+// isLink reports whether text is a link of scheme to a host, with no user info, which may hold a credential, and no
+// query or fragment, an empty one included.
+func isLink(text, scheme string) bool {
 	link, err := url.Parse(text)
-	return err == nil && link.Scheme == "https" && link.Host != "" && link.User == nil && link.RawQuery == "" &&
-		link.Fragment == "" && !link.ForceQuery
+	return err == nil && link.Scheme == scheme && link.Hostname() != "" && link.User == nil &&
+		!strings.ContainsAny(text, "?#")
 }

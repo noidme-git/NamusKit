@@ -1,9 +1,9 @@
 // Package nostr reads and checks Nostr's wire values on a relay: events (NIP-01), read strictly and verified by their
 // BIP-340 signatures, their tags (with NIP-13's proof of work and NIP-40's expiration), the filters a request
-// carries, addresses of replaceable and addressable events, the reasons a relay gives when it refuses, and the
-// messages a client and a relay exchange: a client's REQ and CLOSE, which it writes, and a relay's EVENT, EOSE, CLOSED
-// and NOTICE, which it reads. Every other relay package reads and writes Nostr through this one, so each rule has one
-// owner.
+// carries, addresses of replaceable and addressable events, the reasons a relay gives when it refuses, the
+// messages a client and a relay exchange: a client's REQ, CLOSE, EVENT and AUTH, which it writes, and a relay's
+// EVENT, EOSE, CLOSED, NOTICE, OK and AUTH, which it reads; and the login event a client signs to answer a relay's
+// AUTH (NIP-42). Every other relay package reads and writes Nostr through this one, so each rule has one owner.
 //
 // It reads JSON through package strict: every key exactly, none twice at any depth, and every value of its field's
 // type, so what this package reads is what any other strict reader of the same bytes reads. A refusal is a
