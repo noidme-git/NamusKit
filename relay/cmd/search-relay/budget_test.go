@@ -67,7 +67,7 @@ func askAll(t *testing.T, conn *ws.Conn, exchanges []exchange) {
 func TestAReadOverItsBudgetIsRefused(t *testing.T) {
 	w := newWorldWith(t, budgetProfile(t, map[string]any{"filtersPerRequest": 2, "valuesPerFilter": 3,
 		"readsPerNetwork": map[string]any{"count": 2, "per": "20s"}}))
-	l := serveBehind(t, w, w.clock, clientHeader)
+	l := serveWorld(t, w, w.clock)
 	conn := l.dialFrom("192.0.2.1")
 	askAll(t, conn, []exchange{
 		{message: `["REQ","q1",{"search":"drill"},{"search":"saw"},{"search":"bench"}]`,
@@ -103,7 +103,7 @@ func TestAReadOverItsBudgetIsRefused(t *testing.T) {
 // frees its network's place.
 func TestAConnectionOverItsNetworksBudgetIsRefused(t *testing.T) {
 	w := newWorldWith(t, budgetProfile(t, map[string]any{"connectionsPerNetwork": 1}))
-	l := serveBehind(t, w, w.clock, clientHeader)
+	l := serveWorld(t, w, w.clock)
 	first := l.dialFrom("2001:db8:1:2::1")
 	count := exchange{message: `["COUNT","c",{"search":"drill"}]`, replies: []string{`["COUNT","c",{"count":3}]`}}
 	askAll(t, first, []exchange{count})      // answered: the relay has opened it in its budget
@@ -140,46 +140,30 @@ func TestAConnectionOverItsNetworksBudgetIsRefused(t *testing.T) {
 	}
 }
 
-// TestARelayThatCantTellItsClientsNetworksApartKeepsNoBudgetPerNetwork: with no front that gives each client's
-// address, every client comes from the host's own, so the budgets per network and site, which would pace them all
-// together, are off; what one connection may ask at once is still bounded.
-func TestARelayThatCantTellItsClientsNetworksApartKeepsNoBudgetPerNetwork(t *testing.T) {
-	w := newWorldWith(t, budgetProfile(t, map[string]any{"connectionsPerNetwork": 1, "connectionsPerSite": 1,
-		"filtersPerRequest": 1, "readsPerNetwork": map[string]any{"count": 1, "per": "20s"},
-		"readsPerSite": map[string]any{"count": 1, "per": "20s"}}))
-	l := serveWorld(t, w, w.clock)
-	count := exchange{message: `["COUNT","c",{"search":"drill"}]`, replies: []string{`["COUNT","c",{"count":3}]`}}
-	for _, conn := range []*ws.Conn{l.dial(), l.dial()} {
-		askAll(t, conn, []exchange{count, count, {message: `["REQ","q",{"search":"drill"},{"search":"saw"}]`,
-			replies: []string{`["CLOSED","q","restricted: too many filters in one request [budget.filters]"]`}}})
-	}
-}
-
+// A client's address is the one its front gives, never the connection's own, which is the host's: a request whose
+// header gives none, or more than one, counts as the zero Addr, which the budget counts as a network of its own.
 func TestAClientsAddressIsTheOneItsFrontGives(t *testing.T) {
 	tests := []struct {
 		name   string
-		header string
 		values []string // the values of the header, each on a line of its own
 		want   netip.Addr
 	}{
-		{"the front's", clientHeader, []string{"192.0.2.1"}, netip.MustParseAddr("192.0.2.1")},
-		{"with spaces", clientHeader, []string{" 2001:db8::1 "}, netip.MustParseAddr("2001:db8::1")},
-		{"an IPv4 address mapped to IPv6", clientHeader, []string{"::ffff:192.0.2.1"},
-			netip.MustParseAddr("192.0.2.1")},
-		{"none from the front", clientHeader, nil, netip.Addr{}},
-		{"two lines", clientHeader, []string{"192.0.2.1", "192.0.2.2"}, netip.Addr{}},
-		{"a list", clientHeader, []string{"192.0.2.1, 192.0.2.2"}, netip.Addr{}},
-		{"not an address", clientHeader, []string{"unknown"}, netip.Addr{}},
-		{"no front: the connection's", "", []string{"192.0.2.1"}, netip.MustParseAddr("198.51.100.200")},
+		{"the front's", []string{"192.0.2.1"}, netip.MustParseAddr("192.0.2.1")},
+		{"with spaces", []string{" 2001:db8::1 "}, netip.MustParseAddr("2001:db8::1")},
+		{"an IPv4 address mapped to IPv6", []string{"::ffff:192.0.2.1"}, netip.MustParseAddr("192.0.2.1")},
+		{"none from the front", nil, netip.Addr{}},
+		{"two lines", []string{"192.0.2.1", "192.0.2.2"}, netip.Addr{}},
+		{"a list", []string{"192.0.2.1, 192.0.2.2"}, netip.Addr{}},
+		{"not an address", []string{"unknown"}, netip.Addr{}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, route, nil)
-			request.RemoteAddr = "198.51.100.200:50000"
+			request.RemoteAddr = "198.51.100.200:50000" // the connection's own
 			for _, value := range test.values {
 				request.Header.Add(clientHeader, value)
 			}
-			if got := clientAddress(request, test.header); got != test.want {
+			if got := clientAddress(request, clientHeader); got != test.want {
 				t.Errorf("got %v, want %v", got, test.want)
 			}
 		})

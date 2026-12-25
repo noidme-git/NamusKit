@@ -53,8 +53,7 @@ type server struct {
 	log     func(line string)
 	count   func(name string, n int) // counts what the relay serves, under the names counterNames gives
 	budgets *budgets                 // the read budget the connections spend
-	// clientHeader is the header the relay's front gives each client's address in (clientAddress); "" for a front
-	// that gives none.
+	// clientHeader is the header the relay's front gives each client's address in (clientAddress).
 	clientHeader string
 	open         sessions
 }

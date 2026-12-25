@@ -249,11 +249,13 @@ func (c *command) profile(edited map[string]any) {
 	writeFile(c.t, filepath.Join(filepath.Dir(c.path), "profiles", "search.json"), written(c.t, edited))
 }
 
-// args are the command's arguments: the instance, its control socket, ban list and relay's message limit, then its
-// relay's scan, the test binary as a fake one, unless extra gives -socket-only; then extra.
+// args are the command's arguments: the instance, its control socket, ban list, relay's message limit and the header
+// the tests' front gives each client's address in, then its relay's scan, the test binary as a fake one, unless extra
+// gives -socket-only; then extra.
 func (c *command) args(extra ...string) []string {
 	c.t.Helper()
-	args := []string{"-instance", c.path, "-control", c.control, "-bans", c.bans, "-relay-max-message", "1048576"}
+	args := []string{"-instance", c.path, "-control", c.control, "-bans", c.bans, "-relay-max-message", "1048576",
+		"-client-address-header", clientHeader}
 	if !slices.Contains(extra, "-socket-only") {
 		binary, err := os.Executable()
 		if err != nil {
@@ -408,9 +410,7 @@ func TestTheCommandServesItsInstancesSearchRelayUntilStopped(t *testing.T) {
 	if code := r.wait(); code != 0 {
 		t.Errorf("exited %d", code)
 	}
-	want := "search-relay: every client comes from the host's own address, as no -client-address-header names " +
-		"the header the relay's front gives their addresses in: the budgets per network and site are off\n" +
-		"search-relay: serving\n" +
+	want := "search-relay: serving\n" +
 		"search-relay: reload search.json: loaded again\n" +
 		"search-relay: the index is rebuilt by the profile loaded again: 6 documents taken, 0 left out\n" +
 		"search-relay: stopped\n"
@@ -435,7 +435,7 @@ func TestTheCommandReadsACrowdedSecondWholeThroughItsScan(t *testing.T) {
 	edited["index"] = map[string]any{"docs": 1000, "tombstones": 1000, "postings": 1000}
 	edited["budget"] = map[string]any{"maxLimit": 1000}
 	c.profile(edited)
-	r := c.start(c.args("-client-address-header", "x-client-address"), testkit.NewManualClock(start), nil)
+	r := c.start(c.args(), testkit.NewManualClock(start), nil)
 	conn := r.dial(t)
 	count := `["COUNT","c",{"search":"crowded"}]`
 	if got, want := ask(t, conn, count, 1), []string{`["COUNT","c",{"count":502}]`}; !slices.Equal(got, want) {
@@ -474,7 +474,7 @@ func TestTheCommandLogsCountsAndNothingAClientSent(t *testing.T) {
 	key := strings.Repeat("e7", 32)
 	c := newCommand(t, newRawRelay(0), testEvents(t)...)
 	clock := waits{ManualClock: testkit.NewManualClock(start), set: make(chan time.Duration, 1024)}
-	r := c.start(c.args("-client-address-header", "x-client-address"), clock, nil)
+	r := c.start(c.args(), clock, nil)
 	clock.waitFor(t, time.Hour) // the counts' first hour has begun
 	conn := r.dial(t)
 	event := strings.Replace(string(testEvents(t)[0]), `"content":"`, `"content":"`+content+` `, 1)
@@ -573,9 +573,12 @@ func TestTheCommandRefusesWhatItCantRun(t *testing.T) {
 			"-scan is a JSON list: the scan's binary, by its absolute path, then its arguments\n" + usage + "\n"},
 		{"a scan's binary on a relative path", with("-scan", `["relay","scan"]`), false, 2, "search-relay: -scan " +
 			"is a JSON list: the scan's binary, by its absolute path, then its arguments\n" + usage + "\n"},
-		{"a client address header that isn't a header's name", append(c.args(), "-client-address-header",
-			"x client"), false, 2, "search-relay: -client-address-header is a header's name: letters, digits and " +
-			"!#$%&'*+-.^_`|~\n" + usage + "\n"},
+		{"no client address header", without("-client-address-header"), false, 2, "search-relay: " +
+			"-client-address-header is required: the header the relay's front gives each client's address in\n" +
+			usage + "\n"},
+		{"a client address header that isn't a header's name", with("-client-address-header", "x client"), false, 2,
+			"search-relay: -client-address-header is a header's name: letters, digits and !#$%&'*+-.^_`|~\n" +
+				usage + "\n"},
 		{"an argument that isn't a flag", append(c.args(), "more"), false, 2,
 			"search-relay: an argument that isn't a flag\n" + usage + "\n"},
 		{"a flag it doesn't take", append(c.args(), "-config", c.path), false, 2,

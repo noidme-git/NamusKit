@@ -32,7 +32,7 @@ import (
 
 // usage says how the command is run.
 const usage = "usage: search-relay -instance <file> -control <socket> -bans <file> -relay-max-message <bytes> " +
-	"(-scan <command> | -socket-only) [-client-address-header <name>]"
+	"(-scan <command> | -socket-only) -client-address-header <name>"
 
 // host is what the command takes from the machine it runs on: its clock, the hangups that load the profile again, how
 // it listens, and the random bytes it salts the read budget's keys with.
@@ -93,13 +93,13 @@ type setup struct {
 	// events into than a read gives is read short.
 	scan []string
 	// clientHeader is the header the relay's front, the gate or the tunnel that brings each client to the search
-	// relay on the host, gives the client's address in, in place of any a client sent; "" for a front that gives
-	// none, when every client comes from the host's own address.
+	// relay on the host, gives the client's address in, in place of any a client sent: the address the read budget
+	// counts the client's connections and reads by (clientAddress), as every connection comes from the host's own.
 	clientHeader string
 }
 
 // readFlags reads what args give the command: -instance, -control, -bans and -relay-max-message, each required;
-// -scan, a JSON list, or -socket-only, one of them; and -client-address-header, an HTTP field's name, or none.
+// -scan, a JSON list, or -socket-only, one of them; and -client-address-header, an HTTP field's name, required.
 func readFlags(args []string) (setup, error) {
 	set := flag.NewFlagSet("search-relay", flag.ContinueOnError)
 	set.SetOutput(io.Discard)
@@ -131,7 +131,10 @@ func readFlags(args []string) (setup, error) {
 		return setup{}, errors.New("-scan is required, unless -socket-only says the relay has none")
 	case scan != "" && socketOnly:
 		return setup{}, errors.New("-scan and -socket-only together: a relay with a scan is read through it")
-	case given.clientHeader != "" && !isFieldName(given.clientHeader):
+	case given.clientHeader == "":
+		return setup{}, errors.New("-client-address-header is required: the header the relay's front gives each " +
+			"client's address in")
+	case !isFieldName(given.clientHeader):
 		return setup{}, errors.New("-client-address-header is a header's name: letters, digits and " +
 			fieldNameMarks)
 	case socketOnly:
@@ -201,13 +204,9 @@ func (given setup) serve(ctx context.Context, h host, log func(line string)) err
 		return err
 	}
 	s := &server{store: held, route: "/", clock: h.clock, log: log, count: counted.Add,
-		budgets: newBudgets(keyer, h.clock.Now, given.clientHeader != ""), clientHeader: given.clientHeader}
+		budgets: newBudgets(keyer, h.clock.Now), clientHeader: given.clientHeader}
 	if module.Route != nil {
 		s.route = module.Route.Path
-	}
-	if given.clientHeader == "" {
-		log("every client comes from the host's own address, as no -client-address-header names the header the " +
-			"relay's front gives their addresses in: the budgets per network and site are off")
 	}
 	served := make(chan error, 1)
 	running.Go(func() { served <- serve(ctx, listener, s) })

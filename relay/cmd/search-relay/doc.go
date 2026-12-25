@@ -3,7 +3,7 @@
 // ranks them. It runs the search module of an instance file (package instance), beside the instance's relay:
 //
 //	search-relay -instance <file> -control <socket> -bans <file> -relay-max-message <bytes>
-//		(-scan <command> | -socket-only) [-client-address-header <name>]
+//		(-scan <command> | -socket-only) -client-address-header <name>
 //
 // It follows its relay (package follow), at the relay module's port on the host's loopback, before it serves: the
 // kinds its profile searches, and every request to delete events (NIP-09). It reads the events the relay stores
@@ -37,14 +37,14 @@
 // may hold at once, the filters and values one read may ask for, and how often each network and site may read, a REQ
 // or a COUNT each. A network is an IPv6 /64 or an IPv4 address, and a site an IPv6 /48. A client's address is the one
 // the relay's front, the gate or the tunnel that brings each client to it on the host, gives in the header
-// -client-address-header names, which must be one the front sets on every request, in place of any a client sent;
-// one that holds no address, or more than one, counts as a network of its own. With no such header, every client
-// comes from the host's own address, so the budgets per network and site, which would pace every client together, are
-// off. A connection over its network's or site's budget gets a NOTICE that says why, and is closed as a policy
-// violation; a read over the budget, a CLOSED, before it's searched: restricted when it asks too much at once, and
-// rate-limited, with the wait as its retry, when its network or site has spent its reads. What a profile loaded
-// again changes in the budget reaches the connections opened from then on; what each network has spent outlives a
-// profile that changes nothing in it.
+// -client-address-header names, which must be one the front sets on every request, in place of any a client sent, as
+// every connection the relay takes comes from the host's own address. A request whose header gives no address, or
+// more than one, counts in one network and site with every other such request, the strict reading, so a front that
+// gives none has its clients share one budget. A connection over its network's or site's budget gets a NOTICE that
+// says why, and is closed as a policy violation; a read over the budget, a CLOSED, before it's searched: restricted
+// when it asks too much at once, and rate-limited, with the wait as its retry, when its network or site has spent its
+// reads. What a profile loaded again changes in the budget reaches the connections opened from then on; what each
+// network has spent outlives a profile that changes nothing in it.
 //
 // It answers a REQ with the events each filter's search finds, in the order the search asks for, each filter served
 // at most the profile's maxLimit events and each event once, then an EOSE, and nothing after it: a search has no live

@@ -106,15 +106,8 @@ type live struct {
 }
 
 // serveWorld serves w's store at route on a loopback port, its connections on clock, until the test stops it or
-// ends, with no front that gives each client's address.
+// ends, as the command serves it: behind a front that gives each client's address in clientHeader (dialFrom).
 func serveWorld(t *testing.T, w *world, clock ws.Clock) *live {
-	t.Helper()
-	return serveBehind(t, w, clock, "")
-}
-
-// serveBehind serves as serveWorld does, behind a front that gives each client's address in header, or none when
-// header is empty.
-func serveBehind(t *testing.T, w *world, clock ws.Clock, header string) *live {
 	t.Helper()
 	listener, err := net.Listen("tcp", loopback(0))
 	if err != nil {
@@ -123,7 +116,7 @@ func serveBehind(t *testing.T, w *world, clock ws.Clock, header string) *live {
 	ctx, cancel := context.WithCancel(t.Context())
 	counted := newTally()
 	s := &server{store: w.store, route: route, clock: clock, log: w.log, count: counted.add,
-		budgets: newBudgets(testKeyer(t), w.clock.Now, header != ""), clientHeader: header}
+		budgets: newBudgets(testKeyer(t), w.clock.Now), clientHeader: clientHeader}
 	returned := make(chan error, 1)
 	go func() { returned <- serve(ctx, listener, s) }()
 	l := &live{world: w, url: "ws://" + listener.Addr().String() + route, counted: counted, budgets: s.budgets,
@@ -135,9 +128,9 @@ func serveBehind(t *testing.T, w *world, clock ws.Clock, header string) *live {
 	return l
 }
 
-// dial opens a client's connection to the relay, failing the test when it can't. The client ends it when the test
-// ends, before the relay stops, so the relay's close as going away doesn't wait on the test's clock for a client
-// that no longer reads.
+// dial opens a client's connection to the relay past its front, so it gives no address, failing the test when it
+// can't. The client ends it when the test ends, before the relay stops, so the relay's close as going away doesn't
+// wait on the test's clock for a client that no longer reads.
 func (l *live) dial() *ws.Conn {
 	l.t.Helper()
 	conn, err := ws.Dial(l.t.Context(), l.url, ws.DialOptions{Options: ws.Options{MaxMessage: 1 << 20}})

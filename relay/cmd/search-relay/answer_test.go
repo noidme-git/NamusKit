@@ -63,7 +63,7 @@ func newEmptyWorld(t *testing.T, edited map[string]any) *world {
 // the profile its store serves by now.
 func (w *world) openSpend() {
 	w.t.Helper()
-	spend, decision, err := newBudgets(testKeyer(w.t), w.clock.Now, true).open(w.store.generation().profile.limits,
+	spend, decision, err := newBudgets(testKeyer(w.t), w.clock.Now).open(w.store.generation().profile.limits,
 		netip.MustParseAddr("203.0.113.10"))
 	if err != nil || decision.Refusal != "" {
 		w.t.Fatalf("the world's connection isn't opened: %+v, %v", decision, err)
