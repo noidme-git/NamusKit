@@ -10,14 +10,18 @@ import (
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
-// rewrite gives the file at path text, modified at a time no test's folder was made at, so a look at it sees the
-// change whatever its size.
+// rewrite gives the file at path text, and a modification time a second after the one it had, so a look at it sees
+// the change whatever its size.
 func rewrite(t *testing.T, path, text string) {
 	t.Helper()
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	at := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC).Add(time.Duration(len(text)) * time.Second)
+	at := before.ModTime().Add(time.Second)
 	if err := os.Chtimes(path, at, at); err != nil {
 		t.Fatal(err)
 	}
