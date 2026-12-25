@@ -11,7 +11,8 @@ import (
 
 // TestTheStoreKeepsToItsBounds: a store keeps at most MaxCases cases and MaxTraces traces, every case's together,
 // each in memory for good: past them, opening a case, or tracing one with a value it doesn't have, is refused with
-// ErrFull and writes nothing; a trace that adds nothing still passes; and a store opened again counts what it replays.
+// ErrFull and writes nothing; a trace that adds nothing still passes; a store opened again counts what it replays;
+// and one opened with bounds below what its journal holds opens, and takes each change that adds nothing.
 func TestTheStoreKeepsToItsBounds(t *testing.T) {
 	h := newHarness(t)
 	o := h.options()
@@ -52,8 +53,21 @@ func TestTheStoreKeepsToItsBounds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open again: %v", err)
 	}
-	t.Cleanup(func() { again.Close() })
 	checkRefused("opened again", again)
+	if err := again.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// A journal that holds more than its bounds still opens, and takes each change that adds nothing.
+	o.MaxCases, o.MaxTraces = 1, 2
+	lower, err := casejournal.Open(o)
+	if err != nil {
+		t.Fatalf("Open with lower bounds: %v", err)
+	}
+	t.Cleanup(func() { lower.Close() })
+	checkRefused("opened with lower bounds", lower)
+	apply(t, lower, second.Number, casejournal.Move(cases.Acknowledged), "staff:a")
+	apply(t, lower, first.Number, casejournal.Trace(casejournal.Traces{Owners: []string{keyB}}), "staff:a")
 }
 
 // TestTheStoreTakesDefaultBounds: options that give no bounds take the defaults, which hold far more than a test's

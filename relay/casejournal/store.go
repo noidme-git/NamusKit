@@ -268,8 +268,8 @@ func (s *Store) write(l line) (CaseFile, error) {
 	if err != nil {
 		return CaseFile{}, err
 	}
-	if !s.index.has(file.Number) && len(s.index.files) >= s.maxCases ||
-		s.index.traces+s.index.added(file) > s.maxTraces {
+	added := s.index.added(file)
+	if !s.index.has(file.Number) && len(s.index.files) >= s.maxCases || added > 0 && s.index.traces+added > s.maxTraces {
 		return CaseFile{}, ErrFull
 	}
 	if err := s.appendLine(l); err != nil {
