@@ -28,6 +28,9 @@ const (
 	idleWait = 2 * time.Minute
 	// maxHeaderBytes is the most bytes a request's header holds.
 	maxHeaderBytes = 16 << 10
+	// maxBodyBytes is the most bytes of a request's body the relay reads: none, as no request it answers has one,
+	// the NIP-11 document's, a preflight's or a WebSocket handshake's.
+	maxBodyBytes = 0
 	// pingEvery is how often the relay pings each WebSocket connection.
 	pingEvery = 30 * time.Second
 	// pongWait is how long a ping waits for its pong before the relay drops the connection.
@@ -267,11 +270,11 @@ func serve(ctx context.Context, listener net.Listener, s *server) error {
 }
 
 // newHTTPServer makes the HTTP server that answers as s does, each request's context ending when ctx does, within the
-// relay's bounds on a request. Its own error log, whose lines name clients' addresses, writes nothing: s counts its
-// lines (countHTTPErrors).
+// relay's bounds on a request, its body among them. Its own error log, whose lines name clients' addresses, writes
+// nothing: s counts its lines (countHTTPErrors).
 func newHTTPServer(ctx context.Context, s *server) *http.Server {
 	return &http.Server{
-		Handler:                      s,
+		Handler:                      http.MaxBytesHandler(s, maxBodyBytes),
 		BaseContext:                  func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout:            headerWait,
 		ReadTimeout:                  requestWait,

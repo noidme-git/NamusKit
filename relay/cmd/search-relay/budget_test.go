@@ -170,12 +170,12 @@ func TestAClientsAddressIsTheOneItsFrontGives(t *testing.T) {
 		{"two lines", clientHeader, []string{"192.0.2.1", "192.0.2.2"}, netip.Addr{}},
 		{"a list", clientHeader, []string{"192.0.2.1, 192.0.2.2"}, netip.Addr{}},
 		{"not an address", clientHeader, []string{"unknown"}, netip.Addr{}},
-		{"no front: the connection's", "", []string{"192.0.2.1"}, netip.MustParseAddr("127.0.0.1")},
+		{"no front: the connection's", "", []string{"192.0.2.1"}, netip.MustParseAddr("198.51.100.200")},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, route, nil)
-			request.RemoteAddr = "127.0.0.1:50000"
+			request.RemoteAddr = "198.51.100.200:50000"
 			for _, value := range test.values {
 				request.Header.Add(clientHeader, value)
 			}

@@ -12,7 +12,9 @@ import (
 
 // supportedNIPs are the NIPs the relay answers by: NIP-01's messages, NIP-11's document, NIP-45's COUNT and NIP-50's
 // search.
-var supportedNIPs = []int{1, 11, 45, 50}
+func supportedNIPs() []int {
+	return []int{1, 11, 45, 50}
+}
 
 // The names of the document's own fields, beside NIP-11's.
 const (
@@ -41,7 +43,7 @@ func informationDocument(about *instance.NIP11, ranker rank.Ranker, parser query
 	limitation := limits.Limitation()
 	limitation.MaxMessageLength, limitation.RestrictedWrites = int(maxMessage), true
 	document := nip11.Document{
-		SupportedNIPs: supportedNIPs,
+		SupportedNIPs: supportedNIPs(),
 		Limitation:    limitation,
 		Extensions:    map[string]json.RawMessage{rankingField: ranking, searchLimitsField: searchLimits},
 	}
