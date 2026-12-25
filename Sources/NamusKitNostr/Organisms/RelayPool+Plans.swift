@@ -1,17 +1,20 @@
 import Foundation
+import NamusKitAPI
 import NamusKitCore
 
 extension RelayPool {
     /// Publishes `event` as `plan` says, and returns each relay's answer with the plan's verdict on them.
     ///
     /// The event goes to the plan's ``PublishPlan/relays``, and to the relays its ``PublishPlan/acceptance`` names,
-    /// all at once; each answers within its own ``Relay/Configuration/publishTimeout``. A relay's answer means what
+    /// all at once; each answers within its own ``Relay/Configuration/publishTimeout`` once the event has its write
+    /// there, which it waits at most its ``Relay/Pacing/maximumWait`` for. A relay's answer means what
     /// ``RelayReason/meaning(held:)`` says, with the plan's ``PublishPlan/heldAnswer``: an acceptance or `duplicate:`
     /// is accepted, a held answer held, `rate-limited:`, `error:`, no answer or a failed socket a retry, after the wait
     /// the relay asked for if it gave one, an event too old for the relay's dates a remake, and any other refusal,
     /// `auth-required:` among them, refused. A `pow:` answer is a remake for more work when the plan's
     /// ``PublishPlan/proofOfWork`` reaches the work the relay publishes it asks for, ``RelayLimits/minPowDifficulty``,
-    /// and the event has less; otherwise it's refused.
+    /// and the event has less, or, from a relay that publishes none, when the event has less than the plan's whole
+    /// ``ProofOfWork/targetBits``; otherwise it's refused.
     ///
     /// No relay is sent an event it would refuse, as the pool knows its published limits (``information(for:)``), or
     /// the ``RelayLimits/conservative`` ones before it does, judged on the relay's clock:
@@ -19,10 +22,24 @@ extension RelayPool {
     /// - one whose message is larger than the relay's ``RelayLimits/maxMessageLength``, or than
     ///   ``Configuration/assumedMessageLength`` when it publishes none: ``PublishVerdict/LocalRefusal/tooLarge``;
     /// - one dated within an hour, or a quarter of the relay's window when that's shorter, of the oldest date the
-    ///   relay accepts, ``RelayLimits/oldestAccepted``: ``PublishVerdict/RemakeReason/tooOld``, so it's made again
-    ///   before the relay refuses it.
+    ///   relay accepts, ``RelayLimits/oldestAccepted``, or ``Configuration/assumedOldestAccepted`` when it publishes
+    ///   none: ``PublishVerdict/RemakeReason/tooOld``, so it's made again before the relay refuses it. With neither,
+    ///   an event of any age is sent.
     ///
     /// When the plan can't be met even if every relay it may go to accepted it, it goes to none.
+    ///
+    /// Each relay takes a write for the event from its write budget at the plan's ``PublishPlan/priority`` before it
+    /// sends it, paced as its ``Relay/Pacing`` says and no faster than the write buckets the relay publishes, the
+    /// stricter of its network's and one key's (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``). Where
+    /// the event gets no write within the relay's ``Relay/Pacing/maximumWait``, however slowly its buckets refill, it
+    /// isn't sent there, and the answer is ``PublishOutcome/timedOut``, a retry: a slow relay holds the verdict no
+    /// longer than that and its ``Relay/Configuration/publishTimeout``.
+    ///
+    /// The pool's ``RelayHealth`` defers the event at a relay whose writes are paused, and at a resting relay the plan
+    /// doesn't need while another relay takes it: the event isn't sent there, the result's
+    /// ``PublishResult/deferred`` names that relay with the wait until it takes writes again, and the verdict counts it
+    /// as a retry with no wait, since the relay didn't ask for one. Every answer a relay gives counts toward its
+    /// health.
     ///
     /// With ``PublishPlan/Acceptance/anyOne`` the verdict is the most hopeful of the relays' answers: accepted, then
     /// a retry, a remake, held, refused, and refused locally. With ``PublishPlan/Acceptance/all`` and
@@ -34,8 +51,10 @@ extension RelayPool {
     ///
     /// - Parameters:
     ///   - event: The event to publish.
-    ///   - plan: Which relays to send it to, which of them must accept it, and which answer means held.
-    /// - Returns: Each answer, by the URL of the relay it was sent to, and the plan's verdict.
+    ///   - plan: Which relays to send it to, which of them must accept it, how urgent it is, and which answer means
+    ///     held.
+    /// - Returns: Each answer, by the URL of the relay it was sent to, the relays the event is deferred at, and the
+    ///   plan's verdict.
     public func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
         let needed = plan.acceptance.relays
         let chosen = members.filter { (plan.relays?.contains($0.url) ?? true) || needed.contains($0.url) }
@@ -51,6 +70,11 @@ extension RelayPool {
         for relay in chosen {
             verdicts[relay.url] = localVerdict(on: event, length: length, at: relay.url, now: date)
         }
+        let unrefused = urls.filter { verdicts[$0] == nil }
+        let deferred = await deferrals(of: eventID, on: unrefused, acceptance: plan.acceptance)
+        for url in deferred.keys {
+            verdicts[url] = .retry(after: nil)
+        }
         let sendable = chosen.filter { verdicts[$0.url] == nil }
         var allSendableAccepting = verdicts
         for relay in sendable {
@@ -61,14 +85,18 @@ extension RelayPool {
             log.write("""
                 Didn't send \(redacted: eventID) to any of its \(urls.count) relay(s): \(public: bestCase)
                 """, at: Self.level(of: bestCase))
-            return PublishResult(eventID: event.id, outcomes: [:], verdict: bestCase)
+            return PublishResult(eventID: event.id, outcomes: [:], deferred: deferred, verdict: bestCase)
         }
-        let outcomes = await send(event, to: sendable)
+        let outcomes = await send(event, to: sendable, at: plan.priority)
         let credit = ProofOfWork.credit(of: event)
         for (url, outcome) in outcomes {
             let asked = publishedLimits(of: url).limits.minPowDifficulty
             let moreWork = plan.bitsToMine(asked: asked, credit: credit)
-            verdicts[url] = PublishVerdict(outcome, held: plan.heldAnswer, moreWork: moreWork)
+            let relayVerdict = PublishVerdict(outcome, held: plan.heldAnswer, moreWork: moreWork)
+            verdicts[url] = relayVerdict
+            if let health, let answer = RelayHealth.Answer(outcome, meaning: relayVerdict) {
+                await health.record(answer, from: url)
+            }
         }
         let verdict = Self.verdict(on: verdicts, of: urls, acceptance: plan.acceptance)
         let accepted = outcomes.values.filter(\.isAccepted).count
@@ -76,7 +104,47 @@ extension RelayPool {
             Published \(redacted: eventID) under its plan to \(outcomes.count) relay(s), \(accepted) accepting: \
             \(public: verdict)
             """, at: Self.level(of: verdict))
-        return PublishResult(eventID: event.id, outcomes: outcomes, verdict: verdict)
+        return PublishResult(eventID: event.id, outcomes: outcomes, deferred: deferred, verdict: verdict)
+    }
+
+    /// Those of `relays` the pool's health defers the event with `eventID` at, under `acceptance`, each with the wait
+    /// until it takes writes again: none when the pool keeps no health. Every relay is needed for every one to accept
+    /// it.
+    private func deferrals(
+        of eventID: String,
+        on relays: [URL],
+        acceptance: PublishPlan.Acceptance
+    ) async -> [URL: Duration] {
+        guard let health else { return [:] }
+        let needed = acceptance == .all ? Set(relays) : acceptance.relays
+        let deferred = await health.deferrals(ofWritesTo: relays, needed: needed)
+        if !deferred.isEmpty {
+            log.debug("Deferred \(redacted: eventID) at \(deferred.count) relay(s) for their health")
+        }
+        return deferred
+    }
+
+    /// Sends `event` to `relays` at once, each taking its write at `priority`, paced no faster than the write buckets
+    /// it publishes, and returns each one's answer, by URL.
+    private func send(
+        _ event: Event,
+        to relays: [Relay],
+        at priority: WriteBudget.Priority
+    ) async -> [URL: PublishOutcome] {
+        let paced = relays.map { (relay: $0, limits: publishedLimits(of: $0.url).limits) }
+        return await withTaskGroup(of: (URL, PublishOutcome).self) { group in
+            for (relay, limits) in paced {
+                group.addTask {
+                    await relay.paceWrites(within: limits)
+                    return (relay.url, await relay.publish(event, priority: priority))
+                }
+            }
+            var outcomes: [URL: PublishOutcome] = [:]
+            for await (url, outcome) in group {
+                outcomes[url] = outcome
+            }
+            return outcomes
+        }
     }
 
     /// The verdict on `event`, whose message is `length` bytes, at the relay with `url` before it's sent, judged on
@@ -90,11 +158,10 @@ extension RelayPool {
         if length > limits.maxMessageLength ?? configuration.assumedMessageLength {
             return .refusedLocally(.tooLarge)
         }
-        let margin = min(Self.mostAgeMargin, limits.oldestAccepted / 4)
-        if Duration.seconds(relayNow.timeIntervalSince(event.createdAt)) >= limits.oldestAccepted - margin {
-            return .remake(.tooOld)
-        }
-        return nil
+        guard let window = limits.oldestAccepted ?? configuration.assumedOldestAccepted else { return nil }
+        let margin = min(Self.mostAgeMargin, window / 4)
+        let age = Duration.seconds(relayNow.timeIntervalSince(event.createdAt))
+        return age >= window - margin ? .remake(.tooOld) : nil
     }
 
     /// How long before an event falls out of a relay's window it's made again, at most: the window's quarter when

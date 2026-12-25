@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitAPI
 import NamusKitCore
 import NamusKitRealtime
 
@@ -28,6 +29,11 @@ import NamusKitRealtime
 /// them. A signer may take a while, as one that asks a person does: what the relay refused waits for it, and for the
 /// relay's verdicts, at most ``Configuration/credentialTimeout`` from the challenge. To present them before the first
 /// subscription goes out, set ``Configuration/challengeTimeout``.
+///
+/// Each event takes a write from the relay's write budget before it goes, as its ``Pacing`` sizes it, the most urgent
+/// first, and waits at most the pacing's ``Pacing/maximumWait`` for it; logins, subscriptions and their ends take none,
+/// and neither does an event the relay sends again. When the relay refuses an event as too many (`rate-limited:`),
+/// every write waits the time it asks for, or a second when it asks for none.
 public actor Relay {
     /// The relay's URL.
     public nonisolated let url: URL
@@ -55,6 +61,10 @@ public actor Relay {
     static let otherFrameQueueCapacity = 64
 
     nonisolated let configuration: Configuration
+    /// How the app asked for the relay's events to be paced, or `nil` when they aren't.
+    nonisolated let pacing: Pacing?
+    /// Makes a write budget of a pacing, on the relay's clock and logging to its log.
+    nonisolated let makeWriteBudget: @Sendable (Pacing) -> WriteBudget
     nonisolated let connection: WebSocketConnection
     nonisolated let session: RelaySession
     /// The relay's clock, started when the relay was made: every wait and timeout goes through it.
@@ -66,6 +76,9 @@ public actor Relay {
     let controlStream: AsyncStream<ClientMessage>
     let controlContinuation: AsyncStream<ClientMessage>.Continuation
 
+    /// The budget each event takes a write from before it goes, and the pacing it's made of: the app's, no faster
+    /// than the write buckets the relay publishes. `nil` when events aren't paced.
+    var writeBudget: (pacing: Pacing, budget: WriteBudget)?
     /// Open subscriptions, by ID.
     var channels: [String: SubscriptionChannel] = [:]
     /// Events waiting for the relay's answer, by ID.
@@ -94,19 +107,22 @@ public actor Relay {
     ///   - credentials: The keys to present when the relay challenges the client (NIP-42), as
     ///     ``setCredentials(_:)-([RelayCredential])`` takes them; none by default.
     ///   - configuration: How the relay connects, waits and presents credentials.
+    ///   - pacing: How fast the relay sends events, from a write budget on `clock`; by default 30 at once, then 1.5 a
+    ///     second, with writes left for the more urgent. `nil` sends each event at once.
     ///   - clock: The clock every wait and timeout goes through.
     ///   - now: The current date, for the logins the relay's credentials sign.
     ///   - log: Where the relay logs what happens to it, under the category "nostr.relay": outcomes and codes, with
-    ///     URLs, keys and IDs redacted, never content or the relay's text. Its connection logs under "realtime".
-    ///     Silent by default. The default connector and network monitor are made without it, so they log nothing: to
-    ///     log what they do too, pass a `URLSessionWebSocketConnector` and a `SystemNetworkMonitor` made with this
-    ///     log, as Getting Started shows.
+    ///     URLs, keys and IDs redacted, never content or the relay's text. Its connection logs under "realtime", and
+    ///     its write budget under "api.write-budget", with counts only. Silent by default. The default connector and
+    ///     network monitor are made without it, so they log nothing: to log what they do too, pass a
+    ///     `URLSessionWebSocketConnector` and a `SystemNetworkMonitor` made with this log, as Getting Started shows.
     public init(
         url: URL,
         connector: some WebSocketConnector = URLSessionWebSocketConnector(),
         networkMonitor: (any NetworkMonitor)? = SystemNetworkMonitor(),
         credentials: [RelayCredential] = [],
         configuration: Configuration = Configuration(),
+        pacing: Pacing? = Pacing(),
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
@@ -116,6 +132,10 @@ public actor Relay {
         self.now = now
         let stopwatch = Stopwatch(clock)
         self.stopwatch = stopwatch
+        let makeWriteBudget = Self.writeBudgetMaker(on: clock, log: log)
+        self.pacing = pacing
+        self.makeWriteBudget = makeWriteBudget
+        writeBudget = pacing.map { ($0, makeWriteBudget($0)) }
         var log = log
         log.category = "nostr.relay"
         self.log = log
@@ -183,6 +203,22 @@ public actor Relay {
             now: now,
             log: log
         )
+    }
+
+    /// Makes the write budget of a pacing on `clock`, logging to `log`.
+    private static func writeBudgetMaker(
+        on clock: some Clock<Duration>,
+        log: Log
+    ) -> @Sendable (Pacing) -> WriteBudget {
+        { pacing in
+            WriteBudget(
+                burst: pacing.burst,
+                refillPerSecond: pacing.refillPerSecond,
+                reserves: pacing.reserves,
+                clock: clock,
+                log: log
+            )
+        }
     }
 
     deinit {

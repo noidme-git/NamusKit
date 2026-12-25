@@ -120,9 +120,9 @@ struct PoolRelaysTests {
             createdAt: Samples.now
         ).signed(with: Samples.seller)
 
-        let outcomes = await relays.publish(tooLarge, to: [Self.url])
+        let publication = await relays.publish(tooLarge, to: [Self.url])
 
-        #expect(outcomes.isEmpty)
+        #expect(publication == Publication())
         #expect(made.withLock { $0 }.isEmpty)
     }
 }

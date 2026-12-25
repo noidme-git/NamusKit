@@ -4,8 +4,8 @@ import Testing
 /// What each answer a relay gives means, read through ``RelayReason/meaning(held:)``, the one table of it: done,
 /// retry soon or later, a login or work needed, too old, held, or refused for good.
 ///
-/// The messages are made up, in the forms NIP-01 and NIP-42 give, with a bracketed rule at the end where a relay
-/// names one.
+/// The messages are made up, in the forms NIP-01 and NIP-42 give, or in the words relays commonly use for an older
+/// version and a deleted event, with a bracketed rule at the end where a relay names one.
 struct RelayReasonMeaningTests {
     /// The held pattern a plan gives when its relay holds events for review: `restricted: held …`.
     static let held = RelayReason.Pattern(code: .restricted, wordsStartingWith: "held")
@@ -21,6 +21,8 @@ struct RelayReasonMeaningTests {
         ("invalid: the signature doesn't verify", .refused),
         ("unsupported: kind 4 isn't taken here", .refused),
         ("mute: no one is listening", .refused),
+        ("replaced: have newer event", .refused),
+        ("deleted: user requested deletion", .refused),
         ("error: the database is down", .retryLater)
     ]
 

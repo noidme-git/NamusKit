@@ -8,7 +8,8 @@ import Testing
 /// What a pool logs as it publishes under a plan: each verdict at its level, with the relays' codes only, the events it
 /// doesn't send, and the relay information it keeps to.
 extension LogCoverageTests {
-    /// A pool of one relay on a scripted server, logging to the test's log, its date at ``fixedNow``.
+    /// A pool of one relay on a scripted server, logging to the test's log, its date at ``fixedNow``. It keeps no
+    /// health, so a relay's refusal never leaves it out of the next publish.
     private func loggedPool(
         _ url: URL = relayURL,
         information: RelayInformationFetcher? = nil
@@ -17,6 +18,7 @@ extension LogCoverageTests {
         let pool = RelayPool(
             relays: [relay.relay],
             information: information,
+            health: nil,
             clock: ManualClock(),
             now: { fixedNow },
             log: log
@@ -56,8 +58,9 @@ extension LogCoverageTests {
 
         try await publish(accepted, to: pool, on: socket, accepted: true, "")
         try await publish(held, to: pool, on: socket, accepted: false, "restricted: held for alice")
-        try await publish(limited, to: pool, on: socket, accepted: false, "rate-limited: alice [r retry=2]")
         try await publish(refused, to: pool, on: socket, accepted: false, "blocked: alice is banned")
+        // Last: a refusal as too many holds the relay's writes for the wait it asks.
+        try await publish(limited, to: pool, on: socket, accepted: false, "rate-limited: alice [r retry=2]")
 
         let category = "nostr.pool"
         expectEntry(.info, category, "Published \(token(accepted)) under its plan to 1 relay(s), 1 accepting: accepted")

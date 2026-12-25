@@ -53,6 +53,7 @@ The app's relay's answer decides each change; the mirrors' never do:
 | `error:`, or no answer in time | `ListingsError.serverUnavailable` |
 | the connection failed | `ListingsError.networkUnavailable` |
 | `restricted:`, `blocked:`, `invalid:`, `pow:` or any other refusal | `ListingsError.notAllowed` |
+| none, as the pool deferred it for the relay's health | `ListingsError.serverUnavailable` |
 
 A listing goes to the mirrors once the app's relay shows it, never while it's held, and a mirror's refusal never fails
 the change. The relays that may hold each listing, those that took it, said they had it already or didn't answer in
@@ -65,10 +66,11 @@ recorded for it and every relay listed now, so it reaches a mirror the app has s
 `makeRelay` makes for it. A sold listing goes to all of them as sold first, with an expiry no later than the format's
 ``ListingEventFormat/soldLifetime``, so a relay that ignores deletions shows it sold, and then its deletion goes to them
 all. While a relay that might take a deletion when it's sent again hasn't, after a rate limit, a want of credentials,
-its own failure, no answer in time or a failed connection, the change fails as `ListingsError.serverUnavailable`, so an
-outbox sends it again, and the same deletion goes to that relay alone, even after a relaunch. A relay other than the
-app's that refuses a deletion for good, with `blocked:`, `restricted:`, `invalid:` or the like, is left out, so it never
-fails the change. The log names such relays by their host alone.
+its own failure, no answer in time, a failed connection or the pool deferring it there for the relay's health, the
+change fails as `ListingsError.serverUnavailable`, so an outbox sends it again, and the same deletion goes to that relay
+alone, even after a relaunch. A relay other than the app's that refuses a deletion for good, with `blocked:`,
+`restricted:`, `invalid:` or the like, is left out, so it never fails the change. The log names such relays by their
+host alone.
 
 ### Photos
 

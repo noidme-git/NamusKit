@@ -23,14 +23,14 @@ struct PendingPublication {
     var heldRefusal: HeldRefusal?
 }
 
-/// One call to ``Relay/publish(_:)`` waiting for its outcome.
+/// One call to ``Relay/publish(_:priority:)`` waiting for its outcome.
 struct PublicationWaiter {
     let continuation: CheckedContinuation<PublishOutcome, Never>
-    /// The write and the timer, cancelled once the outcome is known.
-    let tasks: [Task<Void, Never>]
+    /// The wait for the write, then the write and its timer, cancelled once the outcome is known.
+    let writing: Task<Void, Never>
 
     func finish(with outcome: PublishOutcome) {
-        tasks.forEach { $0.cancel() }
+        writing.cancel()
         continuation.resume(returning: outcome)
     }
 }

@@ -28,6 +28,7 @@ import NamusKitNostr
 /// | `error:`, or no answer in time | ``ListingsError/serverUnavailable`` |
 /// | the connection failed | ``ListingsError/networkUnavailable`` |
 /// | `restricted:`, `blocked:`, `invalid:`, `pow:` or any other refusal | ``ListingsError/notAllowed`` |
+/// | none, as the pool deferred it for the relay's health | ``ListingsError/serverUnavailable`` |
 ///
 /// **Where each listing went.** The relays that may hold a version of each of the person's listings, those that took
 /// it, said they had it already or didn't answer in time, are recorded by its address in the service's file store, so
@@ -37,10 +38,11 @@ import NamusKitNostr
 /// sent to every relay recorded for it and every relay listed now. A sold listing first goes to all of them as sold,
 /// with its expiry brought within the format's ``ListingEventFormat/soldLifetime``, so a relay that ignores deletions
 /// shows it sold, and then its deletion goes to them all. The app's relay's answer to a deletion decides it as it
-/// decides any change; while another relay that might take it when it's sent again hasn't, the change fails with
-/// ``ListingsError/serverUnavailable``, and sending it again sends the same deletion to those relays alone, even after
-/// a relaunch. A relay nothing reaches, with no relay for it in the pool and none made, is left out, and so is one
-/// other than the app's that refuses the deletion for good, so neither fails the change.
+/// decides any change; while another relay that might take it when it's sent again hasn't, or the pool deferred it at
+/// one for its health, the change fails with ``ListingsError/serverUnavailable``, and sending it again sends the same
+/// deletion to those relays alone, even after a relaunch. A relay nothing reaches, with no relay for it in the pool and
+/// none made, is left out, and so is one other than the app's that refuses the deletion for good, so neither fails the
+/// change.
 ///
 /// **Photos.** Each photo goes to the first photo host as it's added, with an authorization (kind 24242) signed for
 /// that one upload, and only to the hosts the service's `BlossomClient` lists. A photo removed before any listing

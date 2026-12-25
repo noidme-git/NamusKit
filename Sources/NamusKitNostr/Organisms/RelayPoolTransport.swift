@@ -1,7 +1,6 @@
 import Foundation
 import NamusKitAPI
 import NamusKitCore
-import NamusKitRealtime
 import NamusKitSync
 
 /// Carries a NamusKitSync `Outbox`'s items to Nostr relays: it makes and signs each item's event only when it sends it,
@@ -34,10 +33,11 @@ import NamusKitSync
 ///   for its work: an event made in that send that's still too old, or mined and still short of work, ends the try
 ///   refused, and the error is logged, so a relay whose clock or rules can't be met never starts a loop.
 /// - **What the outbox does next.** Accepted and held are `.accepted`: the relay has the event. A wait the relay asked
-///   for is `.rateLimited(retryAfter:)`; no answer, or one with no wait, is `.unavailable`; a refusal, an event the
-///   pool kept back as expired or too large, and one still too old or short of work once made again are `.refused`.
-///   An event that can't be made because its signer or the store can't answer now, or the send was cancelled, is
-///   unavailable; one the signer refuses, or whose payload `makeEvent` can't read, is refused.
+///   for is `.rateLimited(retryAfter:)`; no answer, one with no wait, and a relay the pool defers the event at for its
+///   health, which leaves only that item for later, are `.unavailable`; a refusal, an event the pool kept back as
+///   expired or too large, and one still too old or short of work once made again are `.refused`. An event that can't
+///   be made because its signer or the store can't answer now, or the send was cancelled, is unavailable; one the
+///   signer refuses, or whose payload `makeEvent` can't read, is refused.
 ///
 /// It sends each item under the plan its `plan` gives, at the priority the outbox sends it at.
 ///
@@ -114,27 +114,18 @@ public actor RelayPoolTransport: Outbox.Transport {
         true
     }
 
-    /// Whether a relay the item's plan needs is connected or connecting: one it must be accepted by, or, when it names
-    /// none, one it goes to. A relay that's connecting takes the event once its socket opens; one that's closed or
-    /// waiting to try again doesn't.
+    /// Whether a relay the item's plan needs takes events now or once its socket opens, as the relays'
+    /// ``RelayService/relaysTakingEvents()`` say: one it must be accepted by, or, when it names none, one it goes to.
+    /// Behind a ``RelayPool``, that's a relay connected or connecting, neither resting nor with its writes paused; one
+    /// that's closed, waiting to try again, resting or paused doesn't take it.
     public func canCarry(_ item: Outbox.Item) async -> Bool {
         let plan = planFor(item)
-        let usable = await relaysTakingEvents()
+        let usable = await relays.relaysTakingEvents()
         let needed = plan.acceptance.relays
         if !needed.isEmpty {
             return !needed.isDisjoint(with: usable)
         }
         return plan.relays.map { !$0.isDisjoint(with: usable) } ?? !usable.isEmpty
-    }
-
-    /// The relays that take an event now or once their socket opens: those connected or connecting. Only a
-    /// ``RelayPool`` tells a relay connecting from one that isn't; another service names those connected.
-    private func relaysTakingEvents() async -> Set<URL> {
-        guard let pool = relays as? RelayPool else {
-            return await relays.connectedRelays()
-        }
-        let members = await pool.relays
-        return Set(members.filter { $0.state == .open || $0.state == .connecting }.map(\.url))
     }
 
     /// Sends the item's event, made now or kept from an earlier try, and says what the relays' answers mean for the

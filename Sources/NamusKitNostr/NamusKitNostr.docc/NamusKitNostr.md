@@ -23,11 +23,44 @@ holds it back, and gives a ``PublishResult`` with each relay's answer and a ``Pu
 it again, make it again, or refused. What each answer means comes from one table, ``RelayReason/meaning(held:)``, which
 also reads the rule a relay names in brackets and the wait it asks for (``RelayReason/ruleRef``,
 ``RelayReason/retryAfter``). The pool doesn't send an event a relay would refuse for its expiry, its size or its date,
-as the relay publishes its limits. A `pow:` answer means making the event again with more work (NIP-13), when the
-plan's ``PublishPlan/proofOfWork`` reaches the difficulty the relay publishes; without it, the answer is final.
+as the relay publishes its limits, or as the app assumes them for a relay that publishes none
+(``RelayPool/Configuration``). A `pow:` answer means making the event again with more work (NIP-13), when the plan's
+``PublishPlan/proofOfWork`` reaches the difficulty the relay publishes, or to the plan's whole budget from a relay that
+publishes none; without a budget, the answer is final.
+
+A relay paces the events it sends, as its ``Relay/Pacing`` says: each first takes a write from a NamusKitAPI
+`WriteBudget`, by default 30 at once and then 1.5 a second, half of what a common relay allows one network address, as
+the devices behind one address spend the same allowance. A plan's ``PublishPlan/priority`` says how urgent an event is:
+`.high` for what a person just did, `.normal`, and `.low` for bulk work and events the app publishes again, which leave
+the last writes for the more urgent, so background work never holds up what a person types. Logins, subscriptions and
+their ends aren't paced, and an event the relay sends again itself, on a new socket or after a login, takes no second
+write. A pool paces each relay no faster than the write buckets it publishes, for its network and for one key, when
+they're stricter, and a `rate-limited:` answer holds every write for the wait the relay asks. A relay isn't trusted: a
+hold lasts at most ``Relay/Pacing/maximumRetryAfter``, one write refills in no longer, and a publish waits at most
+``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by and
+how long it holds its writes.
+
+A pool keeps each relay's health, its ``RelayPool/health``, from every answer to a write and every attempt to connect,
+on the pool's own clock and in memory only, so a relaunch starts every relay healthy. A relay that fails 3 times in a
+row, with connections that don't open, writes with no answer or `error:` answers, rests a minute; once that rest ends,
+its next failure rests it again for twice as long, up to an hour. A server that answers, but not as a relay, rests 6
+hours at once. A refusal pauses only writes, while reads go on: a minute after `rate-limited:`, and 15 minutes after
+`blocked:`, `restricted:` and a final `pow:`, each pause after it twice as long, up to 6 hours. A success ends a relay's
+rest and starts its rests over, and a write accepted outside a pause starts its pauses over. While a relay rests, the
+writes a plan doesn't need leave it out, and reads don't wait for its stored events, as long as another relay can take
+them; while its writes are paused, the pool sends it no event. A relay left out of a write so is in its result's
+``PublishResult/deferred``, with the wait until it takes writes again, and the verdict counts it as a retry with no
+wait, which the relay didn't ask for. The ``RelayHealthPolicy`` the pool is given sets these counts and times, and the
+exempt relays, such as the app's own and those a person added by hand, which never rest and never have their writes
+paused: only their write budget slows them. ``RelayHealth/ranked(_:)`` orders relays to try: the healthy first, then
+those that succeeded last, then the faster to connect. The health logs under "nostr.health" only each rest and pause
+with its length, the failures or code behind it, each relay that answers again, and how many relays are exempt, with
+URLs redacted, where the pool logs. The standard policy exempts no relay, so give the pool one with the app's own relays
+exempt.
 
 Code that publishes and reads takes a ``RelayService``, the seam a pool fills in an app: it publishes under a plan,
-subscribes, and says which relays are connected, so a reader can tell "nothing is stored" from "no relay answered".
+subscribes, and says which relays are connected, so a reader can tell "nothing is stored" from "no relay answered", and
+which take events now or once their socket opens, so a writer can tell whether to send now or wait.
 In tests and previews an ``InMemoryRelay`` fills it, with no network and on an injected date: it keeps events as
 NIP-01, NIP-09 and NIP-40 say, answers as relays do, and can refuse or hold an event, or be unreachable. The relay
 vectors' `store-rules` area records what it keeps and answers, so a relay's own tests can hold that relay to the same.
@@ -40,11 +73,13 @@ for their dates or short of proof of work, and tells the outbox what their answe
 `Outbox.Item(id:destination:event:priority:)` says an unsigned event, which `makeEvent` reads back with
 ``UnsignedEvent/init(parsing:)``. When that event has an address, the item is a version of it: an edit made while the
 version it edits still waits, as when the device is offline, goes in that version's place. The transport takes an item
-while a relay its plan needs is connected, or connecting and so taking events once its socket opens.
+while a relay its plan needs takes events: connected, or connecting and so taking them once its socket opens, and
+neither resting nor with its writes paused.
 
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
-conservative fallback, and how far its clock is from the device's, so events can be dated as the relay will judge them.
+conservative fallback where a guess is safe and unknown where it isn't, such as the dates it accepts, and how far its
+clock is from the device's, so events can be dated as the relay will judge them.
 A ``NostrAddressResolver`` looks up a ``NostrAddress`` such as `harbour@example.com` (NIP-05), on the app's route too:
 the key its domain lists for the name, and the relays for that key. It looks up only what the app asks, and whether an
 app shows or checks these addresses at all is the app's own choice. Both log a relay or a domain only redacted, and
@@ -138,7 +173,11 @@ bare ``PrivateKey/nsec`` only when the person asks for their key.
 ### Relays
 
 - ``Relay``
+- ``Relay/Pacing``
 - ``RelayPool``
+- ``RelayHealth``
+- ``RelayHealth/State``
+- ``RelayHealthPolicy``
 - ``Filter``
 - ``Filter/TagName``
 - ``Subscription``

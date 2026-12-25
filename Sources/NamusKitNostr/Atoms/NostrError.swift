@@ -84,7 +84,8 @@ public enum NostrError: Error, Sendable, Hashable {
     /// another author, whose events no deletion of this author's can take down.
     case invalidDeletion
 
-    /// A request to vanish (NIP-62) names no relay: it names at least one, or every relay.
+    /// A request to vanish (NIP-62) names no relay, or names something other than a relay's `ws` or `wss` URL: it
+    /// names at least one relay, or every relay.
     case invalidRequestToVanish
 
     /// A key backup (NIP-49) was sealed at a higher passphrase strength than opening allows, 2^18 unless the app

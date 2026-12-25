@@ -1,3 +1,4 @@
+import Foundation
 import NamusKitListings
 import NamusKitNostr
 
@@ -14,11 +15,25 @@ import NamusKitNostr
 /// | the connection failed | ``ListingsError/networkUnavailable``, sent again later |
 /// | `restricted:`, `blocked:`, `invalid:`, `pow:` or another refusal | ``ListingsError/notAllowed``, not sent again |
 /// | none, as the event wasn't sent: the relay would refuse it | ``ListingsError/notAllowed``, not sent again |
+/// | none, as the pool deferred it for the relay's health | ``ListingsError/serverUnavailable``, sent again later |
 enum RelayAnswer: Equatable {
     /// The relay holds the event.
     case done
     /// The relay holds the listing for review: it isn't shown yet.
     case held
+
+    /// The meaning of the answer of the relay at `url` to `publication`, as ``init(_:heldPrefix:)`` reads it: or
+    /// ``ListingsError/serverUnavailable`` when the pool deferred the event at that relay for its health, so the change
+    /// is sent again later, once the relay may take it.
+    ///
+    /// - Parameter heldPrefix: How the relay starts a reason that holds a listing for review, matched without regard
+    ///   to case; empty for a relay that holds none.
+    init(_ publication: Publication, from url: URL, heldPrefix: String) throws(ListingsError) {
+        if publication.deferred.contains(url) {
+            throw .serverUnavailable
+        }
+        try self.init(publication.outcomes[url], heldPrefix: heldPrefix)
+    }
 
     /// The meaning of `outcome`, a relay's answer; nil when the event wasn't sent to the relay, because it would refuse
     /// it, as its published limits say, or the pool has no relay at its URL. Either way sending the same event again
@@ -48,7 +63,8 @@ enum RelayAnswer: Equatable {
         case .rateLimited: throw .rateLimited(retryAfter: nil)
         case .credentialRequired: throw .unauthorized
         case .error: throw .serverUnavailable
-        case .restricted, .blocked, .proofOfWork, .invalid, .muted, .unsupported, nil: throw .notAllowed
+        case .restricted, .blocked, .proofOfWork, .invalid, .muted, .unsupported, .replaced, .deleted, nil:
+            throw .notAllowed
         }
     }
 
