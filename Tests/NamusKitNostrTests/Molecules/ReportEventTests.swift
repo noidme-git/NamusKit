@@ -71,7 +71,8 @@ struct ReportEventTests {
 
     @Test func aBlobIsReportedInItsXTagWithTheEventThatHoldsItItsServerAndItsAuthor() throws {
         let report = ReportEvent(
-            target: .blob(sha256: blobHash, event: note, server: server, author: bob.publicKey), category: .malware
+            target: .blob(sha256: blobHash, holder: .event(note), server: server, author: bob.publicKey),
+            category: .malware
         )
         let (signed, rumor) = try roundTrips(report)
 
@@ -87,12 +88,60 @@ struct ReportEventTests {
 
     @Test func aBlobWithNoEventOrServerNamesOnlyItsHashAndAuthor() throws {
         let report = ReportEvent(
-            target: .blob(sha256: blobHash, event: nil, server: nil, author: bob.publicKey), category: .nudity
+            target: .blob(sha256: blobHash, holder: nil, server: nil, author: bob.publicKey), category: .nudity
         )
         let (signed, _) = try roundTrips(report)
 
         #expect(tags(of: report) == [["x", blobHash, "nudity"], ["p", bob.publicKey.hexEncodedString()]])
         #expect(signed == report)
+    }
+
+    @Test func aBlobInAnAddressIsHeldByItsATag() throws {
+        let report = ReportEvent(
+            target: .blob(sha256: blobHash, holder: .address(listing), server: server, author: bob.publicKey),
+            category: .spam
+        )
+        let (signed, rumor) = try roundTrips(report)
+
+        #expect(tags(of: report) == [
+            ["x", blobHash, "spam"],
+            ["a", listing.tagValue, "spam"],
+            ["server", "https://media.example.com"],
+            ["p", bob.publicKey.hexEncodedString()]
+        ])
+        #expect(signed == report)
+        #expect(rumor == report)
+    }
+
+    @Test func aBlobsEventHoldsItBeforeAnAddressWhichStaysATag() throws {
+        let rumor = UnsignedEvent(
+            author: alice.publicKey,
+            kind: .report,
+            tags: [
+                Event.Tag("x", [blobHash, "nudity"]),
+                Event.Tag("a", [listing.tagValue]),
+                Event.Tag("e", [note.hexEncodedString()]),
+                .publicKey(bob.publicKey)
+            ],
+            createdAt: fixedNow
+        )
+
+        #expect(try ReportEvent(parsing: rumor) == ReportEvent(
+            target: .blob(sha256: blobHash, holder: .event(note), server: nil, author: bob.publicKey),
+            category: .nudity,
+            tags: [Event.Tag("a", [listing.tagValue])]
+        ))
+    }
+
+    @Test func aBlobHeldByAnATagThatIsntAnAddressIsRefused() {
+        let rumor = UnsignedEvent(
+            author: alice.publicKey,
+            kind: .report,
+            tags: [Event.Tag("x", [blobHash, "spam"]), Event.Tag("a", ["not-an-address"]), .publicKey(bob.publicKey)],
+            createdAt: fixedNow
+        )
+
+        #expect(throws: NostrError.malformedEvent) { try ReportEvent(parsing: rumor) }
     }
 
     @Test func anotherClientsReportIsRead() throws {

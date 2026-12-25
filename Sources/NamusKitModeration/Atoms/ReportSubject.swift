@@ -1,7 +1,8 @@
+import Foundation
 import NamusKitCore
 
 /// What a person reports: a person, an item, a message or a photo or video, by the identifier the app or its server
-/// knows it by, with who made it and where it sits when they're known.
+/// knows it by, with who made it and where it sits when they're known, and where a photo or video is kept.
 ///
 /// A subject is `Identifiable` by its kind and identifier, so a screen can present a report form for it as it is, and
 /// two subjects of one kind and identifier are one subject to report, whoever is said to own them.
@@ -10,7 +11,8 @@ import NamusKitCore
 /// let subject = ReportSubject.message(messageID, in: conversationID, author: sender)
 /// ```
 ///
-/// Its identifiers are personal data: code that logs writes them only redacted. Pure value code: it doesn't log.
+/// Its identifiers and URL are personal data: code that logs writes them only redacted. Pure value code: it doesn't
+/// log.
 public struct ReportSubject: Sendable, Hashable, Codable, Identifiable {
     /// What kind of thing is reported.
     public var kind: Kind
@@ -20,6 +22,9 @@ public struct ReportSubject: Sendable, Hashable, Codable, Identifiable {
     public var owner: PersonID?
     /// Where it sits, when it sits somewhere: the conversation a message is in, the item a photo belongs to.
     public var context: ContentID?
+    /// Where a photo or video is kept, when that's known: the URL it's fetched from, such as its media server's. Nil
+    /// for other subjects.
+    public var url: URL?
 
     /// The subject's identity, its kind and identifier joined: the same for one thing whoever owns it and wherever it
     /// sits. Never shown.
@@ -27,11 +32,12 @@ public struct ReportSubject: Sendable, Hashable, Codable, Identifiable {
         "\(kind.rawValue):\(subjectID.rawValue)"
     }
 
-    private init(kind: Kind, subjectID: ContentID, owner: PersonID?, context: ContentID?) {
+    private init(kind: Kind, subjectID: ContentID, owner: PersonID?, context: ContentID?, url: URL? = nil) {
         self.kind = kind
         self.subjectID = subjectID
         self.owner = owner
         self.context = context
+        self.url = url
     }
 
     /// A person, who owns themself as a subject; nil when their identifier is longer than a subject's 128 bytes.
@@ -68,8 +74,9 @@ public struct ReportSubject: Sendable, Hashable, Codable, Identifiable {
     ///   - id: The photo's or video's identifier, such as its content hash.
     ///   - item: The item it belongs to; nil when it belongs to none.
     ///   - owner: Who posted it; nil when unknown.
-    public static func media(_ id: ContentID, in item: ContentID?, owner: PersonID?) -> ReportSubject {
-        ReportSubject(kind: .media, subjectID: id, owner: owner, context: item)
+    ///   - url: Where it's kept, the URL it's fetched from; nil when unknown, by default.
+    public static func media(_ id: ContentID, in item: ContentID?, owner: PersonID?, url: URL? = nil) -> ReportSubject {
+        ReportSubject(kind: .media, subjectID: id, owner: owner, context: item, url: url)
     }
 }
 

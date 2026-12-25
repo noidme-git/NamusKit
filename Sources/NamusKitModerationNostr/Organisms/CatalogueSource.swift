@@ -22,11 +22,12 @@ import NamusKitNostr
 /// ```
 ///
 /// The kit ships no reasons: the app's own catalogue is the fallback, used when there's no valid copy from the relays
-/// or kept. Each ``load()`` asks the relays; ``reportKey()`` gives the key the copy the last load read announces, so
-/// the catalogue a person reports with and the key the report goes to come from one signed copy, and it asks only when
-/// no load has finished yet. Its log, under "moderation-nostr.catalogue", holds counts and the fallbacks taken, never a
-/// word of the catalogue, a key or the identifier. ``register(into:)`` adds the step that removes the kept copy to the
-/// app's data wipe.
+/// or kept. Each ``load()`` asks the relays; ``reportKey()`` gives the key the copy the last load read announces, and
+/// asks only when no load has finished yet. A ``NostrReportService`` takes the catalogue and the key from one read as
+/// it files a report, so the reasons a report is checked against and the key it goes to come from one signed copy,
+/// whatever other loads do meanwhile. Its log, under "moderation-nostr.catalogue", holds counts and the fallbacks
+/// taken, never a word of the catalogue, a key or the identifier. ``register(into:)`` adds the step that removes the
+/// kept copy to the app's data wipe.
 public actor CatalogueSource {
     /// What a valid copy holds: the catalogue, and the report key it announces.
     private struct Copy: Sendable {
@@ -111,12 +112,18 @@ public actor CatalogueSource {
     /// The catalogue of the newest valid copy, from the relays or kept from before; the app's fallback when there's
     /// none. Each load asks the relays.
     public func load() async -> ReportCatalogue {
+        await loadWithReportKey().catalogue
+    }
+
+    /// Loads as ``load()`` does, and gives with the catalogue the report key the same copy announces: nil when it
+    /// announces none, or there's no valid copy and the catalogue is the app's.
+    func loadWithReportKey() async -> (catalogue: ReportCatalogue, reportKey: PublicKey?) {
         guard let copy = await read() else {
             log.notice("No valid catalogue from the relays or kept: using the app's own")
-            return fallback
+            return (fallback, nil)
         }
         log.debug("Read the operator's catalogue: \(copy.catalogue.reasons.count) reasons")
-        return copy.catalogue
+        return (copy.catalogue, copy.reportKey)
     }
 
     /// The key reports go to, as the copy the last ``load()`` read announces it in a `["report-key", hex]` tag; nil

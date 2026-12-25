@@ -65,7 +65,8 @@ struct RelayHarness {
     let relay: Relay
     let pool: RelayPool
 
-    init() {
+    /// - Parameter configuration: How the pool merges subscriptions; the pool's defaults unless a test sets its own.
+    init(configuration: RelayPool.Configuration = RelayPool.Configuration()) {
         let relay = Relay(
             url: Samples.relayURL,
             connector: server,
@@ -75,7 +76,7 @@ struct RelayHarness {
             now: { Samples.now }
         )
         self.relay = relay
-        pool = RelayPool(relays: [relay], clock: ManualClock())
+        pool = RelayPool(relays: [relay], configuration: configuration, clock: ManualClock())
     }
 
     /// Starts the pool, and gives the relay's socket once the relay is open.

@@ -332,6 +332,32 @@ public actor RelayPool: RelayService {
         resume cursor: ReadCursor?,
         dropsExpiredEvents: Bool
     ) async throws(NostrError) -> Subscription {
+        try await subscribe(to: filters, on: urls, id: id, storedEventsTimeout: configuration.storedEventsTimeout)
+    }
+
+    /// Subscribes as ``subscribe(to:on:id:)`` does, with the end of stored events waiting for every relay as long as
+    /// `storedEventsTimeout` says, in place of the pool's ``Configuration/storedEventsTimeout``.
+    ///
+    /// With no time limit, the end of stored events comes only once every relay has sent it or closed the
+    /// subscription, however long that takes: so code that writes over what the relays hold, such as a person's newest
+    /// list, writes only once each relay has shown its copy. A relay that can't be reached holds it up until it can.
+    ///
+    /// ```swift
+    /// let lists = try await pool.subscribe(to: [Filter(authors: [me], kinds: [.muteList])], storedEventsTimeout: nil)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - filters: Which events to deliver: those matching any of them.
+    ///   - urls: The relays to subscribe on; every relay of the pool by default.
+    ///   - id: The subscription's ID, at most 64 characters; a random one by default.
+    ///   - storedEventsTimeout: How long the end of stored events waits for every relay; nil to wait however long.
+    /// - Throws: ``NostrError/invalidSubscriptionID`` for an empty or overlong ID.
+    public func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>? = nil,
+        id: String? = nil,
+        storedEventsTimeout: Duration?
+    ) async throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
         do throws(NostrError) {
             try SubscriptionID.validate(id)
@@ -374,9 +400,8 @@ public actor RelayPool: RelayService {
             return Subscription(id: id, token: token, updates: updates)
         }
         log.info("Subscribing \(redacted: id) on \(sources.count) relay(s), with \(filters.count) filter(s)")
-        let timeout = configuration.storedEventsTimeout
         let task = Task { [weak self, stopwatch] in
-            await merge.run(sources, storedEventsTimeout: timeout, stopwatch: stopwatch)
+            await merge.run(sources, storedEventsTimeout: storedEventsTimeout, stopwatch: stopwatch)
             continuation.finish()
             await self?.forgetMerge(id, token: token)
         }

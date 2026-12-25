@@ -38,7 +38,7 @@ tickets filed at once, by their reports' identifiers. Each has these keys:
 
 | Key | Holds |
 |---|---|
-| `ticket` | the ``ReportTicket``: `id`, the report's identifier; `subject`, with its `kind`, `subjectID`, and `owner` and `context` when known; `reasonID`; `state`; `filedDate`; and, once the operator gives them, `acknowledgedDate`, `dueDate`, `decision` and `recordDigest` |
+| `ticket` | the ``ReportTicket``: `id`, the report's identifier; `subject`, with its `kind`, `subjectID`, and `owner`, `context` and a photo's or video's `url` when known; `reasonID`; `state`; `filedDate`; and, once the operator gives them, `acknowledgedDate`, `dueDate`, `decision` and `recordDigest` |
 | `recordMatch` | whether the digest the operator gave last matched the ticket's `recordDigest`; absent until an update gave one |
 | `operatorDate` | the date of the operator's latest update applied to the ticket, which later ones are ordered against; absent until one is |
 | `appliedUpdates` | the operator's latest updates applied, up to 8, so a copy that comes again changes nothing |
@@ -56,8 +56,9 @@ A ticket's number isn't kept: it's worked out from the report's identifier, as <
 
 The desk adds each report to its outbox as one item: its identifier is the report's identifier's text, its
 destination "report:" and that text, and its payload the envelope, version 1, around the JSON of the ``Report``: `id`,
-`subject`, `reasonID`, `details`, `answers` (with `isOnBehalf` and `contact` when given, and `links`), `evidence` and
-`creationDate`. Each piece of evidence is an object with one key, its kind, whose value holds what it carries:
+`subject`, `reasonID`, `details`, `answers` (with `isOnBehalf` and `contact` when given, and `links`), `evidence`,
+`creationDate`, and `isAnonymous`, true, when the report is filed anonymously; a payload without it isn't anonymous.
+Each piece of evidence is an object with one key, its kind, whose value holds what it carries:
 `message`, with the message's `id` and its `proof`; `media`, with the photo's or video's `id`; or `link`, with its
 `url`.
 

@@ -1,7 +1,8 @@
 # ``NamusKitModerationNostr``
 
-NamusKitModeration over Nostr relays: the operator's report catalogue and the report key it announces, and the
-operator's labels on what's on screen, with the deny list its removals make.
+NamusKitModeration over Nostr relays: the operator's report catalogue and the report key it announces, reports and the
+operator's word on them, the operator's labels on what's on screen, with the deny list its removals make, and the
+person's block list in their mute list.
 
 ## Overview
 
@@ -27,6 +28,27 @@ let catalogue = CatalogueSource(
 let reasons = await catalogue.load()
 ```
 
+### Reports and the operator's word on them
+
+A ``NostrReportService`` is the Moderation kit's `ReportService` over Nostr, which a `ReportDesk` files through. It
+sends each report as a NIP-56 report (kind 1984): by default as a rumor sealed by the reporter, or by a one-time key for
+a reason the catalogue keeps anonymous, gift-wrapped (NIP-59) to the report key and sent to the operator's relay alone;
+or, when the app chooses, as an event anyone can read.
+
+The operator's word on a ticket comes back as a private chat message (NIP-17, kind 14) from one of its keys, which any
+chat client shows as a direct message. ``TicketUpdateCoding`` reads the ticket's tags in it as a
+`ReportTicket.Update`. The app feeds those updates to the desk's `receive(_:)` from wherever it receives direct
+messages: this kit doesn't follow the person's messages itself, nor the messages to the one-time keys of anonymous
+reports, which wait for the app's chat over Nostr. <doc:ReportsOverNostr> says what each delivery shows to whom, how
+anonymous reports and the report key's rotation work, and the tags of the operator's word.
+
+```swift
+let tickets = TicketUpdateCoding(operators: [operatorKey])
+if let update = tickets.update(from: rumor, author: sealer) {
+    await desk.receive(update)
+}
+```
+
 ### The operator's labels
 
 An ``OperatorFeed`` follows the operator's labels (NIP-32, kind 1985) in one subscription: its removals, always, and
@@ -47,22 +69,54 @@ await feed.follow(Set(visibleSubjects))
 let hidden = await feed.denyList.denies(subject)
 ```
 
+### The person's block list
+
+A ``NostrBlockListStore`` is the Moderation kit's `BlockListStore` over the person's mute list (NIP-51, kind 10000), so
+their other devices, and other Nostr apps, block what they block. People go by their keys, through the app's
+`PersonKeys`, words as `word` tags, topics as `t` tags and notes as `e` tags; anything else, such as a listing, stays on
+the device. Items go sealed to the person's own key by default (``NostrBlockListStore/Privacy``), and the store changes
+only the items it names, so what another app keeps in the list stays. The newest version on the relays wins, and comes
+to the `BlockList` with what it added and what it removed; a list whose private items the kit can't open is never
+written over until the person agrees, through ``NostrBlockListStore/discardUnreadableItems()``. <doc:ReportsOverNostr>
+says what the relays learn from the list.
+
+```swift
+let store = NostrBlockListStore(pool: pool, signer: signer, keys: keys, store: files)
+let blocks = BlockList(store: store)
+try await blocks.start()
+```
+
 ### Privacy
 
 What the operator publishes about a person's things, and the identifiers it names, are personal data: the kit's logs,
-under "moderation-nostr.feed" and "moderation-nostr.catalogue", hold counts, the fallbacks taken and error cases, never
-an identifier, a key, a label's words or the catalogue's. The feed and the source each add a step to the app's data
-wipe, which removes what they keep.
+under "moderation-nostr.feed", "moderation-nostr.catalogue", "moderation-nostr.reports" and "moderation-nostr.blocks",
+hold counts, the fallbacks taken, the relays' verdicts and error cases, never an identifier, a key, a report's details,
+a ticket number, a blocked item, a label's words or the catalogue's. The feed, the source and the report service each
+add a step to the app's data wipe, which removes what they keep: the report service's is the one-time keys of
+anonymous reports. A wipe removes the block store's copies on the device and leaves the person's mute list on their
+relays, which is theirs, shared with their other devices and apps.
 
 ## Topics
 
 ### Essentials
 
 - <doc:GettingStarted>
+- <doc:ReportsOverNostr>
 
 ### The catalogue
 
 - ``CatalogueSource``
+
+### Reports
+
+- ``NostrReportService``
+- ``NostrReportService/Delivery``
+- ``TicketUpdateCoding``
+
+### Blocks
+
+- ``NostrBlockListStore``
+- ``NostrBlockListStore/Privacy``
 
 ### Labels and the deny list
 

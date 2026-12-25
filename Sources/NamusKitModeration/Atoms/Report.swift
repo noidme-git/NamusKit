@@ -28,6 +28,10 @@ public struct Report: Sendable, Hashable, Codable, Identifiable {
     public var evidence: [Evidence]
     /// When the person made the report.
     public var creationDate: Date
+    /// Whether the report is filed anonymously, so the operator never learns who filed it. A ``ReportDesk`` sets it as
+    /// it files a report whose reason is anonymous, so the report travels so whatever a later catalogue says; the
+    /// service that sends it honours it as it honours the reason's. False by default, and then left out of its JSON.
+    public var isAnonymous: Bool
 
     /// Creates a report.
     ///
@@ -39,6 +43,7 @@ public struct Report: Sendable, Hashable, Codable, Identifiable {
     ///   - answers: Their answers to the reason's questions; none by default.
     ///   - evidence: What they attach; nothing by default.
     ///   - creationDate: When they made it.
+    ///   - isAnonymous: Whether it's filed anonymously; false by default, and set by the desk for an anonymous reason.
     public init(
         id: ID = ID(),
         subject: ReportSubject,
@@ -46,7 +51,8 @@ public struct Report: Sendable, Hashable, Codable, Identifiable {
         details: String = "",
         answers: Answers = Answers(),
         evidence: [Evidence] = [],
-        creationDate: Date
+        creationDate: Date,
+        isAnonymous: Bool = false
     ) {
         self.id = id
         self.subject = subject
@@ -55,6 +61,7 @@ public struct Report: Sendable, Hashable, Codable, Identifiable {
         self.answers = answers
         self.evidence = evidence
         self.creationDate = creationDate
+        self.isAnonymous = isAnonymous
     }
 
     /// The report, once it's known to be within `limits`.
@@ -73,6 +80,38 @@ public struct Report: Sendable, Hashable, Codable, Identifiable {
 }
 
 extension Report {
+    private enum CodingKeys: String, CodingKey {
+        case id, subject, reasonID, details, answers, evidence, creationDate, isAnonymous
+    }
+
+    /// Reads a report from its JSON: one written before ``isAnonymous`` was, or without it, isn't anonymous.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(ID.self, forKey: .id)
+        subject = try container.decode(ReportSubject.self, forKey: .subject)
+        reasonID = try container.decode(ReportCatalogue.Reason.ID.self, forKey: .reasonID)
+        details = try container.decode(String.self, forKey: .details)
+        answers = try container.decode(Answers.self, forKey: .answers)
+        evidence = try container.decode([Evidence].self, forKey: .evidence)
+        creationDate = try container.decode(Date.self, forKey: .creationDate)
+        isAnonymous = try container.decodeIfPresent(Bool.self, forKey: .isAnonymous) ?? false
+    }
+
+    /// Writes the report as JSON, ``isAnonymous`` only when it's true.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(subject, forKey: .subject)
+        try container.encode(reasonID, forKey: .reasonID)
+        try container.encode(details, forKey: .details)
+        try container.encode(answers, forKey: .answers)
+        try container.encode(evidence, forKey: .evidence)
+        try container.encode(creationDate, forKey: .creationDate)
+        if isAnonymous {
+            try container.encode(true, forKey: .isAnonymous)
+        }
+    }
+
     /// A report's identifier, made on the device: 1 to 128 bytes of UTF-8, compared as it is and never shown. It's
     /// coded as that text, and the operator works out the report's ticket number from it as the device does.
     public struct ID: TextIdentifier, RawRepresentable, Sendable, Hashable, Codable, CodingKeyRepresentable,

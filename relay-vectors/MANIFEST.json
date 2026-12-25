@@ -80,10 +80,15 @@
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "524ed4d4d4f3d3593dbd60a0a55a37d05c4c56fa2bfb28e49a23f7fd92c3d19a"
     },
-    "reports": {
-      "cases": 20,
+    "report-rumors": {
+      "cases": 17,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "52fee2843bea121cde6babbe920e5f3fe49b412c051663494c13e86317e14b6d"
+      "sha256": "33edbec88982bb9cddf060078827edf7d613bdd22184546a5175b33744054de7"
+    },
+    "reports": {
+      "cases": 22,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "dba9a1cb62e49fcb502630dad1d2eefc9ec3ac87950bbae114e9afc08d1fbd27"
     },
     "store-rules": {
       "cases": 16,
@@ -94,6 +99,11 @@
       "cases": 59,
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "f56b361bd81c18b65f71ca3ef819afb748bffc04289013722182e7af7c958528"
+    },
+    "ticket-updates": {
+      "cases": 25,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "fdb1f79db6efa8f8e6ab6363008c49b1d7730b1c930d95d3265e3807bbffd5bb"
     },
     "tickets": {
       "cases": 88,

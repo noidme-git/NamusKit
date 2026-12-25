@@ -41,8 +41,9 @@ try await desk.start()
 
 A copy without a reason the app requires, such as its child-safety reason, never counts, so a misused operator key
 can't take that reason away. The same signed copy may announce a new key for reports:
-``CatalogueSource/reportKey()`` gives the key of the copy the last load read, without asking the relays again, so a
-report goes to the key of the catalogue it was made with. Keep the pinned one when it announces none:
+``CatalogueSource/reportKey()`` gives the key of the copy the last load read, without asking the relays again: the key
+of the newest catalogue the app loaded, which ``NostrReportService`` also files under. Keep the pinned one when it
+announces none:
 
 ```swift
 let reportKey = await catalogue.reportKey() ?? pinnedReportKey
