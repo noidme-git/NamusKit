@@ -241,6 +241,11 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   spelled out, links, email addresses, listed words, checked ID or card numbers and reserved names, each at its
   range in the text as given, from one strict document a server reads too. A person's words and identifiers never
   reach the log.
+- **NamusKitModerationNostr** (Domain): the Moderation kit over Nostr relays: the operator's report catalogue, read
+  from the document its pinned keys sign (NIP-78) in the person's language, checked as untrusted input, kept for when
+  no relay answers, with the app's own as the fallback, and the report key it announces; and the operator's labels
+  (NIP-32) on what's on screen, taken only from its pinned keys, in its namespace and its coarse words, with every
+  removal kept in a deny list that hides cached copies and survives a relaunch.
 - **NamusKitMediaNostr** (Domain): the Media kit's photo host seam on Blossom servers, through the Nostr kit's Blossom
   client: a photo and its thumbnail published only once stripped of all metadata, each file hashed and sent only to a
   server that doesn't keep it yet, after asking whether the server would take it, with a kind-24242 authorization the
