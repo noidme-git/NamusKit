@@ -12,6 +12,7 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/watch"
 )
 
@@ -155,6 +156,7 @@ func TestParseAccepts(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", test.body)
 			got, err := watch.Parse(test.body, now, watch.DefaultLimits())
 			if err != nil {
 				t.Fatalf("Parse: %v", err)
@@ -264,6 +266,7 @@ func TestParseRefuses(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			testkit.CheckSeeds(t, "FuzzParse", test.body)
 			got, err := watch.Parse(test.body, now, watch.DefaultLimits())
 			var refusals strict.Errors
 			if !errors.As(err, &refusals) {
@@ -294,6 +297,7 @@ func TestParseRefusalsNameNoValue(t *testing.T) {
 		fields["topics"] = []any{"secrettopic", "secrettopic"}
 		fields["pass"] = "secret pass"
 	})
+	testkit.CheckSeeds(t, "FuzzParse", body)
 	_, err := watch.Parse(body, now, watch.DefaultLimits())
 	if err == nil {
 		t.Fatal("Parse took a body with a refused cell, topic and pass")
