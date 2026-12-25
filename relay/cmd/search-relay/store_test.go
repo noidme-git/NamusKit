@@ -229,11 +229,10 @@ func TestTheProfileIsLoadedAgainWhenItsFileChanges(t *testing.T) {
 	if got := w.answer(count); !slices.Equal(got, []string{`["COUNT","c",{"count":3}]`}) {
 		t.Errorf("on a hangup: got %q, want the profile loaded again", got)
 	}
+	// Each load that works writes no line of package reload's, which logs only the loads that fail.
 	want := []string{
-		"reload search.json: loaded again",
 		"the index is rebuilt by the profile loaded again: 6 documents taken, 0 left out",
 		"reload search.json: kept the last good copy: $.v: a version of the search profile this relay doesn't read: 1",
-		"reload search.json: loaded again",
 		"the index is rebuilt by the profile loaded again: 6 documents taken, 0 left out",
 	}
 	if got := w.lines(); !slices.Equal(got, want) {

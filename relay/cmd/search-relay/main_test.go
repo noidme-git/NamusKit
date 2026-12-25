@@ -409,8 +409,8 @@ func TestTheCommandServesItsInstancesSearchRelayUntilStopped(t *testing.T) {
 	if code := r.wait(); code != 0 {
 		t.Errorf("exited %d", code)
 	}
+	// The profile loaded again writes no line of package reload's, which logs only the loads that fail.
 	want := "search-relay: serving\n" +
-		"search-relay: reload search.json: loaded again\n" +
 		"search-relay: the index is rebuilt by the profile loaded again: 6 documents taken, 0 left out\n" +
 		"search-relay: stopped\n"
 	if got := ownLines(r.stderr.String()); got != want {
