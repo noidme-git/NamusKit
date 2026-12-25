@@ -7,7 +7,7 @@
     "Default, to review: one size pair for a listing, published as the relay's limits, 64 KiB of event and 32 KiB of content; the other sizes are defaults too.",
     "Default, to review: one edit of a listing a day, the other choice being three; two new listings a day from a key first seen less than seven days ago; and a new key's first listing held for review.",
     "Whether a listing's category needs a price is the catalogue's to say. The currencies, here the test code XTS alone, and the blob server's folder, here https://blobs.example.org/, are the relay's own to give.",
-    "lists/screen.json is a sample text screen with neutral words: a relay gives its own lists and classes. Default, to review: contact details are refused, links to other sites flagged for a moderator on the clock class review, and a reserved name refused in a profile's names unless an operator's key wrote it.",
+    "lists/screen.json is a sample text screen with neutral words: a relay gives its own lists and classes. Default, to review: contact details are refused, links to other sites flagged for a moderator on the clock class review, and a reserved name refused in a profile's names, NIP-24's deprecated displayName and username too, unless an operator's key wrote it.",
     "lists/operators and lists/moderators hold no keys: until a relay lists its own, one a line, no key may write labels (kind 1985) or documents (kind 30078), nor use a reserved name.",
     "Default, to review: each network may write 60 events at once, then 3 a second, and each key 20 at once, then one each five seconds."
   ],
@@ -55,13 +55,14 @@
       "screen": "@lists/screen.json",
       "fields": [
         {"kinds": [30402], "content": true, "tags": ["title", "summary", "location"], "join": true},
-        {"kinds": [0], "metadata": ["name", "display_name", "about"]}
+        {"kinds": [0], "metadata": ["name", "display_name", "displayname", "username", "about"]}
       ],
       "on": [
         {"classes": ["contact"], "action": "reject", "words": "contact details aren't allowed"},
         {"classes": ["link"], "action": "flag", "clock": "review", "fields": ["content", "title", "summary", "location"]},
         {"classes": ["reserved-name"], "action": "reject", "words": "this name is kept for the relay's operators",
-          "fields": ["name", "display_name"], "exempt": "@lists/operators"}
+          "fields": ["name", "display_name", "displayname", "username"],
+          "exempt": "@lists/operators"}
       ]
     }},
     {"rule": "quota", "options": {"kinds": [30402], "newKey": {"youngerThan": "7d", "newPerDay": 2},
