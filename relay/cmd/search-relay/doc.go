@@ -59,14 +59,14 @@
 // Its profile, the module's profile file, beside the instance file, says what it searches and how: the catalogue whose
 // namespace a listing's labels are read in, the kinds it searches and the statuses it hides until a search asks for
 // them, how it ranks, the most its index holds and the most one search may scan, what one search may hold, the most
-// events each filter is served and the rest of its read budget, the longest message a client may send, and the words of
-// its refusals, its own and its budget's. It's read strictly, as every file the relay reads is, and refused, with every
-// fault at its JSON path, when it breaks a rule. The relay loads it again when the file changes, as package reload
-// looks for a change, and on SIGHUP, which loads the catalogue again with it; then it rebuilds its index by it from the
-// events it holds, keeping out what its evictions named, so the change reaches every listing at once. A profile
-// refused, whose index can't hold every event held, or that searches other kinds than the relay follows, which only a
-// restart changes, leaves the last one serving. The kit's relay/templates/search/listings.json is one for a
-// marketplace's listings.
+// filters one request may hold and the most events each filter is served, each required, and the rest of its read
+// budget, the longest message a client may send, and the words of its refusals, its own and its budget's. It's read
+// strictly, as every file the relay reads is, and refused, with every fault at its JSON path, when it breaks a rule.
+// The relay loads it again when the file changes, as package reload looks for a change, and on SIGHUP, which loads
+// the catalogue again with it; then it rebuilds its index by it from the events it holds, keeping out what its
+// evictions named, so the change reaches every listing at once. A profile refused, whose index can't hold every event
+// held, or that searches other kinds than the relay follows, which only a restart changes, leaves the last one
+// serving. The kit's relay/templates/search/listings.json is one for a marketplace's listings.
 //
 // SIGINT or SIGTERM stops it: it closes each connection as going away, and exits once they've all ended. It exits 0
 // once stopped, 1 for an instance, a profile, a ban list or a control socket it refuses, an index that can't hold

@@ -11,6 +11,6 @@
   },
   "index": {"docs": 100, "tombstones": 100, "postings": 5},
   "query": {"words": 4},
-  "budget": {"maxLimit": 3},
+  "budget": {"maxLimit": 3, "filtersPerRequest": 10},
   "maxMessage": 4096
 }

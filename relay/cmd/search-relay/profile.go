@@ -28,14 +28,15 @@ const profileVersion = 1
 // What a profile is refused with, beside what strict, package config and the packages that read its sections refuse.
 // Each says what the value must be, and never repeats it.
 const (
-	unknownVersion   strict.Problem = "a version of the search profile this relay doesn't read: 1"
-	missing          strict.Problem = "missing: the profile must give it"
-	unknownReference strict.Problem = "no file beside the profile by that name that can be read"
-	badIndexLimits   strict.Problem = "limits the index can't keep: give docs, tombstones and postings"
-	badQueryLimits   strict.Problem = "limits no query can keep"
-	noMaxLimit       strict.Problem = "no maxLimit: a search relay serves each filter at most this many events"
-	writeBudget      strict.Problem = "a budget for writes, on a relay that takes none"
-	badWords         strict.Problem = "words a refusal can't hold: one line, not ending as a rule's brackets do"
+	unknownVersion      strict.Problem = "a version of the search profile this relay doesn't read: 1"
+	missing             strict.Problem = "missing: the profile must give it"
+	unknownReference    strict.Problem = "no file beside the profile by that name that can be read"
+	badIndexLimits      strict.Problem = "limits the index can't keep: give docs, tombstones and postings"
+	badQueryLimits      strict.Problem = "limits no query can keep"
+	noFiltersPerRequest strict.Problem = "no filtersPerRequest: a search relay runs at most this many filters a request"
+	noMaxLimit          strict.Problem = "no maxLimit: a search relay serves each filter at most this many events"
+	writeBudget         strict.Problem = "a budget for writes, on a relay that takes none"
+	badWords            strict.Problem = "words a refusal can't hold: one line, not ending as a rule's brackets do"
 )
 
 // profileFile is a search relay's profile, as strict reads it, in a JSON file beside the instance file:
@@ -60,13 +61,13 @@ const (
 // (doc.Spec); "rank", how it orders what it finds (rank.Params); "index", the most documents and tombstones it holds
 // and the most postings one search may scan (index.Limits), each required, as what fits is the operator's box to say;
 // and "query", the most words, extensions and cells one search may hold (query.Limits), each at its default when left
-// out. "budget" bounds what a client reads, in package budget's form: its maxLimit, required, is the most events each
-// filter is served, and what one that asks for no limit is served; the rest, each off when left out, bound the
-// connections each network and site hold, the filters and values one read asks for, and how often each network and
-// site reads (budgets); a budget for writes is refused, as the relay takes none. "maxMessage" is the longest message
-// a client may send, in bytes: required. "reasons" says whether a refusal names its rule, as it does when left out;
-// and "words" word the relay's refusals, by their ids: its own (refusal), and those of its budget it gives
-// (budgetRefusals).
+// out. "budget" bounds what a client reads, in package budget's form: its filtersPerRequest, required, is the most
+// filters one read holds, each a search; its maxLimit, required, the most events each filter is served, and what one
+// that asks for no limit is served; the rest, each off when left out, bound the connections each network and site
+// hold, the values one filter holds, and how often each network and site reads (budgets); a budget for writes is
+// refused, as the relay takes none. "maxMessage" is the longest message a client may send, in bytes: required.
+// "reasons" says whether a refusal names its rule, as it does when left out; and "words" word the relay's refusals,
+// by their ids: its own (refusal), and those of its budget it gives (budgetRefusals).
 //
 // Bound: fixed, as the file gives its words, one at most for each refusal the relay gives.
 type profileFile struct {
@@ -206,10 +207,15 @@ func (o opener) namespace(file config.Ref, c *strict.Collector) string {
 	return read.Namespace()
 }
 
-// checkBudget refuses in c, at its path under $.budget, what budget.Limits.Check refuses; no maxLimit, as a search
-// relay serves each filter a bounded number of events; and a budget for writes, as the relay takes none.
+// checkBudget refuses in c, at its path under $.budget, what budget.Limits.Check refuses; no filtersPerRequest, as
+// the relay searches every filter of a request before it answers, a COUNT's all under its index's one lock, which
+// its follower's puts wait on, so the most postings one search may scan bound a request only with the most filters it
+// holds; no maxLimit, as it serves each filter a bounded number of events; and a budget for writes, as it takes none.
 func checkBudget(limits budget.Limits, c *strict.Collector) {
 	limits.Check(c, "$.budget")
+	if limits.FiltersPerRequest == 0 {
+		c.Refuse("$.budget.filtersPerRequest", noFiltersPerRequest)
+	}
 	if limits.MaxLimit == 0 {
 		c.Refuse("$.budget.maxLimit", noMaxLimit)
 	}

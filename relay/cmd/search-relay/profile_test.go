@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"os"
 	"reflect"
 	"slices"
@@ -155,15 +156,18 @@ func TestAProfileIsRefusedWhereItBreaksARule(t *testing.T) {
 			profile["query"] = map[string]any{"words": -1}
 		}, nil, strict.Errors{{Path: "$.query", Problem: badQueryLimits}}},
 		{"a budget below zero", func(profile map[string]any) {
-			profile["budget"] = map[string]any{"maxLimit": 3, "connectionsPerNetwork": -1}
+			profile["budget"].(map[string]any)["connectionsPerNetwork"] = -1
 		}, nil, strict.Errors{{Path: "$.budget.connectionsPerNetwork", Problem: budget.BelowZero}}},
+		{"no most filters one request holds", func(profile map[string]any) {
+			delete(profile["budget"].(map[string]any), "filtersPerRequest")
+		}, nil, strict.Errors{{Path: "$.budget.filtersPerRequest", Problem: noFiltersPerRequest}}},
 		{"no most each filter is served", func(profile map[string]any) {
-			profile["budget"] = map[string]any{}
+			delete(profile["budget"].(map[string]any), "maxLimit")
 		}, nil, strict.Errors{{Path: "$.budget.maxLimit", Problem: noMaxLimit}}},
 		{"a budget for writes", func(profile map[string]any) {
-			profile["budget"] = map[string]any{"maxLimit": 3, "wraps": map[string]any{"kinds": []int{1059},
-				"perLogin": map[string]any{"count": 30, "per": "1h"}}, "newKeysPerNetwork": map[string]any{
-				"count": 20, "per": "1d"}}
+			maps.Copy(profile["budget"].(map[string]any), map[string]any{"wraps": map[string]any{
+				"kinds": []int{1059}, "perLogin": map[string]any{"count": 30, "per": "1h"}},
+				"newKeysPerNetwork": map[string]any{"count": 20, "per": "1d"}})
 		}, nil, strict.Errors{{Path: "$.budget.wraps", Problem: writeBudget},
 			{Path: "$.budget.newKeysPerNetwork", Problem: writeBudget}}},
 		{"no message limit", func(profile map[string]any) { delete(profile, "maxMessage") }, nil,

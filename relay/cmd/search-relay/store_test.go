@@ -52,9 +52,8 @@ func TestAProfileLoadedAgainServesWhatTheStoreHeldByItsRules(t *testing.T) {
 	w := newSwapped(t)
 	search := `["REQ","s",{"search":"drill sort:price-asc"}]`
 	before := w.answer(search)
-	edited := testProfile(t)
+	edited := budgetProfile(t, map[string]any{"maxLimit": 4})
 	edited["doc"] = map[string]any{"kinds": []int{30402}}
-	edited["budget"] = map[string]any{"maxLimit": 4}
 	w.swap(edited)
 	after := w.answer(search)
 	want := []string{`["EVENT","s",` + string(w.stored["bits"]) + `]`, `["EVENT","s",` + string(w.stored["drill-3"]) +
@@ -82,9 +81,8 @@ func TestAProfileLoadedAgainServesWhatTheStoreHeldByItsRules(t *testing.T) {
 
 func TestAProfileWhoseIndexHoldsLessThanTheStoreIsRefused(t *testing.T) {
 	w := newSwapped(t)
-	edited := testProfile(t)
+	edited := budgetProfile(t, map[string]any{"maxLimit": 1})
 	edited["index"] = map[string]any{"docs": 4, "tombstones": 100, "postings": 5}
-	edited["budget"] = map[string]any{"maxLimit": 1}
 	w.swap(edited)
 	for range 3 {
 		if got := w.answer(`["COUNT","c",{"search":"drill"}]`); !slices.Equal(got, []string{`["COUNT","c",{"count":3}]`}) {
@@ -144,9 +142,7 @@ func TestEvictionsOutliveAProfilesRebuild(t *testing.T) {
 	w := newSwapped(t)
 	bench := rawOf(t, w.stored["bench"])
 	w.store.evict(index.Eviction{IDs: []string{bench.ID}})
-	edited := testProfile(t)
-	edited["budget"] = map[string]any{"maxLimit": 2}
-	w.swap(edited)
+	w.swap(budgetProfile(t, map[string]any{"maxLimit": 2}))
 	if got := w.answer(`["REQ","s",{"search":"bench"}]`); !slices.Equal(got, []string{`["EOSE","s"]`}) {
 		t.Errorf("the profile loaded again serves the evicted bench: %q", got)
 	}

@@ -395,12 +395,11 @@ func TestTheCommandServesItsInstancesSearchRelayUntilStopped(t *testing.T) {
 		t.Errorf("Health = %+v, %v; want ready and live", health, err)
 	}
 	// A hangup loads the profile again: here one that serves each filter at most two events.
-	edited := testProfile(t)
-	edited["budget"] = map[string]any{"maxLimit": 2}
-	c.profile(edited)
+	c.profile(budgetProfile(t, map[string]any{"maxLimit": 2}))
 	hangups <- syscall.SIGHUP
-	if got := information(t, r.address); !bytes.Contains(got, []byte(`"default_limit":2,"max_limit":2,`)) {
-		t.Errorf("the document loaded again is\n%s", got)
+	if got, want := information(t, r.address), `"default_limit":2,"max_filters":10,"max_limit":2,`; !bytes.Contains(got,
+		[]byte(want)) {
+		t.Errorf("the document loaded again is\n%s\nwant it to hold %s", got, want)
 	}
 	// SIGINT or SIGTERM ends ctx: the relay closes its connections as going away, and the command exits 0.
 	r.cancel()
@@ -431,9 +430,8 @@ func TestTheCommandReadsACrowdedSecondWholeThroughItsScan(t *testing.T) {
 	}
 	socket.storeJSON(t, events...)
 	c := newCommand(t, socket, events...)
-	edited := testProfile(t)
+	edited := budgetProfile(t, map[string]any{"maxLimit": 1000})
 	edited["index"] = map[string]any{"docs": 1000, "tombstones": 1000, "postings": 1000}
-	edited["budget"] = map[string]any{"maxLimit": 1000}
 	c.profile(edited)
 	r := c.start(c.args(), testkit.NewManualClock(start), nil)
 	conn := r.dial(t)

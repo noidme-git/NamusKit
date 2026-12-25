@@ -18,15 +18,6 @@ import (
 // clientHeader is the header the tests' front gives each client's address in.
 const clientHeader = "x-client-address"
 
-// budgetProfile is the test profile with the read budget limits gives, beside its maxLimit of 3.
-func budgetProfile(t *testing.T, limits map[string]any) map[string]any {
-	t.Helper()
-	edited := testProfile(t)
-	limits["maxLimit"] = 3
-	edited["budget"] = limits
-	return edited
-}
-
 // dialFrom opens a connection to the relay through a front, as a gate or a tunnel brings each client to the relay on
 // the host, which gives the relay address as the client's in the relay's client header. The client ends it when the
 // test ends.

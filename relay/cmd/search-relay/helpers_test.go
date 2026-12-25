@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"testing"
 	"testing/fstest"
@@ -63,6 +64,15 @@ func testProfile(t *testing.T) map[string]any {
 		t.Fatal(err)
 	}
 	return profile
+}
+
+// budgetProfile is the test profile with the read budget's limits limits gives, over the rest of its own budget: a
+// maxLimit of 3 and a filtersPerRequest of 10, which a profile must give.
+func budgetProfile(t *testing.T, limits map[string]any) map[string]any {
+	t.Helper()
+	edited := testProfile(t)
+	maps.Copy(edited["budget"].(map[string]any), limits)
+	return edited
 }
 
 // written is v as JSON, failing the test when it can't be.
