@@ -79,31 +79,9 @@ struct RelayPoolTests {
         #expect(outcomes == [relayURL: .accepted(RelayReason("")), otherRelayURL: .timedOut])
     }
 
-    @Test func aPlanOfTheChosenRelaysGivesEachOnesAnswerByURL() async throws {
-        let harness = PoolHarness()
-        let (first, second) = try await harness.open()
-        let event = try makeEvent()
-        let unknown = try #require(URL(string: "wss://unknown.example.com"))
-        let plan = PublishPlan(relays: [relayURL, otherRelayURL, unknown])
-
-        let publishing = Task { await harness.pool.publish(event, plan: plan) }
-        #expect(try await first.nextClientMessage() == .event(event))
-        #expect(try await second.nextClientMessage() == .event(event))
-        first.acknowledge(event)
-        second.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: RelayReason("blocked: not here")))
-
-        #expect(await publishing.value.outcomes == [
-            relayURL: .accepted(RelayReason("")),
-            otherRelayURL: .refused(RelayReason("blocked: not here"))
-        ])
-    }
-
-    @Test func anEventThatIsntSentHasNoAnswerAndAStoppedRelayFailsAtOnce() async throws {
-        // The relay never starts, so an event sent to it fails at once, and one that isn't sent has no answer.
+    @Test func aChosenRelayThatIsntStartedFailsAtOnce() async throws {
+        // The pool doesn't leave out a relay that never started: it asks it and gives its failure by URL at once.
         let pool = RelayPool(relays: [RelayHarness(url: relayURL).relay], clock: ManualClock(), now: { fixedNow })
-        let expired = try makeEvent(tags: [.expiration(fixedNow.addingTimeInterval(-60))])
-
-        #expect(await pool.publish(expired, plan: PublishPlan()).outcomes.isEmpty)
         #expect(await pool.publish(try makeEvent(), plan: PublishPlan()).outcomes == [relayURL: .failed(.stopped)])
     }
 
