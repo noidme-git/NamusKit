@@ -23,9 +23,11 @@ func newWatchedClock() watchedClock {
 	return watchedClock{testkit.NewManualClock(start()), make(chan time.Duration, 8)}
 }
 
+// After starts the wait, then tells the test of it, so the test's Advance never comes before the wait it moves on.
 func (c watchedClock) After(d time.Duration) <-chan time.Time {
+	fire := c.ManualClock.After(d)
 	c.waits <- d
-	return c.ManualClock.After(d)
+	return fire
 }
 
 // expectWait takes the next wait a connection started, and checks how long it is.
