@@ -28,7 +28,7 @@ type rule struct {
 	reads   map[nostr.Kind]*reading
 	on      map[string]*classAction
 	open    func(contract.TicketDraft) // where a flag's drafts go; nil when the program takes none
-	pending flagged                    // what Check found to flag in the event it decided last
+	pending []flag                     // what Check found to flag in the event it decided last, in the screen's order
 }
 
 // classAction is what the rule does with the classes of one of its actions, as a ClassAction gives it.
@@ -38,13 +38,6 @@ type classAction struct {
 	clock  string
 	fields map[string]bool // the only fields it reads its classes in; nil for every field
 	exempt map[string]bool // the keys whose events it reads as if it weren't there
-}
-
-// flagged is what Check found to flag in an event: the event's ID, and each class and field to draft, in the order the
-// screen found them.
-type flagged struct {
-	id    string
-	flags []flag
 }
 
 // flag is one draft to open: the class found, the field it was found in, and the clock class of its action.
@@ -65,7 +58,7 @@ func (r *rule) ID() string {
 // nothing it finds refuses or holds, nor on one of a kind it reads nothing of; what it finds to flag it keeps for
 // Commit, unless a moderator approved the event.
 func (r *rule) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
-	r.pending = flagged{}
+	r.pending = nil
 	read, isRead := r.reads[in.Event.Kind]
 	if !isRead {
 		return policy.Verdict{}, false
@@ -106,7 +99,7 @@ func (r *rule) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 		return policy.HoldFor(r.id + "." + held), true
 	}
 	if len(flags) > 0 && !f.Approved(in.Event.ID) {
-		r.pending = flagged{id: in.Event.ID, flags: flags}
+		r.pending = flags
 	}
 	return policy.Verdict{}, false
 }
@@ -129,18 +122,17 @@ func (r *rule) refusal(action policy.Action, words, why, field string) policy.Ve
 
 // Commit opens a draft for each class and field Check found to flag in the event its chain accepted: about the event,
 // for the rule "<id>.<class>", at the field, on its action's clock class, from the policy, at the time the relay
-// decided, naming the event's author, and its address when it has one. A draft holds none of the event's text.
+// decided, naming the event's author, and its address when it has one. A draft holds none of the event's text. Its
+// chain calls it only for the event it just decided, once every rule's Check has run and it accepted the event
+// (policy.Committer), and Check keeps only that event's flags.
 func (r *rule) Commit(in policy.Input, _ policy.FactsWriter) {
-	found := r.pending
-	r.pending = flagged{}
-	if found.id != in.Event.ID {
-		return
-	}
+	flags := r.pending
+	r.pending = nil
 	refs := []contract.Ref{{Type: contract.RefKey, Value: in.Event.PubKey}}
 	if address, isAddressed := in.Event.Address(); isAddressed {
 		refs = append(refs, contract.Ref{Type: contract.RefAddress, Value: address.String()})
 	}
-	for _, each := range found.flags {
+	for _, each := range flags {
 		r.open(contract.TicketDraft{
 			Subject:  contract.Ref{Type: contract.RefEvent, Value: in.Event.ID},
 			ReasonID: r.id + "." + each.class, Field: each.field, Class: each.clock, Source: draftSource, At: in.Now,
