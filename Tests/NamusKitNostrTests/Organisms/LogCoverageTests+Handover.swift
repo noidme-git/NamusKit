@@ -2,7 +2,6 @@ import Foundation
 @testable import NamusKitNostr
 import NamusKitRealtime
 import NamusKitTesting
-import Synchronization
 import Testing
 
 extension LogCoverageTests {
@@ -48,13 +47,13 @@ extension LogCoverageTests {
         // connection gives that setup up for a third socket's. The setup's receive, given up on with it, ends only once
         // the third socket's setup waits: its timer, given up on too, has ended first.
         handover.clock.advance(by: .seconds(1))
-        failedReceives.hold()
+        await failedReceives.hold()
         handover.network.setPath(NetworkPath(interface: .wifi))
         #expect(await eventually { handover.clock.pendingWaits.contains(.seconds(1)) })
         handover.clock.advance(by: .seconds(1))
         try await handover.harness.server.nextSocket().accept()
         #expect(await eventually { handover.clock.pendingWaits.contains(HandoverHarness.challengeWait) })
-        failedReceives.release()
+        await failedReceives.release()
 
         // Then the relay stops, which gives the third socket's setup up too.
         await handover.relay.stop()
@@ -69,47 +68,31 @@ extension LogCoverageTests {
 
 /// Holds, while a test asks it to, the end of every receive that fails on the sockets it opens: so a new socket's
 /// setup, given up on, sees its timer end before its receive does, one of the orders the system may choose.
-private final class FailedReceiveHold: Sendable {
-    private struct State {
-        var isHolding = false
-        var held: [CheckedContinuation<Void, Never>] = []
-    }
-
-    private let state = Mutex(State())
+private actor FailedReceiveHold {
+    private var isHolding = false
+    private var held: [CheckedContinuation<Void, Never>] = []
 
     /// Holds every receive that fails from now on, until ``release()``.
     func hold() {
-        state.withLock { $0.isHolding = true }
+        isHolding = true
     }
 
     /// Ends the receives held, and holds none from now on.
     func release() {
-        let held = state.withLock { state in
-            state.isHolding = false
-            defer { state.held = [] }
-            return state.held
-        }
+        isHolding = false
         held.forEach { $0.resume() }
+        held = []
     }
 
     /// A connector that opens `server`'s sockets with their failed receives under this hold.
-    func connector(over server: ScriptedServer) -> any WebSocketConnector {
+    nonisolated func connector(over server: ScriptedServer) -> any WebSocketConnector {
         Connector(server: server, hold: self)
     }
 
     /// Returns once the hold is released, cancelled or not; at once when it isn't holding.
     private func waitForRelease() async {
-        await withCheckedContinuation { continuation in
-            let isHolding = state.withLock { state in
-                if state.isHolding {
-                    state.held.append(continuation)
-                }
-                return state.isHolding
-            }
-            if !isHolding {
-                continuation.resume()
-            }
-        }
+        guard isHolding else { return }
+        await withCheckedContinuation { held.append($0) }
     }
 
     private struct Connector: WebSocketConnector {
