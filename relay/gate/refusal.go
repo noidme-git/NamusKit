@@ -104,12 +104,3 @@ func (r *Refusal) UnmarshalText(text []byte) error {
 	*r = Refusal(text)
 	return nil
 }
-
-// fitsReason reports whether words are words r can hold: one line, read back as they are whether the reason names
-// its rule or not.
-func fitsReason(r Refusal, words string) bool {
-	code, _, _ := r.wording()
-	withRule := nostr.Reason{Code: code, Words: words, Rule: string(r)}
-	withoutRule := nostr.Reason{Code: code, Words: words}
-	return withRule.Validate() == nil && withoutRule.Validate() == nil
-}

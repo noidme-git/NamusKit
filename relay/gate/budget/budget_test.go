@@ -42,11 +42,14 @@ func open(t *testing.T, b *budget.Budget, address string) *budget.Connection {
 }
 
 // The addresses the tests connect from, from the ranges kept for documentation: two in one home network (/64), one
-// in a neighbouring home of the same site, and an IPv4 address.
+// in a neighbouring home of the same site (/48), one in a home at the far end of that site, one in the next site, and
+// an IPv4 address.
 const (
 	home     = "2001:db8:1234:5678::1"
 	sameHome = "2001:db8:1234:5678:9abc:def0:1:2"
 	nextHome = "2001:db8:1234:5679::1"
+	farHome  = "2001:db8:1234:ffff::1"
+	nextSite = "2001:db8:1235:5678::1"
 	ipv4     = "192.0.2.17"
 )
 

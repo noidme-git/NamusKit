@@ -13,5 +13,21 @@
   "exempt": "@lists/operators",
   "moderators": "@lists/moderators",
   "attest": { "scope": "new", "apps": ["ABCDE12345.org.example.listings"] },
-  "bans": "@bans"
+  "bans": "@bans",
+  "words": {
+    "budget.values": "split a long list over several filters"
+  },
+  "budget": {
+    "connectionsPerNetwork": 30,
+    "subscriptionsPerConnection": 20,
+    "filtersPerRequest": 50,
+    "valuesPerFilter": 64,
+    "geohashCells": true,
+    "maxLimit": 500,
+    "readsPerNetwork": { "count": 60, "per": "20s" },
+    "wraps": { "kinds": [1059], "perLogin": { "count": 30, "per": "1h" }, "perDevice": { "count": 60, "per": "1h" } },
+    "reports": { "kinds": [1984], "perDevice": { "count": 5, "per": "1d" } },
+    "newKeysPerNetwork": { "count": 20, "per": "1d" },
+    "newKeysPerDevice": { "count": 3, "per": "30d" }
+  }
 }

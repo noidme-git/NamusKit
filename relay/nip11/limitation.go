@@ -16,7 +16,10 @@ type Limitation struct {
 	MaxSubscriptions int
 	// MaxLimit is the most stored events one filter is served, whatever limit it asks for (max_limit).
 	MaxLimit int
-	// MaxFilters is the most filters one request may hold (max_filters).
+	// DefaultLimit is the most stored events one filter is served when it asks for no limit (default_limit).
+	DefaultLimit int
+	// MaxFilters is the most filters one request may hold (max_filters, which an earlier NIP-11 named and relays
+	// still publish).
 	MaxFilters int
 	// MaxFilterValues is the most values one filter may hold across all its lists: its IDs, its authors, its kinds
 	// and every tag's values together (the extension max_filter_values).
@@ -82,6 +85,7 @@ func (l Limitation) MarshalJSON() ([]byte, error) {
 		{"max_message_length", l.MaxMessageLength},
 		{"max_subscriptions", l.MaxSubscriptions},
 		{"max_limit", l.MaxLimit},
+		{"default_limit", l.DefaultLimit},
 		{"max_filters", l.MaxFilters},
 		{"max_filter_values", l.MaxFilterValues},
 		{"max_event_tags", l.MaxEventTags},
