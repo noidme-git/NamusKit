@@ -306,3 +306,29 @@ struct AreaListingServicePhotoTests {
         #expect(await fixture.host.files.isEmpty)
     }
 }
+
+// MARK: - Versions with one date
+
+extension AreaListingServicePhotoTests {
+    @Test("An edit made in the second of the version it changes leaves on the host every photo the area serves")
+    func editInTheSameSecondKeepsTheServedPhotos() async throws {
+        let fixture = AreaPhotoFixture()
+        let listing = try await fixture.posted(photos: [1, 2])
+        var content = listing.content
+        content.photos.removeLast()
+
+        // No time passes, unlike `edited(_:to:key:)`, so the area holds two versions with one date.
+        _ = try await fixture.service.update(
+            listing.id, in: listing.categoryID, to: content, baseRevision: listing.revision, key: .sample("write-2")
+        )
+
+        let served = await fixture.area.posts
+            .filter { post in post.address?.rawValue == listing.id.rawValue }
+            .flatMap { post in post.body.content.photos.flatMap { [$0.url, $0.thumbnailURL].compactMap(\.self) } }
+        let files = await fixture.host.files
+        #expect(!served.isEmpty)
+        withKnownIssue("Of two versions with one date the area keeps the lower ID, yet answers the other as posted") {
+            #expect(served.filter { files[$0] == nil }.isEmpty, "the area serves photos the host no longer has")
+        }
+    }
+}
