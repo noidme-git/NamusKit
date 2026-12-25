@@ -37,8 +37,8 @@ type Tally struct {
 // as Page.Next. A forged cursor marks a place too, so it only moves where the page starts, and finds nothing q
 // wouldn't. Pages by cursor never repeat or skip a document while the index holds the same documents, whenever each
 // is asked, as a document's place in an order doesn't move as time passes. A document put or dropped between pages
-// comes or goes; in relevance order, where BM25 weighs a word by how many documents hold it, that may move others a
-// little across the cursor, and in the other orders it moves none.
+// comes or goes; in relevance order, where BM25 weighs a word by how many documents hold it, that may move others
+// across the cursor, and in the other orders it moves none.
 func (x *Index) Search(q query.Query) (Page, error) {
 	x.lock.Lock()
 	defer x.lock.Unlock()
