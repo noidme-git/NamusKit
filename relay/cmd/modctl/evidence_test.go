@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"crypto/ecdh"
 	"encoding/hex"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,7 +88,9 @@ func TestEvidenceOpensOnTheMembersMachine(t *testing.T) {
 
 // TestEvidenceThatDoesntOpenWritesNothing: a record sealed to another key, a sealed record with no evidence key in the
 // configuration, an evidence key others may read, and a file that's there already each fail the command, and it
-// writes no file. The last two fail before any session opens, so the worker records no read.
+// writes no file: where there was none, it leaves none, not even an empty one, though it makes the file before it
+// asks the worker; and a file that was there stays as it was. The last two fail before any session opens, so the
+// worker records no read.
 func TestEvidenceThatDoesntOpenWritesNothing(t *testing.T) {
 	raw := make([]byte, 32)
 	if _, err := io.ReadFull(testkit.Random("another key"), raw); err != nil {
@@ -129,14 +133,22 @@ func TestEvidenceThatDoesntOpenWritesNothing(t *testing.T) {
 			if test.change != nil {
 				test.change(t, filepath.Dir(f.config), out)
 			}
-			before, _ := os.ReadFile(out)
+			before, err := os.ReadFile(out)
+			existed := err == nil
+			if !existed && !errors.Is(err, fs.ErrNotExist) {
+				t.Fatal(err)
+			}
 			got := f.run(t, "evidence", "open", "-out", out, number.String(), string(test.evidence.Ref))
 			if got.status != 1 || !strings.Contains(got.stderr, test.error) || got.stdout != "" {
 				t.Errorf("exited %d, saying %q and %q; want 1, saying %q alone", got.status, got.stdout, got.stderr,
 					test.error)
 			}
-			if after, _ := os.ReadFile(out); !bytes.Equal(after, before) {
-				t.Errorf("the file holds %q, want %q, as it was", after, before)
+			after, err := os.ReadFile(out)
+			switch {
+			case existed && (err != nil || !bytes.Equal(after, before)):
+				t.Errorf("the file holds %q (%v), want %q, as it was", after, err, before)
+			case !existed && !errors.Is(err, fs.ErrNotExist):
+				t.Errorf("left a file holding %q (%v), want none", after, err)
 			}
 			if opened := len(f.worker.dialed) == 1; opened != test.session {
 				t.Errorf("opened %d sessions; want a session %t", len(f.worker.dialed), test.session)
