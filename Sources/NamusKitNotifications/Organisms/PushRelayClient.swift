@@ -62,6 +62,8 @@ public actor PushRelayClient {
         case invalidEndpoint
         /// The request couldn't be sealed or handed to the network, which isn't expected.
         case sealingFailed
+        /// The push pass doesn't allow the classes the push needs, so a ``PushSender`` sent nothing.
+        case notAllowedByPass
     }
 
     /// What a request's fields are made for: its operation, its ID and the time it's stamped with, which a request
@@ -355,6 +357,7 @@ extension PushRelayClient.NotSentReason {
         case .routeUnavailable: "route unavailable"
         case .invalidEndpoint: "invalid endpoint"
         case .sealingFailed: "sealing failed"
+        case .notAllowedByPass: "not allowed by the pass"
         }
     }
 }

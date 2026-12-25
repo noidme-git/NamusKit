@@ -73,10 +73,12 @@ public actor PushPassBook {
     let log: Log
     /// The install key, once read or made.
     var installKey: SigningKey?
+    /// Whether a data wipe has erased what the book saved, after which it saves, makes and sends nothing.
+    var isErased = false
     /// The book as saved; nil until it's read, once, at the first call that needs it.
     var saved: State?
-    /// Whether lines are being sent: a call meanwhile leaves its lines to that send.
-    var isSendingLines = false
+    /// Whether lines are being sent: a call meanwhile leaves its lines to that send, and waits for it to end.
+    let lineSending = StateBroadcast(false)
     /// The stopwatch's reading before which no request of lines goes.
     var nextRequestReading: Duration = .zero
 
@@ -87,7 +89,7 @@ public actor PushPassBook {
     ///     configuration's labels passes and lines are bound to.
     ///   - installKeys: A ring of the book's own, where it keeps the install key under the name `"install"`.
     ///   - store: Where the book saves its passes, its lines and the device's tokens: give it a store only the app can
-    ///     read.
+    ///     read. The book's data wipe step erases them, as ``register(into:timeLimit:)`` says.
     ///   - storeKey: The key they're saved under.
     ///   - policy: How passes and lines are timed.
     ///   - clock: The clock the requests of lines are spaced on.
@@ -138,12 +140,17 @@ public actor PushPassBook {
     /// - Returns: The pass, to give to the audience's holder.
     /// - Throws: ``NotificationError/noPushToken`` before the device has a token a pass can carry,
     ///   ``NotificationError/installKeyUnavailable`` when the install key can't be read or made now,
-    ///   ``NotificationError/audienceRevoked`` for an audience revoked before, and ``NotificationError/sealingFailed``
-    ///   if the pass can't be sealed.
+    ///   ``NotificationError/audienceRevoked`` for an audience revoked before, ``NotificationError/withdrawn`` once the
+    ///   book has begun leaving the relay in a data wipe, in this launch or in one before whose wipe hasn't erased the
+    ///   book yet, and ``NotificationError/sealingFailed`` if the pass can't be sealed.
     public func pass(for audience: PassAudience, classes: PushClasses) async throws(NotificationError) -> PushPass {
+        // Checked before the key is read, so leaving the relay makes no key, and again after, so a call that waited for
+        // the key while a withdrawal began makes nothing either.
+        try refuseWhileWithdrawing()
         let key = try await loadOrCreateInstallKey()
+        try refuseWhileWithdrawing()
         var state = currentState()
-        guard state.lines[audience] == nil else {
+        guard state.lines[audience]?.isRevoked != true else {
             log.warning("Refused a pass for a revoked audience")
             throw .audienceRevoked
         }
@@ -190,8 +197,13 @@ public actor PushPassBook {
     ///   - alert: The device's alert token, as lowercase hex; nil for none.
     ///   - voip: The device's VoIP token, as lowercase hex; nil for none.
     /// - Returns: The passes made again, by audience, to send again to their holders. A token that isn't hex, or is
-    ///   longer than a pass carries, counts as none.
+    ///   longer than a pass carries, counts as none. Once the book has begun leaving the relay in a data wipe, it keeps
+    ///   no token and makes nothing.
     public func tokensChanged(alert: String?, voip: String?) async -> [PassAudience: PushPass] {
+        guard !isWithdrawing else {
+            log.debug("Kept no push tokens: the book is leaving the push relay")
+            return [:]
+        }
         let alertToken = token(alert)
         let voipToken = token(voip)
         var state = currentState()
@@ -221,17 +233,32 @@ public actor PushPassBook {
         // A pass dated ahead of the relay's clock, by one that was fast, lapses that much later.
         let time = max(relayNow, state.given[audience]?.madeAt ?? .min)
         state.given[audience] = nil
-        if state.lines[audience] == nil {
-            state.lines[audience] = Line(until: nil, isPending: true, revokedAt: time)
-            log.info("Revoked an audience's passes")
-        } else {
+        if let line = state.lines[audience], line.isRevoked {
             log.debug("The audience was revoked before")
+        } else {
+            // A block's line already denies, but its life now runs from the revoke.
+            let until = state.lines[audience]?.until
+            state.lines[audience] = Line(kind: .revoked(since: time), until: until, isPending: true)
+            log.info("Revoked an audience's passes")
         }
         save(state)
         await sendLines()
     }
 
     // MARK: Making
+
+    /// Whether the book makes no pass and keeps no token: a data wipe has begun withdrawing it from the relay, in this
+    /// launch or in an earlier one, as the withdrawal it saved says until the wipe erases that, or has erased it.
+    var isWithdrawing: Bool {
+        isErased || currentState().withdrawal != nil
+    }
+
+    /// Throws ``NotificationError/withdrawn`` while the book is leaving the relay.
+    private func refuseWhileWithdrawing() throws(NotificationError) {
+        guard isWithdrawing else { return }
+        log.warning("Refused a pass: the book is leaving the push relay")
+        throw .withdrawn
+    }
 
     /// Makes again every pass that's due, and gives them by audience.
     private func renewPasses() async -> [PassAudience: PushPass] {
@@ -242,6 +269,10 @@ public actor PushPassBook {
             return [:]
         }
         guard let key = try? await loadOrCreateInstallKey() else { return [:] }
+        guard !isWithdrawing else {
+            log.debug("Made no pass again: the book is leaving the push relay")
+            return [:]
+        }
         // Read again: another call may have changed the book while the key was read.
         var state = currentState()
         let time = relayNow
