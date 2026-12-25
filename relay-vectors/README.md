@@ -114,9 +114,12 @@ from it, none with another SHA-256 or count.
 
 ## Making the files again
 
+`Tools/relay-vectors/run.sh` takes `swift test`'s options, such as `--scratch-path`, and with `SWIFT="xcrun swift"`
+it runs on Xcode's toolchain:
+
 ```sh
-Tools/relay-vectors/run.sh                       # takes swift test's options, such as --scratch-path
-SWIFT="xcrun swift" Tools/relay-vectors/run.sh   # with Xcode's toolchain
+Tools/relay-vectors/run.sh
+SWIFT="xcrun swift" Tools/relay-vectors/run.sh
 ```
 
 It runs every suite whose name ends in `VectorTests` with `NAMUSKIT_WRITE_RELAY_VECTORS=1`, the only way a run
