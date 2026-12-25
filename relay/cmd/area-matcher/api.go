@@ -1,16 +1,15 @@
 package main
 
 import (
-	"container/heap"
 	"errors"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/httpauth"
+	"github.com/noidme-git/NamusKit/relay/replay"
 	"github.com/noidme-git/NamusKit/relay/watch"
 	"github.com/noidme-git/NamusKit/relay/watchstore"
 )
@@ -54,8 +53,10 @@ type watchAPI struct {
 	origin string
 	// bodyBytes is the most bytes a request's body holds.
 	bodyBytes int64
-	// spent remembers the credentials taken, so none is taken twice.
-	spent *spentCredentials
+	// spent remembers the IDs of the credentials taken, each until its date leaves the window, so a request copied on
+	// its way can't be sent again while its credential would pass: a delete again can't remove the watch its owner put
+	// back, nor a put again bring back the watch its owner deleted.
+	spent *replay.Memory[string]
 	// events is told of each watch the store keeps or lets go at a device's request.
 	events watchEvents
 	// now is the matcher's clock.
@@ -140,7 +141,7 @@ func (a *watchAPI) verify(r *http.Request, body []byte, window httpauth.Window, 
 	if err != nil {
 		return "", err
 	}
-	if !a.spent.take(event.ID, time.Unix(event.CreatedAt, 0).Add(window.Before), now) {
+	if !a.spent.Take(event.ID, time.Unix(event.CreatedAt, 0).Add(window.Before), now) {
 		return "", errTakenBefore
 	}
 	return event.PubKey, nil
@@ -212,69 +213,4 @@ func (a *watchAPI) answer(w http.ResponseWriter, status int, outcome, text strin
 		words += ": " + text
 	}
 	_, _ = io.WriteString(w, words+"\n")
-}
-
-// spentCredentials remembers the IDs of the credentials the API has taken, each until its date leaves the window, so
-// a request copied on its way can't be sent again while its credential would pass: a delete again can't remove the
-// watch its owner put back, nor a put again bring back the watch its owner deleted. It holds at most most at once:
-// when it's full of credentials still in their window, it forgets the one that leaves it soonest to take another, so
-// it never refuses a credential it doesn't hold. Several goroutines may use it at once.
-type spentCredentials struct {
-	lock  sync.Mutex
-	most  int
-	ends  map[string]time.Time // each credential's ID remembered, and when its date leaves the window
-	queue spentQueue           // the same, the soonest to leave first
-}
-
-// newSpentCredentials makes a memory of at most most credentials.
-func newSpentCredentials(most int) *spentCredentials {
-	return &spentCredentials{most: most, ends: map[string]time.Time{}}
-}
-
-// take remembers the credential id until ends, once it has forgotten each whose end has come by now, and reports
-// whether it was new.
-func (s *spentCredentials) take(id string, ends, now time.Time) bool {
-	s.lock.Lock()
-	defer s.lock.Unlock()
-	for len(s.queue) > 0 && !s.queue[0].ends.After(now) {
-		delete(s.ends, heap.Pop(&s.queue).(spentCredential).id)
-	}
-	if _, isSpent := s.ends[id]; isSpent {
-		return false
-	}
-	if len(s.ends) >= s.most {
-		delete(s.ends, heap.Pop(&s.queue).(spentCredential).id)
-	}
-	s.ends[id] = ends
-	heap.Push(&s.queue, spentCredential{id: id, ends: ends})
-	return true
-}
-
-// spentCredential is one credential remembered, and when its date leaves the window.
-type spentCredential struct {
-	id   string
-	ends time.Time
-}
-
-// spentQueue is a heap of credentials remembered, the soonest to leave the window first, for container/heap.
-type spentQueue []spentCredential
-
-// Len is how many the queue holds.
-func (q spentQueue) Len() int { return len(q) }
-
-// Less puts the sooner end first.
-func (q spentQueue) Less(i, j int) bool { return q[i].ends.Before(q[j].ends) }
-
-// Swap swaps two.
-func (q spentQueue) Swap(i, j int) { q[i], q[j] = q[j], q[i] }
-
-// Push adds one at the end, for container/heap.
-func (q *spentQueue) Push(x any) { *q = append(*q, x.(spentCredential)) }
-
-// Pop takes the last one off, for container/heap.
-func (q *spentQueue) Pop() any {
-	old := *q
-	last := old[len(old)-1]
-	*q = old[:len(old)-1]
-	return last
 }

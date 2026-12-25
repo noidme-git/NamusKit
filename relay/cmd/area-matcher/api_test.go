@@ -20,6 +20,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/reload"
+	"github.com/noidme-git/NamusKit/relay/replay"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/vectors"
 	"github.com/noidme-git/NamusKit/relay/watch"
@@ -82,7 +83,7 @@ func newAPIFixture(t *testing.T, limits watchstore.Limits, profiles func() profi
 	}
 	f := &apiFixture{store: store, clock: clock}
 	f.api = &watchAPI{store: store, profile: profiles, origin: testOrigin, bodyBytes: 4096,
-		spent: newSpentCredentials(100), events: &f.told, now: clock.Now,
+		spent: replay.New[string](100), events: &f.told, now: clock.Now,
 		count: func(name string) { f.counted = append(f.counted, name) },
 		log:   func(line string) { t.Errorf("the API logged %q", line) }}
 	return f

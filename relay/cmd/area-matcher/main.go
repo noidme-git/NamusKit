@@ -85,6 +85,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/pushclient"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/removals"
+	"github.com/noidme-git/NamusKit/relay/replay"
 	"github.com/noidme-git/NamusKit/relay/watch"
 	"github.com/noidme-git/NamusKit/relay/watchstore"
 )
@@ -199,7 +200,7 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	alerts := newAlerter(store, countsFrom(follower, clock), func() int { return profiles.Value().limits.MaxCounted },
 		queue.send, tally.Add)
 	api := &watchAPI{store: store, profile: profiles.Value, origin: c.Origin,
-		bodyBytes: int64(c.Limits.BodyBytes), spent: newSpentCredentials(c.Limits.MaxRemembered), events: alerts,
+		bodyBytes: int64(c.Limits.BodyBytes), spent: replay.New[string](c.Limits.MaxRemembered), events: alerts,
 		now: clock.Now, count: count, log: log}
 	memory, err := removals.New(removals.Options{Kinds: c.Kinds})
 	if err != nil {
