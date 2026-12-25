@@ -251,8 +251,14 @@ func (s *Store) Expire() []watch.Key {
 	return ended
 }
 
-// Close closes the store's journal. Every call after it returns journal.ErrClosed, or finds no watch.
+// Close closes the store's journal and lets go of the watches it holds. Every call after it finds no watch: Get,
+// Matching, Expire and Delete find none, and Put and Close return journal.ErrClosed.
 func (s *Store) Close() error {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+	clear(s.watches)
+	clear(s.owned)
+	clear(s.cells)
 	return s.journal.Close()
 }
 

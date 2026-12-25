@@ -256,6 +256,42 @@ func TestTheStoreKeepsToItsLimits(t *testing.T) {
 	holds(t, store, c1, &w)
 }
 
+// A closed store holds no watch: Get, Matching and Expire find none, Delete finds none to delete, and Put and Close
+// return journal.ErrClosed, so a matcher still running after Close alerts no one from it.
+func TestAClosedStoreHoldsNoWatch(t *testing.T) {
+	clock := testkit.NewManualClock(now)
+	store := open(t, t.TempDir(), clock)
+	key, w := watch.Key{Owner: alice, ID: "bikes"}, sample()
+	w.Expires = now.Add(time.Hour)
+	l := nip99.Listing{
+		Address: nostr.Address{Kind: 30402, PubKey: strings.Repeat("5", 64), Identifier: "lamp-1"},
+		Cells:   []string{"tdr", "tdr1", "tdr1v"},
+		Topics:  []string{"bikes"},
+		Labels:  []nip99.Label{{Value: "free", Namespace: w.LabelNamespace}},
+	}
+	put(t, store, key, w)
+	matching(t, store, l, key.ID)
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close = %v", err)
+	}
+
+	holds(t, store, key, nil)
+	matching(t, store, l)
+	if err := store.Delete(key); !errors.Is(err, watchstore.ErrNotFound) {
+		t.Errorf("Delete after Close = %v, want ErrNotFound", err)
+	}
+	if err := store.Put(key, w); !errors.Is(err, journal.ErrClosed) {
+		t.Errorf("Put after Close = %v, want journal.ErrClosed", err)
+	}
+	clock.Advance(time.Hour)
+	if dropped := store.Expire(); len(dropped) != 0 {
+		t.Errorf("Expire() after Close = %v, want none", dropped)
+	}
+	if err := store.Close(); !errors.Is(err, journal.ErrClosed) {
+		t.Errorf("Close again = %v, want journal.ErrClosed", err)
+	}
+}
+
 // A watch that has ended keeps its place until Expire drops it, so what the store holds stays within its limits.
 func TestAnEndedWatchMakesRoomOnceDropped(t *testing.T) {
 	clock := testkit.NewManualClock(now)
