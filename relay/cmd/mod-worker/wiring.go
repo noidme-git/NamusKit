@@ -53,7 +53,8 @@ type parts struct {
 type opened struct {
 	worker   *worker
 	reports  *follow.Follower
-	clocks   *keeper // keeps the cases' clocks, and tells the staff
+	vanishes *follow.Follower // follows the requests to vanish the relay takes
+	clocks   *keeper          // keeps the cases' clocks, and tells the staff
 	executor *executor.Executor
 	steps    steps // the steps the worker carries out for its executor
 	rights   *rights.Rights
@@ -89,6 +90,7 @@ const (
 	casesFile      = "cases.journal"
 	plansFile      = "plans.journal"
 	reportsFile    = "reports.resume"
+	vanishFile     = "vanish.resume"
 )
 
 // openWorker opens the worker s sets up, with keys, on parts: its stores in the moderation module's data folder,
@@ -213,6 +215,16 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	if err != nil {
 		return nil, err
 	}
+	vanishResume, err := journalOpen(folders[followFolder], vanishFile, p)
+	if err != nil {
+		return nil, err
+	}
+	o.closers = slices.Insert(o.closers, 0, vanishResume.Close)
+	o.vanishes, err = p.link.follower(vanishRequests(), follow.Options{Resume: vanishResume, Clock: p.clock,
+		Random: p.random, Log: p.log})
+	if err != nil {
+		return nil, err
+	}
 	instance := plans.Instance{Relays: s.profile.Relays, Modules: s.modules,
 		Labels: plans.Labels{Namespace: s.profile.Labels.Namespace, Holds: s.profile.Labels.Holds}}
 	if o.bans, err = openBans(s.config.Bans, p); err != nil {
@@ -220,8 +232,9 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	}
 	o.rights, err = rights.New(rights.Options{Instance: instance, Cases: rightsCases{journal: book},
 		Executor: o.executor, Material: rightsMaterial{store: material}, Registrations: unrecorded{},
-		Labels: relayLabels{stored: stored, operator: operatorBox.PublicKey()}, Holdings: holdings{journal: book},
-		Bans: o.bans.List, Mailbox: operatorBox, Now: p.clock.Now, ExportLife: exportLife})
+		Labels: relayLabels{stored: stored, operator: operatorBox.PublicKey()}, Bans: o.bans.List,
+		Holdings: holdings{journal: book, modules: s.modules}, Mailbox: operatorBox, Now: p.clock.Now,
+		ExportLife: exportLife})
 	if err != nil {
 		return nil, err
 	}

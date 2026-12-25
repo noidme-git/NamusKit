@@ -9,6 +9,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/plans"
 	"github.com/noidme-git/NamusKit/relay/rights"
 	"github.com/noidme-git/NamusKit/relay/sealed"
 )
@@ -163,15 +164,21 @@ func eachStored(ctx context.Context, source follow.Source, filter nostr.Filter, 
 var errNotRead = errors.New("a record the worker has no way to read yet")
 
 // holdings says what the operator's stores hold for a case beyond what its subject names (rights.Holdings): the
-// blobs the case journal traces to the case. The write policy's hold store and the blob server's owner records have
-// no reader the worker can use yet, so their answers fail, and a vanishing, which alone asks them, fails with them
-// rather than leaving a key's held events or blobs behind.
+// blobs the case journal traces to the case. On an instance that runs the write policy, or the blob server, their
+// records, the hold store's and the owners', have no reader the worker can use yet, so their answers fail, and a
+// vanishing, which alone asks them, fails with them rather than leaving a key's held events or blobs behind. On one
+// that runs neither, nothing is held, and no key owns a blob there.
 type holdings struct {
 	journal *casejournal.Store
+	modules []plans.Module // the modules the instance runs beside its relay and the worker
 }
 
-// Held fails: the worker has no reader of the write policy's hold store yet.
-func (holdings) Held(context.Context, cases.Case, string) ([]string, error) {
+// Held gives none on an instance that runs no write policy, whose hold store would hold them, and fails on one that
+// does: the worker has no reader of the hold store yet.
+func (h holdings) Held(ctx context.Context, _ cases.Case, _ string) ([]string, error) {
+	if !slices.Contains(h.modules, plans.ModulePolicy) {
+		return nil, ctx.Err()
+	}
 	return nil, errNotRead
 }
 
@@ -187,7 +194,11 @@ func (h holdings) Blobs(ctx context.Context, c cases.Case) ([]string, error) {
 	return slices.Clone(file.Traces.Blobs), nil
 }
 
-// Owned fails: the worker has no reader of the blob server's owner records yet.
-func (holdings) Owned(context.Context, string) ([]string, error) {
+// Owned gives none on an instance that runs no blob server, and fails on one that does: the worker has no reader of
+// the blob server's owner records yet.
+func (h holdings) Owned(ctx context.Context, _ string) ([]string, error) {
+	if !slices.Contains(h.modules, plans.ModuleBlob) {
+		return nil, ctx.Err()
+	}
 	return nil, errNotRead
 }

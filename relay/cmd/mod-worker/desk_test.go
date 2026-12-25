@@ -36,6 +36,13 @@ func withPolicy() edit {
 		`"modules": [{"module": "policy", "data": "/srv/relay/policy", "profile": "policy.json"}, `}}
 }
 
+// withBlobs runs the blob server beside the worker: its owner records are what a vanishing asks of the blobs a key
+// owns.
+func withBlobs() edit {
+	return edit{"instance.json", []string{`"modules": [`, `"modules": [{"module": "blob", "data": "/srv/relay/blob", ` +
+		`"port": 7781, "apps": [{"name": "sample", "profile": "blob.json"}]}, `}}
+}
+
 // withSearch runs the search relay beside the worker, which a takedown evicts what it removes from.
 func withSearch() edit {
 	return edit{"instance.json", []string{`"modules": [`,
@@ -671,11 +678,11 @@ func TestAnOrderTheWorkerCantCarryOutYetRunsNothing(t *testing.T) {
 	}
 }
 
-// TestAVanishingTheWorkerCantCarryOutYetStopsInWords: a request to vanish from a key an open case is about needs the
-// hold store's record of what the case holds, which the worker has no way to read yet: the vanishing stops there, in
-// words, with nothing deleted.
+// TestAVanishingTheWorkerCantCarryOutYetStopsInWords: on an instance that runs the write policy, a request to vanish
+// from a key an open case is about needs the hold store's record of what the case holds, which the worker has no way
+// to read yet: the vanishing stops there, in words, with nothing deleted.
 func TestAVanishingTheWorkerCantCarryOutYetStopsInWords(t *testing.T) {
-	r := openTestWorker(t)
+	r := openTestWorker(t, withPolicy())
 	d, _ := deskOf(t, r, nil)
 	signer := nostrtest.NewSigner("vanisher")
 	openCase(t, r, report(t, r, "report-about-the-key", cases.Subject{Type: cases.SubjectKey,

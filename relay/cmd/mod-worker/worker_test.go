@@ -89,6 +89,7 @@ type counted struct {
 	lock   sync.Mutex
 	counts map[string]int
 	hourly *counts.Counts // the worker's counts, as the command makes them
+	added  chan struct{}  // holds a token once a count was added since waitFor last looked
 }
 
 // newCounted makes a tally that has counted nothing, failing t on a name that isn't one of countNames, with the
@@ -99,7 +100,7 @@ func newCounted(t *testing.T, clock counts.Clock, log func(line string)) *counte
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &counted{t: t, counts: map[string]int{}, hourly: hourly}
+	return &counted{t: t, counts: map[string]int{}, hourly: hourly, added: make(chan struct{}, 1)}
 }
 
 // Add adds n to the count of name.
@@ -110,8 +111,25 @@ func (c *counted) Add(name string, n int) {
 	}
 	c.hourly.Add(name, n)
 	c.lock.Lock()
-	defer c.lock.Unlock()
 	c.counts[name] += n
+	c.lock.Unlock()
+	select {
+	case c.added <- struct{}{}:
+	default:
+	}
+}
+
+// waitFor waits until the count of name is at least n, and fails t when it isn't within ten seconds.
+func (c *counted) waitFor(t *testing.T, name string, n int) {
+	t.Helper()
+	limit := time.After(10 * time.Second)
+	for c.of(name) < n {
+		select {
+		case <-c.added:
+		case <-limit:
+			t.Fatalf("the worker counted %d %s, want %d", c.of(name), name, n)
+		}
+	}
 }
 
 // of is the count of name.

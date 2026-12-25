@@ -23,15 +23,20 @@
 // needs a service it can't reach yet, the write policy's hold store, the blob server, search, the cache or the push
 // relay, the executor refuses whole, before anything of it runs, and staff read so in fixed words.
 //
-// It follows the gift wraps made for the report key, the stored ones through the relay's scan, and takes each into
-// its case with package intake: it answers the reporter at once from the operator's key, moves the case to
-// acknowledged, runs the case's automatic hold with the executor, and last deletes the wrap from the relay's store. It
-// takes the spool's drafts the same way, a pass every ten seconds. Each minute it scans the clocks of the cases
-// awaiting a decision, and posts each warning, page and missed clock to the webhook, for whom the rota routes it to,
-// journaling each it told, so none is told twice. As it starts and then each hour, it shreds the case material whose
-// retention, and any legal hold on it, has ended, records each case whose material is all gone as shredded, and signs
-// the case journal's last lines. It serves the export route on loopback, behind the operator's proxy, which alone
-// reaches it from outside.
+// It follows the gift wraps made for the report key, the stored ones through the relay's scan, and takes each into its
+// case with package intake: it answers the reporter at once from the operator's key, moves the case to acknowledged,
+// runs the case's automatic hold with the executor, and last deletes the wrap from the relay's store. It takes the
+// spool's drafts the same way, a pass every ten seconds. It follows the requests to vanish (NIP-62) the relay takes,
+// the stored ones through the scan too, and carries each out with package rights: it opens the request's data-rights
+// case, seals what the relay holds of the key for each open case about it, deletes the key's events, and the gift wraps
+// to it, up to the request, from the relay's store, and decides the case. A request its plan refuses, one for another
+// relay or one its key didn't sign, opens nothing; one it can't carry out yet, as on an instance whose write policy's
+// hold store it can't read, stays open in the queue, for staff; and it counts each by how it ended. Each minute it
+// scans the clocks of the cases awaiting a decision, and posts each warning, page and missed clock to the webhook, for
+// whom the rota routes it to, journaling each it told, so none is told twice. As it starts and then each hour, it
+// shreds the case material whose retention, and any legal hold on it, has ended, records each case whose material is
+// all gone as shredded, and signs the case journal's last lines. It serves the export route on loopback, behind the
+// operator's proxy, which alone reaches it from outside.
 //
 // It serves the staff channel on a Unix socket in a folder only its own user may use, so the channel needs no
 // listening port: each connection is a member of staff's session, whose orders (package staff) it carries out as that

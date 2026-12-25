@@ -22,13 +22,13 @@ const (
 	keepEvery = time.Hour
 )
 
-// run runs the worker until ctx ends, and then returns ctx's error: it resumes the plans a stop cut short, beside
-// its other work, as a plan may wait long on a service that's down; it follows the reports wrapped to the report
-// key; it takes the drafts the relay's services write, a pass each draftsEvery; it takes each report refused as
-// rate-limited again once it's due; it scans its cases' clocks, and tells the staff, as it starts and then each
-// scanEvery; it serves the staff channel, when it has one; and it keeps its stores as it starts, and then each
-// keepEvery. A loop that fails tries again after a wait that grows while its failures follow one another, and logs a
-// line that says which loop failed, never what it read.
+// run runs the worker until ctx ends, and then returns ctx's error: it resumes the plans a stop cut short, beside its
+// other work, as a plan may wait long on a service that's down; it follows the reports wrapped to the report key; it
+// follows the requests to vanish the relay takes, and carries each out (takeVanish); it takes the drafts the relay's
+// services write, a pass each draftsEvery; it takes each report refused as rate-limited again once it's due; it scans
+// its cases' clocks, and tells the staff, as it starts and then each scanEvery; it serves the staff channel, when it
+// has one; and it keeps its stores as it starts, and then each keepEvery. A loop that fails tries again after a wait
+// that grows while its failures follow one another, and logs a line that says which loop failed, never what it read.
 func (o *opened) run(ctx context.Context, log func(line string)) error {
 	var group sync.WaitGroup
 	group.Go(func() {
@@ -39,6 +39,11 @@ func (o *opened) run(ctx context.Context, log func(line string)) error {
 	group.Go(func() {
 		o.retry(ctx, "following the reports", log, func() error {
 			return o.reports.Run(ctx, func(wrap nostr.Event) error { return o.worker.takeWrap(ctx, wrap) })
+		})
+	})
+	group.Go(func() {
+		o.retry(ctx, "following the requests to vanish", log, func() error {
+			return o.vanishes.Run(ctx, func(request nostr.Event) error { return o.takeVanish(ctx, request) })
 		})
 	})
 	group.Go(func() {
