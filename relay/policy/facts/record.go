@@ -28,14 +28,19 @@ func (s *Store) commit(l line) {
 // makeRoomWhenDue makes room once the facts Options.MaxFacts bounds pass the store's mark: MaxFacts, or, after making
 // room left more than seven eighths of it, an eighth of MaxFacts more than it left. Making room forgets facts until
 // seven eighths of MaxFacts are left (state.makeRoom), so the store makes room once for each eighth of MaxFacts it
-// takes in, not at each write. The caller holds the lock.
+// takes in, not at each write. When what it may not forget keeps it past MaxFacts, it logs so, with counts alone. The
+// caller holds the lock.
 func (s *Store) makeRoomWhenDue() {
 	if s.state.bounded() <= s.roomAt {
 		return
 	}
 	slack := max(1, s.maxFacts/8)
 	s.state.makeRoom(s.now(), s.maxFacts-slack)
-	s.roomAt = max(s.maxFacts, s.state.bounded()+slack)
+	kept := s.state.bounded()
+	if kept > s.maxFacts {
+		s.logf("facts: past the bound of %d facts with %d kept, none of which may be forgotten", s.maxFacts, kept)
+	}
+	s.roomAt = max(s.maxFacts, kept+slack)
 }
 
 // decide records l, a moderator's decision, and puts it in place once it's recorded: a decision the disk refused

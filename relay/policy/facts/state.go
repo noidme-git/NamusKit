@@ -223,10 +223,14 @@ func (st *state) bounded() int {
 }
 
 // makeRoom forgets facts until the state keeps target of those Options.MaxFacts bounds, or none is left that it may
-// forget: first every address that holds no slot at now, then the keys it first saw longest ago. A version at an
-// address it forgot starts a new item, as one at a new address does; a key it forgot looks new, as one it never saw
-// does; so no rule's answer gets looser. It forgets no address that holds a slot.
+// forget: first what has lapsed at now, as prune does, and every address that holds no slot at now; then the keys it
+// first saw longest ago; and last the tallies that never lapse, in the order of their names. None of these makes a
+// rule's answer looser: a version at an address it forgot starts a new item, as one at a new address does; a key it
+// forgot looks new, as one it never saw does; and a rule keeps a tally that never lapses only where forgetting it
+// makes the rule stricter (policy.FactsWriter.SetTally). It forgets no address that holds a slot, no tally that
+// hasn't lapsed and no held event that hasn't.
 func (st *state) makeRoom(now time.Time, target int) {
+	st.prune(now)
 	for key, kept := range st.addresses {
 		for a, facts := range kept {
 			if !holdsSlot(facts, now) {
@@ -243,6 +247,19 @@ func (st *state) makeRoom(now time.Time, target int) {
 		delete(st.seen, key)
 	}
 	st.order = slices.Clone(st.order[forget:])
+	if st.bounded() <= target {
+		return
+	}
+	var lasting []string
+	for name, t := range st.tallies {
+		if t.Lapses.IsZero() {
+			lasting = append(lasting, name)
+		}
+	}
+	slices.Sort(lasting)
+	for _, name := range lasting[:min(st.bounded()-target, len(lasting))] {
+		delete(st.tallies, name)
+	}
 }
 
 // full reports whether the state keeps the facts most allows, or, for an event to be held (hold), the bytes of held

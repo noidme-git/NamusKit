@@ -153,6 +153,65 @@ func TestMakingRoomForgetsEveryAddressThatHoldsNoSlotFirst(t *testing.T) {
 	}
 }
 
+// TestMakingRoomForgetsTheTalliesThatNeverLapseLast: making room, a store forgets the tallies that have lapsed first,
+// and, once no key is left to forget, the tallies that never lapse, in the order of their names: a rule keeps one only
+// where forgetting it makes the rule stricter (policy.FactsWriter.SetTally). It forgets no tally that hasn't lapsed and
+// no address that holds a slot, though that leaves it past its bound, which it logs, with counts alone; and it makes
+// room again only once it has taken in an eighth of its bound more, not at each write.
+func TestMakingRoomForgetsTheTalliesThatNeverLapseLast(t *testing.T) {
+	clock := testkit.NewManualClock(start)
+	var logged []string
+	o := options(t.TempDir(), clock)
+	o.MaxFacts, o.Log = 4, func(line string) { logged = append(logged, line) }
+	store := open(t, o)
+	senders := madeUpKeys(5)
+	phone := func(index int) {
+		store.SetAddress(addressOf(senders[index], "phone"), policy.AddressFacts{Category: "phones", Published: start})
+	}
+	checkTallies := func(when string, want map[string]policy.Tally) {
+		t.Helper()
+		for name, tally := range want {
+			if got := store.Tally(name); got != tally {
+				t.Errorf("%s: the %q tally is %+v, want %+v", when, name, got, tally)
+			}
+		}
+	}
+	never, inAnHour := policy.Tally{N: 1}, policy.Tally{N: 1, Lapses: start.Add(time.Hour)}
+	atMidnight := policy.Tally{N: 1, Lapses: time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)}
+
+	for _, name := range []string{"first:c", "first:a", "first:b"} {
+		store.SetTally(name, never)
+	}
+	phone(0)
+	acceptNote(store, carol, 0) // past the bound: carol, the one key, and the tally named first goes
+	if _, seen := store.FirstSeen(carol.Signer.PublicKey()); seen {
+		t.Error("carol is still seen, past the bound")
+	}
+	checkTallies("past the bound", map[string]policy.Tally{"first:a": {}, "first:b": never, "first:c": never})
+
+	store.SetTally("new:x", inAnHour)
+	store.SetTally("new:y", atMidnight) // past it again: the tallies that never lapse go, those that will lapse stay
+	checkTallies("past the bound again", map[string]policy.Tally{"first:b": {}, "first:c": {}, "new:x": inAnHour,
+		"new:y": atMidnight})
+
+	phone(1)
+	clock.Advance(time.Hour)
+	phone(2) // past the bound: the tally that lapsed goes, which leaves it at its bound
+	phone(3) // within an eighth of the bound past it: it doesn't make room
+	if len(logged) > 0 {
+		t.Errorf("logged %q within its bound", logged)
+	}
+	phone(4) // an eighth past that: it makes room, and can't
+	checkTallies("past the bound with nothing it may forget", map[string]policy.Tally{"new:x": {}, "new:y": atMidnight})
+	if live := store.Live(senders[0].Signer.PublicKey(), "phones"); live != 1 {
+		t.Errorf("the first key's phone is live %d times, want once", live)
+	}
+	want := []string{"facts: past the bound of 4 facts with 6 kept, none of which may be forgotten"}
+	if !slices.Equal(logged, want) {
+		t.Errorf("logged %q, want %q", logged, want)
+	}
+}
+
 // TestTheStoreIsFullAtItsBounds: a store is full for any event once it keeps MaxFacts facts, as a snapshot counts
 // them, and for an event it would hold once it keeps MaxHeldBytes bytes of held events; a store opened again counts
 // what it replays; and a held event a moderator refuses, or one that lapses, makes room again.
