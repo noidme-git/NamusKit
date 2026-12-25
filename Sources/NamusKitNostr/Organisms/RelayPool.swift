@@ -8,7 +8,9 @@ import NamusKitCore
 /// its own; the pool only spreads the work and merges the results. Given a ``RelayInformationFetcher``, it reads
 /// what each relay publishes about itself as it starts, and keeps to those limits as it publishes. It keeps each
 /// relay's ``health`` from its answers and its connections, as its ``RelayHealthPolicy`` says, and leaves a relay that
-/// rests, or whose writes are paused, out of the work it can do without.
+/// rests, or whose writes are paused, out of the work it can do without. Given a way to make a relay, it reaches a
+/// relay a publish names that it has none for, such as one the app posted to and has since dropped, through one made
+/// for that publish.
 ///
 /// ```swift
 /// let pool = RelayPool(relays: urls.map { Relay(url: $0) }, information: RelayInformationFetcher(route: route))
@@ -89,6 +91,8 @@ public actor RelayPool: RelayService {
     private var healthFollowers: [URL: Task<Void, Never>] = [:]
     /// Reads what each relay publishes about itself, when the pool was given a fetcher.
     let informationFetcher: RelayInformationFetcher?
+    /// Makes a relay for a URL a publish names that the pool has none for, when the pool was given a way to.
+    let makeRelay: (@Sendable (URL) -> Relay)?
     /// What each relay published about itself, as the pool last read it, by URL.
     var knownInformation: [URL: RelayInformation] = [:]
     /// The reads of relays' information under way, by URL.
@@ -113,6 +117,10 @@ public actor RelayPool: RelayService {
     ///     pauses, such as the app's own; the standard policy, with no relay exempt, by default. The health runs on
     ///     the pool's clock, dates on its `now` and logs where it logs. `nil` keeps no health: every relay is used
     ///     whatever it answers.
+    ///   - makeRelay: Makes a relay for a URL a publish's plan names that the pool has none for, such as one the app
+    ///     posted to and has since dropped, as the app makes the pool's own, on its route: the pool starts it for that
+    ///     one publish, keeping to ``RelayLimits/conservative`` limits, and stops it after. None by default, and a plan
+    ///     counts such a URL as a relay that didn't answer.
     ///   - clock: The clock the pool's waits go through.
     ///   - now: The device's time, which an event's date and expiry are judged against.
     ///   - log: Where the pool logs, under the category "nostr.pool", with URLs and IDs redacted. Silent by default.
@@ -121,6 +129,7 @@ public actor RelayPool: RelayService {
         configuration: Configuration = Configuration(),
         information: RelayInformationFetcher? = nil,
         health: RelayHealthPolicy? = RelayHealthPolicy(),
+        makeRelay: (@Sendable (URL) -> Relay)? = nil,
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
@@ -134,6 +143,7 @@ public actor RelayPool: RelayService {
         self.configuration = configuration
         informationFetcher = information
         self.health = health.map { RelayHealth(policy: $0, clock: clock, now: now, log: log) }
+        self.makeRelay = makeRelay
         stopwatch = Stopwatch(clock)
         self.now = now
         var poolLog = log
@@ -272,8 +282,8 @@ public actor RelayPool: RelayService {
     ///
     /// - Parameters:
     ///   - event: The event to publish.
-    ///   - urls: The relays to publish to; every relay of the pool by default. URLs the pool has no relay for are
-    ///     left out of the result.
+    ///   - urls: The relays to publish to; every relay of the pool by default. URLs the pool has no relay for, and
+    ///     makes none for, are left out of the result.
     /// - Returns: Each outcome, by the URL of the relay it was sent to.
     @available(*, deprecated, message: "Use publish(_:plan:), whose result holds each relay's answer and the verdict")
     public func publish(_ event: Event, to urls: Set<URL>? = nil) async -> [URL: PublishOutcome] {

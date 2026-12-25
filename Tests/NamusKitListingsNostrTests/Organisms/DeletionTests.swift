@@ -233,7 +233,7 @@ struct DeletionTests {
             configuration: Relay.Configuration(connection: WebSocketConnection.Configuration(pingInterval: nil)),
             clock: clock, now: { Samples.now }
         )
-        let relays = PoolRelays(pool: RelayPool(), makeRelay: { _ in made })
+        let relays = PoolRelays(pool: RelayPool(makeRelay: { _ in made }))
         let deletion = try UnsignedEvent.deletion(
             addresses: [Event.Address(kind: 30402, author: Samples.seller.publicKey, identifier: "write-1")!],
             by: Samples.seller.publicKey, createdAt: Samples.now

@@ -94,6 +94,7 @@ enum LogCoverage {
         "LocalSigner": "Pure cryptography: signs, seals and opens with a key in memory, throwing what went wrong.",
         "ListEvent": "A codec: reads and writes a list through the signer, throwing what went wrong for its caller.",
         "VanishScope": "A value: the relays a request to vanish names.",
+        "DeletionTarget": "A value: an event or an address a deletion takes down.",
         "GiftWrapping":
             "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log.",
         "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
@@ -106,5 +107,7 @@ enum LogCoverage {
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
     /// holds the longest piece of literal text of its line's message, which is how ``LogCall`` knows the line.
-    static let undriven: [String: String] = [:]
+    static let undriven: [String: String] = [
+        "Couldn't keep the requests in the journal": "Signed events and relays' URLs always encode as JSON."
+    ]
 }

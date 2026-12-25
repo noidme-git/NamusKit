@@ -110,4 +110,9 @@ public enum NostrError: Error, Sendable, Hashable {
     /// A key backup (NIP-49) was sealed at a higher passphrase strength than opening allows, 2^18 unless the app
     /// allows more, so it wasn't opened: it would take more memory and time than is safe to give it.
     case strengthAboveLimit
+
+    /// Relays haven't taken a request a data wipe's withdraw step sent them, such as a deletion: `refusals` of them
+    /// won't take it as it is, and `retries` didn't answer, couldn't be reached, or asked for it again later. The wipe
+    /// stays pending, and resuming it sends the same request again to those relays.
+    case requestNotTaken(refusals: Int, retries: Int)
 }

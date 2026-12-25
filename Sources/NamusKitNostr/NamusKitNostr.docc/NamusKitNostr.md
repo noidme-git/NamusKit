@@ -134,6 +134,50 @@ Keys, IDs and signatures read and write their protocol forms: hex, and for peopl
 person, an event or an address: an `nprofile`, `nevent` or `naddr`, with relays it may be found on. ``PersonKeys`` maps
 an app's people to their keys, so every kit names a key's owner the way the app does.
 
+### Leaving
+
+When a person leaves, an app takes down on the relays what they posted before it erases anything on the device, while
+it still has the keys to sign the requests and the network to send them. NamusKitCore's `DataWipe` runs its steps phase
+by phase: first those that withdraw from servers, then those that stop work, then those that erase data, and last
+those that erase keys and settings. This kit gives two withdraw steps:
+
+- `DataWipe.Step.nostrDeletion(of:relays:signer:journal:)` signs a deletion (NIP-09) of what the person posted, each
+  post a ``DeletionTarget`` with every relay it went to, and sends each relay a deletion of what it took.
+- `DataWipe.Step.requestToVanish(from:relays:signer:journal:)` signs a request to vanish (NIP-62) and sends it only to
+  the relays its ``VanishScope`` names, or, for every relay, to each relay of the pool.
+
+Registered in this order, the relays see the deletions, then the request to vanish, and the device is erased after:
+
+```swift
+registry.add(DataWipe.Step.nostrDeletion(
+    of: { await posts.relaysEachWasPostedTo() }, relays: pool, signer: signer, journal: settings, log: log
+))
+registry.add(DataWipe.Step.requestToVanish(
+    from: .relays([appRelay]), relays: pool, signer: signer, journal: settings, log: log
+))
+registry.add(DataWipe.Step("calls", phase: .stop, timeLimit: .seconds(2)) { await calls.endAll() })
+registry.add(DataWipe.Step("messages") { try messages.removeAll() })
+registry.add(DataWipe.Step("keys", phase: .finish) { try keys.removeAll() })
+registry.add(DataWipe.Step("nostr.journal", phase: .finish) {
+    settings.remove("nostr.deletion.requests")
+    settings.remove("nostr.vanish.requests")
+})
+```
+
+Each step sends through the relays it's given, which must reach every relay a post went to: a ``RelayPool`` made with
+`makeRelay` reaches one it has none for, such as a relay the app has since dropped, through one made for that send. A
+step succeeds once every relay it's for has taken its request. While one refuses it, can't be reached, or doesn't answer
+within the step's time limit, 30 seconds by default, the step fails with
+``NostrError/requestNotTaken(refusals:retries:)`` or Core's `timedOut`, and the wipe erases nothing and stays pending.
+Each step keeps what it signed in its journal, from when it's signed until the relays have it, so resuming the wipe,
+after a relaunch too, asks the signer only for what it didn't sign before and sends the same request, with the same ID,
+to the relays that haven't taken it; a relay that finds it too old for its dates is sent it made again with the date
+now. When the relays still don't take them, an app may let the person erase the device anyway, with
+`run(withdrawing: .skipFailed)` and in words of its own: the wipe's report names the withdrawals it skipped, whose
+requests the relays never took. Those stay in the steps' journal, under "<id>.requests", with the person's key and what
+they posted, so a later phase erases it, as the example's last step does. The steps log how many requests they send and
+how many relays haven't taken them, and a relay only by its host, redacted.
+
 ### Checked against another implementation
 
 Besides the specifications' test vectors, the kit is checked against nostr-tools, an independent Nostr
@@ -236,6 +280,10 @@ bare ``PrivateKey/nsec`` only when the person asks for their key.
 
 - ``RelayPoolTransport``
 - ``RelayPoolTransport/MakeEvent``
+
+### Leaving
+
+- ``DeletionTarget``
 
 ### Relay information
 
