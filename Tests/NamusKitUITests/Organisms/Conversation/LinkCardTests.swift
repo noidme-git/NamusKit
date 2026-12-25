@@ -93,6 +93,15 @@ struct LinkCardTests {
     }
 
     /// A card with no title or picture, for `host`, drawn 200 points wide: far narrower than the host.
+    /// The height, in pixels, of a full card 220 points wide whose page's title is `titleWords` words, at `textSize`.
+    private static func height(titleWords: Int, textSize: DynamicTypeSize) throws -> Int {
+        let url = try #require(URL(string: "https://example.com"))
+        let destination = try #require(LinkDestination(url: url))
+        let title = Text(verbatim: Array(repeating: "title", count: titleWords).joined(separator: " "))
+        let card = LinkCard(LinkSummary(destination: destination, title: title))
+        return try ScriptDrawing.draw(card, textSize: textSize, width: 220).frame.height
+    }
+
     static func hostOnly(_ host: String) throws -> ScriptDrawing.Drawn {
         let url = try #require(URL(string: "https://\(host)/"))
         let destination = try #require(LinkDestination(url: url))
@@ -115,16 +124,16 @@ struct LinkCardTests {
     /// A page's title is someone else's words, of any length.
     @Test("A page's title shows at most the lines its look allows, however long the page made it")
     func titleLineLimit() throws {
-        let url = try #require(URL(string: "https://example.com"))
-        let destination = try #require(LinkDestination(url: url))
-        func height(words: Int) throws -> Int {
-            let title = Text(verbatim: Array(repeating: "title", count: words).joined(separator: " "))
-            let card = LinkCard(LinkSummary(destination: destination, title: title))
-            return try ScriptDrawing.draw(card, textSize: .large, width: 220).frame.height
-        }
-        let long = try height(words: 60)
-        #expect(try height(words: 2) < long, "a long title takes more lines than a short one")
-        #expect(try height(words: 400) == long, "past the limit, a longer title takes no more")
+        let long = try Self.height(titleWords: 60, textSize: .large)
+        #expect(try Self.height(titleWords: 2, textSize: .large) < long, "a long title takes more lines than a short")
+        #expect(try Self.height(titleWords: 400, textSize: .large) == long, "past the limit, longer takes no more")
+    }
+
+    /// A reader who chose the largest text reads the title whole, as every limited line of the kit's shows there.
+    @Test("At accessibility text sizes a page's title shows whole, past the lines its look allows")
+    func titleWholeAtAccessibilitySizes() throws {
+        let past = try Self.height(titleWords: 20, textSize: .accessibility1)
+        #expect(try Self.height(titleWords: 40, textSize: .accessibility1) > past, "a longer title takes more lines")
     }
 
     @Test("Removing a compact card's preview runs the app's action, written at info")
