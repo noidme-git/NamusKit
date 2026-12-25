@@ -23,7 +23,7 @@ copy written by hand:
 | saved listings | NamusKitNostr's `ListEvent`, kind 10003, with private items |
 | photo authorizations | NamusKitNostr's `BlossomClient`, kind 24242 |
 | geohash cells | NamusKitPlaces' `Geohash.chain(lengths:)` and `Geohash.cells(covering:length:limit:)` |
-| saved searches' queries | NamusKitListings' `ListingQuery.normalized(locale:)`, with no locale, as JSON |
+| saved searches' watches | NamusKitPlacesNostr's `AreaWatchRegistrar`: the `area-watch` relay vectors |
 
 ### Write policy
 
@@ -68,22 +68,31 @@ order and `limit`; a search index of its own (NIP-50) is optional and the adapte
 
 ### Saved-search matcher
 
-A person hears of new listings for a saved search while the app is closed only from a matcher beside the relay, which
-pushes when one matches. The adapter doesn't register searches with one: it answers saved searches as
-`ListingsError.unsupported`, so they stay on the phone, which checks them when the app refreshes. A matcher meets
-this contract with the phone:
+A person hears of new listings for a saved search while the app is closed from a matcher beside the relay, which
+pushes to the phone when a listing is what one of its watches asks for. The service keeps saved searches on the
+phone, answering them as `ListingsError.unsupported`, and the app keeps one watch with the matcher for each search
+whose alerts are on, through NamusKitPlacesNostr's `AreaWatchRegistrar`. The `area-watch` relay vectors and their
+contract give the watch's requests, the matcher's answers and what a watch matches, for any feed of area posts; for a
+marketplace, the matcher meets that contract with the phone:
 
-- **Registering.** The phone sends the search's query in the kit's canonical form, `ListingQuery.normalized(locale:)`
-  with no locale, as JSON; its alert frequency, as they come, daily or weekly (`SavedSearch.Alerts`); a push pass
-  sealed for the app's push relay, which the matcher hands on and can't open; and an expiry no more than 30 days off,
-  which the matcher refuses past that. The matcher answers with a registration identifier of its own.
-- **Renewing and removing.** The phone renews a registration before it expires, and removes it when the person
-  deletes the search or turns its alerts off. One that isn't renewed ends at its expiry.
-- **What it learns.** The query, its frequency and the sealed pass, and no more: not the search's name, which is the
-  person's own words, nor who saved it.
-- **Matching.** It matches each new listing the relay serves as the adapter matches on the phone: the category or one
-  under it, the area, every word, the attributes and the price. It pushes no more often than the frequency allows,
-  for listings newer than its last push, and never for one listing twice.
+- **Registering.** A watch is put at an identifier the app chooses under the matcher's endpoint, with a NIP-98
+  credential signed by the watches' owner. It holds only what a filter needs: the geohash cells covering the search's
+  area, from length 3 to 6; its category's topic and the labels of the price bands it reaches, as NamusKitListings'
+  `ListingIndexing` gives them, under the format's ``ListingEventFormat/labelNamespace``, when it has them; the
+  format's ``ListingEventFormat/kind``; the least time between two alerts, from its alert frequency; a push pass
+  sealed for the app's push relay, which the matcher hands on unread; and the watch's end, at most 30 days on. The
+  search's words, attributes and price ranges never leave the phone. Putting a watch again replaces it.
+- **Renewing and removing.** The phone puts each watch again before it ends, and removes it when the person deletes
+  the search or turns its alerts off. A watch that isn't renewed ends.
+- **Matching.** A listing matches a watch when it's filed in one of its cells, is of one of its kinds, and has one of
+  its topics and one of its labels under its namespace, each unless the watch has none. The matcher pushes no more
+  often than the watch's quiet period allows, and its push says how many listings matched and no more: the phone
+  checks the whole search on the device and words the notification itself.
+- **What it learns.** For each device, the areas, categories and price bands its person searches, how often each
+  search may alert, and when each watch is put and removed; not a search's name, words or exact prices. A key of the
+  watches' own keeps them apart from the person's posts by key only: the matcher still sees the device's network
+  address on each request, as the relay beside it does on each post, unless the app sends the requests through a
+  private network route, and the push relay, which opens the pass, knows the device it reaches.
 
 ### Moderation
 
