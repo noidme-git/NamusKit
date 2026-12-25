@@ -179,7 +179,9 @@ public actor AreaListingService: ListingService {
     ///   - store: Where the journal is kept.
     ///   - directory: The journal's directory in `store`; "area-listings" by default.
     ///   - regions: The cells of a region a search names by its code, or nil to search everywhere and check each
-    ///     listing's region on the device; by default a geohash's text is its one cell.
+    ///     listing's region on the device; by default a geohash's text is its one cell
+    ///     (``ListingIndexing/cells(ofRegion:)``). A search reads only those of a region's cells that listings are
+    ///     filed in, of length 3 to 6.
     ///   - hiding: Whether a listing is kept out of every search and read; none is by default.
     ///   - moderation: The marketplace's decisions on the listings with these identifiers; nil for none.
     ///   - savedListings: Where the person's saved listings are kept, across their devices; nil, the default, leaves
@@ -195,9 +197,7 @@ public actor AreaListingService: ListingService {
         photos: (any PhotoHost)? = nil,
         store: some FileStore,
         directory: String = "area-listings",
-        regions: @escaping @Sendable (String) -> AreaCover? = { code in
-            Geohash(rawValue: code).map { AreaCover(cells: [$0]) }
-        },
+        regions: @escaping @Sendable (String) -> AreaCover? = ListingIndexing.cells(ofRegion:),
         hiding: @escaping @Sendable (Listing) -> Bool = { _ in false },
         moderation: (@Sendable (Set<Listing.ID>) async -> [Listing.ID: ModerationDecision])? = nil,
         savedListings: (any SavedListingsSync)? = nil,

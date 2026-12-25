@@ -103,22 +103,18 @@ extension AreaListingService {
         return cursor
     }
 
-    /// The cells a search reads, and the query the device checks what they hold against: the cells covering the
-    /// circle around a point, whose listings the device checks by distance; a region's own cells, which are the
-    /// region, so its listings need no region code; or everywhere, for a region the app doesn't know, whose code the
-    /// device checks, or no area at all.
+    /// The cells a search reads, as the indexing gives them (``ListingIndexing/cover(of:budget:snappingTo:regions:)``),
+    /// and the query the device checks what they hold against: the cells covering the circle around a point, whose
+    /// listings the device checks by distance; a region's own cells, which are the region, so its listings need no
+    /// region code; or everywhere, for a region with no cells listings are filed in, whose code the device checks, or
+    /// no area at all.
     private func reading(_ query: ListingQuery) -> (cover: AreaCover, check: ListingQuery) {
-        switch query.area {
-        case .around(let center, let radius):
-            return (AreaCover(Region(center: center, radius: radius), budget: policy.cellBudget), query)
-        case .region(let code):
-            guard let cover = regions(code) else { return (.everywhere, query) }
-            var check = query
+        let cover = indexing.cover(of: query, budget: policy.cellBudget, regions: regions)
+        var check = query
+        if case .region = query.area, !cover.isEverywhere {
             check.area = nil
-            return (cover, check)
-        case nil:
-            return (.everywhere, query)
         }
+        return (cover, check)
     }
 
     /// `listings`, newest first as read, in the order `query` asks for: by price, with those not priced in the

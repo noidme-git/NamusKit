@@ -6,24 +6,12 @@ import NamusKitPlaces
 
 // What the matcher watches for a saved search.
 extension SavedSearchRelayAlerts {
-    /// What the matcher watches for `search`: its area's cells, the topic and labels a search for it is narrowed by,
-    /// and the least time between two alerts; nil when its alerts are off, or it searches everywhere, which no matcher
-    /// watches.
+    /// What the matcher watches for `search`: the cells and the topic and labels a search for it reads, as the
+    /// indexing gives them, and the least time between two alerts; nil when its alerts are off, or it reads
+    /// everywhere, which no matcher watches.
     func watch(of search: SavedSearch) -> Watch? {
         guard let quietPeriod = policy.schedule.interval(for: search.alerts) else { return nil }
-        let cover: AreaCover
-        switch search.query.area {
-        case .around(let center, let radius):
-            cover = AreaCover(
-                Region(center: center, radius: radius),
-                budget: policy.cellBudget,
-                snappingTo: policy.snappingLength
-            )
-        case .region(let code):
-            cover = regions(code) ?? .everywhere
-        case nil:
-            cover = .everywhere
-        }
+        let cover = indexing.cover(of: search.query, budget: policy.cellBudget, snappingTo: policy.snappingLength)
         guard !cover.isEverywhere else { return nil }
         return Watch(cover: cover, query: indexing.narrowing(of: search.query), quietPeriod: quietPeriod)
     }

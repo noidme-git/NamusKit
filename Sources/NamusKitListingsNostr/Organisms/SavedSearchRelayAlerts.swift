@@ -31,9 +31,10 @@ import NamusKitPlacesNostr
 /// Each search whose alerts are on is registered with the matcher through the `AreaWatchRegistrar`, and one removed,
 /// or whose alerts are turned off, is unregistered. A watch holds only what the matcher's filter needs:
 ///
-/// - **Its area's cells.** A search around a point is watched from the point's cell at the policy's
-///   ``Policy/snappingLength``, covered with up to ``Policy/cellBudget`` cells; a search of a region, with the cells
-///   `regions` gives for its code. A search of everywhere isn't watched, since no matcher watches everywhere.
+/// - **Its area's cells**, the cells a search reading pages reads, as `ListingIndexing.cover(of:budget:snappingTo:)`
+///   gives them: around a point, covered from the point's cell at the policy's ``Policy/snappingLength`` with up to
+///   ``Policy/cellBudget`` cells; in a region, its cell, when its code is a cell listings are filed in, of length 3 to
+///   6. A search of everywhere, or of any other region, isn't watched, since no matcher watches everywhere.
 /// - **What narrows it.** Its category's topic and the labels of the price bands it reaches, as
 ///   `ListingIndexing.narrowing(of:)` gives them, which a search reading pages asks a backend for too.
 /// - **Its frequency.** The least time between two alerts, from the policy's ``Policy/schedule``.
@@ -60,8 +61,6 @@ public actor SavedSearchRelayAlerts {
     let indexing: ListingIndexing
     /// The listings' kind.
     private let kind: Event.Kind
-    /// The cells of a region a search names by its code.
-    let regions: @Sendable (String) -> AreaCover?
     /// How watches are made and kept.
     let policy: Policy
     /// Where the registrations are kept, so a relaunch goes on from them.
@@ -102,8 +101,6 @@ public actor SavedSearchRelayAlerts {
     ///   - store: Where the registrations are kept: give the alerts a store only the app can read.
     ///   - storeKey: The key they're kept under.
     ///   - kind: The listings' kind: the format's `ListingEventFormat/kind`, a classified listing (30402) by default.
-    ///   - regions: The cells of a region a search names by its code: the code's own cell when it's a geohash, by
-    ///     default, and nil, which no matcher watches, when it isn't.
     ///   - policy: How watches are made and kept.
     ///   - clock: The clock renewals and tries again wait on.
     ///   - now: The device's time, which watches' ends are dated by.
@@ -119,9 +116,6 @@ public actor SavedSearchRelayAlerts {
         store: any KeyValueStore,
         storeKey: String = "listings-nostr.saved-search-alerts",
         kind: Event.Kind = .classifiedListing,
-        regions: @escaping @Sendable (String) -> AreaCover? = { code in
-            Geohash(rawValue: code).map { AreaCover(cells: [$0]) }
-        },
         policy: Policy = .standard,
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
@@ -132,7 +126,6 @@ public actor SavedSearchRelayAlerts {
         self.registrar = registrar
         self.indexing = indexing
         self.kind = kind
-        self.regions = regions
         self.policy = policy
         self.store = store
         self.storeKey = storeKey
@@ -162,16 +155,16 @@ public actor SavedSearchRelayAlerts {
         }
         var wanted: [(id: SavedSearch.ID, watch: Watch)] = []
         var seen: Set<SavedSearch.ID> = []
-        var everywhere = 0
+        var readingEverywhere = 0
         for search in searches where seen.insert(search.id).inserted {
             if let watch = watch(of: search) {
                 wanted.append((search.id, watch))
             } else if search.alerts != .off {
-                everywhere += 1
+                readingEverywhere += 1
             }
         }
-        if everywhere > 0 {
-            log.debug("Left out \(everywhere) saved search(es) of everywhere, which no matcher watches")
+        if readingEverywhere > 0 {
+            log.debug("Left out \(readingEverywhere) saved search(es) that read everywhere, which no matcher watches")
         }
         self.wanted = wanted
         await runPass()

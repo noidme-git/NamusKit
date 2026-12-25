@@ -114,6 +114,16 @@ struct SavedSearchRelayAlertsTests {
         #expect(requests() == [])
     }
 
+    @Test(
+        "A search of a region whose cell no listing is filed in, shorter than 3 or longer than 6, isn't sent",
+        arguments: ["u2", "u281zxy"]
+    )
+    func aRegionOfNoFilingLengthIsntWatched(_ code: String) async throws {
+        await alerts().sync([Self.search("region", area: .region(code))])
+
+        #expect(requests() == [])
+    }
+
     // MARK: What a watch holds
 
     /// The body of the matcher's `index`th request, as text.

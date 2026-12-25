@@ -1,10 +1,11 @@
 import Foundation
 import NamusKitListings
+import NamusKitPlaces
 import Testing
 
 /// A listing's topics are its category and every one above it, as slugs; its price labels are the bands its price
 /// reaches, from the catalogue's bands or, with no catalogue, the standard 1-2-5 ones; and a search is narrowed by
-/// the bands its span reaches, at most twelve of them.
+/// the bands its span reaches, at most twelve of them; and its area is read as cells listings are filed in.
 struct ListingIndexingTests {
     static let sports = ListingCategory(id: .sample("sports"), title: "Sports")
     static let bicycles = ListingCategory(id: .sample("bicycles"), parentID: sports.id, title: "Bicycles")
@@ -156,5 +157,63 @@ struct ListingIndexingTests {
                 }
             }
         }
+    }
+}
+
+// MARK: Cells
+
+/// The cells a search asks a backend for are cells listings are filed in, from length 3 to 6.
+extension ListingIndexingTests {
+    /// The search of `area`'s cells, as the standard indexing gives them, within a budget of 40.
+    static func cover(_ area: ListingQuery.Area?) -> AreaCover {
+        standard.cover(of: ListingQuery(area: area), budget: 40)
+    }
+
+    @Test(
+        "A region whose code is a cell listings are filed in, from 3 to 6 long, is read as that cell",
+        arguments: ["u28", "u281", "u281z", "u281zx"]
+    )
+    func aRegionIsReadAsItsCell(_ code: String) throws {
+        let cell = try #require(Geohash(rawValue: code))
+
+        #expect(Self.cover(.region(code)) == AreaCover(cells: [cell]))
+    }
+
+    @Test(
+        "A region of a cell no listing is filed in, shorter than 3 or longer than 6, or no cell, is read everywhere",
+        arguments: ["u", "u2", "u281zxy", "u281zxyz", "not a cell"]
+    )
+    func aRegionOfNoFilingLengthIsReadEverywhere(_ code: String) {
+        #expect(Self.cover(.region(code)) == .everywhere)
+    }
+
+    @Test func noAreaIsReadEverywhere() {
+        #expect(Self.cover(nil) == .everywhere)
+    }
+
+    @Test("An app's own region is read as those of its cells listings are filed in")
+    func anAppsRegionKeepsItsCellsOfAFilingLength() throws {
+        let cells = try ["u2", "u28", "u281zxy", "u29"].map { try #require(Geohash(rawValue: $0)) }
+
+        let cover = Self.standard.cover(of: ListingQuery(area: .region("old-town")), budget: 40) { code in
+            code == "old-town" ? AreaCover(cells: cells) : nil
+        }
+
+        #expect(cover == AreaCover(cells: [cells[1], cells[3]]))
+    }
+
+    @Test("A circle is read as cells listings are filed in, made from its point's cell at the snapping length")
+    func aCircleIsReadFromItsPointsCell() throws {
+        let cell = try #require(Geohash(rawValue: "u281z"))
+        let corner = try #require(Coordinate(latitude: cell.bounds.south + 0.001, longitude: cell.bounds.west + 0.001))
+        func cover(around point: Coordinate) -> AreaCover {
+            let query = ListingQuery(area: .around(point, radius: .kilometers(2)))
+            return Self.standard.cover(of: query, budget: 40, snappingTo: 5)
+        }
+
+        // A point near the cell's corner is read as its centre is: the backend learns the cell, not the point.
+        #expect(cover(around: corner) == cover(around: cell.center))
+        #expect(cover(around: corner).cells.allSatisfy { (3...6).contains($0.length) })
+        #expect(!cover(around: corner).isEverywhere)
     }
 }

@@ -35,7 +35,7 @@ extension LogCoverageTests {
         #expect(written(under: Self.alerts) == [
             alertsWrote(.info, "Registered 2 watch(es), 0 of them again, and unregistered 0"),
             alertsWrote(.info, "Registered 1 watch(es), 1 of them again, and unregistered 1"),
-            alertsWrote(.debug, "Left out 1 saved search(es) of everywhere, which no matcher watches")
+            alertsWrote(.debug, "Left out 1 saved search(es) that read everywhere, which no matcher watches")
         ])
         withExtendedLifetime(alerts) {}
     }

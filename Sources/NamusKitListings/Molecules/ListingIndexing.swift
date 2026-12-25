@@ -2,13 +2,14 @@ import Foundation
 import NamusKitPlaces
 
 /// How listings are indexed for a backend that narrows a search by exact values, such as a relay's tags: a listing's
-/// topics, which are its category and every one above it, and its price's labels, the bands its price reaches in the
-/// marketplace's currency.
+/// topics, which are its category and every one above it, its price's labels, the bands its price reaches in the
+/// marketplace's currency, and its place's geohash cells, from length 3 to 6.
 ///
 /// A search sends one topic, its category's, and finds the listings in that category and every one under it. A
-/// search by price sends the labels of the bands its span reaches, when there are few enough, and the device then
-/// checks each listing exactly with ``ListingQuery/matches(_:in:currencyCode:locale:areaTolerance:)``: a listing the
-/// matcher finds by price always shares a label with the search's.
+/// search by price sends the labels of the bands its span reaches, when there are few enough, and a search of an area
+/// the cells covering it, and the device then checks each listing exactly with
+/// ``ListingQuery/matches(_:in:currencyCode:locale:areaTolerance:)``: a listing the matcher finds by price always
+/// shares a label with the search's.
 ///
 /// ```swift
 /// let indexing = ListingIndexing(currencyCode: "EUR", priceBands: catalogue.priceBands)
@@ -16,6 +17,7 @@ import NamusKitPlaces
 /// let labels = indexing.labels(for: listing.content.pricing)            // ["price:EUR:5000"]
 /// let narrowing = indexing.labels(overlapping: query.price ?? .init())  // nil: don't narrow by price
 /// let asked = indexing.narrowing(of: query)                              // what a backend is asked for
+/// let cells = indexing.cover(of: query, budget: 40)                      // and in which cells
 /// ```
 ///
 /// The bands are the catalogue's, which knows the marketplace's prices; with no catalogue, the standard bands
@@ -115,6 +117,55 @@ public struct ListingIndexing: Sendable, Hashable {
             topics: query.categoryID.flatMap(topic(for:)).map { [$0] } ?? [],
             labels: query.price.flatMap(labels(overlapping:)).map(Set.init) ?? []
         )
+    }
+
+    // MARK: Cells
+
+    /// The lengths of the geohash cells a listing is filed in: from 3, about 156 km wide, to 6, about 1.2 km.
+    static let cellLengths = 3...6
+
+    /// The cell a region's `code` names, for a marketplace that names its regions by their cells: the cell whose text
+    /// the code is; nil for a code that isn't a cell's, which names no region.
+    public static func cells(ofRegion code: String) -> AreaCover? {
+        Geohash(rawValue: code).map { AreaCover(cells: [$0]) }
+    }
+
+    /// The cells a search for `query` asks a backend for, among those listings are filed in, of length 3 to 6.
+    ///
+    /// Around a point, they're the cells of one length that cover the circle, made from the point's cell at
+    /// `snappingLength` rather than from the point, at most `budget` of them; in a region, those of the cells
+    /// `regions` gives it that listings are filed in. It's everywhere for a search of no area, a circle too wide for
+    /// the budget, or a region with no such cells, whose listings the device then checks by their region code.
+    ///
+    /// A search reading pages and a saved search's watch both ask for it, so a watch watches the cells the search
+    /// reads.
+    ///
+    /// - Parameters:
+    ///   - query: The search.
+    ///   - budget: The most cells a circle is covered with: `AreaCover.defaultBudget` by default.
+    ///   - snappingLength: The length of the cell a circle's point is snapped to: 6 by default, so a backend learns
+    ///     the point no closer than that cell.
+    ///   - regions: The cells of a region a search names by its code, or nil for a code that names none:
+    ///     ``cells(ofRegion:)`` by default.
+    public func cover(
+        of query: ListingQuery,
+        budget: Int = AreaCover.defaultBudget,
+        snappingTo snappingLength: Int = 6,
+        regions: (String) -> AreaCover? = ListingIndexing.cells(ofRegion:)
+    ) -> AreaCover {
+        switch query.area {
+        case .around(let center, let radius):
+            AreaCover(
+                Region(center: center, radius: radius),
+                budget: budget,
+                lengths: Self.cellLengths,
+                snappingTo: snappingLength
+            )
+        case .region(let code):
+            AreaCover(cells: regions(code)?.cells.filter { Self.cellLengths.contains($0.length) } ?? [])
+        case nil:
+            .everywhere
+        }
     }
 
     // MARK: Helpers
