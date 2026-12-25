@@ -1,0 +1,53 @@
+package render
+
+import "github.com/noidme-git/NamusKit/relay/instance"
+
+// layout is where an instance's files sit on its host: the render's own, the same for every instance but for its
+// name, which instance.Parse keeps to letters, digits, ".", "_" and "-", so it can't climb out of a folder.
+type layout struct {
+	name string
+}
+
+// release is the folder of the instance's programs, in its bin folder, and of the files the render writes for them.
+func (l layout) release() string {
+	return "/opt/relay/" + l.name
+}
+
+// program is the path of one of the instance's programs.
+func (l layout) program(name string) string {
+	return l.release() + "/bin/" + name
+}
+
+// strfryConf is the path of the relay's configuration.
+func (l layout) strfryConf() string {
+	return l.release() + "/strfry.conf"
+}
+
+// policyPlugin is the path of the program strfry runs as its write-policy plugin.
+func (l layout) policyPlugin() string {
+	return l.release() + "/policy-plugin"
+}
+
+// profile is the path of one of the instance's profiles, given by its path in the instance.
+func (l layout) profile(path string) string {
+	return "/etc/relay/" + l.name + "/" + path
+}
+
+// data is the folder module keeps its data in.
+func (l layout) data(module instance.Kind) string {
+	return "/var/lib/" + l.name + "/" + string(module)
+}
+
+// database is the folder the relay keeps its database in, in its data folder.
+func (l layout) database() string {
+	return l.data(instance.Relay) + "/db"
+}
+
+// loopback is the address each module listens on: the host's IPv6 loopback, so only the host reaches a module, the
+// gate and the tunnel through it.
+const loopback = "::1"
+
+// onHost is where a file at path on the host goes under the folder a render is written to.
+func onHost(path string) string {
+	return "host" + path
+}

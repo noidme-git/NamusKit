@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "read": [{"kinds": [1059, 21059], "who": "recipient"}, {"who": "login"}],
+  "write": [{"kinds": [1059, 21059], "who": "login"}, {"who": "author"}],
+  "budget": {
+    "connectionsPerNetwork": 30,
+    "subscriptionsPerConnection": 30,
+    "filtersPerRequest": 40,
+    "valuesPerFilter": 64,
+    "maxLimit": 400,
+    "readsPerNetwork": {"count": 60, "per": "20s"},
+    "wraps": {"kinds": [1059], "perLogin": {"count": 30, "per": "1h"}}
+  }
+}

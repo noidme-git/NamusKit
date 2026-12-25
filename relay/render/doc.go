@@ -1,0 +1,32 @@
+// Package render renders the files that run an instance (package instance) on its host, from the instance and the
+// profiles it names. Render gives each file with the path it goes to under the folder a render is written to: under
+// host/, the files the instance's host runs it with, each at its own path on the host, so the folder holds what the
+// host's root gains; the render never writes, copies or starts anything itself.
+//
+// It renders, for an instance that runs a relay, the relay's configuration, strfry.conf, and, when the instance runs a
+// write policy, the plugin strfry runs it through: a script that runs relay-policy with the policy's profile and its
+// state folder, as strfry runs a plugin by its path alone. Each module listens on the host's IPv6 loopback alone.
+//
+// Every instance's files sit in one layout on its host, the render's own, with the instance's name in each path:
+//
+//   - /opt/relay/<name>/bin holds the programs, strfry and these packages' commands, which the build step puts there;
+//   - /opt/relay/<name> holds the files the render writes for the programs, such as strfry.conf;
+//   - /etc/relay/<name> is the instance's folder as its operator keeps it: the instance file, its profiles and their
+//     lists, which the deploy step puts there, so a profile sits at /etc/relay/<name>/<its path in the instance>;
+//   - /var/lib/<name>/<module> is each module's data folder; the relay keeps its database in its db folder.
+//
+// The relay keeps no less than its profiles publish, and refuses nothing its write policy takes. So its caps on a read
+// are the gate's budget's (the most events a filter is served, subscriptions a connection holds and filters a request
+// holds), or strfry's own where the instance runs no gate or the budget leaves one off. And its bounds on an event (how
+// old and how far ahead it is dated, its tags, the size of its tag values and its own) are the loosest the write
+// policy gives the kinds it takes, where it bounds every one of them; where it leaves a kind unbounded, the larger of
+// strfry's own bound and the loosest it gives, so the relay refuses no event the policy would take within a bound it
+// gives. strfry bounds how old an ephemeral kind's event is apart from the rest, so each of those two is the bound of
+// the kinds of its class the policy takes. A kind is taken when every kinds rule takes it, and every kind when the
+// policy has none; a kind's bound is the strictest of those its rules give it. A message may be twice the largest
+// event, as strfry's own sizes have it, and never less than strfry's own. The relay logs no event and no request.
+//
+// It reads the profiles through the folder it's given, and works on values: no other I/O, no clock and no logging.
+//
+// Level: molecule.
+package render
