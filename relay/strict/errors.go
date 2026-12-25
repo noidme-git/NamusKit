@@ -14,8 +14,9 @@ const (
 	// KeyInAnotherCase is a key that names a field only in another case, or with a letter Unicode folds to one of
 	// the field's, such as the Kelvin sign for a k. encoding/json would take it.
 	KeyInAnotherCase Problem = "key in another case"
-	// DuplicateKey is a key given twice in one object, at any depth, even where any key may go; and in a map with
-	// integer keys, one integer given twice, however it's written, as 1 and 01.
+	// DuplicateKey is a key given twice in one object, at any depth, even where any key may go; and in a map, a key
+	// the map holds as one it holds already: one integer written two ways, as 1 and 01, or two texts the key type's
+	// own decoder reads as one key, as one that takes a day's name in any case reads Mon and mon.
 	DuplicateKey Problem = "key given twice"
 	// MissingVersion is a file whose top-level object has no "v", its format's version.
 	MissingVersion Problem = `no "v"`
