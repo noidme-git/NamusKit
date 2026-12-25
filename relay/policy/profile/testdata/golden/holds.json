@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "reasons": {"held": "waiting for a moderator"},
+  "rules": [
+    {"rule": "note", "options": {"id": "first", "answer": "hold"}},
+    {"rule": "note", "options": {"id": "second", "answer": "hold"}}
+  ]
+}
