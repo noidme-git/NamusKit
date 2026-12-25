@@ -215,7 +215,12 @@ extension RelayPool {
     /// cancelled.
     private func storedEvents(on url: URL, matching filters: [Filter]) async -> [Event]? {
         guard let subscription = try? await subscribe(
-            to: filters, on: [url], id: nil, resume: nil, dropsExpiredEvents: false
+            to: filters,
+            on: [url],
+            id: nil,
+            resume: nil,
+            dropsExpiredEvents: false,
+            storedEventsTimeout: configuration.storedEventsTimeout
         ) else { return nil }
         defer { unsubscribe(subscription) }
         var events: [Event] = []
