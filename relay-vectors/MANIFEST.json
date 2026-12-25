@@ -31,9 +31,9 @@
       "sha256": "d691c35b0aa1bfb1131fc9bb9de7432a0da9c76c9490cf136e249fd381f9144b"
     },
     "http-auth": {
-      "cases": 6,
+      "cases": 7,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "5eaa9a45b418d4d97fbbb0f7358794e8d58022b542f529e30709a514193d32ee"
+      "sha256": "19d1fd58dd30ce5e2459fe579adba006007b9b64cdd9911c011a50c292c7509b"
     },
     "labels": {
       "cases": 19,
