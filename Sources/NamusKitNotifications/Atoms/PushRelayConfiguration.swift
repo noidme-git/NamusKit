@@ -103,7 +103,7 @@ public struct PushRelayConfiguration: Sendable {
 
     /// Whether `name` is an app's ID as relays name apps: a lowercase ASCII letter, then up to 31 lowercase letters,
     /// digits and "-".
-    private static func isAppID(_ name: String) -> Bool {
+    static func isAppID(_ name: String) -> Bool {
         let bytes = Array(name.utf8)
         guard let first = bytes.first, (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(first),
               bytes.count <= longestAppID else { return false }

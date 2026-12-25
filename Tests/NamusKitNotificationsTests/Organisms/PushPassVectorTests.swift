@@ -132,7 +132,7 @@ struct PushPassVectorTests {
             "public-pass-longest",
             classes: 0b0001_0000,
             alert: 96,
-            appID: "example." + String(repeating: "x", count: 56)
+            appID: "example-" + String(repeating: "x", count: 24)
         )
     ]
 
@@ -332,5 +332,20 @@ struct PushPassVectorTests {
             )
         ]
         try RelayVectors.check(area: "push-passes", passes + sets + pushes)
+    }
+}
+
+// MARK: The public passes' app names
+
+extension PushPassVectorTests {
+    @Test(arguments: passSamples.filter { $0.appID != nil })
+    func eachPublicPassNamesItsAppAsRelaysNameApps(_ sample: PassSample) throws {
+        #expect(PushRelayConfiguration.isAppID(try #require(sample.appID)))
+    }
+
+    @Test func theLongestPublicPassNamesItsAppInThe32BytesRelaysAllow() throws {
+        let longest = try #require(Self.passSamples.first { $0.name == "public-pass-longest" })
+
+        #expect(longest.appID?.utf8.count == 32)
     }
 }
