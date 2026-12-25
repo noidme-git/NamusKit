@@ -248,12 +248,67 @@ func TestATakedownStepForAModuleTheInstanceDoesntRunIsSkipped(t *testing.T) {
 			for index, step := range plan.Steps {
 				kinds = append(kinds, step.Kind)
 				at := slices.IndexFunc(full.Steps, func(s plans.Step) bool { return s.Kind == step.Kind })
-				if at < 0 || !reflect.DeepEqual(step, full.Steps[at]) {
-					t.Errorf("step %d = %+v; a step the instance runs is as every module's plan has it", index, step)
+				if at < 0 {
+					t.Errorf("step %d = %+v; every module's plan has no step of its kind", index, step)
+					continue
+				}
+				want := full.Steps[at]
+				if want.Kind == plans.KindSeal && !slices.Contains(test.instance.Modules, plans.ModuleBlob) {
+					want.Blobs = nil
+				}
+				if !reflect.DeepEqual(step, want) {
+					t.Errorf("step %d = %+v\nwant     %+v: a step the instance runs is as every module's plan has it, "+
+						"but for a blob, whose bytes only a blob server keeps", index, step, want)
 				}
 			}
 			if !slices.Equal(kinds, test.want) {
 				t.Errorf("kinds = %v\nwant    %v", kinds, test.want)
+			}
+		})
+	}
+}
+
+func TestAStepLeftNamingNothingTheInstanceKeepsIsSkipped(t *testing.T) {
+	noBlobServer := vanishInstance()
+	noBlobServer.Modules = []plans.Module{plans.ModulePolicy, plans.ModuleSearch, plans.ModulePush}
+	request := vanishRequest(t, thisRelay)
+	key := request.PubKey
+	address := "30402:" + key + ":desk-2"
+	keptBlob := cases.Case{ID: "report-7", Kind: cases.Report, Reason: "fraud",
+		Subject: cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}}
+	keptAddress := cases.Case{ID: "report-9", Kind: cases.Report, Reason: "fraud",
+		Subject: cases.Subject{Type: cases.SubjectAddress, Value: address}}
+	tests := []struct {
+		name    string
+		planner interface {
+			Plan(plans.Instance) (plans.Plan, error)
+		}
+		want []plans.Step
+	}{
+		{"a blob's takedown seals nothing",
+			plans.Takedown{Case: reportCase(cases.Subject{Type: cases.SubjectBlob, Value: sampleBlob}, true),
+				Photos: []plans.Photo{{Hash: sampleBlob, URLs: []string{sampleURL}}}},
+			nil},
+		{"a vanishing seals a kept case's address, and nothing for its blob",
+			plans.Vanish{Case: rightsCase(key), Request: request, Keep: []cases.Case{keptBlob, keptAddress}},
+			[]plans.Step{{Kind: plans.KindSeal, Ticket: cases.TicketNumberOf("report-9").String(),
+				Addresses: []string{address}}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			plan, err := test.planner.Plan(noBlobServer)
+			if err != nil {
+				t.Fatalf("Plan: %v, want a plan that skips what only a blob server keeps", err)
+			}
+			var seals []plans.Step
+			for _, step := range plan.Steps {
+				if step.Kind == plans.KindSeal {
+					seals = append(seals, step)
+				}
+			}
+			if !reflect.DeepEqual(seals, test.want) {
+				t.Errorf("seals = %+v\nwant    %+v: with no blob server, there are no blob's bytes to seal",
+					seals, test.want)
 			}
 		})
 	}

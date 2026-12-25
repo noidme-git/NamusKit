@@ -14,7 +14,7 @@ type Instance struct {
 	// the relays it's meant for.
 	Relays []string
 	// Modules are the modules the instance runs beside its relay and its moderation worker. A plan leaves out a
-	// step for a module it doesn't run.
+	// step for a module it doesn't run, and a seal's blobs when it runs no blob server.
 	Modules []Module
 	// Labels is how it labels its moderators' decisions in public.
 	Labels Labels
@@ -57,10 +57,23 @@ func (in Instance) runs(module Module) bool {
 	return module == "" || slices.Contains(in.Modules, module)
 }
 
-// only is the steps the instance runs, in their order: a step for a module it doesn't run is left out, so it's
-// skipped, not failed.
+// only is the steps the instance runs, in their order, each as it runs it: a step for a module it doesn't run is
+// left out, so it's skipped, not failed; and so are a seal's blobs on an instance with no blob server, which alone
+// keeps a blob's bytes, with a seal that names nothing else.
 func (in Instance) only(steps []Step) []Step {
-	return slices.DeleteFunc(steps, func(s Step) bool { return !in.runs(s.module()) })
+	var kept []Step
+	for _, step := range steps {
+		if step.Kind == KindSeal && !in.runs(ModuleBlob) {
+			step.Blobs = nil
+			if len(step.Events)+len(step.Addresses)+len(step.Keys) == 0 {
+				continue
+			}
+		}
+		if in.runs(step.module()) {
+			kept = append(kept, step)
+		}
+	}
+	return kept
 }
 
 // labels reports whether the instance labels in public.

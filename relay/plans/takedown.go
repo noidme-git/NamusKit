@@ -48,7 +48,7 @@ type targets struct {
 }
 
 // Plan is the takedown's plan on the instance in. Its steps, in order, leaving out those for a module the instance
-// doesn't run:
+// doesn't run, and a seal's blobs on one with no blob server:
 //
 //  1. deny: ban the event's ID and its address, or the address, the key or the blob, then the hashes of the photos
 //     that go, and the author's key when BanAuthor asks; first, so a copy sent again is refused while the rest runs;

@@ -30,7 +30,7 @@ type Vanish struct {
 }
 
 // Plan is the vanishing's plan on the instance in. Its steps, in order, leaving out those for a module the instance
-// doesn't run:
+// doesn't run, and a seal's blobs on one with no blob server:
 //
 //  1. deny: a vanished ban of the key, first, so nothing the key published up to the request is taken again, while
 //     the rest runs or after. It's dated a second after the request, since the ban list refuses only events dated
