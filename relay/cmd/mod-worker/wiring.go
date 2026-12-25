@@ -25,6 +25,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/notices"
 	"github.com/noidme-git/NamusKit/relay/plans"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/rights"
 	"github.com/noidme-git/NamusKit/relay/sealed"
@@ -36,7 +37,7 @@ import (
 // relay's store, as the executor changes it; the channel its clocks' alerts go by; the clock; randomness; and where it
 // counts and logs. The program makes them from its configuration, and a test makes fakes.
 type parts struct {
-	link      relayLink
+	link      relaylink.Link
 	publisher publisher
 	store     executor.Relay
 	notifier  notifier // tells the staff of the alerts the clocks raise
@@ -169,10 +170,7 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	o.closers = slices.Insert(o.closers, 0, material.Close)
 	reportBox := wrap.NewMailbox(keys.report, p.random, p.clock.Now, wrap.Options{})
 	operatorBox := wrap.NewMailbox(keys.operator, p.random, p.clock.Now, wrap.Options{})
-	stored := p.link.stored
-	if stored == nil {
-		stored = p.link.live
-	}
+	stored := p.link.StoredEvents()
 	options := intake.Options{Mailbox: reportBox, Catalogue: func() intake.Catalogue { return catalogue },
 		Cases: caseStore{journal: book, by: intakeActor}, Material: materialStore{store: material, by: intakeActor},
 		Now: p.clock.Now, Limits: intake.DefaultLimits(), Random: p.random}
@@ -194,7 +192,7 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 	}
 	o.closers = slices.Insert(o.closers, 0, drafts.Close)
 	o.steps = steps{cases: book, material: material, notices: words, operator: keys.operator,
-		publisher: p.publisher, read: p.link.storedReader(follow.Options{Clock: p.clock, Random: p.random,
+		publisher: p.publisher, read: storedReaderOf(p.link, follow.Options{Clock: p.clock, Random: p.random,
 			Log: p.log}), stored: stored, tally: p.tally}
 	targets := executor.Targets{Relay: p.store, Bans: banfile.NewWriter(s.config.Bans, p.log), Cases: book,
 		Runners: o.steps.runners()}
@@ -209,7 +207,7 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 		return nil, err
 	}
 	o.closers = slices.Insert(o.closers, 0, resume.Close)
-	o.reports, err = p.link.follower(reportsTo(reportBox.PublicKey()), follow.Options{Resume: resume, Clock: p.clock,
+	o.reports, err = p.link.Follower(reportsTo(reportBox.PublicKey()), follow.Options{Resume: resume, Clock: p.clock,
 		Random: p.random, Log: p.log})
 	if err != nil {
 		return nil, err
@@ -219,7 +217,7 @@ func openWorker(s setting, keys workerKeys, p parts) (_ *opened, err error) {
 		return nil, err
 	}
 	o.closers = slices.Insert(o.closers, 0, vanishResume.Close)
-	o.vanishes, err = p.link.follower(vanishRequests(), follow.Options{Resume: vanishResume, Clock: p.clock,
+	o.vanishes, err = p.link.Follower(vanishRequests(), follow.Options{Resume: vanishResume, Clock: p.clock,
 		Random: p.random, Log: p.log})
 	if err != nil {
 		return nil, err

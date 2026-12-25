@@ -143,7 +143,7 @@ func serve(ctx context.Context, path string, clock systemClock, log func(line st
 	if err != nil {
 		return err
 	}
-	link, err := s.config.Relay.link(clock)
+	link, err := s.config.Relay.Open(clock)
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func serve(ctx context.Context, path string, clock systemClock, log func(line st
 	}
 	go tally.Run(ctx)
 	o, err := openWorker(s, keys, parts{link: link, publisher: socketPublisher{url: s.config.Relay.URL,
-		dial: s.config.Relay.dialOptions(clock), clock: clock, wait: publishWait}, store: store, notifier: alerts,
+		dial: s.config.Relay.DialOptions(clock), clock: clock, wait: publishWait}, store: store, notifier: alerts,
 		clock: clock, random: rand.Reader, tally: tally, log: log})
 	if err != nil {
 		return err

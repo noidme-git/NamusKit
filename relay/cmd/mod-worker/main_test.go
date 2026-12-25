@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
@@ -36,7 +37,8 @@ func TestTheCommandTakesOneConfiguration(t *testing.T) {
 // instance names are each refused when they break their rules, saying where: a version the worker doesn't read, a
 // file the configuration doesn't name, a store command on a relative path, an instance with no moderation module, a
 // profile with no catalogue, a time zone that isn't one, alerts that name no webhook or no rota, so no clock is
-// missed with no one told, and a staff channel's socket on a relative path, which its bridge wouldn't find.
+// missed with no one told, a relay with no way to read its stored events, and a staff channel's socket on a relative
+// path, which its bridge wouldn't find.
 func TestTheSettingIsReadStrictly(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -60,6 +62,8 @@ func TestTheSettingIsReadStrictly(t *testing.T) {
 			``}}, "$.alerts.webhook.url", noWebhook},
 		{"alerts with no rota", edit{"moderation.json", []string{`"rota": "rota.json", `, ``}}, "$.alerts.rota",
 			noPath},
+		{"a relay with no way to read its stored events", edit{"mod-worker.json",
+			[]string{`, "socketOnly": true}`, `}`}}, "$.relay.scan", relaylink.NoScan},
 		{"a staff channel's socket on a relative path", edit{"mod-worker.json",
 			[]string{`"drafts": `, `"control": {"socket": "staff.sock"}, "drafts": `}}, "$.control.socket",
 			socketNotAbsolute},

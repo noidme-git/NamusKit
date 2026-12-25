@@ -12,6 +12,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/holds"
 	"github.com/noidme-git/NamusKit/relay/instance"
 	"github.com/noidme-git/NamusKit/relay/plans"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
@@ -28,8 +29,10 @@ type workerConfig struct {
 	// moderation module gives the folder the worker keeps its stores in, its profile, and how long its cases' material
 	// and its evidence are kept.
 	Instance string `json:"instance"`
-	// Relay is the relay the worker follows and publishes to.
-	Relay relayConfig `json:"relay"`
+	// Relay is the relay the worker follows and publishes to (package relaylink). Read over its socket, the stored
+	// gift wraps of a crowded second would stop at the relay's cap on a read, and a report wrapped past it would go
+	// unanswered, and stay on the relay until its wrap is pruned: so a relay with a scan is read through it.
+	Relay relaylink.Config `json:"relay"`
 	// Store is the command the executor changes the relay's store with, as package executor's Strfry runs it: the
 	// binary's absolute path, then the arguments it takes before its own, such as the relay's configuration.
 	Store []string `json:"store"`
@@ -133,7 +136,7 @@ func readConfig(path string) (workerConfig, error) {
 	case !filepath.IsAbs(c.Store[0]):
 		refusals.Refuse("$.store[0]", notAbsolute)
 	}
-	c.Relay.check("$.relay", &refusals)
+	c.Relay.Check("$.relay", &refusals)
 	if c.Export != nil {
 		c.Export.check("$.export", &refusals)
 	}

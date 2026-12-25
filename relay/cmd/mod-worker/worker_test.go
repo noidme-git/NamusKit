@@ -20,6 +20,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/intake"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/relaylink"
 	"github.com/noidme-git/NamusKit/relay/sealed"
 	"github.com/noidme-git/NamusKit/relay/spool"
 	"github.com/noidme-git/NamusKit/relay/testkit"
@@ -341,7 +342,7 @@ func (r *running) open(t *testing.T) error {
 		t.Fatalf("notifierFor: %v", err)
 	}
 	r.reportKey = keys.report.PublicKey()
-	r.opened, err = openWorker(s, keys, parts{link: relayLink{live: r.source}, publisher: r.publisher,
+	r.opened, err = openWorker(s, keys, parts{link: relaylink.Link{Live: r.source}, publisher: r.publisher,
 		store: r.store, notifier: alerts, clock: r.clock, random: testkit.Random("worker"), tally: r.tally,
 		log: r.log.add})
 	return err
