@@ -169,6 +169,12 @@ func TestEachSourceRefuses(t *testing.T) {
 		{"a report under a draft's name", func(t *testing.T, f *fixture) (intake.Result, error) {
 			return f.intake.Wrap(ctx, wrapped(t, itemReport(draftID(t, blobDraft()))), intake.Origin{})
 		}, intake.ReservedID},
+		{"a report under a data-rights request's name", func(t *testing.T, f *fixture) (intake.Result, error) {
+			return f.intake.Wrap(ctx, wrapped(t, itemReport("rights/vanish/"+photo)), intake.Origin{})
+		}, intake.ReservedID},
+		{"a public report under a data-rights request's name", func(t *testing.T, f *fixture) (intake.Result, error) {
+			return f.intake.Public(ctx, signed(t, itemReport("rights/export/"+photo)), intake.Origin{})
+		}, intake.ReservedID},
 		{"a draft its contract refuses", func(t *testing.T, f *fixture) (intake.Result, error) {
 			draft := blobDraft()
 			draft.ReasonID = "Blob Report"
