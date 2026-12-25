@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("invalid: यह विज्ञापन मान्य नहीं है")

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"ids\":[],\"authors\":[\"7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e\"],\"kinds\":[0,65535],\"#e\":[],\"#p\":[\"7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e\"],\"#Z\":[\"\",\"\\u0000\"],\"#a\":[\"30023:7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e:\"],\"since\":0,\"until\":9007199254740991,\"limit\":9007199254740991,\"search\":\"\\u2028<&>\"}")
