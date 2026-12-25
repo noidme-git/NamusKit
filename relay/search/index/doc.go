@@ -16,7 +16,8 @@
 // filter's, as nostr.Filter.Matches checks an event's, on the tags a document keeps (t, g and l), so no document meets
 // a condition on another tag; one of the area's cells; a price in the range, both ends included; and a label giving
 // each spec's value, or a whole number in its range. Search gives no more than the filter's limit; Count counts every
-// document found.
+// document found. A document its builder hides, such as a sold listing, stays held, and a query finds it only when
+// it includes its status (include:sold).
 //
 // A document that gives an expiration (NIP-40) goes at it, on the clock the index is made with: the documents that
 // expire sit in a min-heap, the first to expire on top, and each call first drops those whose time has come, at it

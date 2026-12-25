@@ -68,10 +68,13 @@ func (x *Index) tagged(name string, values []string) postings {
 	return nil
 }
 
-// matches reports whether e meets every condition of q: its fields hold each of words, q's lookups, and each of
-// q's phrases in a row in one field; it meets q's filter; it lies in q's area, its price in q's range, and its labels
-// give what q's specs ask.
+// matches reports whether e meets every condition of q: it isn't hidden, or q includes its status; its fields hold
+// each of words, q's lookups, and each of q's phrases in a row in one field; it meets q's filter; it lies in q's
+// area, its price in q's range, and its labels give what q's specs ask.
 func (x *Index) matches(e *entry, q query.Query, words []string) bool {
+	if e.doc.Hidden && !slices.Contains(q.Include, e.doc.Status) {
+		return false
+	}
 	for _, word := range words {
 		if !x.words[word].holds(e) {
 			return false
