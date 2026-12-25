@@ -494,6 +494,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitCoreTesting:** `RelayVectors.check(area:_:environment:filePath:)`, the one writer of the relay vectors: it
   checks the cases a kit's suite makes for one area against the committed file, naming those that differ, and writes the
   file only in a run that sets `NAMUSKIT_WRITE_RELAY_VECTORS=1` (d18b22348).
+- **NamusKitUITesting:** views drawn off screen on iOS the way the system draws them, in a window, so the kits'
+  drawing tests run on an iPhone simulator (3a56c08e6, 48e3d71a4, 4fe44be4c, 8d084b502).
 - **NamusKitUIGallery:** samples of offer cards in every state and in a bubble, the offer entry sheet, thread rows about
   a subject, the marks after a person's name, the preview menu, provider verifications, capture modes, an address form's
   labels, money, area and year fields, labelled inputs, products and deals priced by a range or per period, a ring on a
@@ -1075,6 +1077,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitCore:** a duration longer than an `Int64` of whole seconds, such as one a crafted media file's header can
   give, no longer stops the app when a kit converts it to milliseconds or seconds; it counts as the longest time instead
   (527d78ebf).
+- **NamusKitCore:** a kit's service and a screen reading its state no longer freeze when the screen stops reading just
+  as the state changes, for example when a listing's chat closes while its listings update (abc083e0f).
 - **NamusKitAPI:** `SwitchableRoute` passes on the changes its direct and private routes signal, as
   `NetworkRoute.changes()` promises: each change while a session it handed out took that route since the last change, so
   a custom route's change is no longer lost inside a `SwitchableRoute` or `PrivateNetwork`'s `direct:` route
@@ -1084,6 +1088,9 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   time (501c6d3fa).
 - **NamusKitRealtime:** the test sample in Getting Started waits for the connection before each step and hands over to
   the new network, instead of waiting forever (fd41ad714).
+- **NamusKitRealtime:** a connection says it's connecting before its socket opens, and its retry, its retry after a
+  handover and the old socket's drain wait from when they're set, however late their task starts (01118b970,
+  89d32bfa1).
 - **NamusKitNostr:** a subscription made, or an event sent, while a relay moves to a new connection on another network
   is no longer lost: the new connection takes over once its setup ends, with what was made meanwhile, and the old
   connection's challenges and refusals no longer undo its login, so what the old one refused goes again on the new one.
@@ -1157,6 +1164,20 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
 - **NamusKitUI:** `CouponField` tells VoiceOver when the app turns an applied code into a refused one outside a check,
   such as when a cart falls below the code's minimum: the kit's reason is announced once, or VoiceOver moves to the
   app's own message, and no haptic plays (c09f70597).
+- **NamusKitUI:** at the largest accessibility text sizes on an iPhone, components no longer cut off or overlap their
+  words. A sort menu's order goes under its symbol, a find bar's position goes above its buttons, a recording bar's top
+  line stacks, an action bar's buttons each take a row, a toast wraps its words and a link card's title shows whole. A
+  searchable list's title and search, a sheet's header, the header of a screen over media, such as a call's, and a
+  place picker's search scroll instead of being cut off (b07ef9025, afe5d233c, 0c6de072b, 9dda17356, 974e1ebb9,
+  59bab00e4, a2a354287, b9582782d, 14d5297a7, ebf83ab11, 766bf1cae, 2b8814bc5).
+- **NamusKitUI:** Hindi, Tamil and Telugu marks above and below the line keep their room as the text grows, in badges,
+  notices, symbols, stacked lines, swatch tiles and review headers (dc6850863, 2e11b4f91, 13500e94d, 7189d4d2f,
+  192488989, 7e30cd99e).
+- **NamusKitUI:** a rating control's stars stop growing at the second accessibility text size, so all five fit on a
+  phone (f25c14144).
+- **NamusKitUI:** a sheet with no bar draws its content (14d5297a7).
+- **NamusKitUI:** a conversation shows the newest message when its whole timeline fits above the composer (4ef465bcf).
+- **NamusKitUI:** a call's notices keep their room, so its controls show whole at large text sizes (25f6d5672).
 - **NamusKitChatUI:** when two people's messages in one conversation share an identifier, both show, and each is edited
   and removed on its own; a reply quotes the first in history of the messages with the identifier it names (9348122de).
 - **NamusKitChatsUI:** an unnamed group of more than four people is titled with its first four names and how many
