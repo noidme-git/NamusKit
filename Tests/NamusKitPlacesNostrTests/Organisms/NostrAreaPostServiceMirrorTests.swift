@@ -147,6 +147,47 @@ struct NostrAreaPostServiceMirrorTests {
         #expect(await mirror.storedEvents.map(\.kind) == [.deletion])
     }
 
+    // MARK: What the record of a post keeps
+
+    /// The cells of ``ServiceSample/scope(_:)`` that the one record of where a post went names.
+    func cellsRecorded() throws -> [String] {
+        let names = try store.contentsOfDirectory(at: "area-posts/relays")
+        try #require(names.count == 1, "One post was published, so one record is kept")
+        let record = try #require(try store.load("area-posts/relays/\(names[0])"))
+        let text = try #require(String(bytes: record, encoding: .utf8))
+        return ServiceSample.scope().cells.map(\.rawValue).filter { text.contains("\"\($0)\"") }
+    }
+
+    @Test("Signed by one key, a post's record keeps none of its cells, as no cell says who withdraws it")
+    func recordUnderOneSignerKeepsNoCell() async throws {
+        _ = try await service().publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella"))
+
+        #expect(try cellsRecorded().isEmpty)
+    }
+
+    @Test("Signed for each cell, a post's record keeps only its signer's cell, which withdraws it after a relaunch")
+    func recordUnderASignerForEachCellKeepsOnlyItsCell() async throws {
+        let signing = AreaSigning.perCell(length: 5) { cell in
+            FakeSigner(PrivateKey(testSeed: "alice/\(cell.rawValue)"))
+        }
+        // Reads go to the group's first relay, which is sent nothing, so only the record says whose post it is.
+        let reader = InMemoryRelay(url: URL(string: "wss://reader.example.net")!)
+        let relays = RelayGroup([reader, harness.relay])
+        let post = try await harness.service(signing: signing, over: relays)
+            .publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+
+        #expect(try cellsRecorded() == ["u4pru"])
+
+        let relaunched = harness.service(signing: signing, over: relays)
+        try await relaunched.withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw"))
+
+        let deletion = try #require(await harness.relay.storedEvents.first)
+        #expect(await harness.relay.storedEvents.map(\.kind) == [.deletion])
+        #expect(deletion.author == PrivateKey(testSeed: "alice/u4pru").publicKey)
+    }
+
+    // MARK: Data wipe
+
     @Test("A data wipe erases the events being sent and where each post went")
     func dataWipeErasesWhereEachPostWent() async throws {
         let service = service()

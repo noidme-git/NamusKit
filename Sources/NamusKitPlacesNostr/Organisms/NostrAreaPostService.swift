@@ -126,7 +126,8 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
     ///     previews.
     ///   - signing: Who signs the posts: the author of each.
     ///   - store: Where the events being sent and the relays each post went to are kept, so both outlast a relaunch.
-    ///     It holds signed events and relays' URLs: protect its files as the app's own.
+    ///     It holds signed events, relays' URLs and, under signing for each cell, the cells posts were signed for:
+    ///     protect its files as the app's own.
     ///   - directory: The directory of `store` the service keeps them in, one for each feed; "area-posts" by default.
     ///   - configuration: Where it publishes and reads, and how.
     ///   - clock: The clock mining is timed on, when a relay asks for proof of work.
@@ -292,7 +293,7 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
         if draft.persistence == .ephemeral {
             ephemeralIDs.insert(post.id)
         } else {
-            record(holders, kind: unsigned.kind, cell: draft.scope.cell, for: Self.name(of: post))
+            record(holders, kind: unsigned.kind, cell: signing.cell(for: draft.scope), for: Self.name(of: post))
         }
         log.info("Posted \(redacted: post.id.rawValue)\(public: isHeld ? ", held for review" : "")")
         return isHeld ? .held(post) : .posted(post)

@@ -63,14 +63,15 @@ when the post is withdrawn, if that relay keeps no deletions.
 ### Where each post went
 
 The service keeps, in the store it's given, the relays that took each of the person's posts, by its ID or its
-address, with its kind and the cell its signer was chosen for: no content. A withdrawal sends a deletion (NIP-09),
-with an `e` tag for each ID, an `a` tag for each address and a `k` tag for each kind, never a deletion's, to every
-configured relay and every relay recorded for the posts, so it reaches a mirror the app no longer names. A post with no
-record, as when it couldn't be kept or the post was published elsewhere, may be on any mirror, so its deletion goes to
-every one. It's done once each configured relay has the deletion; a relay that didn't answer stays recorded, and the
-next withdrawal of the post tries it again. A withdrawal that can't read where its posts went, such as while the
-device is locked, sends nothing and gives `unavailable`, so it can be tried again. The app's data wipe erases the
-record, and the events being sent, through ``NostrAreaPostService/register(into:)``.
+address, with its kind, and under signing for each cell the cell its signer was chosen for, at the signing length:
+no content, and no finer place. A withdrawal sends a deletion (NIP-09), with an `e` tag for each ID, an `a` tag for
+each address and a `k` tag for each kind, never a deletion's, to every configured relay and every relay recorded for
+the posts, so it reaches a mirror the app no longer names. A post with no record, as when it couldn't be kept or the
+post was published elsewhere, may be on any mirror, so its deletion goes to every one. It's done once each configured
+relay has the deletion; a relay that didn't answer stays recorded, and the next withdrawal of the post tries it again.
+A withdrawal that can't read where its posts went, such as while the device is locked, sends nothing and gives
+`unavailable`, so it can be tried again. The app's data wipe erases the record, and the events being sent, through
+``NostrAreaPostService/register(into:)``.
 
 ### Reading
 

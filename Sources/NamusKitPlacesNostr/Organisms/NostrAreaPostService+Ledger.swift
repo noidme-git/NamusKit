@@ -8,13 +8,14 @@ import NamusKitWire
 
 /// Where each of the person's posts went: the relays that may hold it, by its ID or its address, kept in a file store
 /// so its withdrawal reaches each of them after a relaunch too, even a relay the app has since dropped; with its kind,
-/// for the withdrawal's `k` tag, and the cell its signer was chosen for.
+/// for the withdrawal's `k` tag, and under signing for each cell, the cell its signer was chosen for.
 ///
 /// Each post has a file of its own, named by the SHA-256 of its name, in a NamusKitWire envelope whose form number
 /// comes before the record as JSON. A file in a newer form than this version of the kit reads can't be read, so it's
 /// left as it is and read as no record; one that's damaged reads as no record, and the next save replaces it.
 ///
-/// It's on the device only, for the person's own posts, and holds no content: relays' URLs, a kind and a cell.
+/// It's on the device only, for the person's own posts, and holds no content: relays' URLs, a kind, and a cell only
+/// where one chose the signer, no finer than the signing length.
 struct RelayLedger: Sendable {
     /// What's kept about one post.
     struct Record: Codable, Hashable, Sendable {
@@ -22,7 +23,8 @@ struct RelayLedger: Sendable {
         var relays: Set<URL> = []
         /// The post's kind, by number.
         var kind: Int?
-        /// The cell its signer was chosen for: its scope's finest cell.
+        /// Under signing for each cell, the cell its signer was chosen for, at the signing length; nil under one
+        /// signer, where the post's cells say nothing about who withdraws it.
         var cell: String?
     }
 
@@ -267,12 +269,12 @@ extension NostrAreaPostService {
         }
     }
 
-    /// Adds `relays` to the record under `name`, with the post's kind and cell.
-    func record(_ relays: Set<URL>, kind: Event.Kind, cell: Geohash, for name: String) {
+    /// Adds `relays` to the record under `name`, with the post's kind and the cell it was signed for, if any.
+    func record(_ relays: Set<URL>, kind: Event.Kind, cell: Geohash?, for name: String) {
         var record = (try? loadRecord(name)) ?? RelayLedger.Record()
         record.relays.formUnion(relays)
         record.kind = kind.rawValue
-        record.cell = cell.rawValue
+        record.cell = cell?.rawValue
         save(record, as: name)
     }
 
