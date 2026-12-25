@@ -2,6 +2,8 @@ package reload_test
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -271,6 +273,31 @@ func TestOpenRefuses(t *testing.T) {
 			}
 			if strings.Contains(err.Error(), "secret") {
 				t.Errorf("the refusal %q holds what the file held", err)
+			}
+		})
+	}
+}
+
+func TestDescribeGivesAFilesErrorWithoutItsPath(t *testing.T) {
+	notThere := &fs.PathError{Op: "open", Path: "/srv/relay/profile.json", Err: fs.ErrNotExist}
+	plain := errors.New("a fault the loader found")
+	for _, each := range []struct {
+		name string
+		err  error
+		want string
+		is   error // an error the description still wraps
+	}{
+		{"opening a file", notThere, "open: file does not exist", fs.ErrNotExist},
+		{"renaming one", &os.LinkError{Op: "rename", Old: "/srv/relay/state/journal.new",
+			New: "/srv/relay/state/journal", Err: fs.ErrPermission}, "rename: permission denied", fs.ErrPermission},
+		{"opening one, behind words that name its path", fmt.Errorf("loading /srv/relay/profile.json: %w", notThere),
+			"open: file does not exist", fs.ErrNotExist},
+		{"any other error, as it is", plain, "a fault the loader found", plain},
+	} {
+		t.Run(each.name, func(t *testing.T) {
+			got := reload.Describe(each.err)
+			if got.Error() != each.want || !errors.Is(got, each.is) {
+				t.Errorf("described %q as %q, want %q, wrapping %v", each.err, got, each.want, each.is)
 			}
 		})
 	}

@@ -20,10 +20,10 @@
 // kinds and the catalogue are its configuration's.
 //
 // A program makes the rules with their New functions, or adds them to a profile's Registry with Register, so a
-// profile names them with their options, and the catalogue by its file beside the profile ("file": "@catalogue.json").
+// profile names them with their options. The catalogue is the program's own, its catalogue in force, which it gives
+// Register, never one a profile names.
 //
-// No I/O, no clock and no logging: a rule keeps no state between events, and Register reads the catalogue's file
-// only through the profile it builds.
+// No I/O, no clock and no logging: a rule keeps no state between events, and reads no file.
 //
 // Level: molecule.
 package listing
@@ -44,8 +44,8 @@ const (
 	// BadTag is a tag a rule can't read: for a GeoChain, one a reason can't name as its field; for a MediaURLs, one
 	// other than image and imeta, or one given twice.
 	BadTag strict.Problem = "a tag the rule can't read"
-	// NoCatalogue is a Catalogue or a Price with no catalogue.
-	NoCatalogue strict.Problem = "no catalogue"
+	// NoCatalogue is a Catalogue or a Price with no catalogue: the program has none in force.
+	NoCatalogue strict.Problem = "no catalogue in force"
 )
 
 // rule is what every rule here shares: its ID, the kinds it reads, and how it refuses.

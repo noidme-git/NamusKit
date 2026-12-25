@@ -267,7 +267,7 @@ func TestNewPriceRefusesWhatItCantRun(t *testing.T) {
 	none, below := 0, -1
 	want := strict.Errors{
 		{Path: "$.kinds", Problem: listing.NoKinds},
-		{Path: "$.file", Problem: listing.NoCatalogue},
+		{Path: "$", Problem: listing.NoCatalogue},
 		{Path: "$.currencies", Problem: listing.NoCurrencies},
 		{Path: "$.frequencies[1]", Problem: listing.BadFrequency},
 		{Path: "$.maxDigits", Problem: listing.BadMaxDigits},

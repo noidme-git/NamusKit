@@ -1,0 +1,51 @@
+# The moderation worker of the instance sample, rendered from the instance.
+# Render it again rather than edit it: the next render replaces it.
+
+[Unit]
+Description=sample moderation worker
+Wants=network-online.target
+After=network-online.target sample-relay.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=sample-moderation
+Group=sample-moderation
+Environment=GOTRACEBACK=none
+ExecStart=/opt/relay/sample/bin/mod-worker -config /opt/relay/sample/moderation.json
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+UMask=0077
+MemorySwapMax=0
+LimitNOFILE=65536
+LimitCORE=0
+ReadWritePaths=/var/lib/sample/moderation
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ProtectProc=invisible
+ProcSubset=pid
+RemoveIPC=yes
+PrivateIPC=yes
+
+[Install]
+WantedBy=multi-user.target

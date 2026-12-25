@@ -1,0 +1,13 @@
+# The timer of the relay's prunes of the instance sample, rendered from the instance.
+# Render it again rather than edit it: the next render replaces it.
+
+[Unit]
+Description=sample relay prune, each hour
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

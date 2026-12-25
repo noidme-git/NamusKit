@@ -1,0 +1,4 @@
+#!/bin/sh
+# The relay's write-policy plugin, rendered from the instance.
+# Render it again rather than edit it: the next render replaces it.
+exec '/opt/relay/sample/bin/relay-policy' --profile '/etc/relay/sample/profiles/policy.json' --state '/var/lib/sample/policy'

@@ -1,0 +1,30 @@
+{
+  "v": 1,
+  "instance": "sample",
+  "routes": [
+    {
+      "hostname": "blobs.example.org",
+      "path": "/",
+      "module": "blob",
+      "origin": "http://[::1]:7780"
+    },
+    {
+      "hostname": "relay.example.org",
+      "path": "/push/v1",
+      "module": "push",
+      "origin": "http://[::1]:7781"
+    },
+    {
+      "hostname": "relay.example.org",
+      "path": "/search",
+      "module": "search",
+      "origin": "http://[::1]:7779"
+    },
+    {
+      "hostname": "relay.example.org",
+      "path": "/",
+      "module": "gate",
+      "origin": "http://[::1]:7778"
+    }
+  ]
+}

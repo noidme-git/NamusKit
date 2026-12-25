@@ -284,6 +284,43 @@ func TestNewRefuses(t *testing.T) {
 	}
 }
 
+// IsName says which names New takes, so a program that makes names, such as one for each of its rules, keeps those
+// New would refuse out before it asks.
+func TestIsNameSaysWhichNamesNewTakes(t *testing.T) {
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{"accepted", true},
+		{"refused.kinds", true},
+		{"refused.dates.wraps", true},
+		{"refused.rate-network", true},
+		{"refused.rate_network", true},
+		{"a" + strings.Repeat("0", 47), true},
+		{"", false},
+		{"Accepted", false},
+		{"refused kinds", false},
+		{"1059", false},
+		{"refused.", false},
+		{"refused..kinds", false},
+		{"refused.-kinds", false},
+		{"refusé", false},
+		{"a" + strings.Repeat("0", 48), false},
+		{"seconds", false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := counts.IsName(test.name); got != test.want {
+				t.Errorf("IsName gives %v, want %v", got, test.want)
+			}
+			_, err := counts.New("policy", []string{test.name}, newWatchedClock(), func(string) {})
+			if taken := err == nil; taken != test.want {
+				t.Errorf("New takes it: %v, want %v", taken, test.want)
+			}
+		})
+	}
+}
+
 // Add panics on a name New wasn't given, and on a count below zero: a program's own mistakes, which counting under
 // the name would let text into the line.
 func TestAddPanicsOnAMistake(t *testing.T) {
