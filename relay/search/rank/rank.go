@@ -4,7 +4,9 @@
 // In relevance order, the default, a document's score is BM25 over its weighted fields (BM25F: each field's count of
 // a word weighed, and normalised by the field's length against its average, then saturated), times a decay on when
 // it was published: its published date, never its created_at, halving every half-life, so an edit never makes a
-// listing newer. Other orders put the newest first, the cheapest or the dearest, or the nearest to a query's centre.
+// listing newer. A document with no published date counts as published at the zero Time, the earliest a time.Time
+// holds: it comes after every dated match, and the better of two such matches first. Other orders put the newest
+// first, the cheapest or the dearest, or the nearest to a query's centre.
 // Whatever the order, a tie goes to the later published, then to the lower ID, so every order is total and the same
 // on every run.
 //
@@ -131,14 +133,15 @@ type Score struct {
 	// Value is the document's value in the order: the higher, the sooner it comes. In relevance order it's the
 	// logarithm of BM25 times Decay, plus a term that grows with the time, the same for every document at once, so a
 	// document's Value doesn't change as time passes: a cursor made from it still marks the same place a minute
-	// later. In the other orders it's the published date in seconds (Newest), minus or plus the price's amount
-	// (PriceAscending, PriceDescending), or minus the distance in kilometres (Nearest); minus infinity for a document
-	// with no price or no cell.
+	// later. It's worked in logarithms, so it keeps the order of matches whose Decay is too small for a float64; and
+	// it's minus infinity when nothing matches. In the other orders it's the published date in seconds (Newest), minus
+	// or plus the price's amount (PriceAscending, PriceDescending), or minus the distance in kilometres (Nearest);
+	// minus infinity for a document with no price or no cell.
 	Value float64
 	// BM25 is the document's BM25 for the query's words.
 	BM25 float64
 	// Decay is how much its age tempers its relevance now: 1 when just published, a half after one half-life, and
-	// 0 for a document with no published date.
+	// next to nothing for a document with no published date, which counts as published at the zero Time.
 	Decay float64
 	// Published is the document's published date, in seconds since 1970 began, which breaks a tie in Value; a
 	// document with no published date gives the zero Time's, before every other.
@@ -162,12 +165,9 @@ func (r Ranker) Score(d doc.Doc, q Request, stats Stats, now time.Time) Score {
 // relevance is a document's value in relevance order, BM25 × the decay, as a value that doesn't change as time
 // passes: the decay at now is 2^((published − now) / halfLife), so ln(BM25 × decay) is ln BM25 + ln 2 × published /
 // halfLife, less ln 2 × now / halfLife, which is the same for every document at once and so is left out. It's minus
-// infinity, after every match, when nothing matches or there's no published date, whose decay is 0.
+// infinity, after every match, when nothing matches: ln 0.
 func (r Ranker) relevance(bm25 float64, published time.Time) float64 {
-	if bm25 == 0 || published.IsZero() {
-		return math.Inf(-1)
-	}
-	return math.Log(bm25) + math.Ln2*float64(published.Unix())/time.Duration(r.params.HalfLife).Seconds()
+	return math.Log(bm25) + math.Ln2*seconds(published)/time.Duration(r.params.HalfLife).Seconds()
 }
 
 // bm25 is d's BM25F for terms: for each term, its count in each field, weighed, and divided by the field's length
@@ -213,13 +213,15 @@ func (r Ranker) bm25(d doc.Doc, terms []string, stats Stats) float64 {
 	return total
 }
 
-// decay is how much a document published at published has decayed by now: it halves every half-life, and is 0 with
-// no published date.
+// decay is how much a document published at published has decayed by now: it halves every half-life.
 func (r Ranker) decay(published, now time.Time) float64 {
-	if published.IsZero() {
-		return 0
-	}
-	return math.Exp2(-now.Sub(published).Seconds() / time.Duration(r.params.HalfLife).Seconds())
+	return math.Exp2((seconds(published) - seconds(now)) / time.Duration(r.params.HalfLife).Seconds())
+}
+
+// seconds is t in seconds since 1970 began, as far back as the zero Time, which time.Time.Sub can't reach: it gives
+// no span longer than 292 years.
+func seconds(t time.Time) float64 {
+	return float64(t.Unix()) + float64(t.Nanosecond())/1e9
 }
 
 // distinct is words without empty ones, each once, in the order they're first given.

@@ -104,12 +104,31 @@ func TestScoresWorkedByHand(t *testing.T) {
 	}
 }
 
-func TestADocumentWithNoPublishedDateHasNoDecay(t *testing.T) {
+func TestADocumentWithNoPublishedDateHasDecayedToNothing(t *testing.T) {
 	undated := drill()
 	undated.Published = time.Time{}
 	got := newRanker(t, params()).Score(undated, rank.Request{Words: []string{"drill"}}, stats(), published)
 	if got.Decay != 0 || !near(got.BM25, 1.55955808712821) {
 		t.Errorf("got BM25 %v and decay %v, want 1.55955808712821 and 0", got.BM25, got.Decay)
+	}
+}
+
+func TestUndatedMatchesComeAfterTheDatedTheBetterMatchFirst(t *testing.T) {
+	now := published.Add(30 * day)
+	r := newRanker(t, params())
+	request := rank.Request{Words: []string{"cordless", "drill"}}
+	undated := func(d doc.Doc, id string) rank.Score {
+		d.Published, d.ID = time.Time{}, strings.Repeat(id, 32)
+		return r.Score(d, request, stats(), now)
+	}
+	better, weaker := undated(drill(), "09"), undated(drillAlone(), "02")
+	if rank.Compare(better, weaker) >= 0 {
+		t.Errorf("with no published dates, the weaker match (BM25 %v) comes ahead of the better (BM25 %v)",
+			weaker.BM25, better.BM25)
+	}
+	dated := r.Score(aged(drillAlone(), now, 3650*day), request, stats(), now)
+	if rank.Compare(dated, better) >= 0 {
+		t.Error("an undated match comes ahead of a weaker match published ten years ago")
 	}
 }
 
@@ -179,7 +198,7 @@ func TestTiesGoToTheLaterPublishedThenTheLowerID(t *testing.T) {
 		{"no words, one date: the lower ID first", score("01", day), score("09", day), -1},
 		{"one match, one date: the lower ID first", score("09", day, "drill"), score("01", day, "drill"), 1},
 		{"a place is its own", score("01", day, "drill"), score("01", day, "drill"), 0},
-		{"no published date: after every dated one", score("01", 0), func() rank.Score {
+		{"no published date: after every dated match", score("09", 0, "drill"), func() rank.Score {
 			d := drill()
 			d.Published = time.Time{}
 			return r.Score(d, rank.Request{Words: []string{"drill"}}, stats(), now)
