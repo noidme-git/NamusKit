@@ -198,10 +198,6 @@ type Follower struct {
 
 	running atomic.Bool // whether Run runs
 
-	// What New sets and nothing changes after, which any goroutine may read.
-	resumedFrom int64 // the resume point New read from the journal, when resumes
-	resumes     bool  // whether New read a resume point for the filter
-
 	// What Run's goroutine alone uses.
 	seen     *window // the IDs of the last events handed on
 	resume   *journal.Journal[ResumePoint]
@@ -270,16 +266,7 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 			return nil, err
 		}
 	}
-	f.resumedFrom, f.resumes = f.point, f.hasPoint
 	return f, nil
-}
-
-// ResumesFrom says the resume point the follower read from its journal when made, the latest created_at a follower
-// of its filter handed on before it, and whether it read one: a service beside the follower can count what's new
-// from there, rather than from what a start reads again. It says the same however far the follower's runs move the
-// point. A follower with no journal, or whose journal holds no point or one for another filter, reads none.
-func (f *Follower) ResumesFrom() (createdAt int64, found bool) {
-	return f.resumedFrom, f.resumes
 }
 
 // Run reads the source and hands each event the filter matches on to handle, until ctx ends, when it returns ctx's
