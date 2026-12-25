@@ -42,12 +42,18 @@
 // changes nothing, so no key hides another's listing. What a request named stays out when it comes later, as a
 // follower's backfill gives a deletion before the listing it deletes: the request is a tombstone too.
 //
+// Forget drops the documents of events their relay no longer holds, deleted on the relay's own machine or pruned,
+// which no event tells a follower of: a program checks the IDs that IDs gives against its relay (package follow's
+// Reconcile) and forgets those gone. It keeps no tombstone, as the index mirrors its relay: an event the relay takes
+// again, as an import brings one back, is taken again.
+//
 // Evict drops what a relay's moderation names, whoever made it, as a takedown asks: events by ID, every version at an
 // address, every event by a key. What an eviction named stays out for good, at any version and made at any time, for
 // as long as the index lives. An eviction has no date and no end, so it isn't a request to vanish (NIP-62), which
 // ends only the events its key made before it; and what a ban that lapses or is lifted lets back in, or an event held
 // for review that a moderator lets through, the index takes only once it's rebuilt, as a program that starts again
-// rebuilds it from its relay.
+// rebuilds it from its relay. Evictions gives what they named, which a program gives the new index it rebuilds this
+// one into for other settings, so what they named stays out across that rebuild.
 //
 // A document that gives an expiration (NIP-40) goes at it, on the clock the index is made with: the documents that
 // expire sit in a min-heap, the first to expire on top, and each call first drops those whose time has come, at it
