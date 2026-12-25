@@ -189,6 +189,23 @@ struct NostrAreaPostServiceMirrorTests {
         #expect(deletion.author == PrivateKey(testSeed: "alice/u4pru").publicKey)
     }
 
+    @Test("A record kept before records held deletions still reads, so its withdrawal reaches the relays it names")
+    func recordWithoutDeletionsStillReads() async throws {
+        let post = try await service().publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+        let names = try store.contentsOfDirectory(at: "area-posts/relays")
+        let path = "area-posts/relays/\(try #require(names.first))"
+        let record = try #require(try store.load(path))
+        let text = try #require(String(bytes: record, encoding: .utf8))
+        let older = text.replacingOccurrences(of: ",\"deletions\":{}", with: "")
+            .replacingOccurrences(of: "\"deletions\":{},", with: "")
+        try #require(older != text, "The record keeps no deletion, and now doesn't name them")
+        try store.save(Data(older.utf8), to: path)
+
+        try await service(mirrors: []).withdraw([.post(post.id)], key: ServiceSample.writeKey("withdraw"))
+
+        #expect(await mirror.storedEvents.map(\.kind) == [.deletion])
+    }
+
     // MARK: Data wipe
 
     @Test("A data wipe erases the events being sent and where each post went")

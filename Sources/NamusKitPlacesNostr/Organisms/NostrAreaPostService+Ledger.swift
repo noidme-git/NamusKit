@@ -10,14 +10,16 @@ import NamusKitWire
 /// so its withdrawal reaches each of them after a relaunch too, even a relay the app no longer names, while its relay
 /// service holds it or makes one for the deletion that names it, as ``NostrAreaPostService/withdraw(_:key:)`` says;
 /// with its kind, for the withdrawal's `k` tag, under signing for each cell, the cell its signer was chosen for, and
-/// the deletion the configured relays took while other relays may take it only later.
+/// for each withdrawal of it not yet done, the deletion the configured relays took while other relays may take it only
+/// later.
 ///
 /// Each post has a file of its own, named by the SHA-256 of its name, in a NamusKitWire envelope whose form number
 /// comes before the record as JSON. A file in a newer form than this version of the kit reads can't be read, so it's
 /// left as it is and read as no record; one that's damaged reads as no record, and the next save replaces it.
 ///
 /// It's on the device only, for the person's own posts, and holds no content: relays' URLs, a kind, a cell only where
-/// one chose the signer, no finer than the signing length, and a signed deletion, which names posts by ID and address.
+/// one chose the signer, no finer than the signing length, and signed deletions by their withdrawals' write keys,
+/// which name posts by ID and address.
 struct RelayLedger: Sendable {
     /// What's kept about one post.
     struct Record: Codable, Hashable, Sendable {
@@ -28,15 +30,21 @@ struct RelayLedger: Sendable {
         /// Under signing for each cell, the cell its signer was chosen for, at the signing length; nil under one
         /// signer, where the post's cells say nothing about who withdraws it.
         var cell: String?
-        /// The post's deletion that the configured relays took while its withdrawal isn't done, as when other relays
-        /// may take it only later, so the withdrawal sent again sends it to them alone; nil when none waits.
-        var deletion: Deletion?
+        /// The post's deletions that the configured relays took while their withdrawals aren't done, as when other
+        /// relays may take one only later, by the write key of the withdrawal that sent each, so a withdrawal sent
+        /// again sends its own to them alone, whatever other withdrawals of the post sent; none when none waits.
+        var deletions: [String: Deletion] = [:]
+
+        /// Drops `relays` from those each deletion waits for.
+        mutating func dropFromDeletions(_ relays: Set<URL>) {
+            for key in deletions.keys {
+                deletions[key]?.relays.subtract(relays)
+            }
+        }
     }
 
     /// A deletion the configured relays took, kept while its withdrawal isn't done.
     struct Deletion: Codable, Hashable, Sendable {
-        /// The key of the withdrawal that sent it.
-        var key: String
         /// The deletion, signed.
         var event: Event
         /// The relays still to take it: those that may take it when it's sent again, less those that took a newer
@@ -70,7 +78,7 @@ struct RelayLedger: Sendable {
     ///
     /// - Throws: What the store throws when it can't write or remove the file.
     func save(_ record: Record, as name: String) throws {
-        guard !record.relays.isEmpty || record.deletion != nil else {
+        guard !record.relays.isEmpty || !record.deletions.isEmpty else {
             try store.remove(path(of: name))
             return
         }
@@ -97,6 +105,18 @@ struct RelayLedger: Sendable {
     private enum Version: UInt8 {
         /// The record as JSON.
         case first = 1
+    }
+}
+
+extension RelayLedger.Record {
+    /// Reads a record from its JSON: one written before records kept a deletion for each withdrawal, or without any,
+    /// keeps none.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        relays = try container.decode(Set<URL>.self, forKey: .relays)
+        kind = try container.decodeIfPresent(Int.self, forKey: .kind)
+        cell = try container.decodeIfPresent(String.self, forKey: .cell)
+        deletions = try container.decodeIfPresent([String: RelayLedger.Deletion].self, forKey: .deletions) ?? [:]
     }
 }
 
@@ -141,7 +161,7 @@ extension NostrAreaPostService {
     }
 
     /// Adds `relays` to the record of `post`, with its kind and the cell it was signed for, if any. Those of `took`,
-    /// the relays that took this version, no longer wait for a deletion of an older version at its address: this one
+    /// the relays that took this version, no longer wait for any deletion of an older version at its address: this one
     /// replaced it there.
     func record(_ relays: Set<URL>, took: Set<URL>, of post: AreaPost<Body>, kind: Event.Kind, cell: Geohash?) {
         let name = Self.name(of: post)
@@ -150,14 +170,15 @@ extension NostrAreaPostService {
         record.kind = kind.rawValue
         record.cell = cell?.rawValue
         if post.address != nil {
-            record.deletion?.relays.subtract(took)
+            record.dropFromDeletions(took)
         }
         save(record, as: name)
     }
 
-    /// Drops `done`, the relays done with a deletion of the post under `name`, from its record, and from those the
-    /// deletion its record keeps waits for, and keeps `kept` in place of that one; or, given none, forgets the one the
-    /// withdrawal `key` sent. A post with no record gets one to keep a deletion.
+    /// Drops `done`, the relays done with a deletion of the post under `name`, from its record and from those each
+    /// deletion its record keeps waits for, and keeps `kept` as the withdrawal `key`'s, in place of the one it kept
+    /// before; or, given none, forgets the withdrawal's, and only its. A post with no record gets one to keep a
+    /// deletion.
     func record(
         _ done: Set<URL>,
         keeping kept: RelayLedger.Deletion?,
@@ -172,13 +193,11 @@ extension NostrAreaPostService {
         }
         guard var record = loaded ?? kept.map({ _ in RelayLedger.Record() }) else { return }
         record.relays.subtract(done)
-        record.deletion?.relays.subtract(done)
+        record.dropFromDeletions(done)
         if let kept {
             record.relays.formUnion(kept.relays)
-            record.deletion = kept
-        } else if record.deletion?.key == key.rawValue {
-            record.deletion = nil
         }
+        record.deletions[key.rawValue] = kept
         save(record, as: name)
     }
 

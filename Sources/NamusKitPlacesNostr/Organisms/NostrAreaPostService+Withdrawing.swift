@@ -15,15 +15,15 @@ extension NostrAreaPostService {
     /// service deferred the deletion there for the relay's health, pausing its writes or resting it, or the relay
     /// failed, didn't answer in time, was rate-limited, erred or wants credentials, the withdrawal throws
     /// ``AreaPostError/copiesPending`` once its other deletions have gone, whatever wait that relay or the relay
-    /// service keeps to. The deletion the configured relays took is kept in the record, so the same withdrawal sent
-    /// again with `key`, after a relaunch too, sends that same deletion to the relays still to take it, and to no
-    /// other: a version published at an address since stays where it went. A recorded relay the relay service no longer
-    /// holds is sent a deletion only when the deletion names it, through a relay the relay service makes for it, as a
-    /// `RelayPool` given a `makeRelay` does: a new deletion names the relays recorded when the configuration names its
-    /// ``Configuration/relays``, and a kept one those still to take it. Else it isn't, and stays recorded until a
-    /// withdrawal reaches it. Someone else's posts are left out. Sent again with `key` while the first is being sent,
-    /// it waits for that one's answer; a withdrawal runs to its answer even when the task that asked for it is
-    /// cancelled.
+    /// service keeps to. The deletion the configured relays took is kept in the record under `key`, beside those of
+    /// other withdrawals of the post, so the same withdrawal sent again with `key`, after a relaunch too, sends that
+    /// same deletion to the relays still to take it, and to no other: a version published at an address since stays
+    /// where it went. A recorded relay the relay service no longer holds is sent a deletion only when the deletion
+    /// names it, through a relay the relay service makes for it, as a `RelayPool` given a `makeRelay` does: a new
+    /// deletion names the relays recorded when the configuration names its ``Configuration/relays``, and a kept one
+    /// those still to take it. Else it isn't, and stays recorded until a withdrawal reaches it. Someone else's posts
+    /// are left out. Sent again with `key` while the first is being sent, it waits for that one's answer; a withdrawal
+    /// runs to its answer even when the task that asked for it is cancelled.
     ///
     /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, ``AreaPostError/unavailable`` when
     ///   where a post went can't be read now, before anything is sent, what the configured relays' answers mean, and
@@ -127,7 +127,7 @@ extension NostrAreaPostService {
         var sent = Sent(pending: pending)
         for (name, recorded) in withdrawal.relays {
             let waiting = recorded.intersection(pending)
-            let kept = event.map { RelayLedger.Deletion(key: key.rawValue, event: $0, relays: waiting) }
+            let kept = event.map { RelayLedger.Deletion(event: $0, relays: waiting) }
             sent.posts[name] = SentPost(done: answered, kept: kept)
         }
         return sent
@@ -154,7 +154,7 @@ extension NostrAreaPostService {
         }
         for (name, waiting) in kept.relays {
             let done = answered.intersection(waiting)
-            let deletion = RelayLedger.Deletion(key: key.rawValue, event: kept.event, relays: waiting.subtracting(done))
+            let deletion = RelayLedger.Deletion(event: kept.event, relays: waiting.subtracting(done))
             sent.posts[name] = SentPost(done: done, kept: deletion)
         }
         return sent
@@ -171,9 +171,9 @@ extension NostrAreaPostService {
     }
 
     /// Records what `sent` left of each post: the relays done with its deletion are no longer recorded, and while the
-    /// withdrawal `key` isn't done, the deletion the configured relays took is kept with the relays still to take it,
-    /// none when they all have, so the withdrawal sent again sends it to those alone, and nothing new for the post.
-    /// Once it's done (`isDone`), it's forgotten.
+    /// withdrawal `key` isn't done, the deletion the configured relays took is kept as its own with the relays still to
+    /// take it, none when they all have, so the withdrawal sent again sends it to those alone, and nothing new for the
+    /// post. Once it's done (`isDone`), its deletion is forgotten, and other withdrawals' are kept.
     func record(_ sent: Sent, of key: AreaPost<Body>.WriteKey, isDone: Bool) {
         for (name, post) in sent.posts {
             record(post.done, keeping: isDone ? nil : post.kept, of: key, for: name)
@@ -241,7 +241,7 @@ extension NostrAreaPostService {
         for target in targets.sorted(by: { Self.name(of: $0) < Self.name(of: $1) }) {
             let name = Self.name(of: target)
             let record = try loadRecord(name)
-            if let deletion = record?.deletion, deletion.key == key.rawValue {
+            if let deletion = record?.deletions[key.rawValue] {
                 kept[deletion.event.id, default: KeptDeletion(event: deletion.event)].relays[name] = deletion.relays
                 continue
             }

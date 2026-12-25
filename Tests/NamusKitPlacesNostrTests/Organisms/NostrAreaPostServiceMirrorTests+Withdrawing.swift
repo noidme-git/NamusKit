@@ -167,6 +167,37 @@ extension NostrAreaPostServiceMirrorTests {
         #expect(try records().isEmpty)
     }
 
+    @Test("Two withdrawals of one post each keep their own deletion, and sent again, each sends only its own")
+    func eachWithdrawalKeepsItsOwnDeletion() async throws {
+        let service = service()
+        let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+        await mirror.setPolicy { event in event.kind == .deletion ? RelayReason("error: try later") : nil }
+        let keys = [ServiceSample.writeKey("withdraw"), ServiceSample.writeKey("withdraw again")]
+        for key in keys {
+            await #expect(throws: AreaPostError.copiesPending) {
+                try await service.withdraw([.post(post.id)], key: key)
+            }
+            harness.clock.advance(by: .seconds(60))
+        }
+        let made = await deletions(sentTo: harness.relay)
+        try #require(Set(made.map(\.id)).count == 2, "Each withdrawal made a deletion of its own")
+
+        for (key, deletion) in zip(keys, made) {
+            await #expect(throws: AreaPostError.copiesPending) {
+                try await service.withdraw([.post(post.id)], key: key)
+            }
+            #expect(await deletions(sentTo: mirror).last?.id == deletion.id, "The mirror gets the key's own deletion")
+        }
+
+        #expect(await deletions(sentTo: harness.relay).map(\.id) == made.map(\.id), "The app's relay gets no new one")
+        #expect(await deletions(sentTo: mirror).map(\.id) == (made + made).map(\.id))
+        await mirror.setPolicy { _ in nil }
+        try await service.withdraw([.post(post.id)], key: keys[0])
+        #expect(try records().count == 1, "The other withdrawal's deletion is kept until it's done too")
+        try await service.withdraw([.post(post.id)], key: keys[1])
+        #expect(try records().isEmpty)
+    }
+
     @Test("A version published at the address while its withdrawal waits outlives the withdrawal sent again")
     func versionPublishedSinceOutlivesTheWithdrawalSentAgain() async throws {
         let answers = ScriptedAnswers(relays)
