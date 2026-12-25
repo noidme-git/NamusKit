@@ -2,6 +2,9 @@ import Foundation
 @testable import NamusKitNostr
 import Testing
 
+/// Gift wraps sealed and opened through signers for keys in memory: what each layer holds and shows, its dates, and
+/// what an unwrap refuses.
+@Suite(.timeLimit(.minutes(1)))
 struct GiftWrappingTests {
     let wrapping = GiftWrapping()
 
@@ -9,18 +12,18 @@ struct GiftWrappingTests {
         .directMessage(text, from: sender.publicKey, to: [bob.publicKey], createdAt: fixedNow)
     }
 
-    @Test func theRecipientUnwrapsTheRumorAndItsSender() throws {
+    @Test func theRecipientUnwrapsTheRumorAndItsSender() async throws {
         let rumor = message()
-        let wrap = try wrapping.wrap(rumor, for: bob.publicKey, sealedBy: alice, at: fixedNow)
+        let wrap = try await wrapping.wrap(rumor, for: bob.publicKey, sealedBy: LocalSigner(alice), at: fixedNow)
 
-        let unwrapped = try wrapping.unwrap(wrap, with: bob)
+        let unwrapped = try await wrapping.unwrap(wrap, with: LocalSigner(bob))
         #expect(unwrapped == rumor)
         #expect(unwrapped.author == alice.publicKey)
         #expect(unwrapped.createdAt == fixedNow)
     }
 
-    @Test func theWrapShowsOnlyTheRecipient() throws {
-        let wrap = try wrapping.wrap(message(), for: bob.publicKey, sealedBy: alice, at: fixedNow)
+    @Test func theWrapShowsOnlyTheRecipient() async throws {
+        let wrap = try await wrapping.wrap(message(), for: bob.publicKey, sealedBy: LocalSigner(alice), at: fixedNow)
 
         #expect(wrap.kind == .giftWrap)
         #expect(wrap.tags == [.publicKey(bob.publicKey)])
@@ -28,15 +31,15 @@ struct GiftWrappingTests {
         #expect(!wrap.content.contains("See you"))
     }
 
-    @Test func everyWrapHasItsOwnOneTimeKey() throws {
-        let first = try wrapping.wrap(message(), for: bob.publicKey, sealedBy: alice, at: fixedNow)
-        let second = try wrapping.wrap(message(), for: bob.publicKey, sealedBy: alice, at: fixedNow)
+    @Test func everyWrapHasItsOwnOneTimeKey() async throws {
+        let first = try await wrapping.wrap(message(), for: bob.publicKey, sealedBy: LocalSigner(alice), at: fixedNow)
+        let second = try await wrapping.wrap(message(), for: bob.publicKey, sealedBy: LocalSigner(alice), at: fixedNow)
         #expect(first.author != second.author)
         #expect(first.content != second.content)
     }
 
-    @Test func theSealIsSignedByTheSenderAndHasNoTags() throws {
-        let wrap = try wrapping.wrap(message(), for: bob.publicKey, sealedBy: alice, at: fixedNow)
+    @Test func theSealIsSignedByTheSenderAndHasNoTags() async throws {
+        let wrap = try await wrapping.wrap(message(), for: bob.publicKey, sealedBy: LocalSigner(alice), at: fixedNow)
         let sealJSON = try ConversationKey(privateKey: bob, publicKey: wrap.author).open(wrap.content)
         let seal = try Event(parsing: Data(sealJSON.utf8))
 
@@ -45,11 +48,11 @@ struct GiftWrappingTests {
         #expect(seal.tags.isEmpty)
     }
 
-    @Test func outerDatesAreRandomAndNeverInTheFuture() throws {
+    @Test func outerDatesAreRandomAndNeverInTheFuture() async throws {
         let spread = GiftWrapping(dateSpread: .seconds(3_600))
         var dates: Set<Date> = []
         for _ in 0..<8 {
-            let wrap = try spread.wrap(message(), for: bob.publicKey, sealedBy: alice, at: fixedNow)
+            let wrap = try await spread.wrap(message(), for: bob.publicKey, sealedBy: LocalSigner(alice), at: fixedNow)
             let sealJSON = try ConversationKey(privateKey: bob, publicKey: wrap.author).open(wrap.content)
             let seal = try Event(parsing: Data(sealJSON.utf8))
             for date in [wrap.createdAt, seal.createdAt] {
@@ -61,70 +64,74 @@ struct GiftWrappingTests {
         #expect(dates.count > 1)
     }
 
-    @Test func withoutASpreadTheDatesAreNow() throws {
+    @Test func withoutASpreadTheDatesAreNow() async throws {
         let now = GiftWrapping(dateSpread: .zero)
-        let wrap = try now.wrap(message(), for: bob.publicKey, sealedBy: alice, at: fixedNow)
+        let wrap = try await now.wrap(message(), for: bob.publicKey, sealedBy: LocalSigner(alice), at: fixedNow)
         #expect(wrap.createdAt == fixedNow)
     }
 
-    @Test func extraTagsFollowTheRecipient() throws {
+    @Test func extraTagsFollowTheRecipient() async throws {
         let expiry = Event.Tag.expiration(fixedNow.addingTimeInterval(86_400))
-        let wrap = try wrapping.wrap(message(), for: bob.publicKey, sealedBy: alice, tags: [expiry], at: fixedNow)
+        let wrap = try await wrapping.wrap(
+            message(), for: bob.publicKey, sealedBy: LocalSigner(alice), tags: [expiry], at: fixedNow
+        )
         #expect(wrap.tags == [.publicKey(bob.publicKey), expiry])
     }
 
     /// A rumor whose seal is longer than 65,535 bytes, as clients that seal with NIP-44's six-byte length send it:
     /// wrapping it needs a raised limit, and unwrapping it needs none.
-    @Test func aSealLongerThanTheTwoByteLengthCarriesWrapsOnceAllowedAndAlwaysUnwraps() throws {
+    @Test func aSealLongerThanTheTwoByteLengthCarriesWrapsOnceAllowedAndAlwaysUnwraps() async throws {
         let rumor = message(String(repeating: "a", count: 60_000))
-        #expect(throws: NostrError.invalidPlaintextLength) {
-            try wrapping.wrap(rumor, for: bob.publicKey, sealedBy: alice, at: fixedNow)
+        await #expect(throws: SignerError.malformed(.invalidPlaintextLength)) {
+            try await wrapping.wrap(rumor, for: bob.publicKey, sealedBy: LocalSigner(alice), at: fixedNow)
         }
 
         let larger = GiftWrapping(limits: .init(maximumSealedLength: 200_000))
-        let wrap = try larger.wrap(rumor, for: bob.publicKey, sealedBy: alice, at: fixedNow)
+        let wrap = try await larger.wrap(
+            rumor, for: bob.publicKey, sealedBy: LocalSigner(alice, limits: larger.limits), at: fixedNow
+        )
         let sealJSON = try ConversationKey(privateKey: bob, publicKey: wrap.author).open(wrap.content)
         #expect(sealJSON.utf8.count > 65_535)
-        #expect(try wrapping.unwrap(wrap, with: bob) == rumor)
+        #expect(try await wrapping.unwrap(wrap, with: LocalSigner(bob)) == rumor)
 
         let twoByteOnly = GiftWrapping(limits: .init(maximumOpenedLength: 65_535))
-        #expect(throws: NostrError.invalidPlaintextLength) {
-            try twoByteOnly.unwrap(wrap, with: bob)
+        await #expect(throws: SignerError.malformed(.invalidPlaintextLength)) {
+            try await twoByteOnly.unwrap(wrap, with: LocalSigner(bob, limits: twoByteOnly.limits))
         }
     }
 
-    @Test func anotherKeyCantUnwrapIt() throws {
-        let wrap = try wrapping.wrap(message(), for: bob.publicKey, sealedBy: alice, at: fixedNow)
-        #expect(throws: NostrError.authenticationFailed) {
-            try wrapping.unwrap(wrap, with: PrivateKey())
+    @Test func anotherKeyCantUnwrapIt() async throws {
+        let wrap = try await wrapping.wrap(message(), for: bob.publicKey, sealedBy: LocalSigner(alice), at: fixedNow)
+        await #expect(throws: SignerError.malformed(.authenticationFailed)) {
+            try await wrapping.unwrap(wrap, with: LocalSigner(PrivateKey()))
         }
     }
 
-    @Test func onlyTheSenderCanSealTheirRumor() {
-        #expect(throws: NostrError.authorMismatch) {
-            try wrapping.wrap(message(from: alice), for: bob.publicKey, sealedBy: bob, at: fixedNow)
+    @Test func onlyTheSenderCanSealTheirRumor() async {
+        await #expect(throws: SignerError.malformed(.authorMismatch)) {
+            try await wrapping.wrap(message(from: alice), for: bob.publicKey, sealedBy: LocalSigner(bob), at: fixedNow)
         }
     }
 
-    @Test func aWrapOfAnotherKindIsRefused() throws {
+    @Test func aWrapOfAnotherKindIsRefused() async throws {
         let note = try makeEvent()
-        #expect(throws: NostrError.unexpectedKind(.textNote)) {
-            try wrapping.unwrap(note, with: bob)
+        await #expect(throws: SignerError.malformed(.unexpectedKind(.textNote))) {
+            try await wrapping.unwrap(note, with: LocalSigner(bob))
         }
     }
 
-    @Test func anEphemeralWrapKindWorksBothWays() throws {
+    @Test func anEphemeralWrapKindWorksBothWays() async throws {
         let ephemeral = GiftWrapping(wrapKind: 21059)
-        let wrap = try ephemeral.wrap(message(), for: bob.publicKey, sealedBy: alice, at: fixedNow)
+        let wrap = try await ephemeral.wrap(message(), for: bob.publicKey, sealedBy: LocalSigner(alice), at: fixedNow)
         #expect(wrap.kind == 21059)
-        #expect(try ephemeral.unwrap(wrap, with: bob) == message())
-        #expect(throws: NostrError.unexpectedKind(21059)) {
-            try wrapping.unwrap(wrap, with: bob)
+        #expect(try await ephemeral.unwrap(wrap, with: LocalSigner(bob)) == message())
+        await #expect(throws: SignerError.malformed(.unexpectedKind(21059))) {
+            try await wrapping.unwrap(wrap, with: LocalSigner(bob))
         }
     }
 
     /// A seal signed by one key around a rumor that claims another author: the rumor's author can't be trusted.
-    @Test func aRumorThatClaimsAnotherAuthorIsRefused() throws {
+    @Test func aRumorThatClaimsAnotherAuthorIsRefused() async throws {
         let forged = message(from: bob)
         let seal = try UnsignedEvent(
             author: alice.publicKey,
@@ -134,12 +141,12 @@ struct GiftWrappingTests {
         ).signed(with: alice)
         let wrap = try wrapped(seal, for: bob.publicKey)
 
-        #expect(throws: NostrError.senderMismatch) {
-            try wrapping.unwrap(wrap, with: bob)
+        await #expect(throws: SignerError.malformed(.senderMismatch)) {
+            try await wrapping.unwrap(wrap, with: LocalSigner(bob))
         }
     }
 
-    @Test func aSealWithTagsIsRefused() throws {
+    @Test func aSealWithTagsIsRefused() async throws {
         let seal = try UnsignedEvent(
             author: alice.publicKey,
             kind: .seal,
@@ -147,16 +154,17 @@ struct GiftWrappingTests {
             content: ConversationKey(privateKey: alice, publicKey: bob.publicKey).seal(message().jsonText),
             createdAt: fixedNow
         ).signed(with: alice)
+        let wrap = try wrapped(seal, for: bob.publicKey)
 
-        #expect(throws: NostrError.malformedEvent) {
-            try wrapping.unwrap(try wrapped(seal, for: bob.publicKey), with: bob)
+        await #expect(throws: SignerError.malformed(.malformedEvent)) {
+            try await wrapping.unwrap(wrap, with: LocalSigner(bob))
         }
     }
 
-    @Test func aWrapAroundSomethingOtherThanASealIsRefused() throws {
-        let note = try makeEvent()
-        #expect(throws: NostrError.unexpectedKind(.textNote)) {
-            try wrapping.unwrap(try wrapped(note, for: bob.publicKey), with: bob)
+    @Test func aWrapAroundSomethingOtherThanASealIsRefused() async throws {
+        let wrap = try wrapped(try makeEvent(), for: bob.publicKey)
+        await #expect(throws: SignerError.malformed(.unexpectedKind(.textNote))) {
+            try await wrapping.unwrap(wrap, with: LocalSigner(bob))
         }
     }
 

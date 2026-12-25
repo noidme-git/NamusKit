@@ -113,9 +113,12 @@ of work, refuses the report. Mining is timed on the clock the service is given.
 ### When a relay doesn't take it
 
 A relay's answer means what NamusKitNostr's `PublishVerdict` says. Accepted, `duplicate:` among it, gives the ticket's
-update in `sent`. `rate-limited:` gives `ModerationError.rateLimited(retryAfter:)` with the wait the relay asks for, as
-does a relay whose writes the pool has paused, as after such an answer, with the wait until the pause ends; a relay that
-fails or doesn't answer gives `ModerationError.unavailable`: the desk sends the report again later. A private report's
+update in `sent`. A report the relays take no more of for now gives `ModerationError.rateLimited(retryAfter:)`, as the
+pool reads their answers together, its `PublishResult.rateLimit`: `rate-limited:` with the wait the relay asks for, or a
+relay whose writes the pool has paused, as after such an answer, with the time left on the pause; of several relays a
+public report goes to, any one of which may take it, the shortest wait. A relay that fails, doesn't answer or answers
+`error:` gives `ModerationError.unavailable`, and so does a report that waits only for a relay the pool rests after it
+failed: the desk sends the report again later. A private report's
 wrap that a relay finds too old is wrapped again once, with a new date; a public report keeps the date the person made
 it, so a relay that takes only recent events refuses it. Any other refusal gives `ModerationError.refused`, and the
 ticket fails.
@@ -185,7 +188,8 @@ A save never writes over a version of the list the store hasn't read, so it wait
   closed the request, however long that takes, one the pool's health rests among them: it sets no time limit, so a
   relay that can't be reached keeps the person's changes on the device until it answers, or until the app removes it
   from the pool, which closes the request. The list then goes to the relays that sent their copy, never to one that
-  closed the request.
+  closed the request. One the pool rests as the list goes out, after it failed writes, isn't sent it while another of
+  them takes it: it gets the list with a later save.
 - For the newest version to open. When the person's signer can't open it now, as when a signer kept elsewhere doesn't
   answer in time, the store asks again with the next save, or when the relays send a version; meanwhile
   ``NostrBlockListStore/holdsUnreadableItems`` stays false, as nothing is known to be unreadable.

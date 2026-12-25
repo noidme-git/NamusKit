@@ -8,8 +8,10 @@ import NamusKitWire
 
 /// Where each of the person's posts went: the relays that may hold it, by its ID or its address, kept in a file store
 /// so its withdrawal reaches each of them after a relaunch too, even a relay the app no longer names, while its relay
-/// service still holds it; with its kind, for the withdrawal's `k` tag, under signing for each cell, the cell its
-/// signer was chosen for, and the deletion the configured relays took while other relays may take it only later.
+/// service holds it or, when the configuration names its relays, makes one for it, as
+/// ``NostrAreaPostService/withdraw(_:key:)`` says; with its kind, for the withdrawal's `k` tag, under signing for each
+/// cell, the cell its signer was chosen for, and the deletion the configured relays took while other relays may take it
+/// only later.
 ///
 /// Each post has a file of its own, named by the SHA-256 of its name, in a NamusKitWire envelope whose form number
 /// comes before the record as JSON. A file in a newer form than this version of the kit reads can't be read, so it's

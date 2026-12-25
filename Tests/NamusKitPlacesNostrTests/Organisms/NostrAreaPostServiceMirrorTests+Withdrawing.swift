@@ -12,7 +12,7 @@ import Testing
 extension NostrAreaPostServiceMirrorTests {
     /// A mirror's answers to a deletion that sending it again may change.
     static let answersThatMayPassLater: [ScriptedAnswers.Answer] = [
-        .deferral(.seconds(30)),
+        .deferral(.writesPaused(wait: .seconds(30))),
         .outcome(.refused(RelayReason("rate-limited: slow down [rate.network retry=40]"))),
         .outcome(.refused(RelayReason("error: try later"))),
         .outcome(.refused(RelayReason("auth-required: who are you"))),
@@ -98,7 +98,7 @@ extension NostrAreaPostServiceMirrorTests {
         let answers = ScriptedAnswers(RelayGroup([harness.relay, mirror, second]))
         let service = service(over: answers, mirrors: [ServiceSample.mirrorURL, second.url])
         let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
-        answers.script(.deferral(.seconds(3_600)), at: ServiceSample.mirrorURL)
+        answers.script(.deferral(.writesPaused(wait: .seconds(3_600))), at: ServiceSample.mirrorURL)
         let slowDown = RelayReason("rate-limited: slow down [rate.network retry=40]")
         answers.script(.outcome(.refused(slowDown)), at: second.url)
 

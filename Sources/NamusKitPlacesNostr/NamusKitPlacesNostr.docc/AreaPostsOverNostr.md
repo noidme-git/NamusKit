@@ -46,9 +46,15 @@ The relays' answers mean what NamusKitNostr's `RelayReason` table says, and the 
 | a rule that names a field, `[rule@field]`, or `invalid:` | `invalid(field:)`, naming the field when the rule does |
 | `auth-required:`, or a signer that says no | `unauthorized` |
 | `rate-limited:` | `rateLimited(retryAfter:)`, with the wait the relay asks for |
+| nothing, as the pool has paused writes to the relay | `rateLimited(retryAfter:)`, with the time left on the pause |
 | no answer, or `error:` | `unavailable` |
 | any other refusal | `refused` |
 | to a withdrawal: OK from the configured relays, while another relay may take it later | `copiesPending` |
+
+The pool pauses writes to a relay after a refusal its health policy pauses, such as `rate-limited:`, and reads the
+relays' answers to a write together, as NamusKitNostr's `PublishResult.rateLimit` says: a write is rate-limited only
+when no relay it counts failed, gave no answer or answered `error:`. A relay the pool rests after it failed is no rate
+limit: a write that waits only for it is `unavailable`.
 
 A relay that asks for proof of work gets the post, or its deletion, mined to it, up to the configuration's
 ``NostrAreaPostService/Configuration/proofOfWork``.
@@ -69,9 +75,11 @@ The service keeps, in the store it's given, the relays that took each of the per
 address, with its kind, and under signing for each cell the cell its signer was chosen for, at the signing length:
 no content, and no finer place. A withdrawal sends a deletion (NIP-09), with an `e` tag for each ID, an `a` tag for
 each address and a `k` tag for each kind, never a deletion's, to every configured relay and every relay recorded for
-the posts, so it reaches a mirror the app no longer names, as long as the `RelayService` the service was given still
-holds it: a relay removed from the app's pool isn't sent the deletion, and the record keeps it until a withdrawal
-reaches it. A post with no record, as when it couldn't be kept or the post was published elsewhere, may be on any
+the posts, so it reaches a mirror the app no longer names while the `RelayService` the service was given still holds it.
+A relay removed from the app's pool is sent the deletion only when the configuration names its
+``NostrAreaPostService/Configuration/relays``, through a relay the service makes for it, as a `RelayPool` given a
+`makeRelay` does; otherwise it isn't, and the record keeps it until a withdrawal reaches it. A post with no record, as
+when it couldn't be kept or the post was published elsewhere, may be on any
 mirror, so its deletion goes to every one. A relay that answers the deletion for good, taking it, having it, or
 refusing it in a way sending it again won't change, is no longer recorded. The withdrawal is done once each
 configured relay has the deletion and no other relay it went to may take it when it's sent again. While one may, as

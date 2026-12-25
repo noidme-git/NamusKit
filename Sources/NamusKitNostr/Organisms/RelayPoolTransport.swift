@@ -36,13 +36,15 @@ import NamusKitSync
 ///   and goes as it is until the relays have it. When those keys change, call ``removeKeptEvents(for:)``, then the
 ///   outbox's `Outbox.resend(to:)`: each of the destination's items is made again as it's sent, sealed to the new
 ///   keys, whether the relays took it before or not.
-/// - **What the outbox does next.** Accepted and held are `.accepted`: the relay has the event. A wait the relay asked
-///   for is `.rateLimited(retryAfter:)`; no answer, one with no wait, and a relay the pool defers the event at for its
-///   health, which leaves only that item for later, are `.unavailable`; a refusal, an event the pool kept back as
-///   expired or too large, and one still too old or short of work once made again are `.refused`. An event that can't
-///   be made because its signer can't answer now, a store is locked, full or slow, or the send was cancelled, is
-///   unavailable; one the signer refuses, whose payload `makeEvent` can't read, or whose store fails in a way that
-///   lasts, such as a missing entitlement, is refused, so the outbox gives up on it after its attempts.
+/// - **What the outbox does next.** Accepted and held are `.accepted`: the relay has the event. A rate limit a relay
+///   answered, as the result's ``PublishResult/rateLimit`` reads it, is `.rateLimited(retryAfter:)`, with its wait, the
+///   waits the relays asked for and the pool's pauses combined, or none, so the outbox leaves the whole transport alone
+///   that long; no answer, `error:` whatever wait it gives, and a relay the pool defers the event at for its health,
+///   its writes paused or resting, which leaves only that item for later, are `.unavailable`; a refusal, an event the
+///   pool kept back as expired or too large, and one still too old or short of work once made again are `.refused`. An
+///   event that can't be made because its signer can't answer now, a store is locked, full or slow, or the send was
+///   cancelled, is unavailable; one the signer refuses, whose payload `makeEvent` can't read, or whose store fails in a
+///   way that lasts, such as a missing entitlement, is refused, so the outbox gives up on it after its attempts.
 ///
 /// It sends each item under the plan its `plan` gives, at the priority the outbox sends it at.
 ///
@@ -141,7 +143,7 @@ public actor RelayPoolTransport: Outbox.Transport {
     /// outbox.
     public func send(_ item: Outbox.Item) async -> Outbox.SendOutcome {
         do {
-            return Self.outcome(of: try await publish(item).verdict)
+            return Self.outcome(of: try await publish(item))
         } catch {
             return Self.outcome(ofFailure: error)
         }
@@ -272,13 +274,14 @@ public actor RelayPoolTransport: Outbox.Transport {
 
     // MARK: Outcomes
 
-    /// What a publish's verdict means for the outbox.
-    static func outcome(of verdict: PublishVerdict) -> Outbox.SendOutcome {
-        switch verdict {
-        case .accepted, .held: .accepted
-        case .retry(let after?): .rateLimited(retryAfter: after)
-        case .retry(nil): .unavailable
-        case .refused, .refusedLocally, .remake: .refused
+    /// What a publish's result means for the outbox: a rate limit a relay answered holds the whole transport back
+    /// for its wait; any other retry, a pause the pool keeps on a relay's writes among them, only the item.
+    static func outcome(of result: PublishResult) -> Outbox.SendOutcome {
+        switch (result.verdict, result.rateLimit) {
+        case (.accepted, _), (.held, _): .accepted
+        case (.retry, .answered(let retryAfter)?): .rateLimited(retryAfter: retryAfter)
+        case (.retry, _): .unavailable
+        case (.refused, _), (.refusedLocally, _), (.remake, _): .refused
         }
     }
 

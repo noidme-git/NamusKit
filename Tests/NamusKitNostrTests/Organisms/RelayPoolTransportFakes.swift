@@ -52,20 +52,31 @@ final class LosingAnswers: RelayService, Sendable {
     }
 }
 
-/// Relays that give each publish the next verdict of a script, then retries, and record what they're sent: for the
-/// verdicts a pool reaches before sending, which a relay never answers.
+/// Relays that give each publish the next verdict of a script, with its rate limit, then retries, and record what
+/// they're sent: for the verdicts a pool reaches before sending, which a relay never answers.
 final class ScriptedRelays: RelayService, Sendable {
+    /// One publish's verdict, and whether it's a rate limit.
+    struct Answer: Sendable {
+        let verdict: PublishVerdict
+        var rateLimit: PublishResult.RateLimit?
+    }
+
     private struct State {
-        var verdicts: [PublishVerdict]
+        var answers: [Answer]
         var events: [Event] = []
         var plans: [PublishPlan] = []
     }
 
     private let state: Mutex<State>
 
-    /// Relays answering with `verdicts`, in order.
-    init(_ verdicts: [PublishVerdict]) {
-        state = Mutex(State(verdicts: verdicts))
+    /// Relays answering with `verdicts`, in order, none a rate limit.
+    convenience init(_ verdicts: [PublishVerdict]) {
+        self.init(answers: verdicts.map { Answer(verdict: $0) })
+    }
+
+    /// Relays answering with `answers`, in order.
+    init(answers: [Answer]) {
+        state = Mutex(State(answers: answers))
     }
 
     /// The events published, in order.
@@ -75,12 +86,12 @@ final class ScriptedRelays: RelayService, Sendable {
     var plans: [PublishPlan] { state.withLock(\.plans) }
 
     func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
-        let verdict = state.withLock { state in
+        let answer = state.withLock { state in
             state.events.append(event)
             state.plans.append(plan)
-            return state.verdicts.isEmpty ? .retry(after: nil) : state.verdicts.removeFirst()
+            return state.answers.isEmpty ? Answer(verdict: .retry(after: nil)) : state.answers.removeFirst()
         }
-        return PublishResult(eventID: event.id, outcomes: [:], verdict: verdict)
+        return PublishResult(eventID: event.id, outcomes: [:], verdict: answer.verdict, rateLimit: answer.rateLimit)
     }
 
     func subscribe(

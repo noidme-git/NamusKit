@@ -188,7 +188,7 @@ struct LogCoverageTests {
         socket.deliver(.eventResult(eventID: second.id, isAccepted: false, reason: RelayReason("restricted: alice")))
         #expect(await eventually { await harness.relay.acceptedKeys == [alice.publicKey] })
         #expect(await eventually { sink.entries.contains { $0.message.contains("refused a credential") } })
-        await harness.relay.setCredentials([alice])
+        await harness.relay.setCredentials([RelayCredential(signer: LocalSigner(alice))])
 
         let relay = token(relayURL)
         expectEntry(.info, "nostr.relay", "Presenting 2 credentials to \(relay)")

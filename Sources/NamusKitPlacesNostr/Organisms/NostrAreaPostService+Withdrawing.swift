@@ -17,9 +17,11 @@ extension NostrAreaPostService {
     /// deletions have gone. The deletion the configured relays took is kept in the record, so the same withdrawal sent
     /// again with `key`, after a relaunch too, sends that same deletion to the relays still to take it, and to no
     /// other: a version published at an address since stays where it went. A recorded relay the relay service no
-    /// longer holds isn't sent it, and stays recorded until a withdrawal reaches it. Someone else's posts are left out.
-    /// Sent again with `key` while the first is being sent, it waits for that one's answer; a withdrawal runs to its
-    /// answer even when the task that asked for it is cancelled.
+    /// longer holds is sent it only when the configuration names its ``Configuration/relays``, through a relay the
+    /// service makes for it, as a `RelayPool` given a `makeRelay` does; else it isn't, and stays recorded until a
+    /// withdrawal reaches it. Someone else's posts are left out. Sent again with `key` while the first is being sent,
+    /// it waits for that one's answer; a withdrawal runs to its answer even when the task that asked for it is
+    /// cancelled.
     ///
     /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, ``AreaPostError/unavailable`` when
     ///   where a post went can't be read now, before anything is sent, what the configured relays' answers mean, and
@@ -69,9 +71,10 @@ extension NostrAreaPostService {
             """)
     }
 
-    /// Sends `withdrawal`'s deletion to its relays and the configured ones, and gives what that leaves of each post it
-    /// names. It goes through the transport, as posts do: signed as it's sent, mined when a relay asks for proof of
-    /// work, and the same deletion sent again when the write is tried again before the configured relays have it.
+    /// Sends `withdrawal`'s deletion to the configured relays and its own, or to every relay the relay service holds
+    /// when the configuration names none, and gives what that leaves of each post it names. It goes through the
+    /// transport, as posts do: signed as it's sent, mined when a relay asks for proof of work, and the same deletion
+    /// sent again when the write is tried again before the configured relays have it.
     ///
     /// - Throws: What the configured relays' answers mean, as for a post, once the relays that answered for good are no
     ///   longer recorded.

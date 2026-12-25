@@ -222,8 +222,10 @@ public actor RelayPool: RelayService {
         )
     }
 
-    /// Subscribes as ``subscribe(to:on:id:resume:)`` does, with the end of stored events waiting for every relay as
-    /// long as `storedEventsTimeout` says, in place of the pool's ``Configuration/storedEventsTimeout``.
+    /// Subscribes as ``subscribe(to:on:id:resume:)`` does, with the end of stored events waiting as long as
+    /// `storedEventsTimeout` says, in place of the pool's ``Configuration/storedEventsTimeout``: with a time limit, for
+    /// the relays the pool's ``health`` doesn't rest, or for every relay when they all rest; with none, for every
+    /// relay.
     ///
     /// With no time limit, the end of stored events comes only once every relay has sent it or closed the
     /// subscription, however long that takes, one the pool's ``health`` says rests included: so code that writes over
@@ -238,7 +240,8 @@ public actor RelayPool: RelayService {
     ///   - filters: Which events to deliver: those matching any of them.
     ///   - urls: The relays to subscribe on; every relay of the pool by default.
     ///   - id: The subscription's ID, at most 64 characters; a random one by default.
-    ///   - storedEventsTimeout: How long the end of stored events waits for every relay; nil to wait however long.
+    ///   - storedEventsTimeout: How long the end of stored events waits for the relays the pool's ``health`` doesn't
+    ///     rest, or for every relay when they all rest; nil to wait however long, for every relay.
     /// - Throws: ``NostrError/invalidSubscriptionID`` for an empty or overlong ID.
     public func subscribe(
         to filters: [Filter],
@@ -256,9 +259,10 @@ public actor RelayPool: RelayService {
         )
     }
 
-    /// Subscribes as ``subscribe(to:on:id:resume:)`` does, with the end of stored events waiting for every relay as
-    /// long as `storedEventsTimeout` says; with `dropsExpiredEvents` off, every relay delivers the expired events it
-    /// sends too, whatever its configuration, as a fetch reads them to judge whether an answer is whole.
+    /// Subscribes as ``subscribe(to:on:id:resume:)`` does, with the end of stored events waiting as long as
+    /// `storedEventsTimeout` says, for the relays ``subscribe(to:on:id:storedEventsTimeout:)`` says; with
+    /// `dropsExpiredEvents` off, every relay delivers the expired events it sends too, whatever its configuration, as a
+    /// fetch reads them to judge whether an answer is whole.
     func subscribe( // swiftlint:disable:this function_parameter_count - every subscribe's parts, in one body
         to filters: [Filter],
         on urls: Set<URL>?,

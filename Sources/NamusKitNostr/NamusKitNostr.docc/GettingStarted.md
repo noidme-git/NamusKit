@@ -63,6 +63,9 @@ case .held, .remake, .refused, .refusedLocally: report(result.verdict)
 ```
 
 Each relay answers within its ``Relay/Configuration/publishTimeout``, and ``PublishResult/outcomes`` holds each answer.
+A retry that's because the relays take no more for now, a `rate-limited:` answer or a pause the pool keeps on a relay's
+writes, has a ``PublishResult/rateLimit`` with the wait to keep to; any other retry, such as a relay that didn't answer,
+has none.
 A relay that drops its socket before it answers gets the event again on its next socket.
 
 ## Subscribe
@@ -118,10 +121,9 @@ for await case .event(let wrap, _) in try await pool.subscribe(to: [inbox], resu
 }
 ```
 
-``GiftWrapping/unwrap(_:with:)-(_,NostrSigner)`` checks that the rumor's author is the seal's signer, so the sender can
-be trusted. The cursor asks each relay only for the wraps since the newest it sent, less the overlap, on every new
-socket and at the next launch, and moves on only once a relay has sent all it holds; the subscription still delivers
-each wrap once.
+``GiftWrapping/unwrap(_:with:)`` checks that the rumor's author is the seal's signer, so the sender can be trusted.
+The cursor asks each relay only for the wraps since the newest it sent, less the overlap, on every new socket and at
+the next launch, and moves on only once a relay has sent all it holds; the subscription still delivers each wrap once.
 
 ## Present credentials to a relay
 

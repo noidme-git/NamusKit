@@ -39,7 +39,8 @@ public enum PublishVerdict: Sendable, Equatable {
 
     /// Send the same event again: after the wait a relay asked for, or `nil` when it gave none, as when it failed,
     /// didn't answer, or wasn't there to send to, or the pool deferred the event at it for its health, as
-    /// ``PublishResult/deferred`` says.
+    /// ``PublishResult/deferred`` says. ``PublishResult/rateLimit`` says whether it's because the relays take no more
+    /// for now, and how long that is, a pause the pool keeps on a relay's writes among it.
     case retry(after: Duration?)
 
     /// A relay the plan needs won't take the event, however often it's sent.
@@ -50,6 +51,15 @@ public enum PublishVerdict: Sendable, Equatable {
 
     /// The event wasn't sent to a relay the plan needs, because that relay would refuse it.
     case refusedLocally(LocalRefusal)
+
+    /// How several relays' waits combine, as a plan's verdict combines them: the longest when every one is needed,
+    /// leaving out those with none; else the shortest, or `nil` when one of them gave none.
+    static func combinedWait(of waits: [Duration?], everyOneNeeded: Bool) -> Duration? {
+        if everyOneNeeded {
+            return waits.compactMap(\.self).max()
+        }
+        return waits.contains(nil) ? nil : waits.compactMap(\.self).min()
+    }
 
     /// What one relay's `outcome` means for the event, as ``RelayReason/meaning(held:)`` reads a refusal; an
     /// acceptance is accepted, and no answer is retried later. A `pow:` answer is a remake for `moreWork` zero bits,

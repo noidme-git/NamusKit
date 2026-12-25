@@ -3,8 +3,9 @@ import Foundation
 extension RelayPool {
     /// How a pool merges subscriptions.
     public struct Configuration: Sendable, Equatable {
-        /// How long a merged subscription waits for every relay to send the end of its stored events before it
-        /// sends ``SubscriptionUpdate/endOfStoredEvents`` anyway, so one slow or unreachable relay doesn't hold it up.
+        /// How long a merged subscription waits for the relays it waits for to send the end of their stored events,
+        /// those the pool's ``RelayHealth`` doesn't rest, or every relay when they all rest, before it sends
+        /// ``SubscriptionUpdate/endOfStoredEvents`` anyway, so one slow or unreachable relay doesn't hold it up.
         public var storedEventsTimeout: Duration
 
         /// How many event IDs each merged subscription remembers to deliver each event once.
@@ -28,7 +29,8 @@ extension RelayPool {
         /// Creates a configuration.
         ///
         /// - Parameters:
-        ///   - storedEventsTimeout: How long to wait for every relay's end of stored events; 10 seconds by default.
+        ///   - storedEventsTimeout: How long a merged subscription waits for the end of stored events of the relays
+        ///     the pool's ``RelayHealth`` doesn't rest, or of every relay when they all rest; 10 seconds by default.
         ///   - deduplicationCapacity: How many event IDs each merged subscription remembers; 10,000 by default.
         ///   - updateQueueCapacity: How many updates each merged subscription keeps for its reader; 1,000 by
         ///     default.

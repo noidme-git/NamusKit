@@ -127,45 +127,6 @@ public struct GiftWrapping: Sendable {
         return try SignerError.malformedIfThrows { () throws(NostrError) in try parsedRumor(rumorJSON, in: seal) }
     }
 
-    /// Wraps `rumor` for `recipient`, sealed with the sender's private key, as
-    /// ``wrap(_:for:sealedBy:tags:at:mining:clock:)`` does through a ``LocalSigner`` for that key with these
-    /// ``limits``, unmined.
-    ///
-    /// - Throws: ``NostrError/authorMismatch`` if the rumor's author isn't `sender`, and
-    ///   ``NostrError/invalidPlaintextLength`` if a layer is longer than ``limits`` lets it seal.
-    @available(
-        *, deprecated,
-        message: "Pass a NostrSigner, such as LocalSigner(key), to the async form; this form goes before 0.1.0."
-    )
-    public func wrap(
-        _ rumor: UnsignedEvent,
-        for recipient: PublicKey,
-        sealedBy sender: PrivateKey,
-        tags: [Event.Tag] = [],
-        at now: Date
-    ) throws(NostrError) -> Event {
-        let signer = LocalSigner(sender, limits: limits)
-        let content = try signer.sealed(rumorText(rumor, sealedBy: signer.publicKey, before: now), for: recipient)
-        let seal = try signer.signed(unsignedSeal(holding: content, by: signer.publicKey, before: now))
-        let (wrap, wrapKey) = try unsignedWrap(seal, for: recipient, tags: tags, before: now)
-        return try wrap.signed(with: wrapKey)
-    }
-
-    /// Unwraps a gift wrap sent to `recipient`, as ``unwrap(_:with:)-(_,NostrSigner)`` does through a ``LocalSigner``
-    /// for that key with these ``limits``.
-    ///
-    /// - Throws: As the signer's form does, with its ``NostrError`` alone.
-    @available(
-        *, deprecated,
-        message: "Pass a NostrSigner, such as LocalSigner(key), to the async form; this form goes before 0.1.0."
-    )
-    public func unwrap(_ giftWrap: Event, with recipient: PrivateKey) throws(NostrError) -> UnsignedEvent {
-        guard giftWrap.kind == wrapKind else { throw .unexpectedKind(giftWrap.kind) }
-        let signer = LocalSigner(recipient, limits: limits)
-        let seal = try parsedSeal(signer.opened(giftWrap.content, from: giftWrap.author))
-        return try parsedRumor(signer.opened(seal.content, from: seal.author), in: seal)
-    }
-
     /// The text of `rumor` to seal: its JSON, once its author is known to be `author` and the seal that will hold it,
     /// dated at most `now`, fits ``limits``. The seal holds the rumor's payload, which is longer than the rumor, so a
     /// seal that fits means the rumor does too.
