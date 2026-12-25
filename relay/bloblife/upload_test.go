@@ -109,8 +109,8 @@ func TestABannedHashIsRefused(t *testing.T) {
 				if record.Blob.Hash != "" {
 					t.Fatalf("Upload refused with a record, %+v; want none", record)
 				}
-				if header := err.Error(); !strings.HasSuffix(header, " [blob.banned]") || strings.Contains(header, photo.Hash) {
-					t.Fatalf("X-Reason %q; want words and [blob.banned], and never the hash", header)
+				if got := err.Error(); got != "blob.banned" {
+					t.Fatalf("the refusal reads %q; want its id alone, blob.banned, and never the hash", got)
 				}
 			}
 		})

@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "rules": {
+    "types": ["application/octet-stream"],
+    "maxBytes": 4194304,
+    "metadata": "ignore"
+  },
+  "safety": { "servePending": true },
+  "retention": { "lifetime": "2d" },
+  "reports": false,
+  "uploaders": "any",
+  "auth": { "maxLife": "15m", "clockAhead": "1m" },
+  "quota": {
+    "allowances": [
+      { "scope": "net64", "bytesPerDay": 1073741824, "blobsPerDay": 2048, "atOnce": 8 },
+      { "scope": "net48", "bytesPerDay": 4294967296, "blobsPerDay": 8192, "atOnce": 32 }
+    ],
+    "maxStoredBytes": 17179869184
+  },
+  "sweep": { "every": "1h" }
+}
