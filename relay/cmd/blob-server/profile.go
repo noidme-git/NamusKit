@@ -43,6 +43,9 @@ type profile struct {
 	Quota quotaProfile `json:"quota"`
 	// Sweep is how often retention runs, and which events name its blobs.
 	Sweep sweepProfile `json:"sweep"`
+	// Words are the namespace's own words for its refusals by a rule, by their id, as "blob.metadata", in place of
+	// the server's; for an id they leave out, the server's.
+	Words refusalWords `json:"words"`
 }
 
 // safetyProfile is how a namespace's blobs are checked before they're served (bloblife's Policy).

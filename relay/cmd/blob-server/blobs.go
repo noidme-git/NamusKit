@@ -86,7 +86,7 @@ func (s *site) remove(w http.ResponseWriter, r *http.Request, hash string) {
 		return next, effects, nil
 	})
 	if err != nil {
-		s.refuse(w, refusalOf(err))
+		s.refuse(w, s.refusalOf(err))
 		return
 	}
 	if effects.Purge {
@@ -155,12 +155,12 @@ func (s *site) report(w http.ResponseWriter, r *http.Request) {
 		return record, record.Blob.Hash != ""
 	})
 	if err != nil {
-		s.refuse(w, refusalOf(err))
+		s.refuse(w, s.refusalOf(err))
 		return
 	}
 	for _, draft := range drafts {
 		if _, err := s.drafts.Put(draft); err != nil {
-			s.refuse(w, refusalOf(err))
+			s.refuse(w, s.refusalOf(err))
 			return
 		}
 	}

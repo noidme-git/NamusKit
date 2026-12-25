@@ -11,8 +11,10 @@
 //     namespace takes reports, PUT /report hands a report of blobs to the moderators (BUD-09).
 //   - In a namespace with a classifier, each new blob is checked, and served only once it's found clean.
 //
-// Every refusal carries X-Reason, a reason as package nostr writes one, with fixed words and never what the request
-// held. The server logs counts, an hour at a time, and never a key, an address, a hash or a URL.
+// Every refusal carries X-Reason, a reason as package nostr writes one, in fixed words that never repeat what the
+// request held: a refusal by a namespace's rules or its policy gives its id as the rule, after the words its profile
+// gives for that id, or else the server's own. The server logs counts, an hour at a time, and never a key, an
+// address, a hash or a URL.
 //
 // The kit gives profiles to start a namespace from, in relay/templates/blob:
 //

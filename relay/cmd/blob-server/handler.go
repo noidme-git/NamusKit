@@ -24,11 +24,12 @@ const (
 type handler struct {
 	sites blob.Namespaces[*site]
 	proxy proxy
+	words refusalWords // the server's own, for a host no namespace answers on
 }
 
 // newHandler makes the handler of sites, which reads clients' addresses as p says.
 func newHandler(sites blob.Namespaces[*site], p proxy) *handler {
-	return &handler{sites: sites, proxy: p}
+	return &handler{sites: sites, proxy: p, words: serverWords()}
 }
 
 // ServeHTTP answers r at the namespace its host names, by its path: a blob's address, /upload, /list/<pubkey>, or
@@ -39,7 +40,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	header.Set("Access-Control-Expose-Headers", "*")
 	space, err := h.sites.Pick(r.Host)
 	if err != nil {
-		refuse(w, refusalOf(err))
+		refuse(w, refusalIn(h.words, err))
 		return
 	}
 	s := space.Profile

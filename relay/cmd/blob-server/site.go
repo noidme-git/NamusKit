@@ -26,6 +26,7 @@ import (
 type site struct {
 	origins []string // "https://" and each of its hosts: its blobs' URLs, the first its descriptors'
 	rules   blob.Rules
+	words   refusalWords // its refusals' words by their rule's id: its profile's, and the server's for the rest
 	reports bool
 	store   blobstore.Store
 	index   *blobstore.Index
@@ -129,9 +130,9 @@ func newSite(p profile, parts siteParts) (*site, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &site{origins: origins, rules: p.Rules, reports: p.Reports, store: parts.store, index: parts.index,
-		life: life, auth: auth, quota: allowance, sweeper: sweeper, drafts: parts.drafts, counts: lines,
-		authors: authors}
+	s := &site{origins: origins, rules: p.Rules, words: serverWords().with(p.Words), reports: p.Reports,
+		store: parts.store, index: parts.index, life: life, auth: auth, quota: allowance, sweeper: sweeper,
+		drafts: parts.drafts, counts: lines, authors: authors}
 	s.safety = newSafety(s, parts.classifier != nil, parts.clock)
 	return s, nil
 }

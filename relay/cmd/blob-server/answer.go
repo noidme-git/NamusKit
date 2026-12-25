@@ -52,9 +52,15 @@ func failed() refusal {
 	return refused(http.StatusInternalServerError, nostr.CodeError, "the server failed")
 }
 
-// refusalOf is how the server answers err: a refusal as it is; a namespace's rule, by its reason; the quota's; and
-// anything else as the server's own failure, whose text, which may name a file or a blob, stays out of the answer.
-func refusalOf(err error) refusal {
+// refusalOf is how the namespace answers err, in its words (refusalIn).
+func (s *site) refusalOf(err error) refusal {
+	return refusalIn(s.words, err)
+}
+
+// refusalIn is how the server answers err: a refusal as it is; one by a namespace's rules or its policy, by its id,
+// after its words in words; the quota's; and anything else as the server's own failure, whose text, which may name a
+// file or a blob, stays out of the answer.
+func refusalIn(words refusalWords, err error) refusal {
 	var (
 		own     refusal
 		rule    blob.Reason
@@ -66,10 +72,12 @@ func refusalOf(err error) refusal {
 		return own
 	case errors.As(err, &rule):
 		status, code := blobStatus(rule)
-		return refusal{status: status, reason: nostr.Reason{Code: code, Words: rule.Words(), Rule: string(rule)}}
+		return refusal{status: status, reason: nostr.Reason{Code: code, Words: words.of(ruleID(rule)),
+			Rule: string(rule)}}
 	case errors.As(err, &life):
 		status, code := lifeStatus(life)
-		return refusal{status: status, reason: nostr.Reason{Code: code, Words: life.Words(), Rule: string(life)}}
+		return refusal{status: status, reason: nostr.Reason{Code: code, Words: words.of(ruleID(life)),
+			Rule: string(life)}}
 	case errors.As(err, &measure):
 		if measure.Measure == quota.MeasureStored {
 			return refused(http.StatusInsufficientStorage, nostr.CodeError, measure.Error())

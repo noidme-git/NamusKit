@@ -35,7 +35,7 @@ func claimedHash(r *http.Request) (string, error) {
 func (s *site) upload(w http.ResponseWriter, r *http.Request, client netip.Addr) {
 	claimed, err := claimedHash(r)
 	if err != nil {
-		s.refuse(w, refusalOf(err))
+		s.refuse(w, s.refusalOf(err))
 		return
 	}
 	if r.ContentLength < 0 {
@@ -43,7 +43,7 @@ func (s *site) upload(w http.ResponseWriter, r *http.Request, client netip.Addr)
 		return
 	}
 	if err := s.rules.Preflight(r.ContentLength, ""); err != nil {
-		s.refuse(w, refusalOf(err))
+		s.refuse(w, s.refusalOf(err))
 		return
 	}
 	authorization := r.Header.Get("Authorization")
@@ -55,7 +55,7 @@ func (s *site) upload(w http.ResponseWriter, r *http.Request, client netip.Addr)
 	}
 	admission, err := s.quota.Admit(quota.Upload{Key: event.PubKey, From: client, Bytes: int(r.ContentLength)})
 	if err != nil {
-		s.refuse(w, refusalOf(err))
+		s.refuse(w, s.refusalOf(err))
 		return
 	}
 	defer admission.Done()
@@ -68,11 +68,11 @@ func (s *site) upload(w http.ResponseWriter, r *http.Request, client netip.Addr)
 	hasher := blob.NewHasher(upload)
 	kind, err := s.rules.Accept(io.TeeReader(r.Body, hasher))
 	if err != nil {
-		s.refuse(w, bodyRefusal(err))
+		s.refuse(w, s.bodyRefusal(err))
 		return
 	}
 	if err := (blob.Claims{Auth: event.TagValues("x"), Header: claimed}).Check(hasher.Digest()); err != nil {
-		s.refuse(w, refusalOf(err))
+		s.refuse(w, s.refusalOf(err))
 		return
 	}
 	stored := contract.BlobRef{Hash: claimed, Type: string(kind), Size: hasher.Size()}
@@ -94,7 +94,7 @@ func (s *site) upload(w http.ResponseWriter, r *http.Request, client netip.Addr)
 		return next, bloblife.Effects{}, nil
 	})
 	if err != nil {
-		s.refuse(w, refusalOf(err))
+		s.refuse(w, s.refusalOf(err))
 		return
 	}
 	status, counter := http.StatusCreated, "uploaded"
@@ -108,12 +108,12 @@ func (s *site) upload(w http.ResponseWriter, r *http.Request, client netip.Addr)
 	writeJSON(w, status, record.Descriptor(s.origins[0]))
 }
 
-// bodyRefusal is how the server answers an upload whose body Accept refused: by the namespace's rule that refused
-// it, or, when the body ended before its length, as a request cut short.
-func bodyRefusal(err error) refusal {
+// bodyRefusal is how the namespace answers an upload whose body Accept refused: by its rule that refused it, or,
+// when the body ended before its length, as a request cut short.
+func (s *site) bodyRefusal(err error) refusal {
 	var reason blob.Reason
 	if errors.As(err, &reason) {
-		return refusalOf(err)
+		return s.refusalOf(err)
 	}
 	return invalid("the upload ended before its Content-Length")
 }
@@ -125,7 +125,7 @@ func bodyRefusal(err error) refusal {
 func (s *site) preflight(w http.ResponseWriter, r *http.Request) {
 	claimed, err := claimedHash(r)
 	if err != nil {
-		s.refuse(w, refusalOf(err))
+		s.refuse(w, s.refusalOf(err))
 		return
 	}
 	length := r.Header.Get("X-Content-Length")
@@ -139,7 +139,7 @@ func (s *site) preflight(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.rules.Preflight(int64(size), r.Header.Get("X-Content-Type")); err != nil {
-		s.refuse(w, refusalOf(err))
+		s.refuse(w, s.refusalOf(err))
 		return
 	}
 	event, err := s.auth.Check(r.Header.Get("Authorization"), blobauth.Request{Verb: blobauth.VerbUpload,
@@ -152,7 +152,7 @@ func (s *site) preflight(w http.ResponseWriter, r *http.Request) {
 	// given: the namespace's first stands in for the one the bytes will show.
 	declared := contract.BlobRef{Hash: claimed, Type: string(s.rules.Types[0]), Size: int64(size)}
 	if _, err := s.life.Upload(event.PubKey, declared, s.index.Record(claimed)); err != nil {
-		s.refuse(w, refusalOf(err))
+		s.refuse(w, s.refusalOf(err))
 		return
 	}
 	s.counts.Add("preflights", 1)
