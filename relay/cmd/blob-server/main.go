@@ -10,6 +10,10 @@
 //   - DELETE /<sha256> removes its owner from a blob; GET /list/<pubkey> lists a key's own blobs; and, where the
 //     namespace takes reports, PUT /report hands a report of blobs to the moderators (BUD-09).
 //   - In a namespace with a classifier, each new blob is checked, and served only once it's found clean.
+//   - In a namespace with a relay, the sweeps delete the blobs its events no longer name, and relayKnown uploaders
+//     are the authors of its events. The server reads the events the relay holds through the relay's own scan of its
+//     database, which gives every event of a second, however many an author dates into it, and those that arrive over
+//     the relay's socket; a relay with no scan is read over its socket alone, where the configuration says so.
 //
 // Every refusal carries X-Reason, a reason as package nostr writes one, in fixed words that never repeat what the
 // request held: a refusal by a namespace's rules or its policy gives its id as the rule, after the words its profile
@@ -58,7 +62,6 @@ import (
 	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/spool"
-	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
 // shutdownWait is how long the server lets the requests it's answering finish once it's told to stop.
@@ -163,16 +166,15 @@ func openSite(space namespaceConfig, clock follow.Clock, log func(line string)) 
 	if err != nil {
 		return nil, closers, err
 	}
-	var source follow.Source
+	var source, stored follow.Source
 	if space.Relay != nil {
-		source, err = follow.NewSocketSource(space.Relay.URL, follow.SocketOptions{Dial: ws.DialOptions{
-			Options: ws.Options{MaxMessage: int64(space.Relay.MaxMessage), Clock: clock}}})
+		source, stored, err = space.Relay.sources(clock)
 		if err != nil {
 			return nil, closers, err
 		}
 	}
 	s, err := newSite(p, siteParts{name: space.Name, hosts: space.Hosts, store: store, index: index, drafts: drafts,
-		source: source, bans: banned.List, clock: clock, random: rand.Reader, log: log})
+		source: source, stored: stored, bans: banned.List, clock: clock, random: rand.Reader, log: log})
 	return s, closers, err
 }
 

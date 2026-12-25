@@ -8,7 +8,9 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/blob"
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/strict"
+	"github.com/noidme-git/NamusKit/relay/ws"
 )
 
 // configVersion is the version of the configuration format this server reads.
@@ -58,12 +60,25 @@ type namespaceConfig struct {
 	Relay *relayConfig `json:"relay"`
 }
 
-// relayConfig is a relay a namespace's sweeps read its stored events from.
+// relayConfig is a relay a namespace reads events from: those that name its blobs, for its sweeps, and their authors,
+// for relayKnown uploaders. It reads those that arrive over the relay's socket, and those the relay stores through its
+// scan, or over the socket too where it says the relay has none.
 type relayConfig struct {
 	// URL is the relay's WebSocket URL, such as its own port on loopback.
 	URL string `json:"url"`
-	// MaxMessage is the relay's max_message_length, in bytes.
+	// MaxMessage is the relay's max_message_length, in bytes: the longest message a read over its socket takes, and the
+	// longest line its scan prints.
 	MaxMessage config.Size `json:"maxMessage"`
+	// Scan is the command that prints the relay's stored events, newest first, one event's JSON on each line, such as
+	// the relay's own scan of its database, as package follow's ScanSource runs it: the binary's absolute path, then
+	// the arguments it takes before the filter, which comes last; it runs with an empty environment, in the server's
+	// own folder. A scan gives a second's events whole, however many an author dates into it, where a read over the
+	// socket gives them only as far as the relay's cap on a read: a blob that only an event past the cap names would
+	// then be deleted while in use, and a key known only by such an event refused. Required, unless SocketOnly.
+	Scan []string `json:"scan"`
+	// SocketOnly reads the relay's stored events over its socket too, for a relay that has no scan, with the risk Scan
+	// names; never with a Scan.
+	SocketOnly bool `json:"socketOnly"`
 }
 
 // What a configuration is refused with, beside its values' own refusals.
@@ -72,6 +87,15 @@ const (
 	noListen       strict.Problem = "no address to listen on"
 	noFile         strict.Problem = "no path: the configuration names each file the namespace shares"
 	noProxyHeader  strict.Problem = "no header: a proxy gives its client's address in one"
+)
+
+// What a namespace's relay is refused with.
+const (
+	noRelayURL        strict.Problem = "no url: a relay is read at its WebSocket URL"
+	noMaxMessage      strict.Problem = "no maxMessage: the relay's max_message_length bounds what's read from it"
+	noScan            strict.Problem = `no scan: a relay is read through its scan, or "socketOnly" says it has none`
+	scanAndSocketOnly strict.Problem = `a scan and "socketOnly" together: a relay with a scan is read through it`
+	scanNotAbsolute   strict.Problem = "not an absolute path: the scan's binary is never looked for on a PATH"
 )
 
 // readConfig reads the configuration file at path, and refuses one that breaks its rules, saying where. Each
@@ -106,6 +130,9 @@ func readConfig(path string) (serverConfig, error) {
 		if space.Profile != "" && !filepath.IsAbs(space.Profile) {
 			c.Namespaces[index].Profile = filepath.Join(filepath.Dir(path), space.Profile)
 		}
+		if space.Relay != nil {
+			space.Relay.check(at+".relay", &refusals)
+		}
 	}
 	if err := refusals.Err(); err != nil {
 		return serverConfig{}, err
@@ -114,6 +141,44 @@ func readConfig(path string) (serverConfig, error) {
 		return serverConfig{}, fmt.Errorf("namespaces: %w", err)
 	}
 	return c, nil
+}
+
+// check refuses, into refusals at path, a relay with no URL or no message limit, or one whose stored events have no
+// way to be read: neither a scan, its binary at an absolute path, nor socketOnly; or both.
+func (c relayConfig) check(path string, refusals *strict.Collector) {
+	if c.URL == "" {
+		refusals.Refuse(path+".url", noRelayURL)
+	}
+	if c.MaxMessage == 0 {
+		refusals.Refuse(path+".maxMessage", noMaxMessage)
+	}
+	switch {
+	case len(c.Scan) > 0 && c.SocketOnly:
+		refusals.Refuse(path+".socketOnly", scanAndSocketOnly)
+	case len(c.Scan) > 0 && !filepath.IsAbs(c.Scan[0]):
+		refusals.Refuse(path+".scan[0]", scanNotAbsolute)
+	case len(c.Scan) == 0 && !c.SocketOnly:
+		refusals.Refuse(path+".scan", noScan)
+	}
+}
+
+// sources are the relay as a namespace reads it, on clock: over its socket, live, for the events that arrive, and
+// through its scan, stored, for those it holds; or no stored source for a relay with no scan, whose socket gives those
+// too. It returns package follow's refusal of a value it checks.
+func (c relayConfig) sources(clock follow.Clock) (live, stored follow.Source, err error) {
+	socket, err := follow.NewSocketSource(c.URL, follow.SocketOptions{Dial: ws.DialOptions{
+		Options: ws.Options{MaxMessage: int64(c.MaxMessage), Clock: clock}}})
+	if err != nil {
+		return nil, nil, err
+	}
+	if c.SocketOnly {
+		return socket, nil, nil
+	}
+	scan, err := follow.NewScanSource(c.Scan, follow.ScanOptions{MaxLine: int(c.MaxMessage)})
+	if err != nil {
+		return nil, nil, err
+	}
+	return socket, scan, nil
 }
 
 // namespaces are the configuration's namespaces as package blob checks them, each with its configuration.
