@@ -19,6 +19,8 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   owner's own key; and `BlossomClient`, which uploads a blob after a preflight, fetches one checked against its hash,
   deletes one, gives a blob's `canonicalURL(of:)` and signs a kind-24242 authorization for each attempt (75dc75781,
   716258286).
+- **NamusKitNostr:** `UnsignedEvent.deletionTargets`, what a deletion request takes, read before it's signed, as
+  `Event.deletionTargets` reads it after (e007072e7).
 - **NamusKitMessaging:** a conversation about a subject. With `ConversationFiling.perSubject`, an app keeps a separate
   conversation with a person for each thing they talk about, such as an item, an order or a booking, under
   `Conversation.ID.about(_:with:)`. By default every message from a person still goes into their one conversation.
@@ -384,6 +386,23 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   character joins the marks on either side of it, so no value can hide length in one long character (ab0438fa0).
 - **NamusKitPurchases:** a purchase that arrives while the app is still handling another unlocks at once instead of
   waiting; purchases are still handled one at a time, in the order they came (d9a47088a).
+- **NamusKitPlaces:** writes at one address take effect in the order they're made, however soon one follows another:
+  `InMemoryAreaPostService` serves an edit made in the same second as the version it replaces, and a post published
+  again in the second it was withdrawn, and a withdrawal right after an edit takes the edit down; before, the area could
+  go on serving the older version (2b742aa7d).
+- **NamusKitPlacesNostr:** relays keep an edit `NostrAreaPostService` makes in the same second as the version it
+  replaces, instead of refusing it or keeping the older version, and a withdrawal right after an edit takes the edit
+  down too (56a376f3e).
+- **NamusKitListings:** a listing edited in the same second as its last change shows the edit, instead of the version
+  before it, whose dropped photos had already come off the photo host (2b742aa7d).
+- **NamusKitListings:** an `AreaListingService` made with `listingsCarryRegionCodes: false`, for an area whose listings
+  keep no region code, answers a search by a region with no cells listings are filed in with
+  `ListingsError.unsupported`, instead of reading everywhere and finding nothing (af0b3502f).
+- **NamusKitListingsNostr:** an edit made in the same second as the version it changes is no longer refused with
+  `ListingsError.notAllowed`, and the listing shows it (56a376f3e).
+- **NamusKitListingsNostr:** a search by a region that isn't one of the geohash cells listings are filed in, of length 3
+  to 6, is `ListingsError.unsupported` again, as a listing's event carries no region code, instead of an empty page
+  (af0b3502f).
 - **NamusKitUI:** a cart line whose earlier price came through a floating-point value no longer says its price went up
   or dropped while showing the same price (eb30ac484).
 - **NamusKitUI:** choosing a language in the voice search overlay runs that language only, and nothing runs if it's no
