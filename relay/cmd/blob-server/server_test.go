@@ -542,6 +542,41 @@ func TestListGivesAKeysOwnBlobs(t *testing.T) {
 	wantRefusal(t, f.do(request(http.MethodGet, "/list/not-a-key", nil)), http.StatusBadRequest, nostr.CodeInvalid, "")
 }
 
+// TestAListReadsTheKeysOwnBlobsAlone: a key's list costs what the key's own blobs do, however many blobs other keys
+// keep in the namespace. Any key may ask for its own list, and a key costs nothing to make, so a list that read every
+// record the index holds would let anyone have the server copy the whole index, while every upload waits for it, as
+// often as they ask.
+func TestAListReadsTheKeysOwnBlobsAlone(t *testing.T) {
+	const others = 256
+	allocations := func(othersBlobs int) float64 {
+		f := newFixture(t, sealedTransit())
+		sp := f.only()
+		sp.hold(t, []byte("alice's own blob"), "application/octet-stream", alice.PublicKey(), nil)
+		for i := range othersBlobs {
+			hash := hashOf([]byte("bob's blob " + strconv.Itoa(i)))
+			record := bloblife.Record{Blob: contract.BlobRef{Hash: hash, Type: "application/octet-stream", Size: 12},
+				Owners: []string{bob.PublicKey()}, Stored: start, LastUploaded: start, Safety: contract.SafetyClean}
+			if _, _, err := sp.index.Update(hash, func(bloblife.Record) (bloblife.Record, bloblife.Effects, error) {
+				return record, bloblife.Effects{}, nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		header := authorization(t, alice, blobauth.VerbList, f.clock.Now(), nil)
+		return testing.AllocsPerRun(10, func() {
+			answer := f.do(request(http.MethodGet, "/list/"+alice.PublicKey(), nil, "Authorization", header))
+			if answer.StatusCode != http.StatusOK {
+				t.Fatalf("the list answered %d, want 200", answer.StatusCode)
+			}
+		})
+	}
+	alone, among := allocations(0), allocations(others)
+	if among-alone > others/4 {
+		t.Errorf("a key's list among %d blobs of another key's made %.0f allocations, %.0f more than alone: it reads "+
+			"every record the index holds", others, among, among-alone)
+	}
+}
+
 // TestReportDraftsATicket: a signed report of a blob the server holds is handed to the moderators as a ticket draft;
 // one that isn't a report is refused; and a namespace that takes no reports has no such route.
 func TestReportDraftsATicket(t *testing.T) {
