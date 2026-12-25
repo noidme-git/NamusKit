@@ -13,6 +13,21 @@
 // and the limits a watch is read with. The matcher reads the profile again when its file changes, or on SIGHUP; a
 // profile that no longer loads leaves the last one that did in force, and says so in the log.
 //
+// A device puts a watch with PUT /watch/v1/<id>, its body the watch (package watch), and deletes it with DELETE there,
+// each request with a NIP-98 credential (package httpauth) by the watch's owner, whose key the watch is kept under
+// beside its ID (package watchstore), in the state folder; a watch that has ended is dropped within a minute. The
+// credential names the configured origin and the path as sent, never the origin a request's header gives, and the
+// matcher takes each credential once within its window. Its answers are those the kit's registrar reads.
+//
+// It follows the relay's listings (package follow): those the relay holds, read through the relay's own scan of its
+// database, which gives every listing of a second however many their authors date into it, then those that arrive
+// over the relay's socket; a relay with no scan is read over its socket alone, where the configuration says so. Once
+// started again, it carries on from the resume point it keeps in its state folder. It reads each listing through
+// package nip99, and finds the watches it matches through the store's index of their cells; each match is counted.
+//
+// It logs counts, an hour at a time, and what it recovers from, never a key, a watch's ID or values, a pass, a
+// credential or a listing.
+//
 // It exits 0 once it has stopped, on SIGINT or SIGTERM, 1 for a file it refuses or a part that fails, and 2 for
 // arguments it doesn't take.
 //
@@ -42,11 +57,8 @@ import (
 	"github.com/noidme-git/NamusKit/relay/watchstore"
 )
 
-// The journals the matcher keeps in its state folder.
-const (
-	// watchesJournal keeps the watches.
-	watchesJournal = "watches"
-)
+// watchesJournal keeps the watches in the matcher's state folder.
+const watchesJournal = "watches"
 
 // expireEvery is how often the matcher drops the watches that have ended.
 const expireEvery = time.Minute
@@ -59,7 +71,7 @@ const (
 
 // countNames are the names of everything the matcher counts, which its hourly line gives.
 func countNames() []string {
-	return slices.Concat(apiCountNames(), []string{countHTTPErrors, countEnded})
+	return slices.Concat(apiCountNames(), intakeCountNames(), []string{countHTTPErrors, countEnded})
 }
 
 func main() {
@@ -98,7 +110,8 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 	return 0
 }
 
-// start reads the files args name and runs the matcher until ctx ends: its API, and the expiry of its watches.
+// start reads the files args name and runs the matcher until ctx ends: its API, the expiry of its watches, and the
+// follower of the relay's listings, which hands each on to the intake.
 func start(ctx context.Context, args []string, log func(line string)) error {
 	configPath, instancePath, err := readFlags(args)
 	if err != nil {
@@ -136,6 +149,20 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	api := newWatchAPI(watchAPIParts{store: store, profile: profiles.Value, origin: c.Origin,
 		bodyBytes: int64(c.Limits.BodyBytes), spent: newSpentCredentials(c.Limits.MaxRemembered), now: clock.Now,
 		count: count, log: log})
+	live, stored, err := c.Relay.sources(clock)
+	if err != nil {
+		return fmt.Errorf("the relay: %w", err)
+	}
+	points, err := openResume(c.State, log)
+	if err != nil {
+		return err
+	}
+	defer points.Close()
+	follower, err := newFollower(live, stored, c.Kinds, points, clock, log)
+	if err != nil {
+		return err
+	}
+	listings := intake{store: store, alerts: countedAlerts{count: tally.Add}, now: clock.Now, count: tally.Add}
 	listener, err := net.Listen("tcp", c.Listen)
 	if err != nil {
 		return err
@@ -144,6 +171,14 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	defer running.Wait()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	stopped := make(chan error, 1)
+	running.Go(func() {
+		// The intake takes every listing, so the follower stops only as ctx ends.
+		if err := follower.Run(ctx, listings.handle); ctx.Err() == nil {
+			stopped <- fmt.Errorf("the follower stopped: %w", err)
+			cancel()
+		}
+	})
 	running.Go(func() { tally.Run(ctx) })
 	running.Go(func() {
 		expire(ctx, store, clock, func(ended []watch.Key) { tally.Add(countEnded, len(ended)) })
@@ -151,6 +186,11 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	log("serving")
 	if err := serve(ctx, listener, api, c.Limits, func() { count(countHTTPErrors) }); err != nil {
 		return fmt.Errorf("the server failed: %w", err)
+	}
+	select {
+	case err := <-stopped:
+		return err
+	default:
 	}
 	log("stopped")
 	return nil
