@@ -136,6 +136,18 @@ extension SavedSearchRelayAlertsTests {
         #expect(requests(from: 4) == [])
     }
 
+    @Test("Once a data wipe has withdrawn the watches, a sync, as the app's loop still makes, registers nothing again")
+    func aSyncAfterAWipeRegistersNothing() async throws {
+        let alerts = alerts()
+        await alerts.sync([Self.search("bikes")])
+        #expect(await wipe(of: alerts).run().isComplete)
+
+        await alerts.sync([Self.search("bikes")])
+
+        #expect(requests() == ["PUT /watch/v1/bikes", "DELETE /watch/v1/bikes"])
+        #expect(store.load("listings-nostr.saved-search-alerts") == nil)
+    }
+
     @Test("A withdrawal the matcher doesn't take leaves the wipe pending and the watch kept, and a resume finishes it")
     func aWithdrawalTheMatcherRefusesLeavesTheWipePending() async throws {
         let alerts = alerts()

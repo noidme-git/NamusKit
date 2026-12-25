@@ -8,7 +8,8 @@ import NamusKitPlacesNostr
 extension SavedSearchRelayAlerts {
     /// Adds the alerts' step to a data wipe: in the withdraw phase, while the network and the watches' key still
     /// work, it unregisters every watch the matcher keeps and forgets each, so nothing alerts once the app's data is
-    /// gone.
+    /// gone. From the step's start these alerts are done: ``sync(_:)`` registers nothing again and nothing renews,
+    /// though the app's loop goes on calling it until the wipe stops the app's work.
     ///
     /// A watch the matcher doesn't unregister fails the step, so the wipe stays pending and erases nothing, as
     /// `DataWipe.WithdrawRule.mustSucceed` says, and its next `resume()` tries again, after a relaunch too; the alerts
@@ -25,14 +26,13 @@ extension SavedSearchRelayAlerts {
         registry.add(step)
     }
 
-    /// Unregisters every watch the matcher keeps, and forgets each, once the pass under way has ended; no pass runs
-    /// meanwhile, and none renews.
+    /// Unregisters every watch the matcher keeps, and forgets each, once the pass under way has ended; from now on no
+    /// pass runs, and none renews.
     ///
     /// - Throws: What the matcher's answer meant, when it didn't unregister a watch, which stays kept.
     private func withdraw() async throws(AreaPostError) {
         log.debug("Withdrawing the watches")
-        isWithdrawing = true
-        defer { isWithdrawing = false }
+        isWithdrawn = true
         wanted = []
         retries = [:]
         timer?.cancel()

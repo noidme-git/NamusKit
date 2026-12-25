@@ -80,8 +80,9 @@ public actor SavedSearchRelayAlerts {
     var registrations: [SavedSearch.ID: Registration] = [:]
     /// Whether the store's registrations have been read: once, by the first pass.
     var hasRead = false
-    /// Whether the data wipe's step is withdrawing the watches: no pass runs meanwhile.
-    var isWithdrawing = false
+    /// Whether the data wipe's step has started withdrawing the watches: from then on no pass runs and none renews,
+    /// for good, so nothing registers a watch again. A wipe left pending resumes at the next launch, with new alerts.
+    var isWithdrawn = false
     /// The searches the matcher is to watch, as last synced, in order, each with what it's to watch.
     var wanted: [(id: SavedSearch.ID, watch: Watch)] = []
     /// The searches whose last request failed: how many times in a row, and when each is tried again.
@@ -152,10 +153,11 @@ public actor SavedSearchRelayAlerts {
     /// are off. Returns once the requests due are answered.
     ///
     /// Call it with every change of the saved searches, and once at launch. A search given twice counts once, as the
-    /// first given; a call while the data wipe's step withdraws the watches is left out.
+    /// first given. Once the data wipe's step has started withdrawing the watches, every call is left out, so nothing
+    /// registers them again before the wipe stops the app's work; a wipe left pending is resumed at the next launch.
     public func sync(_ searches: [SavedSearch]) async {
-        guard !isWithdrawing else {
-            log.notice("Didn't sync: the watches are being withdrawn")
+        guard !isWithdrawn else {
+            log.notice("Didn't sync: the watches are withdrawn for a data wipe")
             return
         }
         var wanted: [(id: SavedSearch.ID, watch: Watch)] = []
@@ -192,14 +194,14 @@ public actor SavedSearchRelayAlerts {
     /// it doesn't keep, has changed, or is due for renewal, leaving any whose last request failed until it's due to be
     /// tried again; then waits for the next renewal or try again.
     private func reconcile() async {
-        guard !isWithdrawing else { return }
+        guard !isWithdrawn else { return }
         readIfNeeded()
         let start = now()
         let wanted = wanted
         let wantedIDs = Set(wanted.map(\.id))
         var unregistered = 0
         for id in registrations.keys.sorted(by: { $0.rawValue < $1.rawValue })
-        where !wantedIDs.contains(id) && isDue(id, at: start) && !isWithdrawing {
+        where !wantedIDs.contains(id) && isDue(id, at: start) && !isWithdrawn {
             do throws(AreaPostError) {
                 try await registrar.unregister(id.rawValue)
                 registrations[id] = nil
@@ -212,7 +214,7 @@ public actor SavedSearchRelayAlerts {
         }
         var registered = 0
         var again = 0
-        for (id, watch) in wanted where isDue(id, at: start) && !isWithdrawing {
+        for (id, watch) in wanted where isDue(id, at: start) && !isWithdrawn {
             if let taken = await keepUpToDate(id, watching: watch, at: start) {
                 registered += 1
                 again += taken == .again ? 1 : 0
@@ -309,7 +311,7 @@ public actor SavedSearchRelayAlerts {
     private func scheduleTimer() {
         timer?.cancel()
         timer = nil
-        guard !isWithdrawing else { return }
+        guard !isWithdrawn else { return }
         let wantedIDs = Set(wanted.map(\.id))
         let renewals = registrations.compactMap { id, registration in
             wantedIDs.contains(id) && retries[id] == nil ? renewalDate(of: registration) : nil

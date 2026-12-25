@@ -117,7 +117,7 @@ extension LogCoverageTests {
         ])
     }
 
-    @Test("A sync while the watches are withdrawn is left out, so nothing is registered again after a wipe")
+    @Test("A sync while the watches are being withdrawn is left out, and the log says so")
     func aSyncDuringAWithdrawalIsLeftOut() async throws {
         let rig = SavedSearchRelayAlertsTests()
         let passes = HeldPasses()
@@ -137,7 +137,7 @@ extension LogCoverageTests {
         #expect(rig.requests() == ["PUT /watch/v1/bikes", "DELETE /watch/v1/bikes"])
         #expect(written(under: Self.alerts) == [
             withdrawing,
-            alertsWrote(.notice, "Didn't sync: the watches are being withdrawn"),
+            alertsWrote(.notice, "Didn't sync: the watches are withdrawn for a data wipe"),
             alertsWrote(.info, "Registered 1 watch(es), 0 of them again, and unregistered 0"),
             alertsWrote(.info, "Withdrew 1 watch(es)")
         ])
