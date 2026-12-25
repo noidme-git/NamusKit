@@ -92,12 +92,13 @@ public struct ConversationKey: Sendable {
         // "#" marks an encoding that isn't base64, which future versions may use.
         guard payload.first != "#" else { throw .unsupportedVersion }
         // The sizes a version 2 payload can have within the limit, checked before decoding anything.
-        let longestData = Self.framingLength + Self.paddedSize(limits.maximumOpenedLength)
-        guard payload.utf8.count <= (longestData + 2) / 3 * 4 else { throw .invalidPlaintextLength }
+        guard payload.utf8.count <= Self.payloadLength(sealing: limits.maximumOpenedLength) else {
+            throw .invalidPlaintextLength
+        }
         guard payload.utf8.count >= 132, let data = Data(base64Encoded: payload), data.count >= 99 else {
             throw .malformedPayload
         }
-        guard data.count <= longestData else { throw .invalidPlaintextLength }
+        guard data.count <= Self.payloadSize(sealing: limits.maximumOpenedLength) else { throw .invalidPlaintextLength }
         let bytes = Array(data)
         guard bytes[0] == Self.version else { throw .unsupportedVersion }
         let nonce = Data(bytes[1..<33])
@@ -151,9 +152,17 @@ public struct ConversationKey: Sendable {
         return padded[prefixLength..<(prefixLength + length)]
     }
 
-    /// The most bytes of padded text, with its length before it, that `length` bytes of text or fewer take.
-    private static func paddedSize(_ length: Int) -> Int {
-        (length > Limits.longestShortLength ? 6 : 2) + paddedLength(length)
+    /// The length of the base64 payload that seals `length` bytes of text, as an event carries it; for a limit, the
+    /// longest payload of any text within it.
+    static func payloadLength(sealing length: Int) -> Int {
+        (payloadSize(sealing: length) + 2) / 3 * 4
+    }
+
+    /// The bytes of the payload that seals `length` bytes of text: the version, the nonce and the MAC around the text,
+    /// padded to ``paddedLength(_:)`` with its two- or six-byte length before it. Longer text never takes fewer, so
+    /// for a limit it's the most any text within it takes.
+    private static func payloadSize(sealing length: Int) -> Int {
+        framingLength + (length > Limits.longestShortLength ? 6 : 2) + paddedLength(length)
     }
 
     /// The keys for one message: HKDF-SHA256 expanded from the conversation key with the message's nonce as its

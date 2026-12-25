@@ -25,9 +25,10 @@ public struct RelayInformation: Sendable, Equatable {
     /// The relay's time as it answered, from the answer's `Date` header, to the second; `nil` without one.
     public var serverDate: Date?
 
-    /// How far the relay's clock was ahead of the device's as it answered, behind it when negative: the relay's time
-    /// less the device's, to within the second the `Date` header gives and the time the answer took to arrive; `nil`
-    /// without a `Date` header. Add it to the device's time to date an event as the relay will judge it.
+    /// How far the relay's clock is ahead of the device's, behind it when negative: the relay's time less the device's,
+    /// to within the second the `Date` header gives and the time the answer took to arrive; `nil` without a `Date`
+    /// header. ``RelayInformationFetcher`` works it out as it returns the information, a kept answer's too, so it holds
+    /// until someone sets the device's time. Add it to the device's time to date an event as the relay will judge it.
     public var clockOffset: Duration?
 
     /// Creates the information a relay gives.
@@ -39,7 +40,7 @@ public struct RelayInformation: Sendable, Equatable {
     ///   - version: Its software's version, if it says.
     ///   - limits: What it accepts; ``RelayLimits/conservative`` by default.
     ///   - serverDate: Its time as it answered, if known.
-    ///   - clockOffset: How far its clock was ahead of the device's, if known.
+    ///   - clockOffset: How far its clock is ahead of the device's, if known.
     public init(
         name: String? = nil,
         supportedNIPs: Set<Int> = [],
