@@ -305,6 +305,44 @@ func TestAWriteRefusedAfterCompactionsFailedIsRecordedWithTheNext(t *testing.T) 
 	}
 }
 
+func TestWritesAfterTheDiskTakesWritesAgainOutlastARestartThoughCompactionsFailed(t *testing.T) {
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock)
+	o.Bound = 8
+	disk := &failingFiles{Files: journal.SystemFiles()}
+	o.Files = disk
+	store := open(t, o)
+	// The folder refuses renames, so each compaction fails, and the wait between them grows to the bound of eight
+	// writes; the journal still takes every write, as on a disk with room for a line but not for a snapshot.
+	disk.renamesFail = true
+	for hour := range 30 {
+		store.SetAddress(addressOf(alice, "phone"), policy.AddressFacts{Category: "phones",
+			Expires: start.Add(time.Duration(hour+1) * time.Hour)})
+	}
+	// Then the disk refuses a write, and the snapshot the next write tries, and takes writes again. From the refused
+	// write on, every write is in memory alone until a snapshot works, so the tries start again from one write, not
+	// from the wait the compactions reached: the write after the refused snapshot puts them all in the journal.
+	disk.renamesFail, disk.failing = false, true
+	store.SetAddress(addressOf(carol, "refused"), policy.AddressFacts{Category: "homes"})
+	store.SetAddress(addressOf(carol, "refused too"), policy.AddressFacts{Category: "homes"})
+	disk.failing = false
+	for index := range 5 {
+		store.SetAddress(addressOf(carol, strconv.Itoa(index)), policy.AddressFacts{Category: "homes"})
+	}
+	want := answers(store)
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	again := open(t, options(o.Dir, clock))
+	if got := answers(again); !slices.Equal(got, want) {
+		t.Errorf("after a restart the store answers\n%s\nwant\n%s", lines(got), lines(want))
+	}
+	if live := again.Live(carol.Signer.PublicKey(), "homes"); live != 7 {
+		t.Errorf("after a restart %d of carol's 7 addresses are kept, want all 7: the writes after the refused "+
+			"snapshot waited for the wait the compactions reached", live)
+	}
+}
+
 func TestARenameTheDiskRefusedIsLoggedWithoutItsFolder(t *testing.T) {
 	clock := testkit.NewManualClock(noon)
 	o := options(t.TempDir(), clock)

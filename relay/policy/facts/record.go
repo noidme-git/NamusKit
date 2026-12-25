@@ -39,8 +39,10 @@ func (s *Store) decide(l line) error {
 }
 
 // record writes l at the journal's end. When the journal is behind, a snapshot of every fact replaces it first, so
-// no line follows one the journal lacks. A line the journal couldn't take leaves it behind, and the next write tries
-// a snapshot. The caller holds the lock.
+// no line follows one the journal lacks. A line the journal couldn't take leaves it behind, and starts the snapshot
+// tries again, whatever wait the compactions that failed before reached: the next write tries one, and the wait after
+// a try that fails starts from one write, since from then on every write is in memory alone until a snapshot works.
+// The caller holds the lock.
 func (s *Store) record(l line) error {
 	if s.behind {
 		if err := s.compact(); err != nil {
@@ -48,7 +50,7 @@ func (s *Store) record(l line) error {
 		}
 	}
 	if err := s.journal.Append(l); err != nil {
-		s.behind, s.retryAt = true, 0
+		s.behind, s.retryAt, s.wait = true, 0, 0
 		return err
 	}
 	s.lines++
