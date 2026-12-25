@@ -43,6 +43,7 @@ func TestNeverFindsEachValueInTheFormsALogLineMightGiveIt(t *testing.T) {
 		{"a key", "kept 3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d", "alice's key"},
 		{"a key in capitals", "kept 3BF0C63FCB93463407AF97A5E5EE64FA883D107EF9E558472C4EB9AAAEFA459D", "alice's key"},
 		{"a key cut short", "kept 3bf0c63fcb934634…", "alice's key"},
+		{"a key cut to eight digits", "kept 3bf0c63f…", "alice's key"},
 		{"an IPv6 address", "from 2001:db8:12:34:5:6:7:8", "a phone's address"},
 		{"an IPv6 address written out", "from 2001:0db8:0012:0034:0005:0006:0007:0008", "a phone's address"},
 		{"its /64", "from 2001:db8:12:34::/64", "a phone's address"},
@@ -87,8 +88,9 @@ func TestNeverPassesALogThatHoldsNoneOfItsValues(t *testing.T) {
 		"reload profile.json: kept the last good copy: --profile: $.rules[0].rule: a rule no package registered",
 		"banfile bans.jsonl: skipped 1 line, and kept 0 lines out of the chain; the first: line 2: not an entry",
 		"follow: reading again in 1s, failure 1 in a row: the relay is starting",
-		// Short runs of a value's characters, which say nothing of it: three of the cell's, two of a word's.
-		"u4p, qu, 203.0, 2001:db8, 3bf0c63f",
+		// Runs of a value's characters shorter than Never looks for: three of the cell's, two of a word's, part of
+		// each address's network, seven of the key's digits.
+		"u4p, qu, 203.0, 2001:db8, 3bf0c63",
 	}, "\n")
 	sessionValues().Check(r, log)
 	if len(r.reported) > 0 {

@@ -9,9 +9,9 @@ import (
 	"unicode"
 )
 
-// keyPrefix is how many of a key's hex digits Never also looks for alone: a log line that cuts a key short still
-// names it by that many.
-const keyPrefix = 16
+// keyPrefix is how many of a key's hex digits Never also looks for alone: eight digits, 32 bits, still tell one key
+// from the others a relay sees, so a log line that cuts a key short to as few still names it.
+const keyPrefix = 8
 
 // coarsestCell is the fewest characters of a geohash cell Never looks for: a cell of four, about 20 km a side, still
 // tells where someone is.
@@ -34,8 +34,8 @@ type neverValue struct {
 	forms []string
 }
 
-// Key adds a key, an event's ID, a signature or a blob's hash, written as hex digits: whole, and its first 16 digits,
-// in either case.
+// Key adds a key, an event's ID, a signature or a blob's hash, written as hex digits: whole, and its first eight
+// digits, in either case.
 func (n *Never) Key(name, hexDigits string) {
 	forms := []string{hexDigits}
 	if len(hexDigits) > keyPrefix {
