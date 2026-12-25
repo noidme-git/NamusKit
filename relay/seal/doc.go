@@ -3,9 +3,9 @@
 // and never gives it out. A ConversationKey encrypts text into NIP-44 payloads and decrypts them, within Limits that
 // match the Swift kits'.
 //
-// A part that signs or opens takes a KeyHolder, the seam a LocalHolder fills, as a holder kept elsewhere may, and
-// package sealtest's Holder in tests. A LocalHolder checks each signature it makes with package nostr's Verify, which
-// works on public data, before it gives it out.
+// A part that signs or opens takes a KeyHolder: a command gives it a LocalHolder, and a test package sealtest's
+// Holder, which wraps one. A LocalHolder checks each signature it makes with package nostr's Verify, which works on
+// public data, before it gives it out.
 //
 // It works on secrets, so it works in constant time: the time signing or agreeing a key takes doesn't depend on the
 // key or the nonce. It multiplies points itself, with complete addition formulas over the constant-time field and

@@ -33,8 +33,13 @@ const (
 
 // KeyHolder holds one secret key and uses it without giving it out: it signs events, as every nostr.Signer does, and
 // agrees NIP-44 conversation keys with other keys. A part that signs or opens takes one, so none of them holds a
-// secret key itself. A LocalHolder keeps its key in memory; another holder may keep it elsewhere, as a remote signer
-// or an operator's machine does, so every call takes a context, and may fail.
+// secret key itself: a command gives it a LocalHolder, and a test sealtest's Holder. Sign and ConversationKey take a
+// context and may fail, so a part handles a holder that can't sign or agree a key, as sealtest's fails when a test
+// tells it to.
+//
+// Only this package makes a ConversationKey, from a key it agreed, so every holder is one of this package's or wraps
+// one, as sealtest's wraps a LocalHolder. A holder whose key stays on another machine and gives no conversation key
+// out, as a remote signer does, doesn't fit this seam as it is.
 type KeyHolder interface {
 	nostr.Signer
 	// ConversationKey is the NIP-44 version 2 conversation key the holder's key shares with peer, a public key as
