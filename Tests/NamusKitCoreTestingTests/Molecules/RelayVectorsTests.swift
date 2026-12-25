@@ -80,6 +80,40 @@ struct RelayVectorsTests {
         }
     }
 
+    /// The committed file with every case's line as it should be, but laid out otherwise.
+    private static let relaidFiles = [
+        "a trailing blank line": """
+            {"expect":{"folded":"cafe"},"input":{"text":"Café"},"name":"one","v":1}
+            {"expect":{"folded":"b/2"},"input":{"text":"B/2"},"name":"two","v":1}
+
+
+            """,
+        "a line that isn't a case": """
+            {"expect":{"folded":"cafe"},"input":{"text":"Café"},"name":"one","v":1}
+            <<<<<<< HEAD
+            {"expect":{"folded":"b/2"},"input":{"text":"B/2"},"name":"two","v":1}
+
+            """,
+        "the cases in another order": """
+            {"expect":{"folded":"b/2"},"input":{"text":"B/2"},"name":"two","v":1}
+            {"expect":{"folded":"cafe"},"input":{"text":"Café"},"name":"one","v":1}
+
+            """
+    ]
+
+    @Test(arguments: relaidFiles.keys.sorted())
+    func aFileWhoseCasesAllMatchButNotItsLayoutSaysSoNamingNoCase(layout: String) throws {
+        let (root, testFile) = try package()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try commit(try #require(Self.relaidFiles[layout]), in: root)
+        let failure = #expect(throws: RelayVectors.Failure.changed(area: "fold", cases: [])) {
+            try RelayVectors.check(area: "fold", cases, environment: [:], filePath: testFile)
+        }
+        #expect(failure?.description.contains(
+            "in its layout (the order of its cases, or a line that isn't a case)"
+        ) == true)
+    }
+
     @Test(arguments: [[:], ["NAMUSKIT_WRITE_RELAY_VECTORS": "0"]])
     func aMissingFileFailsWithTheHintAndNothingIsWritten(environment: [String: String]) throws {
         let (root, testFile) = try package()
@@ -107,6 +141,19 @@ struct RelayVectorsTests {
             try RelayVectors.check(area: "fold", cases + [cases[0]], environment: write, filePath: testFile)
         }
         #expect(FileManager.default.fileExists(atPath: areaFile(in: root).path(percentEncoded: false)) == false)
+    }
+
+    @Test(arguments: ["", "Café Test", "two words", "Upper", "snake_case", "trailing-", "-leading", "double--hyphen"])
+    func aCaseNameThatIsntLowercaseWordsWithHyphensFailsBeforeAnythingIsWritten(name: String) throws {
+        let (root, testFile) = try package()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let odd = RelayVectors.Case(name, input: ["text": "C"], expect: ["folded": "c"])
+        let failure = #expect(throws: RelayVectors.Failure.invalidName(area: "fold", name: name)) {
+            try RelayVectors.check(area: "fold", cases + [odd], environment: write, filePath: testFile)
+        }
+        #expect(failure?.description.contains("words joined by hyphens") == true)
+        let folder = root.appending(path: "relay-vectors")
+        #expect(FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) == false)
     }
 
     @Test(arguments: ["", "../fold", "Fold", "manifest", "fold.json", "fold area"])

@@ -14,7 +14,8 @@ Each area is one file, `<area>.json`, in JSON Lines: one case a line, in UTF-8, 
 ```
 
 - `v` is the line's format, 1.
-- `name` names the case, once in its area, in lowercase words joined by hyphens.
+- `name` names the case, once in its area, in lowercase letters and digits in words joined by hyphens; the kits'
+  check refuses any other name.
 - `input` is what goes in, and `expect` is what the kit makes of it, each an object the area defines.
 
 The keys are sorted and nothing is escaped that needn't be, so a file changes only when a case does. Characters are
@@ -69,7 +70,8 @@ Offsets in UTF-8 bytes slice the text as a relay holds it, as bytes, with no con
 ## The manifest
 
 `MANIFEST.json` lists every area, with its file's SHA-256 (lowercase hex), its count of cases, and the system that
-made it, for example:
+last changed the file: a run that leaves a file as it was keeps the system recorded for it, so adding an area changes
+only that area's lines. For example:
 
 ```json
 {
@@ -108,7 +110,7 @@ relay has to make too.
 
 Some areas come from Foundation, the fold among them, and a new system can change what Foundation makes. Make the
 files on the oldest system the kits support. On a system whose Foundation makes other bytes, the area's suite fails
-and names the cases; the manifest says which system made the committed ones.
+and names the cases; the manifest says which system last changed each committed file.
 
 ## The relay side
 

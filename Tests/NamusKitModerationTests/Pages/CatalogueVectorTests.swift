@@ -82,6 +82,12 @@ struct CatalogueVectorTests {
             languages: ["zh-Hans-CN"],
             isValid: true
         ),
+        Sample(
+            name: "language-near-keeps-the-script",
+            document: traditionalChinese,
+            languages: ["zh-Hans-CN", "en"],
+            isValid: true
+        ),
         Sample(name: "language-ascii-case-only", document: korean, languages: ["\u{212A}O"], isValid: true)
     ]
 
@@ -241,6 +247,12 @@ struct CatalogueVectorTests {
     static let chinese = """
     {"v": 1, "version": 1, "issuedDate": 1800000000, "languages": ["en", "zh-Hant", "zh-Hans"],
      "reasons": [{"id": "spam", "title": {"en": "EN", "zh-Hant": "Hant", "zh-Hans": "Hans"}, "subjects": ["item"]}]}
+    """
+
+    /// Traditional Chinese only, which a person reading Simplified never gets by sharing the first part.
+    static let traditionalChinese = """
+    {"v": 1, "version": 1, "issuedDate": 1800000000, "languages": ["en", "zh-Hant"],
+     "reasons": [{"id": "spam", "title": {"en": "EN", "zh-Hant": "Hant"}, "subjects": ["item"]}]}
     """
 
     /// A Kelvin sign lowercases to an ASCII k in Unicode, but it isn't the letter K.

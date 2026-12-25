@@ -26,9 +26,10 @@ extension ReportCatalogue {
     /// - Each title, summary and group is an object of words by language. The language picked is the one offered for
     ///   the first of the person's it has one for: their whole tag, then the tag with its last part dropped, one part
     ///   at a time, as RFC 4647 looks tags up, and failing that the tag offered that shares the most of its first
-    ///   parts. Tags are compared ignoring the case of ASCII letters only, and a person's underscore reads as a
-    ///   hyphen; when the document offers none of them, its first is picked. A word the document doesn't give in the
-    ///   language picked is given in its first.
+    ///   parts, never one whose script, a second part of 4 letters such as `Hant`, differs from the person's. Tags
+    ///   are compared ignoring the case of ASCII letters only, and a person's underscore reads as a hyphen; when the
+    ///   document offers none of them, its first is picked. A word the document doesn't give in the language picked
+    ///   is given in its first.
     /// - A reason's `id`, `title` and `subjects` are required. The rest may be left out: `summary`, `clockID` and
     ///   `group` then hold nothing, its flags `requiresDetails`, `isAnonymous` and `isPinned` read as false, and
     ///   `asks` and `extras` as empty. A known field is never `null`.
@@ -117,7 +118,9 @@ struct CatalogueDocument {
     /// A person's tag is read with an underscore as a hyphen, and tags are compared ignoring the case of ASCII letters
     /// only. Each of `preferred` is looked up as RFC 4647 does: its whole tag, then with its last part dropped, one
     /// part at a time, so zh-Hans-CN finds zh-Hans before zh. Failing that, the tag offered that shares the most of
-    /// its first parts is picked, at least the first, the earliest offered on a tie.
+    /// its first parts is picked, at least the first, the earliest offered on a tie, but never one in another script:
+    /// when both tags name a script, a tag whose script differs is passed over, so a person whose languages are
+    /// zh-Hans-CN then en gets en, not zh-Hant.
     static func language(offered: [String], preferred: [String]) -> String {
         let tags = offered.map(parts(of:))
         for wanted in preferred {
@@ -129,7 +132,11 @@ struct CatalogueDocument {
                 }
                 lookup.removeLast()
             }
-            let shared = tags.map { tag in zip(tag, wantedParts).prefix { pair in pair.0 == pair.1 }.count }
+            let wantedScript = script(of: wantedParts)
+            let shared = tags.map { tag in
+                if let wantedScript, let offeredScript = script(of: tag), offeredScript != wantedScript { return 0 }
+                return zip(tag, wantedParts).prefix { pair in pair.0 == pair.1 }.count
+            }
             if let most = shared.max(), most > 0, let near = shared.firstIndex(of: most) {
                 return offered[near]
             }
@@ -153,6 +160,15 @@ struct CatalogueDocument {
     /// `tag`'s parts, split at its hyphens, with its ASCII capitals made small.
     private static func parts(of tag: String) -> [Substring] {
         lowercased(tag).split(separator: "-", omittingEmptySubsequences: false)
+    }
+
+    /// The script `parts` name, their second part when it's 4 ASCII letters, such as `hans` in zh-Hans-CN; nil when
+    /// they name none.
+    private static func script(of parts: [Substring]) -> Substring? {
+        guard parts.count > 1, parts[1].count == 4, parts[1].allSatisfy({ $0.isASCII && $0.isLetter }) else {
+            return nil
+        }
+        return parts[1]
     }
 
     /// The catalogue the document holds, in the language picked, not yet checked against its rules.
