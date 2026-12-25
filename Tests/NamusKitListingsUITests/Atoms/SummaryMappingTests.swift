@@ -26,6 +26,20 @@ struct SummaryMappingTests {
         #expect(summary.stock == .inStock)
     }
 
+    @Test("The cover loads the backend's smaller copy where it keeps one, in the same slot, read the same way")
+    func coverThumbnail() {
+        let listing = Samples.bicycle(photos: [
+            Listing.Photo(
+                id: .sample("p"),
+                url: URL(string: "https://photos.example/1.jpg"),
+                thumbnailURL: URL(string: "https://photos.example/1-small.jpg")
+            )
+        ])
+        #expect(ProductSummary(listing, at: Samples.now).image == ImageReference(
+            id: "https://photos.example/1-small.jpg", accessibilityLabel: Text(verbatim: "Road bicycle, 56 cm frame")
+        ))
+    }
+
     @Test(
         "The price is one price, a range or a price per period, in the listing's currency",
         arguments: [

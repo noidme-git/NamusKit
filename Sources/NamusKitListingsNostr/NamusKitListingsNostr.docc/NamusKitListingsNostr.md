@@ -48,6 +48,13 @@ address is 97 bytes; its owner is the person the author's key belongs to under t
 service, the key's `npub` by default. A listing is refused before it's signed when its event would be larger than the
 app's relay takes, as ``ListingEventFormat`` reads the relay's published limits.
 
+### Sharing a listing
+
+A ``ListingShareLink`` is a listing's address as an `naddr` (NIP-19), with the app's relay as a hint, for the app to put
+in a link of its own, such as a universal link. It names whichever version of the listing is newest, so a link shared
+once still opens the listing after its owner edits it, and the listing it opens is named by its address, as the service
+names it. Only `wss` relays are hints: a link leaves the others out, and drops them from a link written elsewhere.
+
 ### Where listings go
 
 A listing goes to the app's relay, and once that relay shows it, to the configuration's mirrors; a mirror's refusal
@@ -96,3 +103,7 @@ says what the app's relay and photo host do.
 
 - ``ListingEventFormat``
 - ``ListingEventCodec``
+
+### Sharing
+
+- ``ListingShareLink``

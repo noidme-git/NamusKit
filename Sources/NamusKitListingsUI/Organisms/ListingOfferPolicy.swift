@@ -27,9 +27,13 @@ import Synchronization
 ///
 /// ```swift
 /// let offers = ListingOfferPolicy(center: listings, listingID: listing.id, log: log)
-/// let model = ConversationModel(conversationID: chat.id, service: conversations, people: people,
-///                               offerPolicy: offers.answers, log: log)
+/// let model = ConversationModel(conversationID: chat.id,
+///                               service: ListingOfferFeed(base: conversations, offers: offers),
+///                               people: people, offerPolicy: offers.answers, log: log)
 /// ```
+///
+/// `ListingOfferFeed` is the app's own wrapper around its conversation service, which takes each message to
+/// ``receive(_:)`` before the model gets it, as <doc:ChatsAboutListings> shows.
 ///
 /// It logs under "listings-ui.offers": at info a step the centre took, at debug a step about another subject, and at
 /// warning one refused, by the error's kind. The offer's identifier is redacted, and no amount is written.

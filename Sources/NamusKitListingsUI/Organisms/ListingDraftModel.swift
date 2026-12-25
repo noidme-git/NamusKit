@@ -266,8 +266,7 @@ public final class ListingDraftModel {
     /// - Returns: The change's key, to follow with the centre's `outcome(of:)`; nil while the draft has problems, which
     ///   then all show, or when the centre can't take it, as ``submitError`` says.
     public func submit() async -> ListingWrite.ID? {
-        letPhotoRemovalGo()
-        await flush()
+        await leave()
         do throws(ListingsError) {
             let write = try await center.submit(draft.id)
             submitError = nil
