@@ -12,12 +12,16 @@ import (
 // period after it are counted, then sent together, as one alert with their count, when the period ends. That alert
 // starts the next period; a period in which none matched ends with no alert, and the next match sends at once.
 //
-// It counts the listings new to the watch, those published after its last alert, as their published_at says: an
-// alert sends the device to search for itself, which finds what was published by then. So an edit of a listing that
-// has alerted, as when its seller bumps it or marks it sold, alerts no more, nor does a listing that reaches the
-// matcher only after an alert though it was published before it: the device's search finds it. A listing that gives
-// no published_at counts as published when it matches. Before the first alert, every listing that matches is new.
-// The relay must keep a listing's published_at as its first version gave it, or each edit could pass for new.
+// It counts the listings new to the watch: those published after its last alert, as their published_at says, which
+// is how a device tells a listing new to a search, published after it last looked. An alert sends the device to
+// search for itself. So an edit of a listing that has alerted, as when its seller bumps it or marks it sold, alerts no
+// more. Nor does a listing published at or before the last alert that reaches the matcher only after it: the device
+// finds a listing in its own search only once the relay holds it, so the search the alert sends it to finds this one
+// when the relay held it by then, as when the matcher was behind, and else a later search does, at the next alert or
+// when its person looks; there the device takes it for new only when it was published after the device last looked.
+// A listing that gives no published_at counts as published when it matches. Before the first alert, every listing
+// that matches is new. The relay must keep a listing's published_at as its first version gave it, or each edit could
+// pass for new.
 //
 // A listing counts once in an alert, by its address, however often it's published while the alert waits, as when its
 // seller edits it. A listing never alerts once it has ended, as its newest version's expiration (NIP-40) says, nor
