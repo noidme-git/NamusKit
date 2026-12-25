@@ -52,6 +52,38 @@ struct AreaFeedTests {
         #expect(settled == AreaFeed.Snapshot(posts: [], phase: .connecting, hasOlder: true))
     }
 
+    @Test(
+        "A read no source answered, then ended, counts once: its wait stays, or grows to the wait a backend asks for",
+        arguments: [
+            (ending: nil, kept: 1),
+            (ending: .unavailable, kept: 1),
+            (ending: .rateLimited(retryAfter: .milliseconds(500)), kept: 1),
+            (ending: .rateLimited(retryAfter: .seconds(5)), kept: 5)
+        ] as [(ending: AreaPostError?, kept: Int)]
+    )
+    func incompleteThenEndCountsOnce(ending: AreaPostError?, kept: Int) async throws {
+        let sink = InMemoryLogSink()
+        let service = AreaSample.service(on: clock)
+        await service.setReachable(false)
+        let feed = makeFeed(service, log: Log(category: "app", sink: sink, now: { .distantPast }))
+        await feed.start()
+        await clock.waitForSleepers(count: 1)
+        #expect(clock.pendingWaits == [.seconds(1)])
+
+        // The same stream ends: the feed says it reads again after the wait it keeps, and keeps it.
+        await service.endStreams(with: ending)
+        #expect(await eventually { sink.entries.filter { $0.level == .warning }.count == 2 })
+        let said = sink.entries.last { $0.level == .warning }?.message
+        #expect(said?.hasSuffix("reading again in \(Duration.seconds(kept))") == true, "\(said ?? "")")
+        await clock.waitForSleepers(count: 1)
+        #expect(clock.pendingWaits == [.seconds(kept)])
+
+        // The next read is the second failure in a row, so it waits the backoff's second wait.
+        clock.advance(by: .seconds(kept))
+        await clock.waitForSleepers(count: 1)
+        #expect(clock.pendingWaits == [.seconds(2)])
+    }
+
     // MARK: Helpers
 
     /// A feed of the sample cover over `service`, on the test's clock, with waits the test knows.

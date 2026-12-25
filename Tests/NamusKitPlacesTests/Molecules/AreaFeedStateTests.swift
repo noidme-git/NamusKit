@@ -221,6 +221,14 @@ struct AreaFeedStateTests {
         #expect(unbounded.posts.count == 1_001)
     }
 
+    @Test("A capacity below zero is kept as zero, so two policies that keep the same compare equal")
+    func capacityBelowZeroIsZero() {
+        let belowZero = AreaFeedState<String>.Policy(capacity: -1, tombstoneCapacity: -1)
+        #expect(belowZero.capacity == 0)
+        #expect(belowZero.tombstoneCapacity == 0)
+        #expect(belowZero == AreaFeedState<String>.Policy(capacity: 0, tombstoneCapacity: 0))
+    }
+
     @Test("Past the tombstone capacity, the oldest deletion is forgotten first, so a replay of its post comes back")
     func tombstonesBounded() {
         var state = AreaFeedState<String>(policy: .init(tombstoneCapacity: 2))

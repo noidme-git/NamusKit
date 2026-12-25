@@ -29,18 +29,30 @@ import NamusKitCore
 /// applies the updates logs what changed, by counts.
 public struct AreaFeedState<Body: Sendable & Hashable>: Sendable {
     /// How far ahead of its arrival a post may be dated, and how much a feed keeps.
+    ///
+    /// A policy holds its values as Core's reducer reads them, settled where it's made, so two policies that keep the
+    /// same posts are equal.
     public struct Policy: Sendable, Hashable {
+        /// The policy as Core's reducer keeps to it, which owns what each value means.
+        fileprivate let rules: LatestVersions<Version>.Policy
+
         /// The most posts kept, the newest; nil keeps every one.
-        public var capacity: Int?
+        public var capacity: Int? {
+            rules.capacity
+        }
 
         /// How far past the moment a post or a deletion arrives its date may be before it's ignored.
-        public var allowedClockSkew: Duration
+        public var allowedClockSkew: Duration {
+            rules.allowedClockSkew
+        }
 
         /// The most of each kind of post kept out that's remembered, the oldest forgotten first: posts deleted by ID,
         /// posts deleted or expired before a newer version came, and deletions at addresses.
-        public var tombstoneCapacity: Int
+        public var tombstoneCapacity: Int {
+            rules.tombstoneCapacity
+        }
 
-        /// Creates a policy; either capacity below zero counts as zero.
+        /// Creates a policy; either capacity below zero is kept as zero.
         ///
         /// - Parameters:
         ///   - capacity: The most posts kept, the newest; 1,000 by default, and nil keeps every one.
@@ -52,9 +64,9 @@ public struct AreaFeedState<Body: Sendable & Hashable>: Sendable {
             allowedClockSkew: Duration = .seconds(900),
             tombstoneCapacity: Int = 4_096
         ) {
-            self.capacity = capacity
-            self.allowedClockSkew = allowedClockSkew
-            self.tombstoneCapacity = tombstoneCapacity
+            rules = LatestVersions.Policy(
+                capacity: capacity, allowedClockSkew: allowedClockSkew, tombstoneCapacity: tombstoneCapacity
+            )
         }
     }
 
@@ -66,11 +78,7 @@ public struct AreaFeedState<Body: Sendable & Hashable>: Sendable {
     /// - Parameter policy: How far ahead a post may be dated, and how much is kept; by default the newest 1,000
     ///   posts, dated up to 15 minutes ahead.
     public init(policy: Policy = Policy()) {
-        latest = LatestVersions(policy: LatestVersions.Policy(
-            capacity: policy.capacity,
-            allowedClockSkew: policy.allowedClockSkew,
-            tombstoneCapacity: policy.tombstoneCapacity
-        ))
+        latest = LatestVersions(policy: policy.rules)
     }
 
     /// The latest version of each post, newest first, and equal dates by the lower ID.
@@ -119,7 +127,7 @@ public struct AreaFeedState<Body: Sendable & Hashable>: Sendable {
 
 extension AreaFeedState {
     /// A post as Core's reducer sees it: one version of the thing at its address, or a thing of its own.
-    private struct Version: Versioned {
+    fileprivate struct Version: Versioned {
         let post: AreaPost<Body>
 
         var versionKey: VersionKey {
@@ -148,7 +156,7 @@ extension AreaFeedState {
     ///
     /// The author is part of it although a backend makes an address from its author, so a version that came with
     /// another author's address stays a post of its own.
-    private struct VersionKey: Hashable, Sendable {
+    fileprivate struct VersionKey: Hashable, Sendable {
         var author: PersonID
         var target: AreaPost<Body>.Target
     }

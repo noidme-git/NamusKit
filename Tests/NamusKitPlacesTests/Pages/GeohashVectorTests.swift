@@ -4,27 +4,13 @@ import Testing
 import NamusKitPlaces
 
 /// The relay vectors' `geohash` area: what NamusKitPlaces makes of the points and cells a relay also reads, so a relay
-/// encodes, bounds, finds neighbours, chains and covers as the kit does. The cases sit at latitudes from the equator to
-/// near the North Pole, beside the North Pole itself, and across the 180th meridian; each case's `input.operation`
-/// names what it checks.
+/// encodes, bounds, finds neighbours, chains and covers as the kit does. The cases sit at the latitudes the geohash
+/// suites test, ``GeohashSample/all``: from the equator to near the North Pole, south of the equator and west of the
+/// prime meridian, and across the 180th meridian, with one beside the North Pole itself; each case's
+/// `input.operation` names what it checks.
 struct GeohashVectorTests {
-    /// A point the cases are made around, named for where it is.
-    struct Sample: Sendable {
-        let name: String
-        let point: Coordinate
-    }
-
-    static let samples = [
-        Sample(name: "equator", point: coordinate(0, 10)),
-        Sample(name: "13-north", point: coordinate(13, 10)),
-        Sample(name: "28-6-north", point: coordinate(28.6, 10)),
-        Sample(name: "60-north", point: coordinate(60, 10)),
-        Sample(name: "89-north", point: coordinate(89, 10)),
-        Sample(name: "antimeridian", point: coordinate(13, 179.99))
-    ]
-
     @Test func theGeohashAreaIsWhatTheKitMakes() throws {
-        var cases = Self.samples.flatMap(Self.cases(around:))
+        var cases = GeohashSample.all.flatMap(Self.cases(around:))
         let pole = Geohash(coordinate(90, 10), length: 3)
         cases.append(Self.neighbors(of: pole, name: "neighbors-north-pole-length-3"))
         try RelayVectors.check(area: "geohash", cases)
@@ -32,8 +18,8 @@ struct GeohashVectorTests {
 
     /// The cases around one sample: its cells, the bounds and neighbours of one, chains, and coverings that fit the
     /// limit and some that don't.
-    static func cases(around sample: Sample) -> [RelayVectors.Case] {
-        let name = sample.name
+    static func cases(around sample: GeohashSample) -> [RelayVectors.Case] {
+        let name = sample.slug
         let point = sample.point
         var cases: [RelayVectors.Case] = []
         for length in [6, 9] {

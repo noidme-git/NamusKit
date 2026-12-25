@@ -166,10 +166,10 @@ struct InMemoryAreaPostServiceContractTests {
     }
 
     @Test(
-        "A write that throws leaves its key without an answer: sent again with its key, it's made, once",
+        "A publish that throws leaves its key without an answer: sent again with its key, it's made, once",
         arguments: [AreaPostError.unauthorized, .limitReached, .refused, .rateLimited(retryAfter: nil)]
     )
-    func failedWriteTriedAgain(error: AreaPostError) async throws {
+    func failedPublishTriedAgain(error: AreaPostError) async throws {
         let service = makeService()
         let draft = AreaSample.draft("Found: a blue umbrella")
         let key = AreaSample.writeKey("umbrella")
@@ -187,6 +187,62 @@ struct InMemoryAreaPostServiceContractTests {
         let first = try await service.publish(draft, key: key)
         #expect(try await service.publish(draft, key: key) == first)
         #expect(await service.posts.count == 1)
+    }
+
+    @Test(
+        "A withdrawal that throws leaves its key without an answer: sent again with its key, it's made, once",
+        arguments: [AreaPostError.unauthorized, .refused, .rateLimited(retryAfter: nil)]
+    )
+    func failedWithdrawalTriedAgain(error: AreaPostError) async throws {
+        let service = makeService()
+        let draft = AreaSample.draft("Bicycle", persistence: .replaceable(AreaSample.key("bicycle")))
+        let bicycle = try #require(try await service.publish(draft, key: AreaSample.writeKey("bicycle")).posted)
+        let address = try #require(bicycle.address)
+        let key = AreaSample.writeKey("withdraw")
+        await service.setReachable(false)
+        await #expect(throws: AreaPostError.unavailable) {
+            try await service.withdraw([.address(address)], key: key)
+        }
+        await service.setReachable(true)
+        await service.setError(error, for: .withdraw)
+        await #expect(throws: error) {
+            try await service.withdraw([.address(address)], key: key)
+        }
+        await service.setError(nil, for: .withdraw)
+        #expect(await service.posts == [bicycle])
+
+        try await service.withdraw([.address(address)], key: key)
+        #expect(await service.posts.isEmpty)
+        clock.advance(by: .seconds(60))
+        let again = try #require(try await service.publish(draft, key: AreaSample.writeKey("again")).posted)
+        try await service.withdraw([.address(address)], key: key)
+        #expect(await service.posts == [again], "Sent again, the withdrawal isn't made twice")
+    }
+
+    @Test(
+        "A key whose write succeeded gets that answer again while the backend fails, and the write isn't made again",
+        arguments: [AreaPostError.unauthorized, .limitReached, .refused, .rateLimited(retryAfter: nil)]
+    )
+    func succeededWriteAnsweredWhileFailing(error: AreaPostError) async throws {
+        let service = makeService()
+        let draft = AreaSample.draft("Bicycle", persistence: .replaceable(AreaSample.key("bicycle")))
+        let key = AreaSample.writeKey("bicycle")
+        let first = try await service.publish(draft, key: key)
+        let address = try #require(first.posted?.address)
+        let withdrawal = AreaSample.writeKey("withdraw")
+        try await service.withdraw([.address(address)], key: withdrawal)
+        clock.advance(by: .seconds(60))
+        let again = try #require(try await service.publish(draft, key: AreaSample.writeKey("again")).posted)
+
+        await service.setReachable(false)
+        #expect(try await service.publish(draft, key: key) == first)
+        try await service.withdraw([.address(address)], key: withdrawal)
+        await service.setReachable(true)
+        await service.setError(error, for: .publish)
+        await service.setError(error, for: .withdraw)
+        #expect(try await service.publish(draft, key: key) == first)
+        try await service.withdraw([.address(address)], key: withdrawal)
+        #expect(await service.posts == [again], "Neither write was made again")
     }
 
     // MARK: Helpers

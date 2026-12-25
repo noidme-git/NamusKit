@@ -4,7 +4,8 @@ import NamusKitCore
 // The read and what it runs on its own: following the service's stream, reading again after a wait, removing posts
 // as they expire, and handing the snapshot on.
 extension AreaFeed {
-    /// Whether the feed waits to read again by itself; false once a read has failed for good. For tests.
+    /// Whether the feed waits to read again by itself, the read running now counted; false once a read has failed for
+    /// good.
     var isWaitingToReadAgain: Bool {
         tasks.task(for: .resubscribe) != nil
     }
@@ -106,23 +107,39 @@ extension AreaFeed {
         }
     }
 
-    /// Reads again once a wait has passed, which grows with each failure in a row, and is at least what a backend
-    /// asked for, up to the backoff's longest wait: a backend's hint never holds the feed back longer.
+    /// Reads again once a wait has passed, counting each read once. The wait grows with each failure in a row, and is
+    /// at least what a backend asked for, up to the backoff's longest wait: a backend's hint never holds the feed back
+    /// longer.
     ///
     /// A read that held live for the backoff's longest wait starts the count again; one that ended sooner, live or
     /// not, is one more failure in a row, so a backend that ends each read soon after it goes live is read again at
-    /// the backoff's pace, not at its first wait each time.
+    /// the backoff's pace, not at its first wait each time. A read whose wait already runs, as when no source answered
+    /// and then its stream ended, was counted as the wait began: the wait stays, unless the backend now asks for a
+    /// longer one.
     ///
-    /// - Returns: The wait.
+    /// - Returns: The wait left before the feed reads again.
     private func readAgain(after error: AreaPostError?) -> Duration {
-        let held = liveSince.map { stopwatch.elapsed - $0 >= backoff.maximumDelay } ?? false
+        let now = stopwatch.elapsed
+        var asked = Duration.zero
+        if case .rateLimited(let retryAfter?) = error {
+            asked = min(retryAfter, backoff.maximumDelay)
+        }
+        if isWaitingToReadAgain {
+            guard now + asked > readAgainDeadline else { return readAgainDeadline - now }
+            waitToReadAgain(until: now + asked)
+            return asked
+        }
+        let held = liveSince.map { now - $0 >= backoff.maximumDelay } ?? false
         liveSince = nil
         failures = held ? 1 : failures + 1
-        var wait = backoff.delay(afterFailures: failures, randomUnit: randomUnit())
-        if case .rateLimited(let retryAfter?) = error {
-            wait = max(wait, min(retryAfter, backoff.maximumDelay))
-        }
-        let deadline = stopwatch.elapsed + wait
+        let wait = max(backoff.delay(afterFailures: failures, randomUnit: randomUnit()), asked)
+        waitToReadAgain(until: now + wait)
+        return wait
+    }
+
+    /// Reads again once the stopwatch reaches `deadline`, in place of any wait that runs.
+    private func waitToReadAgain(until deadline: Duration) {
+        readAgainDeadline = deadline
         let stopwatch = stopwatch
         tasks.run(.resubscribe, Task { [weak self] in
             do {
@@ -132,7 +149,6 @@ extension AreaFeed {
             }
             await self?.resubscribe()
         })
-        return wait
     }
 
     /// Reads again, once the wait has passed, unless the timer was replaced or cancelled meanwhile.

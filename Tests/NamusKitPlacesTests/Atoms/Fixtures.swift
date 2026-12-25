@@ -1,7 +1,9 @@
 import Foundation
+import Testing
 @testable import NamusKitPlaces
 
-// What the tests share: places by name, coordinates moved by metres, and locations made in one line.
+// What the tests share: places by name, the points the geohash suites work around, coordinates moved by metres, and
+// locations made in one line.
 
 /// Places the tests use. None is anyone's: they're landmarks and round numbers.
 enum Places {
@@ -13,6 +15,38 @@ enum Places {
     static let nullIsland = coordinate(0, 0)
     /// The well-known example of the geohash "u4pruydqqvj".
     static let jutland = coordinate(57.64911, 10.40744)
+}
+
+/// A point the geohash suites, and the relay vectors they write, work around: round numbers, named for where they are.
+struct GeohashSample: Sendable, CustomTestStringConvertible {
+    /// The name a test's report shows, such as "13° north".
+    let name: String
+    /// The name in a relay vector case's name: lowercase words joined by hyphens, such as "13-north".
+    let slug: String
+    /// Where it is.
+    let point: Coordinate
+
+    var testDescription: String { name }
+
+    static let equator = GeohashSample(name: "the equator", slug: "equator", point: coordinate(0, 10))
+    static let north13 = GeohashSample(name: "13° north", slug: "13-north", point: coordinate(13, 10))
+    static let north28 = GeohashSample(name: "28.6° north", slug: "28-6-north", point: coordinate(28.6, 10))
+    static let north60 = GeohashSample(name: "60° north", slug: "60-north", point: coordinate(60, 10))
+    static let north89 = GeohashSample(name: "89° north", slug: "89-north", point: coordinate(89, 10))
+    /// South of the equator and west of the prime meridian, where latitudes and longitudes are both negative.
+    static let southWest = GeohashSample(
+        name: "33.9° south, 70° west",
+        slug: "33-9-south-70-west",
+        point: coordinate(-33.9, -70)
+    )
+    static let antimeridian = GeohashSample(
+        name: "the 180th meridian",
+        slug: "antimeridian",
+        point: coordinate(13, 179.99)
+    )
+
+    /// Every sample, in the order the relay vectors keep their cases.
+    static let all = [equator, north13, north28, north60, north89, southWest, antimeridian]
 }
 
 /// A coordinate from numbers the test knows are in range.
