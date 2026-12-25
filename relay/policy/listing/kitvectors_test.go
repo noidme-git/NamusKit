@@ -206,10 +206,13 @@ type areaTagsExpect struct {
 	Tags [][]string `json:"tags"`
 }
 
-// casesOf are the cases of the kit's area whose input's operation is operation, failing t when there are none.
-func casesOf(t *testing.T, area, operation string) vectors.Area {
+// casesOf are the cases of the kit's area whose input's operation is operation. others are the area's other
+// operations, which its other tests read: a case of an operation none of these names fails t, naming the case, so a
+// case no test reads can't pass unseen. An area with no case of operation fails t too.
+func casesOf(t *testing.T, area, operation string, others ...string) vectors.Area {
 	t.Helper()
 	read := vectors.Require(t, area)
+	operations := append([]string{operation}, others...)
 	var found []vectors.Case
 	for _, c := range read.Cases {
 		var input struct {
@@ -217,6 +220,10 @@ func casesOf(t *testing.T, area, operation string) vectors.Area {
 		}
 		if err := json.Unmarshal(c.Input, &input); err != nil {
 			t.Fatalf("case %q: its operation: %v", c.Name, err)
+		}
+		if !slices.Contains(operations, input.Operation) {
+			t.Fatalf("case %q: its operation %q is none of the %s area's, %q, so no test reads it", c.Name,
+				input.Operation, area, operations)
 		}
 		if input.Operation == operation {
 			found = append(found, c)
@@ -243,9 +250,10 @@ func areaChain(t *testing.T, shortest, longest int) *listing.GeoChain {
 // GeoChain takes every chain of cells the kit writes on a post, at the lengths the kit writes it at, each required;
 // and the lengths agree to the one at both ends: a rule that takes one length fewer refuses the chain's cell at that
 // end, and one that requires one length more finds a cell missing, wherever such a rule's lengths are a cell's. The
-// kit has written the area, so a run without it fails.
+// kit has written the area, so a run without it fails. The area's filters cases are the read budget's to check
+// (relay/gate/budget); a case of any other operation fails the test, as no test would read it.
 func TestAreaTagsVectors(t *testing.T) {
-	casesOf(t, "area-tags", "tags").Run(t, func(t *testing.T, c vectors.Case) {
+	casesOf(t, "area-tags", "tags", "filters").Run(t, func(t *testing.T, c vectors.Case) {
 		var input areaTagsInput
 		var expect areaTagsExpect
 		c.Decode(t, &input, &expect)

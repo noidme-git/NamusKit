@@ -26,10 +26,13 @@ type coveringExpect struct {
 	Cells []string `json:"cells"`
 }
 
-// casesOf are the cases of the kit's area whose input's operation is operation, failing t when there are none.
-func casesOf(t *testing.T, area, operation string) vectors.Area {
+// casesOf are the cases of the kit's area whose input's operation is operation. others are the area's other
+// operations, which its other tests read: a case of an operation none of these names fails t, naming the case, so a
+// case no test reads can't pass unseen. An area with no case of operation fails t too.
+func casesOf(t *testing.T, area, operation string, others ...string) vectors.Area {
 	t.Helper()
 	read := vectors.Require(t, area)
+	operations := append([]string{operation}, others...)
 	var found []vectors.Case
 	for _, c := range read.Cases {
 		var input struct {
@@ -37,6 +40,10 @@ func casesOf(t *testing.T, area, operation string) vectors.Area {
 		}
 		if err := json.Unmarshal(c.Input, &input); err != nil {
 			t.Fatalf("case %q: its operation: %v", c.Name, err)
+		}
+		if !slices.Contains(operations, input.Operation) {
+			t.Fatalf("case %q: its operation %q is none of the %s area's, %q, so no test reads it", c.Name,
+				input.Operation, area, operations)
 		}
 		if input.Operation == operation {
 			found = append(found, c)
@@ -50,10 +57,11 @@ func casesOf(t *testing.T, area, operation string) vectors.Area {
 }
 
 // coveringsWithCells are the geohash area's coverings that make cells: what an area read asks for in #g. A covering
-// past its limit makes none, and a client reads at a coarser length instead.
+// past its limit makes none, and a client reads at a coarser length instead. The area's other operations are
+// relay/geohash's to check.
 func coveringsWithCells(t *testing.T) vectors.Area {
 	t.Helper()
-	coverings := casesOf(t, "geohash", "covering")
+	coverings := casesOf(t, "geohash", "covering", "encode", "bounds", "neighbors", "chain")
 	coverings.Cases = slices.DeleteFunc(coverings.Cases, func(c vectors.Case) bool {
 		var expect struct {
 			Cells []string `json:"cells"`
@@ -117,9 +125,10 @@ type areaFilterExpect struct {
 // and the values in all its lists within the number. The same read with a cell misspelt, the last cell of its last
 // filter that has cells, is refused as no cell; a read of everywhere has none. The kit's list of filters may be longer
 // than a relay's max_filters, and a client sends it over as many requests as that needs, so the test leaves the
-// filters per request unbounded. The kit has written the area, so a run without it fails.
+// filters per request unbounded. The kit has written the area, so a run without it fails. The area's tags cases are
+// GeoChain's to check (relay/policy/listing); a case of any other operation fails the test, as no test would read it.
 func TestAreaFiltersVectors(t *testing.T) {
-	casesOf(t, "area-tags", "filters").Run(t, func(t *testing.T, c vectors.Case) {
+	casesOf(t, "area-tags", "filters", "tags").Run(t, func(t *testing.T, c vectors.Case) {
 		var input areaFilterInput
 		var expect areaFilterExpect
 		c.Decode(t, &input, &expect)
