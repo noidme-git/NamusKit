@@ -45,8 +45,8 @@ const hexTags = "ep"
 // kinds, a tag's "#" and one letter, since, until, limit and search), each exactly as it's written and none twice at
 // any depth; ids, authors and the values of #e and #p as 64 lowercase hex digits; kinds from 0 to 65,535; since,
 // until and limit from 0 to 2^53 − 1, as integers; and every other value of its key's JSON type. A key given as null
-// is read as left out. A refusal is a strict.Errors: strict's own, for a document it refuses, or else every value this
-// package refuses, at once.
+// is read as left out. A refusal is a strict.Errors: strict's own, for a document it refuses, or else the values this
+// package refuses, at once, within the bounds a strict.Collector keeps.
 //
 // It sets no limit on how many values a list holds: that limit is a relay's to publish, and its read budget checks it.
 func ParseFilter(raw []byte) (Filter, error) {
@@ -56,14 +56,14 @@ func ParseFilter(raw []byte) (Filter, error) {
 	}
 	fields := read.Elem()
 	var filter Filter
-	var refusals strict.Errors
-	refuse := func(path string, problem strict.Problem) {
-		refusals = append(refusals, strict.Error{Path: path, Problem: problem})
-	}
+	var refusals strict.Collector
 	refuseUnlessHex := func(path string, values []string) {
 		for index, value := range values {
+			if refusals.IsFull() {
+				return
+			}
 			if !isLowercaseHex(value, 64) {
-				refuse(path+"["+strconv.Itoa(index)+"]", NotLowercaseHex)
+				refusals.Refuse(path+"["+strconv.Itoa(index)+"]", NotLowercaseHex)
 			}
 		}
 	}
@@ -73,8 +73,11 @@ func ParseFilter(raw []byte) (Filter, error) {
 	refuseUnlessHex("$.authors", filter.Authors)
 	filter.Kinds = given[[]Kind](fields, "Kinds")
 	for index, kind := range filter.Kinds {
+		if refusals.IsFull() {
+			break
+		}
 		if !kind.isValid() {
-			refuse("$.kinds["+strconv.Itoa(index)+"]", OutOfRange)
+			refusals.Refuse("$.kinds["+strconv.Itoa(index)+"]", OutOfRange)
 		}
 	}
 	for _, letter := range tagLetters {
@@ -92,19 +95,19 @@ func ParseFilter(raw []byte) (Filter, error) {
 	}
 	filter.Since = given[*int64](fields, "Since")
 	if filter.Since != nil && !isDate(*filter.Since) {
-		refuse("$.since", OutOfRange)
+		refusals.Refuse("$.since", OutOfRange)
 	}
 	filter.Until = given[*int64](fields, "Until")
 	if filter.Until != nil && !isDate(*filter.Until) {
-		refuse("$.until", OutOfRange)
+		refusals.Refuse("$.until", OutOfRange)
 	}
 	filter.Limit = given[*int64](fields, "Limit")
 	if filter.Limit != nil && (*filter.Limit < 0 || *filter.Limit > largestExactInteger) {
-		refuse("$.limit", OutOfRange)
+		refusals.Refuse("$.limit", OutOfRange)
 	}
 	filter.Search = given[*string](fields, "Search")
-	if len(refusals) > 0 {
-		return Filter{}, refusals
+	if err := refusals.Err(); err != nil {
+		return Filter{}, err
 	}
 	return filter, nil
 }

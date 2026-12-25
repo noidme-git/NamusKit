@@ -3,6 +3,7 @@ package nostr_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -29,6 +30,22 @@ const cleanEvent = `{"id":"` + sampleID + `","pubkey":"` + samplePubKey + `","cr
 // edited is cleanEvent with its first old replaced by replacement.
 func edited(old, replacement string) string {
 	return strings.Replace(cleanEvent, old, replacement, 1)
+}
+
+// refusalsAt is problem at path's places from first to before last, path given with %d for the index.
+func refusalsAt(problem strict.Problem, path string, first, last int) strict.Errors {
+	var refusals strict.Errors
+	for index := first; index < last; index++ {
+		refusals = append(refusals, strict.Error{Path: fmt.Sprintf(path, index), Problem: problem})
+	}
+	return refusals
+}
+
+// capped is what a list whose every value breaks one rule gives, however long it is: as many refusals as an Errors
+// holds, at its first places, and TooManyRefusals at the next.
+func capped(problem strict.Problem, path string) strict.Errors {
+	return append(refusalsAt(problem, path, 0, strict.MaximumRefusals),
+		strict.Error{Path: fmt.Sprintf(path, strict.MaximumRefusals), Problem: strict.TooManyRefusals})
 }
 
 func TestParseEventReadsAnEvent(t *testing.T) {
@@ -102,6 +119,9 @@ func TestParseEventIsStrict(t *testing.T) {
 			strict.Errors{{Path: "$.tags[1]", Problem: nostr.UnnamedTag}}},
 		{"a null tag", edited(`["t","go"]`, `null`),
 			strict.Errors{{Path: "$.tags[1]", Problem: nostr.UnnamedTag}}},
+		{"10,000 tags with no name: as many refusals as strict gives",
+			edited(`[["p","`+samplePubKey+`"],["t","go"]]`, "["+strings.Repeat("[],", 9_999)+"[]]"),
+			capped(nostr.UnnamedTag, "$.tags[%d]")},
 		{"tags as an object", edited(`[["p","`+samplePubKey+`"],["t","go"]]`, `{}`),
 			strict.Errors{{Path: "$.tags", Problem: strict.WrongType}}},
 		{"no signature", edited(`,"sig":"`+sampleSig+`"`, ``),

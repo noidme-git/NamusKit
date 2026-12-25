@@ -128,6 +128,16 @@ func TestVerifyRefuses(t *testing.T) {
 	resignedByID := credential(t, nostrtest.NewSigner("bob"), nil)
 	resignedByID.PubKey = alice.PublicKey()
 	resignedByID.ID = resignedByID.ComputeID()
+	// The re-review's header: duplicate keys under 127 objects whose keys are 65 accented letters, each of whose
+	// refusals strict wrote whole at about 50 KB.
+	longKey := strings.Repeat("é", 65)
+	deepDuplicates := strings.Repeat(`{"`+longKey+`":`, 127) + `{"a":1` + strings.Repeat(`,"a":1`, 1000) + "}" +
+		strings.Repeat("}", 127)
+	unnamedTags := `{"kind":27235,"tags":[[]` + strings.Repeat(",[]", 9_999) + "]}"
+	encode := func(raw string) string { return "Nostr " + base64.StdEncoding.EncodeToString([]byte(raw)) }
+	// However many rules a credential breaks, its refusal's text is bounded: MaximumRefusals refusals and
+	// TooManyRefusals, each a path within LongestPath bytes, with its problem and the separators in 64 more.
+	const longestRefusal = (strict.MaximumRefusals + 1) * (strict.LongestPath + 64)
 	tests := []struct {
 		name    string
 		header  string
@@ -147,6 +157,8 @@ func TestVerifyRefuses(t *testing.T) {
 		{"base64 of no event", "Nostr " + base64.StdEncoding.EncodeToString([]byte(`{"kind":27235}`)), put,
 			httpauth.NotAnEvent},
 		{"base64 of text", "Nostr " + base64.StdEncoding.EncodeToString([]byte("hello")), put, httpauth.NotAnEvent},
+		{"duplicate keys deep under long accented keys", encode(deepDuplicates), put, httpauth.NotAnEvent},
+		{"10,000 tags with no name", encode(unnamedTags), put, httpauth.NotAnEvent},
 		{"another kind", changed(func(e *nostr.Event) { e.Kind = 27234 }), put, httpauth.WrongKind},
 		{"made before the window", changed(func(e *nostr.Event) { e.CreatedAt = checkedAt - 61 }), put,
 			httpauth.OutsideWindow},
@@ -187,7 +199,10 @@ func TestVerifyRefuses(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			event, err := httpauth.Verify(test.header, test.request, window, now)
 			if !errors.Is(err, test.want) {
-				t.Errorf("Verify: got %v, want %v", err, test.want)
+				t.Errorf("Verify: got %.200v, want %v", err, test.want)
+			}
+			if err != nil && len(err.Error()) > longestRefusal {
+				t.Errorf("Verify: a refusal of %d bytes; want at most %d", len(err.Error()), longestRefusal)
 			}
 			if event.ID != "" {
 				t.Errorf("Verify returned an event with its refusal")

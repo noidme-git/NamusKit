@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "rules": [
+    {"rule": "note", "options": {"id": "third"}},
+    {"rule": "note", "options": {"id": "first"}},
+    {"rule": "count", "options": {}},
+    {"rule": "note", "options": {"id": "second"}}
+  ]
+}
