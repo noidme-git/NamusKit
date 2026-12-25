@@ -8,7 +8,8 @@
 //     and for a decision its outcome, date and reason, and the appeal it offers, with its deadline and the route
 //     outside the operator. Any other app shows its words.
 //   - Label writes the operator's public label for a plan's label step (NIP-32, kind 1985): removed, held or
-//     warning, in the operator's namespace, on what the step names.
+//     warning, in the operator's namespace, on what the step names; and Unlabel the deletion (NIP-09) of those an
+//     unlabel step withdraws.
 //   - Bulletin is the operator's reminder of its rules, a long-form post (NIP-23), with the Publication its journal
 //     records.
 //   - DecisionPush asks the operator's push relay to wake an author's device when a notice of a decision waits for
@@ -36,10 +37,10 @@
 // reporter holds.
 // Errors name the rule a value breaks, never the value.
 //
-// The same notice, label or bulletin, given the same time, is the same message or event, by the same ID, so a step
-// that runs again sends one its reader has already; and a case's decision pushes ask for one collapse ID, so its
-// device shows one alert for them. Nothing here runs a clock, logs, or does I/O but through the files, mailbox and
-// signer it's given.
+// The same notice, label, deletion or bulletin, given the same time, is the same message or event, by the same ID,
+// so a step that runs again sends one its reader has already; and a case's decision pushes ask for one collapse ID,
+// so its device shows one alert for them. Nothing here runs a clock, logs, or does I/O but through the files, mailbox
+// and signer it's given.
 //
 // Level: molecule.
 package notices

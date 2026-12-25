@@ -42,9 +42,9 @@
 // can tie a count to an address, even once it has ended; a count a rule keeps for each network, such as a quota's new
 // keys from one, starts again when the plugin does. It logs counts alone: each hour, how many events it accepted,
 // held and refused, by the rule that refused them, and how many requests it failed to decide on (package counts);
-// besides those, its rules and its ban list log each build after the first and each that failed, by their file's name
-// and the faults' JSON paths, and its facts and its ban list log what they recover from, none naming a key, an address
-// or an event.
+// besides those, its rules and its ban list log each build that failed, by their file's name and the faults' JSON
+// paths, while one that works writes no line, and its facts and its ban list log what they recover from, none naming a
+// key, an address or an event.
 //
 // The kit gives a profile to start from, in relay/templates/policy:
 //

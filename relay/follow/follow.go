@@ -175,8 +175,10 @@ type Options struct {
 	Random io.Reader
 	// OnState, when set, is told each state the follower enters, on Run's goroutine, so it must return at once.
 	OnState func(State)
-	// Log takes a line for each thing the follower does that its operator may want to know: its states, its
-	// backfills' counts and its failures; nil means none. A line never holds an event, or its ID.
+	// Log takes a line for each failure the follower meets, and each thing it works around, such as a read it makes
+	// again or a page a source may have cut short; nil means none. A line never holds an event, or its ID. A follower
+	// whose work goes right writes no line: it tells its states to OnState, and the events it reads to Run's handle,
+	// so a program counts them as it chooses.
 	Log func(line string)
 }
 
@@ -353,7 +355,7 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (l
 		if !f.filter.Matches(a.event) {
 			continue
 		}
-		if _, err := f.handOn(a.event, handle); err != nil {
+		if err := f.handOn(a.event, handle); err != nil {
 			return 0, err
 		}
 		f.advance(a.event.CreatedAt, a.arrived)
@@ -406,7 +408,6 @@ func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error)
 		}
 		until = &next
 	}
-	f.logf("follow: backfilled %d events in %d reads", read.handed, read.reads)
 	if read.given {
 		f.advance(read.newest, began)
 	}
@@ -416,8 +417,6 @@ func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error)
 
 // backfillRead is what a backfill's reads have done so far.
 type backfillRead struct {
-	reads  int   // the reads asked for
-	handed int   // the events handed on
 	given  bool  // whether a read gave an event the filter matches
 	newest int64 // the latest created_at of those, once given
 }
@@ -434,7 +433,6 @@ func (f *Follower) read(ctx context.Context, since, until, limit *int64, handle 
 	if err != nil {
 		return 0, 0, err
 	}
-	done.reads++
 	if limit != nil {
 		if events, err = takeWhole(events, page, *limit); err != nil {
 			return 0, 0, err
@@ -454,12 +452,8 @@ func (f *Follower) read(ctx context.Context, since, until, limit *int64, handle 
 			done.given, done.newest = true, e.CreatedAt
 		}
 		given++
-		handed, err := f.handOn(e, handle)
-		if err != nil {
+		if err := f.handOn(e, handle); err != nil {
 			return 0, 0, err
-		}
-		if handed {
-			done.handed++
 		}
 	}
 	return given, oldest, nil
@@ -491,17 +485,17 @@ func takeWhole(events iter.Seq2[nostr.Event, error], f nostr.Filter, limit int64
 	}, nil
 }
 
-// handOn hands e on to handle, unless it handed it on already while the window remembers its ID, and reports
-// whether it did. It remembers the ID once handle has returned without an error.
-func (f *Follower) handOn(e nostr.Event, handle func(nostr.Event) error) (handed bool, err error) {
+// handOn hands e on to handle, unless it handed it on already while the window remembers its ID. It remembers the ID
+// once handle has returned without an error.
+func (f *Follower) handOn(e nostr.Event, handle func(nostr.Event) error) error {
 	if f.seen.holds(e.ID) {
-		return false, nil
+		return nil
 	}
 	if err := handle(e); err != nil {
-		return false, handleError{err}
+		return handleError{err}
 	}
 	f.seen.remember(e.ID)
-	return true, nil
+	return nil
 }
 
 // logf writes a line to the log, when there is one.
@@ -511,9 +505,8 @@ func (f *Follower) logf(format string, values ...any) {
 	}
 }
 
-// enter logs the state the follower enters, and tells OnState of it.
+// enter tells OnState of the state the follower enters.
 func (f *Follower) enter(s State) {
-	f.logf("follow: %v", s)
 	if f.onState != nil {
 		f.onState(s)
 	}

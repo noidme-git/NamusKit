@@ -82,14 +82,7 @@ func (c *Client) call(ctx context.Context, r request) (response, error) {
 	if err != nil {
 		return response{}, err
 	}
-	if err := checkFolder(filepath.Dir(c.path)); err != nil {
-		return response{}, err
-	}
-	if err := checkSocket(c.path); err != nil {
-		return response{}, err
-	}
-	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "unix", c.path)
+	conn, err := DialSocket(ctx, c.path)
 	if err != nil {
 		return response{}, err
 	}
@@ -104,6 +97,22 @@ func (c *Client) call(ctx context.Context, r request) (response, error) {
 		return response{}, err
 	}
 	return answer, answer.check(r.Op)
+}
+
+// DialSocket connects to the socket at path, once it has checked that the socket and its folder are their owner's
+// alone, as a Client checks a control socket's before each call, for a caller that speaks a protocol of its own over
+// it. It returns OpenFolder for a folder that others than its owner may use, or a link in its place; NotASocket for
+// a file that isn't a socket; OpenSocket for a socket that others than its owner may use; ctx's error when ctx ends
+// first; and an error from the system when no server answers on it.
+func DialSocket(ctx context.Context, path string) (net.Conn, error) {
+	if err := checkFolder(filepath.Dir(path)); err != nil {
+		return nil, err
+	}
+	if err := checkSocket(path); err != nil {
+		return nil, err
+	}
+	var dialer net.Dialer
+	return dialer.DialContext(ctx, "unix", path)
 }
 
 // exchange writes line on conn and reads the answer's line; NotAnAnswer for one too long, or that isn't an answer's

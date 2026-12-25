@@ -206,7 +206,10 @@ func TestNewRefusesABackoffOutOfRange(t *testing.T) {
 	}
 }
 
-func TestTheLogHoldsNoEventNorItsID(t *testing.T) {
+// TestTheLogHoldsFailuresAndNoEvent: a follower logs what goes wrong, here a read that failed, which it reads again,
+// and nothing of the work that goes right: it tells its states to OnState, and the events it reads to handle, so a
+// program counts them as it chooses. No line holds an event, its ID, its contents or its author.
+func TestTheLogHoldsFailuresAndNoEvent(t *testing.T) {
 	clock := newWatchedClock()
 	secret := event(1, note, at(-100))
 	secret.Content = "words only its author and reader should see"
@@ -219,11 +222,9 @@ func TestTheLogHoldsNoEventNorItsID(t *testing.T) {
 	r.waitFor(t, follow.Live)
 	r.expect(t, 1)
 	r.stop(t)
-	for _, want := range []string{"follow: backfilling", "follow: live", "follow: reconnecting", "follow: stopped",
-		"backfilled 1 events", "reading again in 1s"} {
-		if !log.holds(want) {
-			t.Errorf("the log holds no line with %q: %q", want, log.got)
-		}
+	if len(log.got) != 1 || !log.holds("reading again in 1s") {
+		t.Errorf("logged %q; want one line, saying the follower reads again in 1s, and none for its states or "+
+			"its backfill", log.got)
 	}
 	for _, secretText := range []string{secret.ID, secret.Content, secret.PubKey} {
 		if log.holds(secretText) {

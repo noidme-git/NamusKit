@@ -147,7 +147,7 @@ func TestAFailedLoadOfSeveralFilesWatchesTheFilesItRead(t *testing.T) {
 	if got := f.Value(); got != "p1+w2+c1+" {
 		t.Errorf("there again: %q, want p1+w2+c1+", got)
 	}
-	if len(log.kept) != 2 || log.kept[1] != "reload rules: loaded again" {
-		t.Errorf("logged %q, want the failure, then reload rules: loaded again", log.kept)
+	if len(log.kept) != 1 {
+		t.Errorf("logged %q, want the failure alone: a load that works writes no line", log.kept)
 	}
 }

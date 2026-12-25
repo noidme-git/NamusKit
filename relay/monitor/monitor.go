@@ -187,13 +187,15 @@ func New(canaries []Canary, notifier Notifier, opts Options) (*Monitor, error) {
 		clock: opts.Clock, told: opts.Told, log: opts.Log, states: states}, nil
 }
 
-// Run runs a round of checks at once, then one each time the interval has passed since the last ended, until ctx
-// ends, and returns ctx's error. A round runs every canary's check at once, each within the time limit, and then
-// tells the notifier, in one call, of each canary whose state differs from what it was last told, in this run or an
-// earlier one: so a canary that changes state is told of once, and a canary that changes back before its alert went
-// is told of no more. Once the notifier has taken a round's alerts, the round saves what it told of every canary in
-// the told store; a save that fails is made again after each round until one succeeds. A round that ctx ends before
-// its checks do tells nothing. Run one Run of a monitor at a time.
+// Run runs a round of checks at once, then one each time the interval has passed since the last ended, until ctx ends,
+// and returns ctx's error. A round runs every canary's check at once, each within the time limit, and then tells the
+// notifier, in one call, of each canary whose state differs from what it was last told, in this run or an earlier one:
+// so a canary that changes state is told of once, and a canary that changes back before its alert went is told of no
+// more. Once the notifier has taken a round's alerts, the round saves what it told of every canary in the told store; a
+// save that fails is made again after each round until one succeeds. A round that ctx ends before its checks do tells
+// nothing; one that ctx ends while the notifier is telling lets it finish, within the time limit, and saves what it
+// told, so a stop never cuts short an alert on its way, nor leaves the operator to hear it again once the monitor
+// starts again. Run one Run of a monitor at a time.
 func (m *Monitor) Run(ctx context.Context) error {
 	for {
 		m.round(ctx)
@@ -266,7 +268,8 @@ func (m *Monitor) see(index int, err error, at time.Time) {
 }
 
 // tell tells the notifier of each canary whose state differs from what it was last told, in one call within the
-// time limit, records what it told once the call succeeds, and saves it, or what an earlier save failed to keep.
+// time limit, which ctx's end doesn't cut short, records what it told once the call succeeds, and saves it, or what
+// an earlier save failed to keep.
 func (m *Monitor) tell(ctx context.Context) {
 	var alerts []Alert
 	var changed []int
@@ -279,7 +282,7 @@ func (m *Monitor) tell(ctx context.Context) {
 		changed = append(changed, index)
 	}
 	if len(alerts) > 0 {
-		limited, stop := m.limited(ctx)
+		limited, stop := m.limited(context.WithoutCancel(ctx))
 		err := m.notifier.Notify(limited, alerts)
 		stop()
 		if err != nil {

@@ -133,7 +133,7 @@ func TestTheCanariesKeyAndAlertsAreReadAsTheyAreWritten(t *testing.T) {
 	byWebhook := read(`{"every":"5m","key":"#secret:monitor-key","alerts":{"webhook":` +
 		`{"url":"#secret:alerts-webhook","authorization":"#secret:alerts-token"}}}`)
 	if byWebhook.Key != secret("#secret:monitor-key") || byWebhook.Alerts == nil || byWebhook.Alerts.GiftWrap != nil ||
-		*byWebhook.Alerts.Webhook != (instance.WebhookAlerts{URL: secret("#secret:alerts-webhook"),
+		*byWebhook.Alerts.Webhook != (config.Webhook{URL: secret("#secret:alerts-webhook"),
 			Authorization: secret("#secret:alerts-token")}) {
 		t.Errorf("read %+v", byWebhook)
 	}

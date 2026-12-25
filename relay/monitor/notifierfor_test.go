@@ -18,6 +18,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/seal"
 	"github.com/noidme-git/NamusKit/relay/testkit"
+	"github.com/noidme-git/NamusKit/relay/webhook"
 	"github.com/noidme-git/NamusKit/relay/wrap"
 	"github.com/noidme-git/NamusKit/relay/ws"
 )
@@ -107,7 +108,7 @@ func TestAnInstancesAlertsGoByWebhookToTheURLItsSecretHolds(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			alerts := instance.Alerts{Webhook: &instance.WebhookAlerts{URL: secretOf(t, "#secret:alerts-webhook")}}
+			alerts := instance.Alerts{Webhook: &config.Webhook{URL: secretOf(t, "#secret:alerts-webhook")}}
 			if test.authorization != "" {
 				alerts.Webhook.Authorization = secretOf(t, test.authorization)
 			}
@@ -191,7 +192,7 @@ func TestAnInstancesAlertsGoByGiftWrapToTheOperatorsKeyOnTheRelayItNames(t *test
 func TestNotifierForRefusesAlertsItCantSend(t *testing.T) {
 	operator := contracttest.NewMailbox("operator", nil, start, wrap.Options{})
 	webhookTo := func(t *testing.T, url, authorization string) (*instance.Alerts, func(config.Secret) ([]byte, error)) {
-		alerts := &instance.Alerts{Webhook: &instance.WebhookAlerts{URL: secretOf(t, "#secret:alerts-webhook"),
+		alerts := &instance.Alerts{Webhook: &config.Webhook{URL: secretOf(t, "#secret:alerts-webhook"),
 			Authorization: secretOf(t, "#secret:alerts-token")}}
 		return alerts, secretsOf(t, map[string]string{"#secret:alerts-webhook": url,
 			"#secret:alerts-token": authorization})
@@ -214,15 +215,15 @@ func TestNotifierForRefusesAlertsItCantSend(t *testing.T) {
 		{"a webhook's URL that can't be read", func(t *testing.T, inst *instance.Instance, setup *monitor.Setup) {
 			inst.Canaries.Alerts, _ = webhookTo(t, "https://hooks.example.org/alerts", "Bearer a-test-token")
 			setup.Secret = secretsOf(t, nil)
-		}, "the webhook's URL can't be read: file does not exist"},
+		}, "webhook: its URL's secret can't be read: file does not exist"},
 		{"a webhook's URL over cleartext", func(t *testing.T, inst *instance.Instance, setup *monitor.Setup) {
 			inst.Canaries.Alerts, setup.Secret = webhookTo(t, "http://hooks.example.org/alerts?token=hidden-word",
 				"Bearer a-test-token")
-		}, "the webhook's URL isn't one it posts to: https, or http to a loopback address"},
+		}, string(webhook.ErrURL)},
 		{"a webhook's credential of two lines", func(t *testing.T, inst *instance.Instance, setup *monitor.Setup) {
 			inst.Canaries.Alerts, setup.Secret = webhookTo(t, "https://hooks.example.org/alerts",
 				"Bearer hidden-word\nX-Other: hidden-word")
-		}, "the webhook's credential isn't one line of text"},
+		}, "webhook: a secret that isn't one line of text (its Authorization header)"},
 		{"a gift wrap and no mailbox", func(_ *testing.T, _ *instance.Instance, setup *monitor.Setup) {
 			setup.Mailbox = nil
 		}, "the instance's alerts go by gift wrap, and the setup gives no mailbox to wrap them"},

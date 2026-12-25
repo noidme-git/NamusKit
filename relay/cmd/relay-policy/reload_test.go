@@ -115,9 +115,7 @@ func TestTheProgramLoadsItsRulesAgainWhenAFileTheyreMadeFromChanges(t *testing.T
 				rewrite(t, filepath.Join(folder, name), text)
 			}
 			talk(t, p, each.after)
-			if log, status := p.end(); status != 0 || log != "reload profile.json: loaded again\n" {
-				t.Errorf("the program ended with status %d and the log %q, want 0 and one reload", status, log)
-			}
+			endQuietly(t, p)
 		})
 	}
 }
@@ -190,8 +188,7 @@ func TestAnOlderCatalogueNeverReplacesANewerOneWhileTheProgramRuns(t *testing.T)
 					}},
 			},
 			log: "reload profile.json: kept the last good copy: --profile: $.rules[0].rule: " +
-				"a rule no package registered\n" +
-				"reload profile.json: loaded again\n",
+				"a rule no package registered\n",
 		},
 	} {
 		t.Run(each.name, func(t *testing.T) {
@@ -238,8 +235,7 @@ func TestABrokenProfileLeavesTheOldRulesAnswering(t *testing.T) {
 	})
 
 	log, status := p.end()
-	want := "reload profile.json: kept the last good copy: --profile: $.rules[0].rule: a rule no package registered\n" +
-		"reload profile.json: loaded again\n"
+	want := "reload profile.json: kept the last good copy: --profile: $.rules[0].rule: a rule no package registered\n"
 	if status != 0 || log != want {
 		t.Errorf("the program ended with status %d and the log\n%s\nwant 0 and\n%s", status, log, want)
 	}
@@ -260,8 +256,7 @@ func TestTheRefusalsOfARuleABuildAddsCountWithOtherRules(t *testing.T) {
 		{"a note that ends the first hour", newRequest(t, next, clockAt(11, 0, 0), homeAddress), accepted(next)},
 	})
 	log, status := p.end()
-	want := "reload profile.json: loaded again\n" +
-		"relay-policy seconds=3600 accepted=1 held=0 refused.kinds=0 refused.other_rules=1 errors=0\n"
+	want := "relay-policy seconds=3600 accepted=1 held=0 refused.kinds=0 refused.other_rules=1 errors=0\n"
 	if status != 0 || log != want {
 		t.Errorf("the program ended with status %d and the log\n%s\nwant 0 and\n%s", status, log, want)
 	}

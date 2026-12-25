@@ -9,7 +9,9 @@
 // makes the folder when there's none, and refuses one that others may use, or a link in its place; a Client refuses
 // a socket, or a folder, that others may use, so no one else can stand in for a service. These checks hold for the
 // processes of that user only: the system lets root past any mode, so a command that serves a socket, or gives orders
-// on one, runs as the services' user, never as root.
+// on one, runs as the services' user, never as root. ListenSocket and DialSocket make and reach such a socket, with
+// the same checks, for a service that speaks a protocol of its own over it, as a moderation worker's staff channel
+// does.
 //
 // A connection carries one request and its answer, each one line of JSON, at most MaxLineBytes long before its
 // newline:

@@ -44,10 +44,7 @@ func TestAHangupBuildsTheRulesAndReadsTheBanFileAgainAtOnce(t *testing.T) {
 			clockAt(10, 0, 0), homeAddress), refused(alicesReaction, "blocked: banned by the relay's moderators")},
 		{"another key's", newRequest(t, bobsReaction, clockAt(10, 0, 0), homeAddress), accepted(bobsReaction)},
 	})
-	log, status := p.end()
-	if want := "reload profile.json: loaded again\nreload bans.jsonl: loaded again\n"; status != 0 || log != want {
-		t.Errorf("the program ended with status %d and the log %q, want 0 and %q", status, log, want)
-	}
+	endQuietly(t, p)
 }
 
 func TestAHangupDoesntEndTheProgram(t *testing.T) {
