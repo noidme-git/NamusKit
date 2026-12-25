@@ -108,24 +108,22 @@ public struct FindBar: View {
                     }
                 }
             }
-            // The position beside the buttons where both fit; under the largest text, above them, on its own line.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: spacing) {
-                    positionWords(position)
-                        .fixedSize()
-                    if theme.stacksContent {
-                        Spacer(minLength: 0)
-                    }
-                    buttons(position, events: events)
-                }
-                VStack(alignment: .leading, spacing: spacing) {
-                    positionWords(position)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: spacing) {
-                        Spacer(minLength: 0)
-                        buttons(position, events: events)
+            if theme.stacksContent {
+                // Under the field, the position beside the buttons where both fit, else above them on its own line.
+                ViewThatFits(in: .horizontal) {
+                    positionBesideButtons(position, events: events, spacing: spacing)
+                    VStack(alignment: .leading, spacing: spacing) {
+                        positionWords(position)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: spacing) {
+                            Spacer(minLength: 0)
+                            buttons(position, events: events)
+                        }
                     }
                 }
+            } else {
+                // On the field's row, which narrows to leave them their room.
+                positionBesideButtons(position, events: events, spacing: spacing)
             }
         }
         .padding(spacing)
@@ -155,6 +153,22 @@ public struct FindBar: View {
             Text(words)
                 .textLook(FindBarLook.positionLook)
                 .viewAccessibility(FindBarLook.positionAccessibility(position))
+        }
+    }
+
+    /// The position on one line, then the buttons: the buttons at the trailing edge where they're under the field.
+    private func positionBesideButtons(
+        _ position: FindBarLook.Position,
+        events: FindBarEvents,
+        spacing: CGFloat
+    ) -> some View {
+        HStack(spacing: spacing) {
+            positionWords(position)
+                .fixedSize()
+            if theme.stacksContent {
+                Spacer(minLength: 0)
+            }
+            buttons(position, events: events)
         }
     }
 
