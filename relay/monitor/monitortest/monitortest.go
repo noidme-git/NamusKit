@@ -63,6 +63,8 @@ type Relay struct {
 	RefusesLogins bool
 	// Filters receives each REQ's filter, as the relay takes it, while it has room.
 	Filters chan nostr.Filter
+	// Kept receives each event the relay takes from a client and keeps, while it has room.
+	Kept chan nostr.Event
 	// Indexes, when not nil, is the relay whose events this one gives a REQ too, as a search relay gives what it
 	// indexed of the relay it follows.
 	Indexes *Relay
@@ -75,7 +77,7 @@ type Relay struct {
 // NewRelay makes a relay that takes every kind, asks for no login and serves a document with the name "Test relay".
 func NewRelay() *Relay {
 	return &Relay{Refusals: map[nostr.Kind]string{}, Document: `{"name":"Test relay","supported_nips":[1,11,42]}`,
-		Filters: make(chan nostr.Filter, 64)}
+		Filters: make(chan nostr.Filter, 64), Kept: make(chan nostr.Event, 64)}
 }
 
 // Serve serves the relay on loopback, over cleartext, until the test ends, and sets its URLs.
@@ -185,6 +187,10 @@ func (r *Relay) take(conn *ws.Conn, raw json.RawMessage, loggedIn bool) {
 	default:
 		if !r.Forgets {
 			r.Keep(event)
+			select {
+			case r.Kept <- event:
+			default:
+			}
 		}
 		send(conn, okMessage(event.ID, true, ""))
 	}
