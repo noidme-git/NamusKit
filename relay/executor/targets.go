@@ -264,36 +264,13 @@ func (t Targets) release(ctx context.Context, step plans.Step) error {
 	return nil
 }
 
-// deleteEvents deletes from the relay what a delete-events step names, a filter at a time: its events by ID; each
-// address's every version; every event by its keys; and every gift wrap tagged to its keys for wraps; those by and to
-// a key dated at or before its until, when it gives one.
+// deleteEvents deletes from the relay what a delete-events step names, a filter at a time, as the step's Filters
+// select it: its events by ID; each address's every version; every event by its keys; and every gift wrap tagged to
+// its keys for wraps; those by and to a key dated at or before its until, when it gives one.
 func (t Targets) deleteEvents(ctx context.Context, step plans.Step) error {
-	var filters []nostr.Filter
-	if len(step.Events) > 0 {
-		filters = append(filters, nostr.Filter{IDs: step.Events})
-	}
-	for _, text := range step.Addresses {
-		address, err := nostr.ParseAddress(text)
-		if err != nil {
-			return err
-		}
-		filter := nostr.Filter{Kinds: []nostr.Kind{address.Kind}, Authors: []string{address.PubKey}}
-		if address.Kind.Class() == nostr.Addressable {
-			filter.Tags = map[string][]string{"d": {address.Identifier}}
-		}
-		filters = append(filters, filter)
-	}
-	var until *int64
-	if !step.Until.IsZero() {
-		seconds := step.Until.Unix()
-		until = &seconds
-	}
-	if len(step.Keys) > 0 {
-		filters = append(filters, nostr.Filter{Authors: step.Keys, Until: until})
-	}
-	if len(step.WrapsTo) > 0 {
-		filters = append(filters, nostr.Filter{Kinds: []nostr.Kind{giftWrapKind},
-			Tags: map[string][]string{"p": step.WrapsTo}, Until: until})
+	filters, err := step.Filters()
+	if err != nil {
+		return err
 	}
 	for _, filter := range filters {
 		if err := t.Relay.Delete(ctx, filter); err != nil {
@@ -357,9 +334,6 @@ func halve(e contract.Eviction) (first, second contract.Eviction, split bool) {
 	}
 	return eviction(halves[0]), eviction(halves[1]), true
 }
-
-// giftWrapKind is a gift wrap's kind (NIP-59), whose one p tag names the key it's for.
-const giftWrapKind nostr.Kind = 1059
 
 // move moves plan's case to the state to in the case journal, by by; a case that stands there already was moved
 // before, and isn't moved again. A case the journal doesn't have (casejournal.ErrNoCase), and a move the case's
