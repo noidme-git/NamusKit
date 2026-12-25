@@ -4,7 +4,6 @@ import (
 	"errors"
 	"reflect"
 
-	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/profile"
 	"github.com/noidme-git/NamusKit/relay/strict"
@@ -20,15 +19,16 @@ const AttestationAtGate strict.Problem = "attestation is the gate's to check: a 
 // its configuration's fields, by their JSON names (QuotaConfig and HoldConfig), read strictly: a misspelt option, or
 // one in another case, is refused at its path, at any depth. Each quota reads the versions of its items with read, as
 // NewQuota's does: the program's own reader of the events its profiles count, such as its listings' reader and
-// catalogue. A program calls it as it makes the Registry it builds a profile with. It panics when read is nil, as a
-// program that wires its rules wrong should fail at once.
+// catalogue, which names no categories when the program has none. A program calls it as it makes the Registry it
+// builds a profile with. It panics when read's Published is nil, as a program that wires its rules wrong should fail
+// at once.
 //
 // Its constructors refuse, each at its path under the rule's options, every fault they find at once: a hold's noAttest
 // (AttestationAtGate, at $.when.noAttest), words that aren't one line a client reads, at their path under $.words
 // (profile.BadWords), and what NewQuota and NewHold refuse.
-func Register(r *profile.Registry, read func(nostr.Event) Version) {
-	if read == nil {
-		panic("quota: Register needs a reader")
+func Register(r *profile.Registry, read Reader) {
+	if read.Published == nil {
+		panic("quota: Register needs a reader of published dates")
 	}
 	r.Add("quota", func(o *profile.Options) policy.Rule {
 		var c QuotaConfig

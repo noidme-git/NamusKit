@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"github.com/noidme-git/NamusKit/relay/catalogue"
 	"github.com/noidme-git/NamusKit/relay/nip99"
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -27,25 +29,31 @@ func registry(inForce *catalogue.Catalogue) *profile.Registry {
 	shape.Register(&rules)
 	access.Register(&rules)
 	listing.Register(&rules, inForce)
-	quota.Register(&rules, listingVersions(inForce))
+	quota.Register(&rules, listingReader(inForce))
 	return &rules
 }
 
-// listingVersions reads what a quota counts of a version of an item as a listing gives it (nip99.Read): the date its
+// listingReader reads what a quota counts of a version of an item as a listing gives it (nip99.Read): the date its
 // published_at says it was first published, and the category whose slot it takes, the leaf its topics name in
-// inForce (catalogue.Catalogue.Leaf), unless its status says it's sold or closed. With no catalogue, or topics that
-// name no leaf in it, a version takes no slot; a profile runs its catalogue rule before its quota, so a listing whose
-// topics name no leaf is refused first. A field the listing gives malformed reads as left out.
-func listingVersions(inForce *catalogue.Catalogue) func(nostr.Event) quota.Version {
-	return func(event nostr.Event) quota.Version {
+// inForce (catalogue.Catalogue.Leaf), unless its status says it's sold or closed. A version whose topics name no leaf
+// takes no slot; a profile runs its catalogue rule before its quota, so a listing whose topics name no leaf is refused
+// first. With no catalogue in force, it names no categories, so a quota's caps that bind only versions that take a
+// slot don't build. A field the listing gives malformed reads as left out.
+func listingReader(inForce *catalogue.Catalogue) quota.Reader {
+	read := quota.Reader{Published: func(event nostr.Event) time.Time {
 		l, _ := nip99.Read(event) // a field with a fault is its zero value
-		v := quota.Version{Published: l.Published}
-		if inForce == nil || l.Status == statusSold || l.Status == statusClosed {
-			return v
-		}
-		if leaf, isLeaf := inForce.Leaf(l.Topics); isLeaf {
-			v.Category = leaf.ID
-		}
-		return v
+		return l.Published
+	}}
+	if inForce == nil {
+		return read
 	}
+	read.Category = func(event nostr.Event) string {
+		l, _ := nip99.Read(event) // a field with a fault is its zero value
+		if l.Status == statusSold || l.Status == statusClosed {
+			return ""
+		}
+		leaf, _ := inForce.Leaf(l.Topics) // the zero Category, with no ID, when they name no leaf
+		return leaf.ID
+	}
+	return read
 }

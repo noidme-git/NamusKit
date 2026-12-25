@@ -39,7 +39,7 @@ func TestNewQuotaRefusesWhatItCantRun(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			q, err := quota.NewQuota(test.config, read)
+			q, err := quota.NewQuota(test.config, reader)
 			if got, _ := errors.AsType[strict.Errors](err); q != nil || !slices.Equal(got, test.want) {
 				t.Errorf("got %v (a quota: %v), want %v", err, q != nil, test.want)
 			}
@@ -53,18 +53,40 @@ func TestNewQuotaRefusesWhatItCantRun(t *testing.T) {
 			{Kinds: counted, EditsPerAddressPerDay: atMost(0)}, {Kinds: counted, RenewalsPerAddress: atMost(0)},
 			{Kinds: counted, NewKeysPerNetworkPerDay: atMost(0)}, {Kinds: counted, PublishedAtFixed: true},
 		} {
-			if _, err := quota.NewQuota(c, read); err != nil {
+			if _, err := quota.NewQuota(c, reader); err != nil {
 				t.Errorf("NewQuota(%+v): %v", c, err)
 			}
 		}
 	})
 
-	t.Run("no reader", func(t *testing.T) {
+	t.Run("with no categories, the caps that bind only a version that takes a slot", func(t *testing.T) {
+		dates := quota.Reader{Published: publishedOf}
+		q, err := quota.NewQuota(quota.QuotaConfig{Kinds: counted, ActivePerCategory: atMost(1), NewPerDay: atMost(1),
+			EditsPerAddressPerDay: atMost(2), RenewalsPerAddress: atMost(1)}, dates)
+		want := strict.Errors{{Path: "$.activePerCategory", Problem: quota.NoCategories},
+			{Path: "$.editsPerAddressPerDay", Problem: quota.NoCategories},
+			{Path: "$.renewalsPerAddress", Problem: quota.NoCategories}}
+		if got, _ := errors.AsType[strict.Errors](err); q != nil || !slices.Equal(got, want) {
+			t.Errorf("got %v (a quota: %v), want %v", err, q != nil, want)
+		}
+		for _, c := range []quota.QuotaConfig{
+			{Kinds: counted, NewPerDay: atMost(0)},
+			{Kinds: counted, NewKey: &quota.NewKeyQuota{YoungerThan: days(1), NewPerDay: atMost(0)}},
+			{Kinds: counted, NewKeysPerNetworkPerDay: atMost(0)}, {Kinds: counted, PublishedAtFixed: true},
+		} {
+			if _, err := quota.NewQuota(c, dates); err != nil {
+				t.Errorf("NewQuota(%+v) with no categories: %v", c, err)
+			}
+		}
+	})
+
+	t.Run("no reader of published dates", func(t *testing.T) {
 		defer func() {
 			if recover() == nil {
-				t.Error("NewQuota made a quota with no reader")
+				t.Error("NewQuota made a quota with no reader of published dates")
 			}
 		}()
-		_, _ = quota.NewQuota(quota.QuotaConfig{Kinds: counted, NewPerDay: atMost(1)}, nil)
+		_, _ = quota.NewQuota(quota.QuotaConfig{Kinds: counted, NewPerDay: atMost(1)},
+			quota.Reader{Category: categoryOf})
 	})
 }

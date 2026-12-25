@@ -8,7 +8,6 @@ import (
 
 	"github.com/noidme-git/NamusKit/relay/catalogue"
 	"github.com/noidme-git/NamusKit/relay/nostr"
-	"github.com/noidme-git/NamusKit/relay/policy/quota"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
@@ -26,7 +25,7 @@ func sawListing(t *testing.T, seed string, made time.Time, d string, tags ...[]s
 		"for sale")
 }
 
-func TestListingVersionsReadWhatAQuotaCountsOfAListing(t *testing.T) {
+func TestTheListingReaderReadsWhatAQuotaCountsOfAListing(t *testing.T) {
 	inForce, err := catalogue.Parse([]byte(catalogueJSON(3)), 0)
 	if err != nil {
 		t.Fatal(err)
@@ -37,32 +36,43 @@ func TestListingVersionsReadWhatAQuotaCountsOfAListing(t *testing.T) {
 		return nostr.Event{Kind: 30402, Tags: append([][]string{{"d", "saw"}}, tags...)}
 	}
 	for _, each := range []struct {
-		name    string
-		inForce *catalogue.Catalogue
-		event   nostr.Event
-		want    quota.Version
+		name      string
+		event     nostr.Event
+		category  string
+		published time.Time
 	}{
-		{"a leaf and its parent, and a published date", inForce, listingIn([]string{"t", "saws"},
-			[]string{"t", "tools"}, publishedAt), quota.Version{Category: "saws", Published: published}},
-		{"active", inForce, listingIn([]string{"t", "saws"}, []string{"t", "tools"}, []string{"status", "active"}),
-			quota.Version{Category: "saws"}},
-		{"sold", inForce, listingIn([]string{"t", "saws"}, []string{"t", "tools"}, []string{"status", "sold"},
-			publishedAt), quota.Version{Published: published}},
-		{"closed", inForce, listingIn([]string{"t", "saws"}, []string{"t", "tools"}, []string{"status", "closed"}),
-			quota.Version{}},
-		{"topics that name no leaf", inForce, listingIn([]string{"t", "tools"}), quota.Version{}},
-		{"no catalogue", nil, listingIn([]string{"t", "saws"}, []string{"t", "tools"}, publishedAt),
-			quota.Version{Published: published}},
-		{"a published date that isn't one", inForce, listingIn([]string{"t", "saws"}, []string{"t", "tools"},
-			[]string{"published_at", "soon"}), quota.Version{Category: "saws"}},
+		{"a leaf and its parent, and a published date", listingIn([]string{"t", "saws"}, []string{"t", "tools"},
+			publishedAt), "saws", published},
+		{"active", listingIn([]string{"t", "saws"}, []string{"t", "tools"}, []string{"status", "active"}), "saws",
+			time.Time{}},
+		{"sold", listingIn([]string{"t", "saws"}, []string{"t", "tools"}, []string{"status", "sold"}, publishedAt), "",
+			published},
+		{"closed", listingIn([]string{"t", "saws"}, []string{"t", "tools"}, []string{"status", "closed"}), "",
+			time.Time{}},
+		{"topics that name no leaf", listingIn([]string{"t", "tools"}), "", time.Time{}},
+		{"a published date that isn't one", listingIn([]string{"t", "saws"}, []string{"t", "tools"},
+			[]string{"published_at", "soon"}), "saws", time.Time{}},
 	} {
 		t.Run(each.name, func(t *testing.T) {
-			got := listingVersions(each.inForce)(each.event)
-			if got.Category != each.want.Category || !got.Published.Equal(each.want.Published) {
-				t.Errorf("got %+v, want %+v", got, each.want)
+			read := listingReader(inForce)
+			if got := read.Category(each.event); got != each.category {
+				t.Errorf("read the category %q, want %q", got, each.category)
+			}
+			if got := read.Published(each.event); !got.Equal(each.published) {
+				t.Errorf("read the published date %v, want %v", got, each.published)
 			}
 		})
 	}
+	t.Run("with no catalogue in force, no categories, and published dates as before", func(t *testing.T) {
+		read := listingReader(nil)
+		if read.Category != nil {
+			t.Error("read categories with no catalogue in force")
+		}
+		listing := listingIn([]string{"t", "saws"}, []string{"t", "tools"}, publishedAt)
+		if got := read.Published(listing); !got.Equal(published) {
+			t.Errorf("read the published date %v, want %v", got, published)
+		}
+	})
 }
 
 func TestTheRulesReadTheCatalogueInForce(t *testing.T) {
@@ -91,14 +101,6 @@ func TestTheRulesReadTheCatalogueInForce(t *testing.T) {
 		})
 		endQuietly(t, p)
 	})
-	t.Run("without a catalogue, a quota counts no listing in a category", func(t *testing.T) {
-		p := startPolicy(t, "--profile", filepath.Join(folder, "slots.json"), "--state", t.TempDir())
-		talk(t, p, []exchange{
-			{"a key's first listing in the saws", newRequest(t, saw, clockAt(10, 0, 0), homeAddress), accepted(saw)},
-			{"its second", newRequest(t, plane, clockAt(10, 0, 0), homeAddress), accepted(plane)},
-		})
-		endQuietly(t, p)
-	})
 	t.Run("a catalogue rule checks listings against it", func(t *testing.T) {
 		p := startPolicy(t, "--profile", filepath.Join(folder, "checked.json"), "--state", t.TempDir(), "--catalogue",
 			inForce)
@@ -116,6 +118,9 @@ func TestTheRulesReadTheCatalogueInForce(t *testing.T) {
 	}{
 		{"without one, a catalogue rule doesn't build", "checked.json", nil,
 			"relay-policy: --profile: $.rules[1].options: no catalogue in force\n"},
+		{"nor a quota's cap by category, which no listing would meet", "slots.json", nil,
+			"relay-policy: --profile: $.rules[1].options.activePerCategory: no categories: this cap binds only " +
+				"versions that take a slot in one\n"},
 		{"a profile names no catalogue file of its own", "own-file.json", []string{"--catalogue", inForce},
 			"relay-policy: --profile: $.rules[1].options.file: unknown key\n"},
 	} {

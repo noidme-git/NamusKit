@@ -20,7 +20,8 @@
 //     moves forward while the plugin runs: a build takes it at the edition the last build took or a newer one, so an
 //     older copy, sent again or restored, fails the build at its $.version, and the rules built with the newer keep
 //     answering. As it starts, the plugin takes the file's edition. Without it, a profile with a catalogue or price
-//     rule doesn't build, and a quota counts no listing in a category.
+//     rule doesn't build, nor one with a quota's cap that binds only listings that take a slot in a category: a key's
+//     live items in each, an item's edits a day or its renewals.
 //
 // It builds its rules from the profile, the list files the profile names and the catalogue, and builds them again
 // when one of those files changes, appears or goes, as package reload looks at them: at most once a second, on its

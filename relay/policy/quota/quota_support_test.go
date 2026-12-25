@@ -55,21 +55,31 @@ func expiring(at time.Time) []string {
 	return []string{"expiration", strconv.FormatInt(at.Unix(), 10)}
 }
 
-// read reads a version as the tests' program does: the slot of the category its t tag names, none once its status
-// says it's sold or closed, and the date its published_at tag gives.
-func read(ev nostr.Event) quota.Version {
-	var v quota.Version
-	if statuses := ev.TagValues("status"); len(statuses) == 0 || statuses[0] != "sold" && statuses[0] != "closed" {
-		if categories := ev.TagValues("t"); len(categories) > 0 {
-			v.Category = categories[0]
-		}
+// reader reads versions as the tests' program does: the category of the slot a version takes, and when it says its
+// item was first published.
+var reader = quota.Reader{Category: categoryOf, Published: publishedOf}
+
+// categoryOf is the category of the slot a version takes as the tests' program reads it: the one its t tag names,
+// none once its status says it's sold or closed.
+func categoryOf(ev nostr.Event) string {
+	if statuses := ev.TagValues("status"); len(statuses) > 0 && (statuses[0] == "sold" || statuses[0] == "closed") {
+		return ""
 	}
+	if categories := ev.TagValues("t"); len(categories) > 0 {
+		return categories[0]
+	}
+	return ""
+}
+
+// publishedOf is when a version says its item was first published, as the tests' program reads it: the date its
+// published_at tag gives.
+func publishedOf(ev nostr.Event) time.Time {
 	if dates := ev.TagValues("published_at"); len(dates) > 0 {
 		if seconds, err := strconv.ParseInt(dates[0], 10, 64); err == nil {
-			v.Published = time.Unix(seconds, 0).UTC()
+			return time.Unix(seconds, 0).UTC()
 		}
 	}
-	return v
+	return time.Time{}
 }
 
 // addressOf is the address of sender's item at d.
@@ -82,10 +92,10 @@ func atMost(n int) *int {
 	return &n
 }
 
-// newQuota makes the Quota c configures, reading items with read, failing the test when it's refused.
+// newQuota makes the Quota c configures, reading items with reader, failing the test when it's refused.
 func newQuota(t *testing.T, c quota.QuotaConfig) *quota.Quota {
 	t.Helper()
-	q, err := quota.NewQuota(c, read)
+	q, err := quota.NewQuota(c, reader)
 	if err != nil {
 		t.Fatalf("NewQuota: %v", err)
 	}
