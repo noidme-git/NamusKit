@@ -27,7 +27,8 @@ func TestAFlagOpensADraftWithTheRuleAndTheFieldAndNoText(t *testing.T) {
 	want := []contract.TicketDraft{{
 		Subject:  contract.Ref{Type: contract.RefEvent, Value: in.Event.ID},
 		ReasonID: "content.watched", Field: "title", Class: "standard", Source: "policy", At: noon,
-		Refs: []contract.Ref{{Type: contract.RefKey, Value: key}, {Type: contract.RefAddress, Value: "30402:" + key + ":bike-1"}},
+		Refs: []contract.Ref{{Type: contract.RefKey, Value: key},
+			{Type: contract.RefAddress, Value: "30402:" + key + ":bike-1"}},
 	}}
 	if !reflect.DeepEqual(box.drafts, want) {
 		t.Fatalf("got drafts %+v, want %+v", box.drafts, want)

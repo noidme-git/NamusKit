@@ -54,8 +54,9 @@ type Options struct {
 //   - the first value of each tag named in Tags, in the order Tags lists them, the tags of one name in the event's
 //     order, each named as its tag;
 //   - the text each key in Metadata gives in the event's content, a JSON object, in the order Metadata lists them,
-//     each named as its key: each time the object gives the key, as a reader may take any of them, and only a value
-//     that is text. Content that isn't a JSON object gives what it gives before it stops being one.
+//     each named as its key: each time the object gives the key, and under the key in any case, as a reader may
+//     take any of them, and one folds case, and only a value that is text. Content that isn't a JSON object gives
+//     what it gives before it stops being one.
 type KindFields struct {
 	// Kinds are the kinds of the events it reads; no kind is in two entries.
 	Kinds []nostr.Kind `json:"kinds"`
@@ -63,8 +64,9 @@ type KindFields struct {
 	Content bool `json:"content"`
 	// Tags are the names of the tags whose first values it reads, each one a reason can name as its field.
 	Tags []string `json:"tags"`
-	// Metadata are the keys of the content's JSON object whose text it reads, each one a reason can name as its field.
-	// Metadata is read from the content, so an entry that gives it doesn't give Content.
+	// Metadata are the keys of the content's JSON object whose text it reads, in any case, each one a reason can name
+	// as its field, so "displayname" reads a "displayName" too. Metadata is read from the content, so an entry that
+	// gives it doesn't give Content.
 	Metadata []string `json:"metadata"`
 	// Join reads the fields as one text, each after a line break (detect.Screen.FindJoined), so what a person splits
 	// between fields, such as half a number in a title and half in a description, is found, at the first field it's

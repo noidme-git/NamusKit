@@ -2,6 +2,7 @@ package content
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -39,14 +40,13 @@ func (r *reading) fields(event nostr.Event) []detect.Field {
 }
 
 // metadataFields are the text values document, a JSON object, gives each of keys, as fields named by their keys: the
-// keys in the order keys lists them, and each key's values in the order the object gives them, a key given more than
-// once each time, as one reader takes the first and another the last. A value that isn't text gives none, nor does
-// what's nested in one. A document that isn't a JSON object gives what it gives before it stops being one.
+// keys in the order keys lists them, and each key's values in the order the object gives them. Whatever one reader of
+// the object takes for a key, the key gives: each time the object gives it, as one reader takes the first and another
+// the last, and in any case (strings.EqualFold), as one reader matches keys exactly and another folds their case, as
+// Go's encoding/json does. A value that isn't text gives none, nor does what's nested in one. A document that isn't a
+// JSON object gives what it gives before it stops being one.
 func metadataFields(document string, keys []string) []detect.Field {
 	given := map[string][]string{}
-	for _, key := range keys {
-		given[key] = nil
-	}
 	values := json.NewDecoder(strings.NewReader(document))
 	if start, err := values.Token(); err != nil || start != json.Delim('{') {
 		return nil
@@ -61,11 +61,13 @@ func metadataFields(document string, keys []string) []detect.Field {
 			break
 		}
 		name, _ := key.(string) // an object's keys are text
-		if found, isRead := given[name]; isRead {
-			var text *string // nil for a null, which is no text
-			if json.Unmarshal(value, &text) == nil && text != nil {
-				given[name] = append(found, *text)
-			}
+		read := slices.IndexFunc(keys, func(each string) bool { return strings.EqualFold(each, name) })
+		if read < 0 {
+			continue
+		}
+		var text *string // nil for a null, which is no text
+		if json.Unmarshal(value, &text) == nil && text != nil {
+			given[keys[read]] = append(given[keys[read]], *text)
 		}
 	}
 	var fields []detect.Field
