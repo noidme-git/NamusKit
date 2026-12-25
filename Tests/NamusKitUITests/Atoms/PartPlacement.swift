@@ -36,7 +36,7 @@ enum PartPlacement: Equatable, CustomStringConvertible {
     /// text about three times as large, a checkbox's label in Hindi ends 13 pixels past its mark.
     static func scriptTextTolerance(at textSize: DynamicTypeSize) -> Int {
         let tolerance = CGFloat(ScriptDrawing.textOverhang * ScriptDrawing.scale)
-        return Int((tolerance * OffscreenDrawing.textScale(at: textSize)).rounded(.up))
+        return Int((tolerance * TypeScale.scale(of: .body, at: textSize)).rounded(.up))
     }
 
     /// Where the part drawn in `colour` sits against the part drawn in `other`, in `pixels` drawn in `direction`.
