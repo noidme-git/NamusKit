@@ -127,6 +127,86 @@ func TestVerifyFindsAChangedLine(t *testing.T) {
 	}
 }
 
+// forgedClose is a line that moves the case to closed, numbered and chained after line 7 of a journal checkpointed
+// wrote, its last, as the store never wrote it.
+func forgedClose(lines []string) string {
+	added := strings.Replace(lines[6], `"seq":6,`, `"seq":7,`, 1)
+	added = prevKey.ReplaceAllString(added, `"prev":"`+hashKey.FindStringSubmatch(lines[6])[1]+`"`)
+	return rehash(strings.Replace(added, `"to":"decided"`, `"to":"closed"`, 1))
+}
+
+// traceKeyB adds the key keyB to the traces of the case checkpointed opens, by staff:dave.
+func traceKeyB(t *testing.T, store *casejournal.Store) {
+	t.Helper()
+	apply(t, store, cases.TicketNumberOf("report-1"), casejournal.Trace(casejournal.Traces{Owners: []string{keyB}}),
+		"staff:dave")
+}
+
+func TestALineAddedAfterTheLastComesToLightOnceTheStoreWritesAfterIt(t *testing.T) {
+	// Line 6 is a checkpoint and line 7 the store's last line, a move to decided by staff:carol. While the store runs,
+	// another writer adds line 8 after it; then the store writes a trace, line 9, after that, and Close a checkpoint.
+	tests := []struct {
+		name   string
+		added  func(lines []string) string
+		verify casejournal.Break // what Verify finds once the store has written after the added line
+		open   casejournal.Break // what the next Open finds
+	}{
+		{"a line numbered and chained after the last, as the store never wrote it", forgedClose,
+			casejournal.Break{Line: 7, Problem: casejournal.ErrShort},
+			casejournal.Break{Line: 9, Problem: casejournal.ErrUnlinked}},
+		{"a line that isn't one", func([]string) string { return "x" },
+			casejournal.Break{Line: 8, Problem: casejournal.ErrDamaged},
+			casejournal.Break{Line: 8, Problem: casejournal.ErrDamaged}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			store := checkpointed(t, h)
+			lines := h.lines()
+			h.write(append(lines, test.added(lines)))
+			traceKeyB(t, store)
+			report, err := store.Verify()
+			if found := breakOf(t, err); found.Line != test.verify.Line || !errors.Is(err, test.verify.Problem) {
+				t.Errorf("Verify found line %d: %v; want line %d: %v", found.Line, found.Problem, test.verify.Line,
+					test.verify.Problem)
+			}
+			if report.Lines != test.verify.Line-2 || report.Checkpoint.Seq != 5 {
+				t.Errorf("Verify checked %d lines, the last checkpoint numbered %d; want %d and 5", report.Lines,
+					report.Checkpoint.Seq, test.verify.Line-2)
+			}
+			closeStore(t, store)
+			reopened, err := casejournal.Open(h.options())
+			if err == nil {
+				reopened.Close()
+				t.Fatal("Open took the journal, want it refused")
+			}
+			if found := breakOf(t, err); found.Line != test.open.Line || !errors.Is(err, test.open.Problem) {
+				t.Errorf("Open found line %d: %v; want line %d: %v", found.Line, found.Problem, test.open.Line,
+					test.open.Problem)
+			}
+		})
+	}
+}
+
+func TestACompactionWritesTheFileAnewWithoutALineAddedAfterTheLast(t *testing.T) {
+	h := newHarness(t)
+	store := checkpointed(t, h)
+	defer store.Close()
+	lines := h.lines()
+	h.write(append(lines, forgedClose(lines)))
+	traceKeyB(t, store)
+	if err := store.Compact(); err != nil {
+		t.Fatalf("Compact: %v", err)
+	}
+	verified(t, store)
+	if strings.Contains(strings.Join(h.lines(), "\n"), `"to":"closed"`) {
+		t.Error("the compacted journal holds the line added after the last")
+	}
+	if file, _ := store.Get(cases.TicketNumberOf("report-1")); file.Case.State() != cases.Decided {
+		t.Errorf("the case is %s, want decided, as the store wrote it", file.Case.State())
+	}
+}
+
 // subjectKeys finds the subject in a line that opens a case, {"type":…,"value":…}, and its two keys.
 var subjectKeys = regexp.MustCompile(`"subject":\{("type":"[^"]*"),("value":"[^"]*")\}`)
 
