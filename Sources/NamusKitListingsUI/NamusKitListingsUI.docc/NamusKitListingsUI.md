@@ -61,7 +61,7 @@ allow, as <doc:ChatsAboutListings> shows.
 | Allowances | `QuotaMeter` | ``NamusKitUI/Quota`` |
 | Offers in lists | `RequestRow`, `RequestActionBar` | ``NamusKitUI/RequestStatus``, ``NamusKitUI/RequestAction`` |
 | A conversation about a listing | the chat row's subject; `ProductCard` pinned over the conversation, with the owner's moves in its menu; `OfferCard` for its offers | ``NamusKitUI/ThreadSummary/Subject``, ``ListingSubjectForm``, ``ListingConversationActions``, ``ListingOfferPolicy``: <doc:ChatsAboutListings> |
-| Reporting a listing | `reportSheet(item:)` from the listing's `OverflowMenu` | ``ListingWords/reportReasons`` |
+| Reporting a listing | `reportSheet(item:)` from the listing's `OverflowMenu` | ``NamusKitListings/Listing/reportSubject``, NamusKitModerationUI's `ReportFiling`, ``ListingWords/reportCatalogue(locale:)`` |
 
 ## A field for each kind of attribute
 
@@ -192,10 +192,16 @@ NamusKitListings' getting-started article shows; the notification's words are th
 
 ## Reporting a listing
 
-A listing is reported from its own menu of more actions, with the kit's report sheet, never from a person's safety
-menu, which is about a person:
+A listing is reported from its own menu of more actions, with NamusKitUI's report sheet, never from a person's safety
+menu, which is about a person. The report is NamusKitModeration's, on the listing as an item: its
+``NamusKitListings/Listing/reportSubject``, `ReportSubject.item` by the listing's identifier, owned by its owner. It
+goes through NamusKitModerationUI's `ReportFiling` to the app's `ReportDesk`, with the reasons the desk's catalogue
+lists for items:
 
 ```swift
+import NamusKitModeration
+import NamusKitModerationUI
+
 @State private var reporting: Listing?
 
 OverflowMenu(items: [
@@ -205,16 +211,22 @@ OverflowMenu(items: [
     item: $reporting,
     title: Text("Report listing"),
     question: Text("Why are you reporting this listing?"),
-    reasons: words.reportReasons
+    reasons: filing.reasons(catalogue, for: .item)
 ) { listing, reasonID, details in
-    _ = try await center.report(ListingReport(listingID: listing.id, reasonID: reasonID, details: details))
+    try await filing.file(listing.reportSubject, reasonID: reasonID, details: details)
 }
 ```
 
-Each ``NamusKitUI/ReportForm/Reason``'s identifier is the ``NamusKitListings/ListingReport/reasonID`` the backend
-receives, and a reason that needs words, such as "Something else", has `requiresDetails`. The sheet's title and
-question are the app's. The centre queues the report
-and sends it once, so the sheet says it went as soon as it's queued.
+`filing` is a `ReportFiling` beside the app's started desk, and `catalogue` the desk's, as NamusKitModerationUI's
+getting-started article shows. The reasons are the operator's, titled in the person's language. An app whose operator
+publishes no catalogue of its own gives its desk ``ListingWords/reportCatalogue(locale:)`` as the fallback: its item
+reasons are the kit's six reasons to report a listing, in every language the kits ship. A reason that needs the
+person's words, such as "Something else", has `requiresDetails`, and the desk refuses a report for it without them.
+The sheet's title and question are the app's.
+
+The desk files the report as a ticket with its number at once and sends it through its own outbox, so the sheet says
+it went as soon as it's filed, and the ticket comes back to the app to keep or show. Neither the centre nor the
+listing service sends reports.
 
 ## Topics
 

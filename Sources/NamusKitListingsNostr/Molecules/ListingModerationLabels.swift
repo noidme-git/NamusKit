@@ -21,8 +21,8 @@ import NamusKitModeration
 /// A removal outweighs the others, whichever came last, and the decision is dated by the newest label of the words of
 /// its outcome. A label counts only when one of the ``operators`` put it on the listing's address in the ``namespace``:
 /// one from anyone else, in another namespace, on another subject or of another word counts for nothing. A decision
-/// from labels has no reasons, names no case, offers no appeal and points at no field: the operator tells the listing's
-/// owner those privately.
+/// from labels has no reasons, names no case, offers no appeal and points at no field: a public label carries none of
+/// them.
 ///
 /// Pure value code: it doesn't log.
 public struct ListingModerationLabels: Sendable, Hashable {

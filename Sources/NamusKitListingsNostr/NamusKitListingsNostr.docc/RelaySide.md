@@ -19,7 +19,7 @@ copy written by hand:
 | listings, valid and invalid | the service, in the app's ``ListingEventFormat``: the `listing-events` relay vectors |
 | the relay's answers to a listing | the service's reading of them: the `listing-reasons` relay vectors |
 | deletions | NamusKitNostr's `UnsignedEvent.deletion(of:kinds:addresses:by:reason:createdAt:)` |
-| moderators' labels | the shape ``ListingEventCodec/decision(from:)`` reads |
+| the operator's labels | NamusKitModerationNostr's `OperatorFeed` reads them: the coarse words in the operator's namespace, as ``ListingModerationLabels`` maps them |
 | saved listings | NamusKitNostr's `ListEvent`, kind 10003, with private items |
 | photo authorizations | NamusKitNostr's `BlossomClient`, kind 24242 |
 | geohash cells | NamusKitPlaces' `Geohash.chain(lengths:)` and `Geohash.cells(covering:length:limit:)` |
@@ -33,7 +33,7 @@ The relay takes only what the marketplace is made of, and answers in the codes t
   `status` of `active` or `sold`, an `expiration` (NIP-40) no further off than the marketplace's lifetime, or its
   sold lifetime when sold (`AreaListingService.Policy`), `g` cells in one chain from length 3 to 6, `https` images,
   and no more bytes than ``ListingEventFormat/maximumEventBytes``.
-- **Deletions** (kind 5) by the author of what they name; **labels** (kind 1985) only from the moderators' keys; and
+- **Deletions** (kind 5) by the author of what they name; **labels** (kind 1985) only from the operator's keys; and
   each person's own **bookmark list** (kind 10003).
 - **Answers.** OK for what it keeps; `duplicate:` for an event it has; `rate-limited:` when a writer goes too fast,
   which the adapter sends again later; the configuration's held answer, `restricted: held …` by default, for a listing
@@ -100,15 +100,25 @@ meets that contract with the phone:
 
 ### Moderation
 
-A listing held for review isn't served until a moderator approves it. A moderator's decision is a label (NIP-32) in the
-format's ``ListingEventFormat/moderationNamespace``, naming the listing's address, signed by one of the keys in the
-service's ``NostrListingService/Configuration/moderators``: the adapter reads the newest one as the listing's
-`ModerationDecision`. A takedown is such a label, and the relay stops serving what it takes down.
+A listing held for review isn't served until the operator approves it. The operator's word on a listing is a label
+(NIP-32) in the operator's namespace, as its configuration names it, naming the listing's address, signed by one of
+the keys the app pinned in NamusKitModerationNostr's `OperatorFeed`, in the coarse words alone: "removed", "held" or
+"warning", never a reason. The feed follows the labels on what the app shows, and every removal into its deny list,
+and the adapter reads a listing's as its `ListingModeration`, through ``ListingModerationLabels``: a removal takes the
+listing down, and held and a warning restrict it. A takedown is such a label, and the relay stops serving what it takes
+down. No reason travels in a public label, and the adapter reads none from one.
+
+### Reports
+
+A report on a listing is NamusKitModeration's report on an item, named by the listing's address and its owner's key:
+the app files it through its `ReportDesk`, and NamusKitModerationNostr's `NostrReportService` sends it as its delivery
+says: privately, gift-wrapped to the operator's report key and sent to the operator's relay alone, which must take it,
+or publicly, as a NIP-56 report. The listing service sends none.
 
 ### Console
 
-The moderators' tool runs beside the relay: it lists held listings and reports, and signs approvals, rejections and
-takedowns as labels with a moderator's key, which never leaves it. Its only contract with the adapter is the labels it
+The operator's tool runs beside the relay: it lists held listings and reports, and signs its decisions as coarse
+labels with the operator's key, which never leaves it. Its only contract with the adapter is the labels it
 publishes.
 
 ### Deletion and retention
