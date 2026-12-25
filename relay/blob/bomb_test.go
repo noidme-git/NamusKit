@@ -18,7 +18,7 @@ import (
 
 // pngBomb is a real PNG of side by side grey pixels, all of them black, compressed as an encoder compresses them: a
 // file of a few kilobytes per thousand pixels a side, whose IDAT inflates to side times side bytes of pixels.
-func pngBomb(t *testing.T, side int) []byte {
+func pngBomb(t testing.TB, side int) []byte {
 	t.Helper()
 	var idat bytes.Buffer
 	writer, err := zlib.NewWriterLevel(&idat, zlib.BestCompression)
