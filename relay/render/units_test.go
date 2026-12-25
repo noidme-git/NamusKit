@@ -64,7 +64,8 @@ func TestAModuleNotRunHasNoUnit(t *testing.T) {
 		{"the relay alone", relayOnly, []string{unit + "relay.service"}},
 		{"the relay and its policy, which strfry runs", relayWithPolicy, []string{unit + "relay.service"}},
 		{"the relay and the gate", relayOnly + gateOn, []string{unit + "relay.service", unit + "gate.service"}},
-		{"the blob server alone", `{"module":"blob","port":7780,"apps":[{"name":"chat","profile":"blob.json"}]}`,
+		{"the blob server alone",
+			`{"module":"blob","data":"/var/lib/mini/blob","port":7780,"apps":[{"name":"chat","profile":"blob.json"}]}`,
 			[]string{unit + "blob.service"}},
 	}
 	for _, test := range tests {
@@ -88,14 +89,15 @@ func TestUnitsTakeTheModulesResources(t *testing.T) {
 		want     []string
 		wantNone []string // the beginnings of lines it has none of
 	}{
-		{"every limit", `{"module":"relay","port":7777,"resources":{"memory":536870912,"cpu":50,"tasks":64,` +
-			`"openFiles":4096}}`, relayUnit,
+		{"every limit", `{"module":"relay","data":"/var/lib/mini/relay","port":7777,` +
+			`"resources":{"memory":536870912,"cpu":50,"tasks":64,"openFiles":4096}}`, relayUnit,
 			[]string{"MemoryMax=536870912", "CPUQuota=50%", "TasksMax=64", "LimitNOFILE=4096", "MemorySwapMax=0"},
 			[]string{"Environment=GOMEMLIMIT="}},
 		{"none: the host's own, but open files", relayOnly, relayUnit, []string{"LimitNOFILE=65536"},
 			[]string{"MemoryMax=", "CPUQuota=", "TasksMax="}},
 		{"a command's memory: its Go runtime keeps under three quarters of it", relayOnly +
-			`,{"module":"gate","port":7778,"profile":"gate.json","resources":{"memory":402653184,"cpu":150}}`, gateUnit,
+			`,{"module":"gate","data":"/var/lib/mini/gate","port":7778,"profile":"gate.json",` +
+			`"resources":{"memory":402653184,"cpu":150}}`, gateUnit,
 			[]string{"MemoryMax=402653184", "Environment=GOMEMLIMIT=301989888", "CPUQuota=150%"}, nil},
 	}
 	for _, test := range tests {

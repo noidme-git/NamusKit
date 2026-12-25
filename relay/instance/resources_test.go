@@ -9,9 +9,9 @@ import (
 )
 
 func TestResourcesAreRead(t *testing.T) {
-	got, err := instance.Parse([]byte(withModules(`{"module":"relay","port":7777,` +
-		`"resources":{"memory":536870912,"cpu":50,"tasks":64,"openFiles":4096}},{"module":"gate","port":7778,` +
-		`"profile":"gate.json"}`)))
+	got, err := instance.Parse([]byte(withModules(`{"module":"relay","data":"/var/lib/relay","port":7777,` +
+		`"resources":{"memory":536870912,"cpu":50,"tasks":64,"openFiles":4096}},` +
+		`{"module":"gate","data":"/var/lib/gate","port":7778,"profile":"gate.json"}`)))
 	if err != nil {
 		t.Fatalf("refused: %v", err)
 	}
@@ -27,7 +27,7 @@ func TestResourcesAreRead(t *testing.T) {
 }
 
 func TestResourcesAreChecked(t *testing.T) {
-	const relay = `{"module":"relay","port":7777,"resources":`
+	const relay = `{"module":"relay","data":"/var/lib/relay","port":7777,"resources":`
 	tests := []struct {
 		name, modules string
 		want          strict.Errors
@@ -35,7 +35,7 @@ func TestResourcesAreChecked(t *testing.T) {
 		{"some of them", relay + `{"memory":268435456}}`, nil},
 		{"none of them", relay + `{}}`, nil},
 		{"on the write policy, which runs in the relay's service",
-			`{"module":"policy","profile":"policy.json","resources":{"memory":268435456}}`,
+			`{"module":"policy","data":"/var/lib/policy","profile":"policy.json","resources":{"memory":268435456}}`,
 			strict.Errors{{Path: "$.modules[0].resources", Problem: instance.NotTaken}}},
 		{"no memory at all", relay + `{"memory":0}}`,
 			strict.Errors{{Path: "$.modules[0].resources.memory", Problem: instance.BadResource}}},

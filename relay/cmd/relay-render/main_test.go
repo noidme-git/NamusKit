@@ -67,9 +67,9 @@ func runRender(t *testing.T, args ...string) ran {
 const (
 	miniInstance = `{"v":1,"name":"mini","host":{"provider":"p","region":"r","size":"s"},` +
 		`"hostnames":["relay.example.org"],"modules":[` +
-		`{"module":"relay","port":7777,"route":{"hostname":"relay.example.org","path":"/"},` +
+		`{"module":"relay","data":"/var/lib/mini/relay","port":7777,"route":{"hostname":"relay.example.org","path":"/"},` +
 		`"retention":{"events":[{"kinds":[1059],"after":"7d"}]}},` +
-		`{"module":"policy","profile":"profiles/policy.json"}]}`
+		`{"module":"policy","data":"/var/lib/mini/policy","profile":"profiles/policy.json"}]}`
 	policyProfile = `{"v":1,"rules":[{"rule":"kinds","options":{"accept":[1]}}]}`
 )
 

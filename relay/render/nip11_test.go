@@ -73,11 +73,12 @@ func checkLimitation(t *testing.T, got, want map[string]any) {
 }
 
 func TestNIP11Limitation(t *testing.T) {
-	const withText = `{"module":"relay","port":7777,"nip11":{"name":"Mini"}}`
-	withPolicy := withText + `,{"module":"policy","profile":"policy.json"}`
+	const withText = `{"module":"relay","data":"/var/lib/mini/relay","port":7777,"nip11":{"name":"Mini"}}`
+	withPolicy := withText + `,{"module":"policy","data":"/var/lib/mini/policy","profile":"policy.json"}`
 	// A relay whose front gives each client's address, so it tells one network from another.
-	withAddresses := `{"module":"relay","port":7777,"nip11":{"name":"Mini"},"clientAddressHeader":"x-client-address"}` +
-		`,{"module":"policy","profile":"policy.json"}`
+	withAddresses := `{"module":"relay","data":"/var/lib/mini/relay","port":7777,"nip11":{"name":"Mini"},` +
+		`"clientAddressHeader":"x-client-address"}` +
+		`,{"module":"policy","data":"/var/lib/mini/policy","profile":"policy.json"}`
 	strfrys := map[string]any{"max_subscriptions": float64(20), "max_filters": float64(200), "max_limit": float64(500),
 		"default_limit": float64(500), "max_message_length": float64(131072), "max_event_tags": float64(2000),
 		"created_at_upper_limit": float64(900)}
@@ -167,7 +168,8 @@ func TestNIP11LeftOutKeepsTheRelaysOwn(t *testing.T) {
 }
 
 func TestNIP11WritesTheInstancesText(t *testing.T) {
-	folder := miniFolder(`{"module":"relay","port":7777,"nip11":{"name":"Mini","description":"A relay.",`+
+	folder := miniFolder(`{"module":"relay","data":"/var/lib/mini/relay","port":7777,`+
+		`"nip11":{"name":"Mini","description":"A relay.",`+
 		`"contact":"mailto:ops@example.org"}}`, nil)
 	files := rendered(t, parsed(t, folder, "mini.json"), folder)
 	var document nip11Text

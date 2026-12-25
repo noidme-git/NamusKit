@@ -33,11 +33,11 @@ func TestPruneTakesEachOfTheRelaysPrunes(t *testing.T) {
 		want    []string // its ExecStart lines, in order; none for no prune at all
 	}{
 		{"no prunes", relayOnly, nil},
-		{"one prune of two kinds", `{"module":"relay","port":7777,"retention":{"events":[` +
+		{"one prune of two kinds", `{"module":"relay","data":"/var/lib/mini/relay","port":7777,"retention":{"events":[` +
 			`{"kinds":[1059,1501],"after":"7d"}]}}`,
 			[]string{strfry + `--age=604800 '--filter={"kinds":[1059,1501]}'`}},
 		{"a prune for each age, in the render's order: by kinds, each prune's kinds by number",
-			`{"module":"relay","port":7777,"retention":{"events":[` +
+			`{"module":"relay","data":"/var/lib/mini/relay","port":7777,"retention":{"events":[` +
 				`{"kinds":[1059],"after":"7d"},{"kinds":[20001,5],"after":"36h"}]}}`,
 			[]string{strfry + `--age=129600 '--filter={"kinds":[5,20001]}'`,
 				strfry + `--age=604800 '--filter={"kinds":[1059]}'`}},

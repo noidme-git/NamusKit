@@ -14,7 +14,7 @@ import (
 )
 
 // gateOn is a gate module whose profile is gate.json.
-const gateOn = `,{"module":"gate","port":7778,"profile":"gate.json"}`
+const gateOn = `,{"module":"gate","data":"/var/lib/mini/gate","port":7778,"profile":"gate.json"}`
 
 func TestRenderRefuses(t *testing.T) {
 	tests := []struct {
@@ -25,7 +25,8 @@ func TestRenderRefuses(t *testing.T) {
 		refusal  *strict.Error // a refusal it holds, at its path in the profile, when it holds one
 		names    string        // what its words name
 	}{
-		{name: "a policy with no relay to run it", modules: `{"module":"policy","profile":"policy.json"}`,
+		{name: "a policy with no relay to run it",
+			modules:  `{"module":"policy","data":"/var/lib/mini/policy","profile":"policy.json"}`,
 			profiles: map[string]string{"policy.json": policyOf(acceptOneAndSeven)}, is: render.ErrPolicyWithoutRelay},
 		{name: "a profile the folder doesn't hold", modules: relayOnly + gateOn, is: fs.ErrNotExist,
 			names: "gate.json"},

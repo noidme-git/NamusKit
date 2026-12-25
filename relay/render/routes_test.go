@@ -30,14 +30,14 @@ type route struct {
 func TestRoutesByHostnameThenTheLongestPath(t *testing.T) {
 	folder := fstest.MapFS{
 		"mini.json": {Data: miniInstanceOn(`"relay.example.org","blobs.example.org"`,
-			`{"module":"relay","port":7777,"route":{"hostname":"relay.example.org","path":"/"}},`+
-				`{"module":"search","port":7779,"profile":"search.json",`+
+			`{"module":"relay","data":"/var/lib/mini/relay","port":7777,"route":{"hostname":"relay.example.org","path":"/"}},`+
+				`{"module":"search","data":"/var/lib/mini/search","port":7779,"profile":"search.json",`+
 				`"route":{"hostname":"relay.example.org","path":"/search"}},`+
-				`{"module":"push","port":7781,"apps":[{"name":"chat","profile":"push.json"}],`+
+				`{"module":"push","data":"/var/lib/mini/push","port":7781,"apps":[{"name":"chat","profile":"push.json"}],`+
 				`"route":{"hostname":"relay.example.org","path":"/push/v1"}},`+
-				`{"module":"blob","port":7780,"apps":[{"name":"chat","profile":"blob.json"}],`+
+				`{"module":"blob","data":"/var/lib/mini/blob","port":7780,"apps":[{"name":"chat","profile":"blob.json"}],`+
 				`"route":{"hostname":"blobs.example.org","path":"/"}},`+
-				`{"module":"gate","port":7778,"profile":"gate.json"}`)},
+				`{"module":"gate","data":"/var/lib/mini/gate","port":7778,"profile":"gate.json"}`)},
 		"gate.json": {Data: readFile(t, "testdata/sample/gate.json")},
 	}
 	files := rendered(t, parsed(t, folder, "mini.json"), folder)
