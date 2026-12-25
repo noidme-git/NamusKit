@@ -87,8 +87,10 @@ The transport dates each event when it makes it. Relays keep the lower event ID 
 (NIP-01), and take with a deletion what's dated up to it (NIP-09), so the service dates a replaceable post's writes in
 the order it makes them, as NamusKitPlaces' contract asks: a new version after the last version or withdrawal it made
 at the address, a second on when the clock hasn't moved that far, and a withdrawal no earlier than the last version.
-An edit made in the second the post went up, or the post published again in the second it was withdrawn, is kept.
-The service keeps those dates in memory: after a relaunch it dates by the clock again.
+A write mined for a relay that asks for proof of work goes out later than it was dated, as mining moves its date on
+by the time it takes, so the next write at the address is dated after the date it went out with. An edit made in the
+second the post went up, or the post published again in the second it was withdrawn, is kept, mined or not. The
+service keeps those dates in memory: after a relaunch it dates by the clock again.
 
 ### Reading
 

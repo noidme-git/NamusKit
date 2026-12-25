@@ -48,7 +48,8 @@ import Synchronization
 ///   removed from the app's pool isn't sent the deletion, and stays recorded until a withdrawal reaches it.
 /// - **Dates.** The transport dates each event as it makes it, and a replaceable post's writes in the order made, as
 ///   NamusKitPlaces' contract says: a new version after the last version or withdrawal at its address, a second on
-///   when the clock hasn't moved that far, and a withdrawal no earlier than the last version. So relays keep an edit
+///   when the clock hasn't moved that far, and a withdrawal no earlier than the last version, each as it went out,
+///   mined or not, since mining for a relay moves an event's date on by the time it takes. So relays keep an edit
 ///   made in the second of the version it changes, though of two versions with one date they keep the lower event ID.
 /// - **A write is answered once for its key** while the service runs. One that throws leaves its key without an
 ///   answer: sent again, the transport sends the same event, which a relay that has it answers as a duplicate, so
@@ -196,8 +197,8 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
     }
 
     /// How the transport makes an item's event when it sends it: the event its item says, dated for a write made at
-    /// `date` by the `AddressDates` it keeps, mined to the work a relay asked for, and signed: a post by the signer for
-    /// its scope, and kept in `made` for the publish that sent it; a deletion by the signer `deletions` has for it.
+    /// `date` and mined to the work a relay asked for by the `AddressDates` it keeps, and signed: a post by the signer
+    /// for its scope, and kept in `made` for the publish that sent it; a deletion by the signer `deletions` has for it.
     private static func makeEvent(
         signing: AreaSigning,
         maximumScopeLength: Int,
@@ -217,13 +218,7 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
             } else {
                 throw AreaPostError.malformed
             }
-            var event = UnsignedEvent(
-                author: draft.author, kind: draft.kind, tags: draft.tags, content: draft.content,
-                createdAt: dates.date(of: draft, madeAt: date)
-            )
-            if let work {
-                event = await work.mine(event, clock: clock)
-            }
+            let event = await dates.event(for: draft, madeAt: date, minedTo: work, on: clock)
             let signed = try await event.signed(by: signer)
             if deletion == nil {
                 made.keep(signed, for: item.id)
