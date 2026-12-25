@@ -1,10 +1,11 @@
 import Foundation
 import NamusKitNostr
+import NamusKitTesting
 import Testing
 
 /// Lists (NIP-51): items of each kind as their tags, public ones in the tags and private ones sealed to the owner's
 /// own key, read and written again without losing a tag, opened only as the owner's own list, and refused when another
-/// key wrote them or their sealed part was changed.
+/// key wrote them or their sealed part was changed; and read without opening, for their public items alone.
 @Suite(.timeLimit(.minutes(1)))
 struct ListEventTests {
     let listing = Event.Address(kind: 30402, author: bob.publicKey, identifier: "bike")!
@@ -224,5 +225,48 @@ struct ListEventTests {
                 try await ListEvent(opening: event, with: owner)
             }
         }
+    }
+
+    // MARK: Reading a list without opening it
+
+    @Test func aListReadsUnopenedWhenTheSignerWontOpenIt() async throws {
+        let list = ListEvent(
+            kind: 30000,
+            identifier: "neighbours",
+            publicItems: [.person(bob.publicKey), .word("spoiler")],
+            privateItems: [.address(listing)]
+        )
+        let event = try await signed(list)
+        let refusing = FakeSigner(alice, fallback: .refusal)
+        await #expect(throws: SignerError.refused) {
+            try await ListEvent(opening: event, with: refusing)
+        }
+
+        let unopened = ListEvent(unopened: event)
+
+        #expect(unopened.kind == 30000)
+        #expect(unopened.identifier == "neighbours")
+        #expect(unopened.publicItems == [.person(bob.publicKey), .word("spoiler")])
+        #expect(unopened.privateItems.isEmpty)
+        #expect(unopened.unreadablePrivateContent == event.content)
+    }
+
+    @Test func aListReadUnopenedIsWrittenOnlyWhenItsSealedPartIsDiscarded() async throws {
+        let event = try await signed(
+            ListEvent(kind: .muteList, publicItems: [.word("spoiler")], privateItems: [.person(bob.publicKey)])
+        )
+        var list = ListEvent(unopened: event)
+        list.publicItems.append(.topic("bicycles"))
+
+        await #expect(throws: SignerError.malformed(.unreadableListContent)) {
+            try await list.unsigned(sealedBy: owner, createdAt: fixedNow)
+        }
+    }
+
+    @Test func aListWithNoSealedPartReadsWholeUnopenedWhoeverWroteIt() async throws {
+        let list = ListEvent(kind: .bookmarks, publicItems: [.address(listing), .topic("bicycles")])
+        let theirs = try await list.unsigned(sealedBy: stranger, createdAt: fixedNow).signed(by: stranger)
+
+        #expect(ListEvent(unopened: theirs) == list)
     }
 }

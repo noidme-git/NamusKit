@@ -125,6 +125,12 @@ Another client may have sealed its private items with the older NIP-04, which th
 ``NostrError/unreadableListContent`` until the caller passes `discardingUnreadable: true`, once the person knows those
 items go. They're never lost unnoticed.
 
+When the person's signer can't open their list now, such as one out of reach or one that says no,
+``ListEvent/init(unopened:)`` still reads what anyone may: its identifier and its public items, so the people and words
+they mute in public stay muted. Its sealed part is kept unopened in the same way, so the list isn't written again until
+it opens or the caller discards those items. The same reading gives another person's list, as far as anyone may read
+it.
+
 The same codec keeps a person's other lists, such as their ``Event/Kind/bookmarks``, and their sets, of kinds 30000
 to 39999, each told apart from their others of its kind by its ``ListEvent/identifier``.
 

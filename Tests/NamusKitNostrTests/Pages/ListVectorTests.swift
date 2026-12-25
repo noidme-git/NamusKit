@@ -6,8 +6,9 @@ import Testing
 /// The relay vectors' `lists` area: mute lists (NIP-51, kind 10000), and a set's `d` tag, as the kit writes them and as
 /// it reads the ones other clients write: which public tags are people, events, addresses, topics and words, and which
 /// it keeps as other tags, as they are, so a relay reads a list's public items as the kits do. Each sample holds what
-/// NIP-51 says its event reads as, and the area's committed file holds what the kit reads. Private items are sealed
-/// with a random nonce, and only their owner opens them, so no case holds any.
+/// NIP-51 says its event reads as, opened by its owner or read without opening, and the area's committed file holds
+/// what the kit reads. Private items are sealed with a random nonce, and only their owner opens them, so no case holds
+/// any.
 @Suite(.timeLimit(.minutes(1)))
 struct ListVectorTests {
     /// What a list reads as, for a relay: its identifier, and its public items.
@@ -161,7 +162,10 @@ struct ListVectorTests {
 
     @Test(arguments: samples)
     func eachSampleReadsAsTheNIPSays(_ sample: Sample) async throws {
-        #expect(try await Self.reading(of: try await sample.event()) == sample.reading)
+        let event = try await sample.event()
+        #expect(try await Self.reading(of: event) == sample.reading)
+        let unopened = ListEvent(unopened: event)
+        #expect(Reading(identifier: unopened.identifier, publicItems: unopened.publicItems) == sample.reading)
     }
 
     @Test func theListsAreaIsWhatTheKitMakes() async throws {
