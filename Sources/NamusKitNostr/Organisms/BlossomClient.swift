@@ -316,9 +316,9 @@ extension BlossomClient {
         return makeAPIClient(server, [authorizing])
     }
 
-    /// The `Authorization` header's value for `action` on the blob `hash` at `server`: `Nostr ` and the signed
-    /// event's JSON in base64, dated now and expiring after the authorization's lifetime (BUD-01), and naming the
-    /// server's host, so no other server takes it.
+    /// The `Authorization` header's value for `action` on the blob `hash` at `server`, as `HTTPAuthorization` writes
+    /// each `Nostr` credential: the signed event, dated now and expiring after the authorization's lifetime (BUD-01),
+    /// and naming the server's host, so no other server takes it.
     func authorization(
         _ action: Action,
         of hash: String,
@@ -339,7 +339,7 @@ extension BlossomClient {
             createdAt: date
         )
         let signed = try await event.signed(by: signer)
-        return "Nostr " + Data(signed.jsonText.utf8).base64EncodedString()
+        return HTTPAuthorization.headerValue(carrying: signed)
     }
 
     /// A blob's bytes, or a server's description of them, don't match the hash or size they should have.
