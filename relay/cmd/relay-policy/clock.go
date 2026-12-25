@@ -31,8 +31,9 @@ func (systemClock) stop()                                  {}
 // requestClock is the clock --test-clock gives. It shows its start until a request's time is later, then that time,
 // and never goes back, so a test says when each decision is made by the requests it sends. As it moves on, it fires
 // each wait that falls due, the earliest first, and after each it waits for whoever waited to wait again, as the
-// counts do once they've written their hour's line. So every line an hour ends with is written before the request
-// that ends the hour is decided, and a request counts in the hour its time falls in.
+// counts do once they've written their line. So a line is written before the request that moves the clock to or past
+// its hour is decided, it covers the time to that request's, however many hours the move skips, and the request
+// counts in the next line.
 type requestClock struct {
 	lock    sync.Mutex
 	waiting sync.Cond // signalled as a wait begins, and as the counts stop
@@ -63,7 +64,7 @@ func (c *requestClock) Now() time.Time {
 }
 
 // After returns a channel that gets the clock's time once a request moves it to d after now, or past it. A wait due
-// already, as one begun while a request moves the clock past more than one hour, fires within that move.
+// already, as one begun while a request moves the clock on, fires within that move.
 func (c *requestClock) After(d time.Duration) <-chan time.Time {
 	c.lock.Lock()
 	defer c.lock.Unlock()
