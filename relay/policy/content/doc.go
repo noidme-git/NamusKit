@@ -20,6 +20,12 @@
 // the only fields it reads its classes in, such as a profile's names for reserved names, and keys it exempts, such as
 // the operators', whose events it reads as if it weren't there.
 //
+// The screen gives the rule only the findings an entry acts on, so however many it passes over, of a class no entry
+// names, outside its entry's fields or from a key its entry exempts, they don't count toward the screen's maxFindings.
+// An event the screen didn't read whole, a field longer than its maxLength or more findings than its maxFindings, is
+// held for a moderator as unscreened, as in "restricted: held for review [hold.content.unscreened]", rather than for
+// a class it found, unless what the screen did read refuses it: what the screen left unread or out may be anything.
+//
 // It reads metadata only from content that is one whole JSON object, with nothing before or after it but JSON's white
 // space. Another reader may read other content otherwise, as one skips a byte order mark and one reads UTF-16, and
 // show a name the rule never saw, so the rule refuses such an event, from any key, in its own words, as in
@@ -27,10 +33,10 @@
 //
 // Nothing it answers repeats what the event holds, as a reason's words never do (nostr.Reason): a refusal gives its
 // entry's words, or the rule's own, and the rule "<id>.<class>" with the field, as in
-// "invalid: contact details aren't allowed [content.contact@content]"; a hold names the class alone, as in
-// "restricted: held for review [hold.content.listed]"; and a draft names the event, its author and its address, the
-// rule and the field, never the text a detector matched, so neither its sender nor a draft that leaks tells which
-// words matched.
+// "invalid: contact details aren't allowed [content.contact@content]"; a hold names the class alone, or unscreened,
+// as in "restricted: held for review [hold.content.listed]"; and a draft names the event, its author and its
+// address, the rule and the field, never the text a detector matched, so neither its sender nor a draft that leaks
+// tells which words matched.
 //
 // The rule keeps nothing between events but the flags it found in the event its chain decides, which it drafts only
 // once its chain accepts that event. It does no I/O and no logging: it hands each draft to the func the program gives

@@ -89,11 +89,12 @@ func decideListing(c *chain.Chain, f *policytest.Facts, seed string, event nostr
 // published date and an expiration from one to thirty days on; its cells at lengths 3 to 6, one place's; photos only
 // on the relay's blob server; a leaf of the catalogue and its parents as its topics; and a price in an accepted
 // currency where its category needs one, and none where it takes none. Its text is screened: contact details are
-// refused, and a reserved name is a profile's concern alone. A new key's first listing waits for review. A profile
-// may not give contact details, nor a reserved name as any of its names, NIP-24's deprecated ones too, which only the
-// operators' keys may, and a link in its about passes unflagged; metadata that isn't one whole JSON object is
-// refused. A deletion needs its k; labels come only from moderators and documents only from operators, whose lists
-// ship empty; other kinds are refused. No refusal or hold opens a draft.
+// refused, however many findings the rule passes over come first, and a reserved name is a profile's concern alone;
+// a listing the screen can't read whole waits for review, as a new key's first listing does. A profile may not give
+// contact details, nor a reserved name as any of its names, NIP-24's deprecated ones too, which only the operators'
+// keys may, and a link in its about passes unflagged; metadata that isn't one whole JSON object is refused. A
+// deletion needs its k; labels come only from moderators and documents only from operators, whose lists ship empty;
+// other kinds are refused. No refusal or hold opens a draft.
 func TestThePublicListingsTemplate(t *testing.T) {
 	const held = "restricted: held for review [hold.new-key]"
 	listingOf := func(tags [][]string, content string) nostr.Event {
@@ -155,10 +156,19 @@ func TestThePublicListingsTemplate(t *testing.T) {
 			"A key ring, found by the park."), "invalid: this category takes no price [price.unwanted@price]"},
 		{"a listing with 32 KiB of description and a byte", listingOf(sawTags("saw-1"), strings.Repeat("s", 32769)),
 			"invalid: content too large [size.content@content]"},
+		{"one that names staff a hundred times, then gives a phone number", listingOf(sawTags("saw-1"),
+			strings.Repeat("staff ", 100)+"Call 98765 43210 after six."),
+			"invalid: contact details aren't allowed [content.contact@content]"},
+		{"one with a hundred and one links, more than the screen gives", listingOf(sawTags("saw-1"),
+			strings.Repeat("See https://shop.example.com/saw too. ", 101)),
+			"restricted: held for review [hold.content.unscreened]"},
 
 		{"a profile", of(0, `{"name": "bob", "about": "I sell old tools"}`), "accept"},
 		{"one named as a reserved name", of(0, `{"name": "Support"}`),
 			"invalid: this name is kept for the relay's operators [content.reserved-name@name]"},
+		{"or displaying one after a name of a hundred domains", of(0, `{"name": "`+strings.Repeat("q.com ", 100)+
+			`", "display_name": "Support"}`),
+			"invalid: this name is kept for the relay's operators [content.reserved-name@display_name]"},
 		{"one that gives it under NIP-24's deprecated displayName", of(0, `{"name": "bob", "displayName": "Staff"}`),
 			"invalid: this name is kept for the relay's operators [content.reserved-name@displayname]"},
 		{"or its deprecated username", of(0, `{"username": "admin"}`),

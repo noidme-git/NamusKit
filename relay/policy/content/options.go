@@ -38,7 +38,10 @@ import (
 type Options struct {
 	// ID names the rule in its chain, and starts its refusals' rules; "content" when it's empty.
 	ID string `json:"id"`
-	// Screen names the text screen's document (package detect): a list file beside the profile.
+	// Screen names the text screen's document (package detect): a list file beside the profile. Its limits bound
+	// what it reads: an event with a field longer than its maxLength, or with more findings an entry acts on than its
+	// maxFindings, is held for review, so a profile gives it a maxLength that covers what its size rule lets a field
+	// hold.
 	Screen config.Ref `json:"screen"`
 	// Fields say what the rule reads of the events of each kind. It has no opinion on an event of a kind they don't
 	// list.
@@ -300,7 +303,7 @@ func (r *rule) readClasses(o *profile.Options, path string, classes []string, ma
 		switch {
 		case !isRuleName(class):
 			o.Refuse(at, BadClass)
-		case class == metadataReason:
+		case class == metadataReason || class == unscreenedReason:
 			o.Refuse(at, ReservedClass)
 		case isNamed:
 			o.Refuse(at, RepeatedClass)

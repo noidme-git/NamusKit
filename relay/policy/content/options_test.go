@@ -65,9 +65,12 @@ func TestTheOptionsAreRefusedAtTheirPaths(t *testing.T) {
 			{Path: at(".on[1].classes[0]"), Problem: content.BadClass},
 			{Path: at(".on[2].classes[0]"), Problem: content.RepeatedClass},
 		}},
-		{"a class named as the rule's own refusal of metadata", `{` + screen + `, ` + fields + `, "on": [
-		    {"classes": ["contact", "metadata"], "action": "reject"}]}`,
-			strict.Errors{{Path: at(".on[0].classes[1]"), Problem: content.ReservedClass}}},
+		{"classes named as the rule's own answers", `{` + screen + `, ` + fields + `, "on": [
+		    {"classes": ["contact", "metadata"], "action": "reject"}, {"classes": ["unscreened"], "action": "hold"}]}`,
+			strict.Errors{
+				{Path: at(".on[0].classes[1]"), Problem: content.ReservedClass},
+				{Path: at(".on[1].classes[0]"), Problem: content.ReservedClass},
+			}},
 		{"an action that isn't one", `{` + screen + `, ` + fields + `, "on": [{"classes": ["contact"], "action": "ban"}]}`,
 			strict.Errors{{Path: at(".on[0].action"), Problem: content.UnknownAction}}},
 		{"no action", `{` + screen + `, ` + fields + `, "on": [{"classes": ["contact"]}]}`,

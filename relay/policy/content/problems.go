@@ -34,8 +34,9 @@ const (
 	// RepeatedClass is a class an earlier action names, or the same one does already.
 	RepeatedClass strict.Problem = "a class the rule's actions name twice"
 	// ReservedClass is a class named as one of the rule's own answers is, which a finding of it would answer as: its
-	// refusal of metadata it can't read whole, "metadata".
-	ReservedClass strict.Problem = `a class named as one of the rule's own answers: "metadata"`
+	// refusal of metadata it can't read whole, "metadata", or its hold of an event its screen didn't read whole,
+	// "unscreened".
+	ReservedClass strict.Problem = `a class named as one of the rule's own answers: "metadata" or "unscreened"`
 	// UnknownAction is an action other than reject, shadow, hold and flag, exactly as they're written, or none.
 	UnknownAction strict.Problem = "an action other than reject, shadow, hold and flag"
 	// NoDrafts is a flag in a program that takes no ticket drafts from the rule, as Register says.

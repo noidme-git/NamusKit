@@ -12,9 +12,13 @@ import (
 // draftSource names the part of the relay that writes the rule's drafts: its write policy.
 const draftSource = "policy"
 
-// metadataReason is why the rule refuses an event whose metadata it can't read whole, after its ID in the refusal's
-// rule: "<id>.metadata", at the content. No class takes the name (ReservedClass).
-const metadataReason = "metadata"
+// The rule's own answers, each after its ID in the answer's rule; no class takes their names (ReservedClass).
+const (
+	// metadataReason is why it refuses an event whose metadata it can't read whole: "<id>.metadata", at the content.
+	metadataReason = "metadata"
+	// unscreenedReason is why it holds an event its screen didn't read whole: "hold.<id>.unscreened".
+	unscreenedReason = "unscreened"
+)
 
 // rule is the content rule, made from its options: what it reads of each kind, the screen it reads with, what it does
 // with each class, and where its drafts go.
@@ -54,9 +58,11 @@ func (r *rule) ID() string {
 }
 
 // Check reads the fields the rule reads of an event of a kind its options list, and gives the verdict of the first
-// finding whose action refuses, outright or in silence, else of the first whose action holds. It refuses, in its own
-// words, an event whose metadata it reads from content that isn't one whole JSON object. It has no opinion on an event
-// that nothing it finds refuses or holds, nor on one of a kind it reads nothing of; what it finds to flag it keeps for
+// finding whose action refuses, outright or in silence; else, when its screen didn't read the event whole, a hold as
+// unscreened; else the verdict of the first finding whose action holds. Its screen gives it only the findings an entry
+// acts on (actsOn), so those it passes over don't count toward the screen's limits. It refuses, in its own words, an
+// event whose metadata it reads from content that isn't one whole JSON object. It has no opinion on an event that
+// nothing it finds refuses or holds, nor on one of a kind it reads nothing of; what it finds to flag it keeps for
 // Commit, unless a moderator approved the event.
 func (r *rule) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 	r.pending = flagged{}
@@ -70,18 +76,14 @@ func (r *rule) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 	}
 	var screened detect.Screening
 	if read.join {
-		screened = r.screen.FindJoined(nil, fields...)
+		screened = r.screen.FindJoined(r.actsOn(in.Event.PubKey), fields...)
 	} else {
-		screened = r.screen.Find(nil, fields...)
+		screened = r.screen.Find(r.actsOn(in.Event.PubKey), fields...)
 	}
-	findings := screened.Findings
 	held := ""
 	var flags []flag
-	for _, found := range findings {
-		a, applies := r.on[found.Class]
-		if !applies || a.fields != nil && !a.fields[found.Field] || a.exempt[in.Event.PubKey] {
-			continue
-		}
+	for _, found := range screened.Findings {
+		a := r.on[found.Class] // an entry acts on every finding the screen keeps
 		switch a.action {
 		case Reject:
 			return r.refusal(policy.Reject, a.words, found.Class, found.Field), true
@@ -97,13 +99,25 @@ func (r *rule) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 			}
 		}
 	}
-	if held != "" {
+	switch {
+	case !screened.Whole: // what the screen left unread or out may be anything, for a moderator to read
+		return policy.HoldFor(r.id + "." + unscreenedReason), true
+	case held != "":
 		return policy.HoldFor(r.id + "." + held), true
 	}
 	if len(flags) > 0 && !f.Approved(in.Event.ID) {
 		r.pending = flagged{id: in.Event.ID, flags: flags}
 	}
 	return policy.Verdict{}, false
+}
+
+// actsOn keeps the findings an entry of the rule acts on in an event by key: of a class an entry names, in a field the
+// entry reads its classes in, unless the entry exempts key.
+func (r *rule) actsOn(key string) detect.Keep {
+	return func(class, field string) bool {
+		a, isNamed := r.on[class]
+		return isNamed && (a.fields == nil || a.fields[field]) && !a.exempt[key]
+	}
 }
 
 // refusal is the verdict that refuses an event as action, in words: invalid, with the rule "<id>.<why>", why being
