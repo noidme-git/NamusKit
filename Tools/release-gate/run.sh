@@ -11,11 +11,13 @@
 #   4. The whole suite on an iOS simulator, with the same variable. Text grows with Dynamic Type there, so the tests at
 #      the largest text size run, and so does the code only iOS builds.
 #
-# Options go to `swift test`, such as --scratch-path. It builds with SwiftPM's default build system, which compiles
-# String Catalogs; don't pass --build-system native, which ships the raw catalog. SWIFT names the swift to run, "swift"
-# by default (SWIFT="xcrun swift" for Xcode's). IOS_DESTINATION names the simulator, as xcodebuild's -destination
-# ("platform=iOS Simulator,id=<udid>"); by default it's the first iPhone simulator on the newest iOS (simulator.py).
-# Xcode builds into build/derived-data, which git ignores.
+# Options go to `swift test`, such as --scratch-path. The Mac suite runs at most eight test cases at a time: Swift
+# Testing uses the first width it's given, so a width passed here doesn't replace the gate's; only --no-parallel does.
+# It builds with SwiftPM's default build system, which compiles String Catalogs; don't pass --build-system native, which
+# ships the raw catalog. SWIFT names the swift to run, "swift" by default (SWIFT="xcrun swift" for Xcode's).
+# IOS_DESTINATION names the simulator, as xcodebuild's -destination ("platform=iOS Simulator,id=<udid>"); by default
+# it's the first iPhone simulator on the newest iOS (simulator.py). Xcode builds into build/derived-data, which git
+# ignores.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
