@@ -184,6 +184,15 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   crossing told once after its debounce; geohash cells that encode, decode, find neighbours and cover a region; and
   distances rounded honestly for display. A scripted source stands in for the device in tests, and the log never
   carries a coordinate, a geohash or an accuracy.
+- **NamusKitPlacesNostr** (Domain): the Places kit's area posts over Nostr relays, for any feed tied to a place,
+  such as notices for a neighbourhood, things lost and found, or listings: a feed writes only its own body, through
+  a codec, and the kit writes the rest of the event and checks it when it reads one back: the scope's chain of
+  geohash cells, one `g` tag for each, coarsest first, so a reader who asks at any of their lengths finds the post,
+  and an event whose cells aren't one chain refused; topics as `t` tags, labels as NIP-32 `l` tags under the app's
+  namespace, a replaceable post's `d` and a NIP-40 expiry. The filters that read an area for a query are split so
+  none holds more values than the relay publishes, people map to keys through the Nostr kit's `PersonKeys`, and a
+  feed signs with one signer, or with one the app derives for each cell, so its posts in different cells aren't
+  linked by their key.
 - **NamusKitSafety** (Domain): personal safety, with no contacts and no network of its own: an SOS that counts down
   for a few seconds the person can cancel, then alerts the people the app chose with where they are (from the Places
   kit's locator), follows with newer locations and ends with an all-clear; check-ins on a plan (once, every few hours

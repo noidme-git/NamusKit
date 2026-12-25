@@ -1,5 +1,10 @@
 {
   "areas": {
+    "area-tags": {
+      "cases": 18,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "5e477fc1ba888b53c6fae52ed1140645dd95219e8c52de4fb10e0415d1470e8b"
+    },
     "attest-client-data": {
       "cases": 4,
       "madeOn": "macOS 27.2.1 (26B131)",
