@@ -68,9 +68,23 @@ public struct UnsignedEvent: Sendable, Hashable {
     ///
     /// - Throws: ``NostrError/authorMismatch`` if `key` isn't the private key of ``author``.
     public func signed(with key: PrivateKey) throws(NostrError) -> Event {
+        try signed(with: key, auxiliaryRandomness: nil)
+    }
+
+    /// The event signed with `key`, with the auxiliary randomness BIP-340 mixes into the nonce: fresh when it's nil,
+    /// as ``signed(with:)`` signs, or the bytes given, as ``LocalSigner``'s reproducible signing for test doubles does.
+    /// The one place an event is signed with a key in memory.
+    ///
+    /// - Throws: ``NostrError/authorMismatch`` if `key` isn't the private key of ``author``.
+    func signed(with key: PrivateKey, auxiliaryRandomness: [UInt8]?) throws(NostrError) -> Event {
         guard key.publicKey == author else { throw .authorMismatch }
         let id = id
-        return Event(verified: self, id: id, signature: key.signature(for: id.rawRepresentation))
+        let signature = if let auxiliaryRandomness {
+            key.signature(for: id.rawRepresentation, auxiliaryRandomness: auxiliaryRandomness)
+        } else {
+            key.signature(for: id.rawRepresentation)
+        }
+        return Event(verified: self, id: id, signature: signature)
     }
 
     /// The bytes the ID hashes: the JSON array NIP-01 defines, with no whitespace, and strings escaped as
@@ -100,8 +114,8 @@ public struct UnsignedEvent: Sendable, Hashable {
 extension UnsignedEvent {
     /// A private chat message (NIP-17, kind 14) from `sender` to `recipients`, to be sent only gift-wrapped.
     ///
-    /// Wrap it with ``GiftWrapping/wrap(_:for:sealedBy:tags:at:)`` once for each recipient, and once for the sender,
-    /// so the sender's other devices can read it too.
+    /// Wrap it with ``GiftWrapping/wrap(_:for:sealedBy:tags:at:)-(_,_,NostrSigner,_,_)`` once for each recipient,
+    /// and once for the sender, so the sender's other devices can read it too.
     ///
     /// - Parameters:
     ///   - text: The message.

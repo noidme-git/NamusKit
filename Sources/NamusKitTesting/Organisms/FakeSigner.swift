@@ -132,11 +132,7 @@ public final class FakeSigner: NostrSigner, Sendable {
 
     /// `event` signed by `signer` reproducibly, its protocol errors given as a signer's.
     private static func signed(_ event: UnsignedEvent, by signer: LocalSigner) throws(SignerError) -> Event {
-        do throws(NostrError) {
-            return try signer.signedReproducibly(event)
-        } catch {
-            throw .malformed(error)
-        }
+        try SignerError.malformedIfThrows { () throws(NostrError) in try signer.signedReproducibly(event) }
     }
 
     /// `text` sealed for the owner of `publicKey` as the request's answer says.

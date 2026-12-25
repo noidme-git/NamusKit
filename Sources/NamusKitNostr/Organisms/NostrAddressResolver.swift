@@ -11,8 +11,10 @@ import NamusKitWire
 /// client, so only the domain itself can say whose a name is: a redirect's answer fails the lookup.
 ///
 /// A name it finds is kept in the cache for `lifetime`, so asking again within it sends nothing; a name the domain
-/// doesn't list is asked again each time. Whether an app shows or checks these addresses at all is the app's choice,
-/// and a lookup should come only from a person asking for one, as each tells the domain about them.
+/// doesn't list is asked again each time. Every name is kept under one key, `nostr.addresses`, and each lookup drops
+/// those past their lifetime, so names looked up long ago don't build up in the cache. Whether an app shows or checks
+/// these addresses at all is the app's choice, and a lookup should come only from a person asking for one, as each
+/// tells the domain about them.
 ///
 /// ```swift
 /// let resolver = NostrAddressResolver(route: network.route, cache: settings, log: log)
@@ -31,8 +33,8 @@ public struct NostrAddressResolver: Sendable {
     ///
     /// - Parameters:
     ///   - route: The network route lookups take; a direct route of the resolver's own by default.
-    ///   - cache: Where the names found are kept, one entry for each address, under keys that start
-    ///     `nostr.address.`, such as the app's settings store.
+    ///   - cache: Where the names found are kept, all under the one key `nostr.addresses`, such as in the app's
+    ///     settings store. Removing that key forgets every name.
     ///   - lifetime: How long a name found is kept before it's looked up again: a day by default.
     ///   - clock: The clock that times retries and timeouts.
     ///   - now: Today's date, which dates what the cache keeps.
@@ -66,8 +68,8 @@ public struct NostrAddressResolver: Sendable {
     ///   2xx, a redirect among them, and `decodingFailed` for a document that isn't NIP-05's, or that lists the name
     ///   for something other than a key in hex.
     public func resolve(_ address: NostrAddress) async throws(APIError) -> (key: PublicKey, relays: [URL])? {
-        let cacheKey = "nostr.address.\(address.name)@\(address.domain)"
-        if let kept = keptEntry(at: cacheKey) {
+        let entryKey = "\(address.name)@\(address.domain)"
+        if let kept = keptEntries()[entryKey] {
             log.debug("A name at \(redacted: address.domain) came from the cache")
             return (kept.key, kept.relays)
         }
@@ -92,9 +94,9 @@ public struct NostrAddressResolver: Sendable {
             return nil
         }
         found.foundAt = now().timeIntervalSince1970
-        if let data = try? JSONEncoder().encode(found) {
-            cache.save(data, to: cacheKey)
-        }
+        var entries = keptEntries()
+        entries[entryKey] = found
+        keep(entries)
         log.info("A name at \(redacted: address.domain) gave a key and \(found.relays.count) relay(s)")
         return (found.key, found.relays)
     }
@@ -120,16 +122,33 @@ public struct NostrAddressResolver: Sendable {
         return true
     }
 
-    /// The entry kept at `cacheKey`, if it's there and still within its lifetime; one past it, or dated after now as
-    /// when the device's clock went back, is removed.
-    private func keptEntry(at cacheKey: String) -> Entry? {
-        guard let data = cache.load(cacheKey) else { return nil }
-        guard let entry = try? JSONDecoder().decode(Entry.self, from: data),
-              (0..<lifetime).contains(now().timeIntervalSince1970 - entry.foundAt) else {
-            cache.remove(cacheKey)
-            return nil
+    /// The key the cache keeps every name found under.
+    private static let cacheKey = "nostr.addresses"
+
+    /// The names kept that are still within their lifetime, by address. Those past it, or dated after now as when the
+    /// device's clock went back, are dropped from the cache, and so is what can't be read.
+    private func keptEntries() -> [String: Entry] {
+        guard let data = cache.load(Self.cacheKey) else { return [:] }
+        guard let entries = try? JSONDecoder().decode([String: Entry].self, from: data) else {
+            cache.remove(Self.cacheKey)
+            return [:]
         }
-        return entry
+        let today = now().timeIntervalSince1970
+        let current = entries.filter { (0..<lifetime).contains(today - $0.value.foundAt) }
+        if current.count < entries.count {
+            keep(current)
+        }
+        return current
+    }
+
+    /// Saves `entries` as the names kept, or removes the cache's key when there are none. Lookups at once may each save
+    /// over the other: a name lost so is only looked up again.
+    private func keep(_ entries: [String: Entry]) {
+        guard !entries.isEmpty, let data = try? JSONEncoder().encode(entries) else {
+            cache.remove(Self.cacheKey)
+            return
+        }
+        cache.save(data, to: Self.cacheKey)
     }
 }
 

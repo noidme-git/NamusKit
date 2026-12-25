@@ -26,8 +26,8 @@ public enum SignerError: Error, Sendable, Hashable {
     case cancelled
 
     /// What `body` returns, with a ``NostrError`` it throws given as ``malformed(_:)``: the one place a signer's
-    /// protocol errors become this type.
-    static func malformedIfThrows<Value>(_ body: () throws(NostrError) -> Value) throws(SignerError) -> Value {
+    /// protocol errors become this type, for this package's signers and their test doubles.
+    package static func malformedIfThrows<Value>(_ body: () throws(NostrError) -> Value) throws(SignerError) -> Value {
         do throws(NostrError) {
             return try body()
         } catch {

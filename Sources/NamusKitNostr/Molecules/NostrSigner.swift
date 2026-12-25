@@ -13,8 +13,10 @@
 /// ```
 ///
 /// Every request may take a while, such as while a person decides, and may fail in ways a key in memory never does:
-/// each throws a ``SignerError`` that says which. A signer never gives up its key, nor the conversation keys it
-/// agrees, so what it seals and opens goes through it one payload at a time.
+/// each throws a ``SignerError`` that says which. A request whose task is cancelled should end promptly with
+/// ``SignerError/cancelled``, passing the cancellation on to what it awaits: a caller such as a relay's login doesn't
+/// wait for a signer that ignores it, and drops what it gives late. A signer never gives up its key, nor the
+/// conversation keys it agrees, so what it seals and opens goes through it one payload at a time.
 public protocol NostrSigner: Sendable {
     /// The public key of the key that signs: the author of every event the signer signs, known before its first
     /// request.

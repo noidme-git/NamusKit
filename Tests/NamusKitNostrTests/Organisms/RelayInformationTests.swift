@@ -158,6 +158,22 @@ struct RelayInformationTests {
         #expect(silentInformation.clockOffset == nil)
     }
 
+    @Test func aKeptAnswersClockOffsetFollowsTheDevicesClockOnceSomeoneSetsIt() async throws {
+        // The device's clock is 20 minutes slow as the relay answers.
+        let relayTime = clock.date.addingTimeInterval(20 * 60)
+        let server = Self.relayServing("{}", headers: ["Date": relayTime.formatted(Date.HTTPFormatStyle())])
+        let fetcher = fetcher(server)
+        #expect(try await fetcher.information(for: relay(on: server)).clockOffset == .seconds(20 * 60))
+
+        // An hour on, someone sets the device's clock right: the kept answer's offset follows it.
+        clock.advance(by: .seconds(60 * 60))
+        clock.adjustDate(by: .seconds(20 * 60))
+        let kept = try await fetcher.information(for: relay(on: server))
+        #expect(kept.clockOffset == .zero)
+        #expect(kept.serverDate == relayTime)
+        #expect(server.requests.count == 1)
+    }
+
     // MARK: What a relay leaves out
 
     @Test("The conservative limits: 10 filters, 50 values a filter, limit 500, 20 subscriptions, and no dates")
