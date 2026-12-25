@@ -64,13 +64,14 @@ func spread(random *rand.Rand, count int) nostr.Filter {
 }
 
 // publishedKeys are the limitation's fields a budget keeps, by their names in NIP-11: the only ones it may publish.
-var publishedKeys = []string{"max_filters", "max_filter_values", "max_subscriptions", "max_limit"}
+var publishedKeys = []string{"max_filters", "max_filter_values", "max_subscriptions", "max_limit", "default_limit"}
 
 // A budget publishes, as its limitation, exactly what it keeps, over limits drawn at random: each number it publishes
 // it enforces, accepting a read at it and refusing one just past it, and each it leaves out it doesn't enforce,
-// accepting a read far past any number. It clamps a filter's limit to the max_limit it publishes, and publishes no
-// limit it doesn't keep, such as an event's age, its tags or its writes. So a client that keeps to the published
-// numbers is never refused for them, and one that goes past one always is.
+// accepting a read far past any number. It clamps a filter's limit to the max_limit it publishes, serves a filter that
+// asks for no limit the default_limit it publishes, as NIP-11 means them, and publishes no limit it doesn't keep, such
+// as an event's age, its tags or its writes. So a client that keeps to the published numbers is never refused for
+// them, one that goes past one always is, and one that counts what a filter is served counts what it gets.
 func TestPublishedLimitsAreEnforced(t *testing.T) {
 	random := rand.New(rand.NewPCG(11, 2026))
 	for round := range 500 {
@@ -142,15 +143,24 @@ func TestPublishedLimitsAreEnforced(t *testing.T) {
 
 		wanted := int64(5_000)
 		served, bounded := limits.ServedLimit(nostr.Filter{Limit: &wanted})
-		unasked, unaskedBounded := limits.ServedLimit(nostr.Filter{})
 		if most := int64(published.MaxLimit); most > 0 {
-			if served != min(wanted, most) || !bounded || unasked != most || !unaskedBounded {
-				t.Errorf("%s: max_limit %d, yet served %d (%t), and %d (%t) to a filter that asks for none", name,
-					most, served, bounded, unasked, unaskedBounded)
+			if served != min(wanted, most) || !bounded {
+				t.Errorf("%s: max_limit %d, yet a filter that asks for %d is served %d (%t)", name, most, wanted,
+					served, bounded)
 			}
-		} else if served != wanted || unaskedBounded {
-			t.Errorf("%s: no max_limit published, yet served %d of %d, and bounded one that asks for none: %t",
-				name, served, wanted, unaskedBounded)
+		} else if served != wanted || !bounded {
+			t.Errorf("%s: no max_limit published, yet a filter that asks for %d is served %d (%t)", name, wanted,
+				served, bounded)
+		}
+		unasked, unaskedBounded := limits.ServedLimit(nostr.Filter{})
+		if most := int64(published.DefaultLimit); most > 0 {
+			if unasked != most || !unaskedBounded {
+				t.Errorf("%s: default_limit %d, yet a filter that asks for no limit is served %d (%t)", name, most,
+					unasked, unaskedBounded)
+			}
+		} else if unaskedBounded {
+			t.Errorf("%s: no default_limit published, yet a filter that asks for no limit is served at most %d",
+				name, unasked)
 		}
 	}
 }

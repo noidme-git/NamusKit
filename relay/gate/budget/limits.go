@@ -42,9 +42,11 @@ type Limits struct {
 	// GeohashCells says each value a filter gives for #g is a geohash cell, as package geohash reads one: 1 to 12
 	// characters of geohash's alphabet, in lower case, as NIP-52 and NIP-99 write a g tag. False leaves #g alone.
 	GeohashCells bool `json:"geohashCells"`
-	// MaxLimit is the most stored events one filter is served (ServedLimit). It isn't a refusal: NIP-11's max_limit
-	// says a relay clamps a filter's limit to it, so the part that serves the events, the relay behind the gate set to
-	// this number or a relay that serves them itself, serves at most this many.
+	// MaxLimit is the most stored events one filter is served, and what one that asks for no limit is served
+	// (ServedLimit). It isn't a refusal: NIP-11's max_limit says a relay clamps a filter's limit to it, and its
+	// default_limit what a filter that asks for none is served, as Limitation publishes both; so the part that serves
+	// the events, the relay behind the gate set to this number or a relay that serves them itself, serves at most this
+	// many, whether a filter asks for more or for none.
 	MaxLimit int `json:"maxLimit"`
 	// ReadsPerNetwork is how often one network reads: REQs and COUNTs, from all its connections together.
 	ReadsPerNetwork Rate `json:"readsPerNetwork"`
@@ -277,13 +279,19 @@ func (w WriteLimit) holds(event nostr.Event) bool {
 
 // Limitation is what the limits publish in a relay's information document (NIP-11), so a client keeps to them: the
 // numbers a budget of them enforces, each under the name a client reads it by, and nothing it doesn't. Each that's
-// off is left out. The budget's other limits have no field a client reads; a relay's other limits, such as an
-// event's age and size, and the pace of every write, are its write policy's to publish.
+// off is left out. What a filter is served is published as ServedLimit gives it: MaxLimit as max_limit, and what a
+// filter that asks for no limit is served as default_limit, so a client counts what each filter gets. The budget's
+// other limits have no field a client reads; a relay's other limits, such as an event's age and size, and the pace of
+// every write, are its write policy's to publish.
 func (l Limits) Limitation() nip11.Limitation {
-	return nip11.Limitation{
+	limitation := nip11.Limitation{
 		MaxSubscriptions: l.SubscriptionsPerConnection,
 		MaxLimit:         l.MaxLimit,
 		MaxFilters:       l.FiltersPerRequest,
 		MaxFilterValues:  l.ValuesPerFilter,
 	}
+	if served, bounded := l.ServedLimit(nostr.Filter{}); bounded {
+		limitation.DefaultLimit = int(served)
+	}
+	return limitation
 }
