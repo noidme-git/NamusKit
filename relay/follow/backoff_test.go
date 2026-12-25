@@ -2,13 +2,16 @@ package follow_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
+	"iter"
 	"math"
 	"testing"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/follow"
+	"github.com/noidme-git/NamusKit/relay/follow/followtest"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
@@ -59,6 +62,50 @@ func TestScriptedDisconnectsGiveTheExpectedWaits(t *testing.T) {
 			r.stop(t)
 		})
 	}
+}
+
+// liveThatBreaks is a relay that ends each live read once it's held, before the backfill beside it reads a page, as
+// a relay that ends every live read right after its EOSE.
+type liveThatBreaks struct {
+	*followtest.Source
+	broken chan struct{} // closed once the last live read held has broken
+}
+
+func (s *liveThatBreaks) Events(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[nostr.Event, error],
+	error) {
+	if !live {
+		select {
+		case <-s.broken:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return s.Source.Events(ctx, f, false)
+	}
+	broken := make(chan struct{})
+	s.broken = broken
+	return func(yield func(nostr.Event, error) bool) {
+		defer close(broken)
+		yield(nostr.Event{}, errDropped)
+	}, nil
+}
+
+func TestALiveReadThatEndsDuringTheBackfillDoesntStartTheWaitsAgain(t *testing.T) {
+	clock := newWatchedClock()
+	source := &liveThatBreaks{Source: fake(event(1, note, at(-100)))}
+	r := run(t, source, kinds(note), follow.Options{Random: fixed(0), Clock: clock})
+	r.expect(t, 1)
+	for _, wait := range []time.Duration{time.Second, 2 * time.Second, 4 * time.Second} {
+		for state := range r.states {
+			if state == follow.Live {
+				t.Fatal("the follower went live, though its live read ended before its backfill did")
+			}
+			if state == follow.Reconnecting {
+				break
+			}
+		}
+		clock.expectWait(t, wait)
+	}
+	r.stop(t)
 }
 
 func TestAFollowerThatFallsBehindReadsAgainAndLosesNothing(t *testing.T) {

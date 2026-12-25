@@ -274,8 +274,8 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 // one before moved it to, as Options.Resume says. It returns the first error handle returns, as it is, and hands
 // nothing on after it. When the source fails, or more events arrive than Options.Queue holds before it hands them on,
 // while it backfills or while live, it waits by its backoff and reads again from its resume point, its waits growing
-// while the failures follow one another, and starting again from the first once a read has gone live. Run runs once at
-// a time: it returns ErrRunning while it runs.
+// while the failures follow one another, and starting again from the first once it has gone live: once a backfill
+// ends with the live read still open. Run runs once at a time: it returns ErrRunning while it runs.
 func (f *Follower) Run(ctx context.Context, handle func(nostr.Event) error) error {
 	if !f.running.CompareAndSwap(false, true) {
 		return ErrRunning
@@ -319,7 +319,9 @@ type handleError struct {
 func (e handleError) Error() string { return e.err.Error() }
 
 // cycle opens the live read, backfills, then hands on the events that arrive, until a read breaks, and reports
-// whether it went live. It returns nil only for a follower that backfills only, once it has.
+// whether it went live: whether its live read was still open when the backfill ended. One that had ended by then
+// never went live; cycle hands on what it held, and returns why it ended. It returns nil only for a follower that
+// backfills only, once it has.
 func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (wentLive bool, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -341,18 +343,21 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (w
 	if arrivals == nil {
 		return false, nil
 	}
-	f.enter(Live)
+	wentLive = !arrivals.ended.Load()
+	if wentLive {
+		f.enter(Live)
+	}
 	for a := range arrivals.items {
 		if !f.filter.Matches(a.event) {
 			continue
 		}
 		if _, err := f.handOn(a.event, handle); err != nil {
-			return true, err
+			return wentLive, err
 		}
 		f.advance(a.event.CreatedAt, a.arrived)
 		f.checkpoint(f.clock.Now())
 	}
-	return true, arrivals.end
+	return wentLive, arrivals.end
 }
 
 // backfill hands on the stored events the filter matches, from the newest back, by pages. Each page asks for the
@@ -489,7 +494,8 @@ const (
 // queue holds the events a live read gives, up to a count, until the follower takes them.
 type queue struct {
 	items chan arrival
-	end   error // why the read ended, set before items closes
+	ended atomic.Bool // whether the queue stopped taking the read's events, set as it stops, before items closes
+	end   error       // why the read ended, set before items closes
 }
 
 // arrival is an event a live read gave, and the clock's time when the queue took it, which the resume point is held
@@ -506,19 +512,25 @@ func hold(events iter.Seq2[nostr.Event, error], size int, clock Clock) *queue {
 		defer close(q.items)
 		for e, err := range events {
 			if err != nil {
-				q.end = err
+				q.stop(err)
 				return
 			}
 			select {
 			case q.items <- arrival{e, clock.Now()}:
 			default:
-				q.end = errBehind
+				q.stop(errBehind)
 				return
 			}
 		}
-		q.end = errLiveEnded
+		q.stop(errLiveEnded)
 	}()
 	return q
+}
+
+// stop records why the queue stopped taking the read's events, as it stops.
+func (q *queue) stop(why error) {
+	q.end = why
+	q.ended.Store(true)
 }
 
 // let ends the live read with cancel, and waits until the queue has let it go.
