@@ -75,6 +75,9 @@ public actor RelayPoolTransport: Outbox.Transport {
     let log: Log
     /// Whether this run has dropped the entries past their retention yet.
     var isPruned = false
+    /// How many times this run removed the events kept for each destination, so an event made while they were
+    /// removed isn't kept.
+    var removals: [String: Int] = [:]
 
     /// Creates a transport over `relays`.
     ///
@@ -217,9 +220,10 @@ public actor RelayPoolTransport: Outbox.Transport {
         return (try await make(item, work: nil), true)
     }
 
-    /// Makes `item`'s event now, with `work`, and keeps it.
+    /// Makes `item`'s event now, with `work`, and keeps it, unless its destination's events were removed meanwhile.
     private func make(_ item: Outbox.Item, work: ProofOfWork?) async throws -> Event {
         let date = now()
+        let removalsBefore = removals[item.destination]
         let event: Event
         do {
             event = try await makeEvent(item, date, work)
@@ -228,6 +232,13 @@ public actor RelayPoolTransport: Outbox.Transport {
             throw error
         }
         let eventID = event.id.hexEncodedString()
+        guard removals[item.destination] == removalsBefore else {
+            log.debug("""
+                Not keeping event \(redacted: eventID) for item \(redacted: item.id): its destination's events were \
+                removed as it was made
+                """)
+            return event
+        }
         do {
             try journal.save(SignedEventJournal.Entry(event: event, madeAt: date), for: item)
         } catch {

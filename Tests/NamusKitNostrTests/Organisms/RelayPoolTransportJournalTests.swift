@@ -24,14 +24,15 @@ struct RelayPoolTransportJournalTests {
 
     /// A transport over `relays` keeping its events in the test's store, as a run of the app makes it.
     func transport(over relays: any RelayService, retention: Duration = .seconds(7 * 86_400)) -> RelayPoolTransport {
-        transport(over: relays, store: store, retention: retention)
+        transport(over: relays, store: store, retention: retention, signer: signer)
     }
 
-    /// A transport over `relays` keeping its events in `store`.
+    /// A transport over `relays` keeping its events in `store`, signed by `signer`.
     func transport(
         over relays: any RelayService,
         store: some FileStore,
-        retention: Duration = .seconds(7 * 86_400)
+        retention: Duration = .seconds(7 * 86_400),
+        signer: FakeSigner
     ) -> RelayPoolTransport {
         RelayPoolTransport(
             relays: relays,
@@ -128,7 +129,7 @@ struct RelayPoolTransportJournalTests {
 
     @Test func aStoreThatCantBeReadNowLeavesTheItemForLater() async throws {
         let failing = FaultInjectingFileStore(store)
-        let transport = transport(over: relay, store: failing)
+        let transport = transport(over: relay, store: failing, signer: signer)
         failing.fail([.load], with: CoreError.deviceLocked)
 
         #expect(await transport.send(Self.first) == .unavailable)
@@ -156,5 +157,27 @@ struct RelayPoolTransportJournalTests {
         #expect(sent[2].createdAt == clock.date)
         #expect(sent[3] == sent[1])
         #expect(signer.requests.count == 3)
+    }
+
+    @Test func anEventMadeAsItsDestinationsEventsAreRemovedIsSentButNotKept() async throws {
+        let slowSigner = FakeSigner(alice, delay: .seconds(1), clock: clock)
+        let transport = transport(over: LosingAnswers(relay, count: 1), store: store, signer: slowSigner)
+        let sending = Task { await transport.send(Self.first) }
+        await clock.waitForSleepers(count: 1)
+
+        try await transport.removeKeptEvents(for: Self.first.destination)
+        clock.advance(by: .seconds(1))
+
+        #expect(await sending.value == .unavailable)
+        let kept = try keptFiles()
+        try #require(kept.isEmpty)
+        let resending = Task { await transport.send(Self.first) }
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(1))
+        #expect(await resending.value == .accepted)
+        let sent = await relay.receivedEvents
+        try #require(sent.count == 2)
+        #expect(sent[1].id != sent[0].id)
+        #expect(slowSigner.requests.count == 2)
     }
 }

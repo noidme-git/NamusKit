@@ -125,6 +125,17 @@ extension LogCoverageTests {
         await #expect(throws: CoreError.permissionDenied) {
             try await transport.removeKeptEvents(for: Self.alicesNote.destination)
         }
+        let relays = ScriptedRelays([])
+        let slow = relayTransport(
+            over: relays,
+            signer: FakeSigner(alice, delay: .seconds(1), clock: clock),
+            clock: clock
+        )
+        let sending = Task { await slow.send(Self.alicesNote) }
+        await clock.waitForSleepers(count: 1)
+        try await slow.removeKeptEvents(for: Self.alicesNote.destination)
+        clock.advance(by: .seconds(1))
+        _ = await sending.value
 
         let destination = token(Self.alicesNote.destination)
         expectEntry(.info, "nostr.transport", "Removed 1 kept event(s) for \(destination)")
@@ -133,7 +144,13 @@ extension LogCoverageTests {
             "nostr.transport",
             "Couldn't remove the events kept for \(destination): CoreError.permissionDenied"
         )
-        expectNothingPersonal()
+        let made = try #require(relays.events.first)
+        expectEntry(
+            .debug,
+            "nostr.transport",
+            "Not keeping event \(token(made)) for item \(note): its destination's events were removed as it was made"
+        )
+        expectNothingPersonal(revealing: [made])
     }
 
     @Test func aRelayTransportLogsWhatItDropsAndErases() async throws {

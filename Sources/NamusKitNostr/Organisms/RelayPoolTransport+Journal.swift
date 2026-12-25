@@ -19,9 +19,13 @@ extension RelayPoolTransport {
     /// await outbox.resend(to: contact.id)
     /// ```
     ///
+    /// An event that's being made for one of the destination's items as this is called is sent, but not kept, so a
+    /// later try makes it again.
+    ///
     /// - Parameter destination: The destination whose items' events to remove.
     /// - Throws: The store's error when they can't be removed; call this again before the outbox sends them.
     public func removeKeptEvents(for destination: String) throws {
+        removals[destination, default: 0] += 1
         let removed: Int
         do {
             removed = try journal.removeEntries(for: destination)
