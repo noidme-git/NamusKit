@@ -65,6 +65,7 @@ extension PushPassBook {
     func isDue(_ given: Given, of audience: PassAudience, in state: State, at time: Int64) -> Bool {
         given.tokenEpoch != state.tokenEpoch
             || given.pass.sealed.first != client.sealingKey.id
+            || given.binding.map { $0.appID != client.configuration.appID } ?? false
             || time - given.madeAt >= policy.renewAfter.components.seconds + jitter(of: audience)
             || given.madeAt - time > Self.madeAheadLimit
             || time >= Self.seconds(given.pass.softEndDate)

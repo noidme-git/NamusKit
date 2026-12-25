@@ -39,7 +39,8 @@ import NamusKitWire
 ///
 /// A pass is made again, and given back to be sent to its holder, when it's older than the policy's
 /// ``PassPolicy/renewAfter`` and the part of ``PassPolicy/renewJitter`` its audience waits, when it's past its soft
-/// end, when the relay has moved to another key, and when the device's tokens change.
+/// end, when the relay has moved to another key, and when the device's tokens change; the public pass, too, when the
+/// client's configuration names the app by another ID.
 ///
 /// Revoking an audience asks the relay to deny every pass made for it, the ones its holder already has included: a
 /// line, signed with the install key and named by a key only passes for that audience lead to. Lines go in requests

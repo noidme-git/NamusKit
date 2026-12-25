@@ -120,6 +120,24 @@ extension PushPassBookTests {
         #expect(try fixture.open(made).appID == Data(ScriptedPushRelay.appID.utf8))
     }
 
+    @Test func aSavedPublicPassIsMadeAgainWhenTheConfigurationNamesTheAppByAnotherID() async throws {
+        let fixture = PushPassBookFixture()
+        await fixture.giveTokens()
+        let person = PassAudience()
+        _ = try await fixture.book.pass(for: person, classes: Self.calls)
+        let first = try await fixture.book.pass(for: .everyone, classes: Self.messages, boundTo: Self.boundKey)
+        let renamed = fixture.nextLaunch(appID: "example-two")
+
+        let renewed = await renamed.renewDue()
+
+        let made = try #require(renewed[.everyone])
+        #expect(renewed.count == 1)
+        #expect(try fixture.open(made).appID == Data("example-two".utf8))
+        #expect(try fixture.open(made).boundKey == Self.boundKey)
+        #expect(try fixture.open(made).audience == fixture.open(first).audience)
+        #expect(try await renamed.pass(for: .everyone, classes: Self.messages, boundTo: Self.boundKey) == made)
+    }
+
     // MARK: Revoking and blocking
 
     @Test func revokingEveryoneDeniesThePublicPassEveryHolderHasAndTheNextOneIsNew() async throws {
