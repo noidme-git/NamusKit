@@ -78,6 +78,21 @@ func TestReconcileReadsTheStoredSource(t *testing.T) {
 	}
 }
 
+func TestReconcileReadsAScanThatPrintsItsEventsByID(t *testing.T) {
+	// A relay looks events up by ID in its index of IDs, which may give them by ID rather than newest first: here 1,
+	// then 3, the newer.
+	scan, _ := scanSource(t, fakeScanScript{"out": printed(event(1, note, at(-300)), event(3, note, at(-100)))},
+		[]string{"scan"}, follow.ScanOptions{})
+	follower, err := follow.New(fake(), kinds(note), follow.Options{Stored: scan, Clock: newWatchedClock()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone, err := follower.Reconcile(t.Context(), ids(1, 2, 3))
+	if err != nil || !slices.Equal(numbers(gone), []int{2}) {
+		t.Errorf("Reconcile reported %v gone and %v, want [2]", numbers(gone), err)
+	}
+}
+
 func TestReconcileReturnsAReadsFailure(t *testing.T) {
 	source := fake(event(1, note, at(-100)))
 	follower, err := follow.New(source, kinds(note), follow.Options{Clock: newWatchedClock()})

@@ -23,9 +23,11 @@ type Source interface {
 	//
 	// A stored read (live false) gives the events stored on the relay with created_at from f's since to its until,
 	// both included, newest first, and ends after the last one. When f's limit cuts it short, the events it gives are
-	// the newest the relay holds. A live read (live true) gives only the events that arrive after it's held, in the
-	// order they arrive, never a stored one, and ends only with an error. Either gives events as the relay verified
-	// them: a follower doesn't check signatures. Its errors name what failed, never an event, as the follower logs them.
+	// the newest the relay holds. A read of IDs no limit can cut short, as f has none or one of at least as many, may
+	// give them in any order, as a relay may look them up by ID. A live read (live true) gives only the events that
+	// arrive after it's held, in the order they arrive, never a stored one, and ends only with an error. Either gives
+	// events as the relay verified them: a follower doesn't check signatures. Its errors name what failed, never an
+	// event, as the follower logs them.
 	//
 	// The sequence is ranged once, and what it holds is let go when the range ends or ctx does.
 	Events(ctx context.Context, f nostr.Filter, live bool) (iter.Seq2[nostr.Event, error], error)

@@ -35,13 +35,13 @@ type ScanOptions struct {
 // wrapper script can, still holds its output.
 //
 // It gives the events the command prints, read as nostr.ParseEvent reads one, in the order it prints them, which must
-// be newest first, and stops it once it has given as many as the filter's limit, as a relay's scan does when given a
-// limit. A read ends with ErrScanOutput at a line that isn't an event, is over ScanOptions' MaxLine, or is an event
-// dated after the one before it, so a command that prints in another order fails a read, rather than the limit cutting
-// off newer events, when the fault comes before the limit. It ends with ErrScanFailed when the command fails; its
-// errors never repeat a line. It reads no live event: a live read returns ErrScanLive, and New refuses it as the source
-// of a follower that reads live, which takes it as Options.Stored, beside a source that reads live. Several goroutines
-// may use it at once.
+// be newest first, as Source says, but in a read of IDs no limit can cut short, and stops it once it has given as many
+// as the filter's limit, as a relay's scan does when given a limit. A read ends with ErrScanOutput at a line that isn't
+// an event, is over ScanOptions' MaxLine, or is an event dated after the one before it where the newest must come
+// first, so a command that prints in another order fails a read, rather than the limit cutting off newer events, when
+// the fault comes before the limit. It ends with ErrScanFailed when the command fails; its errors never repeat a line.
+// It reads no live event: a live read returns ErrScanLive, and New refuses it as the source of a follower that reads
+// live, which takes it as Options.Stored, beside a source that reads live. Several goroutines may use it at once.
 type ScanSource struct {
 	command []string
 	opts    ScanOptions
@@ -52,8 +52,8 @@ const (
 	// ErrScanLive is a live read of a scan source, which reads stored events only.
 	ErrScanLive Error = "follow: a scan reads stored events only"
 	// ErrScanOutput is a line the command printed that isn't an event, is over the line limit, or is an event dated
-	// after the one before it, as the command must print the newest first. The error that wraps it says which, with
-	// nostr's refusal for a line that isn't an event, which names JSON paths, never values.
+	// after the one before it in a read whose newest must come first, as Source says. The error that wraps it says
+	// which, with nostr's refusal for a line that isn't an event, which names JSON paths, never values.
 	ErrScanOutput Error = "follow: the scan printed a line that breaks its rules"
 	// ErrScanFailed is a command that didn't start, or exited with a failure. The error that wraps it gives the
 	// status, never what the command wrote.
@@ -96,7 +96,7 @@ func (s *ScanSource) Events(ctx context.Context, f nostr.Filter, live bool) (ite
 		// Killing the command doesn't end its output while a process it started holds it, so the read closes it.
 		unwatch := context.AfterFunc(running, func() { _ = out.Close() })
 		defer unwatch()
-		ended := s.give(out, f.Limit, yield)
+		ended := s.give(out, f.Limit, newestFirst(f), yield)
 		if ended != nil {
 			// The read stopped before the command's output ended: at its limit, at a line it refused, or for its
 			// caller. The command has nothing more to give it.
@@ -126,9 +126,17 @@ const (
 	errOrder Error = "an event dated after the one before it, where the newest come first"
 )
 
+// newestFirst reports whether a read of f must give its events newest first, so that a limit that cuts it short keeps
+// the newest: every read but one of IDs no limit can cut short, as it has none or one of at least as many, which a
+// relay may look up by ID and give in another order.
+func newestFirst(f nostr.Filter) bool {
+	return f.IDs == nil || f.Limit != nil && int64(len(f.IDs)) > *f.Limit
+}
+
 // give reads the events the command prints and gives them to yield, up to limit, each dated no later than the one
-// before it, and returns how the read ended before the command's output did, or nil once it read all of it.
-func (s *ScanSource) give(out io.Reader, limit *int64, yield func(nostr.Event, error) bool) error {
+// before it when ordered, and returns how the read ended before the command's output did, or nil once it read all of
+// it.
+func (s *ScanSource) give(out io.Reader, limit *int64, ordered bool, yield func(nostr.Event, error) bool) error {
 	// A scanner takes a line shorter than its largest buffer, so the buffer may grow to one byte past the limit.
 	largest := s.opts.MaxLine
 	if largest < math.MaxInt {
@@ -148,7 +156,7 @@ func (s *ScanSource) give(out io.Reader, limit *int64, yield func(nostr.Event, e
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrScanOutput, err)
 		}
-		if given > 0 && e.CreatedAt > before {
+		if ordered && given > 0 && e.CreatedAt > before {
 			return fmt.Errorf("%w: %w", ErrScanOutput, errOrder)
 		}
 		before = e.CreatedAt
