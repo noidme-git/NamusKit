@@ -8,8 +8,9 @@ import Foundation
 /// result into the key with PBKDF2 again. The memory is 128 × `blockSize` × 2^`logN` bytes: 64 MiB at the defaults
 /// and `logN` 16. It's allocated only after the parameters are checked, and wiped before it's freed.
 ///
-/// The work is synchronous: callers run it off their actor. It asks `isCancelled` before every round of each lane's
-/// two loops, and throws ``IdentityError/cancelled`` at the first that says yes.
+/// The work is synchronous: callers run it off their actor. It asks `isCancelled` once before it takes any memory,
+/// then before every round of each lane's two loops, and throws ``IdentityError/cancelled`` at the first that says yes,
+/// so a derivation cancelled before it starts takes no memory at all.
 package enum Scrypt {
     /// The key for `passphrase` and `salt` at cost `logN` (N = 2^`logN`).
     ///
@@ -20,7 +21,8 @@ package enum Scrypt {
     ///   - blockSize: RFC 7914's r, 8 by default.
     ///   - parallelism: RFC 7914's p, 1 by default.
     ///   - byteCount: How long a key to derive, 32 bytes by default.
-    ///   - isCancelled: Whether to stop, asked before every round; the current task's cancellation by default.
+    ///   - isCancelled: Whether to stop, asked before the memory is taken and before every round; the current task's
+    ///     cancellation by default.
     /// - Throws: ``IdentityError/cancelled`` once `isCancelled` says yes.
     package static func deriveKey(
         from passphrase: some DataProtocol,
@@ -43,6 +45,7 @@ package enum Scrypt {
         let scratchWords = 2 * laneWords + 16
         let (memoryWords, memoryOverflow) = rounds.multipliedReportingOverflow(by: laneWords)
         precondition(!memoryOverflow, "scrypt's memory fits in an Int")
+        guard !isCancelled() else { throw .cancelled }
 
         let key = SymmetricKey(data: Data(passphrase))
         // The lanes, the 2^logN blocks of memory, and room to mix one lane in, all wiped before they're freed.
