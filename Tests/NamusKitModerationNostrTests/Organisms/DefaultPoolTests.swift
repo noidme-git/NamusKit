@@ -1,0 +1,96 @@
+import Foundation
+import NamusKitCore
+import NamusKitCoreTesting
+import NamusKitModeration
+import NamusKitModerationNostr
+import NamusKitNostr
+import NamusKitRealtime
+import NamusKitTesting
+import Testing
+
+/// The block list on the pool an app gets by default, which keeps its relays' health under the standard policy, its
+/// relays pacing their writes as standard: a relay that rests still holds the list back until it sends its copy, and a
+/// relay's write pause holds back a list saved during it.
+@Suite(.timeLimit(.minutes(1)))
+struct DefaultPoolTests {
+    typealias Harness = BlockStoreHarness
+
+    /// A relay that takes no more for now.
+    static let slowDown: @Sendable (Event) -> RelayMessage = {
+        ReportHarness.answer($0, isAccepted: false, "rate-limited: slow down")
+    }
+
+    /// Rests the second of the pool's two relays, as its health does after three writes in a row that relay fails with
+    /// `error:`, the first relay taking each.
+    func restSecondRelay(of relay: RelayHarness, on sockets: [ScriptedSocket]) async throws {
+        let pool = relay.pool
+        for note in ["one", "two", "three"] {
+            let unsigned = UnsignedEvent(
+                author: Samples.stranger.publicKey, kind: .textNote, tags: [], content: note, createdAt: Samples.now
+            )
+            let event = try unsigned.signed(with: Samples.stranger)
+            let publishing = Task { await pool.publish(event, plan: PublishPlan()) }
+            for (socket, answer) in zip(sockets, ["", "error: the disk is full"]) {
+                let sent = try await ReportHarness.nextEvent(on: socket)
+                socket.deliver(ReportHarness.answer(sent, isAccepted: answer.isEmpty, answer))
+            }
+            _ = await publishing.value
+        }
+        let health = try #require(pool.health)
+        #expect(await health.state(of: Samples.otherRelayURL).restingUntil != nil)
+    }
+
+    // MARK: The block list
+
+    @Test("A relay the pool rests holds the list back until it sends its copy, and the list goes out built on it")
+    func aRestingRelayHoldsTheListBackUntilItsCopyComes() async throws {
+        let harness = Harness(relays: [Samples.relayURL, Samples.otherRelayURL], setup: .standard)
+        let sockets = try await harness.relay.openEach()
+        try await restSecondRelay(of: harness.relay, on: sockets)
+        let changes = harness.store.remoteChanges()
+        _ = try await harness.store.load()
+        let first = try await harness.relay.nextRequest(on: sockets[0])
+        let second = try await harness.relay.nextRequest(on: sockets[1])
+
+        // The relay awake holds no list; the resting one hasn't answered yet.
+        sockets[0].answer(first.id, with: [])
+        await settle()
+        let sentBefore = sockets.map(ReportHarness.eventCount(on:))
+        try #require(await harness.saveSendingNothing(Harness.snapshot([.word("plot")])))
+        #expect(sockets.map(ReportHarness.eventCount(on:)) == sentBefore)
+
+        // The resting relay holds a version another device wrote: it comes in, and the list merges it and saves again.
+        let copy = try await Harness.list(private: [.word("spoiler")])
+        sockets[1].answer(second.id, with: [copy])
+        var iterator = changes.makeAsyncIterator()
+        let change = try #require(await iterator.next())
+        #expect(Array(change.items.keys) == [.word("spoiler")])
+        try #require(await harness.hasEveryCopy())
+        let event = try await harness.save(Harness.snapshot([.word("spoiler"), .word("plot")]), on: sockets[0])
+
+        #expect(Set(try await Harness.opened(event).privateItems) == [.word("spoiler"), .word("plot")])
+        #expect(event.createdAt > copy.createdAt)
+    }
+
+    @Test("A list saved while the pool pauses writes to the relay waits, and goes with the first save after the pause")
+    func aListSavedDuringAPauseGoesWithTheFirstSaveAfterIt() async throws {
+        let harness = Harness(setup: .standard)
+        let (started, _) = try await harness.started(answering: [])
+        _ = try await harness.save(Harness.snapshot([.word("spoiler")]), on: started.socket, answering: Self.slowDown)
+
+        // The refusal pauses the pool's writes to the relay for a minute.
+        let saved = Harness.snapshot([.word("spoiler"), .topic("cars")])
+        try #require(await harness.saveSendingNothing(saved))
+        #expect(ReportHarness.eventCount(on: started.socket) == 1)
+        #expect(try await Harness(files: harness.files).store.load() == saved)
+
+        // The pause ends, and so does the relay's own hold on its writes.
+        harness.relay.poolClock.advance(by: .seconds(60))
+        harness.relay.relayClock.advance(by: .seconds(60))
+        let next = Harness.snapshot([.word("spoiler"), .topic("cars"), .word("plot")])
+        let event = try await harness.save(next, on: started.socket)
+
+        #expect(Set(try await Harness.opened(event).privateItems) == [.word("spoiler"), .topic("cars"), .word("plot")])
+        #expect(ReportHarness.eventCount(on: started.socket) == 2)
+    }
+}

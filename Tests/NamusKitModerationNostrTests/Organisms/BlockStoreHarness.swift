@@ -9,7 +9,8 @@ import NamusKitTesting
 import Synchronization
 import Testing
 
-/// A block store over one relay the test plays, keeping its files in memory, for the person `owner`.
+/// A block store over relays the test plays, the sample relay alone by default, keeping its files in memory, for the
+/// person `owner`.
 struct BlockStoreHarness {
     /// The person whose list it is.
     static let owner = PrivateKey(testSeed: "blocker")
@@ -53,6 +54,8 @@ struct BlockStoreHarness {
     ///   - files: Where the store keeps the device's copies.
     ///   - signer: The owner's signer: their key in memory, unless a test plays one kept elsewhere.
     ///   - pool: How the pool merges subscriptions: its defaults, unless a test sets its own.
+    ///   - urls: The pool's relays, in its order: the sample relay alone by default.
+    ///   - setup: How the relays and the pool take what the relays answer: isolated by default.
     ///   - now: The date the store dates the list from.
     ///   - log: Where the store logs.
     init(
@@ -60,10 +63,12 @@ struct BlockStoreHarness {
         files: InMemoryFileStore = InMemoryFileStore(),
         signer: any NostrSigner = LocalSigner(BlockStoreHarness.owner),
         pool: RelayPool.Configuration = RelayPool.Configuration(),
+        relays urls: [URL] = [Samples.relayURL],
+        setup: PoolSetup = .isolated,
         now: Date = Samples.now,
         log: Log = .disabled
     ) {
-        relay = RelayHarness(configuration: pool)
+        relay = RelayHarness(urls: urls, configuration: pool, setup: setup)
         self.files = files
         store = NostrBlockListStore(
             pool: relay.pool,

@@ -45,8 +45,9 @@ import NamusKitNostr
 /// - When every relay closes the request, the store stops following the list, and keeps what's saved on the device
 ///   until the next ``load()``.
 ///
-/// When the relays don't take it, it goes again with the next save, and after a relaunch the relays' copy last seen
-/// comes in as a change, so the list saves what the relays missed.
+/// When the relays don't take it, it goes again with the next save; while the pool pauses writes to them, as after
+/// `rate-limited:`, a save keeps it on the device, and it goes with the first save after the pause. After a relaunch
+/// the relays' copy last seen comes in as a change, so the list saves what the relays missed.
 ///
 /// Its log, under "moderation-nostr.blocks", holds counts, the relays' verdicts and error cases, never an item, a key
 /// or a word. Removing it for a wipe removes the device's copies and leaves the person's list on their relays: it's
@@ -163,7 +164,8 @@ public actor NostrBlockListStore: BlockListStore {
     /// Keeps `snapshot` on the device, then sends the items the relays hold, unless they hold them already, built on
     /// the newest version they hold. Until every relay has sent its copy, and that version is opened, it waits on the
     /// device, and goes once they have, without this call waiting for it. A list the relays don't take now goes again
-    /// with the next save.
+    /// with the next save, and one saved while the pool pauses writes to them, as after `rate-limited:`, with the first
+    /// save after the pause.
     ///
     /// - Throws: `ModerationError.storeFailed` when the device's copy can't be saved; nothing is sent then.
     public func save(_ snapshot: BlockList.Snapshot) async throws(ModerationError) {

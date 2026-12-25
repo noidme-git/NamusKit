@@ -183,7 +183,7 @@ struct NostrBlockListStoreTests {
         #expect(try await Harness.opened(event).privateItems == [.word("spoiler"), .word("plot")])
     }
 
-    @Test("A relay that doesn't take the list now gets it with the next save, and the device keeps it meanwhile")
+    @Test("A list a relay didn't take goes with the next save, after any pause on its writes, and the device keeps it")
     func aListTheRelayDoesntTakeIsSentAgain() async throws {
         let files = InMemoryFileStore()
         let harness = Harness(files: files)

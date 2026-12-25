@@ -60,11 +60,25 @@ extension RawRepresentable where RawValue == String {
     }
 }
 
-/// A pool of relays that scripted servers play, one each, on a clock the test moves: the test plays the relays. Each
-/// relay sends every event at once, with no write budget, and the pool keeps no health, so a relay the test has refuse
-/// an event, even as too many, takes the next one.
+/// How a harness's relays and their pool take what the relays answer.
+enum PoolSetup: Sendable {
+    /// Each relay sends every event at once, with no write budget, and the pool keeps no health, so a relay the test
+    /// has refuse an event, even as too many, takes the next one: what the kit does with each answer, alone.
+    case isolated
+
+    /// As an app gets them by default: each relay paces its writes as standard, and the pool keeps its relays' health
+    /// under the standard policy, so a relay that fails rests, and one that refuses has its writes paused.
+    case standard
+}
+
+/// A pool of relays that scripted servers play, one each, on clocks the test moves: the test plays the relays.
 struct RelayHarness {
     let clock = ManualClock(startDate: Samples.now)
+    /// The clock the pool keeps its relays' health on: a rest or a pause ends as the test moves it.
+    let poolClock: ManualClock
+    /// The clock the relays pace and time their writes on: a hold on writes after a refusal as too many ends as the
+    /// test moves it.
+    let relayClock: ManualClock
     /// The pool's relays, in its order, each with the server that plays it.
     let relays: [(server: ScriptedServer, relay: Relay)]
     let pool: RelayPool
@@ -74,7 +88,14 @@ struct RelayHarness {
     /// - Parameters:
     ///   - urls: The pool's relays, in its order.
     ///   - configuration: How the pool merges subscriptions; the pool's defaults unless a test sets its own.
-    init(urls: [URL] = [Samples.relayURL], configuration: RelayPool.Configuration = RelayPool.Configuration()) {
+    ///   - setup: How the relays and the pool take what the relays answer: isolated by default.
+    init(
+        urls: [URL] = [Samples.relayURL],
+        configuration: RelayPool.Configuration = RelayPool.Configuration(),
+        setup: PoolSetup = .isolated
+    ) {
+        let poolClock = ManualClock()
+        let relayClock = ManualClock()
         relays = urls.map { url in
             let server = ScriptedServer()
             let relay = Relay(
@@ -82,13 +103,20 @@ struct RelayHarness {
                 connector: server,
                 networkMonitor: nil,
                 configuration: Relay.Configuration(connection: WebSocketConnection.Configuration(pingInterval: nil)),
-                pacing: nil,
-                clock: ManualClock(),
+                pacing: setup == .standard ? Relay.Pacing() : nil,
+                clock: relayClock,
                 now: { Samples.now }
             )
             return (server, relay)
         }
-        pool = RelayPool(relays: relays.map(\.relay), configuration: configuration, health: nil, clock: ManualClock())
+        pool = RelayPool(
+            relays: relays.map(\.relay),
+            configuration: configuration,
+            health: setup == .standard ? RelayHealthPolicy() : nil,
+            clock: poolClock
+        )
+        self.poolClock = poolClock
+        self.relayClock = relayClock
     }
 
     /// Starts the pool, and gives the first relay's socket once every relay is open.
