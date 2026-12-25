@@ -7,11 +7,11 @@ import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
-/// The service on a real pool whose health defers a write at a relay, a mirror resting or with its writes paused, or
-/// the app's relay with its writes paused: that relay isn't done with the change, a deletion, a listing or a saved
-/// one, which is rate-limited until the wait ends, so it's sent again then and reaches the relay once the pool's clock
-/// ends the wait. A withdrawal the app's relay took stands at once, as a delete, a pause or a close without a deal,
-/// whose change then waits for the mirror alone.
+/// The service on a real pool whose health defers a write at a relay. A listing or a saved listing that the app's
+/// relay's write pause holds back is rate-limited until the pause ends, and is sent again then. A delete, a pause or a
+/// close without a deal that the app's relay took stands at once, a delete's photos coming down then too, and fails as
+/// `ListingsError.serverUnavailable` while a mirror the pool rests, or whose writes it pauses, waits for it: sent again
+/// once the pool's clock ends the wait, it reaches that mirror.
 @Suite(.timeLimit(.minutes(1)))
 struct DeferredRelaysTests {
     let clock = ManualClock()
