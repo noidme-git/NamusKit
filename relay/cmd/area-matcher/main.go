@@ -35,7 +35,19 @@
 // database, which gives every listing of a second however many their authors date into it, then those that arrive
 // over the relay's socket; a relay with no scan is read over its socket alone, where the configuration says so. Once
 // started again, it carries on from the resume point it keeps in its state folder. It reads each listing through
-// package nip99, and finds the watches it matches through the store's index of their cells; each match is counted.
+// package nip99, and finds the watches it matches through the store's index of their cells.
+//
+// Each watch's alerts are paced by a throttle of its own (package watch): the first listing new to it goes at once, as
+// an alert of one, and those that match within its quiet period after it go together at the period's end, as one
+// alert with their count. A listing is new to a watch when it was published after its device last saw what its
+// search finds: after the watch was put; or, for a watch put before the matcher started, after where the follower
+// resumed, or after the matcher's start when it reads every listing, as the first time, so a backfill alerts of
+// nothing a device saw. A watch put again with the same search keeps its pace, and one put again with another starts
+// afresh. Each alert is pushed through the push relay the profile names (package pushclient), sealed to its key
+// under its labels, as the profile's template, to the pass the watch holds when the alert goes: its values are the
+// watch's alert ID (watch.AlertID) and the count, with the alert ID as its collapse ID when the template takes one,
+// so a newer alert of the watch replaces the older; the device fetches the listings itself. Alerts wait for a few
+// pushers in a bounded queue, which drops and counts one that finds it full.
 //
 // It logs counts, an hour at a time, and what it recovers from, never a key, a watch's ID or values, a pass, a
 // credential or a listing.
@@ -64,6 +76,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/counts"
 	"github.com/noidme-git/NamusKit/relay/follow"
 	"github.com/noidme-git/NamusKit/relay/instance"
+	"github.com/noidme-git/NamusKit/relay/pushclient"
 	"github.com/noidme-git/NamusKit/relay/reload"
 	"github.com/noidme-git/NamusKit/relay/watch"
 	"github.com/noidme-git/NamusKit/relay/watchstore"
@@ -83,7 +96,8 @@ const (
 
 // countNames are the names of everything the matcher counts, which its hourly line gives.
 func countNames() []string {
-	return slices.Concat(apiCountNames(), intakeCountNames(), []string{countHTTPErrors, countEnded})
+	return slices.Concat(apiCountNames(), intakeCountNames(), alertCountNames(), pushCountNames(),
+		[]string{countHTTPErrors, countEnded})
 }
 
 func main() {
@@ -159,9 +173,6 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 		return err
 	}
 	count := func(name string) { tally.Add(name, 1) }
-	api := &watchAPI{store: store, profile: profiles.Value, origin: c.Origin,
-		bodyBytes: int64(c.Limits.BodyBytes), spent: newSpentCredentials(c.Limits.MaxRemembered), now: clock.Now,
-		count: count, log: log}
 	live, stored, err := c.Relay.sources(clock)
 	if err != nil {
 		return fmt.Errorf("the relay: %w", err)
@@ -175,7 +186,14 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	if err != nil {
 		return err
 	}
-	listings := intake{store: store, alerts: countedAlerts{count: tally.Add}, now: clock.Now, count: tally.Add}
+	queue := newPushQueue(pushQueueAlerts, tally.Add)
+	pushes := newPusher(store, profiles.Value, pushclient.Options{Clock: clock, Log: log}, tally.Add)
+	alerts := newAlerter(store, countsFrom(follower, clock), func() int { return profiles.Value().limits.MaxCounted },
+		queue.send, tally.Add)
+	api := &watchAPI{store: store, profile: profiles.Value, origin: c.Origin,
+		bodyBytes: int64(c.Limits.BodyBytes), spent: newSpentCredentials(c.Limits.MaxRemembered), events: alerts,
+		now: clock.Now, count: count, log: log}
+	listings := intake{store: store, alerts: alerts, now: clock.Now, count: tally.Add}
 	listener, err := net.Listen("tcp", c.Listen)
 	if err != nil {
 		return err
@@ -193,8 +211,15 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 		}
 	})
 	running.Go(func() { tally.Run(ctx) })
+	running.Go(func() { alerts.run(ctx, clock) })
+	for range pushers {
+		running.Go(func() { queue.drain(ctx, pushes) })
+	}
 	running.Go(func() {
-		expire(ctx, store, clock, func(ended []watch.Key) { tally.Add(countEnded, len(ended)) })
+		expire(ctx, store, clock, func(ended []watch.Key) {
+			alerts.drop(ended...)
+			tally.Add(countEnded, len(ended))
+		})
 	})
 	log("serving")
 	if err := serve(ctx, listener, api, c.Limits, func() { count(countHTTPErrors) }); err != nil {
@@ -207,6 +232,17 @@ func start(ctx context.Context, args []string, log func(line string)) error {
 	}
 	log("stopped")
 	return nil
+}
+
+// countsFrom is the time the watches put before the matcher started count the listings new to them from: where the
+// follower resumes, as the listings published after it came while no matcher read them; or, for a follower that
+// reads every listing the relay holds, as when it starts for the first time, the matcher's start, so its backfill
+// alerts of none a device had a chance to see.
+func countsFrom(follower *follow.Follower, clock follow.Clock) time.Time {
+	if point, resumes := follower.ResumesFrom(); resumes {
+		return time.Unix(point, 0)
+	}
+	return clock.Now()
 }
 
 // readFlags reads the files args name: the configuration's and the instance's, both needed.

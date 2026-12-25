@@ -56,12 +56,23 @@ type watchAPI struct {
 	bodyBytes int64
 	// spent remembers the credentials taken, so none is taken twice.
 	spent *spentCredentials
+	// events is told of each watch the store keeps or lets go at a device's request.
+	events watchEvents
 	// now is the matcher's clock.
 	now func() time.Time
 	// count counts one of the outcomes apiCountNames gives.
 	count func(name string)
 	// log takes a line when the store fails, which names no watch or key.
 	log func(line string)
+}
+
+// watchEvents is told of each watch the API's store keeps or lets go at a device's request, once it has: the alerter,
+// which paces each watch as its device last put it.
+type watchEvents interface {
+	// put tells of w, which its device put under key at now.
+	put(key watch.Key, w watch.Watch, now time.Time)
+	// drop tells of the watches under keys, which their devices deleted.
+	drop(keys ...watch.Key)
 }
 
 // ServeHTTP answers one request, as watchAPI says. It checks what the request is, its path, method and size, before
@@ -153,6 +164,7 @@ func (a *watchAPI) put(w http.ResponseWriter, key watch.Key, body []byte, limits
 	}
 	switch err := a.store.Put(key, read); {
 	case err == nil:
+		a.events.put(key, read, now)
 		a.answer(w, http.StatusNoContent, countPut, "")
 	case errors.Is(err, watchstore.ErrTooMany):
 		a.answer(w, http.StatusForbidden, countOwner, "")
@@ -167,6 +179,7 @@ func (a *watchAPI) put(w http.ResponseWriter, key watch.Key, body []byte, limits
 func (a *watchAPI) delete(w http.ResponseWriter, key watch.Key) {
 	switch err := a.store.Delete(key); {
 	case err == nil:
+		a.events.drop(key)
 		a.answer(w, http.StatusNoContent, countDeleted, "")
 	case errors.Is(err, watchstore.ErrNotFound):
 		a.answer(w, http.StatusNotFound, countUnknown, "")

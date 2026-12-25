@@ -14,34 +14,23 @@ import (
 // resumeJournal keeps the follower's resume point in the matcher's state folder.
 const resumeJournal = "follow"
 
-// The outcomes the intake and its alerts count.
+// The outcomes the intake counts.
 const (
 	countListings  = "listings.read"
 	countMalformed = "listings.malformed"
 	countMatches   = "matches"
 )
 
-// intakeCountNames are the names of the outcomes the intake and its alerts count.
+// intakeCountNames are the names of the outcomes the intake counts.
 func intakeCountNames() []string {
 	return []string{countListings, countMalformed, countMatches}
 }
 
 // alerts is where the intake tells of each listing that matches a watch.
 type alerts interface {
-	// matched tells of listing l, which matched the watch kept under key at now, and ends at ends, as its event's
-	// expiration (NIP-40) says, or never for the zero Time. It runs on the follower's goroutine, one listing at a
-	// time.
-	matched(now time.Time, key watch.Key, l nip99.Listing, ends time.Time)
-}
-
-// countedAlerts are alerts that count each match, an hour at a time.
-type countedAlerts struct {
-	count func(name string, n int)
-}
-
-// matched counts the match.
-func (c countedAlerts) matched(time.Time, watch.Key, nip99.Listing, time.Time) {
-	c.count(countMatches, 1)
+	// matched tells of listing l, in version v, which matched the watch kept under key at now. It runs on the
+	// follower's goroutine, one listing at a time.
+	matched(now time.Time, key watch.Key, l nip99.Listing, v watch.Version)
 }
 
 // intake hands on each listing the follower reads to the watches it matches.
@@ -57,8 +46,10 @@ type intake struct {
 }
 
 // handle reads event as a listing, through package nip99, the reader every part of the relay shares, and tells alerts
-// of each watch it matches. A listing nip99 finds malformed, or whose expiration doesn't read, is counted and matches
-// none, as it reads differently from what its author meant. handle never fails, so no listing stops the follower.
+// of each watch it matches, with the version the event gives: its ID, when it was made, and when the listing ends, as
+// its expiration (NIP-40) says. A listing nip99 finds malformed, or whose expiration doesn't read, is counted and
+// matches none, as it reads differently from what its author meant. handle never fails, so no listing stops the
+// follower.
 func (in intake) handle(event nostr.Event) error {
 	in.count(countListings, 1)
 	listing, err := nip99.Read(event)
@@ -67,13 +58,15 @@ func (in intake) handle(event nostr.Event) error {
 		in.count(countMalformed, 1)
 		return nil
 	}
-	var ends time.Time
+	version := watch.Version{ID: event.ID, CreatedAt: time.Unix(event.CreatedAt, 0)}
 	if expires {
-		ends = time.Unix(expiration, 0)
+		version.Ends = time.Unix(expiration, 0)
 	}
 	now := in.now()
-	for _, key := range in.store.Matching(listing) {
-		in.alerts.matched(now, key, listing, ends)
+	keys := in.store.Matching(listing)
+	in.count(countMatches, len(keys))
+	for _, key := range keys {
+		in.alerts.matched(now, key, listing, version)
 	}
 	return nil
 }

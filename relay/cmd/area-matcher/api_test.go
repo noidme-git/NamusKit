@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -40,12 +41,27 @@ func alice() nostrtest.Signer { return nostrtest.NewSigner("alice") }
 func bob() nostrtest.Signer   { return nostrtest.NewSigner("bob") }
 func carol() nostrtest.Signer { return nostrtest.NewSigner("carol") }
 
-// apiFixture is an API over a store in a new folder, on a clock the test moves, with the outcomes it counted.
+// apiFixture is an API over a store in a new folder, on a clock the test moves, with the outcomes it counted and the
+// watch events it told of.
 type apiFixture struct {
 	api     *watchAPI
 	store   *watchstore.Store
 	clock   *testkit.ManualClock
 	counted []string
+	told    toldEvents
+}
+
+// toldEvents records the watch events an API tells of, each as what it tells, the watch's ID and, for a put, when.
+type toldEvents []string
+
+func (e *toldEvents) put(key watch.Key, _ watch.Watch, now time.Time) {
+	*e = append(*e, fmt.Sprintf("put %s at %d", key.ID, now.Unix()))
+}
+
+func (e *toldEvents) drop(keys ...watch.Key) {
+	for _, key := range keys {
+		*e = append(*e, "drop "+key.ID)
+	}
 }
 
 // newAPIFixture makes an API over a store that keeps limits, reading its profile from profiles: the test profile's
@@ -66,8 +82,9 @@ func newAPIFixture(t *testing.T, limits watchstore.Limits, profiles func() profi
 	}
 	f := &apiFixture{store: store, clock: clock}
 	f.api = &watchAPI{store: store, profile: profiles, origin: testOrigin, bodyBytes: 4096,
-		spent: newSpentCredentials(100), now: clock.Now, count: func(name string) { f.counted = append(f.counted, name) },
-		log: func(line string) { t.Errorf("the API logged %q", line) }}
+		spent: newSpentCredentials(100), events: &f.told, now: clock.Now,
+		count: func(name string) { f.counted = append(f.counted, name) },
+		log:   func(line string) { t.Errorf("the API logged %q", line) }}
 	return f
 }
 
@@ -114,7 +131,8 @@ func wantStatus(t *testing.T, what string, answer *httptest.ResponseRecorder, wa
 }
 
 // TestAWatchIsPutAndDeleted: a watch put with its owner's credential is kept under the owner's key and its ID, the
-// ID percent-decoded from its one path segment; deleted, it's gone, and a delete again finds none.
+// ID percent-decoded from its one path segment; deleted, it's gone, and a delete again finds none. The alerts are
+// told of the watch kept, and of the watch let go, only once the store has.
 func TestAWatchIsPutAndDeleted(t *testing.T) {
 	f := newAPIFixture(t, watchstore.DefaultLimits(), nil)
 	answer := f.do(f.signed(t, alice(), http.MethodPut, "/watch/v1/saved%2F6%20b", watchBody))
@@ -137,6 +155,10 @@ func TestAWatchIsPutAndDeleted(t *testing.T) {
 		http.StatusNotFound)
 	if want := []string{"watches.put", "watches.deleted", "watches.unknown"}; !slices.Equal(f.counted, want) {
 		t.Errorf("counted %v, want %v", f.counted, want)
+	}
+	if want := (toldEvents{fmt.Sprintf("put saved/6 b at %d", testStart), "drop saved/6 b"}); !slices.Equal(f.told,
+		want) {
+		t.Errorf("told of %v, want %v", f.told, want)
 	}
 }
 
@@ -294,6 +316,9 @@ func TestTheAPIRefuses(t *testing.T) {
 			if !slices.Equal(f.counted, []string{tc.counted}) {
 				t.Errorf("counted %v, want %s", f.counted, tc.counted)
 			}
+			if len(f.told) > 0 {
+				t.Errorf("a refused request told of %v", f.told)
+			}
 			if _, found := f.store.Get(watch.Key{Owner: alice().PublicKey(), ID: "saved-1"}); found {
 				t.Error("a refused request put a watch")
 			}
@@ -336,6 +361,11 @@ func TestTheStoresBoundsAreAnswered(t *testing.T) {
 	want := []string{"watches.put", "watches.put", "refused.owner", "watches.put", "watches.put", "refused.full"}
 	if !slices.Equal(f.counted, want) {
 		t.Errorf("counted %v, want %v", f.counted, want)
+	}
+	told := toldEvents{fmt.Sprintf("put saved-1 at %d", testStart+1), fmt.Sprintf("put saved-2 at %d", testStart+2),
+		fmt.Sprintf("put saved-1 at %d", testStart+4), fmt.Sprintf("put saved-1 at %d", testStart+5)}
+	if !slices.Equal(f.told, told) {
+		t.Errorf("told of %v, want the watches kept, %v", f.told, told)
 	}
 }
 

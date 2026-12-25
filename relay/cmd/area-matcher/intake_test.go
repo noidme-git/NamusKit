@@ -40,7 +40,7 @@ func listingAt(t *testing.T, signer nostrtest.Signer, d string, createdAt int64,
 type match struct {
 	key     watch.Key
 	listing nostr.Address
-	ends    time.Time
+	version watch.Version
 }
 
 // recordedAlerts records the matches the intake tells of, and hands each on to a channel the test reads.
@@ -54,10 +54,10 @@ func newRecordedAlerts() *recordedAlerts {
 	return &recordedAlerts{told: make(chan match, 1024)}
 }
 
-func (r *recordedAlerts) matched(_ time.Time, key watch.Key, l nip99.Listing, ends time.Time) {
+func (r *recordedAlerts) matched(_ time.Time, key watch.Key, l nip99.Listing, v watch.Version) {
 	r.lock.Lock()
 	defer r.lock.Unlock()
-	m := match{key: key, listing: l.Address, ends: ends}
+	m := match{key: key, listing: l.Address, version: v}
 	r.matches = append(r.matches, m)
 	r.told <- m
 }
@@ -118,9 +118,9 @@ func (f *intakeFixture) counts() map[string]int {
 	return maps.Clone(f.counted)
 }
 
-// TestTheIntakeTellsOfEachWatchAListingMatches: a listing is told of to each watch it matches, with when it ends as
-// its expiration says; one that matches none is told of to none; and one package nip99 finds malformed, or whose
-// expiration doesn't read, is counted, and matches none.
+// TestTheIntakeTellsOfEachWatchAListingMatches: a listing is told of to each watch it matches, in the version its
+// event gives, its ID, when it was made, and when it ends as its expiration says; one that matches none is told of to
+// none; and one package nip99 finds malformed, or whose expiration doesn't read, is counted, and matches none.
 func TestTheIntakeTellsOfEachWatchAListingMatches(t *testing.T) {
 	f := newIntakeFixture(t)
 	key := watch.Key{Owner: alice().PublicKey(), ID: "lamps"}
@@ -140,13 +140,18 @@ func TestTheIntakeTellsOfEachWatchAListingMatches(t *testing.T) {
 	bobs := func(d string) nostr.Address {
 		return nostr.Address{Kind: 30402, PubKey: bob().PublicKey(), Identifier: d}
 	}
-	want := []match{{key: key, listing: bobs("lamp-1"), ends: time.Unix(int64(ends), 0)},
-		{key: key, listing: bobs("lamp-5")}}
+	made := time.Unix(testStart, 0)
+	want := []match{
+		{key: key, listing: bobs("lamp-1"),
+			version: watch.Version{ID: events[0].ID, CreatedAt: made, Ends: time.Unix(int64(ends), 0)}},
+		{key: key, listing: bobs("lamp-5"), version: watch.Version{ID: events[4].ID, CreatedAt: made}},
+	}
 	if !slices.Equal(f.alerts.matches, want) {
 		t.Errorf("the intake told of %+v, want %+v", f.alerts.matches, want)
 	}
-	if counted := f.counts(); counted[countListings] != 5 || counted[countMalformed] != 2 {
-		t.Errorf("counted %v, want 5 listings read and 2 malformed", counted)
+	if counted := f.counts(); counted[countListings] != 5 || counted[countMalformed] != 2 ||
+		counted[countMatches] != 2 {
+		t.Errorf("counted %v, want 5 listings read, 2 malformed and 2 matches", counted)
 	}
 }
 
