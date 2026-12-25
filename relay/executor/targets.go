@@ -105,11 +105,13 @@ type BlobOwners interface {
 // store, making a module forget a key, publishing or withdrawing the operator's labels, or telling an author or a
 // reporter the outcome.
 type Runner interface {
-	// Run does step, of plan: it's idempotent, so a second run of a step already done changes nothing and succeeds.
-	// It returns an error when it can't, as when ctx ends first; then the executor runs it again later, unless the
-	// error wraps ErrFinal, as Targets says. Its errors name what failed, never a value the step names, as the
-	// executor logs them.
-	Run(ctx context.Context, plan plans.Plan, step plans.Step) error
+	// Run does step, of plan, which first started at started, as the executor's journal keeps it, to the second: the
+	// same on every try, those after a failure or a stop too, so what a runner dates by it, such as a notice, is the
+	// same each time. It's idempotent, so a second run of a step already done changes nothing and succeeds. It
+	// returns an error when it can't, as when ctx ends first; then the executor runs it again later, unless the error
+	// wraps ErrFinal, as Targets says. Its errors name what failed, never a value the step names, as the executor
+	// logs them.
+	Run(ctx context.Context, plan plans.Plan, step plans.Step, started time.Time) error
 }
 
 // validate refuses targets with a Runner that's nil, or given for a kind the executor runs itself.
@@ -158,8 +160,9 @@ func (t Targets) has(step plans.Step) bool {
 	return isRunnerKind(step.Kind) && t.Runners[step.Kind] != nil
 }
 
-// run does step, of plan, at the time at, on the targets its kind acts on.
-func (t Targets) run(ctx context.Context, at time.Time, plan plans.Plan, step plans.Step) error {
+// run does r's step at index, at the time at, on the targets its kind acts on.
+func (t Targets) run(ctx context.Context, at time.Time, r *run, index int) error {
+	plan, step := r.plan, r.plan.Steps[index]
 	switch step.Kind {
 	case plans.KindDeny, plans.KindUndeny:
 		return t.Bans.Append(entries(at, plan, step)...)
@@ -179,9 +182,9 @@ func (t Targets) run(ctx context.Context, at time.Time, plan plans.Plan, step pl
 		return evict(ctx, t.Search, contract.Eviction{IDs: step.Events, Addresses: step.Addresses, Keys: step.Keys,
 			Hashes: step.Blobs})
 	case plans.KindMove:
-		return t.move(plan, step.To)
+		return t.move(plan, step.To, r.actor())
 	}
-	return t.Runners[step.Kind].Run(ctx, plan, step)
+	return t.Runners[step.Kind].Run(ctx, plan, step, r.times[index].Started)
 }
 
 // entries are the ban list's entries a deny or undeny step of plan makes at the time at: a ban of each value it
@@ -358,10 +361,10 @@ func halve(e contract.Eviction) (first, second contract.Eviction, split bool) {
 // giftWrapKind is a gift wrap's kind (NIP-59), whose one p tag names the key it's for.
 const giftWrapKind nostr.Kind = 1059
 
-// move moves plan's case to the state to in the case journal, by the executor; a case that stands there already
-// was moved before, and isn't moved again. A case the journal doesn't have (casejournal.ErrNoCase), and a move the
-// case's states don't allow from where it stands, as when it was closed meanwhile (cases.NotAMove), fail for good.
-func (t Targets) move(plan plans.Plan, to cases.State) error {
+// move moves plan's case to the state to in the case journal, by by; a case that stands there already was moved
+// before, and isn't moved again. A case the journal doesn't have (casejournal.ErrNoCase), and a move the case's
+// states don't allow from where it stands, as when it was closed meanwhile (cases.NotAMove), fail for good.
+func (t Targets) move(plan plans.Plan, to cases.State, by casejournal.Actor) error {
 	number, err := cases.ParseTicketNumber(plan.Ticket)
 	if err != nil {
 		return err
@@ -373,7 +376,7 @@ func (t Targets) move(plan plans.Plan, to cases.State) error {
 	if file.Case.State() == to {
 		return nil
 	}
-	_, err = t.Cases.Apply(number, casejournal.Move(to), Actor)
+	_, err = t.Cases.Apply(number, casejournal.Move(to), by)
 	if errors.Is(err, cases.NotAMove) || errors.Is(err, casejournal.ErrNoCase) {
 		return final(err)
 	}

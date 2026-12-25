@@ -356,6 +356,13 @@ func TestOpenRefusesStartsAndEndsTheExecutorDoesntWrite(t *testing.T) {
 		{"a failure with no time", []string{`{"run":1,"started":0,"at":` + second + `}`, `{"run":1,"failed":0}`}, 4},
 		{"a step of a run that failed", []string{`{"run":1,"started":0,"at":` + second + `}`,
 			`{"run":1,"failed":0,"at":` + second + `}`, `{"run":1,"started":1,"at":` + second + `}`}, 5},
+		{"a plan a member of staff ordered", []string{`{"run":2,"plan":` + planJSON(t, "report-2") +
+			`,"by":"staff:7f3a"}`}, 0},
+		{"a plan ordered by one who isn't staff", []string{`{"run":2,"plan":` + planJSON(t, "report-2") +
+			`,"by":"system:rights"}`}, 3},
+		{"a plan ordered by no one", []string{`{"run":2,"plan":` + planJSON(t, "report-2") + `,"by":""}`}, 3},
+		{"a step's start with who ordered it", []string{`{"run":1,"started":0,"at":` + second +
+			`,"by":"staff:7f3a"}`}, 3},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
