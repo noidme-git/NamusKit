@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -161,14 +162,15 @@ type webhookPost struct {
 // modules are the fakes of the tests' instance's modules, served over TLS on loopback as its tunnel serves them,
 // whichever host a request names: relay.example.org's requests go to search or the push relay by their paths, and
 // the rest to the gate in front of the relay, which asks for logins; blobs.example.org's go to a blob server that
-// keeps no blob. Beside them, hooks.example.org's go to the webhook service the alerts may go to, and
-// messages.example.org's to a relay the instance doesn't run, which the operator reads private messages on, and
-// which the alerts may go to by gift wrap.
+// keeps no blob. Beside them, hooks.example.org's go to the webhook service the alerts may go to, which answers with
+// hookStatus where a test sets one, and messages.example.org's to a relay the instance doesn't run, which the
+// operator reads private messages on, and which the alerts may go to by gift wrap.
 type modules struct {
-	relay, messages *monitortest.Relay
-	posts           chan webhookPost
-	address         string
-	certificate     *x509.Certificate
+	relay, search, messages *monitortest.Relay
+	posts                   chan webhookPost
+	hookStatus              atomic.Int32
+	address                 string
+	certificate             *x509.Certificate
 }
 
 // serveModules serves the fakes until the test ends.
@@ -176,7 +178,8 @@ func serveModules(t *testing.T) *modules {
 	t.Helper()
 	m := &modules{relay: monitortest.NewRelay(), messages: monitortest.NewRelay(), posts: make(chan webhookPost, 4)}
 	m.messages.URL = "wss://messages.example.org/"
-	search, push := monitortest.NewRelay(), &monitortest.PushRelay{Status: http.StatusOK, Answer: `{"result":"ok"}`}
+	m.search = monitortest.NewRelay()
+	search, push := m.search, &monitortest.PushRelay{Status: http.StatusOK, Answer: `{"result":"ok"}`}
 	m.relay.Challenge = "a challenge"
 	m.relay.Document = `{"name":"Sample relay"}`
 	m.relay.Refusals[4] = refusal
@@ -194,6 +197,9 @@ func serveModules(t *testing.T) *modules {
 			case m.posts <- webhookPost{path: r.URL.Path, query: r.URL.RawQuery,
 				authorization: r.Header.Get("Authorization"), body: body}:
 			default:
+			}
+			if status := m.hookStatus.Load(); status != 0 {
+				w.WriteHeader(int(status))
 			}
 		case r.Host == "blobs.example.org":
 			w.WriteHeader(http.StatusNotFound)
