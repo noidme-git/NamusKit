@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/journal"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // fault is an error a test makes a step fail with.
@@ -153,6 +154,9 @@ func TestATornLastLineIsDroppedAndLogged(t *testing.T) {
 			}
 			j.Close()
 			appendRaw(t, filepath.Join(dir, "state"), test.tail)
+			if file, err := os.ReadFile(filepath.Join(dir, "state")); err == nil {
+				testkit.CheckSeeds(t, "FuzzReplay", file)
+			}
 
 			var logged []string
 			o := options(dir)

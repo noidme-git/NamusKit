@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"v\":1,\"gen\":\"MsV0KIHyRdts6b0CbM0eDQ\",\"salt\":\"PiTNpwpXpicyiSNdm9NFR3lmNLKGJVFksPgZbws2q1U\"}\n{\"n\":1}\n{\"n\":\"secret words\"}\n")
