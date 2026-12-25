@@ -74,9 +74,11 @@ The service keeps, in the store it's given, the relays that took each of the per
 address, with its kind, and under signing for each cell the cell its signer was chosen for, at the signing length:
 no content, and no finer place. A withdrawal sends a deletion (NIP-09), with an `e` tag for each ID, an `a` tag for
 each address and a `k` tag for each kind, never a deletion's, to every configured relay and every relay recorded for
-the posts, so it reaches a mirror the app no longer names, as long as the `RelayService` the service was given still
-holds it: a relay removed from the app's pool isn't sent the deletion, and the record keeps it until a withdrawal
-reaches it. A post with no record, as when it couldn't be kept or the post was published elsewhere, may be on any
+the posts, so it reaches a mirror the app no longer names while the `RelayService` the service was given still holds it.
+A relay removed from the app's pool is sent the deletion only when the configuration names its
+``NostrAreaPostService/Configuration/relays``, through a relay the service makes for it, as a `RelayPool` given a
+`makeRelay` does; otherwise it isn't, and the record keeps it until a withdrawal reaches it. A post with no record, as
+when it couldn't be kept or the post was published elsewhere, may be on any
 mirror, so its deletion goes to every one. A relay that answers the deletion for good, taking it, having it, or
 refusing it in a way sending it again won't change, is no longer recorded. The withdrawal is done once each
 configured relay has the deletion and no other relay it went to may take it when it's sent again. While one may, as

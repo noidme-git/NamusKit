@@ -45,8 +45,10 @@ import Synchronization
 ///   no longer recorded. While a relay that took a post may take its deletion when it's sent again, as when the
 ///   relay service defers it there or the relay fails, the withdrawal fails in a way that's sent again, so the same
 ///   withdrawal reaches it: ``AreaPostError/rateLimited(retryAfter:)`` for a wait, else
-///   ``AreaPostError/unavailable``. A recorded relay is reached only while the `RelayService` still holds it: one
-///   removed from the app's pool isn't sent the deletion, and stays recorded until a withdrawal reaches it.
+///   ``AreaPostError/unavailable``. A recorded relay the `RelayService` no longer holds, such as one removed from the
+///   app's pool, is sent the deletion only when the configuration names its ``Configuration/relays``, through a relay
+///   the service makes for it, as a `RelayPool` given a `makeRelay` does; else it isn't, and stays recorded until a
+///   withdrawal reaches it.
 /// - **A write is answered once for its key** while the service runs. One that throws leaves its key without an
 ///   answer: sent again, the transport sends the same event, which a relay that has it answers as a duplicate, so
 ///   trying again after a lost answer, a relaunch among them, never posts twice. The answers themselves are kept in

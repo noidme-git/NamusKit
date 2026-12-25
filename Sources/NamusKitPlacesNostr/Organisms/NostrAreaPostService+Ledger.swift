@@ -8,8 +8,9 @@ import NamusKitWire
 
 /// Where each of the person's posts went: the relays that may hold it, by its ID or its address, kept in a file store
 /// so its withdrawal reaches each of them after a relaunch too, even a relay the app no longer names, while its relay
-/// service still holds it; with its kind, for the withdrawal's `k` tag, and under signing for each cell, the cell its
-/// signer was chosen for.
+/// service holds it or, when the configuration names its relays, makes one for it, as
+/// ``NostrAreaPostService/withdraw(_:key:)`` says; with its kind, for the withdrawal's `k` tag, and under signing for
+/// each cell, the cell its signer was chosen for.
 ///
 /// Each post has a file of its own, named by the SHA-256 of its name, in a NamusKitWire envelope whose form number
 /// comes before the record as JSON. A file in a newer form than this version of the kit reads can't be read, so it's
@@ -120,9 +121,11 @@ extension NostrAreaPostService {
     /// service deferred the deletion there for the relay's health, or the relay failed, didn't answer in time, was
     /// rate-limited, erred or wants credentials, the withdrawal fails in a way that's sent again, its other deletions
     /// sent first, and the same withdrawal sent again with `key` reaches the relays still recorded, after a relaunch
-    /// too. A recorded relay the relay service no longer holds isn't sent it, and stays recorded until a withdrawal
-    /// reaches it. Someone else's posts are left out. Sent again with `key` while the first is being sent, it waits
-    /// for that one's answer; a withdrawal runs to its answer even when the task that asked for it is cancelled.
+    /// too. A recorded relay the relay service no longer holds is sent it only when the configuration names its
+    /// ``Configuration/relays``, through a relay the service makes for it, as a `RelayPool` given a `makeRelay` does;
+    /// else it isn't, and stays recorded until a withdrawal reaches it. Someone else's posts are left out. Sent again
+    /// with `key` while the first is being sent, it waits for that one's answer; a withdrawal runs to its answer even
+    /// when the task that asked for it is cancelled.
     ///
     /// - Throws: ``AreaPostError/unsupported`` when a target is an ephemeral post, ``AreaPostError/unavailable`` when
     ///   where a post went can't be read now, before anything is sent, and what the configured relays' answers mean.
@@ -160,10 +163,10 @@ extension NostrAreaPostService {
         log.info("Withdrew \(named) of \(targets.count) post(s) in \(requests.count) deletion(s)")
     }
 
-    /// Sends `withdrawal`'s deletion to its relays and the configured ones, records which have it, and gives those of
-    /// its relays that may take it when it's sent again. It goes through the transport, as posts do: signed as it's
-    /// sent, mined when a relay asks for proof of work, and the same deletion sent again when the write is tried again
-    /// after a lost answer.
+    /// Sends `withdrawal`'s deletion to the configured relays and its own, or to every relay the relay service holds
+    /// when the configuration names none, records which have it, and gives those of its relays that may take it when
+    /// it's sent again. It goes through the transport, as posts do: signed as it's sent, mined when a relay asks for
+    /// proof of work, and the same deletion sent again when the write is tried again after a lost answer.
     ///
     /// - Throws: What the configured relays' answers mean, as for a post.
     func send(_ withdrawal: Withdrawal, key: AreaPost<Body>.WriteKey) async throws(AreaPostError) -> PendingRelays {
