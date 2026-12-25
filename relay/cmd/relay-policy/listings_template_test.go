@@ -88,13 +88,14 @@ func decideListing(c *chain.Chain, f *policytest.Facts, seed string, event nostr
 // them, and answers as its notes say. A listing needs a d of at most 57 letters, digits, "_" and "-", a title, a
 // published date and an expiration from one to thirty days on; its cells at lengths 3 to 6, one place's; photos only
 // on the relay's blob server; a leaf of the catalogue and its parents as its topics; and a price in an accepted
-// currency where its category needs one, and none where it takes none. Its text is screened: contact details are
-// refused, however many findings the rule passes over come first, and a reserved name is a profile's concern alone;
-// a listing the screen can't read whole waits for review, as a new key's first listing does. A profile may not give
-// contact details, nor a reserved name as any of its names, NIP-24's deprecated ones too, which only the operators'
-// keys may, and a link in its about passes unflagged; metadata that isn't one whole JSON object is refused. A
-// deletion needs its k; labels come only from moderators and documents only from operators, whose lists ship empty;
-// other kinds are refused. No refusal or hold opens a draft.
+// currency where its category needs one, and none where it takes none. Its text is screened to the last byte the size
+// rule lets through: contact details are refused, a number of eight digits or more among them, however many findings
+// the rule passes over come first, and a reserved name is a profile's concern alone; a listing the screen can't read
+// whole waits for review, as a new key's first listing does. A profile may not give contact details, nor a reserved
+// name as any of its names, NIP-24's deprecated ones too, which only the operators' keys may, and a link in its about
+// passes unflagged; metadata that isn't one whole JSON object is refused. A deletion needs its k; labels come only
+// from moderators and documents only from operators, whose lists ship empty; other kinds are refused. No refusal or
+// hold opens a draft.
 func TestThePublicListingsTemplate(t *testing.T) {
 	const held = "restricted: held for review [hold.new-key]"
 	listingOf := func(tags [][]string, content string) nostr.Event {
@@ -116,6 +117,14 @@ func TestThePublicListingsTemplate(t *testing.T) {
 		{"one with a photo on the blob server", listingOf(append(sawTags("saw-1"), []string{"image", photo}),
 			"A sharp hand saw."), held},
 		{"one with a phone number in its description", listingOf(sawTags("saw-1"), "Call 98765 43210 after six."),
+			"invalid: contact details aren't allowed [content.contact@content]"},
+		{"one with eight digits of one", listingOf(sawTags("saw-1"), "Call 9876 5432 after six."),
+			"invalid: contact details aren't allowed [content.contact@content]"},
+		{"one whose phone number comes after 20,000 letters", listingOf(sawTags("saw-1"),
+			strings.Repeat("s", 20_000)+" Call 98765 43210 after six."),
+			"invalid: contact details aren't allowed [content.contact@content]"},
+		{"one whose phone number ends 32 KiB of description", listingOf(sawTags("saw-1"),
+			strings.Repeat("s", 32_768-len(" Call 98765 43210 after six."))+" Call 98765 43210 after six."),
 			"invalid: contact details aren't allowed [content.contact@content]"},
 		{"one with an email address in its summary", listingOf(append(sawTags("saw-1"),
 			[]string{"summary", "write to zorb@example.com"}), "A sharp hand saw."),
