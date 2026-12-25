@@ -48,6 +48,7 @@ func relayAt(t *testing.T, handle func(conn *ws.Conn)) string {
 type fakeRelay struct {
 	url    string
 	source *followtest.Source
+	spell  func(nostr.Event) string // how it writes an event's JSON; nil means as MarshalJSON writes it
 
 	lock     sync.Mutex
 	received []string
@@ -95,7 +96,7 @@ func (r *fakeRelay) serve(conn *ws.Conn) {
 			arriving, _ := r.source.Events(read, filter, true)
 			stored, _ := r.source.Events(read, filter, false)
 			for e := range stored {
-				send(conn, eventMessage(subscription, e))
+				send(conn, r.eventMessage(subscription, e))
 			}
 			send(conn, `["EOSE",`+quoted(subscription)+`]`)
 			go func() {
@@ -103,11 +104,19 @@ func (r *fakeRelay) serve(conn *ws.Conn) {
 					if err != nil {
 						return
 					}
-					send(conn, eventMessage(subscription, e))
+					send(conn, r.eventMessage(subscription, e))
 				}
 			}()
 		}
 	}
+}
+
+// eventMessage is the EVENT the relay sends of e for subscription, with e's JSON as it spells it.
+func (r *fakeRelay) eventMessage(subscription string, e nostr.Event) string {
+	if r.spell == nil {
+		return eventMessage(subscription, e)
+	}
+	return `["EVENT",` + quoted(subscription) + `,` + r.spell(e) + `]`
 }
 
 // messages gives the messages the relay received, in order.

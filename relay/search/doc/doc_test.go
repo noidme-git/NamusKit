@@ -1,6 +1,8 @@
 package doc_test
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
@@ -270,6 +272,122 @@ func TestAKindTheSpecDoesntSearchIsSkipped(t *testing.T) {
 	skip, isSkip := errors.AsType[doc.Skip](err)
 	if !isSkip || skip.Reason != doc.OtherKind {
 		t.Errorf("got %v, want a doc.Skip for %q", err, doc.OtherKind)
+	}
+}
+
+// stored is listing() as a relay may have stored it, signed and written with spaces and line breaks, as no writer
+// of this module writes one: what a document made of it keeps is these bytes, never the event written again.
+func stored(t *testing.T) []byte {
+	t.Helper()
+	event := listing()
+	event.Sig = strings.Repeat("cd", 64)
+	written, err := event.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var indented bytes.Buffer
+	if err := json.Indent(&indented, written, "", "  "); err != nil {
+		t.Fatal(err)
+	}
+	return indented.Bytes()
+}
+
+func TestAStoredEventsDocKeepsItsBytesAsTheyCame(t *testing.T) {
+	builder := newBuilder(t)
+	raw := stored(t)
+	got, err := builder.Stored(raw)
+	if err != nil {
+		t.Fatalf("got %v, want a doc", err)
+	}
+	event, err := nostr.ParseEvent(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := builder.Doc(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want.Event != nil {
+		t.Errorf("a doc Doc made carries bytes: %q", want.Event)
+	}
+	want.Event = stored(t)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+	raw[0] = ' ' // a reader's buffer, which it fills again with the next event
+	if !bytes.Equal(got.Event, want.Event) {
+		t.Errorf("the doc's bytes changed with the caller's: %q", got.Event)
+	}
+}
+
+func TestAnEventReadFromItsBytesMakesTheDocItsBytesMake(t *testing.T) {
+	builder := newBuilder(t)
+	raw := stored(t)
+	event, err := nostr.ParseEvent(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := builder.StoredEvent(event, raw)
+	if err != nil {
+		t.Fatalf("got %v, want a doc", err)
+	}
+	want, err := builder.Stored(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+	other := event
+	other.Kind = 30403
+	if _, err := builder.StoredEvent(other, raw); !isSkipFor(err, doc.OtherKind) {
+		t.Errorf("an event of a kind the Spec doesn't search: got %v, want a doc.Skip for %q", err, doc.OtherKind)
+	}
+	malformed := event
+	malformed.Tags = append(malformed.Tags, []string{"expiration", "soon"})
+	if _, err := builder.StoredEvent(malformed, raw); !isSkipFor(err, doc.Malformed) {
+		t.Errorf("an event whose expiration isn't a date: got %v, want a doc.Skip for %q", err, doc.Malformed)
+	}
+}
+
+// isSkipFor reports whether err is a doc.Skip for reason.
+func isSkipFor(err error, reason doc.Reason) bool {
+	skip, isSkip := errors.AsType[doc.Skip](err)
+	return isSkip && skip.Reason == reason
+}
+
+func TestBytesThatArentAStoredListingAreSkipped(t *testing.T) {
+	draft := listing()
+	draft.Kind = 30403
+	draft.Sig = strings.Repeat("cd", 64)
+	other, err := draft.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		raw  []byte
+		want doc.Reason
+	}{
+		{"no bytes", nil, doc.Malformed},
+		{"bytes that aren't JSON", []byte(`{"kind":30402,`), doc.Malformed},
+		{"an event with no signature", []byte(`{"kind":30402,"content":"Cordless drill"}`), doc.Malformed},
+		{"an event of a kind the Spec doesn't search", other, doc.OtherKind},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			d, err := newBuilder(t).Stored(test.raw)
+			skip, isSkip := errors.AsType[doc.Skip](err)
+			if !isSkip || skip.Reason != test.want {
+				t.Fatalf("got %v, want a doc.Skip for %q", err, test.want)
+			}
+			if d.ID != "" || d.Event != nil {
+				t.Errorf("a skipped event gave a doc")
+			}
+			if strings.Contains(err.Error(), "Cordless drill") {
+				t.Errorf("the skip's text repeats what the event holds")
+			}
+		})
 	}
 }
 

@@ -1,0 +1,39 @@
+# Refusals, each a reason in the relay's own words, naming its rule, never repeating what the client sent: a CLOSED
+# for a request whose subscription the relay read, a NOTICE for a message it couldn't, and an OK for an event.
+
+# A filter the relay can't read, or none.
+> ["REQ","r1",{"search":"drill","kinds":[70000]}]
+< ["CLOSED","r1","invalid: a filter this relay can't read [search.filter]"]
+> ["REQ","r2"]
+< ["CLOSED","r2","invalid: a filter this relay can't read [search.filter]"]
+
+# A search past the profile's query limits, or one its extensions refuse, naming the extension.
+> ["REQ","r3",{"search":"one two three four five"}]
+< ["CLOSED","r3","restricted: too many words in one search [search.words]"]
+> ["REQ","r4",{"search":"drill sort:near"}]
+< ["CLOSED","r4","invalid: an extension that needs a place, given by near: [search.near@sort]"]
+> ["REQ","r5",{"search":"drill price:cheap"}]
+< ["CLOSED","r5","invalid: an extension with a value this relay can't read [search.extension@price]"]
+
+# A search whose narrowest lists hold more postings than the index's cost cap, 5: nothing narrows "sort:new", so it
+# would read all six listings. One filter refused refuses the request, and nothing is sent for the others.
+> ["REQ","r6",{"search":"sort:new"}]
+< ["CLOSED","r6","restricted: a search too costly for this relay [search.cost]"]
+> ["REQ","r7",{"search":"drill"},{"search":"sort:new"}]
+< ["CLOSED","r7","restricted: a search too costly for this relay [search.cost]"]
+
+# The relay takes no event.
+> ["EVENT",@{bench}]
+< ["OK","0000000000000000000000000000000000000000000000000000000000000006",false,"blocked: this relay is read-only [search.read-only]"]
+
+# A message it doesn't take, or can't read: one that names no subscription it read gets a NOTICE.
+> ["AUTH",@{bench}]
+< ["NOTICE","unsupported: a message this relay doesn't take [search.unsupported]"]
+> hello
+< ["NOTICE","invalid: a message this relay can't read [search.message]"]
+> ["CLOSE"]
+< ["NOTICE","invalid: a message this relay can't read [search.message]"]
+> ["EVENT",{"kind":1}]
+< ["NOTICE","invalid: a message this relay can't read [search.message]"]
+> ["REQ","",{"search":"drill"}]
+< ["NOTICE","invalid: a message this relay can't read [search.message]"]

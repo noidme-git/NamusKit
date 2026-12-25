@@ -11,5 +11,16 @@
     "b": 0.75,
     "halfLife": "14d",
     "orders": ["relevance", "new", "price-asc", "price-desc", "near"]
-  }
+  },
+  "index": {"docs": 100000, "tombstones": 100000, "postings": 100000},
+  "budget": {
+    "maxLimit": 100,
+    "connectionsPerNetwork": 30,
+    "connectionsPerSite": 120,
+    "filtersPerRequest": 10,
+    "valuesPerFilter": 64,
+    "readsPerNetwork": {"count": 60, "per": "20s"},
+    "readsPerSite": {"count": 240, "per": "20s"}
+  },
+  "maxMessage": 65536
 }

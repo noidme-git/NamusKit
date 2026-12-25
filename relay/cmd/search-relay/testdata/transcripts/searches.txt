@@ -1,0 +1,57 @@
+# Searches, answered from testdata/events by the profile testdata/search.json: each stored event as the source gave
+# it (@{name} is the bytes of testdata/events/name.json), in the search's order, then EOSE. No subscription outlives
+# its EOSE, so nothing follows it, and a CLOSE has no answer.
+#
+# "> " is a message a client sends, and each "< " after it one the relay answers with, in order.
+
+# The listings with "drill" that aren't sold, cheapest first: bits 200, drill-1 1500, drill-2 2500.
+> ["REQ","q1",{"kinds":[30402],"search":"drill sort:price-asc"}]
+< ["EVENT","q1",@{bits}]
+< ["EVENT","q1",@{drill-1}]
+< ["EVENT","q1",@{drill-2}]
+< ["EOSE","q1"]
+
+# include: finds the sold one too, drill-3 at 300; maxLimit, 3, bounds what the filter is served.
+> ["REQ","q2",{"search":"drill sort:price-asc include:sold"}]
+< ["EVENT","q2",@{bits}]
+< ["EVENT","q2",@{drill-3}]
+< ["EVENT","q2",@{drill-1}]
+< ["EOSE","q2"]
+
+# Newest first, by published_at: bits, drill-2, drill-1. A limit under maxLimit is kept; one over it is maxLimit.
+> ["REQ","q3",{"search":"drill sort:new","limit":2}]
+< ["EVENT","q3",@{bits}]
+< ["EVENT","q3",@{drill-2}]
+< ["EOSE","q3"]
+> ["REQ","q4",{"search":"drill sort:new","limit":100}]
+< ["EVENT","q4",@{bits}]
+< ["EVENT","q4",@{drill-2}]
+< ["EVENT","q4",@{drill-1}]
+< ["EOSE","q4"]
+
+# A filter's other conditions apply: an author's listings alone.
+> ["REQ","q5",{"authors":["cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"],"search":"drill"}]
+< ["EVENT","q5",@{bits}]
+< ["EOSE","q5"]
+
+# Words match however they were typed: "BÉTON" finds drill-2's "b\u00e9ton".
+> ["REQ","q6",{"search":"BÉTON"}]
+< ["EVENT","q6",@{drill-2}]
+< ["EOSE","q6"]
+
+# Each filter is searched in turn, and an event two of them find is sent once, for the first.
+> ["REQ","q7",{"search":"drill sort:price-asc","limit":1},{"search":"saw"}]
+< ["EVENT","q7",@{bits}]
+< ["EVENT","q7",@{saw-1}]
+< ["EOSE","q7"]
+> ["REQ","q8",{"search":"bits"},{"search":"drill sort:new","limit":2}]
+< ["EVENT","q8",@{bits}]
+< ["EVENT","q8",@{drill-2}]
+< ["EOSE","q8"]
+
+# A search that finds nothing ends at once.
+> ["REQ","q9",{"search":"lathe"}]
+< ["EOSE","q9"]
+
+# A subscription ended at its EOSE: closing it has no answer.
+> ["CLOSE","q1"]
