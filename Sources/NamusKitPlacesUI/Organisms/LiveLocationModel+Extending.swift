@@ -105,6 +105,11 @@ extension LiveLocationModel {
             log.error("Couldn't extend share \(redacted: run.id): \(failure)")
         }
         let reason = run.localEnd ?? LiveShare.EndReason(failure: failure)
+        // A longer share that ended once its first update was on its way, such as when the person stopped it then,
+        // sends an end of its own after that update: the relay can tell whether it went only once it has.
+        if case .ended = run.share.state {
+            await run.share.stop()
+        }
         await run.relay.sendHeldEnd(as: reason.sharedReason)
         end(run, as: reason)
         sharingError = failure

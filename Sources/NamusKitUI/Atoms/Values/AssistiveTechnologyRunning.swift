@@ -28,6 +28,6 @@ struct AssistiveTechnologyRunning: DynamicProperty {
 
 extension EnvironmentValues {
     /// Whether VoiceOver or Switch Control runs, as a test states it for the views below; nil, the default, leaves it
-    /// to the system's settings.
-    @Entry var assistiveTechnologyOverride: Bool?
+    /// to the system's settings. The package's test seams state it, so a drawn view never takes the Mac's.
+    @Entry package var assistiveTechnologyOverride: Bool?
 }

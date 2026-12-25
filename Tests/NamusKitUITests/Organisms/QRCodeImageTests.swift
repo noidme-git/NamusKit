@@ -76,9 +76,14 @@ struct QRCodeImageTests {
 
     /// Clipped to the round theme's 18-point corners, a version-40 code in a 120-point square, whose quiet zone is
     /// under 3 points, lost the corners of all three finder patterns, which scanners look for first.
-    @Test("A dense code in a small square keeps its finder patterns' corners, in the roundest corners")
+    ///
+    /// Drawn at a phone's two and three pixels to the point. At one, the 187 modules share 120 pixels, so a module
+    /// has no middle pixel: drawn at the display's own scale, a runner's one-to-one display blended the corner with
+    /// the white around it.
+    @Test("A dense code in a small square keeps its finder patterns' corners, in the roundest corners",
+          arguments: [2, 3])
     @MainActor
-    func denseCodeKeepsItsCorners() throws {
+    func denseCodeKeepsItsCorners(scale: Int) throws {
         let outcome = QRCodeRendering.draw(String(repeating: "a", count: 2_331))
         guard case .modules(let image) = outcome else {
             Issue.record("the longest string a code holds wasn't drawn")
@@ -89,8 +94,8 @@ struct QRCodeImageTests {
         let view = QRCodeTile(outcome: outcome)
             .frame(width: CGFloat(side), height: CGFloat(side))
             .theme(theme)
-        let drawn = try #require(OffscreenDrawing.image(of: view))
-        try #require(drawn.width % side == 0, "drawn at a fractional scale: \(drawn.width) pixels")
+        let drawn = try #require(OffscreenDrawing.image(of: view, scale: scale))
+        try #require(drawn.width == side * scale, "drawn \(drawn.width) pixels wide")
         let pixels = try #require(Pixels(drawn))
         let code = try #require(Pixels(image))
         // The top left finder pattern's corner module: the first dark one down the code's diagonal.

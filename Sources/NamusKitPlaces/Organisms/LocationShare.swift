@@ -83,8 +83,8 @@ public actor LocationShare {
     var waiting: [Outgoing] = []
     /// The update with the sender now.
     var inFlight: InFlight?
-    /// Whether the end has been handed to the sender and the sender has returned.
-    var isEndDone = false
+    /// Whether an end is waiting to go or with the sender: from when it's queued until the sender returns from it.
+    var isEndPending = false
     var endWaiters: [CheckedContinuation<Void, Never>] = []
 
     /// Creates a share that runs for `duration` from when it starts.
@@ -244,7 +244,8 @@ public actor LocationShare {
     }
 
     /// Ends the share, and returns once its end has been handed to the sender. A share that's starting ends without
-    /// sending anything, and one made but not started ends at once; stopping one that has ended does nothing.
+    /// sending anything, and one made but not started ends at once; stopping one that has ended does nothing more,
+    /// but returns once its end, if it's still on its way, has been handed over too.
     ///
     /// An update still on its way to the sender is cancelled, and the end goes once the sender has returned from it.
     public func stop() async {
@@ -266,6 +267,7 @@ public actor LocationShare {
             await finish(.stopped)
         case .ended:
             log.debug("Didn't stop the share: it has ended")
+            await waitForEnd()
         }
     }
 

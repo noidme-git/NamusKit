@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitTesting
+import Synchronization
 import Testing
 @testable import NamusKitPlaces
 
@@ -38,6 +39,33 @@ struct LocationShareSendingTests {
         await gated.sender.waitForStarts(count: 2)
         #expect(gated.sender.started == [0, 1])
         gated.sender.releaseOne()
+    }
+
+    @Test("Stopping a share that has ended returns once its end, waiting to go or with the sender, has gone")
+    func stopAfterItEnded() async throws {
+        let gated = GatedShareHarness()
+        gated.source.report(gated.here())
+        let starting = Task { try await gated.share.start() }
+        await gated.sender.waitForStarts(count: 1)
+        gated.source.finishLocationUpdates()
+        await #expect(throws: PlacesError.locationUnavailable) { try await starting.value }
+
+        let hasStopped = Mutex(false)
+        let stopping = Task {
+            await gated.share.stop()
+            hasStopped.withLock { $0 = true }
+        }
+        // The end waits behind the first update.
+        await settle()
+        #expect(hasStopped.withLock { $0 } == false)
+        gated.sender.releaseOne()
+        // Then it's with the sender.
+        await gated.sender.waitForStarts(count: 2)
+        await settle()
+        #expect(hasStopped.withLock { $0 } == false)
+        gated.sender.releaseOne()
+        await stopping.value
+        #expect(gated.sender.finished == [0, 1])
     }
 
     @Test("A move that comes while the first update is on its way is weighed once the first has gone")
