@@ -81,7 +81,13 @@ extension LogCoverageTests {
         #expect(await eventually { fixture.clock.pendingWaits.contains(.seconds(30)) })
         await fixture.service.setError(.unavailable, for: .file)
         fixture.clock.advance(by: .seconds(30))
-        #expect(await eventually { await fixture.service.callCount(of: .file) == 4 })
+        // The operator counts the 4th send as it arrives; the transport logs the answer only once it's back.
+        #expect(await eventually {
+            check.sink.entries.contains { entry in
+                entry.category == "moderation.transport"
+                    && entry.message.contains("ModerationError.unavailable, so it's tried again")
+            }
+        })
         let person = try DeskPersonal.person()
         await #expect(throws: ModerationError.rateLimited(retryAfter: .seconds(3_570))) {
             try await fixture.desk.file(DeskPersonal.report(id: "zebra-report-4", on: person))
