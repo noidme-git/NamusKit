@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitPlaces
 
 /// How listings are indexed for a backend that narrows a search by exact values, such as a relay's tags: a listing's
 /// topics, which are its category and every one above it, and its price's labels, the bands its price reaches in the
@@ -14,6 +15,7 @@ import Foundation
 /// let topics = indexing.topics(for: listing.categoryID, in: tree)       // ["vehicles", "cars"]
 /// let labels = indexing.labels(for: listing.content.pricing)            // ["price:EUR:5000"]
 /// let narrowing = indexing.labels(overlapping: query.price ?? .init())  // nil: don't narrow by price
+/// let asked = indexing.narrowing(of: query)                              // what a backend is asked for
 /// ```
 ///
 /// The bands are the catalogue's, which knows the marketplace's prices; with no catalogue, the standard bands
@@ -98,6 +100,21 @@ public struct ListingIndexing: Sendable, Hashable {
             return nil
         }
         return bands.map(label)
+    }
+
+    // MARK: Narrowing a search
+
+    /// What a search for `query` asks a backend that matches exact values for: its category's topic, when it has a
+    /// category whose identifier can be one (``topic(for:)``), and the labels of the bands its prices reach, when it
+    /// has prices that reach few enough (``labels(overlapping:)``). Each is empty when the search isn't narrowed by it.
+    ///
+    /// A search reading pages and a saved search's watch both ask for it, so a watch alerts for listings the search
+    /// finds; the device then checks each listing exactly.
+    public func narrowing(of query: ListingQuery) -> AreaPostQuery {
+        AreaPostQuery(
+            topics: query.categoryID.flatMap(topic(for:)).map { [$0] } ?? [],
+            labels: query.price.flatMap(labels(overlapping:)).map(Set.init) ?? []
+        )
     }
 
     // MARK: Helpers

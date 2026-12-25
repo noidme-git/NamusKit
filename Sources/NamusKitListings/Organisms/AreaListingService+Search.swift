@@ -17,10 +17,7 @@ extension AreaListingService {
     public func search(_ query: ListingQuery, page: String?) async throws(ListingsError) -> ListingResults {
         var cursor = try Self.cursor(page)
         let (cover, check) = reading(query)
-        let narrowing = AreaPostQuery(
-            topics: query.categoryID.flatMap(indexing.topic(for:)).map { [$0] } ?? [],
-            labels: query.price.flatMap(indexing.labels(overlapping:)).map(Set.init) ?? []
-        )
+        let narrowing = indexing.narrowing(of: query)
         var read = AreaFeedState<Listing>(policy: AreaFeedState.Policy(capacity: nil))
         var scanned = 0
         var matches: [Listing] = []

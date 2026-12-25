@@ -107,10 +107,10 @@ public actor SavedSearchRelayAlerts {
     /// Brings the matcher's watches up to date with `searches`: registers each that alerts and the matcher can watch,
     /// and unregisters each it watches that's no longer among them, or whose alerts are off.
     public func sync(_ searches: [SavedSearch]) async {
-        var wanted: [(search: SavedSearch, cover: AreaCover)] = []
+        var wanted: [(search: SavedSearch, watch: Watch)] = []
         for search in searches where !wanted.contains(where: { $0.search.id == search.id }) {
-            if let cover = watchedCover(of: search) {
-                wanted.append((search, cover))
+            if let watch = watch(of: search) {
+                wanted.append((search, watch))
             }
         }
         let wantedIDs = Set(wanted.map(\.search.id))
@@ -122,15 +122,15 @@ public actor SavedSearchRelayAlerts {
                 log.warning("Couldn't unregister a watch: \(error)")
             }
         }
-        for (search, cover) in wanted where !registered.contains(search.id) {
+        for (search, watch) in wanted where !registered.contains(search.id) {
             do {
                 let pass = try await pushPass(search.id)
                 try await registrar.register(
                     search.id.rawValue,
-                    cover: cover,
-                    query: AreaPostQuery(),
+                    cover: watch.cover,
+                    query: watch.query,
                     kinds: [kind],
-                    quietPeriod: .seconds(15 * 60),
+                    quietPeriod: watch.quietPeriod,
                     pushPass: pass,
                     lifetime: policy.lifetime
                 )
@@ -141,19 +141,35 @@ public actor SavedSearchRelayAlerts {
         }
     }
 
-    /// The cells the matcher watches for `search`: its area's; nil when its alerts are off, or it searches everywhere,
-    /// which no matcher watches.
-    private func watchedCover(of search: SavedSearch) -> AreaCover? {
-        guard search.alerts != .off else { return nil }
+    /// What the matcher watches for `search`: its area's cells, the topic and labels a search for it is narrowed by,
+    /// and the least time between two alerts; nil when its alerts are off, or it searches everywhere, which no matcher
+    /// watches.
+    private func watch(of search: SavedSearch) -> Watch? {
+        guard let quietPeriod = policy.schedule.interval(for: search.alerts) else { return nil }
         let cover: AreaCover
         switch search.query.area {
         case .around(let center, let radius):
-            cover = AreaCover(Region(center: center, radius: radius), budget: policy.cellBudget)
+            cover = AreaCover(
+                Region(center: center, radius: radius),
+                budget: policy.cellBudget,
+                snappingTo: policy.snappingLength
+            )
         case .region(let code):
             cover = regions(code) ?? .everywhere
         case nil:
             cover = .everywhere
         }
-        return cover.isEverywhere ? nil : cover
+        guard !cover.isEverywhere else { return nil }
+        return Watch(cover: cover, query: indexing.narrowing(of: search.query), quietPeriod: quietPeriod)
     }
+}
+
+/// What a matcher watches for a saved search, but for the push pass, which the app gives as each watch is sent.
+private struct Watch: Sendable, Hashable {
+    /// The cells a listing must be filed in one of.
+    let cover: AreaCover
+    /// The topics and labels a listing must have one of.
+    let query: AreaPostQuery
+    /// The least time between two alerts.
+    let quietPeriod: Duration
 }

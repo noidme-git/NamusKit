@@ -106,6 +106,76 @@ struct SavedSearchRelayAlertsTests {
         #expect(requests() == [])
     }
 
+    // MARK: What a watch holds
+
+    /// The body of the matcher's `index`th request, as text.
+    func body(_ index: Int = 0) throws -> String {
+        let request = try #require(matcher.server.requests.dropFirst(index).first)
+        return try #require(String(bytes: request.body, encoding: .utf8))
+    }
+
+    @Test("A watch holds the area's cells, the category, the price's bands, the frequency, the kind and the app's pass")
+    func theWatchOfASearchWithAPrice() async throws {
+        await alerts().sync([Self.search("bikes", price: .init(lower: 100, upper: 600))])
+
+        // Worked out by hand: the region's one cell; the category as its topic; the standard bands 100 to 600 euros
+        // reach, from 100, 200 and 500; 15 minutes between alerts; kind 30402; the pass in base64; and 30 days on from
+        // 15 January 2027, 08:00 UTC.
+        #expect(try body() == """
+            {"cells":["u281z"],"expires":1802592000,"kinds":[30402],"labelNamespace":"ugc",\
+            "labels":["price:EUR:100","price:EUR:200","price:EUR:500"],"pass":"+/8AAQ==","quietPeriodSeconds":900,\
+            "topics":["bicycles"]}
+            """)
+    }
+
+    @Test("A search with no price is watched at every price: its watch has no labels")
+    func theWatchOfASearchWithoutAPrice() async throws {
+        await alerts().sync([Self.search("bikes")])
+
+        #expect(try body() == """
+            {"cells":["u281z"],"expires":1802592000,"kinds":[30402],"labelNamespace":"ugc","labels":[],\
+            "pass":"+/8AAQ==","quietPeriodSeconds":900,"topics":["bicycles"]}
+            """)
+    }
+
+    @Test(
+        "How often a search alerts is the least time between two of its watch's alerts, as the schedule says",
+        arguments: [(SavedSearch.Alerts.asTheyCome, 300), (.daily, 86_400), (.weekly, 604_800)]
+    )
+    func theFrequencyIsTheSchedules(_ frequency: SavedSearch.Alerts, seconds: Int) async throws {
+        let policy = SavedSearchRelayAlerts.Policy(schedule: SavedSearchSchedule(quietPeriod: .seconds(300)))
+
+        await alerts(policy: policy).sync([Self.search("bikes", alerts: frequency)])
+
+        #expect(try body().contains("\"quietPeriodSeconds\":\(seconds),"))
+    }
+
+    @Test("A search around a point is watched from the cell its point is in at the snapping length, and no finer")
+    func aPointIsWatchedFromItsCellAtTheSnappingLength() async throws {
+        let square = Samples.square
+        let centre = try #require(Geohash(rawValue: "u281z")).center
+        let nextCell = try #require(Geohash(rawValue: "u281y")).center
+
+        await alerts(policy: SavedSearchRelayAlerts.Policy(snappingLength: 5)).sync([
+            Self.search("square", area: .around(square, radius: .kilometers(2))),
+            Self.search("centre", area: .around(centre, radius: .kilometers(2))),
+            Self.search("next-cell", area: .around(nextCell, radius: .kilometers(2)))
+        ])
+
+        // The square and the centre are in one cell of 5, "u281z", so the matcher can't tell them apart; the centre of
+        // the cell beside it is watched with other cells.
+        let bodies = try (0..<3).map(body)
+        #expect(bodies[0] == bodies[1])
+        #expect(bodies[0] != bodies[2])
+    }
+
+    @Test("Each watch carries the pass the app gives for its search")
+    func eachWatchCarriesItsSearchsPass() async throws {
+        await alerts { id in Data(id.rawValue.utf8) }.sync([Self.search("bikes")])
+
+        #expect(try body().contains("\"pass\":\"\(Data("bikes".utf8).base64EncodedString())\""))
+    }
+
     #if os(macOS)
     @Test("A lifetime past the matcher's 30 days stops the process")
     func aLifetimePastThirtyDaysTraps() async {
