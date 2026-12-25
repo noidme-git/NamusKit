@@ -263,6 +263,14 @@ struct ToastTests {
         #expect(stacked == .below(.leading), "\(family), \(direction): \(stacked)")
     }
 
+    /// At the largest size a title longer than the toast is wide was measured on one line where the toast was offered
+    /// no width, as at its ideal size, and drew past its top and bottom.
+    @Test("Offered no width, a toast's long title wraps at the widest it grows and stays inside it")
+    func longTitleAtIdealWidth() throws {
+        let title = Text(verbatim: Array(repeating: "Saved", count: 200).joined(separator: " "))
+        try ComponentScripts.expectInside(Toast(title, actionTitle: Text(verbatim: "Undo")) {}, textSize: .large)
+    }
+
     @Test(
         "A title in Hindi, Tamil and Telugu shows whole with its action, at every text size, on a narrow phone",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
