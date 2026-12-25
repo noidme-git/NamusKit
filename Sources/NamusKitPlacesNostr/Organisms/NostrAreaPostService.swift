@@ -44,7 +44,9 @@ import Synchronization
 ///   recorded until a withdrawal reaches it.
 /// - **A write is answered once for its key** while the service runs. One that throws leaves its key without an
 ///   answer: sent again, the transport sends the same event, which a relay that has it answers as a duplicate, so
-///   trying again after a lost answer, a relaunch among them, never posts twice.
+///   trying again after a lost answer, a relaunch among them, never posts twice. The answers themselves are kept in
+///   memory only: a key answered before a relaunch and sent again after it is written again, so a stored post is
+///   posted twice.
 /// - **Reads keep to the cover and the query**, read back checked: a post the cover doesn't hold, the codec refuses
 ///   or that has expired is never served. An ephemeral post is never stored, and withdrawing one throws
 ///   ``AreaPostError/unsupported``.
