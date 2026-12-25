@@ -33,7 +33,8 @@ type Vanish struct {
 // KeptCase is a case a vanishing keeps, with what the operator's tools found it holds of the key's beyond what its
 // subject names, which the vanishing would take too.
 type KeptCase struct {
-	// Case is the case: an open ticket or an order about something of the key's.
+	// Case is the case: an open ticket or an order about something of the key's, never the vanishing's own, which
+	// would keep all the vanishing erases.
 	Case cases.Case
 	// Held are the key's events, by ID, that the hold store holds for the case, held while it's looked at: the
 	// vanishing makes the policy forget the key's held events, and the hold store keeps their only copy.
@@ -64,8 +65,8 @@ type KeptCase struct {
 // would be dated past 2^53 − 1 seconds, ErrDate; one whose ID or signature doesn't verify, ErrUnsigned; and one that
 // names neither one of the instance's relays nor ALL_RELAYS, ErrNotThisRelay. It refuses too an instance a plan
 // can't be made for; a case with no ID, a reason the ban list can't write, or a subject that isn't the key
-// (ErrSubject); a kept case with no ID, about nothing, or about another key's address or key (ErrKeep); and a kept
-// case's held event or blob that isn't 64 lowercase hex digits (ErrValue).
+// (ErrSubject); a kept case that's the vanishing's own, with no ID, about nothing, or about another key's address or
+// key (ErrKeep); and a kept case's held event or blob that isn't 64 lowercase hex digits (ErrValue).
 func (v Vanish) Plan(in Instance) (Plan, error) {
 	plan, err := planFor(v.Case, in)
 	if err != nil {
@@ -111,12 +112,12 @@ func (v Vanish) Plan(in Instance) (Plan, error) {
 }
 
 // keptSeal is the seal, for a kept case, of all it holds of the vanishing key's: what it's about, with the gift wraps
-// to the key for a case about the key, then its held events and its blobs, each once. It refuses, with ErrKeep, a
-// case with no ID, about nothing or a value not of its type, or about another key's address or another key; and,
-// with ErrValue, a held event's ID or a blob's hash that isn't 64 lowercase hex digits.
+// to the key for a case about the key, then its held events and its blobs, each once. It refuses, with ErrKeep, the
+// vanishing's own case, a case with no ID, about nothing or a value not of its type, or about another key's address
+// or another key; and, with ErrValue, a held event's ID or a blob's hash that isn't 64 lowercase hex digits.
 func (v Vanish) keptSeal(kept KeptCase) (Step, error) {
 	key, c := v.Request.PubKey, kept.Case
-	if c.ID == "" {
+	if c.ID == "" || c.ID == v.Case.ID {
 		return Step{}, ErrKeep
 	}
 	seal := Step{Kind: KindSeal, Ticket: cases.TicketNumberOf(c.ID).String()}

@@ -218,6 +218,8 @@ func TestVanishRefusals(t *testing.T) {
 		{"a kept case with no ID", plans.Vanish{Case: rightsCase(key), Request: request,
 			Keep: []plans.KeptCase{{Case: cases.Case{Subject: cases.Subject{Type: cases.SubjectKey, Value: key}}}}},
 			vanishInstance(), plans.ErrKeep},
+		{"the vanishing's own case, kept", plans.Vanish{Case: rightsCase(key), Request: request,
+			Keep: []plans.KeptCase{{Case: rightsCase(key)}}}, vanishInstance(), plans.ErrKeep},
 		{"a kept case's held event that isn't an ID", plans.Vanish{Case: rightsCase(key), Request: request,
 			Keep: []plans.KeptCase{{Case: cases.Case{ID: "r", Subject: cases.Subject{Type: cases.SubjectKey,
 				Value: key}}, Held: []string{"x"}}}}, vanishInstance(), plans.ErrValue},
